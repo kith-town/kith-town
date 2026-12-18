@@ -1,5 +1,12 @@
 # @kithtown/api
 
+## 2.28.0
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @kithtown/core@2.28.0
+
 ## 2.27.0
 
 ### Patch Changes
