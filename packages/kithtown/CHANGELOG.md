@@ -1,5 +1,24 @@
 # kithtown
 
+## 2.28.0
+
+### Minor Changes
+
+- [#365](https://github.com/kith-town/kith-town/pull/365) [`2791067`](https://github.com/kith-town/kith-town/commit/279106771516be4902b2941b2ab0ed02fd7d33d1) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Kit hygiene. `@kithtown/ui/lantern` and `@kithtown/ui/themes/lantern.css` ship Lantern, Kith.town's theme, dark and light, from one source; the Kith section's inner surface now uses Lantern's sunken (`#100a07`). The React, Vue, Astro and Svelte wrappers are written from `elements.json`: every wrapper now takes each prop with `| undefined`, Vue's checkbox, radio and radio group take `aria-label`, Astro's account menu and sign-in take the props they were missing, and Astro's types match the elements' (`Space`, now exported from box, stack, cluster and grid). `@kithtown/bot` re-exports `@randsum/discord` by name instead of `export *`, so a RANDSUM release changes the kit only through a kit change. The worker's sign-in is split into parts, with no change to its API.
+
+### Patch Changes
+
+- Updated dependencies [[`2791067`](https://github.com/kith-town/kith-town/commit/279106771516be4902b2941b2ab0ed02fd7d33d1)]:
+  - @kithtown/ui@2.28.0
+  - @kithtown/bot@2.28.0
+  - @kithtown/worker@2.28.0
+  - @kithtown/api@2.28.0
+  - @kithtown/astro@2.28.0
+  - @kithtown/client@2.28.0
+  - @kithtown/core@2.28.0
+  - @kithtown/gates@2.28.0
+  - @kithtown/rules@2.28.0
+
 ## 2.27.0
 
 ### Patch Changes
