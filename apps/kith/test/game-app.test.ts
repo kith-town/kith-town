@@ -241,6 +241,7 @@ describe("a game's icon", () => {
     expect(res.status).toBe(200)
     expect(res.headers.get('cache-control')).toBe('public, max-age=3600')
     expect((await get('/media/01AB.01CD.png/app-icon/9999')).status).toBe(404)
+    expect((await get('/media/a%2F..%2Fb/app-icon/192')).status).toBe(404)
   })
 
   it("reads only Kith's own media keys", () => {
