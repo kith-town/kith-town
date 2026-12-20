@@ -1,5 +1,6 @@
 import type { Env } from '../env.ts'
 import { MEDIA_KEY } from '../cms/client.ts'
+import type { IconSize } from '../cms/media-cuts.ts'
 import { catalogWords } from '../cms/content.ts'
 import { catalog } from './catalog.ts'
 import { listingFor } from './listings.ts'
@@ -40,9 +41,6 @@ export interface GameApp {
 
 /** Ember Table's page colour (web/src/styles.css `--page`), which the splash also wears. */
 export const APP_BACKGROUND = '#160f0b'
-
-export const ICON_SIZES = [180, 192, 512] as const
-export type IconSize = (typeof ICON_SIZES)[number]
 
 export function scopeOf(slug: string): string {
   return `/games/${encodeURIComponent(slug)}`
@@ -90,8 +88,8 @@ export function installName(app: Pick<GameApp, 'name'>): string {
 
 /**
  * The game's icon: its hero cut square with the Kith table drawn over it
- * (src/http/game-apps.ts). The path is new with the overlay: icons cut before
- * it are cached for a year under `/media/<key>/icon/<size>`.
+ * (src/http/game-apps.ts), cut when the art was uploaded. The path is new with
+ * the overlay: apps installed before it still ask for `/media/<key>/icon/<size>`.
  */
 export function iconUrl(app: GameApp, size: IconSize): string {
   return app.iconKey

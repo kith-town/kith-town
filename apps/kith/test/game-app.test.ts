@@ -224,39 +224,24 @@ describe("a game's pages", () => {
 })
 
 describe("a game's icon", () => {
-  it('is cut square from the art by Cloudflare Images, with the Kith table drawn over it', async () => {
-    const asked: unknown[] = []
-    const IMAGES = {
-      input: () => ({
-        transform: (t: unknown) => {
-          asked.push(t)
-          return {
-            draw: (_over: unknown, at: unknown) => {
-              asked.push(at)
-              return { output: async () => ({ response: () => new Response('png') }) }
-            }
-          }
-        }
-      })
-    }
-    const res = await get('/media/01AB.01CD.png/app-icon/512', undefined, { IMAGES })
+  it('is the cut kept at upload, with the Kith table drawn over it', async () => {
+    const MEDIA = (env as unknown as { MEDIA: R2Bucket }).MEDIA
+    await MEDIA.put('cut/01AB.01CD.png/app-icon/512', 'png')
+    const res = await get('/media/01AB.01CD.png/app-icon/512')
     expect(res.status).toBe(200)
     expect(res.headers.get('content-type')).toBe('image/png')
     expect(res.headers.get('cache-control')).toContain('immutable')
-    expect(asked).toEqual([
-      { width: 512, height: 512, fit: 'cover', gravity: 'auto' },
-      { width: 512, height: 512 },
-      { top: 0, left: 0 }
-    ])
+    expect(await res.text()).toBe('png')
     // Apps installed before the table was drawn on still find their icon.
-    expect((await get('/media/01AB.01CD.png/icon/512', undefined, { IMAGES })).status).toBe(200)
+    expect((await get('/media/01AB.01CD.png/icon/512')).status).toBe(200)
   })
 
-  it("falls back to Kith's icon without Images, and refuses sizes it doesn't make", async () => {
+  it("falls back to Kith's icon without a kept cut, and refuses sizes it doesn't make", async () => {
     const res = await get('/media/01AB.01CE.png/app-icon/192')
     expect(res.status).toBe(200)
     expect(res.headers.get('cache-control')).toBe('public, max-age=3600')
     expect((await get('/media/01AB.01CD.png/app-icon/9999')).status).toBe(404)
+    expect((await get('/media/a%2F..%2Fb/app-icon/192')).status).toBe(404)
   })
 
   it("reads only Kith's own media keys", () => {
@@ -312,25 +297,13 @@ describe("a game's link preview", () => {
     }
   })
 
-  it("has its image cut to 1200x630 by Cloudflare Images, or Kith's card without it", async () => {
-    const asked: unknown[] = []
-    const IMAGES = {
-      input: () => ({
-        transform: (t: unknown) => {
-          asked.push(t)
-          return {
-            output: async (o: unknown) => (asked.push(o), { response: () => new Response('jpg') })
-          }
-        }
-      })
-    }
-    const res = await get('/media/01AB.01CD.png/card', undefined, { IMAGES })
+  it("has its image cut to 1200x630 when it was uploaded, or Kith's card without it", async () => {
+    const MEDIA = (env as unknown as { MEDIA: R2Bucket }).MEDIA
+    await MEDIA.put('cut/01AB.01CD.png/card', 'jpg')
+    const res = await get('/media/01AB.01CD.png/card')
     expect(res.status).toBe(200)
     expect(res.headers.get('content-type')).toBe('image/jpeg')
-    expect(asked).toEqual([
-      { width: 1200, height: 630, fit: 'cover', gravity: 'auto' },
-      { format: 'image/jpeg', quality: 85 }
-    ])
+    expect(await res.text()).toBe('jpg')
     const fallback = await get('/media/01AB.01CF.png/card')
     expect(fallback.status).toBe(200)
     expect(fallback.headers.get('content-type')).toContain('image/png')
