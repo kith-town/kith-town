@@ -1,16 +1,14 @@
 import { Hono, type Context } from 'hono'
 import type { Env } from '../env.ts'
-import { cutMedia } from './media-cut.ts'
+import { ICON_SIZES, iconCut, servedCut, type IconSize } from '../cms/media-cuts.ts'
 import { withSocialCard } from './social-card.ts'
 import {
-  ICON_SIZES,
   gameApp,
   iconUrl,
   installName,
   manifestFor,
   scopeOf,
-  type GameApp,
-  type IconSize
+  type GameApp
 } from '../hub/game-app.ts'
 import { sessionFrom } from '../console/session.ts'
 import type { Viewer } from '../hub/visibility.ts'
@@ -79,11 +77,9 @@ export function gameAppRoutes() {
 }
 
 /**
- * A square icon cut from an uploaded image, for a game's manifest, with the
- * Kith table (public/icon-ring.png, the mark in outline) drawn over it so a
- * game's app is plainly a Kith one. Without the
- * Images binding (local dev, tests) or when the cut fails, the answer is Kith's
- * own icon.
+ * A game's app icon: its art cut square with the Kith table drawn over it,
+ * made when the art was uploaded (src/cms/media-cuts.ts). Without that cut,
+ * Kith's own icon.
  */
 export async function squareIcon(
   env: Env,
@@ -93,14 +89,7 @@ export async function squareIcon(
 ): Promise<Response> {
   const size = ICON_SIZES.find(s => String(s) === rawSize)
   if (!size) return new Response('Not found', { status: 404 })
-  return cutMedia(env, request, key, {
-    cachePath: `/media/${key}/app-icon/${size}`,
-    width: size,
-    height: size,
-    format: 'image/png',
-    overlay: '/icon-ring.png',
-    fallback: kithIcon(size)
-  })
+  return servedCut(env, request, key, iconCut(size), kithIcon(size))
 }
 
 function kithIcon(size: IconSize): string {

@@ -3,6 +3,7 @@ import { circleOf } from '../circles/index.ts'
 import { db, schema } from '../db/index.ts'
 import type { Env } from '../env.ts'
 import { MEDIA_KEY, resetCmsCache } from './client.ts'
+import { bakeCuts, cutsImage } from './media-cuts.ts'
 import { GAME_SLUG, toGame, type CmsGame } from './content.ts'
 
 /**
@@ -315,6 +316,7 @@ export async function upload(
     httpMetadata: { contentType: type, cacheControl: 'public, max-age=31536000, immutable' },
     customMetadata: { campaign: campaignId, by: actor }
   })
+  if (cutsImage(type)) await bakeCuts(env, key, body)
   await db(env)
     .insert(schema.auditLog)
     .values({
