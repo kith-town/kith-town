@@ -1,6 +1,6 @@
 import type { Env } from '../env.ts'
 import { socialCard, type SocialCard } from '../hub/social-card.ts'
-import { cutMedia } from './media-cut.ts'
+import { CARD_CUT, servedCut } from '../cms/media-cuts.ts'
 
 /**
  * A game's link preview (src/hub/social-card.ts), written into the page its
@@ -11,10 +11,6 @@ import { cutMedia } from './media-cut.ts'
  * page arrives with, so this has to be there from the first byte: the app
  * setting tags once it boots is never seen.
  */
-
-/** The size every preview image is cut to: what Discord and the rest show large. */
-export const CARD_WIDTH = 1200
-export const CARD_HEIGHT = 630
 
 /** Kith's own card (public/og.png), for a game with no art Kith can use. */
 export const KITH_CARD = '/og.png'
@@ -73,13 +69,7 @@ function rewrite(site: Response, card: SocialCard, url: URL): Response {
   return r.transform(site)
 }
 
-/** `/media/<key>/card`: an uploaded image cut to a preview's size. */
+/** `/media/<key>/card`: an uploaded image's preview cut, made when it was uploaded. */
 export function cardImage(env: Env, request: Request, key: string): Promise<Response> {
-  return cutMedia(env, request, key, {
-    cachePath: `/media/${key}/card`,
-    width: CARD_WIDTH,
-    height: CARD_HEIGHT,
-    format: 'image/jpeg',
-    fallback: KITH_CARD
-  })
+  return servedCut(env, request, key, CARD_CUT, KITH_CARD)
 }
