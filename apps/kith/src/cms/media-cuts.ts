@@ -1,4 +1,5 @@
 import type { Env } from '../env.ts'
+import { MEDIA_KEY } from './client.ts'
 
 /**
  * The sizes Kith cuts an uploaded image to: a game's link preview card and its
@@ -108,6 +109,7 @@ export async function servedCut(
   cut: Cut,
   fallback: string
 ): Promise<Response> {
+  if (!MEDIA_KEY.test(key)) return new Response('Not found', { status: 404 })
   const kept = await env.MEDIA?.get(cutKey(key, cut)).catch((error: unknown) => {
     console.error('media cut: reading R2 failed', error)
     return null
