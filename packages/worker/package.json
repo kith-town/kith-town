@@ -1,7 +1,7 @@
 {
   "name": "@kithtown/worker",
   "description": "The server half of an SRD site on Cloudflare Workers: Discord sign-in, D1 helpers and a test harness, backups and share links, live tables, error reporting",
-  "version": "2.28.0",
+  "version": "2.29.0",
   "type": "module",
   "license": "MIT",
   "repository": {
