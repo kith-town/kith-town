@@ -1,5 +1,9 @@
 import { describe, expect, test } from 'bun:test'
 import { createHash } from 'node:crypto'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { writeScriptHashes } from '../src/headers-file'
 import {
   executableInlineScripts,
   inlineScriptsOf,
@@ -99,5 +103,19 @@ describe('inlineScriptsOf', () => {
     expect(inlineScriptsOf(pages, 1).problems).toEqual([
       "2 distinct inline scripts (at most 1): load a page's own script by URL"
     ])
+  })
+})
+
+describe('writeScriptHashes', () => {
+  test("refuses a line over Cloudflare's 2,000 characters", async () => {
+    const out = mkdtempSync(join(tmpdir(), 'kithtown-csp-'))
+    writeFileSync(
+      join(out, '_headers'),
+      `/*\n  Content-Security-Policy: script-src 'self' ${'x'.repeat(1990)}\n`
+    )
+    writeFileSync(join(out, 'index.html'), '<script>a()</script>')
+    const result = await writeScriptHashes(out, [''], { hashInlineScripts: true })
+    expect(result.problems[0]).toContain("over Cloudflare's 2000")
+    rmSync(out, { recursive: true, force: true })
   })
 })

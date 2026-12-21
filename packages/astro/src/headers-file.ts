@@ -50,6 +50,9 @@ export async function writeBaselineHeaders(
   return { problems: [], warnings }
 }
 
+/** Cloudflare's cap on one `_headers` line. */
+export const MAX_HEADER_LINE = 2000
+
 const trim = (route: string): string => route.replace(/^\/+|\/+$/g, '')
 
 /**
@@ -71,6 +74,12 @@ export async function writeScriptHashes(
   const { scripts, problems } = inlineScriptsOf(html, csp.maxInlineScripts ?? MAX_INLINE_SCRIPTS)
   try {
     const hashed = withScriptHashes(headers, scripts.map(scriptHash))
+    // Cloudflare reads a _headers line of at most 2,000 characters.
+    for (const line of hashed.split('\n'))
+      if (line.length > MAX_HEADER_LINE)
+        problems.push(
+          `csp: a _headers line is ${line.length} characters with the hashes, over Cloudflare's ${MAX_HEADER_LINE}: ${line.trim().slice(0, 50)}…`
+        )
     if (problems.length === 0) await writeFile(path, hashed)
   } catch (error) {
     problems.push(`csp: ${error instanceof Error ? error.message : String(error)}`)
