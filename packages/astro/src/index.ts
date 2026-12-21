@@ -10,6 +10,8 @@
  *   - redirects, checked for chains and loops;
  *   - the baseline response headers (`headers`), in front of the site's own
  *     `_headers`, whose CSP stays the site's;
+ *   - a strict CSP (`csp`): every inline script the pages run, named by hash
+ *     in the site's `script-src`;
  *   - build refusals: no home page or no stylesheet, no 404 page, dead
  *     same-site links, UUIDs where slugs belong, pages with no title.
  *
@@ -45,13 +47,8 @@ import {
   writeFiles,
   writePreviews
 } from './files'
-import {
-  type BaselineChanges,
-  MAX_HEADER_RULES,
-  ruleCount,
-  siteWideHeaders,
-  withBaseline
-} from './headers'
+import type { BaselineChanges, CspOptions } from './headers'
+import { writeBaselineHeaders, writeScriptHashes } from './headers-file'
 import { type Redirect, redirectProblems } from './redirects'
 import {
   BuildRefusal,
@@ -65,14 +62,19 @@ import {
 import { type SitemapOptions, sitemapFilter } from './sitemap'
 
 export type { DirServer, FileBody, FileSource, Previews, PreviewSite, SiteFile } from './files'
-export type { BaselineChanges } from './headers'
+export type { BaselineChanges, CspOptions } from './headers'
 export {
   BASELINE_HEADERS,
   baselineWith,
+  executableInlineScripts,
+  inlineScriptsOf,
   MAX_HEADER_RULES,
+  MAX_INLINE_SCRIPTS,
   ruleCount,
+  scriptHash,
   siteWideHeaders,
-  withBaseline
+  withBaseline,
+  withScriptHashes
 } from './headers'
 export { contentType, pathProblem, serveDir } from './files'
 export type { Redirect } from './redirects'
@@ -173,6 +175,12 @@ export interface KithTownOptions<P = unknown> {
    * one out). Default: off, the site's `_headers` as it is.
    */
   headers?: boolean | BaselineChanges
+  /**
+   * A strict CSP: every executable inline script the rendered pages carry is
+   * hashed into the `script-src` of the CSP in the build's `_headers`, which
+   * must have one, so it needs no `'unsafe-inline'`. Default: off.
+   */
+  csp?: CspOptions
   /**
    * Files of the integration's that another integration also writes into the
    * build, and that the integration's replace: `/llms.txt`, which
@@ -652,26 +660,18 @@ export default function kithtown<P = unknown>(given: KithTownOptions<P>): AstroI
 
         logger.info(`${await writeFiles(out, files)} files`)
         if (options.headers) {
-          const path = join(out, '_headers')
-          const own = await readFile(path, 'utf8').catch(() => '')
-          const changes = options.headers === true ? {} : options.headers
-          const siteWide = siteWideHeaders(own)
-          for (const name of Object.keys(changes))
-            if (siteWide.has(name.toLowerCase()))
-              logger.warn(
-                `headers: ${name} is set by the site's own /* rule in _headers, which wins`
-              )
-          const text = withBaseline(own, changes)
-          const rules = ruleCount(text)
-          refuseWith(
-            rules > MAX_HEADER_RULES
-              ? [
-                  `_headers has ${rules} rules with the baseline: Cloudflare reads the first ${MAX_HEADER_RULES} and drops the rest`
-                ]
-              : [],
-            logger
+          const result = await writeBaselineHeaders(
+            out,
+            options.headers === true ? {} : options.headers
           )
-          await writeFile(path, text)
+          for (const warning of result.warnings) logger.warn(warning)
+          refuseWith(result.problems, logger)
+        }
+        if (options.csp?.hashInlineScripts) {
+          const rendered = pages.map(({ pathname }) => pathname)
+          const result = await writeScriptHashes(out, rendered, options.csp)
+          refuseWith(result.problems, logger)
+          logger.info(`csp: ${result.count} inline scripts named by hash`)
         }
         if (options.previews) {
           const started = performance.now()

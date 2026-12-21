@@ -1,4 +1,6 @@
 # The family's baseline headers (HSTS, nosniff, frame and referrer policy)
-# are put in front of these by kithtown/astro (`headers: true`).
+# are put in front of these by kithtown/astro (`headers: true`). script-src has no
+# 'unsafe-inline': the build adds a hash of every inline script its pages run
+# (`csp: { hashInlineScripts: true }`), so one it did not write is blocked.
 /*
   Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'

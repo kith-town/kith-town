@@ -10,6 +10,7 @@ import {
   unlistedTarget,
   findExtractDir,
   findHits,
+  joinBrokenHyphens,
   fold,
   formatHit,
   joinWraps,
@@ -114,6 +115,16 @@ describe('search', () => {
       'Core p.2: When a Wick runs dry, the keeper rolls the Ember Die. On a six the flame catches and the Wick is relit for one scene.'
     ])
   })
+  test('findHits rejoins a word split across a blank line, and skips text before the first page', () => {
+    const text = 'front keeper\n<!-- page 4 -->\nthe keeper compen-\n\nsates; Wick-\n\nKeeper'
+    expect(findHits([{ label: 'Core', text }], 'compensates').map(formatHit)).toEqual([
+      'Core p.4: the keeper compensates; Wick-Keeper'
+    ])
+    expect(findHits([{ label: 'Core', text }], 'keeper').map(hit => hit.page)).toEqual([4])
+    expect(joinBrokenHyphens('end-\n\n<!-- page 2 -->')).toBe('end-\n\n<!-- page 2 -->')
+    expect(joinBrokenHyphens('compen-\r\n\r\nsates')).toBe('compensates')
+    expect(joinBrokenHyphens('---\n\nNext rule')).toBe('---\n\nNext rule')
+  })
   test('findHits finds every page', () => {
     expect(findHits([{ label: 'Core', text: CORE }], 'ember di').map(hit => hit.page)).toEqual([
       2, 3
@@ -216,10 +227,59 @@ describe('extract dir and CLI', () => {
     expect(raw.at(-1)).toContain('in 1 text ')
   })
 
-  test('runFind --raw reads the raw layer', () => {
+  test('runFind --raw reads the raw layer, and a text without one as it is', () => {
+    const dir = join(root, 'layers')
+    mkdirSync(join(dir, 'raw'), { recursive: true })
+    writeFileSync(join(dir, 'Core.txt'), '<!-- page 1 -->\nflow keeper')
+    writeFileSync(join(dir, 'raw', 'Core.txt'), '<!-- page 1 -->\nraw keeper')
+    writeFileSync(join(dir, 'Errata.txt'), 'errata keeper')
+    writeFileSync(join(dir, 'raw', 'Stat.txt'), 'stat keeper')
     const lines: string[] = []
-    runFind(['keeper', '--raw'], { dir: sibling, log: l => lines.push(l) })
-    expect(lines.at(-1)).toContain(join(sibling, 'raw'))
+    runFind(['keeper', '--raw'], { dir, log: l => lines.push(l) })
+    expect(lines.slice(0, 3)).toEqual([
+      'Core p.1: raw keeper',
+      'Errata p.1: errata keeper',
+      'Stat p.1: stat keeper'
+    ])
+    const flow: string[] = []
+    runFind(['keeper'], { dir, log: l => flow.push(l) })
+    expect(flow.at(-1)).toContain('2 passages')
+    const given: [string, boolean][] = []
+    runFind(['keeper', '--raw'], {
+      dir,
+      texts: (layer, asked) => {
+        given.push([layer, asked.raw])
+        return []
+      },
+      log: () => {}
+    })
+    expect(given).toEqual([[join(dir, 'raw'), true]])
+    const errors: string[] = []
+    const noRaw = join(root, 'editions-none')
+    mkdirSync(noRaw, { recursive: true })
+    expect(
+      runFind(['k', '--raw'], { dir: noRaw, texts: () => [], error: e => errors.push(e) })
+    ).toBe(1)
+    expect(errors).toEqual([`No rules extract at ${join(noRaw, 'raw')}.`])
+    expect(lines.at(-1)).toContain('(raw layer, ')
+  })
+
+  test('runFind --only narrows to the texts whose path matches; --all lifts it', () => {
+    const dir = join(root, 'editions')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'Core 1.0.txt'), '<!-- page 1 -->\nold keeper')
+    writeFileSync(join(dir, 'Core 2.0.txt'), '<!-- page 1 -->\nnew keeper')
+    writeFileSync(join(dir, 'Errata.txt'), 'errata keeper')
+    const only: string[] = []
+    runFind(['keeper', '--only=2.0,ERRATA'], { dir, log: l => only.push(l) })
+    expect(only.slice(0, 2)).toEqual(['Core 2.0 p.1: new keeper', 'Errata p.1: errata keeper'])
+    expect(only.at(-1)).toContain('--all searches every text')
+    const all: string[] = []
+    runFind(['keeper', '--only=2.0', '--all'], { dir, log: l => all.push(l) })
+    expect(all.at(-1)).toContain('3 passages')
+    const errors: string[] = []
+    expect(runFind(['keeper', '--only=,'], { dir, error: e => errors.push(e) })).toBe(2)
+    expect(runFind(['keeper', '--only='], { dir, error: e => errors.push(e) })).toBe(2)
   })
 
   test('runFind rejects a bad flag or no term', () => {

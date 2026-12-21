@@ -136,6 +136,11 @@ export interface SlugOptions {
    * row's former slugs here, since they still answer.
    */
   readonly slugsOf?: (row: unknown) => readonly string[]
+  /**
+   * How a slug collision names a row: its name and source, say, so the report says which two
+   * entries to tell apart. Default its index, `[3]`.
+   */
+  readonly labelOf?: (row: unknown, index: number) => string
 }
 
 const defaultSlugsOf = (row: unknown): string[] => {
@@ -159,11 +164,13 @@ export function findSlugCollisions(dataset: Dataset, options: SlugOptions = {}):
     })
     for (const [slug, rowsAt] of bySlug) {
       if (rowsAt.length < 2) continue
+      const label = (i: number): string =>
+        options.labelOf ? `[${i}] ${options.labelOf(rows[i], i)}` : `[${i}]`
       out.push({
         check: 'slugs',
         file,
         path: slug,
-        message: `rows ${rowsAt.map(i => `[${i}]`).join(', ')} share the slug "${slug}"`
+        message: `rows ${rowsAt.map(label).join(', ')} share the slug "${slug}"`
       })
     }
   }

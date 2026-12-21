@@ -3,7 +3,7 @@ import Head from '@kithtown/astro/Head.astro'
 ---
 <html lang="en">
   <head>
-    <Head title="Lantern Hollow" description="An invented game." site="https://lantern.example" path="/" image="/og/site.png" />
+    <Head title="Lantern Hollow" description="An invented game." site="https://lantern.example" path="/" image="/og/site.png" breadcrumbs={[{ name: "Home", path: "/" }]} speculation={{ exclude: ["/api/*"] }} />
     <link rel="sitemap" href="/sitemap-index.xml" />
     <style>body { color: black; }</style>
   </head>

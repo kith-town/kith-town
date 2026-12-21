@@ -68,9 +68,13 @@ Once the package is a dependency of the site:
 
 ```bash
 bunx kithtown-rules find ember die --dir=../example-rules/extracted
+bunx kithtown-rules find ember die --rules-repo=example-rules --only=2.0,errata  # the current books
+bunx kithtown-rules find ember die --rules-repo=example-rules --only=2.0 --all  # every text
 bunx kithtown-rules extract rules
 bunx kithtown-rules manifest --check   # in a rules repo
 ```
+
+`find` prints one line per passage, `Book p.N: …snippet…`, the book being the text's path in the extract. `--only=<words>` keeps the texts whose path holds one of its comma-separated words (any case); `--all` lifts it, so a site's script narrows by default and a reader widens with one flag. `--raw` reads each text's raw (content-stream) layer where it has one, and a text with none (a transcript) as it is. A word split by a hyphen across a column break is rejoined, and text before a file's first page marker, which no reader can cite, is skipped. `--limit=N` (40; `0` for all).
 
 ```ts
 import { findHits, formatHit } from '@kithtown/rules'

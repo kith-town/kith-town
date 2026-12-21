@@ -4,9 +4,14 @@
  * its own (its CSP above all, which names the site's own origins); the
  * baseline goes in front of it, under `/*`.
  *
+ * With `csp`, the build also names every inline script its pages run by hash in
+ * the CSP's `script-src` (`withScriptHashes`), so the policy needs no `'unsafe-inline'`.
+ *
  * Without the integration (a site whose build is not Astro's), call
  * `withBaseline` on the file's text and write the result.
  */
+
+import { createHash } from 'node:crypto'
 
 /** The headers every page of every site sends. No CSP: that one is each site's own. */
 export const BASELINE_HEADERS: Readonly<Record<string, string>> = {
@@ -158,4 +163,125 @@ export function withBaseline(own = '', changes: BaselineChanges = {}): string {
   ].join('\n')
   const rest = lines.join('\n').replace(/^\n+/, '')
   return rest.trim() === '' ? `${head}\n` : `${head}\n\n${rest}${rest.endsWith('\n') ? '' : '\n'}`
+}
+
+/**
+ * Script types `script-src` never gates: data blocks the browser does not run (JSON, JSON-LD).
+ * A speculation-rules block is not here: a policy with hashes ignores
+ * `'inline-speculation-rules'`, so it is hashed like a script.
+ */
+const DATA_SCRIPT_TYPES = new Set(['application/json', 'application/ld+json'])
+
+/** A script's type as `script-src` reads it: the MIME essence, lower-cased; '' when unset. */
+const typeOf = (attrs: string): string =>
+  (
+    /(?:^|\s)type\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]*))/i
+      .exec(attrs)
+      ?.slice(1)
+      .find(v => v !== undefined) ?? ''
+  )
+    .split(';')[0]
+    ?.trim()
+    .toLowerCase() ?? ''
+
+/** The body of every `<script>` with no `src` whose type `script-src` gates, in page order. */
+export function executableInlineScripts(html: string): string[] {
+  return (
+    [...html.matchAll(/<script(?=[\s/>])([^>]*)>([\s\S]*?)<\/script\s*>/gi)]
+      .filter(([, attrs = '']) => !/(?:^|\s)src\s*=/i.test(attrs))
+      .filter(([, attrs = '']) => !DATA_SCRIPT_TYPES.has(typeOf(attrs)))
+      // The browser hashes the text as the HTML parser leaves it: every CR LF and lone CR a LF.
+      .map(([, , body = '']) => body.replace(/\r\n?/g, '\n'))
+  )
+}
+
+/** A script body's CSP source: `'sha256-…'`, the base64 SHA-256 of its UTF-8 text. */
+export function scriptHash(body: string): string {
+  return `'sha256-${createHash('sha256').update(body, 'utf8').digest('base64')}'`
+}
+
+/** The directives a `<script>` element is checked against: `script-src-elem` wins where it is set. */
+const SCRIPT_DIRECTIVES = new Set(['script-src', 'script-src-elem'])
+
+/**
+ * `headers` (a `_headers` file's text) with `hashes` added to the `script-src` and
+ * `script-src-elem` of every `Content-Security-Policy` (and `-Report-Only`) line, sorted and
+ * without repeats. Throws when no policy has a `script-src`, since the hashes would have nowhere
+ * to go; when a policy limits scripts with `default-src` alone; and when one keeps
+ * `'unsafe-inline'`, which a browser ignores once a hash is listed, so every inline script the
+ * build did not hash would stop running.
+ */
+export function withScriptHashes(headers: string, hashes: readonly string[]): string {
+  const sorted = [...new Set(hashes)].sort()
+  let found = false
+  const lines = headers
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .map(line => {
+      const policy = /^(\s*Content-Security-Policy(?:-Report-Only)?\s*:)(.*)$/i.exec(line)
+      if (!policy) return line
+      const [, head = '', body = ''] = policy
+      const names = body.split(';').map(part => part.trim().split(/\s+/)[0]?.toLowerCase() ?? '')
+      // A policy that limits scripts through default-src alone would block every inline script.
+      if (names.includes('default-src') && !names.some(name => SCRIPT_DIRECTIVES.has(name)))
+        throw new Error(
+          `a policy limits scripts with default-src alone, so its inline scripts get no hashes: give it a script-src (${line.trim()})`
+        )
+      const directives = body.split(';').map(part => {
+        const words = part.trim().split(/\s+/)
+        const name = words[0]?.toLowerCase() ?? ''
+        if (!SCRIPT_DIRECTIVES.has(name)) return part
+        found ||= name === 'script-src'
+        if (words.some(word => word.toLowerCase() === "'unsafe-inline'"))
+          throw new Error(
+            `${name} keeps 'unsafe-inline', which a browser ignores once a hash is listed: drop it`
+          )
+        const added = sorted.filter(hash => !words.includes(hash))
+        const leading = /^\s*/.exec(part)?.[0] ?? ''
+        const trailing = /\s*$/.exec(part)?.[0] ?? ''
+        return `${leading}${[...words, ...added].join(' ')}${trailing}`
+      })
+      return `${head}${directives.join(';')}`
+    })
+  if (!found) throw new Error('_headers has no Content-Security-Policy script-src')
+  return lines.join('\n')
+}
+
+/** How the build names the inline scripts its pages run in the site's CSP. */
+export interface CspOptions {
+  /**
+   * Add a hash of every executable inline script the build's pages carry (Astro's island
+   * runtime and directives, a speculation-rules block) to `script-src` in `_headers`, so the
+   * policy needs no `'unsafe-inline'` and an inline script the build did not write is blocked.
+   */
+  readonly hashInlineScripts: true
+  /**
+   * The most distinct inline scripts the build may hash; more fails the build, since it means a
+   * page inlines a script of its own, which should load by URL. Default 12: Astro's runtime and
+   * its directives, with room to spare.
+   */
+  readonly maxInlineScripts?: number
+}
+
+/** The default `maxInlineScripts`. */
+export const MAX_INLINE_SCRIPTS = 12
+
+/**
+ * The distinct executable inline scripts across `pages`' HTML, and any problem: more than
+ * `max` of them.
+ */
+export function inlineScriptsOf(
+  pages: readonly string[],
+  max: number = MAX_INLINE_SCRIPTS
+): { scripts: string[]; problems: string[] } {
+  const scripts = [...new Set(pages.flatMap(executableInlineScripts))]
+  return {
+    scripts,
+    problems:
+      scripts.length > max
+        ? [
+            `${scripts.length} distinct inline scripts (at most ${max}): load a page's own script by URL`
+          ]
+        : []
+  }
 }

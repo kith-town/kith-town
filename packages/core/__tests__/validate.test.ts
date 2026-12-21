@@ -42,6 +42,15 @@ describe('dataset checks', () => {
     expect(findSlugCollisions({ a: [{ name: 'X' }], b: [{ name: 'X' }] })).toEqual([])
   })
 
+  test('findSlugCollisions names the rows as labelOf says', () => {
+    const found = findSlugCollisions(dataset, {
+      labelOf: row => `"${(row as { name: string }).name}"`
+    })
+    expect(found[0]?.message).toBe(
+      'rows [0] "Ash Warden", [1] "Ash  Warden" share the slug "ash-warden"'
+    )
+  })
+
   test('findBrokenLinks names each target that is missing', () => {
     const rules = [
       {

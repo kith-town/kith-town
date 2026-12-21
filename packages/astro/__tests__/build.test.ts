@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { agentUseSection } from '@kithtown/api'
 import { build } from 'astro'
-import kithtown, { BuildRefusal, type KithTownOptions } from '../src'
+import kithtown, { BuildRefusal, type KithTownOptions, scriptHash } from '../src'
 import { game } from './game'
 
 // No telemetry from a test build.
@@ -176,6 +176,44 @@ describe('an Astro build with kithtown()', () => {
     expect(text).toContain('/*\n  Strict-Transport-Security: max-age=63072000; includeSubDomains\n')
     expect(text).toContain('X-Frame-Options: DENY')
     expect(text).not.toContain('Permissions-Policy')
+  }, 60_000)
+
+  test('csp: names every inline script the pages run in the CSP, by hash', async () => {
+    const publicDir = await mkdtemp(join(tmpdir(), 'kithtown-astro-public-'))
+    outs.push(publicDir)
+    await writeFile(
+      join(publicDir, '_headers'),
+      "/*\n  Content-Security-Policy: default-src 'self'; script-src 'self'; object-src 'none'\n"
+    )
+    const outDir = await mkdtemp(join(tmpdir(), 'kithtown-astro-build-'))
+    outs.push(outDir)
+    const run = (csp: NonNullable<KithTownOptions['csp']>) =>
+      build({
+        root: ROOT,
+        outDir,
+        publicDir,
+        logLevel: 'silent',
+        output: 'static',
+        trailingSlash: 'always',
+        build: { format: 'directory' },
+        // The fixture's links name the game's files, which this build leaves out.
+        integrations: [kithtown({ game: tool, info: false, csp, headers: true, refuse: false })]
+      })
+    await run({ hashInlineScripts: true })
+    const text = await read(outDir, '_headers')
+    const home = await read(outDir, 'index.html')
+    const rules = /<script type="speculationrules">([\s\S]*?)<\/script>/.exec(home)?.[1]
+    expect(rules).toBeDefined()
+    expect(text).toContain(`script-src 'self' ${scriptHash(rules ?? '')};`)
+    expect(text).toContain('X-Frame-Options: DENY')
+    // JSON-LD is data: never hashed.
+    expect(text.match(/'sha256-/g)).toHaveLength(1)
+    const error = await run({ hashInlineScripts: true, maxInlineScripts: 0 }).catch(
+      (e: unknown) => e
+    )
+    expect((error as BuildRefusal).problems).toEqual([
+      "1 distinct inline scripts (at most 0): load a page's own script by URL"
+    ])
   }, 60_000)
 
   test('refuses a redirect chain before the build starts', async () => {

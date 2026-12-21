@@ -63,6 +63,8 @@ export default defineGates({
 | `observability` | Browser errors reach Workers Issues: the module posts to `ERROR_REPORT_PATH`, every entry (a module, or an `.astro` file's scripts) calls the init, the Worker routes the report; with `headers`, the CSP lets it and Web Analytics through; with `wranglers`, Logs, Issues and source maps are on. Reads TypeScript parsed, so it runs under Bun. |
 | `workflows` | From one YAML parse of `.github/`: `aggregator`, the aggregate job `needs:` every CI job and the declared ruleset requires it (and has every other gate's workflow); `pinning` (on by default), every `bunx`/`npx` tool the lockfile doesn't resolve carries an exact version; `secretsEnv`, a job reads an Environment secret only inside that Environment, no job reads a retired one, and the sentinel maps them all from outside. `extra` adds a site's own invariants on the same parse. Runs under Bun. |
 | `docDrift` | What the docs tell a reader is still true. Over the live docs (root and workspace `AGENTS.md`/`CLAUDE.md`, `README.md`, `.claude/rules/`, plus `docs`) and `.claude/hooks/`: `paths`, every backticked repo path exists unless the words beside it mark it history or a plan; `scripts`, every `bun run`, `bun --filter` and (with `registry`) `bun run check <id>` is real; `fixes` (with `registry`), the gates' own fix hints name real paths and commands; `links`, every relative link in a tracked `.md` lands on a file and heading; `size`, `CLAUDE.md` and rules within their character budgets. `extra` adds a site's own doc rules. The markdown helpers (`splitMarkdownBlocks`, `headingSlugs`, `gitignoredMatcher`, …) are exported for them. |
+| `workers` | Every Cloudflare Worker in `workers` (`apps/web`, …) keeps one shape: each `apps/*/wrangler.jsonc` is listed and each listed one exists, `main` is `src/worker/index.ts` and exists, `workers_dev` is explicit, every app has the `dev`/`test`/`typecheck`/`deploy` scripts (`deploy` alike), `worker-configuration.d.ts` is committed, the compatibility date and flags, `observability` and `upload_source_maps` are equal across them (a diff when not), and Logs, Issues and source maps are on. Each rule's setting can be changed. Runs under Bun. |
+| `bundleSize` | The build's JavaScript (`dist/_astro/*.js`, read from disk) within a budget: `maxBytes`, `maxLargest`, `maxCount`, and `forbidden` chunks. Runs after the build. What one page loads is `bundleBudget`, below. |
 | `migrations` | Against `origin/main`: no D1 migration edited or deleted, a new one numbered after them and named `NNNN_snake_case.sql`, a drop or rename only with a `-- contract:` line. Skips locally (fails in CI) when main can't be read. |
 
 A scanning gate takes a `floor` (see `assertScanFloor`). Files are read with `git ls-files`, tracked and new.
@@ -87,10 +89,42 @@ expect(await needlessScroll(page)).toEqual([])
 
 - `kitSettled(page, { timeout })`: an Astro page is settled once its `load`/`idle`/`only` islands and on-screen `visible` ones have mounted (`interaction` islands never wait), no `[role=status][aria-label=Loading]` skeleton shows and nothing is `aria-busy`.
 - `needlessScroll(page)`: the No needless scrolling rule as findings, `[]` when it holds. A page that scrolls while `main` is taller than its content, a short page whose footer is not at the foot of the screen, and a fixed or sticky footer each fail.
+- `bundleBudget(page, budget)`: the JavaScript the page has loaded (each chunk under `prefix`, default `/_astro/`, once, uncompressed, from Resource Timing) against `maxBytes`, `maxLargest`, `maxCount` and `forbidden` chunk names, as findings. A page that loaded no chunk is a finding, never a pass: a dev server serves modules from source, so measure a production build. `bundleTotals(page)` gives the numbers.
+- `timingBudget(page, budget)`: the load's `ttfb`, `domContentLoaded`, `load` and `lcp` (ms) against the site's limits, as findings. `pageTimings(page)` gives the numbers. A timing budget needs room for a slow runner: hold it to catching a page that got much slower, not a few milliseconds.
+
+```ts
+await page.goto('/spells/lantern-light/')
+await kitSettled(page)
+expect(await bundleBudget(page, { maxBytes: 300 * 1024, forbidden: ['Map'] })).toEqual([])
+expect(await timingBudget(page, { load: 3000 })).toEqual([])
+```
 
 ## Workers Builds (`@kithtown/gates/workers-builds`)
 
-Cloudflare Workers Builds runs one command per dashboard line; point each at a script in the site's repo, so what a build does is reviewed in git. The subpath holds what every site's script repeats:
+Cloudflare Workers Builds runs one command per dashboard line; point each at a script in the site's repo, so what a build does is reviewed in git. `deployPreset` is the whole command table most sites need, from their settings:
+
+```ts
+// tools/workers-builds.ts
+import { deployPreset, nodeShell, workersBuilds } from '@kithtown/gates/workers-builds'
+
+const run = workersBuilds(
+  deployPreset({
+    root: ROOT,
+    site: {
+      dir: 'apps/web',
+      commitVar: 'PUBLIC_COMMIT_REF', // the release every error report names
+      database: { production: 'shared', preview: 'shared-preview' }, // migrated before each deploy
+      preview: { worker: 'lantern', subdomain: 'you.workers.dev', originVar: 'PUBLIC_SITE_ORIGIN' },
+      afterDeploy: (env, sh) => sh.run(['bash', 'tools/smoke.sh'])
+    },
+    bot: { dir: 'apps/discord-bot', worker: 'lantern-bot', afterDeploy: (env, sh) => sh.run(['bun', 'run', 'register'], { cwd: BOT }) }
+  }),
+  { script: 'bun tools/workers-builds.ts' }
+)
+if (import.meta.main) process.exit(run(process.argv.slice(2), process.env, nodeShell(ROOT)))
+```
+
+It gives `build` (the site's build with its commit, and off production its Preview's origin; `fullHistory` unshallows first, `beforeBuild` runs in CI only), `deploy` (production only: the database's migrations, `wrangler deploy`, `afterDeploy`), `preview` with `site.preview` (never production: the Previews' database, then `deployPreview`) and `deploy-bot` with `bot` (production only, never from another Worker's build). A database's `migrate` replaces `wrangler d1 migrations apply <name> --remote`. Or write the table yourself from the parts:
 
 ```ts
 // tools/workers-builds.ts (ROOT, WEB and BOT: the repo's, site's and bot's directories)
@@ -123,6 +157,7 @@ if (import.meta.main) process.exit(run(process.argv.slice(2), process.env, nodeS
 | `previewName`, `previewOrigin` | A branch's Preview name and where it answers, known before it exists |
 | `deployPreview(sh, opts)` | `wrangler preview`, remade when it lacks a base secret, checked against its origin |
 | `secretNames`, `previewUrlOf` | Read wrangler's JSON output |
+| `deployPreset(options)`, `deployBuildEnv` | The command table above, and the variables its build sets |
 | `workersBuilds(commands, { script })` | The command table as a CLI: exit 0, 1 on `FATAL:`, 2 for usage |
 
 Runs under Node 20+ and Bun. MIT. Part of [the Kith Framework](https://dev.kith.town).
