@@ -34,6 +34,9 @@ describe('discordRest', () => {
     ])
     expect(sent[0]?.url).toBe('https://discord.com/api/v10/users/@me/guilds?limit=200')
     expect(new Headers(sent[0]?.init.headers).get('authorization')).toBe('Bot a-token')
+    expect(new Headers(sent[0]?.init.headers).get('user-agent')).toMatch(
+      /^DiscordBot \(https:.+, .+\)$/
+    )
     expect(sent[0]?.init.body).toBeUndefined()
   })
 

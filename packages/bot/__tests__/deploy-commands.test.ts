@@ -24,6 +24,7 @@ function fakeDiscord(refuse?: { readonly url: string; readonly status: number })
     const url = String(input)
     const headers = new Headers(init?.headers)
     const body = String(init?.body ?? '')
+    expect(headers.get('User-Agent')).toStartWith('DiscordBot (')
     calls.push({
       url,
       method: init?.method ?? 'GET',

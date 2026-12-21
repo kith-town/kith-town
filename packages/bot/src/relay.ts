@@ -13,7 +13,7 @@
 // failure is told in, the caps on an alert and an events burst, and that a post
 // pings nobody (`allowed_mentions` is empty).
 
-const API = 'https://discord.com/api/v10'
+import { API, USER_AGENT } from './api'
 
 /** How long a site waits for its bot before it reports the post failed (it may still post). */
 export const RELAY_TIMEOUT_MS = 10_000
@@ -162,7 +162,11 @@ export async function postToChannel(
   try {
     const response = await send(`${API}/channels/${channelId}/messages`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bot ${token}` },
+      headers: {
+        ...USER_AGENT,
+        'Content-Type': 'application/json',
+        Authorization: `Bot ${token}`
+      },
       body: JSON.stringify({ ...message, allowed_mentions: { parse: [] } }),
       signal: AbortSignal.timeout(DISCORD_POST_TIMEOUT_MS)
     })
