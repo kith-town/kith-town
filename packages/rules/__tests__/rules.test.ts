@@ -271,14 +271,14 @@ describe('extract dir and CLI', () => {
     writeFileSync(join(dir, 'Core 2.0.txt'), '<!-- page 1 -->\nnew keeper')
     writeFileSync(join(dir, 'Errata.txt'), 'errata keeper')
     const only: string[] = []
-    runFind(['keeper', '--only=2\\.0|errata'], { dir, log: l => only.push(l) })
+    runFind(['keeper', '--only=2.0,ERRATA'], { dir, log: l => only.push(l) })
     expect(only.slice(0, 2)).toEqual(['Core 2.0 p.1: new keeper', 'Errata p.1: errata keeper'])
     expect(only.at(-1)).toContain('--all searches every text')
     const all: string[] = []
-    runFind(['keeper', '--only=2\\.0', '--all'], { dir, log: l => all.push(l) })
+    runFind(['keeper', '--only=2.0', '--all'], { dir, log: l => all.push(l) })
     expect(all.at(-1)).toContain('3 passages')
     const errors: string[] = []
-    expect(runFind(['keeper', '--only=('], { dir, error: e => errors.push(e) })).toBe(2)
+    expect(runFind(['keeper', '--only=,'], { dir, error: e => errors.push(e) })).toBe(2)
     expect(runFind(['keeper', '--only='], { dir, error: e => errors.push(e) })).toBe(2)
   })
 

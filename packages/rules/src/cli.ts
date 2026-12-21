@@ -1,7 +1,8 @@
 /**
- * `kithtown-rules find <term> [--dir=<extracted> | --rules-repo=<name>] [--only=<pattern>] [--all] [--raw] [--limit=N]`:
+ * `kithtown-rules find <term> [--dir=<extracted> | --rules-repo=<name>] [--only=<words>] [--all] [--raw] [--limit=N]`:
  * one line per passage, `Book p.N: …snippet…`, across every text in the extract. `--only` searches
- * the texts whose path matches a pattern (a site's current books, say: `--only='2\.0a|errata'`);
+ * the texts whose path holds one of a comma-separated list of words, any case (a site's current
+ * books, say: `--only=2.0a,errata`);
  * `--all` lifts it, so a site's script can narrow by default and a reader widen with one flag.
  * `--raw` reads the raw layer, and a text with none (a transcript) as it is.
  * `kithtown-rules extract [rulesDir=rules] [--manifest]`: writes the extract from the PDFs (needs
@@ -19,7 +20,7 @@ import { joinWraps } from './fold'
 import { buildManifest, manifestProblems, readManifestConfig, writeManifest } from './manifest'
 
 const USAGE =
-  'Usage: kithtown-rules find <term> [--dir=<extract dir> | --rules-repo=<sibling repo>] [--only=<pattern>] [--all] [--raw] [--limit=N]\n' +
+  'Usage: kithtown-rules find <term> [--dir=<extract dir> | --rules-repo=<sibling repo>] [--only=<words>] [--all] [--raw] [--limit=N]\n' +
   '       kithtown-rules extract [rules dir] [--manifest]\n' +
   '       kithtown-rules manifest [rules repo] [--check]'
 
@@ -38,18 +39,18 @@ export interface FindOptions {
    */
   readonly texts?: (
     dir: string,
-    asked: { root: string; raw: boolean; only: RegExp | undefined }
+    asked: { root: string; raw: boolean; only: readonly string[] | undefined }
   ) => readonly SearchText[]
   readonly log?: (line: string) => void
   readonly error?: (line: string) => void
 }
 
 /**
- * Every `.txt` under `dir`, at any depth, labelled by its path, kept when `only` matches the
- * label. The flow layer skips `raw/`; with `raw`, each text is read from `raw/` where it has a
+ * Every `.txt` under `dir`, at any depth, labelled by its path, kept when that path holds one of
+ * `only`'s (lowercased) words. The flow layer skips `raw/`; with `raw`, each text is read from `raw/` where it has a
  * copy there, a text with none (a transcript) as it is, and one only in `raw/` is searched too.
  */
-function textsIn(dir: string, raw: boolean, only?: RegExp): SearchText[] {
+function textsIn(dir: string, raw: boolean, only?: readonly string[]): SearchText[] {
   const txt = (name: string): boolean => name.endsWith('.txt')
   const flow = listFiles(dir, txt, [LAYER_DIR.raw])
   const rawDir = join(dir, LAYER_DIR.raw)
@@ -58,7 +59,9 @@ function textsIn(dir: string, raw: boolean, only?: RegExp): SearchText[] {
   return [...flow, ...rawOnly]
     .sort()
     .map(file => ({ file, label: file.replace(/\.txt$/, '') }))
-    .filter(({ label }) => only === undefined || only.test(label))
+    .filter(
+      ({ label }) => only === undefined || only.some(word => label.toLowerCase().includes(word))
+    )
     .map(({ file, label }) => {
       const layered = join(rawDir, file)
       const path = raw && existsSync(layered) ? layered : join(dir, file)
@@ -81,13 +84,11 @@ export function runFind(args: readonly string[], options: FindOptions = {}): num
   const rulesRepo = flagValue('rules-repo') ?? options.rulesRepo
   const raw = flags.includes('--raw')
   const onlyFlag = flags.includes('--all') ? undefined : flagValue('only')
-  let only: RegExp | undefined
-  try {
-    only = onlyFlag ? new RegExp(onlyFlag, 'i') : undefined
-  } catch {
-    error(`--only: not a pattern: ${onlyFlag}`)
-    return 2
-  }
+  // Words, not a pattern: a regex from the command line is a ReDoS waiting for a typo.
+  const only = onlyFlag
+    ?.split(',')
+    .map(word => word.trim().toLowerCase())
+    .filter(Boolean)
   const unknown = flags.filter(
     flag => !['--raw', '--all'].includes(flag) && !/^--(limit|dir|rules-repo|only)=/.test(flag)
   )
@@ -95,6 +96,7 @@ export function runFind(args: readonly string[], options: FindOptions = {}): num
     !joinWraps(term) ||
     unknown.length > 0 ||
     [dirFlag, rulesRepo, limitFlag, onlyFlag].includes('') ||
+    only?.length === 0 ||
     !Number.isInteger(limit) ||
     limit < 0
   ) {
@@ -133,7 +135,7 @@ export function runFind(args: readonly string[], options: FindOptions = {}): num
   log(
     `\n${plural(hits.length, 'passage')} with "${term}" in ${plural(texts.length, 'text')} (${raw ? 'raw' : 'flow'} layer, ${root}).` +
       (shown.length < hits.length ? ` Showing ${shown.length}: --limit=0 prints all.` : '') +
-      (only ? ` Only texts matching /${only.source}/: --all searches every text.` : '')
+      (only ? ` Only texts whose path holds ${only.join(', ')}: --all searches every text.` : '')
   )
   return 0
 }

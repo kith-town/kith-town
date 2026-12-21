@@ -135,9 +135,9 @@ export function previewName(branch: string, worker: string): string {
   const name = branch
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
+    .replace(/^-|-$/g, '')
     .slice(0, room)
-    .replace(/-+$/, '')
+    .replace(/-$/, '')
   if (!name) throw new Error(`branch '${branch}' names no Preview`)
   return name
 }
