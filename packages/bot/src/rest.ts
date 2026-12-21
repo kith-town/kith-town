@@ -4,10 +4,9 @@
 // workerd as it is and may be built anywhere, module scope included. A post
 // into a channel is `postToChannel` (`./relay`), a command set `deployCommands`.
 
+import { API, USER_AGENT } from './api'
 import { DISCORD_POST_TIMEOUT_MS } from './relay'
 import { jsonOf, sendRetrying } from './retry'
-
-const API = 'https://discord.com/api/v10'
 
 /**
  * Discord answered, and refused. `status` is its HTTP status and `code` its own
@@ -74,6 +73,7 @@ export function discordRest(token: string, options: DiscordRestOptions = {}): Di
         (options.fetch ?? fetch)(`${API}${path}`, {
           method,
           headers: {
+            ...USER_AGENT,
             Authorization: `Bot ${token}`,
             ...(body === undefined ? {} : { 'Content-Type': 'application/json' })
           },

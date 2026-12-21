@@ -29,6 +29,7 @@ interface Sent {
 function fakeDiscord(status = 200, code?: number): { sent: Sent[]; fetch: typeof fetch } {
   const sent: Sent[] = []
   const fake = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+    expect(new Headers(init?.headers).get('User-Agent')).toStartWith('DiscordBot (')
     sent.push({
       url: String(input),
       auth: new Headers(init?.headers).get('Authorization') ?? '',

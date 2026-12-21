@@ -4,9 +4,9 @@
 // plain object, an Entry Point command), signs in with a bot token or the
 // OAuth client, and can clear a test server's own set.
 
+import { API, USER_AGENT } from './api'
 import { jsonOf, sendRetrying } from './retry'
 
-const API = 'https://discord.com/api/v10'
 /**
  * Each call here may be sent again: a register replaces the whole set, and a
  * token is only asked for. A deploy can wait on a slow Discord.
@@ -64,6 +64,7 @@ async function authorization(options: DeployCommandsOptions, send: typeof fetch)
         method: 'POST',
         signal,
         headers: {
+          ...USER_AGENT,
           'Content-Type': 'application/x-www-form-urlencoded',
           Authorization: `Basic ${basic}`
         },
@@ -102,7 +103,7 @@ export async function deployCommands(
       signal =>
         send(`${base}${route}`, {
           method: 'PUT',
-          headers: { Authorization: auth, 'Content-Type': 'application/json' },
+          headers: { ...USER_AGENT, Authorization: auth, 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
           signal
         }),
