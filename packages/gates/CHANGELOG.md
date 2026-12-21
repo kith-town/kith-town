@@ -1,5 +1,12 @@
 # @kithtown/gates
 
+## 2.29.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @kithtown/worker@2.29.1
+
 ## 2.29.0
 
 ### Minor Changes
