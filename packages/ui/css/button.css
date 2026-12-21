@@ -27,36 +27,36 @@
 :where(st-button[native]) > :where(button, a):where(:hover) {
   border-color: var(--st-ink-muted, #474e44);
 }
-:where(st-button[native][size="sm"]) > :where(button, a) {
+:where(st-button[native][size='sm']) > :where(button, a) {
   min-block-size: 2rem;
   padding: 0 var(--st-space-3, 0.75rem);
   font-size: var(--st-text-sm, 0.875rem);
 }
-:where(st-button[native][variant="primary"]) > :where(button, a),
-:where(st-button[native]) > :where(button[aria-pressed="true"]) {
+:where(st-button[native][variant='primary']) > :where(button, a),
+:where(st-button[native]) > :where(button[aria-pressed='true']) {
   border-color: var(--st-brand, #2f5d46);
   background: var(--st-brand, #2f5d46);
   color: var(--st-on-brand, #ffffff);
 }
-:where(st-button[native][variant="quiet"]) > :where(button, a) {
+:where(st-button[native][variant='quiet']) > :where(button, a) {
   border-color: transparent;
   background: transparent;
 }
-:where(st-button[native][variant="quiet"]) > :where(button, a):where(:hover) {
+:where(st-button[native][variant='quiet']) > :where(button, a):where(:hover) {
   background: var(--st-sunken, #f0f1ec);
 }
-:where(st-button[native][variant="danger"]) > :where(button, a) {
+:where(st-button[native][variant='danger']) > :where(button, a) {
   border-color: var(--st-danger, #b3261e);
   background: var(--st-danger, #b3261e);
   color: var(--st-on-danger, #ffffff);
 }
 /* After the variants, so a pressed toggle is lit whatever its variant. */
-:where(st-button[native]) > :where(button[aria-pressed="true"]) {
+:where(st-button[native]) > :where(button[aria-pressed='true']) {
   border-color: var(--st-brand, #2f5d46);
   background: var(--st-brand, #2f5d46);
   color: var(--st-on-brand, #ffffff);
 }
-:where(st-button[native]) > :where(button:disabled, [aria-disabled="true"]) {
+:where(st-button[native]) > :where(button:disabled, [aria-disabled='true']) {
   cursor: not-allowed;
   opacity: 0.55;
 }

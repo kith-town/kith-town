@@ -28,7 +28,7 @@
 
 /* Lantern, hotter (brand/README.md): the colours only Kith uses, dark. */
 :root,
-[data-st-mode="dark"] {
+[data-st-mode='dark'] {
   --raised: #31241c;
   --rule: #3a2b21;
   --link: #ff9a66;
@@ -42,7 +42,7 @@
 
 /* The same on paper, when the system asks. Dark stays the default. */
 @media (prefers-color-scheme: light) {
-  :root:not([data-st-mode="dark"]) {
+  :root:not([data-st-mode='dark']) {
     --raised: #e9d9c4;
     --rule: #e6d4bf;
     --link: #b3440f;
@@ -54,17 +54,17 @@
 }
 
 /* A coal surface on a paper page takes the dark ink with the dark ground. */
-[data-st-mode="dark"]:not(:root) {
+[data-st-mode='dark']:not(:root) {
   color: var(--text);
 }
 
 :root {
-  --font-body: "Hanken Grotesk", system-ui, sans-serif;
-  --font-head: "Schibsted Grotesk", "Hanken Grotesk", system-ui, sans-serif;
+  --font-body: 'Hanken Grotesk', system-ui, sans-serif;
+  --font-head: 'Schibsted Grotesk', 'Hanken Grotesk', system-ui, sans-serif;
   /* Code only: knowledge-page snippets and the page editor. Times and counts use .num. */
-  --font-mono: "Spline Sans Mono", ui-monospace, monospace;
+  --font-mono: 'Spline Sans Mono', ui-monospace, monospace;
   /* Small text: labels, list headings, pills, chips and who sits where. */
-  --font-small: "Bricolage Grotesque", "Hanken Grotesk", system-ui, sans-serif;
+  --font-small: 'Bricolage Grotesque', 'Hanken Grotesk', system-ui, sans-serif;
 
   --radius: 8px;
   --radius-lg: 10px;
@@ -209,7 +209,7 @@ img {
   color: var(--muted);
   text-decoration: none;
 }
-.site-nav a[aria-current="page"],
+.site-nav a[aria-current='page'],
 .site-nav a.active {
   color: var(--text);
   box-shadow: inset 0 -2px 0 var(--accent);
@@ -414,10 +414,10 @@ st-button::part(control) {
 st-button:not([disabled]):not([pressed])::part(control):hover {
   border-color: var(--text);
 }
-st-button:not([disabled])[variant="primary"]::part(control):hover {
+st-button:not([disabled])[variant='primary']::part(control):hover {
   border-color: var(--accent);
 }
-st-button[size="sm"]::part(control) {
+st-button[size='sm']::part(control) {
   min-height: 32px;
   padding: 0 10px;
 }
@@ -427,12 +427,12 @@ st-button.big::part(control) {
   font-size: 16px;
   font-weight: 700;
 }
-st-button[variant="danger"]::part(control) {
+st-button[variant='danger']::part(control) {
   background: var(--panel);
   border-color: color-mix(in srgb, var(--out) 70%, var(--border));
   color: var(--text);
 }
-st-button:not([disabled])[variant="danger"]::part(control):hover {
+st-button:not([disabled])[variant='danger']::part(control):hover {
   border-color: var(--out);
   color: var(--text);
 }
@@ -553,7 +553,7 @@ st-segmented::part(option) {
 }
 /* An empty table: the mark's small cut with nobody lit, in the lattice's grey. */
 .empty::before {
-  content: "";
+  content: '';
   position: absolute;
   left: 16px;
   top: 50%;
@@ -561,7 +561,7 @@ st-segmented::part(option) {
   height: 24px;
   transform: translateY(-50%);
   background: var(--border-strong);
-  mask: url("/brand/kith-mark-small-currentcolor.svg") center / contain no-repeat;
+  mask: url('/brand/kith-mark-small-currentcolor.svg') center / contain no-repeat;
 }
 
 /* Status pill */
@@ -578,7 +578,7 @@ st-segmented::part(option) {
   font-weight: 500;
 }
 .pill::before {
-  content: "";
+  content: '';
   width: 6px;
   height: 6px;
   border-radius: 50%;
@@ -649,7 +649,7 @@ st-segmented::part(option) {
 .roster-list input,
 .roster-list select,
 .ghost-pick,
-.form :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+.form :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
   min-height: 44px;
   padding: 8px 10px;
   border: 1px solid var(--border-strong);
@@ -680,13 +680,13 @@ st-segmented::part(option) {
   flex-wrap: wrap;
 }
 /* A checkbox big enough for a thumb, and its whole line is the target. */
-input[type="checkbox"] {
+input[type='checkbox'] {
   width: 20px;
   height: 20px;
   margin: 0;
   accent-color: var(--accent);
 }
-label.row:has(> input[type="checkbox"]) {
+label.row:has(> input[type='checkbox']) {
   min-height: 44px;
   cursor: pointer;
 }
@@ -758,7 +758,7 @@ label.row:has(> input[type="checkbox"]) {
   text-shadow: 0 1px 2px #0008;
 }
 .words-card::before {
-  content: "";
+  content: '';
   position: absolute;
   inset: calc(var(--bleed) * -1);
   z-index: -1;
@@ -1261,16 +1261,16 @@ html.no-scroll body {
 .show-slide[data-motion] {
   animation: 800ms cubic-bezier(0.65, 0, 0.35, 1) both;
 }
-.show-slide[data-motion="in-next"] {
+.show-slide[data-motion='in-next'] {
   animation-name: show-in-next;
 }
-.show-slide[data-motion="in-prev"] {
+.show-slide[data-motion='in-prev'] {
   animation-name: show-in-prev;
 }
-.show-slide[data-motion="out-next"] {
+.show-slide[data-motion='out-next'] {
   animation-name: show-out-next;
 }
-.show-slide[data-motion="out-prev"] {
+.show-slide[data-motion='out-prev'] {
   animation-name: show-out-prev;
 }
 @keyframes show-in-next {
@@ -1326,7 +1326,7 @@ html.no-scroll body {
  * own shadow. Only the bottom edge darkens, under the dots and the way in.
  */
 .show-art::after {
-  content: "";
+  content: '';
   position: absolute;
   inset: 0;
   background: linear-gradient(
@@ -1443,14 +1443,14 @@ html.no-scroll body {
 }
 /* A larger target than the bar itself, for fingers. (The bar must not clip it, or the extra target is dead.) */
 .show-dots button::before {
-  content: "";
+  content: '';
   position: absolute;
   inset: -19px -4px;
 }
-.show-dots button[aria-current="true"] {
+.show-dots button[aria-current='true'] {
   background: color-mix(in srgb, var(--text) 45%, transparent);
 }
-.show-dots button[aria-current="true"]:not(:has(.fill)) {
+.show-dots button[aria-current='true']:not(:has(.fill)) {
   background: var(--accent);
 }
 .show-dots .fill {
@@ -1482,7 +1482,7 @@ html.no-scroll body {
   .show-slide[data-motion] {
     animation: none;
   }
-  .show-slide[data-motion^="out"] {
+  .show-slide[data-motion^='out'] {
     visibility: hidden;
   }
   .show-slide[data-current] .show-art {
@@ -1911,7 +1911,7 @@ body:has(.show) st-footer.site-footer {
   color: var(--text);
   background: var(--panel);
 }
-.dash-nav a[aria-current="page"] {
+.dash-nav a[aria-current='page'] {
   color: var(--text);
   background: var(--raised);
   box-shadow: inset 2px 0 0 var(--accent);
@@ -1945,7 +1945,7 @@ body:has(.show) st-footer.site-footer {
     flex-direction: row;
     flex-wrap: wrap;
   }
-  .dash-nav a[aria-current="page"] {
+  .dash-nav a[aria-current='page'] {
     box-shadow: inset 0 -2px 0 var(--accent);
   }
 }
@@ -2175,7 +2175,7 @@ st-campaign.kith-campaign::part(head) {
   text-decoration: none;
   font-weight: 600;
 }
-.table-tabs a[aria-current="page"] {
+.table-tabs a[aria-current='page'] {
   color: var(--text);
   box-shadow: inset 0 -2px 0 var(--accent);
 }
@@ -2356,14 +2356,14 @@ st-campaign.kith-campaign::part(head) {
   --seat-w: calc(var(--seat-h) * 1.732);
 }
 .seats-ground::before {
-  content: "";
+  content: '';
   position: absolute;
   inset: 0;
   z-index: 0;
   pointer-events: none;
   background: var(--seats);
   mask:
-    url("/brand/kith-pattern-tile.svg") 0 0 / var(--seat-w) var(--seat-h) repeat,
+    url('/brand/kith-pattern-tile.svg') 0 0 / var(--seat-w) var(--seat-h) repeat,
     linear-gradient(180deg, transparent 0, #000 20%, #000 65%, transparent 100%);
   mask-composite: intersect;
   opacity: 0.55;
@@ -2397,7 +2397,7 @@ st-campaign.kith-campaign::part(head) {
 }
 
 /* Primary buttons are white on a deeper ember (Jrvs 2026-12-12); the brighter ember stays for accents. */
-st-button[variant="primary"] {
+st-button[variant='primary'] {
   --st-brand: var(--primary);
   --st-on-brand: #fff;
 }

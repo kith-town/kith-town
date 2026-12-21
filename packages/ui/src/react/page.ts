@@ -9,6 +9,7 @@ export type { PageWidth } from '../page'
 
 export interface PageProps {
   readonly width?: PageWidth | undefined
+  readonly native?: boolean | undefined
 }
 
 export const Page: Wrapper<PageProps> = wrap<PageProps>('st-page')

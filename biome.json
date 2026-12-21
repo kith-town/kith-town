@@ -1,6 +1,6 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.9/schema.json",
-  "extends": ["jrvs-works-ci/biome"],
+  "extends": ["jrvs-works-ci/biome", "./packages/gates/config/format.json"],
   "vcs": {
     "enabled": true,
     "clientKind": "git",
@@ -21,19 +21,6 @@
       "!**/*.d.ts",
       "!**/.bunup-dts-*"
     ]
-  },
-  "javascript": {
-    "formatter": {
-      "semicolons": "asNeeded",
-      "trailingCommas": "none",
-      "arrowParentheses": "asNeeded"
-    }
-  },
-  "json": {
-    "formatter": {
-      "enabled": true,
-      "trailingCommas": "none"
-    }
   },
   "markdown": {
     "formatter": {

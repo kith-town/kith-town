@@ -1,0 +1,40 @@
+/*
+ * @kithtown/ui native page shell: the layout of <st-page native>, for a site
+ * that keeps its own header, <main> and footer in the page. It is a page
+ * stylesheet, not the element's, so the shell stands before any script runs,
+ * and a site whose page needs nothing else from the element never loads it.
+ *
+ *   <st-page native>
+ *     <header>…</header>
+ *     <main>…</main>
+ *     <footer>…</footer>
+ *   </st-page>
+ *
+ * The shell is at least a screen tall and <main> takes the spare height, so a
+ * short page's footer sits at the foot of the screen, in the flow. Where the
+ * part that should grow is not a <main> (an app's root), put `data-main` on it.
+ * Each part fills the page's width, less its margins, so one the site caps and
+ * centres (max-width, auto margins) keeps that width.
+ * On paper it is a plain block: a sheet is no screen, and a printer splits a
+ * flex column badly. Every selector is wrapped in :where(), so a site's own
+ * rules win without a fight.
+ */
+:where(st-page[native]) {
+  display: block;
+}
+@media screen {
+  :where(st-page[native]) {
+    display: flex;
+    flex-direction: column;
+    min-block-size: 100dvh;
+  }
+  :where(st-page[native]) > :where(header, main, footer, [data-main]) {
+    inline-size: -moz-available;
+    /* biome-ignore lint/suspicious/noDuplicateProperties: `stretch` under its older names, for browsers without it */
+    inline-size: -webkit-fill-available;
+    inline-size: stretch;
+  }
+  :where(st-page[native]) > :where(main, [data-main]) {
+    flex: 1 0 auto;
+  }
+}

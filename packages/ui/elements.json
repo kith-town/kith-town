@@ -1228,6 +1228,10 @@
       {
         "name": "width",
         "type": "PageWidth"
+      },
+      {
+        "name": "native",
+        "type": "boolean"
       }
     ],
     "events": []

@@ -901,6 +901,7 @@
     "./choice.css": "./css/choice.css",
     "./sign-in.css": "./css/sign-in.css",
     "./frame.css": "./css/frame.css",
+    "./page.css": "./css/page.css",
     "./package.json": "./package.json",
     "./campaign": {
       "import": {

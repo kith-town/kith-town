@@ -66,6 +66,12 @@
         "types": "./dist/relay.d.ts",
         "default": "./dist/relay.js"
       }
+    },
+    "./rest": {
+      "import": {
+        "types": "./dist/rest.d.ts",
+        "default": "./dist/rest.js"
+      }
     }
   },
   "dependencies": {

@@ -18,16 +18,16 @@
 :where(st-field[native], st-select[native])
   :where(
     input:not(
-      [type="checkbox"],
-      [type="radio"],
-      [type="range"],
-      [type="color"],
-      [type="file"],
-      [type="submit"],
-      [type="reset"],
-      [type="button"],
-      [type="image"],
-      [type="hidden"]
+      [type='checkbox'],
+      [type='radio'],
+      [type='range'],
+      [type='color'],
+      [type='file'],
+      [type='submit'],
+      [type='reset'],
+      [type='button'],
+      [type='image'],
+      [type='hidden']
     ),
     textarea,
     select
@@ -50,6 +50,6 @@
   outline: 2px solid var(--st-focus, var(--st-brand, #2f5d46));
   outline-offset: 0;
 }
-:where(st-field[native], st-select[native]) :where([aria-invalid="true"]) {
+:where(st-field[native], st-select[native]) :where([aria-invalid='true']) {
   border-color: var(--st-danger, #b3261e);
 }

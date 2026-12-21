@@ -145,3 +145,5 @@ export {
   relayClient,
   relayUrl
 } from './relay'
+export type { DiscordRest, DiscordRestOptions } from './rest'
+export { DiscordRestError, discordRest } from './rest'

@@ -13,6 +13,7 @@
   "sideEffects": false,
   "files": [
     "dist",
+    "config",
     "!dist/**/*.map",
     "README.md"
   ],
@@ -39,7 +40,8 @@
         "types": "./dist/playwright.d.ts",
         "default": "./dist/playwright.js"
       }
-    }
+    },
+    "./biome": "./config/format.json"
   },
   "scripts": {
     "build": "bunup",

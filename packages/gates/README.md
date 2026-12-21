@@ -31,6 +31,15 @@ kithtown-gates --list
 kithtown-gates hygiene               # the kit's own gates, below
 ```
 
+## One format (`@kithtown/gates/biome`)
+
+How every Kith Framework repo's code is laid out, as a Biome config to extend: 2 spaces, 100 columns, single quotes (in CSS too), no semicolons, no trailing commas, bare arrow parameters. A site adds its own lint rules and never sets a formatter option of its own, so code moves between the kit and the sites with no reformatting.
+
+```jsonc
+// biome.jsonc
+{ "extends": ["jrvs-works-ci/biome", "@kithtown/gates/biome"] }
+```
+
 ## Library
 
 - `defineGates`, `parseArgs`, `selectChecks`, `runChecks`, `runGates`, `formatFailure`, `formatTable`: the runner. A check marked `first` runs alone before the rest (it writes files others read); if it fails, the rest are skipped, unless it says `blocks: false`. A config's `prepare` (`{ cmd, does }`) runs once before any check, whatever is selected (bringing generated files current, say); its failure stops the run. In GitHub Actions every check's output prints in a collapsed group, and a failure also as an annotation.

@@ -7,6 +7,10 @@ import '../page'
 
 export type PageProps = {
   readonly width?: PageWidth | undefined
+  readonly native?: boolean | undefined
 }
 
-export const Page: VueWrapper<PageProps> = wrapVue<PageProps>('StPage', 'st-page', ['width'])
+export const Page: VueWrapper<PageProps> = wrapVue<PageProps>('StPage', 'st-page', [
+  'width',
+  'native'
+])

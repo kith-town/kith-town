@@ -140,7 +140,7 @@ export function lanternDeclarations(mode: 'dark' | 'light', indent = '  '): stri
     `--st-font-display: ${fonts.display};`,
     `--st-font-mono: ${fonts.mono};`
   ]
-    .map(line => `${indent}${line}`)
+    .map(line => `${indent}${line.replaceAll('"', "'")}`)
     .join('\n')
 }
 
@@ -161,17 +161,17 @@ export function lanternCss(): string {
  * It sets only --st-* roles; the site loads the fonts.
  */
 :root,
-[data-st-mode="dark"] {
+[data-st-mode='dark'] {
 ${lanternDeclarations('dark')}
 }
 
 @media (prefers-color-scheme: light) {
-  :root:not([data-st-mode="dark"]) {
+  :root:not([data-st-mode='dark']) {
 ${lanternDeclarations('light', '    ')}
   }
 }
 
-[data-st-mode="light"] {
+[data-st-mode='light'] {
 ${lanternDeclarations('light')}
 }
 `
