@@ -9,7 +9,7 @@
  * data-st-mode="light" or "dark" on <html> (or any element, for a section).
  */
 :root,
-[data-st-mode="light"] {
+[data-st-mode='light'] {
   color-scheme: light;
   --st-ground: #c5d1b8;
   --st-raised: #d6dfcb;
@@ -34,7 +34,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-st-mode="light"]) {
+  :root:not([data-st-mode='light']) {
     color-scheme: dark;
     --st-ground: #1a2119;
     --st-raised: #232c22;
@@ -59,7 +59,7 @@
   }
 }
 
-[data-st-mode="dark"] {
+[data-st-mode='dark'] {
   color-scheme: dark;
   --st-ground: #1a2119;
   --st-raised: #232c22;
@@ -84,9 +84,9 @@
 }
 
 :root {
-  --st-font-body: "Familjen Grotesk", system-ui, sans-serif;
-  --st-font-display: "Familjen Grotesk", system-ui, sans-serif;
-  --st-font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --st-font-body: 'Familjen Grotesk', system-ui, sans-serif;
+  --st-font-display: 'Familjen Grotesk', system-ui, sans-serif;
+  --st-font-mono: 'IBM Plex Mono', ui-monospace, monospace;
   --st-radius: 6px;
   --st-radius-lg: 10px;
 }

@@ -9,7 +9,8 @@ export default defineConfig({
     'src/custom-id.ts',
     'src/deploy-commands.ts',
     'src/verify.ts',
-    'src/relay.ts'
+    'src/relay.ts',
+    'src/rest.ts'
   ],
   sourceBase: './src',
   format: ['esm'],

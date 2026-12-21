@@ -12,29 +12,29 @@
   font-family: var(--st-font-body, system-ui, sans-serif);
   color: var(--st-ink, #1b1f1a);
 }
-:where(st-sign-in) :where([part="heading"]) {
+:where(st-sign-in) :where([part='heading']) {
   margin: 0;
   font:
     700 var(--st-text-xl, 1.5rem) / 1.2
     var(--st-font-display, var(--st-font-body, system-ui, sans-serif));
 }
-:where(st-sign-in) :where([part="for"], p) {
+:where(st-sign-in) :where([part='for'], p) {
   margin: 0;
   font-size: var(--st-text-sm, 0.875rem);
   color: var(--st-ink-muted, #474e44);
 }
-:where(st-sign-in) :where([part="providers"], [part="form"]) {
+:where(st-sign-in) :where([part='providers'], [part='form']) {
   display: grid;
   gap: var(--st-space-3, 0.75rem);
 }
-:where(st-sign-in) :where([part="field"]) {
+:where(st-sign-in) :where([part='field']) {
   display: grid;
   gap: var(--st-space-1, 0.25rem);
 }
-:where(st-sign-in) :where([part="label"]) {
+:where(st-sign-in) :where([part='label']) {
   font: 600 var(--st-text-sm, 0.875rem) / 1.3 var(--st-font-body, system-ui, sans-serif);
 }
-:where(st-sign-in) :where([part="input"]) {
+:where(st-sign-in) :where([part='input']) {
   box-sizing: border-box;
   inline-size: 100%;
   min-block-size: var(--st-tap, 44px);
@@ -45,7 +45,7 @@
   color: var(--st-ink, #1b1f1a);
   font: var(--st-text-md, 1rem) / 1.4 var(--st-font-body, system-ui, sans-serif);
 }
-:where(st-sign-in) :where([part="provider"], [part="submit"]) {
+:where(st-sign-in) :where([part='provider'], [part='submit']) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -59,32 +59,32 @@
   text-decoration: none;
   cursor: pointer;
 }
-:where(st-sign-in) :where([part="submit"]) {
+:where(st-sign-in) :where([part='submit']) {
   border-color: var(--st-brand, #2f5d46);
   background: var(--st-brand, #2f5d46);
   color: var(--st-on-brand, #ffffff);
 }
-:where(st-sign-in) :where([part="submit"]):where(:disabled) {
+:where(st-sign-in) :where([part='submit']):where(:disabled) {
   opacity: 0.6;
   cursor: progress;
 }
 :where(st-sign-in)
-  :where([part="input"], [part="provider"], [part="submit"], [part="switch"]):where(
+  :where([part='input'], [part='provider'], [part='submit'], [part='switch']):where(
     :focus-visible
   ) {
   outline: 2px solid var(--st-focus, var(--st-brand, #2f5d46));
   outline-offset: 2px;
 }
-:where(st-sign-in) :where([part="message"]):where(:empty) {
+:where(st-sign-in) :where([part='message']):where(:empty) {
   display: none;
 }
-:where(st-sign-in) :where([part="message"][data-tone="error"]) {
+:where(st-sign-in) :where([part='message'][data-tone='error']) {
   color: var(--st-danger, #b3261e);
 }
-:where(st-sign-in) :where([part="switch"]) {
+:where(st-sign-in) :where([part='switch']) {
   color: var(--st-link, var(--st-brand, #2f5d46));
 }
-:where(st-sign-in) :where([part="switch"] + [part="switch"])::before {
-  content: " · ";
+:where(st-sign-in) :where([part='switch'] + [part='switch'])::before {
+  content: ' · ';
   color: var(--st-ink-muted, #474e44);
 }

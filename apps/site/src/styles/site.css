@@ -164,7 +164,7 @@
   }
 
   .hero::before {
-    content: "";
+    content: '';
     position: absolute;
     z-index: 0;
     inset-block: -100vh 0;
@@ -269,7 +269,7 @@
 
   .specimen-stage::before,
   .specimen-stage::after {
-    content: "";
+    content: '';
     position: absolute;
     inset: 0;
     z-index: -1;
@@ -405,7 +405,7 @@
   }
 
   .tile-name::before {
-    content: "@kithtown/";
+    content: '@kithtown/';
     color: var(--st-ink-subtle);
     font-weight: 400;
   }

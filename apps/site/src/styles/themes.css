@@ -19,57 +19,57 @@
 @layer base, themes, site;
 
 @property --st-ground {
-  syntax: "<color>";
+  syntax: '<color>';
   inherits: true;
   initial-value: #c5d1b8;
 }
 @property --st-raised {
-  syntax: "<color>";
+  syntax: '<color>';
   inherits: true;
   initial-value: #d6dfcb;
 }
 @property --st-sunken {
-  syntax: "<color>";
+  syntax: '<color>';
   inherits: true;
   initial-value: #b9c6ab;
 }
 @property --st-line {
-  syntax: "<color>";
+  syntax: '<color>';
   inherits: true;
   initial-value: #93a385;
 }
 @property --st-line-strong {
-  syntax: "<color>";
+  syntax: '<color>';
   inherits: true;
   initial-value: #6f8063;
 }
 @property --st-ink {
-  syntax: "<color>";
+  syntax: '<color>';
   inherits: true;
   initial-value: #18231a;
 }
 @property --st-ink-muted {
-  syntax: "<color>";
+  syntax: '<color>';
   inherits: true;
   initial-value: #33402f;
 }
 @property --st-ink-subtle {
-  syntax: "<color>";
+  syntax: '<color>';
   inherits: true;
   initial-value: #45533f;
 }
 @property --st-brand {
-  syntax: "<color>";
+  syntax: '<color>';
   inherits: true;
   initial-value: #2f5d46;
 }
 @property --st-on-brand {
-  syntax: "<color>";
+  syntax: '<color>';
   inherits: true;
   initial-value: #f3f6ef;
 }
 @property --st-accent {
-  syntax: "<color>";
+  syntax: '<color>';
   inherits: true;
   initial-value: #b8361f;
 }
@@ -90,7 +90,7 @@
   }
 
   /* SalvageUnion.io: the Workshop Manual. Paper and ink, rust, Barlow. */
-  [data-theme="salvage"] {
+  [data-theme='salvage'] {
     --st-overlay: rgb(40 32 25 / 0.5);
     --st-danger: #b0432b;
     --st-on-danger: #fbfaf7;
@@ -110,15 +110,15 @@
     --st-on-brand: #fbfaf7;
     --st-accent: #a85222;
     --st-focus: #a85222;
-    --st-font-body: "Barlow", system-ui, sans-serif;
-    --st-font-display: "Barlow Semi Condensed", "Arial Narrow", sans-serif;
+    --st-font-body: 'Barlow', system-ui, sans-serif;
+    --st-font-display: 'Barlow Semi Condensed', 'Arial Narrow', sans-serif;
     --st-radius: 3px;
     --st-radius-lg: 4px;
     --st-texture: none;
   }
 
   /* Duality.town: parchment, plum and gold, League Spartan over Montserrat. */
-  [data-theme="duality"] {
+  [data-theme='duality'] {
     --st-overlay: rgb(36 26 51 / 0.5);
     --st-danger: #a3241a;
     --st-on-danger: #fffdf8;
@@ -138,15 +138,15 @@
     --st-on-brand: #fffdf8;
     --st-accent: #e8c36a;
     --st-focus: #0f6b70;
-    --st-font-body: "Montserrat", system-ui, sans-serif;
-    --st-font-display: "League Spartan", sans-serif;
+    --st-font-body: 'Montserrat', system-ui, sans-serif;
+    --st-font-display: 'League Spartan', sans-serif;
     --st-radius: 4px;
     --st-radius-lg: 8px;
     --st-texture: none;
   }
 
   /* Kith.town: Lantern, dark (@kithtown/ui/lantern's values). Warm dark, ember orange, Schibsted over Hanken Grotesk. */
-  [data-theme="kith"] {
+  [data-theme='kith'] {
     --st-overlay: rgb(12 10 9 / 0.7);
     --st-danger: #ff7a7a;
     --st-on-danger: #160f0b;
@@ -166,15 +166,15 @@
     --st-on-brand: #160f0b;
     --st-accent: #f3c35c;
     --st-focus: #ff6a2b;
-    --st-font-body: "Hanken Grotesk", system-ui, sans-serif;
-    --st-font-display: "Schibsted Grotesk", "Hanken Grotesk", system-ui, sans-serif;
+    --st-font-body: 'Hanken Grotesk', system-ui, sans-serif;
+    --st-font-display: 'Schibsted Grotesk', 'Hanken Grotesk', system-ui, sans-serif;
     --st-radius: 8px;
     --st-radius-lg: 10px;
     --st-texture: none;
   }
 
   /* Vellum: night and signal yellow, square plates, Barlow Condensed. */
-  [data-theme="vellum"] {
+  [data-theme='vellum'] {
     --st-overlay: rgb(0 0 0 / 0.65);
     --st-danger: #ff6b5b;
     --st-on-danger: #0d1016;
@@ -194,15 +194,15 @@
     --st-on-brand: #0d1016;
     --st-accent: #ff6b5b;
     --st-focus: #ffc83d;
-    --st-font-body: "Barlow", system-ui, sans-serif;
-    --st-font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+    --st-font-body: 'Barlow', system-ui, sans-serif;
+    --st-font-display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
     --st-radius: 0px;
     --st-radius-lg: 0px;
     --st-texture: none;
   }
 
   /* RANDSUM: near-black, white actions, Gabarito; its products' red as the accent. */
-  [data-theme="randsum"] {
+  [data-theme='randsum'] {
     --st-overlay: rgb(0 0 0 / 0.6);
     --st-danger: #ff6b6b;
     --st-on-danger: #0f0f11;
@@ -222,8 +222,8 @@
     --st-on-brand: #0f0f11;
     --st-accent: #ee6666;
     --st-focus: #f2f2f3;
-    --st-font-body: "Gabarito", system-ui, sans-serif;
-    --st-font-display: "Gabarito", system-ui, sans-serif;
+    --st-font-body: 'Gabarito', system-ui, sans-serif;
+    --st-font-display: 'Gabarito', system-ui, sans-serif;
     --st-radius: 8px;
     --st-radius-lg: 12px;
     --st-texture: none;

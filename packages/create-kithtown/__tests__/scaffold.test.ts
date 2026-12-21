@@ -199,14 +199,24 @@ describe('scaffold', () => {
     expect(pkg.scripts['check']).toContain('kithtown gates')
   })
 
-  test("the site's Biome formats as this repo's does, so the template is already formatted", () => {
+  test("the site's Biome takes the kit's one format, and sets none of its own", () => {
     const strip = (text: string): unknown => JSON.parse(text.replace(/^\s*\/\/.*$/gm, ''))
-    type Config = { javascript: { formatter: Record<string, string> } }
-    const ours = strip(
-      readFileSync(join(import.meta.dir, '..', '..', '..', 'biome.json'), 'utf8')
-    ) as Config
+    const read = (...path: string[]): string =>
+      readFileSync(join(import.meta.dir, '..', '..', '..', ...path), 'utf8')
+    type Config = { extends: string[]; formatter?: unknown; javascript?: unknown }
+    // This repo extends the same file, so the template is already formatted.
+    const ours = strip(read('biome.json')) as Config
+    expect(ours.extends).toContain('./packages/gates/config/format.json')
+    const gates = JSON.parse(read('packages', 'gates', 'package.json')) as {
+      exports: Record<string, unknown>
+    }
+    expect(gates.exports['./biome']).toBe('./config/format.json')
     const theirs = strip(site().read('biome.jsonc')) as Config
-    expect(theirs.javascript.formatter).toEqual(ours.javascript.formatter)
+    expect(theirs.extends).toContain('kithtown/gates/biome')
+    for (const config of [ours, theirs]) {
+      expect(config.formatter).toBeUndefined()
+      expect(config.javascript).toBeUndefined()
+    }
   })
 
   test('the agent settings are the kithtown plugin baseline, and CLAUDE.md imports AGENTS.md', () => {

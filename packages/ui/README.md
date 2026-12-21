@@ -65,6 +65,12 @@ or the host wears the site's classes, and the element draws nothing (no
 border, ground, ink, label tab or padding), so a site whose panels look like
 its own still says they are the kit's box, with no script.
 
+`st-page native` is the shell alone, for a site whose page keeps its own
+`<header>`, `<main>` and `<footer>`: they go in the slot in that order, and the
+element adds no landmark and draws nothing. `@kithtown/ui/page.css` is the whole
+layout (a screen tall, `<main>`, or the child marked `data-main`, taking the spare
+height, a plain block on paper), so it needs no script.
+
 `st-field`, `st-select`, `st-checkbox` and `st-radio` take `native` the same way: the
 site's own label and `<input>` (or `<textarea>`, `<select>`) go in the slot and
 stay in the page, the host draws nothing and joins no form, and the browser

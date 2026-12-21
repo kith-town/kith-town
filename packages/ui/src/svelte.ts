@@ -316,6 +316,7 @@ declare module 'svelte/elements' {
     }
     'st-page': Base & {
       readonly width?: PageWidth | undefined
+      readonly native?: boolean | undefined
     }
     'st-popover': Base & {
       readonly open?: boolean | undefined

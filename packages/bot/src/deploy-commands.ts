@@ -4,9 +4,14 @@
 // plain object, an Entry Point command), signs in with a bot token or the
 // OAuth client, and can clear a test server's own set.
 
+import { jsonOf, sendRetrying } from './retry'
+
 const API = 'https://discord.com/api/v10'
-/** The longest rate limit a register waits out before its one retry. */
-const RETRY_LIMIT_SECONDS = 10
+/**
+ * Each call here may be sent again: a register replaces the whole set, and a
+ * token is only asked for. A deploy can wait on a slow Discord.
+ */
+const RETRY = { retries: 3, repeatable: true, timeoutMs: 60_000 } as const
 
 /** How the application signs in: its bot token, or its OAuth client secret (client credentials). */
 export type DeployAuth = { readonly botToken: string } | { readonly clientSecret: string }
@@ -53,20 +58,25 @@ export class DeployCommandsError extends Error {
 async function authorization(options: DeployCommandsOptions, send: typeof fetch): Promise<string> {
   if ('botToken' in options.auth) return `Bot ${options.auth.botToken}`
   const basic = btoa(`${options.applicationId}:${options.auth.clientSecret}`)
-  const response = await send(`${API}/oauth2/token`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded',
-      Authorization: `Basic ${basic}`
-    },
-    body: new URLSearchParams({
-      grant_type: 'client_credentials',
-      scope: 'applications.commands.update'
-    })
-  })
+  const { ok, status, text } = await sendRetrying(
+    signal =>
+      send(`${API}/oauth2/token`, {
+        method: 'POST',
+        signal,
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          Authorization: `Basic ${basic}`
+        },
+        body: new URLSearchParams({
+          grant_type: 'client_credentials',
+          scope: 'applications.commands.update'
+        })
+      }),
+    RETRY
+  )
   // Discord's status only: its body can echo the request.
-  if (!response.ok) throw new DeployCommandsError('the client credentials', response.status, '')
-  const reply = (await response.json().catch(() => null)) as { access_token?: unknown } | null
+  if (!ok) throw new DeployCommandsError('the client credentials', status, '')
+  const reply = jsonOf(text) as { access_token?: unknown } | null
   const access_token = reply?.access_token
   if (typeof access_token !== 'string' || !access_token)
     throw new Error('Discord answered the client credentials without an access token')
@@ -88,31 +98,21 @@ export async function deployCommands(
   const auth = await authorization(options, send)
   const base = `${API}/applications/${options.applicationId}`
   const put = async (route: string, body: readonly object[]): Promise<string[]> => {
-    const request = (): Promise<Response> =>
-      send(`${base}${route}`, {
-        method: 'PUT',
-        headers: { Authorization: auth, 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
-      })
-    let response = await request()
-    // A short rate limit: wait as long as Discord asks, then try once more. A
-    // longer one (a daily limit) fails at once with the 429.
-    const after = Number(response.headers.get('Retry-After') ?? Number.NaN)
-    const seconds = Number.isFinite(after) && after >= 0 ? after : 1
-    if (response.status === 429 && seconds <= RETRY_LIMIT_SECONDS) {
-      await new Promise(resolve => setTimeout(resolve, seconds * 1000))
-      response = await request()
-    }
-    if (!response.ok)
-      throw new DeployCommandsError(`PUT ${route}`, response.status, await response.text())
-    const saved = (await response.json().catch(() => null)) as unknown
+    const { ok, status, text } = await sendRetrying(
+      signal =>
+        send(`${base}${route}`, {
+          method: 'PUT',
+          headers: { Authorization: auth, 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+          signal
+        }),
+      RETRY
+    )
+    if (!ok) throw new DeployCommandsError(`PUT ${route}`, status, text)
+    const saved = jsonOf(text)
     const names = Array.isArray(saved) ? saved.map(c => (c as { name?: unknown } | null)?.name) : []
     if (!Array.isArray(saved) || !names.every(name => typeof name === 'string'))
-      throw new DeployCommandsError(
-        `PUT ${route}`,
-        response.status,
-        'the reply was not a list of commands'
-      )
+      throw new DeployCommandsError(`PUT ${route}`, status, 'the reply was not a list of commands')
     return names as string[]
   }
   const body = options.clear ? [] : options.commands

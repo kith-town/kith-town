@@ -129,6 +129,12 @@
         "default": "./dist/bot/relay/index.js"
       }
     },
+    "./bot/rest": {
+      "import": {
+        "types": "./dist/bot/rest/index.d.ts",
+        "default": "./dist/bot/rest/index.js"
+      }
+    },
     "./client": {
       "import": {
         "types": "./dist/client/index.d.ts",
@@ -166,6 +172,7 @@
         "default": "./dist/gates/playwright/index.js"
       }
     },
+    "./gates/biome": "./files/gates/config/format.json",
     "./rules": {
       "import": {
         "types": "./dist/rules/index.d.ts",
@@ -1072,6 +1079,7 @@
     "./ui/choice.css": "./files/ui/css/choice.css",
     "./ui/sign-in.css": "./files/ui/css/sign-in.css",
     "./ui/frame.css": "./files/ui/css/frame.css",
+    "./ui/page.css": "./files/ui/css/page.css",
     "./ui/campaign": {
       "import": {
         "types": "./dist/ui/campaign/index.d.ts",

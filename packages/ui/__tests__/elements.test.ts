@@ -30,6 +30,7 @@ import '../src/tip-jar'
 import '../src/kithtown-stamp'
 import '../src/note'
 import '../src/offline-banner'
+import '../src/page'
 import type { StPopover } from '../src/popover'
 import type { StToaster } from '../src/toaster'
 import '../src/popover'
@@ -95,6 +96,26 @@ describe('layout', () => {
     expect(shadow(box).querySelector('[part="body"]')).toBeNull()
     expect(shadow(box).querySelector('slot')).not.toBeNull()
     expect(box.hasAttribute('native')).toBe(true)
+  })
+
+  test('st-page draws the main column between its header and footer slots', async () => {
+    const page = await mount('<st-page><p>Body</p></st-page>')
+    expect(shadow(page).querySelector('main slot')).not.toBeNull()
+    expect(shadow(page).querySelector('slot[name="footer"]')).not.toBeNull()
+  })
+
+  test("st-page native adds no landmark, so the site's <main> is the page's only one", async () => {
+    const page = await mount(
+      '<st-page native><header></header><main>Body</main><footer></footer></st-page>'
+    )
+    expect(shadow(page).querySelector('main')).toBeNull()
+    // The named slots stay, so a header or footer slotted by name still shows.
+    expect([...shadow(page).querySelectorAll('slot')].map(slot => slot.name)).toEqual([
+      'header',
+      '',
+      'footer'
+    ])
+    expect(page.querySelectorAll('main')).toHaveLength(1)
   })
 })
 

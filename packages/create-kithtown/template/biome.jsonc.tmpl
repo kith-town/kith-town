@@ -3,19 +3,13 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.9/schema.json",
   "root": true,
-  // The JRVS.works baseline (2-space, 100 columns, LF, single quotes); this
-  // site's own choices sit on top.
-  "extends": ["jrvs-works-ci/biome"],
+  // The JRVS.works baseline, then the Kith Framework's one format (no
+  // semicolons, no trailing commas, bare arrow parameters), which every site
+  // shares: change it in the kit, never here.
+  "extends": ["jrvs-works-ci/biome", "kithtown/gates/biome"],
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": {
     "includes": ["**", "!**/dist", "!**/.astro", "!**/.wrangler", "!**/worker-configuration.d.ts"]
-  },
-  "javascript": {
-    "formatter": {
-      "semicolons": "asNeeded",
-      "trailingCommas": "none",
-      "arrowParentheses": "asNeeded"
-    }
   },
   "linter": {
     "enabled": true,
