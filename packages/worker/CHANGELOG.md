@@ -1,5 +1,13 @@
 # @kithtown/worker
 
+## 2.29.0
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @kithtown/client@2.29.0
+  - @kithtown/core@2.29.0
+
 ## 2.28.0
 
 ### Patch Changes
