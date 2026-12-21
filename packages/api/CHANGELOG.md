@@ -1,5 +1,12 @@
 # @kithtown/api
 
+## 2.28.0
+
+### Patch Changes
+
+- Updated dependencies [[`35c163f`](https://github.com/kith-town/kith-town/commit/35c163f70e7e27ebde95e13eccf86bb23705852c)]:
+  - @kithtown/core@2.28.0
+
 ## 2.27.0
 
 ### Patch Changes
