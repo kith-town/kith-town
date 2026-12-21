@@ -21,7 +21,14 @@ export {
   unlistedTarget
 } from './extract'
 export type { Hit, SearchText } from './find'
-export { DEFAULT_CONTEXT, findHits, formatHit, snippets, termPattern } from './find'
+export {
+  DEFAULT_CONTEXT,
+  findHits,
+  formatHit,
+  joinBrokenHyphens,
+  snippets,
+  termPattern
+} from './find'
 export { collapseSpace, fold, joinWraps } from './fold'
 export type { PageOptions } from './pages'
 export { PAGE_MARKER, readPages, splitPages, withPageMarkers } from './pages'

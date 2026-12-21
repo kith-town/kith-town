@@ -1,5 +1,8 @@
 /// <reference lib="dom" />
 
+import type { BundleBudget, BundleTotals } from './budget'
+import { bundleFindings } from './budget'
+
 /**
  * The Kith.town half of a site's Playwright specs: what every kit site agrees
  * on that a generic preset cannot know. The preset itself (config, axe,
@@ -10,7 +13,9 @@
  *   `aria-busy`), for `scanPages({ settled: kitSettled })` and any spec;
  * - `needlessScroll`: the No needless scrolling rule (Jrvs), measured: a page
  *   scrolls only when its content demands it, and the footer sits in the flow
- *   at the foot of a short page, never fixed.
+ *   at the foot of a short page, never fixed;
+ * - `bundleBudget` and `timingBudget`: what a page may load and how long it
+ *   may take, per site, measured in the browser against a production build.
  *
  * ```ts
  * import { kitSettled, needlessScroll } from '@kithtown/gates/playwright'
@@ -202,3 +207,137 @@ function readScrollState(): ScrollState {
 export async function needlessScroll(page: KitPage): Promise<string[]> {
   return needlessScrollFindings(await page.evaluate(readScrollState, undefined))
 }
+
+/** One script the page fetched: its URL and its uncompressed size. */
+export interface ScriptEntry {
+  name: string
+  size: number
+}
+
+/** Reads every resource the page has fetched, from Resource Timing. */
+function readScriptEntries(): ScriptEntry[] {
+  return performance
+    .getEntriesByType('resource')
+    .filter(e => new URL(e.name).origin === location.origin)
+    .map(e => ({
+      name: e.name,
+      // Uncompressed, so a budget does not move with the server's compression.
+      size:
+        (e as PerformanceResourceTiming).decodedBodySize ||
+        (e as PerformanceResourceTiming).encodedBodySize
+    }))
+}
+
+/** Where a site's built chunks live. Astro's default: `/_astro/`. */
+export const ASTRO_ASSETS = '/_astro/'
+
+/**
+ * The totals of `entries` under `prefix` (same-origin `.js` only), each chunk counted once.
+ */
+export function totalsOf(
+  entries: readonly ScriptEntry[],
+  prefix: string = ASTRO_ASSETS
+): BundleTotals {
+  const seen = new Map<string, number>()
+  for (const { name, size } of entries) {
+    const path = URL.canParse(name) ? new URL(name).pathname : name
+    if (!path.startsWith(prefix) || !path.endsWith('.js')) continue
+    const file = path.slice(prefix.length)
+    if (!seen.has(file)) seen.set(file, size)
+  }
+  const sizes = [...seen.values()]
+  return {
+    count: seen.size,
+    bytes: sizes.reduce((sum, n) => sum + n, 0),
+    names: [...seen.keys()],
+    largest: sizes.length > 0 ? Math.max(...sizes) : 0
+  }
+}
+
+/**
+ * The page's JavaScript so far: every chunk under `prefix` it has fetched, from Resource Timing
+ * rather than fetched again. Measure a production build: a dev server serves modules from
+ * source, under no prefix, and every budget would pass on zero.
+ */
+export async function bundleTotals(
+  page: KitPage,
+  { prefix = ASTRO_ASSETS }: { prefix?: string } = {}
+): Promise<BundleTotals> {
+  return totalsOf(await page.evaluate(readScriptEntries, undefined), prefix)
+}
+
+/** The bundle budget's findings for the page as it stands: [] when it holds. */
+export async function bundleBudget(
+  page: KitPage,
+  budget: BundleBudget & { prefix?: string }
+): Promise<string[]> {
+  const { prefix, ...limits } = budget
+  return bundleFindings(await bundleTotals(page, prefix ? { prefix } : {}), limits)
+}
+
+/** A page load's timings, in milliseconds from the navigation's start. */
+export interface PageTimings {
+  /** The first byte of the document. */
+  ttfb: number
+  /** `DOMContentLoaded` done. */
+  domContentLoaded: number
+  /** `load` done. */
+  load: number
+  /** The largest contentful paint so far, or null where the browser reports none. */
+  lcp: number | null
+}
+
+/** Reads `PageTimings` in the page. */
+async function readTimings(): Promise<PageTimings> {
+  const nav = performance.getEntriesByType('navigation')[0] as
+    | PerformanceNavigationTiming
+    | undefined
+  // LCP entries reach only an observer: a buffered one hands over those already recorded.
+  const lcp = await new Promise<number | null>(resolve => {
+    try {
+      new PerformanceObserver(list => resolve(list.getEntries().at(-1)?.startTime ?? null)).observe(
+        {
+          type: 'largest-contentful-paint',
+          buffered: true
+        }
+      )
+      setTimeout(() => resolve(null), 100)
+    } catch {
+      resolve(null)
+    }
+  })
+  return {
+    ttfb: nav?.responseStart ?? 0,
+    domContentLoaded: nav?.domContentLoadedEventEnd ?? 0,
+    load: nav?.loadEventEnd ?? 0,
+    lcp
+  }
+}
+
+/** The page load's timings. Read them after `load` (`kitSettled` waits for it). */
+export async function pageTimings(page: KitPage): Promise<PageTimings> {
+  return page.evaluate(readTimings, undefined)
+}
+
+/** The most each timing may take, in ms. Every limit is optional. */
+export type TimingBudget = { [K in keyof PageTimings]?: number }
+
+/** Each timing over its budget, or [] when all hold. An LCP the browser never reported is not one. */
+export function timingFindings(timings: PageTimings, budget: TimingBudget): string[] {
+  const found: string[] = []
+  for (const key of ['ttfb', 'domContentLoaded', 'load', 'lcp'] as const) {
+    const limit = budget[key]
+    const value = timings[key]
+    if (limit !== undefined && value !== null && value > limit)
+      found.push(`${key} took ${Math.round(value)} ms, over the ${limit} ms budget`)
+  }
+  return found
+}
+
+/** The timing budget's findings for the page as it loaded: [] when it holds. */
+export async function timingBudget(page: KitPage, budget: TimingBudget): Promise<string[]> {
+  return timingFindings(await pageTimings(page), budget)
+}
+
+export type { BundleBudget, BundleTotals } from './budget'
+export { bundleFindings } from './budget'

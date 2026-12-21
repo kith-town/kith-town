@@ -100,3 +100,9 @@ export {
   sentenceBounds,
   splitMarkdownBlocks
 } from './markdown'
+export type { WorkerApp, WorkersOptions } from './workers'
+export { loadWorkers, WORKERS_DEFAULTS, workers, workersProblems } from './workers'
+export type { BundleSizeOptions } from './bundle'
+export { builtTotals, bundleSize } from './bundle'
+export type { BundleBudget, BundleTotals } from './budget'
+export { bundleFindings } from './budget'

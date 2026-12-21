@@ -6,6 +6,7 @@ import 'kithtown/ui/themes/sage.css'
 import '../styles/global.css'
 import Footer from 'kithtown/ui/astro/footer'
 import Page from 'kithtown/ui/astro/page'
+import { speculationRulesScript } from 'kithtown/astro/head'
 
 interface Props {
   title: string
@@ -25,6 +26,8 @@ const sections = [
   { href: '/build/', label: 'Build', here: top === 'build' },
   { href: '/campaigns/', label: 'Campaigns', here: top === 'campaigns' }
 ]
+/* A hovered link to a reference page is drawn before the click. The app halves run signed in: never speculated. */
+const speculation = speculationRulesScript({ exclude: ['/build/*', '/campaigns/*'] })
 const footerLinks = [
   { href: '/rules/', label: 'Rules' },
   { href: '/license/', label: 'License' },
@@ -47,6 +50,7 @@ const footerLinks = [
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
     <meta name="twitter:card" content="summary" />
+    <Fragment set:html={speculation} />
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>

@@ -1,6 +1,9 @@
 /**
- * `kithtown-rules find <term> [--dir=<extracted> | --rules-repo=<name>] [--raw] [--limit=N]`:
- * one line per passage, `Book p.N: …snippet…`, across every text in the extract.
+ * `kithtown-rules find <term> [--dir=<extracted> | --rules-repo=<name>] [--only=<pattern>] [--all] [--raw] [--limit=N]`:
+ * one line per passage, `Book p.N: …snippet…`, across every text in the extract. `--only` searches
+ * the texts whose path matches a pattern (a site's current books, say: `--only='2\.0a|errata'`);
+ * `--all` lifts it, so a site's script can narrow by default and a reader widen with one flag.
+ * `--raw` reads the raw layer, and a text with none (a transcript) as it is.
  * `kithtown-rules extract [rulesDir=rules] [--manifest]`: writes the extract from the PDFs (needs
  * poppler); with `--manifest`, where the repo's `manifest.json` says.
  * `kithtown-rules manifest [repo=.] [--check]`: writes a rules repo's `manifest.json` and contents
@@ -8,7 +11,7 @@
  *
  * A site that labels its books or narrows the search wraps `runFind` with its own `texts`.
  */
-import { readFileSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { extractRules, findExtractDir, LAYER_DIR, listFiles } from './extract'
 import { findHits, formatHit, type SearchText } from './find'
@@ -16,7 +19,7 @@ import { joinWraps } from './fold'
 import { buildManifest, manifestProblems, readManifestConfig, writeManifest } from './manifest'
 
 const USAGE =
-  'Usage: kithtown-rules find <term> [--dir=<extract dir> | --rules-repo=<sibling repo>] [--raw] [--limit=N]\n' +
+  'Usage: kithtown-rules find <term> [--dir=<extract dir> | --rules-repo=<sibling repo>] [--only=<pattern>] [--all] [--raw] [--limit=N]\n' +
   '       kithtown-rules extract [rules dir] [--manifest]\n' +
   '       kithtown-rules manifest [rules repo] [--check]'
 
@@ -28,18 +31,39 @@ export interface FindOptions {
   readonly rulesRepo?: string
   /** Read for `RULES_EXTRACT_DIR`; defaults to `process.env`. */
   readonly env?: Readonly<Record<string, string | undefined>>
-  /** The texts to search; every `.txt` in the layer at any depth, labelled by path, when absent. */
-  readonly texts?: (dir: string) => readonly SearchText[]
+  /**
+   * The texts to search, given the layer's folder (the extract, or its `raw/` with `--raw`) and
+   * what was asked: the extract itself, the layer and `--only` (undefined with `--all`). When
+   * absent: every `.txt` at any depth, labelled by path, narrowed by `--only`.
+   */
+  readonly texts?: (
+    dir: string,
+    asked: { root: string; raw: boolean; only: RegExp | undefined }
+  ) => readonly SearchText[]
   readonly log?: (line: string) => void
   readonly error?: (line: string) => void
 }
 
-/** Every `.txt` under `dir`, at any depth, labelled by its path; the flow layer skips `raw/`. */
-function textsIn(dir: string, raw: boolean): SearchText[] {
-  return listFiles(dir, name => name.endsWith('.txt'), raw ? [] : [LAYER_DIR.raw]).map(file => ({
-    label: file.replace(/\.txt$/, ''),
-    text: readFileSync(join(dir, file), 'utf8')
-  }))
+/**
+ * Every `.txt` under `dir`, at any depth, labelled by its path, kept when `only` matches the
+ * label. The flow layer skips `raw/`; with `raw`, each text is read from `raw/` where it has a
+ * copy there, a text with none (a transcript) as it is, and one only in `raw/` is searched too.
+ */
+function textsIn(dir: string, raw: boolean, only?: RegExp): SearchText[] {
+  const txt = (name: string): boolean => name.endsWith('.txt')
+  const flow = listFiles(dir, txt, [LAYER_DIR.raw])
+  const rawDir = join(dir, LAYER_DIR.raw)
+  const rawOnly =
+    raw && existsSync(rawDir) ? listFiles(rawDir, txt).filter(file => !flow.includes(file)) : []
+  return [...flow, ...rawOnly]
+    .sort()
+    .map(file => ({ file, label: file.replace(/\.txt$/, '') }))
+    .filter(({ label }) => only === undefined || only.test(label))
+    .map(({ file, label }) => {
+      const layered = join(rawDir, file)
+      const path = raw && existsSync(layered) ? layered : join(dir, file)
+      return { label, text: readFileSync(path, 'utf8') }
+    })
 }
 
 /** The `find` command; returns the exit code. */
@@ -55,11 +79,22 @@ export function runFind(args: readonly string[], options: FindOptions = {}): num
   const limit = limitFlag === undefined ? 40 : /^\d+$/.test(limitFlag) ? Number(limitFlag) : -1
   const dirFlag = flagValue('dir')
   const rulesRepo = flagValue('rules-repo') ?? options.rulesRepo
-  const unknown = flags.filter(flag => flag !== '--raw' && !/^--(limit|dir|rules-repo)=/.test(flag))
+  const raw = flags.includes('--raw')
+  const onlyFlag = flags.includes('--all') ? undefined : flagValue('only')
+  let only: RegExp | undefined
+  try {
+    only = onlyFlag ? new RegExp(onlyFlag, 'i') : undefined
+  } catch {
+    error(`--only: not a pattern: ${onlyFlag}`)
+    return 2
+  }
+  const unknown = flags.filter(
+    flag => !['--raw', '--all'].includes(flag) && !/^--(limit|dir|rules-repo|only)=/.test(flag)
+  )
   if (
     !joinWraps(term) ||
     unknown.length > 0 ||
-    [dirFlag, rulesRepo, limitFlag].includes('') ||
+    [dirFlag, rulesRepo, limitFlag, onlyFlag].includes('') ||
     !Number.isInteger(limit) ||
     limit < 0
   ) {
@@ -81,19 +116,24 @@ export function runFind(args: readonly string[], options: FindOptions = {}): num
     )
     return 1
   }
-  const dir = flags.includes('--raw') ? join(root, LAYER_DIR.raw) : root
-  if (!statSync(dir, { throwIfNoEntry: false })?.isDirectory()) {
-    error(`No rules extract at ${dir}.`)
+  if (!statSync(root, { throwIfNoEntry: false })?.isDirectory()) {
+    error(`No rules extract at ${root}.`)
     return 1
   }
-  const texts = options.texts ? options.texts(dir) : textsIn(dir, flags.includes('--raw'))
+  const layer = raw ? join(root, LAYER_DIR.raw) : root
+  if (options.texts && !statSync(layer, { throwIfNoEntry: false })?.isDirectory()) {
+    error(`No rules extract at ${layer}.`)
+    return 1
+  }
+  const texts = options.texts ? options.texts(layer, { root, raw, only }) : textsIn(root, raw, only)
   const hits = findHits(texts, term).map(formatHit)
   const shown = limit === 0 ? hits : hits.slice(0, limit)
   for (const line of shown) log(line)
   const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`
   log(
-    `\n${plural(hits.length, 'passage')} with "${term}" in ${plural(texts.length, 'text')} (${dir}).` +
-      (shown.length < hits.length ? ` Showing ${shown.length}: --limit=0 prints all.` : '')
+    `\n${plural(hits.length, 'passage')} with "${term}" in ${plural(texts.length, 'text')} (${raw ? 'raw' : 'flow'} layer, ${root}).` +
+      (shown.length < hits.length ? ` Showing ${shown.length}: --limit=0 prints all.` : '') +
+      (only ? ` Only texts matching /${only.source}/: --all searches every text.` : '')
   )
   return 0
 }

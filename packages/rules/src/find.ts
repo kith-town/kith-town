@@ -60,12 +60,28 @@ export interface Hit {
   readonly snippet: string
 }
 
-/** Every hit for `term`, in text order then page order. */
+/**
+ * A word split by a hyphen across a blank line (a column or frame break), rejoined, since
+ * `joinWraps` joins a wrap across one line end only: "compen-\n\nsates" is "compensates",
+ * "Wick-\n\nKeeper" is "Wick-Keeper". A page marker is never pulled in.
+ */
+export function joinBrokenHyphens(text: string): string {
+  return text
+    .replace(/\r\n?/g, '\n')
+    .replace(/(\p{Ll})-[ \t]*\n\s*\n\s*(\p{Ll})/gu, '$1$2')
+    .replace(/([\p{L}\p{N}])-[ \t]*\n\s*\n\s*(?!<!-- page)(?=\S)/gu, '$1-')
+}
+
+/**
+ * Every hit for `term`, in text order then page order. Text before a text's first page marker
+ * is no page a reader can cite, so it is not searched.
+ */
 export function findHits(texts: readonly SearchText[], term: string): Hit[] {
   const pattern = termPattern(term)
   const hits: Hit[] = []
   for (const { label, text } of texts) {
-    for (const [page, body] of splitPages(text)) {
+    for (const [page, body] of splitPages(joinBrokenHyphens(text))) {
+      if (page === 0) continue
       for (const snippet of snippets(joinWraps(body), pattern)) hits.push({ label, page, snippet })
     }
   }

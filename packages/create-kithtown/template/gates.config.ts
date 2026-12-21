@@ -4,7 +4,7 @@
  * Add a gate here, never in lefthook.yml or a workflow. `build` runs first,
  * alone: its refusals (dead links, page heads, the 404 page) are gates too.
  */
-import { defineGates } from 'kithtown/gates'
+import { bundleSize, defineGates } from 'kithtown/gates'
 
 const FULL = ['full'] as const
 const ALL = ['full', 'fast'] as const
@@ -20,6 +20,8 @@ export default defineGates({
       first: true,
       profiles: FULL
     },
+    // The build's JavaScript, from dist/: raise a budget on purpose, never to get green.
+    bundleSize({ maxLargest: 150 * 1024, maxBytes: 400 * 1024, profiles: FULL }),
     {
       id: 'biome',
       guards: 'format and lint (Biome)',

@@ -4,7 +4,19 @@
  * so what a build does is reviewed in git; this module is the part every site
  * repeats: knowing the branch and commit, refusing to deploy off the
  * production branch or from another Worker's build, naming a branch's
- * Preview, and running a command table as a CLI.
+ * Preview, and running a command table as a CLI. `deployPreset` is the
+ * whole table most sites need, from their settings:
+ *
+ * ```ts
+ * // tools/workers-builds.ts
+ * const run = workersBuilds(
+ *   deployPreset({ root: ROOT, site: { dir: 'apps/web', commitVar: 'PUBLIC_COMMIT_REF', database: { production: 'shared' } } }),
+ *   { script: 'bun tools/workers-builds.ts' }
+ * )
+ * process.exit(run(process.argv.slice(2), process.env, nodeShell(ROOT)))
+ * ```
+ *
+ * Or a table of the site's own:
  *
  * ```ts
  * // tools/workers-builds.ts
@@ -241,4 +253,174 @@ export function workersBuilds(
       return 1
     }
   }
+}
+
+/** A site's D1 database, migrated before the Worker that reads it deploys. */
+export interface DeployDatabase {
+  /** The production database's name. */
+  readonly production: string
+  /**
+   * The Previews' database, migrated before a Preview uploads: a database of its own, named in
+   * the site's config, or a `migrate` that knows how to reach it. Absent: none.
+   */
+  readonly preview?: string
+  /**
+   * Migrates one database. Default: `wrangler d1 migrations apply <name> --remote` in the
+   * site's folder.
+   */
+  readonly migrate?: (name: string, sh: Shell) => void
+}
+
+/** A Preview per branch: `wrangler preview` under a name the build can link to first. */
+export interface DeployPreview {
+  /** The site's Worker, whose Previews these are. */
+  readonly worker: string
+  /** The account's workers.dev subdomain: `you.workers.dev`. */
+  readonly subdomain: string
+  /** The variable the build reads the Preview's origin from, so its absolute links name it. */
+  readonly originVar: string
+}
+
+/** The site's Worker: its build and its deploy. */
+export interface DeploySite {
+  /** The site's folder, relative to the root, where its wrangler config is: `apps/web`. */
+  readonly dir: string
+  /**
+   * The site's Worker's name in Workers Builds: a build of any other Worker refuses to deploy
+   * it. Default `preview.worker`.
+   */
+  readonly worker?: string
+  /** The build. Default `bun --filter web build`. */
+  readonly build?: readonly string[]
+  /** The variable the build reads the commit from: the release every error report names. */
+  readonly commitVar: string
+  /** How much of the commit it gets. Default all of it. */
+  readonly commitLength?: number
+  /** Fetch the whole history before the build (a changelog page reads it). Default `false`. */
+  readonly fullHistory?: boolean
+  /** Runs just before the build, in CI: install a browser the build draws with, say. */
+  readonly beforeBuild?: BuildCommand
+  /** Runs after `wrangler deploy` on the production branch: a smoke check, say. */
+  readonly afterDeploy?: BuildCommand
+  readonly database?: DeployDatabase
+  /** A Preview per branch (the `preview` command). Absent: no `preview` command. */
+  readonly preview?: DeployPreview
+}
+
+/** The Discord bot's Worker, deployed from its own build. */
+export interface DeployBot {
+  /** The bot's folder, relative to the root: `apps/discord-bot`. */
+  readonly dir: string
+  /**
+   * Its Worker's name in Workers Builds: a build of any other Worker refuses to deploy it,
+   * since Workers Builds would rename the deploy to that Worker's.
+   */
+  readonly worker?: string
+  /** Runs after its `wrangler deploy`: registering its slash commands, say. */
+  readonly afterDeploy?: BuildCommand
+}
+
+/** What `deployPreset` builds a site's commands from. */
+export interface DeployPresetOptions {
+  /** The repo root, which every folder here is relative to. */
+  readonly root: string
+  /** The branch that deploys to production. Default `main`. */
+  readonly production?: string
+  readonly site: DeploySite
+  /** The bot (the `deploy-bot` command). Absent: none. */
+  readonly bot?: DeployBot
+}
+
+/** The variables the site's build reads: its commit and, off production with Previews, its origin. */
+export function deployBuildEnv(
+  options: DeployPresetOptions,
+  branch: string,
+  commit: string
+): Record<string, string> {
+  const { site } = options
+  const vars: Record<string, string> = {
+    [site.commitVar]: site.commitLength ? commit.slice(0, site.commitLength) : commit
+  }
+  if (site.preview) {
+    const { worker, subdomain, originVar } = site.preview
+    vars[originVar] =
+      branch === (options.production ?? 'main')
+        ? ''
+        : previewOrigin(previewName(branch, worker), worker, subdomain)
+  }
+  return vars
+}
+
+/**
+ * The Workers Builds commands every site repeats, from its settings: `build`, `deploy`, `preview`
+ * (with `site.preview`) and `deploy-bot` (with `bot`). Hand the table to `workersBuilds`.
+ *
+ * - `build`: the site's build, its commit (and off production its Preview's origin) set;
+ * - `deploy` (production only): the database's migrations, so the Worker never runs ahead of its
+ *   tables, `wrangler deploy`, then `afterDeploy`;
+ * - `preview` (never production): the Previews' database, then `wrangler preview` under the
+ *   branch's name, checked to answer where the build linked;
+ * - `deploy-bot` (production only): the bot's `wrangler deploy`, then its `afterDeploy`.
+ */
+export function deployPreset(options: DeployPresetOptions): Record<string, BuildCommand> {
+  const production = options.production ?? 'main'
+  const { site, bot } = options
+  const siteDir = join(options.root, site.dir)
+  const migrate = (name: string, sh: Shell): void => {
+    if (site.database?.migrate) site.database.migrate(name, sh)
+    else
+      sh.run(['bunx', 'wrangler', 'd1', 'migrations', 'apply', name, '--remote'], { cwd: siteDir })
+  }
+  const commands: Record<string, BuildCommand> = {
+    build(env, sh) {
+      // The whole history, for a changelog: a shallow clone has only its last commits.
+      if (
+        site.fullHistory &&
+        sh.read(['git', 'rev-parse', '--is-shallow-repository'])?.trim() === 'true'
+      )
+        sh.run(['git', 'fetch', '--unshallow', '--no-tags', 'origin'])
+      const branch = branchOf(env, sh)
+      // A build with no history still ships, its reports naming release 'unknown'.
+      const commit =
+        env.WORKERS_CI_COMMIT_SHA || sh.read(['git', 'rev-parse', 'HEAD'])?.trim() || 'unknown'
+      const vars = deployBuildEnv(options, branch, commit)
+      const origin = site.preview ? vars[site.preview.originVar] : ''
+      process.stdout.write(`Building ${branch} at ${commit} for ${origin || 'production'}\n`)
+      if (site.beforeBuild && (env.CI || env.WORKERS_CI)) site.beforeBuild(env, sh)
+      sh.run(site.build ?? ['bun', '--filter', 'web', 'build'], { env: vars })
+    },
+    deploy(env, sh) {
+      onlyOn(branchOf(env, sh), production, true, 'deploy')
+      const worker = site.worker ?? site.preview?.worker
+      if (worker) refuseOtherBuild(env, worker, 'deploy')
+      if (site.database) migrate(site.database.production, sh)
+      sh.run(['bunx', 'wrangler', 'deploy'], { cwd: siteDir })
+      site.afterDeploy?.(env, sh)
+    }
+  }
+  const { preview } = site
+  if (preview) {
+    commands.preview = (env, sh) => {
+      const branch = branchOf(env, sh)
+      onlyOn(branch, production, false, 'preview')
+      const name = previewName(branch, preview.worker)
+      if (site.database?.preview) migrate(site.database.preview, sh)
+      const url = deployPreview(sh, {
+        name,
+        commit: commitOf(env, sh),
+        cwd: siteDir,
+        origin: previewOrigin(name, preview.worker, preview.subdomain)
+      })
+      process.stdout.write(`Preview: ${url}\n`)
+    }
+  }
+  if (bot) {
+    commands['deploy-bot'] = (env, sh) => {
+      onlyOn(branchOf(env, sh), production, true, 'deploy-bot')
+      if (bot.worker) refuseOtherBuild(env, bot.worker, 'deploy-bot')
+      sh.run(['bunx', 'wrangler', 'deploy'], { cwd: join(options.root, bot.dir) })
+      bot.afterDeploy?.(env, sh)
+    }
+  }
+  return commands
 }

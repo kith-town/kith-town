@@ -5,6 +5,8 @@ import { join } from 'node:path'
 import {
   type BuildEnv,
   branchOf,
+  deployBuildEnv,
+  deployPreset,
   deployPreview,
   nodeShell,
   onlyOn,
@@ -144,4 +146,127 @@ test('nodeShell runs and reads real commands', () => {
   expect(sh.file(join(dir, 'f.txt'))).toBe('hi')
   expect(() => sh.run(['false'])).toThrow('false exited 1')
   expect(() => sh.run(['no-such-command-here'])).toThrow('could not run')
+})
+
+describe('deployPreset', () => {
+  const ROOT = '/repo'
+  const options = {
+    root: ROOT,
+    site: {
+      dir: 'apps/web',
+      commitVar: 'PUBLIC_COMMIT_REF',
+      commitLength: 12,
+      database: { production: 'shared', preview: 'shared-preview' },
+      preview: { worker: 'lantern', subdomain: 'me.workers.dev', originVar: 'PUBLIC_ORIGIN' }
+    },
+    bot: { dir: 'apps/bot', worker: 'lantern-bot' }
+  }
+  const sha = 'abcdef0123456789'
+
+  test('names the commands the settings ask for', () => {
+    expect(Object.keys(deployPreset(options))).toEqual(['build', 'deploy', 'preview', 'deploy-bot'])
+    expect(Object.keys(deployPreset({ root: ROOT, site: { dir: 'web', commitVar: 'C' } }))).toEqual(
+      ['build', 'deploy']
+    )
+  })
+
+  test("the build gets the commit, and off main its Preview's origin", () => {
+    expect(deployBuildEnv(options, 'main', sha)).toEqual({
+      PUBLIC_COMMIT_REF: 'abcdef012345',
+      PUBLIC_ORIGIN: ''
+    })
+    expect(deployBuildEnv(options, 'feat/x', sha).PUBLIC_ORIGIN).toBe(
+      'https://feat-x-lantern.me.workers.dev'
+    )
+    const { sh, ran } = fakeShell()
+    deployPreset(options).build?.({ WORKERS_CI_BRANCH: 'main', WORKERS_CI_COMMIT_SHA: sha }, sh)
+    expect(ran).toEqual([
+      {
+        cmd: 'bun --filter web build',
+        cwd: undefined,
+        env: { PUBLIC_COMMIT_REF: 'abcdef012345', PUBLIC_ORIGIN: '' }
+      }
+    ])
+  })
+
+  test('a build with no history names release unknown; fullHistory unshallows first', () => {
+    const { sh, ran } = fakeShell({ 'git rev-parse --is-shallow-repository': 'true\n' })
+    let before = 0
+    deployPreset({
+      root: ROOT,
+      site: {
+        dir: 'web',
+        commitVar: 'C',
+        fullHistory: true,
+        build: ['make'],
+        beforeBuild: () => {
+          before++
+        }
+      }
+    }).build?.({ WORKERS_CI_BRANCH: 'x', CI: 'true' }, sh)
+    expect(ran.map(r => r.cmd)).toEqual(['git fetch --unshallow --no-tags origin', 'make'])
+    expect(ran[1]?.env).toEqual({ C: 'unknown' })
+    expect(before).toBe(1)
+  })
+
+  test('deploy migrates first, then deploys, then runs afterDeploy; only on main', () => {
+    const { sh, ran } = fakeShell()
+    const after: string[] = []
+    const commands = deployPreset({
+      ...options,
+      site: { ...options.site, afterDeploy: () => after.push('smoke') }
+    })
+    commands.deploy?.({ WORKERS_CI_BRANCH: 'main' }, sh)
+    expect(ran.map(r => [r.cmd, r.cwd])).toEqual([
+      ['bunx wrangler d1 migrations apply shared --remote', '/repo/apps/web'],
+      ['bunx wrangler deploy', '/repo/apps/web']
+    ])
+    expect(after).toEqual(['smoke'])
+    expect(() => commands.deploy?.({ WORKERS_CI_BRANCH: 'feat' }, sh)).toThrow('only on main')
+    expect(() =>
+      commands.deploy?.({ WORKERS_CI_BRANCH: 'main', WRANGLER_CI_OVERRIDE_NAME: 'lantern-bot' }, sh)
+    ).toThrow("deploy belongs to the lantern build, not lantern-bot's")
+  })
+
+  test("a site's own migrate replaces wrangler's", () => {
+    const { sh, ran } = fakeShell()
+    deployPreset({
+      ...options,
+      site: {
+        ...options.site,
+        database: { production: 'shared', migrate: (name, s) => s.run(['bun', 'migrate.ts', name]) }
+      }
+    }).deploy?.({ WORKERS_CI_BRANCH: 'main' }, sh)
+    expect(ran[0]?.cmd).toBe('bun migrate.ts shared')
+  })
+
+  test("preview migrates the Previews' database and uploads under the branch name", () => {
+    const preview = `${JSON.stringify({ type: 'preview', preview_urls: ['https://feat-lantern.me.workers.dev/'] })}\n`
+    const { sh, ran } = fakeShell({}, { preview })
+    const commands = deployPreset(options)
+    commands.preview?.({ WORKERS_CI_BRANCH: 'feat', WORKERS_CI_COMMIT_SHA: sha }, sh)
+    expect(ran.map(r => r.cmd)).toEqual([
+      'bunx wrangler d1 migrations apply shared-preview --remote',
+      'bunx wrangler preview --name feat --message feat@abcdef012345'
+    ])
+    expect(() => commands.preview?.({ WORKERS_CI_BRANCH: 'main' }, sh)).toThrow('never on main')
+  })
+
+  test('deploy-bot deploys the bot from its own build only', () => {
+    const { sh, ran } = fakeShell()
+    const registered: string[] = []
+    const commands = deployPreset({
+      ...options,
+      bot: { ...options.bot, afterDeploy: () => registered.push('commands') }
+    })
+    commands['deploy-bot']?.({ WORKERS_CI_BRANCH: 'main' }, sh)
+    expect(ran.map(r => [r.cmd, r.cwd])).toEqual([['bunx wrangler deploy', '/repo/apps/bot']])
+    expect(registered).toEqual(['commands'])
+    expect(() =>
+      commands['deploy-bot']?.(
+        { WORKERS_CI_BRANCH: 'main', WRANGLER_CI_OVERRIDE_NAME: 'lantern' },
+        sh
+      )
+    ).toThrow("belongs to the lantern-bot build, not lantern's")
+  })
 })
