@@ -159,7 +159,7 @@ describe('deployCommands', () => {
   })
 })
 
-describe('rate limits', () => {
+describe('retries', () => {
   test('waits out a short rate limit and tries once more', async () => {
     let tries = 0
     const send = (async (_input: string | URL | Request, init?: RequestInit) => {
@@ -175,6 +175,27 @@ describe('rate limits', () => {
       fetch: send
     })
     expect(tries).toBe(2)
+    expect(result.names).toEqual(['gx', 'gx-lookup'])
+  })
+
+  test('rides over a server error, the client credentials included', async () => {
+    const calls: string[] = []
+    const send = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input)
+      calls.push(url.split('/').at(-1) ?? '')
+      if (calls.filter(call => url.endsWith(call)).length === 1)
+        return new Response('bad gateway', { status: 502 })
+      return url.endsWith('/token')
+        ? Response.json({ access_token: 'bearer' })
+        : Response.json(JSON.parse(String(init?.body)))
+    }) as typeof fetch
+    const result = await deployCommands({
+      applicationId: '42',
+      auth: { clientSecret: 'shh' },
+      commands,
+      fetch: send
+    })
+    expect(calls).toEqual(['token', 'token', 'commands', 'commands'])
     expect(result.names).toEqual(['gx', 'gx-lookup'])
   })
 

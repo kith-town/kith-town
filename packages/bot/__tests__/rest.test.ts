@@ -104,6 +104,25 @@ describe('discordRest', () => {
     expect(sent).toHaveLength(2)
   })
 
+  test('with retries, an edit rides over a dropped connection and a POST does not', async () => {
+    const dropped = (): Response => {
+      throw new TypeError('connection reset')
+    }
+    const edit = client([dropped, () => Response.json({ id: '1' })], 3)
+    expect(await edit.rest.patch<{ id: string }>('/x', {})).toEqual({ id: '1' })
+    const post = client([dropped, () => Response.json({ id: '1' })], 3)
+    expect(await refusal(post.rest.post('/x', {}))).toBeInstanceOf(TypeError)
+    expect(post.sent).toHaveLength(1)
+  })
+
+  test('an answer cut short is a dropped connection', async () => {
+    const cut = (): Response =>
+      new Response(new ReadableStream({ start: c => c.error(new TypeError('connection reset')) }))
+    const { rest, sent } = client([cut, () => Response.json({ id: '1' })], 1)
+    expect(await rest.get<{ id: string }>('/x')).toEqual({ id: '1' })
+    expect(sent).toHaveLength(2)
+  })
+
   test('gives up on a Discord that never answers', async () => {
     const { rest, sent } = client([() => Response.json({})])
     await rest.get('/x')

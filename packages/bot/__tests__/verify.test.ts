@@ -62,10 +62,11 @@ describe('@kithtown/bot/verify', () => {
 })
 
 describe('Discord-free entries', () => {
-  test('verify, custom-id and deploy-commands load no library', async () => {
-    for (const entry of ['verify', 'custom-id', 'deploy-commands']) {
+  test('verify, custom-id, deploy-commands and rest load no library', async () => {
+    // deploy-commands and rest share retry.ts; rest reads relay.ts's timeout.
+    for (const entry of ['verify', 'custom-id', 'deploy-commands', 'rest', 'retry', 'relay']) {
       const source = await Bun.file(new URL(`../src/${entry}.ts`, import.meta.url)).text()
-      expect(source).not.toMatch(/^\s*import\s(?!type\s)/m)
+      expect(source).not.toMatch(/^\s*import\s(?!type\s)(?![^'"]*'\.)/m)
     }
   })
 })
