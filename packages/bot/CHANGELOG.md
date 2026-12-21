@@ -1,5 +1,11 @@
 # @kithtown/bot
 
+## 2.29.1
+
+### Patch Changes
+
+- [#372](https://github.com/kith-town/kith-town/pull/372) [`0c876e2`](https://github.com/kith-town/kith-town/commit/0c876e25a1213160356f7d57ec61072807cb7ef7) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Every call the bot package makes to Discord names itself with the User-Agent Discord asks for (`DiscordBot (url, version)`).
+
 ## 2.29.0
 
 ### Minor Changes

@@ -1,6 +1,6 @@
 # @kithtown/rules
 
-## 2.29.0
+## 2.29.1
 
 No changes in this release.
 
