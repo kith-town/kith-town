@@ -64,7 +64,7 @@ export function kithTopic({ site, keeps, action }: KithTopicOptions): HowToTopic
       {
         heading: 'On Kith.town',
         items: [
-          'Who’s in the campaign, and its invites',
+          'Who’s in the campaign, on every site it’s linked to',
           'The schedule, and who can make it',
           'Session recaps',
           `Your sign-ins and email settings, on [your Kith.town account](${KITH_ACCOUNT_URL})`
