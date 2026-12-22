@@ -61,13 +61,22 @@ export async function personOfDiscord(env: Env, discordId: DiscordId): Promise<P
 
 /**
  * Who an id written down a while ago is now: a job's, or a button's on a
- * Discord post. Somebody whose Discord has since been merged into another of
- * their accounts is that one.
+ * Discord post. An id they had before (merged, or converted to a permanent one,
+ * #360) is in `person_ids`; a Discord id nobody was ever kept under is whoever
+ * has that Discord.
  */
 export async function currentPerson(env: Env, written: PersonId): Promise<PersonId> {
   if (await getUser(env, written)) return written
   const discordId = discordIdIn(written)
-  return discordId === null ? written : personOfDiscord(env, discordId)
+  // Whoever has the Discord now, before anybody who once did.
+  const holder = discordId && (await peopleOfDiscord(env, [discordId])).get(discordId)
+  if (holder) return holder
+  const now = await db(env)
+    .select({ id: schema.personIds.userId })
+    .from(schema.personIds)
+    .where(eq(schema.personIds.oldId, written))
+    .get()
+  return now?.id ?? written
 }
 
 /** Those of these Discord accounts Kith has a row for, and who each is. */

@@ -31,11 +31,19 @@ export const isStandIn = (person: string): boolean => person.startsWith(STAND_IN
  * The id somebody first met on Discord is given, and the Discord id such a
  * person id stands for: the same characters, until people are keyed by their
  * sign-in account (#360). Only for somebody with no `users` row to read it
- * off; everybody else goes through `db/users.ts`.
+ * off; everybody else goes through `db/users.ts`. An account's id stands for
+ * no Discord.
  */
 export const personIdFor = (discordId: DiscordId): PersonId => discordId as string
 export const discordIdIn = (person: PersonId): DiscordId | null =>
-  isStandIn(person) ? null : (person as string as DiscordId)
+  isStandIn(person) || ACCOUNT_ID.test(person) ? null : (person as string as DiscordId)
+
+/** A sign-in account's id (`crypto.randomUUID`): a person's own id once converted (#360). */
+const ACCOUNT_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
+
+/** The sign-in account a person with no Discord is: their id, with the stand-in's mark or without. */
+export const accountIdIn = (person: PersonId): string =>
+  isStandIn(person) ? person.slice(STAND_IN.length) : person
 
 /**
  * How a Discord post names a person: a mention for somebody on Discord, their

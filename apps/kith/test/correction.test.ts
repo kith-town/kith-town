@@ -8,7 +8,7 @@ import { encodeCustomId, decodeCustomId } from '../src/discord/custom-id.ts'
 import { InteractionResponseType } from '../src/discord/types.ts'
 import { drainJobs } from '../src/jobs/drain.ts'
 import { armAssume, registerRows } from '../src/attendance/assume.ts'
-import { correctionPost } from '../src/attendance/register-post.ts'
+import { correctionPost, toggleKey } from '../src/attendance/register-post.ts'
 import { loadProjectionTarget } from '../src/projection/target.ts'
 import { fakeDiscord } from './discord.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
@@ -369,5 +369,20 @@ describe('somebody whose id is not a Discord id', () => {
     const hers = ids.find(id => id.includes('5a4f1c2b3d4e')) ?? ''
     await click(hers, GM)
     expect((await register(bea))?.attendedSource).toBe('gm')
+  })
+
+  it('is still toggled by it once they have merged into another account', async () => {
+    const before = '1c7d9f1f-7a2f-4d4a-8e1b-6b5a2d3c4e5f'
+    const cy = 'account:2d8e0a20-8b30-4e5b-9f2c-7c6b3e4d5f60'
+    await member(GM, 'gm', 'in')
+    await member(cy, 'player', 'in')
+    await env.DB.prepare('INSERT INTO person_ids (old_id, user_id) VALUES (?, ?)')
+      .bind(before, cy)
+      .run()
+    await click(
+      encodeCustomId({ action: 'attended', arg: toggleKey(before), target: SESSION_ID }),
+      GM
+    )
+    expect((await register(cy))?.attendedSource).toBe('gm')
   })
 })

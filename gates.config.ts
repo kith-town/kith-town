@@ -80,7 +80,7 @@ export default defineGates({
       // entry when its file shrinks, delete it once within 600. Never raise one, never add one.
       overBudget: {
         'apps/kith/src/api/v1/schemas.ts': 936,
-        'apps/kith/src/db/schema.ts': 1560,
+        'apps/kith/src/db/schema.ts': 1500,
         'apps/kith/src/discord/interactions.ts': 1117,
         'apps/kith/src/http/app.ts': 841,
         'apps/kith/src/hub/server-door.ts': 898,

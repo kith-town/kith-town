@@ -4,8 +4,7 @@ import type { Env } from '../env.ts'
 import { HAND_OFF_SITES } from '../hand-off-sites.ts'
 import { deleteUserData } from '../privacy/delete.ts'
 import { exportUserData } from '../privacy/export.ts'
-import { STAND_IN } from '../people.ts'
-import { SIGN_IN_TABLES } from './session.ts'
+import { personOfAccount, SIGN_IN_TABLES } from './session.ts'
 
 /**
  * Sign in with Kith: Kith is the central account, and the game sites (vassal
@@ -107,16 +106,19 @@ export function kithAuth(env: Env): Auth {
           { errorMessage: 'Delete this account from your Account page: Delete my data.' },
           { status: 409 }
         )
-      await deleteUserData(env, `${STAND_IN}${who.accountId}`)
+      const person = await personOfAccount(env, who.accountId)
+      if (person !== undefined) await deleteUserData(env, person)
       return null
     },
-    exportAccount: async who =>
-      (await bornByDiscord(env, who.accountId))
-        ? Response.json(
-            { errorMessage: 'Download your data from your Account page.' },
-            { status: 409 }
-          )
-        : ((await exportUserData(env, `${STAND_IN}${who.accountId}`, new Date())) ?? {}),
+    exportAccount: async who => {
+      if (await bornByDiscord(env, who.accountId))
+        return Response.json(
+          { errorMessage: 'Download your data from your Account page.' },
+          { status: 409 }
+        )
+      const person = await personOfAccount(env, who.accountId)
+      return (person && (await exportUserData(env, person, new Date()))) ?? {}
+    },
     password: {
       site: 'Kith.town',
       ...(env.EMAIL
