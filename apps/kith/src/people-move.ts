@@ -165,7 +165,8 @@ function reconcile(env: Env, from: PersonId, to: PersonId): D1PreparedStatement[
     'character_name',
     'character_sheet_url',
     'character_description',
-    'character_set_at'
+    'character_set_at',
+    'character_site'
   ]
   // The character goes as a set, from the seat that stays live, or from the
   // only one of the two that has one.

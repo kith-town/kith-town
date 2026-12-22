@@ -90,6 +90,11 @@ export async function putMember(
   const row = {
     ...(input.role === undefined ? {} : { role: input.role }),
     ...(input.characterName === undefined ? {} : { characterName: input.characterName }),
+    // Another name is one written here, not the one a game site saved.
+    ...(input.characterName === undefined ||
+    (input.characterName ?? null) === (before?.characterName ?? null)
+      ? {}
+      : { characterSite: 'kith' }),
     ...(ghost === undefined ? (bornGhost ? { ghost: 1 } : {}) : { ghost: ghost ? 1 : 0 })
   }
 

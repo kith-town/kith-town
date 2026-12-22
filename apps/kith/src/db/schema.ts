@@ -614,12 +614,7 @@ export const campaignMembers = sqliteTable(
       .notNull()
       .default('player'),
     characterName: text('character_name'),
-    /**
-     * The rest of the character, as the player writes it on the site: a link
-     * to their sheet and a few words about who they are. Players can't reach
-     * the CMS admin, so what they write about their own character is kept
-     * here, beside the roster row it describes (docs/CMS.md).
-     */
+    /** What the player writes of their character on the site: kept here, as the CMS isn't theirs. */
     characterSheetUrl: text('character_sheet_url'),
     characterDescription: text('character_description'),
     /**
@@ -627,6 +622,8 @@ export const campaignMembers = sqliteTable(
      * words win over a character kept in the words table; null, that one shows.
      */
     characterSetAt: integer('character_set_at'),
+    /** Last saved from a game site (`Site`) or `kith`; null if before this was kept (`src/privacy/characters.ts`). */
+    characterSite: text('character_site'),
     /**
      * A ghost holds a seat but no longer plays: an old player still holding the
      * table's role, or a bot. 1 leaves them out of everything that reaches the

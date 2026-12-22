@@ -12,6 +12,7 @@
  *     calls and each site's class implements;
  *   - {@link provisionInput}, {@link adoptInput} and {@link seatedOf}: what Kith
  *     sends, checked, since an RPC caller's types are not enforced on the wire;
+ *   - {@link forgetKithCharacters}: a deleted account's characters off Kith too;
  *   - {@link kithNamesHere}: Kith's names for somebody, less this site's own
  *     accounts, as sign-in reads them;
  *   - {@link siteGateway}, {@link kithTableOf}, {@link linkKithTable},
@@ -344,6 +345,29 @@ export function siteGateway(
   )
 }
 
+/**
+ * Before a site deletes the account of `viewer` ({@link KITH_PERSON}): their
+ * characters from the site go from Kith too (`names`: every one they have
+ * here, cut as {@link syncKithSeat} cuts them). Throws a {@link KithRefusal} when Kith
+ * could not do it, so the site keeps the account and asks the player to try
+ * again. A page of theirs still open may put one back (`syncKithSeat`) until the
+ * account is gone: ask once more then, best effort. With no binding (a preview), or for somebody Kith cannot name (a test
+ * account), Kith holds nothing of theirs.
+ */
+export async function forgetKithCharacters(
+  kith: KithBinding | undefined,
+  viewer: string,
+  names: readonly string[]
+): Promise<void> {
+  if (kith === undefined || !isKithPerson(viewer)) return
+  const kept = new Set(names.map(seatName).filter(name => name !== ''))
+  try {
+    await siteGateway(kith, viewer).forgetCharacters([...kept])
+  } catch (error) {
+    throw passOn(error)
+  }
+}
+
 /** A Kith table as `client` sees it, or null: Kith away, refusing or saying something odd. */
 export function kithTableOf(client: KithClient, campaignId: string): Promise<ManagedTable | null> {
   return managedTable(client, campaignId).catch(() => null)
@@ -475,6 +499,9 @@ export const KITH_NAME_LIMIT = 80
 /** Kith's limit on a sheet link (`CHARACTER_LIMITS` in Kith's hub). */
 export const KITH_SHEET_URL_LIMIT = 500
 
+/** A character's name as a seat keeps it: trimmed again once cut, so the two compare equal. */
+const seatName = (name: string): string => name.trim().slice(0, KITH_NAME_LIMIT).trim()
+
 /** A sheet link Kith keeps (http or https, within its limit), or null. */
 function sheetUrlOf(url: string | null): string | null {
   if (url === null || url.length > KITH_SHEET_URL_LIMIT) return null
@@ -501,8 +528,7 @@ export async function syncKithSeat(
   campaignId: string,
   character: KithSeatCharacter
 ): Promise<boolean> {
-  // Trimmed again once cut, as Kith keeps it, so the seat compares equal next time.
-  const name = character.name.trim().slice(0, KITH_NAME_LIMIT).trim()
+  const name = seatName(character.name)
   const sheetUrl = sheetUrlOf(character.sheetUrl)
   if (kith === undefined || name === '') return false
   try {

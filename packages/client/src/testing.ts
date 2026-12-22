@@ -65,6 +65,8 @@ export interface FakeKithState {
   characters: FakeKithSent[]
   /** Campaigns a site asked a Kith side for. */
   asked: FakeKithSent[]
+  /** Whose characters a site asked to have forgotten, and their names there. */
+  forgotten: FakeKithSent[]
 }
 
 export interface FakeKith {
@@ -91,7 +93,8 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
     seats: [],
     stops: [],
     characters: [],
-    asked: []
+    asked: [],
+    forgotten: []
   }
 
   /** Who asked for each site campaign's table. */
@@ -254,6 +257,10 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
     }
     if (viewer === null && (write || route === 'GET /sessions/s1'))
       return refuse(401, 'unauthenticated')
+    if (viewer !== null && route === 'POST /forget-characters') {
+      state.forgotten.push({ viewer, body: sent })
+      return new Response(null, { status: 204 })
+    }
     if (viewer !== null && route === `PUT /campaigns/${campaignId}/seat`) {
       const outcome = sits(viewer) ? 'already' : 'seated'
       state.seats.push(viewer)

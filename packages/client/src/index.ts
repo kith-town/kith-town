@@ -120,6 +120,14 @@ export interface KithClient {
    * campaign is saved on your site: Kith may ask your site to link it at once.
    */
   siteCampaign(body: SiteCampaignBody): Promise<SiteCampaignAnswer>
+  /**
+   * Gateway only, as somebody deleting their account on your site: their
+   * characters from there go from Kith, at every table. Those are the ones
+   * linking to a sheet on your site, and those with no link that carry one of
+   * `names`, their characters' names on your site. Their seats stay, and so
+   * does any other character. Call it before your site deletes anything.
+   */
+  forgetCharacters(names: readonly string[]): Promise<void>
 }
 
 /** A game site's own campaign, as `siteCampaign` sends it. */
@@ -231,6 +239,7 @@ export function kithClient(options: KithClientOptions = {}): KithClient {
     stop: slug => call('POST', `/homes/${id(slug)}/stop`),
     character: (slug, body) => call('PUT', `/homes/${id(slug)}/character`, body),
     siteCampaign: body => call('POST', '/site-campaigns', body),
+    forgetCharacters: names => call('POST', '/forget-characters', { names }),
     seat: campaignId => call('PUT', `/campaigns/${id(campaignId)}/seat`, {})
   }
 }
