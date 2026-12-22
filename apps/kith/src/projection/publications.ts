@@ -1,6 +1,8 @@
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, isNotNull, isNull, lte, or, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
+import { NotYet } from '../jobs/not-yet.ts'
+import { fingerprint } from './fingerprint.ts'
 
 /**
  * The ledger of what Kith has put into the world — #73.
@@ -83,6 +85,62 @@ export async function claim(env: Env, ref: PublicationRef, channelId?: string): 
     throw new Error(`publication ${id} was claimed and then vanished`)
   }
   return { mine: false, publication: existing }
+}
+
+/** How old a claim nobody finished is before a retry takes it: its isolate is gone. */
+const UNFINISHED_SECONDS = 30
+
+/**
+ * `claim`, for a message that has to reach the campaign: a retry also gets a claim
+ * an earlier attempt left with no message behind it, because Discord answered
+ * with a server error or never answered. That attempt may still have posted, so
+ * the message goes out with {@link onceNonce}, and a second one is rare.
+ *
+ * Not `mine` means it is up, with its id. While another run is still posting it
+ * this throws {@link NotYet}: that run may yet fail, and then this one has to.
+ */
+export async function claimOrRetry(
+  env: Env,
+  ref: PublicationRef,
+  channelId?: string
+): Promise<{ mine: true } | { mine: false; remoteId: string }> {
+  const first = await claim(env, ref, channelId)
+  if (first.mine) return { mine: true }
+  if (first.publication.remoteId) return { mine: false, remoteId: first.publication.remoteId }
+  const { publications } = schema
+  const taken = await db(env)
+    .update(publications)
+    .set({
+      claimedAt: sql`(unixepoch())`,
+      lastError: null,
+      ...(channelId === undefined ? {} : { channelId })
+    })
+    .where(
+      and(
+        eq(publications.id, publicationId(ref)),
+        eq(publications.state, 'claimed'),
+        isNull(publications.remoteId),
+        or(
+          isNotNull(publications.lastError),
+          lte(publications.claimedAt, sql`unixepoch() - ${UNFINISHED_SECONDS}`)
+        )
+      )
+    )
+    .returning()
+  if (!taken[0]) throw new NotYet(UNFINISHED_SECONDS, `${publicationId(ref)} is being posted`)
+  return { mine: true }
+}
+
+/**
+ * The same for every attempt at one publication, so Discord answers a retry
+ * with the message it already made rather than making another. It remembers for
+ * a few minutes, which covers the first retries.
+ */
+export async function onceNonce(
+  ref: PublicationRef
+): Promise<{ nonce: string; enforce_nonce: true }> {
+  // Discord takes 25 characters at most.
+  return { nonce: (await fingerprint(publicationId(ref))).slice(0, 25), enforce_nonce: true }
 }
 
 /**

@@ -50,6 +50,8 @@ export async function moveSession(
   if (!before) return false
 
   const { session } = before
+  // Called off since: "Moved" about an evening that isn't happening would be a lie.
+  if (session.state === 'CANCELLED') return false
   const from = wasStartsAt ?? session.startsAt
   // `location` is only carried by the caller that has one to carry — the
   // inbound path, where somebody retyped the venue in the same drag. Undefined
@@ -86,7 +88,8 @@ export async function moveSession(
       )
   }
 
-  await db(env)
+  const d = db(env)
+  const moved = d
     .update(schema.sessions)
     .set({
       startsAt: when.startsAt,
@@ -125,12 +128,14 @@ export async function moveSession(
    * Only the `out` rows, and deliberately so. An `in` or a `maybe` is surface-only
    * and carrying it over is the behaviour every caller already had; an `out` is
    * load-bearing now, and it is the one that cannot outlive the evening it was
-   * about.
+   * about. In one batch with the move, because a retry finds the date already
+   * moved and clears nothing.
    */
-  await db(env)
+  const cleared = d
     .update(schema.attendance)
     .set({ intent: null, updatedAt: sql`(unixepoch())` })
     .where(and(eq(schema.attendance.sessionId, sessionId), eq(schema.attendance.intent, 'out')))
+  await d.batch(redated ? [moved, cleared] : [moved])
 
   // The move, on the record. Written here rather than at each caller because a
   // session moves from three places — a poll that resolved, a reschedule, and

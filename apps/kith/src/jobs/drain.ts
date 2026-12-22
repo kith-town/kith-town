@@ -1,10 +1,10 @@
 import { CHECK_JOB, vouchFor } from '../campaigns/claims.ts'
 import { currentPerson, discordOf } from '../db/users.ts'
 import type { PersonId } from '../people.ts'
-import { and, eq, lte, or } from 'drizzle-orm'
+import { and, lte } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
-import { enqueueProjection } from '../projection/outbox.ts'
+import { enqueueProjection, enqueueUnprojection } from '../projection/outbox.ts'
 import { surfacesFor } from '../campaigns/event-cap.ts'
 import { postAttendancePost } from '../attendance/post.ts'
 import { startSessionThread } from '../attendance/thread.ts'
@@ -22,12 +22,13 @@ import { RESCHEDULE_JOB, openRescheduleFor } from '../polls/reschedule.ts'
 import { GM_ASK_JOB, askTheGm, gmAskJob, gmAsked } from '../sessions/gm-call.ts'
 import { CANCELLED_NOTICE_JOB, postCancelledNotice } from '../sessions/lifecycle.ts'
 import { rearm } from './arm.ts'
+import { hold, reclaimable } from './lease.ts'
 import { confirmedNotice, jeopardyNotice } from '../attendance/render.ts'
 import { correctionPost } from '../attendance/register-post.ts'
 import { dmPoll, postCloseNotice, postPollPost } from '../polls/post.ts'
 import { APPLY_JOB, applyFollowUp } from '../polls/canonise.ts'
 import { SYNC_JOB, runSync } from '../google/sync.ts'
-import { loadProjectionTarget, targetCircle } from '../projection/target.ts'
+import { isResting, loadProjectionTarget, targetCircle } from '../projection/target.ts'
 import { dmOnce, runnerOf } from '../discord/admin-dm.ts'
 import {
   ASK_JOB,
@@ -45,32 +46,7 @@ import { STOP_SIGN_JOB, SUGGESTION_JOB, notifySuggestion, retryStopSign } from '
 import { SURVEY_DM_JOB, dmSurvey } from '../surveys/index.ts'
 import { RECAP_DM_JOB, dmRecap } from '../logs/recap.ts'
 
-const CLAIM_SECONDS = 60
 const BATCH = 25
-
-/**
- * A job this drain is allowed to take: one nobody holds, or one whose lease has
- * run out.
- *
- * The second half is what makes `claimed_until` mean anything. It was written
- * and never read, so a job whose isolate died mid-run — a cron invocation
- * evicted, a CPU limit — stayed `claimed` for ever and no later drain would look
- * at it again. The lease was a lease nobody collected.
- *
- * Phase 5 is what makes that bite. A `game-day.lock` job that dies leaves the
- * day in SEATING through its own evening, and a `game-day.post-signup` job that
- * dies leaves a SEATING day with no post anybody can claim a seat on.
- *
- * The same expression guards the claim's `where`, and that is what keeps
- * exactly-once per lease: the drain that wins sets `claimed_until` forward, so a
- * concurrent drain's compare-and-set matches nothing.
- */
-function reclaimable(now: number) {
-  return or(
-    eq(schema.jobs.state, 'pending'),
-    and(eq(schema.jobs.state, 'claimed'), lte(schema.jobs.claimedUntil, now))
-  )
-}
 
 /**
  * Runs every minute. Claims due jobs with a lease so a slow run and the next
@@ -88,22 +64,14 @@ export async function drainJobs(env: Env): Promise<number> {
 
   let ran = 0
   for (const job of due) {
-    const claimed = await d
-      .update(schema.jobs)
-      .set({ state: 'claimed', claimedUntil: now + CLAIM_SECONDS, attempts: job.attempts + 1 })
-      .where(and(eq(schema.jobs.id, job.id), reclaimable(now)))
-      .returning({ id: schema.jobs.id })
-    if (claimed.length === 0) continue
-
+    const held = await hold(env, job, now)
+    if (!held) continue
     try {
       await runJob(job, env)
-      await d.update(schema.jobs).set({ state: 'done' }).where(eq(schema.jobs.id, job.id))
+      await held.done()
       ran++
     } catch (error) {
-      await d
-        .update(schema.jobs)
-        .set({ state: 'pending', lastError: String(error), runAt: now + 60 * job.attempts })
-        .where(eq(schema.jobs.id, job.id))
+      await held.stopped(error)
     }
   }
   return ran
@@ -120,6 +88,12 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
     case 'session.project': {
       const { sessionId } = job.payload as { sessionId?: string }
       if (!sessionId) throw new Error(`session.project job ${job.id} has no sessionId`)
+      const target = await loadProjectionTarget(env, sessionId)
+      // Its campaign was rested or concluded: what is up comes down.
+      if (target && isResting(target)) {
+        await enqueueUnprojection(env, sessionId)
+        return
+      }
       // Google always; Discord only while this session is one of its campaign's
       // next two. A scheduled event further out than that is a slot spent on
       // something nobody is looking at yet.
@@ -172,13 +146,14 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
       // Only a running campaign's session is reminded this way; a game day's has
       // its own post.
       if (!isDayOf(target)) return
+      // A table that is resting or over isn't meeting. Bringing it back re-arms this.
+      if (isResting(target)) return
 
-      // By email first, for whoever turned it on: a table with no Discord
-      // channel gets no post below, and stops there.
+      // By email first, for whoever turned it on: a campaign with no Discord
+      // channel gets no post below, and waits there for one.
       await emailDayOf(env, target)
 
       const messageId = await postDayOfOnce(env, target)
-      if (!messageId) return
 
       // The thread hangs off the session's post, which the reminder has just
       // become if it had none. Re-read, because that write was just made.
@@ -292,6 +267,9 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
     case CANCELLED_NOTICE_JOB: {
       const { sessionId } = job.payload as { sessionId?: string }
       if (!sessionId) throw new Error(`${CANCELLED_NOTICE_JOB} job ${job.id} has no sessionId`)
+      const target = await loadProjectionTarget(env, sessionId)
+      // Refused until the evening was over: "It's off" for last night only confuses.
+      if (!target || target.session.endsAt <= Math.floor(Date.now() / 1000)) return
       await postCancelledNotice(env, sessionId)
       return
     }

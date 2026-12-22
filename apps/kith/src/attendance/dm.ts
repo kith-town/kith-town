@@ -4,7 +4,7 @@ import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { requireGuildId } from '../db/settings.ts'
 import { throughGovernor } from '../discord/governor.ts'
-import { isClosedDm, postMessage } from '../discord/rest.ts'
+import { isClosedDm, postMessage, sharesNoServer } from '../discord/rest.ts'
 import { openDmTo } from '../discord/to-person.ts'
 import type { MessagePayload } from './render.ts'
 
@@ -49,7 +49,7 @@ export async function tryDm(
     })
   } catch (error) {
     if (!isClosedDm(error)) throw error
-    await rememberDmState(env, userId, 'closed')
+    if (!sharesNoServer(error)) await rememberDmState(env, userId, 'closed')
     return 'closed'
   }
 

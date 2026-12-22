@@ -220,7 +220,7 @@ describe('projecting a session to Discord', () => {
     calls = []
 
     reply(204, {})
-    await project({ kind: 'discord.event.delete', sessionId: SESSION_ID }, env)
+    await retractEvent()
 
     expect(calls[0]).toMatchObject({
       method: 'DELETE',
@@ -237,9 +237,7 @@ describe('projecting a session to Discord', () => {
     await upsert()
 
     reply(404, { code: 10070, message: 'Unknown Guild Scheduled Event' })
-    await expect(
-      project({ kind: 'discord.event.delete', sessionId: SESSION_ID }, env)
-    ).resolves.toBeUndefined()
+    await expect(retractEvent()).resolves.toBeUndefined()
     expect((await storedSession())?.discordEventId).toBeNull()
   })
 
@@ -261,8 +259,14 @@ describe('projecting a session to Discord', () => {
  */
 const eventRef = { surface: 'discord', kind: 'event', targetId: SESSION_ID } as const
 
-function retractEvent() {
-  return project({ kind: 'discord.event.delete', sessionId: SESSION_ID }, env)
+/** Take it down as Kith does: the campaign is resting when the delete runs. */
+async function retractEvent() {
+  await env.DB.prepare("UPDATE campaigns SET state = 'HIATUS'").run()
+  try {
+    await project({ kind: 'discord.event.delete', sessionId: SESSION_ID }, env)
+  } finally {
+    await env.DB.prepare("UPDATE campaigns SET state = 'RUNNING'").run()
+  }
 }
 
 describe('not losing what was published', () => {

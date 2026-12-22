@@ -2,7 +2,7 @@ import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
-import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
+import { SETTING_KEYS, clearSetting, setSetting } from '../src/db/settings.ts'
 import { seedStatements } from '../src/db/seed-sql.ts'
 import { drainJobs } from '../src/jobs/drain.ts'
 import { handleInteraction } from '../src/discord/interactions.ts'
@@ -26,6 +26,7 @@ const STARTS_AT = Math.floor(Date.now() / 1000) + 10 * 86_400
 let posted: { path: string; method: string; body: Record<string, unknown> }[] = []
 let sent: OutboxMessage[] = []
 let dmsClosed = false
+let closedWith = 50007
 
 const bindings = { ...env, OUTBOX: outboxInto(() => sent) }
 
@@ -68,6 +69,7 @@ beforeEach(async () => {
   posted = []
   sent = []
   dmsClosed = false
+  closedWith = 50007
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(
       typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
@@ -81,7 +83,7 @@ beforeEach(async () => {
     if (path === '/users/@me/channels') return Response.json({ id: 'dm-chan' })
     if (dmsClosed && path === '/channels/dm-chan/messages') {
       return Response.json(
-        { code: 50007, message: 'Cannot send messages to this user' },
+        { code: closedWith, message: 'Cannot send messages to this user' },
         { status: 403 }
       )
     }
@@ -183,8 +185,12 @@ describe('asking the GM', () => {
     expect(posted.filter(call => call.path === '/users/@me/channels')).toHaveLength(2)
   })
 
-  it("asks in the organisers' channel, naming the GM, when their DMs are closed", async () => {
+  it.each([
+    ['their DMs are closed', 50007],
+    ['they share no server with the bot', 50278]
+  ])("asks in the organisers' channel, naming the GM, when %s", async (_why, code) => {
     dmsClosed = true
+    closedWith = code
     await setSetting(env, SETTING_KEYS.approvalsChannelId, 'approvals-1', FIRST_CIRCLE_ID)
     await vetoAndAsk()
 
@@ -256,7 +262,11 @@ describe('asking the GM', () => {
     expect(job).toBeUndefined()
   })
 
-  it('falls back to a date poll for a campaign with no GM', async () => {
+  it.each([
+    ['a server', async () => {}],
+    ['no server', () => clearSetting(env, SETTING_KEYS.guildId, FIRST_CIRCLE_ID)]
+  ])('falls back to a date poll for a campaign with no GM, with %s', async (_what, setUp) => {
+    await setUp()
     await db(env).delete(schema.campaignMembers).where(eq(schema.campaignMembers.userId, 'gm-1'))
     await vetoAndAsk()
 

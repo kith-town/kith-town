@@ -338,14 +338,25 @@ export async function applyFollowUp(
   )
   if (!winner) return false
 
-  const moved = await moveSession(env, sessionId, winner, wasStartsAt)
+  // Only when the date is about to change, and before it does. A re-apply that
+  // settles on the date the session is already on must not wipe everybody's
+  // answers, and neither must a retry after the move: what people said since is
+  // about the new date. One before the move finds the old date and does both again.
+  const session = await db(env)
+    .select({ startsAt: schema.sessions.startsAt, state: schema.sessions.state })
+    .from(schema.sessions)
+    .where(eq(schema.sessions.id, sessionId))
+    .get()
+  const elsewhere = session !== undefined && session.startsAt !== winner.startsAt
+  // The poll chose the date the session was already on, and somebody has moved it since: that stands.
+  if (elsewhere && wasStartsAt === winner.startsAt) {
+    await settleUnmoved(env, sessionId)
+    return false
+  }
+  if (elsewhere && session.state !== 'CANCELLED') await carryOver(env, sessionId, winner.id)
 
-  // Only when the date actually changed. A re-apply that settles on the date the
-  // session is already on must not wipe everybody's answers — and `moveSession`
-  // returns false for exactly that case, including on a retry, because the date
-  // it moved *from* comes out of the job's payload rather than off the session.
-  if (moved) await carryOver(env, sessionId, winner.id)
-  else {
+  const moved = await moveSession(env, sessionId, winner, wasStartsAt)
+  if (!moved) {
     // Whoever ticked the date it keeps since saying they were out can make it after all.
     const { attendance, pollResponses } = schema
     const d = db(env)

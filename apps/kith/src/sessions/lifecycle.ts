@@ -4,8 +4,10 @@ import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { enqueueUnprojection } from '../projection/outbox.ts'
 import { loadProjectionTarget } from '../projection/target.ts'
+import { closePollsFor } from '../polls/close-for.ts'
 import { postNoticeOnce } from '../attendance/notice.ts'
 import { cancelledSessionNotice } from '../attendance/render.ts'
+import { rearmStatement } from '../jobs/arm.ts'
 
 /**
  * Locking a session, and calling one off.
@@ -62,7 +64,8 @@ export async function lockSession(
  * It is off.
  *
  * Three things, and the order is the usual one: D1 first because it is the
- * source of truth; then the deletes, which are queue messages rather than calls;
+ * source of truth, and with it any date poll still open to move it is closed;
+ * then the deletes, which are queue messages rather than calls;
  * then the notice, as a **new message** (`postCancelledNotice` says where).
  *
  * The deletes are not gated on the session still being projectable. `project`'s
@@ -81,7 +84,7 @@ export async function cancelSession(
   env: Env,
   sessionId: string,
   actor: PersonId | null = null,
-  /** Post the notice from the next drain, for a caller inside a click's three seconds. */
+  /** Post the notice from the next drain, which tries again when Discord won't take it. */
   { noticeLater = false }: { noticeLater?: boolean } = {}
 ): Promise<SessionAction> {
   const target = await loadProjectionTarget(env, sessionId)
@@ -97,26 +100,26 @@ export async function cancelSession(
       .update(schema.sessions)
       .set({ state: 'CANCELLED', updatedAt: sql`(unixepoch())` })
       .where(eq(schema.sessions.id, sessionId)),
-    audit(d, actor, 'session.cancel', sessionId, { before, after: 'CANCELLED' })
+    audit(d, actor, 'session.cancel', sessionId, { before, after: 'CANCELLED' }),
+    ...closePollsFor(d, sessionId),
+    // With the state, so a session can't be off with nobody owed the news.
+    ...(noticeLater
+      ? [
+          rearmStatement(d, [
+            {
+              id: `${CANCELLED_NOTICE_JOB}:${sessionId}`,
+              kind: CANCELLED_NOTICE_JOB,
+              payload: { sessionId },
+              runAt: Math.floor(Date.now() / 1000)
+            }
+          ])
+        ]
+      : [])
   ])
 
   await enqueueUnprojection(env, sessionId)
 
-  if (noticeLater) {
-    await d
-      .insert(schema.jobs)
-      .values({
-        id: `${CANCELLED_NOTICE_JOB}:${sessionId}`,
-        kind: CANCELLED_NOTICE_JOB,
-        payload: { sessionId },
-        idempotencyKey: `${CANCELLED_NOTICE_JOB}:${sessionId}`,
-        runAt: sql`(unixepoch())`
-      })
-      .onConflictDoNothing()
-    return 'cancelled'
-  }
-
-  await postCancelledNotice(env, sessionId)
+  if (!noticeLater) await postCancelledNotice(env, sessionId)
   return 'cancelled'
 }
 

@@ -147,9 +147,17 @@ export function isProjectable({ campaign }: Pick<ProjectionTarget, 'campaign'>):
 }
 
 /**
+ * Whether the session's campaign has stopped, for now or for good. Its sessions
+ * still on the books are neither reminded nor kept on a calendar.
+ */
+export function isResting({ campaign }: Pick<ProjectionTarget, 'campaign'>): boolean {
+  return campaign?.state === 'HIATUS' || campaign?.state === 'CONCLUDED'
+}
+
+/**
  * The circle a session belongs to: its campaign's. Its channels, clock and
  * server are that circle's settings.
  */
-export function targetCircle(target: ProjectionTarget): string {
+export function targetCircle(target: Pick<ProjectionTarget, 'campaign'>): string {
   return target.campaign?.circleId ?? FIRST_CIRCLE_ID
 }

@@ -48,6 +48,12 @@ function upsert(e: Env = syncEnv()) {
   return project({ kind: 'gcal.upsert', sessionId: SESSION_ID }, e)
 }
 
+/** Take it down as Kith does: the campaign has stopped by the time the delete runs. */
+async function takeDown() {
+  await env.DB.prepare("UPDATE campaigns SET state = 'CONCLUDED'").run()
+  return project({ kind: 'gcal.delete', sessionId: SESSION_ID }, syncEnv())
+}
+
 function link() {
   return db(env).select().from(schema.calendarLinks).get()
 }
@@ -197,7 +203,7 @@ describe('projecting a session to Google', () => {
     await upsert()
     reply(204)
 
-    await project({ kind: 'gcal.delete', sessionId: SESSION_ID }, syncEnv())
+    await takeDown()
 
     expect(apiCalls().at(-1)?.method).toBe('DELETE')
     expect(await link()).toBeUndefined()
@@ -207,9 +213,7 @@ describe('projecting a session to Google', () => {
     await upsert()
     reply(410, { error: { message: 'deleted' } })
 
-    await expect(
-      project({ kind: 'gcal.delete', sessionId: SESSION_ID }, syncEnv())
-    ).resolves.toBeUndefined()
+    await expect(takeDown()).resolves.toBeUndefined()
     expect(await link()).toBeUndefined()
   })
 
@@ -280,7 +284,7 @@ describe('the ledger, for events that predate it', () => {
     reply(200, {})
     await upsert()
     reply(204)
-    await project({ kind: 'gcal.delete', sessionId: SESSION_ID }, syncEnv())
+    await takeDown()
 
     // A retraction is a decision, not a gap in the ledger.
     expect(await find(env, ref)).toMatchObject({ state: 'retracted' })
