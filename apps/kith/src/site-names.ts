@@ -1,9 +1,8 @@
 /**
  * A person's names between Kith and its game sites. A site names somebody
  * without Discord as Kith does, `account:<id>` (their Kith sign-in account's
- * id, `kithtown/worker/auth` `personOfAccount`). Kith moves a person who
- * attaches Discord here onto the Discord id (`console/attach.ts`), but a site
- * keeps the name it knew them by. So Kith reads a site's name for somebody as
+ * id, `kithtown/worker/auth` `personOfAccount`), and anybody else by their
+ * Discord id, and keeps the name it first knew them by. So Kith reads a site's name for somebody as
  * whoever that sign-in account is now (`kithPersonOf`), and names a person to a
  * site as their own hand-off lands there, with their other names (`siteNamesOf`).
  */

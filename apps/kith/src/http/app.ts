@@ -54,6 +54,7 @@ import {
   SIGN_IN_PAGE,
   SIGNED_IN_PAGE
 } from '../console/hand-off.ts'
+import { attachRoutes } from './attach-routes.ts'
 import { getUser, rememberUser, personOfDiscord } from '../db/users.ts'
 import { confirmClaimsFor } from '../hub/interest-claims.ts'
 import { ERROR_REPORT_PATH, handleErrorReport } from '@kithtown/worker/errors'
@@ -698,53 +699,7 @@ export function createApp() {
     return c.json({ sites: await siteAccounts(c.env, session.userId) })
   })
 
-  /**
-   * The merge offered after "Attach Discord" found Kith already knew that
-   * Discord as somebody: who, for Account to ask; then the yes. Only for the
-   * account the offer was made to, signed in, within its ten minutes.
-   */
-  app.get('/console/me/merge', async c => {
-    const now = new Date()
-    const cookies = c.req.header('cookie')
-    const offer = await readMergeCookie(c.env, cookies, now)
-    const account = await standInAccountOf(c.env, cookies, now)
-    if (!offer || offer.accountId !== account) return c.json({ offer: null })
-    const who = await getUser(c.env, await personOfDiscord(c.env, offer.discordId))
-    if (!who) return c.json({ offer: null })
-    return c.json({
-      offer: { name: who.globalName ?? who.username ?? 'your Discord', username: who.username }
-    })
-  })
-
-  app.post('/console/me/merge', async c => {
-    if (c.req.header('origin') !== new URL(c.req.url).origin) return c.text('Forbidden', 403)
-    const now = new Date()
-    const cookies = c.req.header('cookie')
-    const offer = await readMergeCookie(c.env, cookies, now)
-    const account = await standInAccountOf(c.env, cookies, now)
-    if (!offer || offer.accountId !== account)
-      return c.json({ error: 'That offer ran out. Attach Discord again.' }, 409)
-    const answer = (await c.req.json<{ merge?: unknown }>().catch(() => ({}))) as {
-      merge?: unknown
-    }
-    c.header('set-cookie', clear(MERGE_COOKIE))
-    if (answer.merge !== true) return c.json({ merged: false })
-    const person = await personOfDiscord(c.env, offer.discordId)
-    if (!(await getUser(c.env, person)))
-      return c.json({ error: 'That Discord is no longer on Kith.' }, 409)
-    if ((await join(c.env, offer.accountId, offer.discordId, true)) !== 'attached')
-      return c.json({ error: 'Another account attached that Discord first.' }, 409)
-    await track(c.env, 'signin.done', { userId: person, detail: 'attach:merged' })
-    const merged = await getUser(c.env, person)
-    if (merged?.username)
-      try {
-        await confirmClaimsFor(c.env, { id: person, username: merged.username })
-      } catch (error) {
-        console.warn('merge: could not confirm interest claims', person, error)
-      }
-    await afterSignIn(c, person)
-    return c.json({ merged: true })
-  })
+  attachRoutes(app, afterSignIn)
 
   app.post('/console/me/feeds/rotate', async c => {
     const session = await sessionFrom(c.env, c.req.header('cookie'), new Date())

@@ -4,6 +4,7 @@ import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { FIRST_CIRCLE_ID, HOME_CIRCLE } from '../circles/index.ts'
 import { SETTING_DEFAULTS, SETTING_KEYS, getSetting, settingWrites } from '../db/settings.ts'
+import { currentPerson } from '../db/users.ts'
 import { DISCORD_ID_KEYS, claimedElsewhere } from '../circles/discord-ids.ts'
 
 /**
@@ -190,7 +191,9 @@ export async function putSetting(
     )
   }
 
-  const parsed = parse(field, value)
+  const given = parse(field, value)
+  // Picked in the server, or pasted: a Discord id, for whoever has that Discord.
+  const parsed = field.kind === 'person' ? await currentPerson(env, given as PersonId) : given
   // A circle's channels and role are its own server's, never another circle's.
   if (DISCORD_ID_KEYS.has(key) && (await claimedElsewhere(env, circleId, [String(parsed)]))) {
     throw new InvalidSetting(

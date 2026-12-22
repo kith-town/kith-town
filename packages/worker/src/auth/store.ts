@@ -509,7 +509,8 @@ export async function accountIdOfPerson(
   person: string | readonly string[],
   handOff: CentralNaming,
   tables: SignInTables = SIGN_IN_TABLES,
-  now: number = Date.now(),
+  /** No longer read: kept so `username` stays where callers pass it. */
+  _now: number = Date.now(),
   /** Their Discord username, only where the site sets `claimWaiting`: an account made ahead under it is theirs ({@link waitingFor}). */
   username?: string
 ): Promise<string | null> {
@@ -521,7 +522,7 @@ export async function accountIdOfPerson(
     ...names.filter(name => !name.startsWith(ACCOUNT_SUBJECT))
   ]
   for (const name of ordered) {
-    const found = await accountIdOfName(sql, name, central, tables, now, username)
+    const found = await accountIdOfName(sql, name, central, tables, username)
     if (found !== null) return found
   }
   return null
@@ -532,7 +533,6 @@ async function accountIdOfName(
   person: string,
   central: string,
   tables: SignInTables,
-  now: number,
   username: string | undefined
 ): Promise<string | null> {
   if (!person.startsWith(ACCOUNT_SUBJECT)) {
@@ -543,18 +543,7 @@ async function accountIdOfName(
       throw error
     })
     if (linked !== null) return linked
-    // Lately taken off one by a new password: still that account's (its sign-in asks them to attach it again).
-    const takenOff = await sql
-      .first<{ account_id: string }>(
-        "select account_id from sign_in_tokens where id = ? and kind = 'taken-off' and expires_at > ?",
-        await sha256Hex(`taken-off:linked_discord_id:${person}`),
-        now
-      )
-      .catch((error: unknown) => {
-        if (/no such table/i.test(String(error))) return null
-        throw error
-      })
-    return takenOff?.account_id ?? (await accountIdOf(sql, person, username, tables))
+    return accountIdOf(sql, person, username, tables)
   }
   const id = person.slice(ACCOUNT_SUBJECT.length)
   if (id === '') return null

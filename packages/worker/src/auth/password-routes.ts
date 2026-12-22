@@ -1,4 +1,4 @@
-// Email-and-password sign-in, its rate limits, and the sign-ins a new password takes off.
+// Email-and-password sign-in, its rate limits, and what a new password closes.
 import { json, readCookie, sitePath } from '../http'
 import { reportError } from '../errors/server'
 import { sha256Hex } from './crypto'
@@ -20,10 +20,10 @@ import {
   useLink
 } from './password'
 import { accountById, issuePass, openSession, readSession, SESSION_MS } from './store'
-import { freshSet, missingColumn, openFresh, openWhileHeld, sessionSet, takenOffKey } from './core'
+import { freshSet, missingColumn, openFresh, openWhileHeld, sessionSet } from './core'
 import { dropPasses, passable } from './hand-off'
 import type { WaitUntil } from './auth-config'
-import { NoLongerHeld, TAKEN_OFF_MS } from './auth-shared'
+import { NoLongerHeld } from './auth-shared'
 import type { AuthCtx } from './context'
 
 /**
@@ -325,8 +325,10 @@ export async function forgotPassword(
 
 /**
  * `POST password/reset {token, password, to?}`: the new password set, every
- * session of the account closed and any attached Google or Discord taken off
- * (whoever else was in stays out), and this browser signed in. Opening the emailed link also confirms the address.
+ * session of the account closed (whoever else was in is out), and this browser
+ * signed in. Attached Google and Discord stay, unless the address was never
+ * confirmed ({@link detachAll}). Opening the emailed link also
+ * confirms the address.
  */
 export async function resetPassword(
   c: AuthCtx,
@@ -346,6 +348,9 @@ export async function resetPassword(
   if (accountId === null)
     return json({ errorMessage: 'This reset link has expired or was already used' }, 410)
   await shutOut(c, accountId)
+  // Ahead of the password: should this fail, the owner has no way in yet and
+  // asks for another link, rather than a password beside a stranger's sign-in.
+  if (!(await confirmed(c, accountId))) await detachAll(c, accountId)
   await setPassword(c.config.sql, c.tables.accounts, accountId, hash, at)
   // A sign-in that checked the old password meanwhile is out too, and any
   // pass one gave a sibling meanwhile is spent.
@@ -357,50 +362,40 @@ export async function resetPassword(
 }
 
 /**
- * Everyone who was in, out, before a new password. Sessions close first, so
- * a later failure leaves no one in; then attached Google and Discord come off
- * (whoever attached them may be who is shut out; a sign-in through one that
- * lands in between is closed by its own re-check), and for {@link TAKEN_OFF_MS}
- * signing in with one makes no new account but asks to attach it again.
- * Then reset links, recent sign-ins and hand-off passes are spent, and the
- * sessions closed once more. A tie to a sibling stays: only a Discord the
- * account was born with ever makes one (`tiedAccount`).
+ * Everyone who was in, out, before a new password: every session closes, and
+ * reset links, recent sign-ins and hand-off passes are spent. Only the
+ * password changes: attached Google and Discord stay and still sign in
+ * (Jrvs, 22 Dec). The caller closes sessions once more after the new password
+ * is saved, for a sign-in that checked the old one meanwhile.
  */
 export async function shutOut(c: AuthCtx, accountId: string): Promise<void> {
   await c.config.sql.run(`delete from ${c.tables.sessions} where account_id = ?`, accountId)
-  const at = c.now()
-  for (const column of ['google_id', 'linked_discord_id'] as const) {
-    if (column === 'google_id' && !c.config.google) continue
-    const row = await c.config.sql
-      .first<Record<string, string | null>>(
-        `select ${column} as id from ${c.tables.accounts} where account_id = ?`,
-        accountId
-      )
-      .catch(missingColumn)
-    // Only what was attached: an account born with Google keeps it.
-    const born = column === 'google_id' ? ' and password_email is not null' : ''
-    if (!row?.id) continue
-    // The record first: should the clearing fail, nothing was taken off unrecorded.
-    const key = await takenOffKey(c, column, row.id)
-    await c.config.sql.run('delete from sign_in_tokens where id = ?', key)
-    await c.config.sql.run(
-      "insert into sign_in_tokens (id, account_id, kind, expires_at) values (?, ?, 'taken-off', ?)",
-      key,
-      accountId,
-      at + TAKEN_OFF_MS
-    )
-    const done = await c.config.sql.first<{ account_id: string }>(
-      `update ${c.tables.accounts} set ${column} = null where account_id = ?${born} returning account_id`,
-      accountId
-    )
-    if (done === null) await c.config.sql.run('delete from sign_in_tokens where id = ?', key)
-  }
   await c.config.sql.run(
     "delete from sign_in_tokens where account_id = ? and kind in ('reset', 'fresh')",
     accountId
   )
   await dropPasses(c, accountId)
-  // Again: a sign-in through one of those that landed meanwhile is out too.
+}
+
+/** Whether the account's address was ever confirmed. */
+async function confirmed(c: AuthCtx, accountId: string): Promise<boolean> {
+  const row = await c.config.sql.first<{ at: number | null }>(
+    `select email_verified_at as at from ${c.tables.accounts} where account_id = ?`,
+    accountId
+  )
+  return row?.at != null
+}
+
+/**
+ * Attached Google and Discord taken off an account whose address nobody had
+ * confirmed. Anyone can sign up with somebody else's address and attach their
+ * own sign-in; the owner's reset link must not leave them one.
+ */
+async function detachAll(c: AuthCtx, accountId: string): Promise<void> {
+  for (const column of ['google_id', 'linked_discord_id'])
+    await c.config.sql
+      .run(`update ${c.tables.accounts} set ${column} = null where account_id = ?`, accountId)
+      .catch(missingColumn)
   await c.config.sql.run(`delete from ${c.tables.sessions} where account_id = ?`, accountId)
 }
 
@@ -429,8 +424,8 @@ export async function verifyEmail(c: AuthCtx, request: Request): Promise<Respons
 
 /**
  * `POST password/change {current, password}`, signed in: the current password
- * checked, the new one set, attached Google and Discord taken off, and every
- * session closed (this browser gets a new one).
+ * checked, the new one set, and every session closed (this browser gets a
+ * new one). Attached Google and Discord stay.
  * `POST {resend: true}` instead sends the confirm link again.
  */
 export async function changePassword(c: AuthCtx, request: Request, url: URL): Promise<Response> {

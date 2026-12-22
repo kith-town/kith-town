@@ -25,9 +25,9 @@ import {
   Listing,
   Page,
   PublicCampaign,
-  SiteSession,
   TableView
 } from './schemas.ts'
+import { SiteSession } from './session-schema.ts'
 
 /**
  * kith.town's own views under `/v1` (p10/5): what the site's pages read, in
@@ -204,6 +204,7 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
       SiteSession.parse({
         signedIn: true,
         user: personFrom(user),
+        discord: user.discordId !== null,
         organiser: (await siteViewer(c.env, user.id)).organiser,
         // The site's own server: the first circle's. A table elsewhere carries its own invite on its listing.
         ...(await serverStatusFor(c.env, user.id, HOME_CIRCLE))

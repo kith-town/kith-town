@@ -1,3 +1,5 @@
+import { toggleKey } from './register-post.ts'
+import { currentPerson } from '../db/users.ts'
 import { and, eq, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -218,4 +220,15 @@ export async function registerRows(env: Env, sessionId: string) {
     corrected: row.attendedSource === 'gm',
     tablesPlayed: row.tablesPlayed
   }))
+}
+
+/** Who a toggle on the register's post names (`toggleKey`), or undefined for nobody on it. */
+export async function toggledPerson(
+  env: Env,
+  sessionId: string,
+  key: string
+): Promise<PersonId | undefined> {
+  const now = await currentPerson(env, key)
+  const register = await registerRows(env, sessionId)
+  return register.find(row => toggleKey(row.userId) === key || row.userId === now)?.userId
 }

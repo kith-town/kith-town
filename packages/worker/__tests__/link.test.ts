@@ -343,7 +343,7 @@ describe('attaching a sign-in to the account', () => {
     expect(res.status).toBe(204)
   })
 
-  test('a password reset takes attached Google and Discord off', async () => {
+  test('a password reset leaves attached Google and Discord on', async () => {
     const c = config()
     const session = await emailAccount(c)
     await discord(c, '?link=1&to=/account/', session)
@@ -354,6 +354,7 @@ describe('attaching a sign-in to the account', () => {
       google: true,
       password: true
     })
+    await c.sql.run('update accounts set email_verified_at = 1')
     const token = await openLink(c.sql, account, 'reset', Date.now())
     const res = await answer(
       new Request(`${ORIGIN}${AUTH_PATHS.resetPassword}`, {
@@ -365,32 +366,26 @@ describe('attaching a sign-in to the account', () => {
     )
     expect(res.status).toBe(200)
     expect((await who(c, jar(res)))?.methods).toEqual({
-      discord: false,
-      google: false,
+      discord: true,
+      google: true,
       password: true
     })
-    // Signing in with either makes no new account: it asks to attach it again.
-    for (const res of [await discord(c), await google(c)]) {
-      expect(cookie(res, 'tt_session')).toBe('')
-      expect(cookie(res, 'tt_linked')).toBe('tt_linked=taken-off')
-    }
+    // Whoever was in is out; either signs in to the same account as before.
+    expect(await who(c, session)).toBeNull()
+    for (const signIn of [discord, google])
+      expect((await who(c, jar(await signIn(c))))?.account).toBe(account)
     const count = await c.sql.first<{ n: number }>('select count(*) as n from accounts')
     expect(count?.n).toBe(1)
-    // Attached again, it signs in to the account as before.
-    const back = jar(res)
-    expect(cookie(await google(c, '?link=1&to=/account/', back), 'tt_linked')).toBe(
-      'tt_linked=attached'
-    )
-    expect((await who(c, jar(await google(c))))?.account).toBe(account)
   })
 
-  test('a taken-off sign-in comes back to the sign-in page, where the site names one', async () => {
-    const c = config({ password: { site: 'Test Town', pages: { signIn: '/sign-in/' } } })
-    const session = await emailAccount(c)
-    await google(c, '?link=1&to=/account/', session)
-    const account = (await who(c, session))?.account ?? 'none'
+  test('a reset on an address nobody confirmed takes them off: a stranger may have attached them', async () => {
+    const c = config()
+    const stranger = await emailAccount(c)
+    await discord(c, '?link=1&to=/account/', stranger)
+    await google(c, '?link=1&to=/account/', stranger)
+    const account = (await who(c, stranger))?.account ?? 'none'
     const token = await openLink(c.sql, account, 'reset', Date.now())
-    await answer(
+    const res = await answer(
       new Request(`${ORIGIN}${AUTH_PATHS.resetPassword}`, {
         method: 'POST',
         headers: { origin: ORIGIN, 'content-type': 'application/json' },
@@ -398,9 +393,47 @@ describe('attaching a sign-in to the account', () => {
       }),
       c
     )
-    const res = await google(c)
-    expect(res.headers.get('location')).toBe('/sign-in/?to=%2Fapp%2Fx')
-    expect(cookie(res, 'tt_linked')).toBe('tt_linked=taken-off')
+    expect((await who(c, jar(res)))?.methods).toEqual({
+      discord: false,
+      google: false,
+      password: true
+    })
+    expect((await who(c, jar(await google(c))))?.account).not.toBe(account)
+  })
+
+  test('a reset that cannot take them off sets no password either', async () => {
+    const base = config()
+    const stranger = await emailAccount(base)
+    await google(base, '?link=1&to=/account/', stranger)
+    const account = (await who(base, stranger))?.account ?? 'none'
+    const token = await openLink(base.sql, account, 'reset', Date.now())
+    const hash = () =>
+      base.sql.first<{ h: string }>(
+        'select password_hash as h from accounts where account_id = ?',
+        account
+      )
+    const before = await hash()
+    const failing: AuthConfig = {
+      ...base,
+      sql: {
+        async run(query, ...bindings) {
+          if (query.includes('google_id = null')) throw new Error('D1 is away')
+          await base.sql.run(query, ...bindings)
+        },
+        first: (q, ...b) => base.sql.first(q, ...b),
+        all: (q, ...b) => base.sql.all(q, ...b)
+      }
+    }
+    await createAuth(failing)
+      .handle(
+        new Request(`${ORIGIN}${AUTH_PATHS.resetPassword}`, {
+          method: 'POST',
+          headers: { origin: ORIGIN, 'content-type': 'application/json' },
+          body: JSON.stringify({ token, password: 'a whole new one' })
+        })
+      )
+      .catch(() => null)
+    expect(await hash()).toEqual(before)
   })
 
   test('a sign-in detached while someone signs in with it opens no session', async () => {
@@ -455,7 +488,7 @@ describe('attaching a sign-in to the account', () => {
     expect(left?.n).toBe(0)
   })
 
-  test('changing the password takes attached sign-ins off too', async () => {
+  test('changing the password leaves attached sign-ins on too', async () => {
     const c = config()
     const session = await emailAccount(c)
     await google(c, '?link=1&to=/account/', session)
@@ -470,7 +503,7 @@ describe('attaching a sign-in to the account', () => {
     expect(res.status).toBe(204)
     expect((await who(c, jar(res)))?.methods).toEqual({
       discord: false,
-      google: false,
+      google: true,
       password: true
     })
   })

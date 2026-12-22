@@ -55,16 +55,16 @@ export const KIT_AUTH_PATHS: string[] = (
   return path
 })
 
-/** Kith's own pages for the emailed links and for a taken-off sign-in. */
+/** Kith's own pages for the emailed links. */
 export const EMAIL_PAGES = {
   reset: '/reset-password/',
   verify: '/verify-email/',
   signIn: SIGN_IN_PAGE
 } as const
 
-/** Whether the account signs in by a Discord of its own: Kith's users row is keyed by it. */
+/** Whether the account has a Discord: Account's own Delete my data and Download are theirs. */
 async function bornByDiscord(env: Env, accountId: string): Promise<boolean> {
-  // Attached later counts too: what the account had is the Discord's now.
+  // Attached later counts too: another account may sign in as the same person.
   const row = await d1Sql(env.DB).first<{ discord_id: string | null }>(
     `select coalesce(discord_id, linked_discord_id) as discord_id from ${SIGN_IN_TABLES.accounts} where account_id = ?`,
     accountId

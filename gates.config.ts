@@ -79,22 +79,20 @@ export default defineGates({
       // Files over 600 lines when the kit took on its own gate, each held at that size: lower an
       // entry when its file shrinks, delete it once within 600. Never raise one, never add one.
       overBudget: {
-        'apps/kith/src/api/v1/schemas.ts': 948,
+        'apps/kith/src/api/v1/schemas.ts': 936,
         'apps/kith/src/db/schema.ts': 1560,
         'apps/kith/src/discord/interactions.ts': 1117,
-        'apps/kith/src/http/app.ts': 886,
-        'apps/kith/src/hub/server-door.ts': 899,
+        'apps/kith/src/http/app.ts': 841,
+        'apps/kith/src/hub/server-door.ts': 898,
         'apps/kith/web/src/api.ts': 1654,
-        'apps/kith/web/src/pages/Account.tsx': 658,
         'apps/kith/web/src/pages/GameHome.tsx': 638,
         'packages/astro/src/index.ts': 753,
         'packages/astro/src/sw.ts': 714,
         'packages/core/src/search.ts': 1101,
         'packages/ui/src/dialog.ts': 719,
         'packages/ui/src/kith/campaign-card.ts': 1020,
-        'packages/ui/src/kith/sign-in.ts': 614,
         'packages/ui/src/live.ts': 796,
-        'packages/worker/src/auth/store.ts': 821
+        'packages/worker/src/auth/store.ts': 810
       },
       // Kith's API client is generated from its OpenAPI document.
       skipFile: new RegExp(`${FILE_SIZE_DEFAULTS.skipFile.source}|\\.generated\\.ts$`),

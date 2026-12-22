@@ -36,7 +36,9 @@ export const ErrorBody = z
 /** A person as Kith shows them: a name and maybe a picture, never more. */
 export const Person = z
   .object({
-    id: z.string().openapi({ description: 'Their Discord id.' }),
+    id: z.string().openapi({
+      description: "Kith.town's own id for them, which is not always their Discord id."
+    }),
     name: z.string(),
     avatarUrl: z.string().nullable()
   })
@@ -517,20 +519,6 @@ export const PublicCampaign = z
     capacity: z.number().int().nullable()
   })
   .openapi('PublicCampaign')
-
-/** Who is looking, for the site's chrome: signed in or not, and where they stand at the server's door. */
-export const SiteSession = z
-  .discriminatedUnion('signedIn', [
-    z.object({ signedIn: z.literal(false) }),
-    z.object({
-      signedIn: z.literal(true),
-      user: Person,
-      organiser: z.boolean(),
-      server: z.enum(['member', 'pending', 'approved', 'declined']),
-      invite: z.string().nullable()
-    })
-  ])
-  .openapi('SiteSession')
 
 /** A table you may run: you GM it, or you run its circle. */
 export const TableToRun = z

@@ -858,7 +858,7 @@ describe('a new password on a site that takes hand-offs', () => {
     expect(tie.central_id).toBe('kith:kith-wren')
   })
 
-  test('a Discord it took off brings no new account through a hand-off', async () => {
+  test('an attached Discord brings no new account through a hand-off after it', async () => {
     su = site('su', SU, {
       sql: testDatabase({
         sql: [SIGN_IN_SQL, HAND_OFF_SQL, HAND_OFF_TIE_SQL, PASSWORD_SIGN_IN_SQL, LINKED_DISCORD_SQL]
@@ -868,7 +868,7 @@ describe('a new password on a site that takes hand-offs', () => {
     const db = su.sql as ReturnType<typeof testDatabase>
     seedAccounts(db, { accountId: 'su-mail', discordId: '', name: 'Wren by mail' })
     db.sqlite.run(
-      "update accounts set discord_id = null, password_email = 'wren@example.com', linked_discord_id = ? where account_id = 'su-mail'",
+      "update accounts set discord_id = null, password_email = 'wren@example.com', email_verified_at = 1, linked_discord_id = ? where account_id = 'su-mail'",
       [WREN]
     )
     const token = await openLink(su.sql, 'su-mail', 'reset', clock)
@@ -885,7 +885,7 @@ describe('a new password on a site that takes hand-offs', () => {
     expect(count.n).toBe(1)
   })
 
-  test('an account made ahead finds the account a Discord is attached to, or lately was', async () => {
+  test('an account made ahead finds the account a Discord is attached to, after a new password too', async () => {
     su = site('su', SU, {
       sql: testDatabase({
         sql: [SIGN_IN_SQL, HAND_OFF_SQL, HAND_OFF_TIE_SQL, PASSWORD_SIGN_IN_SQL, LINKED_DISCORD_SQL]
@@ -895,7 +895,7 @@ describe('a new password on a site that takes hand-offs', () => {
     const db = su.sql as ReturnType<typeof testDatabase>
     seedAccounts(db, { accountId: 'su-mail', discordId: '', name: 'Wren by mail' })
     db.sqlite.run(
-      "update accounts set discord_id = null, password_email = 'wren@example.com', linked_discord_id = ? where account_id = 'su-mail'",
+      "update accounts set discord_id = null, password_email = 'wren@example.com', email_verified_at = 1, linked_discord_id = ? where account_id = 'su-mail'",
       [WREN]
     )
     const none = { name: null, avatarUrl: null }

@@ -39,104 +39,118 @@ export const PERSON_COLUMNS: readonly (readonly [table: string, column: string])
 ]
 
 /**
- * Moves everything Kith holds for one person onto another, in one batch:
- * somebody who signed up by email (`account:<id>`) attaching their Discord.
- * Not merging, `to` is nobody yet and `from`'s row becomes theirs. Merging,
- * `to` is somebody already (they also signed in with Discord before) and the
- * two become one: `to` keeps their own row and, where both had one, their own
- * seat or answer. The caller says which, as the person agreed to it: should
- * Kith know better by the time the batch runs, it fails rather than turn one
- * into the other (the row clashes on its key, or a merged-away row is left
- * named by nobody).
+ * Makes two of Kith's people one, in one batch: somebody who signed up by
+ * email attaching a Discord that Kith knows as somebody already. `to` is who
+ * they stay, `from` whoever that Discord was: everything `from` had becomes
+ * `to`'s, with the Discord itself and the name and picture it shows. Where
+ * both had a seat or an answer, `to` keeps one of the two (`reconcile`), and
+ * what is left of `from` goes. The caller asks them first. Should either be
+ * gone by the time the batch runs, it fails and nothing changes.
  *
- * Foreign keys are checked when the batch commits, so the person's row and
- * every row naming them move together. `first` runs in the same batch, ahead
- * of the move: the attachment that makes it theirs, so both land or neither.
+ * Foreign keys are checked when the batch commits, so the rows and what they
+ * name move together. `first` runs in the same batch, ahead of the move: the
+ * attachment that makes it theirs, so both land or neither.
  */
-export async function movePerson(
+export async function mergePeople(
   env: Env,
   from: PersonId,
   to: PersonId,
-  /** The Discord they have from now on. */
   discordId: DiscordId,
-  merge: boolean,
   first: readonly D1PreparedStatement[] = []
 ): Promise<void> {
   if (from === to) return
-  const statements = [env.DB.prepare('PRAGMA defer_foreign_keys = on'), ...first]
-  if (!merge)
-    // Somebody to DM now: the stand-in's row said nobody (`welcomeStandIn`).
-    statements.push(
-      env.DB.prepare(
-        "UPDATE users SET discord_id = ?, discord_user_id = ?, dm_state = 'unknown' WHERE discord_id = ?"
-      ).bind(to, discordId, from)
-    )
-  if (merge) statements.push(...reconcile(env, from, to))
+  const statements = [
+    env.DB.prepare('PRAGMA defer_foreign_keys = on'),
+    ...first,
+    // One at a time may have a Discord: it comes off the one, then goes on the other.
+    env.DB.prepare(
+      'UPDATE users SET discord_user_id = NULL WHERE discord_id = ? AND discord_user_id = ?'
+    ).bind(from, discordId),
+    failUnlessChanged(env),
+    env.DB.prepare(
+      `UPDATE users SET discord_user_id = ?3, (username, global_name, avatar, dm_state, bot) =
+         (SELECT username, coalesce(global_name, users.global_name), avatar, dm_state, bot
+          FROM users f WHERE f.discord_id = ?2)
+       WHERE discord_id = ?1`
+    ).bind(to, from, discordId),
+    failUnlessChanged(env),
+    ...reconcile(env, from, to),
+    ...renamePerson(env, from, to)
+  ]
+  // `from`'s calendar links keep answering, for the one person, until a
+  // rotate on Account.
+  statements.push(
+    env.DB.prepare(
+      'INSERT OR IGNORE INTO feed_aliases (token, user_id) SELECT feed_token, ? FROM users WHERE discord_id = ?'
+    ).bind(to, from),
+    // What either of them chose stays chosen: reminders by email turned on, the
+    // bot's DMs turned off.
+    env.DB.prepare(
+      `UPDATE users SET (email_reminders, bot_dms) =
+         (SELECT max(f.email_reminders, users.email_reminders), min(f.bot_dms, users.bot_dms)
+          FROM users f WHERE f.discord_id = ?2)
+       WHERE discord_id = ?1`
+    ).bind(to, from)
+  )
+  // What could not move (a seat or answer `to` already had) goes with `from`'s own row.
   for (const [table, column] of PERSON_COLUMNS)
-    statements.push(
+    statements.push(env.DB.prepare(`DELETE FROM ${table} WHERE ${column} = ?`).bind(from))
+  statements.push(env.DB.prepare('DELETE FROM users WHERE discord_id = ?').bind(from))
+  await env.DB.batch(statements)
+}
+
+/**
+ * Everything written down under one id written under another, but the `users`
+ * row: every column naming a person, and the ids kept inside text (a circle's
+ * admin, the publications ledger, the audit log). Where `to` has the same row
+ * already, `from`'s stays as it was.
+ */
+export function renamePerson(env: Env, from: PersonId, to: PersonId): D1PreparedStatement[] {
+  // In a ledger key or label the id is one part between colons, or the start
+  // of one: a door's key is `<person>.<circle>` (`src/hub/door-key.ts`).
+  const renamed = (column: string) => {
+    const swapped = `replace(replace(':' || ${column} || ':', ':' || ?2 || ':', ':' || ?1 || ':'), ':' || ?2 || '.', ':' || ?1 || '.')`
+    return `substr(${swapped}, 2, length(${swapped}) - 2)`
+  }
+  return [
+    ...PERSON_COLUMNS.map(([table, column]) =>
       env.DB.prepare(`UPDATE OR IGNORE ${table} SET ${column} = ? WHERE ${column} = ?`).bind(
         to,
         from
       )
-    )
-  // A circle that named them its admin.
-  statements.push(
+    ),
     env.DB.prepare('UPDATE circle_settings SET value = ? WHERE key = ? AND value = ?').bind(
       JSON.stringify(to),
       SETTING_KEYS.adminUserId,
       JSON.stringify(from)
-    )
-  )
-  // The reminders Kith emailed them, by the label's person suffix
-  // (`src/notify/email-reminders.ts`), so their export and delete still find
-  // them; one both already had goes.
-  statements.push(
+    ),
+    // What Kith has sent them, so nothing is sent twice and their export and
+    // delete still find what was emailed.
     env.DB.prepare(
-      `UPDATE OR IGNORE publications SET id = substr(id, 1, length(id) - length(?2)) || ?1
-       WHERE surface = 'email' AND substr(id, -length(?2) - 1) = ':' || ?2`
+      `UPDATE OR IGNORE publications SET id = ${renamed('id')}, target_id = ${renamed('target_id')}
+       WHERE instr(id, ':' || ?2) > 0`
     ).bind(to, from),
     env.DB.prepare(
       `DELETE FROM publications WHERE surface = 'email' AND substr(id, -length(?1) - 1) = ':' || ?1`
-    ).bind(from)
-  )
-  // Merged: the stand-in's calendar links keep answering, for the one person,
-  // until a rotate on Account. (A new password that later takes the Discord
-  // off again leaves them; rotating is how to stop an old link.)
-  if (merge)
-    statements.push(
-      env.DB.prepare(
-        'INSERT OR IGNORE INTO feed_aliases (token, user_id) SELECT feed_token, ? FROM users WHERE discord_id = ?'
-      ).bind(to, from)
-    )
-  // Merged: what could not move (a seat or answer `to` already had) goes
-  // with `from`'s own row.
-  if (merge) {
-    // A choice either of them made to hear more stays made.
-    statements.push(
-      env.DB.prepare(
-        `UPDATE users SET email_reminders = max(email_reminders,
-           coalesce((SELECT email_reminders FROM users WHERE discord_id = ?2), 0))
-         WHERE discord_id = ?1`
-      ).bind(to, from)
-    )
-    // Still somebody: else the batch fails here (the key cannot be null).
-    statements.push(
-      env.DB.prepare(
-        'INSERT INTO users (discord_id) SELECT NULL WHERE NOT EXISTS (SELECT 1 FROM users WHERE discord_id = ?)'
-      ).bind(to)
-    )
-    for (const [table, column] of PERSON_COLUMNS)
-      statements.push(env.DB.prepare(`DELETE FROM ${table} WHERE ${column} = ?`).bind(from))
-    statements.push(env.DB.prepare('DELETE FROM users WHERE discord_id = ?').bind(from))
-  }
-  await env.DB.batch(statements)
+    ).bind(from),
+    // Who was added, removed or let in: a table they were taken off still refuses them.
+    env.DB.prepare('UPDATE audit_log SET target_id = ? WHERE target_id = ?').bind(to, from),
+    env.DB.prepare(
+      'UPDATE audit_log SET detail = replace(detail, ?2, ?1) WHERE instr(detail, ?2) > 0'
+    ).bind(JSON.stringify(to), JSON.stringify(from))
+  ]
 }
+
+/** Ends the batch with nothing changed when the statement before found no row: the key cannot be null. */
+export const failUnlessChanged = (env: Env): D1PreparedStatement =>
+  env.DB.prepare('INSERT INTO users (discord_id) SELECT NULL WHERE changes() = 0')
 
 /**
  * Both of them on one table, session or signup, merging: the one person keeps
  * the livelier of the two. Whoever of them ran the table still does; a live
  * seat beats a ghost one and brings its character where the other had none;
- * an "in" beats any other answer. What is left of `from` then goes.
+ * the seat counts from when the first of them joined; an "in" beats any other
+ * answer. What is left of `from` then goes.
  */
 function reconcile(env: Env, from: PersonId, to: PersonId): D1PreparedStatement[] {
   const fromSeat = (column: string) =>
@@ -182,6 +196,7 @@ function reconcile(env: Env, from: PersonId, to: PersonId): D1PreparedStatement[
       `UPDATE campaign_members SET
          role = CASE WHEN ${fromSeat('role')} = 'gm' THEN 'gm' ELSE role END,
          ghost = min(ghost, ${fromSeat('ghost')}),
+         joined_at = min(joined_at, ${fromSeat('joined_at')}),
          ${character.map(column => `${column} = CASE WHEN ${takeTheirs} THEN ${fromSeat(column)} ELSE ${column} END`).join(',\n         ')}
        WHERE user_id = ?1 AND campaign_id IN (SELECT campaign_id FROM campaign_members WHERE user_id = ?2)`
     ).bind(to, from),

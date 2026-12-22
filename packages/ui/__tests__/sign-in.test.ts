@@ -218,14 +218,6 @@ describe('st-sign-in', () => {
     )
   })
 
-  test('says once when a new password took the sign-in off', async () => {
-    // biome-ignore lint/suspicious/noDocumentCookie: the test plays the site's Worker
-    document.cookie = 'kt_linked=taken-off; Path=/'
-    const el = await mount('<st-sign-in cookie-prefix="kt"></st-sign-in>')
-    expect(part(el, 'message')?.textContent).toContain('taken off your account')
-    expect(document.cookie).not.toContain('kt_linked=taken-off')
-  })
-
   test('a reset link survives a reload, and is forgotten once used', async () => {
     const first = await mount(
       '<st-sign-in view="reset"></st-sign-in>',

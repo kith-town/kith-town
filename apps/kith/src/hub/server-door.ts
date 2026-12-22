@@ -1,6 +1,6 @@
 import { memberOf, openDmTo } from '../discord/to-person.ts'
 import { discordOf } from '../db/users.ts'
-import { and, desc, eq, inArray, isNull, like, ne, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { SETTING_KEYS, getSetting, requireGuildId } from '../db/settings.ts'
@@ -235,15 +235,14 @@ export function watchJob(
 export async function startWatch(env: Env, userId: PersonId, circleId: string): Promise<void> {
   const d = db(env)
   await d.batch([
-    d
-      .delete(schema.jobs)
-      .where(
-        and(
-          eq(schema.jobs.kind, WATCH_JOB),
-          eq(schema.jobs.state, 'pending'),
-          like(schema.jobs.id, `${WATCH_JOB}:${doorKey(userId, circleId)}:%`)
-        )
-      ),
+    d.delete(schema.jobs).where(
+      and(
+        eq(schema.jobs.kind, WATCH_JOB),
+        eq(schema.jobs.state, 'pending'),
+        // Not LIKE: D1 takes no pattern over 50 bytes, and an `account:` id makes one.
+        sql`instr(${schema.jobs.id}, ${`${WATCH_JOB}:${doorKey(userId, circleId)}:`}) = 1`
+      )
+    ),
     rearmStatement(d, [watchJob(userId, circleId, 0)])
   ])
 }

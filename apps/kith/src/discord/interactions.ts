@@ -1,10 +1,9 @@
-import type { PersonId } from '../people.ts'
 import type { Env } from '../env.ts'
 import { decodeCustomId, encodeCustomId } from './custom-id.ts'
 import { deleteUserData, describeReceipt } from '../privacy/delete.ts'
 import { CANT_MAKE_IT, HELL_YEAH, dayOfWindow, renderAttendancePost } from '../attendance/render.ts'
 import { correctionPost } from '../attendance/register-post.ts'
-import { registerRows } from '../attendance/assume.ts'
+import { registerRows, toggledPerson } from '../attendance/assume.ts'
 import { isGm } from '../campaigns/roster.ts'
 import { cancelPlayed, takesIntent } from '../sessions/lifecycle.ts'
 import { adminUser, runnerOf } from './admin-dm.ts'
@@ -47,7 +46,7 @@ import { isStaging, schedulingChannel } from '../projection/staging.ts'
 import { askPayload, decidersFor, letIn, requestOf, turnAway } from '../hub/server-door.ts'
 import { rememberUser } from '../db/users.ts'
 import { whoActs } from './who-acts.ts'
-import { fromDoorKey } from '../hub/door-key.ts'
+import { atDoor } from '../hub/door-key.ts'
 import { decide, decisionPayload, decisionWords, parseGmArg } from '../sessions/gm-call.ts'
 
 type Json = Record<string, unknown>
@@ -620,7 +619,7 @@ async function handleDoor(
 ): Promise<Json> {
   if (!target || (arg !== 'in' && arg !== 'no')) return retiredPost()
   // The person, and whose server's door: the first circle's on a post made before doors were per circle.
-  const { userId, circleId } = fromDoorKey(target)
+  const { userId, circleId } = await atDoor(env, target)
   const actor = await whoActs(interaction, env)
   if (!actor) return ephemeral("Kith.town couldn't tell who clicked that.")
   // An organiser of that circle in its server, or (in a DM, where Discord
@@ -763,16 +762,17 @@ function intentClosed(state: string): string {
 async function handleAttended(
   interaction: Interaction,
   env: Env,
-  userId: PersonId | undefined,
+  named: string | undefined,
   sessionId: string | undefined
 ): Promise<Json> {
-  if (!userId || !sessionId) return retiredPost()
+  if (!named || !sessionId) return retiredPost()
 
   const actor = await whoActs(interaction, env)
   if (!actor) return ephemeral("Kith.town couldn't tell who clicked that.")
 
   const target = await loadProjectionTarget(env, sessionId)
-  if (!target) return retiredPost()
+  const userId = await toggledPerson(env, sessionId, named)
+  if (!target || !userId) return retiredPost()
 
   // The campaign's GM answers this; a session with no campaign fails closed.
   const allowed = target.campaign ? await isGm(env, target.campaign.id, actor.id) : false

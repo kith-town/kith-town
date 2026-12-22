@@ -174,8 +174,7 @@ export interface PasswordConfig {
   /**
    * The site's own pages: the emails link to `reset` and `verify`, each
    * reading `?token=` (default `/reset-password/` and `/verify-email/`).
-   * `signIn`, where set, is where a Discord or Google sign-in a new password
-   * took off comes back to (with `?to=`), so the page can say so.
+   * `signIn` is no longer read: a new password takes no sign-in off.
    */
   pages?:
     | { reset?: string | undefined; verify?: string | undefined; signIn?: string | undefined }
@@ -273,7 +272,7 @@ export interface HandOffProfile {
   /**
    * A Discord attached to it, born without one. Only ever a route: the site
    * sends a visitor with one it knows to Discord sign-in, and never ties or
-   * saves it (a new password on the giving site can take it off).
+   * saves it (it can be detached on the giving site).
    */
   attachedDiscord?: string | null | undefined
   name: string | null

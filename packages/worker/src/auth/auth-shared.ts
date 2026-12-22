@@ -153,20 +153,12 @@ export function siblingAt(
  * The cookie a page reads after `?link=1` (not HttpOnly, a minute): `attached`,
  * `already`, `taken` (another account signs in with it), `has-other` (this
  * account has a different one), `waiting`, `signed-out`, `stale` (signed in
- * too long ago: sign in again first) or `failed`. A plain sign-in sets it to
- * `taken-off` when the Google or Discord was taken off its account by a new
- * password: the owner signs in another way and attaches it again.
+ * too long ago: sign in again first) or `failed`.
  */
 export const LINKED_COOKIE = 'linked'
 
 /** How long after signing in a browser may attach or detach a sign-in. */
 export const FRESH_S: number = 10 * 60
-
-/** How long a Google or Discord taken off by a new password makes no new account. */
-export const TAKEN_OFF_MS: number = 30 * 24 * 60 * 60 * 1000
-
-/** A sign-in with a Google or Discord a new password took off its account. */
-export class TakenOff extends Error {}
 
 /** A sign-in whose way in came off (or whose password changed) while it was opening. */
 export class NoLongerHeld extends Error {}

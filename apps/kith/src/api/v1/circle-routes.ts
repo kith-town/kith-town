@@ -37,7 +37,7 @@ const peopleRoute = createRoute({
 /** Kept for old clients: Kith has only GM and player now, so nobody is added or taken off. */
 const OrganiserParams = z.object({
   id: z.string().min(1).max(80),
-  userId: z.string().min(1).max(40)
+  userId: z.string().min(1).max(80)
 })
 
 const organisersRoute = createRoute({

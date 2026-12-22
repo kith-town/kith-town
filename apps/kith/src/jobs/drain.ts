@@ -1,4 +1,4 @@
-import { discordOf } from '../db/users.ts'
+import { currentPerson, discordOf } from '../db/users.ts'
 import type { PersonId } from '../people.ts'
 import { and, eq, lte, or } from 'drizzle-orm'
 import type { Env } from '../env.ts'
@@ -464,7 +464,7 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
         circleId?: string
       }
       if (!userId) throw new Error(`${ASK_JOB} job ${job.id} has no userId`)
-      await postAsk(env, userId, circleId)
+      await postAsk(env, await currentPerson(env, userId), circleId)
       return
     }
 
@@ -511,7 +511,7 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
     case CONFIRM_JOB: {
       const { userId } = job.payload as { userId?: PersonId }
       if (!userId) throw new Error(`${CONFIRM_JOB} job ${job.id} has no userId`)
-      await confirmClaimsNow(env, userId)
+      await confirmClaimsNow(env, await currentPerson(env, userId))
       return
     }
 
@@ -522,7 +522,7 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
         circleId?: string
       }
       if (!userId) throw new Error(`${CHECK_JOB} job ${job.id} has no userId`)
-      await atTheDoor(env, userId, circleId)
+      await atTheDoor(env, await currentPerson(env, userId), circleId)
       return
     }
 
@@ -534,15 +534,19 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
         step
       } = job.payload as { userId?: PersonId; circleId?: string; step?: number }
       if (!userId) throw new Error(`${WATCH_JOB} job ${job.id} has no userId`)
-      await watchForJoin(env, userId, circleId, step ?? 0)
+      await watchForJoin(env, await currentPerson(env, userId), circleId, step ?? 0)
       return
     }
 
     /** Somebody signed up for a campaign and is in the server: its role. */
     case ROLE_JOB: {
-      const { userId, campaignId } = job.payload as { userId?: PersonId; campaignId?: string }
-      if (!userId || !campaignId)
+      const { userId: named, campaignId } = job.payload as {
+        userId?: PersonId
+        campaignId?: string
+      }
+      if (!named || !campaignId)
         throw new Error(`${ROLE_JOB} job ${job.id} has no userId or campaignId`)
+      const userId = await currentPerson(env, named)
       const outcome = await giveGameRole(env, userId, campaignId)
       if (outcome !== 'given') console.log(ROLE_JOB, userId, campaignId, outcome)
       await roleOutcome(env, userId, campaignId, outcome)
