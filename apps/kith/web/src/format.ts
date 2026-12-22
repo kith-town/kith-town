@@ -28,6 +28,27 @@ export function stamp(unix: number): string {
   return `${dayShort.format(d)} at ${clock.format(d)}`
 }
 
+const sameDay = (a: Date, b: Date): boolean => a.toDateString() === b.toDateString()
+
+/** When a session starts, as somebody would say it: "Today, 7:00 PM", "Tomorrow, 7:00 PM", then "Fri, Dec 25, 7:00 PM". */
+export function dayAndTime(unix: number, now = Date.now()): string {
+  const at = new Date(unix * 1000)
+  const tomorrow = new Date(now)
+  tomorrow.setDate(tomorrow.getDate() + 1)
+  const day = sameDay(at, new Date(now))
+    ? 'Today'
+    : sameDay(at, tomorrow)
+      ? 'Tomorrow'
+      : dayShort.format(at)
+  return `${day}, ${clock.format(at)}`
+}
+
+/** Which of its campaign's sessions a title names: "Session 4" of "The Ember Court — Session 4". */
+export function sessionOf(title: string, campaign: string): string | null {
+  const start = `${campaign} — `
+  return title.startsWith(start) ? title.slice(start.length) : null
+}
+
 /** A day's heading from its `YYYY-MM-DD`, which is already the circle's own day: "Tuesday, December 22". */
 export function dayHeading(day: string): string {
   return dayLong.format(new Date(`${day}T00:00:00Z`))

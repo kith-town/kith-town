@@ -2867,3 +2867,59 @@ st-sign-in [part='switch'] + [part='switch']::before {
 .answer.out {
   --answer: var(--out);
 }
+/*
+ * Home's lead: the next session, its campaign's art filling the right side. The words
+ * always stand on the panel's own colour: the art fades out before it reaches them.
+ */
+.next-session {
+  display: grid;
+  grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
+  min-height: 236px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  overflow: hidden;
+}
+.next-session-words {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 12px;
+  padding: 20px 28px;
+}
+.next-session h1 {
+  font-size: clamp(28px, 5vw, 38px);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+}
+.next-session-art {
+  position: relative;
+}
+.next-session-art > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  mask: linear-gradient(90deg, transparent, #000 45%);
+}
+/* Dark art fading into a light panel turns to grey mud, so there it keeps its edge. */
+[data-st-mode='light'] .next-session-art > img:not(.art-paper) {
+  mask: none;
+}
+@media (max-width: 760px) {
+  .next-session {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .next-session-art {
+    order: -1;
+    height: 130px;
+  }
+  .next-session-art > img {
+    mask: none;
+  }
+  .next-session-words {
+    padding: 18px 16px;
+  }
+}

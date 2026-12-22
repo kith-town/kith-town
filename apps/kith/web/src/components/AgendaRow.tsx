@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { useIntent, type AgendaRow as Row, type Intent } from '../api.ts'
-import { time } from '../format.ts'
+import { sessionOf, time } from '../format.ts'
 import { TallySquares } from './Squares.tsx'
 import { ToTable } from './To.tsx'
 import { Button } from '@kithtown/ui/react/button'
@@ -17,15 +17,71 @@ export function statusOf(row: Row): { label: string; tone: string } {
   return { label: 'Scheduled', tone: '' }
 }
 
+/** Whether an answer to it still changes anything. */
+export const takesAnswers = (row: Row): boolean =>
+  row.state !== 'LOCKED' && row.state !== 'CANCELLED' && row.state !== 'PLAYED'
+
+/**
+ * Your answer to one session, saved the moment it is pressed: In, Maybe or Out, or
+ * where silence is already "in" (`simple`), the one thing left to say.
+ */
+export function Answers({
+  row,
+  intent,
+  simple = false,
+  size = 'sm'
+}: {
+  row: Row
+  intent: ReturnType<typeof useIntent>
+  simple?: boolean
+  size?: 'sm' | 'md'
+}) {
+  const choose = (value: Intent) => intent.mutate({ sessionId: row.sessionId, intent: value })
+  const out = row.myIntent === 'out'
+  if (simple)
+    return (
+      // One button that stays where it is: only its words change.
+      <Button
+        className="row-answer"
+        size={size}
+        disabled={intent.isPending}
+        onClick={() => choose(out ? 'in' : 'out')}
+      >
+        {out ? 'Actually, I can' : 'I can’t make it'}
+      </Button>
+    )
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a row of buttons, styled as one segmented control; a fieldset would add a legend and its own box
+    <div className="segmented" role="group" aria-label={`Your answer for ${row.title}`}>
+      {(['in', 'maybe', 'out'] as const).map(value => (
+        <Button
+          key={value}
+          data-answer={value}
+          size={size}
+          toggle
+          pressed={row.myIntent === value}
+          disabled={intent.isPending}
+          onClick={() => choose(value)}
+        >
+          {value === 'in' ? 'In' : value === 'maybe' ? 'Maybe' : 'Out'}
+        </Button>
+      ))}
+    </div>
+  )
+}
+
 /** One session on the agenda, with your own In / Maybe / Out when it is yours. */
 export function AgendaRow({
   row,
   answer = true,
   tally = true,
   simple = false,
-  circle = null
+  circle = null,
+  within = null
 }: {
   row: Row
+  /** The campaign whose own page this is on, so its name is not said again on every row. */
+  within?: string | null
   /** The circle's name, when the reader has more than one to tell apart. */
   circle?: string | null
   answer?: boolean
@@ -38,11 +94,10 @@ export function AgendaRow({
 }) {
   const intent = useIntent()
   const status = statusOf(row)
-  const taking = row.state !== 'LOCKED' && row.state !== 'CANCELLED' && row.state !== 'PLAYED'
-  const oneButton = answer && row.canAnswer && taking && simple
-  const cantMakeIt = oneButton && row.myIntent === 'out'
+  const title = (within ? sessionOf(row.title, within) : null) ?? row.title
+  const taking = takesAnswers(row)
+  const cantMakeIt = answer && row.canAnswer && taking && simple && row.myIntent === 'out'
   const under = [circle, row.location, cantMakeIt ? 'You can’t make it' : null].filter(Boolean)
-  const choose = (value: Intent) => intent.mutate({ sessionId: row.sessionId, intent: value })
 
   return (
     <article className={`panel-row${row.inJeopardy ? ' jeopardy' : ''}`}>
@@ -57,10 +112,10 @@ export function AgendaRow({
             className="title-link"
             style={{ fontWeight: 600 }}
           >
-            {row.title}
+            {title}
           </ToTable>
         ) : (
-          <span style={{ fontWeight: 600 }}>{row.title}</span>
+          <span style={{ fontWeight: 600 }}>{title}</span>
         )}
         {under.length ? (
           <span className="muted" style={{ fontSize: 12 }}>
@@ -91,34 +146,8 @@ export function AgendaRow({
         )
       ) : null}
       <span className={`pill ${status.tone}`}>{status.label}</span>
-      {oneButton ? (
-        // One button that stays where it is: only its words change.
-        <Button
-          className="row-answer"
-          size="sm"
-          disabled={intent.isPending}
-          onClick={() => choose(cantMakeIt ? 'in' : 'out')}
-        >
-          {cantMakeIt ? 'Actually, I can' : 'I can’t make it'}
-        </Button>
-      ) : null}
-      {answer && row.canAnswer && taking && !simple ? (
-        // biome-ignore lint/a11y/useSemanticElements: a row of buttons, styled as one segmented control; a fieldset would add a legend and its own box
-        <div className="segmented" role="group" aria-label={`Your answer for ${row.title}`}>
-          {(['in', 'maybe', 'out'] as const).map(value => (
-            <Button
-              key={value}
-              data-answer={value}
-              size="sm"
-              toggle
-              pressed={row.myIntent === value}
-              disabled={intent.isPending}
-              onClick={() => choose(value)}
-            >
-              {value === 'in' ? 'In' : value === 'maybe' ? 'Maybe' : 'Out'}
-            </Button>
-          ))}
-        </div>
+      {answer && row.canAnswer && taking ? (
+        <Answers row={row} intent={intent} simple={simple} />
       ) : null}
       {intent.error ? (
         <p className="notice error" style={{ flex: '1 1 100%' }}>
