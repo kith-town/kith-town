@@ -152,9 +152,12 @@ describe('a campaign deleted on its game site', () => {
     )
     const s0 = () => env.DB.prepare("SELECT state FROM sessions WHERE id = 's0'").first('state')
     expect(await s0()).not.toBe('CANCELLED')
+    // Concluded, with its date still up: the question stays, to press again.
+    expect(await state()).toBe('CONCLUDED')
+    expect((await inboxOf(env, GM, new Date())).items).toMatchObject([{ kind: 'site-gone' }])
     const down: OutboxMessage[] = []
     const works = { ...env, OUTBOX: outboxInto(() => down) } as unknown as Env
-    expect(await answerGone(works, 'mine', GM, true)).toBe(true)
+    expect(await answerGone(works, 'mine', GM, false)).toBe(true)
     expect(await state()).toBe('CONCLUDED')
     expect(await s0()).toBe('CANCELLED')
     expect(down.map(message => message.kind)).toEqual(['discord.event.delete', 'gcal.delete'])

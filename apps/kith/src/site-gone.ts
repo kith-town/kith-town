@@ -116,17 +116,20 @@ async function linkedElsewhere(
   return answers.includes('yes') ? 'yes' : answers.includes('unsure') ? 'unsure' : 'no'
 }
 
-/** The campaigns a person runs that were deleted on their game site, for their Inbox. */
+/**
+ * The campaigns a person runs that were deleted on their game site, for their
+ * Inbox: one concluded too while it still has dates, so concluding can be finished.
+ */
 export async function goneFromSites(
   env: Env,
-  person: PersonId,
-  /** Those concluded since as well: one whose answer failed after that. */
-  { concluded = false }: { concluded?: boolean } = {}
+  person: PersonId
 ): Promise<z.infer<typeof InboxItem>[]> {
   const { results } = await env.DB.prepare(
     `SELECT c.id, c.name, coalesce(c.circle_id, ?2) AS circle_id, g.site, g.gone_at
      FROM site_gone g JOIN campaigns c ON c.id = g.campaign_id
-     WHERE ${concluded ? '' : "c.state != 'CONCLUDED' AND "}c.off_at IS NULL AND (
+     WHERE c.off_at IS NULL AND (c.state != 'CONCLUDED' OR EXISTS (
+         SELECT 1 FROM sessions s WHERE s.campaign_id = c.id AND s.starts_at > unixepoch()
+           AND s.state NOT IN ('CANCELLED', 'PLAYED'))) AND (
        EXISTS (SELECT 1 FROM campaign_members m WHERE m.campaign_id = c.id AND m.user_id = ?1 AND m.role = 'gm')
        OR EXISTS (SELECT 1 FROM circles WHERE id = coalesce(c.circle_id, ?2) AND owner_user_id = ?1))`
   )
@@ -152,17 +155,18 @@ export async function answerGone(
   person: PersonId,
   conclude: boolean
 ): Promise<boolean> {
-  const asked = await goneFromSites(env, person, { concluded: conclude })
+  const asked = await goneFromSites(env, person)
   if (!asked.some(item => item.table?.id === campaignId)) return false
+  const row = await env.DB.prepare('SELECT state FROM campaigns WHERE id = ?')
+    .bind(campaignId)
+    .first<{ state: string }>()
   const answered = env.DB.prepare('DELETE FROM site_gone WHERE campaign_id = ?').bind(campaignId)
-  if (!conclude) {
+  // Concluding is final, so one that is concluded already is finished off whatever they say.
+  if (!conclude && row?.state !== 'CONCLUDED') {
     await answered.run()
     return true
   }
   // One that met before it was started passes through RUNNING, the only way to its end.
-  const row = await env.DB.prepare('SELECT state FROM campaigns WHERE id = ?')
-    .bind(campaignId)
-    .first<{ state: string }>()
   if (row?.state === 'FORMING') await transition(env, campaignId, 'RUNNING', person)
   await transition(env, campaignId, 'CONCLUDED', person)
   // Over, so its dates still to come are off, and nobody is reminded of one or asked about it.
