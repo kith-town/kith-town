@@ -119,7 +119,7 @@ describe('GET /api/v1/me/inbox', () => {
 })
 
 describe('an evening on hold', () => {
-  it('waits on the GM, naming who is out, and on nobody else at the table', async () => {
+  it('waits on the GM, naming who is out, and on nobody else in the campaign', async () => {
     await putOnHold()
     const [item] = await inbox('gm-1')
     expect(item).toMatchObject({
@@ -275,7 +275,7 @@ describe('somebody at the door', () => {
     })
   })
 
-  it("waits on the GM of a table they signed up to, with the table's name", async () => {
+  it("waits on the GM of a campaign they signed up to, with the campaign's name", async () => {
     const [item] = await inbox('gm-1')
     expect(item).toMatchObject({
       kind: 'door',
@@ -286,7 +286,7 @@ describe('somebody at the door', () => {
     expect(await inbox('p-1')).toEqual([])
   })
 
-  it('names to the GM only the kept tables they may see, and counts the rest', async () => {
+  it('names to the GM only the kept campaigns they may see, and counts the rest', async () => {
     const umbra = await db(env)
       .select()
       .from(schema.campaigns)
@@ -307,11 +307,11 @@ describe('somebody at the door', () => {
       state: 'interested'
     })
     const [waiting] = await inbox('gm-1')
-    expect(waiting).toMatchObject({ kind: 'door', tables: ['Age of Umbra', 'one other table'] })
+    expect(waiting).toMatchObject({ kind: 'door', tables: ['Age of Umbra', 'one other campaign'] })
     const res = await api('PUT', '/door/stranger', await as('gm-1'), { answer: 'turn-away' })
     const body = (await res.json()) as { kept: string[] }
     expect(body.kept).not.toContain('Hush (test)')
-    expect(body.kept).toEqual(['Age of Umbra', 'one other table'])
+    expect(body.kept).toEqual(['Age of Umbra', 'one other campaign'])
   })
 
   it('is turned away by the GM, and refused to anybody else', async () => {

@@ -69,15 +69,15 @@ const FIELDS: Omit<SettingField, 'value' | 'fallback'>[] = [
     key: SETTING_KEYS.schedulingChannelId,
     label: 'Scheduling channel',
     kind: 'channel',
-    help: "Where Kith.town posts anything that isn't for one table's own channel.",
+    help: "Where Kith.town posts anything that isn't for one campaign's own channel.",
     writable: true
   },
   {
     key: SETTING_KEYS.stagingChannelId,
     label: 'Test channel',
     kind: 'channel',
-    help: 'Where a test table posts instead of the scheduling channel. Mark a table as a test on its Settings tab.',
-    caveat: "While it is blank, a test table's posts wait. They never go to the real channel.",
+    help: 'Where a test campaign posts instead of the scheduling channel. Mark a campaign as a test on its Settings tab.',
+    caveat: "While it is blank, a test campaign's posts wait. They never go to the real channel.",
     writable: true
   },
   {
@@ -91,7 +91,7 @@ const FIELDS: Omit<SettingField, 'value' | 'fallback'>[] = [
     key: SETTING_KEYS.adminUserId,
     label: 'Admin',
     kind: 'person',
-    help: 'Who Kith.town DMs about anything with no GM to go to. Everything about a table goes to its GM.',
+    help: 'Who Kith.town DMs about anything with no GM to go to. Everything about a campaign goes to its GM.',
     caveat: 'Blank posts those in the approvals channel instead.',
     writable: true
   },
@@ -116,7 +116,7 @@ const FIELDS: Omit<SettingField, 'value' | 'fallback'>[] = [
     key: SETTING_KEYS.horizonSessions,
     label: 'Sessions ahead',
     kind: 'number',
-    help: 'How many upcoming sessions each table keeps on its agenda and calendar.',
+    help: 'How many upcoming sessions each campaign keeps on its agenda and calendar.',
     caveat:
       'Lowering it does not delete sessions already made; Kith.town adds no new ones until it catches up.',
     writable: true
@@ -125,7 +125,7 @@ const FIELDS: Omit<SettingField, 'value' | 'fallback'>[] = [
     key: SETTING_KEYS.dayOfHour,
     label: 'Day-of reminder hour',
     kind: 'number',
-    help: "The hour (1 to 23, circle time) a table's reminder goes up in its channel on the day. A table can set its own on its Reminders tab.",
+    help: "The hour (1 to 23, circle time) a campaign's reminder goes up in its channel on the day. A campaign can set its own on its Reminders tab.",
     max: 23,
     caveat: 'Reminders not yet sent move to the new hour.',
     writable: true

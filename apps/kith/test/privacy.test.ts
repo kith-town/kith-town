@@ -140,7 +140,7 @@ describe('delete-my-data', () => {
     expect(done.data.content).toMatch(/held no data/)
   })
 
-  it('counts every user-keyed table, so a later phase cannot silently skip one', async () => {
+  it('counts every user-keyed campaign, so a later phase cannot silently skip one', async () => {
     await addPerson('1001')
 
     // Phase 1's table. It cascades off the user row either way — what is being
@@ -288,7 +288,7 @@ describe('delete-my-data', () => {
     }
   })
 
-  it('takes the table back-ported for them that nobody has seen yet', async () => {
+  it('takes the campaign back-ported for them that nobody has seen yet', async () => {
     await addPerson('1001')
     await env.DB.prepare(
       "INSERT INTO campaigns (id, name, kind, circle_id, state, visibility) VALUES ('their-crawl', 'Their Crawl', 'run', 'kith', 'FORMING', 'organisers')"
@@ -308,7 +308,7 @@ describe('delete-my-data', () => {
     expect(left?.n).toBe(0)
   })
 
-  it('takes the empty circle made to hold their site tables, and no other', async () => {
+  it('takes the empty circle made to hold their site campaigns, and no other', async () => {
     await addPerson('1001')
     await env.DB.prepare(
       "INSERT INTO circles (id, name, slug, owner_user_id) VALUES ('mine1', 'My tables', 'tables-mine1', '1001'), ('full1', 'Theirs', 'theirs-full1', '1001'), ('own1', 'Our crew', 'our-crew', '1001')"
@@ -329,10 +329,10 @@ describe('delete-my-data', () => {
     expect(circles.results.map(c => c.id)).toEqual(['full1', 'own1'])
   })
 
-  it('hands a circle they ran to the longest-seated GM of one of its tables', async () => {
+  it('hands a circle they ran to the longest-seated GM of one of its campaigns', async () => {
     for (const id of ['1001', '1002', '1003']) await addPerson(id)
     await env.DB.prepare(
-      "INSERT INTO circles (id, name, slug, owner_user_id) VALUES ('ran1', 'Ran', 'ran', '1001'), ('lone1', 'Lone', 'lone', '1001'), ('mine2', 'My tables', 'tables-mine2', '1001')"
+      "INSERT INTO circles (id, name, slug, owner_user_id) VALUES ('ran1', 'Ran', 'ran', '1001'), ('lone1', 'Lone', 'lone', '1001'), ('mine2', 'My campaigns', 'tables-mine2', '1001')"
     ).run()
     await env.DB.prepare(
       "INSERT INTO campaigns (id, name, kind, circle_id, state, visibility) VALUES ('t1', 'One', 'run', 'ran1', 'FORMING', 'members'), ('t2', 'Two', 'run', 'lone1', 'FORMING', 'members'), ('t3', 'Three', 'run', 'mine2', 'FORMING', 'members')"
@@ -346,7 +346,7 @@ describe('delete-my-data', () => {
       "SELECT id, owner_user_id AS owner FROM circles WHERE id IN ('ran1', 'lone1', 'mine2') ORDER BY id"
     ).all<{ id: string; owner: string | null }>()
     // A player is not a GM: a circle with no table GM keeps the owner it had.
-    // Their own "My tables" circle passes to nobody: its tables keep their own GMs.
+    // Their own "My campaigns" circle passes to nobody: its tables keep their own GMs.
     expect(owners.results).toEqual([
       { id: 'lone1', owner: '1001' },
       { id: 'mine2', owner: '1001' },
@@ -354,7 +354,7 @@ describe('delete-my-data', () => {
     ])
   })
 
-  it("counts a table with no circle as the first circle's when it picks an heir", async () => {
+  it("counts a campaign with no circle as the first circle's when it picks an heir", async () => {
     for (const id of ['1001', '1003']) await addPerson(id)
     await env.DB.prepare(
       "INSERT INTO circles (id, name, slug, owner_user_id) VALUES ('kith', 'Kith.town', 'kith', '1001') ON CONFLICT(id) DO UPDATE SET owner_user_id = '1001'"
@@ -452,7 +452,7 @@ describe('delete my data, from the console', () => {
     expect(await userCount('2002')).toBe(1)
   })
 
-  it('says back what it held, table by table', async () => {
+  it('says back what it held, campaign by campaign', async () => {
     await signedIn('1001')
 
     const body = (await (await deleteMe('1001')).json()) as {

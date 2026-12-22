@@ -68,7 +68,7 @@ export function People() {
         </div>
       ) : null}
       {people.isSuccess && people.data.length === 0 ? (
-        <p className="empty">Nobody sits at a table you run yet.</p>
+        <p className="empty">Nobody is in a campaign you run yet.</p>
       ) : null}
       {people.data?.length ? (
         <DataTable>
@@ -76,7 +76,7 @@ export function People() {
             <thead>
               <tr>
                 <th>Person</th>
-                <th>Tables</th>
+                <th>Campaigns</th>
                 <th>Attendance</th>
                 <th>Last out</th>
                 <th>DMs</th>
@@ -108,7 +108,7 @@ export function People() {
               <thead>
                 <tr>
                   <th>Person</th>
-                  <th>Table</th>
+                  <th>Campaign</th>
                   <th />
                 </tr>
               </thead>

@@ -107,7 +107,7 @@ describe('email reminders', () => {
     expect(emails).toHaveLength(2)
   })
 
-  it('never send a rung twice, even one that errored, and skip a locked night or a test table', async () => {
+  it('never send a rung twice, even one that errored, and skip a locked night or a test campaign', async () => {
     await player('account:a1', { reminders: true, address: 'bea@example.com' })
     const refusing = {
       ...bindings(),
@@ -142,7 +142,7 @@ describe('email reminders', () => {
   })
 })
 
-describe("a running table's day-of reminder", () => {
+describe("a running campaign's day-of reminder", () => {
   it('emails whoever turned it on, through the day-of job, even with no Discord channel', async () => {
     await player('account:a1', { reminders: true, address: 'bea@example.com' })
     await player('account:a2', { reminders: true, address: 'cy@example.com' })
@@ -172,7 +172,7 @@ describe("a running table's day-of reminder", () => {
 })
 
 describe('the Inbox asks too', () => {
-  it("shows a running table's session from its day-of reminder until it starts", async () => {
+  it("shows a running campaign's session from its day-of reminder until it starts", async () => {
     await player('account:a1', { reminders: false })
     const dayBefore = await inboxOf(
       bindings(),
@@ -214,7 +214,7 @@ describe('the Inbox asks too', () => {
     expect(emails).toHaveLength(0)
   })
 
-  it('never on a locked night, nor for a test table', async () => {
+  it('never on a locked night, nor for a test campaign', async () => {
     await player('account:a1', { reminders: false })
     const at = new Date((STARTS_AT - 3600) * 1000)
     await env.DB.prepare('UPDATE campaigns SET staging = 1').run()

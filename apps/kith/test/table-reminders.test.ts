@@ -81,7 +81,7 @@ beforeEach(async () => {
 })
 
 describe('player DMs', () => {
-  it("are off until the table's GM turns them on", async () => {
+  it("are off until the campaign's GM turns them on", async () => {
     expect(await remind()).toEqual([])
     expect(dms).toEqual([])
   })
@@ -93,7 +93,7 @@ describe('player DMs', () => {
     expect(dms.map(d => d.to).sort()).toEqual([ADA, BEA])
   })
 
-  it('skip a player who said no on Account, and every player of a test table', async () => {
+  it('skip a player who said no on Account, and every player of a test campaign', async () => {
     await env.DB.prepare("UPDATE campaigns SET player_dms = 1 WHERE id = 'umbra'").run()
     expect((await call('PUT', '/api/v1/me/dms', ADA, { botDms: false })).status).toBe(200)
     expect(await (await call('GET', '/api/v1/me/dms', ADA)).json()).toEqual({ botDms: false })
@@ -128,7 +128,7 @@ describe('player DMs', () => {
 })
 
 describe('the Reminders tab', () => {
-  it("saves the table's hour and DMs, for whoever runs it", async () => {
+  it("saves the campaign's hour and DMs, for whoever runs it", async () => {
     const res = await call('PATCH', '/api/v1/campaigns/umbra', GM, {
       dayOfHour: 7,
       playerDms: true
@@ -148,7 +148,7 @@ describe('the Reminders tab', () => {
   })
 })
 
-describe("a table's public calendar feed", () => {
+describe("a campaign's public calendar feed", () => {
   beforeEach(async () => {
     const at = Math.floor(Date.now() / 1000) + 86_400
     await db(env)
@@ -163,7 +163,7 @@ describe("a table's public calendar feed", () => {
       })
   })
 
-  it("lists a public table's sessions, without where they meet", async () => {
+  it("lists a public campaign's sessions, without where they meet", async () => {
     const res = await call('GET', '/ics/table/umbra.ics')
     expect(res.status).toBe(200)
     expect(res.headers.get('cache-control')).toBe('public, max-age=900')
@@ -172,7 +172,7 @@ describe("a table's public calendar feed", () => {
     expect(body).not.toContain("Ada's flat")
   })
 
-  it('is a bare 404 for a members-only or test table', async () => {
+  it('is a bare 404 for a members-only or test campaign', async () => {
     await env.DB.prepare("UPDATE campaigns SET visibility = 'members' WHERE id = 'umbra'").run()
     expect((await call('GET', '/ics/table/umbra.ics')).status).toBe(404)
     await env.DB.prepare(

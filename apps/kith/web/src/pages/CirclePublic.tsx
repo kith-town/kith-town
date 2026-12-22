@@ -9,7 +9,7 @@ import { NotFound } from './NotFound.tsx'
 /**
  * A circle's public page, `/c/<slug>`: its name and the tables of it you may
  * see, each opening to its own page. Signed out, that is its public tables;
- * the rest show only to the people on them, so the page says how many.
+ * the rest show only to the people in them, so the page says how many.
  */
 export function CirclePublic() {
   const { slug } = useParams({ from: '/c/$slug' })
@@ -33,14 +33,14 @@ export function CirclePublic() {
           <>
             <h1 style={{ fontSize: 40 }}>{data.name}</h1>
             {data.games.length === 0 && data.hidden === 0 ? (
-              <p className="empty">It has no tables yet.</p>
+              <p className="empty">It has no campaigns yet.</p>
             ) : null}
             {data.games.length === 0 && data.hidden > 0 ? (
               <p className="empty">
-                None of its tables show to you yet.{' '}
+                None of its campaigns show to you yet.{' '}
                 {me && !me.signedIn ? (
                   <>
-                    Most show only to the people on them, so <a href={signInHref()}>sign in</a>.
+                    Most show only to the people in them, so <a href={signInHref()}>sign in</a>.
                   </>
                 ) : null}
               </p>
@@ -54,8 +54,10 @@ export function CirclePublic() {
             ) : null}
             {data.hidden > 0 && data.games.length > 0 ? (
               <p className="muted">
-                {data.hidden === 1 ? 'One more table shows' : `${data.hidden} more tables show`}{' '}
-                only to the people on them.
+                {data.hidden === 1
+                  ? 'One more campaign shows'
+                  : `${data.hidden} more campaigns show`}{' '}
+                only to the people in them.
               </p>
             ) : null}
             {done.length ? (

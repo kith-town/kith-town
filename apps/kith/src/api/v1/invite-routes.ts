@@ -49,7 +49,7 @@ const InviteJoined = z
     campaignId: z.string(),
     outcome: z.enum(['seated', 'waitlisted', 'held', 'already']).openapi({
       description:
-        "seated: on its roster (a forming table's, among its signups); waitlisted: behind a forming table's full seats; held: a forming table's place, kept until you're let into its Discord server; already: on it before, left as it was."
+        "seated: on its roster (a forming campaign's, among its signups); waitlisted: behind a forming campaign's full seats; held: a forming campaign's place, kept until you're let into its Discord server; already: on it before, left as it was."
     })
   })
   .openapi('InviteJoined')
@@ -59,14 +59,14 @@ const Code = z.object({ code: z.string().regex(INVITE_CODE) })
 const linkRoute = createRoute({
   method: 'get',
   path: '/campaigns/{id}/invite',
-  summary: "A table you run: its invite link, made the first time it's asked for",
+  summary: "A campaign you run: its invite link, made the first time it's asked for",
   request: { params: Id },
   responses: {
     200: json(InviteLink, 'Its invite link'),
     400: refusal('A malformed id'),
     401: refusal('Not signed in'),
-    404: refusal('Not a table you run'),
-    409: refusal("A test table, or one Kith doesn't run")
+    404: refusal('Not a campaign you run'),
+    409: refusal("A test campaign, or one Kith doesn't run")
   }
 })
 
@@ -74,15 +74,15 @@ const resetRoute = createRoute({
   method: 'post',
   path: '/campaigns/{id}/invite',
   middleware: [writeGuard] as const,
-  summary: 'Replace a table’s invite link: the old one stops working, nobody seated leaves',
+  summary: 'Replace a campaign’s invite link: the old one stops working, nobody seated leaves',
   request: { params: Id },
   responses: {
     200: json(InviteLink, 'Its new invite link'),
     400: refusal('A malformed id'),
     401: refusal('Not signed in'),
     403: refusal('Not sent from Kith'),
-    404: refusal('Not a table you run'),
-    409: refusal("A test table, or one Kith doesn't run"),
+    404: refusal('Not a campaign you run'),
+    409: refusal("A test campaign, or one Kith doesn't run"),
     415: refusal('Not JSON')
   }
 })
@@ -90,13 +90,13 @@ const resetRoute = createRoute({
 const previewRoute = createRoute({
   method: 'get',
   path: '/invites/{code}',
-  summary: 'The table an invite link seats you at, for anybody holding it',
+  summary: 'The campaign an invite link seats you at, for anybody holding it',
   request: { params: Code },
   responses: {
-    200: json(InvitePreview, 'Its table'),
+    200: json(InvitePreview, 'Its campaign'),
     400: refusal('Not an invite code'),
     404: refusal('No such invite, or one that was replaced'),
-    409: refusal('Its table has ended')
+    409: refusal('Its campaign has ended')
   }
 })
 
@@ -104,16 +104,16 @@ const joinRoute = createRoute({
   method: 'post',
   path: '/invites/{code}',
   middleware: [writeGuard] as const,
-  summary: 'Follow an invite link: take a player’s seat at its table',
+  summary: 'Follow an invite link: take a player’s seat in its campaign',
   request: { params: Code },
   responses: {
-    200: json(InviteJoined, 'On the table'),
+    200: json(InviteJoined, 'In the campaign'),
     400: refusal('Not an invite code'),
     401: refusal('Not signed in'),
     403: refusal('Not sent from Kith'),
     404: refusal('No such invite, or one that was replaced'),
     409: refusal(
-      'Its table has ended or is full, you were taken off it, or its server turned you away'
+      'Its campaign has ended or is full, you were taken off it, or its server turned you away'
     ),
     415: refusal('Not JSON')
   }
@@ -124,15 +124,15 @@ const seatRoute = createRoute({
   path: '/campaigns/{id}/seat',
   middleware: [writeGuard] as const,
   summary:
-    "A linked game site's invite, followed: take a player's seat at its Kith table. Only through a site's gateway",
+    "A linked game site's invite, followed: take a player's seat at its Kith campaign. Only through a site's gateway",
   request: { params: Id, ...body(z.object({}).strict()) },
   responses: {
-    200: json(InviteJoined, 'On the table'),
+    200: json(InviteJoined, 'In the campaign'),
     400: refusal('A malformed id'),
     401: refusal('No viewer named'),
     403: refusal('Not a game site'),
     404: refusal(
-      'No such table, a test, one Kith doesn’t run, or one the site has nobody seated on'
+      'No such campaign, a test, one Kith doesn’t run, or one the site has nobody seated on'
     ),
     409: refusal('It has ended or is full, you were taken off it, or its server turned you away'),
     415: refusal('Not JSON')
@@ -149,9 +149,9 @@ function alsoOnSites(c: Context<V1Env>, campaignId: string, userId: PersonId, ex
   if (keepAlive) seatOnSites(c.env, campaignId, userId, keepAlive, except)
 }
 
-const NOT_YOURS = 'Kith has no table here that you run.'
+const NOT_YOURS = 'Kith has no campaign here that you run.'
 const NO_INVITES =
-  'A test table, or one Kith.town doesn’t run, has no invite link. Add its players on the Party tab.'
+  'A test campaign, or one Kith.town doesn’t run, has no invite link. Add its players on the Party tab.'
 
 /** An invite's refusal: one that isn't there is not found; one that is there but won't seat you, a conflict. */
 const refuseInvite = (c: Context<V1Env>, why: Refusal) =>

@@ -75,7 +75,7 @@ describe('the conversion', () => {
       ).bind(ADA, CY, BEA),
       env.DB.prepare('INSERT INTO person_ids (old_id, user_id) VALUES (?, ?)').bind(MERGED, ADA),
       env.DB.prepare(
-        "INSERT INTO circles (id, name, slug, owner_user_id) VALUES ('c1', 'Folk', 'folk', ?1), ('c2', 'My tables', 'tables-1', ?2), ('c3', 'Left', 'left', ?3), ('c4', 'My tables', 'tables-2', ?4)"
+        "INSERT INTO circles (id, name, slug, owner_user_id) VALUES ('c1', 'Folk', 'folk', ?1), ('c2', 'My campaigns', 'tables-1', ?2), ('c3', 'Left', 'left', ?3), ('c4', 'My campaigns', 'tables-2', ?4)"
       ).bind(BEA, GM, GONE, `account:${FAY}`),
       env.DB.prepare(
         "INSERT INTO sign_in_accounts (account_id, name, created_at, updated_at) VALUES (?, 'Fay', 1, 1)"
@@ -252,7 +252,7 @@ describe('somebody new', () => {
     const before = await rememberUser(env, dee)
     await env.DB.batch([
       env.DB.prepare(
-        "INSERT INTO circles (id, name, slug, owner_user_id) VALUES ('c1', 'Folk', 'folk', ?), ('c2', 'My tables', 'tables-1', ?)"
+        "INSERT INTO circles (id, name, slug, owner_user_id) VALUES ('c1', 'Folk', 'folk', ?), ('c2', 'My campaigns', 'tables-1', ?)"
       ).bind(before, CY),
       env.DB.prepare(
         `INSERT INTO audit_log (id, action, target_type, target_id, detail) VALUES
@@ -283,7 +283,7 @@ describe('somebody new', () => {
       .run()
     // Named by the site while the conversion went out.
     await env.DB.prepare(
-      "INSERT INTO circles (id, name, slug, owner_user_id) VALUES ('c1', 'My tables', 'tables-1', ?)"
+      "INSERT INTO circles (id, name, slug, owner_user_id) VALUES ('c1', 'My campaigns', 'tables-1', ?)"
     )
       .bind(BEA)
       .run()
@@ -302,7 +302,7 @@ describe('somebody new', () => {
         "INSERT INTO sign_in_accounts (account_id, name, password_email, created_at, updated_at) VALUES (?, 'Bea', 'bea@example.com', 1, 1)"
       ).bind(EMAIL),
       env.DB.prepare(
-        "INSERT INTO circles (id, name, slug, owner_user_id) VALUES ('c1', 'My tables', 'tables-1', ?)"
+        "INSERT INTO circles (id, name, slug, owner_user_id) VALUES ('c1', 'My campaigns', 'tables-1', ?)"
       ).bind(BEA)
     ])
     const token = await openSession(d1Sql(env.DB), EMAIL, NOW.getTime(), SIGN_IN_TABLES)

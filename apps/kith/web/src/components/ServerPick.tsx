@@ -126,7 +126,7 @@ export function PersonPick({
       ) : found.length && (typed === '' || typed.length >= 2) ? (
         <ul
           className="person-pick-list"
-          aria-label={typed === '' ? 'People at its tables' : 'People found'}
+          aria-label={typed === '' ? 'People in its campaigns' : 'People found'}
         >
           {found.map(p => (
             <li key={p.id}>

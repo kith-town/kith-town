@@ -33,7 +33,7 @@ export function Dashboard() {
         {runsATable ? (
           <>
             <Link to="/tables" activeProps={{ 'aria-current': 'page' }}>
-              Tables
+              Campaigns
             </Link>
             <Link to="/people" activeProps={{ 'aria-current': 'page' }}>
               People

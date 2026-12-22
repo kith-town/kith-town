@@ -244,7 +244,7 @@
           },
           "circleId": {
             "type": "string",
-            "description": "The circle the table belongs to."
+            "description": "The circle the campaign belongs to."
           },
           "role": {
             "type": [
@@ -256,7 +256,7 @@
               "player",
               null
             ],
-            "description": "Your seat at the table; null on a row you only see."
+            "description": "Your seat in the campaign; null on a row you only see."
           }
         },
         "required": [
@@ -582,7 +582,7 @@
               "string",
               "null"
             ],
-            "description": "Your invite to the table's server: signed up, let in, and not there yet."
+            "description": "Your invite to the campaign's server: signed up, let in, and not there yet."
           },
           "channelUrl": {
             "type": [
@@ -604,7 +604,7 @@
               "id",
               "name"
             ],
-            "description": "The circle whose table it is: the group that runs it."
+            "description": "The circle whose campaign it is: the group that runs it."
           }
         },
         "required": [
@@ -792,7 +792,7 @@
             "items": {
               "$ref": "#/components/schemas/Recap"
             },
-            "description": "What was written about it, oldest first; empty unless you sit at the table or run its circle."
+            "description": "What was written about it, oldest first; empty unless you sit in the campaign or run its circle."
           }
         },
         "required": [
@@ -1163,7 +1163,7 @@
                 "items": {
                   "type": "string"
                 },
-                "description": "The tables they signed up to."
+                "description": "The campaigns they signed up to."
               }
             },
             "required": [
@@ -1322,7 +1322,7 @@
               },
               "countedIn": {
                 "type": "boolean",
-                "description": "You are counted in (you said so, or the table's veto rule counts silence as in): only Can't make it is offered."
+                "description": "You are counted in (you said so, or the campaign's veto rule counts silence as in): only Can't make it is offered."
               }
             },
             "required": [
@@ -1335,7 +1335,7 @@
               "intent",
               "countedIn"
             ],
-            "description": "A running table's session today, from its day-of reminder on, that you haven't said you can't make: the reminder, here."
+            "description": "A running campaign's session today, from its day-of reminder on, that you haven't said you can't make: the reminder, here."
           },
           {
             "type": "object",
@@ -1395,7 +1395,7 @@
               "surveyId",
               "title"
             ],
-            "description": "A survey of a table you play at, waiting on your answers. Only its GMs read them."
+            "description": "A survey of a campaign you play at, waiting on your answers. Only its GMs read them."
           },
           {
             "type": "object",
@@ -1805,7 +1805,7 @@
               "string",
               "null"
             ],
-            "description": "Its public calendar feed, for a public table that is not a test."
+            "description": "Its public calendar feed, for a public campaign that is not a test."
           },
           "locationType": {
             "type": "string",
@@ -1846,7 +1846,7 @@
           },
           "staging": {
             "type": "boolean",
-            "description": "A test table: it posts only to the Staging channels."
+            "description": "A test campaign: it posts only to the Staging channels."
           },
           "runsCircle": {
             "type": "boolean",
@@ -2062,7 +2062,7 @@
               "held",
               "already"
             ],
-            "description": "seated: on its roster (a forming table's, among its signups); waitlisted: behind a forming table's full seats; held: a forming table's place, kept until you're let into its Discord server; already: on it before, left as it was."
+            "description": "seated: on its roster (a forming campaign's, among its signups); waitlisted: behind a forming campaign's full seats; held: a forming campaign's place, kept until you're let into its Discord server; already: on it before, left as it was."
           }
         },
         "required": [
@@ -2308,7 +2308,7 @@
           },
           "players": {
             "type": "integer",
-            "description": "How many players the table has now: who each open survey asks."
+            "description": "How many players the campaign has now: who each open survey asks."
           }
         },
         "required": [
@@ -2375,7 +2375,7 @@
           },
           "answered": {
             "type": "integer",
-            "description": "How many of the table's players now have answered."
+            "description": "How many of the campaign's players now have answered."
           }
         },
         "required": [
@@ -2576,7 +2576,7 @@
           },
           "played": {
             "type": "integer",
-            "description": "Played sessions at your tables, since they joined each, with a register."
+            "description": "Played sessions in your campaigns, since they joined each, with a register."
           },
           "attended": {
             "type": "integer"
@@ -2609,7 +2609,7 @@
               "startsAt",
               "note"
             ],
-            "description": "The last session at your tables they said they couldn't make; null if never."
+            "description": "The last session in your campaigns they said they couldn't make; null if never."
           },
           "dms": {
             "type": "string",
@@ -2622,7 +2622,7 @@
           },
           "botDms": {
             "type": "boolean",
-            "description": "Whether they let the bot DM them about their tables (Account)."
+            "description": "Whether they let the bot DM them about their campaigns (Account)."
           },
           "bot": {
             "type": "boolean",
@@ -2694,7 +2694,7 @@
                 "name"
               ]
             },
-            "description": "The tables that play it: it can't be deleted while any do."
+            "description": "The campaigns that play it: it can't be deleted while any do."
           }
         },
         "required": [
@@ -3247,7 +3247,7 @@
             "items": {
               "$ref": "#/components/schemas/Person"
             },
-            "description": "Everybody else seated at its tables."
+            "description": "Everybody else seated in its campaigns."
           }
         },
         "required": [
@@ -3281,7 +3281,7 @@
             "items": {
               "$ref": "#/components/schemas/Person"
             },
-            "description": "Everybody else seated at its tables."
+            "description": "Everybody else seated in its campaigns."
           },
           "role": {
             "type": "boolean",
@@ -3781,7 +3781,7 @@
           },
           "hidden": {
             "type": "integer",
-            "description": "Its other live members-only tables, which show only to the people on them."
+            "description": "Its other live members-only campaigns, which show only to the people in them."
           }
         },
         "required": [
@@ -4169,7 +4169,7 @@
         }
       },
       "patch": {
-        "summary": "Change a table's settings: the fields sent change, the rest stay",
+        "summary": "Change a campaign's settings: the fields sent change, the rest stay",
         "parameters": [
           {
             "schema": {
@@ -4364,7 +4364,7 @@
             }
           },
           "404": {
-            "description": "Not a table you run",
+            "description": "Not a campaign you run",
             "content": {
               "application/json": {
                 "schema": {
@@ -4495,8 +4495,8 @@
         }
       },
       "post": {
-        "summary": "Add one session to a running table you run: a Session 0, a special, an irregular evening",
-        "description": "Beside its regular ones, or instead of them. A named session takes no number; an unnamed one is the next number, at a table with no cadence only.",
+        "summary": "Add one session to a running campaign you run: a Session 0, a special, an irregular evening",
+        "description": "Beside its regular ones, or instead of them. A named session takes no number; an unnamed one is the next number, in a campaign with no cadence only.",
         "parameters": [
           {
             "schema": {
@@ -4529,7 +4529,7 @@
                   "title": {
                     "type": "string",
                     "maxLength": 60,
-                    "description": "What it is called, such as \"Session 0\". Needed at a table with a cadence."
+                    "description": "What it is called, such as \"Session 0\". Needed in a campaign with a cadence."
                   },
                   "location": {
                     "type": "string",
@@ -4594,7 +4594,7 @@
             }
           },
           "404": {
-            "description": "Not a table you run",
+            "description": "Not a campaign you run",
             "content": {
               "application/json": {
                 "schema": {
@@ -4604,7 +4604,7 @@
             }
           },
           "409": {
-            "description": "The table isn't running, or has a session at that time already",
+            "description": "The campaign isn't running, or has a session at that time already",
             "content": {
               "application/json": {
                 "schema": {
@@ -4628,7 +4628,7 @@
     },
     "/sessions/{id}": {
       "get": {
-        "summary": "One session and who has answered, for the people at its table",
+        "summary": "One session and who has answered, for the people in its campaign",
         "parameters": [
           {
             "schema": {
@@ -4673,7 +4673,7 @@
             }
           },
           "404": {
-            "description": "Not one at your table",
+            "description": "Not one in your campaign",
             "content": {
               "application/json": {
                 "schema": {
@@ -4844,7 +4844,7 @@
             }
           },
           "404": {
-            "description": "Not a session at your table",
+            "description": "Not a session in your campaign",
             "content": {
               "application/json": {
                 "schema": {
@@ -5218,7 +5218,7 @@
                       "items": {
                         "type": "string"
                       },
-                      "description": "Turned away: the tables, by name, that had stopped taking changes and so keep their place."
+                      "description": "Turned away: the campaigns, by name, that had stopped taking changes and so keep their place."
                     }
                   },
                   "required": [
@@ -5506,10 +5506,10 @@
     },
     "/me/tables": {
       "get": {
-        "summary": "The tables you may run: the ones you GM, and every table in a circle you run",
+        "summary": "The campaigns you may run: the ones you GM, and every campaign in a circle you run",
         "responses": {
           "200": {
-            "description": "Your tables",
+            "description": "Your campaigns",
             "content": {
               "application/json": {
                 "schema": {
@@ -5544,7 +5544,7 @@
     },
     "/campaigns/{id}/words": {
       "get": {
-        "summary": "What a table's page says about it, for whoever runs it",
+        "summary": "What a campaign's page says about it, for whoever runs it",
         "parameters": [
           {
             "schema": {
@@ -5589,7 +5589,7 @@
             }
           },
           "404": {
-            "description": "Not a table you run",
+            "description": "Not a campaign you run",
             "content": {
               "application/json": {
                 "schema": {
@@ -5601,7 +5601,7 @@
         }
       },
       "put": {
-        "summary": "Rewrite a table's page: the fields sent change, null or empty clears one, the rest stay",
+        "summary": "Rewrite a campaign's page: the fields sent change, null or empty clears one, the rest stay",
         "parameters": [
           {
             "schema": {
@@ -5710,7 +5710,7 @@
             }
           },
           "404": {
-            "description": "Not a table you run",
+            "description": "Not a campaign you run",
             "content": {
               "application/json": {
                 "schema": {
@@ -5744,7 +5744,7 @@
     },
     "/campaigns/{id}/media": {
       "post": {
-        "summary": "Keep an image or a sound for a table's page; the answer is where it is served",
+        "summary": "Keep an image or a sound for a campaign's page; the answer is where it is served",
         "description": "Send the file itself as the body, with its own type (image/png, image/jpeg, image/webp, image/gif, image/avif, audio/mpeg, audio/mp4, audio/ogg, audio/wav), at most 20 MB.",
         "parameters": [
           {
@@ -5868,7 +5868,7 @@
             }
           },
           "404": {
-            "description": "Not a table you run",
+            "description": "Not a campaign you run",
             "content": {
               "application/json": {
                 "schema": {
@@ -5902,7 +5902,7 @@
     },
     "/campaigns/{id}/plan": {
       "get": {
-        "summary": "A table's plan, for whoever runs it: its state, settings and what is coming up",
+        "summary": "A campaign's plan, for whoever runs it: its state, settings and what is coming up",
         "parameters": [
           {
             "schema": {
@@ -5947,7 +5947,7 @@
             }
           },
           "404": {
-            "description": "Not a table you run",
+            "description": "Not a campaign you run",
             "content": {
               "application/json": {
                 "schema": {
@@ -5961,7 +5961,7 @@
     },
     "/campaigns/{id}/circle": {
       "put": {
-        "summary": "Move a table to another circle you run, while it is being set up: before anybody signs up, and before it has sessions or a poll",
+        "summary": "Move a campaign to another circle you run, while it is being set up: before anybody signs up, and before it has sessions or a poll",
         "description": "Its Discord channel, role, voice channel and game are the old circle's, so they are cleared; pick the new circle's own.",
         "parameters": [
           {
@@ -6028,7 +6028,7 @@
             }
           },
           "403": {
-            "description": "Not sent from Kith.town, or you run the table but not its circle",
+            "description": "Not sent from Kith.town, or you run the campaign but not its circle",
             "content": {
               "application/json": {
                 "schema": {
@@ -6038,7 +6038,7 @@
             }
           },
           "404": {
-            "description": "Not a table you run, or not a circle you run",
+            "description": "Not a campaign you run, or not a circle you run",
             "content": {
               "application/json": {
                 "schema": {
@@ -6072,8 +6072,8 @@
     },
     "/campaigns/{id}/transition": {
       "post": {
-        "summary": "Move a table along its life: start it, rest it, bring it back or conclude it",
-        "description": "Starting a forming table puts everybody signed up to it on its roster.",
+        "summary": "Move a campaign along its life: start it, rest it, bring it back or conclude it",
+        "description": "Starting a forming campaign puts everybody signed up to it on its roster.",
         "parameters": [
           {
             "schema": {
@@ -6169,7 +6169,7 @@
             }
           },
           "404": {
-            "description": "Not a table you run",
+            "description": "Not a campaign you run",
             "content": {
               "application/json": {
                 "schema": {
@@ -6203,7 +6203,7 @@
     },
     "/campaigns/{id}/members": {
       "get": {
-        "summary": "Who is on a table you run, as GM or player",
+        "summary": "Who is in a campaign you run, as GM or player",
         "parameters": [
           {
             "schema": {
@@ -6248,7 +6248,7 @@
             }
           },
           "404": {
-            "description": "Not a table you run",
+            "description": "Not a campaign you run",
             "content": {
               "application/json": {
                 "schema": {
@@ -6262,7 +6262,7 @@
     },
     "/campaigns/{id}/members/{userId}": {
       "put": {
-        "summary": "Put somebody on a table, or change their role, character or ghost: anybody Kith.town knows, or any Discord id",
+        "summary": "Put somebody in a campaign, or change their role, character or ghost: anybody Kith.town knows, or any Discord id",
         "parameters": [
           {
             "schema": {
@@ -6359,7 +6359,7 @@
             }
           },
           "404": {
-            "description": "Not a table you run",
+            "description": "Not a campaign you run",
             "content": {
               "application/json": {
                 "schema": {
@@ -6391,7 +6391,7 @@
         }
       },
       "delete": {
-        "summary": "Take somebody off a table. What they answered and attended stays",
+        "summary": "Take somebody off a campaign. What they answered and attended stays",
         "parameters": [
           {
             "schema": {
@@ -6456,7 +6456,7 @@
             }
           },
           "404": {
-            "description": "Not a table you run",
+            "description": "Not a campaign you run",
             "content": {
               "application/json": {
                 "schema": {
@@ -6480,7 +6480,7 @@
     },
     "/campaigns/{id}/invite": {
       "get": {
-        "summary": "A table you run: its invite link, made the first time it's asked for",
+        "summary": "A campaign you run: its invite link, made the first time it's asked for",
         "parameters": [
           {
             "schema": {
@@ -6525,7 +6525,7 @@
             }
           },
           "404": {
-            "description": "Not a table you run",
+            "description": "Not a campaign you run",
             "content": {
               "application/json": {
                 "schema": {
@@ -6535,7 +6535,7 @@
             }
           },
           "409": {
-            "description": "A test table, or one Kith doesn't run",
+            "description": "A test campaign, or one Kith doesn't run",
             "content": {
               "application/json": {
                 "schema": {
@@ -6547,7 +6547,7 @@
         }
       },
       "post": {
-        "summary": "Replace a table’s invite link: the old one stops working, nobody seated leaves",
+        "summary": "Replace a campaign’s invite link: the old one stops working, nobody seated leaves",
         "parameters": [
           {
             "schema": {
@@ -6602,7 +6602,7 @@
             }
           },
           "404": {
-            "description": "Not a table you run",
+            "description": "Not a campaign you run",
             "content": {
               "application/json": {
                 "schema": {
@@ -6612,7 +6612,7 @@
             }
           },
           "409": {
-            "description": "A test table, or one Kith doesn't run",
+            "description": "A test campaign, or one Kith doesn't run",
             "content": {
               "application/json": {
                 "schema": {
@@ -6636,7 +6636,7 @@
     },
     "/invites/{code}": {
       "get": {
-        "summary": "The table an invite link seats you at, for anybody holding it",
+        "summary": "The campaign an invite link seats you at, for anybody holding it",
         "parameters": [
           {
             "schema": {
@@ -6650,7 +6650,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Its table",
+            "description": "Its campaign",
             "content": {
               "application/json": {
                 "schema": {
@@ -6680,7 +6680,7 @@
             }
           },
           "409": {
-            "description": "Its table has ended",
+            "description": "Its campaign has ended",
             "content": {
               "application/json": {
                 "schema": {
@@ -6692,7 +6692,7 @@
         }
       },
       "post": {
-        "summary": "Follow an invite link: take a player’s seat at its table",
+        "summary": "Follow an invite link: take a player’s seat in its campaign",
         "parameters": [
           {
             "schema": {
@@ -6706,7 +6706,7 @@
         ],
         "responses": {
           "200": {
-            "description": "On the table",
+            "description": "In the campaign",
             "content": {
               "application/json": {
                 "schema": {
@@ -6756,7 +6756,7 @@
             }
           },
           "409": {
-            "description": "Its table has ended or is full, you were taken off it, or its server turned you away",
+            "description": "Its campaign has ended or is full, you were taken off it, or its server turned you away",
             "content": {
               "application/json": {
                 "schema": {
@@ -6780,7 +6780,7 @@
     },
     "/campaigns/{id}/seat": {
       "put": {
-        "summary": "A linked game site's invite, followed: take a player's seat at its Kith table. Only through a site's gateway",
+        "summary": "A linked game site's invite, followed: take a player's seat at its Kith campaign. Only through a site's gateway",
         "parameters": [
           {
             "schema": {
@@ -6807,7 +6807,7 @@
         },
         "responses": {
           "200": {
-            "description": "On the table",
+            "description": "In the campaign",
             "content": {
               "application/json": {
                 "schema": {
@@ -6847,7 +6847,7 @@
             }
           },
           "404": {
-            "description": "No such table, a test, one Kith doesn’t run, or one the site has nobody seated on",
+            "description": "No such campaign, a test, one Kith doesn’t run, or one the site has nobody seated on",
             "content": {
               "application/json": {
                 "schema": {
@@ -6881,7 +6881,7 @@
     },
     "/campaigns/{id}/record": {
       "get": {
-        "summary": "What a table you run has played, who came, and its open date polls",
+        "summary": "What a campaign you run has played, who came, and its open date polls",
         "parameters": [
           {
             "schema": {
@@ -6926,7 +6926,7 @@
             }
           },
           "404": {
-            "description": "Not a table you run",
+            "description": "Not a campaign you run",
             "content": {
               "application/json": {
                 "schema": {
@@ -6940,7 +6940,7 @@
     },
     "/campaigns/{id}/surveys": {
       "get": {
-        "summary": "A table's surveys and every answer, for whoever runs it",
+        "summary": "A campaign's surveys and every answer, for whoever runs it",
         "parameters": [
           {
             "schema": {
@@ -6975,7 +6975,7 @@
             }
           },
           "404": {
-            "description": "Not a table you run",
+            "description": "Not a campaign you run",
             "content": {
               "application/json": {
                 "schema": {
@@ -6987,7 +6987,7 @@
         }
       },
       "post": {
-        "summary": "Send a survey to a table's players: to each one's Inbox, and by DM",
+        "summary": "Send a survey to a campaign's players: to each one's Inbox, and by DM",
         "parameters": [
           {
             "schema": {
@@ -7100,7 +7100,7 @@
             }
           },
           "404": {
-            "description": "Not a table you run",
+            "description": "Not a campaign you run",
             "content": {
               "application/json": {
                 "schema": {
@@ -7139,7 +7139,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Its table's surveys now",
+            "description": "Its campaign's surveys now",
             "content": {
               "application/json": {
                 "schema": {
@@ -7169,7 +7169,7 @@
             }
           },
           "404": {
-            "description": "Not a survey of a table you run",
+            "description": "Not a survey of a campaign you run",
             "content": {
               "application/json": {
                 "schema": {
@@ -7232,7 +7232,7 @@
     },
     "/surveys/{id}/answers": {
       "put": {
-        "summary": "Answer a survey you're asked, replacing what you answered before. Only its table's GMs read it",
+        "summary": "Answer a survey you're asked, replacing what you answered before. Only its campaign's GMs read it",
         "parameters": [
           {
             "schema": {
@@ -7445,7 +7445,7 @@
     },
     "/me/dms": {
       "get": {
-        "summary": "Whether the bot may DM you about the tables you play at",
+        "summary": "Whether the bot may DM you about the campaigns you play in",
         "responses": {
           "200": {
             "description": "Your choice",
@@ -7470,7 +7470,7 @@
         }
       },
       "put": {
-        "summary": "Let the bot DM you about the tables you play at, or not",
+        "summary": "Let the bot DM you about the campaigns you play in, or not",
         "requestBody": {
           "required": true,
           "content": {
@@ -7564,7 +7564,7 @@
     },
     "/me/people": {
       "get": {
-        "summary": "Everybody at the tables you run",
+        "summary": "Everybody in the campaigns you run",
         "responses": {
           "200": {
             "description": "Them, by name",
@@ -7591,7 +7591,7 @@
     },
     "/circles/{id}/campaigns": {
       "post": {
-        "summary": "Make a table in a circle you run. It starts forming, taking sign-ups",
+        "summary": "Make a campaign in a circle you run. It starts forming, taking sign-ups",
         "parameters": [
           {
             "schema": {
@@ -7704,7 +7704,7 @@
                           ]
                         }
                       ],
-                      "description": "Asked to make it on a game site too: its page there, or why it isn’t made there (the table is made here either way)."
+                      "description": "Asked to make it on a game site too: its page there, or why it isn’t made there (the campaign is made here either way)."
                     }
                   },
                   "required": [
@@ -7769,7 +7769,7 @@
     },
     "/circles/{id}/games": {
       "get": {
-        "summary": "A circle's games, and which of its tables play each",
+        "summary": "A circle's games, and which of its campaigns play each",
         "parameters": [
           {
             "schema": {
@@ -7888,7 +7888,7 @@
                   },
                   "staging": {
                     "type": "boolean",
-                    "description": "A test game. Only before any table plays it."
+                    "description": "A test game. Only before any campaign plays it."
                   }
                 },
                 "required": [
@@ -8047,7 +8047,7 @@
                   },
                   "staging": {
                     "type": "boolean",
-                    "description": "A test game. Only before any table plays it."
+                    "description": "A test game. Only before any campaign plays it."
                   }
                 },
                 "required": [
@@ -8133,7 +8133,7 @@
         }
       },
       "delete": {
-        "summary": "Delete one of a circle's games that no table plays",
+        "summary": "Delete one of a circle's games that no campaign plays",
         "parameters": [
           {
             "schema": {
@@ -8219,7 +8219,7 @@
             }
           },
           "409": {
-            "description": "A table plays it",
+            "description": "A campaign plays it",
             "content": {
               "application/json": {
                 "schema": {
@@ -9052,7 +9052,7 @@
     },
     "/tables/{kind}/{id}/listing": {
       "put": {
-        "summary": "Who may see a table you run",
+        "summary": "Who may see a campaign you run",
         "parameters": [
           {
             "schema": {
@@ -9153,7 +9153,7 @@
             }
           },
           "404": {
-            "description": "Not a table you run",
+            "description": "Not a campaign you run",
             "content": {
               "application/json": {
                 "schema": {
@@ -9177,7 +9177,7 @@
     },
     "/tables/{kind}/{id}/links": {
       "post": {
-        "summary": "Add a link to a table you run",
+        "summary": "Add a link to a campaign you run",
         "parameters": [
           {
             "schema": {
@@ -9297,7 +9297,7 @@
             }
           },
           "404": {
-            "description": "Not a table you run",
+            "description": "Not a campaign you run",
             "content": {
               "application/json": {
                 "schema": {
@@ -9321,7 +9321,7 @@
     },
     "/tables/{kind}/{id}/links/{linkId}": {
       "delete": {
-        "summary": "Take a link off a table you run",
+        "summary": "Take a link off a campaign you run",
         "parameters": [
           {
             "schema": {
@@ -9408,7 +9408,7 @@
             }
           },
           "404": {
-            "description": "Not a table you run",
+            "description": "Not a campaign you run",
             "content": {
               "application/json": {
                 "schema": {
@@ -9432,7 +9432,7 @@
     },
     "/tables/{kind}/{id}/pages/{slug}": {
       "put": {
-        "summary": "Write one of a table's knowledge pages",
+        "summary": "Write one of a campaign's knowledge pages",
         "parameters": [
           {
             "schema": {
@@ -9553,7 +9553,7 @@
             }
           },
           "404": {
-            "description": "Not a table you run",
+            "description": "Not a campaign you run",
             "content": {
               "application/json": {
                 "schema": {
@@ -9575,7 +9575,7 @@
         }
       },
       "delete": {
-        "summary": "Delete one of a table's knowledge pages",
+        "summary": "Delete one of a campaign's knowledge pages",
         "parameters": [
           {
             "schema": {
@@ -9662,7 +9662,7 @@
             }
           },
           "404": {
-            "description": "Not a table you run",
+            "description": "Not a campaign you run",
             "content": {
               "application/json": {
                 "schema": {
@@ -9684,7 +9684,7 @@
         }
       },
       "get": {
-        "summary": "One knowledge page of a table",
+        "summary": "One knowledge page of a campaign",
         "parameters": [
           {
             "schema": {
@@ -9738,7 +9738,7 @@
             }
           },
           "400": {
-            "description": "Not a kind of table",
+            "description": "Not a kind of campaign",
             "content": {
               "application/json": {
                 "schema": {
@@ -9762,7 +9762,7 @@
     },
     "/campaigns/{id}/poll": {
       "post": {
-        "summary": "Open a date poll to find a forming table its first day",
+        "summary": "Open a date poll to find a forming campaign its first day",
         "parameters": [
           {
             "schema": {
@@ -9866,7 +9866,7 @@
             }
           },
           "404": {
-            "description": "Not a table you run",
+            "description": "Not a campaign you run",
             "content": {
               "application/json": {
                 "schema": {
@@ -10200,7 +10200,7 @@
     },
     "/circles/{id}/people": {
       "get": {
-        "summary": "The GM of one of the circles you run, and everybody at its tables",
+        "summary": "The GM of one of the circles you run, and everybody in its campaigns",
         "parameters": [
           {
             "schema": {
@@ -10477,7 +10477,7 @@
     },
     "/circles/{id}/staging": {
       "put": {
-        "summary": "Make a circle you run a test circle, or a real one again, before any of its tables has anything scheduled",
+        "summary": "Make a circle you run a test circle, or a real one again, before any of its campaigns has anything scheduled",
         "parameters": [
           {
             "schema": {
@@ -10569,7 +10569,7 @@
             }
           },
           "409": {
-            "description": "Kith.town's own circle, or one whose tables already have something scheduled",
+            "description": "Kith.town's own circle, or one whose campaigns already have something scheduled",
             "content": {
               "application/json": {
                 "schema": {
@@ -10642,7 +10642,7 @@
     },
     "/circles/{id}/server/people": {
       "get": {
-        "summary": "People in a circle's server or at its tables whose name starts with what you typed; kith.town only",
+        "summary": "People in a circle's server or in its campaigns whose name starts with what you typed; kith.town only",
         "parameters": [
           {
             "schema": {
@@ -10921,10 +10921,10 @@
     },
     "/listings": {
       "get": {
-        "summary": "Every open table you may see, campaigns first",
+        "summary": "Every open campaign you may see",
         "responses": {
           "200": {
-            "description": "Open tables",
+            "description": "Open campaigns",
             "content": {
               "application/json": {
                 "schema": {
@@ -10953,7 +10953,7 @@
     },
     "/listings/{kind}/{id}": {
       "get": {
-        "summary": "One table's listing",
+        "summary": "One campaign's listing",
         "parameters": [
           {
             "schema": {
@@ -11001,7 +11001,7 @@
             }
           },
           "400": {
-            "description": "Not a kind of table",
+            "description": "Not a kind of campaign",
             "content": {
               "application/json": {
                 "schema": {
@@ -11025,7 +11025,7 @@
     },
     "/tables/{kind}/{id}": {
       "get": {
-        "summary": "A table's own page: its listing, links and knowledge pages",
+        "summary": "A campaign's own page: its listing, links and knowledge pages",
         "parameters": [
           {
             "schema": {
@@ -11051,7 +11051,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The table",
+            "description": "The campaign",
             "content": {
               "application/json": {
                 "schema": {
@@ -11061,7 +11061,7 @@
             }
           },
           "400": {
-            "description": "Not a kind of table",
+            "description": "Not a kind of campaign",
             "content": {
               "application/json": {
                 "schema": {
@@ -11295,7 +11295,7 @@
     },
     "/agenda": {
       "get": {
-        "summary": "The next six weeks: every session anybody may see (public, the default), or only your own tables' (mine)",
+        "summary": "The next six weeks: every session anybody may see (public, the default), or only your own campaigns' (mine)",
         "parameters": [
           {
             "schema": {

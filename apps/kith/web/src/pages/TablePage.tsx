@@ -64,15 +64,15 @@ export function TableFrame({ id, children }: { id: string; children: ReactNode }
         <div slot="head" className="kith-campaign-head">
           <div className="stack" style={{ gap: 4 }}>
             <Link to="/tables" className="muted" style={{ fontSize: 13 }}>
-              Tables
+              Campaigns
             </Link>
-            <h1>{table?.name ?? 'A table'}</h1>
+            <h1>{table?.name ?? 'A campaign'}</h1>
           </div>
           <Link to="/games/$slug" params={{ slug: id }} className="btn">
             Open its page
           </Link>
         </div>
-        <nav slot="tabs" aria-label="Table" className="table-tabs">
+        <nav slot="tabs" aria-label="Campaign" className="table-tabs">
           {/* Sessions is the table's front: what is next and what you can do about it. A session's own page is under it. */}
           {/* Exact: the router counts this link as open on every tab below it otherwise. */}
           <Link

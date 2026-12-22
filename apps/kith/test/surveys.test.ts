@@ -27,7 +27,7 @@ const call = async (method: string, path: string, who?: string, body?: unknown) 
 const SESSION_ZERO = {
   title: 'Session zero',
   questions: [
-    { prompt: 'Anything off the table?', kind: 'text' },
+    { prompt: 'Anything off the campaign?', kind: 'text' },
     { prompt: 'Tone', kind: 'choice', choices: ['Grim', 'Heroic'] }
   ]
 }
@@ -101,7 +101,7 @@ beforeEach(async () => {
 })
 
 describe('sending a survey', () => {
-  it('is for whoever runs the table, and asks each of its players', async () => {
+  it('is for whoever runs the campaign, and asks each of its players', async () => {
     const { res, json, id } = await send()
     expect(res.status).toBe(201)
     expect(json.players).toBe(2)
@@ -127,11 +127,11 @@ describe('sending a survey', () => {
     await dmSurvey(testEnv(), id)
     expect(dms.map(d => d.to).sort()).toEqual([ADA, BEA])
     expect(dms[0]!.content).toContain(`https://kith.town/surveys/${id}`)
-    expect(dms[0]!.content).toContain('Only whoever runs the table sees your answers')
+    expect(dms[0]!.content).toContain('Only whoever runs the campaign sees your answers')
   })
 })
 
-describe("a test table's survey", () => {
+describe("a test campaign's survey", () => {
   it('DMs nobody and waits in no Inbox', async () => {
     await env.DB.prepare("UPDATE campaigns SET staging = 1 WHERE id = 'umbra'").run()
     const { id } = await send()

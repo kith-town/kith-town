@@ -163,13 +163,13 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
     d.delete(schema.siteBackports).where(eq(schema.siteBackports.gmUserId, person))
   ])
 
-  // The circles made for them to hold those tables ("My tables", slug `tables-…`, made by
+  // The circles made for them to hold those tables ("My campaigns", slug `tables-…`, made by
   // src/site-campaigns.ts and the back-port run), once nothing is left in them. A circle
   // they started themselves, or one with pages or organisers, outlives them.
   const emptyCircles = await env.DB.prepare(
     `DELETE FROM circles
      WHERE owner_user_id = ?1 AND guild_id IS NULL
-       AND name = 'My tables' AND slug LIKE 'tables-%'
+       AND name IN ('My campaigns', 'My tables') AND slug LIKE 'tables-%'
        AND NOT EXISTS (SELECT 1 FROM words WHERE circle_id = circles.id)
        AND NOT EXISTS (SELECT 1 FROM circle_organisers WHERE circle_id = circles.id)
        AND NOT EXISTS (SELECT 1 FROM server_requests WHERE circle_id = circles.id)
@@ -185,7 +185,7 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
 
   // Every circle they still run passes to the GM of one of its live tables
   // who has been there longest, a person and never a bot: a circle is run by
-  // its GM alone, so one left with a gone owner could never be run again. Their own "My tables" circle
+  // its GM alone, so one left with a gone owner could never be run again. Their own "My campaigns" circle
   // (no server, not a test: how src/site-campaigns.ts tells it apart) passes to
   // nobody, since each table in it keeps its own GMs. A circle with no such GM
   // keeps the owner it had, as before. Not a removal, so not on the receipt.
@@ -200,7 +200,7 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
   await env.DB.prepare(
     `UPDATE circles SET updated_at = unixepoch(), owner_user_id = (${heir})
      WHERE owner_user_id = ?1
-       AND NOT (name = 'My tables' AND slug LIKE 'tables-%' AND guild_id IS NULL AND staging = 0)
+       AND NOT (name IN ('My campaigns', 'My tables') AND slug LIKE 'tables-%' AND guild_id IS NULL AND staging = 0)
        AND EXISTS (${heir})`
   )
     .bind(person, FIRST_CIRCLE_ID)

@@ -72,7 +72,7 @@ beforeEach(async () => {
         visibility: 'public',
         tagline: 'Fog on the water.'
       },
-      { id: 'secret', name: 'Secret table', kind: 'run', gameId: 'daggerheart' }
+      { id: 'secret', name: 'Secret campaign', kind: 'run', gameId: 'daggerheart' }
     ])
   await db(env)
     .insert(schema.gameDays)
@@ -128,7 +128,7 @@ describe('links and pages', () => {
     )
   })
 
-  it('shows the people on the table the members rows', async () => {
+  it('shows the people in the campaign the members rows', async () => {
     await call('PUT', '/api/v1/campaigns/hollowmere/signup', await as('1001'), { action: 'seat' })
     const table = (await (
       await call('GET', '/api/v1/tables/campaign/hollowmere', await as('1001'))
@@ -148,7 +148,7 @@ describe('links and pages', () => {
     expect(page.page).toMatchObject({ body: 'No PvP.', updatedBy: { name: 'Rowan' } })
   })
 
-  it("hides a hidden table's pages, even the public ones", async () => {
+  it("hides a hidden campaign's pages, even the public ones", async () => {
     await makeGm(env, '1003')
     await call('PUT', '/api/v1/tables/campaign/secret/pages/notes', await as('1003'), {
       title: 'Notes',
@@ -159,7 +159,7 @@ describe('links and pages', () => {
     expect((await call('GET', '/api/v1/tables/campaign/secret/pages/notes')).status).toBe(404)
   })
 
-  it('is written only by whoever runs the table, with https links and tidy addresses', async () => {
+  it('is written only by whoever runs the campaign, with https links and tidy addresses', async () => {
     expect(
       (
         await call('PUT', '/api/v1/tables/campaign/hollowmere/pages/x', await as('1001'), {

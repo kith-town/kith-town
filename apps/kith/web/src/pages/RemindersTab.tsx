@@ -104,7 +104,7 @@ function RemindersForm({ plan }: { plan: CampaignPlan }) {
           DM its players the day-of reminder, a date poll and each recap, as well as posting them
         </label>
         <p className="muted" style={{ fontSize: 13 }}>
-          A player who turned bot DMs off on their Account gets none of these. A test table never
+          A player who turned bot DMs off on their Account gets none of these. A test campaign never
           DMs anyone.
         </p>
         {edit.error ? <p className="notice error">{edit.error.message}</p> : null}
@@ -159,8 +159,8 @@ function Feed({ plan }: { plan: CampaignPlan }) {
           </>
         ) : (
           <p className="muted">
-            Only a public table that isn't a test has a public feed. Its players have it among their
-            own feeds on Account.
+            Only a public campaign that isn't a test has a public feed. Its players have it among
+            their own feeds on Account.
           </p>
         )}
       </div>

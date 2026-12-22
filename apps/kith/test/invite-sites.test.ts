@@ -134,7 +134,7 @@ describe('one invite path through Kith', () => {
     expect(seats).toEqual([])
   })
 
-  it("leaves a forming table's signups to Kith until it starts", async () => {
+  it("leaves a forming campaign's signups to Kith until it starts", async () => {
     const link = await api('GET', '/campaigns/forming/invite', await as('gm-1'))
     const { code } = (await link.json()) as { code: string }
     await api('POST', `/invites/${code}`, await as('p-1'), {})
@@ -164,7 +164,7 @@ describe('one invite path through Kith', () => {
     ])
   })
 
-  it('seats only in a site campaign whose GM there runs this table here, and names that GM', async () => {
+  it('seats only in a site campaign whose GM there runs this campaign here, and names that GM', async () => {
     await api('PUT', '/campaigns/hollowmere/members/p-1', await as('gm-1'), { role: 'player' })
     expect(seats.map(s => s.input.gm)).toEqual(['gm-1', 'gm-1'])
     seats = []
@@ -180,13 +180,13 @@ describe('one invite path through Kith', () => {
     expect(seats).toHaveLength(2)
   })
 
-  it('seats nobody on the sites for a test table', async () => {
+  it('seats nobody on the sites for a test campaign', async () => {
     await env.DB.prepare("UPDATE campaigns SET staging = 1 WHERE id = 'hollowmere'").run()
     await api('PUT', '/campaigns/hollowmere/members/p-1', await as('gm-1'), { role: 'player' })
     expect(seats).toEqual([])
   })
 
-  it("seats a forming table's signups on the sites once it starts", async () => {
+  it("seats a forming campaign's signups on the sites once it starts", async () => {
     await db(env)
       .insert(schema.signups)
       .values([
@@ -204,7 +204,7 @@ describe('one invite path through Kith', () => {
     ])
   })
 
-  it("takes no seat once the site campaign's GM no longer runs the Kith table", async () => {
+  it("takes no seat once the site campaign's GM no longer runs the Kith campaign", async () => {
     siteGm = 'p-1'
     expect((await viaSite('/campaigns/hollowmere/seat', NEW)).status).toBe(404)
     siteGm = null
@@ -239,7 +239,7 @@ describe('one invite path through Kith', () => {
     expect(await onKith('p-1')).toBeUndefined()
   })
 
-  it('refuses a seat at a table that has ended, or no such table', async () => {
+  it('refuses a seat in a campaign that has ended, or no such campaign', async () => {
     await env.DB.prepare("UPDATE campaigns SET state = 'CONCLUDED' WHERE id = 'hollowmere'").run()
     expect((await viaSite('/campaigns/hollowmere/seat', NEW)).status).toBe(409)
     expect((await viaSite('/campaigns/nowhere/seat', NEW)).status).toBe(404)

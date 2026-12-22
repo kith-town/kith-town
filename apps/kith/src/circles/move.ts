@@ -45,7 +45,7 @@ export async function moveTable(
     d.select().from(schema.campaigns).where(eq(schema.campaigns.id, campaignId)).get(),
     d.select().from(schema.circles).where(eq(schema.circles.id, toCircleId)).get()
   ])
-  if (!campaign || !to) throw new MoveRefused('There is no such table or circle.')
+  if (!campaign || !to) throw new MoveRefused('There is no such campaign or circle.')
   const from = circleOf(campaign)
   if (from === to.id) return 'unchanged'
   if (await stagingIsSettled(env, { campaignId })) throw new MoveRefused(SETTLED)

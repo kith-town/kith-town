@@ -246,7 +246,7 @@ describe('a session that was marked short', () => {
     return env.SESSION_LOCK.get(env.SESSION_LOCK.idFromName(SESSION_ID))
   }
 
-  it('confirms when the table turns up after all', async () => {
+  it('confirms when the campaign turns up after all', async () => {
     await setQuorum(2)
     await db(env)
       .update(schema.sessions)
@@ -311,7 +311,7 @@ describe('the veto rule', () => {
     })
   })
 
-  it('ignores an out from somebody who has left the table', async () => {
+  it('ignores an out from somebody who has left the campaign', async () => {
     const quorum = quorumOf(await target(), [row('1', null), row('2', 'out', false)])
 
     // A veto is a seat saying it cannot make the date. Somebody who answered and
@@ -352,7 +352,7 @@ describe('the veto rule', () => {
     expect(quorumLine(quorumOf(await target(), [row('1', null)]))).toBeUndefined()
   })
 
-  it('stops inviting an answer once the table has stopped moving', async () => {
+  it('stops inviting an answer once the campaign has stopped moving', async () => {
     await db(env)
       .update(schema.sessions)
       .set({ state: 'LOCKED' })

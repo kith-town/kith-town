@@ -141,7 +141,7 @@ function NewSurveyForm({ id, players }: { id: string; players: number }) {
             Send to {players} {players === 1 ? 'player' : 'players'}
           </SubmitButton>
         </div>
-        {players === 0 ? <p className="muted">The table has no players to ask yet.</p> : null}
+        {players === 0 ? <p className="muted">The campaign has no players to ask yet.</p> : null}
         {sent ? <p className="notice">Sent. Each player has it in their Inbox and by DM.</p> : null}
         {send.error ? <p className="notice error">{send.error.message}</p> : null}
       </form>

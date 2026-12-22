@@ -64,7 +64,7 @@ beforeEach(async () => {
 })
 
 describe('a GM without Discord', () => {
-  it('starts a circle, makes a table, seats a player and runs it on a schedule', async () => {
+  it('starts a circle, makes a campaign, seats a player and runs it on a schedule', async () => {
     const gm = await signUp('Gale', 'gale@example.com')
 
     const circle = await call('/api/v1/circles', {

@@ -72,7 +72,7 @@ type People = {
 const ids = (people: { id: string }[]) => people.map(p => p.id)
 
 describe('the Circle page', () => {
-  it('shows its GM and who sits at its tables, to its GM', async () => {
+  it('shows its GM and who sits in its campaigns, to its GM', async () => {
     const res = await api('GET', `/circles/${FIRST_CIRCLE_ID}/people`, await as('owner-1'))
     expect(res.status).toBe(200)
     const body = (await res.json()) as People
@@ -80,7 +80,7 @@ describe('the Circle page', () => {
     expect(ids(body.people).sort()).toEqual(['gm-1', 'p-1'])
   })
 
-  it("is nobody else's: a GM of one of its tables, a player, another circle's GM, a stranger", async () => {
+  it("is nobody else's: a GM of one of its campaigns, a player, another circle's GM, a stranger", async () => {
     for (const who of ['gm-1', 'p-1', 'org-2']) {
       expect((await api('GET', `/circles/${FIRST_CIRCLE_ID}/people`, await as(who))).status).toBe(
         404
@@ -136,7 +136,7 @@ describe('the Circle page', () => {
     expect(me.circles.find(c => c.id === FIRST_CIRCLE_ID)?.role).toBe('member')
   })
 
-  it('reads a big circle: more tables and people than D1 binds in one statement', async () => {
+  it('reads a big circle: more campaigns and people than D1 binds in one statement', async () => {
     const many = Array.from({ length: 220 }, (_, i) => `big-${String(i).padStart(3, '0')}`)
     for (let i = 0; i < many.length; i += 5) {
       const part = many.slice(i, i + 5)

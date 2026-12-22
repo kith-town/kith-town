@@ -40,7 +40,7 @@ beforeEach(async () => {
   await env.DB.prepare('DELETE FROM users').run()
 })
 
-describe('the phase-1 tables', () => {
+describe('the phase-1 campaigns', () => {
   it('stores one session of one running campaign', async () => {
     const d = db(env)
     await d.insert(schema.campaigns).values(campaign)
@@ -165,7 +165,7 @@ describe('games and cadence', () => {
   })
 
   it('accepts a game with only one bound — plenty take whoever turns up', async () => {
-    await db(env).insert(schema.games).values({ id: 'open', name: 'Open table', minPlayers: 2 })
+    await db(env).insert(schema.games).values({ id: 'open', name: 'Open campaign', minPlayers: 2 })
     expect(await db(env).select().from(schema.games).get()).toMatchObject({ maxPlayers: null })
   })
 

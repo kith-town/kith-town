@@ -117,7 +117,7 @@ beforeEach(async () => {
     .values({ sessionId: 'h-next', userId: 'p-1', intent: 'out' })
 })
 
-describe("a table's own writes", () => {
+describe("a campaign's own writes", () => {
   it("sets who may see it, for its GM, and nobody else's", async () => {
     expect(
       (
@@ -150,7 +150,7 @@ describe("a table's own writes", () => {
     ).toBe(400)
   })
 
-  it("adds and removes its links, and never another table's", async () => {
+  it("adds and removes its links, and never another campaign's", async () => {
     const cookie = await as('owner-1')
     const added = await api('POST', '/tables/campaign/hollowmere/links', cookie, {
       label: 'Sheets',
@@ -203,7 +203,7 @@ describe("a table's own writes", () => {
     ).toBe(404)
   })
 
-  it("opens a forming table's date poll", async () => {
+  it("opens a forming campaign's date poll", async () => {
     await setSetting(env, SETTING_KEYS.schedulingChannelId, 'chan-1', FIRST_CIRCLE_ID)
     const res = await api('POST', '/campaigns/hollowmere/poll', await as('gm-1'), {
       dates: '2027-01-09 19:00'

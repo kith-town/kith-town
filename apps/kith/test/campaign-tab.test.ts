@@ -84,7 +84,7 @@ beforeEach(async () => {
     ])
 })
 
-describe("a table's Campaign tab", () => {
+describe("a campaign's Campaign tab", () => {
   it('shows its plan to its GM and to whoever runs its circle, and says which may wire it', async () => {
     const gm = (await (
       await api('GET', '/campaigns/hollowmere/plan', await as('gm-1'))
@@ -162,7 +162,7 @@ describe("a table's Campaign tab", () => {
     ).toBe(400)
   })
 
-  it('keeps test games at test tables, either way round', async () => {
+  it('keeps test games in test campaigns, either way round', async () => {
     const cookie = await as('owner-1')
     await env.DB.prepare("UPDATE games SET staging = 1 WHERE id = 'mothership'").run()
     expect(
@@ -181,7 +181,7 @@ describe("a table's Campaign tab", () => {
     )
   })
 
-  it("won't point a table at another circle's channel, but lets it keep its own", async () => {
+  it("won't point a campaign at another circle's channel, but lets it keep its own", async () => {
     const cookie = await as('owner-1')
     await env.DB.prepare(
       "UPDATE campaigns SET discord_channel_id = '999999999999999999' WHERE circle_id = 'second'"
@@ -210,7 +210,7 @@ describe("a table's Campaign tab", () => {
     ).toBe(200)
   })
 
-  it("starts a forming table, moving its signups onto the roster, and refuses a move it can't make", async () => {
+  it("starts a forming campaign, moving its signups onto the roster, and refuses a move it can't make", async () => {
     await db(env)
       .insert(schema.signups)
       .values({

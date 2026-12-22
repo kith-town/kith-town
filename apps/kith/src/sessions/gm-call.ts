@@ -396,7 +396,7 @@ export function decisionWords(
     case 'cancelled':
       return `${title} is off. The Discord event's coming down, and the table hears about it in their channel within the minute.`
     case 'moving':
-      return `On it: finding another date for ${title}. A poll with the next few evenings goes up in the table's channel within the minute. Got other dates in mind? \`/reschedule\` adds them.`
+      return `On it: finding another date for ${title}. A poll with the next few evenings goes up in the campaign's channel within the minute. Got other dates in mind? \`/reschedule\` adds them.`
     case 'already-off':
       return `${title} was already called off.`
     case 'played':
@@ -406,7 +406,7 @@ export function decisionWords(
     case 'nothing-to-decide':
       return `Everybody's back in for ${title}, so there's nothing to decide. It's on.`
     case 'poll-open':
-      return `A date poll for ${title} is already open in the table's channel.`
+      return `A date poll for ${title} is already open in the campaign's channel.`
     case 'locked':
       return `${title} is locked, so there's no moving it now. You can still call it off.`
     case 'no-dates':

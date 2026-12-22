@@ -24,7 +24,7 @@ import { MoveRefused, moveTable } from '../../circles/move.ts'
 
 /**
  * A table's plan, settings and lifecycle (its Sessions and Settings tabs), for
- * whoever runs it (`canAct` on the campaign: its GMs and whoever runs its
+ * whoever runs it (`canAct` in the campaign: its GMs and whoever runs its
  * circle), asked afresh on every read and write. Anybody else is told there is
  * no such table. The writes are the console's own functions (`updateCampaign`,
  * `transition`), so the audit log and the projection hold whoever calls.
@@ -94,13 +94,13 @@ const CampaignEdit = z
 const planRoute = createRoute({
   method: 'get',
   path: '/campaigns/{id}/plan',
-  summary: "A table's plan, for whoever runs it: its state, settings and what is coming up",
+  summary: "A campaign's plan, for whoever runs it: its state, settings and what is coming up",
   request: { params: Id },
   responses: {
     200: json(CampaignPlan, 'Its plan'),
     400: refusal('A malformed id'),
     401: refusal('Not signed in'),
-    404: refusal('Not a table you run')
+    404: refusal('Not a campaign you run')
   }
 })
 
@@ -108,7 +108,7 @@ const editRoute = createRoute({
   method: 'patch',
   path: '/campaigns/{id}',
   middleware: [writeGuard] as const,
-  summary: "Change a table's settings: the fields sent change, the rest stay",
+  summary: "Change a campaign's settings: the fields sent change, the rest stay",
   request: { params: Id, ...body(CampaignEdit) },
   responses: {
     200: json(CampaignPlan, 'Its plan, changed'),
@@ -117,7 +117,7 @@ const editRoute = createRoute({
     403: refusal(
       'Not sent from Kith.town, or a Discord setting only whoever runs its circle may change'
     ),
-    404: refusal('Not a table you run'),
+    404: refusal('Not a campaign you run'),
     415: refusal('Not JSON')
   }
 })
@@ -126,8 +126,8 @@ const transitionRoute = createRoute({
   method: 'post',
   path: '/campaigns/{id}/transition',
   middleware: [writeGuard] as const,
-  summary: 'Move a table along its life: start it, rest it, bring it back or conclude it',
-  description: 'Starting a forming table puts everybody signed up to it on its roster.',
+  summary: 'Move a campaign along its life: start it, rest it, bring it back or conclude it',
+  description: 'Starting a forming campaign puts everybody signed up to it on its roster.',
   request: { params: Id, ...body(z.object({ to: STATE }).strict()) },
   responses: {
     200: json(
@@ -137,7 +137,7 @@ const transitionRoute = createRoute({
     400: refusal('Not a state'),
     401: refusal('Not signed in'),
     403: refusal('Not sent from Kith.town'),
-    404: refusal('Not a table you run'),
+    404: refusal('Not a campaign you run'),
     409: refusal("It can't go there from where it is"),
     415: refusal('Not JSON')
   }
@@ -148,7 +148,7 @@ const moveRoute = createRoute({
   path: '/campaigns/{id}/circle',
   middleware: [writeGuard] as const,
   summary:
-    'Move a table to another circle you run, while it is being set up: before anybody signs up, and before it has sessions or a poll',
+    'Move a campaign to another circle you run, while it is being set up: before anybody signs up, and before it has sessions or a poll',
   description:
     "Its Discord channel, role, voice channel and game are the old circle's, so they are cleared; pick the new circle's own.",
   request: {
@@ -159,8 +159,8 @@ const moveRoute = createRoute({
     200: json(CampaignPlan, 'Its plan, in its new circle'),
     400: refusal('Not a circle id'),
     401: refusal('Not signed in'),
-    403: refusal('Not sent from Kith.town, or you run the table but not its circle'),
-    404: refusal('Not a table you run, or not a circle you run'),
+    403: refusal('Not sent from Kith.town, or you run the campaign but not its circle'),
+    404: refusal('Not a campaign you run, or not a circle you run'),
     409: refusal('Somebody has signed up, or it has sessions or a poll'),
     415: refusal('Not JSON')
   }
@@ -171,9 +171,9 @@ const addRoute = createRoute({
   path: '/campaigns/{id}/sessions',
   middleware: [writeGuard] as const,
   summary:
-    'Add one session to a running table you run: a Session 0, a special, an irregular evening',
+    'Add one session to a running campaign you run: a Session 0, a special, an irregular evening',
   description:
-    'Beside its regular ones, or instead of them. A named session takes no number; an unnamed one is the next number, at a table with no cadence only.',
+    'Beside its regular ones, or instead of them. A named session takes no number; an unnamed one is the next number, in a campaign with no cadence only.',
   request: {
     params: Id,
     ...body(
@@ -188,7 +188,8 @@ const addRoute = createRoute({
             .optional()
             .openapi({ description: "Its game's usual length when left out, or four hours." }),
           title: z.string().trim().max(ADDED_TITLE_MAX).optional().openapi({
-            description: 'What it is called, such as "Session 0". Needed at a table with a cadence.'
+            description:
+              'What it is called, such as "Session 0". Needed in a campaign with a cadence.'
           }),
           location: z.string().trim().max(100).optional()
         })
@@ -200,8 +201,8 @@ const addRoute = createRoute({
     400: refusal('Not a time to come within a year, or it needs a name'),
     401: refusal('Not signed in'),
     403: refusal('Not sent from Kith.town'),
-    404: refusal('Not a table you run'),
-    409: refusal("The table isn't running, or has a session at that time already"),
+    404: refusal('Not a campaign you run'),
+    409: refusal("The campaign isn't running, or has a session at that time already"),
     415: refusal('Not JSON')
   }
 })
@@ -209,18 +210,18 @@ const addRoute = createRoute({
 const NOT_ADDED = {
   'not-running': [
     'conflict',
-    'Only a running table takes sessions. Start it, or bring it back, first.'
+    'Only a running campaign takes sessions. Start it, or bring it back, first.'
   ],
   taken: ['conflict', 'It already has a session at that time.'],
   past: ['invalid', 'That time has already gone by.'],
   'too-far': ['invalid', "That's more than a year away."],
   'needs-name': [
     'invalid',
-    'Give it a name: this table numbers its regular sessions from its slot.'
+    'Give it a name: this campaign numbers its regular sessions from its slot.'
   ]
 } as const
 
-const NOT_YOURS = 'Kith.town has no table here that you run.'
+const NOT_YOURS = 'Kith.town has no campaign here that you run.'
 
 /** Whether somebody runs the campaign's whole circle, not only this table, asked afresh for a write. A Discord failure is "no". */
 function runsCircle(env: Env, userId: PersonId, circleId: string): Promise<boolean> {
@@ -324,8 +325,8 @@ export function campaignRoutes(v1: OpenAPIHono<V1Env>) {
           c,
           'invalid',
           testTable
-            ? 'A test table plays a test game.'
-            : 'A test game is played only at a test table.'
+            ? 'A test campaign plays a test game.'
+            : 'A test game is played only in a test campaign.'
         )
       }
     }

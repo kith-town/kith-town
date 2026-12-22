@@ -144,7 +144,7 @@ describe('a ghost', () => {
     expect(await playersOf(testEnv(), 'umbra')).toEqual([ADA, OLD, BOT])
   })
 
-  it('is set by whoever runs the table, never on a GM, and never by a player', async () => {
+  it('is set by whoever runs the campaign, never on a GM, and never by a player', async () => {
     expect((await call('PUT', `/campaigns/umbra/members/${ADA}`, GM, { ghost: true })).status).toBe(
       200
     )
@@ -168,7 +168,7 @@ describe('a ghost', () => {
     })
   })
 
-  it('shows as one on People, per table', async () => {
+  it('shows as one on People, per campaign', async () => {
     const res = (await (await call('GET', '/me/people', GM)).json()) as {
       people: { person: { id: string }; bot: boolean; tables: { id: string; ghost: boolean }[] }[]
     }

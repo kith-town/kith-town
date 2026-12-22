@@ -81,7 +81,7 @@ function StartCircle() {
       </div>
       <form className="panel-body stack" style={{ gap: 8 }} onSubmit={submit}>
         <p className="muted">
-          A circle is your group's corner of Kith.town: one Discord server, plus its tables and
+          A circle is your group's corner of Kith.town: one Discord server, plus its campaigns and
           games. Name it, then connect your server.
         </p>
         <div className="row">
@@ -192,8 +192,8 @@ function CircleBody({ id }: { id: string }) {
           </div>
           <div className="panel-body stack" style={{ gap: 16 }}>
             <p className="muted" style={{ fontSize: 13 }}>
-              A circle's GM adds its games, changes its settings and answers for any of its tables.
-              Each table's own GMs run that table too.
+              A circle's GM adds its games, changes its settings and answers for any of its
+              campaigns. Each campaign's own GMs run that campaign too.
             </p>
             <ul className="people-list">
               {data.owner ? (

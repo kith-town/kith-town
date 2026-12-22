@@ -113,7 +113,7 @@ beforeEach(async () => {
 })
 
 describe('People', () => {
-  it('lists everybody at your tables, counted from your tables only', async () => {
+  it('lists everybody in your campaigns, counted from your campaigns only', async () => {
     const res = await people(GM)
     expect(res.status).toBe(200)
     const { people: rows } = (await res.json()) as { people: Row[] }

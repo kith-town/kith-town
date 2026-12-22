@@ -236,7 +236,7 @@ describe('what the check writes', () => {
     expect(posted).toEqual([])
   })
 
-  it('tells the table again when a second date is vetoed too', async () => {
+  it('tells the campaign again when a second date is vetoed too', async () => {
     await setQuorum(null)
     await roster('gm-1', ['p-1'])
     await db(env)
@@ -578,7 +578,7 @@ describe('the notice, once there is a roster', () => {
     expect(rows[0]?.components?.[0]?.custom_id).toContain('suggest')
   })
 
-  it('asks the GM about a session the clock finds vetoed, and tells the table nothing yet', async () => {
+  it('asks the GM about a session the clock finds vetoed, and tells the campaign nothing yet', async () => {
     // The whole reason the check still runs the veto rule: an `out` can reach D1
     // from the console, and somebody can be added to a roster after the post went
     // up. Neither of those is a click on the post.

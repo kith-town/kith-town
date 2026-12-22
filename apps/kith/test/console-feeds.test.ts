@@ -102,7 +102,7 @@ describe('the panel', () => {
     expect(body.links[1]?.url).toBe('https://kith.test/ics/tok-ada/campaign/umbra.ics')
   })
 
-  it("leaves a test table's feed off a player's panel", async () => {
+  it("leaves a test campaign's feed off a player's panel", async () => {
     await signedIn('ada', 'tok-ada')
     await db(env)
       .insert(schema.campaigns)

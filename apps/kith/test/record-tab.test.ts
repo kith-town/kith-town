@@ -97,7 +97,7 @@ type TableRecord = {
   polls: { pollId: string; dates: { yes: number; proposed: boolean }[] }[]
 }
 
-describe("a table's Record tab", () => {
+describe("a campaign's Record tab", () => {
   it("says there is nothing yet, to whoever runs it, and is nobody else's", async () => {
     const res = await api('GET', '/campaigns/hollowmere/record', await as('gm-1'))
     expect(res.status).toBe(200)

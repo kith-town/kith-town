@@ -139,13 +139,13 @@ const campaignSessionsRoute = createRoute({
 const sessionRoute = createRoute({
   method: 'get',
   path: '/sessions/{id}',
-  summary: 'One session and who has answered, for the people at its table',
+  summary: 'One session and who has answered, for the people in its campaign',
   request: { params: Id },
   responses: {
     200: json(Session, 'The session'),
     400: refusal('A malformed id'),
     401: refusal('Not signed in'),
-    404: refusal('Not one at your table')
+    404: refusal('Not one in your campaign')
   }
 })
 
@@ -193,7 +193,7 @@ const rsvpRoute = createRoute({
     400: refusal('Not an answer'),
     401: refusal('Not signed in'),
     403: refusal('Not sent from Kith.town'),
-    404: refusal('Not a session at your table'),
+    404: refusal('Not a session in your campaign'),
     409: refusal('It has stopped taking answers'),
     415: refusal('Not JSON')
   }

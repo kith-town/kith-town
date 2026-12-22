@@ -465,7 +465,7 @@ export async function namedFor(
     if (open || may) named.push(signup.name)
     else hidden++
   }
-  if (hidden > 0) named.push(hidden === 1 ? 'one other table' : `${hidden} other tables`)
+  if (hidden > 0) named.push(hidden === 1 ? 'one other campaign' : `${hidden} other campaigns`)
   return named
 }
 

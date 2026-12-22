@@ -85,7 +85,7 @@ export function Agenda() {
       {agenda.isSuccess && rows.length === 0 && view === 'list' ? (
         <p className="empty">
           {effective === 'mine'
-            ? 'Nothing on your tables in the next six weeks. Enjoy the quiet.'
+            ? 'Nothing in your campaigns in the next six weeks. Enjoy the quiet.'
             : 'Nothing public in the next six weeks.'}{' '}
           <Link to="/games">See every game</Link>
         </p>

@@ -128,7 +128,7 @@ describe('what is in it', () => {
     ])
   })
 
-  it("leaves a test table out of a player's feeds, and in its GM's", async () => {
+  it("leaves a test campaign out of a player's feeds, and in its GM's", async () => {
     await person('ada', 'tok-ada')
     await person('gm', 'tok-gm')
     await campaign('umbra', 'Age of Umbra', ['ada'])

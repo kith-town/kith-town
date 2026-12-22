@@ -92,8 +92,8 @@ beforeEach(async () => {
     ])
 })
 
-describe("a table's invite link", () => {
-  it('is made once for whoever runs the table, and for nobody else', async () => {
+describe("a campaign's invite link", () => {
+  it('is made once for whoever runs the campaign, and for nobody else', async () => {
     const first = await linkFor('gm-1')
     expect(first.url).toBe(`https://kith.town/invite/${first.code}`)
     expect((await linkFor('owner-1')).code).toBe(first.code)
@@ -104,7 +104,7 @@ describe("a table's invite link", () => {
     )
   })
 
-  it('shows anybody holding it whose table it is, signed in or not', async () => {
+  it('shows anybody holding it whose campaign it is, signed in or not', async () => {
     const { code } = await linkFor('gm-1')
     const res = await api('GET', `/invites/${code}`)
     expect(res.status).toBe(200)
@@ -181,7 +181,7 @@ describe("a table's invite link", () => {
     expect((await api('POST', `/invites/${code}`, await as('new-1'), {})).status).toBe(200)
   })
 
-  it('has none on a test table, or one Kith does not run', async () => {
+  it('has none in a test campaign, or one Kith does not run', async () => {
     await env.DB.prepare("UPDATE campaigns SET staging = 1 WHERE id = 'hollowmere'").run()
     expect((await api('GET', '/campaigns/hollowmere/invite', await as('gm-1'))).status).toBe(409)
     await env.DB.prepare(
@@ -190,7 +190,7 @@ describe("a table's invite link", () => {
     expect((await api('GET', '/campaigns/hollowmere/invite', await as('gm-1'))).status).toBe(409)
   })
 
-  it('hides a link once its table becomes a test', async () => {
+  it('hides a link once its campaign becomes a test', async () => {
     const { code } = await linkFor('gm-1')
     await env.DB.prepare("UPDATE campaigns SET staging = 1 WHERE id = 'hollowmere'").run()
     expect((await api('GET', `/invites/${code}`)).status).toBe(404)
@@ -214,14 +214,14 @@ describe("a table's invite link", () => {
     expect(await seat('new-1')).toMatchObject({ role: 'player' })
   })
 
-  it('refuses a table that has ended', async () => {
+  it('refuses a campaign that has ended', async () => {
     const res = await api('GET', '/campaigns/done/invite', await as('gm-1'))
     const { code } = (await res.json()) as Link
     expect((await api('GET', `/invites/${code}`)).status).toBe(409)
     expect((await api('POST', `/invites/${code}`, await as('new-1'), {})).status).toBe(409)
   })
 
-  it('fills a forming table through its signups, seats then waitlist', async () => {
+  it('fills a forming campaign through its signups, seats then waitlist', async () => {
     await env.DB.prepare(
       "UPDATE campaigns SET state = 'FORMING', capacity = 1 WHERE id = 'hollowmere'"
     ).run()
@@ -267,7 +267,7 @@ describe("a table's invite link", () => {
     expect(await seat('new-1')).toBeUndefined()
   })
 
-  it('arms the game’s Discord role for a player an invite seats on a running table', async () => {
+  it('arms the game’s Discord role for a player an invite seats on a running campaign', async () => {
     const { code } = await linkFor('gm-1')
     await api('POST', `/invites/${code}`, await as('new-1'), {})
     const jobs = await db(env)
@@ -290,7 +290,7 @@ describe("a table's invite link", () => {
     expect(await seat('new-1')).toBeDefined()
   })
 
-  it('seats nobody on a running table while Discord can’t say whether they’re in its server', async () => {
+  it('seats nobody on a running campaign while Discord can’t say whether they’re in its server', async () => {
     globalThis.fetch = (async () => new Response('down', { status: 500 })) as typeof fetch
     await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
     const { code } = await linkFor('gm-1')
@@ -300,7 +300,7 @@ describe("a table's invite link", () => {
     expect(await seat('new-1')).toBeUndefined()
   })
 
-  it('seats nobody on a running table while they still wait at the server’s door', async () => {
+  it('seats nobody on a running campaign while they still wait at the server’s door', async () => {
     globalThis.fetch = (async () =>
       Response.json({ code: 10007, message: 'Unknown Member' }, { status: 404 })) as typeof fetch
     await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)

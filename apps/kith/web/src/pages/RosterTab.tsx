@@ -279,7 +279,7 @@ function InvitePanel({ id }: { id: string }) {
             </div>
             <p className="muted" style={{ fontSize: 13 }}>
               Whoever opens it and signs in with Discord joins as a player, here and on any game
-              site campaign linked to this table.
+              site campaign linked to it.
             </p>
           </>
         ) : null}
@@ -287,7 +287,7 @@ function InvitePanel({ id }: { id: string }) {
       <Confirm
         open={replacing}
         heading="Make a new invite link?"
-        message="The old link stops working. Nobody already on the table leaves."
+        message="The old link stops working. Nobody already in the campaign leaves."
         confirmLabel="Make a new link"
         cancelLabel="Keep this one"
         onStConfirm={() => {

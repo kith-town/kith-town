@@ -45,7 +45,7 @@ function Answers({ survey }: { survey: MySurvey }) {
     <form className="panel" onSubmit={submit}>
       <div className="panel-body stack" style={{ gap: 16 }}>
         <p className="muted">
-          Only whoever runs the table sees your answers. Skip any you'd rather not answer.
+          Only whoever runs the campaign sees your answers. Skip any you'd rather not answer.
         </p>
         {survey.questions.map(q => (
           <fieldset key={q.id} className="stack" style={{ gap: 6 }} disabled={closed}>

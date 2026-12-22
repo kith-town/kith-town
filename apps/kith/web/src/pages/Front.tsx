@@ -51,7 +51,7 @@ export function Front() {
                 Start a circle
               </Button>
               <Link to="/c/$slug" params={{ slug: HOME_CIRCLE_SLUG }}>
-                Peek at our tables
+                Peek at our campaigns
               </Link>
             </div>
           </div>

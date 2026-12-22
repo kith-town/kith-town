@@ -126,7 +126,7 @@ describe('a poll with no session', () => {
 })
 
 describe('the ways in', () => {
-  it("opens nothing from a stranger: the dashboard's route wants a signed-in runner of the table", async () => {
+  it("opens nothing from a stranger: the dashboard's route wants a signed-in runner of the campaign", async () => {
     const res = await app.fetch(
       new Request('https://kith.test/api/v1/campaigns/umbra/poll', {
         method: 'POST',

@@ -254,7 +254,7 @@ describe('api.kith.town/v1, the token door', () => {
     expect(row?.intent).toBe('out')
   })
 
-  it('never runs a table, even for its GM, and never touches tokens', async () => {
+  it('never runs a campaign, even for its GM, and never touches tokens', async () => {
     const { made } = await make("gm's", '1001')
     for (const [method, path, body] of [
       ['PATCH', '/v1/campaigns/umbra', { name: 'Mine now' }],

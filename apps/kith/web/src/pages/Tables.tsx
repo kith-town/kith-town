@@ -32,7 +32,7 @@ export function Tables() {
   return (
     <main className="page dash-page">
       <div className="page-head">
-        <h1>Tables</h1>
+        <h1>Campaigns</h1>
       </div>
       {tables.isError ? (
         <div className="notice error">
@@ -42,7 +42,7 @@ export function Tables() {
       ) : null}
       {tables.isSuccess && rows.length === 0 ? (
         <p className="empty">
-          You don't run a table yet. <Link to="/games">See the games</Link>
+          You don't run a campaign yet. <Link to="/games">See the games</Link>
         </p>
       ) : null}
       {rows.length ? (
@@ -105,7 +105,7 @@ function MakeTable({ circles }: { circles: Circle[] }) {
   return (
     <section className="panel">
       <div className="panel-head label">
-        <span>Make a table</span>
+        <span>Make a campaign</span>
       </div>
       <form className="panel-body stack" style={{ gap: 12 }} onSubmit={submit}>
         {make.isError ? (
@@ -117,7 +117,7 @@ function MakeTable({ circles }: { circles: Circle[] }) {
           <p className="notice" role="status">
             {notThere.refusal}{' '}
             <Link to="/tables/$id" params={{ id: notThere.id }}>
-              Open the table
+              Open the campaign
             </Link>
           </p>
         ) : null}
@@ -180,7 +180,7 @@ function MakeTable({ circles }: { circles: Circle[] }) {
         </div>
         <p className="muted" style={{ fontSize: 13 }}>
           It starts forming, taking sign-ups. Start it from its Sessions tab; its Settings tab sets
-          how it runs. Made on a game site too, it's yours there as well, linked to this table.
+          how it runs. Made on a game site too, it's yours there as well, linked to this one.
         </p>
       </form>
     </section>

@@ -248,7 +248,7 @@ describe('attaching Discord to an account born by email', () => {
     expect(anyone?.n).toBe(0)
   })
 
-  it('keeps them GM of a table both of them sat at, merged', async () => {
+  it('keeps them GM of a campaign both of them sat at, merged', async () => {
     await callback('', false)
     const bea = await signUp()
     const circle = await circleOf(bea.cookie)
@@ -497,10 +497,10 @@ describe('attaching Discord to an account born by email', () => {
     expect(JSON.parse(removed?.detail ?? '')).toEqual({ userId: bea.person })
   })
 
-  it('brings the tables a game site made for a Discord Kith had never met', async () => {
+  it('brings the campaigns a game site made for a Discord Kith had never met', async () => {
     const bea = await signUp()
     await env.DB.prepare(
-      "INSERT INTO circles (id, name, slug, owner_user_id) VALUES ('mine', 'My tables', 'tables-1', ?)"
+      "INSERT INTO circles (id, name, slug, owner_user_id) VALUES ('mine', 'My campaigns', 'tables-1', ?)"
     )
       .bind(await ensureUser(env, '1001'))
       .run()
@@ -519,7 +519,7 @@ describe('attaching Discord to an account born by email', () => {
     expect(await personOf(bea.cookie)).toBe(await adaIs())
   })
 
-  it('asks first when that Discord has a place at a table still forming', async () => {
+  it('asks first when that Discord has a place in a campaign still forming', async () => {
     const named = await ensureUser(env, '1001')
     await env.DB.prepare(
       "INSERT INTO signups (target_type, target_id, user_id, state) VALUES ('campaign_forming', 't', ?, 'in')"

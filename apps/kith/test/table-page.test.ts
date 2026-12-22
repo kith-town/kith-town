@@ -78,7 +78,7 @@ afterEach(async () => {
 })
 
 describe('GET /api/v1/me/tables', () => {
-  it('lists the tables a GM runs, and every table in a circle somebody runs', async () => {
+  it('lists the campaigns a GM runs, and every campaign in a circle somebody runs', async () => {
     const tables = async (who: string) =>
       (
         (await (await api('GET', '/me/tables', await as(who))).json()) as {
@@ -101,7 +101,7 @@ describe('GET /api/v1/me/tables', () => {
   })
 })
 
-describe("a table's words", () => {
+describe("a campaign's words", () => {
   it("reads what its page shows: the words entry over D1's older copy", async () => {
     const res = await api('GET', '/campaigns/hollowmere/words', await as('gm-1'))
     expect(res.status).toBe(200)
@@ -115,7 +115,7 @@ describe("a table's words", () => {
     })
   })
 
-  it('is for whoever runs the table, and nobody else', async () => {
+  it('is for whoever runs the campaign, and nobody else', async () => {
     for (const who of ['p-1', 'org-2']) {
       expect((await api('GET', '/campaigns/hollowmere/words', await as(who))).status).toBe(404)
       expect(
@@ -292,7 +292,7 @@ describe("a table's words", () => {
     expect((await listingFor(env as Env, 'campaign', 'hollowmere', ANONYMOUS))?.heroUrl).toBeNull()
   })
 
-  it("refuses a table whose address is a board game's entry, rather than writing over the game", async () => {
+  it("refuses a campaign whose address is a board game's entry, rather than writing over the game", async () => {
     await setWords({
       games: [
         {

@@ -17,13 +17,13 @@ import { campaignToRun } from './table-routes.ts'
 const recordRoute = createRoute({
   method: 'get',
   path: '/campaigns/{id}/record',
-  summary: 'What a table you run has played, who came, and its open date polls',
+  summary: 'What a campaign you run has played, who came, and its open date polls',
   request: { params: Id },
   responses: {
     200: json(CampaignRecord, 'Its record'),
     400: refusal('A malformed id'),
     401: refusal('Not signed in'),
-    404: refusal('Not a table you run')
+    404: refusal('Not a campaign you run')
   }
 })
 
@@ -32,7 +32,7 @@ export function recordRoutes(v1: OpenAPIHono<V1Env>) {
     const userId = c.get('userId')
     if (!userId) return refuse(c, 'unauthenticated', 'Sign in first.')
     const campaign = await campaignToRun(c.env, c.req.valid('param').id, userId)
-    if (!campaign) return refuse(c, 'not_found', 'Kith.town has no table here that you run.')
+    if (!campaign) return refuse(c, 'not_found', 'Kith.town has no campaign here that you run.')
     const [history, polls, schedule] = await Promise.all([
       campaignHistory(c.env, campaign.id),
       campaignPolls(c.env, campaign.id),

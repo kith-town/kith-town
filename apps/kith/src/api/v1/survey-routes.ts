@@ -54,7 +54,7 @@ const SurveyResult = z
     answered: z
       .number()
       .int()
-      .openapi({ description: "How many of the table's players now have answered." })
+      .openapi({ description: "How many of the campaign's players now have answered." })
   })
   .openapi('SurveyResult')
 
@@ -64,7 +64,7 @@ const TableSurveys = z
     players: z
       .number()
       .int()
-      .openapi({ description: 'How many players the table has now: who each open survey asks.' })
+      .openapi({ description: 'How many players the campaign has now: who each open survey asks.' })
   })
   .openapi('TableSurveys')
 
@@ -100,12 +100,12 @@ const NewSurvey = z
 const listRoute = createRoute({
   method: 'get',
   path: '/campaigns/{id}/surveys',
-  summary: "A table's surveys and every answer, for whoever runs it",
+  summary: "A campaign's surveys and every answer, for whoever runs it",
   request: { params: Id },
   responses: {
     200: json(TableSurveys, 'Its surveys'),
     401: refusal('Not signed in'),
-    404: refusal('Not a table you run')
+    404: refusal('Not a campaign you run')
   }
 })
 
@@ -113,14 +113,14 @@ const sendRoute = createRoute({
   method: 'post',
   path: '/campaigns/{id}/surveys',
   middleware: [writeGuard] as const,
-  summary: "Send a survey to a table's players: to each one's Inbox, and by DM",
+  summary: "Send a survey to a campaign's players: to each one's Inbox, and by DM",
   request: { params: Id, ...body(NewSurvey) },
   responses: {
     201: json(TableSurveys, 'Sent; its surveys now'),
     400: refusal('No title, no question, or a choice question without two choices'),
     401: refusal('Not signed in'),
     403: refusal('Not sent from Kith.town'),
-    404: refusal('Not a table you run'),
+    404: refusal('Not a campaign you run'),
     415: refusal('Not JSON')
   }
 })
@@ -132,10 +132,10 @@ const closeRoute = createRoute({
   summary: 'Close a survey to answers. What was answered stays',
   request: { params: Id },
   responses: {
-    200: json(TableSurveys, "Its table's surveys now"),
+    200: json(TableSurveys, "Its campaign's surveys now"),
     401: refusal('Not signed in'),
     403: refusal('Not sent from Kith.town'),
-    404: refusal('Not a survey of a table you run')
+    404: refusal('Not a survey of a campaign you run')
   }
 })
 
@@ -156,7 +156,7 @@ const answerRoute = createRoute({
   path: '/surveys/{id}/answers',
   middleware: [writeGuard] as const,
   summary:
-    "Answer a survey you're asked, replacing what you answered before. Only its table's GMs read it",
+    "Answer a survey you're asked, replacing what you answered before. Only its campaign's GMs read it",
   request: {
     params: Id,
     ...body(
@@ -174,7 +174,7 @@ const answerRoute = createRoute({
   }
 })
 
-const NOT_YOURS = 'Kith.town has no table here that you run.'
+const NOT_YOURS = 'Kith.town has no campaign here that you run.'
 const NOT_ASKED = 'Kith.town has no survey here for you.'
 
 async function tableSurveys(env: V1Env['Bindings'], campaignId: string) {
@@ -210,7 +210,7 @@ async function mySurvey(env: V1Env['Bindings'], surveyId: string, userId: Person
     .get()
   return MySurvey.parse({
     ...found.survey,
-    table: table?.name ?? 'A table',
+    table: table?.name ?? 'A campaign',
     answers: found.answers,
     answeredAt: found.answeredAt
   })
@@ -247,7 +247,7 @@ export function surveyRoutes(v1: OpenAPIHono<V1Env>) {
       .get()
     const campaign = survey ? await campaignToRun(c.env, survey.campaignId, actor) : undefined
     if (!survey || !campaign)
-      return refuse(c, 'not_found', 'Kith.town has no survey here of a table you run.')
+      return refuse(c, 'not_found', 'Kith.town has no survey here of a campaign you run.')
     await closeSurvey(c.env, survey.id, actor)
     return c.json(await tableSurveys(c.env, campaign.id), 200)
   })

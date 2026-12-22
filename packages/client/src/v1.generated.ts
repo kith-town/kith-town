@@ -256,7 +256,7 @@ export type paths = {
         delete?: never;
         options?: never;
         head?: never;
-        /** Change a table's settings: the fields sent change, the rest stay */
+        /** Change a campaign's settings: the fields sent change, the rest stay */
         patch: {
             parameters: {
                 query?: never;
@@ -339,7 +339,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not a table you run */
+                /** @description Not a campaign you run */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -469,8 +469,8 @@ export type paths = {
         };
         put?: never;
         /**
-         * Add one session to a running table you run: a Session 0, a special, an irregular evening
-         * @description Beside its regular ones, or instead of them. A named session takes no number; an unnamed one is the next number, at a table with no cadence only.
+         * Add one session to a running campaign you run: a Session 0, a special, an irregular evening
+         * @description Beside its regular ones, or instead of them. A named session takes no number; an unnamed one is the next number, in a campaign with no cadence only.
          */
         post: {
             parameters: {
@@ -488,7 +488,7 @@ export type paths = {
                         startsAt: number;
                         /** @description Its game's usual length when left out, or four hours. */
                         durationMinutes?: number;
-                        /** @description What it is called, such as "Session 0". Needed at a table with a cadence. */
+                        /** @description What it is called, such as "Session 0". Needed in a campaign with a cadence. */
                         title?: string;
                         location?: string;
                     };
@@ -533,7 +533,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not a table you run */
+                /** @description Not a campaign you run */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -542,7 +542,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description The table isn't running, or has a session at that time already */
+                /** @description The campaign isn't running, or has a session at that time already */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -575,7 +575,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** One session and who has answered, for the people at its table */
+        /** One session and who has answered, for the people in its campaign */
         get: {
             parameters: {
                 query?: never;
@@ -614,7 +614,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not one at your table */
+                /** @description Not one in your campaign */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -759,7 +759,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not a session at your table */
+                /** @description Not a session in your campaign */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -1083,7 +1083,7 @@ export type paths = {
                             outcome: "let-in" | "turned-away" | "unchanged";
                             /** @description Their invite, to pass on by hand when their DMs are closed. */
                             inviteUrl: string | null;
-                            /** @description Turned away: the tables, by name, that had stopped taking changes and so keep their place. */
+                            /** @description Turned away: the campaigns, by name, that had stopped taking changes and so keep their place. */
                             kept: string[];
                         };
                     };
@@ -1340,7 +1340,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** The tables you may run: the ones you GM, and every table in a circle you run */
+        /** The campaigns you may run: the ones you GM, and every campaign in a circle you run */
         get: {
             parameters: {
                 query?: never;
@@ -1350,7 +1350,7 @@ export type paths = {
             };
             requestBody?: never;
             responses: {
-                /** @description Your tables */
+                /** @description Your campaigns */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -1387,7 +1387,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** What a table's page says about it, for whoever runs it */
+        /** What a campaign's page says about it, for whoever runs it */
         get: {
             parameters: {
                 query?: never;
@@ -1426,7 +1426,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not a table you run */
+                /** @description Not a campaign you run */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -1437,7 +1437,7 @@ export type paths = {
                 };
             };
         };
-        /** Rewrite a table's page: the fields sent change, null or empty clears one, the rest stay */
+        /** Rewrite a campaign's page: the fields sent change, null or empty clears one, the rest stay */
         put: {
             parameters: {
                 query?: never;
@@ -1502,7 +1502,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not a table you run */
+                /** @description Not a campaign you run */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -1548,7 +1548,7 @@ export type paths = {
         get?: never;
         put?: never;
         /**
-         * Keep an image or a sound for a table's page; the answer is where it is served
+         * Keep an image or a sound for a campaign's page; the answer is where it is served
          * @description Send the file itself as the body, with its own type (image/png, image/jpeg, image/webp, image/gif, image/avif, audio/mpeg, audio/mp4, audio/ogg, audio/wav), at most 20 MB.
          */
         post: {
@@ -1613,7 +1613,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not a table you run */
+                /** @description Not a campaign you run */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -1655,7 +1655,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** A table's plan, for whoever runs it: its state, settings and what is coming up */
+        /** A campaign's plan, for whoever runs it: its state, settings and what is coming up */
         get: {
             parameters: {
                 query?: never;
@@ -1694,7 +1694,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not a table you run */
+                /** @description Not a campaign you run */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -1722,7 +1722,7 @@ export type paths = {
         };
         get?: never;
         /**
-         * Move a table to another circle you run, while it is being set up: before anybody signs up, and before it has sessions or a poll
+         * Move a campaign to another circle you run, while it is being set up: before anybody signs up, and before it has sessions or a poll
          * @description Its Discord channel, role, voice channel and game are the old circle's, so they are cleared; pick the new circle's own.
          */
         put: {
@@ -1769,7 +1769,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not sent from Kith.town, or you run the table but not its circle */
+                /** @description Not sent from Kith.town, or you run the campaign but not its circle */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -1778,7 +1778,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not a table you run, or not a circle you run */
+                /** @description Not a campaign you run, or not a circle you run */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -1824,8 +1824,8 @@ export type paths = {
         get?: never;
         put?: never;
         /**
-         * Move a table along its life: start it, rest it, bring it back or conclude it
-         * @description Starting a forming table puts everybody signed up to it on its roster.
+         * Move a campaign along its life: start it, rest it, bring it back or conclude it
+         * @description Starting a forming campaign puts everybody signed up to it on its roster.
          */
         post: {
             parameters: {
@@ -1885,7 +1885,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not a table you run */
+                /** @description Not a campaign you run */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -1927,7 +1927,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** Who is on a table you run, as GM or player */
+        /** Who is in a campaign you run, as GM or player */
         get: {
             parameters: {
                 query?: never;
@@ -1966,7 +1966,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not a table you run */
+                /** @description Not a campaign you run */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -1993,7 +1993,7 @@ export type paths = {
             cookie?: never;
         };
         get?: never;
-        /** Put somebody on a table, or change their role, character or ghost: anybody Kith.town knows, or any Discord id */
+        /** Put somebody in a campaign, or change their role, character or ghost: anybody Kith.town knows, or any Discord id */
         put: {
             parameters: {
                 query?: never;
@@ -2053,7 +2053,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not a table you run */
+                /** @description Not a campaign you run */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -2083,7 +2083,7 @@ export type paths = {
             };
         };
         post?: never;
-        /** Take somebody off a table. What they answered and attended stays */
+        /** Take somebody off a campaign. What they answered and attended stays */
         delete: {
             parameters: {
                 query?: never;
@@ -2132,7 +2132,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not a table you run */
+                /** @description Not a campaign you run */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -2164,7 +2164,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** A table you run: its invite link, made the first time it's asked for */
+        /** A campaign you run: its invite link, made the first time it's asked for */
         get: {
             parameters: {
                 query?: never;
@@ -2203,7 +2203,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not a table you run */
+                /** @description Not a campaign you run */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -2212,7 +2212,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description A test table, or one Kith doesn't run */
+                /** @description A test campaign, or one Kith doesn't run */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -2224,7 +2224,7 @@ export type paths = {
             };
         };
         put?: never;
-        /** Replace a table’s invite link: the old one stops working, nobody seated leaves */
+        /** Replace a campaign’s invite link: the old one stops working, nobody seated leaves */
         post: {
             parameters: {
                 query?: never;
@@ -2272,7 +2272,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not a table you run */
+                /** @description Not a campaign you run */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -2281,7 +2281,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description A test table, or one Kith doesn't run */
+                /** @description A test campaign, or one Kith doesn't run */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -2314,7 +2314,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** The table an invite link seats you at, for anybody holding it */
+        /** The campaign an invite link seats you at, for anybody holding it */
         get: {
             parameters: {
                 query?: never;
@@ -2326,7 +2326,7 @@ export type paths = {
             };
             requestBody?: never;
             responses: {
-                /** @description Its table */
+                /** @description Its campaign */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -2353,7 +2353,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Its table has ended */
+                /** @description Its campaign has ended */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -2365,7 +2365,7 @@ export type paths = {
             };
         };
         put?: never;
-        /** Follow an invite link: take a player’s seat at its table */
+        /** Follow an invite link: take a player’s seat in its campaign */
         post: {
             parameters: {
                 query?: never;
@@ -2377,7 +2377,7 @@ export type paths = {
             };
             requestBody?: never;
             responses: {
-                /** @description On the table */
+                /** @description In the campaign */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -2422,7 +2422,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Its table has ended or is full, you were taken off it, or its server turned you away */
+                /** @description Its campaign has ended or is full, you were taken off it, or its server turned you away */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -2456,7 +2456,7 @@ export type paths = {
             cookie?: never;
         };
         get?: never;
-        /** A linked game site's invite, followed: take a player's seat at its Kith table. Only through a site's gateway */
+        /** A linked game site's invite, followed: take a player's seat at its Kith campaign. Only through a site's gateway */
         put: {
             parameters: {
                 query?: never;
@@ -2472,7 +2472,7 @@ export type paths = {
                 };
             };
             responses: {
-                /** @description On the table */
+                /** @description In the campaign */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -2508,7 +2508,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description No such table, a test, one Kith doesn’t run, or one the site has nobody seated on */
+                /** @description No such campaign, a test, one Kith doesn’t run, or one the site has nobody seated on */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -2551,7 +2551,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** What a table you run has played, who came, and its open date polls */
+        /** What a campaign you run has played, who came, and its open date polls */
         get: {
             parameters: {
                 query?: never;
@@ -2590,7 +2590,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not a table you run */
+                /** @description Not a campaign you run */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -2616,7 +2616,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** A table's surveys and every answer, for whoever runs it */
+        /** A campaign's surveys and every answer, for whoever runs it */
         get: {
             parameters: {
                 query?: never;
@@ -2646,7 +2646,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not a table you run */
+                /** @description Not a campaign you run */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -2658,7 +2658,7 @@ export type paths = {
             };
         };
         put?: never;
-        /** Send a survey to a table's players: to each one's Inbox, and by DM */
+        /** Send a survey to a campaign's players: to each one's Inbox, and by DM */
         post: {
             parameters: {
                 query?: never;
@@ -2718,7 +2718,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not a table you run */
+                /** @description Not a campaign you run */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -2765,7 +2765,7 @@ export type paths = {
             };
             requestBody?: never;
             responses: {
-                /** @description Its table's surveys now */
+                /** @description Its campaign's surveys now */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -2792,7 +2792,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not a survey of a table you run */
+                /** @description Not a survey of a campaign you run */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -2873,7 +2873,7 @@ export type paths = {
             cookie?: never;
         };
         get?: never;
-        /** Answer a survey you're asked, replacing what you answered before. Only its table's GMs read it */
+        /** Answer a survey you're asked, replacing what you answered before. Only its campaign's GMs read it */
         put: {
             parameters: {
                 query?: never;
@@ -3079,7 +3079,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** Whether the bot may DM you about the tables you play at */
+        /** Whether the bot may DM you about the campaigns you play in */
         get: {
             parameters: {
                 query?: never;
@@ -3109,7 +3109,7 @@ export type paths = {
                 };
             };
         };
-        /** Let the bot DM you about the tables you play at, or not */
+        /** Let the bot DM you about the campaigns you play in, or not */
         put: {
             parameters: {
                 query?: never;
@@ -3225,7 +3225,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** Everybody at the tables you run */
+        /** Everybody in the campaigns you run */
         get: {
             parameters: {
                 query?: never;
@@ -3272,7 +3272,7 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** Make a table in a circle you run. It starts forming, taking sign-ups */
+        /** Make a campaign in a circle you run. It starts forming, taking sign-ups */
         post: {
             parameters: {
                 query?: never;
@@ -3311,7 +3311,7 @@ export type paths = {
                         "application/json": {
                             /** @description Its address: /tables/{id} in the dashboard. */
                             id: string;
-                            /** @description Asked to make it on a game site too: its page there, or why it isn’t made there (the table is made here either way). */
+                            /** @description Asked to make it on a game site too: its page there, or why it isn’t made there (the campaign is made here either way). */
                             also?: {
                                 /** @enum {string} */
                                 site: "salvageunion" | "duality-town";
@@ -3384,7 +3384,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** A circle's games, and which of its tables play each */
+        /** A circle's games, and which of its campaigns play each */
         get: {
             parameters: {
                 query?: never;
@@ -3454,7 +3454,7 @@ export type paths = {
                         minPlayers?: number | null;
                         maxPlayers?: number | null;
                         defaultDurationMinutes?: number | null;
-                        /** @description A test game. Only before any table plays it. */
+                        /** @description A test game. Only before any campaign plays it. */
                         staging?: boolean;
                     };
                 };
@@ -3559,7 +3559,7 @@ export type paths = {
                         minPlayers?: number | null;
                         maxPlayers?: number | null;
                         defaultDurationMinutes?: number | null;
-                        /** @description A test game. Only before any table plays it. */
+                        /** @description A test game. Only before any campaign plays it. */
                         staging?: boolean;
                     };
                 };
@@ -3624,7 +3624,7 @@ export type paths = {
             };
         };
         post?: never;
-        /** Delete one of a circle's games that no table plays */
+        /** Delete one of a circle's games that no campaign plays */
         delete: {
             parameters: {
                 query?: never;
@@ -3684,7 +3684,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description A table plays it */
+                /** @description A campaign plays it */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -4431,7 +4431,7 @@ export type paths = {
             cookie?: never;
         };
         get?: never;
-        /** Who may see a table you run */
+        /** Who may see a campaign you run */
         put: {
             parameters: {
                 query?: never;
@@ -4490,7 +4490,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not a table you run */
+                /** @description Not a campaign you run */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -4526,7 +4526,7 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** Add a link to a table you run */
+        /** Add a link to a campaign you run */
         post: {
             parameters: {
                 query?: never;
@@ -4589,7 +4589,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not a table you run */
+                /** @description Not a campaign you run */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -4625,7 +4625,7 @@ export type paths = {
         get?: never;
         put?: never;
         post?: never;
-        /** Take a link off a table you run */
+        /** Take a link off a campaign you run */
         delete: {
             parameters: {
                 query?: never;
@@ -4678,7 +4678,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not a table you run */
+                /** @description Not a campaign you run */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -4710,7 +4710,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** One knowledge page of a table */
+        /** One knowledge page of a campaign */
         get: {
             parameters: {
                 query?: never;
@@ -4735,7 +4735,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description Not a kind of table */
+                /** @description Not a kind of campaign */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -4755,7 +4755,7 @@ export type paths = {
                 };
             };
         };
-        /** Write one of a table's knowledge pages */
+        /** Write one of a campaign's knowledge pages */
         put: {
             parameters: {
                 query?: never;
@@ -4817,7 +4817,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not a table you run */
+                /** @description Not a campaign you run */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -4838,7 +4838,7 @@ export type paths = {
             };
         };
         post?: never;
-        /** Delete one of a table's knowledge pages */
+        /** Delete one of a campaign's knowledge pages */
         delete: {
             parameters: {
                 query?: never;
@@ -4891,7 +4891,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not a table you run */
+                /** @description Not a campaign you run */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -4925,7 +4925,7 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** Open a date poll to find a forming table its first day */
+        /** Open a date poll to find a forming campaign its first day */
         post: {
             parameters: {
                 query?: never;
@@ -4986,7 +4986,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not a table you run */
+                /** @description Not a campaign you run */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -5288,7 +5288,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** The GM of one of the circles you run, and everybody at its tables */
+        /** The GM of one of the circles you run, and everybody in its campaigns */
         get: {
             parameters: {
                 query?: never;
@@ -5562,7 +5562,7 @@ export type paths = {
             cookie?: never;
         };
         get?: never;
-        /** Make a circle you run a test circle, or a real one again, before any of its tables has anything scheduled */
+        /** Make a circle you run a test circle, or a real one again, before any of its campaigns has anything scheduled */
         put: {
             parameters: {
                 query?: never;
@@ -5627,7 +5627,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Kith.town's own circle, or one whose tables already have something scheduled */
+                /** @description Kith.town's own circle, or one whose campaigns already have something scheduled */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -5717,7 +5717,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** People in a circle's server or at its tables whose name starts with what you typed; kith.town only */
+        /** People in a circle's server or in its campaigns whose name starts with what you typed; kith.town only */
         get: {
             parameters: {
                 query: {
@@ -6012,7 +6012,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** Every open table you may see, campaigns first */
+        /** Every open campaign you may see */
         get: {
             parameters: {
                 query?: never;
@@ -6022,7 +6022,7 @@ export type paths = {
             };
             requestBody?: never;
             responses: {
-                /** @description Open tables */
+                /** @description Open campaigns */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -6051,7 +6051,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** One table's listing */
+        /** One campaign's listing */
         get: {
             parameters: {
                 query?: never;
@@ -6076,7 +6076,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description Not a kind of table */
+                /** @description Not a kind of campaign */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -6111,7 +6111,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** A table's own page: its listing, links and knowledge pages */
+        /** A campaign's own page: its listing, links and knowledge pages */
         get: {
             parameters: {
                 query?: never;
@@ -6124,7 +6124,7 @@ export type paths = {
             };
             requestBody?: never;
             responses: {
-                /** @description The table */
+                /** @description The campaign */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -6133,7 +6133,7 @@ export type paths = {
                         "application/json": components["schemas"]["TableView"];
                     };
                 };
-                /** @description Not a kind of table */
+                /** @description Not a kind of campaign */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -6403,7 +6403,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** The next six weeks: every session anybody may see (public, the default), or only your own tables' (mine) */
+        /** The next six weeks: every session anybody may see (public, the default), or only your own campaigns' (mine) */
         get: {
             parameters: {
                 query?: {
@@ -7294,10 +7294,10 @@ export type components = {
             canAnswer: boolean;
             /** @enum {string|null} */
             myIntent: "in" | "out" | "maybe" | null;
-            /** @description The circle the table belongs to. */
+            /** @description The circle the campaign belongs to. */
             circleId: string;
             /**
-             * @description Your seat at the table; null on a row you only see.
+             * @description Your seat in the campaign; null on a row you only see.
              * @enum {string|null}
              */
             role: "gm" | "player" | null;
@@ -7372,10 +7372,10 @@ export type components = {
             mine: "in" | "waitlisted" | "interested" | null;
             /** @description Your signup waits until you're let into the server. */
             held: boolean;
-            /** @description Your invite to the table's server: signed up, let in, and not there yet. */
+            /** @description Your invite to the campaign's server: signed up, let in, and not there yet. */
             invite: string | null;
             channelUrl: string | null;
-            /** @description The circle whose table it is: the group that runs it. */
+            /** @description The circle whose campaign it is: the group that runs it. */
             circle: {
                 id: string;
                 name: string;
@@ -7415,7 +7415,7 @@ export type components = {
             number: number | null;
             startsAt: number;
             title: string | null;
-            /** @description What was written about it, oldest first; empty unless you sit at the table or run its circle. */
+            /** @description What was written about it, oldest first; empty unless you sit in the campaign or run its circle. */
             recaps: components["schemas"]["Recap"][];
         };
         Recap: {
@@ -7500,7 +7500,7 @@ export type components = {
                 name: string;
             } | null;
             person: components["schemas"]["Person"];
-            /** @description The tables they signed up to. */
+            /** @description The campaigns they signed up to. */
             tables: string[];
         } | {
             /** @enum {string} */
@@ -7541,7 +7541,7 @@ export type components = {
              * @enum {string|null}
              */
             intent: "in" | "maybe" | null;
-            /** @description You are counted in (you said so, or the table's veto rule counts silence as in): only Can't make it is offered. */
+            /** @description You are counted in (you said so, or the campaign's veto rule counts silence as in): only Can't make it is offered. */
             countedIn: boolean;
         } | {
             /** @enum {string} */
@@ -7659,7 +7659,7 @@ export type components = {
             circleDayOfHour: number;
             /** @description Its players are DMed the day-of reminder, a date poll and a recap. */
             playerDms: boolean;
-            /** @description Its public calendar feed, for a public table that is not a test. */
+            /** @description Its public calendar feed, for a public campaign that is not a test. */
             publicFeed: string | null;
             /** @enum {string} */
             locationType: "external" | "voice";
@@ -7668,7 +7668,7 @@ export type components = {
             discordRoleId: string | null;
             discordVoiceChannelId: string | null;
             channelUrl: string | null;
-            /** @description A test table: it posts only to the Staging channels. */
+            /** @description A test campaign: it posts only to the Staging channels. */
             staging: boolean;
             /** @description Whether you run its circle, and so may change its Discord channels, role and test flag. */
             runsCircle: boolean;
@@ -7718,7 +7718,7 @@ export type components = {
         InviteJoined: {
             campaignId: string;
             /**
-             * @description seated: on its roster (a forming table's, among its signups); waitlisted: behind a forming table's full seats; held: a forming table's place, kept until you're let into its Discord server; already: on it before, left as it was.
+             * @description seated: on its roster (a forming campaign's, among its signups); waitlisted: behind a forming campaign's full seats; held: a forming campaign's place, kept until you're let into its Discord server; already: on it before, left as it was.
              * @enum {string}
              */
             outcome: "seated" | "waitlisted" | "held" | "already";
@@ -7778,7 +7778,7 @@ export type components = {
         };
         TableSurveys: {
             surveys: components["schemas"]["SurveyResult"][];
-            /** @description How many players the table has now: who each open survey asks. */
+            /** @description How many players the campaign has now: who each open survey asks. */
             players: number;
         };
         SurveyResult: {
@@ -7796,7 +7796,7 @@ export type components = {
                 };
                 at: number;
             }[];
-            /** @description How many of the table's players now have answered. */
+            /** @description How many of the campaign's players now have answered. */
             answered: number;
         };
         SurveyQuestion: {
@@ -7844,10 +7844,10 @@ export type components = {
                 /** @description Holds the seat but no longer plays there: left out of everything that reaches the table. */
                 ghost: boolean;
             }[];
-            /** @description Played sessions at your tables, since they joined each, with a register. */
+            /** @description Played sessions in your campaigns, since they joined each, with a register. */
             played: number;
             attended: number;
-            /** @description The last session at your tables they said they couldn't make; null if never. */
+            /** @description The last session in your campaigns they said they couldn't make; null if never. */
             lastOut: {
                 sessionId: string;
                 tableId: string;
@@ -7859,7 +7859,7 @@ export type components = {
              * @enum {string}
              */
             dms: "open" | "closed" | "unknown";
-            /** @description Whether they let the bot DM them about their tables (Account). */
+            /** @description Whether they let the bot DM them about their campaigns (Account). */
             botDms: boolean;
             /** @description Whether Discord says this account is a bot. A bot is made a ghost where it sits. */
             bot: boolean;
@@ -7872,7 +7872,7 @@ export type components = {
             maxPlayers: number | null;
             defaultDurationMinutes: number | null;
             staging: boolean;
-            /** @description The tables that play it: it can't be deleted while any do. */
+            /** @description The campaigns that play it: it can't be deleted while any do. */
             tables: {
                 id: string;
                 name: string;
@@ -7996,7 +7996,7 @@ export type components = {
         CirclePeople: {
             /** @description Its GM: who made it and runs it. Kith.town has no role between GM and player. */
             owner: components["schemas"]["Person"] | null;
-            /** @description Everybody else seated at its tables. */
+            /** @description Everybody else seated in its campaigns. */
             people: components["schemas"]["Person"][];
         };
         CircleOrganisers: {
@@ -8004,7 +8004,7 @@ export type components = {
             owner: components["schemas"]["Person"] | null;
             /** @description Always empty: Kith.town has no role between GM and player. */
             organisers: components["schemas"]["Person"][];
-            /** @description Everybody else seated at its tables. */
+            /** @description Everybody else seated in its campaigns. */
             candidates: components["schemas"]["Person"][];
             /** @description Always false: no Discord role runs a circle. */
             role: boolean;
@@ -8112,7 +8112,7 @@ export type components = {
             name: string;
             slug: string;
             games: components["schemas"]["GameSummary"][];
-            /** @description Its other live members-only tables, which show only to the people on them. */
+            /** @description Its other live members-only campaigns, which show only to the people in them. */
             hidden: number;
         };
         HomeBase: components["schemas"]["CampaignHome"];

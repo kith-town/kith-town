@@ -195,7 +195,7 @@ describe("a session's own actions", () => {
     expect(await stateOf('h-played')).toBe('CANCELLED')
   })
 
-  it("posts a test table's poll to Staging, never the real channel", async () => {
+  it("posts a test campaign's poll to Staging, never the real channel", async () => {
     await setSetting(env, SETTING_KEYS.schedulingChannelId, 'chan-real', FIRST_CIRCLE_ID)
     await setSetting(env, SETTING_KEYS.stagingChannelId, 'chan-staging', FIRST_CIRCLE_ID)
     await env.DB.prepare("UPDATE campaigns SET staging = 1 WHERE id = 'hollowmere'").run()
@@ -212,7 +212,7 @@ describe("a session's own actions", () => {
     expect(poll?.discordChannelId).toBe('chan-staging')
   })
 
-  it("posts a table's poll in its own channel, as the bot's modal does", async () => {
+  it("posts a campaign's poll in its own channel, as the bot's modal does", async () => {
     await setSetting(env, SETTING_KEYS.schedulingChannelId, 'chan-real', FIRST_CIRCLE_ID)
     await env.DB.prepare(
       "UPDATE campaigns SET discord_channel_id = 'chan-table' WHERE id = 'hollowmere'"

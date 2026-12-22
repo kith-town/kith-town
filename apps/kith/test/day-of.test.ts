@@ -318,7 +318,7 @@ describe('the clock', () => {
     expect(await job(id)).toMatchObject({ state: 'done', runAt: moved })
   })
 
-  it("goes at the table's own hour when its Reminders tab set one", async () => {
+  it("goes at the campaign's own hour when its Reminders tab set one", async () => {
     const startsAt = Math.floor(Date.now() / 1000) + 3 * DAY
     await seed(startsAt)
     await db(env)

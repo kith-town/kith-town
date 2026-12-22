@@ -73,7 +73,7 @@ beforeEach(async () => {
 })
 
 describe("a circle's public page", () => {
-  it('shows a stranger its public tables only, and counts its other live ones', async () => {
+  it('shows a stranger its public campaigns only, and counts its other live ones', async () => {
     const res = await page('thursday-mechs')
     expect(res.status).toBe(200)
     const { circle } = (await res.json()) as {

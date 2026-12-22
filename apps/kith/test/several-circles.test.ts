@@ -83,7 +83,7 @@ type Me = { circles: { id: string; role: string; connected: boolean }[] }
 type Tables = { tables: { id: string; circleId?: string; circle?: { id: string } }[] }
 
 describe('a GM with a Discord server per game', () => {
-  it('runs a circle on each server, and sees every table on one dashboard', async () => {
+  it('runs a circle on each server, and sees every campaign on one dashboard', async () => {
     const mech = await circleOn('Mech crew', '777000000000000001')
     const fey = await circleOn('Fey court', '777000000000000002')
     const salvage = await table(mech, 'Salvage run')
@@ -110,7 +110,7 @@ describe('a GM with a Discord server per game', () => {
 })
 
 describe('a GM with one Discord server for every game', () => {
-  it('runs every table in the one circle', async () => {
+  it('runs every campaign in the one circle', async () => {
     const den = await circleOn('The den', '777000000000000003')
     const a = await table(den, 'Salvage run')
     const b = await table(den, 'The court')
@@ -119,7 +119,7 @@ describe('a GM with one Discord server for every game', () => {
   })
 })
 
-describe('moving a table to another circle', () => {
+describe('moving a campaign to another circle', () => {
   const move = (id: string, circleId: string) =>
     call(`/api/v1/campaigns/${id}/circle`, { method: 'PUT', body: { circleId } })
 
@@ -224,7 +224,7 @@ describe('moving a table to another circle', () => {
     expect(row).toEqual({ circle_id: all })
   })
 
-  it('keeps a test table a test, wherever it goes', async () => {
+  it('keeps a test campaign a test, wherever it goes', async () => {
     const all = await circleOn('Every game', '777000000000000012')
     const mech = await circleOn('Mech crew', '777000000000000013')
     const id = await table(all, 'Salvage run')

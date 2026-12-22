@@ -306,7 +306,7 @@ describe('a rung that has to be retried', () => {
  * What the nudge asks for, which is not the same thing under the two rules (#173).
  */
 describe('what the nudge says', () => {
-  it('tells a table on the veto rule to answer only if something is wrong', async () => {
+  it('tells a campaign on the veto rule to answer only if something is wrong', async () => {
     await member('silent', null)
 
     await sendReminder(env, await target(), 24)
@@ -350,7 +350,7 @@ describe('what the nudge says', () => {
  * need to do must not reach somebody it would not be true for.
  */
 describe('who the veto wording is true for', () => {
-  it('asks somebody who has left the table for an answer instead', async () => {
+  it('asks somebody who has left the campaign for an answer instead', async () => {
     await member('gone', 'maybe')
     await db(env).delete(schema.campaignMembers).where(eq(schema.campaignMembers.userId, 'gone'))
     await member('seated', null)
