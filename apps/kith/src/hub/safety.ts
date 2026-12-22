@@ -1,7 +1,7 @@
 import type { PersonId } from '../people.ts'
 import { ORIGIN } from '../origins.ts'
 import { and, desc, eq, gt, isNotNull, isNull } from 'drizzle-orm'
-import { stopSignContent } from '@kithtown/bot/stop-sign'
+import { type StopSignNaming, stopSignContent } from '@kithtown/bot/stop-sign'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { FIRST_CIRCLE_ID, circleOf } from '../circles/index.ts'
@@ -16,7 +16,7 @@ import { adminUser, dmOnce } from '../discord/admin-dm.ts'
 import { catalog } from './catalog.ts'
 import { listingFor } from './listings.ts'
 import { personFrom } from './people.ts'
-import { ALERTED, gmsOf, oweSites, resumedLater } from './stop-now.ts'
+import { ALERTED, gmsOf, namingOf, oweSites, resumedLater } from './stop-now.ts'
 import type { Viewer } from './visibility.ts'
 
 /**
@@ -211,8 +211,15 @@ export async function pressStopSign(
  */
 export async function deliverStopSign(env: Env, id: string): Promise<StopSignOutcome> {
   const d = db(env)
-  const row = await d.select().from(schema.stopSigns).where(eq(schema.stopSigns.id, id)).get()
-  if (!row)
+  const press = () => d.select().from(schema.stopSigns).where(eq(schema.stopSigns.id, id)).get()
+  const found = await press()
+  const [game, naming] = await Promise.all([
+    found && gameNamed(env, found.gameKind, found.gameId),
+    found && nameFor(env, found)
+  ])
+  // Read again: the site's answer can take a moment, and the press may be over or shared by then.
+  const row = found && (await press())
+  if (!row || !game || !naming)
     return {
       id,
       channel: false,
@@ -227,7 +234,6 @@ export async function deliverStopSign(env: Env, id: string): Promise<StopSignOut
   const age = now - row.createdAt
   let gaveUpPost = false
   let gaveUpEmail = false
-  const game = await gameNamed(env, row.gameKind, row.gameId)
   const errors: string[] = []
 
   // A campaign with no channel of its own hears it on the site alone (Jrvs, Dec 22).
@@ -256,7 +262,7 @@ export async function deliverStopSign(env: Env, id: string): Promise<StopSignOut
       // Claimed before the call, the way every post is.
       const claimed = await d
         .update(schema.stopSigns)
-        .set({ channelId })
+        .set({ channelId, xCard: naming.xCard ?? false })
         .where(and(eq(schema.stopSigns.id, id), isNull(schema.stopSigns.channelId)))
         .returning({ id: schema.stopSigns.id })
       if (claimed.length === 0) {
@@ -264,7 +270,7 @@ export async function deliverStopSign(env: Env, id: string): Promise<StopSignOut
       } else {
         try {
           const message = await throughGovernor(env, guildId, () =>
-            postMessage(env, channelId, alertPayload(game.name))
+            postMessage(env, channelId, alertPayload(game.name, naming))
           )
           const [now] = await d
             .update(schema.stopSigns)
@@ -368,7 +374,7 @@ export async function deliverStopSign(env: Env, id: string): Promise<StopSignOut
           label: 'dm',
           payload: {
             content: [
-              `🛑 **Stop sign, ${escapeMarkdown(game.name)}.** ${escapeMarkdown(who)} pressed it.`,
+              `🛑 **${naming.xCard ? 'X Card' : 'Stop sign'}, ${escapeMarkdown(game.name)}.** ${escapeMarkdown(who)} pressed it.${gm ? ' Don’t ask why: if you’re not sure what to change, call a break and check in with them in private.' : ''}`,
               posted || unconfirmed
                 ? 'The alert is up in the game’s channel.'
                 : quiet
@@ -403,6 +409,15 @@ export async function deliverStopSign(env: Env, id: string): Promise<StopSignOut
   }
 }
 
+/** What to call it: as the alert already up does, else as the campaign's site does. */
+async function nameFor(
+  env: Env,
+  row: typeof schema.stopSigns.$inferSelect
+): Promise<StopSignNaming> {
+  if (row.xCard !== null) return { xCard: row.xCard }
+  return await namingOf(env, { kind: row.gameKind, id: row.gameId })
+}
+
 /**
  * The alert already up for this pause, pressed by somebody else a moment ago:
  * this press shares it, rather than the channel hearing the same thing twice.
@@ -417,7 +432,8 @@ async function alertJustUp(
   const other = await d
     .select({
       channelId: schema.stopSigns.channelId,
-      discordMessageId: schema.stopSigns.discordMessageId
+      discordMessageId: schema.stopSigns.discordMessageId,
+      xCard: schema.stopSigns.xCard
     })
     .from(schema.stopSigns)
     .where(
@@ -440,9 +456,9 @@ async function alertJustUp(
  * game and nothing about who or why. The table never learns who pressed it
  * (Jrvs, 2026-12-15); only the campaign's GM does, in the DM and their Inbox.
  */
-export function alertPayload(game: string) {
+export function alertPayload(game: string, naming?: StopSignNaming) {
   return {
-    content: stopSignContent(game),
+    content: stopSignContent(game, naming),
     allowed_mentions: { parse: [], roles: [] }
   }
 }

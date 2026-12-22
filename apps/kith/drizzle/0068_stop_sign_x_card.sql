@@ -1,0 +1,1 @@
+ALTER TABLE `stop_signs` ADD `x_card` integer;

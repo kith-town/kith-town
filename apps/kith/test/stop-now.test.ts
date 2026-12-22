@@ -27,11 +27,12 @@ let posts: { channel: string; content: string }[] = []
 let su: ReturnType<typeof vi.fn>
 let dt: ReturnType<typeof vi.fn>
 let suLinked: () => Promise<boolean>
+let dtLinked: () => Promise<boolean>
 const bindings = () =>
   ({
     ...discord.env(testEnv({})),
     SALVAGEUNION: { stopped: su, linked: suLinked },
-    DUALITY_TOWN: { stopped: dt, linked: async () => true }
+    DUALITY_TOWN: { stopped: dt, linked: () => dtLinked() }
   }) as unknown as Env
 
 /** Kith as Duality.town reaches it for one person, through the kit's own client. */
@@ -55,6 +56,7 @@ const later = () => tellStops(bindings(), new Date(Date.now() + 120_000))
 beforeEach(async () => {
   posts = []
   suLinked = async () => true
+  dtLinked = async () => true
   su = vi.fn(async () => ({ ok: true, lifted: [] }))
   dt = vi.fn(async () => ({ ok: true, lifted: [] }))
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -124,6 +126,39 @@ describe('the stop sign, shared by every site', () => {
     await expect(as(ADA).resume('umbra')).rejects.toMatchObject({ status: 403 })
     await as(GM).resume('umbra')
     expect((await as(BO).stopSign('umbra')).stop).toBeNull()
+  })
+
+  it('is the X Card in the channel of a campaign played on Duality.town', async () => {
+    await as(ADA).stop('umbra')
+    // Its end is said by the same name, though the site can't be asked again.
+    dtLinked = async () => {
+      throw new Error('down')
+    }
+    await as(ADA).resume('umbra')
+    await drainJobs(bindings())
+    expect(alerts()[0]).toContain('pressed the X Card.')
+    expect(alerts().at(-1)).toContain('The X Card is down.')
+  })
+
+  it('says nothing of a press taken down while its name was being asked', async () => {
+    dtLinked = async () => {
+      await env.DB.prepare('UPDATE stop_signs SET lifted_at = 1').run()
+      return true
+    }
+    await as(ADA).stop('umbra')
+    expect(alerts()).toEqual([])
+  })
+
+  it('is the stop sign for any other campaign, and when Duality.town can’t say', async () => {
+    dtLinked = async () => false
+    await as(ADA).stop('umbra')
+    expect(alerts()[0]).toContain('pressed the stop sign.')
+    await as(ADA).resume('umbra')
+    dtLinked = async () => {
+      throw new Error('down')
+    }
+    await as(BO).stop('umbra')
+    expect(alerts().at(-1)).toContain('pressed the stop sign.')
   })
 
   it('leaves up a press made since the one taken down', async () => {
@@ -233,7 +268,7 @@ describe('the stop sign, shared by every site', () => {
     await drainJobs(bindings())
     await drainJobs(bindings())
     expect(alerts()).toHaveLength(2)
-    expect(alerts()[1]).toContain('The stop sign is down')
+    expect(alerts()[1]).toContain('The X Card is down')
     expect(alerts().join()).not.toMatch(/Ada|Bo|Rowan/)
   })
 
@@ -323,7 +358,7 @@ describe('the stop sign, shared by every site', () => {
     await as(ADA).stop('umbra')
     await deleteUserData(bindings(), ADA as PersonId)
     await drainJobs(bindings())
-    expect(alerts()[1]).toContain('The stop sign is down')
+    expect(alerts()[1]).toContain('The X Card is down')
   })
 
   it('is there for somebody whose place is a signup', async () => {
