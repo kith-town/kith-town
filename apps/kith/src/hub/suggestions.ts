@@ -22,10 +22,23 @@ export async function leaveSuggestion(
   body: string,
   anonymous: boolean
 ): Promise<{ id: string }> {
-  const now = Math.floor(Date.now() / 1000)
   const id = crypto.randomUUID()
+  await db(env).batch(suggestionStatements(env, id, game, userId, body, anonymous))
+  return { id }
+}
+
+/** The two writes of one, for a batch with whatever it is about (`./lines.ts`). */
+export function suggestionStatements(
+  env: Env,
+  id: string,
+  game: GameRef,
+  userId: PersonId,
+  body: string,
+  anonymous: boolean
+) {
+  const now = Math.floor(Date.now() / 1000)
   const d = db(env)
-  await d.batch([
+  return [
     d.insert(schema.suggestions).values({
       id,
       gameKind: game.kind,
@@ -43,8 +56,7 @@ export async function leaveSuggestion(
         runAt: now
       }
     ])
-  ])
-  return { id }
+  ] as const
 }
 
 export const SUGGESTION_JOB = 'suggestion.notify'

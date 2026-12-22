@@ -1,0 +1,50 @@
+import { expect, test } from '@playwright/test'
+import { CAMPAIGN_HOME } from './campaign-home'
+import { SIGNED_IN, standIn } from './stand-in'
+
+/** A campaign's lines and veils, for a player in it, with one added. */
+test('anybody in a campaign adds to its lines and veils', async ({ page }) => {
+  const lines = [{ id: 'a', kind: 'line', body: 'Spiders' }]
+  await standIn(page, {
+    'GET /session': SIGNED_IN,
+    'GET /homes/lantern-road': { asOf: 0, home: CAMPAIGN_HOME },
+    'GET /homes/lantern-road/lines': { lines, mayRemove: false },
+    'POST /homes/lantern-road/lines': route => {
+      lines.push({ id: 'b', ...route.request().postDataJSON() })
+      return route.fulfill({ json: { lines, mayRemove: false } })
+    }
+  })
+  await page.goto('/games/lantern-road#lines')
+  const panel = page.locator('#lines')
+  await expect(panel.getByRole('listitem')).toHaveText(['Spiders'])
+  await expect(panel).toBeInViewport()
+  await expect(panel.getByRole('link', { name: 'Lines and Veils' })).toBeVisible()
+  await panel.getByRole('button', { name: 'Add a line or a veil' }).click()
+  await panel.getByLabel('Add a subject').fill('Open wounds')
+  await panel.getByLabel('Veil', { exact: true }).check()
+  await panel.getByRole('button', { name: 'Add it' }).last().click()
+  await expect(panel.getByRole('listitem')).toHaveText(['Spiders', 'Open wounds'])
+  await expect(panel.getByRole('button', { name: /Remove/ })).toHaveCount(0)
+})
+
+test('somebody with a place in a campaign still forming has them, and one only interested doesn’t', async ({
+  page
+}) => {
+  const forming = (mine: string) => ({
+    ...CAMPAIGN_HOME,
+    listing: { ...CAMPAIGN_HOME.listing, state: 'FORMING', mine },
+    roster: []
+  })
+  let mine = 'interested'
+  await standIn(page, {
+    'GET /session': SIGNED_IN,
+    'GET /homes/lantern-road': route => route.fulfill({ json: { asOf: 0, home: forming(mine) } }),
+    'GET /homes/lantern-road/lines': { lines: [], mayRemove: false }
+  })
+  await page.goto('/games/lantern-road')
+  await expect(page.locator('#suggestions')).toBeVisible()
+  await expect(page.locator('#lines')).toHaveCount(0)
+  mine = 'in'
+  await page.reload()
+  await expect(page.locator('#lines')).toBeVisible()
+})

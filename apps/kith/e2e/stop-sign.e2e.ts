@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { CAMPAIGN_HOME } from './campaign-home'
 import { SIGNED_IN, standIn } from './stand-in'
 
 /** The stop sign on a campaign's pages: the one red button, asked once, up until it is taken down. */
@@ -11,52 +12,6 @@ const TABLE = {
   staging: false,
   hidden: false
 }
-const PERSON = { id: 'person-1', name: 'Ada', avatarUrl: null }
-const HOME = {
-  kind: 'campaign',
-  slug: 'lantern-road',
-  listing: {
-    kind: 'campaign',
-    id: 'lantern-road',
-    name: 'The Lantern Road',
-    state: 'RUNNING',
-    visibility: 'public',
-    open: false,
-    game: null,
-    tagline: 'Walk softly, carry a lamp.',
-    pitch: 'A road, a lamp, and whatever keeps its distance from it.',
-    heroUrl: null,
-    logoUrl: null,
-    system: 'Lanternfall',
-    soundUrl: null,
-    lead: { id: 'gm-1', name: 'Rowan', avatarUrl: null },
-    capacity: 5,
-    taken: 2,
-    waitlist: 0,
-    interested: 0,
-    when: { startsAt: null, endsAt: null, intervalWeeks: null },
-    where: null,
-    mine: 'in',
-    held: false,
-    invite: null,
-    channelUrl: null,
-    circle: { id: 'a', name: 'Circle a' }
-  },
-  next: null,
-  upcoming: [],
-  past: [],
-  roster: [
-    { person: { id: 'gm-1', name: 'Rowan', avatarUrl: null }, role: 'gm', character: null },
-    { person: PERSON, role: 'player', character: null }
-  ],
-  links: [],
-  pages: [],
-  member: true,
-  canEdit: false,
-  canName: false,
-  calendarUrl: null
-}
-
 /** Kith.town with one campaign and its sign, for the player who presses or the GM who is told. */
 const campaign = (gm = false) => {
   let up = false
@@ -73,7 +28,7 @@ const campaign = (gm = false) => {
     },
     answers: {
       'GET /session': SIGNED_IN,
-      'GET /homes/lantern-road': { asOf: 0, home: HOME },
+      'GET /homes/lantern-road': { asOf: 0, home: CAMPAIGN_HOME },
       'GET /me/tables': { tables: [TABLE] },
       'GET /homes/lantern-road/stop': (route: import('@playwright/test').Route) =>
         route.fulfill({ json: now() }),
@@ -146,7 +101,7 @@ test('a press that didn’t go through says so', async ({ page }) => {
 test('nobody outside the campaign has a stop sign', async ({ page }) => {
   await standIn(page, {
     'GET /session': SIGNED_IN,
-    'GET /homes/lantern-road': { asOf: 0, home: { ...HOME, member: false } }
+    'GET /homes/lantern-road': { asOf: 0, home: { ...CAMPAIGN_HOME, member: false } }
   })
   await page.goto('/games/lantern-road')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()

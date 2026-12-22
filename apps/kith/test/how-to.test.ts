@@ -13,7 +13,10 @@ describe('How to use', () => {
 
   it('links only to pages the site still has', () => {
     const pages = new Set([...router.matchAll(/path: '([^'$]+)'/g)].map(match => match[1]))
-    const gone = howToLinks(HOW_TO).filter(href => href.startsWith('/') && !pages.has(href))
+    // One topic linking to another is `howToProblems`' to check.
+    const gone = howToLinks(HOW_TO).filter(
+      href => href.startsWith('/') && !href.startsWith(`${HOW_TO.href}/`) && !pages.has(href)
+    )
     expect(gone).toEqual([])
   })
 

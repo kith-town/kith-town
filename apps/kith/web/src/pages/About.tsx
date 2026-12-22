@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
+import { SAFETY_CREDIT_IDS } from '../../../src/safety-credits.ts'
 import { Header } from '../components/Header.tsx'
+import { SafetyCreditLine } from '../components/SafetyCreditLine.tsx'
 
 /** One run of a paragraph, as `/about.json` ships it (`AboutRun` in @kithtown/core). */
 type Run = { kind: 'text'; text: string } | { kind: 'link'; text: string; href: string }
@@ -60,6 +62,26 @@ export function About() {
             ))}
           </section>
         ) : null}
+        <section>
+          <h2>Special thanks to</h2>
+          <p>
+            The people whose ideas keep our tables kind. Kith.town’s safety tools are built on
+            theirs, in our own words.
+          </p>
+          <ul>
+            {SAFETY_CREDIT_IDS.map(id => (
+              <li key={id}>
+                <SafetyCreditLine id={id} />
+              </li>
+            ))}
+          </ul>
+          <p>
+            <Link to="/how-to-use/$topic" params={{ topic: 'play-it-safe' }}>
+              Play it safe
+            </Link>{' '}
+            says how each one works here.
+          </p>
+        </section>
         <section>
           <h2>Get in touch</h2>
           <p>

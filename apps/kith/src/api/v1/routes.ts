@@ -41,6 +41,7 @@ import { rosterRoutes } from './roster-routes.ts'
 import { inviteRoutes } from './invite-routes.ts'
 import { leaveRoutes } from './leave-routes.ts'
 import { surveyRoutes } from './survey-routes.ts'
+import { lineRoutes } from './line-routes.ts'
 import { surveyTemplateRoutes } from './survey-template-routes.ts'
 import { accountRoutes } from './account-routes.ts'
 import { dmRoutes } from './dm-routes.ts'
@@ -421,6 +422,7 @@ export function v1Routes(door: V1Door = SITE_DOOR) {
   recordRoutes(v1)
   surveyRoutes(v1)
   surveyTemplateRoutes(v1)
+  lineRoutes(v1)
   dmRoutes(v1)
   accountRoutes(v1)
   peopleRoutes(v1)
