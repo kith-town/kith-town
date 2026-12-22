@@ -29,7 +29,8 @@ export const SITES: readonly string[] = [
   'RANDSUM/randsum'
 ]
 
-const SOURCE = /\.(?:ts|tsx|mts|js|jsx|mjs|astro|vue|svelte|html|css)$/
+/** What a site's use of the kit is written in; `biome.jsonc` extends `kithtown/gates/biome`. */
+const SOURCE = /\.(?:ts|tsx|mts|js|jsx|mjs|astro|vue|svelte|html|css|jsonc)$/
 const SKIP_DIRS = new Set([
   'node_modules',
   'dist',
@@ -100,7 +101,7 @@ export function unusedPieces(pieces: readonly Piece[], sources: readonly string[
 }
 
 /** Every source file's text under `dir`. */
-function readSources(dir: string): string[] {
+export function readSources(dir: string): string[] {
   const out: string[] = []
   const walk = (d: string): void => {
     for (const entry of readdirSync(d, { withFileTypes: true })) {

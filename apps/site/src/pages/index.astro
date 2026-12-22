@@ -34,6 +34,7 @@ import Prose from '@kithtown/ui/astro/prose'
 import Segmented from '@kithtown/ui/astro/segmented'
 import Stack from '@kithtown/ui/astro/stack'
 import StatBlock from '@kithtown/ui/astro/stat-block'
+import { lanternDeclarations } from '@kithtown/ui/lantern'
 import { marked } from 'marked'
 import Skyline from '../components/Skyline.astro'
 import Base from '../layouts/Base.astro'
@@ -52,6 +53,19 @@ const themes = [
   { value: 'sage', label: 'Sage' },
   ...family.map(site => ({ value: site.theme, label: site.name.replace(/\.(io|town)$/, '') }))
 ]
+
+// Kith.town's theme, from the kit's Lantern, so it cannot drift. It joins the
+// others' layer (styles/themes.css), whose order it states in case it loads first.
+const kithTheme = `@layer base, themes, site;
+@layer themes {
+[data-theme='kith'] {
+${lanternDeclarations('dark')}
+  --st-font-mono: inherit;
+  --st-radius: 8px;
+  --st-radius-lg: 10px;
+  --st-texture: none;
+}
+}`
 
 // The invented game the specimen shows: the framework ships no game text.
 const keeper = [
@@ -82,6 +96,7 @@ const map = layers.map(layer => ({
 ---
 
 <Base night>
+  <style is:inline slot="head" set:html={kithTheme} />
   <section class="hero" aria-labelledby="title" data-st-mode="dark">
     <div class="hero-copy">
       <p class="kicker">The SRD framework</p>
