@@ -293,7 +293,9 @@ export class StSignIn extends StElement {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'content-type': 'application/json', accept: 'application/json' },
-        body: JSON.stringify(body)
+        body: JSON.stringify(body),
+        // Longer than a site's Worker waits on whoever it asks, so its answer comes first.
+        signal: AbortSignal.timeout(20_000)
       })
     } catch {
       this.status = {
@@ -370,7 +372,9 @@ export class StSignIn extends StElement {
         this.status = { tone: 'error', text: await this.#problem(res) }
         return
       }
-      // Made, but signed in only once the address is confirmed (a relayed sign-up).
+      if (this.view === 'reset' || (this.view === 'sign-in' && this.#relayConfirm() !== null))
+        this.#keep(null)
+      // Done, not signed in: a relayed sign-up to confirm, or a new password (its link spent).
       if (res.status === 202) {
         const said = (await res.json().catch(() => null)) as { message?: unknown } | null
         this.status = {
@@ -382,8 +386,6 @@ export class StSignIn extends StElement {
         }
         return
       }
-      if (this.view === 'reset' || (this.view === 'sign-in' && this.#relayConfirm() !== null))
-        this.#keep(null)
       const answer = (await res.json().catch(() => null)) as { to?: unknown } | null
       this.#go(typeof answer?.to === 'string' ? answer.to : (to ?? null))
     } finally {
@@ -486,24 +488,21 @@ export class StSignIn extends StElement {
     if (this.view === 'reset' && this.#emailToken() === null) return nothing
     const email = this.#offers('email')
     if (!email && this.view !== 'reset') return nothing
+    const fresh = { minlength: 8 }
     const fields =
       this.view === 'sign-up'
         ? [
             this.#field('name', 'Name', 'text', 'nickname'),
             this.#field('email', 'Email', 'email', 'email'),
-            this.#field('password', 'Password', 'password', 'new-password', { minlength: 8 }),
-            this.#field('confirm', 'Password again', 'password', 'new-password', { minlength: 8 })
+            this.#field('password', 'Password', 'password', 'new-password', fresh),
+            this.#field('confirm', 'Password again', 'password', 'new-password', fresh)
           ]
         : this.view === 'forgot'
           ? [this.#field('email', 'Email', 'email', 'email')]
           : this.view === 'reset'
             ? [
-                this.#field('password', 'New password', 'password', 'new-password', {
-                  minlength: 8
-                }),
-                this.#field('confirm', 'New password again', 'password', 'new-password', {
-                  minlength: 8
-                })
+                this.#field('password', 'New password', 'password', 'new-password', fresh),
+                this.#field('confirm', 'New password again', 'password', 'new-password', fresh)
               ]
             : [
                 this.#field('email', 'Email', 'email', 'username'),
@@ -539,7 +538,7 @@ export class StSignIn extends StElement {
         ${this.#switch('forgot', this.forgotHref, 'Forgot your password?')}
         ${this.#switch('sign-up', this.signUpHref, 'Create an account')}
       </p>`
-    if (this.view === 'verify' && !this.verified && this.status !== null)
+    if ((this.view === 'reset' || this.view === 'verify') && !this.verified && this.status !== null)
       return html`<p>${this.#switch('sign-in', this.signInHref, 'Sign in')}</p>`
     if (this.view === 'sign-up' || this.view === 'forgot')
       return html`<p>${this.#switch('sign-in', this.signInHref, 'Back to sign in')}</p>`

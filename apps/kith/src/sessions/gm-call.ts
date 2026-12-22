@@ -3,13 +3,7 @@ import { discordOf } from '../db/users.ts'
 import { and, eq } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
-import {
-  SETTING_DEFAULTS,
-  SETTING_KEYS,
-  getSetting,
-  requireGuildId,
-  settingOr
-} from '../db/settings.ts'
+import { SETTING_DEFAULTS, SETTING_KEYS, getSetting, settingOr } from '../db/settings.ts'
 import { throughGovernor } from '../discord/governor.ts'
 import { isClosedDm, postMessage } from '../discord/rest.ts'
 import { encodeCustomId } from '../discord/custom-id.ts'
@@ -125,13 +119,17 @@ export async function askTheGm(env: Env, sessionId: string, by?: string): Promis
 
   const ref = gmAskRef(sessionId, target.session.startsAt)
   const circleId = targetCircle(target)
-  const guildId = await requireGuildId(env, circleId)
+  const guildId = await getSetting<string>(env, SETTING_KEYS.guildId, circleId)
   const { mine } = await claim(env, ref)
   if (!mine) return 'already-asked'
-
   // The GM, or Kith's admin for a campaign with no GM on its roster.
   const gm = (await gmOf(env, target.campaign.id)) ?? (await adminUser(env, circleId))
   if (!gm) return pollWithoutAsking(env, ref, sessionId, by ?? verdict.vetoes[0], 'no-gm')
+  // No server to DM through: the evening on hold waits in the GM's Inbox.
+  if (!guildId) {
+    await record(env, ref, 'inbox')
+    return 'asked-in-inbox'
+  }
 
   const out = new Set(verdict.vetoes)
   const names = rows.filter(row => out.has(row.userId)).map(row => row.name)

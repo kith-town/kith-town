@@ -230,9 +230,10 @@ describe('what must not burn the claim', () => {
   it('does not take one when the guild id has never been seeded', async () => {
     await clearSetting(env, SETTING_KEYS.guildId, FIRST_CIRCLE_ID)
 
-    await expect(
-      postNoticeOnce(env, await target(), 'confirmed', confirmedNotice(await target()))
-    ).rejects.toThrow()
+    // No server is nowhere to post, which is not a failure to retry for ever.
+    expect(
+      await postNoticeOnce(env, await target(), 'confirmed', confirmedNotice(await target()))
+    ).toBeUndefined()
 
     // A claim is expensive to hold — nothing else may post while it stands — so
     // burning one on a missing setting would suppress this notice for good, with

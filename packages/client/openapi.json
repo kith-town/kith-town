@@ -74,6 +74,10 @@
             "type": "string",
             "description": "An IANA zone, the circle’s clock."
           },
+          "timezoneSet": {
+            "type": "boolean",
+            "description": "False: nobody chose it, it is the default."
+          },
           "role": {
             "$ref": "#/components/schemas/CircleRole"
           },
@@ -91,6 +95,7 @@
           "name",
           "slug",
           "timezone",
+          "timezoneSet",
           "role",
           "staging",
           "connected"
@@ -8582,7 +8587,11 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "value": {}
+                  "value": {},
+                  "onlyIfUnset": {
+                    "type": "boolean",
+                    "description": "Leave a value somebody already chose as it is."
+                  }
                 },
                 "additionalProperties": false
               }
@@ -10305,6 +10314,11 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 80
+                  },
+                  "timezone": {
+                    "type": "string",
+                    "maxLength": 80,
+                    "description": "An IANA zone, the circle’s clock: the one you are in. One Kith.town doesn’t know is left unset."
                   }
                 },
                 "required": [

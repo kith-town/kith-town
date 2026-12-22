@@ -338,7 +338,10 @@ function Recap({ item, shell, onDone }: EntryProps<'recap'>) {
           recap.mutate(
             { sessionId: item.session.id, body },
             {
-              onSuccess: () => onDone(`The recap of ${item.session.title} is posted.`),
+              onSuccess: () =>
+                onDone(
+                  `The recap of ${item.session.title} is saved. If the campaign has a Discord channel, it’ll be there within a minute.`
+                ),
               onError: error => onDone(refused(error))
             }
           )

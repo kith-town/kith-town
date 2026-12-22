@@ -205,6 +205,8 @@ export async function overLimit(
  * address's owner out by guessing at it. Forgot also counts per address, as it
  * sends mail there, but past that limit it only stops mailing, still answering
  * as ever, so the owner is never told to wait because of someone else.
+ * Sign-up counts per caller, whether or not the address was free: enough for a
+ * whole group on one connection, too few to check a list of addresses with.
  */
 export const LIMITS: Record<
   'signInCaller' | 'signIn' | 'signUp' | 'forgotCaller' | 'forgot' | 'forgotAddress' | 'link',
@@ -212,7 +214,7 @@ export const LIMITS: Record<
 > = {
   signInCaller: { max: 30, windowMs: 15 * 60 * 1000 },
   signIn: { max: 10, windowMs: 15 * 60 * 1000 },
-  signUp: { max: 5, windowMs: 60 * 60 * 1000 },
+  signUp: { max: 20, windowMs: 60 * 60 * 1000 },
   forgotCaller: { max: 10, windowMs: 60 * 60 * 1000 },
   forgot: { max: 3, windowMs: 60 * 60 * 1000 },
   forgotAddress: { max: 10, windowMs: 60 * 60 * 1000 },

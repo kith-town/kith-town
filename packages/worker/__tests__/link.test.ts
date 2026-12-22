@@ -8,6 +8,7 @@ import {
   SIGN_IN_SQL
 } from '../src/d1'
 import { testDatabase } from '../src/d1/testing'
+import { shortLimits, silent } from './short-limits'
 import { openLink } from '../src/auth/password'
 
 const ORIGIN = 'https://site.example'
@@ -175,6 +176,19 @@ describe('Google sign-in', () => {
     googleClaims.aud = 'someone-else'
     const res = await google(c)
     expect(cookie(res, 'tt_session')).toBe('')
+  })
+
+  test('Google going quiet ends the wait, marked failed', async () => {
+    const c = config({ failedMark: 'signin=failed' })
+    ;(globalThis.fetch as unknown as { mockImplementation(f: unknown): void }).mockImplementation(
+      silent
+    )
+    const restore = shortLimits()
+    try {
+      expect(cookie(await google(c), 'signin')).toBe('signin=failed')
+    } finally {
+      restore()
+    }
   })
 
   test('a site without `google` does not answer the routes', async () => {

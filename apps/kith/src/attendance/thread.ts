@@ -3,7 +3,12 @@ import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { SETTING_DEFAULTS, SETTING_KEYS, requireGuildId, settingOr } from '../db/settings.ts'
 import { throughGovernor } from '../discord/governor.ts'
-import { isThreadAlreadyStarted, postMessage, startThreadFromMessage } from '../discord/rest.ts'
+import {
+  isThreadAlreadyStarted,
+  postMessage,
+  refusesChannel,
+  startThreadFromMessage
+} from '../discord/rest.ts'
 import { claim, find, record, release } from '../projection/publications.ts'
 import { sessionTitle, targetCircle, type ProjectionTarget } from '../projection/target.ts'
 import type { MessagePayload } from './render.ts'
@@ -79,6 +84,8 @@ export async function startSessionThread(
     // and blanking it would only produce this same answer again.
     if (isThreadAlreadyStarted(error)) return undefined
     await release(env, ref)
+    // It may post here but not open threads: later posts go in the channel.
+    if (refusesChannel(error)) return undefined
     throw error
   }
 
@@ -90,19 +97,33 @@ export async function startSessionThread(
 /**
  * Where a later post about this session goes. Everything after the attendance
  * post — reminders, jeopardy, the confirmed notice, the recap — belongs in the
- * thread; the campaign channel is the fallback for a session that never got one.
+ * thread; the campaign channel is the fallback for a session that never got one,
+ * or whose thread was deleted or closed to Kith.
  */
 export async function postToSession(
   env: Env,
   target: ProjectionTarget,
   payload: MessagePayload
 ): Promise<string | undefined> {
-  const destination = target.session.threadId ?? (await channelOf(env, target))
-  if (!destination) return undefined
-
+  const { threadId } = target.session
   const guildId = await requireGuildId(env, targetCircle(target))
-  const message = await throughGovernor(env, guildId, () => postMessage(env, destination, payload))
-  return message.id
+  const post = async (to: string) =>
+    (await throughGovernor(env, guildId, () => postMessage(env, to, payload))).id
+
+  if (threadId) {
+    try {
+      return await post(threadId)
+    } catch (error) {
+      if (!refusesChannel(error)) throw error
+      // With no channel to fall back to, the refusal is the answer: "nowhere to
+      // post" would call it done and lose the words.
+      const channelId = await channelOf(env, target)
+      if (!channelId) throw error
+      return post(channelId)
+    }
+  }
+  const channelId = await channelOf(env, target)
+  return channelId ? post(channelId) : undefined
 }
 
 /**
@@ -143,7 +164,10 @@ export async function destinationFor(
  * The channel a session's posts belong in: its campaign's, or its circle's
  * scheduling channel when the campaign has none.
  */
-export async function channelOf(env: Env, target: ProjectionTarget): Promise<string | undefined> {
+export async function channelOf(
+  env: Env,
+  target: Pick<ProjectionTarget, 'campaign'>
+): Promise<string | undefined> {
   return (
     target.campaign?.discordChannelId ??
     (await schedulingChannel(env, isStaging(target), targetCircle(target)))

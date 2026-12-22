@@ -49,7 +49,8 @@ export function CircleSettingsTab() {
           <div className="panel-body stack" style={{ gap: 20 }}>
             {settings.data.map(field => (
               <SettingRow
-                key={`${id}:${field.key}`}
+                // The zone may be filled in from this browser while the page is open (FillZones).
+                key={`${id}:${field.key}${field.kind === 'zone' ? `:${shown(field.value)}` : ''}`}
                 circleId={id}
                 field={field}
                 busy={edit.isPending}

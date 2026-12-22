@@ -27,7 +27,7 @@
   },
   "scripts": {
     "build": "bun run --filter '@kithtown/*' build && bun run --filter kithtown --filter create-kithtown build",
-    "test": "bun run --filter '@kithtown/*' --filter kithtown --filter create-kithtown test && bun test ./scripts/kit-usage.test.ts ./scripts/tidy-changelogs.test.ts",
+    "test": "bun run --filter '@kithtown/*' --filter kithtown --filter create-kithtown test && bun test ./scripts/kit-usage.test.ts ./scripts/tidy-changelogs.test.ts ./scripts/smoke-kith.test.ts",
     "typecheck": "bun run --filter '@kithtown/*' --filter kithtown --filter create-kithtown typecheck && bun run --filter dev.kith.town typecheck && tsc --noEmit -p scripts",
     "lint": "biome lint .",
     "format": "biome format --write .",

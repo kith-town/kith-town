@@ -87,6 +87,20 @@ export const SETTING_DEFAULTS = {
   [SETTING_KEYS.timezone]: 'Europe/London'
 } as const
 
+/**
+ * Whether a zone is one Kith can keep a clock in. Asked of `Intl` rather than
+ * matched against a list, which goes stale the next time a country moves its
+ * clocks: a zone the runtime doesn't know is one every rendering would throw on.
+ */
+export function isTimeZone(zone: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-GB', { timeZone: zone })
+    return zone !== ''
+  } catch {
+    return false
+  }
+}
+
 export type SettingKey = (typeof SETTING_KEYS)[keyof typeof SETTING_KEYS] | (string & {})
 
 /**

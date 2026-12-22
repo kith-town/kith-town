@@ -2,6 +2,7 @@ import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
+import { drainJobs } from '../src/jobs/drain.ts'
 import { campaignHistory } from '../src/console/campaign-history.ts'
 import { sessionDetail } from '../src/console/session-detail.ts'
 import { logsForCampaign, logsForSession } from '../src/console/logs.ts'
@@ -184,7 +185,8 @@ describe("the dashboard's door on to the writer", () => {
     ])
     // The same post the modal produces, into the session's thread. Proved on the
     // fake fetch rather than assumed: a dashboard recap that never reached Discord
-    // is the failure this slice is written against.
+    // is the failure this slice is written against. From a job, in the next minute.
+    await drainJobs(env)
     expect(posts).toMatchObject([{ path: '/channels/thread-12/messages' }])
     expect(posts[0]?.body).toMatchObject({
       content: expect.stringContaining('It went well.')
@@ -237,6 +239,7 @@ describe("the dashboard's door on to the writer", () => {
       'First.',
       'Second.'
     ])
+    await drainJobs(env)
     expect(posts).toHaveLength(2)
   })
 })

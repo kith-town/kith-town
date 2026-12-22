@@ -262,13 +262,14 @@ export async function arrive(c: AuthCtx, request: Request, url: URL): Promise<Re
   const button = saved?.signIn === true || echoed !== null
   const ask = saved?.ask ?? echoed
   const own = c.config.handOff?.ownSignIn
-  const backSignedOut = (): Response => {
+  const backSignedOut = (broke = false): Response => {
     // Signed out there too: sign in here, on this site's own page. Only a
-    // provider's round trip that came back without a sign-in is a failure.
+    // provider's round trip that came back without a sign-in, or a hand-back
+    // that broke, is a failure.
     if (own !== undefined && ask !== null && ask !== '1')
       return redirect(`${sitePath(own, c.frontDoor)}?${new URLSearchParams({ to })}`, [
         clear,
-        ...(ask === 'here' ? [] : failed(c, url, true))
+        ...(ask === 'here' && !broke ? [] : failed(c, url, true))
       ])
     return redirect(to, [clear, ...(button ? failed(c, url, true) : [])])
   }
@@ -295,7 +296,7 @@ export async function arrive(c: AuthCtx, request: Request, url: URL): Promise<Re
     profile = await profileFor(c, sibling, saved.from, code, saved.verifier)
   } catch (err) {
     reportError(err, { step: 'hand-off', message: 'Hand-off from a sibling site failed' })
-    return backSignedOut()
+    return backSignedOut(true)
   }
   try {
     const at = c.now()
@@ -315,7 +316,7 @@ export async function arrive(c: AuthCtx, request: Request, url: URL): Promise<Re
     ])
   } catch (err) {
     reportError(err, { step: 'hand-off', message: 'Hand-off sign-in could not be saved' })
-    return backSignedOut()
+    return backSignedOut(true)
   }
 }
 

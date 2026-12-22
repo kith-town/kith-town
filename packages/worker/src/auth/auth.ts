@@ -157,7 +157,7 @@ export function createAuth(config: AuthConfig): Auth {
           return post ? guarded(() => testSignIn(c, request, url)) : postOnly()
         case 'signUp':
           if (!c.config.password) return null
-          return post ? ownPage(() => signUp(c, request, url)) : postOnly()
+          return post ? ownPage(() => signUp(c, request, url, ctx)) : postOnly()
         case 'passwordSignIn':
           if (!c.config.password) return null
           return post ? ownPage(() => passwordSignIn(c, request, url)) : postOnly()
@@ -181,7 +181,7 @@ export function createAuth(config: AuthConfig): Auth {
           return get ? googleCallback(c, request, url) : null
         case 'changePassword':
           if (!c.config.password) return null
-          return post ? ownPage(() => changePassword(c, request, url)) : postOnly()
+          return post ? ownPage(() => changePassword(c, request, url, ctx)) : postOnly()
         case 'handOff':
           if (!c.config.handOff) return null
           // A site that takes hand-offs from the central site gives none: it

@@ -1,7 +1,7 @@
 import { eq, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
-import { SETTING_KEYS, getSetting, requireGuildId } from '../db/settings.ts'
+import { SETTING_KEYS, getSetting } from '../db/settings.ts'
 import { escapeMarkdown } from '../discord/markdown.ts'
 import { dmPlayers, messageUrl } from '../attendance/player-dm.ts'
 import { circleOf } from '../circles/index.ts'
@@ -35,13 +35,17 @@ export async function postPollPost(env: Env, pollId: string): Promise<string | u
     .get()
   if (!poll) return undefined
   if (poll.discordMessageId) return poll.discordMessageId
+  // Closed before it went up (its session was called off): there is nothing to ask.
+  if (poll.status !== 'open') return undefined
 
   // The channel comes from the poll rather than from a constant: a campaign's
   // poll belongs in the campaign's channel, and an untargeted one in the
   // scheduling channel. Whoever opened it decided that, and this does not
   // second-guess it.
   const channelId = poll.discordChannelId
-  if (!channelId) throw new Error(`poll ${pollId} has no channel to post in`)
+  const guildId = await getSetting<string>(env, SETTING_KEYS.guildId, circleOf(poll))
+  // Nowhere to post. The poll is still answered on Kith.town.
+  if (!channelId || !guildId) return undefined
 
   const ref = { surface: 'discord', kind: 'message', targetId: pollId, label: 'poll' } as const
 
@@ -51,7 +55,6 @@ export async function postPollPost(env: Env, pollId: string): Promise<string | u
   const view = await pollView(env, pollId, new Date())
   if (!view) return undefined
   const payload = renderPollPost(view)
-  const guildId = await requireGuildId(env, circleOf(poll))
 
   const { mine, publication } = await claim(env, ref, channelId)
 
@@ -132,7 +135,8 @@ export async function postCloseNotice(env: Env, pollId: string): Promise<string 
   const view = await pollView(env, pollId, new Date())
   if (!view) return undefined
   const payload = pollClosedNotice(view)
-  const guildId = await requireGuildId(env, circleOf(poll))
+  const guildId = await getSetting<string>(env, SETTING_KEYS.guildId, circleOf(poll))
+  if (!guildId) return undefined
 
   const { mine, publication } = await claim(env, ref, poll.discordChannelId)
   if (!mine) return publication.remoteId ?? undefined

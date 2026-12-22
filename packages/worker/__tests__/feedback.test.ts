@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test'
+import { describe, expect, it, spyOn } from 'bun:test'
 import { testDatabase } from '@kithtown/worker/d1/testing'
 import {
   FEEDBACK_DEFAULTS,
@@ -142,6 +142,34 @@ describe('sweep', () => {
     expect((await desk.sweep(d, undefined, fetch, NOW + DAY + 1)).dropped).toBe(1)
     expect((await desk.sweep(d, undefined, fetch, NOW + 7 * DAY + 1)).dropped).toBe(1)
     expect(rows(d)).toEqual([])
+  })
+
+  it('reports why GitHub refuses, once a sweep, and any note deleted unfiled', async () => {
+    const said = spyOn(console, 'error').mockImplementation(() => undefined)
+    said.mockClear()
+    try {
+      const d = db()
+      await desk.accept(d, note(), NOW)
+      await desk.accept(d, note({ sender: 'user:u-2' }), NOW)
+      await desk.sweep(d, 'token', github(false).fetchImpl, NOW)
+      expect(said).toHaveBeenCalledTimes(1)
+      expect(String(said.mock.calls[0]?.[0])).toContain('403')
+      said.mockClear()
+      expect(
+        (await desk.sweep(d, 'token', github(false).fetchImpl, NOW + 7 * DAY + 1)).dropped
+      ).toBe(2)
+      expect(said).toHaveBeenCalledTimes(1)
+      expect(said.mock.calls[0]?.[1]).toMatchObject({ step: 'feedback-dropped', notes: 2 })
+      // Never the player's words.
+      expect(JSON.stringify(said.mock.calls)).not.toContain('wicks')
+      said.mockClear()
+      await desk.accept(d, note(), NOW)
+      await desk.sweep(d, 'token', github().fetchImpl, NOW)
+      await desk.sweep(d, 'token', github().fetchImpl, NOW + DAY + 1)
+      expect(said).not.toHaveBeenCalled()
+    } finally {
+      said.mockRestore()
+    }
   })
 
   it("an account's going takes its notes", async () => {

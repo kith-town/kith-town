@@ -10,6 +10,7 @@ import {
 } from '../src/auth'
 import { SIGN_IN_SQL, TEST_SIGN_IN_SQL } from '../src/d1'
 import { seedAccounts, seedAccountsIn, testDatabase } from '../src/d1/testing'
+import { shortLimits, silent } from './short-limits'
 
 const ORIGIN = 'https://site.example'
 let discordUser: Record<string, unknown>
@@ -181,6 +182,27 @@ describe('signing in with Discord', () => {
     expect(back.headers.get('location')).toBe('/app/')
     expect(console.error).toHaveBeenCalled()
   })
+
+  for (const quiet of ['token', 'users/@me'])
+    test(`Discord going quiet at ${quiet} ends the wait, marked failed`, async () => {
+      const c = config({ failedMark: 'signin=failed' })
+      const start = await answer(get(AUTH_PATHS.signIn), c)
+      const oauth = cookies(start).find(x => x.startsWith('tt_oauth=')) ?? ''
+      const state = new URL(start.headers.get('location') ?? '').searchParams.get('state')
+      ;(globalThis.fetch as unknown as { mockImplementation(f: unknown): void }).mockImplementation(
+        async (input: string | URL | Request, init?: RequestInit) =>
+          (input instanceof Request ? input.url : String(input)).endsWith(quiet)
+            ? silent(input, init)
+            : Response.json({ access_token: 'discord-token', token_type: 'Bearer' })
+      )
+      const restore = shortLimits()
+      try {
+        const back = await answer(get(`${AUTH_PATHS.callback}?code=abc&state=${state}`, oauth), c)
+        expect(cookies(back)).toContain('signin=failed')
+      } finally {
+        restore()
+      }
+    })
 })
 
 describe('sessions', () => {
@@ -202,6 +224,24 @@ describe('sessions', () => {
     expect(cookies(res)).toContain(session)
     clock += SESSION_MS * 0.75
     expect((await answer(get(AUTH_PATHS.session, session), c)).status).toBe(200)
+  })
+
+  test('a session that cannot be renewed still signs in, its cookie left as it was', async () => {
+    let clock = 1_000_000
+    const c = config({ now: () => clock })
+    const session = await signedIn(c)
+    clock += SESSION_MS * 0.75
+    const run = c.sql.run.bind(c.sql)
+    c.sql.run = async (query, ...params) => {
+      if (query.startsWith('update sessions')) throw new Error('D1 takes no writes')
+      return run(query, ...params)
+    }
+    const res = await answer(get(AUTH_PATHS.session, session), c)
+    expect(res.status).toBe(200)
+    expect(cookies(res)).toEqual([])
+    expect(console.error).toHaveBeenCalled()
+    c.sql.run = run
+    expect(cookies(await answer(get(AUTH_PATHS.session, session), c))).toContain(session)
   })
 
   test('an expired session signs nobody in', async () => {
@@ -475,6 +515,22 @@ describe('the Discord Activity (activity)', () => {
     )
     expect(res.status).toBe(401)
     expect(console.error).toHaveBeenCalled()
+  })
+
+  test('Discord going quiet ends the wait with a 401', async () => {
+    ;(globalThis.fetch as unknown as { mockImplementation(f: unknown): void }).mockImplementation(
+      silent
+    )
+    const restore = shortLimits()
+    try {
+      const res = await answer(
+        fromFrame(AUTH_PATHS.activity ?? '', { code: 'x' }),
+        config({ activity: true })
+      )
+      expect(res.status).toBe(401)
+    } finally {
+      restore()
+    }
   })
 
   test('a sign-in the database cannot save is reported and answers 500 in JSON', async () => {

@@ -3,6 +3,7 @@ import { Button } from '@kithtown/ui/react/button'
 import { useInvite, useJoinInvite, useMe } from '../api.ts'
 import { Header } from '../components/Header.tsx'
 import { GetJarvis } from '../components/GetJarvis.tsx'
+import { Unreached } from '../components/Unreached.tsx'
 import { signInHref } from '../signin.ts'
 import { usePageTitle } from '../title.ts'
 
@@ -27,7 +28,8 @@ export function Invite() {
 
   usePageTitle(invite.data ? `Join ${invite.data.campaign.name}` : undefined)
 
-  if (me.isPending || invite.isPending) return null
+  if (!me.data) return <Unreached me={me} />
+  if (invite.isPending) return null
 
   return (
     <>
@@ -64,7 +66,7 @@ export function Invite() {
                 {join.error.message}
               </p>
             ) : null}
-            {me.data?.signedIn ? (
+            {me.data.signedIn ? (
               <Button variant="primary" disabled={join.isPending} onClick={() => join.mutate()}>
                 Join as a player
               </Button>

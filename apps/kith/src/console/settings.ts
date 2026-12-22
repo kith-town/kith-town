@@ -3,7 +3,13 @@ import { and, eq } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { FIRST_CIRCLE_ID, HOME_CIRCLE } from '../circles/index.ts'
-import { SETTING_DEFAULTS, SETTING_KEYS, getSetting, settingWrites } from '../db/settings.ts'
+import {
+  SETTING_DEFAULTS,
+  SETTING_KEYS,
+  getSetting,
+  isTimeZone,
+  settingWrites
+} from '../db/settings.ts'
 import { currentPerson, ensureUser, getUser } from '../db/users.ts'
 import { DISCORD_ID_KEYS, claimedElsewhere } from '../circles/discord-ids.ts'
 
@@ -183,13 +189,17 @@ async function personNamed(env: Env, label: string, named: string): Promise<Pers
  *
  * The old value is the point of the row. "Somebody changed the horizon" is not
  * an audit trail; "somebody changed the horizon from 4 to 1" is.
+ *
+ * `onlyIfUnset` writes neither when the key has a value, decided by SQLite in
+ * the write itself: whoever asks may be going by an old reading.
  */
 export async function putSetting(
   env: Env,
   key: string,
   value: unknown,
   actor: PersonId,
-  circleId: string = HOME_CIRCLE
+  circleId: string = HOME_CIRCLE,
+  { onlyIfUnset = false }: { onlyIfUnset?: boolean | undefined } = {}
 ): Promise<void> {
   const field = BY_KEY.get(key)
   if (!field) throw new InvalidSetting(`${key} is not a setting Kith.town reads`)
@@ -219,6 +229,20 @@ export async function putSetting(
     throw new InvalidSetting(
       'The Staging channel and the scheduling channel must be different channels'
     )
+  }
+  if (onlyIfUnset) {
+    const detail = JSON.stringify({ before: null, after: parsed, circleId })
+    await env.DB.batch([
+      env.DB.prepare(
+        `INSERT INTO circle_settings (circle_id, key, value) VALUES (?1, ?2, ?3)
+         ON CONFLICT DO NOTHING`
+      ).bind(circleId, key, JSON.stringify(parsed)),
+      env.DB.prepare(
+        `INSERT INTO audit_log (id, actor_user_id, action, target_type, target_id, detail)
+         SELECT ?1, ?2, 'setting.update', 'setting', ?3, ?4 WHERE changes() = 1`
+      ).bind(crypto.randomUUID(), actor, key, detail)
+    ])
+    return
   }
   const before = await getSetting(env, key, circleId)
 
@@ -260,14 +284,8 @@ function parse(field: Omit<SettingField, 'value' | 'fallback'>, value: unknown):
     }
     case 'zone': {
       const zone = typeof value === 'string' ? value.trim() : ''
-      // Asked of `Intl` rather than matched against a list. A list goes stale the
-      // next time a country moves its clocks, and a zone the runtime does not
-      // know is a zone every rendering in the repo would throw on.
-      try {
-        new Intl.DateTimeFormat('en-GB', { timeZone: zone })
-      } catch {
+      if (!isTimeZone(zone))
         throw new InvalidSetting(`${zone || 'that'} is not a timezone this runtime knows`)
-      }
       return zone
     }
     case 'list': {

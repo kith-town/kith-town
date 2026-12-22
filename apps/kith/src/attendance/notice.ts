@@ -1,10 +1,16 @@
 import type { Env } from '../env.ts'
 import { asDiscordFailure } from '../discord/rest.ts'
-import { claim, record, recordFailure, release } from '../projection/publications.ts'
+import {
+  claimOrRetry,
+  onceNonce,
+  record,
+  recordFailure,
+  release
+} from '../projection/publications.ts'
 import { targetCircle, type ProjectionTarget } from '../projection/target.ts'
 import type { MessagePayload } from './render.ts'
 import { destinationFor, postToSession } from './thread.ts'
-import { requireGuildId } from '../db/settings.ts'
+import { SETTING_KEYS, getSetting } from '../db/settings.ts'
 import { throughGovernor } from '../discord/governor.ts'
 import { postMessage } from '../discord/rest.ts'
 
@@ -18,8 +24,10 @@ import { postMessage } from '../discord/rest.ts'
  *
  * Once is the hard part, not the posting. Every notice is claimed under its own
  * label before the call and recorded after, exactly like the attendance post —
- * so a crash between Discord accepting it and D1 learning the id leaves a claim
- * that stops a second one rather than an unremembered message that invites it.
+ * so whoever comes second posts nothing. A claim left with no message behind it
+ * (Discord failed, or never answered) is taken over by the job's next try:
+ * a campaign never told its evening is off is worse than the rare notice twice.
+ * One another run is posting right now throws `NotYet`, so the job looks again.
  */
 export async function postNoticeOnce(
   env: Env,
@@ -53,23 +61,25 @@ export async function postNoticeOnce(
   // No destination at all: nothing can be posted, and taking a claim to say so
   // would block the attempt that comes after somebody makes the thread.
   if (!destination) return undefined
-  const guildId = await requireGuildId(env, targetCircle(target))
+  // Its circle has no server (any more), so there is nowhere to post either.
+  const guildId = await getSetting<string>(env, SETTING_KEYS.guildId, targetCircle(target))
+  if (!guildId) return undefined
 
-  const { mine, publication } = await claim(env, ref)
-  // Somebody already posted it, or tried to. Either way this is not the caller
-  // that gets to post it: a notice arriving twice is worse than one arriving
+  const claimed = await claimOrRetry(env, ref)
+  // Somebody already posted it, so this is not the caller that gets to: a notice arriving twice is worse than one arriving
   // late, and under send-only the second cannot be taken back.
-  if (!mine) return publication.remoteId ?? undefined
+  if (!claimed.mine) return claimed.remoteId
 
+  const message = { ...payload, ...(await onceNonce(ref)) }
   let messageId: string | undefined
   try {
     messageId = ownChannel
-      ? (await throughGovernor(env, guildId, () => postMessage(env, ownChannel, payload))).id
-      : await postToSession(env, target, payload)
+      ? (await throughGovernor(env, guildId, () => postMessage(env, ownChannel, message))).id
+      : await postToSession(env, target, message)
   } catch (error) {
     // A 4xx is Discord refusing, so nothing went up and the claim is in the way
     // of a retry that should be allowed. Anything else — a 5xx, a network error
-    // — may have posted, and holding the claim is the safe half of that doubt.
+    // — may have posted, so the claim stays, with why, for the retry to take.
     const failure = asDiscordFailure(error)
     if (failure && failure.status >= 400 && failure.status < 500) await release(env, ref)
     else await recordFailure(env, ref, String(error))

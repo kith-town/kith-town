@@ -225,16 +225,20 @@ describe('the drain', () => {
 })
 
 describe('a rung that has to be retried', () => {
-  /** The thread post is the only thing here that can throw, and the drain retries it. */
+  /**
+   * The thread post is the only thing here that can throw, and the drain retries
+   * it. Refused in the thread, it tries the channel, so both say no.
+   */
   function refuseThread() {
     const inner = globalThis.fetch
     globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(
         typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
       )
-      if (url.pathname.endsWith('/channels/thread-1/messages')) {
+      const path = url.pathname.replace('/api/v10', '')
+      if (/^\/channels\/(thread|chan)-1\/messages$/.test(path)) {
         const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>
-        calls.push({ path: '/channels/thread-1/messages', body })
+        calls.push({ path, body })
         return Response.json({ code: 50001, message: 'Missing Access' }, { status: 403 })
       }
       return inner(input, init)

@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Does live Kith.town answer? A handful of pages and reads, each asked once.
+#
+#   apps/kith/bin/smoke                         # production
+#   apps/kith/bin/smoke http://localhost:4420   # a Worker of your own: skips the other hosts
+#
+# Run every day by .github/workflows/smoke-kith.yml, because a deploy proves
+# production answered only at the moment it shipped. Needs curl and no secrets,
+# signs in as nobody and writes nothing. Runs every check, then exits 1 if any failed.
+set -euo pipefail
+
+LIVE=https://kith.town
+base="${1:-$LIVE}"
+fail=0
+body=$(mktemp)
+trap 'rm -f "$body"' EXIT
+
+ok() { echo "  ok   $1"; }
+bad() {
+  echo "  FAIL $1: $2" >&2
+  fail=1
+}
+
+# A GET's status and, when a fourth argument is given, a fixed string its body holds: the
+# site is a single-page app, so a missing page or script answers 200 with the front page.
+check() {
+  local url="$1" want="$2" label="$3" holds="${4:-}" got
+  : >"$body"
+  # curl still writes 000 when nothing answered at all.
+  got=$(curl -sS -o "$body" -w '%{http_code}' --max-time 20 "$url") || true
+  if [ "${got:-000}" != "$want" ]; then
+    bad "$label" "wanted $want, got ${got:-000}"
+  elif [ -n "$holds" ] && ! grep -qF -- "$holds" "$body"; then
+    bad "$label" "answered $got without '$holds'"
+  else
+    ok "$label ($got)"
+  fi
+}
+
+# /healthz reads the database, and answers 503 when it can't.
+check "$base/healthz" 200 "the Worker and its database" '"ok":true'
+check "$base/api/v1/session" 200 "who is signed in: nobody" '"signedIn":false'
+check "$base/api/v1/directory/campaigns" 200 "the public campaigns" '"campaigns"'
+check "$base/sign-in/" 200 "the sign-in page" 'id="root"'
+check "$base/privacy" 200 "the privacy page" 'Privacy'
+check "$base/" 200 "the front page" 'id="root"'
+
+# The front page's own script, which is what draws it.
+script=$(grep -oE '/assets/main-[A-Za-z0-9_-]+\.js' "$body" | head -n 1 || true)
+if [ -z "$script" ]; then
+  bad "the front page's script" "the page names none"
+else
+  type=$(curl -sS -o /dev/null -w '%{content_type}' --max-time 20 "$base$script") || true
+  case "$type" in
+    *javascript*) ok "the front page's script" ;;
+    *) bad "the front page's script" "wanted JavaScript, got '${type}'" ;;
+  esac
+fi
+
+if [ "$base" = "$LIVE" ]; then
+  check https://api.kith.town/v1 200 "api.kith.town" 'Kith.town /v1'
+fi
+
+exit "$fail"

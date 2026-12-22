@@ -20,6 +20,8 @@ const ADA = '100000000000000002'
 const BEA = '100000000000000003'
 const STRANGER = '100000000000000004'
 let dms: { to: string; content: string }[] = []
+/** What Discord answers a DM to them with, when it won't take it. */
+let refusals: Record<string, () => Response> = {}
 
 const call = async (method: string, path: string, who?: string, body?: unknown) =>
   api(method, path, who && (await as(who)), body)
@@ -46,6 +48,7 @@ async function send(body: unknown = SESSION_ZERO) {
 
 beforeEach(async () => {
   dms = []
+  refusals = {}
   let open = ''
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
@@ -54,6 +57,8 @@ beforeEach(async () => {
       return Response.json({ id: `dm-${open}` })
     }
     const dm = url.match(/\/channels\/dm-(\d+)\/messages$/)
+    const refusal = dm && refusals[dm[1]!]
+    if (refusal) return refusal()
     if (dm) {
       dms.push({
         to: dm[1]!,
@@ -128,6 +133,22 @@ describe('sending a survey', () => {
     expect(dms.map(d => d.to).sort()).toEqual([ADA, BEA])
     expect(dms[0]!.content).toContain(`https://kith.town/surveys/${id}`)
     expect(dms[0]!.content).toContain('Only whoever runs the campaign sees your answers')
+  })
+
+  it('goes on past a player who shares no server with the bot, or whom Discord fails', async () => {
+    const { id } = await send()
+    refusals = {
+      [ADA]: () => Response.json({ code: 50278, message: 'No mutual guilds' }, { status: 403 })
+    }
+    await dmSurvey(testEnv(), id)
+    expect(dms.map(d => d.to)).toEqual([BEA])
+
+    // A failure is still the job's to try again, once everybody else has theirs.
+    await env.DB.prepare('DELETE FROM publications').run()
+    dms = []
+    refusals = { [ADA]: () => new Response('down', { status: 503 }) }
+    await expect(dmSurvey(testEnv(), id)).rejects.toThrow()
+    expect(dms.map(d => d.to)).toEqual([BEA])
   })
 })
 

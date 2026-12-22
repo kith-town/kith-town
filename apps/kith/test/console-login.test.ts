@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:test'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
 import {
@@ -34,8 +34,8 @@ const app = createApp()
 
 const NOW = new Date('2026-09-14T12:00:00Z')
 
-let tokenResponse: () => Response
-let meResponse: () => Response
+let tokenResponse: (init?: RequestInit) => Response | Promise<Response>
+let meResponse: (init?: RequestInit) => Response | Promise<Response>
 let tokenRequests: { url: string; body: Record<string, string> }[] = []
 
 const bindings = () => testEnv({ DISCORD_BOT_TOKEN: undefined })
@@ -68,9 +68,9 @@ beforeEach(async () => {
         url,
         body: Object.fromEntries(new URLSearchParams(String(init?.body ?? '')))
       })
-      return tokenResponse()
+      return tokenResponse(init)
     }
-    if (url.includes('/users/@me')) return meResponse()
+    if (url.includes('/users/@me')) return meResponse(init)
     return new Response('unexpected', { status: 500 })
   }) as typeof fetch
 
@@ -206,6 +206,25 @@ describe('the callback', () => {
 
     expect(response.status).toBe(502)
     expect(await signIns('1001')).toBe(0)
+  })
+
+  it('says so, rather than waiting on, when Discord never answers', async () => {
+    const signal = AbortSignal.timeout.bind(AbortSignal)
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => signal(5))
+    const silent = (init?: RequestInit) =>
+      new Promise<Response>((_, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(init.signal?.reason))
+      })
+    try {
+      meResponse = silent
+      const atMe = await get('/console/callback?code=c1&state=s1', `${STATE_COOKIE}=s1`)
+      expect(atMe.status).toBe(502)
+      tokenResponse = silent
+      const atToken = await get('/console/callback?code=c1&state=s1', `${STATE_COOKIE}=s1`)
+      expect(atToken.status).toBe(502)
+    } finally {
+      timeout.mockRestore()
+    }
   })
 })
 

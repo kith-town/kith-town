@@ -214,7 +214,8 @@ export function sessionRoutes(v1: OpenAPIHono<V1Env>) {
       if (after === 'not-played') return refuse(c, 'conflict', 'That session hasn’t been played.')
       return refuse(c, 'not_found', NOT_YOURS)
     }
-    const outcome = await cancelSession(c.env, id, userId)
+    // As a job: a second press answers 'already', so only a retry could tell the table.
+    const outcome = await cancelSession(c.env, id, userId, { noticeLater: true })
     if (outcome === 'cancelled' || outcome === 'already') return c.json({ outcome }, 200)
     if (outcome === 'too-late')
       return refuse(c, 'conflict', 'That session has already been played.')

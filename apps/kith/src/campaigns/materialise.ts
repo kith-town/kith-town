@@ -16,7 +16,7 @@ import { db, schema } from '../db/index.ts'
 import { SETTING_DEFAULTS, SETTING_KEYS, settingOr } from '../db/settings.ts'
 import { circleOf } from '../circles/index.ts'
 import { armAssume } from '../attendance/assume.ts'
-import { armDayOf, dayOfClock, dayOfJob } from '../attendance/day-of.ts'
+import { armDayOf, dayOfInstant, dayOfJob } from '../attendance/day-of.ts'
 import { enforceEventCap } from './event-cap.ts'
 import { occurrencesFrom } from './recurrence.ts'
 import { remainingSessions } from './roster.ts'
@@ -51,26 +51,18 @@ export interface MaterialisedSession {
 
 export async function materialiseHorizon(env: Env, now: Date): Promise<MaterialisedSession[]> {
   const made: MaterialisedSession[] = []
+  const settings = new Map<string, CircleSettings>()
 
   for (const row of await published(env)) {
     // One campaign's bad cadence must not stop the others' from being made.
     try {
       // Each campaign runs on its own circle's horizon and clock.
       const circleId = circleOf(row.campaign)
-      const horizon = await settingOr(
-        env,
-        SETTING_KEYS.horizonSessions,
-        SETTING_DEFAULTS['horizon.sessions'],
-        circleId
-      )
-      const timezone = await settingOr(
-        env,
-        SETTING_KEYS.timezone,
-        SETTING_DEFAULTS.timezone,
-        circleId
-      )
-      made.push(...(await materialiseOne(env, row, { now, horizon, timezone })))
-      await healDayOf(env, row.campaign.id, now, circleId)
+      // Read once a circle, so a circle's tenth campaign costs no more reads of them.
+      const circle = settings.get(circleId) ?? (await circleSettings(env, circleId))
+      settings.set(circleId, circle)
+      made.push(...(await materialiseOne(env, row, { now, ...circle })))
+      await healDayOf(env, row.campaign.id, now, circleId, circle)
       // Every one of them, not only the ones that gained a session: the
       // Discord horizon moves when a session *passes*, not only when one is made.
       await enforceEventCap(env, row.campaign.id, now)
@@ -98,10 +90,33 @@ export function freeSlotId(campaignId: string, n: number, specials: Set<string>)
   return id
 }
 
-interface Settings {
-  now: Date
+interface CircleSettings {
   horizon: number
   timezone: string
+  dayOfHour: number
+}
+
+async function circleSettings(env: Env, circleId: string): Promise<CircleSettings> {
+  const [horizon, timezone, dayOfHour] = await Promise.all([
+    settingOr<number>(
+      env,
+      SETTING_KEYS.horizonSessions,
+      SETTING_DEFAULTS['horizon.sessions'],
+      circleId
+    ),
+    settingOr<string>(env, SETTING_KEYS.timezone, SETTING_DEFAULTS.timezone, circleId),
+    settingOr<number>(
+      env,
+      SETTING_KEYS.dayOfHour,
+      SETTING_DEFAULTS[SETTING_KEYS.dayOfHour],
+      circleId
+    )
+  ])
+  return { horizon, timezone, dayOfHour }
+}
+
+interface Settings extends CircleSettings {
+  now: Date
 }
 
 type CampaignRow = {
@@ -245,7 +260,8 @@ export async function healDayOf(
   env: Env,
   campaignId: string,
   now: Date,
-  circleId: string
+  circleId: string,
+  known?: CircleSettings
 ): Promise<void> {
   const upcoming = await db(env)
     .select({
@@ -266,8 +282,10 @@ export async function healDayOf(
     .all()
   if (upcoming.length === 0) return
 
-  const clock = await dayOfClock(env, circleId, upcoming[0]?.tableHour)
-  const jobs = upcoming.map(row => dayOfJob(row.id, clock(row.startsAt)))
+  const { timezone, dayOfHour } = known ?? (await circleSettings(env, circleId))
+  const jobs = upcoming.map(row =>
+    dayOfJob(row.id, dayOfInstant(row.startsAt, timezone, row.tableHour ?? dayOfHour))
+  )
   // Ten at a time: D1 binds a hundred values a statement, and a row is seven.
   for (let from = 0; from < jobs.length; from += 10) {
     await db(env)

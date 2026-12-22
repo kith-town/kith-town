@@ -2,7 +2,7 @@ import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
 import { HOME_CIRCLE } from '../../circles/index.ts'
 import { auditLine, auditPage } from '../../console/audit.ts'
 import { InvalidSetting, putSetting, settingsView } from '../../console/settings.ts'
-import { SETTING_KEYS, getSetting } from '../../db/settings.ts'
+import { SETTING_DEFAULTS, SETTING_KEYS, settingOr } from '../../db/settings.ts'
 import type { Env } from '../../env.ts'
 import { doorRows } from '../../hub/server-door.ts'
 import { funnelView } from '../../obs/funnel.ts'
@@ -43,7 +43,20 @@ const putSettingRoute = createRoute({
   path: '/circles/{id}/settings/{key}',
   middleware: [writeGuard] as const,
   summary: 'Change one of a circle’s settings, in its audit log under your name',
-  request: { params: SettingParams, ...body(z.object({ value: z.unknown() }).strict()) },
+  request: {
+    params: SettingParams,
+    ...body(
+      z
+        .object({
+          value: z.unknown(),
+          onlyIfUnset: z
+            .boolean()
+            .optional()
+            .openapi({ description: 'Leave a value somebody already chose as it is.' })
+        })
+        .strict()
+    )
+  },
   responses: {
     200: json(Settings, 'Its settings now'),
     400: refusal('Not a setting Kith.town reads, a read-only one, or not a value it can take'),
@@ -126,7 +139,8 @@ export function circleAdminRoutes(v1: OpenAPIHono<V1Env>) {
     const circleId = await circleToRun(c.env, id, userId)
     if (!circleId) return refuse(c, 'not_found', NOT_YOURS)
     try {
-      await putSetting(c.env, key, c.req.valid('json').value, userId, circleId)
+      const { value, onlyIfUnset } = c.req.valid('json')
+      await putSetting(c.env, key, value, userId, circleId, { onlyIfUnset })
     } catch (error) {
       if (error instanceof InvalidSetting) return refuse(c, 'invalid', error.message)
       throw error
@@ -141,7 +155,12 @@ export function circleAdminRoutes(v1: OpenAPIHono<V1Env>) {
     if (!circleId) return refuse(c, 'not_found', NOT_YOURS)
     const { cursor, limit } = c.req.valid('query')
     const page = await auditPage(c.env, { circleId, cursor, ...(limit ? { limit } : {}) })
-    const zone = (await getSetting<string>(c.env, SETTING_KEYS.timezone, circleId)) ?? 'UTC'
+    const zone = await settingOr<string>(
+      c.env,
+      SETTING_KEYS.timezone,
+      SETTING_DEFAULTS.timezone,
+      circleId
+    )
     return c.json(
       { rows: page.rows.map(row => ({ ...row, line: auditLine(row, zone) })), cursor: page.cursor },
       200

@@ -13,6 +13,7 @@ import { noteCameFrom } from './came-from.ts'
 import { useRouteTitle } from './title.ts'
 import { Header } from './components/Header.tsx'
 import { SiteFooter } from './components/SiteFooter.tsx'
+import { Unreached, unreached } from './components/Unreached.tsx'
 import { Home } from './pages/Home.tsx'
 import { Games } from './pages/Games.tsx'
 import { GameHome } from './pages/GameHome.tsx'
@@ -61,9 +62,8 @@ import { SignedIn } from './pages/SignedIn.tsx'
  */
 function Shell() {
   const me = useMe()
-  if (me.isPending) return null
-  // Not known is not signed out: say it broke (`Broken`) rather than ask them to sign in again.
-  if (me.data === undefined) throw me.error
+  // Not known is not signed out: it keeps the address.
+  if (!me.data) return <Unreached me={me} />
   if (!me.data.signedIn) return <PublicOnly />
   return (
     <>
@@ -102,7 +102,7 @@ function Root() {
   return (
     <>
       <Outlet />
-      {me.isPending ? null : <SiteFooter signedIn={me.data?.signedIn === true} />}
+      {me.data || unreached(me) ? <SiteFooter signedIn={me.data?.signedIn === true} /> : null}
     </>
   )
 }
@@ -121,8 +121,8 @@ const shell = createRoute({ getParentRoute: () => rootRoute, id: 'shell', compon
  */
 function Front() {
   const me = useMe()
-  if (me.isPending) return <div className="page" aria-busy="true" />
-  if (!me.data?.signedIn) return <PublicFront />
+  if (!me.data) return <Unreached me={me} />
+  if (!me.data.signedIn) return <PublicFront />
   return (
     <>
       <Header />

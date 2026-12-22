@@ -7,8 +7,10 @@ import {
   projectGoogleEvent,
   unprojectOrphanedEvent as unprojectOrphanedGoogleEvent
 } from '../google/calendar.ts'
-import { isProjectable, loadProjectionTarget } from '../projection/target.ts'
+import { isProjectable, loadProjectionTarget, type ProjectionTarget } from '../projection/target.ts'
 import { publishesTo } from '../projection/staging.ts'
+import { surfacesFor } from '../campaigns/event-cap.ts'
+import type { ProjectionSurface } from '../projection/outbox.ts'
 import { projectionGivenUp } from '../obs/projection-alert.ts'
 
 /** `max_retries` in wrangler.jsonc: the first try and this many more. */
@@ -73,6 +75,19 @@ export async function project(body: OutboxMessage, env: Env): Promise<void> {
       : unprojectOrphanedGoogleEvent(env, body.sessionId)
   }
 
+  // Asked for while the campaign rested, and it is running again: this delete is
+  // late, and what it would take down is wanted.
+  if (retracting) {
+    const surface = body.kind === 'gcal.delete' ? 'google' : 'discord'
+    const verdict = await lateDelete(env, target, surface)
+    if (verdict === 'leave') return
+    if (verdict === 'upsert')
+      return project(
+        { ...body, kind: surface === 'google' ? 'gcal.upsert' : 'discord.event.upsert' },
+        env
+      )
+  }
+
   if (!retracting && !isProjectable(target)) return
   // Its campaign was hidden and shows again: this take-down, late or retried, is void.
   if ('hidden' in body && isProjectable(target) && target.session.state !== 'CANCELLED') return
@@ -91,4 +106,24 @@ export async function project(body: OutboxMessage, env: Env): Promise<void> {
     case 'gcal.delete':
       return projectGoogleEvent(env, target, body.kind)
   }
+}
+
+/**
+ * What a delete should do by the time it is handled. A session that is on, in a
+ * running campaign, belongs on the calendar, and on Discord while it is one of
+ * its campaign's next two, so there the delete becomes an upsert. A Discord event
+ * whose session has started is left alone, as the hourly reconcile leaves it.
+ */
+async function lateDelete(
+  env: Env,
+  target: ProjectionTarget,
+  surface: ProjectionSurface
+): Promise<'delete' | 'upsert' | 'leave'> {
+  const { session } = target
+  if (session.state === 'CANCELLED' || !isProjectable(target) || !publishesTo(target, surface))
+    return 'delete'
+  if (surface === 'google') return 'upsert'
+  const now = new Date()
+  if (session.startsAt <= Math.floor(now.getTime() / 1000)) return 'leave'
+  return (await surfacesFor(env, session.id, now)).includes(surface) ? 'upsert' : 'delete'
 }

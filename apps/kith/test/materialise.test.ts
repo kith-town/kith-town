@@ -81,6 +81,36 @@ describe('materialising the horizon', () => {
     expect(await sessions()).toHaveLength(3)
   })
 
+  it("reads a circle's settings once, however many campaigns it runs", async () => {
+    const reads = async (n: number) => {
+      await env.DB.prepare('DELETE FROM jobs').run()
+      await env.DB.prepare('DELETE FROM sessions').run()
+      await env.DB.prepare('DELETE FROM campaigns').run()
+      for (let i = 0; i < n; i++)
+        await db(env)
+          .insert(schema.campaigns)
+          .values({ ...campaign, id: `umbra-${i}` })
+      await materialiseHorizon(env, NOW)
+      let count = 0
+      const DB = new Proxy(env.DB, {
+        get(target, key) {
+          const value = Reflect.get(target, key) as unknown
+          if (key === 'prepare')
+            return (sql: string) => {
+              if (/from "circle_settings"/.test(sql)) count++
+              return target.prepare(sql)
+            }
+          return typeof value === 'function' ? value.bind(target) : value
+        }
+      })
+      await materialiseHorizon({ ...env, DB }, NOW)
+      return count
+    }
+    const one = await reads(1)
+    expect(one).toBeGreaterThan(0)
+    expect(await reads(4)).toBe(one)
+  })
+
   it('never moves a session somebody else moved', async () => {
     await db(env).insert(schema.campaigns).values(campaign)
     const [first] = await materialiseHorizon(env, NOW)

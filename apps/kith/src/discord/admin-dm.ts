@@ -1,8 +1,8 @@
 import type { Env } from '../env.ts'
-import { SETTING_KEYS, getSetting, requireGuildId } from '../db/settings.ts'
+import { SETTING_KEYS, getSetting } from '../db/settings.ts'
 import { throughGovernor } from './governor.ts'
 import type { PersonId } from '../people.ts'
-import { isClosedDm, postMessage } from './rest.ts'
+import { isClosedDm, postMessage, sharesNoServer } from './rest.ts'
 import { openDmTo } from './to-person.ts'
 import { claim, record, release } from '../projection/publications.ts'
 import { gmOf } from '../campaigns/roster.ts'
@@ -32,11 +32,12 @@ export async function adminUser(env: Env, circleId: string): Promise<PersonId | 
 export type DmOnce =
   | { outcome: 'sent'; messageId: string }
   | { outcome: 'already' }
-  | { outcome: 'closed' }
+  /** `forNow` when no server joins them to the bot, theirs or the circle's, which can change. */
+  | { outcome: 'closed'; forNow: boolean }
 
 /**
  * One DM, once: claimed in the publications ledger under `targetId`/`label`
- * before the call and recorded after it. Closed DMs (50007) let the claim go
+ * before the call and recorded after it. Closed DMs (`isClosedDm`) let the claim go
  * and answer `closed`, so the caller can fall back. Anything else lets the
  * claim go and throws, so the job's retry asks again: a second DM after a lost
  * response is a small price next to a claim with nothing behind it.
@@ -59,8 +60,9 @@ export async function dmOnce(
   }
 ): Promise<DmOnce> {
   // Nothing goes to an account switched off; the caller falls back as for closed DMs.
-  if (await isOff(env, to)) return { outcome: 'closed' }
-  const guildId = await requireGuildId(env, circleId)
+  if (await isOff(env, to)) return { outcome: 'closed', forNow: true }
+  const guildId = await getSetting<string>(env, SETTING_KEYS.guildId, circleId)
+  if (!guildId) return { outcome: 'closed', forNow: true }
   const ref = { surface: 'discord', kind: 'message', targetId, label } as const
   const { mine } = await claim(env, ref)
   if (!mine) return { outcome: 'already' }
@@ -73,7 +75,7 @@ export async function dmOnce(
     return { outcome: 'sent', messageId }
   } catch (error) {
     await release(env, ref)
-    if (isClosedDm(error)) return { outcome: 'closed' }
+    if (isClosedDm(error)) return { outcome: 'closed', forNow: sharesNoServer(error) }
     throw error
   }
 }

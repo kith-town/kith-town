@@ -1,14 +1,20 @@
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import { db, schema } from '../db/index.ts'
 import type { Env } from '../env.ts'
-import { requireGuildId } from '../db/settings.ts'
 import { throughGovernor } from '../discord/governor.ts'
 import { asDiscordFailure, postMessage } from '../discord/rest.ts'
-import { claim, record, recordFailure, release } from '../projection/publications.ts'
+import {
+  claimOrRetry,
+  onceNonce,
+  record,
+  recordFailure,
+  release
+} from '../projection/publications.ts'
 import { targetCircle, type ProjectionTarget } from '../projection/target.ts'
 import { attendanceRows } from './rows.ts'
 import { renderDayOfPost } from './render.ts'
 import { channelOf } from './thread.ts'
+import { NotYet } from '../jobs/not-yet.ts'
 import { getSetting, SETTING_KEYS } from '../db/settings.ts'
 import { escapeMarkdown } from '../discord/markdown.ts'
 import { sessionTitle } from '../projection/target.ts'
@@ -31,17 +37,16 @@ export function dayOfLabel(startsAt: number): string {
   return `day-of:${startsAt}`
 }
 
-export async function postDayOfOnce(
-  env: Env,
-  target: ProjectionTarget
-): Promise<string | undefined> {
+/** How often a campaign with nowhere to post is looked at again, until it starts. */
+const NO_CHANNEL_WAIT = 600
+
+export async function postDayOfOnce(env: Env, target: ProjectionTarget): Promise<string> {
   const { session } = target
   const channelId = await channelOf(env, target)
-  if (!channelId) {
-    throw new Error(
-      `no channel to remind ${session.id} in — its campaign has none and neither does settings`
-    )
-  }
+  const guildId = await getSetting<string>(env, SETTING_KEYS.guildId, targetCircle(target))
+  // Nowhere to post: a campaign with no channel, or whose circle has no server.
+  // That is how it is set up, not a failure; one picked later today still counts.
+  if (!channelId || !guildId) throw new NotYet(NO_CHANNEL_WAIT, `nowhere to remind ${session.id}`)
 
   // Everything that can fail locally, before the claim — see `postAttendancePost`.
   const payload = renderDayOfPost({
@@ -49,7 +54,6 @@ export async function postDayOfOnce(
     rows: await attendanceRows(env, session.id),
     asOf: new Date()
   })
-  const guildId = await requireGuildId(env, targetCircle(target))
 
   const ref = {
     surface: 'discord',
@@ -57,22 +61,21 @@ export async function postDayOfOnce(
     targetId: session.id,
     label: dayOfLabel(session.startsAt)
   } as const
-  const { mine, publication } = await claim(env, ref, channelId)
-  // Already up, or an attempt whose outcome is unknown. A second reminder with
-  // live buttons is worse than none. One that is up heals the session's column,
-  // in case only that write was lost.
-  if (!mine) {
-    if (publication.remoteId) await adopt(env, target, publication.remoteId)
-    return publication.remoteId ?? undefined
+  const claimed = await claimOrRetry(env, ref, channelId)
+  // Already up. Heal the session's column, in case only that write was lost.
+  if (!claimed.mine) {
+    await adopt(env, target, claimed.remoteId)
+    return claimed.remoteId
   }
 
+  const body = { ...payload, ...(await onceNonce(ref)) }
   let message: Awaited<ReturnType<typeof postMessage>>
   try {
-    message = await throughGovernor(env, guildId, () => postMessage(env, channelId, payload))
+    message = await throughGovernor(env, guildId, () => postMessage(env, channelId, body))
   } catch (error) {
     // A 4xx is Discord refusing, so nothing went up and a retry should be
-    // allowed. Anything else may have posted, and holding the claim is the safe
-    // half of that doubt.
+    // allowed. Anything else may have posted, so the claim stays, with why, for
+    // the retry to take: no reminder at all is worse than the rare one twice.
     const failure = asDiscordFailure(error)
     if (failure && failure.status >= 400 && failure.status < 500) await release(env, ref)
     else await recordFailure(env, ref, String(error))

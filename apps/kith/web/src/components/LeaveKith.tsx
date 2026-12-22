@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { Button } from '@kithtown/ui/react/button'
 import { api } from '../api.ts'
+import { clearDrafts } from '../drafts.ts'
 import { leaveFarewell } from '../farewell.ts'
 
 /**
@@ -26,6 +27,7 @@ export function LeaveKith({
       api<{ said: string }>(`/console/me/${how}`, { method: 'POST' }),
     // The front page shows what was done, once everything reads signed out.
     onSuccess: async data => {
+      clearDrafts()
       leaveFarewell(data.said)
       await client.invalidateQueries()
       await navigate({ to: '/' })

@@ -1,0 +1,48 @@
+# Asks live Kith.town for a handful of pages every day (apps/kith/bin/smoke), so
+# a DNS record, a secret or a database that breaks between deploys is noticed
+# before a player finds it. No secrets, nothing written, one request a check.
+#
+# A failure keeps one open issue labelled `smoke-kith` (the shared Nightly
+# report from jrvs-works/ci), which the next green run closes. Run it any time
+# with the "Run workflow" button.
+name: Smoke Kith
+
+on:
+  schedule:
+    - cron: "17 7 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: smoke-kith-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Ask every page once
+        run: apps/kith/bin/smoke
+
+  report:
+    needs: [smoke]
+    # A failed smoke is what this is for; a cancelled run is somebody's choice.
+    if: always() && !cancelled() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open, update or close the issue
+        uses: jrvs-works/ci/nightly-report@v1
+        with:
+          results: ${{ toJSON(needs) }}
+          label: smoke-kith
+          title: Live Kith.town is not answering

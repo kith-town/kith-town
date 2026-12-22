@@ -5,7 +5,7 @@ import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { mintId } from '../db/ids.ts'
 import { slugify } from '../db/seed-sql.ts'
-import { SETTING_KEYS, setSetting } from '../db/settings.ts'
+import { SETTING_KEYS, setSetting, settingWrites } from '../db/settings.ts'
 import { sign, verify } from '../console/cookies.ts'
 
 /**
@@ -47,11 +47,12 @@ const STATE_SECONDS = 10 * 60
 
 export type MadeCircle = { ok: true; id: string } | { ok: false; reason: 'too-many' | 'unknown' }
 
-/** A new circle, owned by whoever made it, with no server yet. */
+/** A new circle, owned by whoever made it, with no server yet, on the clock of whoever made it when known. */
 export async function makeCircle(
   env: Env,
   ownerUserId: PersonId,
-  name: string
+  name: string,
+  timezone?: string
 ): Promise<MadeCircle> {
   const d = db(env)
   // Somebody Kith has no record of (a cookie that outlived its account) owns nothing.
@@ -83,8 +84,9 @@ export async function makeCircle(
         action: 'circle.create',
         targetType: 'circle',
         targetId: id,
-        detail: { name }
-      })
+        detail: { name, ...(timezone ? { timezone } : {}) }
+      }),
+      ...(timezone ? settingWrites(env, SETTING_KEYS.timezone, timezone, id) : [])
     ] as const
   try {
     await d.batch(make(taken ? `${base}-${id.slice(0, 6)}` : base))

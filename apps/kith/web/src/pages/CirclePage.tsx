@@ -14,6 +14,7 @@ import { GetJarvis } from '../components/GetJarvis.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { LinkRow } from '../components/LinkRow.tsx'
 import { usePageTitle } from '../title.ts'
+import { browserZone } from '../zone.ts'
 
 /** The circles you run: the ones you are the GM of, which are the ones you own. */
 export function useCirclesIRun(): { circles: Circle[]; loaded: boolean } {
@@ -79,9 +80,13 @@ function StartCircle() {
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (!name.trim()) return
-    make.mutate(name.trim(), {
-      onSuccess: circle => void navigate({ to: '/circles/$id/settings', params: { id: circle.id } })
-    })
+    make.mutate(
+      { name: name.trim(), timezone: browserZone() },
+      {
+        onSuccess: circle =>
+          void navigate({ to: '/circles/$id/settings', params: { id: circle.id } })
+      }
+    )
   }
   return (
     <section className="panel">
