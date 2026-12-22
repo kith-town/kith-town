@@ -4,7 +4,7 @@ import { stopSignContent } from '@kithtown/bot/stop-sign'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { FIRST_CIRCLE_ID, circleOf } from '../circles/index.ts'
-import { SETTING_KEYS, getSetting, requireGuildId } from '../db/settings.ts'
+import { SETTING_DEFAULTS, SETTING_KEYS, requireGuildId, settingOr } from '../db/settings.ts'
 import { throughGovernor } from '../discord/governor.ts'
 import { asDiscordFailure, postMessage } from '../discord/rest.ts'
 import { escapeMarkdown } from '../discord/markdown.ts'
@@ -389,8 +389,12 @@ async function gameNamed(
 }
 
 async function localTime(env: Env, seconds: number, circleId: string): Promise<string> {
-  const timeZone =
-    (await getSetting<string>(env, SETTING_KEYS.timezone, circleId)) ?? 'America/New_York'
+  const timeZone = await settingOr<string>(
+    env,
+    SETTING_KEYS.timezone,
+    SETTING_DEFAULTS.timezone,
+    circleId
+  )
   return new Date(seconds * 1000).toLocaleString('en-US', {
     timeZone,
     weekday: 'short',

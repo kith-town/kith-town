@@ -2,7 +2,7 @@ import type { PersonId } from '../../people.ts'
 import { eq, inArray } from 'drizzle-orm'
 import type { Env } from '../../env.ts'
 import { db, schema } from '../../db/index.ts'
-import { SETTING_KEYS, SETTING_DEFAULTS, settingOr } from '../../db/settings.ts'
+import { SETTING_KEYS, SETTING_DEFAULTS, getSetting } from '../../db/settings.ts'
 import { HOME_CIRCLE, circleOf } from '../../circles/index.ts'
 import { personFrom } from '../../hub/people.ts'
 import type { Circle, CircleRole, Me } from './schemas.ts'
@@ -53,16 +53,13 @@ async function circleView(
   row: typeof schema.circles.$inferSelect,
   userId: PersonId
 ): Promise<Circle> {
+  const timezone = await getSetting<string>(env, SETTING_KEYS.timezone, row.id)
   return {
     id: row.id,
     name: row.name,
     slug: row.slug,
-    timezone: await settingOr(
-      env,
-      SETTING_KEYS.timezone,
-      SETTING_DEFAULTS[SETTING_KEYS.timezone],
-      row.id
-    ),
+    timezone: timezone ?? SETTING_DEFAULTS[SETTING_KEYS.timezone],
+    timezoneSet: timezone !== undefined,
     role: roleIn(row, userId),
     staging: row.staging === 1,
     connected: row.guildId !== null

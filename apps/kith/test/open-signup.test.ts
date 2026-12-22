@@ -26,10 +26,10 @@ let tokenRequests: Record<string, string>[] = []
 
 const call = visitor()
 
-async function start(name: string, userId = '1001') {
+async function start(name: string, userId = '1001', timezone?: string) {
   const res = await call('/api/v1/circles', {
     method: 'POST',
-    body: { name },
+    body: { name, timezone },
     cookie: await as(userId)
   })
   return {
@@ -94,6 +94,21 @@ describe('starting a circle', () => {
       .bind(circle.id)
       .first()
     expect(audit).toEqual({ action: 'circle.create', actor_user_id: '1001' })
+  })
+
+  it('keeps the clock of the browser it was made in, and says when it has none', async () => {
+    const { circle } = await start('The Den', '1001', 'America/New_York')
+    expect(circle).toMatchObject({ timezone: 'America/New_York', timezoneSet: true })
+    expect(await getSetting(env, SETTING_KEYS.timezone, circle.id)).toBe('America/New_York')
+    const bare = await start('No clock')
+    expect(bare.circle).toMatchObject({ timezone: 'Europe/London', timezoneSet: false })
+  })
+
+  it('starts with no clock set when the browser names a zone the Worker does not know', async () => {
+    const { res, circle } = await start('The Den', '1001', 'Etc/Unknown-Place')
+    expect(res.status).toBe(201)
+    expect(circle).toMatchObject({ timezone: 'Europe/London', timezoneSet: false })
+    expect(await getSetting(env, SETTING_KEYS.timezone, circle.id)).toBeUndefined()
   })
 
   it('gives a second circle of the same name its own slug', async () => {

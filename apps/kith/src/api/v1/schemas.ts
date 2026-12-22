@@ -45,10 +45,9 @@ export const Person = z
   .openapi('Person')
 
 /**
- * What the viewer is in a circle. `owner` connected its server; `organiser`
- * runs it (stored by Kith, or by the server's organiser role); `member` sits
- * at, or is signed up to, one of its tables. A campaign's GMs are `member`
- * here: their say is over that campaign, not the circle.
+ * What the viewer is in a circle. `owner` is its GM; `organiser` is no longer
+ * answered; `member` sits at, runs or is signed up to one of its tables: a
+ * campaign's GMs have a say over that campaign, not the circle.
  */
 export const CircleRole = z.enum(['owner', 'organiser', 'member']).openapi('CircleRole')
 
@@ -58,6 +57,7 @@ export const Circle = z
     name: z.string(),
     slug: z.string(),
     timezone: z.string().openapi({ description: 'An IANA zone, the circle’s clock.' }),
+    timezoneSet: z.boolean().openapi({ description: 'False: nobody chose it, it is the default.' }),
     role: CircleRole,
     staging: z.boolean().openapi({
       description:

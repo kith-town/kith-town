@@ -530,6 +530,7 @@ export interface Circle {
   name: string
   slug: string
   timezone: string
+  timezoneSet: boolean
   role: 'owner' | 'organiser' | 'member'
   /** A test circle: everything made in it is a test. */
   staging: boolean
@@ -537,7 +538,6 @@ export interface Circle {
   connected: boolean
 }
 
-/** Your circles, for naming the circle a row or an inbox item belongs to. */
 export const useCircles = () =>
   useQuery({
     queryKey: ['circles'],
@@ -1174,10 +1174,10 @@ export const useCircleSettings = (id: string) =>
 export function useCircleSettingEdit(id: string) {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: ({ key, value }: { key: string; value: unknown }) =>
+    mutationFn: ({ key, ...body }: { key: string; value: unknown; onlyIfUnset?: boolean }) =>
       api<{ settings: CircleSetting[] }>(
         `/api/v1/circles/${encodeURIComponent(id)}/settings/${encodeURIComponent(key)}`,
-        { method: 'PUT', body: { value } }
+        { method: 'PUT', body }
       ),
     onSuccess: data => {
       client.setQueryData(['circle-settings', id], data)
@@ -1193,8 +1193,8 @@ export function useCircleSettingEdit(id: string) {
 export function useMakeCircle() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (name: string) =>
-      api<Circle>('/api/v1/circles', { method: 'POST', body: { name } }),
+    mutationFn: (circle: { name: string; timezone: string | undefined }) =>
+      api<Circle>('/api/v1/circles', { method: 'POST', body: circle }),
     onSuccess: () => void client.invalidateQueries({ queryKey: ['circles'] })
   })
 }
