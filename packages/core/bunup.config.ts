@@ -1,7 +1,7 @@
 import { defineConfig } from 'bunup'
 
 export default defineConfig({
-  entry: ['src/index.ts', 'src/privacy.ts', 'src/kith.ts'],
+  entry: ['src/index.ts', 'src/privacy.ts', 'src/how-to.ts', 'src/kith.ts'],
   sourceBase: './src',
   format: ['esm'],
   dts: true,

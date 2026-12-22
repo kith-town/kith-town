@@ -31,6 +31,12 @@
         "default": "./dist/privacy.js"
       }
     },
+    "./how-to": {
+      "import": {
+        "types": "./dist/how-to.d.ts",
+        "default": "./dist/how-to.js"
+      }
+    },
     "./kith": {
       "import": {
         "types": "./dist/kith.d.ts",

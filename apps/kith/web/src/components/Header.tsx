@@ -77,6 +77,10 @@ export function Header({
         // Holds the room the links would, so sign-in sits at the far end.
         <span className="header-room" style={{ flexGrow: 1 }} />
       )}
+      {/* Where the row is full (styles.css) it is in the account menu instead, and always in the footer. */}
+      <Link to="/how-to-use" className="header-how-to" activeProps={{ 'aria-current': 'page' }}>
+        How to use
+      </Link>
       <ThemeToggle className="mode-toggle" {...MODE} />
       {me?.signedIn ? (
         // Keyed by the page, so choosing a link in it closes it.
@@ -91,6 +95,9 @@ export function Header({
           }}
         >
           <Link to="/account">Your account</Link>
+          <Link to="/how-to-use" className="menu-how-to">
+            How to use
+          </Link>
           <Link to="/feedback">Suggest or report</Link>
         </AccountMenu>
       ) : me && wayIn ? (

@@ -251,6 +251,10 @@ img {
   flex-grow: 1;
   font-size: 13px;
 }
+.header-how-to {
+  font-size: 13px;
+}
+.header-how-to,
 .site-nav a {
   display: inline-flex;
   align-items: center;
@@ -258,6 +262,7 @@ img {
   color: var(--muted);
   text-decoration: none;
 }
+.header-how-to[aria-current='page'],
 .site-nav a[aria-current='page'],
 .site-nav a.active {
   color: var(--text);
@@ -297,6 +302,7 @@ img {
     0 2px 18px #000a,
     0 0 42px #0008;
 }
+.site-header.over .header-how-to,
 .site-header.over .site-nav a {
   color: var(--text);
 }
@@ -318,6 +324,17 @@ img {
 .account-menu > a {
   color: var(--text);
 }
+/* Signed in, How to use is in the bar where the row has room, else in the account menu. */
+@media (min-width: 941px) {
+  .account-menu > .menu-how-to {
+    display: none;
+  }
+}
+@media (max-width: 940px) {
+  .site-nav ~ .header-how-to {
+    display: none;
+  }
+}
 /* On a phone: the wordmark and the avatar share the top line, the links run below. */
 @media (max-width: 640px) {
   .site-header {
@@ -328,7 +345,8 @@ img {
     margin-left: auto;
     margin-right: -8px;
   }
-  .header-room {
+  .header-room,
+  .header-how-to {
     display: none;
   }
   /* The picture alone: the name is still the button's own name. */
