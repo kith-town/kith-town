@@ -162,7 +162,8 @@ const seatRoute = createRoute({
       'No such campaign, a test, one Kith doesn’t run, or one the site has nobody seated on'
     ),
     409: refusal('It has ended or is full, you were taken off it, or its server turned you away'),
-    415: refusal('Not JSON')
+    415: refusal('Not JSON'),
+    500: refusal('Discord could not be asked about its server: ask again')
   }
 })
 
@@ -254,6 +255,8 @@ export function inviteRoutes(v1: OpenAPIHono<V1Env>) {
       undefined,
       { site, invited }
     )
+    // Nobody has said no yet: the site asks again.
+    if (!joined.ok && joined.why === 'retry') return refuse(c, 'internal', INVITE_REFUSALS.retry)
     if (!joined.ok) return refuseInvite(c, joined.why)
     // Seated already is no news to the other sites, and one of them may have been left since:
     // only an invite followed has them back there.

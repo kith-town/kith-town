@@ -179,13 +179,15 @@ export const CampaignSummary = z
   })
   .openapi('CampaignSummary')
 
-/** A seat: the person only for those at the table, the character for all. */
+/** A seat: the person only for those at the table, the character for all; the game site it is from on your own. */
 export const Seat = z
   .object({
     person: orNull(Person),
     character: z.string().nullable(),
     sheetUrl: z.string().nullable(),
     mine: z.boolean(),
+    characterSite: z.string().optional(),
+    signup: z.literal(true).optional().openapi({ description: 'Not yet on the roster.' }),
     role: z.enum(['gm', 'player']),
     state: z.enum(['in', 'waitlisted'])
   })
@@ -697,18 +699,12 @@ export const ApiToken = z
     id: z.string(),
     name: z.string(),
     createdAt: z.number().int().openapi({ description: 'Unix seconds.' }),
-    lastUsedAt: z
-      .number()
-      .int()
-      .nullable()
-      .openapi({ description: 'Unix seconds, to the hour; null if never used.' })
+    lastUsedAt: z.number().int().nullable().openapi({ description: 'Unix seconds, to the hour.' })
   })
   .openapi('ApiToken')
 
 export const ApiTokens = z.object({ tokens: z.array(ApiToken) }).openapi('ApiTokens')
 
 export const MadeToken = ApiToken.extend({
-  token: z
-    .string()
-    .openapi({ description: 'The token itself, shown this once. Kith.town keeps only its hash.' })
+  token: z.string().openapi({ description: 'Shown this once. Kith.town keeps only its hash.' })
 }).openapi('MadeToken')

@@ -683,16 +683,15 @@ export const signups = sqliteTable(
       .default('in'),
     /**
      * Arrival order within a target: assigned when the claim is made and never
-     * touched again while it stands.
-     *
-     * Phase 2 wrote it as "waitlist order, null for anyone else"; phase 5 is the
-     * phase that reads it, and reads it as arrival order for everyone who claims
-     * a place at a game day, seated or queued. That is what lets a promotion be
-     * one column changing — see `src/game-days/signups.ts`. A forming campaign
-     * has no capacity and so no queue, so its signups still leave this null.
+     * touched again while it stands. For everyone who claims a place, seated or queued: that is what lets a
+     * promotion be one column changing (`src/game-days/signups.ts`).
      */
     position: integer('position'),
+    /** Their character while the table forms, as on a roster row, where it goes as the table starts. */
     characterName: text('character_name'),
+    characterSheetUrl: text('character_sheet_url'),
+    characterSetAt: integer('character_set_at'),
+    characterSite: text('character_site'),
     createdAt: integer('created_at').notNull().default(now),
     updatedAt: integer('updated_at').notNull().default(now)
   },

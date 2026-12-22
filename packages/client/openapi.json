@@ -753,6 +753,16 @@
           "mine": {
             "type": "boolean"
           },
+          "characterSite": {
+            "type": "string"
+          },
+          "signup": {
+            "type": "boolean",
+            "enum": [
+              true
+            ],
+            "description": "Not yet on the roster."
+          },
           "role": {
             "type": "string",
             "enum": [
@@ -4129,7 +4139,7 @@
               "integer",
               "null"
             ],
-            "description": "Unix seconds, to the hour; null if never used."
+            "description": "Unix seconds, to the hour."
           }
         },
         "required": [
@@ -4149,7 +4159,7 @@
             "properties": {
               "token": {
                 "type": "string",
-                "description": "The token itself, shown this once. Kith.town keeps only its hash."
+                "description": "Shown this once. Kith.town keeps only its hash."
               }
             },
             "required": [
@@ -7991,6 +8001,16 @@
                 }
               }
             }
+          },
+          "500": {
+            "description": "Discord could not be asked about its server: ask again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       }
@@ -8093,7 +8113,7 @@
             }
           },
           "409": {
-            "description": "You run it, or it has ended",
+            "description": "You run it, it has ended, or the site asking still seats you",
             "content": {
               "application/json": {
                 "schema": {
@@ -14758,7 +14778,7 @@
     },
     "/homes/{slug}/character": {
       "put": {
-        "summary": "Your own character on a campaign whose roster you play on",
+        "summary": "Your own character on a campaign you play in, or are signed up to while it forms",
         "parameters": [
           {
             "schema": {
@@ -14781,7 +14801,7 @@
                   "name": {},
                   "sheetUrl": {}
                 },
-                "description": "name (text, needed), sheetUrl (https, optional)"
+                "description": "name (text, or null to take the character off: from a game site, only one of its own), sheetUrl (https, optional)"
               }
             }
           }
@@ -14829,7 +14849,7 @@
             }
           },
           "403": {
-            "description": "Not a player on its roster, or not from this origin",
+            "description": "Not a player there, or not from this origin",
             "content": {
               "application/json": {
                 "schema": {

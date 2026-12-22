@@ -1,5 +1,5 @@
 import type { PersonId } from '../people.ts'
-import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { type Db, db, schema } from '../db/index.ts'
 import { ensureUser } from '../db/users.ts'
@@ -7,6 +7,7 @@ import { isWithoutPlace } from './claims.ts'
 import { rearmStatement } from '../jobs/arm.ts'
 import { placeJob } from '../jobs/place.ts'
 import { asksForSeat } from './seat-asks.ts'
+import { characterFromSignup } from './signup-character.ts'
 import { takenOff } from './seat-record.ts'
 import { dropLostAnswers, settleUpcoming } from './starting.ts'
 import { InvalidCampaign } from './write.ts'
@@ -125,9 +126,11 @@ export async function putMember(
   const row = {
     ...(input.role === undefined ? {} : { role: input.role }),
     ...(input.characterName === undefined ? {} : { characterName: input.characterName }),
-    // Another name is one written here, not the one a game site saved.
+    // Another name is one written here, not the one a game site saved. Over none on the
+    // roster it may be their signup's, so the record leaves where it is from unsaid.
     ...(input.characterName === undefined ||
-    (input.characterName ?? null) === (before?.characterName ?? null)
+    !before?.characterName ||
+    input.characterName === before.characterName
       ? {}
       : { characterSite: 'kith' }),
     ...(ghost === undefined ? (bornGhost ? { ghost: 1 } : {}) : { ghost: ghost ? 1 : 0 })
@@ -135,16 +138,60 @@ export async function putMember(
 
   const played = before?.role === 'player' && before.ghost !== 1
   const d = db(env)
+  const { campaignMembers: members, signups } = schema
+  // The character's part is written after, over the one a signed-up player brings.
+  const { characterName: _name, characterSite: _site, ...rest } = row
+  const characterName = input.characterName ?? null
+  // No character has no sheet, nor one put on under another name than their signup's its sheet.
+  const sheet =
+    characterName === null || !before?.characterName
+      ? {
+          characterSheetUrl: sql`CASE WHEN ${characterName} IS NOT NULL
+            AND character_name IS ${characterName} THEN character_sheet_url END`
+        }
+      : {}
   const write = d.batch([
     d
-      .insert(schema.campaignMembers)
-      .values({ campaignId, userId: input.userId, ...row })
+      .insert(members)
+      .values({ campaignId, userId: input.userId, ...rest })
       .onConflictDoUpdate({
-        target: [schema.campaignMembers.campaignId, schema.campaignMembers.userId],
+        target: [members.campaignId, members.userId],
         // An upsert that was told nothing still has to be a valid `set`, and
         // touching `joined_at` would rewrite when somebody joined.
-        set: Object.keys(row).length > 0 ? row : { userId: input.userId }
+        set: Object.keys(rest).length > 0 ? rest : { userId: input.userId }
       }),
+    ...(role === 'player' ? [characterFromSignup(d, input.userId, campaignId)] : []),
+    ...(input.characterName === undefined
+      ? []
+      : [
+          d
+            .update(members)
+            .set({
+              characterName,
+              ...sheet,
+              // Another name is one written here, not the one a game site saved.
+              characterSite: sql`CASE WHEN ${members.characterName} IS ${characterName}
+                THEN ${members.characterSite} ELSE 'kith' END`
+            })
+            .where(and(eq(members.campaignId, campaignId), eq(members.userId, input.userId))),
+          // Who gave their signup one plays one character on both.
+          d
+            .update(signups)
+            .set({
+              characterName,
+              ...sheet,
+              characterSite: sql`(SELECT m.character_site FROM ${members} m
+                WHERE m.campaign_id = ${campaignId} AND m.user_id = ${input.userId})`
+            })
+            .where(
+              and(
+                eq(signups.targetType, 'campaign_forming'),
+                eq(signups.targetId, campaignId),
+                eq(signups.userId, input.userId),
+                isNotNull(signups.characterName)
+              )
+            )
+        ]),
     d.insert(schema.auditLog).values({
       id: crypto.randomUUID(),
       actorUserId: actor,

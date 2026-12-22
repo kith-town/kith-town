@@ -120,8 +120,16 @@ describe('a campaign changed on its game site', () => {
 
   it('hands it to another GM, the one before a player', async () => {
     await standsFor(GM, 1)
+    await env.DB.prepare(
+      "INSERT INTO signups (target_type, target_id, user_id, state, character_name) VALUES ('campaign_forming', 'mine', ?, 'in', 'Wren')"
+    )
+      .bind(GM)
+      .run()
     expect(await changed({ siteCampaignId: 'g1', campaignId: 'mine', gm: PLAYER })).toBe('changed')
     expect(await roles()).toEqual({ [GM]: 'player', [PLAYER]: 'gm' })
+    // Who they said they play as they signed up.
+    const seat = env.DB.prepare('SELECT character_name FROM campaign_members WHERE user_id = ?')
+    expect(await seat.bind(GM).first('character_name')).toBe('Wren')
     const row = await env.DB.prepare('SELECT gm_user_id FROM site_backports').first()
     expect(row).toEqual({ gm_user_id: PLAYER })
   })

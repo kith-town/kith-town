@@ -1,5 +1,6 @@
 import type { Env } from './env.ts'
 import type { DiscordId, PersonId } from './people.ts'
+import { oneCharacter } from './campaigns/signup-character.ts'
 import { mergedSeats } from './campaigns/merged-seats.ts'
 import { SETTING_KEYS } from './db/settings.ts'
 
@@ -44,6 +45,10 @@ export const PERSON_COLUMNS: readonly (readonly [table: string, column: string])
   ['person_ids', 'user_id']
 ]
 
+/** Who somebody plays, on a roster row and a signup alike: moved as a set. */
+const character = ['character_name', 'character_sheet_url', 'character_set_at', 'character_site']
+const CHARACTER = character.join(', ')
+
 /**
  * Makes two of Kith's people one, in one batch: somebody who signed up by
  * email attaching a Discord that Kith knows as somebody already. `to` is who
@@ -81,7 +86,9 @@ export async function mergePeople(
     ).bind(to, from, discordId),
     failUnlessChanged(env),
     ...reconcile(env, from, to),
-    ...renamePerson(env, from, to)
+    ...renamePerson(env, from, to),
+    // On a roster as one and signed up as the other.
+    ...oneCharacter(env, to)
   ]
   // `from`'s calendar links keep answering, for the one person, until a
   // rotate on Account.
@@ -167,13 +174,12 @@ export const failUnlessChanged = (env: Env): D1PreparedStatement =>
 function reconcile(env: Env, from: PersonId, to: PersonId): D1PreparedStatement[] {
   const fromSeat = (column: string) =>
     `(SELECT ${column} FROM campaign_members f WHERE f.campaign_id = campaign_members.campaign_id AND f.user_id = ?2)`
-  const character = ['character_name', 'character_sheet_url', 'character_set_at', 'character_site']
   // The character goes as a set, from the seat that stays live, or from the
-  // only one of the two that has one.
+  // other where theirs never had one, that it was taken off included.
   const hasOne = (seat: (column: string) => string) =>
     `(${seat('character_name')} IS NOT NULL OR ${seat('character_sheet_url')} IS NOT NULL)`
-  const takeTheirs = `(${hasOne(fromSeat)} AND ((ghost = 1 AND ${fromSeat('ghost')} = 0)
-    OR NOT ${hasOne(column => column)}))`
+  const takeTheirs = `((${hasOne(fromSeat)} OR ${fromSeat('character_set_at')} IS NOT NULL) AND ghost = 1 AND ${fromSeat('ghost')} = 0
+    OR NOT ${hasOne(column => column)} AND character_set_at IS NULL)`
   const fromSession = (column: string) =>
     `(SELECT ${column} FROM attendance f WHERE f.session_id = attendance.session_id AND f.user_id = ?2)`
   // An "in" from either stands; else an answer only one of them gave.
@@ -206,6 +212,19 @@ function reconcile(env: Env, from: PersonId, to: PersonId): D1PreparedStatement[
          joined_at = min(joined_at, ${fromSeat('joined_at')}),
          ${character.map(column => `${column} = CASE WHEN ${takeTheirs} THEN ${fromSeat(column)} ELSE ${column} END`).join(',\n         ')}
        WHERE user_id = ?1 AND campaign_id IN (SELECT campaign_id FROM campaign_members WHERE user_id = ?2)`
+    ).bind(to, from),
+    // Signed up as both, theirs is the character of the one that holds a place, none if
+    // it has none; of two alike, the only one there is.
+    env.DB.prepare(
+      `UPDATE signups SET (${CHARACTER}) = (SELECT ${CHARACTER} FROM signups f
+         WHERE f.user_id = ?2 AND f.target_type = signups.target_type AND f.target_id = signups.target_id)
+       WHERE user_id = ?1 AND EXISTS (SELECT 1 FROM signups f
+         WHERE f.user_id = ?2
+           AND f.target_type = signups.target_type AND f.target_id = signups.target_id
+           AND CASE f.state IN ('in', 'waitlisted') - (signups.state IN ('in', 'waitlisted'))
+             WHEN 1 THEN 1
+             WHEN 0 THEN signups.character_name IS NULL AND signups.character_set_at IS NULL
+             ELSE 0 END)`
     ).bind(to, from),
     // Each read by their own signup, so before those become one.
     ...mergedSeats(env, from, to),

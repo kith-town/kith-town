@@ -3,7 +3,6 @@ import { Link, Navigate, useParams } from '@tanstack/react-router'
 import { throughHandOff } from '../../../src/hand-off-sites.ts'
 import {
   ApiError,
-  useCharacter,
   useHome,
   useMe,
   useMyTables,
@@ -12,8 +11,9 @@ import {
   type HomeBase,
   type Listing,
   type AgendaRow as Row,
-  type Seat
+  type TableLink
 } from '../api.ts'
+import type { Seat } from '../seat.ts'
 import { AgendaRow, CalledOff, nextOn } from '../components/AgendaRow.tsx'
 import { CalendarLink } from '../components/CalendarLink.tsx'
 import { CancelSession } from '../components/CancelSession.tsx'
@@ -36,7 +36,7 @@ import { PastSessions } from '../components/PastSessions.tsx'
 import { Button } from '@kithtown/ui/react/button'
 import { LeaveCampaign } from '../components/LeaveCampaign.tsx'
 import { MembersOnly } from '../components/MembersOnly.tsx'
-import { SubmitButton } from '../components/SubmitButton.tsx'
+import { YourCharacter } from '../components/YourCharacter.tsx'
 
 const STATE_EYEBROW: Record<string, string> = {
   FORMING: 'New campaign',
@@ -233,7 +233,11 @@ function CampaignBase({ home }: { home: CampaignHome }) {
   // Its GM, or anybody already on the roster, has no seat to ask for. A seat's own mark is a player's only.
   const seated = roster.some(seat => seat.mine || (seat.role === 'gm' && seat.person?.id === me))
   // In the game, a place in one still forming too: whose lines and veils they are (`isPlayingIn`).
-  const plays = seated || (listing.mine === 'in' && !listing.held)
+  const plays =
+    roster.some(
+      seat => (seat.mine && !seat.signup) || (seat.role === 'gm' && seat.person?.id === me)
+    ) ||
+    (listing.mine === 'in' && !listing.held)
   const signsUp = listing.open && (listing.mine !== null || !seated)
   const kind = 'campaign'
   const id = listing.id
@@ -334,6 +338,7 @@ function CampaignBase({ home }: { home: CampaignHome }) {
             <Roster
               slug={home.slug}
               seats={roster}
+              links={links}
               title={listing.state === 'FORMING' ? 'Signed up so far' : 'Roster'}
               empty={
                 listing.state === 'FORMING'
@@ -372,12 +377,14 @@ function CampaignBase({ home }: { home: CampaignHome }) {
 function Roster({
   slug,
   seats,
+  links,
   title,
   empty,
   children
 }: {
   slug: string
   seats: Seat[]
+  links: TableLink[]
   title: string
   empty: string
   children?: ReactNode
@@ -387,93 +394,9 @@ function Roster({
     <section className="panel" id="roster">
       <h2 className="panel-head label">{title}</h2>
       <RosterRows seats={seats} empty={empty} />
-      {mine ? <YourCharacter slug={slug} seat={mine} /> : null}
+      {mine ? <YourCharacter slug={slug} seat={mine} links={links} /> : null}
       {children}
     </section>
-  )
-}
-
-/**
- * A player's own character: a name and a link to their sheet. Shut
- * until they open it, so the roster stays a roster.
- */
-function YourCharacter({ slug, seat }: { slug: string; seat: Seat }) {
-  const save = useCharacter(slug)
-  const [open, setOpen] = useState(false)
-  const [name, setName] = useState(seat.character ?? '')
-  const [sheetUrl, setSheetUrl] = useState(seat.sheetUrl ?? '')
-  const [saved, setSaved] = useState(false)
-
-  if (!open) {
-    return (
-      <div className="panel-body character-ask">
-        {saved ? <p className="notice">Saved. Your character’s on the roster.</p> : null}
-        <div className="row">
-          <Button
-            onClick={() => {
-              setName(seat.character ?? '')
-              setSheetUrl(seat.sheetUrl ?? '')
-              setSaved(false)
-              setOpen(true)
-            }}
-          >
-            {seat.character ? 'Edit your character' : 'Add your character'}
-          </Button>
-        </div>
-      </div>
-    )
-  }
-
-  return (
-    <form
-      className="panel-body character-form"
-      onSubmit={e => {
-        e.preventDefault()
-        if (!name.trim()) return
-        save.mutate(
-          { name: name.trim(), sheetUrl: sheetUrl.trim() },
-          {
-            onSuccess: () => {
-              setOpen(false)
-              setSaved(true)
-            }
-          }
-        )
-      }}
-    >
-      <h3 className="label">Your character</h3>
-      <div className="field">
-        <label htmlFor="character-name">Name</label>
-        <input
-          id="character-name"
-          value={name}
-          maxLength={80}
-          required
-          autoComplete="off"
-          onChange={e => setName(e.target.value)}
-        />
-      </div>
-      <div className="field">
-        <label htmlFor="character-sheet">Link to your character sheet (optional)</label>
-        <input
-          id="character-sheet"
-          type="url"
-          inputMode="url"
-          placeholder="https://"
-          value={sheetUrl}
-          maxLength={500}
-          autoComplete="off"
-          onChange={e => setSheetUrl(e.target.value)}
-        />
-      </div>
-      {save.error ? <p className="notice error">{save.error.message}</p> : null}
-      <div className="row">
-        <SubmitButton variant="primary" disabled={save.isPending || !name.trim()}>
-          {save.isPending ? 'Saving…' : 'Save character'}
-        </SubmitButton>
-        <Button onClick={() => setOpen(false)}>Cancel</Button>
-      </div>
-    </form>
   )
 }
 
@@ -530,7 +453,8 @@ function RosterRows({
                   <>
                     {seat.character && seat.sheetUrl ? (
                       <a
-                        href={throughHandOff(seat.sheetUrl)}
+                        // Through the hand-off only your own: it would make you an account there.
+                        href={seat.mine ? throughHandOff(seat.sheetUrl) : seat.sheetUrl}
                         target="_blank"
                         rel="noopener noreferrer"
                       >

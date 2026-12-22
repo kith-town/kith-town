@@ -11,6 +11,7 @@ import {
 import { errorMessage, readAnswer } from './answer.ts'
 import type { DoorAnswer } from './inbox.ts'
 import type { NewSurvey, SurveyQuestion } from './survey-question.ts'
+import type { Seat } from './seat.ts'
 
 /**
  * The site's one door to the Worker. Same origin, so the session cookie rides
@@ -307,18 +308,6 @@ export function useTableEdits(kind: string, id: string) {
   }
 }
 
-/** One seat at a table: the person (when signed in) and who they play. */
-export interface Seat {
-  person: Person | null
-  character: string | null
-  /** The character's sheet: the player's own link, or the words table's. */
-  sheetUrl: string | null
-  /** The viewer's own seat, whose character they can write. */
-  mine: boolean
-  role: 'gm' | 'player'
-  state: 'in' | 'waitlisted'
-}
-
 /** A card on the games hub. Mirrors src/hub/home-base.ts. */
 export interface GameSummary {
   kind: 'campaign'
@@ -457,7 +446,7 @@ export function useFeedback() {
 export function useCharacter(slug: string) {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (input: { name: string; sheetUrl: string }) =>
+    mutationFn: (input: { name: string | null; sheetUrl: string }) =>
       api<{ ok: true }>(`/api/v1/homes/${encodeURIComponent(slug)}/character`, {
         method: 'PUT',
         body: input

@@ -498,6 +498,13 @@
       "when": 1797970235444,
       "tag": "0070_play_without",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "6",
+      "when": 1797972440472,
+      "tag": "0071_signup_characters",
+      "breakpoints": true
     }
   ]
 }

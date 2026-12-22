@@ -2853,6 +2853,15 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description Discord could not be asked about its server: ask again */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
             };
         };
         post?: never;
@@ -2941,7 +2950,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description You run it, or it has ended */
+                /** @description You run it, it has ended, or the site asking still seats you */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -8591,7 +8600,7 @@ export type paths = {
             cookie?: never;
         };
         get?: never;
-        /** Your own character on a campaign whose roster you play on */
+        /** Your own character on a campaign you play in, or are signed up to while it forms */
         put: {
             parameters: {
                 query?: never;
@@ -8640,7 +8649,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not a player on its roster, or not from this origin */
+                /** @description Not a player there, or not from this origin */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -8891,6 +8900,12 @@ export type components = {
             character: string | null;
             sheetUrl: string | null;
             mine: boolean;
+            characterSite?: string;
+            /**
+             * @description Not yet on the roster.
+             * @enum {boolean}
+             */
+            signup?: true;
             /** @enum {string} */
             role: "gm" | "player";
             /** @enum {string} */
@@ -9707,11 +9722,11 @@ export type components = {
             name: string;
             /** @description Unix seconds. */
             createdAt: number;
-            /** @description Unix seconds, to the hour; null if never used. */
+            /** @description Unix seconds, to the hour. */
             lastUsedAt: number | null;
         };
         MadeToken: components["schemas"]["ApiToken"] & {
-            /** @description The token itself, shown this once. Kith.town keeps only its hash. */
+            /** @description Shown this once. Kith.town keeps only its hash. */
             token: string;
         };
         SiteSession: {

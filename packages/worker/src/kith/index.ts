@@ -497,29 +497,34 @@ export interface KithSeatCharacter {
 /**
  * Put the viewer's character on their player's seat at the Kith table, when
  * the seat says otherwise: what Kith holds is the record, so a seat cleared or
- * edited there is put right. Nothing for a GM's seat or a blank name. Answers
- * whether the seat now shows it; Kith refusing or away answers false and
- * changes nothing here.
+ * edited there is put right. Null takes the site's own character off the seat,
+ * for a player who plays none now, and leaves any other. Nothing for a GM's
+ * seat or a blank name. Answers whether the seat now shows it; Kith refusing
+ * or away answers false and changes nothing here.
  */
 export async function syncKithSeat(
   kith: KithBinding | undefined,
   viewer: string,
   campaignId: string,
-  character: KithSeatCharacter
+  character: KithSeatCharacter | null
 ): Promise<boolean> {
-  const name = seatName(character.name)
-  const sheetUrl = sheetUrlOf(character.sheetUrl)
+  const name = character && seatName(character.name)
+  const sheetUrl = character && sheetUrlOf(character.sheetUrl)
   if (kith === undefined || name === '') return false
   try {
     const client = siteGateway(kith, viewer)
+    if (character === null) {
+      // Kith knows whose it is, on a seat its roster doesn't show too (a ghost's).
+      await client.character(campaignId, { name: null, sheetUrl: null })
+      return true
+    }
     const { roster } = await client.roster(campaignId)
     const seat = roster.find(s => s.mine && s.role === 'player')
     if (seat === undefined) return false
-    if (seat.character === name && seat.sheetUrl === sheetUrl) return true
-    await client.character(campaignId, {
-      name,
-      sheetUrl
-    })
+    // One Kith doesn't know for a site's is sent again, so it can be taken off later.
+    const same =
+      seat.character === name && seat.sheetUrl === sheetUrl && seat.characterSite !== undefined
+    if (!same) await client.character(campaignId, { name, sheetUrl })
     return true
   } catch (error) {
     console.warn('[kith] putting a character on its Kith seat failed', error)

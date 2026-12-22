@@ -28,6 +28,7 @@ import {
   writeGuard,
   type V1Env
 } from './http.ts'
+import { SITE_IDS } from '../../sites.ts'
 import { Listing, orNull } from './schemas.ts'
 import { freshViewerIn, viewerIn } from './viewer.ts'
 import { actorOf, signUpForming } from './writes.ts'
@@ -260,7 +261,7 @@ const characterRoute = createRoute({
   method: 'put',
   path: '/homes/{slug}/character',
   middleware: [writeGuard] as const,
-  summary: 'Your own character on a campaign whose roster you play on',
+  summary: 'Your own character on a campaign you play in, or are signed up to while it forms',
   request: {
     params: Slug,
     ...body(
@@ -271,7 +272,8 @@ const characterRoute = createRoute({
           sheetUrl: z.unknown().optional()
         })
         .openapi({
-          description: 'name (text, needed), sheetUrl (https, optional)'
+          description:
+            'name (text, or null to take the character off: from a game site, only one of its own), sheetUrl (https, optional)'
         })
     )
   },
@@ -279,7 +281,7 @@ const characterRoute = createRoute({
     200: json(Ok, 'Saved'),
     400: refusal('Not a character'),
     401: refusal('Not signed in'),
-    403: refusal('Not a player on its roster, or not from this origin'),
+    403: refusal('Not a player there, or not from this origin'),
     404: refusal('Not one you can see'),
     415: refusal('Not JSON')
   }
@@ -507,10 +509,10 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
       if (error instanceof InvalidCharacter) return refuse(c, 'invalid', error.message)
       throw error
     }
-    const site = /^gateway:(.+)$/.exec(c.get('via'))?.[1]
+    const site = SITE_IDS.find(one => c.get('via') === `gateway:${one}`)
     const outcome = await putOwnCharacter(c.env, listing.id, actor.person, input, site)
     if (outcome === 'not-a-player')
-      return refuse(c, 'forbidden', 'Only players on this game’s roster can add a character.')
+      return refuse(c, 'forbidden', 'Only players in this campaign can add a character.')
     return c.json({ ok: true as const }, 200)
   })
 

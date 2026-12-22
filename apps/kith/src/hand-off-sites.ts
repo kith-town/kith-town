@@ -18,6 +18,19 @@ export const HAND_OFF_SITE_NAMES: Readonly<Record<string, string>> = {
   'duality-town': 'Duality.town'
 }
 
+/** The game site whose campaign a link goes to, by the name Kith knows it by. */
+export function siteOfCampaignLink(url: string): string | undefined {
+  try {
+    const { origin, pathname } = new URL(url)
+    if (!pathname.startsWith('/campaigns/')) return undefined
+    return Object.keys(HAND_OFF_SITES).find(
+      site => new URL(HAND_OFF_SITES[site]!).origin === origin
+    )
+  } catch {
+    return undefined
+  }
+}
+
 /**
  * A link to a page on a vassal site, through that site's hand-off: whoever is
  * signed in to Kith lands on it signed in there too. Signed out of Kith, or

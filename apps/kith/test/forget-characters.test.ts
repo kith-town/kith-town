@@ -6,6 +6,7 @@ import { db, schema } from '../src/db/index.ts'
 import type { Env } from '../src/env.ts'
 import { gatewayFetch, VIEWER_HEADER } from '../src/gateway/index.ts'
 import { putOwnCharacter } from '../src/hub/characters.ts'
+import type { Site } from '../src/sites.ts'
 import { addCampaign, addMember, addPerson } from './rows.ts'
 import { setWords } from './words-fixture.ts'
 
@@ -54,7 +55,7 @@ const save = (
   userId: string,
   name: string,
   sheetUrl: string | null,
-  from?: string
+  from?: Site
 ) => putOwnCharacter(env, campaignId, userId, { name, sheetUrl }, from)
 
 /** What the record says of a person at a table, oldest first. */

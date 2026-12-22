@@ -254,6 +254,8 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
       character: kept(put?.name),
       sheetUrl: kept(put?.sheetUrl),
       mine: viewer === id && id !== gm,
+      // Whichever site is asking put it there.
+      ...(viewer === id && kept(put?.name) !== null ? { characterSite: 'site' } : {}),
       role: id === gm ? 'gm' : 'player',
       state: 'in'
     }
@@ -445,12 +447,12 @@ const isIntent = (value: unknown): value is Intent =>
 const filled = (value: unknown, limit: number): boolean =>
   typeof value === 'string' && value.trim() !== '' && value.trim().length <= limit
 
-/** A character Kith would keep: a name, and a web address for its sheet if it has one. */
+/** A character Kith would keep, or null to take it off: a name, and a web address for its sheet if it has one. */
 function isCharacter(value: unknown): value is Character {
   const { name, sheetUrl } = (value ?? {}) as Record<string, unknown>
   const link = kept(sheetUrl)
   return (
-    filled(name, 80) &&
+    (name === null || filled(name, 80)) &&
     (link === null || (link.length <= 500 && /^https?:$/.test(protocolOf(link))))
   )
 }

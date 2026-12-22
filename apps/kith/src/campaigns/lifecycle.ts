@@ -86,10 +86,8 @@ export async function transition(
 
   if (!EDGES[from].includes(to)) throw new IllegalTransition(campaignId, from, to)
 
-  // Read outside the batch, write inside it. The conversion is expressible as an
-  // INSERT … SELECT, but not through this query builder, and the thing that has
-  // to be atomic is the write: a roster half-converted by a crash is worse than
-  // one read a moment before it was written.
+  // Who joins is read outside the batch, and written inside it: a roster half-converted
+  // by a crash is worse than one read a moment before it was written.
   const starting = to === 'RUNNING' && from === 'FORMING'
   const joining = starting ? await accepted(env, campaignId) : []
   const firstEvening = starting ? await firstFreeEvening(env, campaign) : undefined
@@ -142,18 +140,34 @@ export async function transition(
   if (joining.length === 0) {
     await d.batch([moved, logged, ...cleared, ...jobs])
   } else {
+    // Each with the character their signup has as this is written, however lately saved.
+    // Somebody already on the roster stays as they are — including a GM put
+    // there by hand before the campaign started.
+    const { signups } = schema
     const enrolled = d
       .insert(schema.campaignMembers)
-      .values(
-        joining.map(signup => ({
-          campaignId,
-          userId: signup.userId,
-          role: 'player' as const,
-          characterName: signup.characterName
-        }))
+      .select(
+        d
+          .select({
+            campaignId: signups.targetId,
+            userId: signups.userId,
+            role: sql<'player'>`'player'`.as('role'),
+            characterName: signups.characterName,
+            characterSheetUrl: signups.characterSheetUrl,
+            characterSetAt: signups.characterSetAt,
+            characterSite: signups.characterSite,
+            ghost: sql<number>`0`.as('ghost'),
+            joinedAt: sql<number>`unixepoch()`.as('joined_at')
+          })
+          .from(signups)
+          .where(
+            and(
+              eq(signups.targetType, 'campaign_forming'),
+              eq(signups.targetId, campaignId),
+              sql`${signups.userId} IN (SELECT value FROM json_each(${JSON.stringify(joining.map(row => row.userId))}))`
+            )
+          )
       )
-      // Somebody already on the roster stays as they are — including a GM put
-      // there by hand before the campaign started.
       .onConflictDoNothing()
 
     await d.batch([moved, enrolled, logged, ...cleared, ...jobs])
@@ -215,8 +229,7 @@ async function upcomingJobs(
 function accepted(env: Env, campaignId: string) {
   return db(env)
     .select({
-      userId: schema.signups.userId,
-      characterName: schema.signups.characterName
+      userId: schema.signups.userId
     })
     .from(schema.signups)
     .where(and(hasPlace(), eq(schema.signups.targetId, campaignId)))

@@ -1,5 +1,5 @@
 import type { BatchItem } from 'drizzle-orm/batch'
-import { and, asc, eq, isNotNull, sql } from 'drizzle-orm'
+import { and, asc, eq, sql } from 'drizzle-orm'
 import { resetCmsCache } from '../cms/client.ts'
 import { db, schema } from '../db/index.ts'
 import type { Env } from '../env.ts'
@@ -43,6 +43,25 @@ interface Played {
   from: string | null
 }
 
+/** Whether a character is the site's, or null when neither its link nor where it was saved says. */
+function owned(site: Site, { sheet, from }: Played): boolean | null {
+  if (sheet === null) return from === null ? null : from === site
+  if (linksTo(site, sheet)) return true
+  // Saved from there under an address not listed, a preview's say, unless it is another site's.
+  return from === site && !SITES.some(other => linksTo(other, sheet))
+}
+
+/** A character as a roster row or a signup keeps it. */
+type Kept = Pick<
+  typeof schema.campaignMembers.$inferSelect,
+  'characterName' | 'characterSheetUrl' | 'characterSite'
+>
+const seated = (seat: Kept): Played => ({
+  name: text(seat.characterName),
+  sheet: text(seat.characterSheetUrl),
+  from: seat.characterSite
+})
+
 const SIDES = ['before', 'after'] as const
 
 /** The character one side of a line of the record names, or null when it names none. */
@@ -58,7 +77,7 @@ function playedOn(detail: unknown, side: (typeof SIDES)[number]): Played | null 
  * Kith (Jrvs, Dec 22), and nobody else's, nor one from another site or written
  * here by hand. A character is the site's when it links to a sheet there, or
  * was saved from there and links to no other site's. Where neither was kept (one saved
- * before Kith kept it, a sign-up's, a line of the record with only the name), it
+ * before Kith kept it, a line of the record with only the name), it
  * is whose that name last was at that table, and else the site's when it is one
  * of `names`, their characters' names there.
  * Seats stay, and that they played; only who they played goes. All in one
@@ -79,11 +98,7 @@ export async function forgetCharactersOf(
       .where(eq(schema.users.id, person))
       .get(),
     d.select().from(members).where(eq(members.userId, person)).all(),
-    d
-      .select()
-      .from(signups)
-      .where(and(eq(signups.userId, person), isNotNull(signups.characterName)))
-      .all(),
+    d.select().from(signups).where(eq(signups.userId, person)).all(),
     d.select().from(words).where(eq(words.collection, 'characters')).all(),
     d
       .select({ id: auditLog.id, campaignId: auditLog.targetId, detail: auditLog.detail })
@@ -98,32 +113,20 @@ export async function forgetCharactersOf(
       .all()
   ])
 
-  /** Whether a character is the site's, or null when neither its link nor where it was saved says. */
-  const owned = ({ sheet, from }: Played): boolean | null => {
-    if (sheet === null) return from === null ? null : from === site
-    if (linksTo(site, sheet)) return true
-    // Saved from there under an address not listed, a preview's say, unless it is another site's.
-    return from === site && !SITES.some(other => linksTo(other, sheet))
-  }
-  const seated = (seat: (typeof seats)[number]): Played => ({
-    name: text(seat.characterName),
-    sheet: text(seat.characterSheetUrl),
-    from: seat.characterSite
-  })
-
-  // Whose each name last was at each table: the record in order, then the seats as they are.
+  // Whose each name last was at each table: the record in order, then the signups and the seats as they are.
   const last = new Map<string, boolean>()
   const at = (campaignId: string, name: string) => JSON.stringify([campaignId, name])
   const note = (campaignId: string, played: Played | null) => {
-    const whose = played === null ? null : owned(played)
+    const whose = played === null ? null : owned(site, played)
     if (played?.name && whose !== null) last.set(at(campaignId, played.name), whose)
   }
   for (const { campaignId, detail } of record)
     for (const side of SIDES) note(campaignId, playedOn(detail, side))
+  for (const claim of claims) note(claim.targetId, seated(claim))
   for (const seat of seats) note(seat.campaignId, seated(seat))
   const known = new Set(names.map(name => name.trim()))
   const isTheirs = (campaignId: string, played: Played): boolean =>
-    owned(played) ??
+    owned(site, played) ??
     (played.name !== null && (last.get(at(campaignId, played.name)) ?? known.has(played.name)))
 
   const writes: BatchItem<'sqlite'>[] = []
@@ -151,18 +154,21 @@ export async function forgetCharactersOf(
         )
     )
   }
-  for (const { targetType, targetId, characterName } of claims) {
-    if (!isTheirs(targetId, { name: text(characterName), sheet: null, from: null })) continue
+  for (const claim of claims) {
+    const { targetType, targetId, characterName, characterSheetUrl } = claim
+    if (!isTheirs(targetId, seated(claim))) continue
     writes.push(
       d
         .update(signups)
-        .set({ characterName: null })
+        .set({ characterName: null, characterSheetUrl: null, characterSite: null })
         .where(
           and(
             eq(signups.userId, person),
             eq(signups.targetType, targetType),
             eq(signups.targetId, targetId),
-            sql`${signups.characterName} IS ${characterName}`
+            sql`${signups.characterName} IS ${characterName}`,
+            sql`${signups.characterSheetUrl} IS ${characterSheetUrl}`,
+            sql`${signups.characterSite} IS ${claim.characterSite}`
           )
         )
     )
