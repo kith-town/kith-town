@@ -1,10 +1,10 @@
 import { env } from 'cloudflare:test'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { Env } from '../src/env.ts'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '../src/http/app.ts'
 import { STATE_COOKIE } from '../src/console/cookies.ts'
 import { ATTACH_COOKIE, MERGE_COOKIE } from '../src/console/attach.ts'
 import { PERSON_COLUMNS } from '../src/people-move.ts'
+import { NO_SITES, testEnv, visitor } from './helpers.ts'
 
 /**
  * Attaching Discord later (Jrvs, 16 Dec: "Offer to merge"): somebody who
@@ -13,36 +13,11 @@ import { PERSON_COLUMNS } from '../src/people-move.ts'
  * somebody, the two become one only once they say so.
  */
 const app = createApp()
-const realFetch = globalThis.fetch
 let me: { id: string; username: string; global_name: string }
 
-function testEnv(): Env {
-  return {
-    ...env,
-    SALVAGEUNION: undefined as never,
-    DUALITY_TOWN: undefined as never,
-    CONSOLE_SESSION_SECRET: 'a-secret',
-    DISCORD_APPLICATION_ID: 'app-1',
-    DISCORD_CLIENT_SECRET: 'shh',
-    DISCORD_BOT_TOKEN: 'bot-token'
-  } as Env
-}
+const bindings = () => testEnv(NO_SITES)
 
-function call(path: string, init: { method?: string; cookie?: string; body?: unknown } = {}) {
-  return app.fetch(
-    new Request(`https://kith.test${path}`, {
-      method: init.method ?? 'GET',
-      redirect: 'manual',
-      headers: {
-        origin: 'https://kith.test',
-        ...(init.body === undefined ? {} : { 'content-type': 'application/json' }),
-        ...(init.cookie ? { cookie: init.cookie } : {})
-      },
-      body: init.body === undefined ? null : JSON.stringify(init.body)
-    }),
-    testEnv()
-  )
-}
+const call = visitor(bindings)
 
 const pairOf = (response: Response, name: string) =>
   response.headers
@@ -124,10 +99,6 @@ beforeEach(async () => {
     'users'
   ])
     await env.DB.prepare(`DELETE FROM ${table}`).run()
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
 })
 
 describe('attaching Discord to an account born by email', () => {
@@ -425,7 +396,7 @@ describe('attaching Discord to an account born by email', () => {
         headers: { origin: 'https://evil.test', cookie: bea.cookie },
         body: '{"merge":true}'
       }),
-      testEnv()
+      bindings()
     )
     expect(elsewhere.status).toBe(403)
   })

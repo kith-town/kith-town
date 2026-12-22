@@ -1,9 +1,7 @@
-import { signedIn } from './sign-in.ts'
 import { env } from 'cloudflare:test'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
-import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { campaignHistory } from '../src/console/campaign-history.ts'
 import { sessionDetail } from '../src/console/session-detail.ts'
 import { logsForCampaign, logsForSession } from '../src/console/logs.ts'
@@ -11,6 +9,8 @@ import { sessionLogs } from '../src/logs/session-log.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
+import { as, call } from './helpers.ts'
+import { addCampaign, addPerson } from './rows.ts'
 
 /**
  * The read side of the log, and the second door on to the one writer.
@@ -22,7 +22,6 @@ import { resetSettings } from './reset-settings.ts'
  * fake fetch rather than assumed.
  */
 const app = createApp()
-const realFetch = globalThis.fetch
 const START = Math.floor(Date.parse('2026-09-20T18:00:00Z') / 1000)
 const GM = 'gm-1'
 const PLAYER = 'p-1'
@@ -30,47 +29,16 @@ const ORGANISER_ROLE = 'role-organiser'
 
 let posts: { path: string; body: Record<string, unknown> }[] = []
 
-function consoleEnv() {
-  return {
-    ...env,
-    CONSOLE_SESSION_SECRET: 'a-secret',
-    DISCORD_APPLICATION_ID: 'app-1',
-    DISCORD_CLIENT_SECRET: 'shh',
-    DISCORD_BOT_TOKEN: 'bot-token'
-  }
-}
-
-async function send(method: string, path: string, body?: unknown, userId = GM) {
-  // Minted against the real clock: the gate checks the cookie's expiry against
-  // the clock it is running on, so a fixed date is a test that fails on a
-  // Tuesday.
-  const cookie = `${SESSION_COOKIE}=${await signedIn(consoleEnv(), userId, new Date())}`
-  return app.fetch(
-    new Request(`https://kith.test${path}`, {
-      method,
-      headers: { cookie, 'content-type': 'application/json' },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) })
-    }),
-    consoleEnv()
-  )
-}
+const send = async (method: string, path: string, body?: unknown, userId = GM) =>
+  call(method, path, await as(userId), body)
 
 async function seed() {
-  await db(env).insert(schema.campaigns).values({
-    id: 'umbra',
-    name: 'Age of Umbra',
-    kind: 'run',
-    state: 'RUNNING',
-    discordChannelId: 'chan-1'
-  })
+  await addCampaign('umbra', { discordChannelId: 'chan-1' })
   for (const [id, role] of [
     [GM, 'gm'],
     [PLAYER, 'player']
   ] as const) {
-    await db(env)
-      .insert(schema.users)
-      .values({ discordId: id, username: id, globalName: `Player ${id}`, feedToken: `t-${id}` })
-      .onConflictDoNothing()
+    await addPerson(id, { globalName: `Player ${id}` })
     await db(env).insert(schema.campaignMembers).values({ campaignId: 'umbra', userId: id, role })
     // The console session carries an access token as well as a cookie, and both
     // are checked against the clock the route is running on — so both are
@@ -130,10 +98,6 @@ beforeEach(async () => {
   await resetSettings()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
   await seed()
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
 })
 
 describe("one session's log", () => {

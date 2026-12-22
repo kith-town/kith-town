@@ -1,17 +1,15 @@
-import { signedIn } from './sign-in.ts'
 import { env } from 'cloudflare:test'
 import { and, eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { Env } from '../src/env.ts'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
-import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { gatewayAllows } from '../src/gateway/index.ts'
 import { otherDoorAllows } from '../src/api/doors.ts'
 import { ROLE_JOB } from '../src/hub/game-role.ts'
 import { resetSettings } from './reset-settings.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
+import { NO_SITES, as, caller, testEnv } from './helpers.ts'
 
 /**
  * A table's invite link: whoever runs the table reads and replaces it; anybody
@@ -19,43 +17,15 @@ import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
  * as a player, and only once.
  */
 const app = createApp()
-const realFetch = globalThis.fetch
 
-function testEnv() {
-  return {
-    ...env,
-    // No game site linked here: test/invite-sites.test.ts has them.
-    SALVAGEUNION: undefined as never,
-    DUALITY_TOWN: undefined as never,
-    CONSOLE_SESSION_SECRET: 'a-secret',
-    DISCORD_APPLICATION_ID: 'app-1',
-    DISCORD_CLIENT_SECRET: 'shh',
-    DISCORD_BOT_TOKEN: 'bot-token'
-  } as Env
-}
+const bindings = () => testEnv(NO_SITES)
 
-async function as(userId: string) {
-  return `${SESSION_COOKIE}=${await signedIn(testEnv(), userId, new Date())}`
-}
-
-function call(method: string, path: string, cookie?: string, body?: unknown) {
-  return app.fetch(
-    new Request(`https://kith.test/api/v1${path}`, {
-      method,
-      headers: {
-        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
-        ...(cookie ? { cookie } : {})
-      },
-      body: body === undefined ? null : JSON.stringify(body)
-    }),
-    testEnv()
-  )
-}
+const api = caller({ env: bindings, base: '/api/v1' })
 
 type Link = { code: string; url: string }
 
 async function linkFor(who: string): Promise<Link> {
-  const res = await call('GET', '/campaigns/hollowmere/invite', await as(who))
+  const res = await api('GET', '/campaigns/hollowmere/invite', await as(who))
   expect(res.status).toBe(200)
   return (await res.json()) as Link
 }
@@ -121,42 +91,38 @@ beforeEach(async () => {
     ])
 })
 
-afterEach(() => {
-  globalThis.fetch = realFetch
-})
-
 describe("a table's invite link", () => {
   it('is made once for whoever runs the table, and for nobody else', async () => {
     const first = await linkFor('gm-1')
     expect(first.url).toBe(`https://kith.town/invite/${first.code}`)
     expect((await linkFor('owner-1')).code).toBe(first.code)
-    expect((await call('GET', '/campaigns/hollowmere/invite', await as('p-1'))).status).toBe(404)
-    expect((await call('GET', '/campaigns/hollowmere/invite')).status).toBe(401)
-    expect((await call('POST', '/campaigns/hollowmere/invite', await as('p-1'), {})).status).toBe(
+    expect((await api('GET', '/campaigns/hollowmere/invite', await as('p-1'))).status).toBe(404)
+    expect((await api('GET', '/campaigns/hollowmere/invite')).status).toBe(401)
+    expect((await api('POST', '/campaigns/hollowmere/invite', await as('p-1'), {})).status).toBe(
       404
     )
   })
 
   it('shows anybody holding it whose table it is, signed in or not', async () => {
     const { code } = await linkFor('gm-1')
-    const res = await call('GET', `/invites/${code}`)
+    const res = await api('GET', `/invites/${code}`)
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({
       campaign: { id: 'hollowmere', name: 'Hollowmere' },
       gm: 'Name gm-1'
     })
-    expect((await call('GET', '/invites/not-a-code-of-anybodys')).status).toBe(404)
-    expect((await call('GET', '/invites/x')).status).toBe(400)
+    expect((await api('GET', '/invites/not-a-code-of-anybodys')).status).toBe(404)
+    expect((await api('GET', '/invites/x')).status).toBe(400)
   })
 
   it('seats whoever follows it as a player, once', async () => {
     const { code } = await linkFor('gm-1')
-    expect((await call('POST', `/invites/${code}`, undefined, {})).status).toBe(401)
-    let res = await call('POST', `/invites/${code}`, await as('new-1'), {})
+    expect((await api('POST', `/invites/${code}`, undefined, {})).status).toBe(401)
+    let res = await api('POST', `/invites/${code}`, await as('new-1'), {})
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ campaignId: 'hollowmere', outcome: 'seated' })
     expect(await seat('new-1')).toEqual({ role: 'player', ghost: 0 })
-    res = await call('POST', `/invites/${code}`, await as('new-1'), {})
+    res = await api('POST', `/invites/${code}`, await as('new-1'), {})
     expect(await res.json()).toEqual({ campaignId: 'hollowmere', outcome: 'already' })
     const added = await db(env).select().from(schema.auditLog).all()
     expect(added.map(a => [a.action, a.actorUserId])).toEqual([
@@ -168,11 +134,11 @@ describe("a table's invite link", () => {
   it('keeps a GM a GM and a ghost a ghost', async () => {
     const { code } = await linkFor('gm-1')
     expect(
-      await (await call('POST', `/invites/${code}`, await as('gm-1'), {})).json()
+      await (await api('POST', `/invites/${code}`, await as('gm-1'), {})).json()
     ).toMatchObject({ outcome: 'already' })
     expect(await seat('gm-1')).toMatchObject({ role: 'gm' })
     expect(
-      await (await call('POST', `/invites/${code}`, await as('ghost-1'), {})).json()
+      await (await api('POST', `/invites/${code}`, await as('ghost-1'), {})).json()
     ).toMatchObject({ outcome: 'already' })
     expect(await seat('ghost-1')).toEqual({ role: 'player', ghost: 1 })
   })
@@ -180,7 +146,7 @@ describe("a table's invite link", () => {
   it('never seats anybody past its capacity', async () => {
     await env.DB.prepare("UPDATE campaigns SET capacity = 1 WHERE id = 'hollowmere'").run()
     const { code } = await linkFor('gm-1')
-    const res = await call('POST', `/invites/${code}`, await as('new-1'), {})
+    const res = await api('POST', `/invites/${code}`, await as('new-1'), {})
     expect(res.status).toBe(409)
     expect(((await res.json()) as { error: { message: string } }).error.message).toMatch(/full/)
     expect(await seat('new-1')).toBeUndefined()
@@ -188,70 +154,70 @@ describe("a table's invite link", () => {
 
   it('does not let somebody taken off put themselves back, even with a new link', async () => {
     const { code } = await linkFor('gm-1')
-    await call('DELETE', '/campaigns/hollowmere/members/p-1', await as('gm-1'), {})
-    expect((await call('POST', `/invites/${code}`, await as('p-1'), {})).status).toBe(409)
+    await api('DELETE', '/campaigns/hollowmere/members/p-1', await as('gm-1'), {})
+    expect((await api('POST', `/invites/${code}`, await as('p-1'), {})).status).toBe(409)
     const fresh = (await (
-      await call('POST', '/campaigns/hollowmere/invite', await as('gm-1'), {})
+      await api('POST', '/campaigns/hollowmere/invite', await as('gm-1'), {})
     ).json()) as Link
-    expect((await call('POST', `/invites/${fresh.code}`, await as('p-1'), {})).status).toBe(409)
+    expect((await api('POST', `/invites/${fresh.code}`, await as('p-1'), {})).status).toBe(409)
     expect(await seat('p-1')).toBeUndefined()
   })
 
   it('lets somebody the GM put back, who left on their own, come back', async () => {
     const { code } = await linkFor('gm-1')
-    await call('DELETE', '/campaigns/hollowmere/members/p-1', await as('gm-1'), {})
-    await call('PUT', '/campaigns/hollowmere/members/p-1', await as('gm-1'), { role: 'player' })
+    await api('DELETE', '/campaigns/hollowmere/members/p-1', await as('gm-1'), {})
+    await api('PUT', '/campaigns/hollowmere/members/p-1', await as('gm-1'), { role: 'player' })
     const { removeMember } = await import('../src/campaigns/roster-write.ts')
     await removeMember(env, 'hollowmere', 'p-1', 'p-1')
-    expect((await call('POST', `/invites/${code}`, await as('p-1'), {})).status).toBe(200)
+    expect((await api('POST', `/invites/${code}`, await as('p-1'), {})).status).toBe(200)
   })
 
   it('lets somebody who left on their own come back', async () => {
     const { code } = await linkFor('gm-1')
-    await call('POST', `/invites/${code}`, await as('new-1'), {})
+    await api('POST', `/invites/${code}`, await as('new-1'), {})
     const { removeMember } = await import('../src/campaigns/roster-write.ts')
     await removeMember(env, 'hollowmere', 'new-1', 'new-1')
-    expect((await call('POST', `/invites/${code}`, await as('new-1'), {})).status).toBe(200)
+    expect((await api('POST', `/invites/${code}`, await as('new-1'), {})).status).toBe(200)
   })
 
   it('has none on a test table, or one Kith does not run', async () => {
     await env.DB.prepare("UPDATE campaigns SET staging = 1 WHERE id = 'hollowmere'").run()
-    expect((await call('GET', '/campaigns/hollowmere/invite', await as('gm-1'))).status).toBe(409)
+    expect((await api('GET', '/campaigns/hollowmere/invite', await as('gm-1'))).status).toBe(409)
     await env.DB.prepare(
       "UPDATE campaigns SET staging = 0, kind = 'tracked' WHERE id = 'hollowmere'"
     ).run()
-    expect((await call('GET', '/campaigns/hollowmere/invite', await as('gm-1'))).status).toBe(409)
+    expect((await api('GET', '/campaigns/hollowmere/invite', await as('gm-1'))).status).toBe(409)
   })
 
   it('hides a link once its table becomes a test', async () => {
     const { code } = await linkFor('gm-1')
     await env.DB.prepare("UPDATE campaigns SET staging = 1 WHERE id = 'hollowmere'").run()
-    expect((await call('GET', `/invites/${code}`)).status).toBe(404)
-    expect((await call('POST', `/invites/${code}`, await as('new-1'), {})).status).toBe(404)
+    expect((await api('GET', `/invites/${code}`)).status).toBe(404)
+    expect((await api('POST', `/invites/${code}`, await as('new-1'), {})).status).toBe(404)
   })
 
   it('stops the old link when a new one is made, and keeps everybody seated', async () => {
     const old = await linkFor('gm-1')
-    await call('POST', `/invites/${old.code}`, await as('new-1'), {})
-    const res = await call('POST', '/campaigns/hollowmere/invite', await as('gm-1'), {})
+    await api('POST', `/invites/${old.code}`, await as('new-1'), {})
+    const res = await api('POST', '/campaigns/hollowmere/invite', await as('gm-1'), {})
     const fresh = (await res.json()) as Link
     expect(fresh.code).not.toBe(old.code)
     expect((await linkFor('gm-1')).code).toBe(fresh.code)
-    const stale = await call('GET', `/invites/${old.code}`)
+    const stale = await api('GET', `/invites/${old.code}`)
     expect(stale.status).toBe(404)
     expect(((await stale.json()) as { error: { message: string } }).error.message).toMatch(
       /replaced/
     )
-    expect((await call('POST', `/invites/${old.code}`, await as('owner-1'), {})).status).toBe(404)
+    expect((await api('POST', `/invites/${old.code}`, await as('owner-1'), {})).status).toBe(404)
     expect(await seat('owner-1')).toBeUndefined()
     expect(await seat('new-1')).toMatchObject({ role: 'player' })
   })
 
   it('refuses a table that has ended', async () => {
-    const res = await call('GET', '/campaigns/done/invite', await as('gm-1'))
+    const res = await api('GET', '/campaigns/done/invite', await as('gm-1'))
     const { code } = (await res.json()) as Link
-    expect((await call('GET', `/invites/${code}`)).status).toBe(409)
-    expect((await call('POST', `/invites/${code}`, await as('new-1'), {})).status).toBe(409)
+    expect((await api('GET', `/invites/${code}`)).status).toBe(409)
+    expect((await api('POST', `/invites/${code}`, await as('new-1'), {})).status).toBe(409)
   })
 
   it('fills a forming table through its signups, seats then waitlist', async () => {
@@ -259,15 +225,15 @@ describe("a table's invite link", () => {
       "UPDATE campaigns SET state = 'FORMING', capacity = 1 WHERE id = 'hollowmere'"
     ).run()
     const { code } = await linkFor('gm-1')
-    expect(await (await call('POST', `/invites/${code}`, await as('new-1'), {})).json()).toEqual({
+    expect(await (await api('POST', `/invites/${code}`, await as('new-1'), {})).json()).toEqual({
       campaignId: 'hollowmere',
       outcome: 'seated'
     })
-    expect(await (await call('POST', `/invites/${code}`, await as('owner-1'), {})).json()).toEqual({
+    expect(await (await api('POST', `/invites/${code}`, await as('owner-1'), {})).json()).toEqual({
       campaignId: 'hollowmere',
       outcome: 'waitlisted'
     })
-    expect(await (await call('POST', `/invites/${code}`, await as('new-1'), {})).json()).toEqual({
+    expect(await (await api('POST', `/invites/${code}`, await as('new-1'), {})).json()).toEqual({
       campaignId: 'hollowmere',
       outcome: 'already'
     })
@@ -293,16 +259,16 @@ describe("a table's invite link", () => {
       .insert(schema.serverRequests)
       .values({ userId: 'new-1', circleId: FIRST_CIRCLE_ID, state: 'declined' })
     const { code } = await linkFor('gm-1')
-    expect((await call('POST', `/invites/${code}`, await as('new-1'), {})).status).toBe(409)
+    expect((await api('POST', `/invites/${code}`, await as('new-1'), {})).status).toBe(409)
     expect(await db(env).select().from(schema.signups).all()).toEqual([])
     await env.DB.prepare("UPDATE campaigns SET state = 'RUNNING' WHERE id = 'hollowmere'").run()
-    expect((await call('POST', `/invites/${code}`, await as('new-1'), {})).status).toBe(409)
+    expect((await api('POST', `/invites/${code}`, await as('new-1'), {})).status).toBe(409)
     expect(await seat('new-1')).toBeUndefined()
   })
 
   it('arms the game’s Discord role for a player an invite seats on a running table', async () => {
     const { code } = await linkFor('gm-1')
-    await call('POST', `/invites/${code}`, await as('new-1'), {})
+    await api('POST', `/invites/${code}`, await as('new-1'), {})
     const jobs = await db(env)
       .select()
       .from(schema.jobs)
@@ -319,7 +285,7 @@ describe("a table's invite link", () => {
       .insert(schema.serverRequests)
       .values({ userId: 'new-1', circleId: FIRST_CIRCLE_ID, state: 'declined' })
     const { code } = await linkFor('gm-1')
-    expect((await call('POST', `/invites/${code}`, await as('new-1'), {})).status).toBe(200)
+    expect((await api('POST', `/invites/${code}`, await as('new-1'), {})).status).toBe(200)
     expect(await seat('new-1')).toBeDefined()
   })
 
@@ -327,7 +293,7 @@ describe("a table's invite link", () => {
     globalThis.fetch = (async () => new Response('down', { status: 500 })) as typeof fetch
     await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
     const { code } = await linkFor('gm-1')
-    const res = await call('POST', `/invites/${code}`, await as('new-1'), {})
+    const res = await api('POST', `/invites/${code}`, await as('new-1'), {})
     expect(res.status).toBe(409)
     expect(JSON.stringify(await res.json())).toContain('Try again in a minute')
     expect(await seat('new-1')).toBeUndefined()
@@ -341,7 +307,7 @@ describe("a table's invite link", () => {
       .insert(schema.serverRequests)
       .values({ userId: 'new-1', circleId: FIRST_CIRCLE_ID, state: 'pending' })
     const { code } = await linkFor('gm-1')
-    const res = await call('POST', `/invites/${code}`, await as('new-1'), {})
+    const res = await api('POST', `/invites/${code}`, await as('new-1'), {})
     expect(res.status).toBe(409)
     expect(JSON.stringify(await res.json())).toContain('follow the link again')
     expect(await seat('new-1')).toBeUndefined()

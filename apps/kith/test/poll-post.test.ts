@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { mintId } from '../src/db/ids.ts'
@@ -9,13 +9,13 @@ import { find } from '../src/projection/publications.ts'
 import { postPollPost } from '../src/polls/post.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
+import { addCampaign } from './rows.ts'
 
 /**
  * Sent once, from a job. Two posts means two live selects, and the answers split
  * between them with nothing able to say which counted — so "once" is the whole
  * test.
  */
-const realFetch = globalThis.fetch
 const POLL = 'pollid123456'
 const START = Date.parse('2026-10-01T19:00:00Z') / 1000
 
@@ -95,13 +95,7 @@ beforeEach(async () => {
   }
   await resetSettings()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
-  await db(env)
-    .insert(schema.campaigns)
-    .values({ id: 'age-of-umbra', name: 'Age of Umbra', kind: 'run', state: 'RUNNING' })
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
+  await addCampaign('age-of-umbra')
 })
 
 describe('the job', () => {

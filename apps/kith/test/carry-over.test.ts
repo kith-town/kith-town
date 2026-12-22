@@ -1,24 +1,23 @@
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { mintId } from '../src/db/ids.ts'
 import { createApp } from '../src/http/app.ts'
-import { InteractionType } from '../src/discord/types.ts'
 import { encodeCustomId } from '../src/discord/custom-id.ts'
 import { fakeDiscord } from './discord.ts'
 import { drainJobs } from '../src/jobs/drain.ts'
 import { find } from '../src/projection/publications.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
+import { addCampaign, addPerson } from './rows.ts'
 
 /**
  * The available players, onto the new date. The half that matters most is what
  * is *not* carried: an answer about the old date is not an answer about the new
  * one.
  */
-const realFetch = globalThis.fetch
 const discord = await fakeDiscord()
 const app = createApp()
 const SESSION = 'umbra-s12'
@@ -29,22 +28,9 @@ const DAY = 86_400
 let calls: { method: string; path: string }[] = []
 let dates: string[] = []
 
-async function person(id: string) {
-  await db(env)
-    .insert(schema.users)
-    .values({ discordId: id, username: id, feedToken: `t-${id}` })
-    .onConflictDoNothing()
-}
-
 async function seed() {
-  await db(env).insert(schema.campaigns).values({
-    id: 'umbra',
-    name: 'Age of Umbra',
-    kind: 'run',
-    state: 'RUNNING',
-    discordChannelId: 'chan-1'
-  })
-  await person('opener')
+  await addCampaign('umbra', { discordChannelId: 'chan-1' })
+  await addPerson('opener')
   await db(env)
     .insert(schema.sessions)
     .values({
@@ -80,31 +66,23 @@ async function seed() {
 
 async function availableOn(pollDateId: string, ...userIds: string[]) {
   for (const userId of userIds) {
-    await person(userId)
+    await addPerson(userId)
     await db(env).insert(schema.pollResponses).values({ pollDateId, userId })
   }
 }
 
 async function saidOnOldDate(userId: string, intent: 'in' | 'out' | 'maybe', note?: string) {
-  await person(userId)
+  await addPerson(userId)
   await db(env)
     .insert(schema.attendance)
     .values({ sessionId: SESSION, userId, intent, note: note ?? null })
 }
 
-function click(arg: string, values?: string[]) {
-  return discord.request({
-    type: InteractionType.MESSAGE_COMPONENT,
-    data: {
-      custom_id: encodeCustomId({ action: 'poll', arg, target: POLL }),
-      component_type: values ? 3 : 2,
-      ...(values ? { values } : {})
-    },
-    member: { user: { id: 'opener', username: 'opener', global_name: null }, roles: [] },
-    guild_id: 'g',
-    message: { id: 'msg-1', channel_id: 'chan-1' }
+const click = (arg: string, values?: string[]) =>
+  discord.press(encodeCustomId({ action: 'poll', arg, target: POLL }), {
+    user: { id: 'opener' },
+    values
   })
-}
 
 /**
  * Canonise, pick, Apply — then the drain. Apply arms `poll.apply` in the same
@@ -154,10 +132,6 @@ beforeEach(async () => {
   await resetSettings()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
   await seed()
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
 })
 
 describe('who comes across', () => {

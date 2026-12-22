@@ -10,6 +10,7 @@ import {
   flakeLine,
   hasHistory
 } from '../src/campaigns/flake.ts'
+import { addCampaign, addMember, addSession } from './rows.ts'
 
 /**
  * Flake memory: what somebody's attendance has actually looked like. Every test
@@ -21,21 +22,12 @@ const JOINED = Date.parse('2026-01-01T00:00:00Z') / 1000
 const WEEK = 7 * 86_400
 
 /** Session `n` of the campaign, played or not, `n` weeks after the roster date. */
-async function session(n: number, state: 'PLAYED' | 'SCHEDULED' = 'PLAYED') {
-  const startsAt = JOINED + n * WEEK
-  await db(env)
-    .insert(schema.sessions)
-    .values({
-      id: `${CAMPAIGN}-s${n}`,
-      kind: 'campaign_session',
-      campaignId: CAMPAIGN,
-      number: n,
-      startsAt,
-      endsAt: startsAt + 4 * 3600,
-      location: 'The Wreck',
-      state
-    })
-}
+const session = (n: number, state: 'PLAYED' | 'SCHEDULED' = 'PLAYED') =>
+  addSession(`${CAMPAIGN}-s${n}`, CAMPAIGN, JOINED + n * WEEK, {
+    number: n,
+    location: 'The Wreck',
+    state
+  })
 
 /** What `who` said about session `n`, and what happened. */
 async function register(
@@ -64,15 +56,8 @@ function registerRow(n: number, who: string) {
   )
 }
 
-async function member(who: string, role: 'gm' | 'player' = 'player', joinedAt = JOINED) {
-  await db(env)
-    .insert(schema.users)
-    .values({ discordId: who, username: who, feedToken: `t-${who}` })
-    .onConflictDoNothing()
-  await db(env)
-    .insert(schema.campaignMembers)
-    .values({ campaignId: CAMPAIGN, userId: who, role, joinedAt })
-}
+const member = (who: string, role: 'gm' | 'player' = 'player', joinedAt = JOINED) =>
+  addMember(CAMPAIGN, who, { role, joinedAt })
 
 /** `n` played sessions they said in for and turned up to. */
 async function attended(who: string, numbers: number[]) {
@@ -90,9 +75,7 @@ beforeEach(async () => {
   ]) {
     await env.DB.prepare(`DELETE FROM ${table}`).run()
   }
-  await db(env)
-    .insert(schema.campaigns)
-    .values({ id: CAMPAIGN, name: 'Age of Umbra', kind: 'run', state: 'RUNNING' })
+  await addCampaign(CAMPAIGN)
 })
 
 describe('the count', () => {

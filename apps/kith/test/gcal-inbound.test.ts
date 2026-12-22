@@ -1,9 +1,9 @@
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
-import type { Env, OutboxMessage } from '../src/env.ts'
+import type { OutboxMessage } from '../src/env.ts'
 import { fingerprint } from '../src/projection/fingerprint.ts'
 import { googleFingerprint, loadProjectionTarget } from '../src/projection/target.ts'
 import { applyChange } from '../src/google/inbound.ts'
@@ -12,6 +12,8 @@ import { shapeOf } from '../src/google/classify.ts'
 import type { CalendarEvent } from '../src/google/sync.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
+import { outboxInto } from './outbox.ts'
+import { addCampaign } from './rows.ts'
 
 /**
  * A GM dragged it.
@@ -20,24 +22,13 @@ import { resetSettings } from './reset-settings.ts'
  * Everything else in the return path is plumbing; this is where a mistake means
  * Kith and a human take turns rewriting the same event until somebody notices.
  */
-const realFetch = globalThis.fetch
 const START = Math.floor(Date.parse('2026-09-20T19:00:00Z') / 1000)
 const SESSION_ID = 'umbra-s12'
 
 let calls: { method: string; path: string; body: Record<string, unknown> }[] = []
 let sent: OutboxMessage[] = []
 
-function outboxEnv(): Env {
-  return {
-    ...env,
-    OUTBOX: {
-      send: async (body: OutboxMessage) => void sent.push(body),
-      sendBatch: async (batch: Iterable<{ body: OutboxMessage }>) => {
-        for (const { body } of batch) sent.push(body)
-      }
-    } as unknown as Env['OUTBOX']
-  } as Env
-}
+const outboxEnv = () => ({ ...env, OUTBOX: outboxInto(() => sent) })
 
 function event(over: Partial<CalendarEvent> = {}): CalendarEvent {
   return {
@@ -71,14 +62,7 @@ async function storedFingerprint(): Promise<string> {
 }
 
 async function seed() {
-  await db(env).insert(schema.campaigns).values({
-    id: 'umbra',
-    name: 'Age of Umbra',
-    kind: 'run',
-    state: 'RUNNING',
-    discordChannelId: 'chan-1',
-    discordRoleId: 'role-1'
-  })
+  await addCampaign('umbra', { discordChannelId: 'chan-1', discordRoleId: 'role-1' })
   await db(env)
     .insert(schema.sessions)
     .values({
@@ -133,10 +117,6 @@ beforeEach(async () => {
   await resetSettings()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
   await seed()
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
 })
 
 describe('the times moved', () => {

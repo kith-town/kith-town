@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { seedStatements, sessionIdFor, slugify } from '../src/db/seed-sql.ts'
+import { SESSION_12, seedRun } from './rows.ts'
 
 /**
  * The seed is SQL an operator pipes into `wrangler d1 execute`, so the test
@@ -15,17 +16,8 @@ const campaign = {
   colour: 0x8b0000
 } as const
 
-const session = {
-  number: 12,
-  startsAt: Date.parse('2026-09-20T19:00:00Z') / 1000,
-  endsAt: Date.parse('2026-09-20T23:00:00Z') / 1000,
-  location: 'The Wreck'
-}
-
-async function seed(over: Partial<typeof session> = {}): Promise<void> {
-  for (const statement of seedStatements(campaign, { ...session, ...over })) {
-    await env.DB.prepare(statement).run()
-  }
+async function seed(over: Partial<typeof SESSION_12> = {}): Promise<void> {
+  await seedRun(campaign, { ...SESSION_12, ...over })
 }
 
 beforeEach(async () => {
@@ -64,12 +56,14 @@ describe('seeding the one hardcoded campaign', () => {
     await seed()
 
     // The normal re-seed: new date, same campaign, none of the ids repeated.
-    for (const statement of seedStatements(
+    await seedRun(
       { name: 'Age of Umbra' },
-      { ...session, startsAt: session.startsAt + 604_800, endsAt: session.endsAt + 604_800 }
-    )) {
-      await env.DB.prepare(statement).run()
-    }
+      {
+        ...SESSION_12,
+        startsAt: SESSION_12.startsAt + 604_800,
+        endsAt: SESSION_12.endsAt + 604_800
+      }
+    )
 
     expect(await env.DB.prepare('SELECT * FROM campaigns').first()).toMatchObject({
       discord_channel_id: '100',
@@ -82,12 +76,7 @@ describe('seeding the one hardcoded campaign', () => {
 
   it('still writes what it is given again', async () => {
     await seed()
-    for (const statement of seedStatements(
-      { ...campaign, discordChannelId: '999', discordRoleId: null },
-      session
-    )) {
-      await env.DB.prepare(statement).run()
-    }
+    await seedRun({ ...campaign, discordChannelId: '999', discordRoleId: null }, SESSION_12)
 
     expect(await env.DB.prepare('SELECT * FROM campaigns').first()).toMatchObject({
       discord_channel_id: '999',
@@ -97,9 +86,9 @@ describe('seeding the one hardcoded campaign', () => {
 
   it("refuses to let a date be a session's identity", () => {
     // The id has to survive the one thing a re-seed exists to do: move the date.
-    expect(() => seedStatements(campaign, { ...session, number: null })).toThrow(/un-numbered/)
+    expect(() => seedStatements(campaign, { ...SESSION_12, number: null })).toThrow(/un-numbered/)
     expect(() =>
-      seedStatements(campaign, { ...session, number: null, id: 'age-of-umbra-one-off' })
+      seedStatements(campaign, { ...SESSION_12, number: null, id: 'age-of-umbra-one-off' })
     ).not.toThrow()
   })
 
@@ -110,13 +99,13 @@ describe('seeding the one hardcoded campaign', () => {
     ).run()
     await env.DB.prepare("UPDATE campaigns SET state = 'HIATUS'").run()
 
-    await seed({ startsAt: session.startsAt + 86_400, endsAt: session.endsAt + 86_400 })
+    await seed({ startsAt: SESSION_12.startsAt + 86_400, endsAt: SESSION_12.endsAt + 86_400 })
 
     const rows = await env.DB.prepare('SELECT COUNT(*) AS n FROM sessions').first<{ n: number }>()
     expect(rows?.n).toBe(1)
 
     const after = await env.DB.prepare('SELECT * FROM sessions').first<Record<string, unknown>>()
-    expect(after?.starts_at).toBe(session.startsAt + 86_400)
+    expect(after?.starts_at).toBe(SESSION_12.startsAt + 86_400)
     // The projector owns these two. A re-seed that cleared them would orphan a
     // Discord event and a posted message.
     expect(after?.discord_event_id).toBe('evt-1')
@@ -142,7 +131,7 @@ describe('seeding the one hardcoded campaign', () => {
     ])
 
     await env.DB.prepare("UPDATE jobs SET state = 'done', attempts = 3").run()
-    await seed({ startsAt: session.startsAt + 3600 })
+    await seed({ startsAt: SESSION_12.startsAt + 3600 })
 
     const rows = await env.DB.prepare('SELECT COUNT(*) AS n FROM jobs').first<{ n: number }>()
     expect(rows?.n).toBe(2)
@@ -166,12 +155,7 @@ describe('seeding the one hardcoded campaign', () => {
   })
 
   it('survives a name with an apostrophe in it', async () => {
-    for (const statement of seedStatements(
-      { ...campaign, name: "Ada's Game", id: 'adas-game' },
-      session
-    )) {
-      await env.DB.prepare(statement).run()
-    }
+    await seedRun({ ...campaign, name: "Ada's Game", id: 'adas-game' }, SESSION_12)
 
     expect(await env.DB.prepare('SELECT name FROM campaigns').first<{ name: string }>()).toEqual({
       name: "Ada's Game"
@@ -179,20 +163,20 @@ describe('seeding the one hardcoded campaign', () => {
   })
 
   it('refuses a seed Discord would reject anyway', () => {
-    expect(() => seedStatements(campaign, { ...session, endsAt: session.startsAt })).toThrow(
+    expect(() => seedStatements(campaign, { ...SESSION_12, endsAt: SESSION_12.startsAt })).toThrow(
       /ends before/
     )
     // An EXTERNAL scheduled event has nowhere to point without a location.
-    expect(() => seedStatements(campaign, { ...session, location: null })).toThrow(/location/)
-    expect(() => seedStatements({ ...campaign, locationType: 'voice' }, session)).toThrow(
+    expect(() => seedStatements(campaign, { ...SESSION_12, location: null })).toThrow(/location/)
+    expect(() => seedStatements({ ...campaign, locationType: 'voice' }, SESSION_12)).toThrow(
       /voice channel/
     )
   })
 
   it('mints an id from the name, and a session id from the number or the date', () => {
     expect(slugify('Age of Umbra')).toBe('age-of-umbra')
-    expect(sessionIdFor('age-of-umbra', session)).toBe('age-of-umbra-s12')
-    expect(sessionIdFor('age-of-umbra', { ...session, number: null, id: 'one-off' })).toBe(
+    expect(sessionIdFor('age-of-umbra', SESSION_12)).toBe('age-of-umbra-s12')
+    expect(sessionIdFor('age-of-umbra', { ...SESSION_12, number: null, id: 'one-off' })).toBe(
       'one-off'
     )
   })

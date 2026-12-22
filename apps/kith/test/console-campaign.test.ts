@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:test'
 import { asc, eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { campaignPage } from '../src/console/campaign.ts'
@@ -16,6 +16,7 @@ import {
 import { IllegalTransition, transition } from '../src/campaigns/lifecycle.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
+import { addCampaign, addPerson } from './rows.ts'
 
 /**
  * Entering a campaign and moving it through its lifecycle.
@@ -24,7 +25,6 @@ import { resetSettings } from './reset-settings.ts'
  * same domain functions the bot uses and lands in `audit_log`. So most of these
  * assert on the log as much as on the row.
  */
-const realFetch = globalThis.fetch
 const NOW = new Date('2026-09-14T12:00:00Z')
 const seconds = Math.floor(NOW.getTime() / 1000)
 const ORGANISER_ROLE = 'role-organiser'
@@ -81,10 +81,6 @@ beforeEach(async () => {
   await resetSettings()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
   await db(env).insert(schema.users).values({ discordId: '1001', username: 'ada', feedToken: 't' })
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
 })
 
 /** A domain write, answered the way a caller sees it: done, or the sentence it was refused with. */
@@ -252,17 +248,7 @@ describe('moving it through its lifecycle', () => {
  * the three ways a plan can be empty and still be fine: no cadence, not started,
  * and over. All three render the same blank table if nobody says which it is.
  */
-async function person(id: string) {
-  await db(env)
-    .insert(schema.users)
-    .values({
-      discordId: id,
-      username: id,
-      globalName: `Player ${id}`,
-      feedToken: `t-${id}`
-    })
-    .onConflictDoNothing()
-}
+const person = (id: string) => addPerson(id, `Player ${id}`)
 
 async function planned(over: Partial<typeof schema.campaigns.$inferInsert> = {}) {
   await db(env)
@@ -575,12 +561,7 @@ function record(userId: string, history: Awaited<ReturnType<typeof campaignHisto
 
 describe('the denominator', () => {
   it('does not score somebody against sessions that ran before they joined', async () => {
-    await db(env).insert(schema.campaigns).values({
-      id: 'umbra',
-      name: 'Age of Umbra',
-      kind: 'run',
-      state: 'RUNNING'
-    })
+    await addCampaign('umbra')
     await joined('old', 400)
     await joined('new', 7)
     for (const n of [1, 2, 3, 4, 5]) {
@@ -600,12 +581,7 @@ describe('the denominator', () => {
   })
 
   it('counts a session with no register toward neither side', async () => {
-    await db(env).insert(schema.campaigns).values({
-      id: 'umbra',
-      name: 'Age of Umbra',
-      kind: 'run',
-      state: 'RUNNING'
-    })
+    await addCampaign('umbra')
     await joined('ada', 400)
     await ran(1, 30, [['ada', 'in', true]])
     await ran(2, 20, [['ada', 'in', null]])
@@ -626,12 +602,7 @@ describe('the denominator', () => {
   })
 
   it('counts only played sessions, never a cancelled or a coming one', async () => {
-    await db(env).insert(schema.campaigns).values({
-      id: 'umbra',
-      name: 'Age of Umbra',
-      kind: 'run',
-      state: 'RUNNING'
-    })
+    await addCampaign('umbra')
     await joined('ada', 400)
     await ran(1, 30, [['ada', 'in', true]])
     const cancelled = await ran(2, 20, [['ada', 'in', false]])
@@ -649,12 +620,7 @@ describe('the denominator', () => {
 
 describe('the streak', () => {
   it('breaks on a session they came to', async () => {
-    await db(env).insert(schema.campaigns).values({
-      id: 'umbra',
-      name: 'Age of Umbra',
-      kind: 'run',
-      state: 'RUNNING'
-    })
+    await addCampaign('umbra')
     await joined('ada', 400)
     await ran(1, 40, [['ada', 'in', false]])
     await ran(2, 30, [['ada', 'in', false]])
@@ -667,12 +633,7 @@ describe('the streak', () => {
   })
 
   it('does not break on a session they said out to, and does not count it either', async () => {
-    await db(env).insert(schema.campaigns).values({
-      id: 'umbra',
-      name: 'Age of Umbra',
-      kind: 'run',
-      state: 'RUNNING'
-    })
+    await addCampaign('umbra')
     await joined('ada', 400)
     await ran(1, 30, [['ada', 'in', false]])
     await ran(2, 20, [['ada', 'out', false]])
@@ -698,12 +659,7 @@ describe('a record with nothing in it', () => {
   })
 
   it('states no proportion at all below the threshold', async () => {
-    await db(env).insert(schema.campaigns).values({
-      id: 'umbra',
-      name: 'Age of Umbra',
-      kind: 'run',
-      state: 'RUNNING'
-    })
+    await addCampaign('umbra')
     await joined('ada', 400)
     await ran(1, 30, [['ada', 'in', true]])
     await ran(2, 20, [['ada', 'in', false]])
@@ -719,12 +675,7 @@ describe('a record with nothing in it', () => {
   })
 
   it('states one once there is enough to state', async () => {
-    await db(env).insert(schema.campaigns).values({
-      id: 'umbra',
-      name: 'Age of Umbra',
-      kind: 'run',
-      state: 'RUNNING'
-    })
+    await addCampaign('umbra')
     await joined('ada', 400)
     for (const n of [1, 2, 3, 4]) await ran(n, 40 - n, [['ada', 'in', n !== 4]])
 

@@ -10,7 +10,7 @@ import {
   loadProjectionTarget,
   sessionTitle
 } from '../src/projection/target.ts'
-import { seedStatements } from '../src/db/seed-sql.ts'
+import { seedRun } from './rows.ts'
 
 /** A queue binding that records instead of sending. */
 function outbox() {
@@ -79,9 +79,7 @@ async function onlyProjectionJobs(): Promise<void> {
 }
 
 async function seed(over: Partial<typeof session> = {}): Promise<void> {
-  for (const statement of seedStatements(campaign, { ...session, ...over })) {
-    await env.DB.prepare(statement).run()
-  }
+  await seedRun(campaign, { ...session, ...over })
 }
 
 beforeEach(async () => {

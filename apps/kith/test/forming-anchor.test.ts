@@ -1,22 +1,21 @@
 import { env } from 'cloudflare:test'
 import { asc, eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { mintId } from '../src/db/ids.ts'
 import { createApp } from '../src/http/app.ts'
-import { InteractionType } from '../src/discord/types.ts'
 import { encodeCustomId } from '../src/discord/custom-id.ts'
 import { fakeDiscord } from './discord.ts'
 import { materialiseHorizon } from '../src/campaigns/materialise.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
+import { addCampaign, addPerson } from './rows.ts'
 
 /**
  * A winning date that is an anchor rather than a day. Which branch a poll takes
  * is decided by the campaign's state and nothing else, and it cannot take both.
  */
-const realFetch = globalThis.fetch
 const discord = await fakeDiscord()
 const app = createApp()
 const POLL = 'pollid123456'
@@ -24,22 +23,16 @@ const ANCHOR = Date.parse('2026-10-06T19:00:00Z') / 1000
 
 let dates: string[] = []
 
-async function campaign(state: 'FORMING' | 'RUNNING') {
-  await db(env).insert(schema.campaigns).values({
-    id: 'new-thing',
+const campaign = (state: 'FORMING' | 'RUNNING') =>
+  addCampaign('new-thing', {
     name: 'A New Thing',
-    kind: 'run',
     state,
     discordChannelId: 'chan-1',
     intervalWeeks: 2
   })
-}
 
 async function poll(over: Partial<typeof schema.datePolls.$inferInsert> = {}) {
-  await db(env)
-    .insert(schema.users)
-    .values({ discordId: 'opener', username: 'opener', feedToken: 't-opener' })
-    .onConflictDoNothing()
+  await addPerson('opener')
   await db(env)
     .insert(schema.games)
     .values({ id: 'blades', name: 'Blades in the Dark', minPlayers: 3, maxPlayers: 6 })
@@ -67,19 +60,11 @@ async function poll(over: Partial<typeof schema.datePolls.$inferInsert> = {}) {
   }
 }
 
-function click(arg: string, values?: string[]) {
-  return discord.request({
-    type: InteractionType.MESSAGE_COMPONENT,
-    data: {
-      custom_id: encodeCustomId({ action: 'poll', arg, target: POLL }),
-      component_type: values ? 3 : 2,
-      ...(values ? { values } : {})
-    },
-    member: { user: { id: 'opener', username: 'opener', global_name: null }, roles: [] },
-    guild_id: 'g',
-    message: { id: 'msg-1', channel_id: 'chan-1' }
+const click = (arg: string, values?: string[]) =>
+  discord.press(encodeCustomId({ action: 'poll', arg, target: POLL }), {
+    user: { id: 'opener' },
+    values
   })
-}
 
 async function canoniseWith(...pollDateIds: string[]) {
   await app.fetch(await click('canon'), discord.env(env))
@@ -123,10 +108,6 @@ beforeEach(async () => {
   await resetSettings()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
   await setSetting(env, SETTING_KEYS.schedulingChannelId, 'chan-scheduling', FIRST_CIRCLE_ID)
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
 })
 
 describe("a forming campaign's poll", () => {
@@ -181,9 +162,7 @@ describe("a forming campaign's poll", () => {
 
   it('takes an anchor that is already in the past', async () => {
     await campaign('FORMING')
-    await db(env)
-      .insert(schema.users)
-      .values({ discordId: 'opener', username: 'opener', feedToken: 't-opener' })
+    await addPerson('opener')
     await db(env).insert(schema.datePolls).values({
       id: POLL,
       campaignId: 'new-thing',

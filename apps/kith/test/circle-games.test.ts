@@ -1,61 +1,25 @@
-import { signedIn } from './sign-in.ts'
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Env } from '../src/env.ts'
 import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
-import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
+import { NO_SITES, as, caller, testEnv } from './helpers.ts'
 
 /**
  * What whoever runs a circle makes in it from the dashboard: a new table, and
  * the circle's games. A table's GM runs that table, not the circle.
  */
 const app = createApp()
-const realFetch = globalThis.fetch
 
 /** The game sites' doors (`src/sites.ts`), as a test sets them. */
 let sites: Partial<Pick<Env, 'SALVAGEUNION' | 'DUALITY_TOWN'>> = {}
 
-function testEnv() {
-  return {
-    ...env,
-    SALVAGEUNION: undefined,
-    DUALITY_TOWN: undefined,
-    ...sites,
-    CONSOLE_SESSION_SECRET: 'a-secret',
-    DISCORD_APPLICATION_ID: 'app-1',
-    DISCORD_CLIENT_SECRET: 'shh',
-    DISCORD_BOT_TOKEN: 'bot-token'
-  } as Env
-}
+const bindings = () => testEnv({ ...NO_SITES, ...sites })
 
-async function as(userId: string) {
-  return `${SESSION_COOKIE}=${await signedIn(testEnv(), userId, new Date())}`
-}
-
-function call(
-  method: string,
-  path: string,
-  cookie?: string,
-  body?: unknown,
-  headers: Record<string, string> = {}
-) {
-  return app.fetch(
-    new Request(`https://kith.test/api/v1${path}`, {
-      method,
-      headers: {
-        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
-        ...(cookie ? { cookie } : {}),
-        ...headers
-      },
-      body: body === undefined ? null : JSON.stringify(body)
-    }),
-    testEnv()
-  )
-}
+const api = caller({ env: bindings, base: '/api/v1' })
 
 type Games = {
   games: { id: string; name: string; circleId?: string; tables: { id: string; name: string }[] }[]
@@ -119,13 +83,12 @@ beforeEach(async () => {
 })
 
 afterEach(() => {
-  globalThis.fetch = realFetch
   sites = {}
 })
 
 describe('making things in a circle you run', () => {
   it("makes a forming table in that circle, run by default, under the maker's name", async () => {
-    const res = await call('POST', `/circles/${FIRST_CIRCLE_ID}/campaigns`, await as('owner-1'), {
+    const res = await api('POST', `/circles/${FIRST_CIRCLE_ID}/campaigns`, await as('owner-1'), {
       name: 'Saltmarsh Nights',
       gameId: 'mothership'
     })
@@ -143,7 +106,7 @@ describe('making things in a circle you run', () => {
       circleId: FIRST_CIRCLE_ID,
       gameId: 'mothership'
     })
-    const second = await call('POST', '/circles/second/campaigns', await as('owner-2'), {
+    const second = await api('POST', '/circles/second/campaigns', await as('owner-2'), {
       name: 'Over There'
     })
     const made = await db(env)
@@ -156,7 +119,7 @@ describe('making things in a circle you run', () => {
 
   it('makes a test table of a test game', async () => {
     await env.DB.prepare("UPDATE games SET staging = 1 WHERE id = 'mothership'").run()
-    const res = await call('POST', `/circles/${FIRST_CIRCLE_ID}/campaigns`, await as('owner-1'), {
+    const res = await api('POST', `/circles/${FIRST_CIRCLE_ID}/campaigns`, await as('owner-1'), {
       name: 'Trial run',
       gameId: 'mothership'
     })
@@ -171,7 +134,7 @@ describe('making things in a circle you run', () => {
     await env.DB.prepare(
       "UPDATE campaigns SET game_id = 'mothership' WHERE id = 'hollowmere'"
     ).run()
-    const res = await call(
+    const res = await api(
       'PUT',
       `/circles/${FIRST_CIRCLE_ID}/games/mothership`,
       await as('owner-1'),
@@ -188,14 +151,14 @@ describe('making things in a circle you run', () => {
     const cookie = await as('owner-1')
     expect(
       (
-        await call('POST', `/circles/${FIRST_CIRCLE_ID}/campaigns`, cookie, {
+        await api('POST', `/circles/${FIRST_CIRCLE_ID}/campaigns`, cookie, {
           name: 'X',
           gameId: 'theirs'
         })
       ).status
     ).toBe(400)
     expect(
-      (await call('POST', `/circles/${FIRST_CIRCLE_ID}/campaigns`, cookie, { name: ' ' })).status
+      (await api('POST', `/circles/${FIRST_CIRCLE_ID}/campaigns`, cookie, { name: ' ' })).status
     ).toBe(400)
   })
 
@@ -203,21 +166,21 @@ describe('making things in a circle you run', () => {
     for (const who of ['gm-1', 'p-1', 'owner-2']) {
       const cookie = await as(who)
       expect(
-        (await call('POST', `/circles/${FIRST_CIRCLE_ID}/campaigns`, cookie, { name: 'Mine now' }))
+        (await api('POST', `/circles/${FIRST_CIRCLE_ID}/campaigns`, cookie, { name: 'Mine now' }))
           .status
       ).toBe(404)
-      expect((await call('GET', `/circles/${FIRST_CIRCLE_ID}/games`, cookie)).status).toBe(404)
+      expect((await api('GET', `/circles/${FIRST_CIRCLE_ID}/games`, cookie)).status).toBe(404)
       expect(
-        (await call('POST', `/circles/${FIRST_CIRCLE_ID}/games`, cookie, { name: 'Mine' })).status
+        (await api('POST', `/circles/${FIRST_CIRCLE_ID}/games`, cookie, { name: 'Mine' })).status
       ).toBe(404)
       expect(
-        (await call('DELETE', `/circles/${FIRST_CIRCLE_ID}/games/mothership`, cookie, {})).status
+        (await api('DELETE', `/circles/${FIRST_CIRCLE_ID}/games/mothership`, cookie, {})).status
       ).toBe(404)
     }
-    expect((await call('GET', `/circles/${FIRST_CIRCLE_ID}/games`)).status).toBe(401)
+    expect((await api('GET', `/circles/${FIRST_CIRCLE_ID}/games`)).status).toBe(401)
     expect(
       (
-        await call(
+        await api(
           'POST',
           `/circles/${FIRST_CIRCLE_ID}/campaigns`,
           await as('owner-1'),
@@ -232,7 +195,7 @@ describe('making things in a circle you run', () => {
     await env.DB.prepare(
       "UPDATE campaigns SET game_id = 'mothership' WHERE id = 'hollowmere'"
     ).run()
-    const res = await call('GET', `/circles/${FIRST_CIRCLE_ID}/games`, await as('owner-1'))
+    const res = await api('GET', `/circles/${FIRST_CIRCLE_ID}/games`, await as('owner-1'))
     expect(res.status).toBe(200)
     expect(((await res.json()) as Games).games.map(g => [g.id, g.tables.map(t => t.id)])).toEqual([
       ['mothership', ['hollowmere']]
@@ -241,7 +204,7 @@ describe('making things in a circle you run', () => {
 
   it('adds, changes and deletes a game, and never one a table plays or another circle keeps', async () => {
     const cookie = await as('owner-1')
-    const added = await call('POST', `/circles/${FIRST_CIRCLE_ID}/games`, cookie, {
+    const added = await api('POST', `/circles/${FIRST_CIRCLE_ID}/games`, cookie, {
       name: 'Cairn',
       maxPlayers: 5
     })
@@ -255,12 +218,12 @@ describe('making things in a circle you run', () => {
       .get()
     expect(row?.circleId).toBe(FIRST_CIRCLE_ID)
     expect(
-      (await call('POST', `/circles/${FIRST_CIRCLE_ID}/games`, cookie, { name: 'cairn' })).status
+      (await api('POST', `/circles/${FIRST_CIRCLE_ID}/games`, cookie, { name: 'cairn' })).status
     ).toBe(409)
     // A name that slugs to it is the same game, and is refused rather than written over it.
     expect(
       (
-        await call('POST', `/circles/${FIRST_CIRCLE_ID}/games`, cookie, {
+        await api('POST', `/circles/${FIRST_CIRCLE_ID}/games`, cookie, {
           name: 'Cairn!',
           maxPlayers: 2
         })
@@ -271,7 +234,7 @@ describe('making things in a circle you run', () => {
     ).toMatchObject({ name: 'Cairn', maxPlayers: 5 })
     expect(
       (
-        await call('PUT', `/circles/${FIRST_CIRCLE_ID}/games/${cairn!.id}`, cookie, {
+        await api('PUT', `/circles/${FIRST_CIRCLE_ID}/games/${cairn!.id}`, cookie, {
           name: 'Cairn',
           maxPlayers: 6
         })
@@ -282,19 +245,19 @@ describe('making things in a circle you run', () => {
         ?.maxPlayers
     ).toBe(6)
     expect(
-      (await call('PUT', `/circles/${FIRST_CIRCLE_ID}/games/theirs`, cookie, { name: 'Mine' }))
+      (await api('PUT', `/circles/${FIRST_CIRCLE_ID}/games/theirs`, cookie, { name: 'Mine' }))
         .status
     ).toBe(404)
     expect(
-      (await call('DELETE', `/circles/${FIRST_CIRCLE_ID}/games/theirs`, cookie, {})).status
+      (await api('DELETE', `/circles/${FIRST_CIRCLE_ID}/games/theirs`, cookie, {})).status
     ).toBe(404)
     await env.DB.prepare(
       "UPDATE campaigns SET game_id = 'mothership' WHERE id = 'hollowmere'"
     ).run()
     expect(
-      (await call('DELETE', `/circles/${FIRST_CIRCLE_ID}/games/mothership`, cookie, {})).status
+      (await api('DELETE', `/circles/${FIRST_CIRCLE_ID}/games/mothership`, cookie, {})).status
     ).toBe(409)
-    const gone = await call('DELETE', `/circles/${FIRST_CIRCLE_ID}/games/${cairn!.id}`, cookie, {})
+    const gone = await api('DELETE', `/circles/${FIRST_CIRCLE_ID}/games/${cairn!.id}`, cookie, {})
     expect(gone.status).toBe(200)
     expect(((await gone.json()) as Games).games.map(g => g.id)).toEqual(['mothership'])
   })
@@ -326,7 +289,7 @@ describe('a table made on a game site too (src/sites.ts)', () => {
         url: 'https://salvageunion.io/campaigns/g-1'
       }))
     }
-    const res = await call('POST', `/circles/${FIRST_CIRCLE_ID}/campaigns`, await as('owner-1'), {
+    const res = await api('POST', `/circles/${FIRST_CIRCLE_ID}/campaigns`, await as('owner-1'), {
       name: 'Union Crawl',
       alsoOn: 'salvageunion'
     })
@@ -363,7 +326,7 @@ describe('a table made on a game site too (src/sites.ts)', () => {
         refusal: 'An account holds 100 campaigns at most'
       }))
     }
-    const refused = await call(
+    const refused = await api(
       'POST',
       `/circles/${FIRST_CIRCLE_ID}/campaigns`,
       await as('owner-1'),
@@ -382,7 +345,7 @@ describe('a table made on a game site too (src/sites.ts)', () => {
     })
 
     sites = { DUALITY_TOWN: answering(async () => Promise.reject(new Error('provision_failed'))) }
-    const away = await call('POST', `/circles/${FIRST_CIRCLE_ID}/campaigns`, await as('owner-1'), {
+    const away = await api('POST', `/circles/${FIRST_CIRCLE_ID}/campaigns`, await as('owner-1'), {
       name: 'Away There',
       alsoOn: 'duality-town'
     })
@@ -394,7 +357,7 @@ describe('a table made on a game site too (src/sites.ts)', () => {
     })
 
     sites = {}
-    const unbound = await call(
+    const unbound = await api(
       'POST',
       `/circles/${FIRST_CIRCLE_ID}/campaigns`,
       await as('owner-1'),
@@ -412,7 +375,7 @@ describe('a table made on a game site too (src/sites.ts)', () => {
 
   it('says a name too long for the sites is too long, before asking them', async () => {
     sites = { SALVAGEUNION: answering(async () => ({ ok: true, url: 'https://x' })) }
-    const res = await call('POST', `/circles/${FIRST_CIRCLE_ID}/campaigns`, await as('owner-1'), {
+    const res = await api('POST', `/circles/${FIRST_CIRCLE_ID}/campaigns`, await as('owner-1'), {
       name: 'a'.repeat(70),
       alsoOn: 'salvageunion'
     })
@@ -428,7 +391,7 @@ describe('a table made on a game site too (src/sites.ts)', () => {
     await db(env)
       .insert(schema.games)
       .values({ id: 'trial', name: 'Trial', circleId: FIRST_CIRCLE_ID, staging: 1 })
-    const test = await call('POST', `/circles/${FIRST_CIRCLE_ID}/campaigns`, await as('owner-1'), {
+    const test = await api('POST', `/circles/${FIRST_CIRCLE_ID}/campaigns`, await as('owner-1'), {
       name: 'Trial Run',
       gameId: 'trial',
       alsoOn: 'salvageunion'
@@ -437,7 +400,7 @@ describe('a table made on a game site too (src/sites.ts)', () => {
       also: { site: 'salvageunion', refusal: 'A test table is made on Kith.town only.' }
     })
     expect(asked).toEqual([])
-    const plain = await call('POST', `/circles/${FIRST_CIRCLE_ID}/campaigns`, await as('owner-1'), {
+    const plain = await api('POST', `/circles/${FIRST_CIRCLE_ID}/campaigns`, await as('owner-1'), {
       name: 'Plain There',
       alsoOn: 'salvageunion'
     })
@@ -447,7 +410,7 @@ describe('a table made on a game site too (src/sites.ts)', () => {
   })
 
   it('refuses a site it does not know', async () => {
-    const res = await call('POST', `/circles/${FIRST_CIRCLE_ID}/campaigns`, await as('owner-1'), {
+    const res = await api('POST', `/circles/${FIRST_CIRCLE_ID}/campaigns`, await as('owner-1'), {
       name: 'Nowhere',
       alsoOn: 'elsewhere.example'
     })

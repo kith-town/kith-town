@@ -1,10 +1,11 @@
 import { env } from 'cloudflare:test'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { auditActors, auditLine, auditPage, type AuditRow } from '../src/console/audit.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
+import { addPerson } from './rows.ts'
 
 /**
  * The audit log.
@@ -14,24 +15,11 @@ import { resetSettings } from './reset-settings.ts'
  * audit log grows at the head, so the pager is tested against a write landing
  * between two fetches — which is the ordinary case, not an edge one.
  */
-const realFetch = globalThis.fetch
 const NOW = new Date('2026-09-14T18:51:00Z')
 const seconds = Math.floor(NOW.getTime() / 1000)
 const ORGANISER_ROLE = 'role-organiser'
 
 let roles = [ORGANISER_ROLE]
-
-async function person(id: string, name: string) {
-  await db(env)
-    .insert(schema.users)
-    .values({
-      discordId: id,
-      username: id,
-      globalName: name,
-      feedToken: `t-${id}`
-    })
-    .onConflictDoNothing()
-}
 
 /** One entry. `at` is seconds from NOW, so a whole page can share a second. */
 async function entry(
@@ -73,11 +61,7 @@ beforeEach(async () => {
   }
   await resetSettings()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
-  await person('1001', 'alx')
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
+  await addPerson('1001', 'alx')
 })
 
 describe('the pager', () => {
@@ -132,7 +116,7 @@ describe('the pager', () => {
 
 describe('filtering', () => {
   it("returns only that actor's rows", async () => {
-    await person('2002', 'bea')
+    await addPerson('2002', 'bea')
     await entry('mine', 0)
     await entry('theirs', 1, { actorUserId: '2002' })
     await entry('the clock', 2, { actorUserId: null })
@@ -149,7 +133,7 @@ describe('filtering', () => {
   })
 
   it('lists the actors that appear, and never the clock', async () => {
-    await person('2002', 'bea')
+    await addPerson('2002', 'bea')
     await entry('mine', 0)
     await entry('theirs', 1, { actorUserId: '2002' })
     await entry('clock', 2, { actorUserId: null })

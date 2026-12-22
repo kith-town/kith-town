@@ -1,15 +1,14 @@
-import { signedIn } from './sign-in.ts'
 import { env } from 'cloudflare:test'
 import { asc } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, getSetting, setSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
-import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { settingsView } from '../src/console/settings.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
 import { makeGm } from './gm.ts'
+import { as, call } from './helpers.ts'
 
 /**
  * The settings page.
@@ -20,36 +19,14 @@ import { makeGm } from './gm.ts'
  * like configuration, and does nothing.
  */
 const app = createApp()
-const realFetch = globalThis.fetch
 const NOW = new Date('2026-09-14T12:00:00Z')
 const seconds = Math.floor(NOW.getTime() / 1000)
 const ORGANISER_ROLE = 'role-organiser'
 
 let roles = [ORGANISER_ROLE]
 
-function consoleEnv() {
-  return {
-    ...env,
-    CONSOLE_SESSION_SECRET: 'a-secret',
-    DISCORD_APPLICATION_ID: 'app-1',
-    DISCORD_CLIENT_SECRET: 'shh',
-    DISCORD_BOT_TOKEN: 'bot-token'
-  }
-}
-
-async function send(method: string, path: string, body?: unknown) {
-  return app.fetch(
-    new Request(`https://kith.test${path}`, {
-      method,
-      headers: {
-        cookie: `${SESSION_COOKIE}=${await signedIn(consoleEnv(), '1001', new Date())}`,
-        'content-type': 'application/json'
-      },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) })
-    }),
-    consoleEnv()
-  )
-}
+const send = async (method: string, path: string, body?: unknown) =>
+  call(method, path, await as('1001'), body)
 
 function put(key: string, value: unknown) {
   return send('PUT', `/api/v1/circles/${FIRST_CIRCLE_ID}/settings/${key}`, { value })
@@ -81,10 +58,6 @@ beforeEach(async () => {
   await makeGm(env, '1001')
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
   await db(env).insert(schema.users).values({ discordId: '1001', username: 'ada', feedToken: 't' })
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
 })
 
 describe('the allow-list', () => {

@@ -5,12 +5,13 @@ import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { mintId } from '../src/db/ids.ts'
 import { createApp } from '../src/http/app.ts'
-import { InteractionResponseType, InteractionType, MessageFlags } from '../src/discord/types.ts'
+import { InteractionResponseType, MessageFlags } from '../src/discord/types.ts'
 import { encodeCustomId } from '../src/discord/custom-id.ts'
 import { fakeDiscord } from './discord.ts'
 import { resetSettings } from './reset-settings.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { makeGm } from './gm.ts'
+import { addCampaign, addPerson } from './rows.ts'
 
 /**
  * The rule proposes, the organiser disposes. The Canonise button sits on a post
@@ -29,12 +30,8 @@ async function seed(over: Partial<typeof schema.datePolls.$inferInsert> = {}) {
     .insert(schema.games)
     .values({ id: 'blades', name: 'Blades in the Dark', minPlayers: 3, maxPlayers: 6 })
     .onConflictDoNothing()
-  await db(env)
-    .insert(schema.campaigns)
-    .values({ id: 'age-of-umbra', name: 'Age of Umbra', kind: 'run', state: 'RUNNING' })
-  await db(env)
-    .insert(schema.users)
-    .values({ discordId: 'opener', username: 'opener', feedToken: 't-opener' })
+  await addCampaign('age-of-umbra')
+  await addPerson('opener')
   await db(env)
     .insert(schema.datePolls)
     .values({
@@ -69,27 +66,17 @@ async function seed(over: Partial<typeof schema.datePolls.$inferInsert> = {}) {
 
 async function yes(pollDateId: string, ...userIds: string[]) {
   for (const userId of userIds) {
-    await db(env)
-      .insert(schema.users)
-      .values({ discordId: userId, username: userId, feedToken: `t-${userId}` })
-      .onConflictDoNothing()
+    await addPerson(userId)
     await db(env).insert(schema.pollResponses).values({ pollDateId, userId })
   }
 }
 
-function click(arg: string, userId: string, roles: string[] = [], values?: string[]) {
-  return discord.request({
-    type: InteractionType.MESSAGE_COMPONENT,
-    data: {
-      custom_id: encodeCustomId({ action: 'poll', arg, target: POLL }),
-      component_type: values ? 3 : 2,
-      ...(values ? { values } : {})
-    },
-    member: { user: { id: userId, username: userId, global_name: null }, roles },
-    guild_id: 'g',
-    message: { id: 'msg-1', channel_id: 'chan-1' }
+const click = (arg: string, userId: string, roles: string[] = [], values?: string[]) =>
+  discord.press(encodeCustomId({ action: 'poll', arg, target: POLL }), {
+    user: { id: userId },
+    roles,
+    values
   })
-}
 
 async function outcomes() {
   const rows = await db(env)

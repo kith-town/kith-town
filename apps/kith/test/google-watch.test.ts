@@ -1,5 +1,4 @@
 import { resetSettings } from './reset-settings.ts'
-import { env } from 'cloudflare:test'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { SETTING_KEYS, getGlobalSetting, setGlobalSetting } from '../src/db/settings.ts'
 import { clearTokenCache } from '../src/google/calendar.ts'
@@ -12,6 +11,7 @@ import {
   type Watch
 } from '../src/google/watch.ts'
 import { handleScheduled } from '../src/cron/scheduled.ts'
+import { googleEnv, testKeyPem } from './google.ts'
 
 /**
  * Opening a channel and keeping it open.
@@ -21,40 +21,15 @@ import { handleScheduled } from '../src/cron/scheduled.ts'
  * duplicate pushes, which collapse into one job anyway. A gap costs changes
  * nobody hears about, and nothing in the system would notice.
  */
-const realFetch = globalThis.fetch
 const DAY = 86_400
 
 let calls: { path: string; body: Record<string, unknown> }[] = []
 let opened = 0
 
 /** A real key, so the service-account JWT is genuinely signed on the way through. */
-async function testKeyPem(): Promise<string> {
-  const pair = (await crypto.subtle.generateKey(
-    {
-      name: 'RSASSA-PKCS1-v1_5',
-      modulusLength: 2048,
-      publicExponent: new Uint8Array([1, 0, 1]),
-      hash: 'SHA-256'
-    },
-    true,
-    ['sign', 'verify']
-  )) as CryptoKeyPair
-  const pkcs8 = (await crypto.subtle.exportKey('pkcs8', pair.privateKey)) as ArrayBuffer
-  const b64 = btoa(String.fromCharCode(...new Uint8Array(pkcs8))).replace(/(.{64})/g, '$1\n')
-  return `-----BEGIN PRIVATE KEY-----\n${b64}\n-----END PRIVATE KEY-----\n`
-}
-
 const pem = await testKeyPem()
 
-function watchEnv() {
-  return {
-    ...env,
-    PUBLIC_ORIGIN: 'https://kith.test',
-    GOOGLE_CALENDAR_ID: 'kith@group.calendar.google.com',
-    GOOGLE_SERVICE_ACCOUNT_EMAIL: 'svc@example.iam.gserviceaccount.com',
-    GOOGLE_SERVICE_ACCOUNT_KEY: pem
-  } as typeof env
-}
+const watchEnv = () => googleEnv(pem, { PUBLIC_ORIGIN: 'https://kith.test' })
 
 beforeEach(async () => {
   calls = []
@@ -85,7 +60,6 @@ beforeEach(async () => {
 })
 
 afterEach(() => {
-  globalThis.fetch = realFetch
   clearTokenCache()
 })
 

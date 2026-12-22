@@ -2,11 +2,11 @@ import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '../src/http/app.ts'
 import { db, schema } from '../src/db/index.ts'
-import { seedStatements } from '../src/db/seed-sql.ts'
 import { encodeCustomId } from '../src/discord/custom-id.ts'
-import { InteractionResponseType, InteractionType } from '../src/discord/types.ts'
+import { InteractionResponseType } from '../src/discord/types.ts'
 import { getUser } from '../src/db/users.ts'
 import { fakeDiscord } from './discord.ts'
+import { seedRun } from './rows.ts'
 
 const discord = await fakeDiscord()
 const app = createApp()
@@ -22,20 +22,6 @@ interface Rewrite {
 
 const SESSION_ID = 'age-of-umbra-s12'
 
-const campaign = {
-  name: 'Age of Umbra',
-  kind: 'run',
-  discordChannelId: 'chan-1',
-  discordRoleId: 'role-1'
-} as const
-
-const session = {
-  number: 12,
-  startsAt: Date.parse('2026-09-20T19:00:00Z') / 1000,
-  endsAt: Date.parse('2026-09-20T23:00:00Z') / 1000,
-  location: 'The Wreck'
-}
-
 /**
  * A click, as Discord sends it — including a `message` whose content is a lie.
  * Kith must answer from D1; if it ever read the message it came from, this is
@@ -47,13 +33,8 @@ async function click(
   sessionId = SESSION_ID
 ): Promise<Rewrite> {
   const res = await app.fetch(
-    await discord.request({
-      type: InteractionType.MESSAGE_COMPONENT,
-      data: {
-        custom_id: encodeCustomId({ action: 'attend', arg, target: sessionId }),
-        component_type: 2
-      },
-      member: { user: { id: user.id, username: user.name, global_name: user.name }, roles: [] },
+    await discord.press(encodeCustomId({ action: 'attend', arg, target: sessionId }), {
+      user: { id: user.id, username: user.name, global_name: user.name },
       message: { id: 'm1', channel_id: 'chan-1', content: '**In (99)** — Everybody' }
     }),
     discord.env(env)
@@ -72,9 +53,7 @@ beforeEach(async () => {
   await env.DB.prepare('DELETE FROM sessions').run()
   await env.DB.prepare('DELETE FROM campaigns').run()
   await env.DB.prepare('DELETE FROM users').run()
-  for (const statement of seedStatements(campaign, session)) {
-    await env.DB.prepare(statement).run()
-  }
+  await seedRun()
 })
 
 describe('clicking In / Out / Maybe', () => {

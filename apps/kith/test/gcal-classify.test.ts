@@ -12,6 +12,7 @@ import {
 } from '../src/google/classify.ts'
 import { classifyAll } from '../src/google/sync.ts'
 import type { CalendarEvent } from '../src/google/sync.ts'
+import { addCampaign } from './rows.ts'
 
 /**
  * Kith's own handwriting.
@@ -206,9 +207,7 @@ describe('classifying a whole list', () => {
     for (const table of ['calendar_links', 'sessions', 'campaigns', 'users']) {
       await env.DB.prepare(`DELETE FROM ${table}`).run()
     }
-    await db(env)
-      .insert(schema.campaigns)
-      .values({ id: 'umbra', name: 'Age of Umbra', kind: 'run', state: 'RUNNING' })
+    await addCampaign('umbra')
     await db(env)
       .insert(schema.sessions)
       .values({

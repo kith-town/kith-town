@@ -8,6 +8,8 @@ import { materialiseHorizon } from '../src/campaigns/materialise.ts'
 import type { OutboxMessage } from '../src/env.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
+import { outboxInto } from './outbox.ts'
+import { addSession } from './rows.ts'
 
 /**
  * Discord holds two upcoming events per campaign; D1 and Google run further
@@ -31,33 +33,11 @@ const campaign = {
 
 let sent: OutboxMessage[] = []
 
-function outboxEnv() {
-  return {
-    ...env,
-    OUTBOX: {
-      sendBatch: async (messages: { body: OutboxMessage }[]) => {
-        sent.push(...messages.map(m => m.body))
-      },
-      send: async (body: OutboxMessage) => {
-        sent.push(body)
-      }
-    }
-  } as unknown as typeof env
-}
+const outboxEnv = () => ({ ...env, OUTBOX: outboxInto(() => sent) })
 
 /** A session of this campaign, `days` from now, optionally already projected. */
-async function session(id: string, days: number, discordEventId: string | null = null) {
-  await db(env)
-    .insert(schema.sessions)
-    .values({
-      id,
-      kind: 'campaign_session',
-      campaignId: CAMPAIGN,
-      startsAt: nowSeconds + days * 86_400,
-      endsAt: nowSeconds + days * 86_400 + 4 * 3600,
-      ...(discordEventId === null ? {} : { discordEventId })
-    })
-}
+const session = (id: string, days: number, discordEventId: string | null = null) =>
+  addSession(id, CAMPAIGN, nowSeconds + days * 86_400, { discordEventId })
 
 beforeEach(async () => {
   sent = []

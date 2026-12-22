@@ -16,6 +16,7 @@ import {
 } from '../src/ics/serialise.ts'
 import { moveSession } from '../src/polls/move.ts'
 import { resetSettings } from './reset-settings.ts'
+import { addCampaign, addPerson } from './rows.ts'
 
 /**
  * The calendar text.
@@ -244,10 +245,7 @@ describe('SEQUENCE', () => {
 
   it('does not rise when the roster changes', async () => {
     await seed()
-    await db(env)
-      .insert(schema.users)
-      .values({ discordId: 'a', username: 'a', feedToken: 't-a' })
-      .onConflictDoNothing()
+    await addPerson('a')
     await db(env)
       .insert(schema.attendance)
       .values({ sessionId: 'age-of-umbra-s12', userId: 'a', intent: 'in' })
@@ -282,9 +280,7 @@ function sequenceOf() {
 }
 
 async function seed() {
-  await db(env)
-    .insert(schema.campaigns)
-    .values({ id: 'age-of-umbra', name: 'Age of Umbra', kind: 'run', state: 'RUNNING' })
+  await addCampaign('age-of-umbra')
   await db(env)
     .insert(schema.sessions)
     .values({

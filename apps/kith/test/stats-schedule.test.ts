@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SESSION_CONFIRMED, SESSION_MOVED } from '../src/db/audit.ts'
 import { computeScheduleStats, loadScheduleStats } from '../src/stats/schedule.ts'
+import { addCampaign } from './rows.ts'
 
 /**
  * The scheduling half of #47, read out of the audit trail.
@@ -131,9 +132,7 @@ describe('loading it', () => {
     for (const table of ['audit_log', 'sessions', 'campaigns', 'users']) {
       await env.DB.prepare(`DELETE FROM ${table}`).run()
     }
-    await db(env)
-      .insert(schema.campaigns)
-      .values({ id: 'umbra', name: 'Age of Umbra', kind: 'run', state: 'RUNNING' })
+    await addCampaign('umbra')
   })
 
   async function audit(action: string, targetId: string, createdAt: number) {

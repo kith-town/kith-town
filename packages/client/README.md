@@ -37,6 +37,15 @@ const table = await managedTable(kithGateway(env.KITH, discordId), game.kithCamp
 // table?.name, table?.url, table?.next (its next session, with your answer), table?.runs (may link or unlink)
 ```
 
+A site's tests take `fakeKith()` from `@kithtown/client/testing` in place of the binding: one table with its GM, its players and a session to come, every answer in the contract's shape and every write Kith would refuse refused. `state` takes Kith down, hides the table or drops its channel, and keeps what the site asked:
+
+```ts
+import { fakeKith } from '@kithtown/client/testing'
+
+const { binding, state } = fakeKith()
+state.up = false // Kith can't be reached
+```
+
 Kith lets in only the sites it names, and through the gateway it shows what a player sees and takes their own answers (a session, a poll, a sign-up); running a table stays on kith.town. Anybody else's program uses a token, made on [their Profile](https://kith.town/profile), at `api.kith.town/v1`, with every read its person may make and the same answers:
 
 ```ts

@@ -1,17 +1,18 @@
-import { signedIn } from './sign-in.ts'
 import { env } from 'cloudflare:test'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { eq } from 'drizzle-orm'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
-import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { STOP_SIGN_JOB, retryStopSign } from '../src/hub/safety.ts'
 import { drainJobs } from '../src/jobs/drain.ts'
 import { fakeDiscord } from './discord.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
 import { makeGm } from './gm.ts'
+import { as, caller, testEnv } from './helpers.ts'
+import { addPerson } from './rows.ts'
+import { emailInto } from './outbox.ts'
 
 /**
  * The stop sign and the suggestion box on a game's home base: the stop sign
@@ -21,7 +22,6 @@ import { makeGm } from './gm.ts'
  */
 const app = createApp()
 const discord = await fakeDiscord()
-const realFetch = globalThis.fetch
 const ORGANISER_ROLE = 'role-organiser'
 
 let posted: Array<{ channel: string; body: { content: string; allowed_mentions: unknown } }> = []
@@ -30,50 +30,16 @@ let emails: Array<{ to: unknown; subject: string; text: string }> = []
 let discordAnswer: number | null = null
 let withEmail = true
 
-function testEnv() {
-  return {
-    ...discord.env(env),
-    CONSOLE_SESSION_SECRET: 'a-secret',
-    DISCORD_APPLICATION_ID: 'app-1',
-    DISCORD_CLIENT_SECRET: 'shh',
-    DISCORD_BOT_TOKEN: 'bot-token',
-    ...(withEmail
-      ? {
-          STOP_SIGN_EMAIL_TO: 'organiser@example.com',
-          EMAIL: {
-            send: async (message: { to: unknown; subject: string; text: string }) => {
-              emails.push(message)
-              return { messageId: `m${emails.length}` }
-            }
-          } as unknown as SendEmail
-        }
-      : {})
-  }
-}
-
-async function as(userId: string) {
-  return `${SESSION_COOKIE}=${await signedIn(testEnv(), userId, new Date())}`
-}
-
-function call(method: string, path: string, cookie?: string, body?: unknown) {
-  const headers: Record<string, string> = {}
-  if (cookie) headers.cookie = cookie
-  if (body !== undefined) headers['content-type'] = 'application/json'
-  return app.fetch(
-    new Request(`https://kith.test${path}`, {
-      method,
-      headers,
-      ...(body === undefined ? {} : { body: JSON.stringify(body) })
-    }),
-    testEnv()
+const bindings = () =>
+  discord.env(
+    testEnv(
+      withEmail
+        ? { STOP_SIGN_EMAIL_TO: 'organiser@example.com', EMAIL: emailInto(() => emails) }
+        : {}
+    )
   )
-}
 
-async function person(id: string, name: string) {
-  await db(env)
-    .insert(schema.users)
-    .values({ discordId: id, username: name.toLowerCase(), globalName: name, feedToken: `t-${id}` })
-}
+const call = caller({ env: bindings })
 
 const signs = () => db(env).select().from(schema.stopSigns).all()
 const suggestions = () => db(env).select().from(schema.suggestions).all()
@@ -118,8 +84,8 @@ beforeEach(async () => {
   await setSetting(env, SETTING_KEYS.schedulingChannelId, 'sched-1', FIRST_CIRCLE_ID)
   await setSetting(env, SETTING_KEYS.stagingChannelId, 'staging-1', FIRST_CIRCLE_ID)
 
-  await person('1001', 'Ada')
-  await person('1003', 'Rowan')
+  await addPerson('1001', 'Ada')
+  await addPerson('1003', 'Rowan')
 
   await db(env)
     .insert(schema.games)
@@ -141,10 +107,6 @@ beforeEach(async () => {
       { id: 'hidden', name: 'Hidden', kind: 'run', visibility: 'organisers' },
       { id: 'test-game', name: 'Test game', kind: 'run', visibility: 'public', staging: 1 }
     ])
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
 })
 
 describe('the stop sign', () => {
@@ -221,11 +183,11 @@ describe('the stop sign', () => {
       .where(eq(schema.jobs.id, `${STOP_SIGN_JOB}:${row!.id}`))
       .get()
     expect(job?.kind).toBe(STOP_SIGN_JOB)
-    await expect(retryStopSign(testEnv(), row!.id)).rejects.toThrow(/email/)
+    await expect(retryStopSign(bindings(), row!.id)).rejects.toThrow(/email/)
     expect(posted).toHaveLength(1)
 
     withEmail = true
-    await retryStopSign(testEnv(), row!.id)
+    await retryStopSign(bindings(), row!.id)
     expect(emails).toHaveLength(1)
     expect(posted).toHaveLength(1)
   })
@@ -237,7 +199,7 @@ describe('the stop sign', () => {
     expect(emails[0]!.text).toContain("couldn't post the alert in Discord yet")
     discordAnswer = null
     const [refused] = await signs()
-    await retryStopSign(testEnv(), refused!.id)
+    await retryStopSign(bindings(), refused!.id)
     expect(posted).toHaveLength(1)
 
     // A 5xx may have posted. It is left alone rather than sent twice.
@@ -246,7 +208,7 @@ describe('the stop sign', () => {
     expect(await res.json()).toMatchObject({ posted: false, unconfirmed: true })
     discordAnswer = null
     const quiet = (await signs()).find(s => s.userId === '1003')!
-    await retryStopSign(testEnv(), quiet.id)
+    await retryStopSign(bindings(), quiet.id)
     expect(posted).toHaveLength(1)
   })
 
@@ -259,12 +221,12 @@ describe('the stop sign', () => {
 
     // Forty minutes on: too late for the channel, still worth an email.
     await env.DB.prepare('UPDATE stop_signs SET created_at = created_at - 2400').run()
-    await expect(retryStopSign(testEnv(), row!.id)).rejects.toThrow(/email/)
+    await expect(retryStopSign(bindings(), row!.id)).rejects.toThrow(/email/)
     expect(posted).toHaveLength(0)
 
     // A day and more: Kith gives up on both, and the job is done.
     await env.DB.prepare('UPDATE stop_signs SET created_at = created_at - 90000').run()
-    await expect(retryStopSign(testEnv(), row!.id)).resolves.toBeUndefined()
+    await expect(retryStopSign(bindings(), row!.id)).resolves.toBeUndefined()
     const [after] = await signs()
     expect(after!.lastError).toContain('too late')
   })
@@ -355,7 +317,7 @@ describe('the GM hears it by DM', () => {
       body: 'More downtime scenes',
       anonymous: true
     })
-    await drainJobs(testEnv())
+    await drainJobs(bindings())
 
     const dm = posted.filter(p => p.channel === 'dm-1003')
     expect(dm).toHaveLength(1)
@@ -370,7 +332,7 @@ describe('the GM hears it by DM', () => {
       body: 'Try the campaign mode',
       anonymous: false
     })
-    await drainJobs(testEnv())
+    await drainJobs(bindings())
 
     expect(dms).toEqual(['1003'])
     expect(posted.find(p => p.channel === 'dm-1003')?.body.content).toContain('Ada left this')

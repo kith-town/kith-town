@@ -1,20 +1,19 @@
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
-import { seedStatements } from '../src/db/seed-sql.ts'
 import { drainJobs } from '../src/jobs/drain.ts'
 import { loadProjectionTarget } from '../src/projection/target.ts'
 import { armReminders, sendReminder } from '../src/attendance/reminders.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
+import { AGE_OF_UMBRA, addAnswer, addMember, seedRun } from './rows.ts'
 
 /**
  * Three nudges, and only to the people who have not answered. A reminder sent to
  * somebody who already said yes is the thing that teaches a server to mute a bot.
  */
-const realFetch = globalThis.fetch
 const SESSION_ID = 'age-of-umbra-s12'
 const STARTS_AT = Date.parse('2026-09-20T19:00:00Z') / 1000
 
@@ -22,13 +21,6 @@ let calls: { path: string; body: Record<string, unknown> }[] = []
 /** Discord id → whether their DMs are shut. */
 let closedDms = new Set<string>()
 let lastRecipient: string | undefined
-
-const campaign = {
-  name: 'Age of Umbra',
-  kind: 'run',
-  discordChannelId: 'chan-1',
-  discordRoleId: 'role-1'
-} as const
 
 const session = {
   number: 12,
@@ -42,14 +34,8 @@ async function target() {
 }
 
 async function member(id: string, intent: 'in' | 'out' | 'maybe' | null) {
-  await db(env)
-    .insert(schema.users)
-    .values({ discordId: id, username: id, feedToken: `t-${id}` })
-    .onConflictDoNothing()
-  await db(env).insert(schema.campaignMembers).values({ campaignId: 'age-of-umbra', userId: id })
-  if (intent !== null) {
-    await db(env).insert(schema.attendance).values({ sessionId: SESSION_ID, userId: id, intent })
-  }
+  await addMember('age-of-umbra', id)
+  if (intent !== null) await addAnswer(SESSION_ID, id, intent)
 }
 
 function dms() {
@@ -102,15 +88,9 @@ beforeEach(async () => {
   }
   await resetSettings()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
-  for (const statement of seedStatements(campaign, session)) {
-    await env.DB.prepare(statement).run()
-  }
+  await seedRun(AGE_OF_UMBRA, session)
   await env.DB.prepare('DELETE FROM jobs').run()
   await env.DB.prepare("UPDATE sessions SET thread_id = 'thread-1'").run()
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
 })
 
 describe('arming the ladder', () => {

@@ -1,45 +1,27 @@
-import { signedIn } from './sign-in.ts'
 import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
-import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { publicPage, sweepFeedback } from '../src/feedback.ts'
 import { deleteUserData } from '../src/privacy/delete.ts'
 import { fakeDiscord } from './discord.ts'
+import { as, caller, testEnv } from './helpers.ts'
+import { addPerson } from './rows.ts'
 
 /** Suggest or report: a signed-in note waits in D1 and is filed as a public issue with no name. */
 const app = createApp()
 const discord = await fakeDiscord()
 
-function testEnv() {
-  return { ...discord.env(env), CONSOLE_SESSION_SECRET: 'a-secret' }
-}
+const bindings = () => discord.env(testEnv())
 
-async function as(userId: string) {
-  return `${SESSION_COOKIE}=${await signedIn(testEnv(), userId, new Date())}`
-}
-
-function send(body: unknown, cookie?: string) {
-  const headers: Record<string, string> = { 'content-type': 'application/json' }
-  if (cookie) headers.cookie = cookie
-  return app.fetch(
-    new Request('https://kith.test/api/v1/feedback', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(body)
-    }),
-    testEnv()
-  )
-}
+const ask = caller({ env: bindings, base: '/api/v1' })
+const send = (body: unknown, cookie?: string) => ask('POST', '/feedback', cookie, body)
 
 const notes = () => db(env).select().from(schema.feedback).all()
 
 beforeEach(async () => {
   for (const t of ['feedback', 'users']) await env.DB.prepare(`DELETE FROM ${t}`).run()
-  await db(env)
-    .insert(schema.users)
-    .values({ discordId: '1001', username: 'ana', globalName: 'Ana', feedToken: 't-1001' })
+  await addPerson('1001', 'Ana')
 })
 
 describe('POST /api/v1/feedback', () => {
@@ -71,7 +53,7 @@ describe('POST /api/v1/feedback', () => {
 
   it('leaves with Delete my data', async () => {
     await send({ text: 'An idea for the dashboard.' }, await as('1001'))
-    const receipt = await deleteUserData(testEnv(), '1001')
+    const receipt = await deleteUserData(bindings(), '1001')
     expect(receipt.removed.feedback).toBe(1)
     expect(await notes()).toEqual([])
   })
@@ -80,7 +62,7 @@ describe('POST /api/v1/feedback', () => {
 describe('the sweep', () => {
   it('without a token, notes wait', async () => {
     await send({ text: 'An idea for the dashboard.' }, await as('1001'))
-    expect(await sweepFeedback(testEnv())).toMatchObject({ filed: 0 })
+    expect(await sweepFeedback(bindings())).toMatchObject({ filed: 0 })
     expect(await notes()).toHaveLength(1)
   })
 })

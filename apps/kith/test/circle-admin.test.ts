@@ -1,56 +1,18 @@
-import { signedIn } from './sign-in.ts'
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { Env } from '../src/env.ts'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
-import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { SETTING_KEYS, getSetting } from '../src/db/settings.ts'
 import { resetSettings } from './reset-settings.ts'
+import { api, as } from './helpers.ts'
 
 /**
  * A circle's own administration on its page: its settings, its changes, its
  * sign-ups and door. Each circle's, for whoever runs it, and nobody else's.
  */
 const app = createApp()
-const realFetch = globalThis.fetch
-
-function testEnv() {
-  return {
-    ...env,
-    CONSOLE_SESSION_SECRET: 'a-secret',
-    DISCORD_APPLICATION_ID: 'app-1',
-    DISCORD_CLIENT_SECRET: 'shh',
-    DISCORD_BOT_TOKEN: 'bot-token'
-  } as Env
-}
-
-async function as(userId: string) {
-  return `${SESSION_COOKIE}=${await signedIn(testEnv(), userId, new Date())}`
-}
-
-function call(
-  method: string,
-  path: string,
-  cookie?: string,
-  body?: unknown,
-  headers: Record<string, string> = {}
-) {
-  return app.fetch(
-    new Request(`https://kith.test/api/v1${path}`, {
-      method,
-      headers: {
-        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
-        ...(cookie ? { cookie } : {}),
-        ...headers
-      },
-      body: body === undefined ? null : JSON.stringify(body)
-    }),
-    testEnv()
-  )
-}
 
 type Settings = { settings: { key: string; value: unknown }[] }
 type Door = { rows: { person: { id: string } }[] }
@@ -116,16 +78,12 @@ beforeEach(async () => {
     ])
 })
 
-afterEach(() => {
-  globalThis.fetch = realFetch
-})
-
 const H = SETTING_KEYS.horizonSessions
 const settingValue = (body: Settings, key: string) => body.settings.find(s => s.key === key)?.value
 
 describe("a circle's settings", () => {
   it("are each circle's own, read and changed by whoever runs it", async () => {
-    const first = await call(
+    const first = await api(
       'PUT',
       `/circles/${FIRST_CIRCLE_ID}/settings/${H}`,
       await as('owner-1'),
@@ -133,13 +91,13 @@ describe("a circle's settings", () => {
     )
     expect(first.status).toBe(200)
     expect(settingValue((await first.json()) as Settings, H)).toBe(3)
-    const second = await call('PUT', `/circles/second/settings/${H}`, await as('owner-2'), {
+    const second = await api('PUT', `/circles/second/settings/${H}`, await as('owner-2'), {
       value: 6
     })
     expect(settingValue((await second.json()) as Settings, H)).toBe(6)
     expect(await getSetting(env, H, FIRST_CIRCLE_ID)).toBe(3)
     expect(await getSetting(env, H, 'second')).toBe(6)
-    const read = await call('GET', '/circles/second/settings', await as('owner-2'))
+    const read = await api('GET', '/circles/second/settings', await as('owner-2'))
     expect(settingValue((await read.json()) as Settings, H)).toBe(6)
     const audit = await db(env)
       .select()
@@ -157,36 +115,35 @@ describe("a circle's settings", () => {
   it("refuses a key Kith doesn't read, a read-only one, and a bad value", async () => {
     const cookie = await as('owner-1')
     expect(
-      (await call('PUT', `/circles/${FIRST_CIRCLE_ID}/settings/made.up`, cookie, { value: 1 }))
+      (await api('PUT', `/circles/${FIRST_CIRCLE_ID}/settings/made.up`, cookie, { value: 1 }))
         .status
     ).toBe(400)
     expect(
       (
-        await call('PUT', `/circles/${FIRST_CIRCLE_ID}/settings/${SETTING_KEYS.guildId}`, cookie, {
+        await api('PUT', `/circles/${FIRST_CIRCLE_ID}/settings/${SETTING_KEYS.guildId}`, cookie, {
           value: '1'
         })
       ).status
     ).toBe(400)
     expect(
-      (await call('PUT', `/circles/${FIRST_CIRCLE_ID}/settings/${H}`, cookie, { value: -1 })).status
+      (await api('PUT', `/circles/${FIRST_CIRCLE_ID}/settings/${H}`, cookie, { value: -1 })).status
     ).toBe(400)
   })
 
   it("are nobody else's: a table's GM, a player, another circle's owner, nobody signed in", async () => {
     for (const who of ['gm-1', 'p-1', 'owner-2']) {
       const cookie = await as(who)
-      expect((await call('GET', `/circles/${FIRST_CIRCLE_ID}/settings`, cookie)).status).toBe(404)
+      expect((await api('GET', `/circles/${FIRST_CIRCLE_ID}/settings`, cookie)).status).toBe(404)
       expect(
-        (await call('PUT', `/circles/${FIRST_CIRCLE_ID}/settings/${H}`, cookie, { value: 2 }))
-          .status
+        (await api('PUT', `/circles/${FIRST_CIRCLE_ID}/settings/${H}`, cookie, { value: 2 })).status
       ).toBe(404)
-      expect((await call('GET', `/circles/${FIRST_CIRCLE_ID}/changes`, cookie)).status).toBe(404)
-      expect((await call('GET', `/circles/${FIRST_CIRCLE_ID}/door`, cookie)).status).toBe(404)
+      expect((await api('GET', `/circles/${FIRST_CIRCLE_ID}/changes`, cookie)).status).toBe(404)
+      expect((await api('GET', `/circles/${FIRST_CIRCLE_ID}/door`, cookie)).status).toBe(404)
     }
-    expect((await call('GET', `/circles/${FIRST_CIRCLE_ID}/settings`)).status).toBe(401)
+    expect((await api('GET', `/circles/${FIRST_CIRCLE_ID}/settings`)).status).toBe(401)
     expect(
       (
-        await call(
+        await api(
           'PUT',
           `/circles/${FIRST_CIRCLE_ID}/settings/${H}`,
           await as('owner-1'),
@@ -204,7 +161,7 @@ describe("a circle's Discord ids", () => {
     const theirs = '111111111111111111'
     expect(
       (
-        await call('PUT', `/circles/${FIRST_CIRCLE_ID}/settings/${S}`, await as('owner-1'), {
+        await api('PUT', `/circles/${FIRST_CIRCLE_ID}/settings/${S}`, await as('owner-1'), {
           value: theirs
         })
       ).status
@@ -215,7 +172,7 @@ describe("a circle's Discord ids", () => {
       SETTING_KEYS.approvalsChannelId,
       SETTING_KEYS.inviteChannelId
     ]) {
-      const res = await call('PUT', `/circles/second/settings/${key}`, await as('owner-2'), {
+      const res = await api('PUT', `/circles/second/settings/${key}`, await as('owner-2'), {
         value: theirs
       })
       expect(res.status, key).toBe(400)
@@ -224,7 +181,7 @@ describe("a circle's Discord ids", () => {
     // Its own server's channel is fine.
     expect(
       (
-        await call(
+        await api(
           'PUT',
           `/circles/second/settings/${SETTING_KEYS.stagingChannelId}`,
           await as('owner-2'),
@@ -238,7 +195,7 @@ describe("a circle's Discord ids", () => {
     const cookie = await as('owner-1')
     expect(
       (
-        await call(
+        await api(
           'PUT',
           `/circles/${FIRST_CIRCLE_ID}/settings/${SETTING_KEYS.schedulingChannelId}`,
           cookie,
@@ -248,7 +205,7 @@ describe("a circle's Discord ids", () => {
     ).toBe(200)
     expect(
       (
-        await call(
+        await api(
           'PUT',
           `/circles/${FIRST_CIRCLE_ID}/settings/${SETTING_KEYS.stagingChannelId}`,
           cookie,
@@ -262,7 +219,7 @@ describe("a circle's Discord ids", () => {
     await env.DB.prepare(
       "UPDATE campaigns SET discord_channel_id = '333333333333333333' WHERE id = 'hollowmere'"
     ).run()
-    const res = await call(
+    const res = await api(
       'PUT',
       `/circles/second/settings/${SETTING_KEYS.schedulingChannelId}`,
       await as('owner-2'),
@@ -290,20 +247,20 @@ describe("a circle's changes", () => {
         ('b3', 'owner-2', 'page.put', 'page', 'campaign:hollowmerex:rules', '{}', 111)`
     ).run()
     const first = (await (
-      await call('GET', `/circles/${FIRST_CIRCLE_ID}/changes`, await as('owner-1'))
+      await api('GET', `/circles/${FIRST_CIRCLE_ID}/changes`, await as('owner-1'))
     ).json()) as Changes
     expect(first.rows.map(r => r.targetId)).toEqual(['p-1', 'timezone', 'mothership', 'hollowmere'])
     expect(first.rows.at(-1)?.line).toContain('campaign hollowmere update a → b')
     const second = (await (
-      await call('GET', '/circles/second/changes', await as('owner-2'))
+      await api('GET', '/circles/second/changes', await as('owner-2'))
     ).json()) as Changes
     expect(second.rows.map(r => r.targetId)).toEqual(['second', 'timezone', 'theirs', 'elsewhere'])
     const paged = (await (
-      await call('GET', '/circles/second/changes?limit=3', await as('owner-2'))
+      await api('GET', '/circles/second/changes?limit=3', await as('owner-2'))
     ).json()) as Changes
     expect(paged.rows).toHaveLength(3)
     const rest = (await (
-      await call(
+      await api(
         'GET',
         `/circles/second/changes?limit=3&cursor=${encodeURIComponent(paged.cursor!)}`,
         await as('owner-2')
@@ -323,17 +280,17 @@ describe("a circle's sign-ups and door", () => {
         { userId: 'gm-1', circleId: 'second', state: 'pending' }
       ])
     expect(
-      (await call('GET', `/circles/${FIRST_CIRCLE_ID}/signups`, await as('owner-1'))).status
+      (await api('GET', `/circles/${FIRST_CIRCLE_ID}/signups`, await as('owner-1'))).status
     ).toBe(200)
     const first = (await (
-      await call('GET', `/circles/${FIRST_CIRCLE_ID}/door`, await as('owner-1'))
+      await api('GET', `/circles/${FIRST_CIRCLE_ID}/door`, await as('owner-1'))
     ).json()) as Door
     expect(first.rows.map(r => r.person.id)).toEqual(['p-1'])
     const second = (await (
-      await call('GET', '/circles/second/door', await as('owner-2'))
+      await api('GET', '/circles/second/door', await as('owner-2'))
     ).json()) as Door
     expect(second.rows.map(r => r.person.id)).toEqual(['gm-1'])
-    expect((await call('GET', '/circles/second/signups', await as('owner-2'))).status).toBe(404)
+    expect((await api('GET', '/circles/second/signups', await as('owner-2'))).status).toBe(404)
     await env.DB.prepare('DELETE FROM server_requests').run()
   })
 })

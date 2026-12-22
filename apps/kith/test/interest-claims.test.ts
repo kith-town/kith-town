@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:test'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { and, eq } from 'drizzle-orm'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
@@ -17,6 +17,8 @@ import { deleteUserData } from '../src/privacy/delete.ts'
 import { fakeDiscord } from './discord.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
+import { addPerson } from './rows.ts'
+import { testEnv } from './helpers.ts'
 
 /**
  * Interested by typed Discord username, the fallback for somebody who fell off
@@ -24,7 +26,6 @@ import { resetSettings } from './reset-settings.ts'
  */
 const app = createApp()
 const discord = await fakeDiscord()
-const realFetch = globalThis.fetch
 
 let members: Array<{ id: string; username: string }> = []
 let searchRefused = false
@@ -32,15 +33,7 @@ let dms: Array<{ to: string; content: string }> = []
 let invites = 0
 let me = { id: '3001', username: 'Newcomer_42', global_name: 'New' }
 
-function testEnv() {
-  return {
-    ...discord.env(env),
-    CONSOLE_SESSION_SECRET: 'a-secret',
-    DISCORD_APPLICATION_ID: 'app-1',
-    DISCORD_CLIENT_SECRET: 'shh',
-    DISCORD_BOT_TOKEN: 'bot-token'
-  }
-}
+const bindings = () => discord.env(testEnv())
 
 function claim(path: string, username: unknown, origin = 'https://kith.test') {
   return app.fetch(
@@ -49,7 +42,7 @@ function claim(path: string, username: unknown, origin = 'https://kith.test') {
       headers: { 'content-type': 'application/json', origin },
       body: JSON.stringify({ username })
     }),
-    testEnv()
+    bindings()
   )
 }
 
@@ -168,10 +161,6 @@ beforeEach(async () => {
     .values({ campaignId: 'colossus', userId: '1003', role: 'gm', joinedAt: 1 })
 })
 
-afterEach(() => {
-  globalThis.fetch = realFetch
-})
-
 describe('typed usernames', () => {
   it('takes the new-style name, with or without @, and refuses old tags', () => {
     expect(normaliseUsername(' @Newcomer_42 ')).toBe('newcomer_42')
@@ -268,7 +257,7 @@ describe('signing in later', () => {
         redirect: 'manual',
         headers: { cookie: `${STATE_COOKIE}=s1` }
       }),
-      testEnv()
+      bindings()
     )
     expect(res.status).toBe(302)
     // The sign-in doesn't wait: a job does the confirming.
@@ -296,9 +285,7 @@ describe('signing in later', () => {
 
   it('leaves the claim alone when the game has stopped taking signups', async () => {
     await claim('/api/v1/campaigns/colossus/interest', 'newcomer_42')
-    await db(env)
-      .insert(schema.users)
-      .values({ discordId: '3001', username: 'newcomer_42', feedToken: 't-3001' })
+    await addPerson('3001', { username: 'newcomer_42' })
     await db(env)
       .update(schema.campaigns)
       .set({ state: 'RUNNING' })
@@ -310,9 +297,7 @@ describe('signing in later', () => {
 
   it("doesn't sign up somebody who was turned away", async () => {
     await claim('/api/v1/campaigns/colossus/interest', 'newcomer_42')
-    await db(env)
-      .insert(schema.users)
-      .values({ discordId: '3001', username: 'newcomer_42', feedToken: 't-3001' })
+    await addPerson('3001', { username: 'newcomer_42' })
     await db(env).insert(schema.serverRequests).values({ userId: '3001', state: 'declined' })
     expect(await confirmClaimsNow(env, '3001')).toBe(0)
     expect(await signupOf('campaign_forming', 'colossus', '3001')).toBeUndefined()

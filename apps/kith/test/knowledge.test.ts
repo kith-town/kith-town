@@ -1,58 +1,23 @@
-import { signedIn } from './sign-in.ts'
 import { env } from 'cloudflare:test'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
-import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
 import { makeGm } from './gm.ts'
+import { as, call } from './helpers.ts'
+import { addPerson } from './rows.ts'
 
 /**
  * Links and knowledge pages. The table's visibility gates the lot, then each
  * row its own: a members-only rules link must never reach a public reader.
  */
 const app = createApp()
-const realFetch = globalThis.fetch
 const ORGANISER_ROLE = 'role-organiser'
 const later = Math.floor(Date.now() / 1000) + 7 * 86_400
 
 let roles: Record<string, string[]> = {}
-
-function hubEnv() {
-  return {
-    ...env,
-    CONSOLE_SESSION_SECRET: 'a-secret',
-    DISCORD_APPLICATION_ID: 'app-1',
-    DISCORD_CLIENT_SECRET: 'shh',
-    DISCORD_BOT_TOKEN: 'bot-token'
-  }
-}
-
-async function as(userId: string) {
-  return `${SESSION_COOKIE}=${await signedIn(hubEnv(), userId, new Date())}`
-}
-
-function call(method: string, path: string, cookie?: string, body?: unknown) {
-  const headers: Record<string, string> = {}
-  if (cookie) headers.cookie = cookie
-  if (body !== undefined) headers['content-type'] = 'application/json'
-  return app.fetch(
-    new Request(`https://kith.test${path}`, {
-      method,
-      headers,
-      ...(body === undefined ? {} : { body: JSON.stringify(body) })
-    }),
-    hubEnv()
-  )
-}
-
-async function person(id: string, name: string) {
-  await db(env)
-    .insert(schema.users)
-    .values({ discordId: id, username: name, globalName: name, feedToken: `t-${id}` })
-}
 
 beforeEach(async () => {
   roles = {}
@@ -85,9 +50,9 @@ beforeEach(async () => {
   await resetSettings()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
 
-  await person('1001', 'Ada')
-  await person('1002', 'Grace')
-  await person('1003', 'Rowan')
+  await addPerson('1001', 'Ada')
+  await addPerson('1002', 'Grace')
+  await addPerson('1003', 'Rowan')
 
   await db(env)
     .insert(schema.games)
@@ -122,10 +87,6 @@ beforeEach(async () => {
       capacity: 2,
       visibility: 'public'
     })
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
 })
 
 describe('links and pages', () => {

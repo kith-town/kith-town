@@ -1,9 +1,8 @@
 import { env } from 'cloudflare:test'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { eq } from 'drizzle-orm'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
-import { seedStatements } from '../src/db/seed-sql.ts'
 import { decodeCustomId } from '../src/discord/custom-id.ts'
 import { dayOfInstant, isDayOf } from '../src/attendance/day-of.ts'
 import { renderAttendancePost, type AttendanceRow } from '../src/attendance/render.ts'
@@ -12,12 +11,12 @@ import { materialiseHorizon } from '../src/campaigns/materialise.ts'
 import { loadProjectionTarget } from '../src/projection/target.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
+import { seedRun } from './rows.ts'
 
 /**
  * A running campaign's sessions take no signups: the morning of, its channel
  * gets a reminder with two buttons. Game days keep their signup post.
  */
-const realFetch = globalThis.fetch
 let posts: { path: string; body: Record<string, unknown> }[] = []
 
 const SESSION_ID = 'age-of-umbra-s12'
@@ -33,9 +32,7 @@ const campaign = {
 
 async function seed(startsAt: number): Promise<void> {
   const session = { number: 12, startsAt, endsAt: startsAt + 4 * HOUR, location: 'The Wreck' }
-  for (const statement of seedStatements(campaign, session)) {
-    await env.DB.prepare(statement).run()
-  }
+  await seedRun(campaign, session)
 }
 
 function job(id: string) {
@@ -70,10 +67,6 @@ beforeEach(async () => {
   await resetSettings()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
   await setSetting(env, SETTING_KEYS.timezone, 'America/New_York', FIRST_CIRCLE_ID)
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
 })
 
 describe('when the reminder goes up', () => {

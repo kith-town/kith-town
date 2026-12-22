@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { mintId } from '../src/db/ids.ts'
@@ -10,13 +10,13 @@ import { encodeCustomId } from '../src/discord/custom-id.ts'
 import { fakeDiscord } from './discord.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
+import { addCampaign, addPerson } from './rows.ts'
 
 /**
  * Opt-in, and never past the GM. This asserts the *moment* a poll closes itself,
  * not the consequence — what a closed poll then causes is the use-lines'
  * business and is tested there.
  */
-const realFetch = globalThis.fetch
 const discord = await fakeDiscord()
 const app = createApp()
 const POLL = 'pollid123456'
@@ -24,13 +24,6 @@ const START = Date.parse('2026-10-01T19:00:00Z') / 1000
 const GM = 'gm-1'
 
 let dates: string[] = []
-
-async function person(id: string) {
-  await db(env)
-    .insert(schema.users)
-    .values({ discordId: id, username: id, feedToken: `t-${id}` })
-    .onConflictDoNothing()
-}
 
 async function seed(
   { optedIn }: { optedIn: boolean },
@@ -40,17 +33,8 @@ async function seed(
     .insert(schema.games)
     .values({ id: 'blades', name: 'Blades in the Dark', minPlayers: 3, maxPlayers: 6 })
     .onConflictDoNothing()
-  await db(env)
-    .insert(schema.campaigns)
-    .values({
-      id: 'umbra',
-      name: 'Age of Umbra',
-      kind: 'run',
-      state: 'RUNNING',
-      discordChannelId: 'chan-1',
-      autoResolvePolls: optedIn ? 1 : 0
-    })
-  for (const id of [GM, 'ada', 'bo']) await person(id)
+  await addCampaign('umbra', { discordChannelId: 'chan-1', autoResolvePolls: optedIn ? 1 : 0 })
+  for (const id of [GM, 'ada', 'bo']) await addPerson(id)
   await db(env)
     .insert(schema.campaignMembers)
     .values([
@@ -133,10 +117,6 @@ beforeEach(async () => {
   }
   await resetSettings()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
 })
 
 describe('the GM gate', () => {

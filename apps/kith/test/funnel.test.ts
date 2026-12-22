@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:test'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { circleTarget, funnelView, pruneFunnel, track } from '../src/obs/funnel.ts'
@@ -9,7 +9,6 @@ import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 
 /** The way in, written down: counts, people stuck, failures, and the admin told. */
 await fakeDiscord()
-const realFetch = globalThis.fetch
 let dms: string[] = []
 
 beforeEach(async () => {
@@ -38,10 +37,6 @@ beforeEach(async () => {
   await db(env)
     .insert(schema.users)
     .values({ discordId: '2001', username: 'newcomer', globalName: 'Newcomer', feedToken: 't' })
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
 })
 
 describe('the funnel', () => {

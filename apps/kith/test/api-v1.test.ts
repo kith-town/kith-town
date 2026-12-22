@@ -1,14 +1,14 @@
-import { signedIn } from './sign-in.ts'
 import { deleteUserData } from '../src/privacy/delete.ts'
 import { env } from 'cloudflare:test'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
-import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
 import { makeGm } from './gm.ts'
+import { api, as, testEnv } from './helpers.ts'
+import { addCampaign, addPerson } from './rows.ts'
 
 /**
  * `/api/v1`, the cookie door. What matters: it answers anybody signed in, for
@@ -16,30 +16,9 @@ import { makeGm } from './gm.ts'
  * every refusal has the one shape.
  */
 const app = createApp()
-const realFetch = globalThis.fetch
-const ORGANISER_ROLE = 'role-organiser'
 let roles: Record<string, string[]> = {}
 
-function v1Env() {
-  return {
-    ...env,
-    CONSOLE_SESSION_SECRET: 'a-secret',
-    DISCORD_APPLICATION_ID: 'app-1',
-    DISCORD_CLIENT_SECRET: 'shh',
-    DISCORD_BOT_TOKEN: 'bot-token'
-  }
-}
-
-async function as(userId: string) {
-  return `${SESSION_COOKIE}=${await signedIn(v1Env(), userId, new Date())}`
-}
-
-function get(path: string, cookie?: string) {
-  return app.fetch(
-    new Request(`https://kith.test/api/v1${path}`, { headers: cookie ? { cookie } : {} }),
-    v1Env()
-  )
-}
+const get = (path: string, cookie?: string) => api('GET', path, cookie)
 
 function put(path: string, body: unknown, cookie?: string, headers: Record<string, string> = {}) {
   return app.fetch(
@@ -48,7 +27,7 @@ function put(path: string, body: unknown, cookie?: string, headers: Record<strin
       headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}), ...headers },
       body: typeof body === 'string' ? body : JSON.stringify(body)
     }),
-    v1Env()
+    testEnv()
   )
 }
 
@@ -102,16 +81,13 @@ beforeEach(async () => {
     ])
   await setSetting(env, SETTING_KEYS.timezone, 'America/New_York', 'second')
   await makeGm(env, '1002', 'third')
-  await db(env)
-    .insert(schema.campaigns)
-    .values({ id: 'far', name: 'Far', kind: 'run', state: 'RUNNING', circleId: 'fourth' })
+  await addCampaign('far', { name: 'Far', circleId: 'fourth' })
   await db(env)
     .insert(schema.campaignMembers)
     .values({ campaignId: 'far', userId: '1002', role: 'player' })
 })
 
 afterEach(async () => {
-  globalThis.fetch = realFetch
   await wipe()
 })
 
@@ -317,14 +293,14 @@ describe('anything else under /api/v1', () => {
 
   it('answers a wrong method on a real route the same way', async () => {
     for (const method of ['POST', 'PATCH', 'DELETE', 'OPTIONS']) {
-      const res = await app.fetch(new Request('https://kith.test/api/v1/me', { method }), v1Env())
+      const res = await app.fetch(new Request('https://kith.test/api/v1/me', { method }), testEnv())
       expect(res.status).toBe(404)
     }
     expect(
       (
         await app.fetch(
           new Request('https://kith.test/api/v1/sessions/x/rsvp', { method: 'POST' }),
-          v1Env()
+          testEnv()
         )
       ).status
     ).toBe(404)
@@ -359,9 +335,7 @@ describe('campaigns and sessions', () => {
   const earlier = Math.floor(Date.now() / 1000) - 7 * 86_400
 
   beforeEach(async () => {
-    await db(env)
-      .insert(schema.users)
-      .values({ discordId: '1003', username: 'rowan', globalName: 'Rowan', feedToken: 't-1003' })
+    await addPerson('1003', 'Rowan')
     await db(env)
       .insert(schema.campaigns)
       .values([
@@ -644,14 +618,7 @@ describe('polls', () => {
         { id: 'arcs', name: 'Arcs', category: 'board', maxPlayers: 4, circleId: FIRST_CIRCLE_ID },
         { id: 'proto', name: 'Proto', category: 'board', staging: 1, circleId: FIRST_CIRCLE_ID }
       ])
-    await db(env).insert(schema.campaigns).values({
-      id: 'umbra',
-      name: 'Umbra',
-      kind: 'run',
-      state: 'RUNNING',
-      visibility: 'public',
-      circleId: FIRST_CIRCLE_ID
-    })
+    await addCampaign('umbra', { name: 'Umbra', visibility: 'public', circleId: FIRST_CIRCLE_ID })
     await db(env)
       .insert(schema.campaignMembers)
       .values({ campaignId: 'umbra', userId: '1001', role: 'player' })

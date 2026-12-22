@@ -1,16 +1,15 @@
-import { signedIn } from './sign-in.ts'
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Env } from '../src/env.ts'
 import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
-import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { schedulingChannel } from '../src/projection/staging.ts'
 import { InvalidCampaign, createCampaign } from '../src/campaigns/write.ts'
 import { resetSettings } from './reset-settings.ts'
+import { api, as } from './helpers.ts'
 
 /**
  * A test circle: a second server connected so Kith can be watched working
@@ -18,35 +17,6 @@ import { resetSettings } from './reset-settings.ts'
  * chosen before anything is scheduled, and Kith's own circle is never one.
  */
 const app = createApp()
-const realFetch = globalThis.fetch
-
-function testEnv() {
-  return {
-    ...env,
-    CONSOLE_SESSION_SECRET: 'a-secret',
-    DISCORD_APPLICATION_ID: 'app-1',
-    DISCORD_CLIENT_SECRET: 'shh',
-    DISCORD_BOT_TOKEN: 'bot-token'
-  } as Env
-}
-
-async function as(userId: string) {
-  return `${SESSION_COOKIE}=${await signedIn(testEnv(), userId, new Date())}`
-}
-
-function call(method: string, path: string, cookie?: string, body?: unknown) {
-  return app.fetch(
-    new Request(`https://kith.test/api/v1${path}`, {
-      method,
-      headers: {
-        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
-        ...(cookie ? { cookie } : {})
-      },
-      body: body === undefined ? null : JSON.stringify(body)
-    }),
-    testEnv()
-  )
-}
 
 const staging = async (table: 'campaigns' | 'games', id: string) =>
   (await db(env).select().from(schema[table]).where(eq(schema[table].id, id)).get())?.staging
@@ -94,17 +64,16 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
-  globalThis.fetch = realFetch
   await env.DB.prepare('UPDATE circles SET staging = 0').run()
 })
 
 describe('making a circle a test circle', () => {
   it("makes every table and game in it a test, under its runner's name", async () => {
-    const res = await call('PUT', '/circles/second/staging', await as('owner-2'), { staging: true })
+    const res = await api('PUT', '/circles/second/staging', await as('owner-2'), { staging: true })
     expect(res.status).toBe(200)
     expect(await staging('campaigns', 'hollowmere')).toBe(1)
     expect(await staging('games', 'cairn')).toBe(1)
-    const me = (await (await call('GET', '/me', await as('owner-2'))).json()) as {
+    const me = (await (await api('GET', '/me', await as('owner-2'))).json()) as {
       circles: { id: string; staging: boolean }[]
     }
     expect(me.circles.find(c => c.id === 'second')?.staging).toBe(true)
@@ -120,25 +89,25 @@ describe('making a circle a test circle', () => {
 
   it('makes what is made in it afterwards a test, and keeps it one', async () => {
     const cookie = await as('owner-2')
-    await call('PUT', '/circles/second/staging', cookie, { staging: true })
+    await api('PUT', '/circles/second/staging', cookie, { staging: true })
 
     const made = (await (
-      await call('POST', '/circles/second/campaigns', cookie, { name: 'Umbra' })
+      await api('POST', '/circles/second/campaigns', cookie, { name: 'Umbra' })
     ).json()) as { id: string }
     expect(await staging('campaigns', made.id)).toBe(1)
     expect(
-      (await call('POST', '/circles/second/games', cookie, { name: 'Mothership' })).status
+      (await api('POST', '/circles/second/games', cookie, { name: 'Mothership' })).status
     ).toBe(201)
     expect(
       (await db(env).select().from(schema.games).where(eq(schema.games.name, 'Mothership')).get())
         ?.staging
     ).toBe(1)
 
-    expect((await call('PATCH', `/campaigns/${made.id}`, cookie, { staging: false })).status).toBe(
+    expect((await api('PATCH', `/campaigns/${made.id}`, cookie, { staging: false })).status).toBe(
       400
     )
     expect(
-      (await call('PUT', '/circles/second/games/cairn', cookie, { name: 'Cairn', staging: false }))
+      (await api('PUT', '/circles/second/games/cairn', cookie, { name: 'Cairn', staging: false }))
         .status
     ).toBe(400)
     expect(await staging('campaigns', made.id)).toBe(1)
@@ -146,9 +115,9 @@ describe('making a circle a test circle', () => {
 
   it('turns back into a real circle, and its tables and games with it', async () => {
     const cookie = await as('owner-2')
-    await call('PUT', '/circles/second/staging', cookie, { staging: true })
+    await api('PUT', '/circles/second/staging', cookie, { staging: true })
     const made = (await (
-      await call('POST', '/circles/second/campaigns', cookie, {
+      await api('POST', '/circles/second/campaigns', cookie, {
         name: 'Umbra',
         kind: 'run',
         gameId: 'cairn'
@@ -157,7 +126,7 @@ describe('making a circle a test circle', () => {
       id: string
     }
     expect(await staging('campaigns', made.id)).toBe(1)
-    expect((await call('PUT', '/circles/second/staging', cookie, { staging: false })).status).toBe(
+    expect((await api('PUT', '/circles/second/staging', cookie, { staging: false })).status).toBe(
       200
     )
     // A table that plays a game, and its game, come back together: neither could be made real alone.
@@ -168,7 +137,7 @@ describe('making a circle a test circle', () => {
 
   it('refuses a real table asked for in a test circle', async () => {
     const cookie = await as('owner-2')
-    await call('PUT', '/circles/second/staging', cookie, { staging: true })
+    await api('PUT', '/circles/second/staging', cookie, { staging: true })
     await expect(
       createCampaign(
         env as Env,
@@ -187,7 +156,7 @@ describe('making a circle a test circle', () => {
       startsAt: 2_000_000_000,
       endsAt: 2_000_003_600
     })
-    const res = await call('PUT', '/circles/second/staging', await as('owner-2'), { staging: true })
+    const res = await api('PUT', '/circles/second/staging', await as('owner-2'), { staging: true })
     expect(res.status).toBe(409)
     expect(await staging('campaigns', 'hollowmere')).toBe(0)
   })
@@ -195,17 +164,17 @@ describe('making a circle a test circle', () => {
   it("is never Kith's own circle, and nobody else's to change", async () => {
     expect(
       (
-        await call('PUT', `/circles/${FIRST_CIRCLE_ID}/staging`, await as('owner-1'), {
+        await api('PUT', `/circles/${FIRST_CIRCLE_ID}/staging`, await as('owner-1'), {
           staging: true
         })
       ).status
     ).toBe(409)
     expect(
-      (await call('PUT', '/circles/second/staging', await as('owner-1'), { staging: true })).status
+      (await api('PUT', '/circles/second/staging', await as('owner-1'), { staging: true })).status
     ).toBe(404)
-    expect(
-      (await call('PUT', '/circles/second/staging', undefined, { staging: true })).status
-    ).toBe(401)
+    expect((await api('PUT', '/circles/second/staging', undefined, { staging: true })).status).toBe(
+      401
+    )
     expect(await db(env).select().from(schema.auditLog).all()).toEqual([])
   })
 })
@@ -215,7 +184,7 @@ describe("where a test circle's tables post", () => {
     await setSetting(env, SETTING_KEYS.schedulingChannelId, 'sched-2', 'second')
     // A real circle's test with no Staging channel has nowhere to post.
     expect(await schedulingChannel(env, true, 'second')).toBeUndefined()
-    await call('PUT', '/circles/second/staging', await as('owner-2'), { staging: true })
+    await api('PUT', '/circles/second/staging', await as('owner-2'), { staging: true })
     expect(await schedulingChannel(env, true, 'second')).toBe('sched-2')
     await setSetting(env, SETTING_KEYS.stagingChannelId, 'staging-2', 'second')
     expect(await schedulingChannel(env, true, 'second')).toBe('staging-2')

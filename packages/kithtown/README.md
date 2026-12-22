@@ -13,7 +13,7 @@ bun add kithtown
 | `kithtown/astro`, `kithtown/astro/head`, `kithtown/astro/headers`, `kithtown/astro/urlset`, `kithtown/astro/Head.astro` | `@kithtown/astro` |
 | `kithtown/bot`, `kithtown/bot/credit`, `kithtown/bot/stop-sign`, `kithtown/bot/components` | `@kithtown/bot` |
 | `kithtown/gates`, `kithtown/gates/workers-builds` | `@kithtown/gates` |
-| `kithtown/client`, `kithtown/client/openapi.json` | `@kithtown/client` |
+| `kithtown/client`, `kithtown/client/testing`, `kithtown/client/openapi.json` | `@kithtown/client` |
 | `kithtown/rules`, `kithtown/rules/fidelity`, `kithtown/rules/pdf`, `kithtown/rules/web` | `@kithtown/rules` |
 | `kithtown/ui/<element>`, `kithtown/ui/react/<element>`, `kithtown/ui/vue/…`, `kithtown/ui/astro/…`, `kithtown/ui/ssr`, `kithtown/ui/themes/sage.css` | `@kithtown/ui` |
 | `kithtown/worker`, `kithtown/worker/auth`, `kithtown/worker/d1`, … | `@kithtown/worker` |

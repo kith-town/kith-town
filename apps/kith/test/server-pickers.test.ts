@@ -1,37 +1,19 @@
-import { signedIn } from './sign-in.ts'
 import { env } from 'cloudflare:test'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { Env } from '../src/env.ts'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
-import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
+import { api, as } from './helpers.ts'
+import { addCampaign } from './rows.ts'
 
 /**
  * The dashboard's Discord pickers: a circle's channels and roles, and its
  * people found by name, for whoever runs it, so nobody pastes an id.
  */
 const app = createApp()
-const realFetch = globalThis.fetch
 
-function testEnv() {
-  return {
-    ...env,
-    CONSOLE_SESSION_SECRET: 'a-secret',
-    DISCORD_APPLICATION_ID: 'app-1',
-    DISCORD_CLIENT_SECRET: 'shh',
-    DISCORD_BOT_TOKEN: 'bot-token'
-  } as Env
-}
-
-async function get(path: string, userId: string) {
-  const cookie = `${SESSION_COOKIE}=${await signedIn(testEnv(), userId, new Date())}`
-  return app.fetch(
-    new Request(`https://kith.test/api/v1${path}`, { headers: { cookie } }),
-    testEnv()
-  )
-}
+const get = async (path: string, userId: string) => api('GET', path, await as(userId))
 
 beforeEach(async () => {
   globalThis.fetch = (async (input: RequestInfo | URL) => {
@@ -88,13 +70,7 @@ beforeEach(async () => {
       .insert(schema.users)
       .values({ discordId: id, username: `u${id}`, globalName: name, feedToken: `t${id}` })
   }
-  await db(env).insert(schema.campaigns).values({
-    id: 'elsewhere',
-    name: 'Elsewhere',
-    kind: 'run',
-    circleId: 'second',
-    state: 'RUNNING'
-  })
+  await addCampaign('elsewhere', { name: 'Elsewhere', circleId: 'second' })
   await db(env)
     .insert(schema.campaignMembers)
     .values(
@@ -104,10 +80,6 @@ beforeEach(async () => {
         role: 'player' as const
       }))
     )
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
 })
 
 describe('GET /v1/circles/{id}/server', () => {

@@ -4,10 +4,10 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '../src/http/app.ts'
 import { deleteUserData, describeReceipt } from '../src/privacy/delete.ts'
 import { SESSION_COOKIE } from '../src/console/cookies.ts'
-import { seedStatements } from '../src/db/seed-sql.ts'
 import { encodeCustomId } from '../src/discord/custom-id.ts'
 import { InteractionResponseType, InteractionType } from '../src/discord/types.ts'
 import { fakeDiscord } from './discord.ts'
+import { addPerson, seedRun } from './rows.ts'
 
 const discord = await fakeDiscord()
 const app = createApp()
@@ -33,12 +33,6 @@ function click(customId: string, userId = '1001') {
     member: { user: { id: userId, username: 'ada' }, roles: [] },
     message: { id: 'm1', channel_id: 'c1' }
   })
-}
-
-async function seedUser(discordId: string) {
-  await env.DB.prepare('INSERT INTO users (discord_id, username, feed_token) VALUES (?, ?, ?)')
-    .bind(discordId, `user-${discordId}`, `token-${discordId}`)
-    .run()
 }
 
 async function userCount(discordId: string) {
@@ -116,7 +110,7 @@ describe('delete-my-data', () => {
   })
 
   it('asks once before deleting, and keeps the data if told to', async () => {
-    await seedUser('1001')
+    await addPerson('1001')
 
     const confirm = await click(encodeCustomId({ action: 'privacy', arg: 'delete' }))
     expect(confirm.type).toBe(InteractionResponseType.UPDATE_MESSAGE)
@@ -129,8 +123,8 @@ describe('delete-my-data', () => {
   })
 
   it("deletes the clicker's row on confirm, and reports what went", async () => {
-    await seedUser('1001')
-    await seedUser('2002')
+    await addPerson('1001')
+    await addPerson('2002')
 
     const done = await click(encodeCustomId({ action: 'privacy', arg: 'confirm' }), '1001')
     expect(done.type).toBe(InteractionResponseType.UPDATE_MESSAGE)
@@ -147,12 +141,12 @@ describe('delete-my-data', () => {
   })
 
   it('counts every user-keyed table, so a later phase cannot silently skip one', async () => {
-    await seedUser('1001')
+    await addPerson('1001')
 
     // Phase 1's table. It cascades off the user row either way — what is being
     // tested is that the receipt says so, because a receipt that undercounts is
     // how a later phase's table goes unnoticed.
-    for (const statement of seedStatements(
+    await seedRun(
       { name: 'Age of Umbra', kind: 'run' },
       {
         number: 12,
@@ -160,9 +154,7 @@ describe('delete-my-data', () => {
         endsAt: Date.parse('2026-09-20T23:00:00Z') / 1000,
         location: 'The Wreck'
       }
-    )) {
-      await env.DB.prepare(statement).run()
-    }
+    )
     await env.DB.prepare(
       "INSERT INTO attendance (session_id, user_id, intent, note) VALUES ('age-of-umbra-s12', '1001', 'in', 'bringing snacks')"
     ).run()
@@ -297,7 +289,7 @@ describe('delete-my-data', () => {
   })
 
   it('takes the table back-ported for them that nobody has seen yet', async () => {
-    await seedUser('1001')
+    await addPerson('1001')
     await env.DB.prepare(
       "INSERT INTO campaigns (id, name, kind, circle_id, state, visibility) VALUES ('their-crawl', 'Their Crawl', 'run', 'kith', 'FORMING', 'organisers')"
     ).run()
@@ -317,7 +309,7 @@ describe('delete-my-data', () => {
   })
 
   it('takes the empty circle made to hold their site tables, and no other', async () => {
-    await seedUser('1001')
+    await addPerson('1001')
     await env.DB.prepare(
       "INSERT INTO circles (id, name, slug, owner_user_id) VALUES ('mine1', 'My tables', 'tables-mine1', '1001'), ('full1', 'Theirs', 'theirs-full1', '1001'), ('own1', 'Our crew', 'our-crew', '1001')"
     ).run()
@@ -338,7 +330,7 @@ describe('delete-my-data', () => {
   })
 
   it('hands a circle they ran to the longest-seated GM of one of its tables', async () => {
-    for (const id of ['1001', '1002', '1003']) await seedUser(id)
+    for (const id of ['1001', '1002', '1003']) await addPerson(id)
     await env.DB.prepare(
       "INSERT INTO circles (id, name, slug, owner_user_id) VALUES ('ran1', 'Ran', 'ran', '1001'), ('lone1', 'Lone', 'lone', '1001'), ('mine2', 'My tables', 'tables-mine2', '1001')"
     ).run()
@@ -363,7 +355,7 @@ describe('delete-my-data', () => {
   })
 
   it("counts a table with no circle as the first circle's when it picks an heir", async () => {
-    for (const id of ['1001', '1003']) await seedUser(id)
+    for (const id of ['1001', '1003']) await addPerson(id)
     await env.DB.prepare(
       "INSERT INTO circles (id, name, slug, owner_user_id) VALUES ('kith', 'Kith.town', 'kith', '1001') ON CONFLICT(id) DO UPDATE SET owner_user_id = '1001'"
     ).run()
@@ -384,7 +376,7 @@ describe('delete-my-data', () => {
   })
 
   it('forgets the person in the audit log without erasing what happened', async () => {
-    await seedUser('1001')
+    await addPerson('1001')
     await env.DB.prepare(
       "INSERT INTO audit_log (id, actor_user_id, action, target_type, target_id) VALUES ('a1', '1001', 'campaign.conclude', 'campaign', 'age-of-umbra')"
     ).run()
@@ -427,7 +419,7 @@ describe('delete my data, from the console', () => {
 
   /** A person Kith holds; `deleteMe` signs them in. */
   async function signedIn(discordId: string) {
-    await seedUser(discordId)
+    await addPerson(discordId)
   }
 
   async function deleteMe(userId: string | null, body?: unknown, cookie?: string) {

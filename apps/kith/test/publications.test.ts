@@ -1,10 +1,9 @@
 import { resetSettings } from './reset-settings.ts'
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
-import { seedStatements } from '../src/db/seed-sql.ts'
 import { postAttendancePost } from '../src/attendance/post.ts'
 import {
   claim,
@@ -17,30 +16,16 @@ import {
   type PublicationRef
 } from '../src/projection/publications.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
+import { seedRun } from './rows.ts'
 
 /**
  * #73: Kith can lose the only record of something it published. These are the
  * two halves of the answer — a ledger that does not cascade, and a claim written
  * before the call rather than an id written after it.
  */
-const realFetch = globalThis.fetch
 let posts: { path: string; body: Record<string, unknown> }[] = []
 /** What Discord answers the next POST with. Default: a message. */
 let answer: () => Response = () => Response.json({ id: 'msg-1', channel_id: 'chan-1' })
-
-const campaign = {
-  name: 'Age of Umbra',
-  kind: 'run',
-  discordChannelId: 'chan-1',
-  discordRoleId: 'role-1'
-} as const
-
-const session = {
-  number: 12,
-  startsAt: Date.parse('2026-09-20T19:00:00Z') / 1000,
-  endsAt: Date.parse('2026-09-20T23:00:00Z') / 1000,
-  location: 'The Wreck'
-}
 
 const SESSION_ID = 'age-of-umbra-s12'
 const messageRef: PublicationRef = {
@@ -50,9 +35,7 @@ const messageRef: PublicationRef = {
 }
 
 async function seed(): Promise<void> {
-  for (const statement of seedStatements(campaign, session)) {
-    await env.DB.prepare(statement).run()
-  }
+  await seedRun()
 }
 
 function messageIdOf(): Promise<string | null | undefined> {
@@ -87,10 +70,6 @@ beforeEach(async () => {
   await env.DB.prepare('DELETE FROM users').run()
   await resetSettings()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
 })
 
 describe('the ledger', () => {

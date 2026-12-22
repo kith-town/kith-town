@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { isExhausted, remainingSessions, rosterOf } from '../src/campaigns/roster.ts'
 import { attendanceRows } from '../src/attendance/rows.ts'
-import { seedStatements } from '../src/db/seed-sql.ts'
+import { SESSION_12, addPerson, seedRun } from './rows.ts'
 
 /**
  * Where a roster comes from, and when a campaign stops producing sessions.
@@ -13,27 +13,6 @@ import { seedStatements } from '../src/db/seed-sql.ts'
  */
 const CAMPAIGN = 'age-of-umbra'
 const SESSION_ID = 'age-of-umbra-s12'
-
-const campaign = {
-  name: 'Age of Umbra',
-  kind: 'run',
-  discordChannelId: 'chan-1',
-  discordRoleId: 'role-1'
-} as const
-
-const session = {
-  number: 12,
-  startsAt: Date.parse('2026-09-20T19:00:00Z') / 1000,
-  endsAt: Date.parse('2026-09-20T23:00:00Z') / 1000,
-  location: 'The Wreck'
-}
-
-async function seedUser(id: string, name: string) {
-  await db(env)
-    .insert(schema.users)
-    .values({ discordId: id, username: name.toLowerCase(), globalName: name, feedToken: `t-${id}` })
-    .onConflictDoNothing()
-}
 
 beforeEach(async () => {
   for (const table of [
@@ -49,15 +28,13 @@ beforeEach(async () => {
   ]) {
     await env.DB.prepare(`DELETE FROM ${table}`).run()
   }
-  for (const statement of seedStatements(campaign, session)) {
-    await env.DB.prepare(statement).run()
-  }
+  await seedRun()
 })
 
 describe('where a roster comes from', () => {
   it('reads members for a campaign that has started', async () => {
-    await seedUser('1', 'Ada')
-    await seedUser('2', 'Bob')
+    await addPerson('1', 'Ada')
+    await addPerson('2', 'Bob')
     await db(env)
       .insert(schema.campaignMembers)
       .values([
@@ -71,7 +48,7 @@ describe('where a roster comes from', () => {
         }
       ])
     // A stale signup row from before it started. It must not be read.
-    await seedUser('9', 'Stale')
+    await addPerson('9', 'Stale')
     await db(env)
       .insert(schema.signups)
       .values({ targetType: 'campaign_forming', targetId: CAMPAIGN, userId: '9', state: 'in' })
@@ -84,9 +61,9 @@ describe('where a roster comes from', () => {
 
   it('reads accepted signups for a campaign that has not', async () => {
     await env.DB.prepare("UPDATE campaigns SET state = 'FORMING'").run()
-    await seedUser('1', 'Ada')
-    await seedUser('2', 'Bob')
-    await seedUser('3', 'Cara')
+    await addPerson('1', 'Ada')
+    await addPerson('2', 'Bob')
+    await addPerson('3', 'Cara')
     await db(env)
       .insert(schema.signups)
       .values([
@@ -121,9 +98,7 @@ describe('where a roster comes from', () => {
   })
 
   it('falls back to a mention for somebody Kith has never seen speak', async () => {
-    await db(env)
-      .insert(schema.users)
-      .values({ discordId: '7', username: null, globalName: null, feedToken: 't-7' })
+    await addPerson('7', { username: null, globalName: null })
     await db(env).insert(schema.campaignMembers).values({ campaignId: CAMPAIGN, userId: '7' })
 
     expect(await rosterOf(env, CAMPAIGN)).toMatchObject([{ name: '<@7>' }])
@@ -136,8 +111,8 @@ describe('where a roster comes from', () => {
 
 describe('the post, now that there is a roster', () => {
   it('lists the people who have not answered, without calling them out', async () => {
-    await seedUser('1', 'Ada')
-    await seedUser('2', 'Bob')
+    await addPerson('1', 'Ada')
+    await addPerson('2', 'Bob')
     await db(env)
       .insert(schema.campaignMembers)
       .values([
@@ -155,7 +130,7 @@ describe('the post, now that there is a roster', () => {
   })
 
   it('keeps somebody who answered and then left the roster', async () => {
-    await seedUser('1', 'Ada')
+    await addPerson('1', 'Ada')
     await db(env)
       .insert(schema.attendance)
       .values({ sessionId: SESSION_ID, userId: '1', intent: 'out' })
@@ -170,8 +145,8 @@ describe('the post, now that there is a roster', () => {
       id: 'one-off-1',
       kind: 'one_off',
       campaignId: null,
-      startsAt: session.startsAt,
-      endsAt: session.endsAt
+      startsAt: SESSION_12.startsAt,
+      endsAt: SESSION_12.endsAt
     })
 
     expect(await attendanceRows(env, 'one-off-1')).toEqual([])

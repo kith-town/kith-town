@@ -1,56 +1,18 @@
-import { signedIn } from './sign-in.ts'
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { Env } from '../src/env.ts'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
-import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
+import { api, as } from './helpers.ts'
 
 /**
  * A session's own actions from the dashboard: its plan, a date poll, lock,
  * call off, never happened. For its table's GMs and whoever runs its circle.
  */
 const app = createApp()
-const realFetch = globalThis.fetch
-
-function testEnv() {
-  return {
-    ...env,
-    CONSOLE_SESSION_SECRET: 'a-secret',
-    DISCORD_APPLICATION_ID: 'app-1',
-    DISCORD_CLIENT_SECRET: 'shh',
-    DISCORD_BOT_TOKEN: 'bot-token'
-  } as Env
-}
-
-async function as(userId: string) {
-  return `${SESSION_COOKIE}=${await signedIn(testEnv(), userId, new Date())}`
-}
-
-function call(
-  method: string,
-  path: string,
-  cookie?: string,
-  body?: unknown,
-  headers: Record<string, string> = {}
-) {
-  return app.fetch(
-    new Request(`https://kith.test/api/v1${path}`, {
-      method,
-      headers: {
-        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
-        ...(cookie ? { cookie } : {}),
-        ...headers
-      },
-      body: body === undefined ? null : JSON.stringify(body)
-    }),
-    testEnv()
-  )
-}
 
 type SessionPlan = {
   sessionId: string
@@ -151,17 +113,13 @@ beforeEach(async () => {
     .values({ sessionId: 'h-next', userId: 'p-1', intent: 'out' })
 })
 
-afterEach(() => {
-  globalThis.fetch = realFetch
-})
-
 const stateOf = async (id: string) =>
   (await db(env).select().from(schema.sessions).where(eq(schema.sessions.id, id)).get())?.state
 
 describe("a session's own actions", () => {
   it('shows its plan, with who has said what and what can be done, to its GM and its circle', async () => {
     for (const who of ['gm-1', 'owner-1']) {
-      const res = await call('GET', '/sessions/h-next/plan', await as(who))
+      const res = await api('GET', '/sessions/h-next/plan', await as(who))
       expect(res.status).toBe(200)
       const plan = (await res.json()) as SessionPlan
       expect(plan).toMatchObject({
@@ -172,7 +130,7 @@ describe("a session's own actions", () => {
       expect(plan.roster.find(r => r.userId === 'p-1')?.intent).toBe('out')
     }
     const played = (await (
-      await call('GET', '/sessions/h-played/plan', await as('gm-1'))
+      await api('GET', '/sessions/h-played/plan', await as('gm-1'))
     ).json()) as SessionPlan
     expect(played.can).toEqual({ poll: false, lock: false, cancel: false, neverHappened: true })
   })
@@ -180,18 +138,18 @@ describe("a session's own actions", () => {
   it("is nobody else's: a player, another circle's owner, nobody signed in", async () => {
     for (const who of ['p-1', 'owner-2']) {
       const cookie = await as(who)
-      expect((await call('GET', '/sessions/h-next/plan', cookie)).status).toBe(404)
-      expect((await call('POST', '/sessions/h-next/lock', cookie, {})).status).toBe(404)
-      expect((await call('POST', '/sessions/h-next/cancel', cookie, {})).status).toBe(404)
+      expect((await api('GET', '/sessions/h-next/plan', cookie)).status).toBe(404)
+      expect((await api('POST', '/sessions/h-next/lock', cookie, {})).status).toBe(404)
+      expect((await api('POST', '/sessions/h-next/cancel', cookie, {})).status).toBe(404)
       expect(
-        (await call('POST', '/sessions/h-next/poll', cookie, { dates: '2027-01-09 19:00' })).status
+        (await api('POST', '/sessions/h-next/poll', cookie, { dates: '2027-01-09 19:00' })).status
       ).toBe(404)
     }
-    expect((await call('GET', '/sessions/e-next/plan', await as('owner-1'))).status).toBe(404)
-    expect((await call('GET', '/sessions/h-next/plan')).status).toBe(401)
+    expect((await api('GET', '/sessions/e-next/plan', await as('owner-1'))).status).toBe(404)
+    expect((await api('GET', '/sessions/h-next/plan')).status).toBe(401)
     expect(
       (
-        await call(
+        await api(
           'POST',
           '/sessions/h-next/lock',
           await as('gm-1'),
@@ -204,14 +162,14 @@ describe("a session's own actions", () => {
 
   it("locks once, under the GM's name, and refuses a played one", async () => {
     const cookie = await as('gm-1')
-    expect(await (await call('POST', '/sessions/h-next/lock', cookie, {})).json()).toEqual({
+    expect(await (await api('POST', '/sessions/h-next/lock', cookie, {})).json()).toEqual({
       outcome: 'locked'
     })
-    expect(await (await call('POST', '/sessions/h-next/lock', cookie, {})).json()).toEqual({
+    expect(await (await api('POST', '/sessions/h-next/lock', cookie, {})).json()).toEqual({
       outcome: 'already'
     })
     expect(await stateOf('h-next')).toBe('LOCKED')
-    expect((await call('POST', '/sessions/h-played/lock', cookie, {})).status).toBe(409)
+    expect((await api('POST', '/sessions/h-played/lock', cookie, {})).status).toBe(409)
     const audit = await db(env)
       .select()
       .from(schema.auditLog)
@@ -222,16 +180,16 @@ describe("a session's own actions", () => {
 
   it('calls one off, and says a played one never happened, never the other way round', async () => {
     const cookie = await as('owner-1')
-    expect((await call('POST', '/sessions/h-played/cancel', cookie, {})).status).toBe(409)
-    expect((await call('POST', '/sessions/h-next/cancel', cookie, { played: true })).status).toBe(
+    expect((await api('POST', '/sessions/h-played/cancel', cookie, {})).status).toBe(409)
+    expect((await api('POST', '/sessions/h-next/cancel', cookie, { played: true })).status).toBe(
       409
     )
-    expect(await (await call('POST', '/sessions/h-next/cancel', cookie, {})).json()).toEqual({
+    expect(await (await api('POST', '/sessions/h-next/cancel', cookie, {})).json()).toEqual({
       outcome: 'cancelled'
     })
     expect(await stateOf('h-next')).toBe('CANCELLED')
     expect(
-      await (await call('POST', '/sessions/h-played/cancel', cookie, { played: true })).json()
+      await (await api('POST', '/sessions/h-played/cancel', cookie, { played: true })).json()
     ).toEqual({ outcome: 'cancelled' })
     expect(await stateOf('h-played')).toBe('CANCELLED')
   })
@@ -240,7 +198,7 @@ describe("a session's own actions", () => {
     await setSetting(env, SETTING_KEYS.schedulingChannelId, 'chan-real', FIRST_CIRCLE_ID)
     await setSetting(env, SETTING_KEYS.stagingChannelId, 'chan-staging', FIRST_CIRCLE_ID)
     await env.DB.prepare("UPDATE campaigns SET staging = 1 WHERE id = 'hollowmere'").run()
-    const res = await call('POST', '/sessions/h-next/poll', await as('gm-1'), {
+    const res = await api('POST', '/sessions/h-next/poll', await as('gm-1'), {
       dates: '2027-01-09 19:00\n2027-01-16 19:00'
     })
     expect(res.status).toBe(201)
@@ -258,7 +216,7 @@ describe("a session's own actions", () => {
     await env.DB.prepare(
       "UPDATE campaigns SET discord_channel_id = 'chan-table' WHERE id = 'hollowmere'"
     ).run()
-    const res = await call('POST', '/sessions/h-next/poll', await as('gm-1'), {
+    const res = await api('POST', '/sessions/h-next/poll', await as('gm-1'), {
       dates: '2027-01-09 19:00\n2027-01-16 19:00'
     })
     const { id } = (await res.json()) as { id: string }
@@ -272,7 +230,7 @@ describe("a session's own actions", () => {
     await setSetting(env, SETTING_KEYS.schedulingChannelId, 'chan-1', FIRST_CIRCLE_ID)
     expect(
       (
-        await call('POST', '/sessions/h-played/poll', await as('gm-1'), {
+        await api('POST', '/sessions/h-played/poll', await as('gm-1'), {
           dates: '2027-01-09 19:00'
         })
       ).status
@@ -283,16 +241,16 @@ describe("a session's own actions", () => {
     await setSetting(env, SETTING_KEYS.schedulingChannelId, 'chan-1', FIRST_CIRCLE_ID)
     const cookie = await as('gm-1')
     expect(
-      (await call('POST', '/sessions/h-next/poll', cookie, { dates: 'not a day at all' })).status
+      (await api('POST', '/sessions/h-next/poll', cookie, { dates: 'not a day at all' })).status
     ).toBe(400)
-    const res = await call('POST', '/sessions/h-next/poll', cookie, {
+    const res = await api('POST', '/sessions/h-next/poll', cookie, {
       dates: '2027-01-09 19:00\n2027-01-16 19:00'
     })
     expect(res.status).toBe(201)
     expect(
-      (await call('POST', '/sessions/h-next/poll', cookie, { dates: '2027-01-23 19:00' })).status
+      (await api('POST', '/sessions/h-next/poll', cookie, { dates: '2027-01-23 19:00' })).status
     ).toBe(409)
-    const plan = (await (await call('GET', '/sessions/h-next/plan', cookie)).json()) as SessionPlan
+    const plan = (await (await api('GET', '/sessions/h-next/plan', cookie)).json()) as SessionPlan
     expect(plan.openPollIds).toEqual([((await res.json()) as { id: string }).id])
     expect(plan.can.poll).toBe(false)
   })

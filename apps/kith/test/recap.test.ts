@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
@@ -13,6 +13,7 @@ import { sessionLogs } from '../src/logs/session-log.ts'
 import { fakeDiscord } from './discord.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
+import { addCampaign, addPerson } from './rows.ts'
 
 /**
  * The first of the recap's two doors.
@@ -24,7 +25,6 @@ import { resetSettings } from './reset-settings.ts'
  */
 const discord = await fakeDiscord()
 const app = createApp()
-const realFetch = globalThis.fetch
 const START = Math.floor(Date.parse('2026-09-20T18:00:00Z') / 1000)
 const SESSION_ID = 'umbra-s12'
 const GM = 'gm-1'
@@ -33,21 +33,12 @@ const PLAYER = 'p-1'
 let posts: { path: string; body: Record<string, unknown> }[] = []
 
 async function seed() {
-  await db(env).insert(schema.campaigns).values({
-    id: 'umbra',
-    name: 'Age of Umbra',
-    kind: 'run',
-    state: 'RUNNING',
-    discordChannelId: 'chan-1'
-  })
+  await addCampaign('umbra', { discordChannelId: 'chan-1' })
   for (const [id, role] of [
     [GM, 'gm'],
     [PLAYER, 'player']
   ] as const) {
-    await db(env)
-      .insert(schema.users)
-      .values({ discordId: id, username: id, feedToken: `t-${id}` })
-      .onConflictDoNothing()
+    await addPerson(id)
     await db(env).insert(schema.campaignMembers).values({ campaignId: 'umbra', userId: id, role })
   }
   await db(env)
@@ -64,14 +55,8 @@ async function seed() {
     })
 }
 
-function click(userId: string) {
-  return discord.request({
-    type: InteractionType.MESSAGE_COMPONENT,
-    data: { custom_id: encodeCustomId({ action: 'recap', target: SESSION_ID }), component_type: 2 },
-    member: { user: { id: userId, username: userId }, roles: [] },
-    message: { id: 'msg-1', channel_id: 'chan-1' }
-  })
-}
+const click = (userId: string) =>
+  discord.press(encodeCustomId({ action: 'recap', target: SESSION_ID }), { user: { id: userId } })
 
 function submit(userId: string, value: string, target = SESSION_ID) {
   return discord.request({
@@ -120,10 +105,6 @@ beforeEach(async () => {
   await resetSettings()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
   await seed()
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
 })
 
 describe('the button and the modal', () => {

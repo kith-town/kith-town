@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:test'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
 import {
@@ -13,6 +13,7 @@ import { sessionFrom } from '../src/console/session.ts'
 import { signedIn } from './sign-in.ts'
 import { SCOPE } from '../src/console/oauth.ts'
 import { deleteUserData } from '../src/privacy/delete.ts'
+import { testEnv } from './helpers.ts'
 
 /** The sign-in rows the kit keeps for this Discord id. */
 const signIns = (discordId: string) =>
@@ -30,7 +31,6 @@ const signIns = (discordId: string) =>
  * user's token is never to have asked for them.
  */
 const app = createApp()
-const realFetch = globalThis.fetch
 
 const NOW = new Date('2026-09-14T12:00:00Z')
 
@@ -38,14 +38,7 @@ let tokenResponse: () => Response
 let meResponse: () => Response
 let tokenRequests: { url: string; body: Record<string, string> }[] = []
 
-function consoleEnv() {
-  return {
-    ...env,
-    CONSOLE_SESSION_SECRET: 'a-secret',
-    DISCORD_APPLICATION_ID: 'app-1',
-    DISCORD_CLIENT_SECRET: 'shh'
-  }
-}
+const bindings = () => testEnv({ DISCORD_BOT_TOKEN: undefined })
 
 /** The front door is public: `/console/login` starts OAuth for anybody. */
 async function login(cookie?: string) {
@@ -58,7 +51,7 @@ function get(path: string, cookie?: string) {
       redirect: 'manual',
       ...(cookie ? { headers: { cookie } } : {})
     }),
-    consoleEnv()
+    bindings()
   )
 }
 
@@ -84,10 +77,6 @@ beforeEach(async () => {
   await env.DB.prepare('DELETE FROM sign_in_sessions').run()
   await env.DB.prepare('DELETE FROM sign_in_accounts').run()
   await env.DB.prepare('DELETE FROM users').run()
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
 })
 
 describe('the authorize redirect', () => {
@@ -228,13 +217,13 @@ function postLink(token: string, origin = 'https://kith.test') {
       headers: { origin, 'content-type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ t: token })
     }),
-    consoleEnv()
+    bindings()
   )
 }
 
 describe('signing in from Discord', () => {
   it('a /console token signs in whoever opens it, for ten minutes', async () => {
-    const e = consoleEnv()
+    const e = bindings()
     const token = await issueLoginToken(e, '1001', NOW)
     expect(await readLoginToken(e, token, NOW)).toBe('1001')
     expect(await readLoginToken(e, token, new Date(NOW.getTime() + 11 * 60_000))).toBeUndefined()
@@ -242,7 +231,7 @@ describe('signing in from Discord', () => {
   })
 
   it('is never mistaken for a session', async () => {
-    const e = consoleEnv()
+    const e = bindings()
     await env.DB.prepare(
       "INSERT INTO users (discord_id, username, feed_token) VALUES ('1001', 'ada', 'ft-1001')"
     ).run()
@@ -251,7 +240,7 @@ describe('signing in from Discord', () => {
   })
 
   it('the link names the account, and signs in only when pressed', async () => {
-    const e = consoleEnv()
+    const e = bindings()
     await env.DB.prepare(
       "INSERT INTO users (discord_id, username, global_name, feed_token, created_at) VALUES ('1001', 'ada', 'Ada <L>', 'ft-1001', unixepoch() - 60)"
     ).run()
@@ -288,8 +277,8 @@ describe('signing in from Discord', () => {
     await env.DB.prepare(
       "INSERT INTO users (discord_id, username, feed_token, created_at) VALUES ('1001', 'ada', 'ft-1001', unixepoch() - 60)"
     ).run()
-    const token = await issueLoginToken(consoleEnv(), '1001', new Date())
-    await deleteUserData(consoleEnv(), '1001')
+    const token = await issueLoginToken(bindings(), '1001', new Date())
+    await deleteUserData(bindings(), '1001')
     const response = await postLink(token)
     expect(response.status).toBe(400)
     expect(response.headers.get('set-cookie')).toBeNull()
@@ -297,14 +286,14 @@ describe('signing in from Discord', () => {
   })
 
   it('refuses a press posted from another site', async () => {
-    const token = await issueLoginToken(consoleEnv(), '1001', new Date())
+    const token = await issueLoginToken(bindings(), '1001', new Date())
     const response = await postLink(token, 'https://evil.example')
     expect(response.status).toBe(403)
     expect(response.headers.get('set-cookie')).toBeNull()
   })
 
   it('refuses a link that has run out, and sets nothing', async () => {
-    const token = await issueLoginToken(consoleEnv(), '1001', new Date(Date.now() - 11 * 60_000))
+    const token = await issueLoginToken(bindings(), '1001', new Date(Date.now() - 11 * 60_000))
     expect((await get(`/console/login/discord?t=${encodeURIComponent(token)}`)).status).toBe(400)
     const response = await postLink(token)
     expect(response.status).toBe(400)
@@ -320,7 +309,7 @@ describe('staying signed in', () => {
   })
 
   it('renews a kit session in its second half, even on an asset page', async () => {
-    const e = consoleEnv()
+    const e = bindings()
     const token = await signedIn(e, '1001')
     await env.DB.prepare('UPDATE sign_in_sessions SET expires_at = ?')
       .bind(Date.now() + 86_400_000)
@@ -333,7 +322,7 @@ describe('staying signed in', () => {
       new Request('https://kith.test/some/page', {
         headers: { cookie: `${SESSION_COOKIE}=${token}` }
       }),
-      { ...consoleEnv(), ASSETS: assets }
+      { ...bindings(), ASSETS: assets }
     )
     expect(response.status).toBe(302)
     const set = response.headers.get('set-cookie') ?? ''
@@ -341,7 +330,7 @@ describe('staying signed in', () => {
   })
 
   it('never renews a session whose person Kith no longer holds', async () => {
-    const token = await signedIn(consoleEnv(), '1001')
+    const token = await signedIn(bindings(), '1001')
     await env.DB.prepare('UPDATE sign_in_sessions SET expires_at = ?')
       .bind(Date.now() + 86_400_000)
       .run()
@@ -351,14 +340,14 @@ describe('staying signed in', () => {
   })
 
   it('never renews over a sign-out', async () => {
-    const token = await signedIn(consoleEnv(), '1001')
+    const token = await signedIn(bindings(), '1001')
     const response = await app.fetch(
       new Request('https://kith.test/console/logout', {
         method: 'POST',
         redirect: 'manual',
         headers: { cookie: `${SESSION_COOKIE}=${token}` }
       }),
-      consoleEnv()
+      bindings()
     )
     const set = response.headers.get('set-cookie') ?? ''
     expect(set).toContain('Max-Age=0')

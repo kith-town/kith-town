@@ -1,55 +1,16 @@
-import { signedIn } from './sign-in.ts'
 import { env } from 'cloudflare:test'
-import { eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { Env } from '../src/env.ts'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
-import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
+import { api, as } from './helpers.ts'
 
 /**
  * A table's Record tab: what it played and who came, and its open polls, for
  * whoever runs it and nobody else.
  */
 const app = createApp()
-const realFetch = globalThis.fetch
-
-function testEnv() {
-  return {
-    ...env,
-    CONSOLE_SESSION_SECRET: 'a-secret',
-    DISCORD_APPLICATION_ID: 'app-1',
-    DISCORD_CLIENT_SECRET: 'shh',
-    DISCORD_BOT_TOKEN: 'bot-token'
-  } as Env
-}
-
-async function as(userId: string) {
-  return `${SESSION_COOKIE}=${await signedIn(testEnv(), userId, new Date())}`
-}
-
-function call(
-  method: string,
-  path: string,
-  cookie?: string,
-  body?: unknown,
-  headers: Record<string, string> = {}
-) {
-  return app.fetch(
-    new Request(`https://kith.test/api/v1${path}`, {
-      method,
-      headers: {
-        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
-        ...(cookie ? { cookie } : {}),
-        ...headers
-      },
-      body: body === undefined ? null : JSON.stringify(body)
-    }),
-    testEnv()
-  )
-}
 
 type Roster = {
   members: { person: { id: string; name: string }; role: string; characterName: string | null }[]
@@ -128,10 +89,6 @@ beforeEach(async () => {
     ])
 })
 
-afterEach(() => {
-  globalThis.fetch = realFetch
-})
-
 type TableRecord = {
   sessions: { number: number | null; came: number; missed: number }[]
   members: { userId: string; name: string; played: number }[]
@@ -141,18 +98,18 @@ type TableRecord = {
 
 describe("a table's Record tab", () => {
   it("says there is nothing yet, to whoever runs it, and is nobody else's", async () => {
-    const res = await call('GET', '/campaigns/hollowmere/record', await as('gm-1'))
+    const res = await api('GET', '/campaigns/hollowmere/record', await as('gm-1'))
     expect(res.status).toBe(200)
     const body = (await res.json()) as TableRecord
     expect(body.sessions).toEqual([])
     expect(body.note).toBeTruthy()
     for (const who of ['p-1', 'owner-2'])
-      expect((await call('GET', '/campaigns/hollowmere/record', await as(who))).status).toBe(404)
+      expect((await api('GET', '/campaigns/hollowmere/record', await as(who))).status).toBe(404)
   })
 
   it('names a member who has not played yet, never as a raw mention', async () => {
     const body = (await (
-      await call('GET', '/campaigns/hollowmere/record', await as('gm-1'))
+      await api('GET', '/campaigns/hollowmere/record', await as('gm-1'))
     ).json()) as TableRecord
     expect(body.members.length).toBeGreaterThan(0)
     for (const m of body.members) expect(m.name).not.toMatch(/^<@/)
@@ -205,7 +162,7 @@ describe("a table's Record tab", () => {
       .values({ id: 'd-1', pollId: 'poll-1', startsAt: now + 86_400, endsAt: now + 90_000 })
     await db(env).insert(schema.pollResponses).values({ pollDateId: 'd-1', userId: 'p-1' })
     const body = (await (
-      await call('GET', '/campaigns/hollowmere/record', await as('owner-1'))
+      await api('GET', '/campaigns/hollowmere/record', await as('owner-1'))
     ).json()) as TableRecord
     expect(body.sessions.map(s => [s.number, s.came, s.missed])).toEqual([
       [2, 1, 1],

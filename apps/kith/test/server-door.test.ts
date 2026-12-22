@@ -1,11 +1,9 @@
-import { signedIn } from './sign-in.ts'
 import { env } from 'cloudflare:test'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { and, eq } from 'drizzle-orm'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
-import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { ASK_JOB, postAsk } from '../src/hub/server-door.ts'
 import { isMemberOf } from '../src/hub/membership.ts'
 import { transition } from '../src/campaigns/lifecycle.ts'
@@ -17,6 +15,8 @@ import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
 import { encodeCustomId } from '../src/discord/custom-id.ts'
 import { makeGm } from './gm.ts'
+import { as, caller, testEnv } from './helpers.ts'
+import { addPerson } from './rows.ts'
 
 /**
  * Signing up from the site without being in the Kith server: the signup is
@@ -25,7 +25,6 @@ import { makeGm } from './gm.ts'
  */
 const app = createApp()
 const discord = await fakeDiscord()
-const realFetch = globalThis.fetch
 const ORGANISER_ROLE = 'role-organiser'
 const later = Math.floor(Date.now() / 1000) + 7 * 86_400
 
@@ -46,19 +45,7 @@ let roleRefusal = false
  */
 let shutDoor = false
 
-function testEnv() {
-  return {
-    ...discord.env(env),
-    CONSOLE_SESSION_SECRET: 'a-secret',
-    DISCORD_APPLICATION_ID: 'app-1',
-    DISCORD_CLIENT_SECRET: 'shh',
-    DISCORD_BOT_TOKEN: 'bot-token'
-  }
-}
-
-async function as(userId: string) {
-  return `${SESSION_COOKIE}=${await signedIn(testEnv(), userId)}`
-}
+const bindings = () => discord.env(testEnv())
 
 async function call(method: string, path: string, cookie?: string, body?: unknown) {
   // Only a sign-up meets the shut door: an organiser answering at it is the way through.
@@ -73,25 +60,7 @@ async function call(method: string, path: string, cookie?: string, body?: unknow
   }
 }
 
-function send(method: string, path: string, cookie?: string, body?: unknown) {
-  const headers: Record<string, string> = {}
-  if (cookie) headers.cookie = cookie
-  if (body !== undefined) headers['content-type'] = 'application/json'
-  return app.fetch(
-    new Request(`https://kith.test${path}`, {
-      method,
-      headers,
-      ...(body === undefined ? {} : { body: JSON.stringify(body) })
-    }),
-    testEnv()
-  )
-}
-
-async function person(id: string, name: string) {
-  await db(env)
-    .insert(schema.users)
-    .values({ discordId: id, username: name.toLowerCase(), globalName: name, feedToken: `t-${id}` })
-}
+const send = caller({ env: bindings })
 
 function signupOf(targetType: 'campaign_forming', targetId: string, userId: string) {
   return db(env)
@@ -193,9 +162,9 @@ beforeEach(async () => {
   await setSetting(env, SETTING_KEYS.schedulingChannelId, 'sched-1', FIRST_CIRCLE_ID)
   await setSetting(env, SETTING_KEYS.stagingChannelId, 'staging-1', FIRST_CIRCLE_ID)
 
-  await person('1001', 'Ada')
-  await person('1003', 'Rowan')
-  await person('2001', 'Newcomer')
+  await addPerson('1001', 'Ada')
+  await addPerson('1003', 'Rowan')
+  await addPerson('2001', 'Newcomer')
 
   await db(env)
     .insert(schema.games)
@@ -219,10 +188,6 @@ beforeEach(async () => {
     gameId: 'daggerheart',
     visibility: 'public'
   })
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
 })
 
 describe('In and Interested', () => {
@@ -452,7 +417,7 @@ describe("the approvals post's buttons", () => {
         guild_id: 'g1',
         message: { id: 'msg-1', channel_id: 'staging-1' }
       }),
-      testEnv()
+      bindings()
     )
   }
 
@@ -563,7 +528,7 @@ describe('asking the GM by DM', () => {
         user: { id: '1003', username: 'rowan', global_name: 'Rowan' },
         message: { id: 'msg-1', channel_id: 'dm-1003' }
       }),
-      testEnv()
+      bindings()
     )
     const json = (await res.json()) as { type: number; data: { content: string } }
     expect(json.type).toBe(InteractionResponseType.UPDATE_MESSAGE)
@@ -579,7 +544,7 @@ describe('asking the GM by DM', () => {
         user: { id: '1001', username: 'ada', global_name: 'Ada' },
         message: { id: 'msg-1', channel_id: 'dm-1001' }
       }),
-      testEnv()
+      bindings()
     )
     const json = (await res.json()) as { data: { flags: number } }
     expect(json.data.flags & MessageFlags.EPHEMERAL).toBeTruthy()
@@ -599,7 +564,7 @@ it('shows a second decider what was already decided, rather than deciding again'
         guild_id: 'g1',
         message: { id: 'msg-1', channel_id: 'staging-1' }
       })
-      .then(req => app.fetch(req, testEnv()))
+      .then(req => app.fetch(req, bindings()))
   await tap('no', [ORGANISER_ROLE])
   const res = await tap('in', [ORGANISER_ROLE])
   const json = (await res.json()) as { type: number; data: { content: string } }
@@ -778,7 +743,7 @@ describe('the open door', () => {
         user: { id: '1003', username: 'rowan', global_name: 'Rowan' },
         message: { id: 'msg-1', channel_id: 'dm-1003' }
       }),
-      testEnv()
+      bindings()
     )
     const json = (await res.json()) as { type: number; data: { content: string } }
     expect(json.type).toBe(InteractionResponseType.UPDATE_MESSAGE)

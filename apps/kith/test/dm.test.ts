@@ -1,7 +1,7 @@
 import { resetSettings } from './reset-settings.ts'
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { tryDm } from '../src/attendance/dm.ts'
@@ -11,7 +11,6 @@ import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
  * Bot DMs cannot be pre-checked. `50007` arrives *after* the attempt, which is
  * the whole shape of this: try once, remember forever, fall back.
  */
-const realFetch = globalThis.fetch
 
 let calls: { path: string; body: Record<string, unknown> }[] = []
 let messageResponse: () => Response
@@ -50,10 +49,6 @@ beforeEach(async () => {
   await resetSettings()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
   await db(env).insert(schema.users).values({ discordId: '1001', username: 'ada', feedToken: 't' })
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
 })
 
 describe('trying a DM', () => {

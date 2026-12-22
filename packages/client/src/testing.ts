@@ -1,0 +1,375 @@
+/**
+ * A Kith for a game site's tests: the KithGateway binding, answered in memory
+ * with one campaign its GM runs, its roster and a session to come. Every answer
+ * has the contract's shape, so a test breaks when the contract moves, and a write
+ * Kith would refuse is refused here. Change `state` to take Kith down, hide the
+ * table or drop its channel, and read what the site asked from it. For tests only.
+ */
+import {
+  type AgendaEntry,
+  type Answer,
+  type Campaign,
+  type CampaignSessions,
+  type ErrorBody,
+  KITH_VIEWER_HEADER,
+  type KithBinding,
+  type Seat,
+  type Session,
+  type SiteCampaignAnswer,
+  type SiteCampaignBody
+} from './index'
+
+type Intent = 'in' | 'out' | 'maybe'
+
+export interface FakeKithOptions {
+  /** The one campaign it knows. Default `c1`. */
+  campaignId?: string
+  /** Its name. Default `The Hollow Crown`. */
+  name?: string
+  /** Who runs it, as the site signs people in: a Discord id. Default `1`. */
+  gm?: string
+  /** Who plays at it. Default `2`. */
+  players?: readonly string[]
+  /** The time it is, in unix seconds: it played a week before and plays again a week after. Default now. */
+  now?: number
+}
+
+/** Something a person sent Kith. */
+export interface FakeKithSent {
+  viewer: string | null
+  body: unknown
+}
+
+export interface FakeKithState {
+  /** `false`: Kith can't be reached, and every call throws as a dropped connection does. */
+  up: boolean
+  /** `true`: Kith refuses every call as `invalid`. */
+  odd: boolean
+  /** Whether the campaign has a Discord channel. */
+  channel: boolean
+  /** `true`: a members-only table, not found by anybody but its GM and those seated. */
+  membersOnly: boolean
+  /** Who has a player's seat: `players` to start with, and whoever a site seats. */
+  seated: Set<string>
+  /** Each person's answer to the session to come. */
+  intents: Map<string, Intent>
+  /** Every request, answered or not, as `GET /v1/campaigns/c1`. */
+  asks: string[]
+  /** Who each answered request was made as. */
+  viewers: (string | null)[]
+  /** Who was seated from a site's own invite. */
+  seats: (string | null)[]
+  /** Who pressed the stop sign. */
+  stops: (string | null)[]
+  /** Characters put on a seat. */
+  characters: FakeKithSent[]
+  /** Campaigns a site asked a Kith side for. */
+  asked: FakeKithSent[]
+}
+
+export interface FakeKith {
+  /** What a site's Worker has as `env.KITH`. */
+  binding: KithBinding
+  state: FakeKithState
+}
+
+const DAY = 86_400
+
+/** A fresh fake Kith. It takes any id for a person, but, as Kith does, not an empty one. */
+export function fakeKith(options: FakeKithOptions = {}): FakeKith {
+  const { campaignId = 'c1', name = 'The Hollow Crown', gm = '1', players = ['2'] } = options
+  const now = options.now ?? Math.floor(Date.now() / 1000)
+  const state: FakeKithState = {
+    up: true,
+    odd: false,
+    channel: true,
+    membersOnly: false,
+    seated: new Set(players.filter(id => id !== gm)),
+    intents: new Map(),
+    asks: [],
+    viewers: [],
+    seats: [],
+    stops: [],
+    characters: [],
+    asked: []
+  }
+
+  /** Who asked for each site campaign's table. */
+  const askedBy = new Map<string, string>()
+
+  const sits = (viewer: string | null): viewer is string =>
+    viewer !== null && (viewer === gm || state.seated.has(viewer))
+
+  const campaign = (viewer: string | null): Campaign => ({
+    id: campaignId,
+    listing: {
+      kind: 'campaign',
+      id: campaignId,
+      name,
+      state: 'RUNNING',
+      visibility: state.membersOnly ? 'members' : 'public',
+      open: false,
+      game: null,
+      tagline: null,
+      pitch: null,
+      heroUrl: null,
+      logoUrl: null,
+      system: null,
+      soundUrl: null,
+      lead: person(gm),
+      capacity: null,
+      taken: state.seated.size,
+      waitlist: 0,
+      interested: 0,
+      when: { startsAt: null, endsAt: null, intervalWeeks: null },
+      where: null,
+      mine: null,
+      held: false,
+      invite: null,
+      channelUrl:
+        state.channel && sits(viewer)
+          ? 'https://discord.com/channels/100000000000000001/200000000000000002'
+          : null,
+      circle: { id: 'k1', name: 'Kith' }
+    },
+    member: sits(viewer),
+    canEdit: viewer === gm,
+    canName: viewer === gm,
+    calendarUrl: null,
+    links: [],
+    pages: []
+  })
+
+  const startsAt = now + 7 * DAY
+  const endsAt = startsAt + 3 * 3600
+  const said = (intent: Intent): number =>
+    [...state.intents.values()].filter(a => a === intent).length
+  // Everybody has to make it: one `out` puts the evening on hold until it is taken back.
+  const standing = (): string => (said('out') === 0 ? 'SCHEDULED' : 'JEOPARDY')
+
+  const session = (): Session => ({
+    id: 's1',
+    campaignId,
+    number: 4,
+    title: null,
+    startsAt,
+    endsAt,
+    state: standing(),
+    location: null,
+    attendance: [...state.intents].map(([id, intent]) => ({ person: person(id), intent }))
+  })
+
+  const next = (viewer: string | null): AgendaEntry => {
+    const roster = state.seated.size + 1
+    const on = new Date(startsAt * 1000)
+    return {
+      sessionId: 's1',
+      title: 'Session 4',
+      startsAt,
+      endsAt,
+      day: on.toISOString().slice(0, 10),
+      dayLabel: dayLabel(on),
+      state: standing(),
+      location: null,
+      campaignId,
+      rosterSize: roster,
+      tally: {
+        in: said('in'),
+        out: said('out'),
+        maybe: said('maybe'),
+        noReply: Math.max(0, roster - state.intents.size)
+      },
+      quorum: {
+        rule: 'unanimous',
+        required: null,
+        saidIn: said('in'),
+        roster,
+        met: said('out') === 0,
+        confirmed: false,
+        state: standing(),
+        slipped: false
+      },
+      inJeopardy: standing() === 'JEOPARDY',
+      mine: sits(viewer),
+      canAnswer: sits(viewer),
+      myIntent: (viewer !== null && state.intents.get(viewer)) || null,
+      circleId: 'k1',
+      role: viewer === gm ? 'gm' : sits(viewer) ? 'player' : null
+    }
+  }
+
+  const sessions = (viewer: string | null): CampaignSessions => ({
+    upcoming: [next(viewer)],
+    past:
+      viewer === null
+        ? []
+        : [
+            {
+              sessionId: 's0',
+              number: 3,
+              startsAt: now - 7 * DAY,
+              title: 'The bridge',
+              recaps: sits(viewer)
+                ? [{ author: person(players[0] ?? gm), body: 'It held.', writtenAt: now - 6 * DAY }]
+                : []
+            }
+          ]
+  })
+
+  const seat = (id: string, viewer: string | null): Seat => {
+    // The last character put on it.
+    const put = state.characters.filter(c => c.viewer === id).at(-1)?.body as Character | undefined
+    return {
+      person: id === gm || sits(viewer) ? person(id) : null,
+      character: kept(put?.name),
+      sheetUrl: kept(put?.sheetUrl),
+      description: put === undefined && id !== gm ? 'Scarred.' : kept(put?.description),
+      mine: viewer === id && id !== gm,
+      role: id === gm ? 'gm' : 'player',
+      state: 'in'
+    }
+  }
+
+  async function answer(request: Request): Promise<Response> {
+    const { pathname } = new URL(request.url)
+    state.asks.push(`${request.method} ${pathname}`)
+    if (!state.up) throw new TypeError('Network connection lost.')
+    if (state.odd) return refuse(400, 'invalid')
+    const viewer = request.headers.get(KITH_VIEWER_HEADER)
+    state.viewers.push(viewer)
+    if (viewer === '') return refuse(400, 'invalid')
+    const route = `${request.method} ${pathname.replace(/^\/v1/, '')}`
+
+    const write = request.method !== 'GET'
+    const sent: unknown = write ? await request.json().catch(() => undefined) : undefined
+
+    if (route === 'POST /site-campaigns') {
+      if (viewer === null || !isSiteCampaign(sent)) return refuse(400, 'invalid')
+      // One table for each of the site's campaigns, and never another GM's.
+      const by = askedBy.get(sent.siteCampaignId.trim())
+      if (by !== undefined && by !== viewer) return refuse(409, 'conflict')
+      askedBy.set(sent.siteCampaignId.trim(), viewer)
+      state.asked.push({ viewer, body: sent })
+      return json<SiteCampaignAnswer>({ campaignId }, by === undefined ? 201 : 200)
+    }
+    if (viewer === null && (write || route === 'GET /sessions/s1'))
+      return refuse(401, 'unauthenticated')
+    if (viewer !== null && route === `PUT /campaigns/${campaignId}/seat`) {
+      const outcome = sits(viewer) ? 'already' : 'seated'
+      state.seats.push(viewer)
+      if (viewer !== gm) state.seated.add(viewer)
+      return json<Answer<'/campaigns/{id}/seat', 'put'>>({ campaignId, outcome })
+    }
+    if (state.membersOnly && !sits(viewer)) return refuse(404, 'not_found')
+    switch (route) {
+      case `GET /campaigns/${campaignId}`:
+        return json<Campaign>(campaign(viewer))
+      case `GET /campaigns/${campaignId}/sessions`:
+        return json<CampaignSessions>(sessions(viewer))
+      case `GET /campaigns/${campaignId}/roster`:
+        return json<Answer<'/campaigns/{id}/roster', 'get'>>({
+          roster: [gm, ...state.seated].map(id => seat(id, viewer))
+        })
+      case 'GET /sessions/s1':
+        return sits(viewer) ? json<Session>(session()) : refuse(404, 'not_found')
+      case 'PUT /sessions/s1/rsvp': {
+        if (!sits(viewer)) return refuse(404, 'not_found')
+        const { intent, note = '' } = (sent ?? {}) as { intent?: unknown; note?: unknown }
+        if (!isIntent(intent) || typeof note !== 'string' || note.length > 500)
+          return refuse(400, 'invalid')
+        state.intents.set(viewer, intent)
+        return json<Answer<'/sessions/{id}/rsvp', 'put'>>({ intent, session: session() })
+      }
+      case `PUT /homes/${campaignId}/character`:
+        if (!isCharacter(sent)) return refuse(400, 'invalid')
+        // A player's own: whoever runs it has none.
+        if (viewer === gm || !sits(viewer)) return refuse(403, 'forbidden')
+        state.characters.push({ viewer, body: sent })
+        return json<Answer<'/homes/{slug}/character', 'put'>>({ ok: true })
+      case `POST /homes/${campaignId}/stop`:
+        state.stops.push(viewer)
+        return json<Answer<'/homes/{slug}/stop', 'post'>>({
+          id: 'p1',
+          posted: true,
+          unconfirmed: false,
+          emailed: true,
+          postGaveUp: false,
+          emailGaveUp: false
+        })
+      default:
+        return refuse(404, 'not_found')
+    }
+  }
+
+  return { binding: { fetch: answer }, state }
+}
+
+/** `Friday, 15 January`, in UTC. */
+const dayLabel = (on: Date): string =>
+  on.toLocaleDateString('en-GB', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'UTC'
+  })
+
+/** Words as Kith keeps them: trimmed, and null when none are left. */
+const kept = (text: unknown): string | null => (typeof text === 'string' && text.trim()) || null
+
+const person = (id: string): { id: string; name: string; avatarUrl: null } => ({
+  id,
+  name: id,
+  avatarUrl: null
+})
+
+function json<T>(body: T, status = 200): Response {
+  return Response.json(body, { status })
+}
+
+const REFUSALS = {
+  invalid: 'Kith.town can’t read that.',
+  unauthenticated: 'Sign in first.',
+  forbidden: 'You are not a player there.',
+  not_found: 'No such table.',
+  conflict: 'That campaign already has a Kith table run by another GM.'
+} as const
+
+const refuse = (status: number, code: keyof typeof REFUSALS): Response =>
+  json<ErrorBody>({ error: { code, message: REFUSALS[code] } }, status)
+
+interface Character {
+  name: string
+  sheetUrl?: string | null
+  description?: string | null
+}
+
+const isIntent = (value: unknown): value is Intent =>
+  value === 'in' || value === 'out' || value === 'maybe'
+
+const filled = (value: unknown, limit: number): boolean =>
+  typeof value === 'string' && value.trim() !== '' && value.trim().length <= limit
+
+/** A character Kith would keep: a name, and a web address for its sheet if it has one. */
+function isCharacter(value: unknown): value is Character {
+  const { name, sheetUrl, description } = (value ?? {}) as Record<string, unknown>
+  const link = kept(sheetUrl)
+  return (
+    filled(name, 80) &&
+    (link === null || (link.length <= 500 && /^https?:$/.test(protocolOf(link)))) &&
+    (kept(description)?.length ?? 0) <= 500
+  )
+}
+
+function protocolOf(link: string): string {
+  try {
+    return new URL(link).protocol
+  } catch {
+    return ''
+  }
+}
+
+/** A campaign Kith would make a table for: the site's id for it, and its name. */
+function isSiteCampaign(value: unknown): value is SiteCampaignBody {
+  const { siteCampaignId, name } = (value ?? {}) as Record<string, unknown>
+  return filled(siteCampaignId, 100) && filled(name, 100)
+}

@@ -7,6 +7,7 @@ import { createApp } from '../src/http/app.ts'
 import { InteractionResponseType, InteractionType } from '../src/discord/types.ts'
 import { encodeCustomId } from '../src/discord/custom-id.ts'
 import { fakeDiscord } from './discord.ts'
+import { addCampaign } from './rows.ts'
 
 /**
  * The answer replaces the last one. Discord sends the complete selection every
@@ -27,9 +28,7 @@ function lock() {
 const actor = (id: string) => ({ id, username: `p${id}`, global_name: null })
 
 async function seed() {
-  await db(env)
-    .insert(schema.campaigns)
-    .values({ id: 'age-of-umbra', name: 'Age of Umbra', kind: 'run', state: 'RUNNING' })
+  await addCampaign('age-of-umbra')
   await db(env)
     .insert(schema.datePolls)
     .values({ id: POLL, campaignId: 'age-of-umbra', discordChannelId: 'chan-1' })

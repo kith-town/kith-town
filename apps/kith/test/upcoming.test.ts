@@ -12,6 +12,7 @@ import {
   type UpcomingEntry
 } from '../src/commands/upcoming.ts'
 import type { Quorum } from '../src/attendance/quorum.ts'
+import { addCampaign, addMember, addPerson, addSession } from './rows.ts'
 
 /**
  * A verdict under the counting rule, which is the one `/upcoming` has always
@@ -42,21 +43,8 @@ const ASOF = new Date('2026-09-14T12:00:00Z')
 const NOW = Math.floor(ASOF.getTime() / 1000)
 const DAY = 86_400
 
-async function campaign(id: string, name: string, quorum: number | null = null) {
-  await db(env).insert(schema.campaigns).values({ id, name, kind: 'run', state: 'RUNNING', quorum })
-}
-
-async function person(id: string) {
-  await db(env)
-    .insert(schema.users)
-    .values({ discordId: id, username: `u${id}`, feedToken: `t-${id}` })
-    .onConflictDoNothing()
-}
-
-async function member(campaignId: string, userId: string) {
-  await person(userId)
-  await db(env).insert(schema.campaignMembers).values({ campaignId, userId })
-}
+const campaign = (id: string, name: string, quorum: number | null = null) =>
+  addCampaign(id, { name, quorum })
 
 // `inDays` counts from `ASOF`, the frozen date the rest of this file hands to
 // `upcomingFor` and `renderUpcoming` so both sides agree. A test that goes
@@ -65,31 +53,21 @@ async function member(campaignId: string, userId: string) {
 // was written.
 const REAL_NOW = () => Math.floor(Date.now() / 1000)
 
-async function session(
+const session = (
   campaignId: string,
   number: number,
   inDays: number,
   state: 'SCHEDULED' | 'CONFIRMED' | 'JEOPARDY' | 'CANCELLED' | 'PLAYED' = 'SCHEDULED',
   from: number = NOW
-) {
-  const startsAt = from + inDays * DAY
-  await db(env)
-    .insert(schema.sessions)
-    .values({
-      id: `${campaignId}-s${number}`,
-      kind: 'campaign_session',
-      campaignId,
-      number,
-      startsAt,
-      endsAt: startsAt + 4 * 3600,
-      location: 'The Wreck',
-      state
-    })
-  return `${campaignId}-s${number}`
-}
+) =>
+  addSession(`${campaignId}-s${number}`, campaignId, from + inDays * DAY, {
+    number,
+    location: 'The Wreck',
+    state
+  })
 
 async function saidIn(sessionId: string, who: string, intent: 'in' | 'out' | 'maybe') {
-  await person(who)
+  await addPerson(who)
   await db(env).insert(schema.attendance).values({ sessionId, userId: who, intent })
 }
 
@@ -110,8 +88,8 @@ describe('what is on the list', () => {
   it('is one list across campaigns, in time order, not grouped by campaign', async () => {
     await campaign('umbra', 'Age of Umbra')
     await campaign('deeps', 'The Deeps')
-    await member('umbra', 'ada')
-    await member('deeps', 'ada')
+    await addMember('umbra', 'ada')
+    await addMember('deeps', 'ada')
     await session('umbra', 1, 7)
     await session('deeps', 1, 2)
     await session('umbra', 2, 21)
@@ -126,8 +104,8 @@ describe('what is on the list', () => {
   it('shows only the campaigns the caller is on', async () => {
     await campaign('umbra', 'Age of Umbra')
     await campaign('secret', "Somebody Else's Game")
-    await member('umbra', 'ada')
-    await member('secret', 'bo')
+    await addMember('umbra', 'ada')
+    await addMember('secret', 'bo')
     await session('umbra', 1, 3)
     await session('secret', 1, 1)
 
@@ -138,7 +116,7 @@ describe('what is on the list', () => {
 
   it('leaves out what has been called off and what has been played', async () => {
     await campaign('umbra', 'Age of Umbra')
-    await member('umbra', 'ada')
+    await addMember('umbra', 'ada')
     await session('umbra', 1, 3, 'CANCELLED')
     await session('umbra', 2, 4, 'PLAYED')
     await session('umbra', 3, 5, 'JEOPARDY')
@@ -150,7 +128,7 @@ describe('what is on the list', () => {
 
   it('leaves out what has already started', async () => {
     await campaign('umbra', 'Age of Umbra')
-    await member('umbra', 'ada')
+    await addMember('umbra', 'ada')
     await session('umbra', 1, -1)
     await session('umbra', 2, 1)
 
@@ -158,14 +136,14 @@ describe('what is on the list', () => {
   })
 
   it('is empty for somebody on no rosters, and that is an answer', async () => {
-    await person('nobody')
+    await addPerson('nobody')
     expect(await upcomingFor(env, 'nobody', ASOF)).toEqual([])
     expect(renderUpcoming([], ASOF)).toContain('Nothing coming up')
   })
 
   it("carries the caller's own intent, and nobody else's", async () => {
     await campaign('umbra', 'Age of Umbra', 3)
-    await member('umbra', 'ada')
+    await addMember('umbra', 'ada')
     const id = await session('umbra', 1, 3)
     await saidIn(id, 'ada', 'maybe')
     await saidIn(id, 'bo', 'in')
@@ -298,7 +276,7 @@ describe('how it reads', () => {
 describe('the command', () => {
   it('answers the caller ephemerally with their own agenda', async () => {
     await campaign('umbra', 'Age of Umbra', 2)
-    await member('umbra', '1001')
+    await addMember('umbra', '1001')
     await session('umbra', 7, 4, 'SCHEDULED', REAL_NOW())
 
     const res = await app.fetch(
@@ -335,7 +313,7 @@ describe('the command', () => {
 
   it('writes nothing — it is a read and an ephemeral answer', async () => {
     await campaign('umbra', 'Age of Umbra')
-    await member('umbra', '1001')
+    await addMember('umbra', '1001')
     await session('umbra', 1, 2, 'SCHEDULED', REAL_NOW())
 
     await app.fetch(
@@ -359,7 +337,7 @@ describe('the command', () => {
 describe('a list longer than the command shows', () => {
   it('heads the answer with the real total, not the length of what it cut', async () => {
     await campaign('umbra', 'Age of Umbra')
-    await member('umbra', 'ada')
+    await addMember('umbra', 'ada')
     for (let n = 1; n <= 14; n++) await session('umbra', n, n)
 
     const { entries, total } = await upcomingWithTotal(env, 'ada', ASOF)
@@ -375,7 +353,7 @@ describe('a list longer than the command shows', () => {
 
   it('says nothing about more when there is no more', async () => {
     await campaign('umbra', 'Age of Umbra')
-    await member('umbra', 'ada')
+    await addMember('umbra', 'ada')
     await session('umbra', 1, 3)
 
     const { entries, total } = await upcomingWithTotal(env, 'ada', ASOF)

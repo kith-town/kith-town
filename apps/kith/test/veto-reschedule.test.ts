@@ -1,9 +1,8 @@
 import { env } from 'cloudflare:test'
-import { and, eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { eq } from 'drizzle-orm'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
-import { seedStatements } from '../src/db/seed-sql.ts'
 import { drainJobs } from '../src/jobs/drain.ts'
 import { SESSION_VETOED } from '../src/db/audit.ts'
 import { decide } from '../src/polls/win-rule.ts'
@@ -17,6 +16,7 @@ import {
 import { GM_ASK_JOB, decide as gmDecides } from '../src/sessions/gm-call.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
+import { AGE_OF_UMBRA, seedRun } from './rows.ts'
 
 /**
  * What happens when one person cannot make it (#173).
@@ -26,7 +26,6 @@ import { resetSettings } from './reset-settings.ts'
  * every test here is about a question going up, and none is about a session
  * coming off.
  */
-const realFetch = globalThis.fetch
 const SESSION_ID = 'age-of-umbra-s12'
 
 /**
@@ -36,13 +35,6 @@ const SESSION_ID = 'age-of-umbra-s12'
  * bomb `p8/0` had just finished removing from another file.
  */
 const STARTS_AT = Math.floor(Date.now() / 1000) + 10 * 86_400
-
-const campaign = {
-  name: 'Age of Umbra',
-  kind: 'run',
-  discordChannelId: 'chan-1',
-  discordRoleId: 'role-1'
-} as const
 
 const session = {
   number: 12,
@@ -153,14 +145,8 @@ beforeEach(async () => {
   await resetSettings()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
   await setSetting(env, SETTING_KEYS.timezone, 'America/New_York', FIRST_CIRCLE_ID)
-  for (const statement of seedStatements(campaign, session)) {
-    await env.DB.prepare(statement).run()
-  }
+  await seedRun(AGE_OF_UMBRA, session)
   await env.DB.prepare('DELETE FROM jobs').run()
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
 })
 
 describe('the days it proposes', () => {

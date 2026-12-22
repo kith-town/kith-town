@@ -1,13 +1,11 @@
-import { signedIn } from './sign-in.ts'
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { Env } from '../src/env.ts'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
-import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
+import { api, as } from './helpers.ts'
 
 /**
  * A table's Campaign tab: its plan, its settings and its lifecycle, for its
@@ -15,42 +13,6 @@ import { resetSettings } from './reset-settings.ts'
  * test flag are the circle's alone.
  */
 const app = createApp()
-const realFetch = globalThis.fetch
-
-function testEnv() {
-  return {
-    ...env,
-    CONSOLE_SESSION_SECRET: 'a-secret',
-    DISCORD_APPLICATION_ID: 'app-1',
-    DISCORD_CLIENT_SECRET: 'shh',
-    DISCORD_BOT_TOKEN: 'bot-token'
-  } as Env
-}
-
-async function as(userId: string) {
-  return `${SESSION_COOKIE}=${await signedIn(testEnv(), userId, new Date())}`
-}
-
-function call(
-  method: string,
-  path: string,
-  cookie?: string,
-  body?: unknown,
-  headers: Record<string, string> = {}
-) {
-  return app.fetch(
-    new Request(`https://kith.test/api/v1${path}`, {
-      method,
-      headers: {
-        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
-        ...(cookie ? { cookie } : {}),
-        ...headers
-      },
-      body: body === undefined ? null : JSON.stringify(body)
-    }),
-    testEnv()
-  )
-}
 
 type Plan = {
   id: string
@@ -121,14 +83,10 @@ beforeEach(async () => {
     ])
 })
 
-afterEach(() => {
-  globalThis.fetch = realFetch
-})
-
 describe("a table's Campaign tab", () => {
   it('shows its plan to its GM and to whoever runs its circle, and says which may wire it', async () => {
     const gm = (await (
-      await call('GET', '/campaigns/hollowmere/plan', await as('gm-1'))
+      await api('GET', '/campaigns/hollowmere/plan', await as('gm-1'))
     ).json()) as Plan
     expect(gm).toMatchObject({
       id: 'hollowmere',
@@ -138,27 +96,27 @@ describe("a table's Campaign tab", () => {
     })
     expect(gm.games.map(g => g.id)).toEqual(['mothership'])
     const owner = (await (
-      await call('GET', '/campaigns/hollowmere/plan', await as('owner-1'))
+      await api('GET', '/campaigns/hollowmere/plan', await as('owner-1'))
     ).json()) as Plan
     expect(owner.runsCircle).toBe(true)
   })
 
   it("is nobody else's: a player, another circle's owner, a stranger, nobody signed in", async () => {
     for (const who of ['p-1', 'owner-2']) {
-      expect((await call('GET', '/campaigns/hollowmere/plan', await as(who))).status).toBe(404)
+      expect((await api('GET', '/campaigns/hollowmere/plan', await as(who))).status).toBe(404)
       expect(
-        (await call('PATCH', '/campaigns/hollowmere', await as(who), { quorum: 3 })).status
+        (await api('PATCH', '/campaigns/hollowmere', await as(who), { quorum: 3 })).status
       ).toBe(404)
       expect(
-        (await call('POST', '/campaigns/hollowmere/transition', await as(who), { to: 'RUNNING' }))
+        (await api('POST', '/campaigns/hollowmere/transition', await as(who), { to: 'RUNNING' }))
           .status
       ).toBe(404)
     }
-    expect((await call('GET', '/campaigns/hollowmere/plan')).status).toBe(401)
+    expect((await api('GET', '/campaigns/hollowmere/plan')).status).toBe(401)
   })
 
   it('lets its GM change how it runs, in the audit log under their name', async () => {
-    const res = await call('PATCH', '/campaigns/hollowmere', await as('gm-1'), {
+    const res = await api('PATCH', '/campaigns/hollowmere', await as('gm-1'), {
       quorum: 3,
       gameId: 'mothership'
     })
@@ -178,11 +136,9 @@ describe("a table's Campaign tab", () => {
       { discordRoleId: '123456789012345678' },
       { staging: true }
     ]) {
-      expect((await call('PATCH', '/campaigns/hollowmere', await as('gm-1'), edit)).status).toBe(
-        403
-      )
+      expect((await api('PATCH', '/campaigns/hollowmere', await as('gm-1'), edit)).status).toBe(403)
     }
-    const res = await call('PATCH', '/campaigns/hollowmere', await as('owner-1'), {
+    const res = await api('PATCH', '/campaigns/hollowmere', await as('owner-1'), {
       discordChannelId: '123456789012345678'
     })
     expect(res.status).toBe(200)
@@ -191,18 +147,17 @@ describe("a table's Campaign tab", () => {
 
   it("refuses another circle's game, a field it doesn't keep, and a half-set cadence", async () => {
     const cookie = await as('owner-1')
+    expect((await api('PATCH', '/campaigns/hollowmere', cookie, { gameId: 'theirs' })).status).toBe(
+      400
+    )
+    expect((await api('PATCH', '/campaigns/hollowmere', cookie, { state: 'RUNNING' })).status).toBe(
+      400
+    )
+    expect((await api('PATCH', '/campaigns/hollowmere', cookie, { intervalWeeks: 2 })).status).toBe(
+      400
+    )
     expect(
-      (await call('PATCH', '/campaigns/hollowmere', cookie, { gameId: 'theirs' })).status
-    ).toBe(400)
-    expect(
-      (await call('PATCH', '/campaigns/hollowmere', cookie, { state: 'RUNNING' })).status
-    ).toBe(400)
-    expect(
-      (await call('PATCH', '/campaigns/hollowmere', cookie, { intervalWeeks: 2 })).status
-    ).toBe(400)
-    expect(
-      (await call('PATCH', '/campaigns/hollowmere', cookie, { discordChannelId: '#general' }))
-        .status
+      (await api('PATCH', '/campaigns/hollowmere', cookie, { discordChannelId: '#general' })).status
     ).toBe(400)
   })
 
@@ -210,17 +165,17 @@ describe("a table's Campaign tab", () => {
     const cookie = await as('owner-1')
     await env.DB.prepare("UPDATE games SET staging = 1 WHERE id = 'mothership'").run()
     expect(
-      (await call('PATCH', '/campaigns/hollowmere', cookie, { gameId: 'mothership' })).status
+      (await api('PATCH', '/campaigns/hollowmere', cookie, { gameId: 'mothership' })).status
     ).toBe(400)
     expect(
       (
-        await call('PATCH', '/campaigns/hollowmere', cookie, {
+        await api('PATCH', '/campaigns/hollowmere', cookie, {
           gameId: 'mothership',
           staging: true
         })
       ).status
     ).toBe(200)
-    expect((await call('PATCH', '/campaigns/hollowmere', cookie, { staging: false })).status).toBe(
+    expect((await api('PATCH', '/campaigns/hollowmere', cookie, { staging: false })).status).toBe(
       400
     )
   })
@@ -232,21 +187,21 @@ describe("a table's Campaign tab", () => {
     ).run()
     expect(
       (
-        await call('PATCH', '/campaigns/hollowmere', cookie, {
+        await api('PATCH', '/campaigns/hollowmere', cookie, {
           discordChannelId: '999999999999999999'
         })
       ).status
     ).toBe(400)
     expect(
       (
-        await call('PATCH', '/campaigns/hollowmere', cookie, {
+        await api('PATCH', '/campaigns/hollowmere', cookie, {
           discordChannelId: '123456789012345678'
         })
       ).status
     ).toBe(200)
     expect(
       (
-        await call('PATCH', '/campaigns/hollowmere', cookie, {
+        await api('PATCH', '/campaigns/hollowmere', cookie, {
           discordChannelId: '123456789012345678',
           quorum: 2
         })
@@ -266,9 +221,9 @@ describe("a table's Campaign tab", () => {
       .onConflictDoNothing()
     const cookie = await as('gm-1')
     expect(
-      (await call('POST', '/campaigns/hollowmere/transition', cookie, { to: 'CONCLUDED' })).status
+      (await api('POST', '/campaigns/hollowmere/transition', cookie, { to: 'CONCLUDED' })).status
     ).toBe(409)
-    const res = await call('POST', '/campaigns/hollowmere/transition', cookie, { to: 'RUNNING' })
+    const res = await api('POST', '/campaigns/hollowmere/transition', cookie, { to: 'RUNNING' })
     expect(res.status).toBe(200)
     const body = (await res.json()) as { changed: boolean; plan: Plan }
     expect(body).toMatchObject({
@@ -276,7 +231,7 @@ describe("a table's Campaign tab", () => {
       plan: { state: 'RUNNING', nextStates: ['HIATUS', 'CONCLUDED'] }
     })
     expect(
-      (await call('POST', '/campaigns/hollowmere/transition', cookie, { to: 'RUNNING' })).status
+      (await api('POST', '/campaigns/hollowmere/transition', cookie, { to: 'RUNNING' })).status
     ).toBe(200)
   })
 
@@ -284,7 +239,7 @@ describe("a table's Campaign tab", () => {
     const cookie = await as('owner-1')
     expect(
       (
-        await call(
+        await api(
           'PATCH',
           '/campaigns/hollowmere',
           cookie,
