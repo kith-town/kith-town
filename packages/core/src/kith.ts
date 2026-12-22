@@ -1,6 +1,7 @@
 // Kith.town's own side of the privacy and settings words (`@kithtown/core/kith`,
 // `kithtown/kith/core`): where its account and policy are, for a site that signs
 // in through it. The general words, for any central account, are ./privacy's.
+import type { HowToTopic } from './how-to'
 import type { AccountSettings, CentralAccount } from './privacy'
 import { accountSettings } from './privacy'
 
@@ -40,4 +41,39 @@ export function kithAccountSettings(site: string): AccountSettings {
  */
 export function kithSignOutHref(site: string, to: string = '/'): string {
   return `${KITH_SITE}/auth/sign-out-from/?${new URLSearchParams({ for: site, to })}`
+}
+
+export interface KithTopicOptions {
+  /** The game site's name as it is written. */
+  readonly site: string
+  /** What the site keeps, a line each: "Your characters and their sheets". */
+  readonly keeps: readonly string[]
+  readonly action: HowToTopic['action']
+}
+
+/** A game site's "How to use" page on what lives there and what lives on Kith.town. */
+export function kithTopic({ site, keeps, action }: KithTopicOptions): HowToTopic {
+  return {
+    slug: 'kith-town',
+    title: `${site} and Kith.town`,
+    summary: 'One account, and what lives on which site.',
+    group: 'everyone',
+    lede: `${site} is where you play. Kith.town looks after who’s in a campaign and when it meets. One account signs you in to both.`,
+    lists: [
+      { heading: `On ${site}`, items: keeps },
+      {
+        heading: 'On Kith.town',
+        items: [
+          'Who’s in the campaign, and its invites',
+          'The schedule, and who can make it',
+          'Session recaps',
+          `Your sign-ins and email settings, on [your Kith.town account](${KITH_ACCOUNT_URL})`
+        ]
+      }
+    ],
+    notes: [
+      '**You don’t have to visit Kith.town to play.** Your campaign’s page here shows its next session too.'
+    ],
+    action
+  }
 }

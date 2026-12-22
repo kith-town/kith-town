@@ -1,12 +1,14 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-import { readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readChangelog } from '@kithtown/astro/changelog'
 import { loadAbout } from '@kithtown/core'
+import { howToIndexHtml, howToTopicHtml } from '@kithtown/core/how-to'
 import { themeHeadScript } from '@kithtown/ui/theme-toggle'
 import type { Plugin } from 'vite'
+import { HOW_TO } from '../src/how-to.ts'
 import { MODE } from './src/mode-options.ts'
 
 /**
@@ -91,8 +93,8 @@ function modeHead(): Plugin {
 }
 
 /**
- * About and Privacy as pages of their own: the site's page with their title
- * and link preview, and Privacy's words already in it, so they read with no
+ * About, Privacy and How to use as pages of their own: the site's page with their title
+ * and link preview, and the words of the last two already in them, so they read with no
  * script (Discord's listing links there). The app takes over once it boots.
  */
 function ownPages(): Plugin {
@@ -109,7 +111,19 @@ function ownPages(): Plugin {
       description:
         'What Kith.town keeps about you, why, who sees it, and how to download or delete it.',
       body: `<main class="page privacy"><h1>Privacy at Kith.town</h1><div class="privacy-words">${readFileSync(new URL('./src/pages/privacy.html', import.meta.url), 'utf8')}</div></main>`
-    }
+    },
+    {
+      file: 'how-to-use.html',
+      title: 'How to use Kith.town',
+      description: 'Short pages on playing in a campaign, running one, and what the words mean.',
+      body: `<main class="page"><h1>How to use Kith.town</h1>${howToIndexHtml(HOW_TO)}</main>`
+    },
+    ...HOW_TO.topics.map(topic => ({
+      file: `how-to-use/${topic.slug}.html`,
+      title: `${topic.title} · Kith.town`,
+      description: topic.summary,
+      body: `<main class="page"><h1>${topic.title}</h1>${howToTopicHtml(HOW_TO, topic.slug)}</main>`
+    }))
   ]
   return {
     name: 'kith-own-pages',
@@ -130,6 +144,7 @@ function ownPages(): Plugin {
           html = swap(html, new RegExp(`("${name}" content=")[^"]*(")`), page.description)
         html = swap(html, /("og:url" content=")[^"]*(")/, `${ORIGIN}/${path}`)
         html = swap(html, /(<div id="root">)(<\/div>)/, page.body)
+        mkdirSync(dirname(join(dir, page.file)), { recursive: true })
         writeFileSync(join(dir, page.file), html)
       }
     }

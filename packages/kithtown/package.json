@@ -161,6 +161,12 @@
         "default": "./dist/core/privacy/index.js"
       }
     },
+    "./core/how-to": {
+      "import": {
+        "types": "./dist/core/how-to/index.d.ts",
+        "default": "./dist/core/how-to/index.js"
+      }
+    },
     "./kith/core": {
       "import": {
         "types": "./dist/kith/core/index.d.ts",
@@ -1029,6 +1035,7 @@
     "./kith/ui/sign-in.css": "./files/ui/css/sign-in.css",
     "./ui/frame.css": "./files/ui/css/frame.css",
     "./ui/page.css": "./files/ui/css/page.css",
+    "./ui/how-to.css": "./files/ui/css/how-to.css",
     "./ui/sheet": {
       "import": {
         "types": "./dist/ui/sheet/index.d.ts",

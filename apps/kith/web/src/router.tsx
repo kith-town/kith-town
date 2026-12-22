@@ -34,6 +34,7 @@ import { SurveyPage } from './pages/SurveyPage.tsx'
 import { GameKnowledgePage, TableKnowledgePage } from './pages/KnowledgePage.tsx'
 import { Broken, NotFoundPage } from './pages/NotFound.tsx'
 import { Privacy } from './pages/Privacy.tsx'
+import { HowToTopicPage, HowToUse } from './pages/HowToUse.tsx'
 import { WhatsNew } from './pages/WhatsNew.tsx'
 import { About } from './pages/About.tsx'
 import { Rules } from './pages/Rules.tsx'
@@ -376,6 +377,21 @@ const privacyPage = createRoute({
   staticData: { title: 'Privacy' }
 })
 
+/** How to use Kith.town, open to everyone like About: its topics, and each one's page. */
+const howToUse = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/how-to-use',
+  component: HowToUse,
+  staticData: { title: 'How to use' }
+})
+
+const howToTopicPage = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/how-to-use/$topic',
+  component: HowToTopicPage,
+  staticData: { title: 'How to use' }
+})
+
 /** Suggest or report: open to everyone, and asks a signed-out reader to sign in there. */
 const feedbackPage = createRoute({
   getParentRoute: () => rootRoute,
@@ -478,6 +494,8 @@ const routeTree = rootRoute.addChildren([
   circlePublic,
   aboutPage,
   privacyPage,
+  howToUse,
+  howToTopicPage,
   feedbackPage,
   join,
   invite,

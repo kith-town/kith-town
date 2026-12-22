@@ -7,7 +7,14 @@ import { scanPages } from 'jrvs-works-ci/playwright/axe'
  * `jrvs-works-ci/playwright/axe`, at a desktop and as a Pixel 7) and No
  * needless scrolling (`@kithtown/gates/playwright`), on every project.
  */
-const PAGES = ['/', '/sign-in/?to=%2Ftables%2F', '/games/', '/about']
+const PAGES = [
+  '/',
+  '/sign-in/?to=%2Ftables%2F',
+  '/games/',
+  '/about',
+  '/how-to-use',
+  '/how-to-use/connect-discord'
+]
 
 /** The site draws in the browser, and a page not drawn yet looks settled: its heading first. */
 async function drawn(page: Page) {

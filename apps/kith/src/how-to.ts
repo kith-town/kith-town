@@ -1,0 +1,235 @@
+import { type HowTo, stopSignTopic } from '@kithtown/core/how-to'
+
+/**
+ * How to use Kith.town: short pages on what no single screen can say. A page
+ * that has to explain one confusing button is a sign to fix the button. A
+ * change to one of these flows changes its page in the same pull request
+ * (test/how-to.test.ts holds the links, never the words).
+ */
+export const HOW_TO: HowTo = {
+  href: '/how-to-use',
+  groups: {
+    playing: 'If you’re playing',
+    running: 'If you’re running it',
+    everyone: 'For everyone'
+  },
+  topics: [
+    {
+      slug: 'join-a-campaign',
+      title: 'Join a campaign',
+      summary: 'What an invite does, and what a waitlist means.',
+      group: 'playing',
+      lede: 'Your GM sends you a link. Open it, sign in, and you have a seat.',
+      steps: [
+        { title: 'Open the link.', text: 'It says whose campaign it is before you join.' },
+        {
+          title: 'Sign in.',
+          text: 'With Discord, Google or an email address. You come back to the invite afterwards.'
+        },
+        {
+          title: 'Press “Join as a player”.',
+          text: 'You’re on the roster, and in the campaign on any game site it’s linked to.'
+        }
+      ],
+      notes: [
+        '**No seats left?** If the campaign hasn’t started, you go on its waitlist. If it’s already running, ask your GM to make room.',
+        '**Does it use Discord?** You may need to join its server first. If the invite turns you away, join the server and open it again.',
+        '**No link?** Some campaigns are public, and listed here once you’re signed in. “I Want To Play” on a campaign’s page takes a seat. “Interested” doesn’t: it just lets the GM know.'
+      ],
+      action: { label: 'Open your Agenda', href: '/agenda' }
+    },
+    {
+      slug: 'say-if-youre-coming',
+      title: 'Say if you’re coming',
+      summary: 'Silence counts as yes. One “can’t” is enough to stop and ask.',
+      group: 'playing',
+      lede: 'Once a campaign is running, you’re down as coming to every session unless you say you can’t.',
+      steps: [
+        {
+          title: 'Can’t make one? Say so early.',
+          text: 'Press “I can’t make it” on the campaign’s page, or answer on your [Agenda](/agenda).'
+        },
+        {
+          title: 'The session goes on hold.',
+          text: 'Everyone can see that it’s on hold while the GM decides.'
+        },
+        {
+          title: 'Your GM picks what happens.',
+          text: 'The session might move to another date or be called off.'
+        }
+      ],
+      notes: [
+        '**Some campaigns do need a yes:** one that’s still finding its players, or one where the GM has set how many it needs. Those ask you.'
+      ],
+      action: { label: 'Open your Agenda', href: '/agenda' }
+    },
+    {
+      slug: 'get-reminders',
+      title: 'Get reminders',
+      summary: 'Discord, email or your own calendar.',
+      group: 'playing',
+      lede: 'Pick whichever you’ll notice. Your [Inbox](/inbox) keeps anything that needs an answer either way.',
+      lists: [
+        {
+          heading: 'On your account',
+          items: [
+            '**Email:** off until you turn it on. It needs an email or Google sign-in.',
+            '**Calendar:** copy a link into your calendar app, and your sessions show up and stay up to date.',
+            '**Discord messages:** you can turn off the ones the bot sends you.'
+          ]
+        },
+        {
+          heading: 'Set by your GM',
+          items: [
+            'A reminder on the day, in the campaign’s Discord channel.',
+            'Whether the bot also messages players directly.'
+          ]
+        }
+      ],
+      action: { label: 'Open your account', href: '/account' }
+    },
+    {
+      slug: 'run-a-campaign',
+      title: 'Run a campaign',
+      summary: 'A circle, a campaign, your players, a first date.',
+      group: 'running',
+      lede: 'It’s free, and you can do all of it without Discord.',
+      steps: [
+        {
+          title: 'Start a circle.',
+          text: 'That’s your group. You name it once, and all your campaigns live in it.'
+        },
+        {
+          title: 'Make a campaign.',
+          text: 'Give it a name and a game. It starts forming, so people can sign up while you get ready.'
+        },
+        {
+          title: 'Send your players the invite link.',
+          text: 'It’s on the campaign’s Party tab. Everyone who opens it and joins takes a seat.'
+        },
+        {
+          title: 'Set the regular time, then press “Start it”.',
+          text: 'The time is in Settings, and the button is on the Sessions tab. From then on, Kith.town adds each session and asks who can’t make it.'
+        }
+      ],
+      action: { label: 'Go to your circles', href: '/circles' }
+    },
+    {
+      slug: 'when-somebody-cant-make-it',
+      title: 'When somebody can’t make it',
+      summary: 'Your choices, and what your players are told.',
+      group: 'running',
+      lede: 'One “I can’t make it” puts the session on hold. Players can see that it’s on hold, but no message goes out until you choose.',
+      steps: [
+        {
+          title: 'Kith.town asks you.',
+          text: 'It’s in your Inbox, and in a Discord message if your circle has Discord.'
+        },
+        { title: 'You choose.', text: 'Find another date, or call it off.' },
+        {
+          title: 'Your players hear the answer in Discord.',
+          text: 'Another date opens a poll in the campaign’s channel. Calling it off is posted there, and takes the session off everyone’s calendar.'
+        }
+      ],
+      notes: [
+        '**No Discord?** Date polls need it for now. Call the session off, tell your players yourself, and settle on another day between you.',
+        '**Didn’t answer at all?** That counts as coming, so remind your players to say when they can’t.',
+        '**Happy to play with fewer?** Set how many players the campaign needs in its Settings. Then it counts yeses instead.'
+      ],
+      action: { label: 'Open your Inbox', href: '/inbox' }
+    },
+    {
+      slug: 'connect-discord',
+      title: 'Connect Discord',
+      summary: 'What it adds. You can play without it.',
+      group: 'running',
+      lede: 'If your group already talks on Discord, Kith.town can post there and take answers there. If it doesn’t, skip this.',
+      lists: [
+        {
+          heading: 'With Discord',
+          items: [
+            'Reminders, date polls and recaps in your campaign’s channel',
+            'Players answer with a button, without leaving Discord',
+            'Stop sign alerts in the channel'
+          ]
+        },
+        {
+          heading: 'Without it',
+          items: [
+            'Who’s coming, the schedule and recaps, here on the site',
+            'Reminders by email, for players who turn them on',
+            'Sessions in everyone’s own calendar'
+          ]
+        }
+      ],
+      notes: [
+        '**To connect:** open your circle, then Settings, and press “Connect a Discord server”. You need permission to add a bot to that server.'
+      ],
+      action: { label: 'Go to your circles', href: '/circles' }
+    },
+    {
+      slug: 'circle-campaign-session',
+      title: 'Circle, campaign, session',
+      summary: 'What the three words mean here.',
+      group: 'everyone',
+      lede: 'Three words cover everything on Kith.town.',
+      lists: [
+        {
+          heading: 'The words',
+          items: [
+            '**Circle:** a group of people who play together, and all their campaigns.',
+            '**Campaign:** one story with one set of players. A one-shot is a campaign with one session.',
+            '**Session:** one evening of a campaign, with a date and a list of who’s coming.'
+          ]
+        },
+        {
+          heading: 'The people',
+          items: [
+            '**GM:** runs a campaign, and decides when it moves or stops.',
+            '**Player:** has a seat in it.',
+            'You can be the GM of one campaign and a player in another.'
+          ]
+        }
+      ],
+      action: { label: 'Go to your circles', href: '/circles' }
+    },
+    {
+      slug: 'playing-on-a-game-site',
+      title: 'Playing on a game site',
+      summary: 'What stays there, and what comes here.',
+      group: 'everyone',
+      lede: '[SalvageUnion.io](https://salvageunion.io) and [Duality.town](https://duality.town) are where you play those games. Your Kith.town account signs you in to both.',
+      lists: [
+        {
+          heading: 'On the game site',
+          items: ['Characters and their sheets', 'Rules', 'Fights, dice and what’s on the table']
+        },
+        {
+          heading: 'On Kith.town',
+          items: [
+            'Who’s in the campaign, and its invites',
+            'The schedule, and who can make it',
+            'Session recaps'
+          ]
+        }
+      ],
+      notes: [
+        '**Playing something else?** Kith.town works for any game. You just won’t have sheets linked to it.'
+      ],
+      action: { label: 'Open your Agenda', href: '/agenda' }
+    },
+    {
+      ...stopSignTopic({
+        gm: 'GM',
+        where: 'in the corner of your campaign’s page',
+        alsoTold: 'the people who run your circle and Kith.town',
+        told: 'An alert goes up in the campaign’s Discord channel, or in the circle’s if it has none.',
+        action: { label: 'Read the code of conduct', href: '/coc' }
+      }),
+      notes: [
+        '**No Discord?** Only the people named above hear about it, so say out loud that you’re stopping.',
+        '**Take the time you need.** The game starts again when you’re ready.'
+      ]
+    }
+  ]
+}
