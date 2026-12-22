@@ -141,7 +141,7 @@ describe('the button and the modal', () => {
   it('degrades a click on a post whose session is gone', async () => {
     await env.DB.prepare('DELETE FROM sessions').run()
     const answer = await send(await click(GM))
-    expect(answer.data.content).toContain("don't do anything now")
+    expect(answer.data.content).toContain('don’t do anything now')
   })
 })
 
@@ -223,6 +223,6 @@ describe('submitting one', () => {
   it('degrades a submit whose session is gone', async () => {
     await env.DB.prepare('DELETE FROM sessions').run()
     const answer = await send(await submit(GM, 'a recap'))
-    expect(answer.data.content).toContain("don't do anything now")
+    expect(answer.data.content).toContain('don’t do anything now')
   })
 })

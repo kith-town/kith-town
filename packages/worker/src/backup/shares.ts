@@ -30,9 +30,9 @@ export function shareToken(): string {
 export const isShareToken = (text: string): boolean => /^[A-Za-z0-9_-]{22}$/.test(text)
 
 export interface SharesTable {
-  /** Default `shares`. Duality Town's is `character_shares`. */
+  /** Default `shares`. Duality.town's is `character_shares`. */
   table?: string | undefined
-  /** The column naming the item. Default `item_id`; Duality Town's is `character_id`. */
+  /** The column naming the item. Default `item_id`; Duality.town's is `character_id`. */
   itemColumn?: string | undefined
   /** The sign-in's accounts table it references, where the site names its own (`AuthConfig.tables`). Default `accounts`. */
   accounts?: string | undefined

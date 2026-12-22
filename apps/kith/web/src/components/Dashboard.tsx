@@ -1,6 +1,7 @@
 import { Link, Outlet } from '@tanstack/react-router'
 import { useInbox, useMyTables } from '../api.ts'
 import { useCirclesIRun } from '../pages/CirclePage.tsx'
+import { LinkRow } from './LinkRow.tsx'
 
 /**
  * The signed-in frame: the dashboard's own pages side by side with what they
@@ -17,7 +18,7 @@ export function Dashboard() {
   const circlesRun = useCirclesIRun().circles.length
   return (
     <div className="dash">
-      <nav aria-label="Dashboard" className="dash-nav">
+      <LinkRow aria-label="Dashboard" className="dash-nav">
         <Link to="/inbox" activeProps={{ 'aria-current': 'page' }}>
           Inbox
           {waiting > 0 ? (
@@ -45,9 +46,9 @@ export function Dashboard() {
           {circlesRun > 1 ? 'Circles' : circlesRun ? 'Circle' : 'Start a circle'}
         </Link>
         <Link to="/account" activeProps={{ 'aria-current': 'page' }}>
-          Account
+          Your account
         </Link>
-      </nav>
+      </LinkRow>
       <Outlet />
     </div>
   )

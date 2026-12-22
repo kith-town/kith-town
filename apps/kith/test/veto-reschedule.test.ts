@@ -342,7 +342,7 @@ describe('the poll it opens', () => {
     const notice = posted.find(call =>
       String((call.body as { content?: string }).content ?? '').includes('has to move')
     )
-    expect(notice?.body.content).toContain("up-1 can't make it")
+    expect(notice?.body.content).toContain('up-1 can’t make it')
   })
 
   it('opens one poll however many people say out', async () => {

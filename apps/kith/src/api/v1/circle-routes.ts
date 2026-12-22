@@ -97,7 +97,7 @@ const stagingRoute = createRoute({
     401: refusal('Not signed in'),
     403: refusal('Not sent from Kith.town'),
     404: refusal('Not a circle you run'),
-    409: refusal("Kith.town's own circle, or one whose campaigns already have something scheduled"),
+    409: refusal('Kith.town’s own circle, or one whose campaigns already have something scheduled'),
     415: refusal('Not JSON')
   }
 })
@@ -122,12 +122,12 @@ const connectRoute = createRoute({
   method: 'get',
   path: '/circles/{id}/connect',
   summary:
-    "Where to add Kith.town's bot to your Discord server, for a circle you run that has none yet; kith.town only",
+    'Where to add Kith.town’s bot to your Discord server, for a circle you run that has none yet; kith.town only',
   request: { params: Id },
   responses: {
     200: json(
       z.object({ url: z.string().url() }),
-      "Discord's page for adding the bot, good for ten minutes"
+      'Discord’s page for adding the bot, good for ten minutes'
     ),
     401: refusal('Not signed in'),
     404: refusal('Not a circle you run'),

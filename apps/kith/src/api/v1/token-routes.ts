@@ -16,7 +16,7 @@ const listRoute = createRoute({
   responses: {
     200: json(ApiTokens, 'Your tokens'),
     401: refusal('Not signed in'),
-    403: refusal("Not kith.town's own door")
+    403: refusal('Not kith.town’s own door')
   }
 })
 

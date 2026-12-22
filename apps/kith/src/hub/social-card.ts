@@ -4,6 +4,8 @@ import { catalog } from './catalog.ts'
 import { mediaKeyOf } from './game-app.ts'
 import { listingFor } from './listings.ts'
 import { ANONYMOUS } from './visibility.ts'
+import { eq } from 'drizzle-orm'
+import { db, schema } from '../db/index.ts'
 
 /**
  * What a link to a game unfurls as: in Discord, iMessage, Slack, wherever a
@@ -48,6 +50,22 @@ export async function socialCard(env: Env, slug: string): Promise<SocialCard | u
     }
   }
   return undefined
+}
+
+/** A circle's public page (`/c/<slug>`): its name, as anybody may read it there. A test circle has none. */
+export async function circleCard(env: Env, slug: string): Promise<SocialCard | undefined> {
+  const circle = await db(env)
+    .select({ name: schema.circles.name, staging: schema.circles.staging })
+    .from(schema.circles)
+    .where(eq(schema.circles.slug, slug))
+    .get()
+  if (!circle || circle.staging === 1) return undefined
+  return {
+    slug,
+    title: circle.name,
+    description: `The campaigns ${circle.name} runs on Kith.town.`,
+    image: null
+  }
 }
 
 function imageOf(url: string | null | undefined): SocialCard['image'] {

@@ -39,7 +39,7 @@ const tablesRoute = createRoute({
 const wordsRoute = createRoute({
   method: 'get',
   path: '/campaigns/{id}/words',
-  summary: "What a campaign's page says about it, for whoever runs it",
+  summary: 'What a campaign’s page says about it, for whoever runs it',
   request: { params: Id },
   responses: {
     200: json(GameWords, 'Its words'),
@@ -57,7 +57,7 @@ const putWordsRoute = createRoute({
   path: '/campaigns/{id}/words',
   middleware: [writeGuard] as const,
   summary:
-    "Rewrite a campaign's page: the fields sent change, null or empty clears one, the rest stay",
+    'Rewrite a campaign’s page: the fields sent change, null or empty clears one, the rest stay',
   request: {
     params: Id,
     ...body(
@@ -81,7 +81,7 @@ const putWordsRoute = createRoute({
     401: refusal('Not signed in'),
     403: refusal('Not sent from Kith.town'),
     404: refusal('Not a campaign you run'),
-    409: refusal("Its address is a board game's too, or not one its page can be read by"),
+    409: refusal('Its address is a board game’s too, or not one its page can be read by'),
     415: refusal('Not JSON')
   }
 })
@@ -90,7 +90,7 @@ const mediaRoute = createRoute({
   method: 'post',
   path: '/campaigns/{id}/media',
   middleware: [uploadGuard] as const,
-  summary: "Keep an image or a sound for a campaign's page; the answer is where it is served",
+  summary: 'Keep an image or a sound for a campaign’s page; the answer is where it is served',
   description: `Send the file itself as the body, with its own type (${UPLOAD_TYPES.join(', ')}), at most 20 MB.`,
   request: {
     params: Id,

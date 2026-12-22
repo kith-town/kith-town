@@ -46,11 +46,11 @@ export const PersonAtYourTables = z
       .nullable()
       .openapi({
         description:
-          "The last session in your campaigns they said they couldn't make; null if never."
+          'The last session in your campaigns they said they couldn’t make; null if never.'
       }),
     dms: z
       .enum(['open', 'closed', 'unknown'])
-      .openapi({ description: "Whether the bot's last DM reached them." }),
+      .openapi({ description: 'Whether the bot’s last DM reached them.' }),
     botDms: z.boolean().openapi({
       description: 'Whether they let the bot DM them about their campaigns (Account).'
     }),

@@ -50,6 +50,8 @@
       "/console/*",
       "/interactions",
       "/ics/*",
+      // A circle's public page, for its own link preview.
+      "/c/*",
       "/google/*",
       "/healthz",
       // The browser's error reports (src/http/app.ts).

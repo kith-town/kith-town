@@ -648,7 +648,7 @@ describe('naming past sessions', () => {
     await playedHollowmere()
     const gm = await as('1003')
     expect(
-      (await call('PUT', '/api/v1/sessions/last/title', gm, { title: "  Where There's   Smoke " }))
+      (await call('PUT', '/api/v1/sessions/last/title', gm, { title: '  Where There’s   Smoke ' }))
         .status
     ).toBe(200)
     let row = await db(env)
@@ -656,7 +656,7 @@ describe('naming past sessions', () => {
       .from(schema.sessions)
       .where(eq(schema.sessions.id, 'last'))
       .get()
-    expect(row?.title).toBe("Where There's Smoke")
+    expect(row?.title).toBe('Where There’s Smoke')
     expect((await call('PUT', '/api/v1/sessions/last/title', gm, { title: '' })).status).toBe(200)
     row = await db(env).select().from(schema.sessions).where(eq(schema.sessions.id, 'last')).get()
     expect(row?.title).toBeNull()
@@ -666,8 +666,8 @@ describe('naming past sessions', () => {
       .where(eq(schema.auditLog.action, 'session.title'))
       .all()
     expect(audit.map(a => a.detail)).toEqual([
-      { before: null, after: "Where There's Smoke" },
-      { before: "Where There's Smoke", after: null }
+      { before: null, after: 'Where There’s Smoke' },
+      { before: 'Where There’s Smoke', after: null }
     ])
   })
 

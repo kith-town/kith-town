@@ -49,7 +49,7 @@ const CampaignEdit = z
       .max(80)
       .nullable()
       .optional()
-      .openapi({ description: "One of its circle's games, or null." }),
+      .openapi({ description: 'One of its circle’s games, or null.' }),
     recurrenceAnchor: z
       .number()
       .int()
@@ -69,7 +69,7 @@ const CampaignEdit = z
       .max(23)
       .nullable()
       .optional()
-      .openapi({ description: "The day-of reminder's hour; null for its circle's." }),
+      .openapi({ description: 'The day-of reminder’s hour; null for its circle’s.' }),
     playerDms: z.boolean().optional().openapi({
       description:
         'DM its players the day-of reminder, a date poll and a recap, as well as the channel.'
@@ -94,7 +94,7 @@ const CampaignEdit = z
 const planRoute = createRoute({
   method: 'get',
   path: '/campaigns/{id}/plan',
-  summary: "A campaign's plan, for whoever runs it: its state, settings and what is coming up",
+  summary: 'A campaign’s plan, for whoever runs it: its state, settings and what is coming up',
   request: { params: Id },
   responses: {
     200: json(CampaignPlan, 'Its plan'),
@@ -108,7 +108,7 @@ const editRoute = createRoute({
   method: 'patch',
   path: '/campaigns/{id}',
   middleware: [writeGuard] as const,
-  summary: "Change a campaign's settings: the fields sent change, the rest stay",
+  summary: 'Change a campaign’s settings: the fields sent change, the rest stay',
   request: { params: Id, ...body(CampaignEdit) },
   responses: {
     200: json(CampaignPlan, 'Its plan, changed'),
@@ -138,7 +138,7 @@ const transitionRoute = createRoute({
     401: refusal('Not signed in'),
     403: refusal('Not sent from Kith.town'),
     404: refusal('Not a campaign you run'),
-    409: refusal("It can't go there from where it is"),
+    409: refusal('It can’t go there from where it is'),
     415: refusal('Not JSON')
   }
 })
@@ -150,7 +150,7 @@ const moveRoute = createRoute({
   summary:
     'Move a campaign to another circle you run, while it is being set up: before anybody signs up, and before it has sessions or a poll',
   description:
-    "Its Discord channel, role, voice channel and game are the old circle's, so they are cleared; pick the new circle's own.",
+    'Its Discord channel, role, voice channel and game are the old circle’s, so they are cleared; pick the new circle’s own.',
   request: {
     params: Id,
     ...body(z.object({ circleId: z.string().min(1).max(80) }).strict())
@@ -186,7 +186,7 @@ const addRoute = createRoute({
             .min(15)
             .max(24 * 60)
             .optional()
-            .openapi({ description: "Its game's usual length when left out, or four hours." }),
+            .openapi({ description: 'Its game’s usual length when left out, or four hours.' }),
           title: z.string().trim().max(ADDED_TITLE_MAX).optional().openapi({
             description:
               'What it is called, such as "Session 0". Needed in a campaign with a cadence.'
@@ -202,7 +202,7 @@ const addRoute = createRoute({
     401: refusal('Not signed in'),
     403: refusal('Not sent from Kith.town'),
     404: refusal('Not a campaign you run'),
-    409: refusal("The campaign isn't running, or has a session at that time already"),
+    409: refusal('The campaign isn’t running, or has a session at that time already'),
     415: refusal('Not JSON')
   }
 })
@@ -214,7 +214,7 @@ const NOT_ADDED = {
   ],
   taken: ['conflict', 'It already has a session at that time.'],
   past: ['invalid', 'That time has already gone by.'],
-  'too-far': ['invalid', "That's more than a year away."],
+  'too-far': ['invalid', 'That’s more than a year away.'],
   'needs-name': [
     'invalid',
     'Give it a name: this campaign numbers its regular sessions from its slot.'
@@ -317,7 +317,7 @@ export function campaignRoutes(v1: OpenAPIHono<V1Env>) {
         .where(eq(schema.games.id, gameId))
         .get()
       if (edit.gameId && (!game || circleOf(game) !== circleId))
-        return refuse(c, 'invalid', "That isn't one of its circle's games.")
+        return refuse(c, 'invalid', 'That isn’t one of its circle’s games.')
       // A test game is played at test tables, and only there: either way round, its posts would land in the wrong channel.
       const testTable = edit.staging ?? campaign.staging === 1
       if (game && (game.staging === 1) !== testTable) {
@@ -338,7 +338,7 @@ export function campaignRoutes(v1: OpenAPIHono<V1Env>) {
       return refuse(
         c,
         'invalid',
-        "That channel or role is another circle's. Pick one in this circle's own server."
+        'That channel or role is another circle’s. Pick one in this circle’s own server.'
       )
     }
     try {
@@ -401,7 +401,7 @@ export function campaignRoutes(v1: OpenAPIHono<V1Env>) {
       return c.json({ changed: moved.changed, membersAdded: moved.membersAdded, plan: now }, 200)
     } catch (error) {
       if (error instanceof IllegalTransition)
-        return refuse(c, 'conflict', `It can't go from ${error.from} to ${error.to}.`)
+        return refuse(c, 'conflict', `It can’t go from ${error.from} to ${error.to}.`)
       throw error
     }
   })

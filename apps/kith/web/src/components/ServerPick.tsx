@@ -142,7 +142,7 @@ export function PersonPick({
         </ul>
       ) : typed.length < 2 || waiting ? null : people.isError || !circleId ? (
         <p className="muted" style={{ fontSize: 13 }}>
-          Kith.town can't search this server for you. Paste their Discord id instead.
+          Kith.town can’t search this server for you. Paste their Discord id instead.
         </p>
       ) : (
         <p className="muted" style={{ fontSize: 13 }}>

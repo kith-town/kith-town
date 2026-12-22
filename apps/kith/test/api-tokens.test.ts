@@ -164,7 +164,7 @@ describe('making tokens, on kith.town', () => {
   })
 
   it('lists and revokes only your own', async () => {
-    const { made } = await make("rowan's")
+    const { made } = await make('rowan’s')
     const ada = await as('1001')
     expect(
       ((await (await site('/me/tokens', { cookie: ada })).json()) as { tokens: unknown[] }).tokens
@@ -255,7 +255,7 @@ describe('api.kith.town/v1, the token door', () => {
   })
 
   it('never runs a campaign, even for its GM, and never touches tokens', async () => {
-    const { made } = await make("gm's", '1001')
+    const { made } = await make('gm’s', '1001')
     for (const [method, path, body] of [
       ['PATCH', '/v1/campaigns/umbra', { name: 'Mine now' }],
       ['POST', '/v1/sessions/u-next/cancel', {}],

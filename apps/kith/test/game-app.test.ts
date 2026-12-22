@@ -202,7 +202,7 @@ describe("a game's pages", () => {
       expect(html).toContain(
         '<link rel="apple-touch-icon" href="/media/01AB.01CD.png/app-icon/180"'
       )
-      expect(html).toContain('<title>The Age of Umbra</title>')
+      expect(html).toContain('<title>The Age of Umbra · Kith.town</title>')
     }
   })
 

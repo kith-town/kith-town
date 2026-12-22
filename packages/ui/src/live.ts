@@ -1,5 +1,5 @@
 // <st-live>: the one live dashboard every site shares, the screen a table plays
-// from (SalvageUnion.io's Play and Mediator screens, Duality Town's live table,
+// from (SalvageUnion.io's Play and Mediator screens, Duality.town's live table,
 // Kith.town's session in progress, the Discord Activity). Each site draws it in
 // its own style (through parts); what changes by game and role is what goes in
 // the regions, never the layout.

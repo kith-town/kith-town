@@ -1,7 +1,7 @@
 import { Link, useRouterState } from '@tanstack/react-router'
 import { useInbox, useMe } from '../api.ts'
-import { initials } from '../format.ts'
 import { signInHref, signUpHref } from '../signin.ts'
+import { AccountMenu } from '@kithtown/ui/react/account-menu'
 import { Button } from '@kithtown/ui/react/button'
 import { ThemeToggle } from '@kithtown/ui/react/theme-toggle'
 import { MODE } from '../mode-options.ts'
@@ -28,6 +28,7 @@ export function Header({ over = false, coal = false }: { over?: boolean; coal?: 
   const inDashboard = useRouterState({
     select: state => state.matches.some(match => match.routeId.startsWith('/shell/dashboard'))
   })
+  const path = useRouterState({ select: state => state.resolvedLocation?.pathname })
   return (
     <header
       className={over ? 'site-header over' : 'site-header'}
@@ -52,7 +53,7 @@ export function Header({ over = false, coal = false }: { over?: boolean; coal?: 
             <InboxCount waiting={waiting} />
           </Link>
           <Link to="/coc" activeProps={{ 'aria-current': 'page' }}>
-            Rules
+            Code of conduct
           </Link>
           <Link to="/slideshow" activeProps={{ 'aria-current': 'page' }}>
             Slideshow
@@ -64,9 +65,17 @@ export function Header({ over = false, coal = false }: { over?: boolean; coal?: 
       )}
       <ThemeToggle className="mode-toggle" {...MODE} />
       {me?.signedIn ? (
-        <Link to="/account" className="avatar" aria-label={`Your account, ${me.user.name}`}>
-          {me.user.avatarUrl ? <img src={me.user.avatarUrl} alt="" /> : initials(me.user.name)}
-        </Link>
+        // Keyed by the page, so choosing a link in it closes it.
+        <AccountMenu
+          key={path}
+          className="account-menu"
+          name={me.user.name}
+          {...(me.user.avatarUrl ? { avatar: me.user.avatarUrl } : {})}
+          signOutHref="/console/logout"
+        >
+          <Link to="/account">Your account</Link>
+          <Link to="/feedback">Suggest or report</Link>
+        </AccountMenu>
       ) : me ? (
         <span className="header-sign-in">
           <Button variant="primary" size="sm" href={signInHref()}>

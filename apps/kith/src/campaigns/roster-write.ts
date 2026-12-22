@@ -64,7 +64,7 @@ export async function putMember(
   const role = input.role ?? before?.role ?? 'player'
   const ghost = input.ghost ?? (role === 'gm' ? false : undefined)
   if (role === 'gm' && input.ghost === true) {
-    throw new InvalidCampaign("A GM can't be a ghost. Make them a player first.")
+    throw new InvalidCampaign('A GM can’t be a ghost. Make them a player first.')
   }
   // Somebody new who Discord already said is a bot comes in a ghost.
   const bornGhost =

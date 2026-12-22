@@ -270,7 +270,7 @@ describe('the command', () => {
     )
     const json = (await res.json()) as { data: { content: string; flags: number } }
     expect(json.data.flags).toBe(MessageFlags.EPHEMERAL)
-    expect(json.data.content).toContain("isn't a campaign you're on")
+    expect(json.data.content).toContain('isn’t a campaign you’re on')
   })
 
   it('autocompletes only the caller’s own campaigns', async () => {

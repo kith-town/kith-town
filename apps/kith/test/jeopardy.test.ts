@@ -546,7 +546,7 @@ describe('the notice, once there is a roster', () => {
     const notice = await noticeAfterVeto()
 
     expect(notice.body.content).toContain('This one has to move')
-    expect(notice.body.content).toContain("up-1 can't make it")
+    expect(notice.body.content).toContain('up-1 can’t make it')
     // There is no bar, so there is no tally to print against one.
     expect(notice.body.content).not.toMatch(/\d+ of \d+ in/)
     expect(notice.body.content).toContain('<@gm-1> decides whether it runs')

@@ -74,7 +74,7 @@ const putPageRoute = createRoute({
   method: 'put',
   path: '/tables/{kind}/{id}/pages/{slug}',
   middleware: [writeGuard] as const,
-  summary: "Write one of a campaign's knowledge pages",
+  summary: 'Write one of a campaign’s knowledge pages',
   request: {
     params: PageParams,
     ...body(
@@ -94,7 +94,7 @@ const removePageRoute = createRoute({
   method: 'delete',
   path: '/tables/{kind}/{id}/pages/{slug}',
   middleware: [writeGuard] as const,
-  summary: "Delete one of a campaign's knowledge pages",
+  summary: 'Delete one of a campaign’s knowledge pages',
   request: { params: PageParams },
   responses: { 200: json(Ok, 'Deleted'), ...writeRefusals }
 })
@@ -140,7 +140,7 @@ const catalogRoute = createRoute({
   method: 'patch',
   path: '/circles/{id}/games/{gameId}/catalog',
   middleware: [writeGuard] as const,
-  summary: "What the games page says about one of a circle's games",
+  summary: 'What the games page says about one of a circle’s games',
   request: {
     params: GameParams,
     ...body(

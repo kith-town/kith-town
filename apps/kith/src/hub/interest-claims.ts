@@ -249,9 +249,9 @@ export async function tellAboutClaim(env: Env, claimId: string): Promise<void> {
   const circleId = await circleOfCampaign(env, claim.targetId)
   const member = await memberNamed(env, claim.username, circleId)
   const lines = [
-    `Someone says they're **${handle}** on Discord and is Interested in **${name}**. They didn't finish signing in, so it isn't confirmed: no seat, no role.`,
+    `Someone says they’re **${handle}** on Discord and is Interested in **${name}**. They didn’t finish signing in, so it isn’t confirmed: no seat, no role.`,
     member
-      ? `There is a ${handle} in the Kith.town server. If that's them, it becomes a real Interested signup when they sign in to Kith.town.`
+      ? `There is a ${handle} in the Kith.town server. If that’s them, it becomes a real Interested signup when they sign in to Kith.town.`
       : `Nobody in the Kith.town server goes by ${handle}. It becomes a real Interested signup if ${handle} signs in to Kith.town.`
   ]
 

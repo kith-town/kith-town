@@ -4,7 +4,6 @@ import {
   api,
   useBotDms,
   useEmailReminders,
-  useFeedback,
   useMe,
   useSetBotDms,
   useSetEmailReminders
@@ -43,7 +42,7 @@ export function Account() {
   if (!me.data?.signedIn) {
     return (
       <main className="page dash-page">
-        <h1>Account</h1>
+        <h1>Your account</h1>
         <p className="muted">Sign in to see your games and what Kith.town keeps about you.</p>
         <div className="row">
           <Button variant="primary" href={signInHref()}>
@@ -59,7 +58,7 @@ export function Account() {
   return (
     <main className="page dash-page">
       <div className="page-head">
-        <h1>Account</h1>
+        <h1>Your account</h1>
       </div>
       <div className="row" style={{ gap: 12 }}>
         <span className="avatar" style={{ width: 40, height: 40, fontSize: 14 }}>
@@ -89,7 +88,6 @@ export function Account() {
       <Tokens />
 
       <SiteAccounts />
-      <Feedback />
 
       <section className="panel">
         <h2 className="panel-head label">You and Kith.town</h2>
@@ -137,86 +135,6 @@ interface FeedsPanel {
  * makes new ones. The token in them is a credential, so the panel is only
  * ever read off the session cookie, and new links stop the old ones at once.
  */
-/**
- * Suggest or report: a note about Kith itself (not a game: that is the game's
- * suggestion box), filed within the hour as a public GitHub issue with no
- * name on it. The form says it goes public before anybody types.
- */
-function Feedback() {
-  const send = useFeedback()
-  const [kind, setKind] = useState<'suggestion' | 'report'>('suggestion')
-  const [text, setText] = useState('')
-  const [sent, setSent] = useState(false)
-  return (
-    <section className="panel" id="feedback">
-      <h2 className="panel-head label">Suggest or report</h2>
-      <form
-        className="panel-body"
-        onSubmit={e => {
-          e.preventDefault()
-          const note = text.trim()
-          if (!note) return
-          send.mutate(
-            { kind, text: note, page: '/account/' },
-            {
-              onSuccess: () => {
-                setText('')
-                setSent(true)
-              }
-            }
-          )
-        }}
-      >
-        <p className="muted" style={{ margin: 0 }}>
-          An idea for Kith.town, or something broken? It becomes a public issue on{' '}
-          <a href="https://github.com/kith-town/kith-town/issues?q=label%3Afeedback">
-            Kith.town's GitHub
-          </a>{' '}
-          within the hour, with no name on it. Don't put anything private in it.
-        </p>
-        <div className="row" style={{ gap: 16 }}>
-          <label className="row" style={{ gap: 8 }}>
-            <input
-              type="radio"
-              name="feedback-kind"
-              checked={kind === 'suggestion'}
-              onChange={() => setKind('suggestion')}
-            />
-            <span>A suggestion</span>
-          </label>
-          <label className="row" style={{ gap: 8 }}>
-            <input
-              type="radio"
-              name="feedback-kind"
-              checked={kind === 'report'}
-              onChange={() => setKind('report')}
-            />
-            <span>Something broken</span>
-          </label>
-        </div>
-        <label className="field" style={{ flex: 'none' }}>
-          <span className="visually-hidden">Your note</span>
-          <textarea
-            value={text}
-            maxLength={2000}
-            onChange={e => {
-              setText(e.target.value)
-              setSent(false)
-            }}
-          />
-        </label>
-        {send.error ? <p className="notice error">{send.error.message}</p> : null}
-        {sent ? <p className="notice">Thanks. It goes up within the hour.</p> : null}
-        <div className="row">
-          <SubmitButton variant="primary" disabled={send.isPending || !text.trim()}>
-            {send.isPending ? 'Sending…' : 'Send'}
-          </SubmitButton>
-        </div>
-      </form>
-    </section>
-  )
-}
-
 function Feeds() {
   const client = useQueryClient()
   const feeds = useQuery({
@@ -278,7 +196,7 @@ function Feeds() {
       <Confirm
         open={confirming}
         heading="Make new links?"
-        message="Every link above stops working right away, and you'll have to hand each subscribed calendar its new one yourself."
+        message="Every link above stops working right away, and you’ll have to hand each subscribed calendar its new one yourself."
         confirmLabel="Make new links"
         cancelLabel="Keep these"
         danger
@@ -311,7 +229,7 @@ function BotDms() {
             disabled={set.isPending}
             onChange={e => set.mutate(e.target.checked)}
           />{' '}
-          DM me a campaign's reminders, date polls and recaps, when its GM sends them
+          DM me a campaign’s reminders, date polls and recaps, when its GM sends them
         </label>
         <p className="muted" style={{ fontSize: 13 }}>
           Surveys from your GM still come by DM, since only you can answer them.
@@ -375,11 +293,11 @@ function Tokens() {
       <div className="panel-body stack" style={{ gap: 12 }}>
         <p className="muted">
           A token lets a program of yours read your games, sessions and polls at{' '}
-          <code>api.kith.town/v1</code>, and answer them as you. It can't run a campaign.
+          <code>api.kith.town/v1</code>, and answer them as you. It can’t run a campaign.
         </p>
         {made ? (
           <div className="notice stack" style={{ gap: 8 }}>
-            <span>Your new token. Copy it now, because Kith.town won't show it again.</span>
+            <span>Your new token. Copy it now, because Kith.town won’t show it again.</span>
             <input
               className="feed-url"
               readOnly
@@ -427,7 +345,7 @@ function Tokens() {
             className="token-name"
             value={name}
             maxLength={60}
-            placeholder="What it's for"
+            placeholder="What it’s for"
             aria-label="Token name"
             onChange={e => setName(e.currentTarget.value)}
           />
@@ -557,7 +475,7 @@ function EmailReminders() {
             disabled={set.isPending || !address}
             onChange={e => set.mutate(e.target.checked)}
           />{' '}
-          Email me a campaign's reminders before each session
+          Email me a campaign’s reminders before each session
           {address ? (
             <>
               {' '}

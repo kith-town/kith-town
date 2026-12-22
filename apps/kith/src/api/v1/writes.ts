@@ -57,7 +57,7 @@ export async function answerSession(
   note?: string
 ): Promise<{ ok: true } | Refused> {
   const target = await loadProjectionTarget(env, sessionId)
-  if (!target) return { refused: 'unknown', message: "Kith.town doesn't know that session." }
+  if (!target) return { refused: 'unknown', message: 'Kith.town doesn’t know that session.' }
   if (!(await atTable(env, target, actor.person))) {
     return { refused: 'not-yours', message: 'That is for the people in that campaign.' }
   }
@@ -166,7 +166,7 @@ export async function doorRefusal(
     return {
       refused: 'door',
       message:
-        "Kith.town can't sign you up here, because you haven't been let into the Kith.town server."
+        'Kith.town can’t sign you up here, because you haven’t been let into the Kith.town server.'
     }
   }
   return undefined

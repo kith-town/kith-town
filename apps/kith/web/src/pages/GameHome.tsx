@@ -3,7 +3,6 @@ import { Link, Navigate, useParams } from '@tanstack/react-router'
 import { throughHandOff } from '../../../src/hand-off-sites.ts'
 import {
   ApiError,
-  useCancelSession,
   useCharacter,
   useHome,
   useMe,
@@ -16,9 +15,10 @@ import {
   type Seat
 } from '../api.ts'
 import { AgendaRow } from '../components/AgendaRow.tsx'
+import { CancelSession } from '../components/CancelSession.tsx'
 import { SignupButtons } from '../components/SignupButtons.tsx'
 import { ToPage } from '../components/To.tsx'
-import { cadence, inDays, stamp } from '../format.ts'
+import { cadence, dayHeading, inDays, stamp } from '../format.ts'
 import { LinkRow, VIS_LABEL } from './Table.tsx'
 import { Markdown } from '../markdown.tsx'
 import { TableMotif } from '../components/TableMotif.tsx'
@@ -27,6 +27,7 @@ import { GameMarks } from '../components/GameMarks.tsx'
 import { StillSlide } from './Landing.tsx'
 import { Header } from '../components/Header.tsx'
 import { useGameApp } from '../pwa.ts'
+import { usePageTitle } from '../title.ts'
 import { StopSign, SuggestionBox } from '../components/Safety.tsx'
 import { PastSessions } from '../components/PastSessions.tsx'
 import { Button } from '@kithtown/ui/react/button'
@@ -46,6 +47,7 @@ export function GameHome() {
   const me = useMe()
   const signedIn = me.data?.signedIn === true
   useGameApp(home.data ? slug : undefined)
+  usePageTitle(home.data?.home.listing.name)
 
   // Wait for both: which page this is depends on who is looking.
   if (home.isPending || me.isPending)
@@ -63,7 +65,7 @@ export function GameHome() {
       <>
         <Header />
         <main className="page">
-          <h1>Kith.town couldn't load this game</h1>
+          <h1>Kith.town couldn’t load this game</h1>
           <p className="muted">{home.error.message}</p>
           <p className="muted">Give it a sec and try again.</p>
         </main>
@@ -265,7 +267,7 @@ function CampaignBase({ home }: { home: CampaignHome }) {
                 [...days.entries()].map(([day, list]) => (
                   <div key={day}>
                     <div className="label" style={{ padding: '10px 16px 0' }}>
-                      {list[0]!.dayLabel}, {inDays(list[0]!.startsAt)}
+                      {dayHeading(day)}, {inDays(list[0]!.startsAt)}
                     </div>
                     {list.map(row => (
                       <div key={row.sessionId}>
@@ -301,7 +303,7 @@ function CampaignBase({ home }: { home: CampaignHome }) {
                 <p className="panel-body muted">
                   {member || canEdit
                     ? 'No pages yet.'
-                    : "Nothing public yet. Pull up a chair and you'll see more."}
+                    : 'Nothing public yet. Pull up a chair and you’ll see more.'}
                 </p>
               ) : (
                 pages.map(page => (
@@ -323,7 +325,7 @@ function CampaignBase({ home }: { home: CampaignHome }) {
               title={listing.state === 'FORMING' ? 'Signed up so far' : 'Roster'}
               empty={
                 listing.state === 'FORMING'
-                  ? "Nobody's signed up yet. Be the first."
+                  ? 'Nobody’s signed up yet. Be the first.'
                   : 'No roster yet.'
               }
             />
@@ -388,7 +390,7 @@ function YourCharacter({ slug, seat }: { slug: string; seat: Seat }) {
   if (!open) {
     return (
       <div className="panel-body character-ask">
-        {saved ? <p className="notice">Saved. Your character's on the roster.</p> : null}
+        {saved ? <p className="notice">Saved. Your character’s on the roster.</p> : null}
         <div className="row">
           <Button
             onClick={() => {
@@ -558,44 +560,6 @@ function CalendarLink({ url }: { url: string }) {
         <path d="M3 10h18M8 3v4M16 3v4M12 13v5M9.5 15.5h5" />
       </svg>
     </a>
-  )
-}
-
-/** Organisers only: call off one session, the same cancel the console makes. */
-function CancelSession({ row }: { row: Row }) {
-  const cancel = useCancelSession()
-  const [asking, setAsking] = useState(false)
-  if (row.state === 'CANCELLED' || row.state === 'PLAYED') return null
-  return (
-    <div className="row" style={{ gap: 10, padding: '0 16px 12px', justifyContent: 'flex-end' }}>
-      {asking ? (
-        <>
-          <span className="muted" style={{ fontSize: 13 }}>
-            Call off {stamp(row.startsAt)}? Discord and everyone's calendars hear about it.
-          </span>
-          <Button
-            variant="danger"
-            size="sm"
-            disabled={cancel.isPending}
-            onClick={() => cancel.mutate(row.sessionId, { onSuccess: () => setAsking(false) })}
-          >
-            Yes, cancel it
-          </Button>
-          <Button size="sm" onClick={() => setAsking(false)}>
-            Keep it
-          </Button>
-        </>
-      ) : (
-        <Button size="sm" onClick={() => setAsking(true)}>
-          Cancel this session
-        </Button>
-      )}
-      {cancel.error ? (
-        <p className="notice error" style={{ flex: '1 1 100%' }}>
-          {cancel.error.message}
-        </p>
-      ) : null}
-    </div>
   )
 }
 

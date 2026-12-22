@@ -25,17 +25,17 @@ export const SITE_COPY = {
   front: {
     title: 'Scheduling is the real BBEG.',
     kicker: null,
-    body: "Kith.town does the scheduling half of your game on Discord: who's in, which night, and what happens when somebody bails. Free for any GM. I built it because my own table couldn't agree on a Tuesday."
+    body: 'Kith.town does the scheduling half of your game on Discord: who’s in, which night, and what happens when somebody bails. Free for any GM. I built it because my own table couldn’t agree on a Tuesday.'
   },
   home: {
-    title: "Everything we're playing, in one place.",
+    title: 'Everything we’re playing, in one place.',
     kicker: 'Kith.town',
-    body: "Every game gets a home: who's playing whom, when it's on next, and whatever the table's dug up so far."
+    body: 'Every game gets a home: who’s playing whom, when it’s on next, and whatever the table’s dug up so far.'
   },
   games: {
     title: 'Games',
     kicker: null,
-    body: "Every campaign we've got going. Pick one to see who's playing whom and when it's on next."
+    body: 'Every campaign we’ve got going. Pick one to see who’s playing whom and when it’s on next.'
   },
   agenda: { title: 'Agenda', kicker: null, body: null }
 } as const satisfies Record<string, SiteCopy>

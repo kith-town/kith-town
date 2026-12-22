@@ -23,7 +23,7 @@ const WHERE = { integration_types: [GUILD_INSTALL], contexts: [IN_SERVER, IN_BOT
 export const commands = [
   {
     name: 'upcoming',
-    description: "What's coming up for you.",
+    description: 'What’s coming up for you.',
     type: CHAT_INPUT,
     ...WHERE
   },
@@ -44,7 +44,7 @@ export const commands = [
   },
   {
     name: 'whos-in',
-    description: "Who's in, who's out, and who's gone quiet.",
+    description: 'Who’s in, who’s out, and who’s gone quiet.',
     type: CHAT_INPUT,
     ...WHERE,
     options: [
@@ -65,7 +65,7 @@ export const commands = [
     options: [
       {
         name: 'campaign',
-        description: "Which campaign? Defaults to this channel's, or your only one.",
+        description: 'Which campaign? Defaults to this channel’s, or your only one.',
         type: STRING,
         required: false,
         autocomplete: true

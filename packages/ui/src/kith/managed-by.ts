@@ -29,7 +29,8 @@ export class StManagedBy extends StElement {
         margin: 0;
       }
       a {
-        color: var(--_accent);
+        /* The words' own colour: a site's accent may be too pale for text on its ground. */
+        color: var(--_ink);
         text-underline-offset: 0.15em;
       }
       a:focus-visible {

@@ -43,7 +43,7 @@ const TableParams = z.object({ kind: TableKind, id: z.string().min(1).max(80) })
 const sessionRoute = createRoute({
   method: 'get',
   path: '/session',
-  summary: "Who is looking, for the site's chrome; anybody may ask",
+  summary: 'Who is looking, for the site’s chrome; anybody may ask',
   responses: { 200: json(SiteSession, 'Signed in or not') }
 })
 
@@ -59,7 +59,7 @@ const listingsRoute = createRoute({
 const listingRoute = createRoute({
   method: 'get',
   path: '/listings/{kind}/{id}',
-  summary: "One campaign's listing",
+  summary: 'One campaign’s listing',
   request: { params: TableParams },
   responses: {
     200: json(z.object({ asOf: z.number().int(), listing: Listing }), 'The listing'),
@@ -71,7 +71,7 @@ const listingRoute = createRoute({
 const tableRoute = createRoute({
   method: 'get',
   path: '/tables/{kind}/{id}',
-  summary: "A campaign's own page: its listing, links and knowledge pages",
+  summary: 'A campaign’s own page: its listing, links and knowledge pages',
   request: { params: TableParams },
   responses: {
     200: json(TableView, 'The campaign'),
@@ -102,7 +102,7 @@ const gamesRoute = createRoute({
 const copyRoute = createRoute({
   method: 'get',
   path: '/copy',
-  summary: "The site's own words, by slug, as kept in Kith.town's code",
+  summary: 'The site’s own words, by slug, as kept in Kith.town’s code',
   responses: { 200: json(z.object({ copy: z.record(z.string(), Copy) }), 'The copy') }
 })
 
@@ -125,7 +125,7 @@ export const CirclePage = z
 const circlePageRoute = createRoute({
   method: 'get',
   path: '/circle-pages/{slug}',
-  summary: "A circle's public page: the games of it you may see",
+  summary: 'A circle’s public page: the games of it you may see',
   // A name's slug is up to 80, and a taken one gains `-xxxxxx` (makeCircle).
   request: { params: z.object({ slug: z.string().min(1).max(120) }) },
   responses: {
@@ -147,7 +147,7 @@ const homesRoute = createRoute({
 const homeRoute = createRoute({
   method: 'get',
   path: '/homes/{slug}',
-  summary: "One game's home base",
+  summary: 'One game’s home base',
   request: { params: z.object({ slug: z.string().min(1).max(80) }) },
   responses: {
     200: json(z.object({ asOf: z.number().int(), home: HomeBase }), 'The home base'),

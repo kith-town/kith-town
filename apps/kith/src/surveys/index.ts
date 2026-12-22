@@ -194,13 +194,13 @@ export async function answerSurvey(
   const answers: Record<string, string> = {}
   for (const [questionId, raw] of Object.entries(given)) {
     const question = survey.questions.find(q => q.id === questionId)
-    if (!question) throw new InvalidSurvey("That isn't one of its questions.")
+    if (!question) throw new InvalidSurvey('That isn’t one of its questions.')
     const value = raw.trim()
     if (!value) continue
     if (value.length > MAX_ANSWER)
       throw new InvalidSurvey(`An answer is at most ${MAX_ANSWER} characters.`)
     if (question.kind === 'choice' && !question.choices?.includes(value))
-      throw new InvalidSurvey(`"${value}" isn't one of its choices.`)
+      throw new InvalidSurvey(`"${value}" isn’t one of its choices.`)
     answers[questionId] = value
   }
   if (Object.keys(answers).length === 0) throw new InvalidSurvey('Answer at least one question.')

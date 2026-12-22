@@ -159,7 +159,7 @@ describe("a campaign's public calendar feed", () => {
         campaignId: 'umbra',
         startsAt: at,
         endsAt: at + 3600,
-        location: "Ada's flat"
+        location: 'Ada’s flat'
       })
   })
 
@@ -169,7 +169,7 @@ describe("a campaign's public calendar feed", () => {
     expect(res.headers.get('cache-control')).toBe('public, max-age=900')
     const body = await res.text()
     expect(body).toContain('BEGIN:VEVENT')
-    expect(body).not.toContain("Ada's flat")
+    expect(body).not.toContain('Ada’s flat')
   })
 
   it('is a bare 404 for a members-only or test campaign', async () => {

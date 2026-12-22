@@ -116,7 +116,7 @@ export function AttachedSignIns() {
       <div className="panel-body stack" style={{ gap: 8 }}>
         {elsewhere ? (
           <p className="muted">
-            You're signed in with your attached Discord. To change how you sign in,{' '}
+            You’re signed in with your attached Discord. To change how you sign in,{' '}
             <a href={again}>sign in with your email or Google</a>.
           </p>
         ) : null}
@@ -130,12 +130,12 @@ export function AttachedSignIns() {
         ))}
         {attached.length > 0 ? (
           <p className="muted" style={{ fontSize: 13 }}>
-            A new password leaves these on. Take off any you don't recognize.
+            A new password leaves these on. Take off any you don’t recognize.
           </p>
         ) : null}
         {detach.isSuccess ? (
           <p className="notice" role="status">
-            {NAMES[detach.variables]} no longer signs in to this account. If it wasn't yours, also
+            {NAMES[detach.variables]} no longer signs in to this account. If it wasn’t yours, also
             make new calendar links and revoke any API tokens below.
           </p>
         ) : null}

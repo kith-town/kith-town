@@ -148,7 +148,7 @@ describe('asking the GM', () => {
       components: { components: { label: string }[] }[]
     }
     expect(dm.content).toContain('Age of Umbra — Session 12')
-    expect(dm.content).toContain("up-1 can't make it")
+    expect(dm.content).toContain('up-1 can’t make it')
     expect(dm.components[0]?.components.map(b => b.label)).toEqual([
       'Call it off',
       'Find another date'
@@ -288,7 +288,7 @@ describe('the GM calls it off', () => {
     // In the scheduling channel itself, not down in the reminder's thread.
     const notices = posted.filter(call => call.path === '/channels/chan-1/messages')
     expect(notices).toHaveLength(1)
-    expect(notices[0]?.body.content).toContain("It's off.")
+    expect(notices[0]?.body.content).toContain('It’s off.')
     expect(posted.some(call => call.path === '/channels/thread-1/messages')).toBe(false)
 
     // The Discord event (and the Kith calendar entry) go via the outbox.
@@ -380,7 +380,7 @@ describe('the GM looks for another date', () => {
 
     const res = await tap('move', 'gm-1', STARTS_AT - 86_400)
 
-    expect(res.data.content).toContain("question's stale")
+    expect(res.data.content).toContain('question’s stale')
   })
 })
 

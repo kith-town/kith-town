@@ -16,7 +16,7 @@ export function InterestByName({ listing }: { listing: Pick<Listing, 'kind' | 'i
   if (claim.isSuccess) {
     return (
       <p className="notice interest-by-name">
-        Thanks, @{claim.data.username}. You're down as Interested, and whoever runs this game has
+        Thanks, @{claim.data.username}. You’re down as Interested, and whoever runs this game has
         been told. Sign in any time to make it official.
       </p>
     )
@@ -30,7 +30,7 @@ export function InterestByName({ listing }: { listing: Pick<Listing, 'kind' | 'i
   return (
     <form className="notice interest-by-name" onSubmit={submit}>
       <label htmlFor={`interest-${listing.kind}-${listing.id}`}>
-        Didn't finish signing in? Leave your Discord username and we'll mark you Interested.
+        Didn’t finish signing in? Leave your Discord username and we’ll mark you Interested.
       </label>
       <div className="interest-by-name-row">
         <input

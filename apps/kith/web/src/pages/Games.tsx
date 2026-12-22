@@ -36,7 +36,7 @@ export function Games() {
   return (
     <main className="page">
       <div className="stack" style={{ gap: 8 }}>
-        <h1 style={{ fontSize: 32 }}>{copy.title}</h1>
+        <h1>{copy.title}</h1>
         <div className="muted">
           <Markdown source={copy.body} />
         </div>

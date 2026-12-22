@@ -1,16 +1,41 @@
 import type { GameSummary } from './api.ts'
 /**
- * Times on the site are the reader's local clock, because the server's agenda
- * already groups by the guild's day; within a day, 19:30 is 19:30.
+ * Times on the site are the reader's local clock, and every date is written the
+ * way their own language writes one. A day the server grouped sessions by is
+ * the circle's (`dayHeading`), whatever zone the reader is in.
  */
-const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'short' })
-const dayMonth = new Intl.DateTimeFormat(undefined, { day: '2-digit', month: 'short' })
+const dayShort = new Intl.DateTimeFormat(undefined, {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short'
+})
 const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
+const clockUtc = new Intl.DateTimeFormat(undefined, {
+  hour: 'numeric',
+  minute: '2-digit',
+  timeZone: 'UTC'
+})
 const weekdayLong = new Intl.DateTimeFormat(undefined, { weekday: 'long' })
+const dayLong = new Intl.DateTimeFormat(undefined, {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  timeZone: 'UTC'
+})
 
 export function stamp(unix: number): string {
   const d = new Date(unix * 1000)
-  return `${weekday.format(d)} ${dayMonth.format(d)} at ${clock.format(d)}`
+  return `${dayShort.format(d)} at ${clock.format(d)}`
+}
+
+/** A day's heading from its `YYYY-MM-DD`, which is already the circle's own day: "Tuesday, December 22". */
+export function dayHeading(day: string): string {
+  return dayLong.format(new Date(`${day}T00:00:00Z`))
+}
+
+/** An hour of the day, 0 to 23, as the reader's clock writes it: "9:00 AM", or "09:00". */
+export function hourLabel(hour: number): string {
+  return clockUtc.format(new Date(Date.UTC(2000, 0, 1, hour)))
 }
 
 const dayMonthYear = new Intl.DateTimeFormat(undefined, {

@@ -121,14 +121,14 @@ describe('the reminder itself', () => {
     expect(payload.content).toContain('**Hell yeah (1)** — Ada')
     expect(payload.content).toContain('**Not heard from (1)** — Bob')
     // It's on by default, so the post doesn't say so.
-    expect(payload.content).not.toContain("**It's on.**")
+    expect(payload.content).not.toContain('**It’s on.**')
     expect(payload.content).not.toContain('CANCELLED')
     expect(payload.allowed_mentions.roles).toEqual(['umbra-role'])
 
     const buttons = (
       payload.components[0] as { components: { label: string; custom_id: string }[] }
     ).components
-    expect(buttons.map(b => b.label)).toEqual(['Hell yeah', "I can't make it"])
+    expect(buttons.map(b => b.label)).toEqual(['Hell yeah', 'I can’t make it'])
     // The same ids as In and Out, so a click is an answer like any other.
     expect(buttons.map(b => decodeCustomId(b.custom_id))).toMatchObject([
       { action: 'attend', arg: 'in', target: SESSION_ID },
@@ -171,10 +171,10 @@ describe('the reminder once people answer', () => {
     expect(payload.content.split('\n')[0]).toBe(
       '**ON HOLD** <@&umbra-role> **Age of Umbra — Session 12**'
     )
-    expect(payload.content).toContain("**Can't make it (1)** — Bob")
+    expect(payload.content).toContain('**Can’t make it (1)** — Bob')
     expect(payload.content).toContain('on hold while the GM decides')
     // Bob can still take it back.
-    expect(labels(payload)).toEqual(['Hell yeah', "I can't make it"])
+    expect(labels(payload)).toEqual(['Hell yeah', 'I can’t make it'])
   })
 
   it('drops Hell yeah once the whole roster has said it', async () => {
@@ -201,7 +201,7 @@ describe('the reminder once people answer', () => {
     const payload = renderAttendancePost({ target, rows, asOf })
 
     expect(payload.content).toContain('**Hell yeah (2)** — Ada, Bob')
-    expect(labels(payload)).toEqual(["I can't make it"])
+    expect(labels(payload)).toEqual(['I can’t make it'])
   })
 
   it('reads CANCELLED with no buttons when the session was called off', async () => {

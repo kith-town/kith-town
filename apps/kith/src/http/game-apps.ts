@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono'
 import type { Env } from '../env.ts'
 import { ICON_SIZES, iconCut, servedCut, type IconSize } from '../cms/media-cuts.ts'
-import { withSocialCard } from './social-card.ts'
+import { tabTitle, withSocialCard } from './social-card.ts'
 import {
   gameApp,
   iconUrl,
@@ -10,6 +10,7 @@ import {
   scopeOf,
   type GameApp
 } from '../hub/game-app.ts'
+import { circleCard } from '../hub/social-card.ts'
 import { sessionFrom } from '../console/session.ts'
 import type { Viewer } from '../hub/visibility.ts'
 import { siteViewer } from '../api/v1/viewer.ts'
@@ -76,6 +77,20 @@ export function gameAppRoutes() {
   return games
 }
 
+/** A circle's public page: the site, with the circle's name in its title and its link preview. */
+export async function circlePage(env: Env, request: Request, slug: string): Promise<Response> {
+  const headers = new Headers(request.headers)
+  headers.delete('if-none-match')
+  headers.delete('if-modified-since')
+  const site = await env.ASSETS.fetch(new Request(new URL('/', request.url), { headers }))
+  if (!site.ok || !site.headers.get('content-type')?.includes('text/html')) return site
+  const page = await withSocialCard(env, site, slug, new URL(request.url), circleCard)
+  const out = new Response(page.body, page)
+  out.headers.set('Cache-Control', 'no-cache')
+  out.headers.delete('etag')
+  return out
+}
+
 /**
  * A game's app icon: its art cut square with the Kith table drawn over it,
  * made when the art was uploaded (src/cms/media-cuts.ts). Without that cut,
@@ -100,7 +115,7 @@ function withManifest(site: Response, app: GameApp): Response {
   const name = escapeHtml(installName(app))
   const scope = scopeOf(app.slug)
   return new HTMLRewriter()
-    .on('title', { element: el => void el.setInnerContent(app.name) })
+    .on('title', { element: el => void el.setInnerContent(tabTitle(app.name)) })
     .on('link[rel="apple-touch-icon"]', {
       element: el => void el.setAttribute('href', iconUrl(app, 180))
     })

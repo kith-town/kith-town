@@ -148,7 +148,7 @@ describe('the hourly Discord reconcile', () => {
         id: 'evt-stray',
         name: 'x',
         status: 1,
-        description: "Who's coming\n\n[orrey:session:gone-s1]"
+        description: 'Who’s coming\n\n[orrey:session:gone-s1]'
       },
       { id: 'evt-theirs', name: 'Movie night', status: 1, description: 'popcorn' },
       { id: 'evt-done', name: 'x', status: 3, description: '[orrey:session:gone-s2]' }

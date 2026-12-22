@@ -7,9 +7,9 @@ import { tellAdminOnce } from './tell-admin.ts'
 
 const WORDS: Partial<Record<RoleOutcome, string>> = {
   'no-permission':
-    "Kith.town couldn't give a game's Discord role: the bot needs Manage Roles, and its own role above the game's role in Server Settings > Roles.",
+    'Kith.town couldn’t give a game’s Discord role: the bot needs Manage Roles, and its own role above the game’s role in Server Settings > Roles.',
   'no-role':
-    "Kith.town couldn't give a game's Discord role: Discord has no such role. Relink the campaign's role on its Settings tab on the site."
+    'Kith.town couldn’t give a game’s Discord role: Discord has no such role. Relink the campaign’s role on its Settings tab on the site.'
 }
 
 /**
@@ -38,8 +38,8 @@ export async function roleOutcome(
   const payload = {
     content:
       outcome === 'no-permission'
-        ? `${words}\n\nThe console's Sign-ups panel lists everybody it affected.`
-        : `${words}\n\nCampaign: \`${campaignId}\`. The console's Sign-ups panel lists everybody it affected.`,
+        ? `${words}\n\nThe console’s Sign-ups panel lists everybody it affected.`
+        : `${words}\n\nCampaign: \`${campaignId}\`. The console’s Sign-ups panel lists everybody it affected.`,
     components: [],
     allowed_mentions: { parse: [], roles: [] }
   }

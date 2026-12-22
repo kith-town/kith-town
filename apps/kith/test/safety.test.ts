@@ -175,7 +175,7 @@ describe('the stop sign', () => {
     const res = await call('POST', '/api/v1/homes/umbra/stop', await as('1001'), {})
     expect(await res.json()).toMatchObject({ posted: true, emailed: false })
     const [row] = await signs()
-    expect(row!.lastError).toContain("email isn't set up")
+    expect(row!.lastError).toContain('email isn’t set up')
 
     const job = await db(env)
       .select()
@@ -196,7 +196,7 @@ describe('the stop sign', () => {
     discordAnswer = 403
     let res = await call('POST', '/api/v1/homes/umbra/stop', await as('1001'), {})
     expect(await res.json()).toMatchObject({ posted: false, unconfirmed: false, emailed: true })
-    expect(emails[0]!.text).toContain("couldn't post the alert in Discord yet")
+    expect(emails[0]!.text).toContain('couldn’t post the alert in Discord yet')
     discordAnswer = null
     const [refused] = await signs()
     await retryStopSign(bindings(), refused!.id)

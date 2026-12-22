@@ -41,6 +41,9 @@ export class StSheet extends StElement {
          even in a column that is. */
       :host {
         display: block;
+        /* Its column's whole width: auto margins alone would shrink it to its
+           words in a flex column. */
+        inline-size: 100%;
         max-inline-size: var(--_frame);
         margin-inline: auto;
         color: var(--_ink);

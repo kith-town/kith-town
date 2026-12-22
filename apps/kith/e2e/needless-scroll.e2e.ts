@@ -16,7 +16,7 @@ const shell = (main: string, footer: string = FOOTER): string =>
 const HOLDS = {
   'a short page': shell('<p>One line.</p>'),
   'a long page': shell(LINES),
-  "a last paragraph's margin inside a block": shell(`<div>${LINES}<p>And a coda.</p></div>`),
+  'a last paragraph’s margin inside a block': shell(`<div>${LINES}<p>And a coda.</p></div>`),
   'a sticky bar in the room it leaves': shell(
     `${LINES}<div style="height:200px;position:sticky;bottom:0"><p style="margin:0">Step 1</p><button style="margin-top:140px">Next</button></div>`
   ),
@@ -65,7 +65,7 @@ const HOLDS = {
   'sections that fade in on scroll': shell(
     `${LINES}<p style="height:600px;margin:0">Wait.</p><p style="opacity:0;margin:0">Here.</p>`
   ),
-  "a phone's boxless footer, hidden beside the one that shows": shell(
+  'a phone’s boxless footer, hidden beside the one that shows': shell(
     '<p>One line.</p>',
     `${FOOTER}<div style="display:none"><footer style="display:contents"><p>Lanternfall</p></footer></div>`
   ),

@@ -42,7 +42,7 @@ export function Tables() {
       ) : null}
       {tables.isSuccess && rows.length === 0 ? (
         <p className="empty">
-          You don't run a campaign yet. <Link to="/games">See the games</Link>
+          You don’t run a campaign yet. <Link to="/games">See the games</Link>
         </p>
       ) : null}
       {rows.length ? (
@@ -52,7 +52,7 @@ export function Tables() {
               <Link to="/tables/$id" params={{ id: table.id }}>
                 <span className="table-list-name">{table.name}</span>
                 <span className="muted">
-                  {STATE[table.state]} · {table.role === 'gm' ? 'You run it' : "Your circle's"}
+                  {STATE[table.state]} · {table.role === 'gm' ? 'You run it' : 'Your circle’s'}
                 </span>
               </Link>
             </li>
@@ -180,7 +180,7 @@ function MakeTable({ circles }: { circles: Circle[] }) {
         </div>
         <p className="muted" style={{ fontSize: 13 }}>
           It starts forming, taking sign-ups. Start it from its Sessions tab; its Settings tab sets
-          how it runs. Made on a game site too, it's yours there as well, linked to this one.
+          how it runs. Made on a game site too, it’s yours there as well, linked to this one.
         </p>
       </form>
     </section>
