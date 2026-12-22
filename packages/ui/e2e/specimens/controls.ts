@@ -230,27 +230,5 @@ export const CONTROLS: Specimens = {
       state: 'by link',
       markup: html`<st-share value="link" url="https://example.test/s/1"></st-share>`
     }
-  ],
-  'st-licence-tick': [
-    {
-      state: 'ticked, clear and disabled',
-      markup: html`<st-licence-tick licence="CC BY 4.0" checked></st-licence-tick>
-        <st-licence-tick licence="CC BY 4.0"></st-licence-tick>
-        <st-licence-tick licence="CC BY 4.0" disabled></st-licence-tick>`
-    }
-  ],
-  'st-track': [
-    {
-      state: 'read and set',
-      markup: html`<st-track label="Dread" max="6" value="4"></st-track>
-        <st-track label="Oil" max="5" value="2" shape="pip" editable></st-track>`
-    }
-  ],
-  'st-clock': [
-    {
-      state: 'read and set',
-      markup: html`<st-clock label="Reinforcements" segments="6" value="2"></st-clock>
-        <st-clock label="Ritual" segments="4" value="0" value-text="Not begun" editable></st-clock>`
-    }
   ]
 }

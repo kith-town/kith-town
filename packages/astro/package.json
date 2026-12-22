@@ -26,10 +26,11 @@
         "default": "./dist/index.js"
       }
     },
-    "./head": {
+    "./head": "./astro/Head.astro",
+    "./head-tags": {
       "import": {
-        "types": "./dist/head.d.ts",
-        "default": "./dist/head.js"
+        "types": "./dist/head-tags.d.ts",
+        "default": "./dist/head-tags.js"
       }
     },
     "./sw": {
@@ -61,8 +62,7 @@
         "types": "./dist/og.d.ts",
         "default": "./dist/og.js"
       }
-    },
-    "./Head.astro": "./astro/Head.astro"
+    }
   },
   "scripts": {
     "build": "bunup",

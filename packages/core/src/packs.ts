@@ -8,7 +8,7 @@
  * A pack is listed for everyone only when all three hold: it is shared by
  * link (`Visibility` `link`), its maker opted in to the listing, and the
  * licence is ticked. Withdrawing the link withdraws the listing; a site admin
- * can still hide a listed pack (`@kithtown/worker/packs`), and re-listing does
+ * can still hide a listed pack (`@kithtown/worker/kith/packs`), and re-listing does
  * not undo that.
  *
  * Imports nothing but the share model, so a bot or a browser bundle can read it.

@@ -5,7 +5,7 @@ import {
   jsonLdScript,
   speculationRules,
   speculationRulesScript
-} from '../src/head'
+} from '../src/head-tags'
 
 describe('jsonLdScript', () => {
   test('writes a data block that no value can close', () => {

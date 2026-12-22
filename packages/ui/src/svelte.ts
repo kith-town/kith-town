@@ -12,24 +12,15 @@ import type { HTMLAttributes } from 'svelte/elements'
 import type { BackupImporter, StImportErrorEvent } from './backup-tools'
 import type { Space, BoxTone } from './box'
 import type { ButtonVariant } from './button'
-import type {
-  CampaignCardAnswerDetail,
-  CampaignCardData,
-  CampaignCardVariant
-} from './campaign-card'
-import type { StCountChangeEvent } from './clock'
 import type { StCloseEvent } from './dialog'
 import type { DiscordReplySample } from './discord-reply'
 import type { FieldType } from './field'
 import type { StampVariant } from './jrvs-works-stamp'
 import type { StInstallEvent } from './install-prompt'
-import type { StTickEvent } from './licence-tick'
 import type { LiveMode, LiveTab, StLiveOpenEvent } from './live'
 import type { NoteTone } from './note'
-import type { PackEditorStatus } from './pack-editor'
 import type { PageWidth } from './page'
 import type { StToggleEvent } from './popover'
-import type { ReportQueueData, StModerateEvent } from './report-queue'
 import type {
   SearchResult,
   StOptionEvent,
@@ -40,15 +31,12 @@ import type {
 import type { SegmentedOption } from './segmented'
 import type { SelectOption } from './select'
 import type { ShareChoice, ShareVisibility, StShareChangeEvent } from './share'
-import type { SignInPaths, SignInView } from './sign-in'
 import type { Stat } from './stat-block'
 import type { StateKind } from './state'
 import type { StatusTone } from './status'
 import type { StTabsChangeEvent } from './tabs'
 import type { ThemeChoice, StThemeEvent } from './theme-toggle'
 import type { ToasterIcons, ToasterPosition } from './toaster'
-import type { TrackShape } from './track'
-import type { VisibilityAudience } from './visibility'
 
 /** What every element takes: the attributes any HTML element does. */
 type Base = HTMLAttributes<HTMLElement>
@@ -107,49 +95,6 @@ declare module 'svelte/elements' {
       /** The control is the native <button> or <a> passed as the child. */
       readonly native?: boolean | undefined
     }
-    'st-campaign-card': Base & {
-      readonly campaign?: CampaignCardData | undefined
-      readonly variant?: CampaignCardVariant | undefined
-      readonly href?: string | undefined
-      readonly target?: string | undefined
-      readonly 'open-label'?: string | undefined
-      readonly 'running-label'?: string | undefined
-      readonly 'forming-label'?: string | undefined
-      readonly 'next-label'?: string | undefined
-      readonly 'seat-label'?: string | undefined
-      readonly 'seats-label'?: string | undefined
-      readonly 'full-label'?: string | undefined
-      readonly 'by-label'?: string | undefined
-      readonly closed?: boolean | undefined
-      readonly 'session-label'?: string | undefined
-      readonly 'nothing-label'?: string | undefined
-      readonly 'set-up-label'?: string | undefined
-      readonly 'who-label'?: string | undefined
-      readonly 'answer-label'?: string | undefined
-      readonly 'in-label'?: string | undefined
-      readonly 'maybe-label'?: string | undefined
-      readonly 'out-label'?: string | undefined
-      readonly 'channel-label'?: string | undefined
-      readonly 'channel-open-label'?: string | undefined
-      readonly 'channel-name-label'?: string | undefined
-      readonly 'no-channel-label'?: string | undefined
-      readonly 'coming-label'?: string | undefined
-      readonly 'recap-label'?: string | undefined
-      readonly 'kith-label'?: string | undefined
-      readonly 'schedule-label'?: string | undefined
-      readonly 'expand-label'?: string | undefined
-      readonly 'collapse-label'?: string | undefined
-      /** Member variant: the reader picked an answer; save it and hand back `campaign` with it. */
-      readonly 'onst-answer'?: (event: CustomEvent<CampaignCardAnswerDetail>) => void
-      /** Member variant: opened or closed. */
-      readonly 'onst-toggle'?: (event: CustomEvent<{ readonly open: boolean }>) => void
-    }
-    'st-campaign-head': Base & {
-      readonly heading?: string | undefined
-    }
-    'st-campaign': Base & {
-      readonly 'rail-label'?: string | undefined
-    }
     'st-checkbox': Base & {
       readonly checked?: boolean | undefined
       readonly disabled?: boolean | undefined
@@ -166,14 +111,6 @@ declare module 'svelte/elements' {
       readonly href?: string | undefined
       readonly printings?: number | undefined
       readonly separator?: string | undefined
-    }
-    'st-clock': Base & {
-      readonly value?: number | undefined
-      readonly segments?: number | undefined
-      readonly label?: string | undefined
-      readonly 'value-text'?: string | undefined
-      readonly editable?: boolean | undefined
-      readonly 'onst-change'?: (event: StCountChangeEvent) => void
     }
     'st-cluster': Base & {
       readonly gap?: Space | undefined
@@ -220,9 +157,6 @@ declare module 'svelte/elements' {
       readonly expandable?: boolean | undefined
       readonly 'onst-toggle'?: (event: CustomEvent<{ readonly open: boolean }>) => void
     }
-    'st-feed': Base & {
-      readonly label?: string | undefined
-    }
     'st-field': Base & {
       readonly label?: string | undefined
       readonly name?: string | undefined
@@ -241,10 +175,6 @@ declare module 'svelte/elements' {
       readonly label?: string | undefined
       readonly stamp?: StampVariant | undefined
       readonly 'stamp-target'?: string | undefined
-    }
-    'st-grid': Base & {
-      readonly gap?: Space | undefined
-      readonly min?: 'narrow' | 'wide' | undefined
     }
     'st-inbox-item': Base & {
       readonly heading?: string | undefined
@@ -266,12 +196,6 @@ declare module 'svelte/elements' {
       readonly target?: string | undefined
       readonly 'mark-only'?: boolean | undefined
     }
-    'st-licence-tick': Base & {
-      readonly licence?: string | undefined
-      readonly checked?: boolean | undefined
-      readonly disabled?: boolean | undefined
-      readonly 'onst-tick'?: (event: StTickEvent) => void
-    }
     'st-live': Base & {
       readonly open?: LiveTab | undefined
       readonly mode?: LiveMode | undefined
@@ -283,18 +207,6 @@ declare module 'svelte/elements' {
       readonly waiting?: string | undefined
       readonly 'waiting-label'?: string | undefined
       readonly 'onst-live-open'?: (event: StLiveOpenEvent) => void
-    }
-    'st-managed-by': Base & {
-      readonly name?: string | undefined
-      readonly href?: string | undefined
-      readonly target?: string | undefined
-    }
-    'st-managed-panel': Base & {
-      readonly heading?: string | undefined
-      readonly href?: string | undefined
-      readonly target?: string | undefined
-      readonly when?: string | undefined
-      readonly datetime?: string | undefined
     }
     'st-month': Base & {
       readonly month?: string | undefined
@@ -308,11 +220,6 @@ declare module 'svelte/elements' {
       readonly heading?: string | undefined
       readonly inline?: boolean | undefined
       readonly href?: string | undefined
-    }
-    'st-offline-banner': Base
-    'st-pack-editor': Base & {
-      readonly status?: PackEditorStatus | undefined
-      readonly refusals?: readonly string[] | undefined
     }
     'st-page': Base & {
       readonly width?: PageWidth | undefined
@@ -346,12 +253,6 @@ declare module 'svelte/elements' {
       /** Its name when it has no words. */
       readonly 'aria-label'?: string | undefined
     }
-    'st-report-queue': Base & {
-      readonly queue?: ReportQueueData | undefined
-      readonly noun?: string | undefined
-      readonly busy?: string | undefined
-      readonly 'onst-moderate'?: (event: StModerateEvent) => void
-    }
     'st-search': Base & {
       readonly label?: string | undefined
       readonly placeholder?: string | undefined
@@ -367,15 +268,6 @@ declare module 'svelte/elements' {
       readonly 'onst-select'?: (event: StSelectEvent) => void
       readonly 'onst-submit'?: (event: StSubmitEvent) => void
       readonly 'onst-option'?: (event: StOptionEvent) => void
-    }
-    'st-seat': Base & {
-      readonly name?: string | undefined
-      readonly player?: string | undefined
-      readonly detail?: string | undefined
-      readonly you?: boolean | undefined
-      readonly away?: boolean | undefined
-      readonly 'you-label'?: string | undefined
-      readonly 'away-label'?: string | undefined
     }
     'st-segmented': Base & {
       readonly options?: readonly SegmentedOption[] | undefined
@@ -419,23 +311,6 @@ declare module 'svelte/elements' {
     'st-sheet-columns': Base
     'st-sheet': Base & {
       readonly 'rail-label'?: string | undefined
-    }
-    'st-sign-in': Base & {
-      readonly view?: SignInView | undefined
-      readonly methods?: string | undefined
-      readonly site?: string | undefined
-      /** Whose account this is, where it is not this site's own: `Kith.town`. */
-      readonly account?: string | undefined
-      readonly sites?: Readonly<Record<string, string>> | undefined
-      readonly to?: string | undefined
-      readonly token?: string | undefined
-      readonly 'sign-in-href'?: string | undefined
-      readonly 'sign-up-href'?: string | undefined
-      readonly 'forgot-href'?: string | undefined
-      readonly 'cookie-prefix'?: string | undefined
-      readonly paths?: Partial<SignInPaths> | undefined
-      /** Before it goes to `to` after a sign-in; cancel it to go yourself. */
-      readonly 'onst-signed-in'?: (event: CustomEvent<{ readonly to: string }>) => void
     }
     'st-stack': Base & {
       readonly gap?: Space | undefined
@@ -503,18 +378,6 @@ declare module 'svelte/elements' {
       readonly text?: string | undefined
       readonly placement?: 'top' | 'bottom' | undefined
       readonly delay?: number | undefined
-    }
-    'st-track': Base & {
-      readonly value?: number | undefined
-      readonly max?: number | undefined
-      readonly label?: string | undefined
-      readonly 'value-text'?: string | undefined
-      readonly shape?: TrackShape | undefined
-      readonly editable?: boolean | undefined
-      readonly 'onst-change'?: (event: StCountChangeEvent) => void
-    }
-    'st-visibility': Base & {
-      readonly audience?: VisibilityAudience | undefined
     }
   }
 }

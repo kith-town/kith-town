@@ -1,5 +1,4 @@
 import { html } from 'lit'
-import type { StOfflineBanner } from '../../src/offline-banner'
 import { toast } from '../../src/toaster'
 import type { Specimens } from './specimen'
 
@@ -67,12 +66,6 @@ export const LAYOUT: Specimens = {
     {
       state: 'filled',
       markup: html`<st-cluster gap="2" justify="between"><a href="#1">One</a><a href="#2">Two</a></st-cluster>`
-    }
-  ],
-  'st-grid': [
-    {
-      state: 'filled',
-      markup: html`<st-grid gap="3"><st-box pad="3">One</st-box><st-box pad="3">Two</st-box></st-grid>`
     }
   ],
   'st-sheet': [
@@ -197,15 +190,6 @@ export const LAYOUT: Specimens = {
       markup: html`<st-install-prompt></st-install-prompt>`,
       act: () => {
         dispatchEvent(new Event('beforeinstallprompt', { cancelable: true }))
-      }
-    }
-  ],
-  'st-offline-banner': [
-    {
-      state: 'offline',
-      markup: html`<st-offline-banner></st-offline-banner>`,
-      act: element => {
-        ;(element as StOfflineBanner).offline = true
       }
     }
   ]

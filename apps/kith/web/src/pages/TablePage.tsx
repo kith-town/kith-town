@@ -1,8 +1,8 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useParams, useRouterState } from '@tanstack/react-router'
 import { Button } from '@kithtown/ui/react/button'
-import { Campaign } from '@kithtown/ui/react/campaign'
-import { CampaignCard } from '@kithtown/ui/react/campaign-card'
+import { Campaign } from '@kithtown/ui/kith/react/campaign'
+import { CampaignCard } from '@kithtown/ui/kith/react/campaign-card'
 import {
   ApiError,
   uploadMedia,

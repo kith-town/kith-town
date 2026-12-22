@@ -18,7 +18,6 @@ import { kebab } from './internal/attributes'
 import './box'
 import './stack'
 import './cluster'
-import './grid'
 import './page'
 import './button'
 import './field'
@@ -35,9 +34,6 @@ import './segmented'
 import './tooltip'
 import './dialog'
 import './confirm'
-import './licence-tick'
-import './pack-editor'
-import './report-queue'
 import './popover'
 import './toaster'
 import './state'
@@ -49,27 +45,15 @@ import './prose'
 import './note'
 import './status'
 import './inbox-item'
-import './campaign'
-import './campaign-card'
-import './campaign-head'
-import './seat'
-import './visibility'
-import './sign-in'
 import './sheet'
 import './stat-row'
 import './sheet-columns'
 import './share'
 import './live'
-import './track'
-import './clock'
-import './feed'
-import './managed-by'
-import './managed-panel'
 import './data-table'
 import './month'
 import './account-menu'
 import './install-prompt'
-import './offline-banner'
 import './footer'
 import './jrvs-works-stamp'
 import './kithtown-stamp'
@@ -79,12 +63,24 @@ import './discord-reply'
 import './backup-tools'
 
 /**
+ * An element this entry does not define would render as an empty tag and say
+ * nothing, so it is refused: Kith.town's own are defined by `@kithtown/ui/kith/ssr`.
+ */
+function assertDefined(tag: string): void {
+  if (customElements.get(tag) === undefined)
+    throw new Error(
+      `<${tag}> is not defined here, so it cannot be server-rendered. Kith.town's own elements render through @kithtown/ui/kith/ssr (kithtown/kith/ui/ssr).`
+    )
+}
+
+/**
  * Renders HTML that contains `<st-*>` tags. Attributes carry the properties
  * (arrays as JSON). Lit keeps a compiled template for every distinct string it
  * is given, for the life of the process, so pass markup that is fixed at build
  * time; for content that varies per request, use `renderElement`.
  */
 export async function renderToString(markup: string): Promise<string> {
+  for (const [, tag = ''] of markup.matchAll(/<(st-[a-z0-9-]+)/g)) assertDefined(tag)
   return collectResult(render(staticHtml`${unsafeStatic(markup)}`))
 }
 
@@ -146,6 +142,7 @@ export async function renderElement(
 ): Promise<string> {
   if (!/^st-[a-z0-9-]+$/.test(tag))
     throw new Error(`renderElement renders st-* elements, not <${tag}>`)
+  assertDefined(tag)
   const names: string[] = []
   const values: unknown[] = []
   for (const [name, value] of Object.entries(properties)) {

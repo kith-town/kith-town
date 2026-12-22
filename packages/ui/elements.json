@@ -228,12 +228,12 @@
     ]
   },
   {
-    "module": "campaign-card",
+    "module": "kith/campaign-card",
     "name": "CampaignCard",
     "tag": "st-campaign-card",
     "astro": "custom",
     "types": {
-      "campaign-card": [
+      "kith/campaign-card": [
         "CampaignCardAnswer",
         "CampaignCardAnswerDetail",
         "CampaignCardChannel",
@@ -247,7 +247,7 @@
     },
     "reexportTypes": true,
     "reexportValues": {
-      "campaign-card": ["memberCampaign"]
+      "kith/campaign-card": ["memberCampaign"]
     },
     "props": [
       {
@@ -417,20 +417,7 @@
     ]
   },
   {
-    "module": "campaign-head",
-    "name": "CampaignHead",
-    "tag": "st-campaign-head",
-    "astro": "custom",
-    "props": [
-      {
-        "name": "heading",
-        "type": "string"
-      }
-    ],
-    "events": []
-  },
-  {
-    "module": "campaign",
+    "module": "kith/campaign",
     "name": "Campaign",
     "tag": "st-campaign",
     "astro": "custom",
@@ -519,46 +506,6 @@
       }
     ],
     "events": []
-  },
-  {
-    "module": "clock",
-    "name": "Clock",
-    "tag": "st-clock",
-    "astro": "custom",
-    "types": {
-      "clock": ["StCountChangeEvent"]
-    },
-    "reexportTypes": true,
-    "props": [
-      {
-        "name": "value",
-        "type": "number"
-      },
-      {
-        "name": "segments",
-        "type": "number"
-      },
-      {
-        "name": "label",
-        "type": "string"
-      },
-      {
-        "name": "valueText",
-        "type": "string",
-        "attribute": "value-text"
-      },
-      {
-        "name": "editable",
-        "type": "boolean"
-      }
-    ],
-    "events": [
-      {
-        "name": "onStChange",
-        "event": "st-change",
-        "type": "StCountChangeEvent"
-      }
-    ]
   },
   {
     "module": "cluster",
@@ -772,19 +719,6 @@
     ]
   },
   {
-    "module": "feed",
-    "name": "Feed",
-    "tag": "st-feed",
-    "astro": "custom",
-    "props": [
-      {
-        "name": "label",
-        "type": "string"
-      }
-    ],
-    "events": []
-  },
-  {
     "module": "field",
     "name": "Field",
     "tag": "st-field",
@@ -882,25 +816,6 @@
     "events": []
   },
   {
-    "module": "grid",
-    "name": "Grid",
-    "tag": "st-grid",
-    "types": {
-      "grid": ["Space"]
-    },
-    "props": [
-      {
-        "name": "gap",
-        "type": "Space"
-      },
-      {
-        "name": "min",
-        "type": "'narrow' | 'wide'"
-      }
-    ],
-    "events": []
-  },
-  {
     "module": "inbox-item",
     "name": "InboxItem",
     "tag": "st-inbox-item",
@@ -989,37 +904,6 @@
     "events": []
   },
   {
-    "module": "licence-tick",
-    "name": "LicenceTick",
-    "tag": "st-licence-tick",
-    "astro": "custom",
-    "types": {
-      "licence-tick": ["StTickEvent"]
-    },
-    "reexportTypes": true,
-    "props": [
-      {
-        "name": "licence",
-        "type": "string"
-      },
-      {
-        "name": "checked",
-        "type": "boolean"
-      },
-      {
-        "name": "disabled",
-        "type": "boolean"
-      }
-    ],
-    "events": [
-      {
-        "name": "onStTick",
-        "event": "st-tick",
-        "type": "StTickEvent"
-      }
-    ]
-  },
-  {
     "module": "live",
     "name": "Live",
     "tag": "st-live",
@@ -1083,7 +967,7 @@
     ]
   },
   {
-    "module": "managed-by",
+    "module": "kith/managed-by",
     "name": "ManagedBy",
     "tag": "st-managed-by",
     "props": [
@@ -1097,34 +981,6 @@
       },
       {
         "name": "target",
-        "type": "string"
-      }
-    ],
-    "events": []
-  },
-  {
-    "module": "managed-panel",
-    "name": "ManagedPanel",
-    "tag": "st-managed-panel",
-    "props": [
-      {
-        "name": "heading",
-        "type": "string"
-      },
-      {
-        "name": "href",
-        "type": "string"
-      },
-      {
-        "name": "target",
-        "type": "string"
-      },
-      {
-        "name": "when",
-        "type": "string"
-      },
-      {
-        "name": "datetime",
         "type": "string"
       }
     ],
@@ -1183,34 +1039,6 @@
       {
         "name": "href",
         "type": "string"
-      }
-    ],
-    "events": []
-  },
-  {
-    "module": "offline-banner",
-    "name": "OfflineBanner",
-    "tag": "st-offline-banner",
-    "props": [],
-    "events": []
-  },
-  {
-    "module": "pack-editor",
-    "name": "PackEditor",
-    "tag": "st-pack-editor",
-    "astro": "custom",
-    "types": {
-      "pack-editor": ["PackEditorStatus"]
-    },
-    "reexportTypes": true,
-    "props": [
-      {
-        "name": "status",
-        "type": "PackEditorStatus"
-      },
-      {
-        "name": "refusals",
-        "type": "readonly string[]"
       }
     ],
     "events": []
@@ -1379,39 +1207,6 @@
     ]
   },
   {
-    "module": "report-queue",
-    "name": "ReportQueue",
-    "tag": "st-report-queue",
-    "astro": "custom",
-    "types": {
-      "report-queue": ["ReportQueueData", "StModerateEvent"]
-    },
-    "reexports": {
-      "report-queue": ["ModerateAction", "ReportQueueData", "ReportQueueItem", "StModerateEvent"]
-    },
-    "props": [
-      {
-        "name": "queue",
-        "type": "ReportQueueData"
-      },
-      {
-        "name": "noun",
-        "type": "string"
-      },
-      {
-        "name": "busy",
-        "type": "string"
-      }
-    ],
-    "events": [
-      {
-        "name": "onStModerate",
-        "event": "st-moderate",
-        "type": "StModerateEvent"
-      }
-    ]
-  },
-  {
     "module": "search",
     "name": "Search",
     "tag": "st-search",
@@ -1481,45 +1276,6 @@
         "type": "StOptionEvent"
       }
     ]
-  },
-  {
-    "module": "seat",
-    "name": "Seat",
-    "tag": "st-seat",
-    "astro": "custom",
-    "props": [
-      {
-        "name": "name",
-        "type": "string"
-      },
-      {
-        "name": "player",
-        "type": "string"
-      },
-      {
-        "name": "detail",
-        "type": "string"
-      },
-      {
-        "name": "you",
-        "type": "boolean"
-      },
-      {
-        "name": "away",
-        "type": "boolean"
-      },
-      {
-        "name": "youLabel",
-        "type": "string",
-        "attribute": "you-label"
-      },
-      {
-        "name": "awayLabel",
-        "type": "string",
-        "attribute": "away-label"
-      }
-    ],
-    "events": []
   },
   {
     "module": "segmented",
@@ -1734,15 +1490,15 @@
     "events": []
   },
   {
-    "module": "sign-in",
+    "module": "kith/sign-in",
     "name": "SignIn",
     "tag": "st-sign-in",
     "astro": "custom",
     "types": {
-      "sign-in": ["SignInPaths", "SignInView"]
+      "kith/sign-in": ["SignInPaths", "SignInView"]
     },
     "reexports": {
-      "sign-in": ["SignInMethod", "SignInPaths", "SignInView"]
+      "kith/sign-in": ["SignInMethod", "SignInPaths", "SignInView"]
     },
     "props": [
       {
@@ -2119,67 +1875,6 @@
       {
         "name": "delay",
         "type": "number"
-      }
-    ],
-    "events": []
-  },
-  {
-    "module": "track",
-    "name": "Track",
-    "tag": "st-track",
-    "astro": "custom",
-    "types": {
-      "track": ["StCountChangeEvent", "TrackShape"]
-    },
-    "reexportTypes": true,
-    "props": [
-      {
-        "name": "value",
-        "type": "number"
-      },
-      {
-        "name": "max",
-        "type": "number"
-      },
-      {
-        "name": "label",
-        "type": "string"
-      },
-      {
-        "name": "valueText",
-        "type": "string",
-        "attribute": "value-text"
-      },
-      {
-        "name": "shape",
-        "type": "TrackShape"
-      },
-      {
-        "name": "editable",
-        "type": "boolean"
-      }
-    ],
-    "events": [
-      {
-        "name": "onStChange",
-        "event": "st-change",
-        "type": "StCountChangeEvent"
-      }
-    ]
-  },
-  {
-    "module": "visibility",
-    "name": "Visibility",
-    "tag": "st-visibility",
-    "astro": "custom",
-    "types": {
-      "visibility": ["VisibilityAudience"]
-    },
-    "reexportTypes": true,
-    "props": [
-      {
-        "name": "audience",
-        "type": "VisibilityAudience"
       }
     ],
     "events": []

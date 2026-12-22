@@ -62,11 +62,11 @@ What it does:
 
 ## Page heads
 
-`path` and `image` are paths as the browser asks for them, Astro's `base` included. `@kithtown/astro/Head.astro` writes a page's title, description, canonical address, Open Graph and Twitter tags; `@kithtown/astro/head` gives the same tags as data (`headTags`) and HTML (`renderHead`) for a React or other renderer.
+`path` and `image` are paths as the browser asks for them, Astro's `base` included. `@kithtown/astro/head`, an Astro component, writes a page's title, description, canonical address, Open Graph and Twitter tags; `@kithtown/astro/head-tags` gives the same tags as data (`headTags`) and HTML (`renderHead`) for a React or other renderer.
 
 ```astro
 ---
-import Head from '@kithtown/astro/Head.astro'
+import Head from '@kithtown/astro/head'
 ---
 <head>
   <Head title="Lantern light" description="A spell." site={Astro.site!.origin} path={Astro.url.pathname} image="/og/spells/lantern-light.png" />

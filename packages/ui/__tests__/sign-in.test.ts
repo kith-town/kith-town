@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
-import '../src/sign-in'
-import type { StSignIn } from '../src/sign-in'
-import { sitePathOf } from '../src/sign-in'
+import '../src/kith/sign-in'
+import type { StSignIn } from '../src/kith/sign-in'
+import { sitePathOf } from '../src/kith/sign-in'
 
 let calls: { url: string; body: Record<string, unknown> }[]
 let answer: (url: string) => Response

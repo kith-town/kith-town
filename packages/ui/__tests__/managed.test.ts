@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test'
 import type { LitElement } from 'lit'
-import '../src/managed-by'
-import '../src/managed-panel'
+import '../src/kith/managed-by'
 
 afterEach(() => {
   document.body.replaceChildren()
@@ -50,45 +49,4 @@ test('st-managed-by shows a named table with no address without a link', async (
   const line = await mount('<st-managed-by name="The Hollow Crown"></st-managed-by>')
   expect(shadow(line).querySelector('a')).toBeNull()
   expect(shadow(line).querySelector('slot')?.textContent).toBe('The Hollow Crown')
-})
-
-describe('st-managed-panel', () => {
-  test('a cleared time says nothing is scheduled again', async () => {
-    const panel = await mount<LitElement>(
-      '<st-managed-panel heading="The Hollow Crown" when="Fri 15 Jan, 7pm"></st-managed-panel>'
-    )
-    panel.removeAttribute('when')
-    await panel.updateComplete
-    expect(shadow(panel).querySelector('time')).toBeNull()
-    expect(shadow(panel).querySelector('[part="when"]')?.textContent).toContain(
-      'Nothing scheduled yet.'
-    )
-  })
-
-  test('is the table, when it next plays, its facts and its buttons', async () => {
-    const panel = await mount(
-      '<st-managed-panel heading="The Hollow Crown" href="https://kith.town/table/campaign/c1" ' +
-        'when="Fri 15 Jan, 7pm" datetime="2027-01-15T19:00:00Z">2 in, 1 maybe.' +
-        '<button slot="actions">In</button></st-managed-panel>'
-    )
-    const root = shadow(panel)
-    expect(root.querySelector('h2 a')?.getAttribute('href')).toBe(
-      'https://kith.town/table/campaign/c1'
-    )
-    expect(root.querySelector('time')?.getAttribute('datetime')).toBe('2027-01-15T19:00:00Z')
-    expect(root.querySelector('time')?.textContent).toBe('Fri 15 Jan, 7pm')
-    expect(root.querySelector('[part="detail"]')?.hasAttribute('hidden')).toBe(false)
-    expect(root.querySelector('[part="actions"]')?.hasAttribute('hidden')).toBe(false)
-  })
-
-  test('says nothing is scheduled, and hides what it was not given', async () => {
-    const panel = await mount('<st-managed-panel heading="The Hollow Crown"></st-managed-panel>')
-    await new Promise(resolve => setTimeout(resolve, 0))
-    await (panel as LitElement).updateComplete
-    const root = shadow(panel)
-    expect(root.querySelector('[part="when"]')?.textContent).toContain('Nothing scheduled yet.')
-    expect(root.querySelector('h2 a')).toBeNull()
-    expect(root.querySelector('[part="detail"]')?.hasAttribute('hidden')).toBe(true)
-    expect(root.querySelector('[part="actions"]')?.hasAttribute('hidden')).toBe(true)
-  })
 })

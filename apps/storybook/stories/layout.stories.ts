@@ -1,6 +1,5 @@
 import '@kithtown/ui/box'
 import '@kithtown/ui/cluster'
-import '@kithtown/ui/grid'
 import '@kithtown/ui/stack'
 import '@kithtown/ui/tab-panel'
 import '@kithtown/ui/tabs'
@@ -14,12 +13,6 @@ export const Box: StoryObj = {
   argTypes: { tone: { control: 'inline-radio', options: ['raised', 'sunken', 'ground', 'brand'] } },
   render: ({ label, tone }) =>
     html`<st-box label=${label} tone=${tone} pad="5">A box holds one group of things.</st-box>`
-}
-
-export const Grid: StoryObj = {
-  render: () => html`<st-grid gap="3">
-    ${['One', 'Two', 'Three', 'Four'].map(n => html`<st-box tone="raised" pad="4">${n}</st-box>`)}
-  </st-grid>`
 }
 
 export const Tabs: StoryObj = {

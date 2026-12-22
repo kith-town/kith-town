@@ -29,7 +29,6 @@ import '../src/jrvs-works-stamp'
 import '../src/tip-jar'
 import '../src/kithtown-stamp'
 import '../src/note'
-import '../src/offline-banner'
 import '../src/page'
 import type { StPopover } from '../src/popover'
 import type { StToaster } from '../src/toaster'
@@ -2381,13 +2380,6 @@ describe('account, app and footer', () => {
       await settle(menu)
       expect(menu.open).toBe(false)
     })
-  })
-
-  test('st-offline-banner shows only while offline', async () => {
-    const banner = await mount('<st-offline-banner></st-offline-banner>')
-    expect(shadow(banner).querySelector('[role="status"]')?.hasAttribute('hidden')).toBe(
-      navigator.onLine
-    )
   })
 
   test('st-footer always carries the JRVS.works stamp, linking to jrvs.works', async () => {

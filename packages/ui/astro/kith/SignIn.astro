@@ -1,0 +1,34 @@
+---
+// <st-sign-in> for Astro, server-rendered with its shadow root filled in, then
+// upgraded in the browser by the element itself. Props are its properties.
+// Written by scripts/wrappers.ts from elements.json down to Props; the rest is its own.
+import { renderElement } from '../../dist/kith/ssr.js'
+import type { SignInView } from '../../dist/kith/sign-in.js'
+
+interface Props {
+  readonly view?: SignInView | undefined
+  readonly methods?: string | undefined
+  readonly site?: string | undefined
+  /** Whose account this is, where it is not this site's own: `Kith.town`. */
+  readonly account?: string | undefined
+  readonly sites?: Readonly<Record<string, string>> | undefined
+  readonly to?: string | undefined
+  readonly token?: string | undefined
+  readonly signInHref?: string | undefined
+  readonly signUpHref?: string | undefined
+  readonly forgotHref?: string | undefined
+  readonly cookiePrefix?: string | undefined
+  readonly class?: string | undefined
+  readonly id?: string | undefined
+  readonly slot?: string | undefined
+}
+
+const { class: className, ...properties } = Astro.props
+const html = await renderElement('st-sign-in', { ...properties, class: className }, '')
+---
+
+<Fragment set:html={html} />
+
+<script>
+import '../../dist/kith/sign-in.js'
+</script>

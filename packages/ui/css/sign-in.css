@@ -1,5 +1,5 @@
 /*
- * @kithtown/ui sign-in: the kit's look for <st-sign-in>, which draws its form
+ * @kithtown/ui/kith sign-in: the kit's look for <st-sign-in>, which draws its form
  * in the page (so password managers see it), by its `part` attributes. Every
  * selector is wrapped in :where(), so a site's own rules win without a fight.
  * Reads the same --st-* role tokens as the elements.

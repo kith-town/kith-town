@@ -1,7 +1,9 @@
 // Builds `kithtown`, the whole Kith Framework in one install, out of the
 // @kithtown/* packages beside it. Each block's export becomes a subpath here
 // (`@kithtown/ui/button` is `kithtown/ui/button`; `@kithtown/core` is `kithtown`,
-// and its subpaths `kithtown/core/<name>`)
+// and its subpaths `kithtown/core/<name>`). What a block keeps under ./kith is Kith.town's
+// own, and every block's lands in one opt-in area (`@kithtown/ui/kith/campaign` is
+// `kithtown/kith/ui/campaign`; `@kithtown/worker/kith` is `kithtown/kith/worker`),
 // whose module re-exports the block's, so a site that also installs a block
 // directly still gets one copy of it. Files a block serves as they are (.astro,
 // .css, .json) are copied, with an Astro wrapper's `../dist/x.js` pointed at the
@@ -46,6 +48,8 @@ async function readBlocks(): Promise<Block[]> {
 
 /** `kithtown`'s subpath for a block's export key. */
 function subpathOf(block: Block, key: string): string {
+  if (key === './kith' || key.startsWith('./kith/'))
+    return `./kith/${block.area}${key.slice('./kith'.length)}`
   // Core is the root; its own subpaths sit under ./core (`@kithtown/core/privacy`
   // is `kithtown/core/privacy`), where no block's area can land.
   if (block.area === 'core') return key === '.' ? '.' : `./core/${key.slice(2)}`
@@ -63,10 +67,10 @@ const hasDefault = (dts: string): boolean =>
     dts.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
   )
 
-/** An Astro wrapper imports its block's build as `../dist/x.js`; point it at the block's export. */
+/** An Astro wrapper imports its block's build as `../dist/x.js` (`../../dist/kith/x.js`); point it at the block's export. */
 function rewriteAstro(block: Block, source: string, file: string): string {
   return source.replace(
-    /(['"])\.\.\/dist\/([\w/.-]+)\.js\1/g,
+    /(['"])(?:\.\.\/)+dist\/([\w/.-]+)\.js\1/g,
     (_match, quote: string, path: string) => {
       const key = Object.entries(block.exports).find(
         ([, target]) => typeof target !== 'string' && target.import.default === `./dist/${path}.js`
