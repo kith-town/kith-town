@@ -1,4 +1,4 @@
-import type { PersonId } from '../people.ts'
+import type { DiscordId, PersonId } from '../people.ts'
 import { and, asc, desc, eq, inArray, lte, notInArray } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -276,11 +276,12 @@ async function campaignRoster(
   // written it; until then the CMS's wins over the name given at signup.
   const characters = await charactersFor(env, listing.id)
   const characterOf = (
-    user: { id: PersonId; username: string | null },
+    user: { id: PersonId; discordId: DiscordId | null; username: string | null },
     fallback: string | null
   ) => {
     const c: CmsCharacter | undefined =
       characters.get(user.id) ??
+      (user.discordId ? characters.get(user.discordId) : undefined) ??
       (user.username ? characters.get(user.username.toLowerCase()) : undefined)
     return { character: c?.name ?? fallback, sheetUrl: c?.sheetUrl ?? null, description: null }
   }

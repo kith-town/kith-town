@@ -19,7 +19,7 @@ import {
   readSession,
   SESSION_MS
 } from './store'
-import { discordClient, failed, handOffCookie, missingColumn, openFresh, takenOff } from './core'
+import { discordClient, failed, handOffCookie, missingColumn, openFresh } from './core'
 import type { HandOffProfile } from './auth-config'
 import {
   ACCOUNT,
@@ -323,18 +323,6 @@ export async function arrive(c: AuthCtx, request: Request, url: URL): Promise<Re
  * the rooms never changes under it.
  * `discord` where a first visit must sign in with Discord (`claimWaiting`).
  */
-/**
- * Whether a Discord id belongs, here, to an account born without it: attached
- * to one, or lately taken off one by a new password (its sign-in says so).
- */
-export async function signsInHereByDiscord(c: AuthCtx, discordId: string): Promise<boolean> {
-  if (!c.config.password && !c.config.google) return false
-  return (
-    (await attachedHere(c, discordId)) ||
-    (await takenOff(c, 'linked_discord_id', discordId)) !== null
-  )
-}
-
 /** Whether a Discord id is attached here to an account born without it. */
 export async function attachedHere(c: AuthCtx, discordId: string): Promise<boolean> {
   if (!c.config.password && !c.config.google) return false
@@ -391,11 +379,9 @@ export async function tiedAccount(
   }
   if (profile.discordId !== null && c.config.claimWaiting) return 'discord'
   // Attached here to an account born without it: that account is the
-  // player's, but an attached Discord never ties (a new password takes it
-  // off, and a tie would outlast it), so they sign in with it here instead.
-  // Taken off an account here by a new password: Discord sign-in says so.
-  if (profile.discordId !== null && (await signsInHereByDiscord(c, profile.discordId)))
-    return 'discord'
+  // player's, but an attached Discord never ties (it can be
+  // detached, and a tie would outlast it), so they sign in with it here instead.
+  if (profile.discordId !== null && (await attachedHere(c, profile.discordId))) return 'discord'
   // Attached to the account there: where that Discord is someone here, the
   // player signs in with it, rather than land in a new, empty account.
   const attached = profile.discordId === null ? (profile.attachedDiscord ?? null) : null
@@ -403,7 +389,7 @@ export async function tiedAccount(
     attached !== null &&
     (c.config.claimWaiting ||
       (await accountIdOf(c.config.sql, attached, undefined, c.tables)) !== null ||
-      (await signsInHereByDiscord(c, attached)))
+      (await attachedHere(c, attached)))
   )
     return 'discord'
   const accountId = crypto.randomUUID()

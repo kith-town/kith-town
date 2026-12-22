@@ -27,7 +27,6 @@ import {
   OAUTH_TTL_S,
   type OAuthCookie,
   STATE_HOST,
-  TakenOff,
   activityCookie,
   discordAvatar
 } from './auth-shared'
@@ -226,11 +225,8 @@ export function readOAuth(c: AuthCtx, request: Request): OAuthCookie | null {
 }
 
 /** The link outcome cookie a page reads once. */
-export const linked = (
-  c: AuthCtx,
-  url: URL,
-  outcome: Attached | 'signed-out' | 'stale' | 'taken-off'
-): string => setCookie(url, c.linkedCookie, outcome, FAILED_TTL_S, { httpOnly: false })
+export const linked = (c: AuthCtx, url: URL, outcome: Attached | 'signed-out' | 'stale'): string =>
+  setCookie(url, c.linkedCookie, outcome, FAILED_TTL_S, { httpOnly: false })
 
 /**
  * `?link=1`'s end: the provider's id attached to the account this browser is
@@ -259,19 +255,8 @@ export async function attachTo(
       id,
       c.now(),
       c.tables,
-      // A Discord a new password took off attaches back to its account,
-      // never pointed at an account made ahead (whose claim it refuses).
-      column === 'linked_discord_id' &&
-        c.config.claimWaiting &&
-        (await takenOff(c, 'linked_discord_id', id)) !== accountId
-        ? username
-        : undefined
+      column === 'linked_discord_id' && c.config.claimWaiting ? username : undefined
     )
-    // Attached again: no longer a sign-in a new password took off.
-    if (outcome === 'attached')
-      await c.config.sql
-        .run('delete from sign_in_tokens where id = ?', await takenOffKey(c, column, id))
-        .catch(() => undefined)
     return outcome
   } catch (err) {
     reportError(err, { step: 'attach-sign-in' })
@@ -322,12 +307,6 @@ export async function signInAs(
   }
   const username = c.config.claimWaiting ? user.username : undefined
   const known = await accountIdOf(c.config.sql, user.id, username, c.tables)
-  // Before any account takes it as born, an account made ahead included.
-  if (
-    (c.config.password || c.config.google) &&
-    (known === null || (await accountIdOf(c.config.sql, user.id, undefined, c.tables)) === null)
-  )
-    await refuseTakenOff(c, 'linked_discord_id', user.id)
   const save = (accountId: string) =>
     saveAccount(
       c.config.sql,
@@ -408,41 +387,8 @@ export async function openFresh(
   return token
 }
 
-/** Throws when `err` is not a table the site never made (no `sign_in_tokens`: nothing taken off). */
-export function missingTable(err: unknown): null {
-  if (!/no such table/i.test(String(err))) throw err
-  return null
-}
-
 /** Throws when `err` is not a column the site never added. */
 export function missingColumn(err: unknown): null {
   if (!/no such column/i.test(String(err))) throw err
   return null
-}
-
-export const takenOffKey = (_c: AuthCtx, column: LinkColumn, id: string): Promise<string> =>
-  sha256Hex(`taken-off:${column}:${id}`)
-
-/** The account a new password lately took this sign-in off, or `null`. */
-export async function takenOff(c: AuthCtx, column: LinkColumn, id: string): Promise<string | null> {
-  const row = await c.config.sql
-    .first<{ account_id: string }>(
-      "select account_id from sign_in_tokens where id = ? and kind = 'taken-off' and expires_at > ?",
-      await takenOffKey(c, column, id),
-      c.now()
-    )
-    .catch(missingTable)
-  return row?.account_id ?? null
-}
-
-/** Where a sign-in a new password took off goes: the site's sign-in page, keeping `to`. */
-export function takenOffPage(c: AuthCtx, to: string): string {
-  const page = c.config.password?.pages?.signIn
-  if (page === undefined) return to
-  return `${sitePath(page, c.frontDoor)}?${new URLSearchParams({ to })}`
-}
-
-/** Throws {@link TakenOff} when a new password took this sign-in off its account lately. */
-export async function refuseTakenOff(c: AuthCtx, column: LinkColumn, id: string): Promise<void> {
-  if ((await takenOff(c, column, id)) !== null) throw new TakenOff()
 }

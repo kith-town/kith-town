@@ -1,17 +1,16 @@
 import type { Env } from '../env.ts'
-import { movePerson } from '../people-move.ts'
-import { type DiscordId, STAND_IN } from '../people.ts'
-import { personOfDiscord } from '../db/users.ts'
+import { failUnlessChanged, mergePeople, renamePerson } from '../people-move.ts'
+import { type DiscordId, personIdFor, STAND_IN } from '../people.ts'
+import { mintFeedToken, personOfDiscord } from '../db/users.ts'
 import { readCookie, SESSION_COOKIE, sign, verify } from './cookies.ts'
 import { SIGN_IN_TABLES } from './session.ts'
 import { sha256Hex } from '@kithtown/worker/auth'
 
 /**
  * Attaching Discord to an account born by email or Google (Account, "Attach
- * Discord"), through Kith's own Discord sign-in. The account then signs in as
- * that Discord: everything Kith holds for its stand-in (`account:<id>`) moves
- * onto the person that Discord is. When Kith already knows that Discord as somebody (they
- * signed in with it before), the two are merged only once they say so
+ * Discord"), through Kith's own Discord sign-in. Either then signs in as the
+ * same person, who stays who they were. When Kith already knows that Discord as
+ * somebody (they signed in with it before), the two are merged only once they say so
  * (Jrvs, 16 Dec: "Offer to merge").
  */
 export const ATTACH_COOKIE = 'kith_attach'
@@ -102,17 +101,12 @@ const known = async (env: Env, discordId: DiscordId) =>
     .first()) !== null
 
 /**
- * Attaches and moves, in one batch: the account then signs in as the
- * Discord, with everything its stand-in held, merged into who Kith knew that
- * Discord as when `merge` (they said yes). Nothing changes when the account
- * got a Discord meanwhile (another tab), when another account attached that
- * Discord first (`taken`), or when Kith came to know that Discord as somebody
- * on the way (`merge`: offered, never done unasked).
- *
- * A new password later takes the attachment off again (the kit's `shutOut`:
- * whoever attached it may be who is being shut out). What moved stays with
- * the Discord; the account starts again as a stand-in, and attaching once
- * more offers to merge.
+ * Attaches, in one batch: the person the account is now has that Discord too.
+ * With `merge` (they said yes) whoever Kith knew that Discord as becomes them.
+ * Nothing changes when the account got a Discord meanwhile (another tab), when
+ * another account attached that Discord first (`taken`), or when Kith came to
+ * know that Discord as somebody on the way (`merge`: offered, never done
+ * unasked).
  */
 export async function join(
   env: Env,
@@ -120,21 +114,141 @@ export async function join(
   discordId: DiscordId,
   merge: boolean
 ): Promise<Attached> {
+  const person = `${STAND_IN}${accountId}`
+  const attach = [
+    env.DB.prepare(
+      `update ${SIGN_IN_TABLES.accounts} set linked_discord_id = ?
+       where account_id = ? and discord_id is null and linked_discord_id is null`
+    ).bind(discordId, accountId),
+    failUnlessChanged(env)
+  ]
   try {
-    const to = await personOfDiscord(env, discordId)
-    await movePerson(env, `${STAND_IN}${accountId}`, to, discordId, merge, [
-      env.DB.prepare(
-        `update ${SIGN_IN_TABLES.accounts} set linked_discord_id = ?
-         where account_id = ? and discord_id is null and linked_discord_id is null`
-      ).bind(discordId, accountId),
-      // No row changed (a Discord came meanwhile): the batch fails here, as
-      // the key cannot be null.
-      env.DB.prepare('INSERT INTO users (discord_id) SELECT NULL WHERE changes() = 0')
-    ])
+    if (merge)
+      await mergePeople(env, await personOfDiscord(env, discordId), person, discordId, attach)
+    // Somebody to DM now: their row said nobody (`welcomeStandIn`).
+    else
+      await env.DB.batch([
+        ...attach,
+        env.DB.prepare(
+          `INSERT INTO users (discord_id, discord_user_id, feed_token) VALUES (?, ?, ?)
+           ON CONFLICT (discord_id) DO UPDATE
+             SET discord_user_id = excluded.discord_user_id, dm_state = 'unknown', bot = NULL`
+        ).bind(person, discordId, mintFeedToken()),
+        // Tables a game site made for that Discord are kept under it, with no
+        // row for the person (`src/backport.ts`): they are theirs.
+        ...renamePerson(env, personIdFor(discordId), person)
+      ])
     return 'attached'
   } catch (error) {
     if (await takenElsewhere(env, accountId, discordId)) return 'taken'
     if (!merge && (await known(env, discordId))) return 'merge'
+    throw error
+  }
+}
+
+export type Method = 'discord' | 'google'
+
+interface SignIns {
+  account: string
+  person: string
+  /**
+   * What can come off it. Discord while the person is this account's own, not
+   * the Discord's (as an attach before 22 Dec left them); Google beside a
+   * password, since signed in with Discord alone the account is out of reach.
+   */
+  attached: Method[]
+  /** Signed in with a Discord attached to another account of theirs, where the others are managed. */
+  elsewhere: boolean
+}
+
+/** How the account the cookie's session is of signs in, or undefined with nobody signed in. */
+export async function signInsOf(
+  env: Env,
+  cookieHeader: string | undefined,
+  now: Date
+): Promise<SignIns | undefined> {
+  const raw = readCookie(cookieHeader, SESSION_COOKIE)
+  if (!raw) return undefined
+  const { accounts, sessions } = SIGN_IN_TABLES
+  const row = await env.DB.prepare(
+    `select a.account_id as account, a.discord_id is not null as born,
+       exists (select 1 from users u where u.discord_user_id = a.linked_discord_id
+         and u.discord_id = '${STAND_IN}' || a.account_id) as linked,
+       a.google_id is not null as google, a.password_hash is not null as password,
+       exists (select 1 from ${accounts} b where b.linked_discord_id = a.discord_id) as elsewhere
+     from ${sessions} s join ${accounts} a on a.account_id = s.account_id
+     where s.id = ? and s.expires_at > ?`
+  )
+    .bind(await sha256Hex(raw), now.getTime())
+    .first<{
+      account: string
+      born: number
+      linked: number
+      google: number
+      password: number
+      elsewhere: number
+    }>()
+  if (!row) return undefined
+  return {
+    account: row.account,
+    person: `${STAND_IN}${row.account}`,
+    attached: [
+      ...(row.linked && (row.google || row.password) ? ['discord' as const] : []),
+      ...(row.google && (row.born || row.password) ? ['google' as const] : [])
+    ],
+    elsewhere: row.elsewhere === 1
+  }
+}
+
+/**
+ * Takes an attached Discord or Google off the account `who` is, in one batch,
+ * and signs every other browser out of it. Kith's own rather than the kit's
+ * `detach`, so the person's row lets go of the Discord with it: they are again
+ * who their account says, with nobody to DM (as `welcomeStandIn`), and a
+ * server that Discord was let in to asks again for the next. False when it is
+ * their last way in, or came off already.
+ */
+export async function detachSignIn(
+  env: Env,
+  who: SignIns,
+  method: Method,
+  cookieHeader: string | undefined,
+  now: Date
+): Promise<boolean> {
+  const { accounts, sessions } = SIGN_IN_TABLES
+  if (!who.attached.includes(method)) return false
+  const [column, other] =
+    method === 'discord' ? ['linked_discord_id', 'google_id'] : ['google_id', 'discord_id']
+  const off = env.DB.prepare(
+    `update ${accounts} set ${column} = null, updated_at = ?
+     where account_id = ? and ${column} is not null
+       and coalesce(${other}, password_hash) is not null`
+  ).bind(now.getTime(), who.account)
+  const letGo = [
+    env.DB.prepare(
+      `UPDATE users SET discord_user_id = NULL, username = NULL, avatar = NULL, dm_state = 'closed',
+         bot = 0, global_name = coalesce((SELECT name FROM ${accounts} WHERE account_id = ?2), global_name)
+       WHERE discord_id = ?1`
+    ).bind(who.person, who.account),
+    env.DB.prepare("DELETE FROM server_requests WHERE user_id = ? AND state = 'approved'").bind(
+      who.person
+    )
+  ]
+  try {
+    await env.DB.batch([
+      off,
+      failUnlessChanged(env),
+      ...(method === 'discord' ? letGo : []),
+      env.DB.prepare(`delete from ${sessions} where account_id = ? and id <> ?`).bind(
+        who.account,
+        await sha256Hex(readCookie(cookieHeader, SESSION_COOKIE) ?? '')
+      ),
+      env.DB.prepare('delete from sign_in_passes where account_id = ?').bind(who.account)
+    ])
+    return true
+  } catch (error) {
+    // Only the guard's own refusal is an answer; anything else is a failure.
+    if (String(error).includes('NOT NULL constraint failed: users.discord_id')) return false
     throw error
   }
 }

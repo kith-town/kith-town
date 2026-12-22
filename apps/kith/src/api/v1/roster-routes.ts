@@ -24,7 +24,7 @@ import { campaignToRun } from './table-routes.ts'
  * such table.
  */
 const SNOWFLAKE = /^\d{15,21}$/
-const MemberParams = z.object({ id: z.string().min(1).max(80), userId: z.string().min(1).max(40) })
+const MemberParams = z.object({ id: z.string().min(1).max(80), userId: z.string().min(1).max(80) })
 
 const membersRoute = createRoute({
   method: 'get',

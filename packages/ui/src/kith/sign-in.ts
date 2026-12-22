@@ -138,7 +138,7 @@ export class StSignIn extends StElement {
   declare signInHref: string | undefined
   declare signUpHref: string | undefined
   declare forgotHref: string | undefined
-  /** The site's `cookiePrefix`: with it, a sign-in a new password took off says so. */
+  /** @deprecated Not read: a new password no longer takes a sign-in off. */
   declare cookiePrefix: string | undefined
   /** The routes, where the site moved any. */
   declare paths: Partial<SignInPaths> | undefined
@@ -253,7 +253,7 @@ export class StSignIn extends StElement {
         }
       this.status =
         this.view === 'sign-in'
-          ? this.#takenOff()
+          ? null
           : (this.view === 'reset' || this.view === 'verify') && this.#emailToken() === null
             ? StSignIn.#noToken
             : null
@@ -282,24 +282,6 @@ export class StSignIn extends StElement {
 
   #offers(method: SignInMethod): boolean {
     return (this.methods ?? 'email discord').split(/\s+/).includes(method)
-  }
-
-  #takenOff(): Status {
-    if (!this.cookiePrefix || typeof document === 'undefined') return null
-    const name = `${this.cookiePrefix}_linked=`
-    const value = document.cookie
-      .split('; ')
-      .find(c => c.startsWith(name))
-      ?.slice(name.length)
-    // Said once: the cookie goes as soon as it is read.
-    // biome-ignore lint/suspicious/noDocumentCookie: one fixed expiry, and the Cookie Store API is not in every browser a site serves
-    if (value !== undefined) document.cookie = `${name}; Path=/; Max-Age=0`
-    return value === 'taken-off'
-      ? {
-          tone: 'error',
-          text: 'That sign-in was taken off your account when its password changed. Sign in with your email, then attach it again from your account.'
-        }
-      : null
   }
 
   async #post(path: string, body: Record<string, unknown>): Promise<Response | null> {

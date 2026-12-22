@@ -51,7 +51,6 @@ export function SignInPage({ view }: { view: SignInView }) {
         }
         site="Kith.town"
         sites={SITES}
-        cookiePrefix="kith"
         signInHref="/sign-in/"
         signUpHref="/sign-up/"
         forgotHref="/forgot-password/"

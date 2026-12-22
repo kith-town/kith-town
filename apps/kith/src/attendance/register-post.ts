@@ -143,6 +143,14 @@ export function afterRow(sessionId: string): Record<string, unknown> {
 
 export const GAME_WAS_CANCELLED = 'Game was cancelled'
 
+/**
+ * How a toggle names a person: their Discord-shaped id whole, any other by its
+ * end. An `account:<id>` has the colon a custom id is split on, and with a
+ * session's id could pass Discord's 100 characters.
+ */
+export const toggleKey = (person: PersonId): string =>
+  /^\d+$/.test(person) ? person : person.replaceAll(':', '-').slice(-12)
+
 function toggle(sessionId: string, row: RegisterRow): Record<string, unknown> {
   return {
     type: ComponentType.BUTTON,
@@ -150,7 +158,7 @@ function toggle(sessionId: string, row: RegisterRow): Record<string, unknown> {
     // a person decided it rather than Kith guessing.
     style: row.attended ? ButtonStyle.SUCCESS : ButtonStyle.SECONDARY,
     label: `${row.attended ? '✓' : '✗'} ${row.name}`.slice(0, 80),
-    custom_id: encodeCustomId({ action: 'attended', arg: row.userId, target: sessionId })
+    custom_id: encodeCustomId({ action: 'attended', arg: toggleKey(row.userId), target: sessionId })
   }
 }
 

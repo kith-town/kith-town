@@ -26,11 +26,10 @@ import {
   readOAuth,
   realDiscord,
   sessionSet,
-  signInAs,
-  takenOffPage
+  signInAs
 } from './core'
 import type { AccountExport, SessionAnswer } from './auth-config'
-import { type DiscordUser, TakenOff, activityCookie } from './auth-shared'
+import { type DiscordUser, activityCookie } from './auth-shared'
 import type { AuthCtx } from './context'
 
 export async function callback(c: AuthCtx, request: Request, url: URL): Promise<Response> {
@@ -75,8 +74,6 @@ export async function callback(c: AuthCtx, request: Request, url: URL): Promise<
     // Discord's refusal is named (`invalid_client` is a wrong secret), not just its stack.
     const reason =
       err instanceof OAuth2RequestError ? `: ${err.code} ${err.description ?? ''}`.trimEnd() : ''
-    if (err instanceof TakenOff)
-      return redirect(takenOffPage(c, to), [clear, linked(c, url, 'taken-off')])
     reportError(err, { step: 'discord-sign-in', message: `Discord sign-in failed${reason}` })
     return redirect(to, [
       clear,
@@ -239,8 +236,6 @@ export async function activityToken(c: AuthCtx, request: Request): Promise<Respo
     // The Activity asks `identify` only: a saved email stays.
     token = (await signInAs(c, request, user, true)).token
   } catch (err) {
-    if (err instanceof TakenOff)
-      return json({ errorMessage: 'Sign in on the site, then attach this Discord again' }, 409)
     reportError(err, { step: 'activity-sign-in', message: 'Activity sign-in could not be saved' })
     return json({ errorMessage: 'Sign-in failed' }, 500)
   }

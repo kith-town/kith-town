@@ -18,20 +18,11 @@ import {
   readSession,
   SESSION_MS
 } from './store'
-import {
-  attachTo,
-  failed,
-  freshSet,
-  isFresh,
-  linked,
-  openWhileHeld,
-  refuseTakenOff,
-  takenOffPage
-} from './core'
+import { attachTo, failed, freshSet, isFresh, linked, openWhileHeld } from './core'
 import { bodyOf } from './password-routes'
 import { dropPasses } from './hand-off'
 import { AUTH_PATHS, GOOGLE_ISSUERS, audienceIs } from './auth-config'
-import { OAUTH_TTL_S, type OAuthCookie, TakenOff, httpsUrl, isGooglePicture } from './auth-shared'
+import { OAUTH_TTL_S, type OAuthCookie, httpsUrl, isGooglePicture } from './auth-shared'
 import type { AuthCtx } from './context'
 
 export const googleClient = (c: AuthCtx, url: URL): Google | null =>
@@ -120,7 +111,6 @@ export async function googleCallback(c: AuthCtx, request: Request, url: URL): Pr
       ])
     const at = c.now()
     const known = await googleAccountIdOf(c.config.sql, googleId, c.tables)
-    if (known === null) await refuseTakenOff(c, 'google_id', googleId)
     const save = (accountId: string) =>
       saveGoogleAccount(
         c.config.sql,
@@ -168,8 +158,6 @@ export async function googleCallback(c: AuthCtx, request: Request, url: URL): Pr
   } catch (err) {
     const reason =
       err instanceof OAuth2RequestError ? `: ${err.code} ${err.description ?? ''}`.trimEnd() : ''
-    if (err instanceof TakenOff)
-      return redirect(takenOffPage(c, to), [clear, linked(c, url, 'taken-off')])
     reportError(err, { step: 'google-sign-in', message: `Google sign-in failed${reason}` })
     return fail()
   }

@@ -7,7 +7,9 @@ import { createApp } from '../src/http/app.ts'
 import { encodeCustomId, decodeCustomId } from '../src/discord/custom-id.ts'
 import { InteractionResponseType } from '../src/discord/types.ts'
 import { drainJobs } from '../src/jobs/drain.ts'
-import { armAssume } from '../src/attendance/assume.ts'
+import { armAssume, registerRows } from '../src/attendance/assume.ts'
+import { correctionPost } from '../src/attendance/register-post.ts'
+import { loadProjectionTarget } from '../src/projection/target.ts'
 import { fakeDiscord } from './discord.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
@@ -352,5 +354,20 @@ describe('Game was cancelled', () => {
     const reply = await click(encodeCustomId({ action: 'nogame', target: SESSION_ID }), 'p-1')
     expect(reply.type).toBe(InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE)
     expect(await state()).toBe('PLAYED')
+  })
+})
+
+describe('somebody whose id is not a Discord id', () => {
+  it('is toggled by the button the post gives them', async () => {
+    const bea = 'account:0b6c8f0e-6f1e-4c39-9d0a-5a4f1c2b3d4e'
+    await member(GM, 'gm', 'in')
+    await member(bea, 'player', 'in')
+    const target = await loadProjectionTarget(env, SESSION_ID)
+    if (!target) throw new Error('no session')
+    const post = correctionPost(target, await registerRows(env, SESSION_ID), new Date())
+    const ids = JSON.stringify(post.components).match(/o1:attended:[^"]+/g) ?? []
+    const hers = ids.find(id => id.includes('5a4f1c2b3d4e')) ?? ''
+    await click(hers, GM)
+    expect((await register(bea))?.attendedSource).toBe('gm')
   })
 })

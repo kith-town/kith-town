@@ -1,0 +1,19 @@
+import { z } from '@hono/zod-openapi'
+import { Person } from './schemas.ts'
+
+/** Who is looking, for the site's chrome: signed in or not, and where they stand at the server's door. */
+export const SiteSession = z
+  .discriminatedUnion('signedIn', [
+    z.object({ signedIn: z.literal(false) }),
+    z.object({
+      signedIn: z.literal(true),
+      user: Person,
+      discord: z.boolean().openapi({
+        description: 'Whether they have a Discord: one they signed up with, or attached since.'
+      }),
+      organiser: z.boolean(),
+      server: z.enum(['member', 'pending', 'approved', 'declined']),
+      invite: z.string().nullable()
+    })
+  ])
+  .openapi('SiteSession')

@@ -7241,7 +7241,7 @@ export type components = {
             circles: components["schemas"]["Circle"][];
         };
         Person: {
-            /** @description Their Discord id. */
+            /** @description Kith.town's own id for them, which is not always their Discord id. */
             id: string;
             name: string;
             avatarUrl: string | null;
@@ -8051,6 +8051,8 @@ export type components = {
             /** @enum {boolean} */
             signedIn: true;
             user: components["schemas"]["Person"];
+            /** @description Whether they have a Discord: one they signed up with, or attached since. */
+            discord: boolean;
             organiser: boolean;
             /** @enum {string} */
             server: "member" | "pending" | "approved" | "declined";

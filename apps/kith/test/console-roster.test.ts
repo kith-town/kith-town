@@ -141,6 +141,9 @@ describe('the roster', () => {
 
     expect(response.status).toBe(200)
     expect(await audit()).toEqual([])
+    // Somebody who signed up by email: a longer id, and nobody here either.
+    const byEmail = `/campaigns/${CAMPAIGN}/members/account:${crypto.randomUUID()}`
+    expect((await send('DELETE', byEmail, {})).status).toBe(response.status)
   })
 
   it("refuses somebody who isn't a Discord id, and a table that isn't there", async () => {

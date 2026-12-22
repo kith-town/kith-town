@@ -13,6 +13,7 @@ import { initials } from '../format.ts'
 import { signInHref } from '../signin.ts'
 import { Button } from '@kithtown/ui/react/button'
 import { Confirm } from '@kithtown/ui/react/confirm'
+import { AttachDiscord, AttachedSignIns } from '../components/AttachedSignIns.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { leaveFarewell } from '../farewell.ts'
 
@@ -54,8 +55,7 @@ export function Account() {
   }
 
   const user = me.data.user
-  // Born by email or Google, with no Discord yet (src/people.ts, STAND_IN).
-  const standIn = user.id.startsWith('account:')
+  const { discord } = me.data
   return (
     <main className="page dash-page">
       <div className="page-head">
@@ -66,7 +66,7 @@ export function Account() {
           {user.avatarUrl ? <img src={user.avatarUrl} alt="" /> : initials(user.name)}
         </span>
         <span>
-          {standIn ? 'Signed in as ' : 'Signed in with Discord as '}
+          {discord ? 'Signed in with Discord as ' : 'Signed in as '}
           <strong>{user.name}</strong>
         </span>
       </div>
@@ -76,12 +76,13 @@ export function Account() {
         <a href="/inbox">Inbox</a> always shows what is waiting for you, whatever you choose here.
       </p>
 
-      {standIn ? <AttachDiscord /> : null}
+      {discord ? null : <AttachDiscord />}
       <EmailSignIn />
+      <AttachedSignIns />
 
       <EmailReminders />
 
-      {standIn ? null : <BotDms />}
+      {discord ? <BotDms /> : null}
 
       <Feeds />
 
@@ -502,84 +503,6 @@ function SiteAccounts() {
             </li>
           ))}
         </ul>
-      </div>
-    </section>
-  )
-}
-
-/**
- * Attach Discord, for an account born by email or Google: Kith's own Discord
- * sign-in, which brings back here. When Kith already knew that Discord as
- * somebody, it offers to merge the two into one person (`/console/me/merge`);
- * not now leaves both as they are.
- */
-function AttachDiscord() {
-  const client = useQueryClient()
-  const params = new URLSearchParams(location.search)
-  const offered = params.get('merge') === 'discord'
-  const offer = useQuery({
-    queryKey: ['merge-offer'],
-    queryFn: () =>
-      api<{ offer: { name: string; username: string | null } | null }>('/console/me/merge'),
-    enabled: offered
-  })
-  const answer = useMutation({
-    mutationFn: (merge: boolean) =>
-      api<{ merged: boolean }>('/console/me/merge', {
-        method: 'POST',
-        body: { merge }
-      }),
-    onSuccess: () => {
-      history.replaceState(null, '', location.pathname)
-      void client.invalidateQueries()
-    }
-  })
-  const href = `/console/login?attach=1&to=${encodeURIComponent('/account')}`
-  return (
-    <section className="panel">
-      <h2 className="panel-head label">Discord</h2>
-      <div className="panel-body stack" style={{ gap: 8 }}>
-        {offered && offer.data?.offer ? (
-          <>
-            <p>
-              Kith.town already knows that Discord as <strong>{offer.data.offer.name}</strong>
-              {offer.data.offer.username ? ` (@${offer.data.offer.username})` : ''}, with tables and
-              answers of its own. Merge them with this account into one person?
-            </p>
-            <div className="row">
-              <Button
-                variant="primary"
-                disabled={answer.isPending}
-                onClick={() => answer.mutate(true)}
-              >
-                Merge into one
-              </Button>
-              <Button disabled={answer.isPending} onClick={() => answer.mutate(false)}>
-                Not now
-              </Button>
-            </div>
-            <p className="muted" style={{ fontSize: 13 }}>
-              Not now keeps both as they are; attach Discord again any time.
-            </p>
-          </>
-        ) : (
-          <>
-            {offered && offer.data && !offer.data.offer ? (
-              <p className="notice">That offer ran out. Attach Discord again.</p>
-            ) : null}
-            <p className="muted">
-              Kith.town works without Discord. Attach it to see your tables' Discord servers, be
-              mentioned in their channels and sign in with it too.
-            </p>
-            <div className="row">
-              <Button href={href}>Attach Discord</Button>
-            </div>
-          </>
-        )}
-        {answer.data && !answer.data.merged ? (
-          <p className="muted">Kept apart. Attach Discord again any time.</p>
-        ) : null}
-        {answer.error ? <p className="notice error">{answer.error.message}</p> : null}
       </div>
     </section>
   )

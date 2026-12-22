@@ -18,15 +18,15 @@ export interface Person {
  * signed up from the site without being in it waits to be let in, and their
  * signups are held until then. `invite` is theirs once they're let in.
  */
-export type ServerStanding = 'member' | 'pending' | 'approved' | 'declined'
-
 export type Me =
   | { signedIn: false }
   | {
       signedIn: true
       user: Person
+      /** Whether they have a Discord: one they signed up with, or attached since. */
+      discord: boolean
       organiser: boolean
-      server: ServerStanding
+      server: 'member' | 'pending' | 'approved' | 'declined'
       invite: string | null
     }
 

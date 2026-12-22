@@ -59,6 +59,17 @@ export async function personOfDiscord(env: Env, discordId: DiscordId): Promise<P
   return row?.id ?? personIdFor(discordId)
 }
 
+/**
+ * Who an id written down a while ago is now: a job's, or a button's on a
+ * Discord post. Somebody whose Discord has since been merged into another of
+ * their accounts is that one.
+ */
+export async function currentPerson(env: Env, written: PersonId): Promise<PersonId> {
+  if (await getUser(env, written)) return written
+  const discordId = discordIdIn(written)
+  return discordId === null ? written : personOfDiscord(env, discordId)
+}
+
 /** Those of these Discord accounts Kith has a row for, and who each is. */
 export async function peopleOfDiscord(
   env: Env,
