@@ -267,10 +267,10 @@ describe("a game's link preview", () => {
     }
   })
 
-  it("wears Kith's own card for a game with no art", async () => {
+  it('wears the plain Kith.town card for a game with no art', async () => {
     const tags = meta(await (await get('/games/ti')).text())
     expect(tags['og:title']).toBe('Twilight Imperium')
-    expect(tags['og:image']).toBe('https://kith.test/og.png')
+    expect(tags['og:image']).toBe('https://kith.test/og-campaign.png')
     // No words of its own: nothing, rather than Kith's.
     expect(tags['og:description']).toBeUndefined()
   })

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { SignIn, type SignInView } from '@kithtown/ui/kith/react/sign-in'
 import { Header } from '../components/Header.tsx'
+import { Stage } from '../components/Stage.tsx'
 import '@kithtown/ui/kith/sign-in.css'
 import { HAND_OFF_SITE_NAMES } from '../../../src/hand-off-sites.ts'
 
@@ -23,7 +24,9 @@ export function SignInPage({ view }: { view: SignInView }) {
     },
     staleTime: Number.POSITIVE_INFINITY
   })
-  if (methods.isPending) return <Framed busy />
+  // The form is the way in, so the header offers no other; a reset or a confirmed address still needs it.
+  const wayIn = view !== 'sign-in' && view !== 'sign-up'
+  if (methods.isPending) return <Framed wayIn={wayIn} busy />
   // Signing in again to attach Discord (Account): by the account's own way in,
   // never Discord itself, which would be somebody else.
   const attaching = (new URLSearchParams(window.location.search).get('to') ?? '').startsWith(
@@ -31,7 +34,7 @@ export function SignInPage({ view }: { view: SignInView }) {
   )
   const offered = methods.data ?? 'email discord'
   return (
-    <Framed>
+    <Framed wayIn={wayIn}>
       <SignIn
         view={view}
         methods={
@@ -64,13 +67,19 @@ export function SignInPage({ view }: { view: SignInView }) {
 }
 
 /** The site header over the form, as on every page. */
-function Framed({ busy = false, children }: { busy?: boolean; children?: ReactNode }) {
+function Framed({
+  wayIn,
+  busy = false,
+  children
+}: {
+  wayIn: boolean
+  busy?: boolean
+  children?: ReactNode
+}) {
   return (
     <>
-      <Header />
-      <main className="page" aria-busy={busy}>
-        {children}
-      </main>
+      <Header wayIn={wayIn} />
+      <Stage busy={busy}>{children}</Stage>
     </>
   )
 }

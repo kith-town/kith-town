@@ -2,22 +2,28 @@ import { CatchBoundary, type ErrorComponentProps, Link } from '@tanstack/react-r
 import { useEffect } from 'react'
 import { Header } from '../components/Header.tsx'
 import { GetJarvis } from '../components/GetJarvis.tsx'
+import { NobodyHere } from '../components/Stage.tsx'
+import { useMe } from '../api.ts'
 import { captureException } from '../observability.ts'
 import { usePageTitle } from '../title.ts'
 
 /** A wrong address, under the site header like any other page. */
 export function NotFoundPage() {
   usePageTitle('Page not found')
+  const signedIn = useMe().data?.signedIn === true
   return (
     <>
       <Header />
-      <main className="page">
-        <h1>Well, there’s nothing here</h1>
+      <NobodyHere title="Nobody’s at this table.">
         <p className="muted">
-          Kith.town doesn’t have a page at this address. <Link to="/">Back to the front page</Link>
+          The page you followed has moved, or never was.
+          {signedIn ? ' Your campaigns are where you left them.' : ''}
         </p>
+        <Link to="/" className="btn primary">
+          Back to Kith.town
+        </Link>
         <GetJarvis />
-      </main>
+      </NobodyHere>
     </>
   )
 }
@@ -34,14 +40,13 @@ export function Broken({ error }: ErrorComponentProps) {
       <CatchBoundary getResetKey={() => 'header'} errorComponent={() => null}>
         <Header />
       </CatchBoundary>
-      <main className="page">
-        <h1>Huh. That broke.</h1>
-        <p className="muted">
-          This page didn’t load, so give it a sec and try again, or{' '}
-          <Link to="/">go back to the front page</Link>.
-        </p>
+      <NobodyHere title="Huh. That broke.">
+        <p className="muted">This page didn’t load, so give it a sec and try again.</p>
+        <Link to="/" className="btn primary">
+          Back to Kith.town
+        </Link>
         <GetJarvis />
-      </main>
+      </NobodyHere>
     </>
   )
 }
