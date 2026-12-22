@@ -518,9 +518,9 @@ export interface KithSeatCharacter {
 /**
  * Put the viewer's character on their player's seat at the Kith table, when
  * the seat says otherwise: what Kith holds is the record, so a seat cleared or
- * edited there is put right, and a description written there is kept. Nothing
- * for a GM's seat or a blank name. Answers whether the seat now shows it; Kith
- * refusing or away answers false and changes nothing here.
+ * edited there is put right. Nothing for a GM's seat or a blank name. Answers
+ * whether the seat now shows it; Kith refusing or away answers false and
+ * changes nothing here.
  */
 export async function syncKithSeat(
   kith: KithBinding | undefined,
@@ -539,8 +539,7 @@ export async function syncKithSeat(
     if (seat.character === name && seat.sheetUrl === sheetUrl) return true
     await client.character(campaignId, {
       name,
-      sheetUrl,
-      description: seat.description
+      sheetUrl
     })
     return true
   } catch (error) {

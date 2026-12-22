@@ -98,7 +98,6 @@ describe('fakeKith', () => {
     expect((await kith.roster('c1')).roster[1]).toMatchObject({
       character: 'Rook',
       sheetUrl: null,
-      description: null,
       mine: true
     })
     expect((await kith.stop('c1')).posted).toBe(true)

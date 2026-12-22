@@ -329,7 +329,6 @@ export const Seat = z
     person: orNull(Person),
     character: z.string().nullable(),
     sheetUrl: z.string().nullable(),
-    description: z.string().nullable(),
     mine: z.boolean(),
     role: z.enum(['gm', 'player']),
     state: z.enum(['in', 'waitlisted'])

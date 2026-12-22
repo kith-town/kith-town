@@ -127,7 +127,6 @@ export async function forgetCharactersOf(
         .set({
           characterName: null,
           characterSheetUrl: null,
-          characterDescription: null,
           characterSite: null
         })
         .where(
@@ -187,9 +186,7 @@ export async function forgetCharactersOf(
     })
     if (gone.length === 0) continue
     const paths = gone.flatMap(side =>
-      ['characterName', 'characterSheetUrl', 'characterDescription'].map(
-        field => sql`${`$.${side}.${field}`}`
-      )
+      ['characterName', 'characterSheetUrl'].map(field => sql`${`$.${side}.${field}`}`)
     )
     writes.push(
       d

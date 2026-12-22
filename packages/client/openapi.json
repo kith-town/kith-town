@@ -718,12 +718,6 @@
               "null"
             ]
           },
-          "description": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
           "mine": {
             "type": "boolean"
           },
@@ -746,7 +740,6 @@
           "person",
           "character",
           "sheetUrl",
-          "description",
           "mine",
           "role",
           "state"
@@ -12119,10 +12112,9 @@
                 "type": "object",
                 "properties": {
                   "name": {},
-                  "sheetUrl": {},
-                  "description": {}
+                  "sheetUrl": {}
                 },
-                "description": "name (text, needed), sheetUrl (https, optional), description (text, optional)"
+                "description": "name (text, needed), sheetUrl (https, optional)"
               }
             }
           }

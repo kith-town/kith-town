@@ -79,13 +79,13 @@ export default defineGates({
       // Files over 600 lines when the kit took on its own gate, each held at that size: lower an
       // entry when its file shrinks, delete it once within 600. Never raise one, never add one.
       overBudget: {
-        'apps/kith/src/api/v1/schemas.ts': 936,
-        'apps/kith/src/db/schema.ts': 1497,
+        'apps/kith/src/api/v1/schemas.ts': 935,
+        'apps/kith/src/db/schema.ts': 1496,
         'apps/kith/src/discord/interactions.ts': 1117,
         'apps/kith/src/http/app.ts': 841,
         'apps/kith/src/hub/server-door.ts': 898,
-        'apps/kith/web/src/api.ts': 1654,
-        'apps/kith/web/src/pages/GameHome.tsx': 638,
+        'apps/kith/web/src/api.ts': 1652,
+        'apps/kith/web/src/pages/GameHome.tsx': 624,
         'packages/astro/src/index.ts': 753,
         'packages/astro/src/sw.ts': 714,
         'packages/core/src/search.ts': 1101,

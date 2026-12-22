@@ -161,17 +161,11 @@ export const failUnlessChanged = (env: Env): D1PreparedStatement =>
 function reconcile(env: Env, from: PersonId, to: PersonId): D1PreparedStatement[] {
   const fromSeat = (column: string) =>
     `(SELECT ${column} FROM campaign_members f WHERE f.campaign_id = campaign_members.campaign_id AND f.user_id = ?2)`
-  const character = [
-    'character_name',
-    'character_sheet_url',
-    'character_description',
-    'character_set_at',
-    'character_site'
-  ]
+  const character = ['character_name', 'character_sheet_url', 'character_set_at', 'character_site']
   // The character goes as a set, from the seat that stays live, or from the
   // only one of the two that has one.
   const hasOne = (seat: (column: string) => string) =>
-    `(${seat('character_name')} IS NOT NULL OR ${seat('character_sheet_url')} IS NOT NULL OR ${seat('character_description')} IS NOT NULL)`
+    `(${seat('character_name')} IS NOT NULL OR ${seat('character_sheet_url')} IS NOT NULL)`
   const takeTheirs = `(${hasOne(fromSeat)} AND ((ghost = 1 AND ${fromSeat('ghost')} = 0)
     OR NOT ${hasOne(column => column)}))`
   const fromSession = (column: string) =>

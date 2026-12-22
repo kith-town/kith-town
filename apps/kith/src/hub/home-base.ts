@@ -36,8 +36,6 @@ export interface Seat {
   character: string | null
   /** The character's sheet: the player's own link, or the words table's. */
   sheetUrl: string | null
-  /** A few words about the character, as the player wrote them. */
-  description: string | null
   /** This seat is the viewer's own, and its character theirs to write. */
   mine: boolean
   role: 'gm' | 'player'
@@ -283,7 +281,7 @@ async function campaignRoster(
       characters.get(user.id) ??
       (user.discordId ? characters.get(user.discordId) : undefined) ??
       (user.username ? characters.get(user.username.toLowerCase()) : undefined)
-    return { character: c?.name ?? fallback, sheetUrl: c?.sheetUrl ?? null, description: null }
+    return { character: c?.name ?? fallback, sheetUrl: c?.sheetUrl ?? null }
   }
   // A ghost keeps the seat only in the GM's roster: the table's page never shows one.
   const seats: Seat[] = members
@@ -293,8 +291,7 @@ async function campaignRoster(
       ...(member.characterSetAt !== null
         ? {
             character: member.characterName,
-            sheetUrl: member.characterSheetUrl,
-            description: member.characterDescription
+            sheetUrl: member.characterSheetUrl
           }
         : characterOf(user, member.characterName)),
       mine: viewerId !== undefined && member.userId === viewerId && member.role === 'player',

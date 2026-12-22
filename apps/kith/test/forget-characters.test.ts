@@ -55,7 +55,7 @@ const save = (
   name: string,
   sheetUrl: string | null,
   from?: string
-) => putOwnCharacter(env, campaignId, userId, { name, sheetUrl, description: 'Scarred.' }, from)
+) => putOwnCharacter(env, campaignId, userId, { name, sheetUrl }, from)
 
 /** What the record says of a person at a table, oldest first. */
 async function record(campaignId: string, userId = ME): Promise<string> {
@@ -118,7 +118,7 @@ describe('a site forgetting its characters', () => {
     await env.DB.prepare("DELETE FROM campaign_members WHERE campaign_id = 'shared'").run()
     await ask(['Wren'])
     expect(await record('shared')).toContain('"userId"')
-    expect(await record('shared')).not.toMatch(/Renamed|salvageunion|Scarred/)
+    expect(await record('shared')).not.toMatch(/Renamed|salvageunion/)
     const elsewhere = await record('elsewhere')
     expect(elsewhere).toContain('duality.town')
     expect(elsewhere).not.toMatch(/Vex|salvageunion/)
@@ -136,11 +136,11 @@ describe('a site forgetting its characters', () => {
     await save('third-party', ME, 'Wren', null)
     await ask(['Wren'])
     const seat = await env.DB.prepare(
-      "SELECT character_description AS said FROM campaign_members WHERE campaign_id = 'private' AND user_id = ?"
+      "SELECT character_sheet_url AS sheet, character_site AS site FROM campaign_members WHERE campaign_id = 'private' AND user_id = ?"
     )
       .bind(ME)
       .first()
-    expect(seat).toEqual({ said: null })
+    expect(seat).toEqual({ sheet: null, site: null })
     expect(await record('private')).not.toContain('Raven')
     expect(await seats()).toMatchObject({ 'by-hand': 'Wren', 'third-party': 'Wren' })
   })

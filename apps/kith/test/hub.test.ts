@@ -399,7 +399,6 @@ describe("each game's home base", () => {
         person: expect.objectContaining({ name: 'Rowan' }),
         character: null,
         sheetUrl: null,
-        description: null,
         mine: false,
         role: 'gm',
         state: 'in'
@@ -408,7 +407,6 @@ describe("each game's home base", () => {
         person: expect.objectContaining({ name: 'Ada' }),
         character: 'Wren Ashdown',
         sheetUrl: null,
-        description: null,
         mine: true,
         role: 'player',
         state: 'in'
@@ -737,7 +735,6 @@ describe('a player writing their own character', () => {
     person: { name: string } | null
     character: string | null
     sheetUrl: string | null
-    description: string | null
     mine: boolean
   }
   const roster = async (cookie?: string) =>
@@ -749,7 +746,7 @@ describe('a player writing their own character', () => {
   const put = (cookie: string | undefined, body: unknown) =>
     call('PUT', '/api/v1/homes/hollowmere/character', cookie, body)
 
-  it('saves a name, a sheet and a few words, shown to everyone who sees the roster', async () => {
+  it('saves a name and a sheet, and nothing else about them, shown to everyone who sees the roster', async () => {
     await runHollowmere()
     const ada = await as('1001')
     const res = await put(ada, {
@@ -758,17 +755,18 @@ describe('a player writing their own character', () => {
       description: 'A lamplighter.'
     })
     expect(res.status).toBe(200)
-    expect((await roster(ada))[1]).toMatchObject({
+    const mine = (await roster(ada))[1]
+    expect(mine).toMatchObject({
       character: 'Vess Moorlight',
       sheetUrl: 'https://sheets.example/vess',
-      description: 'A lamplighter.',
       mine: true
     })
+    // Sent by a page from before: the sheet is where a character is described.
+    expect(mine).not.toHaveProperty('description')
     // Off the table: the character, not the person, and not theirs to edit.
     expect((await roster())[1]).toMatchObject({
       person: null,
       character: 'Vess Moorlight',
-      description: 'A lamplighter.',
       mine: false
     })
 
@@ -801,11 +799,10 @@ describe('a player writing their own character', () => {
         sheetUrl: 'https://cms.example/sheet'
       })
       // The sheet is optional, and an empty one clears the CMS's link too.
-      expect((await put(ada, { name: 'Vess', sheetUrl: '', description: '' })).status).toBe(200)
+      expect((await put(ada, { name: 'Vess', sheetUrl: '' })).status).toBe(200)
       expect((await roster(ada))[1]).toMatchObject({
         character: 'Vess',
-        sheetUrl: null,
-        description: null
+        sheetUrl: null
       })
     } finally {
       await setWords(null)
