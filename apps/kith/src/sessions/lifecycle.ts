@@ -10,6 +10,7 @@ import { postNoticeOnce } from '../attendance/notice.ts'
 import { cancelledSessionNotice } from '../attendance/standing-notices.ts'
 import { owedSince } from './changed-news.ts'
 import { rearmStatement } from '../jobs/arm.ts'
+import { unreadStatements } from './unread-news.ts'
 import { armNews } from '../notify/news-job.ts'
 
 /**
@@ -99,6 +100,7 @@ export async function cancelSession(
 
   const before = target.session.state
   const d = db(env)
+  const unread = await unreadStatements(env, target, { actor })
 
   await d.batch([
     d
@@ -106,6 +108,7 @@ export async function cancelSession(
       .set({ state: 'CANCELLED', updatedAt: sql`(unixepoch())` })
       .where(eq(schema.sessions.id, sessionId)),
     audit(d, actor, 'session.cancel', sessionId, { before, after: 'CANCELLED' }),
+    ...unread,
     ...closePollsFor(d, sessionId),
     // With the state, so a session can't be off with nobody owed the news.
     ...(noticeLater

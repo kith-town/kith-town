@@ -519,6 +519,13 @@
       "when": 1797984666284,
       "tag": "0073_codes_of_conduct",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "6",
+      "when": 1797986758028,
+      "tag": "0074_unread_news",
+      "breakpoints": true
     }
   ]
 }

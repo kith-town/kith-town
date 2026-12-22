@@ -165,7 +165,7 @@ export const HOW_TO: HowTo = {
           heading: 'Without it',
           items: [
             'Who’s coming, the schedule and recaps, here on the site',
-            'Date polls, in everyone’s Inbox',
+            'Date polls, day-of reminders and changes, in everyone’s Inbox',
             'Reminders and changes by email, for players who turn them on',
             'Sessions in everyone’s own calendar'
           ]

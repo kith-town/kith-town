@@ -175,10 +175,10 @@ export function useInterestClaim(listing: Pick<Listing, 'kind' | 'id'>) {
 export function useIntent() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: ({ sessionId, intent }: { sessionId: string; intent: Intent }) =>
+    mutationFn: ({ sessionId, ...body }: { sessionId: string; intent: Intent; startsAt: number }) =>
       api(`/api/v1/sessions/${encodeURIComponent(sessionId)}/rsvp`, {
         method: 'PUT',
-        body: { intent }
+        body
       }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ['agenda'] })

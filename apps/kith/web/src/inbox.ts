@@ -61,6 +61,19 @@ export type InboxItem =
       intent: 'in' | 'maybe' | null
       countedIn: boolean
     })
+  | (InboxBase & {
+      /** A session still ahead moved, has another closing time or place, is off, or is back on. */
+      kind: 'news'
+      what: 'moved' | 'changed' | 'called-off' | 'back-on'
+      newsId: string
+      session: InboxSession
+      /** When it was, as you last knew it. */
+      from: number | null
+      /** When it ends and where it is, if that is new to you. */
+      endsAt: number | null
+      place: string | null
+      canAnswer: boolean
+    })
   | (InboxBase & { kind: 'survey'; surveyId: string; title: string })
   | (InboxBase & { kind: 'site-gone'; site: string })
   | (InboxBase & {
@@ -203,6 +216,19 @@ export function useRecap() {
         body: { body }
       }),
     // Refused too: written already, or no longer theirs, it may have left the inbox.
+    onSettled: refresh
+  })
+}
+
+/** Got it: a session's move, or its being off, leaves the inbox. */
+export function useNewsRead() {
+  const refresh = useInboxRefresh()
+  return useMutation({
+    mutationFn: ({ sessionId, newsId }: { sessionId: string; newsId: string }) =>
+      api(`/api/v1/sessions/${encodeURIComponent(sessionId)}/news-read`, {
+        method: 'POST',
+        body: { newsId }
+      }),
     onSettled: refresh
   })
 }

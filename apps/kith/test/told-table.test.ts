@@ -518,6 +518,8 @@ describe('a campaign that stops', () => {
   )
 
   it('still takes down a Discord event past the next two, and leaves one under way', async () => {
+    // An id of its own: the queue may still be taking an earlier test's event down by the usual one.
+    const LAST = 'umbra-last'
     const one = (await session())!
     await db(env)
       .insert(schema.sessions)
@@ -532,7 +534,7 @@ describe('a campaign that stops', () => {
       )
     await db(env)
       .update(schema.sessions)
-      .set({ discordEventId: 'event-1' })
+      .set({ id: LAST, discordEventId: 'event-1' })
       .where(eq(schema.sessions.id, SESSION))
     const deleted: string[] = []
     globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -540,7 +542,7 @@ describe('a campaign that stops', () => {
       return new Response(null, { status: 204 })
     }) as typeof fetch
 
-    await project({ kind: 'discord.event.delete', sessionId: SESSION }, env)
+    await project({ kind: 'discord.event.delete', sessionId: LAST }, env)
     expect(deleted).toEqual(['event-1'])
 
     await db(env)

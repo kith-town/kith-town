@@ -3,6 +3,7 @@ import type { Env } from '../env.ts'
 import { type Db, db, schema } from '../db/index.ts'
 import { SESSION_MOVED } from '../db/audit.ts'
 import { owedSince, ownChannel } from '../sessions/changed-news.ts'
+import { unreadStatements } from '../sessions/unread-news.ts'
 import { withdrawGmAsk } from '../sessions/gm-call.ts'
 import { NEWS_JOB, type News, newsJobId } from '../notify/news-job.ts'
 import { RESCHEDULE_JOB } from './reschedule.ts'
@@ -152,13 +153,17 @@ export async function moveSession(
    */
   const cleared = d
     .update(schema.attendance)
-    .set({ intent: null, excused: 0, updatedAt: sql`(unixepoch())` })
+    .set({ intent: null, excused: 0 })
     .where(and(eq(schema.attendance.sessionId, sessionId), eq(schema.attendance.intent, 'out')))
+  // Its own voice channel's name cleared, it still meets there.
+  const placed = venueMoved && !(ownChannel(session) && !when.location)
   // Not again by a retry, which finds it all written.
   const news = redated || session.endsAt !== when.endsAt || venueMoved
   await d.batch([
     moved,
     ...(news ? [owesEmail(d, session, redated)] : []),
+    // Read before the batch: `before` is how they knew it.
+    ...(news ? await unreadStatements(env, before, { to: { ...when, placed } }) : []),
     ...(redated ? [cleared] : [])
   ])
 

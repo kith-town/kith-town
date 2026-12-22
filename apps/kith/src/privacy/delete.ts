@@ -1,3 +1,4 @@
+import { unreadNews } from '../db/news-table.ts'
 import { renamePerson } from '../people-move.ts'
 import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
@@ -62,6 +63,10 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
     .delete(schema.seatAsks)
     .where(eq(schema.seatAsks.userId, person))
     .returning({ campaignId: schema.seatAsks.campaignId })
+  const news = await d
+    .delete(unreadNews)
+    .where(eq(unreadNews.userId, person))
+    .returning({ sessionId: unreadNews.sessionId })
   const siteSeats = await d
     .delete(schema.siteSeats)
     .where(eq(schema.siteSeats.userId, person))
@@ -306,6 +311,7 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
       signups: signups.length,
       seat_asks: seatAsks.length,
       site_seats: siteSeats.length,
+      unread_news: news.length,
       session_logs: logs.length,
       stop_signs: stopSigns.length,
       suggestions: suggestions.length,

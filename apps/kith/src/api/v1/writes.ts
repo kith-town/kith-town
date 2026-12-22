@@ -65,7 +65,9 @@ export async function answerSession(
   sessionId: string,
   actor: { person: PersonId },
   intent: 'in' | 'out' | 'maybe',
-  note?: string
+  note?: string,
+  /** The date they were shown. */
+  startsAt?: number
 ): Promise<{ ok: true } | Refused> {
   const target = await loadProjectionTarget(env, sessionId)
   if (!target) return { refused: 'unknown', message: 'Kith.town doesn’t know that session.' }
@@ -78,7 +80,7 @@ export async function answerSession(
     return { refused: 'closed', message: 'That session has stopped taking answers.' }
 
   const lock = env.SESSION_LOCK.get(env.SESSION_LOCK.idFromName(sessionId))
-  await lock.setIntent({ sessionId, actor, intent })
+  await lock.setIntent({ sessionId, actor, intent, startsAt })
   // Two writes, not one: the answer stands even if the note after it fails,
   // as it would if the two buttons were pressed one after the other.
   if (note !== undefined) await lock.setNote({ sessionId, actor, note })

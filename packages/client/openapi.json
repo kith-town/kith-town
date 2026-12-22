@@ -1568,6 +1568,121 @@
               "kind": {
                 "type": "string",
                 "enum": [
+                  "news"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "description": "Stable for as long as the item waits: kind and what it is about."
+              },
+              "at": {
+                "type": "integer",
+                "description": "When it started waiting, unix seconds."
+              },
+              "circleId": {
+                "type": "string"
+              },
+              "table": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "what": {
+                "type": "string",
+                "enum": [
+                  "moved",
+                  "changed",
+                  "called-off",
+                  "back-on"
+                ]
+              },
+              "newsId": {
+                "type": "string",
+                "description": "What to send back once it is read."
+              },
+              "session": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "startsAt": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id",
+                  "title",
+                  "startsAt"
+                ]
+              },
+              "from": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "When it was, before what you haven’t read; null when it is that date again, or still."
+              },
+              "endsAt": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "When it ends, if it is longer or shorter than you knew."
+              },
+              "place": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Where it is, if that is new to you."
+              },
+              "canAnswer": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "at",
+              "circleId",
+              "table",
+              "what",
+              "newsId",
+              "session",
+              "from",
+              "endsAt",
+              "place",
+              "canAnswer"
+            ],
+            "description": "A session still ahead that moved, has another closing time or place (`changed`), is off, or is back on, until you’ve read it."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
                   "site-gone"
                 ]
               },
@@ -5744,6 +5859,10 @@
                     "type": "string",
                     "maxLength": 500,
                     "description": "A line beside your answer; empty takes it off."
+                  },
+                  "startsAt": {
+                    "type": "integer",
+                    "description": "The date you were shown: news that the session moved to it is then read. Your answer counts either way."
                   }
                 },
                 "required": [
@@ -6469,6 +6588,116 @@
           },
           "404": {
             "description": "Not a session you ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Not JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sessions/{id}/news-read": {
+      "post": {
+        "summary": "Say you have read that a session moved or is off, so it leaves your inbox",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "newsId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  }
+                },
+                "required": [
+                  "newsId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "read": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "read"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not an answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not sent from Kith.town",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such news in your inbox",
             "content": {
               "application/json": {
                 "schema": {

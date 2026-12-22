@@ -75,6 +75,32 @@ export const InboxItem = z
       })
       .openapi({ description: 'An open date poll of a campaign you play at or run.' }),
     z.object({ kind: z.literal('recap'), ...inboxBase, session: InboxSession }),
+    z
+      .object({
+        kind: z.literal('news'),
+        ...inboxBase,
+        what: z.enum(['moved', 'changed', 'called-off', 'back-on']),
+        newsId: z.string().openapi({ description: 'What to send back once it is read.' }),
+        session: InboxSession,
+        from: z.number().int().nullable().openapi({
+          description:
+            'When it was, before what you haven’t read; null when it is that date again, or still.'
+        }),
+        endsAt: z
+          .number()
+          .int()
+          .nullable()
+          .openapi({ description: 'When it ends, if it is longer or shorter than you knew.' }),
+        place: z
+          .string()
+          .nullable()
+          .openapi({ description: 'Where it is, if that is new to you.' }),
+        canAnswer: z.boolean()
+      })
+      .openapi({
+        description:
+          'A session still ahead that moved, has another closing time or place (`changed`), is off, or is back on, until you’ve read it.'
+      }),
     z.object({ kind: z.literal('site-gone'), ...inboxBase, site: z.string() }),
     z
       .object({
