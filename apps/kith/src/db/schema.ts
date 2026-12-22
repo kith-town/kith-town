@@ -323,11 +323,11 @@ export const campaigns = sqliteTable(
     heroUrl: text('hero_url'),
     soundUrl: text('sound_url'),
     /**
-     * A test campaign: 1 sends everything Kith would post for it to the Staging
-     * channels instead of the real ones, and publishes nothing to the calendar.
-     * `src/projection/staging.ts` is the one place that reads it.
+     * A test campaign: 1 posts only to the Staging channels (`src/projection/staging.ts`).
      */
     staging: integer('staging').notNull().default(0),
+    /** Hidden since: nobody whose account is on runs it (`src/privacy/switch-off.ts`). */
+    offAt: integer('off_at'),
     createdAt: integer('created_at').notNull().default(now),
     updatedAt: integer('updated_at').notNull().default(now)
   },

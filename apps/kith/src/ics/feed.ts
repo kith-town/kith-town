@@ -1,4 +1,4 @@
-import { asc, eq, inArray } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { loadProjectionTarget } from '../projection/target.ts'
@@ -31,13 +31,14 @@ async function holderOf(env: Env, feedToken: string): Promise<{ discordId: strin
   const own = await db(env)
     .select({ discordId: schema.users.id })
     .from(schema.users)
-    .where(eq(schema.users.feedToken, feedToken))
+    .where(and(eq(schema.users.feedToken, feedToken), isNull(schema.users.offAt)))
     .get()
   if (own) return own
   return db(env)
     .select({ discordId: schema.feedAliases.userId })
     .from(schema.feedAliases)
-    .where(eq(schema.feedAliases.token, feedToken))
+    .innerJoin(schema.users, eq(schema.users.id, schema.feedAliases.userId))
+    .where(and(eq(schema.feedAliases.token, feedToken), isNull(schema.users.offAt)))
     .get()
 }
 
@@ -117,7 +118,7 @@ export async function tableFeedFor(env: Env, campaignId: string): Promise<Feed |
       staging: schema.campaigns.staging
     })
     .from(schema.campaigns)
-    .where(eq(schema.campaigns.id, campaignId))
+    .where(and(eq(schema.campaigns.id, campaignId), isNull(schema.campaigns.offAt)))
     .get()
   if (!campaign || campaign.visibility !== 'public' || campaign.staging === 1) return undefined
   const sessionIds = await db(env)

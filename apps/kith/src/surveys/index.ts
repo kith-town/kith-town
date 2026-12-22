@@ -1,5 +1,5 @@
 import type { PersonId } from '../people.ts'
-import { and, desc, eq, inArray, isNull, ne } from 'drizzle-orm'
+import { and, desc, eq, getTableColumns, inArray, isNull, ne } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import type { SurveyQuestion } from '../db/schema.ts'
@@ -168,7 +168,12 @@ export async function surveysOf(env: Env, campaignId: string) {
 /** One survey, for a player of its table now, with their own answers. Undefined for anybody else. */
 export async function surveyForPlayer(env: Env, surveyId: string, userId: PersonId) {
   const d = db(env)
-  const survey = await d.select().from(schema.surveys).where(eq(schema.surveys.id, surveyId)).get()
+  const survey = await d
+    .select(getTableColumns(schema.surveys))
+    .from(schema.surveys)
+    .innerJoin(schema.campaigns, eq(schema.campaigns.id, schema.surveys.campaignId))
+    .where(and(eq(schema.surveys.id, surveyId), isNull(schema.campaigns.offAt)))
+    .get()
   if (!survey || !(await playersOf(env, survey.campaignId)).includes(userId)) return undefined
   const mine = await d
     .select()
@@ -249,6 +254,7 @@ export async function surveysWaitingOn(env: Env, userId: PersonId) {
         ),
         isNull(schema.surveys.closedAt),
         eq(schema.campaigns.staging, 0),
+        isNull(schema.campaigns.offAt),
         ne(schema.campaigns.state, 'CONCLUDED')
       )
     )
@@ -289,7 +295,7 @@ export async function dmSurvey(env: Env, surveyId: string): Promise<void> {
     })
     .from(schema.surveys)
     .innerJoin(schema.campaigns, eq(schema.campaigns.id, schema.surveys.campaignId))
-    .where(eq(schema.surveys.id, surveyId))
+    .where(and(eq(schema.surveys.id, surveyId), isNull(schema.campaigns.offAt)))
     .get()
   // A test table reaches nobody (AGENTS.md: test games never reach prod).
   if (!row || row.survey.closedAt !== null || row.staging === 1) return

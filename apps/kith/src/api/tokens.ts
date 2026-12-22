@@ -1,5 +1,5 @@
 import type { PersonId } from '../people.ts'
-import { and, asc, eq } from 'drizzle-orm'
+import { and, asc, eq, isNull } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 
@@ -93,15 +93,20 @@ export async function revokeToken(env: Env, userId: PersonId, id: string): Promi
 
 /**
  * Whose a token is, if it is one: the person's Discord id. Marks it used,
- * to the hour. Anything not shaped like a token is nobody's, unread.
+ * to the hour. One whose account is switched off opens nothing. Anything not shaped like a token is nobody's, unread.
  */
 export async function holderOf(env: Env, token: string, now: Date): Promise<string | undefined> {
   if (!token.startsWith(TOKEN_PREFIX) || token.length > 100) return undefined
   const d = db(env)
   const row = await d
-    .select()
+    .select({
+      id: schema.apiTokens.id,
+      userId: schema.apiTokens.userId,
+      lastUsedAt: schema.apiTokens.lastUsedAt
+    })
     .from(schema.apiTokens)
-    .where(eq(schema.apiTokens.hash, await hashToken(token)))
+    .innerJoin(schema.users, eq(schema.users.id, schema.apiTokens.userId))
+    .where(and(eq(schema.apiTokens.hash, await hashToken(token)), isNull(schema.users.offAt)))
     .get()
   if (!row) return undefined
   const hour = Math.floor(now.getTime() / 1000 / USED_GRAIN) * USED_GRAIN

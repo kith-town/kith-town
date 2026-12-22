@@ -114,6 +114,8 @@ async function campaignListing(
   game: GameRow | null,
   viewer: Viewer
 ): Promise<Listing | undefined> {
+  // Switched off with its GM's account: nobody's to see until they are back.
+  if (campaign.offAt !== null) return undefined
   const d = db(env)
   const claims = await d
     .select({ userId: schema.signups.userId, state: schema.signups.state })

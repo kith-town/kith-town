@@ -45,6 +45,8 @@ export const users = sqliteTable('users', {
   bot: integer('bot'),
   /** Discord's avatar hash, a cache like the names. Null is Discord's default avatar. */
   avatar: text('avatar'),
+  /** Unix seconds they deleted their account: switched off, nothing erased (`src/privacy/switch-off.ts`). */
+  offAt: integer('off_at'),
   createdAt: integer('created_at').notNull().default(now),
   updatedAt: integer('updated_at').notNull().default(now)
 })

@@ -39,6 +39,7 @@ import {
   endSession,
   kitSessionCookie,
   openKithSession,
+  anySession,
   centralOnlySession,
   sessionFrom,
   unconfirmedSession,
@@ -54,12 +55,13 @@ import {
   SIGN_IN_PAGE,
   SIGNED_IN_PAGE
 } from '../console/hand-off.ts'
+import { accountRoutes, backOn, passingThrough } from './account-routes.ts'
 import { attachRoutes } from './attach-routes.ts'
 import { getUser, rememberUser, personOfDiscord } from '../db/users.ts'
 import { confirmClaimsFor } from '../hub/interest-claims.ts'
 import { ERROR_REPORT_PATH, handleErrorReport } from '@kithtown/worker/errors'
 import { track } from '../obs/funnel.ts'
-import { deleteUserData, describeReceipt } from '../privacy/delete.ts'
+import { isOff, switchOn } from '../privacy/switch-off.ts'
 import { feedFor, icsResponse, retiredGameFeedFor, tableFeedFor } from '../ics/feed.ts'
 import { feedsPanel, rotateFeedToken } from '../ics/feeds-panel.ts'
 import { v1Routes } from '../api/v1/routes.ts'
@@ -99,8 +101,12 @@ const LEGACY_DIRECTORY = '/api/hub/campaigns'
  */
 async function afterSignIn(
   c: { env: Env; executionCtx: unknown },
-  userId: PersonId
+  userId: PersonId,
+  /** Where the sign-in goes: on to a game site, it leaves a switched off account off. */
+  next?: string
 ): Promise<void> {
+  if (!passingThrough(next)) await switchOn(c.env, userId)
+  else if (await isOff(c.env, userId)) return
   // Theirs before the page they land on is drawn; the sites asked after the answer.
   try {
     await uncover(c.env, userId, Math.floor(Date.now() / 1000))
@@ -327,6 +333,7 @@ export function createApp() {
     if (
       request.method === 'GET' &&
       !(await sessionFrom(c.env, cookie, now)) &&
+      !(await anySession(c.env, cookie, now)) &&
       !(await centralOnlySession(c.env, cookie, now))
     )
       request.headers.delete('cookie')
@@ -359,6 +366,7 @@ export function createApp() {
       }
     })()
     const answer = await kithAuth(c.env).handle(c.req.raw, ctx)
+    if (answer) await backOn(c.env, c.req.path, answer)
     return answer ?? c.text('Not Found', 404)
   })
 
@@ -594,8 +602,8 @@ export function createApp() {
       await closeEarlier(c.env, c.req.header('cookie'))
       c.header('set-cookie', kitSessionCookie(opened), { append: true })
       await track(c.env, 'signin.done', { userId: person, detail: 'discord' })
-      await afterSignIn(c, person)
       const next = nextFromCookie(readCookie(c.req.header('cookie'), NEXT_COOKIE))
+      await afterSignIn(c, person, next)
       c.header('set-cookie', clear(NEXT_COOKIE), { append: true })
       return c.redirect(next ?? '/inbox', 302)
     } catch (error) {
@@ -641,33 +649,8 @@ export function createApp() {
   app.get('/console/index.html', c => c.redirect('/inbox', 302))
   app.all('/api/*', c => c.json({ error: { code: 'not_found', message: 'No such route.' } }, 404))
 
-  /**
-   * Delete my data.
-   *
-   * **Not under `/api/*`.** That gate is the organiser check, and this is the
-   * one console action that belongs to everybody: a person who has never been
-   * given a role still has data Kith holds, and Discord's terms are about them.
-   * So it takes the session cookie and asks nothing else of it.
-   *
-   * The deleted id is `session.userId` and comes from nowhere else. **The body
-   * is not read at all** — an endpoint that accepts an id is an endpoint that
-   * erases someone else's data, which is precisely why phase 0 left `DELETE /me`
-   * at 405 rather than implementing it.
-   *
-   * No new deletion code: `deleteUserData` has been the one place since phase 0,
-   * and every phase that adds a user-keyed table adds its own delete and its own
-   * count there. Phase 6 adds none.
-   */
-  app.post('/console/me/delete', async c => {
-    const session = await sessionFrom(c.env, c.req.header('cookie'), new Date())
-    if (!session) return c.json({ error: 'Not signed in. Sign in on the front page.' }, 401)
-
-    const receipt = await deleteUserData(c.env, session.userId)
-    // The cookie goes with the row it authenticated. Leaving it set would mean a
-    // console that greets somebody it no longer holds anything about.
-    c.header('set-cookie', clear(SESSION_COOKIE))
-    return c.json({ receipt, said: describeReceipt(receipt) })
-  })
+  /** Deleting the account (off, not erased) and Delete my data. */
+  accountRoutes(app)
 
   /**
    * The holder's own feed URLs, and the rotate.

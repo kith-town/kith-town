@@ -2,6 +2,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@kithtown/ui/react/button'
 import { sitePathOf } from '@kithtown/ui/kith/sign-in'
 import { useState } from 'react'
+import { useMe } from '../api.ts'
+import { LeaveKith } from '../components/LeaveKith.tsx'
 
 /** The kit's `GET /auth/session/` (`SessionAnswer` in @kithtown/worker/auth), the fields read. */
 interface Session {
@@ -27,6 +29,7 @@ async function post(path: string, body: unknown = {}): Promise<Response> {
  */
 export function SignedIn() {
   const client = useQueryClient()
+  const me = useMe()
   const session = useQuery({
     queryKey: ['auth-session'],
     queryFn: async () => {
@@ -62,6 +65,11 @@ export function SignedIn() {
       </main>
     )
   const who = session.data
+  // Somebody Kith.town knows, whose account can be switched off and on again.
+  // One not confirmed yet has nothing here to come back to: it is just deleted.
+  const confirmed = !who.email || who.emailVerified === true || !who.person.startsWith('account:')
+  // Signed in to the game sites alone: their Kith.town account is switched off.
+  const off = confirmed && me.data?.signedIn === false
   // Where a game site's sign-in resumes once the address is confirmed.
   const to = sitePathOf(new URLSearchParams(window.location.search).get('to'))
   // As the server's rule (`unconfirmedSession`): only an account without a
@@ -81,9 +89,15 @@ export function SignedIn() {
       {waiting ? (
         <p className="notice" role="status">
           Confirm your email to carry on: open the link we sent to {who.email}, then come back here.{' '}
-          <Button variant="primary" onClick={() => void session.refetch()}>
+          <Button variant="primary" onClick={() => void client.invalidateQueries()}>
             I’ve confirmed it
           </Button>
+        </p>
+      ) : null}
+      {off ? (
+        <p className="notice" role="status">
+          You deleted your Kith.town account, so it is switched off. To bring it back, sign out,
+          then sign in to Kith.town.
         </p>
       ) : null}
       <p>
@@ -125,7 +139,9 @@ export function SignedIn() {
           Download my data
         </Button>
       </p>
-      {deleting ? (
+      {confirmed ? (
+        <LeaveKith discord={!who.person.startsWith('account:')} off={off} />
+      ) : deleting ? (
         <p>
           Delete this account? You can no longer sign in with it anywhere. What you made on a game
           site stays there until you delete it on that site.{' '}

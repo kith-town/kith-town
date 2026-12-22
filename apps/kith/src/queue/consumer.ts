@@ -49,7 +49,7 @@ export async function handleQueueBatch(
  * from projecting once.
  */
 export async function project(body: OutboxMessage, env: Env): Promise<void> {
-  const target = await loadProjectionTarget(env, body.sessionId)
+  const target = await loadProjectionTarget(env, body.sessionId, { evenOff: true })
 
   // `isProjectable` guards what Kith *publishes*. A delete is the opposite —
   // it is how something published comes down — so gating it on the campaign

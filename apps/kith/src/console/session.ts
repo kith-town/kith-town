@@ -34,12 +34,15 @@ export interface ConsoleSession {
 
 /**
  * A kit session that stands, and whose person Kith still holds (their row as
- * well as the session), with its id and expiry; one query.
+ * well as the session), with its id and expiry; one query. An account switched
+ * off (`src/privacy/switch-off.ts`) is signed out of Kith.town itself, and
+ * stands only where `evenOff` asks.
  */
 async function standing(
   env: Env,
   token: string,
-  now: Date
+  now: Date,
+  evenOff = false
 ): Promise<{ id: string; person: PersonId; expiresAt: number } | undefined> {
   const { accounts, sessions } = SIGN_IN_TABLES
   const id = await sha256Hex(token)
@@ -47,7 +50,7 @@ async function standing(
     `select users.discord_id as person, ${sessions}.expires_at from ${sessions}
      join ${accounts} on ${accounts}.account_id = ${sessions}.account_id
      join users on ${IS_PERSON}
-     where ${sessions}.id = ? and ${sessions}.expires_at > ?`,
+     where ${sessions}.id = ? and ${sessions}.expires_at > ?${evenOff ? '' : ' and users.off_at is null'}`,
     id,
     now.getTime()
   )
@@ -132,6 +135,20 @@ async function welcomeStandIn(env: Env, token: string, now: Date): Promise<void>
     ).bind(mintFeedToken(), id, now.getTime()),
     ...namedAsStandIn(env, account.id)
   ])
+}
+
+/**
+ * Who the cookie's session is, an account switched off included: it still signs
+ * them in to the game sites, whose accounts stay.
+ */
+export async function anySession(
+  env: Env,
+  cookieHeader: string | undefined,
+  now: Date
+): Promise<PersonId | undefined> {
+  const raw = readCookie(cookieHeader, SESSION_COOKIE)
+  if (!raw || !KIT_TOKEN.test(raw)) return undefined
+  return (await standing(env, raw, now, true))?.person
 }
 
 /**

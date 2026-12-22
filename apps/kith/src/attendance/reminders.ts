@@ -131,7 +131,7 @@ export async function sendReminder(
       // Settled on an earlier run of this rung.
       if (publication.remoteId === CLOSED) {
         if (discordId) mentioned.push({ userId: row.userId, discordId })
-      } else if (publication.remoteId) dmed.push(row.userId)
+      } else if (publication.remoteId === SENT) dmed.push(row.userId)
       // A claim with no outcome is a run that died mid-DM. Whether it landed is
       // unknowable, and a duplicate DM is the thing this whole structure exists
       // to prevent — so this person is neither asked again nor named in the
@@ -154,11 +154,11 @@ export async function sendReminder(
       return 'closed' as const
     })
 
-    await record(env, ref, outcome === 'sent' ? SENT : CLOSED)
+    await record(env, ref, outcome === 'sent' ? SENT : outcome === 'off' ? OFF : CLOSED)
 
     if (outcome === 'sent') dmed.push(row.userId)
     // Somebody without Discord isn't in the thread: Kith.town reaches them itself.
-    else if (discordId) mentioned.push({ userId: row.userId, discordId })
+    else if (discordId && outcome !== 'off') mentioned.push({ userId: row.userId, discordId })
   }
 
   // One message for everybody unreachable, not one each: the thread is shared,
@@ -199,3 +199,4 @@ function label(hours: number): string {
  */
 const SENT = 'sent'
 const CLOSED = 'closed'
+const OFF = 'off'

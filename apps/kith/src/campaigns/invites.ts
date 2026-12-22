@@ -148,7 +148,7 @@ export async function inviteTarget(env: Env, code: string): Promise<InviteTarget
     })
     .from(schema.campaignInvites)
     .innerJoin(schema.campaigns, eq(schema.campaigns.id, schema.campaignInvites.campaignId))
-    .where(eq(schema.campaignInvites.code, code))
+    .where(and(eq(schema.campaignInvites.code, code), isNull(schema.campaigns.offAt)))
     .get()
   // To anybody holding its link, a test table, or one Kith doesn't run, isn't there.
   if (!row || !(await takesInvites(env, row))) return { ok: false, why: 'unknown' }

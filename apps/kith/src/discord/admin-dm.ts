@@ -7,6 +7,7 @@ import { openDmTo } from './to-person.ts'
 import { claim, record, release } from '../projection/publications.ts'
 import { gmOf } from '../campaigns/roster.ts'
 import type { MessagePayload } from '../attendance/render.ts'
+import { isOff } from '../privacy/switch-off.ts'
 
 /**
  * DM is how Kith talks to whoever runs a game (Jrvs, 2026-11-24: "DM the main
@@ -56,6 +57,8 @@ export async function dmOnce(
     circleId: string
   }
 ): Promise<DmOnce> {
+  // Nothing goes to an account switched off; the caller falls back as for closed DMs.
+  if (await isOff(env, to)) return { outcome: 'closed' }
   const guildId = await requireGuildId(env, circleId)
   const ref = { surface: 'discord', kind: 'message', targetId, label } as const
   const { mine } = await claim(env, ref)

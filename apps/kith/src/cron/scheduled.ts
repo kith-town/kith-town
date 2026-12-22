@@ -1,3 +1,4 @@
+import { settleCampaigns } from '../privacy/switch-off.ts'
 import type { Env } from '../env.ts'
 import { drainJobs } from '../jobs/drain.ts'
 import { materialiseHorizon } from '../campaigns/materialise.ts'
@@ -39,6 +40,13 @@ export async function handleScheduled(event: ScheduledController, env: Env): Pro
         break
 
       case 'horizon':
+        // First, which campaigns are hidden with their GM's account: a roster
+        // change since may have settled it otherwise.
+        try {
+          await settleCampaigns(env)
+        } catch (error) {
+          console.error('switch-off: settle failed', error)
+        }
         // Every RUNNING campaign with a cadence, out to the horizon. It inserts
         // and never updates, and the ids are derived, so running it twice in an
         // hour is free and running it after an outage catches up by itself.

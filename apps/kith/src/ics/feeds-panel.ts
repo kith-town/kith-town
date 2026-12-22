@@ -1,5 +1,5 @@
 import type { PersonId } from '../people.ts'
-import { asc, eq, sql } from 'drizzle-orm'
+import { and, asc, eq, isNull, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { feedShows } from './feed.ts'
@@ -58,7 +58,7 @@ export async function feedsPanel(
     })
     .from(schema.campaignMembers)
     .innerJoin(schema.campaigns, eq(schema.campaignMembers.campaignId, schema.campaigns.id))
-    .where(eq(schema.campaignMembers.userId, userId))
+    .where(and(eq(schema.campaignMembers.userId, userId), isNull(schema.campaigns.offAt)))
     .orderBy(asc(schema.campaigns.name))
     .all()
   // The same tables the feeds themselves carry: a test table only for its GMs.

@@ -1,5 +1,5 @@
 import { discordIdIn, type PersonId } from '../people.ts'
-import { eq, inArray, isNull, or } from 'drizzle-orm'
+import { and, eq, inArray, isNull, or } from 'drizzle-orm'
 import { FIRST_CIRCLE_ID } from '../circles/index.ts'
 import { db, schema } from '../db/index.ts'
 import type { Env } from '../env.ts'
@@ -59,7 +59,7 @@ export async function circlePeople(env: Env, circleId: string): Promise<CirclePe
       .selectDistinct({ userId: schema.campaignMembers.userId })
       .from(schema.campaignMembers)
       .innerJoin(schema.campaigns, eq(schema.campaignMembers.campaignId, schema.campaigns.id))
-      .where(inCircle)
+      .where(and(inCircle, isNull(schema.campaigns.offAt)))
       .all()
   ).filter(r => r.userId !== circle?.ownerUserId)
 

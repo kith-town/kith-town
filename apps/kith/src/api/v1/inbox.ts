@@ -137,7 +137,13 @@ async function onHold(env: Env, userId: PersonId, seconds: number): Promise<Item
     .select({ session: schema.sessions, campaign: schema.campaigns })
     .from(schema.sessions)
     .innerJoin(schema.campaigns, eq(schema.sessions.campaignId, schema.campaigns.id))
-    .where(and(eq(schema.sessions.state, 'JEOPARDY'), gte(schema.sessions.endsAt, seconds)))
+    .where(
+      and(
+        eq(schema.sessions.state, 'JEOPARDY'),
+        gte(schema.sessions.endsAt, seconds),
+        isNull(schema.campaigns.offAt)
+      )
+    )
     .all()
   const out: Item[] = []
   for (const target of rows as ProjectionTarget[]) {
@@ -304,6 +310,7 @@ async function unanswered(env: Env, userId: PersonId, seconds: number): Promise<
     .where(
       and(
         soon,
+        isNull(schema.campaigns.offAt),
         or(
           campaignIds.length ? inArray(schema.sessions.campaignId, campaignIds) : undefined,
           sessionIds.length ? inArray(schema.sessions.id, sessionIds) : undefined

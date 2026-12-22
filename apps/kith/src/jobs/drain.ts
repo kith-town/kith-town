@@ -21,6 +21,7 @@ import { RESCHEDULE_JOB, openRescheduleFor } from '../polls/reschedule.ts'
 import { GM_ASK_JOB, askTheGm, gmAskJob, gmAsked } from '../sessions/gm-call.ts'
 import { CANCELLED_NOTICE_JOB, postCancelledNotice } from '../sessions/lifecycle.ts'
 import { rearm } from './arm.ts'
+import { heldBack } from './held.ts'
 import { confirmedNotice, jeopardyNotice } from '../attendance/render.ts'
 import { correctionPost } from '../attendance/register-post.ts'
 import { dmPoll, postCloseNotice, postPollPost } from '../polls/post.ts'
@@ -95,6 +96,7 @@ export async function drainJobs(env: Env): Promise<number> {
     if (claimed.length === 0) continue
 
     try {
+      if (await heldBack(env, job, now)) continue
       await runJob(job, env)
       await d.update(schema.jobs).set({ state: 'done' }).where(eq(schema.jobs.id, job.id))
       ran++

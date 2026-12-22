@@ -1,4 +1,4 @@
-import { and, countDistinct, desc, eq, gt, gte, notInArray, sql } from 'drizzle-orm'
+import { and, countDistinct, desc, eq, gt, gte, isNull, notInArray, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { SESSION_MOVED } from '../db/audit.ts'
 import { db, schema } from '../db/index.ts'
@@ -379,7 +379,7 @@ export function numberedSessions(env: Env, campaignId: string): Promise<number> 
     .then(row => row?.n ?? 0)
 }
 
-/** Only RUNNING, with a cadence or without. */
+/** Only RUNNING and not switched off, with a cadence or without. */
 function running(env: Env): Promise<CampaignRow[]> {
   return db(env)
     .select({
@@ -388,6 +388,6 @@ function running(env: Env): Promise<CampaignRow[]> {
     })
     .from(schema.campaigns)
     .leftJoin(schema.games, eq(schema.campaigns.gameId, schema.games.id))
-    .where(eq(schema.campaigns.state, 'RUNNING'))
+    .where(and(eq(schema.campaigns.state, 'RUNNING'), isNull(schema.campaigns.offAt)))
     .all()
 }

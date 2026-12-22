@@ -1083,7 +1083,7 @@ async function handlePrivacy(
           '',
           "That's your account, your attendance history and your calendar feed token,",
           "so your feed stops working right away. It doesn't remove you from the server,",
-          "and there's no undo.",
+          "and there's no undo. It doesn't delete your SalvageUnion.io or Duality.town account.",
           '',
           `What that covers: <${ctx.origin}/privacy>`
         ].join('\n'),

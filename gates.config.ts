@@ -82,7 +82,7 @@ export default defineGates({
         'apps/kith/src/api/v1/schemas.ts': 934,
         'apps/kith/src/db/schema.ts': 1496,
         'apps/kith/src/discord/interactions.ts': 1117,
-        'apps/kith/src/http/app.ts': 841,
+        'apps/kith/src/http/app.ts': 824,
         'apps/kith/src/hub/server-door.ts': 898,
         'apps/kith/web/src/api.ts': 1652,
         'apps/kith/web/src/pages/GameHome.tsx': 624,

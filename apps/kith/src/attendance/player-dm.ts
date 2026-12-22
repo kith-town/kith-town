@@ -37,19 +37,22 @@ export async function dmPlayers(
     .select({
       playerDms: schema.campaigns.playerDms,
       staging: schema.campaigns.staging,
-      circleId: schema.campaigns.circleId
+      circleId: schema.campaigns.circleId,
+      offAt: schema.campaigns.offAt
     })
     .from(schema.campaigns)
     .where(eq(schema.campaigns.id, campaignId))
     .get()
   if (!campaign || campaign.playerDms !== 1 || campaign.staging === 1) return []
+  if (campaign.offAt !== null) return []
   const circleId = circleOf(campaign)
 
   const players = await d
     .select({
       userId: schema.campaignMembers.userId,
       botDms: schema.users.botDms,
-      dmState: schema.users.dmState
+      dmState: schema.users.dmState,
+      offAt: schema.users.offAt
     })
     .from(schema.campaignMembers)
     .leftJoin(schema.users, eq(schema.users.id, schema.campaignMembers.userId))
@@ -66,7 +69,7 @@ export async function dmPlayers(
   let failed: unknown
   for (const player of players) {
     // Somebody who never signed in has said nothing either way: the roster is the GM's word that they play.
-    if (player.botDms === 0 || player.dmState === 'closed') continue
+    if (player.botDms === 0 || player.dmState === 'closed' || player.offAt) continue
     // One player Discord refuses never keeps the DM from the rest. The job fails
     // after them all, and its retry reaches only whoever missed it (`dmOnce`).
     try {

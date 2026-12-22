@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { FIRST_CIRCLE_ID } from '../circles/index.ts'
@@ -23,17 +23,25 @@ export interface ProjectionTarget {
 
 export async function loadProjectionTarget(
   env: Env,
-  sessionId: string
+  sessionId: string,
+  /** A campaign switched off as well: to take down what it had up. */
+  { evenOff = false }: { evenOff?: boolean } = {}
 ): Promise<ProjectionTarget | undefined> {
   const row = await db(env)
     .select({ session: schema.sessions, campaign: schema.campaigns })
     .from(schema.sessions)
-    .leftJoin(schema.campaigns, eq(schema.sessions.campaignId, schema.campaigns.id))
+    .leftJoin(
+      schema.campaigns,
+      and(
+        eq(schema.sessions.campaignId, schema.campaigns.id),
+        evenOff ? undefined : isNull(schema.campaigns.offAt)
+      )
+    )
     .where(eq(schema.sessions.id, sessionId))
     .get()
 
   // A session with no campaign is a retired game day's: nothing posts,
-  // reminds or projects for it any more.
+  // reminds or projects for it any more. Nor for a campaign switched off.
   return row?.campaign ? { session: row.session, campaign: row.campaign } : undefined
 }
 
@@ -139,7 +147,7 @@ export function googleFingerprint(target: ProjectionTarget): Promise<string> {
  * nothing.
  */
 export function isProjectable({ campaign }: ProjectionTarget): boolean {
-  return campaign?.state === 'RUNNING'
+  return campaign?.state === 'RUNNING' && campaign.offAt === null
 }
 
 /**
