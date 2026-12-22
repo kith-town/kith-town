@@ -1,5 +1,5 @@
 # Posts one Slack message when CI (Test, Audit, Review) or Deploy Kith goes red
-# on main, and nothing when they pass: the shared Notify red from jrvs-works/ci.
+# on main, and nothing when they pass: the shared Notify red from alxjrvs/ci.
 # It covers Kith's path to production; Deploy dev.kith.town and Release are not
 # watched. The webhook is SLACK_ALERTS_WEBHOOK_URL in the kith-town-ci 1Password
 # Environment; without it the job warns and stays green. Like every
@@ -18,7 +18,7 @@ jobs:
   notify:
     permissions:
       contents: read
-    uses: jrvs-works/ci/.github/workflows/notify-red.yml@v1
+    uses: alxjrvs/ci/.github/workflows/notify-red.yml@v1
     with:
       op-environment-id: ${{ vars.OP_ENVIRONMENT_ID }}
     secrets:

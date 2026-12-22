@@ -68,6 +68,6 @@ passing stamp for its exact diff. Never stamp without the review.
 
 ## Merging
 
-`main` needs the shared checks from [jrvs-works/ci](https://github.com/jrvs-works/ci):
+`main` needs the shared checks from [alxjrvs/ci](https://github.com/alxjrvs/ci):
 Test, Audit and Review. Squash-merge only, conventional-commit titles with a
 scope (`feat(web):`, `fix(reference):`, `ci:`). Deploy runs once CI is green on main.

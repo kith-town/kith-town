@@ -8,7 +8,7 @@ allowed-tools: Bash, Read
 
 Every JRVS.works repo lands changes the same way: a squash-merged PR with
 `test / Test`, `audit / Audit` and `review / Review` green, the three shared
-checks from [jrvs-works/ci](https://github.com/jrvs-works/ci). The repo's
+checks from [alxjrvs/ci](https://github.com/alxjrvs/ci). The repo's
 `AGENTS.md` wins wherever it says more (a version bump, a changeset, a stack).
 
 **The repo's notes come first.** Read `docs/agents/open-pr.md` in the nearest

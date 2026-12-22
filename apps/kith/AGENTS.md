@@ -7,9 +7,9 @@ Kith lives in the kithtown repo as `apps/kith` (with `web/` and `cms/` beside it
 Worker), next to the kit it is built on. Its site takes `@kithtown/ui` from the workspace
 (`workspace:*`), so a kit change and Kith's use of it land, and deploy, together. The repo root's `AGENTS.md` covers the
 kit; this file covers Kith. Kith's history before the move, and its issues, stay
-in the archived [jrvs-works/kith-town](https://github.com/jrvs-works/kith-town).
+in the archived [alxjrvs/kith-town](https://github.com/alxjrvs/kith-town).
 
-Read [issue #1](https://github.com/jrvs-works/kith-town/issues/1) first. It is the specification,
+Read [issue #1](https://github.com/alxjrvs/kith-town/issues/1) first. It is the specification,
 and the phase epics below it are the ordered work. This file is the short version of the
 rules that are easy to violate by accident.
 
@@ -129,7 +129,7 @@ slicing while it is under way (deleted once it lands), and `bun run stack -- sta
 ## Shipping
 
 - Ruleset: factory:repo-ruleset (this block wins where it differs)
-- Merge: pr. Every change reaches main by a squash-merged PR with `test / Test`, `audit / Audit` and `review / Review` green (jrvs-works/ci@v1)
+- Merge: pr. Every change reaches main by a squash-merged PR with `test / Test`, `audit / Audit` and `review / Review` green (alxjrvs/ci@v1)
 - Deploy: production. A green main commit deploys when anything since Kith's last deploy touches Kith (`.github/workflows/deploy-kith.yml`) and is tagged `kith-vYYYY.MM.DD[.N]` as a GitHub release
 - Always a PR: everything, including `.github/`
 - Before pushing: `bun run check build kith` at the repo root, main green, /code-review, then the

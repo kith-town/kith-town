@@ -1,6 +1,6 @@
 /**
  * Jrvs's "About the dev" bio, the one text every family site shows. Its source of truth is
- * `about.md` in github.com/jrvs-works/about; a site reads it at build with `loadAbout()` and
+ * `about.md` in github.com/alxjrvs/about; a site reads it at build with `loadAbout()` and
  * renders `heading` and `paragraphs` in its own look. When the fetch fails (offline, or the repo
  * is private and the build has no token), `loadAbout` uses `ABOUT_FALLBACK`, the copy shipped
  * here, so a build never breaks on it.
@@ -9,10 +9,10 @@
  * then plain paragraphs separated by blank lines, whose only markup is `[label](https://…)`.
  */
 
-/** Where `about.md` is read from: the raw file on jrvs-works/about's `main`. */
-export const ABOUT_URL = 'https://raw.githubusercontent.com/jrvs-works/about/main/about.md'
+/** Where `about.md` is read from: the raw file on alxjrvs/about's `main`. */
+export const ABOUT_URL = 'https://raw.githubusercontent.com/alxjrvs/about/main/about.md'
 
-/** The copy `loadAbout` falls back to. Keep it word for word with jrvs-works/about. */
+/** The copy `loadAbout` falls back to. Keep it word for word with alxjrvs/about. */
 export const ABOUT_FALLBACK = `# About the Dev
 
 [Jrvs](https://alxjrvs.com/) is a third-generation Norman Rockwell painting. He enjoys TTRPGs, "Weird Al" Yankovic originals, and the 2010 DreamWorks Motion Picture Film "Megamind", among other things.
@@ -120,7 +120,7 @@ export interface LoadAboutOptions {
 }
 
 /**
- * Reads the bio from jrvs-works/about, for a build. Never throws: on any failure (network,
+ * Reads the bio from alxjrvs/about, for a build. Never throws: on any failure (network,
  * HTTP status, a file that breaks the shape) it returns `ABOUT_FALLBACK`, parsed, and warns.
  */
 export async function loadAbout(options: LoadAboutOptions = {}): Promise<About> {

@@ -34,7 +34,7 @@ function changelog(): Plugin {
 
 /**
  * About (`/about`): Jrvs's one "About the dev" bio, read at build from
- * jrvs-works/about by the kit's loadAbout (its own copy when offline) and
+ * alxjrvs/about by the kit's loadAbout (its own copy when offline) and
  * shipped as `/about.json`, heading and paragraphs of text and link runs.
  */
 function about(): Plugin {

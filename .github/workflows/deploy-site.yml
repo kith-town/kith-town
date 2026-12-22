@@ -3,7 +3,7 @@
 # domain (apps/site/wrangler.jsonc). It needs the dev.kith.town zone in the same
 # Cloudflare account.
 #
-# It runs the shared Deploy from jrvs-works/ci: only main's green head ships,
+# It runs the shared Deploy from alxjrvs/ci: only main's green head ships,
 # one deploy at a time, and CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID come
 # from the kith-town-ci 1Password Environment (org secret
 # OP_SERVICE_ACCOUNT_TOKEN, org variable OP_ENVIRONMENT_ID). A missing
@@ -22,7 +22,7 @@ permissions:
 
 jobs:
   deploy:
-    uses: jrvs-works/ci/.github/workflows/deploy.yml@v1
+    uses: alxjrvs/ci/.github/workflows/deploy.yml@v1
     permissions:
       contents: write
       actions: write

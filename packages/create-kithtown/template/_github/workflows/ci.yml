@@ -1,5 +1,5 @@
 # The three required checks, shared across JRVS.works: Test, Audit, Review.
-# See https://github.com/jrvs-works/ci. deploy.yml publishes; this is the gate
+# See https://github.com/alxjrvs/ci. deploy.yml publishes; this is the gate
 # that says the thing being deployed is sound.
 name: CI
 
@@ -25,14 +25,14 @@ concurrency:
 jobs:
   test:
     if: github.event_name != 'schedule'
-    uses: jrvs-works/ci/.github/workflows/test.yml@v1
+    uses: alxjrvs/ci/.github/workflows/test.yml@v1
     with:
       # Every gate (build, Biome, typecheck, tests): gates.config.ts.
       run: bun run check
       # Astro runs under Node: the same major as the shared Deploy's build.
       node-version: "22"
   audit:
-    uses: jrvs-works/ci/.github/workflows/audit.yml@v1
+    uses: alxjrvs/ci/.github/workflows/audit.yml@v1
   review:
     if: github.event_name == 'pull_request' || github.event_name == 'push'
-    uses: jrvs-works/ci/.github/workflows/review.yml@v1
+    uses: alxjrvs/ci/.github/workflows/review.yml@v1

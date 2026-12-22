@@ -12,7 +12,7 @@
     "@changesets/cli": "3.1.0",
     "@types/bun": "1.4.5",
     "bunup": "0.16.32",
-    "jrvs-works-ci": "github:jrvs-works/ci#v1",
+    "jrvs-works-ci": "github:alxjrvs/ci#v1",
     "typescript": "7.1.0-dev.20261130.1"
   },
   "overrides": {
