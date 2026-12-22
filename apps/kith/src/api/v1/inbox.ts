@@ -1,6 +1,6 @@
 import type { PersonId } from '../../people.ts'
 import { and, desc, eq, gte, inArray, isNull, lte, max, or } from 'drizzle-orm'
-import { dayOfAt } from '../../attendance/day-of.ts'
+import { dayOfClock } from '../../attendance/day-of.ts'
 import { circleIsStaging } from '../../projection/staging.ts'
 import type { z } from '@hono/zod-openapi'
 import type { Env } from '../../env.ts'
@@ -253,7 +253,7 @@ async function atTheDoor(
 
 /**
  * A running table's reminder, kept here: from the moment its day-of reminder
- * goes (`dayOfAt`: the table's hour on the day, or an hour before an earlier
+ * goes (`dayOfClock`: the table's hour on the day, or an hour before an earlier
  * start) until it starts, for everybody it is for (`attendanceRows`: the
  * roster, a forming table's claimants, anybody who left a maybe) who hasn't
  * said they can't make it; a yes still sees it, to back out on the day. Somebody without Discord, or its DMs, still sees it.
@@ -327,7 +327,8 @@ async function unanswered(env: Env, userId: PersonId, seconds: number): Promise<
     const circleId = circleOf(night.campaign)
     // A test table stays organisers-only, here as on the site.
     if (night.campaign.staging === 1 || (await stagingCircle(circleId))) continue
-    const from = await dayOfAt(env, night.session.startsAt, circleId, night.campaign.dayOfHour)
+    const clock = await dayOfClock(env, circleId, night.campaign.dayOfHour)
+    const from = clock(night.session.startsAt)
     if (seconds < from) continue
     const rows = await attendanceRows(env, night.session.id)
     const mine = rows.find(row => row.userId === userId)

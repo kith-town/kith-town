@@ -2094,6 +2094,13 @@
                     "null"
                   ]
                 },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Its name, if it has one."
+                },
                 "startsAt": {
                   "type": "integer"
                 },
@@ -2111,6 +2118,7 @@
               "required": [
                 "sessionId",
                 "number",
+                "title",
                 "startsAt",
                 "came",
                 "missed",
@@ -2140,7 +2148,7 @@
                     "number",
                     "null"
                   ],
-                  "description": "Null until enough sessions are played for a rate to mean anything."
+                  "description": "Null until enough are played."
                 },
                 "noShowStreak": {
                   "type": "integer",
@@ -4478,6 +4486,137 @@
           },
           "404": {
             "description": "Not one you can see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Add one session to a running table you run: a Session 0, a special, an irregular evening",
+        "description": "Beside its regular ones, or instead of them. A named session takes no number; an unnamed one is the next number, at a table with no cadence only.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "startsAt": {
+                    "type": "integer",
+                    "description": "Unix seconds, within a year."
+                  },
+                  "durationMinutes": {
+                    "type": "integer",
+                    "minimum": 15,
+                    "maximum": 1440,
+                    "description": "Its game's usual length when left out, or four hours."
+                  },
+                  "title": {
+                    "type": "string",
+                    "maxLength": 60,
+                    "description": "What it is called, such as \"Session 0\". Needed at a table with a cadence."
+                  },
+                  "location": {
+                    "type": "string",
+                    "maxLength": 100
+                  }
+                },
+                "required": [
+                  "startsAt"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Added",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a time to come within a year, or it needs a name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not sent from Kith.town",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a table you run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The table isn't running, or has a session at that time already",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Not JSON",
             "content": {
               "application/json": {
                 "schema": {

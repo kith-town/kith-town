@@ -1,6 +1,7 @@
 import type { PersonId } from '../people.ts'
 import { and, asc, eq, gte, inArray, lt } from 'drizzle-orm'
 import type { Env } from '../env.ts'
+import { chunks } from '../db/chunks.ts'
 import { db, schema } from '../db/index.ts'
 import { SETTING_DEFAULTS, SETTING_KEYS } from '../db/settings.ts'
 import { quorumOf, type Quorum } from '../attendance/quorum.ts'
@@ -210,24 +211,25 @@ function tallyOf(said: Said[], rosterSize: number): AgendaTally {
   }
 }
 
-/** Every answer for every session on the list, in one query rather than one each. */
+/** Every answer for every session on the list, ninety sessions a query rather than one each. */
 async function answersFor(env: Env, sessionIds: string[]): Promise<Map<string, Said[]>> {
-  const rows = await db(env)
-    .select({
-      sessionId: schema.attendance.sessionId,
-      userId: schema.attendance.userId,
-      intent: schema.attendance.intent,
-      note: schema.attendance.note
-    })
-    .from(schema.attendance)
-    .where(inArray(schema.attendance.sessionId, sessionIds))
-    .all()
-
   const said = new Map<string, Said[]>()
-  for (const row of rows) {
-    const list = said.get(row.sessionId) ?? []
-    list.push({ userId: row.userId, intent: row.intent, note: row.note })
-    said.set(row.sessionId, list)
+  for (const ids of chunks(sessionIds)) {
+    const rows = await db(env)
+      .select({
+        sessionId: schema.attendance.sessionId,
+        userId: schema.attendance.userId,
+        intent: schema.attendance.intent,
+        note: schema.attendance.note
+      })
+      .from(schema.attendance)
+      .where(inArray(schema.attendance.sessionId, ids))
+      .all()
+    for (const row of rows) {
+      const list = said.get(row.sessionId) ?? []
+      list.push({ userId: row.userId, intent: row.intent, note: row.note })
+      said.set(row.sessionId, list)
+    }
   }
   return said
 }
@@ -246,19 +248,21 @@ async function answersFor(env: Env, sessionIds: string[]): Promise<Map<string, S
  */
 async function rosterMembers(env: Env, campaignIds: string[]): Promise<Map<string, string[]>> {
   const campaigns = new Map<string, string[]>()
-  if (campaignIds.length === 0) return campaigns
-  const rows = await db(env)
-    .select({
-      campaignId: schema.campaignMembers.campaignId,
-      userId: schema.campaignMembers.userId
-    })
-    .from(schema.campaignMembers)
-    .where(and(inArray(schema.campaignMembers.campaignId, campaignIds), notGhost))
-    .all()
-  for (const row of rows) {
-    const list = campaigns.get(row.campaignId) ?? []
-    list.push(row.userId)
-    campaigns.set(row.campaignId, list)
+  // A campaign is on the list once for each of its sessions.
+  for (const ids of chunks([...new Set(campaignIds)])) {
+    const rows = await db(env)
+      .select({
+        campaignId: schema.campaignMembers.campaignId,
+        userId: schema.campaignMembers.userId
+      })
+      .from(schema.campaignMembers)
+      .where(and(inArray(schema.campaignMembers.campaignId, ids), notGhost))
+      .all()
+    for (const row of rows) {
+      const list = campaigns.get(row.campaignId) ?? []
+      list.push(row.userId)
+      campaigns.set(row.campaignId, list)
+    }
   }
   return campaigns
 }

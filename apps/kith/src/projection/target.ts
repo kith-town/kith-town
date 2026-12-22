@@ -47,11 +47,12 @@ export function campaignTarget(
   return { session, campaign }
 }
 
-/** `Age of Umbra — Session 12`. */
+/** `Age of Umbra — Session 12`, or `Age of Umbra — Session 0` for an unnumbered one that was named. */
 export function sessionTitle(target: ProjectionTarget): string {
   const { session, campaign } = target
   if (campaign) {
-    return session.number == null ? campaign.name : `${campaign.name} — Session ${session.number}`
+    const which = session.number == null ? session.title : `Session ${session.number}`
+    return which ? `${campaign.name} — ${which}` : campaign.name
   }
   // A session with no campaign: a title is not worth throwing over.
   return session.location ? `Session — ${session.location}` : 'Session'

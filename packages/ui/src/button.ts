@@ -11,7 +11,7 @@
 // native toggle says `aria-pressed` itself.
 import { css, html, nothing } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
-import { StElement, define } from './internal/element'
+import { StElement, define, setFormDisabled } from './internal/element'
 import { relFor } from './internal/rel'
 import { control, tokens } from './internal/styles'
 
@@ -161,7 +161,7 @@ export class StButton extends StElement {
 
   /** Called when a fieldset around it is disabled or enabled; the element's own `disabled` is left alone. */
   formDisabledCallback(disabled: boolean): void {
-    this.formDisabled = disabled
+    setFormDisabled(this, disabled)
   }
 
   /** Disabled by its own attribute or by a disabled fieldset around it. */

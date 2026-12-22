@@ -1,17 +1,20 @@
-import { and, count, eq, gt, isNotNull, notInArray, sql } from 'drizzle-orm'
+import { and, countDistinct, desc, eq, gt, gte, notInArray, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
+import { SESSION_MOVED } from '../db/audit.ts'
 import { db, schema } from '../db/index.ts'
 import { SETTING_DEFAULTS, SETTING_KEYS, settingOr } from '../db/settings.ts'
 import { circleOf } from '../circles/index.ts'
 import { armAssume } from '../attendance/assume.ts'
-import { armDayOf, dayOfJob } from '../attendance/day-of.ts'
+import { armDayOf, dayOfClock, dayOfJob } from '../attendance/day-of.ts'
 import { enforceEventCap } from './event-cap.ts'
 import { occurrencesFrom } from './recurrence.ts'
 import { remainingSessions } from './roster.ts'
 
 /**
  * The hourly tick: every RUNNING campaign with a cadence gets sessions out to
- * the horizon, and each new one gets its jobs armed.
+ * the horizon, and each new one gets its jobs armed. One with no cadence makes
+ * none, but the sessions added to it by hand (`src/sessions/add.ts`) still need
+ * their reminders kept and their Discord events rolled forward.
  *
  * Three rules, and all three are about what it must *not* do:
  *
@@ -37,7 +40,7 @@ export interface MaterialisedSession {
 export async function materialiseHorizon(env: Env, now: Date): Promise<MaterialisedSession[]> {
   const made: MaterialisedSession[] = []
 
-  for (const row of await runningWithCadence(env)) {
+  for (const row of await running(env)) {
     // One campaign's bad cadence must not stop the others' from being made.
     try {
       // Each campaign runs on its own circle's horizon and clock.
@@ -67,6 +70,22 @@ export async function materialiseHorizon(env: Env, now: Date): Promise<Materiali
   return made
 }
 
+/** The id of the evening the cadence numbers `n`: whoever has it, that evening is made. */
+export function slotId(campaignId: string, n: number | ''): string {
+  return `${campaignId}-s${n}`
+}
+
+/**
+ * That id, or the first of its spares no special has. A special that took the
+ * number's id holds another evening once the slot has changed, and this one is
+ * still owed.
+ */
+export function freeSlotId(campaignId: string, n: number, specials: Set<string>): string {
+  let id = slotId(campaignId, n)
+  while (specials.has(id)) id += 'b'
+  return id
+}
+
 interface Settings {
   now: Date
   horizon: number
@@ -83,33 +102,36 @@ async function materialiseOne(
   { campaign, defaultDurationMinutes }: CampaignRow,
   { now, horizon, timezone }: Settings
 ): Promise<MaterialisedSession[]> {
-  // A cadence is both columns or neither. The select guarantees it; this is what
-  // makes that guarantee legible to the type checker.
+  // A cadence is both columns or neither. With none, its sessions are added by hand.
   if (campaign.recurrenceAnchor === null || campaign.intervalWeeks === null) return []
 
-  const existing = await sessionCount(env, campaign.id)
+  const existing = await numberedSessions(env, campaign.id)
   const remaining = remainingSessions(campaign, existing)
   if (remaining === 0) return []
-
-  // A capped campaign is materialised no further than its cap, however far the
-  // horizon reaches.
-  const wanted = remaining === null ? horizon : Math.min(horizon, remaining)
-  if (wanted <= 0) return []
 
   const occurrences = occurrencesFrom({
     anchor: campaign.recurrenceAnchor,
     intervalWeeks: campaign.intervalWeeks,
     firstSessionNumber: campaign.firstSessionNumber,
     from: Math.floor(now.getTime() / 1000),
-    count: wanted,
+    count: horizon,
     timezone,
     durationMinutes: defaultDurationMinutes ?? DEFAULT_DURATION_MINUTES
   })
 
+  const held = await heldTimes(env, campaign.id, now)
+  const { specials, numbers } = await usedUp(env, campaign.id)
   const made: MaterialisedSession[] = []
 
   for (const occurrence of occurrences) {
-    const sessionId = `${campaign.id}-s${occurrence.number}`
+    // A capped campaign is materialised no further than its cap, however far the
+    // horizon reaches.
+    if (remaining !== null && made.length >= remaining) break
+    // Its evening is spoken for already: never a second session in one night.
+    if (isHeld(held, occurrence)) continue
+    // Nor two with one number: whoever has it, added by hand or not, that evening is made.
+    if (numbers.has(occurrence.number)) continue
+    const sessionId = freeSlotId(campaign.id, occurrence.number, specials)
 
     const inserted = await db(env)
       .insert(schema.sessions)
@@ -120,7 +142,7 @@ async function materialiseOne(
         number: occurrence.number,
         startsAt: occurrence.startsAt,
         endsAt: occurrence.endsAt,
-        location: campaign.locationType === 'voice' ? null : PLACEHOLDER_LOCATION
+        location: placeholderLocation(campaign)
       })
       // Never `do update`. See the note at the top: an existing session was
       // moved by somebody, and this runs every hour.
@@ -146,10 +168,15 @@ async function materialiseOne(
  * only sense that matters — the Discord event and the Google event both carry an
  * end time, and a wrong one is better than a missing one, which Discord rejects.
  */
-const DEFAULT_DURATION_MINUTES = 240
+export const DEFAULT_DURATION_MINUTES = 240
 
 /** An EXTERNAL Discord event needs somewhere; the console is where it gets a real one. */
 const PLACEHOLDER_LOCATION = 'To be confirmed'
+
+/** A new session's place when nobody has said: none for a voice table, whose channel is the place. */
+export function placeholderLocation(campaign: { locationType: 'external' | 'voice' }) {
+  return campaign.locationType === 'voice' ? null : PLACEHOLDER_LOCATION
+}
 
 /**
  * The standing jobs for a new session. The projection goes out now; the post
@@ -207,8 +234,13 @@ export async function healDayOf(
   circleId: string
 ): Promise<void> {
   const upcoming = await db(env)
-    .select({ id: schema.sessions.id, startsAt: schema.sessions.startsAt })
+    .select({
+      id: schema.sessions.id,
+      startsAt: schema.sessions.startsAt,
+      tableHour: schema.campaigns.dayOfHour
+    })
     .from(schema.sessions)
+    .innerJoin(schema.campaigns, eq(schema.campaigns.id, schema.sessions.campaignId))
     .where(
       and(
         eq(schema.sessions.campaignId, campaignId),
@@ -220,32 +252,135 @@ export async function healDayOf(
     .all()
   if (upcoming.length === 0) return
 
-  const jobs = await Promise.all(upcoming.map(row => dayOfJob(env, row.id, row.startsAt, circleId)))
-  await db(env)
-    .insert(schema.jobs)
-    .values(jobs.map(job => ({ ...job, idempotencyKey: job.id })))
-    // A reminder that has not gone out yet follows the hour it should go out
-    // at, so changing the reminder hour moves every pending one within the
-    // hour. One that has run, or is running, is left exactly as it is: moving
-    // it back to pending would post it twice.
-    .onConflictDoUpdate({
-      target: schema.jobs.id,
-      set: { runAt: sql`excluded.run_at` },
-      setWhere: sql`${schema.jobs.state} = 'pending' AND ${schema.jobs.runAt} <> excluded.run_at`
-    })
+  const clock = await dayOfClock(env, circleId, upcoming[0]?.tableHour)
+  const jobs = upcoming.map(row => dayOfJob(row.id, clock(row.startsAt)))
+  // Ten at a time: D1 binds a hundred values a statement, and a row is seven.
+  for (let from = 0; from < jobs.length; from += 10) {
+    await db(env)
+      .insert(schema.jobs)
+      .values(jobs.slice(from, from + 10).map(job => ({ ...job, idempotencyKey: job.id })))
+      // A reminder that has not gone out yet follows the hour it should go out
+      // at, so changing the reminder hour moves every pending one within the
+      // hour. One that has run, or is running, is left exactly as it is: moving
+      // it back to pending would post it twice.
+      .onConflictDoUpdate({
+        target: schema.jobs.id,
+        set: { runAt: sql`excluded.run_at` },
+        setWhere: sql`${schema.jobs.state} = 'pending' AND ${schema.jobs.runAt} <> excluded.run_at`
+      })
+  }
 }
 
-function sessionCount(env: Env, campaignId: string): Promise<number> {
+/** A time that is spoken for, by a regular session or by a special. */
+interface Held {
+  startsAt: number
+  endsAt: number
+  regular: boolean
+}
+
+/**
+ * How near a regular session another start is the same evening, so a slot moved from 14:00 to
+ * 19:00 doesn't make a second session on a day that has its own.
+ */
+const SAME_EVENING_SECONDS = 8 * 60 * 60
+
+/**
+ * The times a campaign's sessions hold against the regular evenings still to be
+ * made. A numbered one, or a special that took a regular evening's id, is that
+ * evening: called off, the evening stays off. Any other special only keeps out
+ * an evening it would run into, and only while it stands there. A regular one
+ * moved also holds the time it was made for, or the evening the table just left would come back;
+ * a time it only passed through on the way is free again.
+ */
+export async function heldTimes(env: Env, campaignId: string, now: Date): Promise<Held[]> {
+  const { sessions, auditLog } = schema
+  const rows = await db(env)
+    .select({
+      id: sessions.id,
+      number: sessions.number,
+      state: sessions.state,
+      startsAt: sessions.startsAt,
+      endsAt: sessions.endsAt
+    })
+    .from(sessions)
+    .where(eq(sessions.campaignId, campaignId))
+    .all()
+  const moves = await db(env)
+    .select({ sessionId: sessions.id, detail: auditLog.detail })
+    .from(sessions)
+    .innerJoin(
+      auditLog,
+      and(
+        eq(auditLog.targetType, 'session'),
+        eq(auditLog.targetId, sessions.id),
+        eq(auditLog.action, SESSION_MOVED)
+      )
+    )
+    .where(eq(sessions.campaignId, campaignId))
+    // Newest first, so the first move made is the last one kept below.
+    .orderBy(desc(auditLog.createdAt), desc(sql`${auditLog}.rowid`))
+    .all()
+  const madeFor = new Map(
+    moves.map(({ sessionId, detail }) => [
+      sessionId,
+      (detail as { before?: { startsAt?: number } } | null)?.before?.startsAt
+    ])
+  )
+  return rows
+    .flatMap(row => {
+      const regular = row.number !== null || row.id.startsWith(slotId(campaignId, ''))
+      if (!regular && row.state === 'CANCELLED') return []
+      const length = row.endsAt - row.startsAt
+      const first = regular ? madeFor.get(row.id) : undefined
+      return [row.startsAt, first ?? row.startsAt].map(startsAt => ({
+        startsAt,
+        endsAt: startsAt + length,
+        regular
+      }))
+    })
+    .filter(
+      ({ startsAt, endsAt }) =>
+        Math.max(startsAt + SAME_EVENING_SECONDS, endsAt) >= now.getTime() / 1000
+    )
+}
+
+export function isHeld(held: Held[], evening: { startsAt: number; endsAt: number }): boolean {
+  return held.some(({ startsAt, endsAt, regular }) =>
+    regular
+      ? Math.abs(startsAt - evening.startsAt) < SAME_EVENING_SECONDS
+      : startsAt < evening.endsAt && evening.startsAt < endsAt
+  )
+}
+
+/** What its sessions have used up: the ids its specials have, and the numbers of the rest. */
+export async function usedUp(env: Env, campaignId: string) {
+  const rows = await db(env)
+    .select({ id: schema.sessions.id, number: schema.sessions.number })
+    .from(schema.sessions)
+    .where(eq(schema.sessions.campaignId, campaignId))
+    .all()
+  return {
+    specials: new Set(rows.filter(row => row.number === null).map(row => row.id)),
+    numbers: new Set(rows.map(row => row.number))
+  }
+}
+
+/**
+ * How many numbered sessions a campaign has, which is what its maximum counts:
+ * a Session 0 or a special added beside the regular ones takes none of them,
+ * and one called off and added again counts once.
+ */
+export function numberedSessions(env: Env, campaignId: string): Promise<number> {
   return db(env)
-    .select({ n: count() })
+    .select({ n: countDistinct(schema.sessions.number) })
     .from(schema.sessions)
     .where(eq(schema.sessions.campaignId, campaignId))
     .get()
     .then(row => row?.n ?? 0)
 }
 
-/** Only RUNNING, and only with both halves of a cadence. */
-function runningWithCadence(env: Env): Promise<CampaignRow[]> {
+/** Only RUNNING, with a cadence or without. */
+function running(env: Env): Promise<CampaignRow[]> {
   return db(env)
     .select({
       campaign: schema.campaigns,
@@ -253,12 +388,6 @@ function runningWithCadence(env: Env): Promise<CampaignRow[]> {
     })
     .from(schema.campaigns)
     .leftJoin(schema.games, eq(schema.campaigns.gameId, schema.games.id))
-    .where(
-      and(
-        eq(schema.campaigns.state, 'RUNNING'),
-        isNotNull(schema.campaigns.recurrenceAnchor),
-        isNotNull(schema.campaigns.intervalWeeks)
-      )
-    )
+    .where(eq(schema.campaigns.state, 'RUNNING'))
     .all()
 }

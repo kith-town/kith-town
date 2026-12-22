@@ -120,7 +120,9 @@ export function RecordTab() {
                         to="/tables/$id/sessions/$sessionId"
                         params={{ id, sessionId: s.sessionId }}
                       >
-                        <strong>{s.number !== null ? `Session ${s.number}` : 'A session'}</strong>
+                        <strong>
+                          {s.number !== null ? `Session ${s.number}` : (s.title ?? 'A session')}
+                        </strong>
                       </Link>
                       <span className="muted num">
                         {onDay(s.startsAt)} · {s.came} came{s.missed ? `, ${s.missed} didn't` : ''}

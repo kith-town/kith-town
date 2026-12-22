@@ -76,7 +76,8 @@ export function eventDescription(target: ProjectionTarget): string {
 export function scheduledEventBody(target: ProjectionTarget): Record<string, unknown> {
   const { session, campaign } = target
   const base = {
-    name: sessionTitle(target),
+    // Discord's ceiling is 100 characters, and it rejects an event over it.
+    name: sessionTitle(target).slice(0, 100),
     privacy_level: GUILD_ONLY,
     scheduled_start_time: isoOf(session.startsAt),
     scheduled_end_time: isoOf(session.endsAt),

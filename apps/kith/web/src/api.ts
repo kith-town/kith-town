@@ -1061,6 +1061,7 @@ export interface CampaignRecord {
   sessions: {
     sessionId: string
     number: number | null
+    title: string | null
     startsAt: number
     came: number
     missed: number
@@ -1147,7 +1148,6 @@ export function useCircleGameEdit(id: string) {
   })
 }
 
-/** Makes a forming table in a circle you run; the answer is its id. */
 /** The game sites a table can be made on too. Mirrors `SITES` in src/sites.ts. */
 export const GAME_SITES = [
   { id: 'salvageunion', name: 'SalvageUnion.io' },
@@ -1155,7 +1155,7 @@ export const GAME_SITES = [
 ] as const
 export type GameSite = (typeof GAME_SITES)[number]['id']
 
-/** A table just made, and, when it was asked for, what the game site said. */
+/** A forming table just made, and, when it was asked for, what the game site said. */
 export interface MadeTable {
   id: string
   also?: { site: GameSite; url: string } | { site: GameSite; refusal: string }

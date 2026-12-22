@@ -468,7 +468,100 @@ export type paths = {
             };
         };
         put?: never;
-        post?: never;
+        /**
+         * Add one session to a running table you run: a Session 0, a special, an irregular evening
+         * @description Beside its regular ones, or instead of them. A named session takes no number; an unnamed one is the next number, at a table with no cadence only.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description Unix seconds, within a year. */
+                        startsAt: number;
+                        /** @description Its game's usual length when left out, or four hours. */
+                        durationMinutes?: number;
+                        /** @description What it is called, such as "Session 0". Needed at a table with a cadence. */
+                        title?: string;
+                        location?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Added */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                        };
+                    };
+                };
+                /** @description Not a time to come within a year, or it needs a name */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not sent from Kith.town */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not a table you run */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The table isn't running, or has a session at that time already */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not JSON */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -7636,6 +7729,8 @@ export type components = {
             sessions: {
                 sessionId: string;
                 number: number | null;
+                /** @description Its name, if it has one. */
+                title: string | null;
                 startsAt: number;
                 came: number;
                 missed: number;
@@ -7647,7 +7742,7 @@ export type components = {
                 name: string;
                 played: number;
                 attended: number;
-                /** @description Null until enough sessions are played for a rate to mean anything. */
+                /** @description Null until enough are played. */
                 rate: number | null;
                 /** @description The current run of saying in and not coming. */
                 noShowStreak: number;

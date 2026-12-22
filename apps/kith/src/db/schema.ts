@@ -419,7 +419,7 @@ export const sessions = sqliteTable(
      * The episode's name, given after it is played by the table's GM or an
      * organiser ("The One Where the Mech Fell Over"). Optional, and words a
      * person reads rather than state a rule reads; it lives here rather than in
-     * `words` because it belongs to one session row (docs/CMS.md). Nothing projects it: Discord and Google never see it.
+     * `words` because it belongs to one session row (docs/CMS.md). Only an unnumbered session's reaches Discord and Google (`sessionTitle`).
      */
     title: text('title'),
     /**

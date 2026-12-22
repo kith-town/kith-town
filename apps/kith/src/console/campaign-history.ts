@@ -40,6 +40,7 @@ export interface RegisterEntry {
 export interface PlayedSession {
   sessionId: string
   number: number | null
+  title: string | null
   startsAt: number
   location: string | null
   register: RegisterEntry[]
@@ -123,6 +124,7 @@ async function playedSessions(env: Env, campaignId: string): Promise<PlayedSessi
     .select({
       sessionId: schema.sessions.id,
       number: schema.sessions.number,
+      title: schema.sessions.title,
       startsAt: schema.sessions.startsAt,
       location: schema.sessions.location,
       userId: schema.attendance.userId,
@@ -148,6 +150,7 @@ async function playedSessions(env: Env, campaignId: string): Promise<PlayedSessi
       session = {
         sessionId: row.sessionId,
         number: row.number,
+        title: row.title,
         startsAt: row.startsAt,
         location: row.location,
         register: [],

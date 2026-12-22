@@ -39,13 +39,16 @@ export function dayOfInstant(startsAt: number, timeZone: string, hour: number): 
   return morning < startsAt ? morning : startsAt - 3600
 }
 
-/** When the day-of reminder goes: its table's own hour (its Reminders tab), or its circle's. */
-export async function dayOfAt(
+/**
+ * When the day-of reminder of a session starting at a given time goes: its
+ * table's own hour (its Reminders tab), or its circle's. The settings are read
+ * once, so a table with a season of sessions is not a season of reads.
+ */
+export async function dayOfClock(
   env: Env,
-  startsAt: number,
   circleId: string,
   tableHour?: number | null
-): Promise<number> {
+): Promise<(startsAt: number) => number> {
   const timeZone = await settingOr<string>(
     env,
     SETTING_KEYS.timezone,
@@ -60,7 +63,7 @@ export async function dayOfAt(
       SETTING_DEFAULTS[SETTING_KEYS.dayOfHour],
       circleId
     ))
-  return dayOfInstant(startsAt, timeZone, hour)
+  return startsAt => dayOfInstant(startsAt, timeZone, hour)
 }
 
 /** A session's table's own reminder hour, if it set one. */
@@ -74,18 +77,8 @@ async function tableHourOf(env: Env, sessionId: string): Promise<number | null> 
   return row?.hour ?? null
 }
 
-export async function dayOfJob(
-  env: Env,
-  sessionId: string,
-  startsAt: number,
-  circleId: string
-): Promise<ArmedJob> {
-  return {
-    id: `${DAY_OF_JOB}:${sessionId}`,
-    kind: DAY_OF_JOB,
-    payload: { sessionId },
-    runAt: await dayOfAt(env, startsAt, circleId, await tableHourOf(env, sessionId))
-  }
+export function dayOfJob(sessionId: string, runAt: number): ArmedJob {
+  return { id: `${DAY_OF_JOB}:${sessionId}`, kind: DAY_OF_JOB, payload: { sessionId }, runAt }
 }
 
 /**
@@ -98,5 +91,6 @@ export async function armDayOf(
   startsAt: number,
   circleId: string
 ): Promise<void> {
-  await rearm(db(env), [await dayOfJob(env, sessionId, startsAt, circleId)])
+  const clock = await dayOfClock(env, circleId, await tableHourOf(env, sessionId))
+  await rearm(db(env), [dayOfJob(sessionId, clock(startsAt))])
 }

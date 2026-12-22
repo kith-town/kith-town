@@ -6,7 +6,7 @@
 // first paint shows it. Part: group.
 import { css, html, nothing } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
-import { StElement, define } from './internal/element'
+import { StElement, define, setFormDisabled } from './internal/element'
 import { tokens } from './internal/styles'
 import type { StRadio } from './radio'
 import './radio'
@@ -316,7 +316,7 @@ export class StRadioGroup extends StElement {
 
   /** Called when a fieldset around it is disabled or enabled; the element's own `disabled` is left alone. */
   formDisabledCallback(disabled: boolean): void {
-    this.formDisabled = disabled
+    setFormDisabled(this, disabled)
   }
 
   get #off(): boolean {

@@ -19,6 +19,7 @@ import { seatOnSites } from '../../sites.ts'
 import { CampaignPlan } from './schemas.ts'
 import { campaignToRun } from './table-routes.ts'
 import { circleToRun } from './circle-routes.ts'
+import { ADDED_TITLE_MAX, addSession } from '../../sessions/add.ts'
 import { MoveRefused, moveTable } from '../../circles/move.ts'
 
 /**
@@ -165,6 +166,60 @@ const moveRoute = createRoute({
   }
 })
 
+const addRoute = createRoute({
+  method: 'post',
+  path: '/campaigns/{id}/sessions',
+  middleware: [writeGuard] as const,
+  summary:
+    'Add one session to a running table you run: a Session 0, a special, an irregular evening',
+  description:
+    'Beside its regular ones, or instead of them. A named session takes no number; an unnamed one is the next number, at a table with no cadence only.',
+  request: {
+    params: Id,
+    ...body(
+      z
+        .object({
+          startsAt: z.number().int().openapi({ description: 'Unix seconds, within a year.' }),
+          durationMinutes: z
+            .number()
+            .int()
+            .min(15)
+            .max(24 * 60)
+            .optional()
+            .openapi({ description: "Its game's usual length when left out, or four hours." }),
+          title: z.string().trim().max(ADDED_TITLE_MAX).optional().openapi({
+            description: 'What it is called, such as "Session 0". Needed at a table with a cadence.'
+          }),
+          location: z.string().trim().max(100).optional()
+        })
+        .strict()
+    )
+  },
+  responses: {
+    201: json(z.object({ id: z.string() }), 'Added'),
+    400: refusal('Not a time to come within a year, or it needs a name'),
+    401: refusal('Not signed in'),
+    403: refusal('Not sent from Kith.town'),
+    404: refusal('Not a table you run'),
+    409: refusal("The table isn't running, or has a session at that time already"),
+    415: refusal('Not JSON')
+  }
+})
+
+const NOT_ADDED = {
+  'not-running': [
+    'conflict',
+    'Only a running table takes sessions. Start it, or bring it back, first.'
+  ],
+  taken: ['conflict', 'It already has a session at that time.'],
+  past: ['invalid', 'That time has already gone by.'],
+  'too-far': ['invalid', "That's more than a year away."],
+  'needs-name': [
+    'invalid',
+    'Give it a name: this table numbers its regular sessions from its slot.'
+  ]
+} as const
+
 const NOT_YOURS = 'Kith.town has no table here that you run.'
 
 /** Whether somebody runs the campaign's whole circle, not only this table, asked afresh for a write. A Discord failure is "no". */
@@ -292,7 +347,7 @@ export function campaignRoutes(v1: OpenAPIHono<V1Env>) {
       throw error
     }
     // A new reminder hour moves every reminder not yet sent, now rather than on the next tick.
-    // Only a running table has day-of reminders (`runningWithCadence`), so only its move.
+    // Only a running table has day-of reminders, so only its move.
     if (
       edit.dayOfHour !== undefined &&
       edit.dayOfHour !== campaign.dayOfHour &&
@@ -318,6 +373,16 @@ export function campaignRoutes(v1: OpenAPIHono<V1Env>) {
       throw error
     }
     return plan(c, await planOf(c.env, campaign.id, userId))
+  })
+
+  v1.openapi(addRoute, async c => {
+    const userId = c.get('userId')!
+    const campaign = await campaignToRun(c.env, c.req.valid('param').id, userId)
+    if (!campaign) return refuse(c, 'not_found', NOT_YOURS)
+    const added = await addSession(c.env, campaign, c.req.valid('json'), userId)
+    if (added.ok) return c.json({ id: added.sessionId }, 201)
+    const [code, message] = NOT_ADDED[added.why]
+    return refuse(c, code, message)
   })
 
   v1.openapi(transitionRoute, async c => {

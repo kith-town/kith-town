@@ -1,6 +1,7 @@
 import { useParams } from '@tanstack/react-router'
 import { useCampaignPlan, useSessionPlan } from '../api.ts'
 import { GetJarvis } from '../components/GetJarvis.tsx'
+import { AddSession } from '../components/AddSession.tsx'
 import { ComingUp, Lifecycle } from './CampaignTab.tsx'
 import { SessionBody } from './SessionTab.tsx'
 import { TableFrame } from './TablePage.tsx'
@@ -32,6 +33,7 @@ export function TableSessions() {
           ) : null}
           {/* The next session is listed with the rest when its own panel can't show it. */}
           <ComingUp plan={plan.data} skip={nextPlan.data ? 1 : 0} />
+          <AddSession plan={plan.data} />
           <Lifecycle plan={plan.data} />
         </>
       ) : null}
