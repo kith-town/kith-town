@@ -103,6 +103,16 @@ for (const block of blocks) {
         )
       } else {
         cpSync(join(block.dir, target), join(ROOT, to))
+        // What a stylesheet loads from beside it (a font, and its licence) goes along, folder and all.
+        if (target.endsWith('.css')) {
+          const css = await Bun.file(join(block.dir, target)).text()
+          for (const [, folder] of css.matchAll(/url\(['"]?\.\/([\w-]+)\//g))
+            cpSync(
+              join(block.dir, dirname(target), folder as string),
+              join(ROOT, dirname(to), folder as string),
+              { recursive: true }
+            )
+        }
       }
       exports[subpath] = to
       continue

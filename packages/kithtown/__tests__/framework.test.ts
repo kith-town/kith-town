@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { existsSync, readdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 
 const ROOT = join(import.meta.dir, '..')
 const PACKAGES = join(ROOT, '..')
@@ -62,6 +62,18 @@ describe('kithtown', () => {
       .map(([, target]) => (typeof target === 'string' ? target : target.import.default))
       .filter(file => /\.(js|css)$/.test(file) && !kept.some(glob => glob.match(file)))
     expect(dropped).toEqual([])
+  })
+
+  test('a stylesheet brings the files it loads from beside it', async () => {
+    const loaded: string[] = []
+    for (const target of Object.values(kithtown.exports)) {
+      if (typeof target !== 'string' || !target.endsWith('.css')) continue
+      const css = await Bun.file(join(ROOT, target)).text()
+      for (const [, path] of css.matchAll(/url\(['"]?(\.\/[^'")]+)/g))
+        loaded.push(join(ROOT, dirname(target), path as string))
+    }
+    expect(loaded.length).toBeGreaterThan(0)
+    expect(loaded.filter(file => !existsSync(file))).toEqual([])
   })
 
   test('a subpath is the block itself, not a copy', async () => {
