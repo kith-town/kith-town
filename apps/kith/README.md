@@ -80,7 +80,7 @@ interactions, or POST a signed request yourself. The Worker's tests stay on Vite
 ## Deploying
 
 `bun run deploy` builds the site and runs `wrangler deploy`. On GitHub, the Deploy
-workflow does the same after CI passes on `main`, and applies D1 migrations first;
+workflow does the same to staging after CI passes on `main`, and to production when run by hand, D1 migrations first;
 it needs the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets.
 
 ## How the work is cut
