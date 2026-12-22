@@ -1,6 +1,7 @@
 // <st-sign-in>: the one sign-in every site shows: sign in, create an account,
-// forgot and reset password, and confirm an email, with "Continue with
-// Discord" and "Continue with Google" beside the email form. It talks to the
+// forgot and reset password, and confirm an email, with "Sign in with
+// Discord" and "Sign in with Google" (each in that company's own button)
+// beside the email form. It talks to the
 // routes `createAuth` answers (`@kithtown/worker/auth`), so a site only places
 // it on its pages and says which ways in it offers (`methods`).
 //
@@ -33,7 +34,10 @@ import { css, html, nothing } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, PropertyValues, TemplateResult } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { StElement, define, emit } from '../internal/element'
+import { sitePathOf, withTo } from '../internal/site-path'
 import { tokens } from '../internal/styles'
+
+export { sitePathOf }
 
 /** What <st-sign-in> shows. */
 export type SignInView = 'sign-in' | 'sign-up' | 'forgot' | 'reset' | 'verify'
@@ -64,31 +68,6 @@ export const SIGN_IN_PATHS: SignInPaths = {
 }
 
 const VIEWS: readonly SignInView[] = ['sign-in', 'sign-up', 'forgot', 'reset', 'verify']
-
-/**
- * A path on this site, or `null`: read as a browser reads it, so never another
- * origin, and never a path a browser takes for `//host` (`/.//host`,
- * `/\\host`, a tab or newline dropped).
- */
-export function sitePathOf(raw: string | null | undefined): string | null {
-  if (typeof raw !== 'string' || !raw.startsWith('/')) return null
-  for (const char of raw) if (char.charCodeAt(0) < 0x20 || char === '\x7f') return null
-  const base = 'https://site.invalid'
-  let url: URL
-  try {
-    url = new URL(raw, base)
-  } catch {
-    return null
-  }
-  if (url.origin !== base || /^\/[/\\]/.test(url.pathname) || /^\/[/\\]/.test(raw)) return null
-  return `${url.pathname}${url.search}${url.hash}`
-}
-
-/** The path with `to` added to its query, joined by `?` or `&` as it needs. */
-function withTo(path: string, to: string | null): string {
-  if (to === null) return path
-  return `${path}${path.includes('?') ? '&' : '?'}to=${encodeURIComponent(to)}`
-}
 
 type Status = { readonly tone: 'error' | 'ok'; readonly text: string } | null
 
@@ -450,11 +429,13 @@ export class StSignIn extends StElement {
     const to = this.destination
     const offered = (['discord', 'google'] as const).filter(m => this.#offers(m))
     if (offered.length === 0) return nothing
+    // Google's guidelines allow both; "Continue" where the account is being made.
+    const verb = this.view === 'sign-in' ? 'Sign in' : 'Continue'
     return html`<div part="providers">
       ${offered.map(
         m =>
           html`<a part="provider" data-provider=${m} href=${withTo(this.#path(m), to)}
-            >Continue with ${m === 'discord' ? 'Discord' : 'Google'}</a
+            >${verb} with ${m === 'discord' ? 'Discord' : 'Google'}</a
           >`
       )}
     </div>`
@@ -508,8 +489,10 @@ export class StSignIn extends StElement {
                 this.#field('email', 'Email', 'email', 'username'),
                 this.#field('password', 'Password', 'password', 'current-password')
               ]
+    // Named for its way in only beside another.
+    const beside = this.view === 'sign-in' && (this.#offers('discord') || this.#offers('google'))
     const submit = {
-      'sign-in': 'Sign in',
+      'sign-in': beside ? 'Sign in with email' : 'Sign in',
       'sign-up': 'Create account',
       forgot: 'Send the link',
       reset: 'Set password',
@@ -526,7 +509,7 @@ export class StSignIn extends StElement {
       aria-busy=${this.busy ? 'true' : 'false'}
     >
       ${fields}
-      <button part="submit" type="submit" ?disabled=${this.busy}>${submit}</button>
+      <button part="submit" type="submit" data-method=${beside ? 'email' : nothing} ?disabled=${this.busy}>${submit}</button>
     </form>`
     )}`
   }

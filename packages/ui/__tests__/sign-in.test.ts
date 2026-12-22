@@ -375,6 +375,21 @@ describe('st-sign-in', () => {
     )
   })
 
+  test('names each way in on its button, and the email one only beside another', async () => {
+    const words = (el: Element): (string | undefined)[] =>
+      [...el.querySelectorAll('[part="provider"], [part="submit"]')].map(b => b.textContent?.trim())
+    const all = await mount('<st-sign-in methods="email google discord"></st-sign-in>')
+    expect(words(all)).toEqual([
+      'Sign in with Discord',
+      'Sign in with Google',
+      'Sign in with email'
+    ])
+    const alone = await mount('<st-sign-in methods="email"></st-sign-in>')
+    expect(words(alone)).toEqual(['Sign in'])
+    const fresh = await mount('<st-sign-in view="sign-up" methods="email google"></st-sign-in>')
+    expect(words(fresh)).toEqual(['Continue with Google', 'Create account'])
+  })
+
   test('a relayed sign-up that waits for its address says so, and goes nowhere', async () => {
     answer = () =>
       Response.json({ message: 'Check your email: open the link there.' }, { status: 202 })

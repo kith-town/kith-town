@@ -2801,15 +2801,6 @@ st-sign-in [part='submit'] {
   font-weight: 600;
 }
 
-/* Links in it are links; a way in by another account is a button. */
-st-sign-in [part='provider'] {
-  border-color: var(--border-strong);
-  background: var(--raised);
-  color: var(--text);
-}
-st-sign-in [part='provider']:hover {
-  border-color: var(--text);
-}
 st-sign-in [part='input'] {
   background: var(--deep);
 }

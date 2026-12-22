@@ -69,7 +69,7 @@ Bun.serve({
     const script = scripts.get(pathname)
     if (script !== undefined)
       return new Response(script, { headers: { 'content-type': 'text/javascript' } })
-    if (/^\/css\/[\w-]+\.css$/.test(pathname)) {
+    if (/^\/css\/(?:[\w-]+\.css|fonts\/[\w-]+\.woff2)$/.test(pathname)) {
       const sheet = file(join(root, pathname))
       if (await sheet.exists()) return new Response(sheet)
     }
