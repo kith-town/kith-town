@@ -82,7 +82,7 @@ export function Agenda() {
           <GetJarvis />
         </div>
       ) : null}
-      {agenda.isSuccess && rows.length === 0 && view === 'list' ? (
+      {agenda.isSuccess && !agenda.isPlaceholderData && rows.length === 0 && view === 'list' ? (
         <p className="empty">
           {effective === 'mine'
             ? 'Nothing in your campaigns in the next six weeks. Enjoy the quiet.'

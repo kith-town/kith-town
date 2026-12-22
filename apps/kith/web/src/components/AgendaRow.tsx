@@ -40,7 +40,7 @@ export function AgendaRow({
   const taking = row.state !== 'LOCKED' && row.state !== 'CANCELLED' && row.state !== 'PLAYED'
   const oneButton = answer && row.canAnswer && taking && simple
   const cantMakeIt = oneButton && row.myIntent === 'out'
-  const under = [circle, row.location, cantMakeIt ? "You can't make it" : null].filter(Boolean)
+  const under = [circle, row.location, cantMakeIt ? 'You can’t make it' : null].filter(Boolean)
   const choose = (value: Intent) => intent.mutate({ sessionId: row.sessionId, intent: value })
 
   return (

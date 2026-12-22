@@ -71,8 +71,8 @@ export function SessionBody({ plan }: { plan: SessionPlan }) {
   const ask = asking ? ASK[asking] : null
   const run = (action: SessionAct) => act.mutate(action)
   const q = plan.quorum
-  // A refused poll says so under its own button; anything else, above the buttons that did it.
-  const pollRefused = act.isError && act.variables.act === 'poll'
+  // A refused poll says so under its own button; anything else, or a poll it can no longer open, above the buttons.
+  const pollRefused = plan.can.poll && act.isError && act.variables.act === 'poll'
   return (
     <>
       <section className="panel">

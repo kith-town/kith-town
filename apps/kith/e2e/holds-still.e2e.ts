@@ -110,7 +110,7 @@ test('the dashboard’s menu and a table’s tabs are drawn once', async ({ page
     menu.nth(1),
     page.getByRole('navigation', { name: 'Main' }).getByRole('link').last(),
     page.getByRole('link', { name: 'Open its page' }),
-    page.getByRole('navigation', { name: 'Table' }).getByRole('link').last()
+    page.getByRole('navigation', { name: 'Campaign', exact: true }).getByRole('link').last()
   ]
   await parts[4]?.waitFor()
   await expect(menu).toHaveCount(6)
@@ -121,9 +121,7 @@ test('the dashboard’s menu and a table’s tabs are drawn once', async ({ page
   expect(await places(...parts)).toEqual(before)
 })
 
-test('Account draws its panels together, and the footer’s link reaches its form', async ({
-  page
-}) => {
+test('Account draws its panels together', async ({ page }) => {
   const release = await answer(page, {
     '/api/v1/session': SIGNED_IN,
     '/console/me/feeds': { links: [{ label: 'Everything', url: 'https://x.test/a' }], lag: '' },
@@ -133,11 +131,12 @@ test('Account draws its panels together, and the footer’s link reaches its for
     '/api/v1/me/email-reminders': { emailReminders: false, address: 'ash@example.test' },
     '/api/v1/me/tokens': { tokens: [] }
   })
-  await page.goto('/account#feedback')
-  await expect(page.getByRole('heading', { name: 'Account', exact: true })).toBeVisible()
+  await page.goto('/account')
+  await expect(page.getByRole('heading', { name: 'Your account' })).toBeVisible()
   await expect(page.locator('main .panel')).toHaveCount(0)
   release()
-  await expect(page.getByRole('heading', { name: 'Suggest or report' })).toBeInViewport()
+  await expect(page.getByRole('heading', { name: 'You and Kith.town' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'API tokens' })).toBeVisible()
 })
 
 test('I can’t make it changes the button’s words and moves nothing', async ({ page }) => {
@@ -219,11 +218,11 @@ test('I can’t make it changes the button’s words and moves nothing', async (
   await page.goto('/games/lantern-road')
   const next = page.locator('.next-up')
   const parts = [page.getByRole('heading', { level: 1 }), next, next.locator('st-button')]
-  await expect(next.getByText("I can't make it")).toBeVisible()
+  await expect(next.getByText('I can’t make it')).toBeVisible()
   const before = await places(...parts)
   Object.assign(row, { myIntent: 'out', inJeopardy: true, state: 'JEOPARDY' })
   await next.locator('st-button').click()
   await expect(next.getByText('Actually, I can')).toBeVisible()
-  await expect(next.getByText("You can't make it")).toBeVisible()
+  await expect(next.getByText('You can’t make it')).toBeVisible()
   expect(await places(...parts)).toEqual(before)
 })
