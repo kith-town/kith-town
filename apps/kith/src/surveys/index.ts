@@ -54,6 +54,13 @@ export async function playersOf(env: Env, campaignId: string): Promise<string[]>
   return rows.map(r => r.userId)
 }
 
+/** A survey's title and questions as they are kept, or why they can't be. */
+export function checkSurvey(input: SurveyInput): { title: string; questions: SurveyQuestion[] } {
+  const title = input.title.trim()
+  if (!title) throw new InvalidSurvey('A survey needs a title.')
+  return { title, questions: questionsOf(input) }
+}
+
 function questionsOf(input: SurveyInput): SurveyQuestion[] {
   if (input.questions.length === 0) throw new InvalidSurvey('A survey needs a question.')
   if (input.questions.length > MAX_QUESTIONS)
@@ -79,9 +86,7 @@ export async function createSurvey(
   input: SurveyInput,
   actor: PersonId
 ): Promise<string> {
-  const title = input.title.trim()
-  if (!title) throw new InvalidSurvey('A survey needs a title.')
-  const questions = questionsOf(input)
+  const { title, questions } = checkSurvey(input)
   const id = crypto.randomUUID()
   const circleId = circleOf(campaign)
   const d = db(env)

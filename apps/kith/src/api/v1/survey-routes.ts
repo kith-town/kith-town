@@ -25,7 +25,7 @@ import { campaignToRun } from './table-routes.ts'
  * or the DM. A player never sees another's answers, and nobody else learns a
  * survey exists: every other asker is told there is no such thing.
  */
-const SurveyQuestion = z
+export const SurveyQuestion = z
   .object({
     id: z.string(),
     prompt: z.string(),
@@ -79,7 +79,7 @@ const MySurvey = z
   })
   .openapi('MySurvey')
 
-const NewSurvey = z
+export const NewSurvey = z
   .object({
     title: z.string().trim().min(1).max(120),
     questions: z

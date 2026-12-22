@@ -9,10 +9,12 @@ import {
   uniqueIndex
 } from 'drizzle-orm/sqlite-core'
 import { person, users } from './people-tables.ts'
+import type { SurveyQuestion } from './survey-tables.ts'
 
 export { feedAliases, personIds, users } from './people-tables.ts'
 export { siteGone, siteRenames, siteShown } from './site-tables.ts'
 export { pageViews } from './visit-tables.ts'
+export { surveyTemplates, type SurveyQuestion } from './survey-tables.ts'
 
 /**
  * The footings (phase 0), the smallest slice of the domain that can describe one
@@ -1347,15 +1349,6 @@ export const circleVisits = sqliteTable(
   },
   t => [primaryKey({ columns: [t.userId, t.circleId] })]
 )
-
-/** One question of a survey: answered in words, or by picking one of its choices. */
-export interface SurveyQuestion {
-  id: string
-  prompt: string
-  kind: 'text' | 'choice'
-  /** A choice question's options, in order. */
-  choices?: string[]
-}
 
 /**
  * A GM's private survey of a table's players (phase 11, Jrvs 2026-12-12): a
