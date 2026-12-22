@@ -1,5 +1,13 @@
 # @kithtown/client
 
+## 3.9.0
+
+### Minor Changes
+
+- [#443](https://github.com/kith-town/kith-town/pull/443) [`b7a0b4a`](https://github.com/kith-town/kith-town/commit/b7a0b4ab90e1b60c193f2bc103fe35515961ff3a) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The `/v1` contract has a campaign's lines and veils (`/homes/{slug}/lines`): what stays out of its story, or out of view. They are read and written on kith.town alone, so a site's gateway and an API token are refused them.
+
+- [#389](https://github.com/kith-town/kith-town/pull/389) [`1dc0baa`](https://github.com/kith-town/kith-town/commit/1dc0baaee309f23a24b3c5d01ae8766c86b0dd40) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `<st-link-dialog>` (`kithtown/kith/ui/link-dialog`): what a game site asks before a player's first campaign there. It says that campaigns are kept on Kith.town, what each side keeps, and what goes if they delete their Kith.town account. Given `tables`, it also asks whether the campaign is one of the tables they already run on Kith.town; `linked` asks only that, and `away` says to wait while Kith.town isn't answering. The client's `tablesToLink()` reads those tables, and `siteCampaign` takes the picked one as `campaignId`. `<st-dialog>`'s heading is now a part (`heading`), so a site can style it.
+
 ## 3.8.0
 
 ### Minor Changes
