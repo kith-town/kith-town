@@ -165,6 +165,14 @@ describe('projecting a session to Google', () => {
     })
   })
 
+  it('takes the event down when a late retry finds the session called off', async () => {
+    await env.DB.prepare("UPDATE sessions SET state = 'CANCELLED'").run()
+    replies = [{ status: 410, body: {} }]
+    await upsert()
+    expect(apiCalls().map(call => call.method)).toEqual(['DELETE'])
+    expect(await link()).toBeUndefined()
+  })
+
   it('records the failure beside the id and still lets the queue retry', async () => {
     reply(500, { error: { message: 'Backend error' } })
 

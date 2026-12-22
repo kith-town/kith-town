@@ -106,13 +106,16 @@ export const MAX_REPORTS_PER_PAGE: number = 20
  * belong to the **user agent**, so there is no JS handle to `.catch()`: when
  * the browser abandons a transition it rejects one of them and the
  * `unhandledrejection` handler hears it. The navigation itself completes
- * normally either way. Three messages, one mechanism:
+ * normally either way. Four messages, one mechanism:
  *
  * - **`Transition was skipped`**: a second navigation superseded an in-flight
  *   transition (Chrome's wording).
  * - **`Skipping view transition`**: the same, worded `Skipping view transition
  *   because skipTransition() was called.` by WebKit and the iOS in-app
  *   browsers. The `skipTransition()` call is the browser's own.
+ * - **`Skipped view transition`**: the browser gave one up by itself, worded
+ *   `Skipped view transition due to viewport resize` (an `InvalidStateError`)
+ *   when the window changed size mid-transition.
  * - **`Transition was aborted because of invalid state`**: the document was
  *   made ineligible mid-transition, by being hidden, or (`ViewTransition
  *   opt-in disabled`) by being a page that does not opt in, as an app
@@ -124,6 +127,7 @@ export const MAX_REPORTS_PER_PAGE: number = 20
 export const ABANDONED_VIEW_TRANSITIONS: readonly string[] = [
   'Transition was skipped',
   'Skipping view transition',
+  'Skipped view transition',
   'Transition was aborted because of invalid state'
 ]
 

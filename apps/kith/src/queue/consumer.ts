@@ -9,6 +9,10 @@ import {
 } from '../google/calendar.ts'
 import { isProjectable, loadProjectionTarget } from '../projection/target.ts'
 import { publishesTo } from '../projection/staging.ts'
+import { projectionGivenUp } from '../obs/projection-alert.ts'
+
+/** `max_retries` in wrangler.jsonc: the first try and this many more. */
+export const MAX_RETRIES = 5
 
 /**
  * Outbound projection. Google Calendar and Discord *scheduled events* only —
@@ -19,7 +23,8 @@ import { publishesTo } from '../projection/staging.ts'
  * message carries only an id), decide whether it should be projected at all,
  * hand it to the projector, and let a throw become a retry. After the
  * configured retries the message lands in the dead-letter queue, which is the
- * record of what could not be projected.
+ * record of what could not be projected; nothing reads it, so the last try says
+ * so itself (`src/obs/projection-alert.ts`).
  */
 export async function handleQueueBatch(
   batch: MessageBatch<OutboxMessage>,
@@ -33,6 +38,7 @@ export async function handleQueueBatch(
     } catch (error) {
       console.error('projection failed', message.body, error)
       message.retry()
+      if (message.attempts > MAX_RETRIES) await projectionGivenUp(env, message.body)
     }
   }
 }

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from 'bun:test'
 import type { ErrorReport } from '../src/errors/browser'
 import {
+  ABANDONED_VIEW_TRANSITIONS,
   createBrowserObservability,
   ERROR_REPORT_PATH,
   MAX_REPORTS_PER_PAGE
@@ -70,6 +71,22 @@ describe('createBrowserObservability', () => {
     const obs = createBrowserObservability({ transport, ignoreErrors: ['Transition was skipped'] })
     obs.init({ endpoint: ENDPOINT, target: new EventTarget() })
     obs.captureException(Object.assign(new Error('Transition was skipped'), { name: 'AbortError' }))
+    obs.captureException(new Error('a real one'))
+    expect(sent.map(s => s.report.message)).toEqual(['a real one'])
+  })
+
+  test('ABANDONED_VIEW_TRANSITIONS drops every wording of an abandoned transition', () => {
+    const { sent, transport } = recorder()
+    const obs = createBrowserObservability({ transport, ignoreErrors: ABANDONED_VIEW_TRANSITIONS })
+    obs.init({ endpoint: ENDPOINT, target: new EventTarget() })
+    for (const [name, message] of [
+      ['AbortError', 'Transition was skipped'],
+      ['AbortError', 'Skipping view transition because skipTransition() was called.'],
+      ['InvalidStateError', 'Skipped view transition due to viewport resize'],
+      ['InvalidStateError', 'Transition was aborted because of invalid state']
+    ] as const) {
+      obs.captureException(Object.assign(new Error(message), { name }))
+    }
     obs.captureException(new Error('a real one'))
     expect(sent.map(s => s.report.message)).toEqual(['a real one'])
   })

@@ -1,12 +1,8 @@
 import type { Env } from '../env.ts'
-import { adminUser, dmOnce } from '../discord/admin-dm.ts'
-import { SETTING_KEYS, getSetting, requireGuildId } from '../db/settings.ts'
 import { FIRST_CIRCLE_ID, circleOfCampaign } from '../circles/index.ts'
-import { throughGovernor } from '../discord/governor.ts'
-import { postMessage } from '../discord/rest.ts'
-import { claim, record, release } from '../projection/publications.ts'
 import type { RoleOutcome } from '../hub/game-role.ts'
 import { campaignTarget, track } from './funnel.ts'
+import { tellAdminOnce } from './tell-admin.ts'
 
 const WORDS: Partial<Record<RoleOutcome, string>> = {
   'no-permission':
@@ -53,33 +49,7 @@ export async function roleOutcome(
     const server =
       circleId === FIRST_CIRCLE_ID ? 'alert:role:server' : `alert:role:server:${circleId}`
     const targetId = outcome === 'no-permission' ? server : `alert:role:${campaignId}`
-    const admin = await adminUser(env, circleId)
-    const sent = admin
-      ? await dmOnce(env, { to: admin, targetId, label, payload, circleId })
-      : { outcome: 'closed' as const }
-    if (sent.outcome !== 'closed') return
-    // Nobody to DM, or their DMs are closed: the approvals channel, once.
-    const channelId =
-      (await getSetting<string>(env, SETTING_KEYS.approvalsChannelId, circleId)) ??
-      (await getSetting<string>(env, SETTING_KEYS.stagingChannelId, circleId))
-    if (!channelId) return
-    const ref = {
-      surface: 'discord',
-      kind: 'message',
-      targetId,
-      label: `${label}:channel`
-    } as const
-    const { mine } = await claim(env, ref, channelId)
-    if (!mine) return
-    try {
-      const guildId = await requireGuildId(env, circleId)
-      const id = (await throughGovernor(env, guildId, () => postMessage(env, channelId, payload)))
-        .id
-      await record(env, ref, id)
-    } catch (error) {
-      await release(env, ref)
-      throw error
-    }
+    await tellAdminOnce(env, { targetId, label, payload, circleId })
   } catch (error) {
     console.warn('role alert failed', error)
   }
