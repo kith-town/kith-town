@@ -2,6 +2,7 @@ import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { addSessionLog, normaliseLogBody, sessionLogs } from '../src/logs/session-log.ts'
+import { addCampaign, addPerson } from './rows.ts'
 
 /**
  * One table, and one way to write to it.
@@ -14,9 +15,7 @@ const SESSION_ID = 'umbra-s12'
 const START = Math.floor(Date.parse('2026-09-20T18:00:00Z') / 1000)
 
 async function seed() {
-  await db(env)
-    .insert(schema.campaigns)
-    .values({ id: 'umbra', name: 'Age of Umbra', kind: 'run', state: 'RUNNING' })
+  await addCampaign('umbra')
   await db(env)
     .insert(schema.sessions)
     .values({
@@ -28,10 +27,7 @@ async function seed() {
       endsAt: START + 4 * 3600
     })
   for (const id of ['ada', 'bea']) {
-    await db(env)
-      .insert(schema.users)
-      .values({ discordId: id, username: id, feedToken: `t-${id}` })
-      .onConflictDoNothing()
+    await addPerson(id)
   }
 }
 

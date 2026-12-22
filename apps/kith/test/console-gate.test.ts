@@ -1,8 +1,7 @@
 import { signedIn } from './sign-in.ts'
 import { resetSettings } from './reset-settings.ts'
 import { env } from 'cloudflare:test'
-import { eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
@@ -11,6 +10,8 @@ import { SIGN_IN_TABLES, endSession, sessionFrom } from '../src/console/session.
 import { issueLoginToken } from '../src/console/cookies.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { makeGm } from './gm.ts'
+import { testEnv } from './helpers.ts'
+import { addPerson } from './rows.ts'
 
 const RUNNERS_ONLY = `/api/v1/circles/${FIRST_CIRCLE_ID}/settings`
 
@@ -21,22 +22,11 @@ const RUNNERS_ONLY = `/api/v1/circles/${FIRST_CIRCLE_ID}/settings`
  * circle's settings are only its GM's, so they stand in for every page that is.
  */
 const app = createApp()
-const realFetch = globalThis.fetch
 const NOW = new Date('2026-09-14T12:00:00Z')
 
 let calls: { url: string; auth: string | null; body?: Record<string, string> }[] = []
 let memberResponse: () => Response
 let tokenResponse: () => Response
-
-function consoleEnv() {
-  return {
-    ...env,
-    CONSOLE_SESSION_SECRET: 'a-secret',
-    DISCORD_APPLICATION_ID: 'app-1',
-    DISCORD_CLIENT_SECRET: 'shh',
-    DISCORD_BOT_TOKEN: 'bot-token'
-  }
-}
 
 /**
  * Minted against the real clock, never the fixed `NOW` above.
@@ -48,21 +38,14 @@ function consoleEnv() {
  * unexpired at any date those tests name.
  */
 async function cookieFor(userId: string): Promise<string> {
-  return `${SESSION_COOKIE}=${await signedIn(consoleEnv(), userId, new Date())}`
+  return `${SESSION_COOKIE}=${await signedIn(testEnv(), userId, new Date())}`
 }
 
 function api(path: string, cookie?: string) {
   return app.fetch(
     new Request(`https://kith.test${path}`, cookie ? { headers: { cookie } } : {}),
-    consoleEnv()
+    testEnv()
   )
-}
-
-async function seedUser(id: string) {
-  await db(env)
-    .insert(schema.users)
-    .values({ discordId: id, username: `u-${id}`, feedToken: `t-${id}` })
-    .onConflictDoNothing()
 }
 
 beforeEach(async () => {
@@ -93,10 +76,6 @@ beforeEach(async () => {
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
 })
 
-afterEach(() => {
-  globalThis.fetch = realFetch
-})
-
 describe('who may run the circle', () => {
   it('turns away somebody with no cookie at all, asking Discord nothing', async () => {
     expect((await api(RUNNERS_ONLY)).status).toBe(401)
@@ -104,7 +83,7 @@ describe('who may run the circle', () => {
   })
 
   it("lets the circle's GM through, and asks Discord nothing", async () => {
-    await seedUser('1001')
+    await addPerson('1001')
     await makeGm(env, '1001')
 
     expect((await api(RUNNERS_ONLY, await cookieFor('1001'))).status).toBe(200)
@@ -112,8 +91,8 @@ describe('who may run the circle', () => {
   })
 
   it("answers anybody else as though the page weren't there, whatever role Discord would show", async () => {
-    await seedUser('1001')
-    await seedUser('1002')
+    await addPerson('1001')
+    await addPerson('1002')
     await makeGm(env, '1001')
     // A retired organiser row grants nothing.
     await db(env)
@@ -124,7 +103,7 @@ describe('who may run the circle', () => {
   })
 
   it('fails closed when the circle has no GM', async () => {
-    await seedUser('1001')
+    await addPerson('1001')
     await makeGm(env, null)
 
     // Nobody running it is wrong in a way somebody notices at once.
@@ -133,7 +112,7 @@ describe('who may run the circle', () => {
   })
 
   it('reads who runs it again on the next request', async () => {
-    await seedUser('1001')
+    await addPerson('1001')
     await makeGm(env, '1001')
     const cookie = await cookieFor('1001')
 
@@ -151,18 +130,18 @@ describe('the session', () => {
     (await env.DB.prepare(`SELECT count(*) AS n FROM ${table}`).first<{ n: number }>())?.n
 
   it('reads a kit session without asking Discord anything', async () => {
-    await seedUser('1001')
-    expect(await sessionFrom(consoleEnv(), await cookieFor('1001'), new Date())).toEqual({
+    await addPerson('1001')
+    expect(await sessionFrom(testEnv(), await cookieFor('1001'), new Date())).toEqual({
       userId: '1001'
     })
     expect(calls).toEqual([])
   })
 
   it('no longer reads a signed cookie from before the kit', async () => {
-    await seedUser('1001')
+    await addPerson('1001')
     // The old shape: `userId.expiresAt.signature`. Kith no longer reads it.
     const old = `${SESSION_COOKIE}=1001.4102444800.${'ab'.repeat(32)}`
-    expect(await sessionFrom(consoleEnv(), old, new Date())).toBeUndefined()
+    expect(await sessionFrom(testEnv(), old, new Date())).toBeUndefined()
     const res = await api('/healthz', old)
     expect(res.headers.get('set-cookie')).toBeNull()
     expect(await count(SIGN_IN_TABLES.sessions)).toBe(0)
@@ -170,7 +149,7 @@ describe('the session', () => {
   })
 
   it('renews a kit session in its second half, and leaves a fresh one alone', async () => {
-    await seedUser('1001')
+    await addPerson('1001')
     const fresh = await cookieFor('1001')
     expect((await api('/api/v1/me', fresh)).headers.get('set-cookie')).toBeNull()
     await env.DB.prepare(`UPDATE ${SIGN_IN_TABLES.sessions} SET expires_at = ?`)
@@ -182,18 +161,18 @@ describe('the session', () => {
   })
 
   it('signing out ends the session', async () => {
-    await seedUser('1001')
+    await addPerson('1001')
     const cookie = await cookieFor('1001')
     expect(await count(SIGN_IN_TABLES.sessions)).toBe(1)
-    await endSession(consoleEnv(), cookie)
+    await endSession(testEnv(), cookie)
     expect(await count(SIGN_IN_TABLES.sessions)).toBe(0)
-    expect(await sessionFrom(consoleEnv(), cookie, new Date())).toBeUndefined()
+    expect(await sessionFrom(testEnv(), cookie, new Date())).toBeUndefined()
   })
 
   it('signing in again ends the session the browser held', async () => {
-    await seedUser('1001')
+    await addPerson('1001')
     const before = await cookieFor('1001')
-    const token = await issueLoginToken(consoleEnv(), '1001', new Date())
+    const token = await issueLoginToken(testEnv(), '1001', new Date())
     const res = await app.fetch(
       new Request('https://kith.test/console/login/discord', {
         method: 'POST',
@@ -204,21 +183,21 @@ describe('the session', () => {
         },
         body: new URLSearchParams({ t: token })
       }),
-      consoleEnv()
+      testEnv()
     )
     expect(res.status).toBe(303)
-    expect(await sessionFrom(consoleEnv(), before, new Date())).toBeUndefined()
+    expect(await sessionFrom(testEnv(), before, new Date())).toBeUndefined()
     expect(await count(SIGN_IN_TABLES.sessions)).toBe(1)
   })
 
   it('signing out ends the kit session, not only the cookie', async () => {
-    await seedUser('1001')
+    await addPerson('1001')
     const cookie = await cookieFor('1001')
     const res = await app.fetch(
       new Request('https://kith.test/console/logout', { method: 'POST', headers: { cookie } }),
-      consoleEnv()
+      testEnv()
     )
     expect(res.status).toBe(302)
-    expect(await sessionFrom(consoleEnv(), cookie, new Date())).toBeUndefined()
+    expect(await sessionFrom(testEnv(), cookie, new Date())).toBeUndefined()
   })
 })

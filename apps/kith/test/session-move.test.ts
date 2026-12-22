@@ -1,24 +1,23 @@
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { mintId } from '../src/db/ids.ts'
 import { SESSION_MOVED } from '../src/db/audit.ts'
 import { createApp } from '../src/http/app.ts'
-import { InteractionType } from '../src/discord/types.ts'
 import { encodeCustomId } from '../src/discord/custom-id.ts'
 import { fakeDiscord } from './discord.ts'
 import { isLapsedEvent } from '../src/discord/rest.ts'
 import { drainJobs } from '../src/jobs/drain.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
+import { addCampaign, addPerson } from './rows.ts'
 
 /**
  * The date moves, and the two projections that show it follow. The Discord event
  * is the half that cannot be moved in place, which is most of the interest here.
  */
-const realFetch = globalThis.fetch
 const discord = await fakeDiscord()
 const app = createApp()
 const SESSION = 'umbra-s12'
@@ -30,17 +29,8 @@ let calls: { method: string; path: string }[] = []
 let dates: { id: string; startsAt: number }[] = []
 
 async function seed({ startsAt }: { startsAt: number }) {
-  await db(env).insert(schema.campaigns).values({
-    id: 'umbra',
-    name: 'Age of Umbra',
-    kind: 'run',
-    state: 'RUNNING',
-    discordChannelId: 'chan-1',
-    discordRoleId: 'role-1'
-  })
-  await db(env)
-    .insert(schema.users)
-    .values({ discordId: 'opener', username: 'opener', feedToken: 't-opener' })
+  await addCampaign('umbra', { discordChannelId: 'chan-1', discordRoleId: 'role-1' })
+  await addPerson('opener')
   await db(env)
     .insert(schema.sessions)
     .values({
@@ -75,19 +65,11 @@ async function seed({ startsAt }: { startsAt: number }) {
   }
 }
 
-function click(arg: string, values?: string[]) {
-  return discord.request({
-    type: InteractionType.MESSAGE_COMPONENT,
-    data: {
-      custom_id: encodeCustomId({ action: 'poll', arg, target: POLL }),
-      component_type: values ? 3 : 2,
-      ...(values ? { values } : {})
-    },
-    member: { user: { id: 'opener', username: 'opener', global_name: null }, roles: [] },
-    guild_id: 'g',
-    message: { id: 'msg-1', channel_id: 'chan-1' }
+const click = (arg: string, values?: string[]) =>
+  discord.press(encodeCustomId({ action: 'poll', arg, target: POLL }), {
+    user: { id: 'opener' },
+    values
   })
-}
 
 function sessionRow() {
   return db(env).select().from(schema.sessions).where(eq(schema.sessions.id, SESSION)).get()
@@ -146,10 +128,6 @@ beforeEach(async () => {
   }
   await resetSettings()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
 })
 
 describe('the move', () => {

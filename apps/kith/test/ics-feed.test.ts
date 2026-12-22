@@ -1,5 +1,4 @@
 import { env } from 'cloudflare:test'
-import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
@@ -7,6 +6,7 @@ import { createApp } from '../src/http/app.ts'
 import { eventIdFor } from '../src/google/event-id.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
+import { addPerson, addSession } from './rows.ts'
 
 /**
  * Two feeds, one token.
@@ -23,12 +23,8 @@ function get(path: string) {
   return app.fetch(new Request(`https://kith.test${path}`), env as never)
 }
 
-async function person(id: string, token: string) {
-  await db(env)
-    .insert(schema.users)
-    .values({ discordId: id, username: id, globalName: `Player ${id}`, feedToken: token })
-    .onConflictDoNothing()
-}
+const person = (id: string, feedToken: string) =>
+  addPerson(id, { globalName: `Player ${id}`, feedToken })
 
 async function campaign(id: string, name: string, members: string[]) {
   await db(env).insert(schema.campaigns).values({ id, name, kind: 'run', state: 'RUNNING' })
@@ -37,22 +33,12 @@ async function campaign(id: string, name: string, members: string[]) {
   }
 }
 
-async function session(id: string, campaignId: string, days: number, state = 'SCHEDULED') {
-  const startsAt = START + days * 86_400
-  await db(env)
-    .insert(schema.sessions)
-    .values({
-      id,
-      kind: 'campaign_session',
-      campaignId,
-      number: 1,
-      startsAt,
-      endsAt: startsAt + 4 * 3600,
-      location: 'The Wreck',
-      state: state as 'SCHEDULED'
-    })
-  return id
-}
+const session = (id: string, campaignId: string, days: number, state = 'SCHEDULED') =>
+  addSession(id, campaignId, START + days * 86_400, {
+    number: 1,
+    location: 'The Wreck',
+    state: state as 'SCHEDULED'
+  })
 
 /** UIDs, as a client would read them out of the file. */
 function uidsIn(text: string): string[] {

@@ -1,7 +1,8 @@
 import { env } from 'cloudflare:test'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '../src/http/app.ts'
 import { NEXT_COOKIE, STATE_COOKIE, nextFromCookie, safeNext } from '../src/console/cookies.ts'
+import { testEnv } from './helpers.ts'
 
 /**
  * The site's "Sign in with Discord" brings people back to the page they were
@@ -9,16 +10,8 @@ import { NEXT_COOKIE, STATE_COOKIE, nextFromCookie, safeNext } from '../src/cons
  * never be somebody else's host.
  */
 const app = createApp()
-const realFetch = globalThis.fetch
 
-function consoleEnv() {
-  return {
-    ...env,
-    CONSOLE_SESSION_SECRET: 'a-secret',
-    DISCORD_APPLICATION_ID: 'app-1',
-    DISCORD_CLIENT_SECRET: 'shh'
-  }
-}
+const bindings = () => testEnv({ DISCORD_BOT_TOKEN: undefined })
 
 function get(path: string, cookie?: string) {
   return app.fetch(
@@ -26,7 +19,7 @@ function get(path: string, cookie?: string) {
       redirect: 'manual',
       ...(cookie ? { headers: { cookie } } : {})
     }),
-    consoleEnv()
+    bindings()
   )
 }
 
@@ -43,10 +36,6 @@ beforeEach(async () => {
   await env.DB.prepare('DELETE FROM sign_in_sessions').run()
   await env.DB.prepare('DELETE FROM sign_in_accounts').run()
   await env.DB.prepare('DELETE FROM users').run()
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
 })
 
 describe('safeNext', () => {

@@ -1,7 +1,7 @@
 import { signedIn } from './sign-in.ts'
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting, clearSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
@@ -13,6 +13,8 @@ import { sessionDetail, syncStateOf } from '../src/console/session-detail.ts'
 import { resetSettings } from './reset-settings.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { makeGm } from './gm.ts'
+import { testEnv } from './helpers.ts'
+import { addCampaign, addPerson } from './rows.ts'
 
 /**
  * The session rail. Read-only, and the thing worth testing is what it says when
@@ -21,32 +23,14 @@ import { makeGm } from './gm.ts'
  */
 const app = createApp()
 const discord = await fakeDiscord()
-const realFetch = globalThis.fetch
 const NOW = new Date('2037-11-01T12:00:00Z')
 const START = Math.floor(NOW.getTime() / 1000) + 86_400
 const ORGANISER_ROLE = 'role-organiser'
 
-function consoleEnv() {
-  return {
-    ...env,
-    CONSOLE_SESSION_SECRET: 'a-secret',
-    DISCORD_APPLICATION_ID: 'app-1',
-    DISCORD_CLIENT_SECRET: 'shh',
-    DISCORD_BOT_TOKEN: 'bot-token'
-  }
-}
-
-async function person(id: string) {
-  await db(env)
-    .insert(schema.users)
-    .values({ discordId: id, username: id, globalName: `Player ${id}`, feedToken: `t-${id}` })
-    .onConflictDoNothing()
-}
+const person = (id: string) => addPerson(id, `Player ${id}`)
 
 async function seed(over: Partial<typeof schema.sessions.$inferInsert> = {}) {
-  await db(env)
-    .insert(schema.campaigns)
-    .values({ id: 'umbra', name: 'Age of Umbra', kind: 'run', state: 'RUNNING', quorum: 2 })
+  await addCampaign('umbra', { quorum: 2 })
   for (const who of ['a', 'b', 'c']) {
     await person(who)
     await db(env).insert(schema.campaignMembers).values({ campaignId: 'umbra', userId: who })
@@ -89,10 +73,6 @@ beforeEach(async () => {
   await makeGm(env, '1001')
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
   await person('1001')
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
 })
 
 describe('the roster', () => {
@@ -217,12 +197,12 @@ describe('the three writes', () => {
       new Request(`https://kith.test${path}`, {
         method: 'POST',
         headers: {
-          cookie: `${SESSION_COOKIE}=${await signedIn(consoleEnv(), '1001', NOW)}`,
+          cookie: `${SESSION_COOKIE}=${await signedIn(testEnv(), '1001', NOW)}`,
           'content-type': 'application/json'
         },
         body: JSON.stringify(body)
       }),
-      consoleEnv()
+      testEnv()
     )
   }
 

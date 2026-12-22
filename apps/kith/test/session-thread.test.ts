@@ -1,9 +1,8 @@
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
-import { seedStatements } from '../src/db/seed-sql.ts'
 import { drainJobs } from '../src/jobs/drain.ts'
 import { loadProjectionTarget } from '../src/projection/target.ts'
 import {
@@ -14,30 +13,16 @@ import {
 } from '../src/attendance/thread.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
+import { seedRun } from './rows.ts'
 
 /**
  * A thread per session. What is worth testing is where the later posts go and
  * what happens when Discord has made the thread but Kith never learned its id.
  */
-const realFetch = globalThis.fetch
 const SESSION_ID = 'age-of-umbra-s12'
 
 let calls: { method: string; path: string; body: Record<string, unknown> }[] = []
 let threadResponse: () => Response
-
-const campaign = {
-  name: 'Age of Umbra',
-  kind: 'run',
-  discordChannelId: 'chan-1',
-  discordRoleId: 'role-1'
-} as const
-
-const session = {
-  number: 12,
-  startsAt: Date.parse('2026-09-20T19:00:00Z') / 1000,
-  endsAt: Date.parse('2026-09-20T23:00:00Z') / 1000,
-  location: 'The Wreck'
-}
 
 /** A message payload, the shape everything Kith posts has. */
 function notice(content: string) {
@@ -85,13 +70,7 @@ beforeEach(async () => {
   }
   await resetSettings()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
-  for (const statement of seedStatements(campaign, session)) {
-    await env.DB.prepare(statement).run()
-  }
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
+  await seedRun()
 })
 
 describe('starting the thread', () => {

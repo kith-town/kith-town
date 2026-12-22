@@ -1,9 +1,8 @@
 import { env } from 'cloudflare:test'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import type { Env } from '../src/env.ts'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
-import { seedStatements } from '../src/db/seed-sql.ts'
 import { loadProjectionTarget } from '../src/projection/target.ts'
 import { sendReminder } from '../src/attendance/reminders.ts'
 import { emailDayOf } from '../src/notify/email-reminders.ts'
@@ -11,9 +10,10 @@ import { drainJobs } from '../src/jobs/drain.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { inboxOf } from '../src/api/v1/inbox.ts'
 import { createApp } from '../src/http/app.ts'
-import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { resetSettings } from './reset-settings.ts'
-import { signedIn } from './sign-in.ts'
+import { seedRun } from './rows.ts'
+import { NO_SITES, as, testEnv } from './helpers.ts'
+import { emailInto } from './outbox.ts'
 
 /**
  * Email reminders and the Inbox's "Coming?" (Jrvs, 16 Dec: "Yes, off by
@@ -21,31 +21,15 @@ import { signedIn } from './sign-in.ts'
  * notifications"): the attendance ladder by email, for whoever turned it on,
  * and in everybody's Inbox.
  */
-const realFetch = globalThis.fetch
 const SESSION_ID = 'age-of-umbra-s12'
 const STARTS_AT = Date.parse('2026-09-20T19:00:00Z') / 1000
 const app = createApp()
 
 let emails: { to: unknown; subject: string; text: string }[] = []
 
-function testEnv(): Env {
-  return {
-    ...env,
-    SALVAGEUNION: undefined as never,
-    DUALITY_TOWN: undefined as never,
-    CONSOLE_SESSION_SECRET: 'a-secret',
-    DISCORD_APPLICATION_ID: 'app-1',
-    DISCORD_BOT_TOKEN: 'bot-token',
-    EMAIL: {
-      send: async (message: { to: unknown; subject: string; text: string }) => {
-        emails.push(message)
-        return { messageId: `m${emails.length}` }
-      }
-    } as unknown as SendEmail
-  } as Env
-}
+const bindings = () => testEnv({ ...NO_SITES, EMAIL: emailInto(() => emails) })
 
-const target = async () => (await loadProjectionTarget(testEnv(), SESSION_ID))!
+const target = async () => (await loadProjectionTarget(bindings(), SESSION_ID))!
 
 /** A player at the table, by email (`account:<id>`) or by Discord. */
 async function player(
@@ -96,16 +80,11 @@ beforeEach(async () => {
     await env.DB.prepare(`DELETE FROM ${table}`).run()
   await resetSettings()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
-  for (const statement of seedStatements(
+  await seedRun(
     { name: 'Age of Umbra', kind: 'run', discordChannelId: 'chan-1', discordRoleId: 'role-1' },
     { number: 12, startsAt: STARTS_AT, endsAt: STARTS_AT + 4 * 3600, location: 'The Wreck' }
-  ))
-    await env.DB.prepare(statement).run()
+  )
   await env.DB.prepare("UPDATE sessions SET thread_id = 'thread-1'").run()
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
 })
 
 describe('email reminders', () => {
@@ -115,23 +94,23 @@ describe('email reminders', () => {
     // On, but nowhere to send them: Discord only.
     await player('1001', { reminders: true })
 
-    await sendReminder(testEnv(), await target(), 24)
+    await sendReminder(bindings(), await target(), 24)
     expect(emails.map(mail => mail.to)).toEqual(['bea@example.com'])
     expect(emails[0]?.subject).toContain('tomorrow')
     expect(emails[0]?.text).toContain('https://kith.town/agenda')
     expect(emails[0]?.text).toContain('https://kith.town/account')
 
     // A retried run sends none again; the next rung sends its own.
-    await sendReminder(testEnv(), await target(), 24)
+    await sendReminder(bindings(), await target(), 24)
     expect(emails).toHaveLength(1)
-    await sendReminder(testEnv(), await target(), 2)
+    await sendReminder(bindings(), await target(), 2)
     expect(emails).toHaveLength(2)
   })
 
   it('never send a rung twice, even one that errored, and skip a locked night or a test table', async () => {
     await player('account:a1', { reminders: true, address: 'bea@example.com' })
     const refusing = {
-      ...testEnv(),
+      ...bindings(),
       EMAIL: {
         send: async () => {
           throw new Error('mail is down')
@@ -139,17 +118,17 @@ describe('email reminders', () => {
       } as unknown as SendEmail
     } as Env
     await sendReminder(refusing, await target(), 24)
-    await sendReminder(testEnv(), await target(), 24)
+    await sendReminder(bindings(), await target(), 24)
     expect(emails).toHaveLength(0)
-    await sendReminder(testEnv(), await target(), 72)
+    await sendReminder(bindings(), await target(), 72)
     expect(emails).toHaveLength(1)
 
     await env.DB.prepare('UPDATE campaigns SET staging = 1').run()
-    await sendReminder(testEnv(), await target(), 2)
+    await sendReminder(bindings(), await target(), 2)
     expect(emails).toHaveLength(1)
     await env.DB.prepare('UPDATE campaigns SET staging = 0').run()
     await env.DB.prepare("UPDATE sessions SET state = 'LOCKED'").run()
-    await sendReminder(testEnv(), await target(), 2)
+    await sendReminder(bindings(), await target(), 2)
     expect(emails).toHaveLength(1)
   })
 
@@ -158,7 +137,7 @@ describe('email reminders', () => {
     await db(env)
       .insert(schema.attendance)
       .values({ sessionId: SESSION_ID, userId: 'account:a1', intent: 'in' })
-    await sendReminder(testEnv(), await target(), 24)
+    await sendReminder(bindings(), await target(), 24)
     expect(emails).toHaveLength(0)
   })
 })
@@ -184,11 +163,11 @@ describe("a running table's day-of reminder", () => {
       .bind(JSON.stringify({ sessionId: SESSION_ID }), soon - 7200)
       .run()
 
-    await drainJobs(testEnv())
+    await drainJobs(bindings())
     // Not to somebody who said they can't make it.
     expect(emails.map(mail => mail.to)).toEqual(['bea@example.com'])
     expect(emails[0]?.subject).toContain('is today')
-    expect(await emailDayOf(testEnv(), await target())).toEqual([])
+    expect(await emailDayOf(bindings(), await target())).toEqual([])
   })
 })
 
@@ -196,14 +175,14 @@ describe('the Inbox asks too', () => {
   it("shows a running table's session from its day-of reminder until it starts", async () => {
     await player('account:a1', { reminders: false })
     const dayBefore = await inboxOf(
-      testEnv(),
+      bindings(),
       'account:a1',
       new Date((STARTS_AT - 24 * 3600) * 1000)
     )
     expect(dayBefore.items.filter(item => item.kind === 'answer')).toEqual([])
 
     const now = new Date((STARTS_AT - 2 * 3600) * 1000)
-    const inbox = await inboxOf(testEnv(), 'account:a1', now)
+    const inbox = await inboxOf(bindings(), 'account:a1', now)
     expect(inbox.items.filter(item => item.kind === 'answer')).toMatchObject([
       { id: `answer:${SESSION_ID}`, session: { id: SESSION_ID, startsAt: STARTS_AT }, intent: null }
     ])
@@ -211,7 +190,7 @@ describe('the Inbox asks too', () => {
     await db(env)
       .insert(schema.attendance)
       .values({ sessionId: SESSION_ID, userId: 'account:a1', intent: 'out' })
-    const answered = await inboxOf(testEnv(), 'account:a1', now)
+    const answered = await inboxOf(bindings(), 'account:a1', now)
     expect(answered.items.filter(item => item.kind === 'answer')).toEqual([])
   })
 
@@ -220,7 +199,7 @@ describe('the Inbox asks too', () => {
     await db(env)
       .insert(schema.attendance)
       .values({ sessionId: SESSION_ID, userId: 'account:a1', intent: 'in' })
-    const inbox = await inboxOf(testEnv(), 'account:a1', new Date((STARTS_AT - 3600) * 1000))
+    const inbox = await inboxOf(bindings(), 'account:a1', new Date((STARTS_AT - 3600) * 1000))
     expect(inbox.items.filter(item => item.kind === 'answer')).toMatchObject([
       { intent: 'in', countedIn: true }
     ])
@@ -229,9 +208,9 @@ describe('the Inbox asks too', () => {
   it('not while the evening is on hold', async () => {
     await player('account:a1', { reminders: true, address: 'bea@example.com' })
     await env.DB.prepare("UPDATE sessions SET state = 'JEOPARDY'").run()
-    const held = await inboxOf(testEnv(), 'account:a1', new Date((STARTS_AT - 3600) * 1000))
+    const held = await inboxOf(bindings(), 'account:a1', new Date((STARTS_AT - 3600) * 1000))
     expect(held.items.filter(item => item.kind === 'answer')).toEqual([])
-    expect(await emailDayOf(testEnv(), await target())).toEqual([])
+    expect(await emailDayOf(bindings(), await target())).toEqual([])
     expect(emails).toHaveLength(0)
   })
 
@@ -239,11 +218,11 @@ describe('the Inbox asks too', () => {
     await player('account:a1', { reminders: false })
     const at = new Date((STARTS_AT - 3600) * 1000)
     await env.DB.prepare('UPDATE campaigns SET staging = 1').run()
-    const staged = await inboxOf(testEnv(), 'account:a1', at)
+    const staged = await inboxOf(bindings(), 'account:a1', at)
     expect(staged.items.filter(item => item.kind === 'answer')).toEqual([])
     await env.DB.prepare('UPDATE campaigns SET staging = 0').run()
     await env.DB.prepare("UPDATE sessions SET state = 'LOCKED'").run()
-    const locked = await inboxOf(testEnv(), 'account:a1', at)
+    const locked = await inboxOf(bindings(), 'account:a1', at)
     expect(locked.items.filter(item => item.kind === 'answer')).toEqual([])
   })
 })
@@ -260,7 +239,7 @@ describe('the setting', () => {
         },
         body: body === undefined ? null : JSON.stringify(body)
       }),
-      testEnv()
+      bindings()
     )
 
   it('is off by default, and turns on where there is an address', async () => {
@@ -274,7 +253,7 @@ describe('the setting', () => {
           password: 'a long enough password'
         })
       }),
-      testEnv()
+      bindings()
     )
     const cookie = (made.headers.get('set-cookie') ?? '').split(';')[0] ?? ''
     await env.DB.prepare('UPDATE sign_in_accounts SET email_verified_at = ?').bind(Date.now()).run()
@@ -287,7 +266,7 @@ describe('the setting', () => {
 
   it('will not turn on with nowhere to send them', async () => {
     await db(env).insert(schema.users).values({ discordId: '1001', feedToken: 't-1001' })
-    const cookie = `${SESSION_COOKIE}=${await signedIn(testEnv(), '1001', new Date())}`
+    const cookie = await as('1001')
     const refused = await call('/api/v1/me/email-reminders', cookie, { emailReminders: true })
     expect(refused.status).toBe(409)
   })

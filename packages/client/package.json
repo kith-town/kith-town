@@ -26,6 +26,12 @@
         "default": "./dist/index.js"
       }
     },
+    "./testing": {
+      "import": {
+        "types": "./dist/testing.d.ts",
+        "default": "./dist/testing.js"
+      }
+    },
     "./openapi.json": "./openapi.json"
   },
   "scripts": {

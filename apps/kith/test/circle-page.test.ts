@@ -1,58 +1,17 @@
-import { signedIn } from './sign-in.ts'
 import { env } from 'cloudflare:test'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { Env } from '../src/env.ts'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
-import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
 import { makeGm } from './gm.ts'
+import { api, as } from './helpers.ts'
 
 /**
  * The dashboard's Circle page: a circle's GM and its people, read by its GM
  * (canAct) and nobody else.
  */
 const app = createApp()
-const realFetch = globalThis.fetch
-
-function testEnv() {
-  return {
-    ...env,
-    CONSOLE_SESSION_SECRET: 'a-secret',
-    DISCORD_APPLICATION_ID: 'app-1',
-    DISCORD_CLIENT_SECRET: 'shh',
-    DISCORD_BOT_TOKEN: 'bot-token'
-  } as Env
-}
-
-async function as(userId: string) {
-  return `${SESSION_COOKIE}=${await signedIn(testEnv(), userId, new Date())}`
-}
-
-function call(
-  method: string,
-  path: string,
-  cookie?: string,
-  body?: unknown,
-  headers: Record<string, string> = {}
-) {
-  const raw = body instanceof Uint8Array
-  return app.fetch(
-    new Request(`https://kith.test/api/v1${path}`, {
-      method,
-      headers: {
-        ...(body === undefined || raw ? {} : { 'content-type': 'application/json' }),
-        // A browser sends a file's length; the Worker refuses an upload without one.
-        ...(raw ? { 'content-length': String(body.byteLength) } : {}),
-        ...(cookie ? { cookie } : {}),
-        ...headers
-      },
-      body: body === undefined ? null : raw ? body : JSON.stringify(body)
-    }),
-    testEnv()
-  )
-}
 
 beforeEach(async () => {
   // Nothing here asks Discord.
@@ -105,10 +64,6 @@ beforeEach(async () => {
     ])
 })
 
-afterEach(() => {
-  globalThis.fetch = realFetch
-})
-
 type People = {
   owner: { id: string } | null
   people: { id: string; name: string }[]
@@ -117,7 +72,7 @@ const ids = (people: { id: string }[]) => people.map(p => p.id)
 
 describe('the Circle page', () => {
   it('shows its GM and who sits at its tables, to its GM', async () => {
-    const res = await call('GET', `/circles/${FIRST_CIRCLE_ID}/people`, await as('owner-1'))
+    const res = await api('GET', `/circles/${FIRST_CIRCLE_ID}/people`, await as('owner-1'))
     expect(res.status).toBe(200)
     const body = (await res.json()) as People
     expect(body.owner?.id).toBe('owner-1')
@@ -126,22 +81,22 @@ describe('the Circle page', () => {
 
   it("is nobody else's: a GM of one of its tables, a player, another circle's GM, a stranger", async () => {
     for (const who of ['gm-1', 'p-1', 'org-2']) {
-      expect((await call('GET', `/circles/${FIRST_CIRCLE_ID}/people`, await as(who))).status).toBe(
+      expect((await api('GET', `/circles/${FIRST_CIRCLE_ID}/people`, await as(who))).status).toBe(
         404
       )
     }
-    expect((await call('GET', `/circles/${FIRST_CIRCLE_ID}/people`)).status).toBe(401)
-    expect((await call('GET', '/circles/nowhere/people', await as('owner-1'))).status).toBe(404)
+    expect((await api('GET', `/circles/${FIRST_CIRCLE_ID}/people`)).status).toBe(401)
+    expect((await api('GET', '/circles/nowhere/people', await as('owner-1'))).status).toBe(404)
   })
 
   it('has no way to add or remove people who run it: Kith has only GM and player', async () => {
     const cookie = await as('owner-1')
     for (const method of ['PUT', 'DELETE']) {
-      const res = await call(method, `/circles/${FIRST_CIRCLE_ID}/organisers/p-1`, cookie, {})
+      const res = await api(method, `/circles/${FIRST_CIRCLE_ID}/organisers/p-1`, cookie, {})
       expect(res.status).toBe(409)
       expect(await db(env).select().from(schema.circleOrganisers).all()).toEqual([])
     }
-    const stranger = await call(
+    const stranger = await api(
       'PUT',
       `/circles/${FIRST_CIRCLE_ID}/organisers/p-1`,
       await as('p-1'),
@@ -151,7 +106,7 @@ describe('the Circle page', () => {
   })
 
   it('still answers the old organisers read, in its old shape, for old clients', async () => {
-    const res = await call('GET', `/circles/${FIRST_CIRCLE_ID}/organisers`, await as('owner-1'))
+    const res = await api('GET', `/circles/${FIRST_CIRCLE_ID}/organisers`, await as('owner-1'))
     expect(res.status).toBe(200)
     const body = (await res.json()) as People & {
       organisers: unknown[]
@@ -163,7 +118,7 @@ describe('the Circle page', () => {
     expect(ids(body.candidates).sort()).toEqual(['gm-1', 'p-1'])
     expect(body.role).toBe(false)
     expect(
-      (await call('GET', `/circles/${FIRST_CIRCLE_ID}/organisers`, await as('p-1'))).status
+      (await api('GET', `/circles/${FIRST_CIRCLE_ID}/organisers`, await as('p-1'))).status
     ).toBe(404)
   })
 
@@ -171,10 +126,10 @@ describe('the Circle page', () => {
     await db(env)
       .insert(schema.circleOrganisers)
       .values({ circleId: FIRST_CIRCLE_ID, userId: 'p-1' })
-    expect((await call('GET', `/circles/${FIRST_CIRCLE_ID}/people`, await as('p-1'))).status).toBe(
+    expect((await api('GET', `/circles/${FIRST_CIRCLE_ID}/people`, await as('p-1'))).status).toBe(
       404
     )
-    const me = (await (await call('GET', '/me', await as('p-1'))).json()) as {
+    const me = (await (await api('GET', '/me', await as('p-1'))).json()) as {
       circles: { id: string; role: string }[]
     }
     expect(me.circles.find(c => c.id === FIRST_CIRCLE_ID)?.role).toBe('member')
@@ -202,7 +157,7 @@ describe('the Circle page', () => {
         .insert(schema.campaignMembers)
         .values(part.map(id => ({ campaignId: id, userId: id, role: 'player' as const })))
     }
-    const res = await call('GET', `/circles/${FIRST_CIRCLE_ID}/people`, await as('owner-1'))
+    const res = await api('GET', `/circles/${FIRST_CIRCLE_ID}/people`, await as('owner-1'))
     expect(res.status).toBe(200)
     const body = (await res.json()) as People
     expect(ids(body.people).sort()).toEqual([...many, 'gm-1', 'p-1'])

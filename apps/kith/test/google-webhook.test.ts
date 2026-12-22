@@ -1,6 +1,5 @@
 import { resetSettings } from './reset-settings.ts'
 import { env } from 'cloudflare:test'
-import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setGlobalSetting } from '../src/db/settings.ts'

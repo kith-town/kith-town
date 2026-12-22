@@ -1,16 +1,19 @@
 import { signedIn as kitSession } from './sign-in.ts'
 import { env } from 'cloudflare:test'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
 import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { SESSION_CONFIRMED, SESSION_MOVED } from '../src/db/audit.ts'
 import { loadScheduleStats } from '../src/stats/schedule.ts'
-import type { Env, OutboxMessage } from '../src/env.ts'
+import type { OutboxMessage } from '../src/env.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
 import { makeGm } from './gm.ts'
+import { testEnv } from './helpers.ts'
+import { outboxInto } from './outbox.ts'
+import { addCampaign } from './rows.ts'
 
 /**
  * A table's Record tab numbers, and the promise that nothing on them reaches Discord.
@@ -24,7 +27,6 @@ import { makeGm } from './gm.ts'
  * implementation that drifts from them.
  */
 const app = createApp()
-const realFetch = globalThis.fetch
 const MADE = Math.floor(Date.parse('2026-01-01T12:00:00Z') / 1000)
 const HOUR = 3600
 const ORGANISER_ROLE = 'role-organiser'
@@ -32,39 +34,23 @@ const ORGANISER_ROLE = 'role-organiser'
 let calls: string[] = []
 let sent: OutboxMessage[] = []
 
-function consoleEnv(): Env {
-  return {
-    ...env,
-    CONSOLE_SESSION_SECRET: 'a-secret',
-    DISCORD_APPLICATION_ID: 'app-1',
-    DISCORD_CLIENT_SECRET: 'shh',
-    DISCORD_BOT_TOKEN: 'bot-token',
-    OUTBOX: {
-      send: async (body: OutboxMessage) => void sent.push(body),
-      sendBatch: async (batch: Iterable<{ body: OutboxMessage }>) => {
-        for (const { body } of batch) sent.push(body)
-      }
-    } as unknown as Env['OUTBOX']
-  } as Env
-}
+const bindings = () => testEnv({ OUTBOX: outboxInto(() => sent) })
 
 async function get(path: string, signedIn = true) {
   // Minted from the real clock: the gate checks the cookie against the clock it
   // is running on, so a date written into this file is a test that fails on a
   // Tuesday.
-  const cookie = `${SESSION_COOKIE}=${await kitSession(consoleEnv(), '1001', new Date())}`
+  const cookie = `${SESSION_COOKIE}=${await kitSession(bindings(), '1001', new Date())}`
   return app.fetch(
     new Request(`https://kith.test${path}`, {
       ...(signedIn ? { headers: { cookie } } : {})
     }),
-    consoleEnv()
+    bindings()
   )
 }
 
 async function seed() {
-  await db(env)
-    .insert(schema.campaigns)
-    .values({ id: 'umbra', name: 'Age of Umbra', kind: 'run', state: 'RUNNING' })
+  await addCampaign('umbra')
   await db(env)
     .insert(schema.users)
     .values([
@@ -140,10 +126,6 @@ beforeEach(async () => {
   await makeGm(env, '1001')
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
   await seed()
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
 })
 
 describe('who may read them', () => {

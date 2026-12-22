@@ -7,6 +7,7 @@ import { InteractionResponseType, InteractionType } from '../src/discord/types.t
 import { fakeDiscord } from './discord.ts'
 import { MAX_CHOICES, renderWhosIn, sessionChoices, whosIn } from '../src/commands/whos-in.ts'
 import { ENOUGH } from '../src/campaigns/flake.ts'
+import { addCampaign, addMember, addPerson, addSession } from './rows.ts'
 
 /**
  * The authoritative roster. This command exists because posts are snapshots, so
@@ -19,16 +20,7 @@ const ASOF = new Date('2026-09-14T12:00:00Z')
 const NOW = Math.floor(ASOF.getTime() / 1000)
 const DAY = 86_400
 
-async function campaign(id: string, name: string) {
-  await db(env).insert(schema.campaigns).values({ id, name, kind: 'run', state: 'RUNNING' })
-}
-
-async function person(id: string, name: string) {
-  await db(env)
-    .insert(schema.users)
-    .values({ discordId: id, username: id, globalName: name, feedToken: `t-${id}` })
-    .onConflictDoNothing()
-}
+const campaign = (id: string, name: string) => addCampaign(id, { name })
 
 async function member(
   campaignId: string,
@@ -36,10 +28,8 @@ async function member(
   name: string,
   role: 'gm' | 'player' = 'player'
 ) {
-  await person(userId, name)
-  await db(env)
-    .insert(schema.campaignMembers)
-    .values({ campaignId, userId, role, joinedAt: NOW - 365 * DAY })
+  await addPerson(userId, name)
+  await addMember(campaignId, userId, { role, joinedAt: NOW - 365 * DAY })
 }
 
 // `inDays` counts from `ASOF` because most tests here hand `ASOF` to the thing
@@ -49,28 +39,18 @@ async function member(
 // as well as on the day this was written.
 const REAL_NOW = () => Math.floor(Date.now() / 1000)
 
-async function session(
+const session = (
   campaignId: string,
   number: number,
   inDays: number,
   state: 'SCHEDULED' | 'CONFIRMED' | 'JEOPARDY' | 'CANCELLED' | 'PLAYED' = 'SCHEDULED',
   from: number = NOW
-) {
-  const startsAt = from + inDays * DAY
-  await db(env)
-    .insert(schema.sessions)
-    .values({
-      id: `${campaignId}-s${number}`,
-      kind: 'campaign_session',
-      campaignId,
-      number,
-      startsAt,
-      endsAt: startsAt + 4 * 3600,
-      location: 'The Wreck',
-      state
-    })
-  return `${campaignId}-s${number}`
-}
+) =>
+  addSession(`${campaignId}-s${number}`, campaignId, from + inDays * DAY, {
+    number,
+    location: 'The Wreck',
+    state
+  })
 
 async function said(
   sessionId: string,
@@ -172,7 +152,7 @@ describe('which session it answers about', () => {
     await campaign('secret', "Somebody Else's Game")
     await member('secret', 'bo', 'Bo')
     await session('secret', 1, 3)
-    await person('ada', 'Ada')
+    await addPerson('ada', 'Ada')
 
     // The autocomplete only ever offers your own campaigns, but a person can
     // type any id they like — so the refusal is here, not in the suggestions.
@@ -180,7 +160,7 @@ describe('which session it answers about', () => {
   })
 
   it('says there is nothing rather than failing', async () => {
-    await person('ada', 'Ada')
+    await addPerson('ada', 'Ada')
     expect(await whosIn(env, 'ada', undefined, ASOF)).toBe('no-session')
     expect(await whosIn(env, 'ada', 'no-such-session', ASOF)).toBe('no-session')
   })
@@ -340,7 +320,7 @@ describe('the command', () => {
     await campaign('secret', "Somebody Else's Game")
     await member('secret', 'bo', 'Bo')
     await session('secret', 1, 3)
-    await person('ada', 'Ada')
+    await addPerson('ada', 'Ada')
 
     const res = await app.fetch(
       await command('ada', [{ name: 'event', value: 'secret-s1' }]),

@@ -1,12 +1,12 @@
-import { signedIn } from './sign-in.ts'
 import { env } from 'cloudflare:test'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
-import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { issueConnectState } from '../src/circles/connect.ts'
 import { resetSettings } from './reset-settings.ts'
+import { as, testEnv, visitor } from './helpers.ts'
+import { addPerson } from './rows.ts'
 
 /**
  * One GM, several circles (Jrvs, 2026-12-16: one circle is one Discord server;
@@ -15,32 +15,12 @@ import { resetSettings } from './reset-settings.ts'
  * switch, make tables, and find every table on one dashboard.
  */
 const app = createApp()
-const realFetch = globalThis.fetch
 let nextGuild = ''
 
-const oEnv = () => ({
-  ...env,
-  CONSOLE_SESSION_SECRET: 'a-secret',
-  DISCORD_APPLICATION_ID: 'app-1',
-  DISCORD_CLIENT_SECRET: 'shh',
-  DISCORD_BOT_TOKEN: 'bot-token'
-})
 const GM = '1001'
-const cookie = async () => `${SESSION_COOKIE}=${await signedIn(oEnv(), GM, new Date())}`
-
-async function call(path: string, init: { method?: string; body?: unknown } = {}) {
-  const headers: Record<string, string> = { cookie: await cookie() }
-  if (init.body !== undefined) headers['content-type'] = 'application/json'
-  return app.fetch(
-    new Request(`https://kith.test${path}`, {
-      method: init.method ?? 'GET',
-      headers,
-      redirect: 'manual',
-      ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) })
-    }),
-    oEnv()
-  )
-}
+const visit = visitor()
+const call = async (path: string, init: { method?: string; body?: unknown } = {}) =>
+  visit(path, { ...init, cookie: await as(GM) })
 
 /** Start a circle and connect a server to it, as the dashboard and Discord do. */
 async function circleOn(name: string, guildId: string): Promise<string> {
@@ -48,7 +28,7 @@ async function circleOn(name: string, guildId: string): Promise<string> {
   expect(made.status).toBe(201)
   const { id } = (await made.json()) as { id: string }
   nextGuild = guildId
-  const state = await issueConnectState(oEnv(), id, GM, new Date())
+  const state = await issueConnectState(testEnv(), id, GM, new Date())
   const back = await call(`/console/connect/callback?code=c&state=${state}`)
   expect(back.headers.get('location')).toBe(`/circles/${id}/settings?connect=connected`)
   return id
@@ -96,7 +76,6 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
-  globalThis.fetch = realFetch
   await wipe()
 })
 
@@ -195,9 +174,7 @@ describe('moving a table to another circle', () => {
     const all = await circleOn('Every game', '777000000000000010')
     const mech = await circleOn('Mech crew', '777000000000000011')
     const id = await table(all, 'Salvage run')
-    await db(env)
-      .insert(schema.users)
-      .values({ discordId: '1002', username: 'grace', globalName: 'Grace', feedToken: 't-1002' })
+    await addPerson('1002', 'Grace')
     await env.DB.prepare(
       "INSERT INTO signups (target_type, target_id, user_id, state) VALUES ('campaign_forming', ?, '1002', 'in')"
     )

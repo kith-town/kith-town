@@ -2,11 +2,11 @@ import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '../src/http/app.ts'
 import { db, schema } from '../src/db/index.ts'
-import { seedStatements } from '../src/db/seed-sql.ts'
 import { decodeCustomId, encodeCustomId } from '../src/discord/custom-id.ts'
 import { ComponentType, InteractionResponseType, InteractionType } from '../src/discord/types.ts'
 import { normaliseNote } from '../src/do/session-lock.ts'
 import { fakeDiscord } from './discord.ts'
+import { seedRun } from './rows.ts'
 
 const discord = await fakeDiscord()
 const app = createApp()
@@ -58,28 +58,13 @@ function submitNote(user: { id: string; name: string }, value: string, customId?
   })
 }
 
-const campaign = {
-  name: 'Age of Umbra',
-  kind: 'run',
-  discordChannelId: 'chan-1',
-  discordRoleId: 'role-1'
-} as const
-const session = {
-  number: 12,
-  startsAt: Date.parse('2026-09-20T19:00:00Z') / 1000,
-  endsAt: Date.parse('2026-09-20T23:00:00Z') / 1000,
-  location: 'The Wreck'
-}
-
 beforeEach(async () => {
   await env.DB.prepare('DELETE FROM attendance').run()
   await env.DB.prepare('DELETE FROM jobs').run()
   await env.DB.prepare('DELETE FROM sessions').run()
   await env.DB.prepare('DELETE FROM campaigns').run()
   await env.DB.prepare('DELETE FROM users').run()
-  for (const statement of seedStatements(campaign, session)) {
-    await env.DB.prepare(statement).run()
-  }
+  await seedRun()
 })
 
 describe('the Note button', () => {

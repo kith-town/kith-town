@@ -5,6 +5,7 @@ import { createApp } from '../src/http/app.ts'
 import { InteractionResponseType, InteractionType, MessageFlags } from '../src/discord/types.ts'
 import { fakeDiscord } from './discord.ts'
 import { campaignCard, renderCampaignCard } from '../src/commands/campaign-card.ts'
+import { addCampaign, addMember, addPerson, addSession } from './rows.ts'
 
 /**
  * `/campaign`: a campaign's card, posted for the channel. The questions are
@@ -17,53 +18,24 @@ const ASOF = new Date('2026-09-14T12:00:00Z')
 const NOW = Math.floor(ASOF.getTime() / 1000)
 const DAY = 86_400
 
-async function campaign(
+const campaign = (
   id: string,
   name: string,
   channel: string | null = null,
   visibility: 'public' | 'members' | 'organisers' = 'public'
-) {
-  await db(env).insert(schema.campaigns).values({
-    id,
-    name,
-    kind: 'run',
-    state: 'RUNNING',
-    discordChannelId: channel,
-    tagline: 'Rust *and* ruin',
-    visibility
-  })
-}
+) => addCampaign(id, { name, discordChannelId: channel, tagline: 'Rust *and* ruin', visibility })
 
 async function member(campaignId: string, userId: string) {
-  await db(env)
-    .insert(schema.users)
-    .values({ discordId: userId, username: userId, globalName: userId, feedToken: `t-${userId}` })
-    .onConflictDoNothing()
-  await db(env)
-    .insert(schema.campaignMembers)
-    .values({ campaignId, userId, role: 'player', joinedAt: NOW - DAY })
+  await addPerson(userId, userId)
+  await addMember(campaignId, userId, { joinedAt: NOW - DAY })
 }
 
-async function session(
+const session = (
   campaignId: string,
   number: number,
   startsAt: number,
   state: 'SCHEDULED' | 'CONFIRMED' | 'LOCKED' | 'CANCELLED' | 'PLAYED' = 'SCHEDULED'
-) {
-  const id = `${campaignId}-s${number}`
-  await db(env)
-    .insert(schema.sessions)
-    .values({
-      id,
-      kind: 'campaign_session',
-      campaignId,
-      number,
-      startsAt,
-      endsAt: startsAt + 4 * 3600,
-      state
-    })
-  return id
-}
+) => addSession(`${campaignId}-s${number}`, campaignId, startsAt, { number, state })
 
 function command(userId: string, channel: string, options?: { name: string; value: string }[]) {
   return discord.request({

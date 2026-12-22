@@ -1,10 +1,7 @@
-import { signedIn } from './sign-in.ts'
 import { env } from 'cloudflare:test'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { Env } from '../src/env.ts'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
-import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { dmPlayers } from '../src/attendance/player-dm.ts'
@@ -12,6 +9,8 @@ import { rosterOf } from '../src/campaigns/roster.ts'
 import { flakeForRoster } from '../src/campaigns/flake.ts'
 import { playersOf } from '../src/surveys/index.ts'
 import { resetSettings } from './reset-settings.ts'
+import { api, as, testEnv } from './helpers.ts'
+import { addCampaign } from './rows.ts'
 
 /**
  * Ghosts (Jrvs, 2026-12-15): people who hold a table's seat, and its role, but
@@ -19,7 +18,6 @@ import { resetSettings } from './reset-settings.ts'
  * the table, and whoever runs it still sees them, under Ghosts.
  */
 const app = createApp()
-const realFetch = globalThis.fetch
 const GM = '100000000000000001'
 const ADA = '100000000000000002'
 const OLD = '100000000000000003'
@@ -27,27 +25,8 @@ const BOT = '100000000000000004'
 let dms: string[] = []
 let asked: string[] = []
 
-function testEnv() {
-  return {
-    ...env,
-    CONSOLE_SESSION_SECRET: 'a-secret',
-    DISCORD_APPLICATION_ID: 'app-1',
-    DISCORD_CLIENT_SECRET: 'shh',
-    DISCORD_BOT_TOKEN: 'bot-token'
-  } as Env
-}
-
-async function call(method: string, path: string, who: string, body?: unknown) {
-  const cookie = `${SESSION_COOKIE}=${await signedIn(testEnv(), who, new Date())}`
-  return app.fetch(
-    new Request(`https://kith.test/api/v1${path}`, {
-      method,
-      headers: { cookie, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
-      body: body === undefined ? null : JSON.stringify(body)
-    }),
-    testEnv()
-  )
-}
+const call = async (method: string, path: string, who: string, body?: unknown) =>
+  api(method, path, await as(who), body)
 
 type Roster = { members: { person: { id: string }; role: string; ghost: boolean; bot: boolean }[] }
 const ghosts = (r: Roster) => r.members.filter(m => m.ghost).map(m => m.person.id)
@@ -106,11 +85,8 @@ beforeEach(async () => {
         feedToken: `t${i}`
       }))
     )
-  await db(env).insert(schema.campaigns).values({
-    id: 'umbra',
+  await addCampaign('umbra', {
     name: 'Umbra',
-    kind: 'run',
-    state: 'RUNNING',
     visibility: 'public',
     playerDms: 1,
     circleId: FIRST_CIRCLE_ID
@@ -123,10 +99,6 @@ beforeEach(async () => {
       { campaignId: 'umbra', userId: OLD, role: 'player', ghost: 1 },
       { campaignId: 'umbra', userId: BOT, role: 'player' }
     ])
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
 })
 
 describe('a ghost', () => {

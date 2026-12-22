@@ -2,11 +2,12 @@ import { env } from 'cloudflare:test'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Env } from '../src/env.ts'
 import { db, schema } from '../src/db/index.ts'
-import { seedStatements } from '../src/db/seed-sql.ts'
 import { clearTokenCache } from '../src/google/calendar.ts'
 import { eventIdFor } from '../src/google/event-id.ts'
 import { project } from '../src/queue/consumer.ts'
 import { find } from '../src/projection/publications.ts'
+import { googleEnv, testKeyPem } from './google.ts'
+import { SESSION_12, seedRun } from './rows.ts'
 
 /**
  * Google, scripted. The token exchange is answered like the real one, so the
@@ -18,7 +19,6 @@ interface Call {
   body: Record<string, unknown> | undefined
 }
 
-const realFetch = globalThis.fetch
 let calls: Call[] = []
 let replies: { status: number; body: unknown }[] = []
 let tokens = 0
@@ -27,33 +27,9 @@ function reply(status: number, body: unknown = {}) {
   replies.push({ status, body })
 }
 
-async function testKeyPem(): Promise<string> {
-  const pair = (await crypto.subtle.generateKey(
-    {
-      name: 'RSASSA-PKCS1-v1_5',
-      modulusLength: 2048,
-      publicExponent: new Uint8Array([1, 0, 1]),
-      hash: 'SHA-256'
-    },
-    true,
-    ['sign', 'verify']
-  )) as CryptoKeyPair
-  const pkcs8 = (await crypto.subtle.exportKey('pkcs8', pair.privateKey)) as ArrayBuffer
-  const b64 = btoa(String.fromCharCode(...new Uint8Array(pkcs8))).replace(/(.{64})/g, '$1\n')
-  return `-----BEGIN PRIVATE KEY-----\n${b64}\n-----END PRIVATE KEY-----\n`
-}
-
 const pem = await testKeyPem()
 
-function googleEnv(over: Partial<Env> = {}): Env {
-  return {
-    ...env,
-    GOOGLE_CALENDAR_ID: 'kith@group.calendar.google.com',
-    GOOGLE_SERVICE_ACCOUNT_EMAIL: 'kith@example.iam.gserviceaccount.com',
-    GOOGLE_SERVICE_ACCOUNT_KEY: pem,
-    ...over
-  } as Env
-}
+const syncEnv = (over: Partial<Env> = {}) => googleEnv(pem, over)
 
 const campaign = {
   name: 'Age of Umbra',
@@ -61,22 +37,14 @@ const campaign = {
   discordChannelId: 'c',
   discordRoleId: 'r'
 } as const
-const session = {
-  number: 12,
-  startsAt: Date.parse('2026-09-20T19:00:00Z') / 1000,
-  endsAt: Date.parse('2026-09-20T23:00:00Z') / 1000,
-  location: 'The Wreck'
-}
 const SESSION_ID = 'age-of-umbra-s12'
 const CALENDAR = encodeURIComponent('kith@group.calendar.google.com')
 
-async function seed(over: Partial<typeof session> = {}): Promise<void> {
-  for (const statement of seedStatements(campaign, { ...session, ...over })) {
-    await env.DB.prepare(statement).run()
-  }
+async function seed(over: Partial<typeof SESSION_12> = {}): Promise<void> {
+  await seedRun(campaign, { ...SESSION_12, ...over })
 }
 
-function upsert(e: Env = googleEnv()) {
+function upsert(e: Env = syncEnv()) {
   return project({ kind: 'gcal.upsert', sessionId: SESSION_ID }, e)
 }
 
@@ -128,7 +96,6 @@ beforeEach(async () => {
 })
 
 afterEach(() => {
-  globalThis.fetch = realFetch
   clearTokenCache()
 })
 
@@ -156,7 +123,7 @@ describe('projecting a session to Google', () => {
 
   it('writes to Kith calendar and to no other', async () => {
     await upsert()
-    await seed({ startsAt: session.startsAt + 3600 })
+    await seed({ startsAt: SESSION_12.startsAt + 3600 })
     reply(409, { error: { message: 'duplicate' } })
     await upsert()
 
@@ -212,7 +179,7 @@ describe('projecting a session to Google', () => {
 
   it("mints one token and keeps it for the isolate's lifetime", async () => {
     await upsert()
-    await seed({ startsAt: session.startsAt + 3600 })
+    await seed({ startsAt: SESSION_12.startsAt + 3600 })
     await upsert()
 
     expect(tokens).toBe(1)
@@ -222,7 +189,7 @@ describe('projecting a session to Google', () => {
     await upsert()
     reply(204)
 
-    await project({ kind: 'gcal.delete', sessionId: SESSION_ID }, googleEnv())
+    await project({ kind: 'gcal.delete', sessionId: SESSION_ID }, syncEnv())
 
     expect(apiCalls().at(-1)?.method).toBe('DELETE')
     expect(await link()).toBeUndefined()
@@ -233,15 +200,13 @@ describe('projecting a session to Google', () => {
     reply(410, { error: { message: 'deleted' } })
 
     await expect(
-      project({ kind: 'gcal.delete', sessionId: SESSION_ID }, googleEnv())
+      project({ kind: 'gcal.delete', sessionId: SESSION_ID }, syncEnv())
     ).resolves.toBeUndefined()
     expect(await link()).toBeUndefined()
   })
 
   it('refuses to write when no calendar is configured', async () => {
-    await expect(upsert(googleEnv({ GOOGLE_CALENDAR_ID: '' }))).rejects.toThrow(
-      /GOOGLE_CALENDAR_ID/
-    )
+    await expect(upsert(syncEnv({ GOOGLE_CALENDAR_ID: '' }))).rejects.toThrow(/GOOGLE_CALENDAR_ID/)
     expect(apiCalls()).toEqual([])
   })
 })
@@ -259,7 +224,7 @@ describe('retracting without the session row', () => {
     calls = []
     reply(204)
 
-    await project({ kind: 'gcal.delete', sessionId: SESSION_ID }, googleEnv())
+    await project({ kind: 'gcal.delete', sessionId: SESSION_ID }, syncEnv())
 
     const eventId = await eventIdFor(SESSION_ID)
     expect(apiCalls()).toMatchObject([
@@ -275,7 +240,7 @@ describe('retracting without the session row', () => {
     await env.DB.prepare('DELETE FROM sessions WHERE id = ?').bind(SESSION_ID).run()
     calls = []
 
-    await project({ kind: 'gcal.delete', sessionId: SESSION_ID }, googleEnv())
+    await project({ kind: 'gcal.delete', sessionId: SESSION_ID }, syncEnv())
 
     expect(apiCalls()).toEqual([])
   })
@@ -307,7 +272,7 @@ describe('the ledger, for events that predate it', () => {
     reply(200, {})
     await upsert()
     reply(204)
-    await project({ kind: 'gcal.delete', sessionId: SESSION_ID }, googleEnv())
+    await project({ kind: 'gcal.delete', sessionId: SESSION_ID }, syncEnv())
 
     // A retraction is a decision, not a gap in the ledger.
     expect(await find(env, ref)).toMatchObject({ state: 'retracted' })

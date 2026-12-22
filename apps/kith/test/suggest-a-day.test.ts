@@ -2,7 +2,6 @@ import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
-import { seedStatements } from '../src/db/seed-sql.ts'
 import { createApp } from '../src/http/app.ts'
 import { InteractionResponseType, InteractionType } from '../src/discord/types.ts'
 import { decodeCustomId, encodeCustomId } from '../src/discord/custom-id.ts'
@@ -13,6 +12,7 @@ import { suggestButton } from '../src/polls/buttons.ts'
 import { quorumOf } from '../src/attendance/quorum.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
+import { addPerson, seedRun } from './rows.ts'
 
 /**
  * The same modal, from the post it concerns. One mint, two places — and adding a
@@ -23,25 +23,8 @@ const app = createApp()
 const SESSION_ID = 'age-of-umbra-s12'
 const ASOF = new Date('2026-09-14T12:00:00Z')
 
-const campaign = {
-  name: 'Age of Umbra',
-  kind: 'run',
-  discordChannelId: 'chan-1',
-  discordRoleId: 'role-1'
-} as const
-
-const session = {
-  number: 12,
-  startsAt: Date.parse('2026-09-20T19:00:00Z') / 1000,
-  endsAt: Date.parse('2026-09-20T23:00:00Z') / 1000,
-  location: 'The Wreck'
-}
-
 async function member(userId: string) {
-  await db(env)
-    .insert(schema.users)
-    .values({ discordId: userId, username: userId, feedToken: `t-${userId}` })
-    .onConflictDoNothing()
+  await addPerson(userId)
   await db(env)
     .insert(schema.campaignMembers)
     .values({ campaignId: 'age-of-umbra', userId })
@@ -89,9 +72,7 @@ beforeEach(async () => {
   }
   await resetSettings()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
-  for (const statement of seedStatements(campaign, session)) {
-    await env.DB.prepare(statement).run()
-  }
+  await seedRun()
   await member('ada')
 })
 

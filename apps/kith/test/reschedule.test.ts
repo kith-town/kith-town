@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
@@ -11,12 +11,12 @@ import { drainJobs } from '../src/jobs/drain.ts'
 import { MAX_CHOICES } from '../src/commands/whos-in.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
+import { addCampaign, addMember, addSession } from './rows.ts'
 
 /**
  * Autocomplete a session, open a poll. The refusal that matters is the second
  * poll on the same session — and it comes from the index, not from a prior read.
  */
-const realFetch = globalThis.fetch
 const discord = await fakeDiscord()
 const app = createApp()
 const NOW = Math.floor(Date.now() / 1000)
@@ -24,36 +24,14 @@ const DAY = 86_400
 
 let calls: string[] = []
 
-async function campaign(id: string, name: string, channelId: string | null = 'chan-1') {
-  await db(env)
-    .insert(schema.campaigns)
-    .values({ id, name, kind: 'run', state: 'RUNNING', discordChannelId: channelId })
-}
+const campaign = (id: string, name: string, discordChannelId: string | null = 'chan-1') =>
+  addCampaign(id, { name, discordChannelId })
 
-async function member(campaignId: string, userId: string) {
-  await db(env)
-    .insert(schema.users)
-    .values({ discordId: userId, username: userId, feedToken: `t-${userId}` })
-    .onConflictDoNothing()
-  await db(env).insert(schema.campaignMembers).values({ campaignId, userId })
-}
-
-async function session(campaignId: string, number: number, inDays: number) {
-  const startsAt = NOW + inDays * DAY
-  const id = `${campaignId}-s${number}`
-  await db(env)
-    .insert(schema.sessions)
-    .values({
-      id,
-      kind: 'campaign_session',
-      campaignId,
-      number,
-      startsAt,
-      endsAt: startsAt + 4 * 3600,
-      location: 'The Wreck'
-    })
-  return id
-}
+const session = (campaignId: string, number: number, inDays: number) =>
+  addSession(`${campaignId}-s${number}`, campaignId, NOW + inDays * DAY, {
+    number,
+    location: 'The Wreck'
+  })
 
 function command(sessionId?: string, userId = 'ada') {
   return discord.request({
@@ -113,18 +91,14 @@ beforeEach(async () => {
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
   await setSetting(env, SETTING_KEYS.timezone, 'Europe/London', FIRST_CIRCLE_ID)
   await campaign('umbra', 'Age of Umbra')
-  await member('umbra', 'ada')
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
+  await addMember('umbra', 'ada')
 })
 
 describe('the autocomplete', () => {
   it('offers only sessions the caller is rostered on', async () => {
     await session('umbra', 1, 7)
     await campaign('secret', "Somebody Else's Game", 'chan-2')
-    await member('secret', 'bo')
+    await addMember('secret', 'bo')
     await session('secret', 1, 3)
 
     const res = await app.fetch(
@@ -306,7 +280,7 @@ describe('the submission', () => {
 describe('whose session it is', () => {
   it('refuses the command for somebody not on the campaign', async () => {
     await campaign('age-of-umbra', 'Age of Umbra')
-    await member('age-of-umbra', 'ada')
+    await addMember('age-of-umbra', 'ada')
     const id = await session('age-of-umbra', 12, 14)
     await db(env)
       .insert(schema.users)
@@ -323,7 +297,7 @@ describe('whose session it is', () => {
 
   it('refuses the modal submit too, not only the command', async () => {
     await campaign('age-of-umbra', 'Age of Umbra')
-    await member('age-of-umbra', 'ada')
+    await addMember('age-of-umbra', 'ada')
     const id = await session('age-of-umbra', 12, 14)
     await db(env)
       .insert(schema.users)
@@ -341,7 +315,7 @@ describe('whose session it is', () => {
 
   it('still lets a member through', async () => {
     await campaign('age-of-umbra', 'Age of Umbra')
-    await member('age-of-umbra', 'ada')
+    await addMember('age-of-umbra', 'ada')
     const id = await session('age-of-umbra', 12, 14)
 
     const res = await app.fetch(await command(id, 'ada'), discord.env(env))

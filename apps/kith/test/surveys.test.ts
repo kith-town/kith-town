@@ -1,55 +1,28 @@
-import { signedIn } from './sign-in.ts'
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { Env } from '../src/env.ts'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
-import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { dmSurvey } from '../src/surveys/index.ts'
 import { resetSettings } from './reset-settings.ts'
+import { api, as, testEnv } from './helpers.ts'
+import { addCampaign } from './rows.ts'
 
 /**
  * Private surveys: whoever runs a table sends one; each player answers their
  * own, from the Inbox or the DM; only whoever runs the table reads the answers.
  */
 const app = createApp()
-const realFetch = globalThis.fetch
 const GM = '100000000000000001'
 const ADA = '100000000000000002'
 const BEA = '100000000000000003'
 const STRANGER = '100000000000000004'
 let dms: { to: string; content: string }[] = []
 
-function testEnv() {
-  return {
-    ...env,
-    CONSOLE_SESSION_SECRET: 'a-secret',
-    DISCORD_APPLICATION_ID: 'app-1',
-    DISCORD_CLIENT_SECRET: 'shh',
-    DISCORD_BOT_TOKEN: 'bot-token'
-  } as Env
-}
-
-const as = async (userId: string) =>
-  `${SESSION_COOKIE}=${await signedIn(testEnv(), userId, new Date())}`
-
-async function call(method: string, path: string, who?: string, body?: unknown) {
-  const cookie = who ? await as(who) : undefined
-  return app.fetch(
-    new Request(`https://kith.test/api/v1${path}`, {
-      method,
-      headers: {
-        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
-        ...(cookie ? { cookie } : {})
-      },
-      body: body === undefined ? null : JSON.stringify(body)
-    }),
-    testEnv()
-  )
-}
+const call = async (method: string, path: string, who?: string, body?: unknown) =>
+  api(method, path, who && (await as(who)), body)
 
 const SESSION_ZERO = {
   title: 'Session zero',
@@ -117,14 +90,7 @@ beforeEach(async () => {
         feedToken: `t${i}`
       }))
     )
-  await db(env).insert(schema.campaigns).values({
-    id: 'umbra',
-    name: 'Umbra',
-    kind: 'run',
-    state: 'RUNNING',
-    visibility: 'public',
-    circleId: FIRST_CIRCLE_ID
-  })
+  await addCampaign('umbra', { name: 'Umbra', visibility: 'public', circleId: FIRST_CIRCLE_ID })
   await db(env)
     .insert(schema.campaignMembers)
     .values([
@@ -132,10 +98,6 @@ beforeEach(async () => {
       { campaignId: 'umbra', userId: ADA, role: 'player' },
       { campaignId: 'umbra', userId: BEA, role: 'player' }
     ])
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
 })
 
 describe('sending a survey', () => {

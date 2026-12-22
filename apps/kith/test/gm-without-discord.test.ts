@@ -1,11 +1,11 @@
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { Env } from '../src/env.ts'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
 import { drainJobs } from '../src/jobs/drain.ts'
 import { materialiseHorizon } from '../src/campaigns/materialise.ts'
+import { NO_SITES, testEnv, visitor } from './helpers.ts'
 
 /**
  * Running a table without Discord (Jrvs, 16 Dec: "GMs without Discord can run
@@ -14,33 +14,12 @@ import { materialiseHorizon } from '../src/campaigns/materialise.ts'
  * Discord server, no bot and no Discord call naming them.
  */
 const app = createApp()
-const realFetch = globalThis.fetch
 let discord: string[] = []
 
-function testEnv(): Env {
-  return {
-    ...env,
-    SALVAGEUNION: undefined as never,
-    DUALITY_TOWN: undefined as never,
-    DISCORD_APPLICATION_ID: 'app-1',
-    DISCORD_BOT_TOKEN: 'bot-token'
-  } as Env
-}
+const bindings = () =>
+  testEnv({ ...NO_SITES, CONSOLE_SESSION_SECRET: undefined, DISCORD_CLIENT_SECRET: undefined })
 
-function call(path: string, init: { method?: string; cookie?: string; body?: unknown } = {}) {
-  return app.fetch(
-    new Request(`https://kith.test${path}`, {
-      method: init.method ?? 'GET',
-      headers: {
-        origin: 'https://kith.test',
-        ...(init.body === undefined ? {} : { 'content-type': 'application/json' }),
-        ...(init.cookie ? { cookie: init.cookie } : {})
-      },
-      body: init.body === undefined ? null : JSON.stringify(init.body)
-    }),
-    testEnv()
-  )
-}
+const call = visitor(bindings)
 
 async function signUp(name: string, email: string): Promise<{ cookie: string; person: string }> {
   const made = await call('/auth/sign-up/', {
@@ -82,10 +61,6 @@ beforeEach(async () => {
   ])
     await env.DB.prepare(`DELETE FROM ${table}`).run()
   await env.DB.prepare("DELETE FROM users WHERE discord_id LIKE 'account:%'").run()
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
 })
 
 describe('a GM without Discord', () => {
@@ -133,8 +108,8 @@ describe('a GM without Discord', () => {
     })
     expect(started.status).toBe(200)
     // The hourly cron makes the evenings; its jobs follow.
-    await materialiseHorizon(testEnv(), new Date())
-    await drainJobs(testEnv())
+    await materialiseHorizon(bindings(), new Date())
+    await drainJobs(bindings())
 
     const evenings = await db(env)
       .select({ id: schema.sessions.id })
@@ -189,8 +164,8 @@ describe('a GM without Discord', () => {
       cookie: gm.cookie,
       body: { to: 'RUNNING' }
     })
-    await materialiseHorizon(testEnv(), new Date())
-    await drainJobs(testEnv())
+    await materialiseHorizon(bindings(), new Date())
+    await drainJobs(bindings())
     const evening = await db(env)
       .select({ id: schema.sessions.id, startsAt: schema.sessions.startsAt })
       .from(schema.sessions)
@@ -206,7 +181,7 @@ describe('a GM without Discord', () => {
       body: { intent: 'out' }
     })
     expect(out.status).toBe(200)
-    await drainJobs(testEnv())
+    await drainJobs(bindings())
 
     const inbox = (await (await call('/api/v1/me/inbox', { cookie: gm.cookie })).json()) as {
       items: { kind: string; id: string }[]
@@ -220,7 +195,7 @@ describe('a GM without Discord', () => {
     })
     expect(called.status).toBe(200)
     expect(((await called.json()) as { outcome: string }).outcome).toBe('cancelled')
-    await drainJobs(testEnv())
+    await drainJobs(bindings())
     expect(discord).toEqual([])
   })
 })

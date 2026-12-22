@@ -1,21 +1,18 @@
 import { env } from 'cloudflare:test'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { Env } from '../src/env.ts'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
+import { testEnv } from './helpers.ts'
 
 /** A circle's public page (`/c/<slug>`): its tables a stranger may see, and how many more there are. */
 const app = createApp()
-const realFetch = globalThis.fetch
 
-function testEnv() {
-  return { ...env, CONSOLE_SESSION_SECRET: 'a-secret', DISCORD_BOT_TOKEN: 'bot-token' } as Env
-}
+const bindings = () => testEnv({ DISCORD_CLIENT_SECRET: undefined })
 
 const page = (slug: string) =>
-  app.fetch(new Request(`https://kith.test/api/v1/circle-pages/${slug}`), testEnv())
+  app.fetch(new Request(`https://kith.test/api/v1/circle-pages/${slug}`), bindings())
 
 beforeEach(async () => {
   globalThis.fetch = (async () => new Response('unexpected', { status: 500 })) as typeof fetch
@@ -73,10 +70,6 @@ beforeEach(async () => {
         circleId: FIRST_CIRCLE_ID
       }
     ])
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
 })
 
 describe("a circle's public page", () => {

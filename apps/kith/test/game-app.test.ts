@@ -1,16 +1,15 @@
-import { signedIn } from './sign-in.ts'
 import { env } from 'cloudflare:test'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
-import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { setWords } from './words-fixture.ts'
 import { mediaKeyOf } from '../src/hub/game-app.ts'
 import { describe as describeGame } from '../src/hub/social-card.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
 import { makeGm } from './gm.ts'
+import { as } from './helpers.ts'
+import { addPerson } from './rows.ts'
 
 /**
  * Each game as its own installable app (src/hub/game-app.ts). What matters:
@@ -18,7 +17,6 @@ import { makeGm } from './gm.ts'
  * none, test games above all; and a game's pages load with it already linked.
  */
 const app = createApp()
-const realFetch = globalThis.fetch
 const ORGANISER_ROLE = 'role-organiser'
 let roles: Record<string, string[]> = {}
 
@@ -57,10 +55,6 @@ function appEnv(extra: Record<string, unknown> = {}) {
     DISCORD_BOT_TOKEN: 'bot-token',
     ...extra
   } as unknown as typeof env
-}
-
-async function as(userId: string) {
-  return `${SESSION_COOKIE}=${await signedIn(appEnv(), userId, new Date())}`
 }
 
 function get(path: string, cookie?: string, extra?: Record<string, unknown>) {
@@ -102,9 +96,7 @@ beforeEach(async () => {
     ['1001', 'Ada'],
     ['1003', 'Rowan']
   ] as const) {
-    await db(env)
-      .insert(schema.users)
-      .values({ discordId: id, username: name, globalName: name, feedToken: `t-${id}` })
+    await addPerson(id, { username: name, globalName: name })
   }
   await env.DB.batch([
     env.DB.prepare(
@@ -129,7 +121,6 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
-  globalThis.fetch = realFetch
   await setWords(null)
 })
 

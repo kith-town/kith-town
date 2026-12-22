@@ -141,6 +141,12 @@
         "default": "./dist/client/index.js"
       }
     },
+    "./client/testing": {
+      "import": {
+        "types": "./dist/client/testing/index.d.ts",
+        "default": "./dist/client/testing/index.js"
+      }
+    },
     "./client/openapi.json": "./files/client/openapi.json",
     ".": {
       "import": {

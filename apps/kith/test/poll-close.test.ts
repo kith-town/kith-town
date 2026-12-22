@@ -1,24 +1,24 @@
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { mintId } from '../src/db/ids.ts'
 import { drainJobs } from '../src/jobs/drain.ts'
 import { createApp } from '../src/http/app.ts'
-import { InteractionResponseType, InteractionType } from '../src/discord/types.ts'
+import { InteractionResponseType } from '../src/discord/types.ts'
 import { encodeCustomId } from '../src/discord/custom-id.ts'
 import { fakeDiscord } from './discord.ts'
 import { armPollClose } from '../src/polls/schedule.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
+import { addCampaign, addPerson } from './rows.ts'
 
 /**
  * A notice, and a post that stops answering. The second half is the interesting
  * one: the poll post is still sitting there with a live select and Kith cannot
  * disarm it, so the handler is where closing is enforced.
  */
-const realFetch = globalThis.fetch
 const discord = await fakeDiscord()
 const app = createApp()
 const POLL = 'pollid123456'
@@ -29,9 +29,7 @@ let calls: { path: string; body: Record<string, unknown> }[] = []
 let dates: string[] = []
 
 async function seed(over: Partial<typeof schema.datePolls.$inferInsert> = {}) {
-  await db(env)
-    .insert(schema.campaigns)
-    .values({ id: 'age-of-umbra', name: 'Age of Umbra', kind: 'run', state: 'RUNNING' })
+  await addCampaign('age-of-umbra')
   await db(env)
     .insert(schema.datePolls)
     .values({
@@ -51,19 +49,11 @@ async function seed(over: Partial<typeof schema.datePolls.$inferInsert> = {}) {
   }
 }
 
-function click(arg: string, values?: string[], userId = 'ada') {
-  return discord.request({
-    type: InteractionType.MESSAGE_COMPONENT,
-    data: {
-      custom_id: encodeCustomId({ action: 'poll', arg, target: POLL }),
-      component_type: values ? 3 : 2,
-      ...(values ? { values } : {})
-    },
-    member: { user: { id: userId, username: userId, global_name: null }, roles: [] },
-    guild_id: 'g',
-    message: { id: 'msg-1', channel_id: 'chan-1' }
+const click = (arg: string, values?: string[], userId = 'ada') =>
+  discord.press(encodeCustomId({ action: 'poll', arg, target: POLL }), {
+    user: { id: userId },
+    values
   })
-}
 
 function answers() {
   return db(env).select().from(schema.pollResponses).all()
@@ -105,14 +95,8 @@ beforeEach(async () => {
   }
   await resetSettings()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
-  await db(env)
-    .insert(schema.users)
-    .values({ discordId: 'opener', username: 'opener', feedToken: 't-opener' })
+  await addPerson('opener')
   await seed()
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
 })
 
 describe('arming the close', () => {

@@ -7,6 +7,8 @@ import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { reconcileDiscordEvents } from '../src/discord/reconcile.ts'
 import type { OutboxMessage } from '../src/env.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
+import { outboxInto } from './outbox.ts'
+import { addCampaign, addSession } from './rows.ts'
 
 /**
  * The hourly reconcile works out what the server's event list should hold from
@@ -15,47 +17,23 @@ import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
  */
 const NOW = new Date('2026-12-01T12:00:00Z')
 const nowSeconds = Math.floor(NOW.getTime() / 1000)
-const realFetch = globalThis.fetch
 
 let sent: OutboxMessage[] = []
 let deleted: string[] = []
 let guildEvents: { id: string; name: string; status: number; description?: string }[] = []
 let guilds = 0
 
-function outboxEnv() {
-  return {
-    ...env,
-    OUTBOX: {
-      sendBatch: async (messages: { body: OutboxMessage }[]) => {
-        sent.push(...messages.map(m => m.body))
-      }
-    }
-  } as unknown as typeof env
-}
+const outboxEnv = () => ({ ...env, OUTBOX: outboxInto(() => sent) })
 
-async function campaign(id: string, state: 'RUNNING' | 'HIATUS' | 'CONCLUDED') {
-  await db(env)
-    .insert(schema.campaigns)
-    .values({ id, name: id, kind: 'run', discordChannelId: 'c', state })
-}
+const campaign = (id: string, state: 'RUNNING' | 'HIATUS' | 'CONCLUDED') =>
+  addCampaign(id, { name: id, discordChannelId: 'c', state })
 
-async function session(
+const session = (
   id: string,
   campaignId: string,
   days: number,
   extra: Partial<typeof schema.sessions.$inferInsert> = {}
-) {
-  await db(env)
-    .insert(schema.sessions)
-    .values({
-      id,
-      kind: 'campaign_session',
-      campaignId,
-      startsAt: nowSeconds + days * 86_400,
-      endsAt: nowSeconds + days * 86_400 + 4 * 3600,
-      ...extra
-    })
-}
+) => addSession(id, campaignId, nowSeconds + days * 86_400, extra)
 
 beforeEach(async () => {
   sent = []
@@ -86,10 +64,6 @@ beforeEach(async () => {
       headers: { 'content-type': 'application/json' }
     })
   }) as typeof fetch
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
 })
 
 const upserts = () =>
@@ -227,12 +201,9 @@ describe('with two circles', () => {
 
   it("asks each server only about its own circle's sessions", async () => {
     await campaign('first-run', 'RUNNING')
-    await db(env).insert(schema.campaigns).values({
-      id: 'second-run',
+    await addCampaign('second-run', {
       name: 'second-run',
-      kind: 'run',
-      circleId: 'second',
-      state: 'RUNNING'
+      circleId: 'second'
     })
     await session('f1', 'first-run', 3)
     await session('s1', 'second-run', 3)

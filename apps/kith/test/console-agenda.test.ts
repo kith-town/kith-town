@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:test'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { agendaBetween, windowAround } from '../src/console/agenda.ts'
@@ -7,6 +7,7 @@ import { agendaFor } from '../src/hub/agenda.ts'
 import { upcomingWithTotal } from '../src/commands/upcoming.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
+import { addCampaign, addMember, addPerson } from './rows.ts'
 
 /**
  * One query behind two agendas.
@@ -15,7 +16,6 @@ import { resetSettings } from './reset-settings.ts'
  * count at all, and that "no reply" is a roster fact rather than a zero — plus
  * that `/upcoming` now reads this and gets the same numbers it always did.
  */
-const realFetch = globalThis.fetch
 const ORGANISER_ROLE = 'role-organiser'
 const NOW = new Date('2037-11-01T12:00:00Z')
 const START = Math.floor(NOW.getTime() / 1000)
@@ -23,22 +23,14 @@ const DAY = 86_400
 /** The site's agenda as somebody who may see every table. */
 const ORGANISER = { userId: '1001', organiser: true }
 
-async function person(id: string) {
-  await db(env)
-    .insert(schema.users)
-    .values({ discordId: id, username: id, globalName: `Player ${id}`, feedToken: `t-${id}` })
-    .onConflictDoNothing()
-}
+const person = (id: string) => addPerson(id, `Player ${id}`)
 
-async function campaign(id: string, over: Partial<typeof schema.campaigns.$inferInsert> = {}) {
-  await db(env)
-    .insert(schema.campaigns)
-    .values({ id, name: id, kind: 'run', state: 'RUNNING', quorum: 3, ...over })
-}
+const campaign = (id: string, over: Partial<typeof schema.campaigns.$inferInsert> = {}) =>
+  addCampaign(id, { name: id, quorum: 3, ...over })
 
 async function member(campaignId: string, userId: string) {
   await person(userId)
-  await db(env).insert(schema.campaignMembers).values({ campaignId, userId })
+  await addMember(campaignId, userId)
 }
 
 async function session(
@@ -98,10 +90,6 @@ beforeEach(async () => {
   await resetSettings()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
   await person('1001')
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
 })
 
 describe('the window', () => {

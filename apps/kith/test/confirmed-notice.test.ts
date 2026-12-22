@@ -1,10 +1,9 @@
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SESSION_CONFIRMED } from '../src/db/audit.ts'
 import { SETTING_KEYS, setSetting, clearSetting } from '../src/db/settings.ts'
-import { seedStatements } from '../src/db/seed-sql.ts'
 import { drainJobs } from '../src/jobs/drain.ts'
 import { find } from '../src/projection/publications.ts'
 import { loadProjectionTarget } from '../src/projection/target.ts'
@@ -12,30 +11,16 @@ import { postNoticeOnce } from '../src/attendance/notice.ts'
 import { confirmedNotice } from '../src/attendance/render.ts'
 import { resetSettings } from './reset-settings.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
+import { seedRun } from './rows.ts'
 
 /**
  * "Anything changing from outside posts a new notice rather than mutating an old
  * message." The hard part is not the posting — it is *once*.
  */
-const realFetch = globalThis.fetch
 const SESSION_ID = 'age-of-umbra-s12'
 
 let calls: { path: string; body: Record<string, unknown> }[] = []
 let postResponse: () => Response
-
-const campaign = {
-  name: 'Age of Umbra',
-  kind: 'run',
-  discordChannelId: 'chan-1',
-  discordRoleId: 'role-1'
-} as const
-
-const session = {
-  number: 12,
-  startsAt: Date.parse('2026-09-20T19:00:00Z') / 1000,
-  endsAt: Date.parse('2026-09-20T23:00:00Z') / 1000,
-  location: 'The Wreck'
-}
 
 const noticeRef = {
   surface: 'discord',
@@ -89,19 +74,13 @@ beforeEach(async () => {
   }
   await resetSettings()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
-  for (const statement of seedStatements(campaign, session)) {
-    await env.DB.prepare(statement).run()
-  }
+  await seedRun()
   await env.DB.prepare('DELETE FROM jobs').run()
   await db(env)
     .update(schema.campaigns)
     .set({ quorum: 2 })
     .where(eq(schema.campaigns.id, 'age-of-umbra'))
   await env.DB.prepare("UPDATE sessions SET thread_id = 'thread-1'").run()
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
 })
 
 describe('posting a notice once', () => {

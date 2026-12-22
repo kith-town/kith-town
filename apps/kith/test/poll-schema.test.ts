@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { ID_LENGTH, mintId } from '../src/db/ids.ts'
 import { decodeCustomId, encodeCustomId } from '../src/discord/custom-id.ts'
+import { addCampaign, addPerson } from './rows.ts'
 
 /**
  * One poll, its dates, and the answers. The rule worth a test here is the one
@@ -12,9 +13,7 @@ import { decodeCustomId, encodeCustomId } from '../src/discord/custom-id.ts'
 const SESSION = 'age-of-umbra-s12'
 
 async function seed() {
-  await db(env)
-    .insert(schema.campaigns)
-    .values({ id: 'age-of-umbra', name: 'Age of Umbra', kind: 'run', state: 'RUNNING' })
+  await addCampaign('age-of-umbra')
   await db(env).insert(schema.sessions).values({
     id: SESSION,
     kind: 'campaign_session',
@@ -24,9 +23,7 @@ async function seed() {
     endsAt: 1_790_014_400,
     location: 'The Wreck'
   })
-  await db(env)
-    .insert(schema.users)
-    .values({ discordId: 'ada', username: 'ada', feedToken: 't-ada' })
+  await addPerson('ada')
 }
 
 function poll(over: Partial<typeof schema.datePolls.$inferInsert> = {}) {

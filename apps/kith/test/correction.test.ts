@@ -1,17 +1,17 @@
 import { env } from 'cloudflare:test'
 import { and, eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
-import { seedStatements } from '../src/db/seed-sql.ts'
 import { createApp } from '../src/http/app.ts'
 import { encodeCustomId, decodeCustomId } from '../src/discord/custom-id.ts'
-import { InteractionResponseType, InteractionType } from '../src/discord/types.ts'
+import { InteractionResponseType } from '../src/discord/types.ts'
 import { drainJobs } from '../src/jobs/drain.ts'
 import { armAssume } from '../src/attendance/assume.ts'
 import { fakeDiscord } from './discord.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
+import { AGE_OF_UMBRA, addAnswer, addMember, addPerson, seedRun } from './rows.ts'
 
 /**
  * The register is what flake memory reads, so a register anybody can edit is a
@@ -19,19 +19,11 @@ import { resetSettings } from './reset-settings.ts'
  */
 const discord = await fakeDiscord()
 const app = createApp()
-const realFetch = globalThis.fetch
 const SESSION_ID = 'age-of-umbra-s12'
 const STARTS_AT = Date.parse('2026-09-20T19:00:00Z') / 1000
 const GM = 'gm-1'
 
 let posts: { path: string; body: Record<string, unknown> }[] = []
-
-const campaign = {
-  name: 'Age of Umbra',
-  kind: 'run',
-  discordChannelId: 'chan-1',
-  discordRoleId: 'role-1'
-} as const
 
 const session = {
   number: 12,
@@ -47,10 +39,8 @@ interface Reply {
 
 async function click(customId: string, userId: string): Promise<Reply> {
   const res = await app.fetch(
-    await discord.request({
-      type: InteractionType.MESSAGE_COMPONENT,
-      data: { custom_id: customId, component_type: 2 },
-      member: { user: { id: userId, username: userId }, roles: [] },
+    await discord.press(customId, {
+      user: { id: userId },
       message: { id: 'm1', channel_id: 'thread-1' }
     }),
     discord.env(env)
@@ -60,16 +50,9 @@ async function click(customId: string, userId: string): Promise<Reply> {
 }
 
 async function member(id: string, role: 'gm' | 'player', intent: 'in' | 'out' | null) {
-  await db(env)
-    .insert(schema.users)
-    .values({ discordId: id, username: id, globalName: id, feedToken: `t-${id}` })
-    .onConflictDoNothing()
-  await db(env)
-    .insert(schema.campaignMembers)
-    .values({ campaignId: 'age-of-umbra', userId: id, role })
-  if (intent !== null) {
-    await db(env).insert(schema.attendance).values({ sessionId: SESSION_ID, userId: id, intent })
-  }
+  await addPerson(id, id)
+  await addMember('age-of-umbra', id, { role })
+  if (intent !== null) await addAnswer(SESSION_ID, id, intent)
 }
 
 function register(userId: string) {
@@ -111,15 +94,9 @@ beforeEach(async () => {
   }
   await resetSettings()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
-  for (const statement of seedStatements(campaign, session)) {
-    await env.DB.prepare(statement).run()
-  }
+  await seedRun(AGE_OF_UMBRA, session)
   await env.DB.prepare('DELETE FROM jobs').run()
   await env.DB.prepare("UPDATE sessions SET thread_id = 'thread-1'").run()
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
 })
 
 describe('the post', () => {

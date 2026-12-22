@@ -1,32 +1,21 @@
 import { signedIn } from './sign-in.ts'
 import { env } from 'cloudflare:test'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { Env } from '../src/env.ts'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
 import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { resetSettings } from './reset-settings.ts'
+import { testEnv } from './helpers.ts'
 
 /** The dashboard's People: everybody at the tables you run, and only those tables. */
 const app = createApp()
-const realFetch = globalThis.fetch
 const GM = '100000000000000001'
 const ADA = '100000000000000002'
 const BEA = '100000000000000003'
 const OTHER_GM = '100000000000000004'
 const HOUR = 3600
-
-function testEnv() {
-  return {
-    ...env,
-    CONSOLE_SESSION_SECRET: 'a-secret',
-    DISCORD_APPLICATION_ID: 'app-1',
-    DISCORD_CLIENT_SECRET: 'shh',
-    DISCORD_BOT_TOKEN: 'bot-token'
-  } as Env
-}
 
 async function people(who: string) {
   const cookie = `${SESSION_COOKIE}=${await signedIn(testEnv(), who, new Date())}`
@@ -120,10 +109,6 @@ beforeEach(async () => {
     ])
   await env.DB.prepare(`UPDATE campaign_members SET joined_at = ${past - HOUR}`).run()
   await env.DB.prepare(`UPDATE users SET dm_state = 'closed' WHERE discord_id = '${ADA}'`).run()
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
 })
 
 describe('People', () => {

@@ -1,40 +1,23 @@
 import { resetSettings } from './reset-settings.ts'
 import { env } from 'cloudflare:test'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
-import { seedStatements } from '../src/db/seed-sql.ts'
 import { decodeCustomId } from '../src/discord/custom-id.ts'
 import { postAttendancePost } from '../src/attendance/post.ts'
 import { attendanceRows } from '../src/attendance/rows.ts'
 import { renderSignupPost, type AttendanceRow } from '../src/attendance/render.ts'
 import { loadProjectionTarget, type ProjectionTarget } from '../src/projection/target.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
+import { SESSION_12, seedRun } from './rows.ts'
 
-const realFetch = globalThis.fetch
 let posts: { path: string; body: Record<string, unknown> }[] = []
-
-const campaign = {
-  name: 'Age of Umbra',
-  kind: 'run',
-  discordChannelId: 'chan-1',
-  discordRoleId: 'role-1'
-} as const
-
-const session = {
-  number: 12,
-  startsAt: Date.parse('2026-09-20T19:00:00Z') / 1000,
-  endsAt: Date.parse('2026-09-20T23:00:00Z') / 1000,
-  location: 'The Wreck'
-}
 
 const SESSION_ID = 'age-of-umbra-s12'
 const asOf = new Date('2026-09-18T12:00:00Z')
 
 async function seed(): Promise<void> {
-  for (const statement of seedStatements(campaign, session)) {
-    await env.DB.prepare(statement).run()
-  }
+  await seedRun()
 }
 
 async function target(): Promise<ProjectionTarget> {
@@ -79,10 +62,6 @@ beforeEach(async () => {
   await seed()
 })
 
-afterEach(() => {
-  globalThis.fetch = realFetch
-})
-
 describe('rendering the post', () => {
   it('reads as a snapshot: who, when, and when it was true', async () => {
     const payload = await render([
@@ -93,7 +72,7 @@ describe('rendering the post', () => {
     ])()
 
     expect(payload.content).toContain('<@&role-1> **Age of Umbra — Session 12**')
-    expect(payload.content).toContain(`<t:${session.startsAt}:F> → <t:${session.endsAt}:t>`)
+    expect(payload.content).toContain(`<t:${SESSION_12.startsAt}:F> → <t:${SESSION_12.endsAt}:t>`)
     expect(payload.content).toContain('The Wreck')
     expect(payload.content).toContain('**In (2)** — Ada, Bob')
     expect(payload.content).toContain('**Out (1)** — Carol')

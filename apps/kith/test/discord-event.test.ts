@@ -1,14 +1,14 @@
 import { resetSettings } from './reset-settings.ts'
 import { env } from 'cloudflare:test'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
-import { seedStatements } from '../src/db/seed-sql.ts'
 import { scheduledEventBody, EntityType } from '../src/discord/events.ts'
 import { loadProjectionTarget } from '../src/projection/target.ts'
 import { project } from '../src/queue/consumer.ts'
 import { claim, find, record } from '../src/projection/publications.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
+import { SESSION_12, seedRun } from './rows.ts'
 
 /**
  * Discord itself, scripted. Every call the projector makes lands here, so the
@@ -20,7 +20,6 @@ interface Call {
   body: Record<string, unknown> | undefined
 }
 
-const realFetch = globalThis.fetch
 /** A guild of its own per test: the governor is a Durable Object, and a hold
  *  taken by the rate-limit test would otherwise make the next one wait. */
 let guildId = 'g0'
@@ -71,10 +70,6 @@ beforeEach(async () => {
   await setSetting(env, SETTING_KEYS.guildId, guildId, FIRST_CIRCLE_ID)
 })
 
-afterEach(() => {
-  globalThis.fetch = realFetch
-})
-
 const campaign = {
   name: 'Age of Umbra',
   kind: 'run',
@@ -82,19 +77,10 @@ const campaign = {
   discordRoleId: '200'
 } as const
 
-const session = {
-  number: 12,
-  startsAt: Date.parse('2026-09-20T19:00:00Z') / 1000,
-  endsAt: Date.parse('2026-09-20T23:00:00Z') / 1000,
-  location: 'The Wreck'
-}
-
 const SESSION_ID = 'age-of-umbra-s12'
 
-async function seed(over: Partial<typeof session> = {}): Promise<void> {
-  for (const statement of seedStatements(campaign, { ...session, ...over })) {
-    await env.DB.prepare(statement).run()
-  }
+async function seed(over: Partial<typeof SESSION_12> = {}): Promise<void> {
+  await seedRun(campaign, { ...SESSION_12, ...over })
 }
 
 function upsert() {
@@ -174,7 +160,7 @@ describe('projecting a session to Discord', () => {
     await upsert()
     calls = []
 
-    await seed({ startsAt: session.startsAt + 86_400, endsAt: session.endsAt + 86_400 })
+    await seed({ startsAt: SESSION_12.startsAt + 86_400, endsAt: SESSION_12.endsAt + 86_400 })
     reply(200, { id: 'evt-1', name: '', status: 1 })
     await upsert()
 

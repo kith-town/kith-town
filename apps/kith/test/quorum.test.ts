@@ -1,36 +1,21 @@
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
-import { seedStatements } from '../src/db/seed-sql.ts'
 import { loadProjectionTarget } from '../src/projection/target.ts'
 import { renderAttendancePost, type AttendanceRow } from '../src/attendance/render.ts'
 import { quorumLine, quorumOf } from '../src/attendance/quorum.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
+import { addPerson, seedRun } from './rows.ts'
 
 /**
  * Does it run. The question the whole phase is named after, and the one thing a
  * shortened post must never drop.
  */
-const realFetch = globalThis.fetch
 const SESSION_ID = 'age-of-umbra-s12'
 const asOf = new Date('2026-09-18T12:00:00Z')
-
-const campaign = {
-  name: 'Age of Umbra',
-  kind: 'run',
-  discordChannelId: 'chan-1',
-  discordRoleId: 'role-1'
-} as const
-
-const session = {
-  number: 12,
-  startsAt: Date.parse('2026-09-20T19:00:00Z') / 1000,
-  endsAt: Date.parse('2026-09-20T23:00:00Z') / 1000,
-  location: 'The Wreck'
-}
 
 /**
  * `onRoster` defaults to true because that is the ordinary case — nearly everybody
@@ -47,10 +32,7 @@ const row = (id: string, intent: AttendanceRow['intent'], onRoster = true): Atte
 
 async function addMembers(...userIds: string[]) {
   for (const userId of userIds) {
-    await db(env)
-      .insert(schema.users)
-      .values({ discordId: userId, username: `p${userId}`, feedToken: `t-${userId}` })
-      .onConflictDoNothing()
+    await addPerson(userId, { username: `p${userId}` })
   }
   await db(env)
     .insert(schema.campaignMembers)
@@ -92,13 +74,7 @@ beforeEach(async () => {
   }
   await resetSettings()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
-  for (const statement of seedStatements(campaign, session)) {
-    await env.DB.prepare(statement).run()
-  }
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
+  await seedRun()
 })
 
 describe('the rule', () => {

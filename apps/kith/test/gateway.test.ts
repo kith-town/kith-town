@@ -15,7 +15,6 @@ import { resetSettings } from './reset-settings.ts'
  * site Kith knows gets in; and it takes a player's own answers but never
  * running a table.
  */
-const realFetch = globalThis.fetch
 const ROWAN = '300000000000000003'
 const ADA = '300000000000000001'
 const STRANGER = '300000000000000009'
@@ -111,7 +110,6 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
-  globalThis.fetch = realFetch
   await wipe()
 })
 

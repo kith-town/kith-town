@@ -1,72 +1,34 @@
-import { signedIn } from './sign-in.ts'
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { Env, OutboxMessage } from '../src/env.ts'
+import { beforeEach, describe, expect, it } from 'vitest'
+import type { OutboxMessage } from '../src/env.ts'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
-import { seedStatements } from '../src/db/seed-sql.ts'
 import { createApp } from '../src/http/app.ts'
-import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { RESCHEDULE_JOB } from '../src/polls/reschedule.ts'
 import { resetSettings } from './reset-settings.ts'
+import { as, caller, testEnv } from './helpers.ts'
+import { seedRun } from './rows.ts'
+import { outboxInto } from './outbox.ts'
 
 /**
  * The inbox: what waits on whom, and the answers it gives in place. Each kind
  * belongs to the people the bot DMs about it, and goes once it is dealt with.
  */
 const app = createApp()
-const realFetch = globalThis.fetch
 const SESSION_ID = 'age-of-umbra-s12'
 const CAMPAIGN = 'age-of-umbra'
 const NOW = Math.floor(Date.now() / 1000)
 const STARTS_AT = NOW + 10 * 86_400
 let sent: OutboxMessage[] = []
 
-function testEnv() {
-  return {
-    ...env,
-    CONSOLE_SESSION_SECRET: 'a-secret',
-    DISCORD_APPLICATION_ID: 'app-1',
-    DISCORD_CLIENT_SECRET: 'shh',
-    DISCORD_BOT_TOKEN: 'bot-token',
-    OUTBOX: {
-      send: async (body: OutboxMessage) => void sent.push(body),
-      sendBatch: async (batch: Iterable<{ body: OutboxMessage }>) => {
-        for (const { body } of batch) sent.push(body)
-      }
-    } as unknown as Env['OUTBOX']
-  } as Env
-}
+const bindings = () => testEnv({ OUTBOX: outboxInto(() => sent) })
 
-async function as(userId: string) {
-  return `${SESSION_COOKIE}=${await signedIn(testEnv(), userId, new Date())}`
-}
-
-function call(
-  method: string,
-  path: string,
-  cookie?: string,
-  body?: unknown,
-  headers: Record<string, string> = {}
-) {
-  return app.fetch(
-    new Request(`https://kith.test/api/v1${path}`, {
-      method,
-      headers: {
-        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
-        ...(cookie ? { cookie } : {}),
-        ...headers
-      },
-      body: body === undefined ? null : JSON.stringify(body)
-    }),
-    testEnv()
-  )
-}
+const api = caller({ env: bindings, base: '/api/v1' })
 
 async function inbox(userId: string) {
-  const res = await call('GET', '/me/inbox', await as(userId))
+  const res = await api('GET', '/me/inbox', await as(userId))
   expect(res.status).toBe(200)
   return ((await res.json()) as { items: { id: string; kind: string }[] }).items
 }
@@ -110,12 +72,10 @@ beforeEach(async () => {
   await resetSettings()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
   await setSetting(env, SETTING_KEYS.timezone, 'America/New_York', FIRST_CIRCLE_ID)
-  for (const statement of seedStatements(
+  await seedRun(
     { name: 'Age of Umbra', kind: 'run', discordChannelId: 'chan-1', discordRoleId: 'role-1' },
     { number: 12, startsAt: STARTS_AT, endsAt: STARTS_AT + 3 * 3600, location: 'The Wreck' }
-  )) {
-    await env.DB.prepare(statement).run()
-  }
+  )
   await env.DB.prepare('DELETE FROM jobs').run()
 
   const people = ['gm-1', 'p-1', 'p-2', 'stranger']
@@ -138,10 +98,6 @@ beforeEach(async () => {
     ])
 })
 
-afterEach(() => {
-  globalThis.fetch = realFetch
-})
-
 async function putOnHold() {
   await db(env)
     .insert(schema.attendance)
@@ -154,7 +110,7 @@ async function putOnHold() {
 
 describe('GET /api/v1/me/inbox', () => {
   it('refuses somebody not signed in', async () => {
-    expect((await call('GET', '/me/inbox')).status).toBe(401)
+    expect((await api('GET', '/me/inbox')).status).toBe(401)
   })
 
   it('is empty when nothing waits', async () => {
@@ -205,7 +161,7 @@ describe('an evening on hold', () => {
 
   it('is called off from the inbox, the same way as from the DM', async () => {
     await putOnHold()
-    const res = await call('POST', `/sessions/${SESSION_ID}/gm-call`, await as('gm-1'), {
+    const res = await api('POST', `/sessions/${SESSION_ID}/gm-call`, await as('gm-1'), {
       choice: 'cancel',
       startsAt: STARTS_AT
     })
@@ -225,7 +181,7 @@ describe('an evening on hold', () => {
 
   it('finds another date by arming the same reschedule job', async () => {
     await putOnHold()
-    const res = await call('POST', `/sessions/${SESSION_ID}/gm-call`, await as('gm-1'), {
+    const res = await api('POST', `/sessions/${SESSION_ID}/gm-call`, await as('gm-1'), {
       choice: 'move',
       startsAt: STARTS_AT
     })
@@ -242,12 +198,12 @@ describe('an evening on hold', () => {
 
   it('refuses a player as if there were no such session, and a stale date as a conflict', async () => {
     await putOnHold()
-    const player = await call('POST', `/sessions/${SESSION_ID}/gm-call`, await as('p-2'), {
+    const player = await api('POST', `/sessions/${SESSION_ID}/gm-call`, await as('p-2'), {
       choice: 'cancel',
       startsAt: STARTS_AT
     })
     expect(player.status).toBe(404)
-    const stale = await call('POST', `/sessions/${SESSION_ID}/gm-call`, await as('gm-1'), {
+    const stale = await api('POST', `/sessions/${SESSION_ID}/gm-call`, await as('gm-1'), {
       choice: 'move',
       startsAt: STARTS_AT - 60
     })
@@ -256,7 +212,7 @@ describe('an evening on hold', () => {
 
   it('refuses a write that did not come from Kith', async () => {
     await putOnHold()
-    const res = await call(
+    const res = await api(
       'POST',
       `/sessions/${SESSION_ID}/gm-call`,
       await as('gm-1'),
@@ -281,7 +237,7 @@ describe('a recap that is due', () => {
     await played()
     expect(await kinds('gm-1')).toEqual([`recap:${SESSION_ID}`])
     expect(await inbox('p-1')).toEqual([])
-    const res = await call('POST', `/sessions/${SESSION_ID}/recap`, await as('gm-1'), {
+    const res = await api('POST', `/sessions/${SESSION_ID}/recap`, await as('gm-1'), {
       body: 'The mech fell over.'
     })
     expect(res.status).toBe(201)
@@ -291,12 +247,11 @@ describe('a recap that is due', () => {
   it('is not asked of a player, and an empty one writes nothing', async () => {
     await played()
     expect(
-      (await call('POST', `/sessions/${SESSION_ID}/recap`, await as('p-1'), { body: 'Mine.' }))
+      (await api('POST', `/sessions/${SESSION_ID}/recap`, await as('p-1'), { body: 'Mine.' }))
         .status
     ).toBe(404)
     expect(
-      (await call('POST', `/sessions/${SESSION_ID}/recap`, await as('gm-1'), { body: '   ' }))
-        .status
+      (await api('POST', `/sessions/${SESSION_ID}/recap`, await as('gm-1'), { body: '   ' })).status
     ).toBe(400)
   })
 
@@ -353,7 +308,7 @@ describe('somebody at the door', () => {
     })
     const [waiting] = await inbox('gm-1')
     expect(waiting).toMatchObject({ kind: 'door', tables: ['Age of Umbra', 'one other table'] })
-    const res = await call('PUT', '/door/stranger', await as('gm-1'), { answer: 'turn-away' })
+    const res = await api('PUT', '/door/stranger', await as('gm-1'), { answer: 'turn-away' })
     const body = (await res.json()) as { kept: string[] }
     expect(body.kept).not.toContain('Hush (test)')
     expect(body.kept).toEqual(['Age of Umbra', 'one other table'])
@@ -361,9 +316,9 @@ describe('somebody at the door', () => {
 
   it('is turned away by the GM, and refused to anybody else', async () => {
     expect(
-      (await call('PUT', '/door/stranger', await as('p-1'), { answer: 'turn-away' })).status
+      (await api('PUT', '/door/stranger', await as('p-1'), { answer: 'turn-away' })).status
     ).toBe(404)
-    const res = await call('PUT', '/door/stranger', await as('gm-1'), { answer: 'turn-away' })
+    const res = await api('PUT', '/door/stranger', await as('gm-1'), { answer: 'turn-away' })
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({
       outcome: 'turned-away',
@@ -378,7 +333,7 @@ describe('somebody at the door', () => {
       .update(schema.serverRequests)
       .set({ state: 'declined', decidedBy: 'gm-1' })
       .where(eq(schema.serverRequests.userId, 'stranger'))
-    const res = await call('PUT', '/door/stranger', await as('gm-1'), { answer: 'let-in' })
+    const res = await api('PUT', '/door/stranger', await as('gm-1'), { answer: 'let-in' })
     expect(res.status).toBe(409)
   })
 
@@ -387,7 +342,7 @@ describe('somebody at the door', () => {
       .insert(schema.circleOrganisers)
       .values({ circleId: FIRST_CIRCLE_ID, userId: 'stranger' })
     expect(
-      (await call('PUT', '/door/stranger', await as('stranger'), { answer: 'let-in' })).status
+      (await api('PUT', '/door/stranger', await as('stranger'), { answer: 'let-in' })).status
     ).toBe(404)
   })
 })
@@ -423,10 +378,10 @@ describe('stop signs and suggestions', () => {
   })
 
   it("a suggestion leaves once it is read, and only its game's runner may mark it", async () => {
-    expect((await call('PUT', '/suggestions/idea-1', await as('p-2'), { read: true })).status).toBe(
+    expect((await api('PUT', '/suggestions/idea-1', await as('p-2'), { read: true })).status).toBe(
       404
     )
-    const res = await call('PUT', '/suggestions/idea-1', await as('gm-1'), { read: true })
+    const res = await api('PUT', '/suggestions/idea-1', await as('gm-1'), { read: true })
     expect(res.status).toBe(200)
     expect(await kinds('gm-1')).toEqual(['stop-sign:stop-1'])
   })
@@ -434,12 +389,12 @@ describe('stop signs and suggestions', () => {
   it("reach the circle's admin only when the game has no GM, as the DM does", async () => {
     await setSetting(env, SETTING_KEYS.adminUserId, 'p-2', FIRST_CIRCLE_ID)
     expect(await inbox('p-2')).toEqual([])
-    expect((await call('PUT', '/suggestions/idea-1', await as('p-2'), { read: true })).status).toBe(
+    expect((await api('PUT', '/suggestions/idea-1', await as('p-2'), { read: true })).status).toBe(
       404
     )
     await db(env).delete(schema.campaignMembers).where(eq(schema.campaignMembers.userId, 'gm-1'))
     expect(await kinds('p-2')).toEqual(['stop-sign:stop-1', 'suggestion:idea-1'])
-    expect((await call('PUT', '/suggestions/idea-1', await as('p-2'), { read: true })).status).toBe(
+    expect((await api('PUT', '/suggestions/idea-1', await as('p-2'), { read: true })).status).toBe(
       200
     )
   })
@@ -449,10 +404,10 @@ describe('stop signs and suggestions', () => {
     await setSetting(env, SETTING_KEYS.adminUserId, 'p-2', FIRST_CIRCLE_ID)
     await db(env).delete(schema.campaignMembers).where(eq(schema.campaignMembers.userId, 'gm-1'))
     // The inbox answers for somebody it can't place, rather than failing.
-    expect((await call('GET', '/me/inbox', await as('p-1'))).status).toBe(200)
+    expect((await api('GET', '/me/inbox', await as('p-1'))).status).toBe(200)
     // The admin still hears about the GM-less game, and can mark it read.
     expect(await kinds('p-2')).toEqual(['stop-sign:stop-1', 'suggestion:idea-1'])
-    expect((await call('PUT', '/suggestions/idea-1', await as('p-2'), { read: true })).status).toBe(
+    expect((await api('PUT', '/suggestions/idea-1', await as('p-2'), { read: true })).status).toBe(
       200
     )
   })
@@ -463,9 +418,9 @@ describe('stop signs and suggestions', () => {
     }) as typeof fetch
     await setSetting(env, SETTING_KEYS.adminUserId, 'p-2', FIRST_CIRCLE_ID)
     await db(env).delete(schema.campaignMembers).where(eq(schema.campaignMembers.userId, 'gm-1'))
-    expect((await call('GET', '/me/inbox', await as('p-1'))).status).toBe(200)
+    expect((await api('GET', '/me/inbox', await as('p-1'))).status).toBe(200)
     expect(await kinds('p-2')).toEqual(['stop-sign:stop-1', 'suggestion:idea-1'])
-    expect((await call('PUT', '/suggestions/idea-1', await as('p-2'), { read: true })).status).toBe(
+    expect((await api('PUT', '/suggestions/idea-1', await as('p-2'), { read: true })).status).toBe(
       200
     )
   })
@@ -489,14 +444,14 @@ describe('stop signs and suggestions', () => {
 
 describe('the agenda', () => {
   it("names each row's circle and your seat at it", async () => {
-    const res = await call('GET', '/me/agenda', await as('gm-1'))
+    const res = await api('GET', '/me/agenda', await as('gm-1'))
     const { rows } = (await res.json()) as {
       rows: { sessionId: string; circleId: string; role: string | null }[]
     }
     expect(rows).toEqual([
       expect.objectContaining({ sessionId: SESSION_ID, circleId: FIRST_CIRCLE_ID, role: 'gm' })
     ])
-    const player = (await (await call('GET', '/me/agenda', await as('p-1'))).json()) as {
+    const player = (await (await api('GET', '/me/agenda', await as('p-1'))).json()) as {
       rows: { role: string }[]
     }
     expect(player.rows[0]?.role).toBe('player')

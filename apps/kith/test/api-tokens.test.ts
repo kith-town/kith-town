@@ -1,14 +1,13 @@
-import { signedIn } from './sign-in.ts'
 import { env } from 'cloudflare:test'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
-import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { MAX_TOKENS, hashToken, holderOf } from '../src/api/tokens.ts'
 import { deleteUserData } from '../src/privacy/delete.ts'
 import { resetSettings } from './reset-settings.ts'
+import { as, testEnv } from './helpers.ts'
 
 /**
  * API tokens and `api.kith.town/v1`, the token door. What matters: a token is
@@ -17,20 +16,9 @@ import { resetSettings } from './reset-settings.ts'
  * runs a table; a wrong or revoked token is refused, not read as nobody.
  */
 const app = createApp()
-const realFetch = globalThis.fetch
 const later = Math.floor(Date.now() / 1000) + 7 * 86_400
 
-const tEnv = () => ({
-  ...env,
-  CONSOLE_SESSION_SECRET: 'a-secret',
-  DISCORD_APPLICATION_ID: 'app-1',
-  DISCORD_CLIENT_SECRET: 'shh',
-  DISCORD_BOT_TOKEN: 'bot-token',
-  PUBLIC_ORIGIN: 'https://kith.town'
-})
-
-const cookieOf = async (userId: string) =>
-  `${SESSION_COOKIE}=${await signedIn(tEnv(), userId, new Date())}`
+const tEnv = () => testEnv({ PUBLIC_ORIGIN: 'https://kith.town' })
 
 function site(path: string, init: { method?: string; body?: unknown; cookie?: string } = {}) {
   const headers: Record<string, string> = {}
@@ -67,7 +55,7 @@ async function make(name: string, userId = '1003') {
   const res = await site('/me/tokens', {
     method: 'POST',
     body: { name },
-    cookie: await cookieOf(userId)
+    cookie: await as(userId)
   })
   return {
     res,
@@ -149,7 +137,6 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
-  globalThis.fetch = realFetch
   await wipe()
 })
 
@@ -167,7 +154,7 @@ describe('making tokens, on kith.town', () => {
       made.token
     )
 
-    const list = (await (await site('/me/tokens', { cookie: await cookieOf('1003') })).json()) as {
+    const list = (await (await site('/me/tokens', { cookie: await as('1003') })).json()) as {
       tokens: Record<string, unknown>[]
     }
     expect(list.tokens).toEqual([
@@ -177,7 +164,7 @@ describe('making tokens, on kith.town', () => {
 
   it('lists and revokes only your own', async () => {
     const { made } = await make("rowan's")
-    const ada = await cookieOf('1001')
+    const ada = await as('1001')
     expect(
       ((await (await site('/me/tokens', { cookie: ada })).json()) as { tokens: unknown[] }).tokens
     ).toEqual([])
@@ -187,14 +174,14 @@ describe('making tokens, on kith.town', () => {
     const res = await site(`/me/tokens/${made.id}`, {
       method: 'DELETE',
       body: {},
-      cookie: await cookieOf('1003')
+      cookie: await as('1003')
     })
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ tokens: [] })
   })
 
   it('wants a name, a sign-in, JSON from Kith, and room', async () => {
-    const rowan = await cookieOf('1003')
+    const rowan = await as('1003')
     expect(
       (await site('/me/tokens', { method: 'POST', body: { name: '  ' }, cookie: rowan })).status
     ).toBe(400)
@@ -245,7 +232,7 @@ describe('api.kith.town/v1, the token door', () => {
     await site(`/me/tokens/${made.id}`, {
       method: 'DELETE',
       body: {},
-      cookie: await cookieOf('1003')
+      cookie: await as('1003')
     })
     expect((await door('/v1/me', { token: made.token })).status).toBe(401)
   })

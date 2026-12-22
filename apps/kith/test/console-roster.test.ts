@@ -1,21 +1,20 @@
-import { signedIn } from './sign-in.ts'
 import { env } from 'cloudflare:test'
 import { asc, eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
-import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
 import { makeGm } from './gm.ts'
+import { api, as } from './helpers.ts'
+import { addCampaign } from './rows.ts'
 
 /**
  * Rosters and games, entered from the dashboard the same way everything else
  * is: through a domain function, with the audit row in the same batch.
  */
 const app = createApp()
-const realFetch = globalThis.fetch
 const NOW = new Date('2026-09-14T12:00:00Z')
 const seconds = Math.floor(NOW.getTime() / 1000)
 const ORGANISER_ROLE = 'role-organiser'
@@ -25,29 +24,8 @@ const STRANGER = '200200200200200200'
 
 let roles = [ORGANISER_ROLE]
 
-function consoleEnv() {
-  return {
-    ...env,
-    CONSOLE_SESSION_SECRET: 'a-secret',
-    DISCORD_APPLICATION_ID: 'app-1',
-    DISCORD_CLIENT_SECRET: 'shh',
-    DISCORD_BOT_TOKEN: 'bot-token'
-  }
-}
-
-async function send(method: string, path: string, body?: unknown) {
-  return app.fetch(
-    new Request(`https://kith.test/api/v1${path}`, {
-      method,
-      headers: {
-        cookie: `${SESSION_COOKIE}=${await signedIn(consoleEnv(), '1001', new Date())}`,
-        'content-type': 'application/json'
-      },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) })
-    }),
-    consoleEnv()
-  )
-}
+const send = async (method: string, path: string, body?: unknown) =>
+  api(method, path, await as('1001'), body)
 
 const member = (userId: string, body: unknown = {}) =>
   send('PUT', `/campaigns/${CAMPAIGN}/members/${userId}`, body)
@@ -88,13 +66,7 @@ beforeEach(async () => {
   await makeGm(env, '1001')
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
   await db(env).insert(schema.users).values({ discordId: '1001', username: 'ada', feedToken: 't' })
-  await db(env)
-    .insert(schema.campaigns)
-    .values({ id: CAMPAIGN, name: 'Age of Umbra', kind: 'run', state: 'RUNNING' })
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
+  await addCampaign(CAMPAIGN)
 })
 
 describe('the roster', () => {

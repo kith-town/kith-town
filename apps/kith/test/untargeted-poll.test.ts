@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:test'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
@@ -8,13 +8,13 @@ import { fakeDiscord } from './discord.ts'
 import { openPollFromConsole } from '../src/console/polls.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
+import { addCampaign, addPerson } from './rows.ts'
 
 /**
  * A poll with no session. Kith runs campaigns only, so the one poll without a
  * session is a forming campaign's search for its slot; there is no game day for
  * a poll to go looking for on its own, from the console or from Discord.
  */
-const realFetch = globalThis.fetch
 const discord = await fakeDiscord()
 const app = createApp()
 const ORGANISER_ROLE = 'role-organiser'
@@ -25,18 +25,8 @@ async function game(id: string, name: string, minPlayers: number | null) {
   await db(env).insert(schema.games).values({ id, name, minPlayers, maxPlayers: 6 })
 }
 
-async function campaign(id: string, state: 'FORMING' | 'RUNNING') {
-  await db(env)
-    .insert(schema.campaigns)
-    .values({ id, name: id, kind: 'run', gameId: 'blades', state, circleId: FIRST_CIRCLE_ID })
-}
-
-async function person(id: string) {
-  await db(env)
-    .insert(schema.users)
-    .values({ discordId: id, username: id, feedToken: `t-${id}` })
-    .onConflictDoNothing()
-}
+const campaign = (id: string, state: 'FORMING' | 'RUNNING') =>
+  addCampaign(id, { name: id, gameId: 'blades', state, circleId: FIRST_CIRCLE_ID })
 
 function polls() {
   return db(env).select().from(schema.datePolls).all()
@@ -75,11 +65,7 @@ beforeEach(async () => {
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
   await setSetting(env, SETTING_KEYS.timezone, 'Europe/London', FIRST_CIRCLE_ID)
   await setSetting(env, SETTING_KEYS.schedulingChannelId, 'chan-scheduling', FIRST_CIRCLE_ID)
-  await person('ada')
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
+  await addPerson('ada')
 })
 
 describe('a poll with no session', () => {

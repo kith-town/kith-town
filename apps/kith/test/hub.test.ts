@@ -1,4 +1,3 @@
-import { signedIn } from './sign-in.ts'
 import { env } from 'cloudflare:test'
 import { SITE_COPY } from '../src/site-copy.ts'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -6,13 +5,14 @@ import { eq } from 'drizzle-orm'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
-import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { canSee } from '../src/hub/visibility.ts'
 import { setWords } from './words-fixture.ts'
 import { plain } from '../src/hub/public-campaigns.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
 import { makeGm } from './gm.ts'
+import { as, call, testEnv } from './helpers.ts'
+import { addPerson } from './rows.ts'
 
 /**
  * The site's API. What matters: anybody can read what is public and nothing
@@ -20,45 +20,10 @@ import { makeGm } from './gm.ts'
  * the same paths the Discord buttons do.
  */
 const app = createApp()
-const realFetch = globalThis.fetch
 const ORGANISER_ROLE = 'role-organiser'
 const later = Math.floor(Date.now() / 1000) + 7 * 86_400
 
 let roles: Record<string, string[]> = {}
-
-function hubEnv() {
-  return {
-    ...env,
-    CONSOLE_SESSION_SECRET: 'a-secret',
-    DISCORD_APPLICATION_ID: 'app-1',
-    DISCORD_CLIENT_SECRET: 'shh',
-    DISCORD_BOT_TOKEN: 'bot-token'
-  }
-}
-
-async function as(userId: string) {
-  return `${SESSION_COOKIE}=${await signedIn(hubEnv(), userId)}`
-}
-
-function call(method: string, path: string, cookie?: string, body?: unknown) {
-  const headers: Record<string, string> = {}
-  if (cookie) headers.cookie = cookie
-  if (body !== undefined) headers['content-type'] = 'application/json'
-  return app.fetch(
-    new Request(`https://kith.test${path}`, {
-      method,
-      headers,
-      ...(body === undefined ? {} : { body: JSON.stringify(body) })
-    }),
-    hubEnv()
-  )
-}
-
-async function person(id: string, name: string) {
-  await db(env)
-    .insert(schema.users)
-    .values({ discordId: id, username: name, globalName: name, feedToken: `t-${id}` })
-}
 
 beforeEach(async () => {
   roles = {}
@@ -89,9 +54,9 @@ beforeEach(async () => {
   await resetSettings()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
 
-  await person('1001', 'Ada')
-  await person('1002', 'Grace')
-  await person('1003', 'Rowan')
+  await addPerson('1001', 'Ada')
+  await addPerson('1002', 'Grace')
+  await addPerson('1003', 'Rowan')
 
   await db(env)
     .insert(schema.games)
@@ -126,10 +91,6 @@ beforeEach(async () => {
       capacity: 2,
       visibility: 'public'
     })
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
 })
 
 describe('the visibility rule', () => {
@@ -220,7 +181,7 @@ describe('signing up from the site', () => {
         headers: { cookie: await as('1001'), 'content-type': 'application/x-www-form-urlencoded' },
         body: 'action=seat'
       }),
-      hubEnv()
+      testEnv()
     )
     expect(form.status).toBe(415)
 
@@ -231,7 +192,7 @@ describe('signing up from the site', () => {
         headers: { cookie: await as('1001'), 'content-type': 'text/plain; x=application/json' },
         body: JSON.stringify({ action: 'seat' })
       }),
-      hubEnv()
+      testEnv()
     )
     expect(sneaky.status).toBe(415)
   })
@@ -247,7 +208,7 @@ describe('signing up from the site', () => {
           headers: { cookie: await as('1001'), 'content-type': 'application/json', ...headers },
           body: JSON.stringify({ action: 'seat' })
         }),
-        hubEnv()
+        testEnv()
       )
       expect(response.status).toBe(403)
     }
@@ -1052,7 +1013,7 @@ describe('the public campaigns feed', () => {
           : new Response('no', { status: 404 })
     }
     const get = (path: string) =>
-      app.fetch(new Request(`https://kith.test${path}`), { ...hubEnv(), ASSETS: assets })
+      app.fetch(new Request(`https://kith.test${path}`), { ...testEnv(), ASSETS: assets })
     const res = await get('/embed/hollowmere')
     expect(res.status).toBe(200)
     expect(res.headers.get('content-security-policy')).toBe('frame-ancestors *')
@@ -1231,7 +1192,7 @@ describe("the site's writes under /api/v1", () => {
         },
         body: JSON.stringify({ action: 'seat' })
       }),
-      hubEnv()
+      testEnv()
     )
     expect(foreign.status).toBe(403)
     expect((await db(env).select().from(schema.signups).all()).map(r => r.userId).sort()).toEqual([

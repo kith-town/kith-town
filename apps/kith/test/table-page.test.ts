@@ -1,17 +1,16 @@
-import { signedIn } from './sign-in.ts'
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Env } from '../src/env.ts'
 import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
-import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { listingFor } from '../src/hub/listings.ts'
 import { ANONYMOUS } from '../src/hub/visibility.ts'
 import { resetSettings } from './reset-settings.ts'
 import { setWords } from './words-fixture.ts'
 import { makeGm } from './gm.ts'
+import { api, as, testEnv } from './helpers.ts'
 
 /**
  * The dashboard's Tables and each one's Table Page tab: a table's own words,
@@ -19,45 +18,6 @@ import { makeGm } from './gm.ts'
  * else, and shown on its page.
  */
 const app = createApp()
-const realFetch = globalThis.fetch
-
-function testEnv() {
-  return {
-    ...env,
-    CONSOLE_SESSION_SECRET: 'a-secret',
-    DISCORD_APPLICATION_ID: 'app-1',
-    DISCORD_CLIENT_SECRET: 'shh',
-    DISCORD_BOT_TOKEN: 'bot-token'
-  } as Env
-}
-
-async function as(userId: string) {
-  return `${SESSION_COOKIE}=${await signedIn(testEnv(), userId, new Date())}`
-}
-
-function call(
-  method: string,
-  path: string,
-  cookie?: string,
-  body?: unknown,
-  headers: Record<string, string> = {}
-) {
-  const raw = body instanceof Uint8Array
-  return app.fetch(
-    new Request(`https://kith.test/api/v1${path}`, {
-      method,
-      headers: {
-        ...(body === undefined || raw ? {} : { 'content-type': 'application/json' }),
-        // A browser sends a file's length; the Worker refuses an upload without one.
-        ...(raw ? { 'content-length': String(body.byteLength) } : {}),
-        ...(cookie ? { cookie } : {}),
-        ...headers
-      },
-      body: body === undefined ? null : raw ? body : JSON.stringify(body)
-    }),
-    testEnv()
-  )
-}
 
 beforeEach(async () => {
   // Nobody holds the server's organiser role.
@@ -113,7 +73,6 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
-  globalThis.fetch = realFetch
   await setWords(null)
 })
 
@@ -121,7 +80,7 @@ describe('GET /api/v1/me/tables', () => {
   it('lists the tables a GM runs, and every table in a circle somebody runs', async () => {
     const tables = async (who: string) =>
       (
-        (await (await call('GET', '/me/tables', await as(who))).json()) as {
+        (await (await api('GET', '/me/tables', await as(who))).json()) as {
           tables: { id: string; role: string }[]
         }
       ).tables
@@ -137,13 +96,13 @@ describe('GET /api/v1/me/tables', () => {
   })
 
   it('refuses somebody not signed in', async () => {
-    expect((await call('GET', '/me/tables')).status).toBe(401)
+    expect((await api('GET', '/me/tables')).status).toBe(401)
   })
 })
 
 describe("a table's words", () => {
   it("reads what its page shows: the words entry over D1's older copy", async () => {
-    const res = await call('GET', '/campaigns/hollowmere/words', await as('gm-1'))
+    const res = await api('GET', '/campaigns/hollowmere/words', await as('gm-1'))
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({
       tagline: 'Old tagline',
@@ -157,20 +116,20 @@ describe("a table's words", () => {
 
   it('is for whoever runs the table, and nobody else', async () => {
     for (const who of ['p-1', 'org-2']) {
-      expect((await call('GET', '/campaigns/hollowmere/words', await as(who))).status).toBe(404)
+      expect((await api('GET', '/campaigns/hollowmere/words', await as(who))).status).toBe(404)
       expect(
-        (await call('PUT', '/campaigns/hollowmere/words', await as(who), { tagline: 'Mine now' }))
+        (await api('PUT', '/campaigns/hollowmere/words', await as(who), { tagline: 'Mine now' }))
           .status
       ).toBe(404)
     }
-    expect((await call('GET', '/campaigns/ashfall/words', await as('gm-1'))).status).toBe(404)
-    expect((await call('GET', '/campaigns/ashfall/words', await as('owner-1'))).status).toBe(200)
-    expect((await call('GET', '/campaigns/hollowmere/words')).status).toBe(401)
+    expect((await api('GET', '/campaigns/ashfall/words', await as('gm-1'))).status).toBe(404)
+    expect((await api('GET', '/campaigns/ashfall/words', await as('owner-1'))).status).toBe(200)
+    expect((await api('GET', '/campaigns/hollowmere/words')).status).toBe(401)
   })
 
   it('saves the fields sent, keeps the rest, and the page shows them', async () => {
     const cookie = await as('gm-1')
-    const res = await call('PUT', '/campaigns/hollowmere/words', cookie, {
+    const res = await api('PUT', '/campaigns/hollowmere/words', cookie, {
       pitch: 'A drowned town.\n\n**Bring a lantern.**',
       system: 'Lanternlight',
       heroUrl: '/media/abc.def.png'
@@ -192,7 +151,7 @@ describe("a table's words", () => {
 
     // The entry is the one copy now, made whole from what the page showed: clearing a field sticks,
     // and D1's older column is left alone, for recovery.
-    await call('PUT', '/campaigns/hollowmere/words', cookie, { tagline: '' })
+    await api('PUT', '/campaigns/hollowmere/words', cookie, { tagline: '' })
     const row = await db(env)
       .select()
       .from(schema.campaigns)
@@ -224,7 +183,7 @@ describe("a table's words", () => {
         }
       ]
     })
-    const res = await call('PUT', '/campaigns/hollowmere/words', await as('owner-1'), {
+    const res = await api('PUT', '/campaigns/hollowmere/words', await as('owner-1'), {
       tagline: 'Rewritten'
     })
     expect(await res.json()).toMatchObject({
@@ -255,7 +214,7 @@ describe("a table's words", () => {
 
   it("gives an entry with no title the campaign's, so clearing D1's copy never blanks its page", async () => {
     await setWords({ games: [{ slug: 'hollowmere', data: { tagline: '' } }] })
-    const res = await call('PUT', '/campaigns/hollowmere/words', await as('gm-1'), {
+    const res = await api('PUT', '/campaigns/hollowmere/words', await as('gm-1'), {
       system: 'Lanternlight'
     })
     expect(await res.json()).toMatchObject({
@@ -272,7 +231,7 @@ describe("a table's words", () => {
     await setWords({
       games: [{ slug: 'hollowmere', data: { cover: 'https://old.example/crest.png' } }]
     })
-    const res = await call('PUT', '/campaigns/hollowmere/words', await as('gm-1'), {
+    const res = await api('PUT', '/campaigns/hollowmere/words', await as('gm-1'), {
       system: 'Lanternlight'
     })
     expect(await res.json()).toMatchObject({
@@ -306,7 +265,7 @@ describe("a table's words", () => {
       heroUrl: 'https://d1.example/h.png'
     })
 
-    const res = await call('PUT', '/campaigns/hollowmere/words', await as('gm-1'), {
+    const res = await api('PUT', '/campaigns/hollowmere/words', await as('gm-1'), {
       system: 'Lanternlight'
     })
     expect(await res.json()).toMatchObject({
@@ -328,7 +287,7 @@ describe("a table's words", () => {
     })
 
     // Marked, it is read alone: a cleared field stays cleared, whatever D1 says.
-    await call('PUT', '/campaigns/hollowmere/words', await as('gm-1'), { heroUrl: '' })
+    await api('PUT', '/campaigns/hollowmere/words', await as('gm-1'), { heroUrl: '' })
     expect((await listingFor(env as Env, 'campaign', 'hollowmere', ANONYMOUS))?.heroUrl).toBeNull()
   })
 
@@ -342,9 +301,9 @@ describe("a table's words", () => {
       ]
     })
     expect(
-      await (await call('GET', '/campaigns/hollowmere/words', await as('gm-1'))).json()
+      await (await api('GET', '/campaigns/hollowmere/words', await as('gm-1'))).json()
     ).toMatchObject({ tagline: 'Old tagline' })
-    const res = await call('PUT', '/campaigns/hollowmere/words', await as('gm-1'), {
+    const res = await api('PUT', '/campaigns/hollowmere/words', await as('gm-1'), {
       tagline: 'Mine'
     })
     expect(res.status).toBe(409)
@@ -364,18 +323,18 @@ describe("a table's words", () => {
       })
       // Nor read as the campaign's: its page and Table Page leave the game's words out.
       const read = (await (
-        await call('GET', '/campaigns/hollowmere/words', await as('gm-1'))
+        await api('GET', '/campaigns/hollowmere/words', await as('gm-1'))
       ).json()) as { tagline: string | null }
       expect(read.tagline).not.toBe('The game.')
       expect(
-        (await call('PUT', '/campaigns/hollowmere/words', await as('gm-1'), { tagline: 'Mine' }))
+        (await api('PUT', '/campaigns/hollowmere/words', await as('gm-1'), { tagline: 'Mine' }))
           .status
       ).toBe(409)
       await setWords({
         games: [{ slug: 'hollowmere', data: { title: 'Hollowmere', category: 'campaign' } }]
       })
       expect(
-        (await call('PUT', '/campaigns/hollowmere/words', await as('gm-1'), { tagline: 'Mine' }))
+        (await api('PUT', '/campaigns/hollowmere/words', await as('gm-1'), { tagline: 'Mine' }))
           .status
       ).toBe(200)
     } finally {
@@ -391,12 +350,12 @@ describe("a table's words", () => {
       { heroUrl: '/media/../secret' },
       { tagline: 'x'.repeat(141) }
     ]) {
-      const res = await call('PUT', '/campaigns/hollowmere/words', cookie, body)
+      const res = await api('PUT', '/campaigns/hollowmere/words', cookie, body)
       expect(res.status).toBe(400)
     }
     expect(
       (
-        await call(
+        await api(
           'PUT',
           '/campaigns/hollowmere/words',
           cookie,
@@ -412,7 +371,7 @@ describe('POST /api/v1/campaigns/{id}/media', () => {
   const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3])
 
   it('keeps a file under a fresh key and serves it', async () => {
-    const res = await call('POST', '/campaigns/hollowmere/media', await as('gm-1'), png, {
+    const res = await api('POST', '/campaigns/hollowmere/media', await as('gm-1'), png, {
       'content-type': 'image/png'
     })
     expect(res.status).toBe(201)
@@ -425,7 +384,7 @@ describe('POST /api/v1/campaigns/{id}/media', () => {
   })
 
   it('takes the other names browsers give a type, and keeps it under its own', async () => {
-    const res = await call('POST', '/campaigns/hollowmere/media', await as('gm-1'), png, {
+    const res = await api('POST', '/campaigns/hollowmere/media', await as('gm-1'), png, {
       'content-type': 'audio/x-m4a'
     })
     expect(res.status).toBe(201)
@@ -438,21 +397,21 @@ describe('POST /api/v1/campaigns/{id}/media', () => {
   it("refuses a stranger, another site, and a type it doesn't keep", async () => {
     expect(
       (
-        await call('POST', '/campaigns/hollowmere/media', await as('p-1'), png, {
+        await api('POST', '/campaigns/hollowmere/media', await as('p-1'), png, {
           'content-type': 'image/png'
         })
       ).status
     ).toBe(404)
     expect(
       (
-        await call('POST', '/campaigns/hollowmere/media', undefined, png, {
+        await api('POST', '/campaigns/hollowmere/media', undefined, png, {
           'content-type': 'image/png'
         })
       ).status
     ).toBe(401)
     expect(
       (
-        await call('POST', '/campaigns/hollowmere/media', await as('gm-1'), png, {
+        await api('POST', '/campaigns/hollowmere/media', await as('gm-1'), png, {
           'content-type': 'image/png',
           'sec-fetch-site': 'cross-site'
         })
@@ -460,14 +419,14 @@ describe('POST /api/v1/campaigns/{id}/media', () => {
     ).toBe(403)
     expect(
       (
-        await call('POST', '/campaigns/hollowmere/media', await as('gm-1'), png, {
+        await api('POST', '/campaigns/hollowmere/media', await as('gm-1'), png, {
           'content-type': 'text/html'
         })
       ).status
     ).toBe(415)
     expect(
       (
-        await call('POST', '/campaigns/hollowmere/media', await as('gm-1'), png, {
+        await api('POST', '/campaigns/hollowmere/media', await as('gm-1'), png, {
           'content-type': 'image/png',
           'content-length': ''
         })

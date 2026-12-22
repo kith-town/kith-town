@@ -1,7 +1,6 @@
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { Env } from '../src/env.ts'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { seedStatements } from '../src/db/seed-sql.ts'
@@ -13,13 +12,13 @@ import { GM_ASK_JOB, gmCallId } from '../src/sessions/gm-call.ts'
 import type { OutboxMessage } from '../src/env.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
+import { outboxInto } from './outbox.ts'
 
 /**
  * Somebody can't make it, and the GM decides (Jrvs, 2026-11-24): the GM is asked
  * by DM to call it off or find another date, and nothing reaches the table
  * until they answer.
  */
-const realFetch = globalThis.fetch
 const SESSION_ID = 'age-of-umbra-s12'
 const STARTS_AT = Math.floor(Date.now() / 1000) + 10 * 86_400
 
@@ -27,15 +26,7 @@ let posted: { path: string; method: string; body: Record<string, unknown> }[] = 
 let sent: OutboxMessage[] = []
 let dmsClosed = false
 
-const testEnv = {
-  ...env,
-  OUTBOX: {
-    send: async (body: OutboxMessage) => void sent.push(body),
-    sendBatch: async (batch: Iterable<{ body: OutboxMessage }>) => {
-      for (const { body } of batch) sent.push(body)
-    }
-  } as unknown as Env['OUTBOX']
-} as Env
+const bindings = { ...env, OUTBOX: outboxInto(() => sent) }
 
 function lock() {
   return env.SESSION_LOCK.get(env.SESSION_LOCK.idFromName(SESSION_ID))
@@ -61,7 +52,7 @@ async function tap(choice: 'cancel' | 'move', by = 'gm-1', startsAt = STARTS_AT)
       user: actor(by),
       message: { id: 'dm-msg', channel_id: 'dm-chan' }
     } as never,
-    testEnv,
+    bindings,
     { origin: 'https://kith.test' }
   )
   return res as { type: number; data: { content: string; components?: unknown[]; flags?: number } }
@@ -69,7 +60,7 @@ async function tap(choice: 'cancel' | 'move', by = 'gm-1', startsAt = STARTS_AT)
 
 async function vetoAndAsk(by = 'p-1') {
   await lock().setIntent({ sessionId: SESSION_ID, actor: actor(by), intent: 'out' })
-  await drainJobs(testEnv)
+  await drainJobs(bindings)
 }
 
 beforeEach(async () => {
@@ -142,10 +133,6 @@ beforeEach(async () => {
     ])
 })
 
-afterEach(() => {
-  globalThis.fetch = realFetch
-})
-
 describe('asking the GM', () => {
   it('DMs the GM and nobody else, and posts nothing to the table', async () => {
     await vetoAndAsk()
@@ -173,7 +160,7 @@ describe('asking the GM', () => {
     await vetoAndAsk()
     await lock().readIntents(SESSION_ID)
     await lock().setIntent({ sessionId: SESSION_ID, actor: actor('p-2'), intent: 'out' })
-    await drainJobs(testEnv)
+    await drainJobs(bindings)
 
     expect(posted.filter(call => call.path === '/users/@me/channels')).toHaveLength(1)
   })
@@ -181,7 +168,7 @@ describe('asking the GM', () => {
   it('asks nothing when the objection is taken back before the drain runs', async () => {
     await lock().setIntent({ sessionId: SESSION_ID, actor: actor('p-1'), intent: 'out' })
     await lock().setIntent({ sessionId: SESSION_ID, actor: actor('p-1'), intent: 'in' })
-    await drainJobs(testEnv)
+    await drainJobs(bindings)
 
     expect(posted).toEqual([])
     expect(await stateOf()).toBe('SCHEDULED')
@@ -220,12 +207,12 @@ describe('asking the GM', () => {
     }) as typeof fetch
 
     await lock().setIntent({ sessionId: SESSION_ID, actor: actor('p-1'), intent: 'out' })
-    await drainJobs(testEnv)
+    await drainJobs(bindings)
     await db(env)
       .update(schema.jobs)
       .set({ state: 'pending', runAt: 0, claimedUntil: null })
       .where(eq(schema.jobs.id, `${GM_ASK_JOB}:${SESSION_ID}`))
-    await drainJobs(testEnv)
+    await drainJobs(bindings)
 
     expect(posted.filter(call => call.path === '/channels/dm-chan/messages')).toHaveLength(1)
   })
@@ -293,7 +280,7 @@ describe('the GM calls it off', () => {
     expect(await stateOf()).toBe('CANCELLED')
     // The click only rewrites the DM; the note goes out on the next drain.
     expect(posted).toEqual([])
-    await drainJobs(testEnv)
+    await drainJobs(bindings)
 
     // In the scheduling channel itself, not down in the reminder's thread.
     const notices = posted.filter(call => call.path === '/channels/chan-1/messages')
@@ -324,7 +311,7 @@ describe('the GM calls it off', () => {
   it('says so, and cancels nothing twice, on a second tap', async () => {
     await vetoAndAsk()
     await tap('cancel')
-    await drainJobs(testEnv)
+    await drainJobs(bindings)
     posted = []
 
     const res = await tap('cancel')
@@ -342,7 +329,7 @@ describe('the GM looks for another date', () => {
     expect(res.data.content).toContain('finding another date')
     // The DM stays the GM's control for this date.
     expect(res.data.components).toHaveLength(1)
-    await drainJobs(testEnv)
+    await drainJobs(bindings)
 
     expect(await db(env).select().from(schema.datePolls).all()).toMatchObject([
       { targetSessionId: SESSION_ID, status: 'open' }

@@ -1,30 +1,22 @@
 import { env } from 'cloudflare:test'
 import { and, eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
-import { seedStatements } from '../src/db/seed-sql.ts'
 import { drainJobs } from '../src/jobs/drain.ts'
 import { loadProjectionTarget } from '../src/projection/target.ts'
 import { armAssume, assumeAttendance, attendedFrom } from '../src/attendance/assume.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
+import { AGE_OF_UMBRA, addAnswer, addMember, seedRun } from './rows.ts'
 
 /**
  * Nobody ticks a register at a table, so Kith assumes — and marks the
  * assumption as one. What is worth testing is what it refuses to overwrite.
  */
-const realFetch = globalThis.fetch
 const SESSION_ID = 'age-of-umbra-s12'
 const STARTS_AT = Date.parse('2026-09-20T19:00:00Z') / 1000
 const ENDS_AT = STARTS_AT + 4 * 3600
-
-const campaign = {
-  name: 'Age of Umbra',
-  kind: 'run',
-  discordChannelId: 'chan-1',
-  discordRoleId: 'role-1'
-} as const
 
 const session = { number: 12, startsAt: STARTS_AT, endsAt: ENDS_AT, location: 'The Wreck' }
 
@@ -33,21 +25,13 @@ async function target() {
 }
 
 async function member(id: string, intent: 'in' | 'out' | 'maybe' | null) {
-  await db(env)
-    .insert(schema.users)
-    .values({ discordId: id, username: id, feedToken: `t-${id}` })
-    .onConflictDoNothing()
-  await db(env)
-    .insert(schema.campaignMembers)
-    // Joined the day before the session, rather than whenever these tests run.
-    // `joinedAt` defaults to now and flake memory only counts sessions played
-    // since somebody joined — so with a fixture date in the past, a member added
-    // here had joined *after* the evening and the register said nothing about
-    // them. That is a window this file never meant to be testing.
-    .values({ campaignId: 'age-of-umbra', userId: id, joinedAt: STARTS_AT - 86_400 })
-  if (intent !== null) {
-    await db(env).insert(schema.attendance).values({ sessionId: SESSION_ID, userId: id, intent })
-  }
+  // Joined the day before the session, rather than whenever these tests run.
+  // `joinedAt` defaults to now and flake memory only counts sessions played
+  // since somebody joined — so with a fixture date in the past, a member added
+  // here had joined *after* the evening and the register said nothing about
+  // them. That is a window this file never meant to be testing.
+  await addMember('age-of-umbra', id, { joinedAt: STARTS_AT - 86_400 })
+  if (intent !== null) await addAnswer(SESSION_ID, id, intent)
 }
 
 function register(userId: string) {
@@ -86,14 +70,8 @@ beforeEach(async () => {
   }
   await resetSettings()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
-  for (const statement of seedStatements(campaign, session)) {
-    await env.DB.prepare(statement).run()
-  }
+  await seedRun(AGE_OF_UMBRA, session)
   await env.DB.prepare('DELETE FROM jobs').run()
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
 })
 
 describe('what is assumed', () => {

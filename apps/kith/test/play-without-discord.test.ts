@@ -1,14 +1,14 @@
 import { env } from 'cloudflare:test'
 import { and, eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { Env } from '../src/env.ts'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
-import { seedStatements } from '../src/db/seed-sql.ts'
 import { drainJobs } from '../src/jobs/drain.ts'
 import { resetSettings } from './reset-settings.ts'
+import { seedRun } from './rows.ts'
+import { NO_SITES, as, testEnv, visitor } from './helpers.ts'
 
 /**
  * Playing at a table without Discord: somebody who signed up by email follows
@@ -16,37 +16,16 @@ import { resetSettings } from './reset-settings.ts'
  * finds their tables and Inbox on Kith.town. Discord is never asked about them.
  */
 const app = createApp()
-const realFetch = globalThis.fetch
 const SESSION_ID = 'age-of-umbra-s12'
 const CAMPAIGN_ID = 'age-of-umbra'
 const STARTS_AT = Math.floor(Date.now() / 1000) + 10 * 86_400
 
 let discord: string[] = []
 
-function testEnv(): Env {
-  return {
-    ...env,
-    SALVAGEUNION: undefined as never,
-    DUALITY_TOWN: undefined as never,
-    DISCORD_APPLICATION_ID: 'app-1',
-    DISCORD_BOT_TOKEN: 'bot-token'
-  } as Env
-}
+const bindings = () =>
+  testEnv({ ...NO_SITES, CONSOLE_SESSION_SECRET: undefined, DISCORD_CLIENT_SECRET: undefined })
 
-function call(path: string, init: { method?: string; cookie?: string; body?: unknown } = {}) {
-  return app.fetch(
-    new Request(`https://kith.test${path}`, {
-      method: init.method ?? 'GET',
-      headers: {
-        origin: 'https://kith.test',
-        ...(init.body === undefined ? {} : { 'content-type': 'application/json' }),
-        ...(init.cookie ? { cookie: init.cookie } : {})
-      },
-      body: init.body === undefined ? null : JSON.stringify(init.body)
-    }),
-    testEnv()
-  )
-}
+const call = visitor(bindings)
 
 /** Signs Bea up by email and confirms her address: her cookie and her person. */
 async function bea(): Promise<{ cookie: string; person: string }> {
@@ -96,11 +75,10 @@ beforeEach(async () => {
   // A circle with a Discord server: a door Bea never needs to go through.
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
   await setSetting(env, SETTING_KEYS.timezone, 'America/New_York', FIRST_CIRCLE_ID)
-  for (const statement of seedStatements(
+  await seedRun(
     { name: 'Age of Umbra', kind: 'run', discordChannelId: 'chan-1', discordRoleId: 'role-1' },
     { number: 12, startsAt: STARTS_AT, endsAt: STARTS_AT + 3 * 3600, location: 'The Wreck' }
-  ))
-    await env.DB.prepare(statement).run()
+  )
   await db(env)
     .insert(schema.users)
     .values({ discordId: 'gm-1', username: 'ugm', feedToken: 'tgm' })
@@ -109,14 +87,8 @@ beforeEach(async () => {
     .values({ campaignId: CAMPAIGN_ID, userId: 'gm-1', role: 'gm', joinedAt: 1 })
 })
 
-afterEach(() => {
-  globalThis.fetch = realFetch
-})
-
 async function inviteCode(): Promise<string> {
-  const { signedIn } = await import('./sign-in.ts')
-  const { SESSION_COOKIE } = await import('../src/console/cookies.ts')
-  const gm = `${SESSION_COOKIE}=${await signedIn(testEnv(), 'gm-1', new Date())}`
+  const gm = await as('gm-1')
   const res = await call(`/api/v1/campaigns/${CAMPAIGN_ID}/invite`, { cookie: gm })
   expect(res.status).toBe(200)
   return ((await res.json()) as { code: string }).code
@@ -139,7 +111,7 @@ describe('playing without Discord', () => {
       )
       .get()
     expect(seat?.role).toBe('player')
-    await drainJobs(testEnv())
+    await drainJobs(bindings())
     expect(discord.filter(line => line.includes(person))).toEqual([])
   })
 
@@ -173,7 +145,7 @@ describe('playing without Discord', () => {
     })
     expect((await call('/api/v1/me/inbox', { cookie })).status).toBe(200)
 
-    await drainJobs(testEnv())
+    await drainJobs(bindings())
     expect(discord.filter(line => line.includes(person))).toEqual([])
   })
 
@@ -193,7 +165,7 @@ describe('playing without Discord', () => {
     expect(((await signup.json()) as { outcome: string }).outcome).toBe('seated')
     // Nobody is asked to let them into a server they can't join.
     expect(await db(env).select().from(schema.serverRequests).all()).toEqual([])
-    await drainJobs(testEnv())
+    await drainJobs(bindings())
     expect(discord.filter(line => line.includes(person))).toEqual([])
   })
 })

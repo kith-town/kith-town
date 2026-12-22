@@ -1,14 +1,12 @@
-import { signedIn } from './sign-in.ts'
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { Env } from '../src/env.ts'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
-import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
+import { api, as } from './helpers.ts'
 
 /**
  * The writes the console made for the site, under /v1: a table's visibility,
@@ -16,42 +14,6 @@ import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
  * entry, for its circle.
  */
 const app = createApp()
-const realFetch = globalThis.fetch
-
-function testEnv() {
-  return {
-    ...env,
-    CONSOLE_SESSION_SECRET: 'a-secret',
-    DISCORD_APPLICATION_ID: 'app-1',
-    DISCORD_CLIENT_SECRET: 'shh',
-    DISCORD_BOT_TOKEN: 'bot-token'
-  } as Env
-}
-
-async function as(userId: string) {
-  return `${SESSION_COOKIE}=${await signedIn(testEnv(), userId, new Date())}`
-}
-
-function call(
-  method: string,
-  path: string,
-  cookie?: string,
-  body?: unknown,
-  headers: Record<string, string> = {}
-) {
-  return app.fetch(
-    new Request(`https://kith.test/api/v1${path}`, {
-      method,
-      headers: {
-        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
-        ...(cookie ? { cookie } : {}),
-        ...headers
-      },
-      body: body === undefined ? null : JSON.stringify(body)
-    }),
-    testEnv()
-  )
-}
 
 type SessionPlan = {
   sessionId: string
@@ -154,15 +116,11 @@ beforeEach(async () => {
     .values({ sessionId: 'h-next', userId: 'p-1', intent: 'out' })
 })
 
-afterEach(() => {
-  globalThis.fetch = realFetch
-})
-
 describe("a table's own writes", () => {
   it("sets who may see it, for its GM, and nobody else's", async () => {
     expect(
       (
-        await call('PUT', '/tables/campaign/hollowmere/listing', await as('gm-1'), {
+        await api('PUT', '/tables/campaign/hollowmere/listing', await as('gm-1'), {
           visibility: 'members'
         })
       ).status
@@ -176,7 +134,7 @@ describe("a table's own writes", () => {
     for (const who of ['p-1', 'owner-2']) {
       expect(
         (
-          await call('PUT', '/tables/campaign/hollowmere/listing', await as(who), {
+          await api('PUT', '/tables/campaign/hollowmere/listing', await as(who), {
             visibility: 'public'
           })
         ).status
@@ -184,7 +142,7 @@ describe("a table's own writes", () => {
     }
     expect(
       (
-        await call('PUT', '/tables/campaign/hollowmere/listing', await as('gm-1'), {
+        await api('PUT', '/tables/campaign/hollowmere/listing', await as('gm-1'), {
           visibility: 'everyone'
         })
       ).status
@@ -193,7 +151,7 @@ describe("a table's own writes", () => {
 
   it("adds and removes its links, and never another table's", async () => {
     const cookie = await as('owner-1')
-    const added = await call('POST', '/tables/campaign/hollowmere/links', cookie, {
+    const added = await api('POST', '/tables/campaign/hollowmere/links', cookie, {
       label: 'Sheets',
       url: 'https://example.test/s',
       kind: 'sheet'
@@ -201,16 +159,16 @@ describe("a table's own writes", () => {
     expect(added.status).toBe(201)
     const { id } = (await added.json()) as { id: string }
     expect(
-      (await call('DELETE', `/tables/campaign/elsewhere/links/${id}`, await as('owner-2'), {}))
+      (await api('DELETE', `/tables/campaign/elsewhere/links/${id}`, await as('owner-2'), {}))
         .status
     ).toBe(404)
     expect(
-      (await call('DELETE', `/tables/campaign/hollowmere/links/${id}`, cookie, {})).status
+      (await api('DELETE', `/tables/campaign/hollowmere/links/${id}`, cookie, {})).status
     ).toBe(200)
     expect(await db(env).select().from(schema.links).all()).toEqual([])
     expect(
       (
-        await call('POST', '/tables/campaign/hollowmere/links', await as('p-1'), {
+        await api('POST', '/tables/campaign/hollowmere/links', await as('p-1'), {
           label: 'x',
           url: 'https://example.test'
         })
@@ -222,7 +180,7 @@ describe("a table's own writes", () => {
     const cookie = await as('gm-1')
     expect(
       (
-        await call('PUT', '/tables/campaign/hollowmere/pages/house-rules', cookie, {
+        await api('PUT', '/tables/campaign/hollowmere/pages/house-rules', cookie, {
           title: 'House rules',
           body: 'Be kind.'
         })
@@ -230,23 +188,23 @@ describe("a table's own writes", () => {
     ).toBe(200)
     expect(
       (
-        await call('PUT', '/tables/campaign/hollowmere/pages/Bad Slug', cookie, {
+        await api('PUT', '/tables/campaign/hollowmere/pages/Bad Slug', cookie, {
           title: 'x',
           body: ''
         })
       ).status
     ).toBe(400)
     expect(
-      (await call('DELETE', '/tables/campaign/hollowmere/pages/house-rules', cookie, {})).status
+      (await api('DELETE', '/tables/campaign/hollowmere/pages/house-rules', cookie, {})).status
     ).toBe(200)
     expect(
-      (await call('DELETE', '/tables/campaign/hollowmere/pages/house-rules', cookie, {})).status
+      (await api('DELETE', '/tables/campaign/hollowmere/pages/house-rules', cookie, {})).status
     ).toBe(404)
   })
 
   it("opens a forming table's date poll", async () => {
     await setSetting(env, SETTING_KEYS.schedulingChannelId, 'chan-1', FIRST_CIRCLE_ID)
-    const res = await call('POST', '/campaigns/hollowmere/poll', await as('gm-1'), {
+    const res = await api('POST', '/campaigns/hollowmere/poll', await as('gm-1'), {
       dates: '2027-01-09 19:00'
     })
     expect(res.status).toBe(201)
@@ -256,7 +214,7 @@ describe("a table's own writes", () => {
     ])
     expect(
       (
-        await call('POST', '/campaigns/hollowmere/poll', await as('p-1'), {
+        await api('POST', '/campaigns/hollowmere/poll', await as('p-1'), {
           dates: '2027-01-09 19:00'
         })
       ).status
@@ -268,7 +226,7 @@ describe("a game's catalog entry", () => {
   it('is changed by whoever runs its circle, and only there', async () => {
     expect(
       (
-        await call(
+        await api(
           'PATCH',
           `/circles/${FIRST_CIRCLE_ID}/games/mothership/catalog`,
           await as('owner-1'),
@@ -282,7 +240,7 @@ describe("a game's catalog entry", () => {
     ).toBe('board')
     expect(
       (
-        await call(
+        await api(
           'PATCH',
           `/circles/${FIRST_CIRCLE_ID}/games/theirs/catalog`,
           await as('owner-1'),
@@ -292,7 +250,7 @@ describe("a game's catalog entry", () => {
     ).toBe(404)
     expect(
       (
-        await call(
+        await api(
           'PATCH',
           `/circles/${FIRST_CIRCLE_ID}/games/mothership/catalog`,
           await as('gm-1'),
@@ -302,7 +260,7 @@ describe("a game's catalog entry", () => {
     ).toBe(404)
     expect(
       (
-        await call(
+        await api(
           'PATCH',
           `/circles/${FIRST_CIRCLE_ID}/games/mothership/catalog`,
           await as('owner-1'),

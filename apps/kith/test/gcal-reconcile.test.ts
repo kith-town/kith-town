@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting, getGlobalSetting, setGlobalSetting } from '../src/db/settings.ts'
-import type { Env, OutboxMessage } from '../src/env.ts'
+import type { OutboxMessage } from '../src/env.ts'
 import { clearTokenCache } from '../src/google/calendar.ts'
 import { googleFingerprint, loadProjectionTarget } from '../src/projection/target.ts'
 import { applyDeletion } from '../src/google/inbound.ts'
@@ -12,6 +12,9 @@ import { handleScheduled } from '../src/cron/scheduled.ts'
 import type { CalendarEvent } from '../src/google/sync.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
+import { googleEnv, testKeyPem } from './google.ts'
+import { outboxInto } from './outbox.ts'
+import { addCampaign } from './rows.ts'
 
 /**
  * D1 wins, and the nightly sweep.
@@ -21,7 +24,6 @@ import { resetSettings } from './reset-settings.ts'
  * calendar issues **zero writes**, which is the only thing that makes running it
  * every night affordable, and the only thing that keeps the echo test meaningful.
  */
-const realFetch = globalThis.fetch
 const START = Math.floor(Date.parse('2026-09-20T19:00:00Z') / 1000)
 const SESSION_ID = 'umbra-s12'
 
@@ -29,38 +31,9 @@ let urls: string[] = []
 let replies: { status: number; body: unknown }[] = []
 let sent: OutboxMessage[] = []
 
-async function testKeyPem(): Promise<string> {
-  const pair = (await crypto.subtle.generateKey(
-    {
-      name: 'RSASSA-PKCS1-v1_5',
-      modulusLength: 2048,
-      publicExponent: new Uint8Array([1, 0, 1]),
-      hash: 'SHA-256'
-    },
-    true,
-    ['sign', 'verify']
-  )) as CryptoKeyPair
-  const pkcs8 = (await crypto.subtle.exportKey('pkcs8', pair.privateKey)) as ArrayBuffer
-  const b64 = btoa(String.fromCharCode(...new Uint8Array(pkcs8))).replace(/(.{64})/g, '$1\n')
-  return `-----BEGIN PRIVATE KEY-----\n${b64}\n-----END PRIVATE KEY-----\n`
-}
-
 const pem = await testKeyPem()
 
-function syncEnv(): Env {
-  return {
-    ...env,
-    GOOGLE_CALENDAR_ID: 'kith@group.calendar.google.com',
-    GOOGLE_SERVICE_ACCOUNT_EMAIL: 'svc@example.iam.gserviceaccount.com',
-    GOOGLE_SERVICE_ACCOUNT_KEY: pem,
-    OUTBOX: {
-      send: async (body: OutboxMessage) => void sent.push(body),
-      sendBatch: async (batch: Iterable<{ body: OutboxMessage }>) => {
-        for (const { body } of batch) sent.push(body)
-      }
-    } as unknown as Env['OUTBOX']
-  } as Env
-}
+const syncEnv = () => googleEnv(pem, { OUTBOX: outboxInto(() => sent) })
 
 function reply(body: unknown, status = 200) {
   replies.push({ status, body })
@@ -92,13 +65,7 @@ function linkRow() {
 }
 
 async function seed() {
-  await db(env).insert(schema.campaigns).values({
-    id: 'umbra',
-    name: 'Age of Umbra',
-    kind: 'run',
-    state: 'RUNNING',
-    discordChannelId: 'chan-1'
-  })
+  await addCampaign('umbra', { discordChannelId: 'chan-1' })
   await db(env)
     .insert(schema.sessions)
     .values({
@@ -167,7 +134,6 @@ beforeEach(async () => {
 })
 
 afterEach(() => {
-  globalThis.fetch = realFetch
   clearTokenCache()
 })
 

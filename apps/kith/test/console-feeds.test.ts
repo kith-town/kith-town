@@ -1,7 +1,7 @@
 import { signedIn as kitSession } from './sign-in.ts'
 import { env } from 'cloudflare:test'
 import { asc, eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
@@ -9,6 +9,8 @@ import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { LAG } from '../src/ics/feeds-panel.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
+import { testEnv } from './helpers.ts'
+import { addCampaign } from './rows.ts'
 
 /**
  * The feeds panel.
@@ -19,19 +21,8 @@ import { resetSettings } from './reset-settings.ts'
  * string.
  */
 const app = createApp()
-const realFetch = globalThis.fetch
 const NOW = new Date('2026-09-14T12:00:00Z')
 const seconds = Math.floor(NOW.getTime() / 1000)
-
-function consoleEnv() {
-  return {
-    ...env,
-    CONSOLE_SESSION_SECRET: 'a-secret',
-    DISCORD_APPLICATION_ID: 'app-1',
-    DISCORD_CLIENT_SECRET: 'shh',
-    DISCORD_BOT_TOKEN: 'bot-token'
-  }
-}
 
 async function send(
   method: string,
@@ -44,11 +35,11 @@ async function send(
       method,
       headers: userId
         ? {
-            cookie: `${SESSION_COOKIE}=${await kitSession(consoleEnv(), userId, new Date())}`
+            cookie: `${SESSION_COOKIE}=${await kitSession(testEnv(), userId, new Date())}`
           }
         : {}
     }),
-    consoleEnv()
+    testEnv()
   )
 }
 
@@ -96,19 +87,10 @@ beforeEach(async () => {
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
 })
 
-afterEach(() => {
-  globalThis.fetch = realFetch
-})
-
 describe('the panel', () => {
   it('offers everything and one URL per campaign the holder is on', async () => {
     await signedIn('ada', 'tok-ada')
-    await db(env).insert(schema.campaigns).values({
-      id: 'umbra',
-      name: 'Age of Umbra',
-      kind: 'run',
-      state: 'RUNNING'
-    })
+    await addCampaign('umbra')
     await db(env).insert(schema.campaignMembers).values({ campaignId: 'umbra', userId: 'ada' })
 
     const body = (await (await send('GET', '/console/me/feeds', 'ada')).json()) as {

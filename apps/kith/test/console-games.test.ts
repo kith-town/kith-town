@@ -1,15 +1,15 @@
-import { signedIn } from './sign-in.ts'
 import { env } from 'cloudflare:test'
 import { asc } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
-import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { gameRows } from '../src/console/games.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
 import { makeGm } from './gm.ts'
+import { api, as } from './helpers.ts'
+import { addCampaign } from './rows.ts'
 
 /**
  * The games admin.
@@ -21,7 +21,6 @@ import { makeGm } from './gm.ts'
  * between an organiser and that, and it is also the only way to say *which*.
  */
 const app = createApp()
-const realFetch = globalThis.fetch
 const NOW = new Date('2026-09-14T12:00:00Z')
 const seconds = Math.floor(NOW.getTime() / 1000)
 const ORGANISER_ROLE = 'role-organiser'
@@ -29,29 +28,8 @@ const GAMES = `/circles/${FIRST_CIRCLE_ID}/games`
 
 let roles = [ORGANISER_ROLE]
 
-function consoleEnv() {
-  return {
-    ...env,
-    CONSOLE_SESSION_SECRET: 'a-secret',
-    DISCORD_APPLICATION_ID: 'app-1',
-    DISCORD_CLIENT_SECRET: 'shh',
-    DISCORD_BOT_TOKEN: 'bot-token'
-  }
-}
-
-async function send(method: string, path: string, body?: unknown) {
-  return app.fetch(
-    new Request(`https://kith.test/api/v1${path}`, {
-      method,
-      headers: {
-        cookie: `${SESSION_COOKIE}=${await signedIn(consoleEnv(), '1001', new Date())}`,
-        'content-type': 'application/json'
-      },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) })
-    }),
-    consoleEnv()
-  )
-}
+const send = async (method: string, path: string, body?: unknown) =>
+  api(method, path, await as('1001'), body)
 
 function audit() {
   return db(env).select().from(schema.auditLog).orderBy(asc(schema.auditLog.createdAt)).all()
@@ -72,10 +50,8 @@ async function game(
   return id
 }
 
-async function campaign(id: string, name: string, gameId: string | null) {
-  await db(env).insert(schema.campaigns).values({ id, name, kind: 'run', state: 'RUNNING', gameId })
-  return id
-}
+const campaign = (id: string, name: string, gameId: string | null) =>
+  addCampaign(id, { name, gameId })
 
 beforeEach(async () => {
   roles = [ORGANISER_ROLE]
@@ -106,10 +82,6 @@ beforeEach(async () => {
   await makeGm(env, '1001')
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
   await db(env).insert(schema.users).values({ discordId: '1001', username: 'ada', feedToken: 't' })
-})
-
-afterEach(() => {
-  globalThis.fetch = realFetch
 })
 
 describe('who is holding a game', () => {
