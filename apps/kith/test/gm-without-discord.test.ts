@@ -701,6 +701,96 @@ describe('a GM without Discord', () => {
     expect(discord).toEqual([])
   })
 
+  it('hears of a new place or closing time, and of an answer a change took with it', async () => {
+    const { gm, player, id } = await runningCampaign()
+    await db(env).update(schema.campaigns).set({ usualPlace: 'Gale’s kitchen' })
+    const evening = await start(id, gm.cookie)
+    expect(evening).toMatchObject({ location: 'Gale’s kitchen', locationType: null })
+    const change = async (body: object) => {
+      const { startsAt, endsAt } = (await firstEvening(id))!
+      const seen = { startsAt, endsAt }
+      expect((await act(evening.id, 'change', gm.cookie, { seen, ...seen, ...body })).status).toBe(
+        200
+      )
+    }
+    const { startsAt, endsAt } = evening
+    const last = (subject: RegExp) => emails.filter(e => subject.test(e.subject)).at(-1)?.text
+    await change({ place: { location: 'The Attic' } })
+    await tick()
+    expect(to(/has a new place$/).sort()).toEqual(['gale@example.com', 'pip@example.com'])
+    expect(last(/has a new place$/)).toContain('It’s now at The Attic.')
+    await change({ endsAt: endsAt + 3600 })
+    await tick()
+    expect(to(/has a new closing time$/)).toHaveLength(2)
+    expect(last(/has a new closing time$/)).toContain('Can’t make it?')
+    // Locked, it takes no more answers.
+    const state = (now: 'LOCKED' | 'SCHEDULED') =>
+      db(env).update(schema.sessions).set({ state: now }).where(eq(schema.sessions.id, evening.id))
+    await state('LOCKED')
+    await change({ place: { location: 'The Loft' } })
+    await tick()
+    expect(last(/has a new place$/)).not.toContain('Can’t make it?')
+    await state('SCHEDULED')
+    // A new day and place in one: the email has both.
+    await change({
+      startsAt: startsAt + 86_400,
+      endsAt: endsAt + 86_400,
+      place: { location: 'The Cellar' }
+    })
+    await tick()
+    expect(last(/has moved$/)).toContain('It’s now at The Cellar.')
+    // An hour shorter than it was.
+    expect(last(/has moved$/)).toContain('It ends ')
+
+    await call(`/api/v1/sessions/${evening.id}/rsvp`, {
+      method: 'PUT',
+      cookie: player.cookie,
+      body: { intent: 'out' }
+    })
+    emails = []
+    await change({ startsAt, endsAt })
+    await change({ startsAt: startsAt + 86_400, endsAt: endsAt + 86_400 })
+    await tick()
+    expect(to(/ is still on$/).sort()).toEqual(['gale@example.com', 'pip@example.com'])
+    expect(last(/ is still on$/)).toContain('If you were out, say so again')
+    expect(discord).toEqual([])
+  })
+
+  it('hears the day it knew when a session is moved and called off at once', async () => {
+    const { gm, player, id } = await runningCampaign()
+    const evening = await start(id, gm.cookie)
+    await call(`/api/v1/sessions/${evening.id}/rsvp`, {
+      method: 'PUT',
+      cookie: player.cookie,
+      body: { intent: 'out' }
+    })
+    const { startsAt, endsAt } = evening
+    const changed = await act(evening.id, 'change', gm.cookie, {
+      seen: { startsAt, endsAt },
+      startsAt: startsAt + 86_400,
+      endsAt: endsAt + 86_400
+    })
+    expect(changed.status).toBe(200)
+    await act(evening.id, 'cancel', gm.cookie)
+    await tick()
+    expect(to(/ is off$/).sort()).toEqual(['gale@example.com', 'pip@example.com'])
+    const off = emails.find(e => / is off$/.test(e.subject))!.text
+    expect(off).toContain('and had just moved to')
+    await env.DB.prepare('UPDATE publications SET claimed_at = claimed_at - 10').run()
+    await act(evening.id, 'restore', gm.cookie)
+    await tick()
+    const on = emails.find(e => / is back on$/.test(e.subject) && e.to === 'pip@example.com')!.text
+    expect(on).toContain('say so again if you still are')
+    expect(on).not.toContain('still stands')
+    // The move itself waited while it was off.
+    await db(env)
+      .update(schema.jobs)
+      .set({ runAt: 0 })
+      .where(eq(schema.jobs.id, `campaign.news-email:moved:${evening.id}`))
+    await tick()
+    expect(to(/ has moved$/).sort()).toEqual(['gale@example.com', 'pip@example.com'])
+  })
+
   it('hears each time a session is off, and each time it is back on', async () => {
     const { gm, id } = await runningCampaign()
     const evening = await start(id, gm.cookie)

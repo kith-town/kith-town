@@ -1,11 +1,13 @@
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, isNotNull, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { type Db, db, schema } from '../db/index.ts'
 import { SESSION_MOVED } from '../db/audit.ts'
+import { owedSince, ownChannel } from '../sessions/changed-news.ts'
 import { withdrawGmAsk } from '../sessions/gm-call.ts'
 import { NEWS_JOB, type News, newsJobId } from '../notify/news-job.ts'
 import { RESCHEDULE_JOB } from './reschedule.ts'
 import { bumpIcsSequence } from '../ics/sequence.ts'
+import { placeholderLocation } from '../campaigns/materialise.ts'
 import { armAssume } from '../attendance/assume.ts'
 import { armJeopardyCheck } from '../attendance/jeopardy.ts'
 import { armReminders } from '../attendance/reminders.ts'
@@ -17,7 +19,7 @@ import {
   targetCircle,
   type ProjectionTarget
 } from '../projection/target.ts'
-import { escapeMarkdown } from '../discord/markdown.ts'
+import { escapeMarkdown, placeText } from '../discord/markdown.ts'
 import type { MessagePayload } from '../attendance/render.ts'
 
 /**
@@ -60,7 +62,12 @@ export async function moveSession(
   // `location` is only carried by the caller that has one to carry — the
   // inbound path, where somebody retyped the venue in the same drag. Undefined
   // means "leave it as it is", which is what every other caller means.
-  const venueMoved = when.location !== undefined && when.location !== session.location
+  // Cleared, it's back at its campaign's usual place, unless it has a channel of its own to meet in.
+  const place =
+    when.location === undefined || when.location || session.locationType === 'voice'
+      ? when.location
+      : before.campaign && placeholderLocation(before.campaign)
+  const venueMoved = place !== undefined && place !== session.location
   if (from === when.startsAt && until === when.endsAt && !venueMoved) return false
 
   // By the stored date, not `from`: a retry finds the session already moved, and a
@@ -110,10 +117,14 @@ export async function moveSession(
             ) THEN 'SCHEDULED' ELSE ${schema.sessions.state} END`
           }
         : {}),
-      ...(when.location === undefined ? {} : { location: when.location }),
-      // Somewhere else typed over its own voice channel: it no longer meets there.
-      ...(venueMoved && when.location && session.locationType === 'voice'
+      ...(place === undefined ? {} : { location: place }),
+      // Typed for this session, so its own: not its campaign's channel or usual place any more.
+      ...(venueMoved && when.location && (before.campaign || session.locationType === 'voice')
         ? { locationType: 'external' }
+        : {}),
+      // Its own place cleared: nor any channel it had before that.
+      ...(venueMoved && !when.location && session.locationType === 'external'
+        ? { locationType: null, discordVoiceChannelId: null }
         : {}),
       ...(lapsed ? { discordEventId: null, discordEventFingerprint: null } : {}),
       // The date moved, so every subscribed calendar has to be told this update
@@ -143,7 +154,16 @@ export async function moveSession(
     .update(schema.attendance)
     .set({ intent: null, excused: 0, updatedAt: sql`(unixepoch())` })
     .where(and(eq(schema.attendance.sessionId, sessionId), eq(schema.attendance.intent, 'out')))
-  await d.batch(redated ? [moved, cleared, owesEmail(d, sessionId, session.startsAt)] : [moved])
+  // Not again by a retry, which finds it all written.
+  const news = redated || session.endsAt !== when.endsAt || venueMoved
+  await d.batch([
+    moved,
+    ...(news ? [owesEmail(d, session, redated)] : []),
+    ...(redated ? [cleared] : [])
+  ])
+
+  // Its GM may have changed it, and the table not heard: that notice goes with this new date.
+  const heard = from === when.startsAt ? undefined : (await owedSince(d, sessionId))?.was.startsAt
 
   // The move, on the record. Written here rather than at each caller because a
   // session moves from three places — a poll that resolved, a reschedule, and
@@ -201,35 +221,65 @@ export async function moveSession(
   // the new date on its own.
   const [label, notice] =
     from !== when.startsAt
-      ? [`moved:${when.startsAt}`, movedNotice(after, from)]
+      ? [
+          `moved:${when.startsAt}`,
+          movedNotice(after, heard === undefined || heard === when.startsAt ? from : heard)
+        ]
       : until !== when.endsAt
         ? [`closes:${when.endsAt}`, sameDay(after, 'New closing time.', `to <t:${when.endsAt}:t>`)]
-        : [
-            `place:${when.location ?? ''}`,
-            sameDay(after, 'New place.', `at ${escapeMarkdown(when.location ?? 'To be confirmed')}`)
-          ]
-  await postNoticeOnce(env, after, label, notice)
+        : [`place:${place ?? ''}`, sameDay(after, 'New place.', `at ${whereNow(after)}`)]
+  await postNoticeOnce(env, after, `${label}${await changesOf(d, sessionId)}`, notice)
 
   return true
 }
 
 /**
- * Word of a move by email, for whoever turned that on: a job of its own, in the
- * batch that writes the date, so it goes for a drag in Google too and whatever
- * Discord says to the notice. Each move is new news, even to a date it has been
- * on before. One made before the last was heard of keeps the date people
+ * How often its GM has changed it, for the name of what `moveSession` says: put
+ * where it was before by a poll or a calendar, that is news again, and Discord
+ * takes a second message under the first one's name for a retry.
+ */
+export async function changesOf(d: Db, sessionId: string): Promise<string> {
+  const { auditLog } = schema
+  const changes = await d.$count(
+    auditLog,
+    and(
+      eq(auditLog.targetType, 'session'),
+      eq(auditLog.targetId, sessionId),
+      eq(auditLog.action, SESSION_MOVED),
+      isNotNull(auditLog.actorUserId)
+    )
+  )
+  return changes === 0 ? '' : `:${changes}`
+}
+
+/**
+ * Word of a new date, closing time or place by email, for whoever turned that
+ * on: a job of its own, in the batch that writes the change, so it goes for a
+ * drag in Google too and whatever Discord says to the notice. Before the batch
+ * clears who is out, which it notes. Each is new news, even to a date it has
+ * been on before. One made before the last was heard of keeps what people
  * know, and `told` says when some of them may have been sent it already.
  */
-function owesEmail(d: Db, sessionId: string, from: number) {
-  const { jobs } = schema
-  const id = newsJobId('moved', sessionId)
-  const news: News = { what: 'moved', sessionId, from, move: crypto.randomUUID() }
+export function owesEmail(d: Db, was: ProjectionTarget['session'], redated: boolean) {
+  const { attendance, jobs } = schema
+  const id = newsJobId('moved', was.id)
+  const news: News = {
+    what: 'moved',
+    sessionId: was.id,
+    from: was.startsAt,
+    move: crypto.randomUUID(),
+    dated: redated ? 1 : 0,
+    was: { endsAt: was.endsAt, location: was.location, channel: ownChannel(was) }
+  }
   return d
     .insert(jobs)
     .values({
       id,
       kind: NEWS_JOB,
-      payload: news,
+      payload: redated
+        ? sql`json_set(${JSON.stringify(news)}, '$.cleared', EXISTS (SELECT 1 FROM ${attendance}
+              WHERE ${attendance.sessionId} = ${was.id} AND ${attendance.intent} = 'out'))`
+        : news,
       idempotencyKey: id,
       runAt: sql`(unixepoch())`
     })
@@ -237,10 +287,15 @@ function owesEmail(d: Db, sessionId: string, from: number) {
       target: jobs.id,
       set: {
         payload: sql`CASE WHEN ${jobs.state} <> 'done'
-          THEN json_set(excluded.payload,
-            '$.from', json_extract(${jobs.payload}, '$.from'),
-            '$.told', ${jobs.attempts} > 0 OR COALESCE(json_extract(${jobs.payload}, '$.told'), 0))
-          ELSE excluded.payload END`,
+            THEN json_set(excluded.payload,
+              '$.from', json_extract(${jobs.payload}, '$.from'),
+              '$.was', json(COALESCE(json_extract(${jobs.payload}, '$.was'), 'null')),
+              '$.dated', COALESCE(json_extract(${jobs.payload}, '$.dated'), 1)
+                OR json_extract(excluded.payload, '$.dated'),
+              '$.cleared', COALESCE(json_extract(${jobs.payload}, '$.cleared'), 0)
+                OR COALESCE(json_extract(excluded.payload, '$.cleared'), 0),
+              '$.told', ${jobs.attempts} > 0 OR COALESCE(json_extract(${jobs.payload}, '$.told'), 0))
+            ELSE excluded.payload END`,
         runAt: sql`(unixepoch())`,
         state: 'pending',
         attempts: 0,
@@ -268,6 +323,14 @@ export function movedNotice(target: ProjectionTarget, wasStartsAt: number): Mess
       roles: campaign?.discordRoleId ? [campaign.discordRoleId] : []
     }
   }
+}
+
+/** With no words of its own it meets in a voice channel: its own, or its campaign's. */
+export function whereNow({ session, campaign }: ProjectionTarget): string {
+  if (session.location) return placeText(session.location)
+  if (session.locationType === 'voice' && session.discordVoiceChannelId)
+    return `<#${session.discordVoiceChannelId}>`
+  return campaign ? 'its usual place' : 'To be confirmed'
 }
 
 /** The same for a session that keeps its day and start: what is new about it, and nothing to answer. */

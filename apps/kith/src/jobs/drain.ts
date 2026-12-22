@@ -22,6 +22,8 @@ import { attendanceRows } from '../attendance/rows.ts'
 import { quorumOf } from '../attendance/quorum.ts'
 import { RESCHEDULE_JOB, openRescheduleFor } from '../polls/reschedule.ts'
 import { GM_ASK_JOB, askTheGm, gmAskJob, gmAsked } from '../sessions/gm-call.ts'
+import { postChanged } from '../sessions/change.ts'
+import { CHANGED_NOTICE_JOB } from '../sessions/changed-news.ts'
 import { GOES_AHEAD_JOB, RESTORED_NOTICE_JOB } from '../sessions/on-notices.ts'
 import { postGoesAhead } from '../sessions/play-without.ts'
 import { postRestored } from '../sessions/restore.ts'
@@ -294,11 +296,13 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
       return
     }
 
-    /** The GM plays without whoever is out, put one back on, or called it off from their DM: tell the table. */
+    /** The GM plays without whoever is out, put one back on, changed it, or called it off: tell the table. */
     case GOES_AHEAD_JOB:
       return postGoesAhead(env, job.payload as Parameters<typeof postGoesAhead>[1], retried)
     case RESTORED_NOTICE_JOB:
       return postRestored(env, job.payload as Parameters<typeof postRestored>[1])
+    case CHANGED_NOTICE_JOB:
+      return postChanged(env, job.id, job.payload as Parameters<typeof postChanged>[2])
     case CANCELLED_NOTICE_JOB:
       return postCancelledLater(
         env,
@@ -447,18 +451,17 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
     }
 
     /**
-     * What closing a poll set in motion.
-     *
-     * Armed in the same batch as the close, so "this poll is closed" and "the
+     * What closing a poll set in motion. Armed in the same batch as the close, so "this poll is closed" and "the
      * move it decided on is owed" are one fact rather than two that a refused
      * Discord call can pull apart. Retried with backoff like every other job,
      * and written to be retried: the move re-arms with upserts and posts its
      * notice under a claim.
      */
     case APPLY_JOB: {
-      const { pollId, sessionId, wasStartsAt, wasEndsAt } = job.payload as ApplyPayload
+      const { pollId, sessionId, wasStartsAt, wasEndsAt, moved } = job.payload as ApplyPayload
       if (!pollId) throw new Error(`${APPLY_JOB} job ${job.id} has no pollId`)
-      if (sessionId) await applyFollowUp(env, pollId, sessionId, wasStartsAt, wasEndsAt)
+      if (sessionId)
+        await applyFollowUp(env, pollId, sessionId, wasStartsAt, wasEndsAt, moved === 1)
       return
     }
 
@@ -578,15 +581,11 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
       return
     }
 
-    case SYNC_JOB: {
-      // Google says something on the calendar changed. What changed is whatever
-      // the list call says changed — the push carried no body and this job
-      // holds none either, only the minute it collapsed a burst into.
-      //
-      // Lists and classifies; acting on a verdict is the PR above.
+    // Google says something on the calendar changed. What changed is whatever the
+    // list call says changed: the push carried no body, and this job holds none either.
+    case SYNC_JOB:
       await runSync(env)
       return
-    }
 
     default:
       throw new Error(`unknown job kind: ${job.kind}`)

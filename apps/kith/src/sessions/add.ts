@@ -38,12 +38,16 @@ import { enforceEventCap } from '../campaigns/event-cap.ts'
  * regular evenings yet, so there it is only ever itself.
  */
 export const ADDED_TITLE_MAX = 60
-const YEAR_SECONDS = 365 * 86_400
+export const YEAR_SECONDS = 365 * 86_400
 
-export interface NewSession {
+export interface NewSession extends Place {
   startsAt: number
   durationMinutes?: number | undefined
   title?: string | undefined
+}
+
+/** Where a session meets: somewhere in words, a voice channel, or neither for its campaign's usual place. */
+export interface Place {
   /** Somewhere else than the campaign's usual place, in words. */
   location?: string | undefined
   /** A voice channel of its own; the caller has checked it is one of the server's. */
@@ -78,16 +82,7 @@ export async function addSession(
   const circleId = circleOf(campaign)
   const sessionId = (await openSlot(env, campaign, startsAt)) ?? mintId()
   const endsAt = startsAt + (input.durationMinutes ?? (await usualMinutes(env, campaign))) * 60
-  const typed = input.location?.trim()
-  const { voiceChannel } = input
-  // The channel's name is the location too, so everywhere that names a place names it.
-  const location = voiceChannel?.name ?? (typed || placeholderLocation(campaign))
-  // Said here, it stays its own wherever the campaign plays later. Discord takes no event in a channel the bot can't join: then the event is an outside one that names it.
-  const place = voiceChannel?.joinable
-    ? { locationType: 'voice' as const, discordVoiceChannelId: voiceChannel.id }
-    : voiceChannel || typed
-      ? { locationType: 'external' as const }
-      : {}
+  const place = placeFor(campaign, input)
 
   // One batch: a session without its jobs is one nobody is ever told about.
   const dayOf = (await dayOfClock(env, campaign))(startsAt)
@@ -100,7 +95,6 @@ export async function addSession(
       title,
       startsAt,
       endsAt: unlessTaken(campaign.id, startsAt, endsAt),
-      location,
       ...place
     }),
     rearmStatement(d, [
@@ -119,7 +113,9 @@ export async function addSession(
       action: 'session.add',
       targetType: 'session',
       targetId: sessionId,
-      detail: { after: { campaignId: campaign.id, title, startsAt, endsAt, location } }
+      detail: {
+        after: { campaignId: campaign.id, title, startsAt, endsAt, location: place.location }
+      }
     })
   ])
 
@@ -136,6 +132,25 @@ export async function addSession(
     console.error('event cap after adding a session', campaign.id, error)
   )
   return { ok: true, sessionId }
+}
+
+/** What a session's row says of its place, once its GM has said. */
+export function placeFor(
+  campaign: typeof schema.campaigns.$inferSelect,
+  { location, voiceChannel }: Place
+) {
+  const typed = location?.trim()
+  return {
+    // The channel's name is the location too, so everywhere that names a place names it.
+    location: voiceChannel?.name ?? (typed || placeholderLocation(campaign)),
+    // Said here, it stays its own wherever the campaign plays later. Discord takes no event in a channel the bot can't join: then the event is an outside one that names it.
+    locationType: voiceChannel?.joinable
+      ? ('voice' as const)
+      : voiceChannel || typed
+        ? ('external' as const)
+        : null,
+    discordVoiceChannelId: voiceChannel?.joinable ? voiceChannel.id : null
+  }
 }
 
 /** The id of the regular evening that starts then, if there is one and nothing has it yet. */
@@ -172,9 +187,15 @@ export function nextNumber(campaign: { id: string; firstSessionNumber: number })
  * the whole batch back, so two adds at once (a click sent twice) make one
  * session where a read beforehand would let both through.
  */
-function unlessTaken(campaignId: string, startsAt: number, endsAt: number) {
+export function unlessTaken(
+  campaignId: string,
+  startsAt: number,
+  endsAt: number,
+  /** One that is being moved: it is in nobody's way but its own. */
+  except = ''
+) {
   const { sessions } = schema
-  return sql<number>`CASE WHEN EXISTS (SELECT 1 FROM ${sessions} WHERE ${sessions.campaignId} = ${campaignId} AND ${sessions.startsAt} = ${startsAt} AND ${sessions.state} <> 'CANCELLED') THEN NULL ELSE ${endsAt} END`
+  return sql<number>`CASE WHEN EXISTS (SELECT 1 FROM ${sessions} WHERE ${sessions.campaignId} = ${campaignId} AND ${sessions.startsAt} = ${startsAt} AND ${sessions.state} <> 'CANCELLED' AND ${sessions.id} <> ${except}) THEN NULL ELSE ${endsAt} END`
 }
 
 /** The same for one that has its length: null when anything else standing at the table runs into it. */

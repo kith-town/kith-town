@@ -20,14 +20,9 @@ export { surveyTemplates, type SurveyQuestion } from './survey-tables.ts'
 /**
  * The footings (phase 0), the smallest slice of the domain that can describe one
  * session of one running campaign and who is coming (phase 1), the ledger of what
- * Kith has put into the world (#73), and what it takes to run *several*
- * campaigns — the game each plays, the cadence each keeps, who is on each, and a
- * record of who changed what (phase 2).
- *
- * ...and asking a group which day works (phase 4).
- *
- * The rest — game_days' venue and seating, session_logs — lands in the phase
- * that actually reads it. See https://github.com/alxjrvs/kith-town/issues/1.
+ * Kith has put into the world (#73), what it takes to run *several* campaigns: the
+ * game each plays, the cadence each keeps, who is on each, and a record of who
+ * changed what (phase 2); and asking a group which day works (phase 4).
  */
 
 const now = sql`(unixepoch())`
@@ -262,6 +257,8 @@ export const campaigns = sqliteTable(
       .default('external'),
     /** Voice channel id when location_type is `voice`; otherwise unused. */
     discordVoiceChannelId: text('discord_voice_channel_id'),
+    /** Where its sessions meet unless one says otherwise, in words; unused for a voice campaign. */
+    usualPlace: text('usual_place'),
     /**
      * What is being played. Nullable, and `set null` on delete: a campaign whose
      * game row is removed is still a campaign, and losing the game must never take
@@ -299,11 +296,9 @@ export const campaigns = sqliteTable(
       .notNull()
       .default('FORMING'),
     /**
-     * Whether a date poll for this campaign may close itself.
-     *
-     * Off by default, and read live rather than copied onto a poll when it
-     * opens: an organiser who turns it off expects the *next* click to respect
-     * that, not the next poll.
+     * Whether a date poll for this campaign may close itself. Off by default,
+     * and read live rather than copied onto a poll when it opens: turned off, the
+     * *next* click respects that, not the next poll.
      */
     autoResolvePolls: integer('auto_resolve_polls').notNull().default(0),
     /**
@@ -535,10 +530,9 @@ export const sessionLogs = sqliteTable(
 )
 
 /**
- * One Google event per session, at an id Kith mints rather than discovers
- * (`src/google/event-id.ts`) — so an upsert is `insert`, and on 409 `update`.
- * The fingerprint is what makes the write skippable, and what phase 7 compares
- * against to tell Kith's own echo from a human's edit.
+ * One Google event per session, at an id Kith mints (`src/google/event-id.ts`),
+ * so an upsert is `insert`, and on 409 `update`. The fingerprint makes the write
+ * skippable, and tells Kith's own echo from a human's edit.
  */
 export const calendarLinks = sqliteTable('calendar_links', {
   sessionId: text('session_id')
@@ -546,6 +540,12 @@ export const calendarLinks = sqliteTable('calendar_links', {
     .references(() => sessions.id, { onDelete: 'cascade' }),
   gcalEventId: text('gcal_event_id').notNull().unique(),
   fingerprint: text('fingerprint'),
+  /** When and where the event says it is, as Kith last wrote it. Null for one last written before this. */
+  written: text('written', { mode: 'json' }).$type<{
+    startsAt: number
+    endsAt: number
+    location: string | null
+  }>(),
   syncedAt: integer('synced_at'),
   lastError: text('last_error')
 })

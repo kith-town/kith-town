@@ -11,6 +11,9 @@ export interface SessionPlan {
   endsAt: number
   state: string
   location: string | null
+  /** Whether that is its own, or its campaign's usual one. */
+  placeSaid: boolean
+  voiceChannelId: string | null
   campaignId: string | null
   quorum: {
     rule: 'quorum' | 'unanimous'
@@ -49,6 +52,8 @@ export interface SessionPlan {
     lock: boolean
     /** Somebody is out and holds it up, or was and a date poll for it is still open. */
     playWithout: boolean
+    /** To come: another time or place. Locked, only its closing time and place. */
+    change: boolean
     cancel: boolean
     /** Called off, and still to come. */
     restore: boolean
@@ -61,6 +66,10 @@ export interface SessionPlan {
   openPollIds: string[]
 }
 
+/** Whoever said they can't make it, of those who count. */
+export const outOf = (plan: SessionPlan) =>
+  plan.roster.filter(r => r.intent === 'out' && r.onRoster && !r.ghost).map(r => r.name)
+
 export const useSessionPlan = (id: string | undefined) =>
   useQuery({
     queryKey: ['session-plan', id],
@@ -69,10 +78,20 @@ export const useSessionPlan = (id: string | undefined) =>
     retry: false
   })
 
+/** Another time or place. Without a `place`, it stays where it is; an empty one is its campaign's usual. */
+export interface SessionChange {
+  /** When it was as the form has it: changed since, Kith.town refuses. */
+  seen: { startsAt: number; endsAt: number }
+  startsAt: number
+  endsAt: number
+  place?: { location?: string; voiceChannelId?: string }
+}
+
 export type SessionAct =
   | { act: 'lock' }
   | { act: 'play'; out: string }
   | { act: 'restore' }
+  | ({ act: 'change' } & SessionChange)
   | { act: 'cancel'; played?: boolean }
   | { act: 'poll'; slots: { startsAt: number; endsAt: number }[] }
 
@@ -96,6 +115,9 @@ export function useSessionAct(id: string, campaignId: string | null) {
       if (campaignId) {
         void client.invalidateQueries({ queryKey: ['campaign-plan', campaignId] })
         void client.invalidateQueries({ queryKey: ['campaign-record', campaignId] })
+        void client.invalidateQueries({ queryKey: ['listing', 'campaign', campaignId] })
+        void client.invalidateQueries({ queryKey: ['table', 'campaign', campaignId] })
+        void client.invalidateQueries({ queryKey: ['my-tables'] })
       }
     }
   })

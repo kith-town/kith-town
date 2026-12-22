@@ -21,6 +21,19 @@ export interface MoveRow {
   sessionId: string
 }
 
+/** Whether a recorded move was to another start. One that doesn't say was. */
+function redated(detail: unknown): boolean {
+  const { before, after } = (detail ?? {}) as Record<
+    'before' | 'after',
+    { startsAt?: number } | undefined
+  >
+  return (
+    before?.startsAt === undefined ||
+    after?.startsAt === undefined ||
+    before.startsAt !== after.startsAt
+  )
+}
+
 export interface ConfirmRow {
   sessionId: string
   createdAt: number
@@ -139,6 +152,7 @@ export async function loadScheduleStats(env: Env, campaignId: string): Promise<S
       .select({
         action: schema.auditLog.action,
         targetId: schema.auditLog.targetId,
+        detail: schema.auditLog.detail,
         createdAt: schema.auditLog.createdAt
       })
       .from(schema.auditLog)
@@ -147,7 +161,9 @@ export async function loadScheduleStats(env: Env, campaignId: string): Promise<S
       .all()
 
     for (const row of rows) {
-      if (row.action === SESSION_MOVED) moves.push({ sessionId: row.targetId })
+      // A new closing time or place is recorded the same way, and moves nothing.
+      if (row.action === SESSION_MOVED && redated(row.detail))
+        moves.push({ sessionId: row.targetId })
       else if (row.action === SESSION_CONFIRMED) {
         confirms.push({ sessionId: row.targetId, createdAt: row.createdAt })
       }

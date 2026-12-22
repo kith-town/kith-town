@@ -5,7 +5,7 @@ import { db, schema } from '../db/index.ts'
 import { circleZone } from '../campaigns/clock.ts'
 import { agendaBetween, windowAround, type AgendaOf, type AgendaRow } from '../console/agenda.ts'
 import { takesIntent } from '../sessions/takes-intent.ts'
-import { canSee, type Viewer } from './visibility.ts'
+import { canSee, runsCircle, type Viewer } from './visibility.ts'
 import { placesOf } from '../campaigns/claims.ts'
 import { siteVisibility } from '../projection/staging.ts'
 import { HOME_CIRCLE, circleOf } from '../circles/index.ts'
@@ -119,13 +119,16 @@ export async function agendaFor(
         ? mine
         : mine || canSee(vis, viewer, mine, circles.get(row.campaignId) ?? HOME_CIRCLE)
     if (!wanted) continue
+    const circleId = circles.get(row.campaignId) ?? HOME_CIRCLE
     rows.push({
       ...row,
+      // Where it meets can be somebody's home: only for its table and whoever runs its circle.
+      location: mine || runsCircle(viewer, circleId) ? row.location : null,
       mine,
       canAnswer: mine && !ghost && takesIntent(row),
       ghost,
       ...(intents.get(row.sessionId) ?? { myIntent: null, excused: false }),
-      circleId: circles.get(row.campaignId) ?? HOME_CIRCLE,
+      circleId,
       role: myCampaigns.get(row.campaignId) ?? null
     })
   }

@@ -505,6 +505,13 @@
       "when": 1797972440472,
       "tag": "0071_signup_characters",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "6",
+      "when": 1797980382187,
+      "tag": "0072_usual_place",
+      "breakpoints": true
     }
   ]
 }

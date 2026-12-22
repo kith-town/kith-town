@@ -1,5 +1,5 @@
 import type { PersonId } from '../people.ts'
-import { and, eq, gt, isNotNull, max, ne, notExists, sql } from 'drizzle-orm'
+import { and, eq, gt, inArray, isNotNull, isNull, or, max, ne, notExists, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { SESSION_MOVED } from '../db/audit.ts'
@@ -11,7 +11,13 @@ import { usualMinutes } from '../sessions/add.ts'
 import { assumeJob } from '../attendance/assume.ts'
 import { rearmStatement } from '../jobs/arm.ts'
 import { bumpIcsSequence } from '../ics/sequence.ts'
-import { heldTimes, isHeld, slotId } from './materialise.ts'
+import {
+  heldTimes,
+  isHeld,
+  PLACEHOLDER_LOCATION,
+  placeholderLocation,
+  slotId
+} from './materialise.ts'
 import {
   isGameTime,
   nextEvening,
@@ -46,6 +52,8 @@ export interface CampaignInput {
   discordVoiceChannelId?: string | null
   colour?: number | null
   locationType?: 'external' | 'voice'
+  /** Where its sessions meet unless one says otherwise; blank or null for nowhere in particular. */
+  usualPlace?: string | null
   recurrenceAnchor?: number | null
   intervalWeeks?: number | null
   /** How long a regular session runs, or null for its game's usual length. */
@@ -284,6 +292,7 @@ export async function updateCampaign(
       }
     }),
     ...closing,
+    ...(await newUsualPlace(env, before, after)),
     // The game sites show the name too, and are told it (`src/site-changed.ts`): never
     // of an id too long for them, which none is linked to.
     ...(changes.name === undefined || changes.name === before.name || !KITH_ID.test(id)
@@ -429,6 +438,58 @@ async function newClosingTime(
 }
 
 /**
+ * A new usual place, on the sessions still to come whose place nobody has said.
+ * Their events and calendars follow, and nobody is messaged.
+ */
+async function newUsualPlace(
+  env: Env,
+  before: typeof schema.campaigns.$inferSelect,
+  after: typeof schema.campaigns.$inferSelect
+) {
+  const was = placeholderLocation(before)
+  const location = placeholderLocation(after)
+  if (was === location) return []
+  const { sessions } = schema
+  const now = Math.floor(Date.now() / 1000)
+  const d = db(env)
+  const unsaid = and(
+    eq(sessions.campaignId, before.id),
+    gt(sessions.startsAt, now),
+    ne(sessions.state, 'PLAYED'),
+    isNull(sessions.locationType),
+    // Cleared on a calendar it has none, and one made before its campaign moved to a voice channel still has the stand-in: nobody chose either.
+    or(
+      isNull(sessions.location),
+      inArray(sessions.location, [PLACEHOLDER_LOCATION, was ?? PLACEHOLDER_LOCATION])
+    )
+  )
+  const ahead = await d
+    .select({ id: sessions.id, state: sessions.state })
+    .from(sessions)
+    .where(unsaid)
+    .all()
+  return [
+    d
+      .update(sessions)
+      .set({ location, ...bumpIcsSequence, updatedAt: sql`(unixepoch())` })
+      .where(unsaid),
+    // Nothing of one called off is on a calendar to follow.
+    ...ahead
+      .filter(({ state }) => state !== 'CANCELLED')
+      .map(({ id }) =>
+        rearmStatement(d, [
+          {
+            id: `session.project:${id}`,
+            kind: 'session.project',
+            payload: { sessionId: id },
+            runAt: now
+          }
+        ])
+      )
+  ]
+}
+
+/**
  * The number a new cadence's anchor needs for the first evening still to come
  * that no regular session holds (`heldTimes`) to be one past every number used: a
  * special there may yet be called off, and its evening made after all; or nothing when none has been. Called-off sessions count: a
@@ -480,6 +541,7 @@ const WRITABLE = [
   'discordVoiceChannelId',
   'colour',
   'locationType',
+  'usualPlace',
   'recurrenceAnchor',
   'intervalWeeks',
   'durationMinutes',
@@ -509,6 +571,7 @@ function columns(input: Partial<CampaignInput>): CampaignColumns {
           : 0
         : input[field]
   }
+  if (typeof out.usualPlace === 'string') out.usualPlace = out.usualPlace.trim() || null
   return out
 }
 

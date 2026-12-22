@@ -50,6 +50,7 @@ import { peopleRoutes } from './people-routes.ts'
 import { recordRoutes } from './record-routes.ts'
 import { circleGamesRoutes } from './circle-games-routes.ts'
 import { circleAdminRoutes } from './circle-admin-routes.ts'
+import { sessionChangeRoutes } from './session-change-routes.ts'
 import { sessionRoutes } from './session-routes.ts'
 import { tableWritesRoutes } from './table-writes-routes.ts'
 import {
@@ -431,6 +432,7 @@ export function v1Routes(door: V1Door = SITE_DOOR) {
   circleGamesRoutes(v1)
   circleAdminRoutes(v1)
   sessionRoutes(v1)
+  sessionChangeRoutes(v1)
   tableWritesRoutes(v1)
   circleRoutes(v1)
   discordPickRoutes(v1)

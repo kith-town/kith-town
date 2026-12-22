@@ -5,12 +5,14 @@ import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { SESSION_CONFIRMED, SESSION_VETOED } from '../db/audit.ts'
 import { type Actor, actingPerson, rememberUser } from '../db/users.ts'
+import { onlyEdits } from '../google/inbound.ts'
 import { attendanceRows } from '../attendance/rows.ts'
 import { crossesThreshold, quorumOf, vetoed } from '../attendance/quorum.ts'
 import { loadProjectionTarget } from '../projection/target.ts'
 import { moveSession } from '../polls/move.ts'
 import { RESCHEDULE_JOB } from '../polls/reschedule.ts'
 import { GM_ASK_JOB, gmAskJob, gmAsked, withdrawGmAsk } from '../sessions/gm-call.ts'
+import { changeSession, type ChangeOutcome, type SessionChange } from '../sessions/change.ts'
 import { playWithout, type PlayOutcome } from '../sessions/play-without.ts'
 import { restoreSession, type RestoreOutcome } from '../sessions/restore.ts'
 import { rearmStatement } from '../jobs/arm.ts'
@@ -139,6 +141,19 @@ export class SessionLock extends DurableObject<Env> {
     return this.serialise(() => playWithout(this.env, sessionId, actorId, out))
   }
 
+  /** The GM gives it another time or place: behind the same queue, so an answer is about one or the other. */
+  async change({
+    sessionId,
+    actorId,
+    to
+  }: {
+    sessionId: string
+    actorId: PersonId
+    to: SessionChange
+  }): Promise<ChangeOutcome> {
+    return this.serialise(() => changeSession(this.env, sessionId, to, actorId))
+  }
+
   /** The GM puts one they called off back on: once, however many ask at once. */
   async restore({
     sessionId,
@@ -175,14 +190,27 @@ export class SessionLock extends DurableObject<Env> {
     startsAt: number
     endsAt: number
     location: string | null
+    /** The session as it was read to tell what the calendar changed. */
+    was: { startsAt: number; endsAt: number; location: string | null }
   }): Promise<boolean> {
-    return this.serialise(() =>
-      moveSession(this.env, move.sessionId, {
-        startsAt: move.startsAt,
-        endsAt: move.endsAt,
-        location: move.location
-      })
-    )
+    return this.serialise(async () => {
+      const { sessions } = schema
+      const now = await db(this.env)
+        .select({
+          startsAt: sessions.startsAt,
+          endsAt: sessions.endsAt,
+          location: sessions.location
+        })
+        .from(sessions)
+        .where(eq(sessions.id, move.sessionId))
+        .get()
+      if (!now) return false
+      // What the calendar left alone may have been changed on the site while this waited.
+      const { startsAt, endsAt, location } = onlyEdits(move, move.was, now)
+      // Unsaid, it stays wherever it is.
+      const place = location === now.location ? {} : { location }
+      return moveSession(this.env, move.sessionId, { startsAt, endsAt, ...place })
+    })
   }
 
   /**

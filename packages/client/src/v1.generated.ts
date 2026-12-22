@@ -294,6 +294,8 @@ export type paths = {
                         playerDms?: boolean;
                         /** @enum {string} */
                         locationType?: "external" | "voice";
+                        /** @description Where its sessions meet, in words. Those still to come that name no place of their own follow. */
+                        usualPlace?: string | null;
                         colour?: number | null;
                         /** @description Only whoever runs its circle. */
                         discordChannelId?: string | null;
@@ -5738,6 +5740,123 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/sessions/{id}/change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give a session you run another time or place, and tell the table
+         * @description With a new start, whoever was out is asked again and a date poll open on it closes. A new closing time or place alone keeps the answers.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description When it was as you last read it. Changed since, it is refused. */
+                        seen: {
+                            startsAt: number;
+                            endsAt: number;
+                        };
+                        /** @description Unix seconds, within a year. */
+                        startsAt: number;
+                        endsAt: number;
+                        /** @description Left out, it stays where it is. Empty, it goes back to its campaign’s usual place. */
+                        place?: {
+                            location?: string;
+                            /** @description One of the campaign’s `places`; kith.town only. Not with `location`. */
+                            voiceChannelId?: string;
+                        };
+                    };
+                };
+            };
+            responses: {
+                /** @description Changed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {string} */
+                            outcome: "changed" | "same";
+                        };
+                    };
+                };
+                /** @description Not a time to come within a year, or no such place */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not sent from Kith.town */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not a session you run */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description It has started, is over, off or locked in, or another is on then */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not JSON */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tables/{kind}/{id}/listing": {
         parameters: {
             query?: never;
@@ -9247,6 +9366,8 @@ export type components = {
             /** @description The IANA zone its GM picked, or null for its circle’s (`circleTimezone`). */
             timezone: string | null;
             circleTimezone: string;
+            /** @description Where its sessions meet unless one says otherwise, in words. Null when nobody has said; not used by a voice campaign. */
+            usualPlace: string | null;
             autoResolvePolls: boolean;
             /** @description The day-of reminder’s hour; null for its circle’s. */
             dayOfHour: number | null;
@@ -9626,6 +9747,10 @@ export type components = {
             endsAt: number;
             state: string;
             location: string | null;
+            /** @description It has a place of its own, rather than its campaign’s usual one. */
+            placeSaid: boolean;
+            /** @description The voice channel it meets in, where it has one of its own. */
+            voiceChannelId: string | null;
             campaignId: string | null;
             quorum: components["schemas"]["Quorum"];
             roster: {
@@ -9666,6 +9791,8 @@ export type components = {
                 lock: boolean;
                 /** @description Somebody is out and holds it up, or was and it still waits on a date poll: it can go ahead anyway. */
                 playWithout: boolean;
+                /** @description Its time and place can change: it is to come. Locked, only its closing time and place. */
+                change: boolean;
                 cancel: boolean;
                 /** @description It was called off, and its time is to come. */
                 restore: boolean;

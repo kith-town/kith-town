@@ -81,7 +81,8 @@ async function seed() {
     .values({
       sessionId: SESSION_ID,
       gcalEventId: 'evt-1',
-      fingerprint: await storedFingerprint()
+      fingerprint: await storedFingerprint(),
+      written: { startsAt: START, endsAt: START + 4 * 3600, location: 'The Wreck' }
     })
 }
 
@@ -142,6 +143,69 @@ describe('the times moved', () => {
     await applyChange(outboxEnv(), SESSION_ID, moved)
 
     expect(await sessionRow()).toMatchObject({ location: 'Ada’s front room' })
+  })
+
+  it('takes no old place from an event still to be told of the new one', async () => {
+    await db(env).update(schema.sessions).set({ location: 'The Attic' })
+    const dragged = event({
+      start: { dateTime: new Date((START + 86_400) * 1000).toISOString() },
+      end: { dateTime: new Date((START + 86_400 + 4 * 3600) * 1000).toISOString() }
+    })
+    expect(await applyChange(outboxEnv(), SESSION_ID, dragged)).toBe('moved')
+    expect(await sessionRow()).toMatchObject({
+      startsAt: START + 86_400,
+      location: 'The Attic',
+      locationType: null
+    })
+  })
+
+  it('keeps a new time against an event nobody touched, confirmed since or not', async () => {
+    await db(env)
+      .update(schema.sessions)
+      .set({ state: 'CONFIRMED', startsAt: START + 86_400, endsAt: START + 90_000 })
+    expect(await applyChange(outboxEnv(), SESSION_ID, event())).toBe('re-projected')
+    expect(await sessionRow()).toMatchObject({ startsAt: START + 86_400 })
+  })
+
+  it('keeps a new time when only the title is retyped before the event is told of it', async () => {
+    await db(env)
+      .update(schema.sessions)
+      .set({ startsAt: START + 86_400, endsAt: START + 90_000 })
+    expect(await applyChange(outboxEnv(), SESSION_ID, event({ summary: 'Mine' }))).toBe(
+      're-projected'
+    )
+    expect(await sessionRow()).toMatchObject({ startsAt: START + 86_400 })
+  })
+
+  it('leaves a time changed on the site while a retyped venue waited its turn', async () => {
+    const was = { startsAt: START, endsAt: START + 4 * 3600, location: 'The Wreck' }
+    await db(env)
+      .update(schema.sessions)
+      .set({ startsAt: START + 86_400, endsAt: START + 90_000 })
+    const lock = env.SESSION_LOCK.get(env.SESSION_LOCK.idFromName(SESSION_ID))
+    await lock.moveFromGoogle({ sessionId: SESSION_ID, ...was, location: 'The Attic', was })
+    expect(await sessionRow()).toMatchObject({
+      startsAt: START + 86_400,
+      endsAt: START + 90_000,
+      location: 'The Attic'
+    })
+  })
+
+  it('keeps a new start when only the end is dragged on an event still at the old one', async () => {
+    await db(env)
+      .update(schema.sessions)
+      .set({ startsAt: START + 3600 })
+    const end = START + 5 * 3600
+    const dragged = event({ end: { dateTime: new Date(end * 1000).toISOString() } })
+    expect(await applyChange(outboxEnv(), SESSION_ID, dragged)).toBe('moved')
+    expect(await sessionRow()).toMatchObject({ startsAt: START + 3600, endsAt: end })
+  })
+
+  it('takes a retyped venue of a session locked since the event was written', async () => {
+    await db(env).update(schema.sessions).set({ state: 'LOCKED' })
+    const retyped = event({ location: 'The Attic' })
+    expect(await applyChange(outboxEnv(), SESSION_ID, retyped)).toBe('moved')
+    expect((await sessionRow())?.location).toBe('The Attic')
   })
 
   it('posts one notice into the thread, and edits nothing', async () => {

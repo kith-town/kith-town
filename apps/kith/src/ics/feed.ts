@@ -98,10 +98,14 @@ export async function feedFor(
           .then(rows => rows.map(row => row.id))
       : []
 
+  // Somebody not at this public table: like its own calendar, without where it meets.
+  const placeless = campaignId !== undefined && !campaigns.includes(campaignId)
   const events: IcsEvent[] = []
   for (const id of sessionIds) {
     const target = await loadProjectionTarget(env, id)
-    if (target) events.push(await icsEventFor(target))
+    if (!target) continue
+    const event = await icsEventFor(target)
+    events.push(placeless ? { ...event, location: null } : event)
   }
 
   return {

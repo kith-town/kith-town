@@ -19,6 +19,7 @@ import { find } from '../projection/publications.ts'
 import { isProjectable, isResting, loadProjectionTarget } from '../projection/target.ts'
 import { isTaken, nextNumber, unlessOverlapping } from './add.ts'
 import { aboutToMove } from './play-without.ts'
+import { owedSince } from './changed-news.ts'
 import { withdrawGmAsk } from './gm-call.ts'
 import { CANCELLED_NOTICE_JOB, cancelledNoticeRef } from './lifecycle.ts'
 import {
@@ -119,6 +120,8 @@ export async function restoreSession(
     owed.includes(RESTORED_NOTICE_JOB)
   // Never told it was off, but still to hear that it goes ahead without somebody.
   const says = told ? RESTORED_NOTICE_JOB : owed[0]
+  // Moved just before it was called off, which cleared who was out: that change's notice says so.
+  const cleared = (await owedSince(d, sessionId))?.cleared
   const dayOf = (await dayOfClock(env, campaign))(startsAt)
 
   // Whoever held it up is excused, so somebody else's "out" is a new question.
@@ -180,14 +183,24 @@ export async function restoreSession(
               {
                 id: `${says}:${sessionId}:${now}`,
                 kind: says,
-                payload: { sessionId, startsAt, at: now },
+                payload: { sessionId, startsAt, at: now, ...(cleared ? { cleared } : {}) },
                 runAt: now
               }
             ]
           : [])
       ]),
       // By email to whoever an email told it was off, with Discord or without.
-      ...(env.EMAIL ? [newsStatement(d, { what: 'back-on', sessionId, startsAt, at: now })] : []),
+      ...(env.EMAIL
+        ? [
+            newsStatement(d, {
+              what: 'back-on',
+              sessionId,
+              startsAt,
+              at: now,
+              ...(cleared ? { cleared } : {})
+            })
+          ]
+        : []),
       d.insert(auditLog).values({
         id: crypto.randomUUID(),
         actorUserId: actorId,
@@ -226,7 +239,12 @@ async function stateBefore(env: Env, sessionId: string): Promise<string | undefi
 /** The drain's half: tell the table where it was told it was off. */
 export async function postRestored(
   env: Env,
-  { sessionId, startsAt, at }: { sessionId?: string; startsAt?: number; at?: number }
+  {
+    sessionId,
+    startsAt,
+    at,
+    cleared
+  }: { sessionId?: string; startsAt?: number; at?: number; cleared?: boolean }
 ): Promise<void> {
   if (!sessionId || startsAt === undefined || at === undefined)
     throw new Error(`${RESTORED_NOTICE_JOB} doesn't say which session`)
@@ -237,7 +255,7 @@ export async function postRestored(
   if (target.session.startsAt !== startsAt || startsAt <= Date.now() / 1000) return
   // On hold again since: nothing until its GM decides, or whoever is out comes after all.
   if (target.session.state === 'JEOPARDY') throw new NotYet(120, `${sessionId} is on hold`)
-  await postNoticeOnce(env, target, `restored:${at}`, restoredSessionNotice(target), {
+  await postNoticeOnce(env, target, `restored:${at}`, restoredSessionNotice(target, !cleared), {
     inChannel: true
   })
 }

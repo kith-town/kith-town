@@ -11,6 +11,7 @@ import type { PersonId } from '../people.ts'
 import { isClosedToAnswers } from '../polls/respond.ts'
 import { pickRefused } from '../polls/settle.ts'
 import { gmAnswered } from '../sessions/gm-answered.ts'
+import { ownChannel } from '../sessions/changed-news.ts'
 import { gmAsked } from '../sessions/gm-call.ts'
 import { NotYet } from '../jobs/not-yet.ts'
 import { publicationId } from '../projection/publications.ts'
@@ -132,38 +133,63 @@ export function emailNews(env: Env, news: News, tried = 0): Promise<void> {
 }
 
 /**
- * A session is on another date. To everybody it is for, whatever they had said
- * about the old one, once per `move` and date. It has a job to itself, so unlike the
- * rest it throws what the job should try again.
+ * A session has another date, closing time or place. To everybody it is for,
+ * whatever they had said, once per `move` and date. It has a job to itself, so
+ * unlike the rest it throws what the job should try again.
  */
 async function emailMoved(
   env: Env,
-  { sessionId, from, move, told }: { sessionId: string; from: number; move: string; told?: number },
+  { sessionId, from, move, told, dated = 1, was, cleared }: Extract<News, { what: 'moved' }>,
   again: boolean
 ): Promise<void> {
+  if (!env.EMAIL) return
   const target = await loadProjectionTarget(env, sessionId)
-  // On a break or over, no evening of it goes ahead, whatever its date.
-  if (!target || target.session.state === 'CANCELLED' || isResting(target)) return
-  const { startsAt } = target.session
-  // Back where it was before anybody heard: nothing to say.
+  if (!target || target.campaign?.state === 'CONCLUDED' || !ahead(target.session.startsAt)) return
+  // Off for now, or its campaign is on a break. Back on, it still has this to say.
+  if (target.session.state === 'CANCELLED' || isResting(target))
+    throw new NotYet(600, `${sessionId} is called off or resting`)
+  const { startsAt, endsAt, location, state } = target.session
+  // In a voice channel of its own, its location is only that channel's name.
+  const channel = ownChannel(target.session)
   const back = from === startsAt
-  if (!env.EMAIL || (back && !told) || !ahead(startsAt)) return
+  // Some may have been sent the date it was on in between.
+  const recant = back && !!told && dated === 1
+  const closes = back && !!was && was.endsAt !== endsAt
+  const resized = !!was && was.endsAt - from !== endsAt - startsAt
+  const placed =
+    !!was && (was.channel !== channel || (channel === null && was.location !== location))
+  // Back where it was before anybody heard: nothing to say, but to whoever was out of it.
+  if (back && !told && !closes && !placed && !cleared) return
+  const only = back && !told && !closes && !placed
+  // Nobody hears more of it until its GM has picked, but for a day they may have wrong.
+  if (back && !recant && state === 'JEOPARDY') throw new NotYet(120, `${sessionId} is on hold`)
   const title = sessionTitle(target)
-  const label = `moved:${move}:${startsAt}`
+  const place = location ?? (channel ? 'its own voice channel' : 'its usual place')
   await tellAll(
     env,
     again,
     about(target),
     await heard(env, target, true),
-    label,
-    `${title} has moved`,
+    `moved:${move}:${startsAt}`,
+    `${title} ${!back || recant ? 'has moved' : closes ? 'has a new closing time' : placed ? 'has a new place' : 'is still on'}`,
     clockOf(target),
     at => [
-      back
-        ? `${title} is on ${at(startsAt)} after all, whatever you heard since.`
-        : `${title} has moved to ${at(startsAt)}. It was ${at(from)}.`,
+      !back
+        ? `${title} has moved to ${at(startsAt)}. It was ${at(from)}.`
+        : recant
+          ? `${title} is on ${at(startsAt)} after all, whatever you heard since.`
+          : only
+            ? `${title} is on ${at(startsAt)}, as before. It was moved and put back.`
+            : `${title} still starts ${at(startsAt)}.`,
+      ...(closes || resized || (back && told) ? [`It ends ${at(endsAt)}.`] : []),
+      ...(placed ? [`It’s now at ${place}.`] : told && location ? [`It’s at ${place}.`] : []),
       '',
-      `Can’t make the new date? Say so on your Kith.town agenda: ${SITE}/agenda`
+      back && cleared
+        ? `If you were out, say so again on your Kith.town agenda if you still are: ${SITE}/agenda`
+        : // Locked, nobody can say they're out of it any more.
+          state === 'LOCKED'
+          ? `Your Kith.town agenda: ${SITE}/agenda`
+          : `Can’t make ${back ? 'it' : 'the new date'}? Say so on your Kith.town agenda: ${SITE}/agenda`
     ]
   )
 }
@@ -171,7 +197,7 @@ async function emailMoved(
 /** A session is off. Nothing about one that isn't, or that somebody put back. */
 async function emailCalledOff(
   env: Env,
-  { sessionId, label }: Extract<News, { what: 'called-off' }>,
+  { sessionId, label, told }: Extract<News, { what: 'called-off' }>,
   again: boolean
 ): Promise<void> {
   const target = await loadProjectionTarget(env, sessionId, { evenOff: true })
@@ -187,7 +213,13 @@ async function emailCalledOff(
     label,
     `${title} is off`,
     clockOf(target),
-    at => [`${title}, ${at(startsAt)}, has been called off.`, '', `What’s next: ${SITE}/agenda`]
+    at => [
+      told === undefined || told === startsAt
+        ? `${title}, ${at(startsAt)}, has been called off.`
+        : `${title} has been called off. It was ${at(told)}, and had just moved to ${at(startsAt)}.`,
+      '',
+      `What’s next: ${SITE}/agenda`
+    ]
   )
 }
 
@@ -201,7 +233,8 @@ async function emailIsOn(
     what,
     sessionId,
     startsAt: was,
-    at: decided
+    at: decided,
+    cleared
   }: Extract<News, { what: 'goes-ahead' | 'back-on' }>,
   again: boolean
 ): Promise<void> {
@@ -228,7 +261,7 @@ async function emailIsOn(
     clockOf(target),
     at => [
       back
-        ? `${title} is happening after all: ${at(startsAt)}.${moved ? '' : ' What you said about it still stands.'}`
+        ? `${title} is happening after all: ${at(startsAt)}.${moved ? '' : cleared ? ' If you were out, say so again if you still are.' : ' What you said about it still stands.'}`
         : `${title} goes ahead as planned: ${at(startsAt)}.`,
       '',
       `Your Kith.town agenda: ${SITE}/agenda`

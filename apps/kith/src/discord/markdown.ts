@@ -18,3 +18,14 @@
 export function escapeMarkdown(text: string): string {
   return text.replace(/([*_`~|\\])/g, '\\$1')
 }
+
+/**
+ * Where a session meets, for a post. An address on the web is left as it is:
+ * a backslash inside one would be part of the link.
+ */
+export function placeText(place: string): string {
+  return place
+    .split(/(https?:\/\/[^\s<>()[\]|`]+)/)
+    .map((part, i) => (i % 2 ? part : escapeMarkdown(part)))
+    .join('')
+}

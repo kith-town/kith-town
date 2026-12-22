@@ -95,6 +95,8 @@ async function upsert(env: Env, target: ProjectionTarget, eventId: string): Prom
   // up. The Discord projector does the same.
   if (session.state === 'CANCELLED') return unproject(env, target, eventId)
   const fingerprint = await googleFingerprint(target)
+  const { startsAt, endsAt } = session
+  const written = { startsAt, endsAt, location: locationOf(target) }
 
   const link = await db(env)
     .select()
@@ -113,6 +115,12 @@ async function upsert(env: Env, target: ProjectionTarget, eventId: string): Prom
   // nothing standing and leave the event on the calendar forever. Which is #73,
   // unfixed, for the only sessions that have it.
   if (link?.fingerprint === fingerprint) {
+    // Written before Kith kept what it wrote.
+    if (!link.written)
+      await db(env)
+        .update(schema.calendarLinks)
+        .set({ written })
+        .where(eq(schema.calendarLinks.sessionId, session.id))
     await ensureRecorded(env, session.id, eventId)
     return
   }
@@ -141,12 +149,19 @@ async function upsert(env: Env, target: ProjectionTarget, eventId: string): Prom
       sessionId: session.id,
       gcalEventId: eventId,
       fingerprint,
+      written,
       syncedAt: sql`(unixepoch())`,
       lastError: null
     })
     .onConflictDoUpdate({
       target: schema.calendarLinks.sessionId,
-      set: { gcalEventId: eventId, fingerprint, syncedAt: sql`(unixepoch())`, lastError: null }
+      set: {
+        gcalEventId: eventId,
+        fingerprint,
+        written,
+        syncedAt: sql`(unixepoch())`,
+        lastError: null
+      }
     })
 
   // Called off, or its campaign stopped, while Google was answering: the delete

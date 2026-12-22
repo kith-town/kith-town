@@ -355,7 +355,9 @@ export async function applyFollowUp(
   pollId: string,
   sessionId: string,
   wasStartsAt?: number,
-  wasEndsAt?: number
+  wasEndsAt?: number,
+  /** Its times are its GM's since (`ApplyPayload`). */
+  over = false
 ): Promise<boolean> {
   const won = await db(env)
     .select({ id: schema.pollDates.id })
@@ -390,7 +392,7 @@ export async function applyFollowUp(
   }
   if (elsewhere && session.state !== 'CANCELLED') await carryOver(env, sessionId, winner.id)
 
-  const moved = await moveSession(env, sessionId, winner, wasStartsAt, wasEndsAt)
+  const moved = !over && (await moveSession(env, sessionId, winner, wasStartsAt, wasEndsAt))
   // A new closing time alone keeps its date too.
   if (!moved || wasStartsAt === winner.startsAt) {
     // Whoever ticked the date it keeps since saying they were out can make it after all.

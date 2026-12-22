@@ -5,8 +5,10 @@ import { db, schema } from '../db/index.ts'
 import { SETTING_KEYS, getSetting } from '../db/settings.ts'
 import { destinationFor } from '../attendance/thread.ts'
 import { attendanceRows } from '../attendance/rows.ts'
+import { PLACEHOLDER_LOCATION, placeholderLocation } from '../campaigns/materialise.ts'
 import { quorumOf, type Quorum } from '../attendance/quorum.ts'
 import {
+  isResting,
   loadProjectionTarget,
   sessionName,
   sessionTitle,
@@ -64,6 +66,9 @@ export interface SessionDetail {
   endsAt: number
   state: string
   location: string | null
+  /** Whether that is its own, or its campaign's usual one. */
+  placeSaid: boolean
+  voiceChannelId: string | null
   campaignId: string | null
   gameDayId: string | null
   quorum: Quorum
@@ -91,6 +96,8 @@ export interface SessionDetail {
   logs: LogEntry[]
   /** Whether a notice about it has anywhere in Discord to go. */
   tellsDiscord: boolean
+  /** Its campaign is on a break or over, when nobody at the table hears about it. */
+  resting: boolean
 }
 
 export async function sessionDetail(
@@ -118,6 +125,15 @@ export async function sessionDetail(
     endsAt: session.endsAt,
     state: session.state,
     location: session.location ?? null,
+    // Moved on a calendar, it has a place in words and no type of its own.
+    placeSaid:
+      session.locationType !== null ||
+      (session.location !== null &&
+        target.campaign !== null &&
+        session.location !== PLACEHOLDER_LOCATION &&
+        session.location !== placeholderLocation(target.campaign)),
+    // Its place typed over on a calendar, it keeps the channel's id and no longer meets there.
+    voiceChannelId: session.locationType === 'voice' ? session.discordVoiceChannelId : null,
     campaignId: session.campaignId,
     gameDayId: session.gameDayId,
     quorum: quorumOf(target, rows),
@@ -132,6 +148,7 @@ export async function sessionDetail(
         : null,
     sync: syncStateOf(link),
     logs: await logsForSession(env, sessionId),
+    resting: isResting(target),
     tellsDiscord: Boolean(guildId && (await destinationFor(env, target)))
   }
 }
