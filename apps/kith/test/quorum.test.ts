@@ -8,7 +8,7 @@ import { renderAttendancePost, type AttendanceRow } from '../src/attendance/rend
 import { quorumLine, quorumOf } from '../src/attendance/quorum.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
-import { addPerson, seedRun } from './rows.ts'
+import { addPerson, seedRun, clicker, discord } from './rows.ts'
 
 /**
  * Does it run. The question the whole phase is named after, and the one thing a
@@ -24,6 +24,7 @@ const asOf = new Date('2026-09-18T12:00:00Z')
  */
 const row = (id: string, intent: AttendanceRow['intent'], onRoster = true): AttendanceRow => ({
   userId: id,
+  discordId: discord(id),
   name: `Player ${id}`,
   intent,
   note: null,
@@ -148,6 +149,7 @@ describe('the post', () => {
     await setQuorum(2)
     const many = Array.from({ length: 120 }, (_, i) => ({
       userId: `n${i}`,
+      discordId: discord(`n${i}`),
       name: `A Player With A Rather Long Display Name ${i}`,
       intent: 'in' as const,
       note: `and a note that goes on for a while too ${i}`,
@@ -178,7 +180,7 @@ describe('the post', () => {
 })
 
 describe('the click that crosses it', () => {
-  const actor = (id: string) => ({ id, username: `p${id}`, global_name: null })
+  const actor = (id: string) => clicker(id, `p${id}`)
 
   function lock() {
     return env.SESSION_LOCK.get(env.SESSION_LOCK.idFromName(SESSION_ID))
@@ -238,7 +240,7 @@ describe('the click that crosses it', () => {
 })
 
 describe('a session that was marked short', () => {
-  const actor = (id: string) => ({ id, username: `p${id}`, global_name: null })
+  const actor = (id: string) => clicker(id, `p${id}`)
 
   function lock() {
     return env.SESSION_LOCK.get(env.SESSION_LOCK.idFromName(SESSION_ID))
@@ -394,7 +396,7 @@ describe('the veto rule', () => {
   })
 
   it('confirms nothing, because there was never anything to confirm', async () => {
-    const actor = { id: '1', username: 'p1', global_name: null }
+    const actor = clicker('1', 'p1')
     await addMembers('1', '2')
 
     await env.SESSION_LOCK.get(env.SESSION_LOCK.idFromName(SESSION_ID)).setIntent({

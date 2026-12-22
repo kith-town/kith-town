@@ -1,3 +1,4 @@
+import { type PersonId, discordIdIn } from '../../people.ts'
 import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
 import { eq } from 'drizzle-orm'
 import { db, schema } from '../../db/index.ts'
@@ -187,7 +188,11 @@ async function tableSurveys(env: V1Env['Bindings'], campaignId: string) {
       answers: answers.map(a => ({
         person: a.user
           ? personFrom(a.user)
-          : { id: a.answer.userId, name: 'Someone', avatarUrl: avatarUrl(a.answer.userId, null) },
+          : {
+              id: a.answer.userId,
+              name: 'Someone',
+              avatarUrl: avatarUrl(discordIdIn(a.answer.userId), null)
+            },
         answers: a.answer.answers,
         at: a.answer.updatedAt
       }))
@@ -195,7 +200,7 @@ async function tableSurveys(env: V1Env['Bindings'], campaignId: string) {
   })
 }
 
-async function mySurvey(env: V1Env['Bindings'], surveyId: string, userId: string) {
+async function mySurvey(env: V1Env['Bindings'], surveyId: string, userId: PersonId) {
   const found = await surveyForPlayer(env, surveyId, userId)
   if (!found) return undefined
   const table = await db(env)

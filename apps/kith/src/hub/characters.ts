@@ -1,3 +1,4 @@
+import type { PersonId } from '../people.ts'
 import { and, eq, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -59,7 +60,7 @@ export function characterFrom(input: Record<string, unknown>): CharacterInput {
 export async function putOwnCharacter(
   env: Env,
   campaignId: string,
-  userId: string,
+  userId: PersonId,
   input: CharacterInput
 ): Promise<'saved' | 'not-a-player'> {
   const d = db(env)

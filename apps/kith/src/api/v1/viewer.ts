@@ -1,3 +1,4 @@
+import type { PersonId } from '../../people.ts'
 import type { Env } from '../../env.ts'
 import type { Viewer } from '../../hub/visibility.ts'
 import { organiserSeenIn } from '../../hub/organiser-seen.ts'
@@ -13,7 +14,7 @@ import { canAct } from '../../hub/visibility.ts'
  */
 export async function viewerIn(
   env: Env,
-  userId: string | undefined,
+  userId: PersonId | undefined,
   circleId: string
 ): Promise<Viewer> {
   if (!userId) return { userId: undefined, organiser: false, runs: new Set() }
@@ -24,7 +25,7 @@ export async function viewerIn(
 /** The same, for a write: whether they run the circle is asked afresh; a failure is "no". */
 export async function freshViewerIn(
   env: Env,
-  userId: string | undefined,
+  userId: PersonId | undefined,
   circleId: string
 ): Promise<Viewer> {
   if (!userId) return { userId: undefined, organiser: false, runs: new Set() }
@@ -43,7 +44,7 @@ export async function freshViewerIn(
  * (`canSee(..., circleId)`, `runsCircle`). They run the circles they are the
  * GM of, the ones they own; every other circle they don't run.
  */
-export async function siteViewer(env: Env, userId: string | undefined): Promise<Viewer> {
+export async function siteViewer(env: Env, userId: PersonId | undefined): Promise<Viewer> {
   const home = await viewerIn(env, userId, HOME_CIRCLE)
   if (!userId) return home
   const candidates = new Set([

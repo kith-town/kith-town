@@ -2,7 +2,8 @@ import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
-import { hasExactlyOneParent } from '../src/db/schema.ts'
+import { hasExactlyOneParent } from '../src/db/session-parent.ts'
+import { bothIds } from './rows.ts'
 
 /**
  * The domain tables. What is worth a test here is not that drizzle can write a
@@ -96,7 +97,7 @@ describe('the phase-1 tables', () => {
     const d = db(env)
     await d.insert(schema.campaigns).values(campaign)
     await d.insert(schema.sessions).values(session)
-    await d.insert(schema.users).values({ discordId: '1001', username: 'ada', feedToken: 'tok' })
+    await d.insert(schema.users).values({ ...bothIds('1001'), username: 'ada', feedToken: 'tok' })
 
     const row = { sessionId: session.id, userId: '1001' }
     await d.insert(schema.attendance).values({ ...row, intent: 'maybe' })
@@ -199,7 +200,7 @@ describe('games and cadence', () => {
  * so it is worth proving against the database rather than against TypeScript.
  */
 describe('the roster, the signup and the log', () => {
-  const player = { discordId: '1001', username: 'ada', feedToken: 'tok-ada' }
+  const player = { ...bothIds('1001'), username: 'ada', feedToken: 'tok-ada' }
 
   it('refuses a signup that names a session', async () => {
     const d = db(env)
@@ -213,7 +214,7 @@ describe('the roster, the signup and the log', () => {
       env.DB.prepare(
         "INSERT INTO signups (target_type, target_id, user_id) VALUES ('session', ?, ?)"
       )
-        .bind(session.id, player.discordId)
+        .bind(session.id, player.id)
         .run()
     ).rejects.toThrow()
   })
@@ -225,7 +226,7 @@ describe('the roster, the signup and the log', () => {
     const claim = {
       targetType: 'campaign_forming',
       targetId: campaign.id,
-      userId: player.discordId
+      userId: player.id
     } as const
 
     await d.insert(schema.signups).values({ ...claim, characterName: 'Hollow' })
@@ -243,7 +244,7 @@ describe('the roster, the signup and the log', () => {
     const d = db(env)
     await d.insert(schema.users).values(player)
     await d.insert(schema.campaigns).values(campaign)
-    const member = { campaignId: campaign.id, userId: player.discordId } as const
+    const member = { campaignId: campaign.id, userId: player.id } as const
 
     await d.insert(schema.campaignMembers).values({ ...member, role: 'gm' })
     await d
@@ -347,7 +348,9 @@ describe('what a person played', () => {
     await env.DB.prepare(
       "INSERT INTO sessions (id, kind, game_day_id, starts_at, ends_at) VALUES ('s3', 'one_off', 'day-3', 1, 2)"
     ).run()
-    await env.DB.prepare("INSERT INTO users (discord_id, feed_token) VALUES ('ada', 't-ada')").run()
+    await env.DB.prepare(
+      "INSERT INTO users (discord_id, discord_user_id, feed_token) VALUES ('ada', 'ada', 't-ada')"
+    ).run()
 
     await env.DB.prepare(
       "INSERT INTO attendance (session_id, user_id, tables_played) VALUES ('s3', 'ada', 'Blades, then the Mothership one-shot')"

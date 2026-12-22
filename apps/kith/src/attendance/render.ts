@@ -7,7 +7,7 @@ export { escapeMarkdown }
 import { suggestRow } from '../polls/buttons.ts'
 import { quorumLine, quorumOf, type Quorum, type RuleKind } from './quorum.ts'
 import { isDayOf } from './day-of.ts'
-import { isStandIn, mention } from '../people.ts'
+import { type DiscordId, type PersonId, mention } from '../people.ts'
 
 /**
  * The attendance post, rendered from D1 and nothing else.
@@ -21,7 +21,9 @@ import { isStandIn, mention } from '../people.ts'
  * click renders is exactly what a test can render.
  */
 export interface AttendanceRow {
-  userId: string
+  userId: PersonId
+  /** Who to mention, or null for somebody without Discord, who is named instead. */
+  discordId: DiscordId | null
   /** Display name at the time they clicked; `users` holds it as a cache. */
   name: string
   intent: 'in' | 'out' | 'maybe' | null
@@ -103,7 +105,7 @@ export function renderSignupPost({ target, rows, asOf }: AttendanceView): Messag
 }
 
 /** Discord's ceiling is 2000; the slack absorbs the characters escaping adds. */
-const LIMIT = 1900
+export const LIMIT = 1900
 
 /** How much of each row survives this pass. */
 interface Detail {
@@ -358,13 +360,14 @@ export function confirmedNotice(target: ProjectionTarget): MessagePayload {
 export function jeopardyNotice({
   target,
   rows,
-  gmId,
+  gm,
   quorum,
   asOf
 }: {
   target: ProjectionTarget
   rows: AttendanceRow[]
-  gmId: string | undefined
+  /** Whoever decides: the table's GM, if it has one. */
+  gm: { userId: PersonId; discordId: DiscordId | null } | undefined
   /** The verdict, so the notice says which rule found the session short. */
   quorum: Quorum
   asOf: Date
@@ -388,7 +391,7 @@ export function jeopardyNotice({
   const veto = quorum.rule === 'unanimous'
   // Somebody without Discord can't be mentioned: they're named, and reached
   // through Kith.town instead.
-  const chased = veto ? [] : silent.map(row => row.userId).filter(id => !isStandIn(id))
+  const chased = veto ? [] : silent.flatMap(row => row.discordId ?? [])
 
   const lines = veto
     ? [
@@ -401,13 +404,16 @@ export function jeopardyNotice({
       ]
 
   if (!veto && silent.length > 0) {
-    lines.push('', `Not heard from: ${silent.map(row => mention(row.userId, row.name)).join(', ')}`)
+    lines.push(
+      '',
+      `Not heard from: ${silent.map(row => mention(row.discordId, row.name)).join(', ')}`
+    )
   }
 
   lines.push(
     '',
-    gmId
-      ? `${mention(gmId, rows.find(row => row.userId === gmId)?.name ?? 'The GM')} decides whether it runs. Answering on the post above is what changes it.`
+    gm
+      ? `${mention(gm.discordId, rows.find(row => row.userId === gm.userId)?.name ?? 'The GM')} decides whether it runs. Answering on the post above is what changes it.`
       : 'Whoever is running it decides. Answering on the post above is what changes it.',
     `-# As of <t:${Math.floor(asOf.getTime() / 1000)}:R>.`
   )
@@ -426,7 +432,7 @@ export function jeopardyNotice({
       // Deduplicated: a GM who has not answered is in both lists, and Discord
       // caps this at 100 ids — a list that repeats people runs out sooner than
       // the number of people in it suggests.
-      users: [...new Set([...chased, ...(gmId && !isStandIn(gmId) ? [gmId] : [])])]
+      users: [...new Set([...chased, ...(gm?.discordId ? [gm.discordId] : [])])]
     }
   }
 }
@@ -517,19 +523,19 @@ export function nudge(rule: RuleKind): string {
 export function remindInThread(
   target: ProjectionTarget,
   hours: number,
-  userIds: string[],
+  discordIds: DiscordId[],
   rule: RuleKind = 'quorum'
 ): MessagePayload {
   return {
     content: [
-      `${userIds.map(id => mention(id)).join(' ')} — ${inWords(hours)}.`,
+      `${discordIds.map(id => mention(id)).join(' ')} — ${inWords(hours)}.`,
       `**${escapeMarkdown(sessionTitle(target))}**, <t:${target.session.startsAt}:F>.`,
       rule === 'unanimous'
         ? "You're down as in. Only answer on the post above if you can't make it."
         : 'Answering on the post above is what changes it.'
     ].join('\n'),
     components: [],
-    allowed_mentions: { parse: [], roles: [], users: [...new Set(userIds)] }
+    allowed_mentions: { parse: [], roles: [], users: [...new Set(discordIds)] }
   }
 }
 
@@ -545,164 +551,6 @@ export function inWords(hours: number): string {
   if (hours >= 24) return 'tomorrow'
   if (hours === 1) return 'in an hour'
   return `in ${hours} hours`
-}
-
-/** One row of the register, as the correction post shows it. */
-export interface RegisterRow {
-  userId: string
-  name: string
-  attended: boolean
-  /** Whether a person said so, as opposed to Kith having assumed it. */
-  corrected: boolean
-  /**
-   * What they played on a multi day, in whoever ran it's own words. Null
-   * everywhere else, and null on a multi day nobody has filled it in for —
-   * which is most of them, because it is optional and meant to be.
-   */
-  tablesPlayed?: string | null
-}
-
-/**
- * The correction post: the register, and one toggle per person.
- *
- * Kith assumed this from what people said, and the assumption is wrong often
- * enough to be worth a post — somebody says in and does not come, somebody turns
- * up who never clicked. The toggles are the organiser's, and each click rewrites
- * this message as its own response, which is the one rewrite send-only allows.
- *
- * Discord gives five buttons a row and five rows, so twenty-five people fit. A
- * bigger table than that says so rather than silently dropping the rest — the
- * whole point of this post is that the register is complete.
- */
-/**
- * Twenty, not twenty-five, and **Recap** is why.
- *
- * Discord gives five buttons a row and five rows. Twenty-five toggles is all
- * five rows, which left nothing for a button underneath — fine while there was
- * no button underneath. Every correction post now carries one, so the toggles
- * get four rows and the sixth row that twenty-five would need does not exist:
- * Discord rejects the message outright rather than truncating it.
- *
- * Dropping five names rather than dropping the button is the right way round,
- * and for the reason the multi-day case already gave: the console corrects a
- * register and there is a line on the post saying so, but nothing else writes a
- * recap or records what somebody played.
- *
- * One number, because the toggles and the row under them share the post's
- * component budget.
- */
-const MAX_TOGGLES = 20
-
-export function correctionPost(
-  target: ProjectionTarget,
-  register: RegisterRow[],
-  asOf: Date
-): MessagePayload {
-  const shown = register.slice(0, MAX_TOGGLES)
-  const dropped = register.length - shown.length
-
-  // The same three-pass ladder the attendance post and the signup post climb,
-  // and for the same reason: over two thousand characters is not a post that
-  // reads badly, it is a post Discord rejects — and `attendance.assume` would
-  // retry it into the identical 400 for ever. Twenty free-text lines of a
-  // hundred and forty characters each is three and a half thousand on their
-  // own, so this is reachable on a long roster.
-  //
-  // What is shed: the list of names. The count and the toggles are what the
-  // post is for, and they survive.
-  let content = correctionBody(target, register, dropped, asOf, { names: true })
-  if (content.length > LIMIT) {
-    content = correctionBody(target, register, dropped, asOf, { names: false })
-  }
-
-  return {
-    content,
-    components: [
-      ...rowsOf(shown.map(row => toggle(target.session.id, row))),
-      afterRow(target.session.id)
-    ],
-    allowed_mentions: { parse: [], roles: [] }
-  }
-}
-
-function correctionBody(
-  target: ProjectionTarget,
-  register: RegisterRow[],
-  dropped: number,
-  asOf: Date,
-  detail: { names: boolean }
-): string {
-  const came = register.filter(row => row.attended)
-  const names =
-    detail.names && came.length > 0
-      ? ` — ${came.map(row => escapeMarkdown(row.name)).join(', ')}`
-      : ''
-  const lines = [
-    `**Who came?** ${escapeMarkdown(sessionTitle(target))}`,
-    `${came.length} of ${register.length}${names}`,
-    '',
-    'Kith.town guessed this from what people said. Tap anybody it got wrong.'
-  ]
-
-  if (dropped > 0) {
-    lines.push(
-      `-# ${dropped} more on the roster than there are buttons; correct those on the table's Record tab on the site.`
-    )
-  }
-  lines.push(`-# As of <t:${Math.floor(asOf.getTime() / 1000)}:R>.`)
-
-  return lines.join('\n')
-}
-
-/**
- * The row under the toggles: **Recap**, and **Game was cancelled**.
- *
- * One row rather than two, because a row holds five buttons and the toggles
- * above have already spent most of the post's component budget — a second row
- * for one button would cost a toggle.
- */
-export function afterRow(sessionId: string): Record<string, unknown> {
-  return {
-    type: ComponentType.ACTION_ROW,
-    components: [
-      {
-        type: ComponentType.BUTTON,
-        style: ButtonStyle.SECONDARY,
-        label: 'Recap',
-        custom_id: encodeCustomId({ action: 'recap', target: sessionId })
-      },
-      // The GM's own post (it goes to them by DM), so the GM's own answer: it
-      // never happened.
-      {
-        type: ComponentType.BUTTON,
-        style: ButtonStyle.DANGER,
-        label: GAME_WAS_CANCELLED,
-        custom_id: encodeCustomId({ action: 'nogame', target: sessionId })
-      }
-    ]
-  }
-}
-
-export const GAME_WAS_CANCELLED = 'Game was cancelled'
-
-function toggle(sessionId: string, row: RegisterRow): Record<string, unknown> {
-  return {
-    type: ComponentType.BUTTON,
-    // Green for came, grey for did not. A corrected row keeps the tick that says
-    // a person decided it rather than Kith guessing.
-    style: row.attended ? ButtonStyle.SUCCESS : ButtonStyle.SECONDARY,
-    label: `${row.attended ? '✓' : '✗'} ${row.name}`.slice(0, 80),
-    custom_id: encodeCustomId({ action: 'attended', arg: row.userId, target: sessionId })
-  }
-}
-
-/** Five to a row, which is all Discord allows. */
-function rowsOf(buttons: Record<string, unknown>[]): Record<string, unknown>[] {
-  const rows: Record<string, unknown>[] = []
-  for (let i = 0; i < buttons.length; i += 5) {
-    rows.push({ type: ComponentType.ACTION_ROW, components: buttons.slice(i, i + 5) })
-  }
-  return rows
 }
 
 /**

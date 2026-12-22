@@ -7,7 +7,7 @@ import { InteractionResponseType, InteractionType } from '../src/discord/types.t
 import { fakeDiscord } from './discord.ts'
 import { MAX_CHOICES, renderWhosIn, sessionChoices, whosIn } from '../src/commands/whos-in.ts'
 import { ENOUGH } from '../src/campaigns/flake.ts'
-import { addCampaign, addMember, addPerson, addSession } from './rows.ts'
+import { addCampaign, addMember, addPerson, addSession, bothIds } from './rows.ts'
 
 /**
  * The authoritative roster. This command exists because posts are snapshots, so
@@ -77,7 +77,7 @@ async function bigRoster(campaignId: string, sessionId: string, size: number) {
       .insert(schema.users)
       .values(
         chunk.map(i => ({
-          discordId: `p${i}`,
+          ...bothIds(`p${i}`),
           username: `p${i}`,
           globalName: `A Player With A Rather Long Display Name ${i}`,
           feedToken: `t-p${i}`

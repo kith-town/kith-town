@@ -9,6 +9,7 @@ import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
 import { makeGm } from './gm.ts'
 import { as, call } from './helpers.ts'
+import { bothIds } from './rows.ts'
 
 /**
  * The settings page.
@@ -57,7 +58,9 @@ beforeEach(async () => {
   await resetSettings()
   await makeGm(env, '1001')
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
-  await db(env).insert(schema.users).values({ discordId: '1001', username: 'ada', feedToken: 't' })
+  await db(env)
+    .insert(schema.users)
+    .values({ ...bothIds('1001'), username: 'ada', feedToken: 't' })
 })
 
 describe('the allow-list', () => {

@@ -1,17 +1,19 @@
+import type { PersonId } from '../../people.ts'
 import { and, desc, eq, gte, inArray, isNull, lte, max, or } from 'drizzle-orm'
 import { dayOfAt } from '../../attendance/day-of.ts'
 import { circleIsStaging } from '../../projection/staging.ts'
 import type { z } from '@hono/zod-openapi'
 import type { Env } from '../../env.ts'
 import { db, schema } from '../../db/index.ts'
-import { HOME_CIRCLE, circleOf } from '../../circles/index.ts'
+import { circleOf } from '../../circles/index.ts'
 import { adminUser, runnerOf } from '../../discord/admin-dm.ts'
 import { RESCHEDULE_JOB } from '../../polls/reschedule.ts'
 import { gmOf } from '../../campaigns/roster.ts'
 import { attendanceRows } from '../../attendance/rows.ts'
 import { quorumOf } from '../../attendance/quorum.ts'
 import { sessionTitle, type ProjectionTarget } from '../../projection/target.ts'
-import { decidersFor, doorKey, namedFor, signupsOf } from '../../hub/server-door.ts'
+import { doorKey } from '../../hub/door-key.ts'
+import { decidersFor, namedFor, signupsOf } from '../../hub/server-door.ts'
 import { markSuggestion, type GameKind } from '../../hub/safety.ts'
 import { canAct } from '../../hub/visibility.ts'
 import { personFrom } from '../../hub/people.ts'
@@ -44,7 +46,11 @@ export const STOP_SIGN_DAYS = 14
  *
  * Read-only. Acting goes through the same functions the buttons call.
  */
-export async function inboxOf(env: Env, userId: string, now: Date): Promise<z.infer<typeof Inbox>> {
+export async function inboxOf(
+  env: Env,
+  userId: PersonId,
+  now: Date
+): Promise<z.infer<typeof Inbox>> {
   const seconds = Math.floor(now.getTime() / 1000)
   const acts = actsMemo(env, userId)
   const items = (
@@ -61,7 +67,7 @@ export async function inboxOf(env: Env, userId: string, now: Date): Promise<z.in
   return { asOf: seconds, items }
 }
 
-async function surveys(env: Env, userId: string): Promise<Item[]> {
+async function surveys(env: Env, userId: PersonId): Promise<Item[]> {
   return (await surveysWaitingOn(env, userId)).map(({ survey, table }) => ({
     kind: 'survey' as const,
     id: `survey:${survey.id}`,
@@ -74,7 +80,7 @@ async function surveys(env: Env, userId: string): Promise<Item[]> {
 }
 
 /** `canAct`, asked once per circle and table in one read of the inbox: it may ask Discord. */
-function actsMemo(env: Env, userId: string) {
+function actsMemo(env: Env, userId: PersonId) {
   const memo = new Map<string, Promise<boolean>>()
   return (circleId: string, campaignId?: string | null) => {
     const key = `${circleId}:${campaignId ?? ''}`
@@ -98,7 +104,7 @@ function actsMemo(env: Env, userId: string) {
  */
 async function hearsAbout(
   env: Env,
-  userId: string,
+  userId: PersonId,
   game: { circleId: string; campaignId: string | null },
   acts: ReturnType<typeof actsMemo>
 ): Promise<boolean> {
@@ -109,7 +115,7 @@ async function hearsAbout(
   )
 }
 
-async function onHold(env: Env, userId: string, seconds: number): Promise<Item[]> {
+async function onHold(env: Env, userId: PersonId, seconds: number): Promise<Item[]> {
   const d = db(env)
   // Only the tables this person could answer for: ones they GM, and every
   // table in a circle whose Settings name them admin. `decide` narrows the GMs
@@ -210,13 +216,13 @@ async function answered(env: Env, sessionId: string): Promise<boolean> {
 
 async function atTheDoor(
   env: Env,
-  userId: string,
+  userId: PersonId,
   acts: ReturnType<typeof actsMemo>
 ): Promise<Item[]> {
   const rows = await db(env)
     .select({ request: schema.serverRequests, user: schema.users })
     .from(schema.serverRequests)
-    .innerJoin(schema.users, eq(schema.serverRequests.userId, schema.users.discordId))
+    .innerJoin(schema.users, eq(schema.serverRequests.userId, schema.users.id))
     .where(and(eq(schema.serverRequests.state, 'pending'), isNull(schema.serverRequests.joinedAt)))
     .orderBy(desc(schema.serverRequests.createdAt))
     .all()
@@ -254,7 +260,7 @@ async function atTheDoor(
  * Worded by the rule: under the veto rule silence is in, so the item says so
  * and offers only Can't make it.
  */
-async function unanswered(env: Env, userId: string, seconds: number): Promise<Item[]> {
+async function unanswered(env: Env, userId: PersonId, seconds: number): Promise<Item[]> {
   const d = db(env)
   const horizon = seconds + DAY_OF_HORIZON_SECONDS
   const soon = and(
@@ -350,7 +356,7 @@ async function unanswered(env: Env, userId: string, seconds: number): Promise<It
 /** The day-of reminder goes on the session's own day: nothing further out is asked. */
 const DAY_OF_HORIZON_SECONDS = 2 * 86_400
 
-async function recapsDue(env: Env, userId: string, seconds: number): Promise<Item[]> {
+async function recapsDue(env: Env, userId: PersonId, seconds: number): Promise<Item[]> {
   const d = db(env)
   const since = seconds - RECAP_DAYS * 86_400
   const rows = await d
@@ -422,7 +428,7 @@ async function gamesOf(env: Env, refs: { gameKind: GameKind; gameId: string }[])
 
 async function safety(
   env: Env,
-  userId: string,
+  userId: PersonId,
   seconds: number,
   acts: ReturnType<typeof actsMemo>
 ): Promise<Item[]> {
@@ -431,13 +437,13 @@ async function safety(
     d
       .select({ sign: schema.stopSigns, user: schema.users })
       .from(schema.stopSigns)
-      .leftJoin(schema.users, eq(schema.stopSigns.userId, schema.users.discordId))
+      .leftJoin(schema.users, eq(schema.stopSigns.userId, schema.users.id))
       .where(gte(schema.stopSigns.createdAt, seconds - STOP_SIGN_DAYS * 86_400))
       .all(),
     d
       .select({ note: schema.suggestions, user: schema.users })
       .from(schema.suggestions)
-      .leftJoin(schema.users, eq(schema.suggestions.authorUserId, schema.users.discordId))
+      .leftJoin(schema.users, eq(schema.suggestions.authorUserId, schema.users.id))
       .where(isNull(schema.suggestions.readAt))
       .all()
   ])
@@ -489,7 +495,7 @@ export async function markSuggestionFor(
   env: Env,
   id: string,
   read: boolean,
-  userId: string
+  userId: PersonId
 ): Promise<boolean> {
   const row = await db(env)
     .select({ gameKind: schema.suggestions.gameKind, gameId: schema.suggestions.gameId })
@@ -505,7 +511,7 @@ export async function markSuggestionFor(
 /** Whether this person may answer somebody waiting at a circle's door: one of the people DMed, or somebody who runs that circle. */
 export async function mayAnswerDoor(
   env: Env,
-  userId: string,
+  userId: PersonId,
   waitingId: string,
   circleId: string
 ): Promise<boolean> {

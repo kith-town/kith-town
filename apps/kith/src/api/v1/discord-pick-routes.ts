@@ -1,3 +1,5 @@
+import { type DiscordId, personIdFor } from '../../people.ts'
+import { peopleOfDiscord } from '../../db/users.ts'
 import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
 import { and, eq, inArray, or, sql, type SQL } from 'drizzle-orm'
 import type { SQLiteColumn } from 'drizzle-orm/sqlite-core'
@@ -86,8 +88,8 @@ async function guildOf(env: Env, circleId: string): Promise<string | null> {
   return row?.guildId ?? null
 }
 
-const avatarUrl = (id: string, avatar: string | null | undefined) =>
-  avatar ? `https://cdn.discordapp.com/avatars/${id}/${avatar}.png?size=64` : null
+const avatarUrl = (id: DiscordId | null, avatar: string | null | undefined) =>
+  id && avatar ? `https://cdn.discordapp.com/avatars/${id}/${avatar}.png?size=64` : null
 
 export function discordPickRoutes(v1: OpenAPIHono<V1Env>) {
   v1.openapi(partsRoute, async c => {
@@ -146,9 +148,15 @@ export function discordPickRoutes(v1: OpenAPIHono<V1Env>) {
       const members = await throughGovernor(c.env, guildId, () =>
         searchGuildMembers(c.env, guildId, q)
       ).catch(() => [])
+      // Somebody Kith knows by their own id, so a pick names the person; anybody else by Discord's.
+      const known = await peopleOfDiscord(
+        c.env,
+        members.map(m => m.user.id)
+      )
       for (const m of members) {
-        found.set(m.user.id, {
-          id: m.user.id,
+        const id = known.get(m.user.id) ?? personIdFor(m.user.id)
+        found.set(id, {
+          id,
           name: m.nick ?? m.user.global_name ?? m.user.username,
           avatarUrl: avatarUrl(m.user.id, m.user.avatar)
         })
@@ -167,7 +175,8 @@ export function discordPickRoutes(v1: OpenAPIHono<V1Env>) {
         .where(inArray(schema.campaignMembers.campaignId, campaigns))
       const rows = await db(c.env)
         .select({
-          id: schema.users.discordId,
+          id: schema.users.id,
+          discordId: schema.users.discordId,
           username: schema.users.username,
           globalName: schema.users.globalName,
           avatar: schema.users.avatar
@@ -175,7 +184,7 @@ export function discordPickRoutes(v1: OpenAPIHono<V1Env>) {
         .from(schema.users)
         .where(
           and(
-            inArray(schema.users.discordId, atTables),
+            inArray(schema.users.id, atTables),
             or(startsWith(schema.users.globalName, q), startsWith(schema.users.username, q))
           )
         )
@@ -186,7 +195,7 @@ export function discordPickRoutes(v1: OpenAPIHono<V1Env>) {
         found.set(row.id, {
           id: row.id,
           name: row.globalName ?? row.username ?? row.id,
-          avatarUrl: avatarUrl(row.id, row.avatar)
+          avatarUrl: avatarUrl(row.discordId, row.avatar)
         })
       }
     }

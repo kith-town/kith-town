@@ -6,6 +6,7 @@ import { circleTarget, funnelView, pruneFunnel, track } from '../src/obs/funnel.
 import { roleOutcome } from '../src/obs/role-alert.ts'
 import { fakeDiscord } from './discord.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
+import { bothIds } from './rows.ts'
 
 /** The way in, written down: counts, people stuck, failures, and the admin told. */
 await fakeDiscord()
@@ -36,7 +37,7 @@ beforeEach(async () => {
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
   await db(env)
     .insert(schema.users)
-    .values({ discordId: '2001', username: 'newcomer', globalName: 'Newcomer', feedToken: 't' })
+    .values({ ...bothIds('2001'), username: 'newcomer', globalName: 'Newcomer', feedToken: 't' })
 })
 
 describe('the funnel', () => {

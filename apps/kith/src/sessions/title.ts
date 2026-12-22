@@ -1,3 +1,4 @@
+import type { PersonId } from '../people.ts'
 import { and, eq, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -21,7 +22,7 @@ export async function nameSession(
   env: Env,
   sessionId: string,
   raw: unknown,
-  actor: string,
+  actor: PersonId,
   now = new Date()
 ): Promise<NameOutcome> {
   if (raw !== null && typeof raw !== 'string') return 'not-text'
@@ -70,7 +71,7 @@ export async function nameSession(
 export async function canNameSessionsOf(
   env: Env,
   campaignId: string,
-  userId: string
+  userId: PersonId
 ): Promise<boolean> {
   return canAct(env, userId, { circleId: await circleOfCampaign(env, campaignId), campaignId })
 }
@@ -78,7 +79,7 @@ export async function canNameSessionsOf(
 export async function isGmOf(
   env: Env,
   campaignId: string,
-  userId: string | undefined
+  userId: PersonId | undefined
 ): Promise<boolean> {
   if (!userId) return false
   const row = await db(env)

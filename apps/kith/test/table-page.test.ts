@@ -11,6 +11,7 @@ import { resetSettings } from './reset-settings.ts'
 import { setWords } from './words-fixture.ts'
 import { makeGm } from './gm.ts'
 import { api, as, testEnv } from './helpers.ts'
+import { bothIds } from './rows.ts'
 
 /**
  * The dashboard's Tables and each one's Table Page tab: a table's own words,
@@ -44,7 +45,7 @@ beforeEach(async () => {
   for (const id of ['owner-1', 'gm-1', 'p-1', 'org-2']) {
     await db(env)
       .insert(schema.users)
-      .values({ discordId: id, username: `u${id}`, feedToken: `t${id}` })
+      .values({ ...bothIds(id), username: `u${id}`, feedToken: `t${id}` })
   }
   await makeGm(env, 'org-2', 'second')
   await db(env)

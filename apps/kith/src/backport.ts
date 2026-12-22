@@ -20,6 +20,8 @@
  * is kept. A site away leaves the row waiting for the next try: on their next
  * sign-in, or the hourly sweep.
  */
+import { discordOf } from './db/users.ts'
+import type { PersonId } from './people.ts'
 import { and, asc, eq, isNull, lt, or, sql } from 'drizzle-orm'
 import { db, schema } from './db/index.ts'
 import { httpsUrl } from './hub/knowledge.ts'
@@ -75,11 +77,11 @@ function pageOf(url: string): string | undefined {
 }
 
 /** Whether they have signed in to Kith: a sign-in account, not only a row a roster made. */
-async function hasSignedIn(env: Env, userId: string): Promise<boolean> {
+async function hasSignedIn(env: Env, userId: PersonId): Promise<boolean> {
   const row = await db(env)
     .select({ id: schema.signInAccounts.accountId })
     .from(schema.signInAccounts)
-    .where(signInAccountOf(userId))
+    .where(signInAccountOf(userId, await discordOf(env, userId)))
     .get()
   return row !== undefined
 }
@@ -90,7 +92,7 @@ async function hasSignedIn(env: Env, userId: string): Promise<boolean> {
  */
 export async function bringOnto(
   env: Env,
-  userId: string,
+  userId: PersonId,
   now: Date = new Date(),
   until: number = Date.now() + BUDGET_MS
 ): Promise<void> {
@@ -129,7 +131,7 @@ export async function bringOnto(
  * shown to its members (the run makes it organisers-only) and run by them as
  * its GM.
  */
-export async function uncover(env: Env, userId: string, at: number): Promise<void> {
+export async function uncover(env: Env, userId: PersonId, at: number): Promise<void> {
   // Once only: after that the table is theirs, and what they make of it stands.
   const fresh = `SELECT campaign_id FROM site_backports
     WHERE gm_user_id = ?1 AND uncovered_at IS NULL`

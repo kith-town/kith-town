@@ -1,13 +1,14 @@
 import { and, eq, inArray, isNull, or } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
+import { discordOf } from '../db/users.ts'
+import { type DiscordId, type PersonId, STAND_IN } from '../people.ts'
 import { FIRST_CIRCLE_ID } from '../db/schema.ts'
 import { signInAccountOf } from '../console/session.ts'
 import { emailedTo } from '../notify/email-reminders.ts'
-import { isStandIn, STAND_IN } from '../people.ts'
 
 /**
- * Everything Kith holds that is keyed to one Discord id, in one place.
+ * Everything Kith holds that is keyed to one person, in one place.
  *
  * Discord's developer terms require a delete-my-data path, and the only way to
  * keep one honest is for every phase that adds a user-keyed table to add its
@@ -16,31 +17,34 @@ import { isStandIn, STAND_IN } from '../people.ts'
  * membership each join as they land.
  */
 export interface DeletionReceipt {
-  discordId: string
+  /** Who was forgotten, by the id Kith had for them. */
+  person: PersonId
   /** Rows removed, per table. Zero everywhere means Kith held nothing. */
   removed: Record<string, number>
   deletedAt: string
 }
 
-export async function deleteUserData(env: Env, discordId: string): Promise<DeletionReceipt> {
+export async function deleteUserData(env: Env, person: PersonId): Promise<DeletionReceipt> {
   const d = db(env)
+  // Read now: the sign-in accounts are found by it once the row is gone.
+  const discordId = await discordOf(env, person)
 
   // All of these would cascade off the user row anyway, but a receipt that says
   // only "users (1)" is a receipt that does not tell someone what they just
   // erased. Deleting them here first is what makes the counts truthful.
   const attendance = await d
     .delete(schema.attendance)
-    .where(eq(schema.attendance.userId, discordId))
+    .where(eq(schema.attendance.userId, person))
     .returning({ sessionId: schema.attendance.sessionId })
 
   const campaignMembers = await d
     .delete(schema.campaignMembers)
-    .where(eq(schema.campaignMembers.userId, discordId))
+    .where(eq(schema.campaignMembers.userId, person))
     .returning({ campaignId: schema.campaignMembers.campaignId })
 
   const signups = await d
     .delete(schema.signups)
-    .where(eq(schema.signups.userId, discordId))
+    .where(eq(schema.signups.userId, person))
     .returning({ targetId: schema.signups.targetId })
 
   // A recap is somebody's own words about an evening, not a fact about the
@@ -48,7 +52,7 @@ export async function deleteUserData(env: Env, discordId: string): Promise<Delet
   // it rather than anonymising it, and the receipt says how many.
   const logs = await d
     .delete(schema.sessionLogs)
-    .where(eq(schema.sessionLogs.author, discordId))
+    .where(eq(schema.sessionLogs.author, person))
     .returning({ id: schema.sessionLogs.id })
 
   // Their stop sign presses, and the suggestions they put their name to. An
@@ -56,18 +60,18 @@ export async function deleteUserData(env: Env, discordId: string): Promise<Delet
   // theirs in it to find, and it stays.
   const stopSigns = await d
     .delete(schema.stopSigns)
-    .where(eq(schema.stopSigns.userId, discordId))
+    .where(eq(schema.stopSigns.userId, person))
     .returning({ id: schema.stopSigns.id })
   const suggestions = await d
     .delete(schema.suggestions)
-    .where(eq(schema.suggestions.authorUserId, discordId))
+    .where(eq(schema.suggestions.authorUserId, person))
     .returning({ id: schema.suggestions.id })
 
   // Suggest-or-report notes still waiting to be filed, and the filed ones'
   // day-old rows (src/feedback.ts). A filed issue carries no name already.
   const feedbackNotes = await d
     .delete(schema.feedback)
-    .where(eq(schema.feedback.sender, discordId))
+    .where(eq(schema.feedback.sender, person))
     .returning({ id: schema.feedback.id })
 
   // Interested-by-username claims: theirs if they confirmed them, or if they
@@ -77,24 +81,24 @@ export async function deleteUserData(env: Env, discordId: string): Promise<Delet
   const user = await d
     .select({ username: schema.users.username })
     .from(schema.users)
-    .where(eq(schema.users.discordId, discordId))
+    .where(eq(schema.users.id, person))
     .get()
   const claims = await d
     .delete(schema.interestClaims)
     .where(
       user?.username
         ? or(
-            eq(schema.interestClaims.confirmedBy, discordId),
+            eq(schema.interestClaims.confirmedBy, person),
             eq(schema.interestClaims.username, user.username.toLowerCase())
           )
-        : eq(schema.interestClaims.confirmedBy, discordId)
+        : eq(schema.interestClaims.confirmedBy, person)
     )
     .returning({ id: schema.interestClaims.id })
 
   // Their steps on the way in (signed in, signed up, let in, ...).
   const funnel = await d
     .delete(schema.funnelEvents)
-    .where(eq(schema.funnelEvents.userId, discordId))
+    .where(eq(schema.funnelEvents.userId, person))
     .returning({ id: schema.funnelEvents.id })
 
   // Their sign-in: every browser they are signed in on is signed out, and the
@@ -102,18 +106,19 @@ export async function deleteUserData(env: Env, discordId: string): Promise<Delet
   // row below, for a sign-in that raced this one. A stand-in's sign-in goes
   // last: it is the one way back to `account:<id>`, so a deletion that fails
   // partway leaves them able to sign in and try again. Their sessions go now.
-  const signIn = isStandIn(discordId)
-    ? await signOutEverywhere(env, discordId)
-    : await forgetSignIn(env, discordId)
+  const signIn =
+    discordId === null
+      ? await signOutEverywhere(env, person)
+      : await forgetSignIn(env, person, discordId)
 
   // Their API tokens: every program they handed one to stops getting in.
   const apiTokens = await d
     .delete(schema.apiTokens)
-    .where(eq(schema.apiTokens.userId, discordId))
+    .where(eq(schema.apiTokens.userId, person))
     .returning({ id: schema.apiTokens.id })
 
   // The record of reminders Kith emailed them.
-  const emailed = (await emailedTo(env, discordId)).map(row => row.id)
+  const emailed = (await emailedTo(env, person)).map(row => row.id)
   // In bites D1 will bind.
   for (let from = 0; from < emailed.length; from += 90)
     await d
@@ -123,13 +128,13 @@ export async function deleteUserData(env: Env, discordId: string): Promise<Delet
   // Their answers to their GMs' surveys.
   const surveyAnswers = await d
     .delete(schema.surveyAnswers)
-    .where(eq(schema.surveyAnswers.userId, discordId))
+    .where(eq(schema.surveyAnswers.userId, person))
     .returning({ surveyId: schema.surveyAnswers.surveyId })
 
   // The servers Kith has seen them act in.
   const visits = await d
     .delete(schema.circleVisits)
-    .where(eq(schema.circleVisits.userId, discordId))
+    .where(eq(schema.circleVisits.userId, person))
     .returning({ circleId: schema.circleVisits.circleId })
 
   // Their campaigns on the game sites, brought onto Kith (src/backport.ts):
@@ -140,7 +145,7 @@ export async function deleteUserData(env: Env, discordId: string): Promise<Delet
   const backports = await d
     .select({ campaignId: schema.siteBackports.campaignId })
     .from(schema.siteBackports)
-    .where(eq(schema.siteBackports.gmUserId, discordId))
+    .where(eq(schema.siteBackports.gmUserId, person))
     .all()
   await d.batch([
     d.delete(schema.campaigns).where(
@@ -150,14 +155,11 @@ export async function deleteUserData(env: Env, discordId: string): Promise<Delet
           .select({ id: schema.siteBackports.campaignId })
           .from(schema.siteBackports)
           .where(
-            and(
-              eq(schema.siteBackports.gmUserId, discordId),
-              isNull(schema.siteBackports.uncoveredAt)
-            )
+            and(eq(schema.siteBackports.gmUserId, person), isNull(schema.siteBackports.uncoveredAt))
           )
       )
     ),
-    d.delete(schema.siteBackports).where(eq(schema.siteBackports.gmUserId, discordId))
+    d.delete(schema.siteBackports).where(eq(schema.siteBackports.gmUserId, person))
   ])
 
   // The circles made for them to hold those tables ("My tables", slug `tables-…`, made by
@@ -177,7 +179,7 @@ export async function deleteUserData(env: Env, discordId: string): Promise<Delet
        AND NOT EXISTS (SELECT 1 FROM surveys WHERE circle_id = circles.id)
      RETURNING id`
   )
-    .bind(discordId)
+    .bind(person)
     .all()
 
   // Every circle they still run passes to the GM of one of its live tables
@@ -200,24 +202,23 @@ export async function deleteUserData(env: Env, discordId: string): Promise<Delet
        AND NOT (name = 'My tables' AND slug LIKE 'tables-%' AND guild_id IS NULL AND staging = 0)
        AND EXISTS (${heir})`
   )
-    .bind(discordId, FIRST_CIRCLE_ID)
+    .bind(person, FIRST_CIRCLE_ID)
     .run()
 
   const users = await d
     .delete(schema.users)
-    .where(eq(schema.users.discordId, discordId))
-    .returning({ discordId: schema.users.discordId })
-  const raced = await forgetSignIn(env, discordId)
+    .where(eq(schema.users.id, person))
+    .returning({ id: schema.users.id })
+  const raced = await forgetSignIn(env, person, discordId)
   // A stand-in who signed in again meanwhile may have been made again
   // (`welcomeStandIn`); with their account gone now, nothing could reach it.
-  if (isStandIn(discordId))
-    await d.delete(schema.users).where(eq(schema.users.discordId, discordId))
+  if (discordId === null) await d.delete(schema.users).where(eq(schema.users.id, person))
 
   // `audit_log` is deliberately absent. Its actor is `set null` on delete, so
   // the person is forgotten while the fact that a campaign was concluded is not
   // — erasing the entry would erase somebody else's history, not only theirs.
   return {
-    discordId,
+    person,
     removed: {
       users: users.length,
       attendance: attendance.length,
@@ -249,7 +250,7 @@ export async function deleteUserData(env: Env, discordId: string): Promise<Delet
  */
 async function signOutEverywhere(
   env: Env,
-  person: string
+  person: PersonId
 ): Promise<{ accounts: number; sessions: number }> {
   const d = db(env)
   const accountId = person.slice(STAND_IN.length)
@@ -263,7 +264,8 @@ async function signOutEverywhere(
 
 async function forgetSignIn(
   env: Env,
-  discordId: string
+  person: PersonId,
+  discordId: DiscordId | null
 ): Promise<{ accounts: number; sessions: number }> {
   const d = db(env)
   // Every account that signs in as them: their own, and one born by email
@@ -271,7 +273,7 @@ async function forgetSignIn(
   const accounts = await d
     .select({ accountId: schema.signInAccounts.accountId })
     .from(schema.signInAccounts)
-    .where(signInAccountOf(discordId))
+    .where(signInAccountOf(person, discordId))
     .all()
   const removed = { accounts: 0, sessions: 0 }
   for (const { accountId } of accounts) {

@@ -1,3 +1,4 @@
+import type { PersonId } from '../people.ts'
 import { and, asc, eq, gte, inArray, lt } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -154,7 +155,7 @@ export function windowAround(asOf: Date, days: number): { from: number; to: numb
 }
 
 interface Said {
-  userId: string
+  userId: PersonId
   intent: 'in' | 'out' | 'maybe' | null
   note: string | null
 }
@@ -164,7 +165,7 @@ interface Said {
  * `attendanceRows` builds for the post, assembled from a batched query instead of
  * one per session.
  *
- * The display name is the id: nothing on this path renders a name, and the rail
+ * The display name is the id, and nobody has a Discord: nothing on this path renders a name, and the rail
  * that does asks `session-detail` for it. A name fetched here would be a join per
  * row for a string thrown away.
  */
@@ -172,6 +173,7 @@ function rowsFor(said: Said[], assigned: string[]): AttendanceRow[] {
   const onRoster = new Set(assigned)
   const answered = said.map(row => ({
     userId: row.userId,
+    discordId: null,
     name: row.userId,
     intent: row.intent,
     note: row.note,
@@ -181,7 +183,14 @@ function rowsFor(said: Said[], assigned: string[]): AttendanceRow[] {
   const heard = new Set(said.map(row => row.userId))
   const silent = assigned
     .filter(userId => !heard.has(userId))
-    .map(userId => ({ userId, name: userId, intent: null, note: null, onRoster: true }))
+    .map(userId => ({
+      userId,
+      discordId: null,
+      name: userId,
+      intent: null,
+      note: null,
+      onRoster: true
+    }))
 
   return [...answered, ...silent]
 }

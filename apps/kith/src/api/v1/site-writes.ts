@@ -1,3 +1,4 @@
+import type { PersonId } from '../../people.ts'
 import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
 import { eq } from 'drizzle-orm'
 import { HOME_CIRCLE, circleOf, circleOfCampaign } from '../../circles/index.ts'
@@ -222,7 +223,7 @@ const viewRoute = createRoute({
  */
 async function writerAt(
   env: V1Env['Bindings'],
-  userId: string,
+  userId: PersonId,
   slug: string,
   ask: 'fresh' | 'cached' = 'fresh'
 ) {
@@ -246,14 +247,14 @@ async function writerAt(
 
 export function siteWrites(v1: OpenAPIHono<V1Env>): void {
   // Reads (`/views`) use the site's home-circle viewer; a write asks afresh, in the row's own circle.
-  const viewer = (env: V1Env['Bindings'], userId: string | undefined) =>
+  const viewer = (env: V1Env['Bindings'], userId: PersonId | undefined) =>
     viewerIn(env, userId, HOME_CIRCLE)
 
   v1.openapi(signupRoute, async c => {
     const actor = await actorOf(c.env, c.get('userId')!)
     if (!actor) return refuse(c, 'unauthenticated', 'Sign in first.')
     const { id } = c.req.valid('param')
-    const writer = await freshViewerIn(c.env, actor.id, await circleOfCampaign(c.env, id))
+    const writer = await freshViewerIn(c.env, actor.person, await circleOfCampaign(c.env, id))
     const outcome = await signUpForming(c.env, id, actor, c.req.valid('json').action, writer)
     if ('refused' in outcome) return refused(c, outcome)
     return c.json(
@@ -301,7 +302,7 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
     if (!actor) return refuse(c, 'unauthenticated', 'Sign in first.')
     // The organiser check inside is fresh, not the site's cached flag.
     switch (
-      await nameSession(c.env, c.req.valid('param').id, c.req.valid('json').title, actor.id)
+      await nameSession(c.env, c.req.valid('param').id, c.req.valid('json').title, actor.person)
     ) {
       case 'named':
         return c.json({ ok: true as const }, 200)
@@ -324,11 +325,11 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
     const game = await gameFor(
       c.env,
       c.req.valid('param').slug,
-      await writerAt(c.env, actor.id, c.req.valid('param').slug, 'cached')
+      await writerAt(c.env, actor.person, c.req.valid('param').slug, 'cached')
     )
     if (!game)
       return refuse(c, 'not_found', 'Kith.town has no game here, or it is not yours to see.')
-    return c.json(await pressStopSign(c.env, game, actor.id), 200)
+    return c.json(await pressStopSign(c.env, game, actor.person), 200)
   })
 
   v1.openapi(suggestionRoute, async c => {
@@ -337,7 +338,7 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
     const game = await gameFor(
       c.env,
       c.req.valid('param').slug,
-      await writerAt(c.env, actor.id, c.req.valid('param').slug)
+      await writerAt(c.env, actor.person, c.req.valid('param').slug)
     )
     if (!game)
       return refuse(c, 'not_found', 'Kith.town has no game here, or it is not yours to see.')
@@ -346,7 +347,7 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
     if (!text) return refuse(c, 'invalid', 'Write something first.')
     if (text.length > SUGGESTION_MAX)
       return refuse(c, 'invalid', `Keep it under ${SUGGESTION_MAX} characters.`)
-    await leaveSuggestion(c.env, game, actor.id, text, input.anonymous === true)
+    await leaveSuggestion(c.env, game, actor.person, text, input.anonymous === true)
     return c.json({ ok: true as const }, 200)
   })
 
@@ -371,7 +372,7 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
       c.env,
       'campaign',
       c.req.valid('param').slug,
-      await writerAt(c.env, actor.id, c.req.valid('param').slug)
+      await writerAt(c.env, actor.person, c.req.valid('param').slug)
     )
     if (!listing)
       return refuse(c, 'not_found', 'Kith.town has no game here, or it is not yours to see.')
@@ -382,7 +383,7 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
       if (error instanceof InvalidCharacter) return refuse(c, 'invalid', error.message)
       throw error
     }
-    const outcome = await putOwnCharacter(c.env, listing.id, actor.id, input)
+    const outcome = await putOwnCharacter(c.env, listing.id, actor.person, input)
     if (outcome === 'not-a-player')
       return refuse(c, 'forbidden', "Only players on this game's roster can add a character.")
     return c.json({ ok: true as const }, 200)

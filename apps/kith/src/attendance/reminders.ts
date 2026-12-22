@@ -1,6 +1,5 @@
-import { eq } from 'drizzle-orm'
 import type { Env } from '../env.ts'
-import { db, schema } from '../db/index.ts'
+import { db } from '../db/index.ts'
 import { rearm, type ArmedJob } from '../jobs/arm.ts'
 import { SETTING_DEFAULTS, SETTING_KEYS, settingOr } from '../db/settings.ts'
 import { attendanceRows } from './rows.ts'
@@ -10,7 +9,7 @@ import { postNoticeOnce } from './notice.ts'
 import { claim, record } from '../projection/publications.ts'
 import { remindDm, remindInThread } from './render.ts'
 import { targetCircle, type ProjectionTarget } from '../projection/target.ts'
-import { isStandIn } from '../people.ts'
+import type { DiscordId, PersonId } from '../people.ts'
 import { emailReminder } from '../notify/email-reminders.ts'
 
 /**
@@ -98,7 +97,7 @@ export async function sendReminder(
   const { rule } = quorumOf(target, rows)
 
   const dmed: string[] = []
-  const mentioned: string[] = []
+  const mentioned: { userId: PersonId; discordId: DiscordId }[] = []
 
   /**
    * One claim per person per rung, and that is not belt and braces.
@@ -115,6 +114,7 @@ export async function sendReminder(
    * outcome, because for a DM there is nothing else worth remembering.
    */
   for (const row of silent) {
+    const { discordId } = row
     // By email too, for whoever turned that on (Account): its own ledger row,
     // so it neither waits on nor repeats with the DM below.
     await emailReminder(env, target, row.userId, hours, row.onRoster ? rule : 'quorum')
@@ -130,7 +130,7 @@ export async function sendReminder(
     if (!mine) {
       // Settled on an earlier run of this rung.
       if (publication.remoteId === CLOSED) {
-        if (!isStandIn(row.userId)) mentioned.push(row.userId)
+        if (discordId) mentioned.push({ userId: row.userId, discordId })
       } else if (publication.remoteId) dmed.push(row.userId)
       // A claim with no outcome is a run that died mid-DM. Whether it landed is
       // unknowable, and a duplicate DM is the thing this whole structure exists
@@ -158,7 +158,7 @@ export async function sendReminder(
 
     if (outcome === 'sent') dmed.push(row.userId)
     // Somebody without Discord isn't in the thread: Kith.town reaches them itself.
-    else if (!isStandIn(row.userId)) mentioned.push(row.userId)
+    else if (discordId) mentioned.push({ userId: row.userId, discordId })
   }
 
   // One message for everybody unreachable, not one each: the thread is shared,
@@ -169,17 +169,22 @@ export async function sendReminder(
     // true of all of them. A mixed list falls back to asking for an answer, which
     // is the reading that is never wrong for anybody.
     const seats = new Set(silent.filter(row => row.onRoster).map(row => row.userId))
-    const everyoneSeated = mentioned.every(userId => seats.has(userId))
+    const everyoneSeated = mentioned.every(row => seats.has(row.userId))
 
     await postNoticeOnce(
       env,
       target,
       label(hours),
-      remindInThread(target, hours, mentioned, everyoneSeated ? rule : 'quorum')
+      remindInThread(
+        target,
+        hours,
+        mentioned.map(row => row.discordId),
+        everyoneSeated ? rule : 'quorum'
+      )
     )
   }
 
-  return { dmed, mentioned }
+  return { dmed, mentioned: mentioned.map(row => row.userId) }
 }
 
 /** This rung's label in the ledger. The person's id is appended for their DM. */

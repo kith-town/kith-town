@@ -6,7 +6,7 @@ import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { issueConnectState } from '../src/circles/connect.ts'
 import { resetSettings } from './reset-settings.ts'
 import { as, testEnv, visitor } from './helpers.ts'
-import { addPerson } from './rows.ts'
+import { addPerson, bothIds } from './rows.ts'
 
 /**
  * One GM, several circles (Jrvs, 2026-12-16: one circle is one Discord server;
@@ -72,7 +72,7 @@ beforeEach(async () => {
   await wipe()
   await db(env)
     .insert(schema.users)
-    .values({ discordId: GM, username: 'ada', globalName: 'Ada', feedToken: 't-1001' })
+    .values({ ...bothIds(GM), username: 'ada', globalName: 'Ada', feedToken: 't-1001' })
 })
 
 afterEach(async () => {

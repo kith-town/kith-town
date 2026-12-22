@@ -4,11 +4,12 @@ import { db, schema } from '../db/index.ts'
 import { renderOverride, renderPollPost } from './render.ts'
 import { CLOSE_JOB } from './schedule.ts'
 import { autoResolve } from './auto-resolve.ts'
-import { applyOutcomes, mayCanonise, proposal, stagePicks, staged } from './canonise.ts'
+import { mayCanonise, proposal, stagePicks, staged } from './canonise.ts'
 import { pollView } from './rows.ts'
 import type { Interaction } from '../discord/types.ts'
 import type { MessagePayload } from '../attendance/render.ts'
-import type { InteractionUser } from '../discord/types.ts'
+import type { Actor } from '../db/users.ts'
+import type { PersonId } from '../people.ts'
 
 /**
  * Answering a poll, and re-reading one.
@@ -26,7 +27,7 @@ export type PollAnswer =
 export async function answerPoll(
   env: Env,
   pollId: string,
-  actor: InteractionUser,
+  actor: Actor,
   pollDateIds: string[],
   now = new Date()
 ): Promise<PollAnswer> {
@@ -57,13 +58,9 @@ export async function answerPoll(
   }
 }
 
-export async function refreshPoll(
-  env: Env,
-  pollId: string,
-  actor: InteractionUser
-): Promise<PollAnswer> {
+export async function refreshPoll(env: Env, pollId: string, person: PersonId): Promise<PollAnswer> {
   const lock = env.POLL_LOCK.get(env.POLL_LOCK.idFromName(pollId))
-  const view = await lock.read(pollId, actor.id)
+  const view = await lock.read(pollId, person)
   return view ? { ok: true, payload: renderPollPost(view) } : { ok: false, reason: 'unknown' }
 }
 
@@ -83,20 +80,20 @@ export function loadPoll(env: Env, pollId: string) {
 export async function openOverride(
   env: Env,
   pollId: string,
-  actor: InteractionUser,
+  person: PersonId,
   interaction: Interaction
 ): Promise<PollAnswer | { ok: false; reason: 'refused' }> {
   const poll = await loadPoll(env, pollId)
   if (!poll) return { ok: false, reason: 'unknown' }
 
-  if (!(await mayCanonise(env, poll, interaction, actor.id))) {
+  if (!(await mayCanonise(env, poll, interaction, person))) {
     return { ok: false, reason: 'refused' }
   }
 
   // A poll already closed has nothing to override. Show it as it stands rather
   // than offering to decide it again.
   if (poll.status !== 'open') {
-    const closed = await pollView(env, pollId, new Date(), actor.id)
+    const closed = await pollView(env, pollId, new Date(), person)
     return closed ? { ok: true, payload: renderPollPost(closed) } : { ok: false, reason: 'unknown' }
   }
 
@@ -113,13 +110,13 @@ export async function openOverride(
 export async function pickWinners(
   env: Env,
   pollId: string,
-  actor: InteractionUser,
+  person: PersonId,
   interaction: Interaction,
   wonIds: string[]
 ): Promise<PollAnswer | { ok: false; reason: 'refused' }> {
   const poll = await loadPoll(env, pollId)
   if (!poll) return { ok: false, reason: 'unknown' }
-  if (!(await mayCanonise(env, poll, interaction, actor.id))) {
+  if (!(await mayCanonise(env, poll, interaction, person))) {
     return { ok: false, reason: 'refused' }
   }
 
@@ -130,7 +127,7 @@ export async function pickWinners(
   // would be rewritten into a live override view with a working Apply button, on
   // a poll whose outcomes are final and whose consequences have already fired.
   if (poll.status !== 'open') {
-    const closed = await pollView(env, pollId, new Date(), actor.id)
+    const closed = await pollView(env, pollId, new Date(), person)
     return closed ? { ok: true, payload: renderPollPost(closed) } : { ok: false, reason: 'unknown' }
   }
 
@@ -150,12 +147,12 @@ export async function pickWinners(
 export async function applyOverride(
   env: Env,
   pollId: string,
-  actor: InteractionUser,
+  person: PersonId,
   interaction: Interaction
 ): Promise<PollAnswer | { ok: false; reason: 'refused' }> {
   const poll = await loadPoll(env, pollId)
   if (!poll) return { ok: false, reason: 'unknown' }
-  if (!(await mayCanonise(env, poll, interaction, actor.id))) {
+  if (!(await mayCanonise(env, poll, interaction, person))) {
     return { ok: false, reason: 'refused' }
   }
 

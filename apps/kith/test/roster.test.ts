@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { isExhausted, remainingSessions, rosterOf } from '../src/campaigns/roster.ts'
 import { attendanceRows } from '../src/attendance/rows.ts'
-import { SESSION_12, addPerson, seedRun } from './rows.ts'
+import { SESSION_12, addPerson, seedRun, discord } from './rows.ts'
 
 /**
  * Where a roster comes from, and when a campaign stops producing sessions.
@@ -54,8 +54,8 @@ describe('where a roster comes from', () => {
       .values({ targetType: 'campaign_forming', targetId: CAMPAIGN, userId: '9', state: 'in' })
 
     expect(await rosterOf(env, CAMPAIGN)).toEqual([
-      { userId: '1', name: 'Ada', role: 'gm', characterName: null },
-      { userId: '2', name: 'Bob', role: 'player', characterName: 'Hollow' }
+      { userId: '1', discordId: '1', name: 'Ada', role: 'gm', characterName: null },
+      { userId: '2', discordId: '2', name: 'Bob', role: 'player', characterName: 'Hollow' }
     ])
   })
 
@@ -93,7 +93,7 @@ describe('where a roster comes from', () => {
     // Nobody is GM of a campaign that has not started, and the waitlist is the
     // queue behind the roster rather than part of it.
     expect(await rosterOf(env, CAMPAIGN)).toEqual([
-      { userId: '1', name: 'Ada', role: null, characterName: null }
+      { userId: '1', discordId: '1', name: 'Ada', role: null, characterName: null }
     ])
   })
 
@@ -124,8 +124,22 @@ describe('the post, now that there is a roster', () => {
       .values({ sessionId: SESSION_ID, userId: '1', intent: 'in' })
 
     expect(await attendanceRows(env, SESSION_ID)).toEqual([
-      { userId: '1', name: 'Ada', intent: 'in', note: null, onRoster: true },
-      { userId: '2', name: 'Bob', intent: null, note: null, onRoster: true }
+      {
+        userId: '1',
+        discordId: discord('1'),
+        name: 'Ada',
+        intent: 'in',
+        note: null,
+        onRoster: true
+      },
+      {
+        userId: '2',
+        discordId: discord('2'),
+        name: 'Bob',
+        intent: null,
+        note: null,
+        onRoster: true
+      }
     ])
   })
 
@@ -179,8 +193,22 @@ describe('a shortened post still accounts for everybody', () => {
     const target = (await loadProjectionTarget(env, SESSION_ID))!
 
     const rows = [
-      { userId: '1', name: 'Ada', intent: null, note: 'running late', onRoster: true },
-      { userId: '2', name: 'Bob', intent: null, note: null, onRoster: true }
+      {
+        userId: '1',
+        discordId: discord('1'),
+        name: 'Ada',
+        intent: null,
+        note: 'running late',
+        onRoster: true
+      },
+      {
+        userId: '2',
+        discordId: discord('2'),
+        name: 'Bob',
+        intent: null,
+        note: null,
+        onRoster: true
+      }
     ] as const
 
     const full = renderAttendancePost({ target, rows: [...rows], asOf: new Date() })
@@ -192,6 +220,7 @@ describe('a shortened post still accounts for everybody', () => {
     // unanswered either way, and a tally smaller than the roster is a lie.
     const long = Array.from({ length: 90 }, (_, i) => ({
       userId: `n${i}`,
+      discordId: discord(`n${i}`),
       name: `Somebody With A Fairly Long Display Name ${i}`,
       intent: null,
       note: `a note that is long enough to matter ${i}`,

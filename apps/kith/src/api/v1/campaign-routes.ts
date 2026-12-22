@@ -1,3 +1,4 @@
+import type { PersonId } from '../../people.ts'
 import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
 import type { Context } from 'hono'
 import { eq } from 'drizzle-orm'
@@ -167,7 +168,7 @@ const moveRoute = createRoute({
 const NOT_YOURS = 'Kith.town has no table here that you run.'
 
 /** Whether somebody runs the campaign's whole circle, not only this table, asked afresh for a write. A Discord failure is "no". */
-function runsCircle(env: Env, userId: string, circleId: string): Promise<boolean> {
+function runsCircle(env: Env, userId: PersonId, circleId: string): Promise<boolean> {
   return canAct(env, userId, { circleId }).catch((error: unknown) => {
     console.error('campaign plan: canAct on the circle failed', circleId, error)
     return false
@@ -178,7 +179,7 @@ function runsCircle(env: Env, userId: string, circleId: string): Promise<boolean
 export async function planOf(
   env: Env,
   campaignId: string,
-  userId: string
+  userId: PersonId
 ): Promise<CampaignPlan | undefined> {
   const campaign = await db(env)
     .select()

@@ -1,3 +1,4 @@
+import type { PersonId } from '../people.ts'
 import { and, asc, desc, eq, gte, inArray, notInArray, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -52,7 +53,7 @@ const LIVE = ['FORMING', 'RUNNING', 'HIATUS'] as const
 
 export async function campaignCard(
   env: Env,
-  userId: string,
+  userId: PersonId,
   named: string | undefined,
   /** Where it was asked: the channel, and in a thread the channel it hangs off. */
   channels: readonly string[],
@@ -130,7 +131,7 @@ export async function campaignCard(
  */
 async function pick(
   env: Env,
-  userId: string,
+  userId: PersonId,
   named: string | undefined,
   channels: readonly string[]
 ): Promise<string | CardAnswer> {
@@ -143,7 +144,7 @@ async function pick(
   return mine.length === 0 ? { kind: 'none' } : { kind: 'pick' }
 }
 
-async function campaignsOf(env: Env, userId: string, needle = '', limit?: number) {
+async function campaignsOf(env: Env, userId: PersonId, needle = '', limit?: number) {
   return db(env)
     .select({
       id: schema.campaigns.id,
@@ -172,7 +173,7 @@ async function campaignsOf(env: Env, userId: string, needle = '', limit?: number
 /** The autocomplete: the caller's own live campaigns, by name. */
 export async function campaignChoices(
   env: Env,
-  userId: string,
+  userId: PersonId,
   needle: string
 ): Promise<{ name: string; value: string }[]> {
   const rows = await campaignsOf(env, userId, needle.trim(), MAX_CHOICES)

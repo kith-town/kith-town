@@ -1,3 +1,5 @@
+import { personOfDiscord } from '../../db/users.ts'
+import type { PersonId, DiscordId } from '../../people.ts'
 import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
 import type { Context } from 'hono'
 import { circleOf } from '../../circles/index.ts'
@@ -114,11 +116,12 @@ async function rosterOf(env: Env, campaignId: string) {
       username: schema.users.username,
       globalName: schema.users.globalName,
       avatar: schema.users.avatar,
+      discordId: schema.users.discordId,
       ghost: schema.campaignMembers.ghost,
       bot: schema.users.bot
     })
     .from(schema.campaignMembers)
-    .leftJoin(schema.users, eq(schema.campaignMembers.userId, schema.users.discordId))
+    .leftJoin(schema.users, eq(schema.campaignMembers.userId, schema.users.id))
     .where(eq(schema.campaignMembers.campaignId, campaignId))
     .orderBy(schema.campaignMembers.joinedAt)
     .all()
@@ -127,7 +130,7 @@ async function rosterOf(env: Env, campaignId: string) {
       person: {
         id: r.userId,
         name: r.globalName ?? r.username ?? 'Someone',
-        avatarUrl: avatarUrl(r.userId, r.avatar ?? null)
+        avatarUrl: avatarUrl(r.discordId, r.avatar ?? null)
       },
       role: r.role,
       characterName: r.characterName,
@@ -144,9 +147,9 @@ async function rosterOf(env: Env, campaignId: string) {
  */
 async function locksOut(
   env: Env,
-  actor: string,
+  actor: PersonId,
   campaign: { id: string; circleId: string | null },
-  userId: string,
+  userId: PersonId,
   leavesGms: boolean
 ): Promise<boolean> {
   if (userId !== actor || !leavesGms) return false
@@ -168,20 +171,22 @@ export function rosterRoutes(v1: OpenAPIHono<V1Env>) {
 
   v1.openapi(putRoute, async c => {
     const actor = c.get('userId')!
-    const { id, userId } = c.req.valid('param')
+    const { id, userId: named } = c.req.valid('param')
     const campaign = await campaignToRun(c.env, id, actor)
     if (!campaign) return refuse(c, 'not_found', NOT_YOURS)
+    // One of Kith's people by their own id, or anybody by their Discord id.
     const known = await db(c.env)
-      .select({ id: schema.users.discordId })
+      .select({ id: schema.users.id })
       .from(schema.users)
-      .where(eq(schema.users.discordId, userId))
+      .where(eq(schema.users.id, named))
       .get()
-    if (!known && !SNOWFLAKE.test(userId))
+    if (!known && !SNOWFLAKE.test(named))
       return refuse(
         c,
         'invalid',
         "That isn't a Discord id: it's a long number, from Copy User ID in Discord."
       )
+    const userId = known?.id ?? (await personOfDiscord(c.env, named as DiscordId))
     const edit = c.req.valid('json')
     if (await locksOut(c.env, actor, campaign, userId, edit.role === 'player'))
       return refuse(c, 'conflict', LOCKED_OUT)

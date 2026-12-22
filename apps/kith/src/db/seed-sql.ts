@@ -1,3 +1,4 @@
+import type { PersonId } from '../people.ts'
 import { FIRST_CIRCLE_ID } from './schema.ts'
 
 /**
@@ -185,7 +186,7 @@ export function adoptionStatements(
   guildId: string,
   schedulingChannelId: string,
   timezone: string,
-  gmId: string
+  gmId: PersonId
 ): string[] {
   const settings: [string, string][] = [
     ['discord.scheduling_channel_id', schedulingChannelId],

@@ -1,3 +1,4 @@
+import type { PersonId } from '../people.ts'
 import { and, eq, inArray, isNull } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -27,20 +28,22 @@ const ASK_AT_MOST = 10
  * from Ghosts is not overruled the next time the page loads. A refusal or an
  * outage leaves the answer unknown, to be asked again next time.
  */
-export async function learnBots(env: Env, userIds: string[]): Promise<void> {
+export async function learnBots(env: Env, userIds: PersonId[]): Promise<void> {
   if (userIds.length === 0 || !env.DISCORD_BOT_TOKEN) return
   const d = db(env)
   const unknown = await d
-    .select({ id: schema.users.discordId })
+    .select({ id: schema.users.id, discordId: schema.users.discordId })
     .from(schema.users)
-    .where(and(inArray(schema.users.discordId, [...new Set(userIds)]), isNull(schema.users.bot)))
+    .where(and(inArray(schema.users.id, [...new Set(userIds)]), isNull(schema.users.bot)))
     .limit(ASK_AT_MOST)
     .all()
 
-  for (const { id } of unknown) {
+  for (const { id, discordId } of unknown) {
+    // Discord is never asked about somebody without one.
+    if (discordId === null) continue
     let user: DiscordUser
     try {
-      user = await getUser(env, id)
+      user = await getUser(env, discordId)
     } catch (error) {
       console.warn("Kith.town couldn't ask Discord whether this account is a bot", id, error)
       continue
@@ -52,7 +55,7 @@ export async function learnBots(env: Env, userIds: string[]): Promise<void> {
       // A GM is never a ghost (`putMember`): a bot seated as GM stays one.
       .where(and(eq(schema.campaignMembers.userId, id), eq(schema.campaignMembers.role, 'player')))
     await d.batch([
-      d.update(schema.users).set({ bot }).where(eq(schema.users.discordId, id)),
+      d.update(schema.users).set({ bot }).where(eq(schema.users.id, id)),
       ...(bot ? [seats] : [])
     ])
   }

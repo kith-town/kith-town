@@ -1,3 +1,4 @@
+import type { PersonId } from '../people.ts'
 import { and, eq } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -178,7 +179,7 @@ export async function putSetting(
   env: Env,
   key: string,
   value: unknown,
-  actor: string,
+  actor: PersonId,
   circleId: string = HOME_CIRCLE
 ): Promise<void> {
   const field = BY_KEY.get(key)

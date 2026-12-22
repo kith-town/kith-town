@@ -7,7 +7,7 @@ import { createApp } from '../src/http/app.ts'
 import { InteractionResponseType, InteractionType } from '../src/discord/types.ts'
 import { encodeCustomId } from '../src/discord/custom-id.ts'
 import { fakeDiscord } from './discord.ts'
-import { addCampaign } from './rows.ts'
+import { addCampaign, clicker } from './rows.ts'
 
 /**
  * The answer replaces the last one. Discord sends the complete selection every
@@ -25,7 +25,7 @@ function lock() {
   return env.POLL_LOCK.get(env.POLL_LOCK.idFromName(POLL))
 }
 
-const actor = (id: string) => ({ id, username: `p${id}`, global_name: null })
+const actor = (id: string) => clicker(id, `p${id}`)
 
 async function seed() {
   await addCampaign('age-of-umbra')
@@ -248,7 +248,7 @@ describe('the click', () => {
     )
 
     expect(
-      await db(env).select().from(schema.users).where(eq(schema.users.discordId, '9001')).get()
+      await db(env).select().from(schema.users).where(eq(schema.users.id, '9001')).get()
     ).toBeTruthy()
   })
 })

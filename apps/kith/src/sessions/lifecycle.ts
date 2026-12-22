@@ -1,3 +1,4 @@
+import type { PersonId } from '../people.ts'
 import { and, eq, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -33,7 +34,7 @@ export type SessionAction = 'locked' | 'cancelled' | 'already' | 'no-session' | 
 export async function lockSession(
   env: Env,
   sessionId: string,
-  actor: string | null = null
+  actor: PersonId | null = null
 ): Promise<SessionAction> {
   const d = db(env)
   const session = await d
@@ -79,7 +80,7 @@ export const CANCELLED_NOTICE_JOB = 'session.cancelled-notice'
 export async function cancelSession(
   env: Env,
   sessionId: string,
-  actor: string | null = null,
+  actor: PersonId | null = null,
   /** Post the notice from the next drain, for a caller inside a click's three seconds. */
   { noticeLater = false }: { noticeLater?: boolean } = {}
 ): Promise<SessionAction> {
@@ -148,7 +149,7 @@ export async function postCancelledNotice(env: Env, sessionId: string): Promise<
 export async function cancelPlayed(
   env: Env,
   sessionId: string,
-  actor: string | null = null
+  actor: PersonId | null = null
 ): Promise<'cancelled' | 'already' | 'not-played' | 'no-session'> {
   const d = db(env)
   const session = await d
@@ -182,7 +183,7 @@ export function takesIntent(session: { state: string }): boolean {
 
 function audit(
   d: ReturnType<typeof db>,
-  actorUserId: string | null,
+  actorUserId: PersonId | null,
   action: string,
   targetId: string,
   detail: Record<string, unknown>

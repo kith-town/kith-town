@@ -1,3 +1,4 @@
+import type { PersonId } from '../people.ts'
 import { and, eq } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -10,7 +11,7 @@ import { FIRST_CIRCLE_ID, type Visibility } from '../db/schema.ts'
  * they run; without it a viewer runs the site's circle or nothing.
  */
 export interface Viewer {
-  userId: string | undefined
+  userId: PersonId | undefined
   organiser: boolean
   runs?: ReadonlySet<string>
 }
@@ -66,7 +67,7 @@ export interface ActScope {
  */
 export async function canAct(
   env: Env,
-  userId: string | undefined,
+  userId: PersonId | undefined,
   scope: ActScope
 ): Promise<boolean> {
   if (!userId) return false

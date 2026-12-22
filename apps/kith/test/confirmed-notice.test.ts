@@ -11,7 +11,7 @@ import { postNoticeOnce } from '../src/attendance/notice.ts'
 import { confirmedNotice } from '../src/attendance/render.ts'
 import { resetSettings } from './reset-settings.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
-import { seedRun } from './rows.ts'
+import { seedRun, clicker } from './rows.ts'
 
 /**
  * "Anything changing from outside posts a new notice rather than mutating an old
@@ -34,7 +34,7 @@ async function target() {
 }
 
 function actor(id: string) {
-  return { id, username: `p${id}`, global_name: null }
+  return clicker(id, `p${id}`)
 }
 
 function lock() {

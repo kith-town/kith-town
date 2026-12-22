@@ -1,6 +1,7 @@
 /** Rows a test puts in D1, each with what the row must have and the rest up to the test. */
 import { env } from 'cloudflare:test'
 import { db, schema } from '../src/db/index.ts'
+import { type DiscordId, discordIdIn } from '../src/people.ts'
 import { type CampaignSeed, type SessionSeed, seedStatements } from '../src/db/seed-sql.ts'
 
 /** The usual table, for {@link seedRun}: its id is `age-of-umbra`. */
@@ -29,6 +30,22 @@ export async function seedRun(
   }
 }
 
+/** An id as Discord's own, for a test to say to a call that takes only those. */
+export const discord = (id: string): DiscordId => id as DiscordId
+
+/**
+ * The two ids on a person's row, for one whose id came from their Discord (the
+ * same characters) or who has none (`account:<id>`).
+ */
+export const bothIds = (id: string) => ({ id, discordId: discordIdIn(id) })
+
+/** Somebody clicking in Discord, as an interaction names them. */
+export const clicker = (id: string, username = id) => ({
+  id: discord(id),
+  username,
+  global_name: null
+})
+
 /**
  * Somebody Kith knows. A string is the name they show (`Ada`, whose username is
  * `ada`); adding them twice is adding them once.
@@ -40,7 +57,7 @@ export async function addPerson(
   await db(env)
     .insert(schema.users)
     .values({
-      discordId: id,
+      ...bothIds(id),
       username: id,
       feedToken: `t-${id}`,
       ...(typeof over === 'string' ? { username: over.toLowerCase(), globalName: over } : over)

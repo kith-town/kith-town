@@ -13,6 +13,7 @@ import type { OutboxMessage } from '../src/env.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
 import { outboxInto } from './outbox.ts'
+import { bothIds, clicker } from './rows.ts'
 
 /**
  * Somebody can't make it, and the GM decides (Jrvs, 2026-11-24): the GM is asked
@@ -32,7 +33,7 @@ function lock() {
   return env.SESSION_LOCK.get(env.SESSION_LOCK.idFromName(SESSION_ID))
 }
 
-const actor = (id: string) => ({ id, username: `u${id}`, global_name: null })
+const actor = (id: string) => clicker(id, `u${id}`)
 
 function stateOf() {
   return db(env)
@@ -122,7 +123,7 @@ beforeEach(async () => {
   for (const id of ['gm-1', 'p-1', 'p-2']) {
     await db(env)
       .insert(schema.users)
-      .values({ discordId: id, username: `u${id}`, feedToken: `tok${id}` })
+      .values({ ...bothIds(id), username: `u${id}`, feedToken: `tok${id}` })
   }
   await db(env)
     .insert(schema.campaignMembers)
@@ -228,13 +229,15 @@ describe('asking the GM', () => {
 
   it('leaves a GM without Discord to decide in their Inbox, asking Discord nothing', async () => {
     const standIn = 'account:6c0ffee0-0000-4000-8000-000000000000'
-    await db(env).insert(schema.users).values({
-      discordId: standIn,
-      globalName: 'Bea',
-      feedToken: 'tokbea',
-      dmState: 'closed',
-      bot: 0
-    })
+    await db(env)
+      .insert(schema.users)
+      .values({
+        ...bothIds(standIn),
+        globalName: 'Bea',
+        feedToken: 'tokbea',
+        dmState: 'closed',
+        bot: 0
+      })
     await db(env)
       .update(schema.campaignMembers)
       .set({ userId: standIn })

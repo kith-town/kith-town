@@ -63,7 +63,9 @@ const standIns = async () =>
   (
     await env.DB.prepare(
       "SELECT count(*) AS n FROM users WHERE discord_id LIKE 'account:%'"
-    ).first<{ n: number }>()
+    ).first<{
+      n: number
+    }>()
   )?.n
 
 /** Kith's Discord sign-in coming back, from Account's Attach Discord or not. */
@@ -427,7 +429,7 @@ describe('the person-keyed columns movePerson knows', () => {
         from: string
       }>()
       for (const key of keys.results)
-        if (key.table === 'users' && key.to === 'discord_id') pointing.push(`${name}.${key.from}`)
+        if (key.table === 'users' && key.to === 'id') pointing.push(`${name}.${key.from}`)
     }
     const known = new Set(PERSON_COLUMNS.map(([table, column]) => `${table}.${column}`))
     expect(pointing.filter(column => !known.has(column))).toEqual([])

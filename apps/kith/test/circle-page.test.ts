@@ -6,6 +6,7 @@ import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
 import { makeGm } from './gm.ts'
 import { api, as } from './helpers.ts'
+import { bothIds } from './rows.ts'
 
 /**
  * The dashboard's Circle page: a circle's GM and its people, read by its GM
@@ -41,7 +42,7 @@ beforeEach(async () => {
   for (const id of ['owner-1', 'gm-1', 'p-1', 'org-2']) {
     await db(env)
       .insert(schema.users)
-      .values({ discordId: id, username: `u${id}`, feedToken: `t${id}` })
+      .values({ ...bothIds(id), username: `u${id}`, feedToken: `t${id}` })
   }
   await makeGm(env, 'org-2', 'second')
   await db(env)
@@ -141,7 +142,7 @@ describe('the Circle page', () => {
       const part = many.slice(i, i + 5)
       await db(env)
         .insert(schema.users)
-        .values(part.map(id => ({ discordId: id, username: id, feedToken: `t${id}` })))
+        .values(part.map(id => ({ ...bothIds(id), username: id, feedToken: `t${id}` })))
       await db(env)
         .insert(schema.campaigns)
         .values(

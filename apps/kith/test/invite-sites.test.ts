@@ -8,6 +8,7 @@ import { VIEWER_HEADER, gatewayFetch } from '../src/gateway/index.ts'
 import type { SeatInput } from '../src/sites.ts'
 import { resetSettings } from './reset-settings.ts'
 import { as, caller, testEnv } from './helpers.ts'
+import { bothIds } from './rows.ts'
 
 /**
  * One invite path: a seat taken on Kith (its invite, its Party tab) is taken
@@ -90,7 +91,7 @@ beforeEach(async () => {
   for (const id of ['gm-1', 'p-1']) {
     await db(env)
       .insert(schema.users)
-      .values({ discordId: id, username: `u${id}`, globalName: `Name ${id}`, feedToken: `t${id}` })
+      .values({ ...bothIds(id), username: `u${id}`, globalName: `Name ${id}`, feedToken: `t${id}` })
   }
   await db(env)
     .insert(schema.campaigns)

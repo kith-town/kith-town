@@ -1,7 +1,10 @@
+import type { PersonId } from '../people.ts'
 import { eq, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { circleOfGuild } from './index.ts'
+import { whoActs } from '../discord/who-acts.ts'
+import type { Interaction } from '../discord/types.ts'
 
 /**
  * Where Kith has seen somebody (`circle_visits`, phase 14). With the bot in
@@ -14,7 +17,7 @@ const DAY = 86_400
 /** Somebody acted in a server: remember its circle, to the day. A server with no circle is nothing. */
 export async function noteVisit(
   env: Env,
-  userId: string | undefined,
+  userId: PersonId | undefined,
   guildId: string | undefined,
   now: Date
 ): Promise<void> {
@@ -33,11 +36,17 @@ export async function noteVisit(
 }
 
 /** The circles somebody has been seen in. */
-export async function visitedCircles(env: Env, userId: string): Promise<Set<string>> {
+export async function visitedCircles(env: Env, userId: PersonId): Promise<Set<string>> {
   const rows = await db(env)
     .select({ circleId: schema.circleVisits.circleId })
     .from(schema.circleVisits)
     .where(eq(schema.circleVisits.userId, userId))
     .all()
   return new Set(rows.map(r => r.circleId))
+}
+
+/** Notes the server somebody acted in, by who they are on Kith. */
+export async function noteSeen(env: Env, interaction: Interaction, now: Date): Promise<void> {
+  const actor = await whoActs(interaction, env)
+  if (actor) await noteVisit(env, actor.id, interaction.guild_id, now)
 }

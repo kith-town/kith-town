@@ -1,6 +1,8 @@
 import { and, eq, gt, or } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
+import { discordOf } from '../db/users.ts'
+import type { PersonId } from '../people.ts'
 import { signInAccountOf } from '../console/session.ts'
 import { emailedTo } from '../notify/email-reminders.ts'
 
@@ -16,12 +18,14 @@ import { emailedTo } from '../notify/email-reminders.ts'
  */
 export async function exportUserData(
   env: Env,
-  discordId: string,
+  person: PersonId,
   now: Date
 ): Promise<Record<string, unknown> | undefined> {
   const d = db(env)
+  const discordId = await discordOf(env, person)
   const user = await d
     .select({
+      id: schema.users.id,
       discordId: schema.users.discordId,
       username: schema.users.username,
       globalName: schema.users.globalName,
@@ -33,7 +37,7 @@ export async function exportUserData(
       updatedAt: schema.users.updatedAt
     })
     .from(schema.users)
-    .where(eq(schema.users.discordId, discordId))
+    .where(eq(schema.users.id, person))
     .get()
   if (!user) return undefined
 
@@ -56,29 +60,25 @@ export async function exportUserData(
     siteBackports,
     feedback
   ] = await Promise.all([
-    d
-      .select()
-      .from(schema.campaignMembers)
-      .where(eq(schema.campaignMembers.userId, discordId))
-      .all(),
-    d.select().from(schema.attendance).where(eq(schema.attendance.userId, discordId)).all(),
-    d.select().from(schema.signups).where(eq(schema.signups.userId, discordId)).all(),
-    d.select().from(schema.sessionLogs).where(eq(schema.sessionLogs.author, discordId)).all(),
-    d.select().from(schema.stopSigns).where(eq(schema.stopSigns.userId, discordId)).all(),
-    d.select().from(schema.suggestions).where(eq(schema.suggestions.authorUserId, discordId)).all(),
+    d.select().from(schema.campaignMembers).where(eq(schema.campaignMembers.userId, person)).all(),
+    d.select().from(schema.attendance).where(eq(schema.attendance.userId, person)).all(),
+    d.select().from(schema.signups).where(eq(schema.signups.userId, person)).all(),
+    d.select().from(schema.sessionLogs).where(eq(schema.sessionLogs.author, person)).all(),
+    d.select().from(schema.stopSigns).where(eq(schema.stopSigns.userId, person)).all(),
+    d.select().from(schema.suggestions).where(eq(schema.suggestions.authorUserId, person)).all(),
     d
       .select()
       .from(schema.interestClaims)
       .where(
         user.username
           ? or(
-              eq(schema.interestClaims.confirmedBy, discordId),
+              eq(schema.interestClaims.confirmedBy, person),
               eq(schema.interestClaims.username, user.username.toLowerCase())
             )
-          : eq(schema.interestClaims.confirmedBy, discordId)
+          : eq(schema.interestClaims.confirmedBy, person)
       )
       .all(),
-    d.select().from(schema.funnelEvents).where(eq(schema.funnelEvents.userId, discordId)).all(),
+    d.select().from(schema.funnelEvents).where(eq(schema.funnelEvents.userId, person)).all(),
     d
       .select({
         id: schema.apiTokens.id,
@@ -87,16 +87,16 @@ export async function exportUserData(
         lastUsedAt: schema.apiTokens.lastUsedAt
       })
       .from(schema.apiTokens)
-      .where(eq(schema.apiTokens.userId, discordId))
+      .where(eq(schema.apiTokens.userId, person))
       .all(),
-    d.select().from(schema.surveyAnswers).where(eq(schema.surveyAnswers.userId, discordId)).all(),
-    d.select().from(schema.circleVisits).where(eq(schema.circleVisits.userId, discordId)).all(),
-    d.select().from(schema.serverRequests).where(eq(schema.serverRequests.userId, discordId)).all(),
-    d.select().from(schema.pollResponses).where(eq(schema.pollResponses.userId, discordId)).all(),
+    d.select().from(schema.surveyAnswers).where(eq(schema.surveyAnswers.userId, person)).all(),
+    d.select().from(schema.circleVisits).where(eq(schema.circleVisits.userId, person)).all(),
+    d.select().from(schema.serverRequests).where(eq(schema.serverRequests.userId, person)).all(),
+    d.select().from(schema.pollResponses).where(eq(schema.pollResponses.userId, person)).all(),
     d
       .select()
       .from(schema.circleOrganisers)
-      .where(eq(schema.circleOrganisers.userId, discordId))
+      .where(eq(schema.circleOrganisers.userId, person))
       .all(),
     // Their sign-in account, and when each browser's session runs out; never a
     // session's id, which is the hash a cookie is checked against.
@@ -116,7 +116,7 @@ export async function exportUserData(
           gt(schema.signInSessions.expiresAt, now.getTime())
         )
       )
-      .where(signInAccountOf(discordId))
+      .where(signInAccountOf(person, discordId))
       .all(),
     // Their campaigns on the game sites, brought onto Kith (src/backport.ts).
     d
@@ -130,7 +130,7 @@ export async function exportUserData(
         settledAt: schema.siteBackports.settledAt
       })
       .from(schema.siteBackports)
-      .where(eq(schema.siteBackports.gmUserId, discordId))
+      .where(eq(schema.siteBackports.gmUserId, person))
       .all(),
     // Suggest-or-report notes: the text until it is filed, then only the issue's number.
     d
@@ -142,7 +142,7 @@ export async function exportUserData(
         issue: schema.feedback.issue
       })
       .from(schema.feedback)
-      .where(eq(schema.feedback.sender, discordId))
+      .where(eq(schema.feedback.sender, person))
       .all()
   ])
 
@@ -166,7 +166,7 @@ export async function exportUserData(
     siteBackports,
     feedback,
     // Which reminders Kith emailed them, so none went twice (email reminders, Account).
-    emailedReminders: (await emailedTo(env, discordId)).map(row => ({
+    emailedReminders: (await emailedTo(env, person)).map(row => ({
       sessionId: row.targetId,
       sentAt: row.publishedAt
     })),

@@ -8,6 +8,7 @@ import { MAX_TOKENS, hashToken, holderOf } from '../src/api/tokens.ts'
 import { deleteUserData } from '../src/privacy/delete.ts'
 import { resetSettings } from './reset-settings.ts'
 import { as, testEnv } from './helpers.ts'
+import { bothIds } from './rows.ts'
 
 /**
  * API tokens and `api.kith.town/v1`, the token door. What matters: a token is
@@ -95,8 +96,8 @@ beforeEach(async () => {
   await db(env)
     .insert(schema.users)
     .values([
-      { discordId: '1001', username: 'ada', globalName: 'Ada', feedToken: 't-1001' },
-      { discordId: '1003', username: 'rowan', globalName: 'Rowan', feedToken: 't-1003' }
+      { ...bothIds('1001'), username: 'ada', globalName: 'Ada', feedToken: 't-1001' },
+      { ...bothIds('1003'), username: 'rowan', globalName: 'Rowan', feedToken: 't-1003' }
     ])
   await db(env)
     .insert(schema.campaigns)

@@ -10,7 +10,7 @@ import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
 import { as, call } from './helpers.ts'
-import { addCampaign, addPerson } from './rows.ts'
+import { addCampaign, addPerson, bothIds } from './rows.ts'
 
 /**
  * The read side of the log, and the second door on to the one writer.
@@ -112,7 +112,9 @@ describe("one session's log", () => {
   })
 
   it('falls back to the id when the name cache has not caught up', async () => {
-    await db(env).insert(schema.users).values({ discordId: 'ghost', feedToken: 't-ghost' })
+    await db(env)
+      .insert(schema.users)
+      .values({ ...bothIds('ghost'), feedToken: 't-ghost' })
     await log('umbra-s12', 'Somebody wrote this.', 'ghost')
 
     // `users` is a cache. A log whose author has no cached name is still a log,

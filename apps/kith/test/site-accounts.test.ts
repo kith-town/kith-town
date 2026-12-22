@@ -6,6 +6,7 @@ import type { Env } from '../src/env.ts'
 import { createApp } from '../src/http/app.ts'
 import { siteAccounts } from '../src/sites.ts'
 import { signedIn } from './sign-in.ts'
+import { bothIds } from './rows.ts'
 
 /**
  * The Account page's list of game site accounts (`siteAccounts`,
@@ -129,7 +130,7 @@ describe('/console/me/sites', () => {
     expect(out.status).toBe(401)
     await db(env)
       .insert(schema.users)
-      .values({ discordId: ME, username: 'me', feedToken: 'feed-token' })
+      .values({ ...bothIds(ME), username: 'me', feedToken: 'feed-token' })
       .onConflictDoNothing()
     const cookie = `${SESSION_COOKIE}=${await signedIn(sites, ME, new Date())}`
     const res = await app.fetch(

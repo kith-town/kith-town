@@ -1,3 +1,4 @@
+import type { PersonId } from '../people.ts'
 import { and, asc, eq, gte, ne, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -23,7 +24,7 @@ import { loadProjectionTarget } from '../projection/target.ts'
 export const MAX_CHOICES = 25
 
 export interface WhosInRow {
-  userId: string
+  userId: PersonId
   name: string
   characterName: string | null
   role: 'gm' | 'player' | null
@@ -51,7 +52,7 @@ export interface WhosIn {
  */
 export async function whosIn(
   env: Env,
-  userId: string,
+  userId: PersonId,
   sessionId: string | undefined,
   asOf: Date
 ): Promise<WhosIn | 'no-session' | 'not-yours'> {
@@ -105,7 +106,7 @@ export async function whosIn(
  */
 export async function sessionChoices(
   env: Env,
-  userId: string,
+  userId: PersonId,
   query: string,
   asOf: Date
 ): Promise<{ name: string; value: string }[]> {
@@ -199,7 +200,7 @@ function describe(row: WhosInRow, detail: { notes: boolean }): string {
  * which is guessable rather than secret. Anything that discloses or changes a
  * session on somebody else's behalf asks this, not the autocomplete.
  */
-export async function isOnRoster(env: Env, campaignId: string, userId: string): Promise<boolean> {
+export async function isOnRoster(env: Env, campaignId: string, userId: PersonId): Promise<boolean> {
   const row = await db(env)
     .select({ userId: schema.campaignMembers.userId })
     .from(schema.campaignMembers)
@@ -213,7 +214,7 @@ export async function isOnRoster(env: Env, campaignId: string, userId: string): 
   return row !== undefined
 }
 
-async function callerSessions(env: Env, userId: string, asOf: Date, needle = '') {
+async function callerSessions(env: Env, userId: PersonId, asOf: Date, needle = '') {
   return db(env)
     .select({ session: schema.sessions, campaign: schema.campaigns })
     .from(schema.campaignMembers)
@@ -235,7 +236,7 @@ async function callerSessions(env: Env, userId: string, asOf: Date, needle = '')
     .all()
 }
 
-async function nextSessionFor(env: Env, userId: string, asOf: Date) {
+async function nextSessionFor(env: Env, userId: PersonId, asOf: Date) {
   const [first] = await callerSessions(env, userId, asOf)
   return first?.session
 }

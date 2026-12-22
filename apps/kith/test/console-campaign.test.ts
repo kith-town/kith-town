@@ -16,7 +16,7 @@ import {
 import { IllegalTransition, transition } from '../src/campaigns/lifecycle.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
-import { addCampaign, addPerson } from './rows.ts'
+import { addCampaign, addPerson, bothIds } from './rows.ts'
 
 /**
  * Entering a campaign and moving it through its lifecycle.
@@ -80,7 +80,9 @@ beforeEach(async () => {
   }
   await resetSettings()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
-  await db(env).insert(schema.users).values({ discordId: '1001', username: 'ada', feedToken: 't' })
+  await db(env)
+    .insert(schema.users)
+    .values({ ...bothIds('1001'), username: 'ada', feedToken: 't' })
 })
 
 /** A domain write, answered the way a caller sees it: done, or the sentence it was refused with. */
@@ -216,7 +218,7 @@ describe('moving it through its lifecycle', () => {
   it('starts it, and says how many signups became members', async () => {
     await db(env)
       .insert(schema.users)
-      .values({ discordId: '2002', username: 'bob', feedToken: 't2' })
+      .values({ ...bothIds('2002'), username: 'bob', feedToken: 't2' })
     await db(env).insert(schema.signups).values({
       targetType: 'campaign_forming',
       targetId: 'age-of-umbra',

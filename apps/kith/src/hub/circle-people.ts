@@ -1,3 +1,4 @@
+import { discordIdIn, type PersonId } from '../people.ts'
 import { eq, inArray, isNull, or } from 'drizzle-orm'
 import { FIRST_CIRCLE_ID } from '../circles/index.ts'
 import { db, schema } from '../db/index.ts'
@@ -17,7 +18,7 @@ export interface CirclePeople {
 }
 
 /** People by id: Kith's own row where it has one, a plain Discord id where it doesn't. */
-async function people(env: Env, ids: string[]): Promise<Person[]> {
+async function people(env: Env, ids: PersonId[]): Promise<Person[]> {
   if (ids.length === 0) return []
   // D1 binds at most 100 values a statement, and a circle can be bigger.
   const rows: (typeof schema.users.$inferSelect)[] = []
@@ -26,16 +27,16 @@ async function people(env: Env, ids: string[]): Promise<Person[]> {
       ...(await db(env)
         .select()
         .from(schema.users)
-        .where(inArray(schema.users.discordId, ids.slice(i, i + 90)))
+        .where(inArray(schema.users.id, ids.slice(i, i + 90)))
         .all())
     )
   }
-  const byId = new Map(rows.map(r => [r.discordId, r]))
+  const byId = new Map(rows.map(r => [r.id, r]))
   return ids.map(id => {
     const row = byId.get(id)
     return row
       ? personFrom(row)
-      : { id, name: `Discord user ${id}`, avatarUrl: defaultAvatarUrl(id) }
+      : { id, name: `Discord user ${id}`, avatarUrl: defaultAvatarUrl(discordIdIn(id)) }
   })
 }
 

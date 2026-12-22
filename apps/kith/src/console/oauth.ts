@@ -1,3 +1,4 @@
+import type { DiscordId } from '../people.ts'
 import type { Env } from '../env.ts'
 import type { InteractionUser } from '../discord/types.ts'
 
@@ -109,7 +110,7 @@ export async function identify(accessToken: string): Promise<InteractionUser> {
   if (!body.id || !body.username) throw new OAuthError(502, '/users/@me carried no user')
 
   return {
-    id: body.id,
+    id: body.id as DiscordId,
     username: body.username,
     global_name: body.global_name ?? null,
     avatar: body.avatar ?? null

@@ -1,4 +1,4 @@
-import { and, asc, count, eq, gte } from 'drizzle-orm'
+import { count, eq } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { SETTING_DEFAULTS, SETTING_KEYS, getSetting, settingOr } from '../db/settings.ts'

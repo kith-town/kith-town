@@ -1,3 +1,4 @@
+import type { PersonId } from '../people.ts'
 import type { Env } from '../env.ts'
 import { isGm } from '../campaigns/roster.ts'
 import { escapeMarkdown } from '../discord/markdown.ts'
@@ -33,7 +34,7 @@ export type RecapOutcome =
 
 export async function writeRecap(
   env: Env,
-  entry: { sessionId: string; authorId: string; body: string }
+  entry: { sessionId: string; authorId: PersonId; body: string }
 ): Promise<RecapOutcome> {
   const target = await loadProjectionTarget(env, entry.sessionId)
   if (!target) return { outcome: 'no-session' }
@@ -86,7 +87,7 @@ export async function mayRecap(
   env: Env,
   campaignId: string | null,
   _sessionId: string,
-  userId: string
+  userId: PersonId
 ): Promise<'yes' | 'no'> {
   if (!campaignId) return 'no'
   return (await isGm(env, campaignId, userId)) ? 'yes' : 'no'

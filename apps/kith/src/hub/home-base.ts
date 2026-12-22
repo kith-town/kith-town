@@ -1,3 +1,4 @@
+import type { PersonId } from '../people.ts'
 import { and, asc, desc, eq, inArray, lte, notInArray } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -9,7 +10,7 @@ import { isMemberOf, isPlayingIn } from './membership.ts'
 import { personFrom, type Person } from './people.ts'
 import { canAct, runsCircle, type Viewer } from './visibility.ts'
 import { charactersFor, type CmsCharacter } from '../cms/content.ts'
-import { HOME_CIRCLE, circleOfCampaign } from '../circles/index.ts'
+import { circleOfCampaign } from '../circles/index.ts'
 
 /**
  * Every game's home base, at `/games/<slug>`.
@@ -147,7 +148,7 @@ async function calendarUrlFor(
   const holder = await db(env)
     .select({ feedToken: schema.users.feedToken })
     .from(schema.users)
-    .where(eq(schema.users.discordId, viewer.userId))
+    .where(eq(schema.users.id, viewer.userId))
     .get()
   if (!holder) return null
   return `${origin}/ics/${encodeURIComponent(holder.feedToken)}/campaign/${encodeURIComponent(id)}.ics`
@@ -234,7 +235,7 @@ async function pastSessions(
       ? await d
           .select({ log: schema.sessionLogs, user: schema.users })
           .from(schema.sessionLogs)
-          .innerJoin(schema.users, eq(schema.sessionLogs.author, schema.users.discordId))
+          .innerJoin(schema.users, eq(schema.sessionLogs.author, schema.users.id))
           .where(
             inArray(
               schema.sessionLogs.sessionId,
@@ -266,7 +267,7 @@ async function campaignRoster(
   const members = await d
     .select({ member: schema.campaignMembers, user: schema.users })
     .from(schema.campaignMembers)
-    .innerJoin(schema.users, eq(schema.campaignMembers.userId, schema.users.discordId))
+    .innerJoin(schema.users, eq(schema.campaignMembers.userId, schema.users.id))
     .where(eq(schema.campaignMembers.campaignId, listing.id))
     .orderBy(asc(schema.campaignMembers.joinedAt))
     .all()
@@ -275,11 +276,11 @@ async function campaignRoster(
   // written it; until then the CMS's wins over the name given at signup.
   const characters = await charactersFor(env, listing.id)
   const characterOf = (
-    user: { discordId: string; username: string | null },
+    user: { id: PersonId; username: string | null },
     fallback: string | null
   ) => {
     const c: CmsCharacter | undefined =
-      characters.get(user.discordId) ??
+      characters.get(user.id) ??
       (user.username ? characters.get(user.username.toLowerCase()) : undefined)
     return { character: c?.name ?? fallback, sheetUrl: c?.sheetUrl ?? null, description: null }
   }
@@ -306,7 +307,7 @@ async function campaignRoster(
     const claims = await d
       .select({ signup: schema.signups, user: schema.users })
       .from(schema.signups)
-      .innerJoin(schema.users, eq(schema.signups.userId, schema.users.discordId))
+      .innerJoin(schema.users, eq(schema.signups.userId, schema.users.id))
       .where(
         and(
           eq(schema.signups.targetType, 'campaign_forming'),

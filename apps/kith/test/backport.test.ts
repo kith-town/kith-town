@@ -5,6 +5,7 @@ import { bringOnto, sweepBackports } from '../src/backport.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { db, schema } from '../src/db/index.ts'
 import type { Env } from '../src/env.ts'
+import { bothIds } from './rows.ts'
 
 /**
  * The game sites' campaigns brought onto Kith (`src/backport.ts`): a table
@@ -75,7 +76,9 @@ beforeEach(async () => {
   ]) {
     await env.DB.prepare(`DELETE FROM ${table}`).run()
   }
-  await db(env).insert(schema.users).values({ discordId: GM, username: 'gm', feedToken: 't-gm' })
+  await db(env)
+    .insert(schema.users)
+    .values({ ...bothIds(GM), username: 'gm', feedToken: 't-gm' })
 })
 
 describe('bringing a back-ported table onto its site', () => {

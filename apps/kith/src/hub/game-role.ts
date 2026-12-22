@@ -1,10 +1,12 @@
+import type { PersonId } from '../people.ts'
 import { and, eq, inArray } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { circleOf } from '../circles/index.ts'
 import { SETTING_KEYS, getSetting, requireGuildId } from '../db/settings.ts'
 import { throughGovernor } from '../discord/governor.ts'
-import { addGuildMemberRole, asDiscordFailure, isMissingPermission } from '../discord/rest.ts'
+import { giveRoleTo } from '../discord/to-person.ts'
+import { asDiscordFailure, isMissingPermission } from '../discord/rest.ts'
 import type { ArmedJob } from '../jobs/arm.ts'
 
 /**
@@ -26,7 +28,7 @@ import type { ArmedJob } from '../jobs/arm.ts'
  */
 export const ROLE_JOB = 'server-request.role'
 
-export function roleJob(userId: string, campaignId: string): ArmedJob {
+export function roleJob(userId: PersonId, campaignId: string): ArmedJob {
   return {
     id: `${ROLE_JOB}:${userId}:${campaignId}`,
     kind: ROLE_JOB,
@@ -47,7 +49,7 @@ export type RoleOutcome =
 
 export async function giveGameRole(
   env: Env,
-  userId: string,
+  userId: PersonId,
   campaignId: string
 ): Promise<RoleOutcome> {
   const d = db(env)
@@ -90,7 +92,7 @@ export async function giveGameRole(
   const guildId = await requireGuildId(env, circleOf(campaign))
   const roleId = campaign.roleId
   try {
-    await throughGovernor(env, guildId, () => addGuildMemberRole(env, guildId, userId, roleId))
+    await throughGovernor(env, guildId, () => giveRoleTo(env, guildId, userId, roleId))
     return 'given'
   } catch (error) {
     const failure = asDiscordFailure(error)

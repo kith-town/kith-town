@@ -1,3 +1,4 @@
+import type { PersonId } from '../people.ts'
 import { and, desc, eq, gt, isNull } from 'drizzle-orm'
 import { stopSignContent } from '@kithtown/bot/stop-sign'
 import type { Env } from '../env.ts'
@@ -124,7 +125,7 @@ export interface StopSignOutcome {
 export async function pressStopSign(
   env: Env,
   game: GameRef,
-  userId: string
+  userId: PersonId
 ): Promise<StopSignOutcome> {
   const d = db(env)
   const now = Math.floor(Date.now() / 1000)
@@ -182,11 +183,7 @@ export async function deliverStopSign(env: Env, id: string): Promise<StopSignOut
   const age = now - row.createdAt
   let gaveUpPost = false
   let gaveUpEmail = false
-  const user = await d
-    .select()
-    .from(schema.users)
-    .where(eq(schema.users.discordId, row.userId))
-    .get()
+  const user = await d.select().from(schema.users).where(eq(schema.users.id, row.userId)).get()
   const game = await gameNamed(env, row.gameKind, row.gameId)
   const who = user ? personFrom(user).name : 'Someone'
   const handle = user?.username ? ` (@${user.username})` : ''
@@ -418,7 +415,7 @@ export const SUGGESTION_MAX = 2000
 export async function leaveSuggestion(
   env: Env,
   game: GameRef,
-  userId: string,
+  userId: PersonId,
   body: string,
   anonymous: boolean
 ): Promise<{ id: string }> {
@@ -467,11 +464,7 @@ export async function notifySuggestion(env: Env, id: string): Promise<void> {
     (await adminUser(env, circleId))
   if (!to) return
   const author = row.authorUserId
-    ? await db(env)
-        .select()
-        .from(schema.users)
-        .where(eq(schema.users.discordId, row.authorUserId))
-        .get()
+    ? await db(env).select().from(schema.users).where(eq(schema.users.id, row.authorUserId)).get()
     : undefined
   const from = author
     ? escapeMarkdown(author.globalName ?? author.username ?? 'Somebody')
@@ -512,7 +505,7 @@ export async function markSuggestion(
   env: Env,
   id: string,
   read: boolean,
-  actorId: string
+  actorId: PersonId
 ): Promise<boolean> {
   const d = db(env)
   const found = await d

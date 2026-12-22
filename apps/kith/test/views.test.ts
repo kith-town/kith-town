@@ -6,6 +6,7 @@ import { createApp } from '../src/http/app.ts'
 import { countView, pruneViews, viewsByPage } from '../src/obs/views.ts'
 import { track } from '../src/obs/funnel.ts'
 import { fakeDiscord } from './discord.ts'
+import { bothIds } from './rows.ts'
 
 /** Visit counts: a number per page per day, for pages the viewer may see, and nothing about who. */
 const app = createApp()
@@ -130,7 +131,7 @@ describe("the console's view", () => {
     await countView(env, 'front', false, new Date(Date.now() - 100 * 86_400_000))
     await db(env)
       .insert(schema.users)
-      .values({ discordId: '2001', username: 'ada', feedToken: 't' })
+      .values({ ...bothIds('2001'), username: 'ada', feedToken: 't' })
     await track(env, 'signup.made', {
       userId: '2001',
       target: 'campaign:colossus',

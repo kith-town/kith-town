@@ -8,7 +8,7 @@ import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { dmSurvey } from '../src/surveys/index.ts'
 import { resetSettings } from './reset-settings.ts'
 import { api, as, testEnv } from './helpers.ts'
-import { addCampaign } from './rows.ts'
+import { addCampaign, bothIds } from './rows.ts'
 
 /**
  * Private surveys: whoever runs a table sends one; each player answers their
@@ -84,7 +84,7 @@ beforeEach(async () => {
     .insert(schema.users)
     .values(
       [GM, ADA, BEA, STRANGER].map((id, i) => ({
-        discordId: id,
+        ...bothIds(id),
         username: `u${i}`,
         globalName: ['Gale', 'Ada', 'Bea', 'Sam'][i]!,
         feedToken: `t${i}`

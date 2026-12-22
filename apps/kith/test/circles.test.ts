@@ -23,6 +23,7 @@ import {
 import { loadProjectionTarget, targetCircle } from '../src/projection/target.ts'
 import { channelOf } from '../src/attendance/thread.ts'
 import { openPoll } from '../src/polls/open.ts'
+import { bothIds, clicker } from './rows.ts'
 
 /**
  * Circles, phase 9's foundation. The first circle is made by migration 0027
@@ -103,7 +104,7 @@ describe('the first circle follows the settings it was made from', () => {
     await setSetting(env, SETTING_KEYS.adminUserId, 'user-a', FIRST_CIRCLE_ID)
     await db(env)
       .insert(schema.users)
-      .values({ discordId: 'user-organiser', feedToken: 'feed-organiser' })
+      .values({ ...bothIds('user-organiser'), feedToken: 'feed-organiser' })
       .onConflictDoNothing()
     await putSetting(env, SETTING_KEYS.adminUserId, 'user-c', 'user-organiser')
     expect((await circleById(env, FIRST_CIRCLE_ID))?.ownerUserId).toBe('user-owner')
@@ -227,7 +228,7 @@ describe("a date poll's circle", () => {
       })
       .onConflictDoNothing()
     const result = await openPoll(env, {
-      actor: { id: 'opener', username: 'opener', global_name: null },
+      actor: clicker('opener'),
       campaignId: 'c-open',
       gameId: 'g-open',
       channelId: 'chan',

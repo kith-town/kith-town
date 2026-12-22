@@ -1,3 +1,4 @@
+import type { PersonId } from '../people.ts'
 import type { Env } from '../env.ts'
 import { canAct } from './visibility.ts'
 
@@ -9,7 +10,7 @@ import { canAct } from './visibility.ts'
  */
 export async function organiserSeenIn(
   env: Env,
-  userId: string,
+  userId: PersonId,
   circleId: string
 ): Promise<boolean> {
   try {

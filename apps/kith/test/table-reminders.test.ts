@@ -7,7 +7,7 @@ import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { dmPlayers } from '../src/attendance/player-dm.ts'
 import { resetSettings } from './reset-settings.ts'
 import { as, call as ask, testEnv } from './helpers.ts'
-import { addCampaign } from './rows.ts'
+import { addCampaign, bothIds } from './rows.ts'
 
 /**
  * A table's Reminders tab (phase 11 step 7): its own day-of hour, whether its
@@ -64,7 +64,7 @@ beforeEach(async () => {
     .insert(schema.users)
     .values(
       [GM, ADA, BEA].map((id, i) => ({
-        discordId: id,
+        ...bothIds(id),
         username: `u${i}`,
         globalName: ['Gale', 'Ada', 'Bea'][i]!,
         feedToken: `t${i}`

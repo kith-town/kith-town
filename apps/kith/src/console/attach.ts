@@ -1,6 +1,7 @@
 import type { Env } from '../env.ts'
 import { movePerson } from '../people-move.ts'
-import { STAND_IN } from '../people.ts'
+import { type DiscordId, STAND_IN } from '../people.ts'
+import { personOfDiscord } from '../db/users.ts'
 import { readCookie, SESSION_COOKIE, sign, verify } from './cookies.ts'
 import { SIGN_IN_TABLES } from './session.ts'
 import { sha256Hex } from '@kithtown/worker/auth'
@@ -9,7 +10,7 @@ import { sha256Hex } from '@kithtown/worker/auth'
  * Attaching Discord to an account born by email or Google (Account, "Attach
  * Discord"), through Kith's own Discord sign-in. The account then signs in as
  * that Discord: everything Kith holds for its stand-in (`account:<id>`) moves
- * onto the Discord id. When Kith already knows that Discord as somebody (they
+ * onto the person that Discord is. When Kith already knows that Discord as somebody (they
  * signed in with it before), the two are merged only once they say so
  * (Jrvs, 16 Dec: "Offer to merge").
  */
@@ -81,22 +82,22 @@ export type Attached = 'attached' | 'merge' | 'taken'
 export async function attachDiscord(
   env: Env,
   accountId: string,
-  discordId: string
+  discordId: DiscordId
 ): Promise<Attached> {
   if (await takenElsewhere(env, accountId, discordId)) return 'taken'
   if (await known(env, discordId)) return 'merge'
   return join(env, accountId, discordId, false)
 }
 
-const takenElsewhere = async (env: Env, accountId: string, discordId: string) =>
+const takenElsewhere = async (env: Env, accountId: string, discordId: DiscordId) =>
   (await env.DB.prepare(
     `select 1 as n from ${SIGN_IN_TABLES.accounts} where linked_discord_id = ? and account_id <> ?`
   )
     .bind(discordId, accountId)
     .first()) !== null
 
-const known = async (env: Env, discordId: string) =>
-  (await env.DB.prepare('select 1 as n from users where discord_id = ?')
+const known = async (env: Env, discordId: DiscordId) =>
+  (await env.DB.prepare('select 1 as n from users where discord_user_id = ?')
     .bind(discordId)
     .first()) !== null
 
@@ -116,11 +117,12 @@ const known = async (env: Env, discordId: string) =>
 export async function join(
   env: Env,
   accountId: string,
-  discordId: string,
+  discordId: DiscordId,
   merge: boolean
 ): Promise<Attached> {
   try {
-    await movePerson(env, `${STAND_IN}${accountId}`, discordId, merge, [
+    const to = await personOfDiscord(env, discordId)
+    await movePerson(env, `${STAND_IN}${accountId}`, to, discordId, merge, [
       env.DB.prepare(
         `update ${SIGN_IN_TABLES.accounts} set linked_discord_id = ?
          where account_id = ? and discord_id is null and linked_discord_id is null`
@@ -141,7 +143,7 @@ export async function join(
 export async function mergeCookie(
   env: Env,
   accountId: string,
-  discordId: string,
+  discordId: DiscordId,
   now: Date
 ): Promise<string> {
   const payload = `${accountId}.${discordId}.${Math.floor(now.getTime() / 1000) + SECONDS}`
@@ -152,7 +154,7 @@ export async function readMergeCookie(
   env: Env,
   cookieHeader: string | undefined,
   now: Date
-): Promise<{ accountId: string; discordId: string } | undefined> {
+): Promise<{ accountId: string; discordId: DiscordId } | undefined> {
   const parts = (readCookie(cookieHeader, MERGE_COOKIE) ?? '').split('.')
   if (parts.length !== 4) return undefined
   const [accountId, discordId, expiresAt, signature] = parts as [string, string, string, string]
@@ -161,5 +163,5 @@ export async function readMergeCookie(
   if (!(await verify(env, 'merge', `${accountId}.${discordId}.${expiresAt}`, signature)))
     return undefined
   if (Number(expiresAt) <= Math.floor(now.getTime() / 1000)) return undefined
-  return { accountId, discordId }
+  return { accountId, discordId: discordId as DiscordId }
 }

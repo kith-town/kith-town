@@ -1,3 +1,4 @@
+import type { PersonId } from '../../people.ts'
 import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
 import { and, eq } from 'drizzle-orm'
 import { circleOf } from '../../circles/index.ts'
@@ -117,7 +118,7 @@ const mediaRoute = createRoute({
 const STATE_ORDER = { RUNNING: 0, FORMING: 1, HIATUS: 2, CONCLUDED: 3 } as const
 
 /** The tables `canAct` lets this person run, from the circles they run and the tables they GM. */
-export async function tablesOf(env: Env, userId: string): Promise<Table[]> {
+export async function tablesOf(env: Env, userId: PersonId): Promise<Table[]> {
   const d = db(env)
   const campaigns = await d.select().from(schema.campaigns).all()
   // Whoever runs a circle runs every table in it: canAct, asked once per circle.
@@ -163,7 +164,7 @@ export async function tablesOf(env: Env, userId: string): Promise<Table[]> {
 }
 
 /** The campaign, when this person may run it. */
-export async function campaignToRun(env: Env, id: string, userId: string | undefined) {
+export async function campaignToRun(env: Env, id: string, userId: PersonId | undefined) {
   if (!userId) return undefined
   const campaign = await db(env)
     .select()

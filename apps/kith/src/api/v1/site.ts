@@ -197,16 +197,16 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
   v1.openapi(sessionRoute, async c => {
     const userId = c.get('userId')
     const user = userId
-      ? await db(c.env).select().from(schema.users).where(eq(schema.users.discordId, userId)).get()
+      ? await db(c.env).select().from(schema.users).where(eq(schema.users.id, userId)).get()
       : undefined
     if (!user) return c.json({ signedIn: false as const }, 200)
     return c.json(
       SiteSession.parse({
         signedIn: true,
         user: personFrom(user),
-        organiser: (await siteViewer(c.env, user.discordId)).organiser,
+        organiser: (await siteViewer(c.env, user.id)).organiser,
         // The site's own server: the first circle's. A table elsewhere carries its own invite on its listing.
-        ...(await serverStatusFor(c.env, user.discordId, HOME_CIRCLE))
+        ...(await serverStatusFor(c.env, user.id, HOME_CIRCLE))
       }),
       200
     )

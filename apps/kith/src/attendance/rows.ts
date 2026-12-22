@@ -1,7 +1,7 @@
 import { asc, eq } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
-import { rosterOf } from '../campaigns/roster.ts'
+import { type RosterMember, rosterOf } from '../campaigns/roster.ts'
 import type { AttendanceRow } from './render.ts'
 import { unnamed } from '../people.ts'
 
@@ -28,10 +28,11 @@ export async function attendanceRows(env: Env, sessionId: string): Promise<Atten
       intent: schema.attendance.intent,
       note: schema.attendance.note,
       username: schema.users.username,
-      globalName: schema.users.globalName
+      globalName: schema.users.globalName,
+      discordId: schema.users.discordId
     })
     .from(schema.attendance)
-    .leftJoin(schema.users, eq(schema.attendance.userId, schema.users.discordId))
+    .leftJoin(schema.users, eq(schema.attendance.userId, schema.users.id))
     .where(eq(schema.attendance.sessionId, sessionId))
     .orderBy(asc(schema.attendance.updatedAt), asc(schema.attendance.userId))
     .all()
@@ -45,7 +46,8 @@ export async function attendanceRows(env: Env, sessionId: string): Promise<Atten
 
   const answered: AttendanceRow[] = rows.map(row => ({
     userId: row.userId,
-    name: row.globalName ?? row.username ?? unnamed(row.userId),
+    discordId: row.discordId,
+    name: row.globalName ?? row.username ?? unnamed(row.discordId),
     intent: row.intent,
     note: row.note,
     onRoster: assigned.has(row.userId)
@@ -59,6 +61,7 @@ export async function attendanceRows(env: Env, sessionId: string): Promise<Atten
     .filter(member => !heard.has(member.userId))
     .map(member => ({
       userId: member.userId,
+      discordId: member.discordId,
       name: member.name,
       intent: null,
       note: null,
@@ -73,7 +76,7 @@ export async function attendanceRows(env: Env, sessionId: string): Promise<Atten
  * Who this session is for: its campaign's roster, `campaign_members`, or the
  * claimants while it is still forming (`rosterOf`).
  */
-async function rosterFor(env: Env, sessionId: string): Promise<{ userId: string; name: string }[]> {
+async function rosterFor(env: Env, sessionId: string): Promise<RosterMember[]> {
   const row = await db(env)
     .select({ campaignId: schema.sessions.campaignId })
     .from(schema.sessions)

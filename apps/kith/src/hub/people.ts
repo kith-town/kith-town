@@ -1,3 +1,4 @@
+import type { PersonId, DiscordId } from '../people.ts'
 /** A person as the site shows them: a name and maybe a picture, never more. */
 export interface Person {
   id: string
@@ -6,31 +7,32 @@ export interface Person {
 }
 
 export function personFrom(row: {
-  discordId: string
+  id: PersonId
+  discordId: DiscordId | null
   username: string | null
   globalName: string | null
   avatar?: string | null
 }): Person {
   return {
-    id: row.discordId,
+    id: row.id,
     name: row.globalName ?? row.username ?? 'Someone',
     avatarUrl: avatarUrl(row.discordId, row.avatar ?? null)
   }
 }
 
 /**
- * Discord's CDN. Somebody with no avatar of their own gets the default one
+ * Discord's CDN, so nothing for somebody without Discord. Somebody with no avatar of their own gets the default one
  * Discord itself shows them, picked the way Discord picks it, so the site's
  * faces match the server's.
  */
-export function avatarUrl(userId: string, hash: string | null): string | null {
-  if (hash && /^(a_)?[0-9a-f]{32}$/.test(hash))
-    return `https://cdn.discordapp.com/avatars/${userId}/${hash}.png?size=96`
-  return defaultAvatarUrl(userId)
+export function avatarUrl(discordId: DiscordId | null, hash: string | null): string | null {
+  if (discordId !== null && hash && /^(a_)?[0-9a-f]{32}$/.test(hash))
+    return `https://cdn.discordapp.com/avatars/${discordId}/${hash}.png?size=96`
+  return defaultAvatarUrl(discordId)
 }
 
-export function defaultAvatarUrl(userId: string): string | null {
-  if (!/^\d{1,20}$/.test(userId)) return null
-  const index = Number((BigInt(userId) >> 22n) % 6n)
+export function defaultAvatarUrl(discordId: DiscordId | null): string | null {
+  if (discordId === null || !/^\d{1,20}$/.test(discordId)) return null
+  const index = Number((BigInt(discordId) >> 22n) % 6n)
   return `https://cdn.discordapp.com/embed/avatars/${index}.png`
 }

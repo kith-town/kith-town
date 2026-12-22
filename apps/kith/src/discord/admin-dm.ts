@@ -1,7 +1,9 @@
 import type { Env } from '../env.ts'
 import { SETTING_KEYS, getSetting, requireGuildId } from '../db/settings.ts'
 import { throughGovernor } from './governor.ts'
-import { isClosedDm, openDm, postMessage } from './rest.ts'
+import type { PersonId } from '../people.ts'
+import { isClosedDm, postMessage } from './rest.ts'
+import { openDmTo } from './to-person.ts'
 import { claim, record, release } from '../projection/publications.ts'
 import { gmOf } from '../campaigns/roster.ts'
 import type { MessagePayload } from '../attendance/render.ts'
@@ -16,13 +18,13 @@ import type { MessagePayload } from '../attendance/render.ts'
 export async function runnerOf(
   env: Env,
   { campaignId }: { campaignId?: string | null }
-): Promise<string | undefined> {
+): Promise<PersonId | undefined> {
   return campaignId ? gmOf(env, campaignId) : undefined
 }
 
 /** Whoever runs a circle, from its Settings. */
-export async function adminUser(env: Env, circleId: string): Promise<string | undefined> {
-  return (await getSetting<string>(env, SETTING_KEYS.adminUserId, circleId)) ?? undefined
+export async function adminUser(env: Env, circleId: string): Promise<PersonId | undefined> {
+  return (await getSetting<PersonId>(env, SETTING_KEYS.adminUserId, circleId)) ?? undefined
 }
 
 export type DmOnce =
@@ -46,7 +48,7 @@ export async function dmOnce(
     payload,
     circleId
   }: {
-    to: string
+    to: PersonId
     targetId: string
     label: string
     payload: MessagePayload
@@ -60,7 +62,7 @@ export async function dmOnce(
   if (!mine) return { outcome: 'already' }
   try {
     const messageId = await throughGovernor(env, guildId, async () => {
-      const dm = await openDm(env, to)
+      const dm = await openDmTo(env, to)
       return (await postMessage(env, dm.id, payload)).id
     })
     await record(env, ref, messageId)

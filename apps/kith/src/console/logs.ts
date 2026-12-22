@@ -97,12 +97,12 @@ async function withNames(env: Env, rows: SessionLog[]): Promise<LogEntry[]> {
   for (let from = 0; from < authors.length; from += 90) {
     const people = await db(env)
       .select({
-        discordId: schema.users.discordId,
+        discordId: schema.users.id,
         username: schema.users.username,
         globalName: schema.users.globalName
       })
       .from(schema.users)
-      .where(inArray(schema.users.discordId, authors.slice(from, from + 90)))
+      .where(inArray(schema.users.id, authors.slice(from, from + 90)))
       .all()
     for (const person of people) {
       names.set(person.discordId, person.globalName ?? person.username ?? person.discordId)

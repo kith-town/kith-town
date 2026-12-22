@@ -1,3 +1,4 @@
+import type { PersonId } from '../../people.ts'
 import { and, desc, eq, inArray } from 'drizzle-orm'
 import type { Env } from '../../env.ts'
 import { db, schema } from '../../db/index.ts'
@@ -22,7 +23,7 @@ import type { z } from '@hono/zod-openapi'
 /** Every session on your calendar, six weeks out, with your own answer. */
 export async function agendaOf(
   env: Env,
-  userId: string,
+  userId: PersonId,
   now: Date
 ): Promise<z.infer<typeof Agenda>> {
   // The home circle's clock until the dashboard spans circles (phase 11). The
@@ -42,7 +43,7 @@ export async function agendaOf(
  */
 async function testsHiddenFrom(
   env: Env,
-  userId: string,
+  userId: PersonId,
   rows: { sessionId: string; campaignId: string | null }[]
 ): Promise<Set<string>> {
   const d = db(env)
@@ -72,7 +73,7 @@ async function testsHiddenFrom(
 /** The campaigns you sit at or run, newest first. A test campaign only for whoever runs its circle. */
 export async function campaignsOf(
   env: Env,
-  userId: string
+  userId: PersonId
 ): Promise<z.infer<typeof CampaignSummary>[]> {
   const rows = await db(env)
     .select({ campaign: schema.campaigns, role: schema.campaignMembers.role })
@@ -102,7 +103,13 @@ export async function campaignsOf(
 }
 
 /** One campaign's home, as its page shows it to this viewer, or undefined when they may not see it. */
-async function homeOf(env: Env, id: string, userId: string | undefined, origin: string, now: Date) {
+async function homeOf(
+  env: Env,
+  id: string,
+  userId: PersonId | undefined,
+  origin: string,
+  now: Date
+) {
   const viewer = await viewerIn(env, userId, await circleOfCampaign(env, id))
   // homeBase answers a board game by the same slug when no campaign has it.
   const home = await homeBase(env, id, viewer, origin, now)
@@ -112,7 +119,7 @@ async function homeOf(env: Env, id: string, userId: string | undefined, origin: 
 export async function campaignOf(
   env: Env,
   id: string,
-  userId: string | undefined,
+  userId: PersonId | undefined,
   origin: string,
   now: Date
 ): Promise<z.infer<typeof Campaign> | undefined> {
@@ -123,7 +130,7 @@ export async function campaignOf(
 export async function rosterOf(
   env: Env,
   id: string,
-  userId: string | undefined,
+  userId: PersonId | undefined,
   origin: string,
   now: Date
 ): Promise<z.infer<typeof Seat>[] | undefined> {
@@ -134,7 +141,7 @@ export async function rosterOf(
 export async function sessionsOf(
   env: Env,
   id: string,
-  userId: string | undefined,
+  userId: PersonId | undefined,
   origin: string,
   now: Date
 ): Promise<z.infer<typeof CampaignSessions> | undefined> {
@@ -150,7 +157,7 @@ export async function sessionsOf(
 export async function sessionOf(
   env: Env,
   id: string,
-  userId: string | undefined
+  userId: PersonId | undefined
 ): Promise<z.infer<typeof Session> | undefined> {
   if (!userId) return undefined
   const d = db(env)
@@ -170,7 +177,7 @@ export async function sessionOf(
   const answers = await d
     .select({ user: schema.users, intent: schema.attendance.intent })
     .from(schema.attendance)
-    .innerJoin(schema.users, eq(schema.attendance.userId, schema.users.discordId))
+    .innerJoin(schema.users, eq(schema.attendance.userId, schema.users.id))
     .where(
       and(
         eq(schema.attendance.sessionId, id),

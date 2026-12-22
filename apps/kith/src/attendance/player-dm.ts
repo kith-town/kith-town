@@ -52,7 +52,7 @@ export async function dmPlayers(
       dmState: schema.users.dmState
     })
     .from(schema.campaignMembers)
-    .leftJoin(schema.users, eq(schema.users.discordId, schema.campaignMembers.userId))
+    .leftJoin(schema.users, eq(schema.users.id, schema.campaignMembers.userId))
     .where(
       and(
         eq(schema.campaignMembers.campaignId, campaignId),

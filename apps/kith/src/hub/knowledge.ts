@@ -1,3 +1,4 @@
+import type { PersonId } from '../people.ts'
 import { and, asc, eq, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -148,7 +149,7 @@ export async function pageFor(
   const row = await db(env)
     .select({ page: schema.pages, user: schema.users })
     .from(schema.pages)
-    .leftJoin(schema.users, eq(schema.pages.updatedBy, schema.users.discordId))
+    .leftJoin(schema.users, eq(schema.pages.updatedBy, schema.users.id))
     .where(
       and(
         eq(schema.pages.targetType, targetType(kind)),
@@ -186,7 +187,7 @@ export async function addLink(
   kind: Kind,
   id: string,
   input: Record<string, unknown>,
-  actor: string
+  actor: PersonId
 ): Promise<string> {
   const label = requiredText(input.label, 'label', 80)
   const url = httpsUrl(input.url)
@@ -222,7 +223,7 @@ export async function addLink(
   return linkId
 }
 
-export async function removeLink(env: Env, linkId: string, actor: string): Promise<boolean> {
+export async function removeLink(env: Env, linkId: string, actor: PersonId): Promise<boolean> {
   if (linkId.startsWith('cms:'))
     throw new InvalidKnowledge("this link came from EmDash and can't be removed here yet")
   const d = db(env)
@@ -241,7 +242,7 @@ export async function putPage(
   id: string,
   slug: string,
   input: Record<string, unknown>,
-  actor: string
+  actor: PersonId
 ): Promise<void> {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 60) {
     throw new InvalidKnowledge("the page's address is lowercase words joined by hyphens")
@@ -276,7 +277,7 @@ export async function removePage(
   kind: Kind,
   id: string,
   slug: string,
-  actor: string
+  actor: PersonId
 ): Promise<boolean> {
   const d = db(env)
   const where = and(
@@ -297,7 +298,7 @@ export async function removePage(
 
 function audit(
   d: ReturnType<typeof db>,
-  actor: string,
+  actor: PersonId,
   action: string,
   type: string,
   targetId: string,

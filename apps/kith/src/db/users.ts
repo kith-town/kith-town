@@ -1,24 +1,26 @@
-import { eq, sql } from 'drizzle-orm'
+import { eq, inArray, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
+import { type DiscordId, discordIdIn, type PersonId, personIdFor } from '../people.ts'
 import { db, schema } from './index.ts'
 import type { InteractionUser } from '../discord/types.ts'
 
 /**
- * Discord id is the primary key and the identity; the names are a cache that
- * every interaction refreshes, because a display name can change under us and
- * Kith must never treat its copy as the truth.
+ * Somebody seen on Discord, kept: their row made or brought up to date, and
+ * the person it is. The names are a cache that every interaction refreshes,
+ * because a display name can change under us and Kith must never treat its copy
+ * as the truth.
  *
  * The feed token is minted once and never rotated here — a calendar client
  * cannot re-subscribe on its own, so changing it silently would break a feed.
  */
-export async function rememberUser(env: Env, actor: InteractionUser): Promise<void> {
-  const d = db(env)
+export async function rememberUser(env: Env, actor: InteractionUser): Promise<PersonId> {
   // Only a sighting that carries the avatar may change it, so an interaction
   // that omits the field never blanks the one sign-in stored.
   const avatar = actor.avatar === undefined ? {} : { avatar: actor.avatar }
-  await d
+  const row = await db(env)
     .insert(schema.users)
     .values({
+      id: personIdFor(actor.id),
       discordId: actor.id,
       username: actor.username,
       globalName: actor.global_name ?? null,
@@ -34,10 +36,55 @@ export async function rememberUser(env: Env, actor: InteractionUser): Promise<vo
         updatedAt: sql`(unixepoch())`
       }
     })
+    .returning({ id: schema.users.id })
+    .get()
+  return row.id
 }
 
-export function getUser(env: Env, discordId: string) {
-  return db(env).select().from(schema.users).where(eq(schema.users.discordId, discordId)).get()
+/** Somebody acting: as Discord names them in a click, or a person Kith already has a row for. */
+export type Actor = InteractionUser | { person: PersonId }
+
+/** Who that is. Somebody from Discord is remembered on the way, so rows may name them. */
+export async function actingPerson(env: Env, actor: Actor): Promise<PersonId> {
+  return 'person' in actor ? actor.person : rememberUser(env, actor)
+}
+
+/** The person a Discord account is, or the id they will have once Kith keeps them. */
+export async function personOfDiscord(env: Env, discordId: DiscordId): Promise<PersonId> {
+  const row = await db(env)
+    .select({ id: schema.users.id })
+    .from(schema.users)
+    .where(eq(schema.users.discordId, discordId))
+    .get()
+  return row?.id ?? personIdFor(discordId)
+}
+
+/** Those of these Discord accounts Kith has a row for, and who each is. */
+export async function peopleOfDiscord(
+  env: Env,
+  discordIds: DiscordId[]
+): Promise<Map<DiscordId, PersonId>> {
+  if (discordIds.length === 0) return new Map()
+  const rows = await db(env)
+    .select({ id: schema.users.id, discordId: schema.users.discordId })
+    .from(schema.users)
+    .where(inArray(schema.users.discordId, discordIds))
+    .all()
+  return new Map(rows.flatMap(row => (row.discordId ? [[row.discordId, row.id] as const] : [])))
+}
+
+/** The Discord account to reach somebody at, or null for somebody without one. */
+export async function discordOf(env: Env, person: PersonId): Promise<DiscordId | null> {
+  const row = await db(env)
+    .select({ discordId: schema.users.discordId })
+    .from(schema.users)
+    .where(eq(schema.users.id, person))
+    .get()
+  return row ? row.discordId : discordIdIn(person)
+}
+
+export function getUser(env: Env, person: PersonId) {
+  return db(env).select().from(schema.users).where(eq(schema.users.id, person)).get()
 }
 
 /** 160 bits, base32hex, unguessable — the only credential an ICS subscriber has. */

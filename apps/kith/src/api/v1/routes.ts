@@ -360,7 +360,7 @@ export function v1Routes(door: V1Door = SITE_DOOR) {
     const outcome = await answerSession(c.env, id, actor, intent, note)
     if ('refused' in outcome) return refused(c, outcome)
     // Saved either way; who may answer (atTable) is wider than who may read it back (sessionOf).
-    return c.json({ intent, session: (await sessionOf(c.env, id, actor.id)) ?? null }, 200)
+    return c.json({ intent, session: (await sessionOf(c.env, id, actor.person)) ?? null }, 200)
   })
 
   v1.openapi(pollResponseRoute, async c => {
@@ -369,7 +369,7 @@ export function v1Routes(door: V1Door = SITE_DOOR) {
     const { id } = c.req.valid('param')
     const outcome = await answerDates(c.env, id, actor, c.req.valid('json').dates)
     if ('refused' in outcome) return refused(c, outcome)
-    const poll = await pollOf(c.env, id, actor.id)
+    const poll = await pollOf(c.env, id, actor.person)
     if (!poll) return refuse(c, 'not_found', 'No such poll.')
     return c.json(poll, 200)
   })

@@ -12,7 +12,7 @@ import { suggestButton } from '../src/polls/buttons.ts'
 import { quorumOf } from '../src/attendance/quorum.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
-import { addPerson, seedRun } from './rows.ts'
+import { addPerson, seedRun, discord as onDiscord } from './rows.ts'
 
 /**
  * The same modal, from the post it concerns. One mint, two places — and adding a
@@ -109,7 +109,7 @@ describe('where the button sits', () => {
     const notice = jeopardyNotice({
       target: await target(),
       rows: [],
-      gmId: 'gm-1',
+      gm: { userId: 'gm-1', discordId: onDiscord('gm-1') },
       quorum: quorumOf(await target(), []),
       asOf: ASOF
     })

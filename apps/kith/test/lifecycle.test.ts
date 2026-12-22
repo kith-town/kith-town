@@ -8,6 +8,7 @@ import {
   transition,
   type CampaignState
 } from '../src/campaigns/lifecycle.ts'
+import { bothIds } from './rows.ts'
 
 /**
  * `FORMING → RUNNING ⇄ HIATUS → CONCLUDED`. What is worth testing is not that
@@ -33,7 +34,7 @@ async function seedCampaign(state: CampaignState): Promise<void> {
 async function seedSignup(userId: string, state: 'in' | 'waitlisted' | 'out', character?: string) {
   await db(env)
     .insert(schema.users)
-    .values({ discordId: userId, username: `user-${userId}`, feedToken: `tok-${userId}` })
+    .values({ ...bothIds(userId), username: `user-${userId}`, feedToken: `tok-${userId}` })
     .onConflictDoNothing()
   await db(env)
     .insert(schema.signups)
@@ -74,7 +75,7 @@ beforeEach(async () => {
   // never name someone who does not exist.
   await db(env)
     .insert(schema.users)
-    .values({ discordId: ACTOR, username: 'ada', feedToken: 'tok-actor' })
+    .values({ ...bothIds(ACTOR), username: 'ada', feedToken: 'tok-actor' })
 })
 
 describe('the campaign lifecycle', () => {

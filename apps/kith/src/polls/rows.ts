@@ -1,3 +1,4 @@
+import type { PersonId } from '../people.ts'
 import { asc, eq, inArray } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -13,7 +14,7 @@ export async function pollView(
   env: Env,
   pollId: string,
   asOf: Date,
-  forUserId?: string
+  forUserId?: PersonId
 ): Promise<PollView | undefined> {
   const poll = await db(env)
     .select()

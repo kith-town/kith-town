@@ -1,3 +1,4 @@
+import type { PersonId } from '../people.ts'
 import { and, eq, ne, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -37,7 +38,7 @@ export async function moveTable(
   env: Env,
   campaignId: string,
   toCircleId: string,
-  actor: string
+  actor: PersonId
 ): Promise<'moved' | 'unchanged'> {
   const d = db(env)
   const [campaign, to] = await Promise.all([

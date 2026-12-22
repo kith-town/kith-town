@@ -29,7 +29,7 @@ export interface Feed {
  */
 async function holderOf(env: Env, feedToken: string): Promise<{ discordId: string } | undefined> {
   const own = await db(env)
-    .select({ discordId: schema.users.discordId })
+    .select({ discordId: schema.users.id })
     .from(schema.users)
     .where(eq(schema.users.feedToken, feedToken))
     .get()

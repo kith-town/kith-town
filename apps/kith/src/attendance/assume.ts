@@ -5,7 +5,7 @@ import { rearm, type ArmedJob } from '../jobs/arm.ts'
 import { attendanceRows } from './rows.ts'
 import { quorumOf, type RuleKind } from './quorum.ts'
 import type { ProjectionTarget } from '../projection/target.ts'
-import { unnamed } from '../people.ts'
+import { type PersonId, unnamed } from '../people.ts'
 
 /**
  * When the session ends, write down what happened — by assuming it was what
@@ -42,7 +42,7 @@ export async function armAssume(env: Env, sessionId: string, endsAt: number): Pr
 
 /** What was assumed, so the correction post can render it without asking again. */
 export interface Assumed {
-  userId: string
+  userId: PersonId
   name: string
   attended: boolean
 }
@@ -199,10 +199,11 @@ export function registerOf(env: Env, sessionId: string) {
       intent: schema.attendance.intent,
       tablesPlayed: schema.attendance.tablesPlayed,
       username: schema.users.username,
-      globalName: schema.users.globalName
+      globalName: schema.users.globalName,
+      discordId: schema.users.discordId
     })
     .from(schema.attendance)
-    .leftJoin(schema.users, eq(schema.attendance.userId, schema.users.discordId))
+    .leftJoin(schema.users, eq(schema.attendance.userId, schema.users.id))
     .where(and(eq(schema.attendance.sessionId, sessionId)))
     .all()
 }
@@ -212,7 +213,7 @@ export async function registerRows(env: Env, sessionId: string) {
   const rows = await registerOf(env, sessionId)
   return rows.map(row => ({
     userId: row.userId,
-    name: row.globalName ?? row.username ?? unnamed(row.userId),
+    name: row.globalName ?? row.username ?? unnamed(row.discordId),
     attended: row.attended === 1,
     corrected: row.attendedSource === 'gm',
     tablesPlayed: row.tablesPlayed

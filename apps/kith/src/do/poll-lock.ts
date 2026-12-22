@@ -1,12 +1,12 @@
+import type { PersonId } from '../people.ts'
 import { DurableObject } from 'cloudflare:workers'
 import { and, eq, inArray } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
-import { rememberUser } from '../db/users.ts'
+import { type Actor, actingPerson } from '../db/users.ts'
 import { pollView } from '../polls/rows.ts'
 import { applyOutcomes } from '../polls/canonise.ts'
 import type { PollView } from '../polls/render.ts'
-import type { InteractionUser } from '../discord/types.ts'
 
 /**
  * One per poll, not one per session.
@@ -67,8 +67,8 @@ export class PollLock extends DurableObject<Env> {
         .get()
       if (!poll) return undefined
 
-      // Identity is the Discord id; the names are a cache this refreshes.
-      await rememberUser(this.env, actor)
+      // From Discord, the names are a cache this refreshes.
+      const userId = await actingPerson(this.env, actor)
 
       // Every date of this poll, so a stale select naming a date that has since
       // been removed cannot write a row against another poll's date.
@@ -85,7 +85,7 @@ export class PollLock extends DurableObject<Env> {
         .delete(schema.pollResponses)
         .where(
           and(
-            eq(schema.pollResponses.userId, actor.id),
+            eq(schema.pollResponses.userId, userId),
             inArray(
               schema.pollResponses.pollDateId,
               dates.length ? dates.map(date => date.id) : ['']
@@ -93,7 +93,7 @@ export class PollLock extends DurableObject<Env> {
           )
         )
       const inserts = chosen.map(pollDateId =>
-        d.insert(schema.pollResponses).values({ pollDateId, userId: actor.id })
+        d.insert(schema.pollResponses).values({ pollDateId, userId })
       )
 
       // One batch: a clear that lands without its inserts reads as "none of
@@ -101,19 +101,19 @@ export class PollLock extends DurableObject<Env> {
       // leads so the tuple is non-empty however many dates were chosen.
       await d.batch([clear, ...inserts])
 
-      return pollView(this.env, pollId, new Date(), actor.id)
+      return pollView(this.env, pollId, new Date(), userId)
     })
   }
 
   /** The same read with no write behind it. */
-  async read(pollId: string, userId: string): Promise<PollView | undefined> {
+  async read(pollId: string, userId: PersonId): Promise<PollView | undefined> {
     return this.serialise(() => pollView(this.env, pollId, new Date(), userId))
   }
 }
 
 export interface PollSelection {
   pollId: string
-  actor: InteractionUser
+  actor: Actor
   /** The complete selection Discord sent. Empty is an answer. */
   pollDateIds: string[]
 }

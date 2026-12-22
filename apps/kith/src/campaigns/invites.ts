@@ -1,3 +1,4 @@
+import { discordOf } from '../db/users.ts'
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -9,7 +10,7 @@ import { rearm } from '../jobs/arm.ts'
 import { campaignTarget, track } from '../obs/funnel.ts'
 import { circleIsStaging } from '../projection/staging.ts'
 import { circleOf } from '../circles/index.ts'
-import { isStandIn } from '../people.ts'
+import type { PersonId } from '../people.ts'
 
 /**
  * A table's invite link: `kith.town/invite/<code>`. Whoever runs the table
@@ -33,7 +34,7 @@ export function mintCode(): string {
 export const INVITE_CODE = /^[A-Za-z0-9_-]{16,64}$/
 
 /** The table's live invite code, minted on the first ask. */
-export async function inviteOf(env: Env, campaignId: string, actor: string): Promise<string> {
+export async function inviteOf(env: Env, campaignId: string, actor: PersonId): Promise<string> {
   const live = await liveCode(env, campaignId)
   if (live) return live
   const code = mintCode()
@@ -57,7 +58,7 @@ export async function inviteOf(env: Env, campaignId: string, actor: string): Pro
 }
 
 /** A new invite code for the table: the old one stops working, and everybody seated stays. */
-export async function resetInvite(env: Env, campaignId: string, actor: string): Promise<string> {
+export async function resetInvite(env: Env, campaignId: string, actor: PersonId): Promise<string> {
   const code = mintCode()
   const d = db(env)
   await d.batch([
@@ -156,7 +157,7 @@ export async function inviteTarget(env: Env, code: string): Promise<InviteTarget
   const gm = await d
     .select({ username: schema.users.username, globalName: schema.users.globalName })
     .from(schema.campaignMembers)
-    .innerJoin(schema.users, eq(schema.users.discordId, schema.campaignMembers.userId))
+    .innerJoin(schema.users, eq(schema.users.id, schema.campaignMembers.userId))
     .where(
       and(eq(schema.campaignMembers.campaignId, row.id), eq(schema.campaignMembers.role, 'gm'))
     )
@@ -206,7 +207,7 @@ export type Redeemed =
  * seats them at once, so it seats only somebody in the circle's server
  * (and not turned away), and arms its role; anyone else is told why.
  */
-export async function redeemInvite(env: Env, code: string, userId: string): Promise<Redeemed> {
+export async function redeemInvite(env: Env, code: string, userId: PersonId): Promise<Redeemed> {
   const target = await inviteTarget(env, code)
   if (!target.ok) return target
   return joinAsPlayer(
@@ -230,7 +231,7 @@ export async function redeemInvite(env: Env, code: string, userId: string): Prom
 export async function joinAsPlayer(
   env: Env,
   table: { campaignId: string; state: string; circleId: string },
-  userId: string,
+  userId: PersonId,
   /** Asked again before a retry: why the way in no longer opens, if it doesn't. */
   stillOpen: () => Promise<Refusal | undefined> = async () => undefined
 ): Promise<Redeemed> {
@@ -330,7 +331,7 @@ export async function joinAsPlayer(
   // to let them in: a running table's door is whoever runs it, in Discord.
   // Somebody without Discord plays through Kith.town and needs no server, but
   // a "Not this time" still stands for them.
-  if (isStandIn(userId)) {
+  if ((await discordOf(env, userId)) === null) {
     if ((await requestOf(env, userId, target.circleId))?.state === 'declined')
       return { ok: false, why: 'door' }
   } else if (await getSetting<string>(env, SETTING_KEYS.guildId, target.circleId)) {

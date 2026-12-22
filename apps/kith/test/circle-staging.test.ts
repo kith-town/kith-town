@@ -10,6 +10,7 @@ import { schedulingChannel } from '../src/projection/staging.ts'
 import { InvalidCampaign, createCampaign } from '../src/campaigns/write.ts'
 import { resetSettings } from './reset-settings.ts'
 import { api, as } from './helpers.ts'
+import { bothIds } from './rows.ts'
 
 /**
  * A test circle: a second server connected so Kith can be watched working
@@ -51,7 +52,7 @@ beforeEach(async () => {
   for (const id of ['owner-1', 'owner-2']) {
     await db(env)
       .insert(schema.users)
-      .values({ discordId: id, username: `u${id}`, feedToken: `t${id}` })
+      .values({ ...bothIds(id), username: `u${id}`, feedToken: `t${id}` })
   }
   await db(env).insert(schema.games).values({ id: 'cairn', name: 'Cairn', circleId: 'second' })
   await db(env).insert(schema.campaigns).values({

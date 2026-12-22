@@ -1,3 +1,4 @@
+import { type PersonId, discordIdIn } from '../people.ts'
 import { and, eq, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -10,21 +11,21 @@ import { HOME_CIRCLE, circleOf } from '../circles/index.ts'
  * The roster, edited from the console. Same shape as every other write here: the
  * domain function does the work and puts its audit row in the same batch.
  *
- * A person is added by Discord id, because that is the only identity Kith has.
+ * A person new to Kith is added by the id their Discord gives them (`personIdFor`).
  * They may well not be in `users` yet — somebody can be put on a roster before
  * they have ever clicked anything — so the row is made if it is missing, with no
  * names in it. The names are a cache, and Kith learns them the first time that
  * person speaks to it.
  */
-export async function ensureUser(env: Env, discordId: string): Promise<void> {
+export async function ensureUser(env: Env, person: PersonId): Promise<void> {
   await db(env)
     .insert(schema.users)
-    .values({ discordId, feedToken: mintFeedToken() })
+    .values({ id: person, discordId: discordIdIn(person), feedToken: mintFeedToken() })
     .onConflictDoNothing()
 }
 
 export interface MemberInput {
-  userId: string
+  userId: PersonId
   role?: 'gm' | 'player'
   characterName?: string | null
   /** A ghost keeps the seat but is left out of everything that reaches the table (`ghosts.ts`). */
@@ -37,9 +38,9 @@ export async function putMember(
   env: Env,
   campaignId: string,
   input: MemberInput,
-  actor: string
+  actor: PersonId
 ): Promise<void> {
-  if (!input.userId?.trim()) throw new InvalidCampaign('a roster row needs a Discord id')
+  if (!input.userId?.trim()) throw new InvalidCampaign('a roster row needs a person')
   // The column has no CHECK behind it — `campaign_members` could have kept one,
   // but the type is the only thing standing between JSON and the row, and a type
   // does not survive `await c.req.json()`. "OWNER" used to be stored happily.
@@ -81,7 +82,7 @@ export async function putMember(
           await db(env)
             .select({ bot: schema.users.bot })
             .from(schema.users)
-            .where(eq(schema.users.discordId, input.userId))
+            .where(eq(schema.users.id, input.userId))
             .get()
         )?.bot === 1
       : false
@@ -123,8 +124,8 @@ export async function putMember(
 export async function removeMember(
   env: Env,
   campaignId: string,
-  userId: string,
-  actor: string
+  userId: PersonId,
+  actor: PersonId
 ): Promise<void> {
   const d = db(env)
   const where = and(
@@ -172,7 +173,7 @@ export function rosterRows(env: Env, campaignId: string) {
       globalName: schema.users.globalName
     })
     .from(schema.campaignMembers)
-    .leftJoin(schema.users, eq(schema.campaignMembers.userId, schema.users.discordId))
+    .leftJoin(schema.users, eq(schema.campaignMembers.userId, schema.users.id))
     .where(eq(schema.campaignMembers.campaignId, campaignId))
     .orderBy(schema.campaignMembers.joinedAt)
     .all()
@@ -225,7 +226,7 @@ export async function putGame(
   env: Env,
   id: string | undefined,
   input: GameInput,
-  actor: string,
+  actor: PersonId,
   circleId: string = HOME_CIRCLE
 ): Promise<string> {
   validateGame(input)

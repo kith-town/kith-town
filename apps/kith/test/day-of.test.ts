@@ -11,7 +11,7 @@ import { materialiseHorizon } from '../src/campaigns/materialise.ts'
 import { loadProjectionTarget } from '../src/projection/target.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
-import { seedRun } from './rows.ts'
+import { seedRun, discord } from './rows.ts'
 
 /**
  * A running campaign's sessions take no signups: the morning of, its channel
@@ -98,8 +98,22 @@ describe('the reminder itself', () => {
     expect(isDayOf(target)).toBe(true)
 
     const rows: AttendanceRow[] = [
-      { userId: '1', name: 'Ada', intent: 'in', note: null, onRoster: true },
-      { userId: '2', name: 'Bob', intent: null, note: null, onRoster: true }
+      {
+        userId: '1',
+        discordId: discord('1'),
+        name: 'Ada',
+        intent: 'in',
+        note: null,
+        onRoster: true
+      },
+      {
+        userId: '2',
+        discordId: discord('2'),
+        name: 'Bob',
+        intent: null,
+        note: null,
+        onRoster: true
+      }
     ]
     const payload = renderAttendancePost({ target, rows, asOf: new Date('2026-11-22T14:00:00Z') })
 
@@ -135,8 +149,22 @@ describe('the reminder once people answer', () => {
     await seed(Date.parse('2026-11-23T01:30:00Z') / 1000)
     const target = (await loadProjectionTarget(env, SESSION_ID))!
     const rows: AttendanceRow[] = [
-      { userId: '1', name: 'Ada', intent: 'in', note: null, onRoster: true },
-      { userId: '2', name: 'Bob', intent: 'out', note: null, onRoster: true }
+      {
+        userId: '1',
+        discordId: discord('1'),
+        name: 'Ada',
+        intent: 'in',
+        note: null,
+        onRoster: true
+      },
+      {
+        userId: '2',
+        discordId: discord('2'),
+        name: 'Bob',
+        intent: 'out',
+        note: null,
+        onRoster: true
+      }
     ]
     const payload = renderAttendancePost({ target, rows, asOf })
 
@@ -153,8 +181,22 @@ describe('the reminder once people answer', () => {
     await seed(Date.parse('2026-11-23T01:30:00Z') / 1000)
     const target = (await loadProjectionTarget(env, SESSION_ID))!
     const rows: AttendanceRow[] = [
-      { userId: '1', name: 'Ada', intent: 'in', note: null, onRoster: true },
-      { userId: '2', name: 'Bob', intent: 'in', note: null, onRoster: true }
+      {
+        userId: '1',
+        discordId: discord('1'),
+        name: 'Ada',
+        intent: 'in',
+        note: null,
+        onRoster: true
+      },
+      {
+        userId: '2',
+        discordId: discord('2'),
+        name: 'Bob',
+        intent: 'in',
+        note: null,
+        onRoster: true
+      }
     ]
     const payload = renderAttendancePost({ target, rows, asOf })
 
@@ -170,7 +212,14 @@ describe('the reminder once people answer', () => {
       .where(eq(schema.sessions.id, SESSION_ID))
     const target = (await loadProjectionTarget(env, SESSION_ID))!
     const rows: AttendanceRow[] = [
-      { userId: '1', name: 'Ada', intent: 'in', note: null, onRoster: true }
+      {
+        userId: '1',
+        discordId: discord('1'),
+        name: 'Ada',
+        intent: 'in',
+        note: null,
+        onRoster: true
+      }
     ]
     const payload = renderAttendancePost({ target, rows, asOf })
 

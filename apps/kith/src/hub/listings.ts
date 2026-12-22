@@ -129,7 +129,7 @@ async function campaignListing(
   const members = await d
     .select({ member: schema.campaignMembers, user: schema.users })
     .from(schema.campaignMembers)
-    .innerJoin(schema.users, eq(schema.campaignMembers.userId, schema.users.discordId))
+    .innerJoin(schema.users, eq(schema.campaignMembers.userId, schema.users.id))
     .where(eq(schema.campaignMembers.campaignId, campaign.id))
     .all()
 

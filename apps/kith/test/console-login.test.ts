@@ -233,7 +233,7 @@ describe('signing in from Discord', () => {
   it('is never mistaken for a session', async () => {
     const e = bindings()
     await env.DB.prepare(
-      "INSERT INTO users (discord_id, username, feed_token) VALUES ('1001', 'ada', 'ft-1001')"
+      "INSERT INTO users (discord_id, discord_user_id, username, feed_token) VALUES ('1001', '1001', 'ada', 'ft-1001')"
     ).run()
     const token = await issueLoginToken(e, '1001', new Date())
     expect(await sessionFrom(e, `${SESSION_COOKIE}=${token}`, new Date())).toBeUndefined()
@@ -242,7 +242,7 @@ describe('signing in from Discord', () => {
   it('the link names the account, and signs in only when pressed', async () => {
     const e = bindings()
     await env.DB.prepare(
-      "INSERT INTO users (discord_id, username, global_name, feed_token, created_at) VALUES ('1001', 'ada', 'Ada <L>', 'ft-1001', unixepoch() - 60)"
+      "INSERT INTO users (discord_id, discord_user_id, username, global_name, feed_token, created_at) VALUES ('1001', '1001', 'ada', 'Ada <L>', 'ft-1001', unixepoch() - 60)"
     ).run()
     const token = await issueLoginToken(e, '1001', new Date())
 
@@ -268,14 +268,14 @@ describe('signing in from Discord', () => {
     await deleteUserData(e, '1001')
     expect(await sessionFrom(e, cookie, new Date())).toBeUndefined()
     await env.DB.prepare(
-      "INSERT INTO users (discord_id, username, feed_token, created_at) VALUES ('1001', 'ada', 'ft-2', unixepoch() + 5)"
+      "INSERT INTO users (discord_id, discord_user_id, username, feed_token, created_at) VALUES ('1001', '1001', 'ada', 'ft-2', unixepoch() + 5)"
     ).run()
     expect(await sessionFrom(e, cookie, new Date())).toBeUndefined()
   })
 
   it('signs nobody in from a link still good after Delete my data', async () => {
     await env.DB.prepare(
-      "INSERT INTO users (discord_id, username, feed_token, created_at) VALUES ('1001', 'ada', 'ft-1001', unixepoch() - 60)"
+      "INSERT INTO users (discord_id, discord_user_id, username, feed_token, created_at) VALUES ('1001', '1001', 'ada', 'ft-1001', unixepoch() - 60)"
     ).run()
     const token = await issueLoginToken(bindings(), '1001', new Date())
     await deleteUserData(bindings(), '1001')
@@ -304,7 +304,7 @@ describe('signing in from Discord', () => {
 describe('staying signed in', () => {
   beforeEach(async () => {
     await env.DB.prepare(
-      "INSERT INTO users (discord_id, username, feed_token, created_at) VALUES ('1001', 'ada', 'ft-1001', unixepoch() - 30 * 86400)"
+      "INSERT INTO users (discord_id, discord_user_id, username, feed_token, created_at) VALUES ('1001', '1001', 'ada', 'ft-1001', unixepoch() - 30 * 86400)"
     ).run()
   })
 

@@ -1,3 +1,4 @@
+import type { PersonId } from '../../people.ts'
 import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
 import {
   INVITE_CODE,
@@ -143,7 +144,7 @@ const seatRoute = createRoute({
  * the answer (the request's `waitUntil`). A request with none (a test calling
  * the app directly) asks no site.
  */
-function alsoOnSites(c: Context<V1Env>, campaignId: string, userId: string, except?: Site) {
+function alsoOnSites(c: Context<V1Env>, campaignId: string, userId: PersonId, except?: Site) {
   const keepAlive = keepAliveOf(c)
   if (keepAlive) seatOnSites(c.env, campaignId, userId, keepAlive, except)
 }

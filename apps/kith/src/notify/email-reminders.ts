@@ -1,3 +1,5 @@
+import { discordOf } from '../db/users.ts'
+import type { PersonId } from '../people.ts'
 import { and, eq, isNotNull, like, or } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -42,7 +44,7 @@ async function localTime(env: Env, seconds: number, circleId: string): Promise<s
  * The address is the one they sign in with: an email account's own, once
  * confirmed, or the one Google gave. Kith asks for no other.
  */
-export async function reminderAddressOf(env: Env, person: string): Promise<string | null> {
+export async function reminderAddressOf(env: Env, person: PersonId): Promise<string | null> {
   const accounts = await db(env)
     .select({
       passwordEmail: schema.signInAccounts.passwordEmail,
@@ -53,7 +55,7 @@ export async function reminderAddressOf(env: Env, person: string): Promise<strin
     .from(schema.signInAccounts)
     .where(
       and(
-        signInAccountOf(person),
+        signInAccountOf(person, await discordOf(env, person)),
         or(
           isNotNull(schema.signInAccounts.passwordEmail),
           isNotNull(schema.signInAccounts.googleId)
@@ -70,12 +72,12 @@ export async function reminderAddressOf(env: Env, person: string): Promise<strin
 /** Whether they turned email reminders on, and where those would go. */
 export async function emailRemindersOf(
   env: Env,
-  person: string
+  person: PersonId
 ): Promise<{ on: boolean; address: string | null } | undefined> {
   const user = await db(env)
     .select({ on: schema.users.emailReminders })
     .from(schema.users)
-    .where(eq(schema.users.discordId, person))
+    .where(eq(schema.users.id, person))
     .get()
   if (!user) return undefined
   return { on: user.on === 1, address: await reminderAddressOf(env, person) }
@@ -91,7 +93,7 @@ export async function emailRemindersOf(
 async function emailOnce(
   env: Env,
   target: ProjectionTarget,
-  person: string,
+  person: PersonId,
   label: string,
   subject: string,
   lines: readonly string[]
@@ -139,7 +141,7 @@ async function emailOnce(
 export async function emailReminder(
   env: Env,
   target: ProjectionTarget,
-  person: string,
+  person: PersonId,
   hours: number,
   rule: RuleKind
 ): Promise<'sent' | 'off' | 'failed'> {
@@ -210,7 +212,7 @@ export async function emailDayOf(env: Env, target: ProjectionTarget): Promise<st
  * The ledger rows of the reminders emailed to a person (label `...:<person>`),
  * for Download my data and Delete my data.
  */
-export const emailedTo = (env: Env, person: string) =>
+export const emailedTo = (env: Env, person: PersonId) =>
   db(env)
     .select({
       id: schema.publications.id,

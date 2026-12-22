@@ -1,3 +1,4 @@
+import type { PersonId } from '../../people.ts'
 import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
 import { eq } from 'drizzle-orm'
 import { db, schema } from '../../db/index.ts'
@@ -138,7 +139,7 @@ const connectRoute = createRoute({
 export async function circleToRun(
   env: Env,
   id: string,
-  userId: string | undefined
+  userId: PersonId | undefined
 ): Promise<string | undefined> {
   if (!userId) return undefined
   const circle = await db(env)

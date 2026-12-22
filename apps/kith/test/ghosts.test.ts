@@ -10,7 +10,7 @@ import { flakeForRoster } from '../src/campaigns/flake.ts'
 import { playersOf } from '../src/surveys/index.ts'
 import { resetSettings } from './reset-settings.ts'
 import { api, as, testEnv } from './helpers.ts'
-import { addCampaign } from './rows.ts'
+import { addCampaign, bothIds } from './rows.ts'
 
 /**
  * Ghosts (Jrvs, 2026-12-15): people who hold a table's seat, and its role, but
@@ -79,7 +79,7 @@ beforeEach(async () => {
     .insert(schema.users)
     .values(
       [GM, ADA, OLD, BOT].map((id, i) => ({
-        discordId: id,
+        ...bothIds(id),
         username: `u${i}`,
         globalName: ['Gale', 'Ada', 'Old', 'Botty'][i]!,
         feedToken: `t${i}`

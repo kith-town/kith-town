@@ -1,3 +1,4 @@
+import type { PersonId } from '../people.ts'
 import { and, eq, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -61,7 +62,7 @@ export async function transition(
   env: Env,
   campaignId: string,
   to: CampaignState,
-  actor: string | null = null
+  actor: PersonId | null = null
 ): Promise<TransitionResult> {
   const d = db(env)
   const campaign = await d

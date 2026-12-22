@@ -8,6 +8,7 @@ import { VIEWER_HEADER, gatewayAllows, gatewayFetch, siteOf } from '../src/gatew
 import { type Site, TAKES_WITHOUT_DISCORD } from '../src/sites.ts'
 import { KithGateway } from '../src/index.ts'
 import { resetSettings } from './reset-settings.ts'
+import { bothIds } from './rows.ts'
 
 /**
  * KithGateway, the sister sites' door. What matters: it answers the same
@@ -66,8 +67,8 @@ beforeEach(async () => {
   await db(env)
     .insert(schema.users)
     .values([
-      { discordId: ADA, username: 'ada', globalName: 'Ada', feedToken: 't-ada' },
-      { discordId: ROWAN, username: 'rowan', globalName: 'Rowan', feedToken: 't-rowan' }
+      { ...bothIds(ADA), username: 'ada', globalName: 'Ada', feedToken: 't-ada' },
+      { ...bothIds(ROWAN), username: 'rowan', globalName: 'Rowan', feedToken: 't-rowan' }
     ])
   await db(env)
     .insert(schema.campaigns)
@@ -208,13 +209,15 @@ describe('reads, as the person the site names', () => {
       createdAt: 0,
       updatedAt: 0
     })
-    await db(env).insert(schema.users).values({
-      discordId: MAIL,
-      globalName: 'Mail',
-      feedToken: 't-mail',
-      dmState: 'closed',
-      bot: 0
-    })
+    await db(env)
+      .insert(schema.users)
+      .values({
+        ...bothIds(MAIL),
+        globalName: 'Mail',
+        feedToken: 't-mail',
+        dmState: 'closed',
+        bot: 0
+      })
     await db(env)
       .insert(schema.campaignMembers)
       .values({ campaignId: 'quiet', userId: MAIL, role: 'player' })
