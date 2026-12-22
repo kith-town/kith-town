@@ -8,6 +8,7 @@ import { loadProjectionTarget } from '../projection/target.ts'
 import { closePollsFor } from '../polls/close-for.ts'
 import { postNoticeOnce } from '../attendance/notice.ts'
 import { cancelledSessionNotice } from '../attendance/standing-notices.ts'
+import { owedSince } from './changed-news.ts'
 import { rearmStatement } from '../jobs/arm.ts'
 
 /**
@@ -161,7 +162,8 @@ async function postCancelledNotice(env: Env, sessionId: string): Promise<void> {
   // A new message, claimed under its own label so a retry posts nothing.
   // Nothing in this path edits the attendance post — it renders from D1, so the
   // next click on it shows the new state on its own.
-  await postNoticeOnce(env, off, label, cancelledSessionNotice(off), {
+  const untold = await owedSince(db(env), sessionId)
+  await postNoticeOnce(env, off, label, cancelledSessionNotice(off, untold?.was.startsAt), {
     inChannel: off.campaign !== null
   })
 }

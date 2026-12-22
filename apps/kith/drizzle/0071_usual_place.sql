@@ -1,0 +1,1 @@
+ALTER TABLE `campaigns` ADD `usual_place` text;

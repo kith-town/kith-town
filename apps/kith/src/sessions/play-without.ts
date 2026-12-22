@@ -141,7 +141,10 @@ export async function postGoesAhead(
 }
 
 /** The move a decided date poll owes this session, while it is still to be made. */
-function applying(d: ReturnType<typeof db>, { id, startsAt }: { id: string; startsAt: number }) {
+export function applying(
+  d: ReturnType<typeof db>,
+  { id, startsAt }: { id: string; startsAt: number }
+) {
   const { datePolls, jobs } = schema
   return d
     .select({ id: jobs.id })
@@ -157,8 +160,22 @@ function applying(d: ReturnType<typeof db>, { id, startsAt }: { id: string; star
     )
 }
 
+/** Decided date polls of it whose follow-up isn't finished: the move itself, or only its notice. */
+export function followUps(
+  d: ReturnType<typeof db>,
+  sessionId: string,
+  states: ('pending' | 'claimed')[]
+) {
+  const { datePolls, jobs } = schema
+  return d
+    .select({ id: jobs.id })
+    .from(datePolls)
+    .innerJoin(jobs, eq(jobs.id, sql`${`${APPLY_JOB}:`} || ${datePolls.id}`))
+    .where(and(eq(datePolls.targetSessionId, sessionId), inArray(jobs.state, states)))
+}
+
 /** The job opening a date poll for it, while it runs. */
-function opening(d: ReturnType<typeof db>, sessionId: string) {
+export function opening(d: ReturnType<typeof db>, sessionId: string) {
   const { jobs } = schema
   return d
     .select({ id: jobs.id })

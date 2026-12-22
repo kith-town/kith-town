@@ -1915,6 +1915,13 @@
           "circleTimezone": {
             "type": "string"
           },
+          "usualPlace": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where its sessions meet unless one says otherwise, in words. Null when nobody has said; not used by a voice campaign."
+          },
           "autoResolvePolls": {
             "type": "boolean"
           },
@@ -2095,6 +2102,7 @@
           "usualMinutes",
           "timezone",
           "circleTimezone",
+          "usualPlace",
           "autoResolvePolls",
           "dayOfHour",
           "circleDayOfHour",
@@ -3463,6 +3471,17 @@
               "null"
             ]
           },
+          "placeSaid": {
+            "type": "boolean",
+            "description": "It has a place of its own, rather than its campaign’s usual one."
+          },
+          "voiceChannelId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The voice channel it meets in, where it has one of its own."
+          },
           "campaignId": {
             "type": [
               "string",
@@ -3622,6 +3641,10 @@
                 "type": "boolean",
                 "description": "Somebody is out and holds it up, or was and it still waits on a date poll: it can go ahead anyway."
               },
+              "change": {
+                "type": "boolean",
+                "description": "Its time and place can change: it is to come. Locked, only its closing time and place."
+              },
               "cancel": {
                 "type": "boolean"
               },
@@ -3637,6 +3660,7 @@
               "poll",
               "lock",
               "playWithout",
+              "change",
               "cancel",
               "restore",
               "neverHappened"
@@ -3666,6 +3690,8 @@
           "endsAt",
           "state",
           "location",
+          "placeSaid",
+          "voiceChannelId",
           "campaignId",
           "quorum",
           "roster",
@@ -4779,6 +4805,14 @@
                       "external",
                       "voice"
                     ]
+                  },
+                  "usualPlace": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 100,
+                    "description": "Where its sessions meet, in words. Those still to come that name no place of their own follow."
                   },
                   "colour": {
                     "type": [
@@ -11043,6 +11077,166 @@
           },
           "409": {
             "description": "Played already, or (with played) not played",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Not JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sessions/{id}/change": {
+      "post": {
+        "summary": "Give a session you run another time or place, and tell the table",
+        "description": "With a new start, whoever was out is asked again and a date poll open on it closes. A new closing time or place alone keeps the answers.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "seen": {
+                    "type": "object",
+                    "properties": {
+                      "startsAt": {
+                        "type": "integer"
+                      },
+                      "endsAt": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "startsAt",
+                      "endsAt"
+                    ],
+                    "additionalProperties": false,
+                    "description": "When it was as you last read it. Changed since, it is refused."
+                  },
+                  "startsAt": {
+                    "type": "integer",
+                    "description": "Unix seconds, within a year."
+                  },
+                  "endsAt": {
+                    "type": "integer"
+                  },
+                  "place": {
+                    "type": "object",
+                    "properties": {
+                      "location": {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      "voiceChannelId": {
+                        "type": "string",
+                        "pattern": "^\\d{15,21}$",
+                        "description": "One of the campaign’s `places`; kith.town only. Not with `location`."
+                      }
+                    },
+                    "additionalProperties": false,
+                    "description": "Left out, it stays where it is. Empty, it goes back to its campaign’s usual place."
+                  }
+                },
+                "required": [
+                  "seen",
+                  "startsAt",
+                  "endsAt"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "outcome": {
+                      "type": "string",
+                      "enum": [
+                        "changed",
+                        "same"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "outcome"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a time to come within a year, or no such place",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not sent from Kith.town",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a session you run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It has started, is over, off or locked in, or another is on then",
             "content": {
               "application/json": {
                 "schema": {

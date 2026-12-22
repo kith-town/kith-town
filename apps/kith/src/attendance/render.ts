@@ -1,7 +1,7 @@
 import { encodeCustomId } from '../discord/custom-id.ts'
 import { ButtonStyle, ComponentType } from '../discord/types.ts'
 import { sessionTitle, type ProjectionTarget } from '../projection/target.ts'
-import { escapeMarkdown } from '../discord/markdown.ts'
+import { escapeMarkdown, placeText } from '../discord/markdown.ts'
 
 export { escapeMarkdown }
 import { suggestRow } from '../polls/buttons.ts'
@@ -142,7 +142,7 @@ function compose(
       ]
     : [heading(target), when(session.startsAt, session.endsAt)]
 
-  if (session.location) lines.push(escapeMarkdown(session.location))
+  if (session.location) lines.push(placeText(session.location))
   lines.push('')
 
   const labels = detail.dayOf
@@ -347,7 +347,7 @@ export function confirmedNotice(target: ProjectionTarget): MessagePayload {
   return {
     content: [
       `**It’s on.** ${escapeMarkdown(sessionTitle(target))}`,
-      `<t:${session.startsAt}:F>${session.location ? ` — ${escapeMarkdown(session.location)}` : ''}`
+      `<t:${session.startsAt}:F>${session.location ? ` — ${placeText(session.location)}` : ''}`
     ].join('\n'),
     components: [],
     allowed_mentions: { parse: [], roles: campaign?.discordRoleId ? [campaign.discordRoleId] : [] }

@@ -1,4 +1,4 @@
-import { escapeMarkdown } from '../discord/markdown.ts'
+import { escapeMarkdown, placeText } from '../discord/markdown.ts'
 import { sessionTitle, type ProjectionTarget } from '../projection/target.ts'
 import type { MessagePayload } from './render.ts'
 
@@ -25,12 +25,16 @@ export function goesAheadNotice(target: ProjectionTarget): MessagePayload {
  * rewriting it from outside anyway. This is what "anything changing from outside
  * posts a new notice" means for a cancellation.
  */
-export function cancelledSessionNotice(target: ProjectionTarget): MessagePayload {
+export function cancelledSessionNotice(
+  target: ProjectionTarget,
+  /** The last start the table heard of, where it was changed since and not told. */
+  toldStartsAt = target.session.startsAt
+): MessagePayload {
   const { session, campaign } = target
   return {
     content: [
       `**It’s off.** ${escapeMarkdown(sessionTitle(target))} isn’t happening.`,
-      `It was <t:${session.startsAt}:F>${session.location ? `, ${escapeMarkdown(session.location)}` : ''}.`,
+      `It was ${toldStartsAt === session.startsAt ? '' : `<t:${toldStartsAt}:F>, and had just moved to `}<t:${session.startsAt}:F>${session.location ? `, ${placeText(session.location)}` : ''}.`,
       '',
       '-# Its calendar entries are gone.'
     ].join('\n'),
@@ -41,14 +45,17 @@ export function cancelledSessionNotice(target: ProjectionTarget): MessagePayload
 }
 
 /** It was called off, and is on again after all. */
-export function restoredSessionNotice(target: ProjectionTarget): MessagePayload {
+export function restoredSessionNotice(
+  target: ProjectionTarget,
+  /** Whether nobody's answer was cleared by a change they have still to hear of. */
+  answersStand = true
+): MessagePayload {
   const { session, campaign } = target
   return {
     content: [
       `**It’s back on.** ${escapeMarkdown(sessionTitle(target))} is happening after all.`,
-      `<t:${session.startsAt}:F>${session.location ? `, ${escapeMarkdown(session.location)}` : ''}.`,
-      '',
-      '-# What you said about it still stands.'
+      `<t:${session.startsAt}:F>${session.location ? `, ${placeText(session.location)}` : ''}.`,
+      ...(answersStand ? ['', '-# What you said about it still stands.'] : [])
     ].join('\n'),
     components: [],
     allowed_mentions: { parse: [], roles: campaign?.discordRoleId ? [campaign.discordRoleId] : [] }

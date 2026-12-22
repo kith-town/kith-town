@@ -97,7 +97,8 @@ export function HoursFields({
   usualMinutes,
   onChange,
   dayLabel = 'Day',
-  required = true
+  required = true,
+  startStays = false
 }: {
   id: string
   value: Hours
@@ -105,6 +106,8 @@ export function HoursFields({
   onChange: (hours: Hours) => void
   dayLabel?: string
   required?: boolean
+  /** Only its closing time can change. */
+  startStays?: boolean
 }) {
   const { day, starts, ends, zone = shownZone() } = value
   const hours = { day, starts, ends, zone }
@@ -117,6 +120,7 @@ export function HoursFields({
           type="date"
           value={day}
           required={required}
+          disabled={startStays}
           onChange={e => onChange({ ...hours, day: e.target.value })}
         />
       </div>
@@ -129,6 +133,7 @@ export function HoursFields({
           type="time"
           value={starts}
           required={required}
+          disabled={startStays}
           onChange={e => onChange(startingAt(hours, e.target.value, usualMinutes))}
         />
       </div>

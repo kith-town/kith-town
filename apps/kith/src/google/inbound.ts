@@ -79,17 +79,18 @@ export async function applyChange(
     // computed from the new row — so the push *that* write provokes classifies
     // as `echo` and stops there. That is the whole termination argument.
     const lock = env.SESSION_LOCK.get(env.SESSION_LOCK.idFromName(sessionId))
-    await lock.moveFromGoogle({
+    const taken = await lock.moveFromGoogle({
       sessionId,
       startsAt: shown.startsAt,
       endsAt: shown.endsAt,
       location: shown.location ?? null
     })
-    return 'moved'
+    if (taken) return 'moved'
+    // Its place cleared where it is its campaign's usual one: Kith writes it back, as below.
   }
 
   /**
-   * Nothing Kith adopts moved — somebody retyped the summary.
+   * Nothing Kith adopts moved: somebody retyped the summary, or cleared a usual place.
    *
    * The naive version of this case never terminates. The row is unchanged, so
    * `calendar_links.fingerprint` still matches what `googleFingerprint`

@@ -11,6 +11,7 @@ import { loadProjectionTarget } from '../projection/target.ts'
 import { moveSession } from '../polls/move.ts'
 import { RESCHEDULE_JOB } from '../polls/reschedule.ts'
 import { GM_ASK_JOB, gmAskJob, gmAsked, withdrawGmAsk } from '../sessions/gm-call.ts'
+import { changeSession, type ChangeOutcome, type SessionChange } from '../sessions/change.ts'
 import { playWithout, type PlayOutcome } from '../sessions/play-without.ts'
 import { restoreSession, type RestoreOutcome } from '../sessions/restore.ts'
 import { rearmStatement } from '../jobs/arm.ts'
@@ -137,6 +138,19 @@ export class SessionLock extends DurableObject<Env> {
     out: string | undefined
   }): Promise<PlayOutcome> {
     return this.serialise(() => playWithout(this.env, sessionId, actorId, out))
+  }
+
+  /** The GM gives it another time or place: behind the same queue, so an answer is about one or the other. */
+  async change({
+    sessionId,
+    actorId,
+    to
+  }: {
+    sessionId: string
+    actorId: PersonId
+    to: SessionChange
+  }): Promise<ChangeOutcome> {
+    return this.serialise(() => changeSession(this.env, sessionId, to, actorId))
   }
 
   /** The GM puts one they called off back on: once, however many ask at once. */

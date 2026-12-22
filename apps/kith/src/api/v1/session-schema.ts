@@ -41,6 +41,12 @@ export const SessionPlan = z
     endsAt: z.number().int(),
     state: z.string(),
     location: z.string().nullable(),
+    placeSaid: z.boolean().openapi({
+      description: 'It has a place of its own, rather than its campaign’s usual one.'
+    }),
+    voiceChannelId: z.string().nullable().openapi({
+      description: 'The voice channel it meets in, where it has one of its own.'
+    }),
     campaignId: z.string().nullable(),
     quorum: Quorum,
     roster: z.array(
@@ -83,6 +89,10 @@ export const SessionPlan = z
       playWithout: z.boolean().openapi({
         description:
           'Somebody is out and holds it up, or was and it still waits on a date poll: it can go ahead anyway.'
+      }),
+      change: z.boolean().openapi({
+        description:
+          'Its time and place can change: it is to come. Locked, only its closing time and place.'
       }),
       cancel: z.boolean(),
       restore: z.boolean().openapi({ description: 'It was called off, and its time is to come.' }),

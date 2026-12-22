@@ -1,0 +1,114 @@
+import { useState, type ReactNode } from 'react'
+import type { CampaignPlan } from '../api.ts'
+import { useSessionPlaces } from '../places.ts'
+
+/** Where a session meets, as the API takes it: neither for its campaign's usual place. */
+export interface PlaceSaid {
+  location?: string
+  voiceChannelId?: string
+}
+
+const ELSEWHERE = 'elsewhere'
+
+/** `where` is a voice channel's id or `ELSEWHERE`; null in either while nobody has touched it. */
+interface Picked {
+  where: string | null
+  location: string | null
+}
+const UNTOUCHED: Picked = { where: null, location: null }
+
+/**
+ * Where a session meets: one of the voice channels its campaign may use, or
+ * somewhere else in words. `now` is where one that is already on the calendar
+ * meets, when that is a place of its own.
+ */
+export function usePlaceFields({
+  plan,
+  id,
+  now
+}: {
+  plan: CampaignPlan
+  /** Starts each field's id. */
+  id: string
+  now?: { voiceChannelId: string | null; location: string | null; own: boolean }
+}): { place: PlaceSaid; changed: boolean; reset: () => void; fields: ReactNode } {
+  const places = useSessionPlaces(plan.id)
+  const [picked, setPicked] = useState(UNTOUCHED)
+  // A voice campaign plays in its own channel unless somebody says otherwise.
+  const usual = plan.locationType === 'voice' ? plan.discordVoiceChannelId : null
+  const offered = places.data?.channels ?? []
+  // Either may be one no session is offered, such as a stage: it is still where this one is.
+  const kept = [
+    { id: usual, name: 'Its usual channel' },
+    { id: now?.voiceChannelId ?? null, name: now?.location ?? 'Where it is now' }
+  ].filter(
+    (c, i, all): c is { id: string; name: string } =>
+      c.id !== null && !offered.some(o => o.id === c.id) && all.findIndex(o => o.id === c.id) === i
+  )
+  // With none offered there is nothing to pick, but for one already in a channel: it can leave it.
+  const channels = offered.length || now?.voiceChannelId ? [...kept, ...offered] : offered
+  const first = now
+    ? (now.voiceChannelId ?? (now.own ? ELSEWHERE : usual))
+    : (usual ?? (plan.usualPlace ? ELSEWHERE : places.data?.suggested))
+  // Until its channels are read, or when they can't be, a voice campaign has nothing to choose.
+  const asks = channels.length > 0 || usual === null
+  const wordsNow = now?.own && !now.voiceChannelId ? (now.location ?? '') : ''
+  const saying = ({ where: to, location }: Picked): PlaceSaid => {
+    const where = to ?? first ?? ELSEWHERE
+    if (channels.some(c => c.id === where)) return where === usual ? {} : { voiceChannelId: where }
+    const words = (location ?? wordsNow).trim()
+    return asks && words ? { location: words } : {}
+  }
+  const where = picked.where ?? first ?? ELSEWHERE
+  const placed = channels.some(c => c.id === where)
+  const place = saying(picked)
+  const was = saying(UNTOUCHED)
+  const label =
+    plan.locationType === 'external' && plan.usualPlace
+      ? 'The place (empty: the usual one)'
+      : channels.length === 0
+        ? 'Where (optional)'
+        : usual === null
+          ? 'The place (optional)'
+          : 'The place'
+  return {
+    place,
+    changed: place.location !== was.location || place.voiceChannelId !== was.voiceChannelId,
+    reset: () => setPicked(UNTOUCHED),
+    fields: (
+      <>
+        {channels.length ? (
+          <div className="field" style={{ flex: '1 1 200px' }}>
+            <label htmlFor={`${id}-where`}>Where</label>
+            <select
+              id={`${id}-where`}
+              value={placed ? where : ELSEWHERE}
+              onChange={e => setPicked(p => ({ ...p, where: e.target.value }))}
+            >
+              {channels.map(c => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+              <option value={ELSEWHERE}>Somewhere else</option>
+            </select>
+          </div>
+        ) : null}
+        {asks && !placed ? (
+          <div className="field" style={{ flex: '1 1 200px' }}>
+            <label htmlFor={`${id}-location`}>{label}</label>
+            <input
+              id={`${id}-location`}
+              value={picked.location ?? wordsNow}
+              maxLength={100}
+              required={usual !== null}
+              placeholder={usual === null ? (plan.usualPlace ?? undefined) : undefined}
+              // Typed before the channels were read, it is still somewhere else.
+              onChange={e => setPicked({ location: e.target.value, where: ELSEWHERE })}
+            />
+          </div>
+        ) : null}
+      </>
+    )
+  }
+}

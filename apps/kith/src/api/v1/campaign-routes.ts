@@ -23,6 +23,7 @@ import { campaignToRun } from './table-routes.ts'
 import { circleToRun } from './circle-routes.ts'
 import { ADDED_TITLE_MAX, addSession, usualMinutes } from '../../sessions/add.ts'
 import { placesFor, type Places } from '../../sessions/places.ts'
+import type { Place } from '../../sessions/add.ts'
 import { MoveRefused, moveTable } from '../../circles/move.ts'
 
 /**
@@ -38,7 +39,7 @@ import { MoveRefused, moveTable } from '../../circles/move.ts'
  */
 const STATE = z.enum(['FORMING', 'RUNNING', 'HIATUS', 'CONCLUDED'])
 const WIRING = ['discordChannelId', 'discordRoleId', 'discordVoiceChannelId', 'staging'] as const
-const SNOWFLAKE = z.string().regex(/^\d{15,21}$/, 'a Discord id')
+export const SNOWFLAKE = z.string().regex(/^\d{15,21}$/, 'a Discord id')
 const count = (description: string) =>
   z.number().int().min(0).max(1000).nullable().optional().openapi({ description })
 
@@ -93,6 +94,10 @@ const CampaignEdit = z
         'DM its players the day-of reminder, a date poll and a recap, as well as the channel.'
     }),
     locationType: z.enum(['external', 'voice']).optional(),
+    usualPlace: z.string().trim().max(100).nullable().optional().openapi({
+      description:
+        'Where its sessions meet, in words. Those still to come that name no place of their own follow.'
+    }),
     colour: z.number().int().min(0).max(0xffffff).nullable().optional(),
     discordChannelId: SNOWFLAKE.nullable()
       .optional()
@@ -278,6 +283,28 @@ function runsCircle(env: Env, userId: PersonId, circleId: string): Promise<boole
   })
 }
 
+/** Where a request says a session meets, or why it can't. A voice channel is one of the campaign's `places`, and only for kith.town itself. */
+export async function placeAsked(
+  c: Context<V1Env>,
+  campaign: typeof schema.campaigns.$inferSelect,
+  userId: PersonId,
+  {
+    location,
+    voiceChannelId
+  }: { location?: string | undefined; voiceChannelId?: string | undefined }
+): Promise<Place | string> {
+  if (!voiceChannelId) return { location }
+  if (location) return 'It meets in a voice channel or somewhere else.'
+  const { channels }: Pick<Places, 'channels'> =
+    c.get('via') === 'site'
+      ? await placesFor(c.env, campaign, await runsCircle(c.env, userId, circleOf(campaign)))
+      : { channels: [] }
+  const voiceChannel = channels.find(channel => channel.id === voiceChannelId)
+  return voiceChannel
+    ? { voiceChannel }
+    : 'Kith.town can’t find that voice channel for this campaign.'
+}
+
 /** The plan, read afresh, as `CampaignPlan` says it, so a wider row can't leak a field. */
 export async function planOf(
   env: Env,
@@ -316,6 +343,7 @@ export async function planOf(
         ? `${CURRENT_ORIGIN}/ics/table/${campaign.id}.ics`
         : null,
     locationType: campaign.locationType,
+    usualPlace: campaign.usualPlace,
     colour: campaign.colour,
     discordChannelId: campaign.discordChannelId,
     discordRoleId: campaign.discordRoleId,
@@ -451,18 +479,12 @@ export function campaignRoutes(v1: OpenAPIHono<V1Env>) {
     const campaign = await campaignToRun(c.env, c.req.valid('param').id, userId)
     if (!campaign) return refuse(c, 'not_found', NOT_YOURS)
     const { voiceChannelId, ...input } = c.req.valid('json')
-    let voiceChannel: Places['channels'][number] | undefined
-    if (voiceChannelId) {
-      if (input.location)
-        return refuse(c, 'invalid', 'It meets in a voice channel or somewhere else.')
-      if (c.get('via') === 'site')
-        voiceChannel = (
-          await placesFor(c.env, campaign, await runsCircle(c.env, userId, circleOf(campaign)))
-        ).channels.find(channel => channel.id === voiceChannelId)
-      if (!voiceChannel)
-        return refuse(c, 'invalid', 'Kith.town can’t find that voice channel for this campaign.')
-    }
-    const added = await addSession(c.env, campaign, { ...input, voiceChannel }, userId)
+    const place = await placeAsked(c, campaign, userId, {
+      voiceChannelId,
+      location: input.location
+    })
+    if (typeof place === 'string') return refuse(c, 'invalid', place)
+    const added = await addSession(c.env, campaign, { ...input, ...place }, userId)
     if (added.ok) return c.json({ id: added.sessionId }, 201)
     const [code, message] = NOT_ADDED[added.why]
     return refuse(c, code, message)

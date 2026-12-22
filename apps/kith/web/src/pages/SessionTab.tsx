@@ -1,8 +1,15 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useParams } from '@tanstack/react-router'
 import { Button } from '@kithtown/ui/react/button'
 import { Confirm } from '@kithtown/ui/react/confirm'
-import { useSessionAct, useSessionPlan, type SessionAct, type SessionPlan } from '../session.ts'
+import {
+  outOf,
+  useSessionAct,
+  useSessionPlan,
+  type SessionAct,
+  type SessionPlan
+} from '../session.ts'
+import { ChangeSession } from '../components/ChangeSession.tsx'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { HoursFields, hoursAt, spanOf, type Hours } from '../components/HoursFields.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
@@ -20,10 +27,6 @@ const STATE: Record<string, string> = {
 const INTENT = { in: 'In', out: 'Can’t make it', maybe: 'Maybe' } as const
 
 type Asked = 'lock' | 'play' | 'cancel' | 'restore' | 'never'
-
-/** Whoever said they can't make it, of those who count. */
-const outOf = (plan: SessionPlan) =>
-  plan.roster.filter(r => r.intent === 'out' && r.onRoster && !r.ghost).map(r => r.name)
 
 /** Those of them the GM hasn't already decided to play without. */
 const holdingUp = (plan: SessionPlan) =>
@@ -97,7 +100,7 @@ function standing(plan: SessionPlan): string {
 
 /**
  * One session of a table you run: who has said what, and what you can do with
- * it (move it with a date poll, play without somebody, lock it, call it off, put
+ * it (change its time or place, ask the table for a day, play without somebody, lock it, call it off, put
  * it back on, or say a played one never happened).
  */
 export function SessionTab() {
@@ -105,29 +108,55 @@ export function SessionTab() {
     from: '/shell/dashboard/campaign/tables/$id/sessions/$sessionId'
   })
   const plan = useSessionPlan(sessionId)
+  const [last, setSaid] = useState<Said | null>(null)
   return (
     <>
+      <SaidNotice said={last?.plan.sessionId === sessionId ? last : null} />
       {plan.isError ? (
         <div className="notice error">
           <p>{plan.error.message}</p>
           <GetJarvis />
         </div>
       ) : null}
-      {plan.data ? <SessionBody plan={plan.data} /> : null}
+      {plan.data ? <SessionBody plan={plan.data} onChanged={setSaid} /> : null}
     </>
   )
 }
 
+/** What was just done to a session, said outside its panel, which may be another's by then. */
+export interface Said {
+  plan: SessionPlan
+  words: string
+}
+
+export function SaidNotice({ said, after = '' }: { said: Said | null; after?: string }) {
+  const ref = useRef<HTMLParagraphElement>(null)
+  // What was pressed is gone, so the reader is put where the outcome is.
+  useEffect(() => {
+    if (said) ref.current?.focus()
+  }, [said])
+  return said ? (
+    <p className="notice" role="status" tabIndex={-1} ref={ref}>
+      {said.words}
+      {said.plan.tellsDiscord ? ' The table will be told in Discord.' : ''}
+      {after}
+    </p>
+  ) : null
+}
+
 export function SessionBody({
   plan,
-  onCalledOff
+  onCalledOff,
+  onChanged
 }: {
   plan: SessionPlan
   /** It was just called off here, so whoever shows the next one can say so. */
   onCalledOff?: (plan: SessionPlan) => void
+  onChanged: (said: Said) => void
 }) {
   const act = useSessionAct(plan.sessionId, plan.campaignId)
   const [asking, setAsking] = useState<Asked | null>(null)
+  const [changing, setChanging] = useState(false)
   const ask = asking ? asks(plan)[asking] : null
   const run = (action: SessionAct, done?: () => void) =>
     act.mutate(action, done ? { onSuccess: done } : {})
@@ -137,8 +166,12 @@ export function SessionBody({
   // Once it's over, silence is no answer: they may have joined since.
   const over = plan.state === 'CANCELLED' || plan.state === 'PLAYED'
   const silent = q.rule === 'unanimous' && !over ? 'Counted as coming' : 'Not heard from'
-  // A refused poll says so under its own button; anything else, or a poll it can no longer open, above the buttons.
-  const pollRefused = plan.can.poll && act.isError && act.variables.act === 'poll'
+  const changes = plan.can.change && plan.campaignId !== null
+  // A refused form says so under its own button; anything else, or a form it no longer has, above the buttons.
+  const refusal = (which: SessionAct['act']) =>
+    act.isError && act.variables.act === which ? act.error.message : null
+  const pollRefused = plan.can.poll && !(changes && changing) ? refusal('poll') : null
+  const changeRefused = changes && changing ? refusal('change') : null
   return (
     <>
       <section className="panel">
@@ -172,7 +205,7 @@ export function SessionBody({
               ? ` · Calendar sync failing: ${plan.sync.lastError ?? 'no reason given'}`
               : ''}
           </p>
-          {act.isError && !pollRefused ? (
+          {act.isError && !pollRefused && !changeRefused ? (
             <p className="notice error" role="alert">
               {act.error.message}
             </p>
@@ -196,6 +229,16 @@ export function SessionBody({
                 onClick={() => setAsking('restore')}
               >
                 Put it back on
+              </Button>
+            ) : null}
+            {changes ? (
+              <Button
+                type="button"
+                aria-expanded={changing}
+                disabled={act.isPending}
+                onClick={() => setChanging(open => !open)}
+              >
+                Change time or place
               </Button>
             ) : null}
             {plan.can.lock ? (
@@ -224,10 +267,24 @@ export function SessionBody({
               </Button>
             ) : null}
           </div>
-          {plan.can.poll ? (
+          {changes && changing ? (
+            <ChangeSession
+              session={plan}
+              busy={act.isPending}
+              refused={changeRefused}
+              send={(change, words) =>
+                run({ act: 'change', ...change }, () => {
+                  setChanging(false)
+                  onChanged({ plan, words })
+                })
+              }
+              close={() => setChanging(false)}
+            />
+          ) : null}
+          {plan.can.poll && !(changes && changing) ? (
             <PollForm
               busy={act.isPending}
-              refused={pollRefused ? act.error.message : null}
+              refused={pollRefused}
               session={plan}
               open={(slots, done) => act.mutate({ act: 'poll', slots }, { onSuccess: done })}
             />
@@ -338,7 +395,7 @@ function PollForm({
   }
   return (
     <form className="stack" style={{ gap: 8 }} onSubmit={submit}>
-      <p className="label">Find another date: the days that might work</p>
+      <p className="label">Ask the table for a day: the ones that might work</p>
       {days.map((day, i) => (
         <fieldset
           key={day.key}
@@ -374,7 +431,7 @@ function PollForm({
             Add another day
           </Button>
         ) : null}
-        <SubmitButton disabled={busy || slots.length < days.length}>Open a date poll</SubmitButton>
+        <SubmitButton disabled={busy || slots.length < days.length}>Ask the table</SubmitButton>
       </div>
       {refused ? (
         <p className="notice error" role="alert">

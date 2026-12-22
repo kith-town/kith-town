@@ -206,11 +206,14 @@ async function materialiseOne(
 export const DEFAULT_DURATION_MINUTES = 240
 
 /** An EXTERNAL Discord event needs somewhere; the console is where it gets a real one. */
-const PLACEHOLDER_LOCATION = 'To be confirmed'
+export const PLACEHOLDER_LOCATION = 'To be confirmed'
 
-/** A new session's place when nobody has said: none for a voice table, whose channel is the place. */
-export function placeholderLocation(campaign: { locationType: 'external' | 'voice' }) {
-  return campaign.locationType === 'voice' ? null : PLACEHOLDER_LOCATION
+/** A session's place when nobody has said: its campaign's usual one, or none for a voice table, whose channel is the place. */
+export function placeholderLocation(campaign: {
+  locationType: 'external' | 'voice'
+  usualPlace: string | null
+}) {
+  return campaign.locationType === 'voice' ? null : (campaign.usualPlace ?? PLACEHOLDER_LOCATION)
 }
 
 /**

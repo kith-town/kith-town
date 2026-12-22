@@ -93,9 +93,13 @@ export function withdrawGmAsk(env: Env, sessionId: string, startsAt: number) {
       .where(
         and(eq(schema.jobs.id, `${GM_ASK_JOB}:${sessionId}`), eq(schema.jobs.state, 'pending'))
       ),
-    forget(env, gmAskRef(sessionId, startsAt))
+    forgetGmAsk(env, sessionId, startsAt)
   ])
 }
+
+/** The question sent about one of its dates is void, so an "out" on that date asks afresh. */
+export const forgetGmAsk = (env: Env, sessionId: string, startsAt: number) =>
+  forget(env, gmAskRef(sessionId, startsAt))
 
 const UNSETTLED = new Set(['SCHEDULED', 'CONFIRMED', 'JEOPARDY'])
 

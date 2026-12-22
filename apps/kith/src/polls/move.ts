@@ -5,6 +5,7 @@ import { SESSION_MOVED } from '../db/audit.ts'
 import { withdrawGmAsk } from '../sessions/gm-call.ts'
 import { RESCHEDULE_JOB } from './reschedule.ts'
 import { bumpIcsSequence } from '../ics/sequence.ts'
+import { placeholderLocation } from '../campaigns/materialise.ts'
 import { armAssume } from '../attendance/assume.ts'
 import { armJeopardyCheck } from '../attendance/jeopardy.ts'
 import { armReminders } from '../attendance/reminders.ts'
@@ -16,7 +17,7 @@ import {
   targetCircle,
   type ProjectionTarget
 } from '../projection/target.ts'
-import { escapeMarkdown } from '../discord/markdown.ts'
+import { escapeMarkdown, placeText } from '../discord/markdown.ts'
 import type { MessagePayload } from '../attendance/render.ts'
 
 /**
@@ -59,7 +60,12 @@ export async function moveSession(
   // `location` is only carried by the caller that has one to carry — the
   // inbound path, where somebody retyped the venue in the same drag. Undefined
   // means "leave it as it is", which is what every other caller means.
-  const venueMoved = when.location !== undefined && when.location !== session.location
+  // Cleared, it's back at its campaign's usual place, unless it has a channel of its own to meet in.
+  const place =
+    when.location === undefined || when.location || session.locationType === 'voice'
+      ? when.location
+      : before.campaign && placeholderLocation(before.campaign)
+  const venueMoved = place !== undefined && place !== session.location
   if (from === when.startsAt && until === when.endsAt && !venueMoved) return false
 
   // By the stored date, not `from`: a retry finds the session already moved, and a
@@ -109,10 +115,14 @@ export async function moveSession(
             ) THEN 'SCHEDULED' ELSE ${schema.sessions.state} END`
           }
         : {}),
-      ...(when.location === undefined ? {} : { location: when.location }),
+      ...(place === undefined ? {} : { location: place }),
       // Somewhere else typed over its own voice channel: it no longer meets there.
       ...(venueMoved && when.location && session.locationType === 'voice'
         ? { locationType: 'external' }
+        : {}),
+      // Its own place cleared: nor any channel it had before that.
+      ...(venueMoved && !when.location && session.locationType === 'external'
+        ? { locationType: null, discordVoiceChannelId: null }
         : {}),
       ...(lapsed ? { discordEventId: null, discordEventFingerprint: null } : {}),
       // The date moved, so every subscribed calendar has to be told this update
@@ -204,8 +214,8 @@ export async function moveSession(
       : until !== when.endsAt
         ? [`closes:${when.endsAt}`, sameDay(after, 'New closing time.', `to <t:${when.endsAt}:t>`)]
         : [
-            `place:${when.location ?? ''}`,
-            sameDay(after, 'New place.', `at ${escapeMarkdown(when.location ?? 'To be confirmed')}`)
+            `place:${place ?? ''}`,
+            sameDay(after, 'New place.', `at ${placeText(place ?? 'To be confirmed')}`)
           ]
   await postNoticeOnce(env, after, label, notice)
 

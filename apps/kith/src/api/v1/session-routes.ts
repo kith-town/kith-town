@@ -154,12 +154,12 @@ const cancelRoute = createRoute({
   }
 })
 
-const BUSY =
+export const BUSY =
   'A date poll is just being opened or settled for it. Give it a minute, then look again.'
-const NOT_YOURS = 'Kith.town has no session here that you run.'
+export const NOT_YOURS = 'Kith.town has no session here that you run.'
 
 /** The session's campaign, when this person may run it; a session with no campaign (a retired game day) is nobody's here. */
-async function sessionToRun(
+export async function sessionToRun(
   env: Env,
   sessionId: string,
   userId: PersonId | undefined
@@ -194,6 +194,7 @@ async function planOf(env: Env, sessionId: string) {
       poll: open && detail.state !== 'LOCKED' && polls.length === 0,
       lock: open && detail.state !== 'LOCKED' && !held,
       playWithout: open && (held || waiting),
+      change: open && !detail.resting && detail.startsAt > Date.now() / 1000,
       cancel: open,
       restore: await mayRestore(env, sessionId),
       neverHappened: detail.state === 'PLAYED'

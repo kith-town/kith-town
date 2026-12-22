@@ -262,6 +262,8 @@ export const campaigns = sqliteTable(
       .default('external'),
     /** Voice channel id when location_type is `voice`; otherwise unused. */
     discordVoiceChannelId: text('discord_voice_channel_id'),
+    /** Where its sessions meet unless one says otherwise, in words; unused for a voice campaign. */
+    usualPlace: text('usual_place'),
     /**
      * What is being played. Nullable, and `set null` on delete: a campaign whose
      * game row is removed is still a campaign, and losing the game must never take
@@ -299,11 +301,9 @@ export const campaigns = sqliteTable(
       .notNull()
       .default('FORMING'),
     /**
-     * Whether a date poll for this campaign may close itself.
-     *
-     * Off by default, and read live rather than copied onto a poll when it
-     * opens: an organiser who turns it off expects the *next* click to respect
-     * that, not the next poll.
+     * Whether a date poll for this campaign may close itself. Off by default,
+     * and read live rather than copied onto a poll when it opens: turned off, the
+     * *next* click respects that, not the next poll.
      */
     autoResolvePolls: integer('auto_resolve_polls').notNull().default(0),
     /**

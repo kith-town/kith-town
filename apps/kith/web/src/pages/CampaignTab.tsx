@@ -15,7 +15,7 @@ import { HoursFields, lengthOf, regularHours, spanOf } from '../components/Hours
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { ServerSelect } from '../components/ServerPick.tsx'
 import { ZoneSelect } from '../components/ZoneSelect.tsx'
-import { dayHeading, dayOf } from '../format.ts'
+import { dayHeading, dayOf, time } from '../format.ts'
 import { zoneName } from '../zone.ts'
 import { useCirclesIRun } from './CirclePage.tsx'
 
@@ -136,7 +136,7 @@ export function ComingUp({ plan, skip = 0 }: { plan: CampaignPlan; skip?: number
                   <strong>{s.title}</strong>
                 </Link>
                 <span className="muted">
-                  {dayHeading(dayOf(s.startsAt))}
+                  {dayHeading(dayOf(s.startsAt))}, {time(s.startsAt)} to {time(s.endsAt)}
                   {s.inJeopardy ? ' · On hold' : ''}
                 </span>
               </li>
@@ -157,7 +157,9 @@ export function ComingUp({ plan, skip = 0 }: { plan: CampaignPlan; skip?: number
                 >
                   <strong>{s.title}</strong>
                 </Link>
-                <span className="muted">{dayHeading(dayOf(s.startsAt))} · Called off</span>
+                <span className="muted">
+                  {dayHeading(dayOf(s.startsAt))}, {time(s.startsAt)} · Called off
+                </span>
               </li>
             ))}
           </ul>
@@ -183,6 +185,7 @@ interface Draft {
   firstSessionNumber: string
   autoResolvePolls: boolean
   locationType: CampaignPlan['locationType']
+  usualPlace: string
   discordChannelId: string
   discordRoleId: string
   discordVoiceChannelId: string
@@ -204,6 +207,7 @@ const draftOf = (p: CampaignPlan): Draft => ({
   firstSessionNumber: String(p.firstSessionNumber),
   autoResolvePolls: p.autoResolvePolls,
   locationType: p.locationType,
+  usualPlace: p.usualPlace ?? '',
   discordChannelId: p.discordChannelId ?? '',
   discordRoleId: p.discordRoleId ?? '',
   discordVoiceChannelId: p.discordVoiceChannelId ?? '',
@@ -238,6 +242,7 @@ function editOf(draft: Draft, base: Draft, usualMinutes: number): CampaignEdit {
     edit.firstSessionNumber = Number(draft.firstSessionNumber || '0')
   if (changed('autoResolvePolls')) edit.autoResolvePolls = draft.autoResolvePolls
   if (changed('locationType')) edit.locationType = draft.locationType
+  if (changed('usualPlace')) edit.usualPlace = idOrNull(draft.usualPlace)
   if (changed('discordChannelId')) edit.discordChannelId = idOrNull(draft.discordChannelId)
   if (changed('discordRoleId')) edit.discordRoleId = idOrNull(draft.discordRoleId)
   if (changed('discordVoiceChannelId'))
@@ -325,7 +330,7 @@ function SettingsForm({ plan }: { plan: CampaignPlan }) {
       {input}
     </div>
   )
-  const text = (key: 'name', extra: Record<string, unknown> = {}) => (
+  const text = (key: 'name' | 'usualPlace', extra: Record<string, unknown> = {}) => (
     <input
       id={`cs-${key}`}
       value={draft[key]}
@@ -439,6 +444,14 @@ function SettingsForm({ plan }: { plan: CampaignPlan }) {
               <option value="voice">A voice channel</option>
             </select>
           )}
+          {draft.locationType === 'external'
+            ? field(
+                'usualPlace',
+                'Its usual place',
+                text('usualPlace', { maxLength: 100, placeholder: 'An address, or a link' }),
+                '1 1 260px'
+              )
+            : null}
           <label className="check" style={{ alignSelf: 'end' }}>
             <input
               type="checkbox"
@@ -448,6 +461,12 @@ function SettingsForm({ plan }: { plan: CampaignPlan }) {
             Settle date polls on their own
           </label>
         </div>
+        {draft.locationType === 'external' ? (
+          <p className="muted" style={{ fontSize: 13 }}>
+            Each session is there unless you say otherwise. It shows on everybody’s calendar and on
+            the session’s event in Discord, never on the campaign’s public page.
+          </p>
+        ) : null}
         {plan.runsCircle ? (
           <fieldset className="stack" style={{ gap: 12 }}>
             <legend className="label">Its place in the server</legend>
