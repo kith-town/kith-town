@@ -3,7 +3,11 @@
 // upgraded in the browser by the element itself. Props are its properties.
 // Written by scripts/wrappers.ts from elements.json down to Props; the rest is its own.
 import { renderElement } from '../../dist/kith/ssr.js'
-import type { CampaignCardData, CampaignCardVariant } from '../../dist/kith/campaign-card.js'
+import type {
+  CampaignCardData,
+  CampaignCardVariant,
+  CampaignCardWaiting
+} from '../../dist/kith/campaign-card.js'
 
 interface Props {
   readonly campaign?: CampaignCardData | undefined
@@ -37,6 +41,21 @@ interface Props {
   readonly scheduleLabel?: string | undefined
   readonly expandLabel?: string | undefined
   readonly collapseLabel?: string | undefined
+  readonly waiting?: CampaignCardWaiting | undefined
+  readonly nowLabel?: string | undefined
+  readonly lockedLabel?: string | undefined
+  readonly holdLabel?: string | undefined
+  readonly holdGmLabel?: string | undefined
+  readonly needsLabel?: string | undefined
+  readonly countedInLabel?: string | undefined
+  readonly calledOffLabel?: string | undefined
+  readonly setUpQuietLabel?: string | undefined
+  readonly remindersLabel?: string | undefined
+  readonly loadingLabel?: string | undefined
+  readonly pendingLabel?: string | undefined
+  readonly awayLabel?: string | undefined
+  readonly unseatedLabel?: string | undefined
+  readonly remindersHref?: string | undefined
   readonly class?: string | undefined
   readonly id?: string | undefined
   readonly slot?: string | undefined

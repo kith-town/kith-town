@@ -2,7 +2,7 @@
 // Written by scripts/wrappers.ts from elements.json: edit those, never this file.
 import { wrapVue } from '../../internal/vue'
 import type { VueWrapper } from '../../internal/vue'
-import type { CampaignCardData, CampaignCardVariant } from '../campaign-card'
+import type { CampaignCardData, CampaignCardVariant, CampaignCardWaiting } from '../campaign-card'
 import '../campaign-card'
 
 export type CampaignCardProps = {
@@ -37,6 +37,21 @@ export type CampaignCardProps = {
   readonly scheduleLabel?: string | undefined
   readonly expandLabel?: string | undefined
   readonly collapseLabel?: string | undefined
+  readonly waiting?: CampaignCardWaiting | undefined
+  readonly nowLabel?: string | undefined
+  readonly lockedLabel?: string | undefined
+  readonly holdLabel?: string | undefined
+  readonly holdGmLabel?: string | undefined
+  readonly needsLabel?: string | undefined
+  readonly countedInLabel?: string | undefined
+  readonly calledOffLabel?: string | undefined
+  readonly setUpQuietLabel?: string | undefined
+  readonly remindersLabel?: string | undefined
+  readonly loadingLabel?: string | undefined
+  readonly pendingLabel?: string | undefined
+  readonly awayLabel?: string | undefined
+  readonly unseatedLabel?: string | undefined
+  readonly remindersHref?: string | undefined
 }
 
 export const CampaignCard: VueWrapper<CampaignCardProps> = wrapVue<CampaignCardProps>(
@@ -73,6 +88,21 @@ export const CampaignCard: VueWrapper<CampaignCardProps> = wrapVue<CampaignCardP
     'kithLabel',
     'scheduleLabel',
     'expandLabel',
-    'collapseLabel'
+    'collapseLabel',
+    'waiting',
+    'nowLabel',
+    'lockedLabel',
+    'holdLabel',
+    'holdGmLabel',
+    'needsLabel',
+    'countedInLabel',
+    'calledOffLabel',
+    'setUpQuietLabel',
+    'remindersLabel',
+    'loadingLabel',
+    'pendingLabel',
+    'awayLabel',
+    'unseatedLabel',
+    'remindersHref'
   ]
 )

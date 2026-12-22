@@ -12,7 +12,8 @@ import type { HTMLAttributes } from 'svelte/elements'
 import type {
   CampaignCardAnswerDetail,
   CampaignCardData,
-  CampaignCardVariant
+  CampaignCardVariant,
+  CampaignCardWaiting
 } from './campaign-card'
 import type { SignInPaths, SignInView } from './sign-in'
 
@@ -53,6 +54,21 @@ declare module 'svelte/elements' {
       readonly 'schedule-label'?: string | undefined
       readonly 'expand-label'?: string | undefined
       readonly 'collapse-label'?: string | undefined
+      readonly waiting?: CampaignCardWaiting | undefined
+      readonly 'now-label'?: string | undefined
+      readonly 'locked-label'?: string | undefined
+      readonly 'hold-label'?: string | undefined
+      readonly 'hold-gm-label'?: string | undefined
+      readonly 'needs-label'?: string | undefined
+      readonly 'counted-in-label'?: string | undefined
+      readonly 'called-off-label'?: string | undefined
+      readonly 'set-up-quiet-label'?: string | undefined
+      readonly 'reminders-label'?: string | undefined
+      readonly 'loading-label'?: string | undefined
+      readonly 'pending-label'?: string | undefined
+      readonly 'away-label'?: string | undefined
+      readonly 'unseated-label'?: string | undefined
+      readonly 'reminders-href'?: string | undefined
       /** Member variant: the reader picked an answer; save it and hand back `campaign` with it. */
       readonly 'onst-answer'?: (event: CustomEvent<CampaignCardAnswerDetail>) => void
       /** Member variant: opened or closed. */

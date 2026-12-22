@@ -3,7 +3,8 @@ import type { Env } from '../env.ts'
 import { chunks } from '../db/chunks.ts'
 import { db, schema } from '../db/index.ts'
 import { SETTING_DEFAULTS, SETTING_KEYS, settingOr } from '../db/settings.ts'
-import { agendaBetween, windowAround, type AgendaRow } from '../console/agenda.ts'
+import { agendaBetween, windowAround, type AgendaOf, type AgendaRow } from '../console/agenda.ts'
+import { takesIntent } from '../sessions/lifecycle.ts'
 import { canSee, type Viewer } from './visibility.ts'
 import { placesOf } from '../campaigns/claims.ts'
 import { siteVisibility } from '../projection/staging.ts'
@@ -18,7 +19,7 @@ import { HOME_CIRCLE, circleOf } from '../circles/index.ts'
  */
 export interface HubAgendaRow extends AgendaRow {
   mine: boolean
-  /** Whether they can say In / Maybe / Out: on the roster. */
+  /** Whether they can say In / Maybe / Out: on the roster, and the session still takes answers. */
   canAnswer: boolean
   /** Their answer, or null for "has not said" (which is not "out"). */
   myIntent: 'in' | 'out' | 'maybe' | null
@@ -33,7 +34,8 @@ export async function agendaFor(
   viewer: Viewer,
   scope: 'mine' | 'public',
   asOf: Date,
-  days = 42
+  days = 42,
+  of: AgendaOf = {}
 ): Promise<{ asOf: number; rows: HubAgendaRow[] }> {
   const window = windowAround(asOf, days)
   const timeZone = await settingOr<string>(
@@ -42,7 +44,7 @@ export async function agendaFor(
     SETTING_DEFAULTS[SETTING_KEYS.timezone],
     HOME_CIRCLE
   )
-  const agenda = await agendaBetween(env, window.from, window.to, asOf, timeZone)
+  const agenda = await agendaBetween(env, window.from, window.to, asOf, timeZone, of)
   if (agenda.rows.length === 0) return { asOf: agenda.asOf, rows: [] }
 
   const d = db(env)
@@ -107,7 +109,7 @@ export async function agendaFor(
     rows.push({
       ...row,
       mine,
-      canAnswer: mine,
+      canAnswer: mine && takesIntent(row),
       myIntent: intents.get(row.sessionId) ?? null,
       circleId: circles.get(row.campaignId) ?? HOME_CIRCLE,
       role: myCampaigns.get(row.campaignId) ?? null

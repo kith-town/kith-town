@@ -22,96 +22,37 @@
 // on Kith.town. Its data is the same `campaign`, with the optional member
 // fields filled in; a site's own extras go in its `member` slot, above that
 // button. The words are the site's (`open-label`, `next-label`, …).
-import { css, html, isServer, nothing, svg } from 'lit'
+import { css, html, nothing, svg } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
 import { StElement, define, emit } from '../internal/element'
 import { relFor } from '../internal/rel'
-import { lantern } from '../internal/lantern'
 import { tokens } from '../internal/styles'
 import {
   KITHTOWN_STAMP_MARK_SMALL,
   KITHTOWN_STAMP_MARK_VIEWBOX
 } from '../internal/kithtown-stamp-art'
+import { day, sessionDay, time, when } from '../internal/campaign-card-dates'
+import { memberStyles } from '../internal/campaign-card-member-styles'
+import type {
+  CampaignCardAnswer,
+  CampaignCardData,
+  CampaignCardVariant,
+  CampaignCardWaiting
+} from '../internal/campaign-card-data'
 
-/** One campaign, as Kith.town shows it to anybody: its public directory entry. */
-export interface CampaignCardData {
-  readonly slug: string
-  readonly name: string
-  /** RUNNING, or FORMING (still finding its table). */
-  readonly state: 'RUNNING' | 'FORMING'
-  /** Takes signups right now. */
-  readonly open: boolean
-  /** The game it plays: "Daggerheart". */
-  readonly system: string | null
-  readonly tagline: string | null
-  /** The pitch as plain text, shown when there is no tagline. */
-  readonly description?: string | null | undefined
-  /** Where the card links: the campaign's page. */
-  readonly url: string
-  /** The art across its top. */
-  readonly imageUrl: string | null
-  /** The crest, worn over the art. */
-  readonly logoUrl: string | null
-  /** Unix seconds of its next session, if one is on the calendar. */
-  readonly next: number | null
-  readonly players: number
-  readonly capacity: number | null
-
-  // What only the people on the table see: the `member` variant reads these.
-
-  /** The reader's place at the table: a GM gets "set it up" words where a player would get none. */
-  readonly role?: 'gm' | 'player' | undefined
-  /** The number of the next session: "Session 12". */
-  readonly session?: number | null | undefined
-  /** Who is at the table and their answer for the next session. */
-  readonly attendance?: readonly CampaignCardSeat[] | undefined
-  /** How many said each answer, when the names are not given (`attendance` wins). */
-  readonly tally?: CampaignCardTally | undefined
-  /**
-   * The reader's own answer for the next session. `null` is no answer yet;
-   * left out, the reader cannot answer (no session, or not seated) and the
-   * buttons are not drawn.
-   */
-  readonly answer?: CampaignCardAnswer | null | undefined
-  /** The table's Discord channel; `null` when it has none yet. */
-  readonly channel?: CampaignCardChannel | null | undefined
-  /** Unix seconds of the sessions after the next one. */
-  readonly upcoming?: readonly number[] | undefined
-  /** The last recap; `null` when there is none. */
-  readonly recap?: CampaignCardRecap | null | undefined
-}
-
-export type CampaignCardVariant = 'public' | 'member'
-
-/** An answer for a session: coming, perhaps, or not. */
-export type CampaignCardAnswer = 'in' | 'maybe' | 'out'
-
-/** One person at the table and their answer for the next session. */
-export interface CampaignCardSeat {
-  readonly name: string
-  readonly answer: CampaignCardAnswer | null
-}
-
-/** How many answered in, maybe and out. */
-export interface CampaignCardTally {
-  readonly in: number
-  readonly maybe: number
-  readonly out: number
-}
-
-export interface CampaignCardChannel {
-  /** "the-long-haul", without the #; left out, the card says `channel-name-label`. */
-  readonly name?: string | null | undefined
-  /** The Discord server it is on. */
-  readonly server?: string | null | undefined
-  readonly url: string
-}
-
-export interface CampaignCardRecap {
-  readonly session?: number | null | undefined
-  /** Plain text; the card shows its first three lines. */
-  readonly text: string
-}
+export type {
+  CampaignCardAnswer,
+  CampaignCardChannel,
+  CampaignCardData,
+  CampaignCardRecap,
+  CampaignCardSeat,
+  CampaignCardStanding,
+  CampaignCardTally,
+  CampaignCardVariant,
+  CampaignCardWaiting
+} from '../internal/campaign-card-data'
+export { memberCampaign } from '../internal/campaign-card-member'
+export type { MemberTable } from '../internal/campaign-card-member'
 
 /** What `st-answer` carries: the answer the reader picked. */
 export interface CampaignCardAnswerDetail {
@@ -265,237 +206,9 @@ export class StCampaignCard extends StElement {
         inline-size: 1.15em;
         block-size: 1.15em;
       }
-      /* The member variant: Kith’s Lantern colours whatever the site’s theme. */
-      :host([variant='member']) {
-        ${lantern}
-      }
-      section {
-        border: 1px solid var(--_line);
-        border-radius: 10px;
-        background: var(--_raised);
-        overflow: hidden;
-      }
-      section > header {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        padding: 10px 10px 10px 14px;
-        border-block-end: 1px solid var(--_rule);
-        background: var(--_sunken);
-      }
-      section > header > svg {
-        flex: none;
-        inline-size: 26px;
-        block-size: 26px;
-        color: var(--_brand);
-      }
-      .title {
-        display: flex;
-        flex: 1;
-        flex-direction: column;
-        inline-size: 0;
-      }
-      .kith {
-        font: 800 16px / 1.3 var(--_font-display);
-        letter-spacing: -0.01em;
-      }
-      .table {
-        overflow: hidden;
-        color: var(--_ink-muted);
-        font: 12px / 1.4 var(--_font-label);
-        white-space: nowrap;
-        text-overflow: ellipsis;
-      }
-      button {
-        cursor: pointer;
-        color: var(--_ink);
-        font: 600 14px / 1 var(--_font-body);
-      }
-      button:focus-visible,
-      section a:focus-visible {
-        outline: 2px solid var(--_focus);
-        outline-offset: 2px;
-      }
-      .toggle {
-        display: grid;
-        flex: none;
-        place-items: center;
-        inline-size: var(--_tap);
-        block-size: var(--_tap);
-        border: 1px solid var(--_line);
-        border-radius: 8px;
-        background: transparent;
-      }
-      .toggle svg {
-        inline-size: 16px;
-        block-size: 16px;
-        transition: transform var(--_motion);
-      }
-      .toggle[aria-expanded='true'] svg {
-        transform: rotate(180deg);
-      }
-      .peek {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        padding: 12px 14px;
-      }
-      .peek > span:first-child {
-        flex: 1;
-        min-inline-size: 0;
-      }
-      .chip {
-        border: 1px solid currentColor;
-        border-radius: 999px;
-        padding: 3px 9px;
-        font: 600 12px / 1.2 var(--_font-label);
-      }
-      .body {
-        display: flex;
-        flex-direction: column;
-        gap: 14px;
-        padding: 14px;
-      }
-      .panel {
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-        border: 1px solid var(--_line);
-        border-radius: 8px;
-        padding: 12px;
-        background: var(--_panel);
-      }
-      .group {
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-      }
-      .label {
-        color: var(--_ink-muted);
-        font: 600 12px / 1.3 var(--_font-label);
-      }
-      .panel .label {
-        color: var(--_label);
-      }
-      .when {
-        font: 700 18px / 1.3 var(--_font-display);
-      }
-      .muted {
-        color: var(--_ink-muted);
-      }
-      .who {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 4px;
-        margin: 0;
-        padding: 0;
-        list-style: none;
-      }
-      .who li {
-        display: grid;
-        place-items: center;
-        inline-size: 26px;
-        block-size: 26px;
-        border-radius: 999px;
-        background: transparent;
-        box-shadow: inset 0 0 0 1px var(--_line-strong);
-        font-size: 11px;
-        font-weight: 600;
-      }
-      .in {
-        --_tone: var(--_in);
-      }
-      .maybe {
-        --_tone: var(--_maybe);
-      }
-      .out {
-        --_tone: var(--_out);
-      }
-      .who li.in,
-      .who li.maybe,
-      .who li.out {
-        box-shadow: none;
-        background: var(--_tone);
-        color: var(--_on-brand);
-      }
-      .chip.in,
-      .chip.maybe,
-      .chip.out {
-        color: var(--_tone);
-      }
-      .answers {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 6px;
-      }
-      .answers button {
-        block-size: var(--_tap);
-        border: 1px solid var(--_line);
-        border-radius: 8px;
-        background: transparent;
-      }
-      .answers button[aria-pressed='true'] {
-        border-color: var(--_tone);
-        background: var(--_tone);
-        color: var(--_on-brand);
-      }
-      .channel {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-      }
-      .channel svg {
-        flex: none;
-        inline-size: 18px;
-        block-size: 18px;
-        color: var(--_ink-muted);
-      }
-      .channel > span {
-        flex: 1;
-        min-inline-size: 0;
-        overflow-wrap: anywhere;
-      }
-      section a {
-        color: var(--_link);
-        font-weight: 600;
-        text-underline-offset: 3px;
-      }
-      .dates {
-        margin: 0;
-        padding: 0;
-        list-style: none;
-        font-variant-numeric: tabular-nums;
-      }
-      .dates li {
-        display: flex;
-        justify-content: space-between;
-        border-block-start: 1px solid var(--_rule);
-        padding: 6px 0;
-      }
-      .recap {
-        margin: 0;
-        display: -webkit-box;
-        -webkit-line-clamp: 3;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-        white-space: pre-line;
-      }
-      section a.go {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        block-size: var(--_tap);
-        border-radius: 8px;
-        background: var(--_brand);
-        color: var(--_on-brand);
-        font: 700 14px / 1 var(--_font-body);
-        text-decoration: none;
-      }
-      section a.go svg {
-        inline-size: 14px;
-        block-size: 14px;
-      }
+    `,
+    memberStyles,
+    css`
       [hidden] {
         display: none !important;
       }
@@ -515,6 +228,7 @@ export class StCampaignCard extends StElement {
     seatsLabel: { type: String, attribute: 'seats-label' },
     fullLabel: { type: String, attribute: 'full-label' },
     byLabel: { type: String, attribute: 'by-label' },
+    waiting: { type: String },
     closed: { type: Boolean, reflect: true },
     sessionLabel: { type: String, attribute: 'session-label' },
     nothingLabel: { type: String, attribute: 'nothing-label' },
@@ -533,7 +247,21 @@ export class StCampaignCard extends StElement {
     kithLabel: { type: String, attribute: 'kith-label' },
     scheduleLabel: { type: String, attribute: 'schedule-label' },
     expandLabel: { type: String, attribute: 'expand-label' },
-    collapseLabel: { type: String, attribute: 'collapse-label' }
+    collapseLabel: { type: String, attribute: 'collapse-label' },
+    nowLabel: { type: String, attribute: 'now-label' },
+    lockedLabel: { type: String, attribute: 'locked-label' },
+    holdLabel: { type: String, attribute: 'hold-label' },
+    holdGmLabel: { type: String, attribute: 'hold-gm-label' },
+    needsLabel: { type: String, attribute: 'needs-label' },
+    countedInLabel: { type: String, attribute: 'counted-in-label' },
+    calledOffLabel: { type: String, attribute: 'called-off-label' },
+    setUpQuietLabel: { type: String, attribute: 'set-up-quiet-label' },
+    remindersLabel: { type: String, attribute: 'reminders-label' },
+    remindersHref: { type: String, attribute: 'reminders-href' },
+    loadingLabel: { type: String, attribute: 'loading-label' },
+    pendingLabel: { type: String, attribute: 'pending-label' },
+    awayLabel: { type: String, attribute: 'away-label' },
+    unseatedLabel: { type: String, attribute: 'unseated-label' }
   }
 
   /** The campaign, as Kith's public directory gives it. Without one the card draws nothing. */
@@ -574,7 +302,7 @@ export class StCampaignCard extends StElement {
   declare setUpLabel: string
   /** Names the row of people for a screen reader. */
   declare whoLabel: string
-  /** Names the answer buttons for a screen reader. */
+  /** Names the answer buttons for a screen reader, and leads the reader's answer once they are gone. */
   declare answerLabel: string
   declare inLabel: string
   declare maybeLabel: string
@@ -598,6 +326,34 @@ export class StCampaignCard extends StElement {
   /** The toggle's name, closed and open. */
   declare expandLabel: string
   declare collapseLabel: string
+  /**
+   * Member variant, with no `campaign`: why there is none, so the section keeps
+   * its place and says so. A `campaign` always wins.
+   */
+  declare waiting: CampaignCardWaiting | undefined
+  /** In place of `next-label` while the session is being played. */
+  declare nowLabel: string
+  /** Under a session going ahead whose answers are closed. */
+  declare lockedLabel: string
+  /** Under a session on hold: to a player, and to a GM. */
+  declare holdLabel: string
+  declare holdGmLabel: string
+  /** After the count of Ins a session is short of. */
+  declare needsLabel: string
+  /** Over the buttons where silence counts as In, until the reader answers. */
+  declare countedInLabel: string
+  /** Before the date of a session called off. */
+  declare calledOffLabel: string
+  /** `set-up-label` for a table with no channel of its own, where Kith.town may ask nobody. */
+  declare setUpQuietLabel: string
+  /** The link to turn on email reminders, drawn when the table has no channel. */
+  declare remindersLabel: string
+  declare remindersHref: string
+  /** What each `waiting` says; `pending-label` is `setup`'s. */
+  declare loadingLabel: string
+  declare pendingLabel: string
+  declare awayLabel: string
+  declare unseatedLabel: string
 
   constructor() {
     super()
@@ -630,11 +386,25 @@ export class StCampaignCard extends StElement {
     this.scheduleLabel = 'Schedule it on Kith.town'
     this.expandLabel = 'Show Kith.town'
     this.collapseLabel = 'Hide Kith.town'
+    this.nowLabel = 'On now'
+    this.lockedLabel = 'Locked in. Answers are closed.'
+    this.holdLabel = 'On hold. It may move or be called off.'
+    this.holdGmLabel = 'On hold. Move it or call it off on Kith.town.'
+    this.needsLabel = 'more needed for it to go ahead.'
+    this.countedInLabel = 'You’re counted in unless you say Out.'
+    this.calledOffLabel = 'Called off'
+    this.setUpQuietLabel = 'Set its day on Kith.town and it shows here for everyone to answer.'
+    this.remindersLabel = 'Get reminders by email'
+    this.remindersHref = 'https://kith.town/account'
+    this.loadingLabel = 'Asking Kith.town…'
+    this.pendingLabel = 'Kith.town is still setting this campaign up. Check back in a minute.'
+    this.awayLabel = 'Kith.town isn’t answering right now. Your campaign here still works.'
+    this.unseatedLabel = 'You don’t have a seat at this campaign on Kith.town yet.'
   }
 
   protected override render(): TemplateResult | typeof nothing {
     const game = this.campaign
-    if (!game) return nothing
+    if (!game) return this.variant === 'member' ? this.#waiting() : nothing
     if (this.variant === 'member') return this.#member(game)
     const line = game.tagline ?? game.description ?? null
     const image = safeUrl(game.imageUrl)
@@ -663,16 +433,37 @@ export class StCampaignCard extends StElement {
     </a>`
   }
 
+  /** The section with no campaign to show: its header, and why. */
+  #waiting(): TemplateResult | typeof nothing {
+    const words = {
+      loading: this.loadingLabel,
+      setup: this.pendingLabel,
+      away: this.awayLabel,
+      unseated: this.unseatedLabel
+    }
+    const said = this.waiting && words[this.waiting]
+    if (!said) return nothing
+    return html`<section part="card" aria-label="Kith.town">
+      <header part="head">
+        ${stampMark()}<span class="title"><span class="kith">Kith.town</span></span>
+      </header>
+      <div class="body" part="body">
+        <p class="waiting muted" part="waiting" role="status">${said}</p>
+      </div>
+    </section>`
+  }
+
   /** The Kith section: a panel, not a link, that folds to its header and one line. */
   #member(game: CampaignCardData): TemplateResult {
     const open = !this.closed
     const answer = game.answer
     const canAnswer = game.answer !== undefined && game.next !== null
+    const said = game.next === null ? null : canAnswer ? answer : game.said
     const gm = game.role === 'gm'
     const go = gm && game.next === null ? this.scheduleLabel : this.kithLabel
     return html`<section part="card" aria-label=${`Kith.town: ${game.name}`}>
       <header part="head">
-        ${svg`<svg viewBox=${KITHTOWN_STAMP_MARK_VIEWBOX} fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d=${KITHTOWN_STAMP_MARK_SMALL}></path></svg>`}
+        ${stampMark()}
         <span class="title"
           ><span class="kith">Kith.town</span><span class="table" part="name">${game.name}</span></span
         >
@@ -692,12 +483,12 @@ export class StCampaignCard extends StElement {
           >${
             game.next === null
               ? this.nothingLabel
-              : html`${this.nextLabel}: <strong>${when(game.next)}</strong>`
+              : html`${this.#nextWord(game)}: <strong>${when(game.next)}</strong>`
           }</span
         >
         ${
-          canAnswer && answer
-            ? html`<span class=${`chip ${answer}`} part="chip">${this.#word(answer)}</span>`
+          said
+            ? html`<span class=${`chip ${said}`} part="chip">${this.#word(said)}</span>`
             : nothing
         }
       </div>
@@ -743,6 +534,24 @@ export class StCampaignCard extends StElement {
     </section>`
   }
 
+  #nextWord(game: CampaignCardData): string {
+    return game.standing === 'now' ? this.nowLabel : this.nextLabel
+  }
+
+  /** What there is to say about how the next session stands, or nothing. */
+  #standing(game: CampaignCardData): string {
+    if (game.standing === 'hold') return game.role === 'gm' ? this.holdGmLabel : this.holdLabel
+    if (game.standing === 'locked') return this.lockedLabel
+    return game.standing === 'short' && game.needs ? `${game.needs} ${this.needsLabel}` : ''
+  }
+
+  /** The sessions called off before the next one. */
+  #calledOff(game: CampaignCardData): TemplateResult[] {
+    return (game.calledOff ?? []).map(
+      at => html`<span class="muted" part="called-off">${this.calledOffLabel}: ${when(at)}</span>`
+    )
+  }
+
   /** The next session: when, who is coming, and the reader's answer. */
   #next(
     game: CampaignCardData,
@@ -753,7 +562,12 @@ export class StCampaignCard extends StElement {
       return html`<div class="panel" part="next">
         <span class="label">${this.nextLabel}</span>
         <span class="when">${this.nothingLabel}</span>
-        ${game.role === 'gm' ? html`<span class="muted">${this.setUpLabel}</span>` : nothing}
+        ${
+          game.role === 'gm'
+            ? html`<span class="muted">${game.channel === null ? this.setUpQuietLabel : this.setUpLabel}</span>`
+            : nothing
+        }
+        ${this.#calledOff(game)}
       </div>`
     }
     const seats = game.attendance ?? []
@@ -769,10 +583,23 @@ export class StCampaignCard extends StElement {
     ]
       .filter(Boolean)
       .join(' · ')
+    const standing = this.#standing(game)
     return html`<div class="panel" part="next">
-      <span class="label">${this.nextLabel}</span>
+      <span class="label">${this.#nextWord(game)}</span>
       <span class="when">${when(game.next)}</span>
       ${sub ? html`<span class="muted">${sub}</span>` : nothing}
+      ${standing ? html`<span part="standing">${standing}</span>` : nothing}
+      ${
+        !canAnswer && game.said
+          ? html`<span part="said">${this.answerLabel}: ${this.#word(game.said)}</span>`
+          : nothing
+      }
+      ${this.#calledOff(game)}
+      ${
+        canAnswer && answer === null && game.countedIn
+          ? html`<span class="muted" part="counted-in">${this.countedInLabel}</span>`
+          : nothing
+      }
       ${
         seats.length > 0
           ? html`<ul class="who" part="who" aria-label=${this.whoLabel}>
@@ -809,12 +636,19 @@ export class StCampaignCard extends StElement {
   #channel(game: CampaignCardData, gm: boolean): TemplateResult | typeof nothing {
     const channel = game.channel
     if (!channel) {
-      return channel === null && gm
-        ? html`<div class="group" part="channel">
-            <span class="label">${this.channelLabel}</span>
-            <span class="muted">${this.noChannelLabel}</span>
-          </div>`
-        : nothing
+      // With no channel of its own a reminder may reach nobody, so whoever sits here is offered email.
+      if (channel === undefined || (!gm && !game.seated)) return nothing
+      return html`<div class="group" part="channel">
+        ${
+          gm
+            ? html`<span class="label">${this.channelLabel}</span>
+                <span class="muted">${this.noChannelLabel}</span>`
+            : nothing
+        }
+        <a href=${safeUrl(this.remindersHref) ?? nothing} target="_blank" rel="noopener noreferrer"
+          >${this.remindersLabel}</a
+        >
+      </div>`
     }
     const url = safeUrl(channel.url)
     return html`<div class="group" part="channel">
@@ -879,70 +713,13 @@ export class StCampaignCard extends StElement {
 
   #by(): TemplateResult {
     return html`<span class="by" part="by"
-      >${svg`<svg viewBox=${KITHTOWN_STAMP_MARK_VIEWBOX} fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d=${KITHTOWN_STAMP_MARK_SMALL}></path></svg>`}${this.byLabel}</span
+      >${stampMark()}${this.byLabel}</span
     >`
   }
 }
 
-/**
- * A table on Kith as a game site's Worker reads it (`ManagedTable` from
- * `@kithtown/client`'s `managedTable`): the fields `memberCampaign` reads.
- */
-export interface MemberTable {
-  readonly campaignId: string
-  readonly name: string
-  readonly url: string
-  readonly runs: boolean
-  readonly next: {
-    readonly startsAt: number
-    readonly canAnswer: boolean
-    readonly myIntent: CampaignCardAnswer | null
-    readonly tally: CampaignCardTally
-  } | null
-  readonly upcoming?: readonly { readonly startsAt: number }[] | undefined
-  readonly channel: { readonly guildId: string; readonly channelId: string } | null
-  readonly recent: readonly {
-    readonly number: number | null
-    /** Oldest first, as Kith lists them. */
-    readonly recaps: readonly { readonly body: string }[]
-  }[]
-}
-
-/**
- * A site's Kith table as the member card's `campaign`: next session, tally,
- * the reader's answer (when they may give one), channel, the sessions after
- * it and the newest recap. The public fields it has no word for are left
- * empty; the member card does not draw them. Call it where the card renders:
- * this module defines the element, so a Worker hands the table through instead.
- */
-export function memberCampaign(table: MemberTable): CampaignCardData {
-  const next = table.next
-  const played = table.recent.find(session => session.recaps.length > 0)
-  // Kith lists a session's recaps oldest first: the card shows the latest.
-  const recap = played?.recaps.at(-1)
-  const channel = table.channel
-  return {
-    slug: table.campaignId,
-    name: table.name,
-    state: 'RUNNING',
-    open: false,
-    system: null,
-    tagline: null,
-    url: table.url,
-    imageUrl: null,
-    logoUrl: null,
-    next: next?.startsAt ?? null,
-    players: 0,
-    capacity: null,
-    role: table.runs ? 'gm' : 'player',
-    tally: next?.tally,
-    answer: next?.canAnswer ? next.myIntent : undefined,
-    channel: channel
-      ? { url: `https://discord.com/channels/${channel.guildId}/${channel.channelId}` }
-      : null,
-    upcoming: table.upcoming?.map(session => session.startsAt),
-    recap: played && recap ? { session: played.number, text: recap.body } : null
-  }
+function stampMark(): TemplateResult {
+  return svg`<svg viewBox=${KITHTOWN_STAMP_MARK_VIEWBOX} fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d=${KITHTOWN_STAMP_MARK_SMALL}></path></svg>`
 }
 
 /** A web address (https, http or relative) as it is, or none: never `javascript:` or the like. */
@@ -960,54 +737,6 @@ function cssString(url: string): string {
 /** The first letter of the name, for a crest with no picture. */
 function initial(name: string): string {
   return [...name.trim()][0]?.toUpperCase() ?? ''
-}
-
-/** "Thu, Dec 18", in the reader's own language and time zone. */
-function day(seconds: number): string {
-  return new Date(seconds * 1000).toLocaleDateString(undefined, {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric'
-  })
-}
-
-/**
- * Rendering with no page to read a zone from: on a server (Lit's own flag is
- * set only under the `node` condition, so a Worker is caught by the missing
- * `document`).
- */
-function serverSide(): boolean {
-  return isServer || typeof document === 'undefined'
-}
-
-/** The date for a member's session; UTC on a server, like `time`. */
-function sessionDay(seconds: number): string {
-  if (!serverSide()) return day(seconds)
-  return new Date(seconds * 1000).toLocaleDateString(undefined, {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    timeZone: 'UTC'
-  })
-}
-
-/**
- * "7:00 PM", in the reader's own language and time zone. Rendered on a server,
- * which knows neither, it is UTC and says so, until the element upgrades.
- */
-function time(seconds: number): string {
-  const server = serverSide()
-  const at = new Date(seconds * 1000).toLocaleTimeString(undefined, {
-    hour: 'numeric',
-    minute: '2-digit',
-    ...(server ? { timeZone: 'UTC' } : {})
-  })
-  return server ? `${at} UTC` : at
-}
-
-/** "Thu, Dec 18 · 7:00 PM". */
-function when(seconds: number): string {
-  return `${sessionDay(seconds)} · ${time(seconds)}`
 }
 
 /** Up to two letters for a person's dot: "Ada Grey" is AG, "rook" is R. */

@@ -1,5 +1,6 @@
 import { deleteUserData } from '../src/privacy/delete.ts'
 import { env } from 'cloudflare:test'
+import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
@@ -204,6 +205,7 @@ describe('GET /api/v1/openapi.json', () => {
       '/campaigns/{id}/sessions',
       '/campaigns/{id}/signup',
       '/campaigns/{id}/surveys',
+      '/campaigns/{id}/table',
       '/campaigns/{id}/transition',
       '/campaigns/{id}/words',
       '/circle-pages/{slug}',
@@ -473,6 +475,40 @@ describe('campaigns and sessions', () => {
       roster: { person: { id: string } | null; mine: boolean }[]
     }
     expect(inside.roster.find(s => s.mine)?.person?.id).toBe('1003')
+  })
+
+  it('answers a campaign and its sessions together, with the one being played apart', async () => {
+    const now = Math.floor(Date.now() / 1000)
+    const begun = (id: string, state: 'SCHEDULED' | 'CANCELLED') => ({
+      id,
+      kind: 'campaign_session' as const,
+      campaignId: 'umbra',
+      state,
+      startsAt: now - 600,
+      endsAt: now + 3600
+    })
+    const read = async (path: string) =>
+      (await (await get(path, await as('1003'))).json()) as Record<string, unknown>
+    await db(env).insert(schema.sessions).values(begun('u-off', 'CANCELLED'))
+    expect(await read('/campaigns/umbra/sessions')).toMatchObject({ underway: null })
+    await db(env).insert(schema.sessions).values(begun('u-now', 'SCHEDULED'))
+
+    const table = (await read('/campaigns/umbra/table')) as {
+      campaign: unknown
+      sessions: { upcoming: { sessionId: string }[]; underway: unknown }
+    }
+    expect(table.campaign).toEqual(await read('/campaigns/umbra'))
+    expect(table.sessions).toEqual(await read('/campaigns/umbra/sessions'))
+    expect(table.sessions.upcoming.map(r => r.sessionId)).toEqual(['u-next'])
+    // Being played: a late Out would put it on hold, so nobody is asked.
+    expect(table.sessions.underway).toMatchObject({ sessionId: 'u-now', canAnswer: false })
+    // On hold when its time came, so nobody is playing it.
+    await db(env)
+      .update(schema.sessions)
+      .set({ state: 'JEOPARDY' })
+      .where(eq(schema.sessions.id, 'u-now'))
+    expect(await read('/campaigns/umbra/sessions')).toMatchObject({ underway: null })
+    expect((await get('/campaigns/quiet/table')).status).toBe(404)
   })
 
   it('answers what is coming to anybody who can see it, and what was played only when signed in', async () => {

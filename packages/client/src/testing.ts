@@ -10,6 +10,7 @@ import {
   type Answer,
   type Campaign,
   type CampaignSessions,
+  type CampaignTable,
   type ErrorBody,
   KITH_VIEWER_HEADER,
   type KithBinding,
@@ -203,6 +204,7 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
 
   const sessions = (viewer: string | null): CampaignSessions => ({
     upcoming: [next(viewer)],
+    underway: null,
     past:
       viewer === null
         ? []
@@ -272,6 +274,8 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
         return json<Campaign>(campaign(viewer))
       case `GET /campaigns/${campaignId}/sessions`:
         return json<CampaignSessions>(sessions(viewer))
+      case `GET /campaigns/${campaignId}/table`:
+        return json<CampaignTable>({ campaign: campaign(viewer), sessions: sessions(viewer) })
       case `GET /campaigns/${campaignId}/roster`:
         return json<Answer<'/campaigns/{id}/roster', 'get'>>({
           roster: [gm, ...state.seated].map(id => seat(id, viewer))

@@ -352,6 +352,12 @@ describe('writes', () => {
     }
   })
 
+  it('answers a campaign with its sessions, the read a site’s Kith.town section makes', async () => {
+    const res = await call('/campaigns/umbra/table', { viewer: ADA })
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ campaign: { id: 'umbra' }, sessions: {} })
+  })
+
   it('reads its person from the header @kithtown/client sends', () => {
     expect(VIEWER_HEADER).toBe(KITH_VIEWER_HEADER)
   })

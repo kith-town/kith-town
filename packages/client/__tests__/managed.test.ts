@@ -4,7 +4,8 @@ import {
   kithCampaignUrl,
   kithChannel,
   kithClient,
-  managedTable
+  managedTable,
+  readManagedTable
 } from '../src/index'
 
 const entry = {
@@ -41,7 +42,8 @@ const campaign = {
   id: 'c1',
   listing: { name: 'The Hollow Crown' },
   member: true,
-  canEdit: false
+  canEdit: false,
+  canName: false
 }
 
 /** A Kith that answers each path from a table, and anything else with a 404. */
@@ -72,6 +74,7 @@ describe('kithCampaignId', () => {
     expect(kithCampaignId('https://kith.town/games/hollow')).toBeUndefined()
     expect(kithCampaignId('https://kith.town/table/campaign/a%2Fb')).toBeUndefined()
     expect(kithCampaignId('two words')).toBeUndefined()
+    expect(kithCampaignId('https://kith.town/tables/%E0')).toBeUndefined()
     expect(kithCampaignId('ftp://kith.town/table/campaign/c1')).toBeUndefined()
     expect(kithCampaignId('https://kith.town:8443/table/campaign/c1')).toBeUndefined()
   })
@@ -101,8 +104,10 @@ describe('managedTable', () => {
   test('is the name, address, seat and next session', async () => {
     const table = await managedTable(
       kith({
-        '/campaigns/c1': [200, campaign],
-        '/campaigns/c1/sessions': [200, { upcoming: [entry], past: [] }]
+        '/campaigns/c1/table': [
+          200,
+          { campaign: campaign, sessions: { underway: null, upcoming: [entry], past: [] } }
+        ]
       }),
       'c1'
     )
@@ -112,7 +117,9 @@ describe('managedTable', () => {
       url: 'https://kith.town/table/campaign/c1',
       member: true,
       runs: false,
+      gm: false,
       next: entry as never,
+      calledOff: [],
       upcoming: [],
       channel: null,
       recent: []
@@ -138,17 +145,19 @@ describe('managedTable', () => {
     })
     const table = await managedTable(
       kith({
-        '/campaigns/c1': [
+        '/campaigns/c1/table': [
           200,
           {
-            ...campaign,
-            listing: {
-              name: 'The Hollow Crown',
-              channelUrl: 'https://discord.com/channels/111111111111111111/222222222222222222'
-            }
+            campaign: {
+              ...campaign,
+              listing: {
+                name: 'The Hollow Crown',
+                channelUrl: 'https://discord.com/channels/111111111111111111/222222222222222222'
+              }
+            },
+            sessions: { underway: null, upcoming: [], past: [4, 3, 2, 1].map(played) }
           }
-        ],
-        '/campaigns/c1/sessions': [200, { upcoming: [], past: [4, 3, 2, 1].map(played) }]
+        ]
       }),
       'c1'
     )
@@ -164,8 +173,13 @@ describe('managedTable', () => {
     const at = (n: number) => ({ ...entry, sessionId: `u${n}`, startsAt: 1_800_000_000 + n })
     const table = await managedTable(
       kith({
-        '/campaigns/c1': [200, campaign],
-        '/campaigns/c1/sessions': [200, { upcoming: [1, 2, 3, 4, 5].map(at), past: [] }]
+        '/campaigns/c1/table': [
+          200,
+          {
+            campaign: campaign,
+            sessions: { underway: null, upcoming: [1, 2, 3, 4, 5].map(at), past: [] }
+          }
+        ]
       }),
       'c1'
     )
@@ -176,13 +190,21 @@ describe('managedTable', () => {
   test('says nothing is scheduled when nothing is', async () => {
     const table = await managedTable(
       kith({
-        '/campaigns/c1': [200, { ...campaign, canEdit: true }],
-        '/campaigns/c1/sessions': [200, { upcoming: [], past: [] }]
+        '/campaigns/c1/table': [
+          200,
+          {
+            campaign: { ...campaign, canEdit: true },
+            sessions: { underway: null, upcoming: [], past: [] }
+          }
+        ]
       }),
       'c1'
     )
     expect(table?.next).toBeNull()
     expect(table?.runs).toBe(true)
+    // Where a GM schedules, and a link of theirs still pastes back.
+    expect(table?.url).toBe('https://kith.town/tables/c1')
+    expect(kithCampaignId(table?.url ?? '')).toBe('c1')
   })
 
   test("is null when Kith has no such table, so the site's game plays on", async () => {
@@ -200,23 +222,87 @@ describe('managedTable', () => {
 
   test("still throws a bad request: that is the site's bug", async () => {
     const refused = kith({
-      '/campaigns/c1': [400, { error: { code: 'invalid', message: 'Bad id.' } }],
-      '/campaigns/c1/sessions': [200, { upcoming: [], past: [] }]
+      '/campaigns/c1/table': [400, { error: { code: 'invalid', message: 'Bad id.' } }]
     })
     await expect(managedTable(refused, 'c1')).rejects.toThrow('Bad id.')
   })
 
-  test('throws a bad request even when the other read failed first', async () => {
-    const refused = kith({
-      '/campaigns/c1': [400, { error: { code: 'invalid', message: 'Bad id.' } }]
+  test('its GM schedules it without running its circle', async () => {
+    const table = await managedTable(
+      kith({
+        '/campaigns/c1/table': [
+          200,
+          {
+            campaign: { ...campaign, canName: true },
+            sessions: { underway: null, upcoming: [], past: [] }
+          }
+        ]
+      }),
+      'c1'
+    )
+    expect(table).toMatchObject({ runs: false, gm: true, url: 'https://kith.town/tables/c1' })
+  })
+
+  test('says whether Kith refused or could not be asked', async () => {
+    expect(await readManagedTable(kith({}), 'c1')).toBe('refused')
+    const error = (code: string) => ({ error: { code, message: 'No.' } })
+    for (const [status, code] of [
+      [429, 'rate_limited'],
+      [500, 'internal']
+    ] as const) {
+      const busy = kith({ '/campaigns/c1/table': [status, error(code)] })
+      expect(await readManagedTable(busy, 'c1')).toBe('away')
+    }
+  })
+
+  test('next skips what was called off or played, and says what was called off before it', async () => {
+    const at = (n: number, state: string) => ({
+      ...entry,
+      sessionId: `u${n}`,
+      startsAt: 1_800_000_000 + n,
+      state
     })
-    await expect(managedTable(refused, 'c1')).rejects.toThrow('Bad id.')
+    const upcoming = [
+      at(1, 'CANCELLED'),
+      at(2, 'PLAYED'),
+      at(3, 'LOCKED'),
+      at(4, 'CANCELLED'),
+      at(5, 'SCHEDULED')
+    ]
+    const read = (sessions: object) =>
+      managedTable(
+        kith({ '/campaigns/c1/table': [200, { campaign, sessions: { past: [], ...sessions } }] }),
+        'c1'
+      )
+    const table = await read({ underway: null, upcoming })
+    expect(table?.next?.sessionId).toBe('u3')
+    expect(table?.calledOff.map(s => s.sessionId)).toEqual(['u1'])
+    expect(table?.upcoming.map(s => s.sessionId)).toEqual(['u5'])
+
+    const past = ['u0', 'p1'].map(sessionId => ({
+      sessionId,
+      number: null,
+      startsAt: 1,
+      title: null,
+      recaps: []
+    }))
+    const playing = await read({ underway: at(0, 'LOCKED'), upcoming, past })
+    expect(playing?.recent.map(s => s.sessionId)).toEqual(['p1'])
+    expect(playing?.next?.sessionId).toBe('u0')
+    expect(playing?.calledOff).toEqual([])
+    expect(playing?.upcoming.map(s => s.sessionId)).toEqual(['u3', 'u5'])
+
+    const none = await read({ underway: null, upcoming: [at(1, 'CANCELLED')] })
+    expect(none?.next).toBeNull()
+    expect(none?.calledOff.map(s => s.sessionId)).toEqual(['u1'])
   })
 
   test('throws an answer not in the shape the contract promises', async () => {
     const drifted = kith({
-      '/campaigns/c1': [200, { id: 'c1' }],
-      '/campaigns/c1/sessions': [200, { upcoming: [], past: [] }]
+      '/campaigns/c1/table': [
+        200,
+        { campaign: { id: 'c1' }, sessions: { underway: null, upcoming: [], past: [] } }
+      ]
     })
     await expect(managedTable(drifted, 'c1')).rejects.toThrow(TypeError)
   })

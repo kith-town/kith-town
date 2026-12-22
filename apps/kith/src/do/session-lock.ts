@@ -357,9 +357,9 @@ export class SessionLock extends DurableObject<Env> {
    * withdrawal inside that minute is precisely the case the un-veto exists for,
    * and treating the armed job as a done deal is what stopped it working.
    *
-   * Neither is the same as "this session is JEOPARDY". `moveSession` leaves that
-   * behind on purpose, which is exactly why a veto has to be able to act on a
-   * JEOPARDY session at all.
+   * Neither is the same as "this session is JEOPARDY". A move made
+   * while a poll is open leaves that behind, and so does the clock, which is why a
+   * veto has to be able to act on a JEOPARDY session at all.
    */
   private async pollIsOpen(sessionId: string): Promise<boolean> {
     const open = await db(this.env)

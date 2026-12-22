@@ -28,7 +28,7 @@ describe('fakeKith', () => {
     expect(await managedTable(kithGateway(binding), 'c1')).toMatchObject({ recent: [] })
     const { roster } = await kithGateway(binding, '9').roster('c1')
     expect(roster.map(s => s.person?.id)).toEqual(['1', undefined])
-    expect(state.viewers).toEqual(['1', '1', '2', '2', '9', '9', null, null, '9'])
+    expect(state.viewers).toEqual(['1', '2', '9', null, '9'])
     expect(await managedTable(kithGateway(binding, '1'), 'c9')).toBeNull()
   })
 
