@@ -34,11 +34,12 @@ for (const { name, person, confirmed } of WAYS)
     )
     await page.goto('/signed-in')
     const button = page.getByRole('button', { name, exact: true })
-    const box = await button.boundingBox()
-    if (!box) throw new Error(`no "${name}" button`)
     // Anywhere on it: the question's yes must not open under any part.
     for (const across of [0.1, 0.5, 0.9]) {
-      await page.mouse.dblclick(box.x + box.width * across, box.y + box.height / 2, { delay: 30 })
+      const box = await button.boundingBox()
+      if (!box) throw new Error(`no "${name}" button`)
+      // Aimed again each time: the page may have scrolled as the question closed.
+      await button.dblclick({ position: { x: box.width * across, y: box.height / 2 }, delay: 30 })
       await expect(page.getByRole('button', { name: /^(Yes, delete|Delete it)/ })).toBeVisible()
       await page.getByRole('button', { name: 'Keep it' }).click()
     }
