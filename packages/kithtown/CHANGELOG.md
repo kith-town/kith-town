@@ -1,5 +1,28 @@
 # kithtown
 
+## 3.1.0
+
+### Minor Changes
+
+- [#381](https://github.com/kith-town/kith-town/pull/381) [`0f3bb0c`](https://github.com/kith-town/kith-town/commit/0f3bb0c86599c2d8378905b2df1c140567a4177f) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `needlessScroll` reads what a page draws, through shadow roots, not `main`'s own children: it now finds empty height held by a nested block (a `min-height` deep in the page), a page that would fit the screen but for the room above its footer, and one that scrolls only over the foot of its footer. A last paragraph's margin is no longer a finding. `{ room }` sets the empty height allowed, or `false` for a page that fills the window by design. `ScrollState` has `mainRoom` and `footer.room` in place of `mainSlack`.
+
+- [#386](https://github.com/kith-town/kith-town/pull/386) [`b514547`](https://github.com/kith-town/kith-town/commit/b5145473295f1bd4f1dab9fb4bdbe93e4e626687) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A new password changes only the password. Resetting or changing it still signs out every browser, but Google and Discord attached to the account stay attached and still sign in to it; before, both came off and had to be attached again. One exception: a reset on an account whose address was never confirmed takes them off, since a stranger who signed up with that address may have attached them. The `taken-off` outcome is gone, so `password.pages.signIn` and `<st-sign-in cookie-prefix>` are no longer read (both are still accepted).
+
+- [#386](https://github.com/kith-town/kith-town/pull/386) [`b514547`](https://github.com/kith-town/kith-town/commit/b5145473295f1bd4f1dab9fb4bdbe93e4e626687) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `SiteSession` says whether the person has a Discord (`discord`), and `Person.id` is described as Kith.town's own id for somebody, which is not always their Discord id.
+
+### Patch Changes
+
+- Updated dependencies [[`004a4cc`](https://github.com/kith-town/kith-town/commit/004a4cc0d5e78d7375fe038f43675689950fa77b), [`0f3bb0c`](https://github.com/kith-town/kith-town/commit/0f3bb0c86599c2d8378905b2df1c140567a4177f), [`004a4cc`](https://github.com/kith-town/kith-town/commit/004a4cc0d5e78d7375fe038f43675689950fa77b), [`b514547`](https://github.com/kith-town/kith-town/commit/b5145473295f1bd4f1dab9fb4bdbe93e4e626687), [`b514547`](https://github.com/kith-town/kith-town/commit/b5145473295f1bd4f1dab9fb4bdbe93e4e626687)]:
+  - @kithtown/ui@3.1.0
+  - @kithtown/gates@3.1.0
+  - @kithtown/client@3.1.0
+  - @kithtown/worker@3.1.0
+  - @kithtown/api@3.1.0
+  - @kithtown/astro@3.1.0
+  - @kithtown/bot@3.1.0
+  - @kithtown/core@3.1.0
+  - @kithtown/rules@3.1.0
+
 ## 3.0.0
 
 ### Major Changes
