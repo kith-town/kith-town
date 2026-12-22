@@ -484,6 +484,13 @@
       "when": 1797968319791,
       "tag": "0068_stop_sign_x_card",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "6",
+      "when": 1797969509239,
+      "tag": "0069_campaign_lines",
+      "breakpoints": true
     }
   ]
 }

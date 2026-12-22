@@ -34,6 +34,7 @@ const SITE_ONLY_READS: ReadonlyArray<readonly [RegExp, string]> = [
     /^\/circles\/[^/]+\/server(\/|$)/,
     'A server’s channels, roles and people are picked on kith.town.'
   ],
+  [/^\/homes\/[^/]+\/lines$/, 'A campaign’s lines and veils are read on kith.town.'],
   [/^\/me\/data$/, 'Download your data on kith.town.'],
   [/^\/me\/email-reminders$/, 'Email reminders are set on kith.town.'],
   [/^\/campaigns\/[^/]+\/invite$/, 'A campaign’s invite link is read and replaced on kith.town.']

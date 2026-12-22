@@ -241,6 +241,8 @@ describe('GET /api/v1/openapi.json', () => {
       '/homes',
       '/homes/{slug}',
       '/homes/{slug}/character',
+      '/homes/{slug}/lines',
+      '/homes/{slug}/lines/{id}',
       '/homes/{slug}/stop',
       '/homes/{slug}/stop/lift',
       '/homes/{slug}/suggestions',

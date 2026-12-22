@@ -30,6 +30,7 @@ import { Header } from '../components/Header.tsx'
 import { Unreached, unreached } from '../components/Unreached.tsx'
 import { useGameApp } from '../pwa.ts'
 import { usePageTitle } from '../title.ts'
+import { LinesAndVeils } from '../components/LinesAndVeils.tsx'
 import { SuggestionBox } from '../components/Safety.tsx'
 import { PastSessions } from '../components/PastSessions.tsx'
 import { Button } from '@kithtown/ui/react/button'
@@ -230,6 +231,8 @@ function CampaignBase({ home }: { home: CampaignHome }) {
   const me = viewer?.signedIn ? viewer.user.id : undefined
   // Its GM, or anybody already on the roster, has no seat to ask for. A seat's own mark is a player's only.
   const seated = roster.some(seat => seat.mine || (seat.role === 'gm' && seat.person?.id === me))
+  // In the game, a place in one still forming too: whose lines and veils they are (`isPlayingIn`).
+  const plays = seated || (listing.mine === 'in' && !listing.held)
   const signsUp = listing.open && (listing.mine !== null || !seated)
   const kind = 'campaign'
   const id = listing.id
@@ -352,6 +355,7 @@ function CampaignBase({ home }: { home: CampaignHome }) {
                 />
               ))}
             </section>
+            {plays ? <LinesAndVeils slug={home.slug} /> : null}
             <SuggestionBox slug={home.slug} />
           </aside>
         </div>

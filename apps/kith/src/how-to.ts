@@ -1,4 +1,11 @@
 import { type HowTo, stopSignTopic } from '@kithtown/core/how-to'
+import { SAFETY_CREDITS, type SafetyCredit } from './safety-credits.ts'
+
+/** Whose idea it is, linked, to go inside a sentence. */
+const credit = (id: SafetyCredit): string => {
+  const { name, by, href } = SAFETY_CREDITS[id]
+  return `[${name.replace(/^The /, 'the ')}](${href}) by ${by}`
+}
 
 /**
  * How to use Kith.town: short pages on what no single screen can say. A page
@@ -219,6 +226,40 @@ export const HOW_TO: HowTo = {
       action: { label: 'Open your Agenda', href: '/agenda' }
     },
     {
+      slug: 'play-it-safe',
+      title: 'Play it safe',
+      summary: 'Agree what’s welcome before you play, and look after each other while you do.',
+      group: 'everyone',
+      lede: 'A game goes further when everybody trusts the table. That takes a talk before the first session, a way to stop, and a word afterwards.',
+      steps: [
+        {
+          title: 'Before: agree what you’re making.',
+          text: `Take five minutes over four things: what the game is about, what you’re all trying to do in it, how serious it is, and which subjects need care. From ${credit('cats')}.`
+        },
+        {
+          title: 'Before: say what stays out.',
+          text: `A line is a subject that never comes up. A veil is one that can happen, but out of view. Nobody has to explain theirs, and anybody can add one later. From ${credit('lines-and-veils')}. Your campaign’s page keeps the list, and never says who added what. A GM can also ask privately, with the Session Zero Checklist on the Surveys tab.`
+        },
+        {
+          title: 'During: stop when you need to.',
+          text: `Press [the stop sign](/how-to-use/the-stop-sign), and nobody asks you why. Based on ${credit('x-card')}.`
+        },
+        {
+          title: 'During: leave when you need to.',
+          text: `Anybody can take a break or go home, at any time, and the others don’t press them to stay. From ${credit('open-door')}.`
+        },
+        {
+          title: 'After: a star and a wish.',
+          text: `Say one thing you loved, and one you’d like to see next time. Out loud is best, and the suggestion box on your campaign’s page takes them too, with your name or without. From ${credit('stars-and-wishes')}.`
+        }
+      ],
+      notes: [
+        '**Running it?** Go first. Name a line of your own, and press the stop sign on your own scene if it needs it, so everybody sees that it’s fine to.',
+        `**Where these come from:** The ${credit('safety-toolkit')}, which has many more, and ${credit('daggerheart')}. The words here are ours, and the ideas are theirs.`
+      ],
+      action: { label: 'Open your Agenda', href: '/agenda' }
+    },
+    {
       ...stopSignTopic({
         gm: 'GM',
         where:
@@ -228,7 +269,8 @@ export const HOW_TO: HowTo = {
       }),
       notes: [
         '**No Discord?** Only open pages show the pause, so say out loud that you’re stopping.',
-        '**Take the time you need.** You or your GM press Resume play when everybody is ready.'
+        '**Take the time you need.** You or your GM press Resume play when everybody is ready.',
+        `Based on ${credit('x-card')}. [Play it safe](/how-to-use/play-it-safe) has more like it.`
       ]
     }
   ]

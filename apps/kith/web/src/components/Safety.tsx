@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useSuggestion } from '../api.ts'
+import { SafetyCreditLine } from './SafetyCreditLine.tsx'
 import { SubmitButton } from './SubmitButton.tsx'
 
 /** The suggestion box: words for the organiser, with your name or without it. Nothing goes to Discord. */
@@ -30,7 +31,7 @@ export function SuggestionBox({ slug }: { slug: string }) {
         }}
       >
         <p className="muted" style={{ margin: 0 }}>
-          Something that would make this game better? Only the GM reads these.
+          Something you loved, or something you’d like to see next? Only the GM reads these.
         </p>
         <label className="field" style={{ flex: 'none' }}>
           <span className="visually-hidden">Your suggestion</span>
@@ -55,6 +56,9 @@ export function SuggestionBox({ slug }: { slug: string }) {
           {anonymous
             ? 'Kith.town keeps no name with it, only the day, so nobody can tell it was you.'
             : 'Your name goes with it.'}
+        </p>
+        <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+          Based on <SafetyCreditLine id="stars-and-wishes" />.
         </p>
         {suggest.error ? <p className="notice error">{suggest.error.message}</p> : null}
         {left ? (

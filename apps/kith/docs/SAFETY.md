@@ -4,6 +4,11 @@ A game's home base (`/games/<slug>`) has a suggestion box, for anybody signed in
 who can see that game. Every page of a campaign has the stop sign, for the people
 in it. The code is `src/hub/safety.ts` and `src/hub/stop-now.ts`.
 
+Safety tools here are other people's ideas in our own words: wherever a page uses
+one, it credits who made it, with a link, from `src/safety-credits.ts`. About's
+"Special thanks to" lists them all, and How to use's "Play it safe" says how each
+one works on Kith.town. Never paste in a tool's own text.
+
 ## The stop sign
 
 A safety tool, like the X-card, and one for every site: Kith.town keeps it, and
@@ -71,9 +76,21 @@ verified destination and the `STOP_SIGN_EMAIL_TO` secret, and the binding is in
 
 The mail comes from `kith@kith.town` (override with the `EMAIL_FROM` var).
 
+## Lines and veils
+
+A campaign's page keeps one list of what stays out of the story (lines) or out of
+view (veils), for the people in it and nobody else (`src/hub/lines.ts`). Anybody
+in it adds to it at any time. A row has no author and no time, the table is
+`WITHOUT ROWID`, and the list is sorted by its words, so nothing says who added
+one or which is newest. Every new one, a GM's own included, sends the GM a note through
+the suggestion box, with no name, no words and only the day. Its GM takes one off, or
+its circle's owner if they are in it. A circle's owner who isn't in the campaign, a game site and an API token can't
+read it.
+
 ## The suggestion box
 
-A note for the organiser, with a name or without one. Nothing goes to Discord.
+A note for the organiser, with a name or without one. It asks for a star and a
+wish (Stars and Wishes, by Lu Quade). Nothing goes to Discord.
 The console lists them under **Suggestion box**, where each can be marked read.
 
 Anonymous means it: the row has no author, there is no audit entry, nothing is
