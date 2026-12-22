@@ -264,11 +264,17 @@ describe('coming back', () => {
     expect(await isOff(env, GM)).toBe(true)
     await backOn(env, '/auth/session/', Response.json({ person: GM }, { headers }))
     expect(await isOff(env, GM)).toBe(true)
-    // A forgotten password set anew: its link does not say it was asked for at a game site.
+    // A forgotten password set anew, which nothing says was asked for on Kith.town.
     await backOn(env, '/auth/password/reset/', Response.json({ to: '/signed-in' }, { headers }))
     expect(await isOff(env, GM)).toBe(true)
     await backOn(env, '/auth/sign-in/', Response.json({ to: '/signed-in' }, { headers }))
     expect(await isOff(env, GM)).toBe(false)
+    // One asked for on Kith.town's own sign-in page, on the way to a page of its own.
+    for (const to of ['/account', '/signed-in/?to=/']) {
+      await env.DB.prepare('update users set off_at = 1 where discord_id = ?').bind(GM).run()
+      await backOn(env, '/auth/password/reset/', Response.json({ to }, { headers }))
+      expect(await isOff(env, GM)).toBe(false)
+    }
   })
 })
 

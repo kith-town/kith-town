@@ -60,6 +60,13 @@ export function passingThrough(next: string | undefined): boolean {
   }
 }
 
+/** Whether a sign-in goes on to a page of Kith.town's, rather than stopping at `/signed-in/`. */
+function goesOn(to: string | undefined): boolean {
+  if (!to) return false
+  const page = new URL(to, 'https://kith.town')
+  return !page.pathname.startsWith('/signed-in') || page.searchParams.has('to')
+}
+
 /** Switches a deleted account back on at a sign-in, which must go through whatever comes of it. */
 export async function onAgain(env: Env, person: PersonId): Promise<void> {
   try {
@@ -69,16 +76,14 @@ export async function onAgain(env: Env, person: PersonId): Promise<void> {
   }
 }
 
-const NOT_SIGN_INS = ['/auth/session', '/auth/password/change', '/auth/password/reset']
+const NOT_SIGN_INS = ['/auth/session', '/auth/password/change']
 
 /**
  * The kit's answer to a sign-in by email or Google: one to Kith.town itself
  * switches a deleted account back on, as Discord's does (`afterSignIn`).
  */
 export async function backOn(env: Env, path: string, answer: Response): Promise<void> {
-  // A session renewed, or a password changed, is nobody signing in. A forgotten one set
-  // anew may have been asked for at a game site, which its emailed link does not say:
-  // the page it opens says how to bring the account back.
+  // A session renewed, or a password changed, is nobody signing in.
   if (NOT_SIGN_INS.some(start => path.startsWith(start))) return
   const cookies = answer.headers
     .getSetCookie()
@@ -91,7 +96,12 @@ export async function backOn(env: Env, path: string, answer: Response): Promise<
         .clone()
         .json()
         .catch(() => null)) as { to?: string } | null)
-  if (passingThrough(answer.headers.get('location') ?? told?.to)) return
+  const to = answer.headers.get('location') ?? told?.to
+  if (passingThrough(to)) return
+  // A forgotten password set anew: Kith.town's own sign-in says where its reader was going.
+  // Without that it was asked for at a game site, or nobody can tell: it stays off, and
+  // the page it opens says how to bring the account back.
+  if (path.startsWith('/auth/password/reset') && !goesOn(to)) return
   const person = await anySession(env, cookies, new Date())
   if (person !== undefined) await onAgain(env, person)
 }
