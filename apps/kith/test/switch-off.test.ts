@@ -14,6 +14,8 @@ import { openDmTo } from '../src/discord/to-person.ts'
 import type { Env } from '../src/env.ts'
 import { drainJobs } from '../src/jobs/drain.ts'
 import { createApp } from '../src/http/app.ts'
+import { heldBack } from '../src/jobs/held.ts'
+import { CANCELLED_NOTICE_JOB } from '../src/sessions/lifecycle.ts'
 import { deleteUserData } from '../src/privacy/delete.ts'
 import { isOff, switchOff, switchOn } from '../src/privacy/switch-off.ts'
 import { loadProjectionTarget } from '../src/projection/target.ts'
@@ -134,6 +136,57 @@ describe('switching an account off', () => {
     await env.DB.prepare("UPDATE jobs SET state = 'done' WHERE id = 'register'").run()
     await drainJobs(testEnv())
     expect((await jobs())[0]).toMatchObject({ id: 'changes', state: 'done' })
+  })
+
+  it('still tells the table of an evening called off just before', async () => {
+    await setSetting(env, SETTING_KEYS.guildId, 'g-off', FIRST_CIRCLE_ID)
+    await env.DB.prepare("UPDATE campaigns SET discord_channel_id = 'chan-off'").run()
+    await env.DB.prepare("UPDATE sessions SET state = 'CANCELLED'").run()
+    await db(env)
+      .insert(schema.jobs)
+      .values({
+        id: 'off',
+        kind: CANCELLED_NOTICE_JOB,
+        payload: { sessionId: 'mine-s1' },
+        idempotencyKey: 'off',
+        runAt: 0
+      })
+    await switchOff(env, GM, new Date())
+    const real = globalThis.fetch
+    const posted: string[] = []
+    globalThis.fetch = (async (at: RequestInfo | URL) => {
+      posted.push(String(at instanceof Request ? at.url : at))
+      return Response.json({ id: 'msg-off' })
+    }) as typeof fetch
+    try {
+      await drainJobs(testEnv())
+    } finally {
+      globalThis.fetch = real
+    }
+    expect(posted.filter(url => url.endsWith('/channels/chan-off/messages'))).toHaveLength(1)
+    expect((await jobs()).find(row => row.id === 'off')).toMatchObject({ state: 'done' })
+  })
+
+  it('leaves alone a job let go while it was being held', async () => {
+    await env.DB.prepare(
+      "INSERT INTO jobs (id, kind, payload, idempotency_key, run_at) VALUES ('dm', 'reminder.step', ?, 'dm', 5)"
+    )
+      .bind(JSON.stringify({ sessionId: 'mine-s1' }))
+      .run()
+    await switchOff(env, GM, new Date())
+    const taken = {
+      id: 'dm',
+      kind: 'reminder.step',
+      payload: { sessionId: 'mine-s1' },
+      attempts: 0
+    }
+    const now = Math.floor(Date.now() / 1000)
+    expect(await heldBack(env, taken as never, now)).toBe(true)
+    const at = () => env.DB.prepare("SELECT run_at FROM jobs WHERE id = 'dm'").first('run_at')
+    expect(await at()).toBe(5)
+    await env.DB.prepare("UPDATE jobs SET state = 'claimed', attempts = 1 WHERE id = 'dm'").run()
+    expect(await heldBack(env, taken as never, now)).toBe(true)
+    expect(await at()).toBe(now + 3600)
   })
 
   it('needs somebody signed in', async () => {

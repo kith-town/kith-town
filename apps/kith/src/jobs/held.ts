@@ -1,7 +1,8 @@
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { db, schema } from '../db/index.ts'
 import type { Env } from '../env.ts'
 import { enqueueHiding } from '../projection/outbox.ts'
+import { CANCELLED_NOTICE_JOB } from '../sessions/lifecycle.ts'
 
 /** How long a job of a campaign switched off waits before it is looked at again. */
 const HELD_SECONDS = 3600
@@ -24,13 +25,15 @@ interface Ids {
  * has started meanwhile is finished with, since a reminder of it could only
  * come late. The register is the exception: it is what marks the evening
  * played. Projecting a hidden campaign's session takes it down. A stop
- * sign's alert is never held: somebody pressed it for a reason.
+ * sign's alert is never held, somebody pressed it for a reason, nor the word
+ * that an evening was called off before the account was.
  */
 export async function heldBack(
   env: Env,
   job: typeof schema.jobs.$inferSelect,
   now: number
 ): Promise<boolean> {
+  if (job.kind === CANCELLED_NOTICE_JOB) return false
   const ids = (job.payload ?? {}) as Ids
   const about = [
     ids.sessionId,
@@ -79,6 +82,13 @@ export async function heldBack(
             lastError: HELD
           }
     )
-    .where(eq(schema.jobs.id, job.id))
+    // Only as this run took it (`hold`): one let go meanwhile is to run again.
+    .where(
+      and(
+        eq(schema.jobs.id, job.id),
+        eq(schema.jobs.state, 'claimed'),
+        eq(schema.jobs.attempts, job.attempts + 1)
+      )
+    )
   return true
 }

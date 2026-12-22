@@ -132,7 +132,8 @@ export async function cancelSession(
 export async function postCancelledNotice(env: Env, sessionId: string): Promise<void> {
   // Re-read: the notice says the session is off, and it should be rendering the
   // row that says so rather than the one from before the write.
-  const off = await loadProjectionTarget(env, sessionId)
+  // Said even of a campaign hidden since: the table was told it was on.
+  const off = await loadProjectionTarget(env, sessionId, { evenOff: true })
   if (!off || off.session.state !== 'CANCELLED') return
   // A new message, claimed under its own label so a second cancel posts nothing.
   // Nothing in this path edits the attendance post — it renders from D1, so the

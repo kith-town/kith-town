@@ -181,6 +181,13 @@ export async function answerGone(
          json_object('before', state, 'after', 'CANCELLED')
        FROM sessions WHERE ${TO_COME}`
     ).bind(campaignId, person),
+    // Nor is another date still voted on for one (`closePollsFor`).
+    env.DB.prepare(`UPDATE poll_dates SET outcome = 'lost' WHERE poll_id IN (${MOVING})`).bind(
+      campaignId
+    ),
+    env.DB.prepare(
+      `UPDATE date_polls SET status = 'closed', updated_at = unixepoch() WHERE id IN (${MOVING})`
+    ).bind(campaignId),
     env.DB.prepare(
       `UPDATE sessions SET state = 'CANCELLED', updated_at = unixepoch() WHERE ${TO_COME}`
     ).bind(campaignId),
@@ -192,3 +199,7 @@ export async function answerGone(
 /** A campaign's (`?1`) dates still to come. */
 const TO_COME = `campaign_id = ?1 AND starts_at > unixepoch()
   AND state NOT IN ('CANCELLED', 'PLAYED')`
+
+/** The polls still open to move one of those. */
+const MOVING = `SELECT id FROM date_polls WHERE status = 'open'
+  AND target_session_id IN (SELECT id FROM sessions WHERE ${TO_COME})`

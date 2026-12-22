@@ -275,7 +275,7 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
     case CANCELLED_NOTICE_JOB: {
       const { sessionId } = job.payload as { sessionId?: string }
       if (!sessionId) throw new Error(`${CANCELLED_NOTICE_JOB} job ${job.id} has no sessionId`)
-      const target = await loadProjectionTarget(env, sessionId)
+      const target = await loadProjectionTarget(env, sessionId, { evenOff: true })
       // Refused until the evening was over: "It's off" for last night only confuses.
       if (!target || target.session.endsAt <= Math.floor(Date.now() / 1000)) return
       await postCancelledNotice(env, sessionId)

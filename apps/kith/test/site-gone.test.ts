@@ -146,6 +146,12 @@ describe('a campaign deleted on its game site', () => {
       .bind(PLAYER)
       .run()
     expect(await gone()).toBe('asked')
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM date_polls'),
+      env.DB.prepare(
+        "INSERT INTO date_polls (id, campaign_id, target_session_id, status) VALUES ('p', 'mine', 's0', 'open')"
+      )
+    ])
     const broken = { ...env, OUTBOX: { sendBatch: () => Promise.reject(new Error('queue down')) } }
     await expect(answerGone(broken as unknown as Env, 'mine', GM, true)).rejects.toThrow(
       'queue down'
@@ -162,6 +168,8 @@ describe('a campaign deleted on its game site', () => {
     expect(await s0()).toBe('CANCELLED')
     expect(down.map(message => message.kind)).toEqual(['discord.event.delete', 'gcal.delete'])
     expect(await answerGone(works, 'mine', GM, true)).toBe(false)
+    expect(await env.DB.prepare('SELECT status FROM date_polls').first('status')).toBe('closed')
+    await env.DB.prepare('DELETE FROM date_polls').run()
   })
 
   it('asks too when it has a date coming, and may be kept', async () => {
