@@ -9,6 +9,8 @@ import { usualMinutes } from '../sessions/add.ts'
 import { heldTimes, isHeld } from './materialise.ts'
 import { occurrencesFrom } from './recurrence.ts'
 import { HOME_CIRCLE, circleOf } from '../circles/index.ts'
+import { GAME_SITES } from '../db/site-tables.ts'
+import { KITH_ID } from '../sites.ts'
 
 /**
  * Creating and editing a campaign, with the audit row in the same batch as the
@@ -92,9 +94,12 @@ export function validate(
   }
   // A cadence is both halves or neither: an anchor with no interval never
   // produces anything, and an interval with no anchor has nothing to count from.
+  // Asked only of a request that touches it: a closed date poll leaves an anchor
+  // alone (`src/polls/anchor.ts`), and such a campaign can still be renamed.
   const anchor = merged.recurrenceAnchor
   const interval = merged.intervalWeeks
-  if ((anchor == null) !== (interval == null)) {
+  const cadence = input.recurrenceAnchor !== undefined || input.intervalWeeks !== undefined
+  if (cadence && (anchor == null) !== (interval == null)) {
     throw new InvalidCampaign('a cadence needs both an anchor and an interval, or neither')
   }
   // `== null` catches the absent case as well as the explicit null: asking for a
@@ -222,7 +227,22 @@ export async function updateCampaign(
       // Only the fields that moved, and both sides of each. A diff is what makes
       // the log answer "who changed this, and to what" a year later.
       detail: { before: pick(before, Object.keys(changes)), after: changes }
-    })
+    }),
+    // The game sites show the name too, and are told it (`src/site-changed.ts`): never
+    // of an id too long for them, which none is linked to.
+    ...(changes.name === undefined || changes.name === before.name || !KITH_ID.test(id)
+      ? []
+      : GAME_SITES.map(site => {
+          const name = changes.name as string
+          return d
+            .insert(schema.siteRenames)
+            .values({ campaignId: id, site, name, triedAt: 0 })
+            .onConflictDoUpdate({
+              target: [schema.siteRenames.campaignId, schema.siteRenames.site],
+              // Its wait stays: the last name may still be on its way there, to land after this one.
+              set: { name }
+            })
+        }))
   ])
 }
 

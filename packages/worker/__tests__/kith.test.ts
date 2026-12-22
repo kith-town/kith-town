@@ -15,6 +15,7 @@ import {
   kithNamesHere,
   provisionInput,
   seatedOf,
+  renamedOf,
   shownOf,
   siteGateway,
   syncKithSeat
@@ -535,6 +536,18 @@ describe('shownOf', () => {
     expect(shownOf({ kithCampaignId: 'not one', shown: true })).toBeNull()
     expect(shownOf({ kithCampaignId: 'c-1', shown: 'no' })).toBeNull()
     expect(shownOf(null)).toBeNull()
+  })
+})
+
+describe('renamedOf', () => {
+  it('reads a Kith campaign and its new name, trimmed', () => {
+    expect(renamedOf({ kithCampaignId: 'c-1', name: ' The Long Road ', more: 1 })).toEqual({
+      kithCampaignId: 'c-1',
+      name: 'The Long Road'
+    })
+    expect(renamedOf({ kithCampaignId: 'not one', name: 'The Long Road' })).toBeNull()
+    expect(renamedOf({ kithCampaignId: 'c-1', name: ' ' })).toBeNull()
+    expect(renamedOf(null)).toBeNull()
   })
 })
 

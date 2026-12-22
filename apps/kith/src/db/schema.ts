@@ -11,7 +11,7 @@ import {
 import { person, users } from './people-tables.ts'
 
 export { feedAliases, personIds, users } from './people-tables.ts'
-export { siteGone, siteShown } from './site-tables.ts'
+export { siteGone, siteRenames, siteShown } from './site-tables.ts'
 
 /**
  * The footings (phase 0), the smallest slice of the domain that can describe one

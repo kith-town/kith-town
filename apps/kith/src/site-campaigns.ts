@@ -106,7 +106,7 @@ async function standsFor(
  * say who made a campaign on a site. Two asks at once may each make one; the
  * oldest stays and the other, still empty, goes.
  */
-async function circleFor(env: Env, site: Site, gm: string): Promise<string> {
+export async function circleFor(env: Env, site: Site, gm: string): Promise<string> {
   const d = db(env)
   const mine = and(
     eq(schema.circles.ownerUserId, gm),
