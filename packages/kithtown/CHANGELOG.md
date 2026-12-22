@@ -1,5 +1,24 @@
 # kithtown
 
+## 3.11.0
+
+### Minor Changes
+
+- [#455](https://github.com/kith-town/kith-town/pull/455) [`faafb03`](https://github.com/kith-town/kith-town/commit/faafb03561384918fbd662ec469b9c7f59820944) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `<st-sign-in>`'s Google and Discord buttons are each company's own: Google's light and dark button by its branding guidelines, Discord's in Blurple. They read "Sign in with Google" and "Sign in with Discord" ("Continue with …" when creating an account), and the email button beside them reads "Sign in with email". A site's own colours no longer repaint them.
+
+### Patch Changes
+
+- Updated dependencies [[`faafb03`](https://github.com/kith-town/kith-town/commit/faafb03561384918fbd662ec469b9c7f59820944), [`2f4e0de`](https://github.com/kith-town/kith-town/commit/2f4e0deb5f19e852351ddc1bf4f53c8c39fe46e7)]:
+  - @kithtown/ui@3.11.0
+  - @kithtown/gates@3.11.0
+  - @kithtown/api@3.11.0
+  - @kithtown/astro@3.11.0
+  - @kithtown/bot@3.11.0
+  - @kithtown/client@3.11.0
+  - @kithtown/core@3.11.0
+  - @kithtown/rules@3.11.0
+  - @kithtown/worker@3.11.0
+
 ## 3.10.0
 
 ### Minor Changes

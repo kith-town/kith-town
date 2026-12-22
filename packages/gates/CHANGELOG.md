@@ -1,5 +1,16 @@
 # @kithtown/gates
 
+## 3.11.0
+
+### Minor Changes
+
+- [#456](https://github.com/kith-town/kith-town/pull/456) [`2f4e0de`](https://github.com/kith-town/kith-town/commit/2f4e0deb5f19e852351ddc1bf4f53c8c39fe46e7) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The `workers` gate reads a Worker's `cloudflare.config.ts` as well as `wrangler.jsonc`.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @kithtown/worker@3.11.0
+
 ## 3.10.0
 
 ### Minor Changes
