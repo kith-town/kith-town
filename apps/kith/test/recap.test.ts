@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
+import { drainJobs } from '../src/jobs/drain.ts'
+import { RECAP_POST_TRIES, inParts } from '../src/logs/recap.ts'
 import { decodeCustomId, encodeCustomId } from '../src/discord/custom-id.ts'
 import { InteractionResponseType, InteractionType, MessageFlags } from '../src/discord/types.ts'
 import { correctionPost } from '../src/attendance/register-post.ts'
@@ -90,6 +92,8 @@ beforeEach(async () => {
   }) as typeof fetch
 
   for (const table of [
+    'jobs',
+    'publications',
     'session_logs',
     'attendance',
     'campaign_members',
@@ -157,6 +161,8 @@ describe('submitting one', () => {
     expect(logs[0]?.body).toBe('They took the Wreck.\n\nThen the tide came in.')
     expect(logs[0]?.author).toBe(GM)
 
+    await drainJobs(env)
+
     expect(posts).toMatchObject([{ path: '/channels/thread-1/messages' }])
     expect(posts[0]?.body).toMatchObject({
       content: expect.stringContaining('They took the Wreck.'),
@@ -202,6 +208,7 @@ describe('submitting one', () => {
   it('escapes what somebody wrote', async () => {
     await send(await submit(GM, '**not bold** and `not code`'))
 
+    await drainJobs(env)
     // Somebody else's free text on a post Kith can never edit. A stray
     // backtick would break that post's layout permanently.
     expect(posts[0]?.body).toMatchObject({
@@ -216,8 +223,56 @@ describe('submitting one', () => {
       .where(eq(schema.sessions.id, SESSION_ID))
 
     await send(await submit(GM, 'a recap'))
+    await drainJobs(env)
 
     expect(posts).toMatchObject([{ path: '/channels/chan-1/messages' }])
+  })
+
+  it('goes up whole when it is longer than one message', async () => {
+    const long = Array.from({ length: 40 }, (_, n) => `Scene ${n}. ${'They ran. '.repeat(9)}`)
+    await send(await submit(GM, long.join('\n\n')))
+    await drainJobs(env)
+
+    const said = posts.map(post => String(post.body.content))
+    expect(said.length).toBeGreaterThan(1)
+    for (const part of said) expect(part.length).toBeLessThanOrEqual(2000)
+    expect(said.join('\n\n').match(/Scene \d+\./g)).toHaveLength(40)
+  })
+
+  it('goes on from the part Discord refused, once, however often it is sent', async () => {
+    const inner = globalThis.fetch
+    const long = `${'a '.repeat(900)}\n\n${'b '.repeat(900)}`
+    let calls = 0
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) =>
+      ++calls === 2 ? new Response('down', { status: 503 }) : inner(input, init)) as typeof fetch
+
+    await send(await submit(GM, long))
+    await drainJobs(env)
+    expect(posts).toHaveLength(1)
+
+    // The GM presses it again, not having seen the rest arrive.
+    await send(await submit(GM, long))
+    await drainJobs(env)
+    expect(await sessionLogs(env, SESSION_ID)).toHaveLength(1)
+    expect(posts.map(post => /b b/.test(String(post.body.content)))).toEqual([false, true])
+  })
+
+  it('stops trying after about two days, until it is sent again', async () => {
+    await send(await submit(GM, 'a recap'))
+    await db(env).update(schema.jobs).set({ attempts: RECAP_POST_TRIES })
+    await drainJobs(env)
+    expect(posts).toEqual([])
+    expect(await db(env).select().from(schema.jobs).get()).toMatchObject({ state: 'done' })
+
+    await send(await submit(GM, 'a recap'))
+    await drainJobs(env)
+    expect(posts).toHaveLength(1)
+  })
+
+  it('never cuts inside an escape or an emoji', () => {
+    expect(inParts('aaa\\*b', 4)).toEqual(['aaa', '\\*b'])
+    expect(inParts('aaa😀b', 4)).toEqual(['aaa', '😀b'])
+    expect(inParts('short', 10)).toEqual(['short'])
   })
 
   it('degrades a submit whose session is gone', async () => {

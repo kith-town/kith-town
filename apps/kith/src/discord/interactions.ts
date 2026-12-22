@@ -991,7 +991,7 @@ async function submitRecap(
   const result = await writeRecap(env, { sessionId, authorId: actor.id, body })
   switch (result.outcome) {
     case 'written':
-      return ephemeral('Done. It’s in the thread.')
+      return ephemeral('Done. It’ll be in the thread within a minute.')
     case 'nothing-written':
       return ephemeral('The box was empty, so nothing got saved.')
     case 'not-yours':

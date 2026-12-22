@@ -44,7 +44,13 @@ import { ROLE_JOB, giveGameRole } from '../hub/game-role.ts'
 import { HOME_CIRCLE } from '../circles/index.ts'
 import { STOP_SIGN_JOB, SUGGESTION_JOB, notifySuggestion, retryStopSign } from '../hub/safety.ts'
 import { SURVEY_DM_JOB, dmSurvey } from '../surveys/index.ts'
-import { RECAP_DM_JOB, dmRecap } from '../logs/recap.ts'
+import {
+  RECAP_DM_JOB,
+  RECAP_POST_JOB,
+  RECAP_POST_TRIES,
+  dmRecap,
+  postRecap
+} from '../logs/recap.ts'
 
 const BATCH = 25
 
@@ -447,7 +453,19 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
       return
     }
 
-    /** A recap just written: DM its table's players, when its GM asked for that. */
+    /** A recap just written: post it in its session's thread. */
+    case RECAP_POST_JOB: {
+      const { logId } = job.payload as { logId?: number }
+      if (logId === undefined) throw new Error(`${RECAP_POST_JOB} job ${job.id} has no logId`)
+      if (job.attempts >= RECAP_POST_TRIES) {
+        console.error('recap given up', logId, job.lastError)
+        return
+      }
+      await postRecap(env, logId)
+      return
+    }
+
+    /** A recap just posted: DM its table's players, when its GM asked for that. */
     case RECAP_DM_JOB: {
       const { logId } = job.payload as { logId?: number }
       if (logId === undefined) throw new Error(`${RECAP_DM_JOB} job ${job.id} has no logId`)

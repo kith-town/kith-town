@@ -56,7 +56,7 @@ export async function jobFailed(
       circleId,
       payload: words(
         [
-          `Kith.town can’t post in the Discord channel of **${escapeMarkdown(campaign.name)}**, so its players are missing a reminder or a notice. Discord says the channel is gone, or Kith.town isn’t allowed to post there.`,
+          `Kith.town can’t post in the Discord channel of **${escapeMarkdown(campaign.name)}**, so its players are missing a reminder, a notice or a recap. Discord says the channel is gone, or Kith.town isn’t allowed to post there.`,
           `Let Kith.town post there again, or have whoever runs its circle pick another channel on its Settings tab: ${CURRENT_ORIGIN}/tables/${encodeURIComponent(campaign.id)}/campaign`
         ].join('\n')
       )
@@ -88,10 +88,14 @@ function words(content: string) {
   return { content, components: [], allowed_mentions: { parse: [], roles: [] } }
 }
 
-/** The campaign a job is about, by the session or the poll it names. */
+/** The campaign a job is about, by the session, the poll or the recap it names. */
 async function campaignOf(env: Env, payload: unknown) {
-  const { sessionId, pollId } = (payload ?? {}) as { sessionId?: string; pollId?: string }
-  const { campaigns, datePolls, sessions } = schema
+  const { sessionId, pollId, logId } = (payload ?? {}) as {
+    sessionId?: string
+    pollId?: string
+    logId?: number
+  }
+  const { campaigns, datePolls, sessionLogs, sessions } = schema
   const about = sessionId
     ? db(env)
         .select({ id: sessions.campaignId })
@@ -104,7 +108,14 @@ async function campaignOf(env: Env, payload: unknown) {
           .from(datePolls)
           .where(eq(datePolls.id, pollId))
           .get()
-      : undefined
+      : logId !== undefined
+        ? db(env)
+            .select({ id: sessions.campaignId })
+            .from(sessionLogs)
+            .innerJoin(sessions, eq(sessions.id, sessionLogs.sessionId))
+            .where(eq(sessionLogs.id, logId))
+            .get()
+        : undefined
   const id = (await about)?.id
   return id ? db(env).select().from(campaigns).where(eq(campaigns.id, id)).get() : undefined
 }
