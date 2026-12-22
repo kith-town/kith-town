@@ -97,7 +97,13 @@ expect(await needlessScroll(page)).toEqual([])
 ```
 
 - `kitSettled(page, { timeout })`: an Astro page is settled once its `load`/`idle`/`only` islands and on-screen `visible` ones have mounted (`interaction` islands never wait), no `[role=status][aria-label=Loading]` skeleton shows and nothing is `aria-busy`.
-- `needlessScroll(page)`: the No needless scrolling rule as findings, `[]` when it holds. A page that scrolls while `main` is taller than its content, a short page whose footer is not at the foot of the screen, and a fixed or sticky footer each fail.
+- `needlessScroll(page, { room })`: the No needless scrolling rule as findings, `[]` when it holds. What fails:
+  - a page that scrolls with more than 160px of nothing between the last thing drawn and the footer (or the page's end), or that would fit the screen with 48px there (`room` sets both);
+  - a page that scrolls only over an empty foot of its own footer, past 48px of padding;
+  - a short page whose footer is not at the foot of the screen;
+  - a fixed or sticky footer.
+
+  `room: false` is for a page that fills the window by design (an empty `st-live`): only its footer is held. Drawn is text, a picture, a control, a rule or a painted box with nothing drawn in it, read through shadow roots. A painted box with content counts down to its last content only, since a page's own ground is one: raise `room` for a page that ends in a tall panel. Wait until the page has drawn before calling it; it goes to the foot itself, and waits for what mounts there.
 - `bundleBudget(page, budget)`: the JavaScript the page has loaded (each chunk under `prefix`, default `/_astro/`, once, uncompressed, from Resource Timing) against `maxBytes`, `maxLargest`, `maxCount` and `forbidden` chunk names, as findings. A page that loaded no chunk is a finding, never a pass: a dev server serves modules from source, so measure a production build. `bundleTotals(page)` gives the numbers.
 - `timingBudget(page, budget)`: the load's `ttfb`, `domContentLoaded`, `load` and `lcp` (ms) against the site's limits, as findings. `pageTimings(page)` gives the numbers. A timing budget needs room for a slow runner: hold it to catching a page that got much slower, not a few milliseconds.
 

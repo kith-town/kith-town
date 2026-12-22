@@ -145,67 +145,251 @@ export async function kitSettled(
 export interface ScrollState {
   viewportHeight: number
   scrollHeight: number
-  /** The footer's position (`static`, `fixed`…) and bottom edge, or null without one. */
-  footer: { position: string; bottom: number } | null
-  /** How far `main` reaches below its own content: height it took, not needed. */
-  mainSlack: number
+  /**
+   * The footer's position (`static`, `fixed`…), its bottom edge, and the empty height under the
+   * last thing drawn in it; or null without one.
+   */
+  footer: { position: string; bottom: number; room: number } | null
+  /** The empty height between the last thing drawn and the footer, or the page's end without one. */
+  mainRoom: number
 }
 
+/** What a page may ask of `needlessScroll`. */
+export interface NeedlessScrollOptions {
+  /**
+   * The empty height, in pixels, that a page may leave above its footer. Left out, that is 160,
+   * but only 48 where the rest is what makes the page scroll. `false` is for a page that fills
+   * the window by design, such as `st-live` with nothing in it: its footer is still held.
+   */
+  room?: number | false
+}
+
+/** The most empty height a scrolling page may leave above its footer, in pixels: its blocks' padding. */
+const PAGE_ROOM = 160
+/** The padding a page or a footer may have under its content, in pixels, where that is what makes it scroll. */
+const PAGE_FOOT = 48
+
 /** Each way the page breaks the rule, or [] when it holds. 1px of rounding is allowed. */
-export function needlessScrollFindings(state: ScrollState): string[] {
+export function needlessScrollFindings(
+  state: ScrollState,
+  { room }: NeedlessScrollOptions = {}
+): string[] {
+  const { footer, mainRoom } = state
   const found: string[] = []
-  const scrolls = state.scrollHeight > state.viewportHeight + 1
-  if (state.footer && (state.footer.position === 'fixed' || state.footer.position === 'sticky'))
-    found.push(`the footer is ${state.footer.position}: it belongs in the flow`)
-  if (scrolls && state.mainSlack > 1)
+  const over = state.scrollHeight - state.viewportHeight
+  const scrolls = over > 1
+  if (footer && (footer.position === 'fixed' || footer.position === 'sticky'))
+    found.push(`the footer is ${footer.position}: it belongs in the flow`)
+  // Too much room, or a page that would fit the screen with no more than any page's foot.
+  if (
+    scrolls &&
+    room !== false &&
+    (mainRoom > (room ?? PAGE_ROOM) + 1 || over < mainRoom - (room ?? PAGE_FOOT))
+  )
     found.push(
-      `the page scrolls ${state.scrollHeight - state.viewportHeight}px but main is ${Math.round(state.mainSlack)}px taller than its content`
+      `the page scrolls ${over}px with ${Math.round(mainRoom)}px of nothing above ${footer ? 'the footer' : 'its end'}`
     )
-  if (!scrolls && state.footer && Math.abs(state.footer.bottom - state.viewportHeight) > 1)
+  if (scrolls && footer && over < footer.room - PAGE_FOOT)
     found.push(
-      `a short page's footer ends at ${Math.round(state.footer.bottom)}px, not the foot of the screen (${state.viewportHeight}px)`
+      `the page scrolls ${over}px, only over the ${Math.round(footer.room)}px of nothing at the foot of its footer`
+    )
+  if (!scrolls && footer && Math.abs(footer.bottom - state.viewportHeight) > 1)
+    found.push(
+      `a short page's footer ends at ${Math.round(footer.bottom)}px, not the foot of the screen (${state.viewportHeight}px)`
     )
   return found
 }
 
-/** Reads `ScrollState` in the page, scrolled to the top. */
+/** Scrolls the page to its foot, and waits until the foot stays; the page's height then. */
+async function goToFoot(): Promise<number> {
+  // The browser lays out the sections it had skipped (`content-visibility`) as they are reached,
+  // which can move the foot: go to it until it stays.
+  for (let height = -1, still = 0, tries = 0; still < 3 && tries < 30; tries++) {
+    scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' })
+    await new Promise(requestAnimationFrame)
+    still = document.documentElement.scrollHeight === height ? still + 1 : 0
+    height = document.documentElement.scrollHeight
+  }
+  return document.documentElement.scrollHeight
+}
+
+/** Reads `ScrollState` in the page, and leaves it scrolled to the top. */
 function readScrollState(): ScrollState {
-  scrollTo(0, 0)
-  // The page's footer: the last one outside `main` and any article (a card's byline is not it).
+  const root = document.documentElement
+  /** Whether it is drawn at all; `display: contents` has no box, but its children do. */
+  const shows = (el: Element): boolean =>
+    el.checkVisibility() || getComputedStyle(el).display === 'contents'
+  /** An element's box, or its children's with none of its own. */
+  const boxOf = (el: Element): DOMRect => {
+    if (getComputedStyle(el).display !== 'contents') return el.getBoundingClientRect()
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    return range.getBoundingClientRect()
+  }
+  /** Whether a footer is on the page: one with no box of its own shows by what is in it. */
+  const isShown = (el: Element): boolean => {
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    return el.checkVisibility() || range.getClientRects().length > 0
+  }
+  const clear = (colour: string): boolean => /^transparent$|^rgba\(.*, 0\)$|\/ 0\)$/.test(colour)
+  // The page's footer: the last one shown outside `main` and any article (a card's byline is not it).
   const footer =
     [...document.querySelectorAll('footer, st-footer')]
-      .filter(f => !f.closest('main, article, section, aside'))
+      .filter(f => !f.closest('main, article, section, aside') && isShown(f))
       .at(-1) ?? null
-  const main = document.querySelector('main')
-  // Where an element's content ends, margin included; `display: contents` (an island) by its children.
-  const ends = (el: Element): number[] => {
-    if (el.getClientRects().length === 0) return [...el.children].flatMap(ends)
-    const margin = Number.parseFloat(getComputedStyle(el).marginBottom) || 0
-    return [el.getBoundingClientRect().bottom + margin]
+  /** Tags that draw with no text of their own. */
+  const DRAWS =
+    'img, svg, canvas, video, audio, iframe, object, embed, hr, progress, meter, button, input, select, textarea'
+
+  /** A node's children as the page lays them out: through shadow roots and slots. */
+  const childrenOf = (el: Element): Iterable<Node> => {
+    // A picture is its own box, and a closed fold shows its summary alone.
+    if (el instanceof SVGElement) return []
+    if (el instanceof HTMLDetailsElement && !el.open) return el.querySelectorAll(':scope > summary')
+    if (el.shadowRoot) return el.shadowRoot.childNodes
+    const given = el instanceof HTMLSlotElement ? el.assignedNodes() : []
+    return given.length > 0 ? given : el.childNodes
   }
-  let mainSlack = 0
-  if (main) {
-    const box = main.getBoundingClientRect()
-    const padding = Number.parseFloat(getComputedStyle(main).paddingBottom) || 0
-    const content = [...main.children].flatMap(ends)
-    if (content.length > 0) mainSlack = box.bottom - padding - Math.max(...content)
+  const pageTop = (el: Element): number => el.getBoundingClientRect().top + scrollY
+
+  // Something stuck to the screen's top rides down with the scroll: its own place is where it starts.
+  const starts = new Map<Element, number>()
+  const findSticky = (el: Element): void => {
+    const { position, top, bottom } = getComputedStyle(el)
+    if (position === 'sticky' && top !== 'auto' && bottom === 'auto') starts.set(el, pageTop(el))
+    for (const child of childrenOf(el)) if (child instanceof Element) findSticky(child)
   }
+
+  /** Whether a box shows with nothing drawn in it: a ground or an edge. */
+  const paints = (style: CSSStyleDeclaration): boolean =>
+    style.backgroundImage !== 'none' ||
+    !clear(style.backgroundColor) ||
+    (['Top', 'Right', 'Bottom', 'Left'] as const).some(
+      side =>
+        Number.parseFloat(style[`border${side}Width`]) > 0 && !clear(style[`border${side}Color`])
+    )
+  /** The boxes of the art drawn in the flow before and after what an element holds. */
+  const artOf = (el: Element): DOMRect[] =>
+    (['::before', '::after'] as const).flatMap(part => {
+      const style = getComputedStyle(el, part)
+      const height = Number.parseFloat(style.height)
+      const inFlow = style.position === 'static' || style.position === 'relative'
+      if (['none', 'normal'].includes(style.content) || !inFlow || !(height > 0)) return []
+      if (!paints(style)) return []
+      const box = el.getBoundingClientRect()
+      return [
+        new DOMRect(box.x, part === '::before' ? box.y : box.bottom - height, box.width, height)
+      ]
+    })
+
+  /** Where the last thing drawn in `within` ends, no lower than `end`; its own top with nothing drawn. */
+  const lastDrawn = (within: Element, end: number): number => {
+    let last = boxOf(within).top
+    const draw = (boxes: Iterable<DOMRect>, floor: number, shift: number): boolean => {
+      let drew = false
+      for (const box of boxes) {
+        // Off the side of the page, or a pixel (a control or words for a screen reader alone), is not seen.
+        const shown =
+          box.width > 0 &&
+          box.height > 0 &&
+          (box.width > 1 || box.height > 1) &&
+          box.right > 0 &&
+          box.left < innerWidth
+        if (!shown || box.top + shift >= Math.min(floor, end)) continue
+        drew = true
+        last = Math.max(last, Math.min(box.bottom + shift, floor, end))
+      }
+      return drew
+    }
+    /**
+     * `floors`: where the boxes that clip it end: for what is in the flow, and for what is placed
+     * absolutely, which only a positioned box clips.
+     */
+    const visit = (
+      el: Element,
+      floors: { flow: number; placed: number },
+      moved: number
+    ): boolean => {
+      if ((el === footer && within !== footer) || !shows(el)) return false
+      const style = getComputedStyle(el)
+      if (style.position === 'fixed') return false
+      const start = starts.get(el)
+      const shift = start === undefined ? moved : start - pageTop(el)
+      let { flow, placed } = floors
+      if (style.position === 'absolute') flow = placed
+      // The body's overflow is the window's: it clips nothing.
+      if (
+        style.display !== 'contents' &&
+        style.overflowY !== 'visible' &&
+        el !== document.body &&
+        !el.matches(DRAWS)
+      ) {
+        const box = el.getBoundingClientRect()
+        if (box.width <= 1 && box.height <= 1) return false
+        flow = Math.min(flow, box.bottom + shift)
+      }
+      if (style.position !== 'static' || style.transform !== 'none' || style.filter !== 'none')
+        placed = flow
+      const seen = style.visibility === 'visible'
+      const children = [...childrenOf(el)].filter(
+        child => child instanceof Element || (child instanceof Text && child.data.trim() !== '')
+      )
+      let drew = seen && el.matches(DRAWS) && draw(el.getClientRects(), flow, shift)
+      for (const child of children) {
+        if (child instanceof Element) drew = visit(child, { flow, placed }, shift) || drew
+        else if (seen) {
+          const range = document.createRange()
+          range.selectNodeContents(child)
+          drew = draw(range.getClientRects(), flow, shift) || drew
+        }
+      }
+      // A painted box shows itself when nothing in it does.
+      if (!drew && seen && paints(style)) drew = draw(el.getClientRects(), flow, shift)
+      if (seen) drew = draw(artOf(el), flow, shift) || drew
+      return drew
+    }
+    visit(within, { flow: Number.POSITIVE_INFINITY, placed: Number.POSITIVE_INFINITY }, 0)
+    return last
+  }
+
+  scrollTo({ top: 0, behavior: 'instant' })
+  findSticky(document.body)
+  // Read at the foot, where a bar stuck to the screen's foot stands in its own place, not over the content.
+  scrollTo({ top: root.scrollHeight, behavior: 'instant' })
+  const foot = footer ? boxOf(footer) : undefined
+  const end = foot?.top ?? root.scrollHeight - scrollY
+  const mainRoom = end - lastDrawn(document.body, end)
+  const footRoom = footer && foot ? foot.bottom - lastDrawn(footer, foot.bottom) : 0
+  scrollTo({ top: 0, behavior: 'instant' })
   return {
     viewportHeight: innerHeight,
-    scrollHeight: document.documentElement.scrollHeight,
+    scrollHeight: root.scrollHeight,
     footer: footer
       ? {
           position: getComputedStyle(footer).position,
-          bottom: footer.getBoundingClientRect().bottom
+          bottom: boxOf(footer).bottom,
+          room: footRoom
         }
       : null,
-    mainSlack
+    mainRoom
   }
 }
 
 /** The No needless scrolling findings for the page as it stands: [] when it holds. */
-export async function needlessScroll(page: KitPage): Promise<string[]> {
-  return needlessScrollFindings(await page.evaluate(readScrollState, undefined))
+export async function needlessScroll(
+  page: KitPage,
+  options: NeedlessScrollOptions = {}
+): Promise<string[]> {
+  // What waited to be seen (a `client:visible` island) mounts at the foot, and can push it down to
+  // more: go on until it stays. One that never mounts is read as it is.
+  for (let height = -1, tries = 0; tries < 5; tries++) {
+    const now = await page.evaluate(goToFoot, undefined)
+    if (now === height) break
+    height = now
+    await kitSettled(page, { timeout: 5000 }).catch(() => undefined)
+  }
+  return needlessScrollFindings(await page.evaluate(readScrollState, undefined), options)
 }
 
 /** One script the page fetched: its URL and its uncompressed size. */

@@ -60,48 +60,84 @@ describe('unsettledReason', () => {
 })
 
 describe('needlessScrollFindings', () => {
+  const footer = { position: 'static', bottom: 800, room: 0 }
   const short: ScrollState = {
     viewportHeight: 800,
     scrollHeight: 800,
-    footer: { position: 'static', bottom: 800 },
-    mainSlack: 300
+    footer,
+    mainRoom: 300
+  }
+  const long: ScrollState = {
+    ...short,
+    scrollHeight: 2400,
+    footer: { ...footer, bottom: 2400 },
+    mainRoom: 120
   }
 
-  test('a short page with its footer at the foot holds', () => {
+  test('a short page with its footer at the foot holds, whatever its room', () => {
     expect(needlessScrollFindings(short)).toEqual([])
   })
 
-  test('a long page whose content fills main holds', () => {
-    expect(
-      needlessScrollFindings({
-        ...short,
-        scrollHeight: 2400,
-        footer: { position: 'static', bottom: 2400 },
-        mainSlack: 0
-      })
-    ).toEqual([])
+  test('a long page with its blocks’ padding above the footer holds', () => {
+    expect(needlessScrollFindings(long)).toEqual([])
+    expect(needlessScrollFindings({ ...long, mainRoom: 160 })).toEqual([])
   })
 
-  test('main stretched past its content makes the page scroll', () => {
-    expect(needlessScrollFindings({ ...short, scrollHeight: 900, mainSlack: 120 })).toEqual([
-      'the page scrolls 100px but main is 120px taller than its content'
+  test('more room above the footer than the page may leave', () => {
+    const roomy = { ...long, mainRoom: 958 }
+    expect(needlessScrollFindings(roomy)).toEqual([
+      'the page scrolls 1600px with 958px of nothing above the footer'
     ])
+    expect(needlessScrollFindings(roomy, { room: 1000 })).toEqual([])
+  })
+
+  test('a page that would fit the screen without its room', () => {
+    expect(needlessScrollFindings({ ...long, scrollHeight: 840, mainRoom: 100 })).toEqual([
+      'the page scrolls 40px with 100px of nothing above the footer'
+    ])
+    // Nor is the foot any page has such room, nor what a site allows.
+    expect(
+      needlessScrollFindings({ ...long, scrollHeight: 840, mainRoom: 300 }, { room: 300 })
+    ).toEqual([])
+    expect(needlessScrollFindings({ ...long, scrollHeight: 840, mainRoom: 48 })).toEqual([])
+  })
+
+  test('a page that fills the window by design is held to its footer alone', () => {
+    const live = { ...long, mainRoom: 700 }
+    expect(needlessScrollFindings(live, { room: false })).toEqual([])
+    expect(
+      needlessScrollFindings(
+        { ...live, footer: { ...footer, position: 'sticky' } },
+        { room: false }
+      )
+    ).toEqual(['the footer is sticky: it belongs in the flow'])
+  })
+
+  test('a page that scrolls only over the foot of its footer', () => {
+    const padded = { ...long, scrollHeight: 802, mainRoom: 40, footer: { ...footer, room: 88 } }
+    expect(needlessScrollFindings(padded)).toEqual([
+      'the page scrolls 2px, only over the 88px of nothing at the foot of its footer'
+    ])
+    expect(needlessScrollFindings({ ...padded, scrollHeight: 840 })).toEqual([])
   })
 
   test('a short page whose footer floats above the foot', () => {
-    expect(
-      needlessScrollFindings({ ...short, footer: { position: 'static', bottom: 600 } })
-    ).toEqual(["a short page's footer ends at 600px, not the foot of the screen (800px)"])
+    expect(needlessScrollFindings({ ...short, footer: { ...footer, bottom: 600 } })).toEqual([
+      "a short page's footer ends at 600px, not the foot of the screen (800px)"
+    ])
   })
 
   test('a fixed or sticky footer', () => {
-    expect(
-      needlessScrollFindings({ ...short, footer: { position: 'fixed', bottom: 800 } })
-    ).toEqual(['the footer is fixed: it belongs in the flow'])
+    expect(needlessScrollFindings({ ...short, footer: { ...footer, position: 'fixed' } })).toEqual([
+      'the footer is fixed: it belongs in the flow'
+    ])
   })
 
   test('no footer, no footer findings', () => {
     expect(needlessScrollFindings({ ...short, footer: null })).toEqual([])
+    expect(needlessScrollFindings({ ...long, footer: null, mainRoom: 600 })).toEqual([
+      'the page scrolls 1600px with 600px of nothing above its end'
+    ])
   })
 })
 
