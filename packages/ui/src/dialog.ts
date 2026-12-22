@@ -642,7 +642,7 @@ export class StDialog extends StElement {
       @click=${this.#backdrop}
     >
       <header part="header">
-        <h2 id="heading">${this.heading}</h2>
+        <h2 id="heading" part="heading">${this.heading}</h2>
         <button class="close" type="button" aria-label=${this.closeLabel} @click=${() => this.close('button')}>
           <span aria-hidden="true">×</span>
         </button>

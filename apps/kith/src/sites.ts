@@ -257,3 +257,7 @@ export async function siteAccounts(env: Env, person: PersonId): Promise<SiteAcco
     })
   )
 }
+
+/** A call refused because the site's Worker is from before it had that method. */
+export const lacksMethod = (error: unknown): boolean =>
+  error instanceof Error && /does not implement the method/.test(error.message)

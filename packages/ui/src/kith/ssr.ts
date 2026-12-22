@@ -2,6 +2,7 @@
 // where a page server-renders any of them. The plain entry never loads them.
 import './campaign'
 import './campaign-card'
+import './link-dialog'
 import './managed-by'
 import './sign-in'
 

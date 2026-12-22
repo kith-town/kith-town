@@ -15,6 +15,7 @@ import type {
   CampaignCardVariant,
   CampaignCardWaiting
 } from './campaign-card'
+import type { LinkChoice, LinkTable } from './link-dialog'
 import type { SignInPaths, SignInView } from './sign-in'
 
 /** What every element takes: the attributes any HTML element does. */
@@ -81,6 +82,21 @@ declare module 'svelte/elements' {
     }
     'st-campaign': Base & {
       readonly 'rail-label'?: string | undefined
+    }
+    'st-link-dialog': Base & {
+      readonly open?: boolean | undefined
+      readonly site?: string | undefined
+      readonly keeps?: string | undefined
+      readonly returns?: string | undefined
+      readonly 'signed-out'?: boolean | undefined
+      readonly linked?: boolean | undefined
+      readonly away?: boolean | undefined
+      readonly tables?: readonly LinkTable[] | undefined
+      readonly busy?: boolean | undefined
+      readonly error?: string | undefined
+      readonly 'onst-link'?: (event: CustomEvent<LinkChoice>) => void
+      readonly 'onst-retry'?: (event: CustomEvent<null>) => void
+      readonly 'onst-cancel'?: (event: CustomEvent<null>) => void
     }
     'st-managed-by': Base & {
       readonly name?: string | undefined

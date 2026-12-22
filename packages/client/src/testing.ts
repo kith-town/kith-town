@@ -17,9 +17,10 @@ import {
   type Seat,
   type Session,
   type SiteCampaignAnswer,
+  type SiteCampaignBody,
   type SiteCampaignChangedAnswer,
   type SiteCampaignGoneAnswer,
-  type SiteCampaignBody
+  type TablesToLink
 } from './index'
 
 type Intent = 'in' | 'out' | 'maybe'
@@ -70,6 +71,8 @@ export interface FakeKithState {
   stopsUp: Map<string, string | null>
   /** Characters put on a seat. */
   characters: FakeKithSent[]
+  /** Whether its GM may still link the campaign to a site's (`tablesToLink`); picked, it no longer is. */
+  free: boolean
   /** Campaigns a site asked a Kith side for. */
   asked: FakeKithSent[]
   /** Whose characters a site asked to have forgotten, and their names there. */
@@ -106,6 +109,7 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
     stops: [],
     stopsUp: new Map(),
     characters: [],
+    free: true,
     asked: [],
     forgotten: [],
     gone: [],
@@ -114,6 +118,8 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
 
   /** Who asked for each site campaign's table. */
   const askedBy = new Map<string, string>()
+  /** The table each was asked to be, where its GM picked one. */
+  const picked = new Map<string, string>()
 
   const sits = (viewer: string | null): viewer is string =>
     viewer !== null && (viewer === gm || state.seated.has(viewer))
@@ -269,10 +275,24 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
       // One table for each of the site's campaigns, and never another GM's.
       const by = askedBy.get(sent.siteCampaignId.trim())
       if (by !== undefined && by !== viewer) return refuse(409, 'conflict')
+      const picks = by === undefined && sent.campaignId !== undefined
+      if (picks && !(state.free && viewer === gm && sent.campaignId === campaignId))
+        return refuse(409, 'conflict')
+      // Asked again with another table than it stands for: never answered as if it were the pick.
+      const stands = picked.get(sent.siteCampaignId.trim())
+      if (by !== undefined && sent.campaignId !== undefined && sent.campaignId !== stands)
+        return refuse(409, 'conflict')
+      if (picks && sent.campaignId !== undefined)
+        picked.set(sent.siteCampaignId.trim(), sent.campaignId)
       askedBy.set(sent.siteCampaignId.trim(), viewer)
       state.asked.push({ viewer, body: sent })
+      if (sent.campaignId !== undefined) state.free = false
       return json<SiteCampaignAnswer>({ campaignId }, by === undefined ? 201 : 200)
     }
+    if (route === 'GET /site-campaigns')
+      return json<TablesToLink>({
+        campaigns: state.free && viewer === gm ? [{ campaignId, name }] : []
+      })
     if (viewer === null && (write || route === 'GET /sessions/s1'))
       return refuse(401, 'unauthenticated')
     if (viewer !== null && route === 'POST /forget-characters') {
@@ -440,8 +460,9 @@ function protocolOf(link: string): string {
   }
 }
 
-/** A campaign Kith would make a table for: the site's id for it, and its name. */
+/** A campaign Kith would make or link a table for: the site's id for it, its name, and the pick if one. */
 function isSiteCampaign(value: unknown): value is SiteCampaignBody {
-  const { siteCampaignId, name } = (value ?? {}) as Record<string, unknown>
-  return filled(siteCampaignId, 100) && filled(name, 100)
+  const { siteCampaignId, name, campaignId } = (value ?? {}) as Record<string, unknown>
+  const pick = campaignId === undefined || filled(campaignId, 64)
+  return filled(siteCampaignId, 100) && filled(name, 100) && pick
 }

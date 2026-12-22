@@ -25,6 +25,7 @@ import {
 } from '../projection/publications.ts'
 import { siteNamesOf } from '../site-names.ts'
 import {
+  lacksMethod,
   KITH_ID,
   SITE_IDS,
   SITES,
@@ -338,8 +339,7 @@ export async function tellStops(env: Env, now: Date): Promise<void> {
 }
 
 /** A site whose Worker is from before it had a stop sign of Kith's to show: there is nothing to tell it. */
-const takesNoStops = (error: unknown): boolean =>
-  error instanceof Error && /does not implement the method/.test(error.message)
+const takesNoStops = lacksMethod
 
 async function tellStop(env: Env, site: Site, id: string): Promise<void> {
   const binding = SITES[site].binding(env)

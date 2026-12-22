@@ -1207,6 +1207,25 @@
       }
     },
     "./kith/ui/astro/sign-in": "./files/ui/astro/kith/SignIn.astro",
+    "./kith/ui/link-dialog": {
+      "import": {
+        "types": "./dist/kith/ui/link-dialog/index.d.ts",
+        "default": "./dist/kith/ui/link-dialog/index.js"
+      }
+    },
+    "./kith/ui/react/link-dialog": {
+      "import": {
+        "types": "./dist/kith/ui/react/link-dialog/index.d.ts",
+        "default": "./dist/kith/ui/react/link-dialog/index.js"
+      }
+    },
+    "./kith/ui/vue/link-dialog": {
+      "import": {
+        "types": "./dist/kith/ui/vue/link-dialog/index.d.ts",
+        "default": "./dist/kith/ui/vue/link-dialog/index.js"
+      }
+    },
+    "./kith/ui/astro/link-dialog": "./files/ui/astro/kith/LinkDialog.astro",
     "./ui/stop-notice": {
       "import": {
         "types": "./dist/ui/stop-notice/index.d.ts",

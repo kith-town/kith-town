@@ -17,14 +17,18 @@
  * (`KithSite.adopt`) and keeps the answer: linked, the site's page becomes one
  * of the table's links and the GM its GM; refused (they ended it there, or
  * linked it elsewhere), the table stays theirs here, unlinked, and the reason
- * is kept. A site away leaves the row waiting for the next try: on their next
- * sign-in, or the hourly sweep.
+ * is kept. Linked, the players already at the table get their seats on the
+ * site (`campaign.place` jobs, armed as the link settles, which ask again while
+ * the site is away): they never follow an invite again. A site away before then
+ * leaves the row waiting for the next try: on their next sign-in, or the hourly
+ * sweep.
  */
 import { discordOf } from './db/users.ts'
 import type { PersonId } from './people.ts'
 import { and, asc, eq, isNull, lt, or, sql } from 'drizzle-orm'
 import { db, schema } from './db/index.ts'
 import { httpsUrl } from './hub/knowledge.ts'
+import { PLACE_JOB } from './jobs/place.ts'
 import type { Env } from './env.ts'
 import { personOfSignIn, signInAccountOf } from './console/session.ts'
 import { isOff } from './privacy/switch-off.ts'
@@ -233,7 +237,8 @@ async function adoptOne(env: Env, row: Row, at: number, until: number): Promise<
   }
   // Settled in one go, and only while this try holds the row, so a try that
   // settles nothing changes nothing: linked, the site's page is one of the
-  // table's links.
+  // table's links, and whoever plays there already gets a seat on the site by a
+  // job each, which asks again while the site can't be reached.
   const stillHeld = `site = ?1 AND site_campaign_id = ?2 AND state = 'waiting' AND claimed_at = ?3`
   const keyArgs = [row.site, row.siteCampaignId, at] as const
   const linkId = crypto.randomUUID()
@@ -253,7 +258,32 @@ async function adoptOne(env: Env, row: Row, at: number, until: number): Promise<
              SELECT ?4, gm_user_id, 'link.add', 'link', ?5, json_object('targetType', 'campaign',
                'targetId', campaign_id, 'label', ?6, 'url', ?7, 'visibility', 'members')
              FROM site_backports WHERE ${stillHeld}`
-          ).bind(...keyArgs, crypto.randomUUID(), linkId, name, url)
+          ).bind(...keyArgs, crypto.randomUUID(), linkId, name, url),
+          // As `placeJob` makes them; the job itself knows who has no place to seat.
+          env.DB.prepare(
+            `INSERT INTO jobs (id, kind, payload, run_at, idempotency_key)
+             SELECT ?4 || ':counted:' || user_id || ':' || campaign_id, ?4,
+               json_object('userId', user_id, 'campaignId', campaign_id, 'change', 'counted'),
+               unixepoch(), ?4 || ':counted:' || user_id || ':' || campaign_id
+             FROM (
+               SELECT m.user_id, m.campaign_id FROM campaign_members m WHERE m.role = 'player'
+               UNION
+               SELECT s.user_id, s.target_id FROM signups s
+               JOIN campaigns c ON c.id = s.target_id AND c.state = 'FORMING'
+               WHERE s.target_type = 'campaign_forming' AND s.state = 'in'
+             )
+             WHERE campaign_id = (SELECT campaign_id FROM site_backports WHERE ${stillHeld})
+             ON CONFLICT (id) DO UPDATE SET run_at = excluded.run_at, state = 'pending',
+               attempts = 0, last_error = NULL`
+          ).bind(...keyArgs, PLACE_JOB),
+          // A stop sign up already shows there too, however long ago it was pressed (`tellStops`).
+          env.DB.prepare(
+            `INSERT INTO site_stops (campaign_id, site, tried_at, asks)
+             SELECT campaign_id, site, 0, 1 FROM site_backports WHERE ${stillHeld}
+               AND EXISTS (SELECT 1 FROM stop_signs WHERE game_kind = 'campaign'
+                 AND game_id = site_backports.campaign_id AND lifted_at IS NULL)
+             ON CONFLICT DO UPDATE SET tried_at = 0, asks = asks + 1`
+          ).bind(...keyArgs)
         ]),
     env.DB.prepare(
       `UPDATE site_backports SET state = ?4, refusal = ?5, settled_at = ?3 WHERE ${stillHeld}`

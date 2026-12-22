@@ -7,10 +7,14 @@
 import type { z } from '@hono/zod-openapi'
 import type { InboxItem } from './api/v1/schemas.ts'
 import { transition } from './campaigns/lifecycle.ts'
+import { db } from './db/index.ts'
 import { FIRST_CIRCLE_ID } from './db/schema.ts'
 import type { Env } from './env.ts'
 import { canAct } from './hub/visibility.ts'
+import { type ArmedJob, rearm } from './jobs/arm.ts'
+import { NotYet } from './jobs/not-yet.ts'
 import { SEAT_JOBS } from './site-seats.ts'
+import { PICKED } from './site-campaigns.ts'
 import { SITE_ORIGINS } from './origins.ts'
 import type { PersonId } from './people.ts'
 import { enqueueUnprojection } from './projection/outbox.ts'
@@ -32,11 +36,22 @@ export async function siteCampaignGone(
     .bind(campaignId, FIRST_CIRCLE_ID)
     .first<{ state: string; circle_id: string }>()
   if (!campaign || campaign.state === 'CONCLUDED') return { outcome: 'kept' }
-  if (!(await canAct(env, viewer, { circleId: campaign.circle_id, campaignId })))
+  if (!(await canAct(env, viewer, { circleId: campaign.circle_id, campaignId }))) {
+    // Whose it is now may still want it for another.
+    await rearm(db(env), [letGoJob(campaignId, site)])
     return { outcome: 'kept' }
-  const elsewhere = await linkedElsewhere(env, site, campaignId, viewer)
+  }
+  const [elsewhere, ties] = await Promise.all([
+    linkedElsewhere(env, site, campaignId, viewer),
+    deadTies(env, site, campaignId)
+  ])
+  if (ties === 'unsure') await rearm(db(env), [letGoJob(campaignId, site)])
+  const letGo = ties === 'unsure' ? [] : ties
   // Still played on the other site: nothing here is over.
-  if (elsewhere === 'yes') return { outcome: 'kept' }
+  if (elsewhere === 'yes') {
+    if (letGo.length > 0) await env.DB.batch(letGo)
+    return { outcome: 'kept' }
+  }
   if (elsewhere === 'no') {
     // In one batch, and each only while it is still empty: something put in meanwhile keeps it all.
     const run = (sql: string, ...more: string[]) =>
@@ -63,18 +78,86 @@ export async function siteCampaignGone(
     ])
     if (gone.at(-1)?.meta.changes) return { outcome: 'removed' }
   }
-  await env.DB.prepare(
-    `INSERT INTO site_gone (campaign_id, site) VALUES (?, ?)
-     ON CONFLICT DO UPDATE SET site = excluded.site, gone_at = excluded.gone_at`
-  )
-    .bind(campaignId, site)
-    .run()
+  await env.DB.batch([
+    ...letGo,
+    env.DB.prepare(
+      `INSERT INTO site_gone (campaign_id, site) VALUES (?, ?)
+       ON CONFLICT DO UPDATE SET site = excluded.site, gone_at = excluded.gone_at`
+    ).bind(campaignId, site)
+  ])
   return { outcome: 'asked' }
+}
+
+export const LET_GO_JOB = 'site.let-go'
+
+const letGoJob = (campaignId: string, site: Site): ArmedJob => ({
+  id: `${LET_GO_JOB}:${site}:${campaignId}`,
+  kind: LET_GO_JOB,
+  payload: { campaignId, site },
+  runAt: Math.floor(Date.now() / 1000) + 300
+})
+
+/** A site that couldn't say whether it still had the campaign, asked again. */
+export async function letGoAgain(env: Env, payload: Record<string, unknown>): Promise<void> {
+  const { campaignId, site } = payload as { campaignId: string; site: Site }
+  const ties = await deadTies(env, site, campaignId)
+  if (ties === 'unsure') throw new NotYet(3600, `${site} can’t say yet`)
+  if (ties.length > 0) await env.DB.batch(ties)
+}
+
+/**
+ * What still ties a campaign to the one deleted on `site`, to be dropped so its GM may
+ * link it to another (`tablesToLink`): its row, once linked, and the link to the page
+ * there that Kith added (`src/backport.ts`, `alsoMakeOn`). Read before the site is asked
+ * whether it has one on it still, so nothing of one linked since goes. None when it has,
+ * and `unsure` when it can't say: asked again by a job (`LET_GO_JOB`) until it does.
+ */
+async function deadTies(
+  env: Env,
+  site: Site,
+  campaignId: string
+): Promise<D1PreparedStatement[] | 'unsure'> {
+  const { name, binding } = SITES[site]
+  const [rows, links] = await env.DB.batch<{ id: string; state?: string }>([
+    // One its GM has not been shown yet keeps its row, which is all that says whose it is.
+    env.DB.prepare(
+      `SELECT site_campaign_id AS id, state FROM site_backports WHERE campaign_id = ?1 AND site = ?2
+         AND state != 'refused' AND uncovered_at IS NOT NULL`
+    ).bind(campaignId, site),
+    env.DB.prepare(
+      `SELECT id FROM links WHERE target_type = 'campaign' AND target_id = ?1
+         AND kind = 'vtt' AND label = ?2 AND url LIKE ?3 || '/campaigns/%'`
+    ).bind(campaignId, name, SITE_ORIGINS[site])
+  ])
+  // Still being linked: what that leaves is read once it has settled.
+  if (rows?.results.some(({ state }) => state === 'waiting')) return 'unsure'
+  const ties = [
+    ...(rows?.results ?? []).map(({ id }) =>
+      env.DB.prepare(
+        `DELETE FROM site_backports WHERE campaign_id = ?1 AND site = ?2
+           AND site_campaign_id = ?3 AND state = 'linked'`
+      ).bind(campaignId, site, id)
+    ),
+    ...(links?.results ?? []).map(({ id }) =>
+      env.DB.prepare('DELETE FROM links WHERE id = ?').bind(id)
+    )
+  ]
+  if (ties.length === 0) return []
+  try {
+    const bound = binding(env)
+    if (!bound) return []
+    if (await withTimeout(bound.linked({ kithCampaignId: campaignId }), ELSEWHERE_MS)) return []
+  } catch (error) {
+    console.error(`${site} could not say whether it still has`, campaignId, error)
+    return 'unsure'
+  }
+  return ties
 }
 
 /**
  * A campaign (`?1`) nobody would miss: never met and no date for it, nobody
- * signed up or was seated on Kith, and nothing written or asked there. Players
+ * signed up or was seated on Kith, nothing written or asked there, and not one its GM
+ * had on Kith before the site's (`PICKED`). Players
  * the site seated (`via` in their audit row) are not counted, nor is its own link.
  */
 const EMPTY = `NOT EXISTS (SELECT 1 FROM sessions WHERE campaign_id = ?1 AND state != 'CANCELLED')
@@ -86,6 +169,8 @@ const EMPTY = `NOT EXISTS (SELECT 1 FROM sessions WHERE campaign_id = ?1 AND sta
   AND NOT EXISTS (SELECT 1 FROM words WHERE collection = 'games' AND slug = ?1)
   AND NOT EXISTS (SELECT 1 FROM suggestions WHERE game_kind = 'campaign' AND game_id = ?1)
   AND NOT EXISTS (SELECT 1 FROM stop_signs WHERE game_kind = 'campaign' AND game_id = ?1)
+  AND NOT EXISTS (SELECT 1 FROM audit_log WHERE target_type = 'campaign' AND target_id = ?1
+    AND action = '${PICKED}')
   AND NOT EXISTS (SELECT 1 FROM links WHERE target_type = 'campaign' AND target_id = ?1
     AND url NOT LIKE '${SITE_ORIGINS.salvageunion}/%' AND url NOT LIKE '${SITE_ORIGINS['duality-town']}/%')
   AND NOT EXISTS (SELECT 1 FROM audit_log a JOIN campaign_members m

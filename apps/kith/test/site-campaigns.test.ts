@@ -1,10 +1,16 @@
 import { createExecutionContext, env, waitOnExecutionContext } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { drainJobs } from '../src/jobs/drain.ts'
+import { answerGone, siteCampaignGone } from '../src/site-gone.ts'
+import { sweepBackports } from '../src/backport.ts'
 import { db, schema } from '../src/db/index.ts'
+import { ensureUser } from '../src/db/users.ts'
 import type { Env } from '../src/env.ts'
 import { VIEWER_HEADER, gatewayFetch } from '../src/gateway/index.ts'
-import { siteCampaign, siteCampaignInput } from '../src/site-campaigns.ts'
+import { siteCampaign, siteCampaignInput, tablesToLink } from '../src/site-campaigns.ts'
+import type { PersonId } from '../src/people.ts'
+import { deleteUserData } from '../src/privacy/delete.ts'
 import { type Site, TAKES_WITHOUT_DISCORD } from '../src/sites.ts'
 import { bothIds } from './rows.ts'
 
@@ -19,13 +25,42 @@ const OTHER = '333333333333333333'
 const AT = Math.floor(Date.now() / 1000)
 
 const asked: unknown[] = []
+const seated: string[] = []
+/** Whether the site has a campaign on the table already, linked there by hand. */
+let holds = false
+/** Whether it has several. */
+let several = false
+/** Whether the site can't say. */
+let mute = false
+/** Whether the site can't be reached to link one. */
+let away = false
+/** Whether the site fails to seat anybody. */
+let full = false
+/** Why the site won't link one, if it won't. */
+let refusal: string | undefined
 const sites = (): Env =>
   ({
     ...env,
     SALVAGEUNION: {
       adopt: async (input: unknown) => {
+        if (away) throw new Error('away')
+        if (refusal !== undefined) return { ok: false, refusal }
         asked.push(input)
         return { ok: true, url: 'https://salvageunion.io/campaigns/g-9' }
+      },
+      seated: async () => {
+        if (mute) throw new Error('mute')
+        if (several) return { seated: false, gm: null, several }
+        return { seated: false, gm: holds || asked.length > 0 ? GM : null }
+      },
+      linked: async () => {
+        if (mute) throw new Error('mute')
+        return holds
+      },
+      seat: async (input: { discordId: string }) => {
+        if (full) throw new Error('down')
+        seated.push(input.discordId)
+        return { ok: true }
       }
     },
     DUALITY_TOWN: undefined
@@ -54,7 +89,20 @@ const campaign = (id: string) =>
 
 beforeEach(async () => {
   asked.length = 0
+  seated.length = 0
+  holds = false
+  several = false
+  mute = false
+  away = false
+  full = false
+  refusal = undefined
   for (const table of [
+    'jobs',
+    'signups',
+    'site_gone',
+    'site_renames',
+    'site_stops',
+    'stop_signs',
     'site_backports',
     'links',
     'audit_log',
@@ -66,7 +114,9 @@ beforeEach(async () => {
     await env.DB.prepare(`DELETE FROM ${table}`).run()
   }
   await env.DB.prepare('DELETE FROM circles WHERE owner_user_id IN (?1, ?2)').bind(GM, OTHER).run()
-  await env.DB.prepare('DELETE FROM users WHERE discord_id = ?1').bind(GM).run()
+  await env.DB.prepare('DELETE FROM users WHERE discord_id = ?1 OR discord_user_id IN (?1, ?2)')
+    .bind(GM, OTHER)
+    .run()
 })
 
 describe('a campaign made on a site', () => {
@@ -177,7 +227,7 @@ describe('POST /v1/site-campaigns through the gateway', () => {
     expect((await post({ siteCampaignId: 'g-9', name: 'x' }, '')).status).toBe(400)
     expect((await post({ siteCampaignId: 'g-9', name: '  ' })).status).toBe(400)
     expect((await post({ name: 'x' })).status).toBe(400)
-    expect((await post(undefined, GM, 'GET')).status).toBe(404)
+    expect((await post(undefined, GM, 'PUT')).status).toBe(404)
   })
 
   it('reads an ask as trimmed words within their limits', () => {
@@ -258,5 +308,347 @@ describe('POST /v1/site-campaigns through the gateway', () => {
       .where(eq(schema.circles.ownerUserId, GM))
       .all()
     expect(circles).toHaveLength(1)
+  })
+})
+
+describe('a table the GM already has on Kith', () => {
+  /** A signed-in GM with a table of their own, and whatever it is besides. */
+  async function table(id: string, more: Partial<typeof schema.campaigns.$inferInsert> = {}) {
+    for (const [who, token] of [
+      [GM, 't-gm'],
+      [OTHER, 't-other']
+    ] as const)
+      await db(env)
+        .insert(schema.users)
+        .values({ ...bothIds(who), username: `u${who.slice(0, 3)}`, feedToken: token })
+        .onConflictDoNothing()
+    await db(env)
+      .insert(schema.signInAccounts)
+      .values({ accountId: `acc-${GM}`, discordId: GM, createdAt: AT, updatedAt: AT })
+      .onConflictDoNothing()
+    await db(env)
+      .insert(schema.campaigns)
+      .values({
+        id,
+        name: `Table ${id}`,
+        kind: 'run',
+        state: 'RUNNING',
+        visibility: 'members',
+        ...more
+      })
+    await db(env).insert(schema.campaignMembers).values({ campaignId: id, userId: GM, role: 'gm' })
+  }
+  const offered = async () => (await tablesToLink(env, GM)).map(t => t.campaignId)
+
+  it('is offered to its GM alone, and never one ended, a test, hosted elsewhere or on a site already', async () => {
+    await table('mine')
+    await table('over', { state: 'CONCLUDED' })
+    await table('testing', { staging: 1 })
+    await table('elsewhere', { kind: 'play' })
+    await table('on-site')
+    await db(env).insert(schema.links).values({
+      id: 'l-1',
+      targetType: 'campaign',
+      targetId: 'on-site',
+      label: 'Play here',
+      url: 'https://duality.town/campaigns/x',
+      kind: 'vtt'
+    })
+    await siteCampaign(env, 'duality-town', GM, { siteCampaignId: 'd-1', name: 'Made there' })
+    expect(await offered()).toEqual(['mine'])
+    expect(await tablesToLink(env, OTHER)).toEqual([])
+    const res = await post(undefined, GM, 'GET')
+    expect(await res.json()).toEqual({ campaigns: [{ campaignId: 'mine', name: 'Table mine' }] })
+  })
+
+  it('stands for the campaign once picked: no second table, the site linked, its players seated there', async () => {
+    await table('mine')
+    await db(env)
+      .insert(schema.campaignMembers)
+      .values({ campaignId: 'mine', userId: OTHER, role: 'player' })
+    const res = await post({ siteCampaignId: 'g-9', name: 'The Salt Road', campaignId: 'mine' })
+    expect(res.status).toBe(201)
+    expect(await res.json()).toEqual({ campaignId: 'mine' })
+    expect(asked).toEqual([{ discordId: GM, aliases: [], gameId: 'g-9', kithCampaignId: 'mine' }])
+    await drainJobs(sites())
+    expect(seated).toEqual([OTHER])
+    expect(await db(env).select().from(schema.campaigns).all()).toHaveLength(1)
+    expect(await campaign('mine')).toMatchObject({ name: 'Table mine', visibility: 'members' })
+    expect(await offered()).toEqual([])
+    // Asked again it answers the same; for another campaign it is taken.
+    const again = await post({ siteCampaignId: 'g-9', name: 'The Salt Road', campaignId: 'mine' })
+    expect(again.status).toBe(200)
+    const taken = await post({ siteCampaignId: 'g-10', name: 'Another', campaignId: 'mine' })
+    expect(taken.status).toBe(409)
+  })
+
+  it('is still offered with a link to another page on a site', async () => {
+    await table('mine')
+    await db(env).insert(schema.links).values({
+      id: 'l-2',
+      targetType: 'campaign',
+      targetId: 'mine',
+      label: 'Rules',
+      url: 'https://duality.town/rules/',
+      kind: 'rules'
+    })
+    expect(await offered()).toEqual(['mine'])
+  })
+
+  it('seats its players when a site that was away links it later', async () => {
+    await table('mine')
+    await db(env)
+      .insert(schema.campaignMembers)
+      .values({ campaignId: 'mine', userId: OTHER, role: 'player' })
+    away = true
+    expect((await post({ siteCampaignId: 'g-9', name: 'A', campaignId: 'mine' })).status).toBe(201)
+    expect(seated).toEqual([])
+    away = false
+    await sweepBackports(sites())
+    await drainJobs(sites())
+    expect(seated).toEqual([OTHER])
+  })
+
+  it('asks a site again for a seat it missed, and for whoever signed up while it forms', async () => {
+    await table('mine')
+    await env.DB.prepare("UPDATE campaigns SET state = 'FORMING' WHERE id = 'mine'").run()
+    await db(env)
+      .insert(schema.signups)
+      .values({ targetType: 'campaign_forming', targetId: 'mine', userId: OTHER, state: 'in' })
+    full = true
+    expect((await post({ siteCampaignId: 'g-9', name: 'A', campaignId: 'mine' })).status).toBe(201)
+    await drainJobs(sites())
+    expect(seated).toEqual([])
+    full = false
+    // The next try, its wait over.
+    await env.DB.prepare("UPDATE jobs SET run_at = 0 WHERE kind = 'site.seat'").run()
+    await drainJobs(sites())
+    expect(seated).toEqual([OTHER])
+  })
+
+  it('may be picked again after its site refused it, but not while a site holds it', async () => {
+    await table('mine')
+    refusal = 'It ended.'
+    expect((await post({ siteCampaignId: 'g-9', name: 'A', campaignId: 'mine' })).status).toBe(201)
+    // Even for the same campaign there, once the site would take it.
+    const again = { siteCampaignId: 'g-9', name: 'A', campaignId: 'mine' }
+    expect((await post(again)).status).toBe(201)
+    refusal = undefined
+    expect(await offered()).toEqual(['mine'])
+    mute = true
+    const unsure = await post({ siteCampaignId: 'g-10', name: 'B', campaignId: 'mine' })
+    expect(unsure.status).toBe(503)
+    expect(JSON.stringify(await unsure.json())).toContain('Try again')
+    mute = false
+    holds = true
+    expect((await post({ siteCampaignId: 'g-10', name: 'B', campaignId: 'mine' })).status).toBe(409)
+    holds = false
+    expect((await post({ siteCampaignId: 'g-10', name: 'B', campaignId: 'mine' })).status).toBe(201)
+    expect(await offered()).toEqual([])
+  })
+
+  it('is not free while a site has several campaigns on it, nor offered while its GM’s account is off', async () => {
+    await table('mine')
+    several = true
+    expect((await post({ siteCampaignId: 'g-9', name: 'A', campaignId: 'mine' })).status).toBe(409)
+    several = false
+    await env.DB.prepare("UPDATE campaigns SET off_at = 1 WHERE id = 'mine'").run()
+    expect(await offered()).toEqual([])
+    expect((await post({ siteCampaignId: 'g-9', name: 'A', campaignId: 'mine' })).status).toBe(409)
+  })
+
+  it('keeps its own name, which the site is told, and its GM is no longer asked to conclude it', async () => {
+    await table('mine')
+    await db(env).insert(schema.siteGone).values({ campaignId: 'mine', site: 'salvageunion' })
+    await post({ siteCampaignId: 'g-9', name: 'The Salt Road', campaignId: 'mine' })
+    expect(await db(env).select().from(schema.siteGone).all()).toEqual([])
+    expect(await db(env).select().from(schema.siteRenames).all()).toEqual([
+      { campaignId: 'mine', site: 'salvageunion', name: 'Table mine', triedAt: 0 }
+    ])
+  })
+
+  it('shows a stop sign that is up on the site as it is linked, however old', async () => {
+    await table('mine')
+    await db(env)
+      .insert(schema.stopSigns)
+      .values({
+        id: 's',
+        gameKind: 'campaign',
+        gameId: 'mine',
+        userId: OTHER,
+        createdAt: AT - 9 * 86_400
+      })
+    await post({ siteCampaignId: 'g-9', name: 'A', campaignId: 'mine' })
+    expect(await db(env).select().from(schema.siteStops).all()).toEqual([
+      { campaignId: 'mine', site: 'salvageunion', triedAt: 0, asks: 1 }
+    ])
+  })
+
+  it('is offered again when Kith made the site’s campaign itself and that was deleted', async () => {
+    await table('mine')
+    await db(env)
+      .insert(schema.campaignMembers)
+      .values({ campaignId: 'mine', userId: OTHER, role: 'player' })
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO pages (target_type, target_id, slug, title) VALUES ('campaign', 'mine', 'npcs', 'NPCs')"
+      ),
+      env.DB.prepare(
+        "INSERT INTO links (id, target_type, target_id, label, url, kind) VALUES ('l', 'campaign', 'mine', 'SalvageUnion.io', 'https://salvageunion.io/campaigns/g-1', 'vtt')"
+      )
+    ])
+    expect(await offered()).toEqual([])
+    await siteCampaignGone(sites(), 'salvageunion', 'mine', GM as PersonId)
+    expect(await offered()).toEqual(['mine'])
+    await env.DB.prepare('DELETE FROM pages').run()
+  })
+
+  it('is asked about, never deleted, when its campaign on the site goes and nobody has played', async () => {
+    await table('mine')
+    await post({ siteCampaignId: 'g-9', name: 'A', campaignId: 'mine' })
+    const said = await siteCampaignGone(sites(), 'salvageunion', 'mine', GM as PersonId)
+    expect(said).toEqual({ outcome: 'asked' })
+    expect(await campaign('mine')).toBeDefined()
+  })
+
+  it('answers the same pick asked twice at once as done, not taken', async () => {
+    await table('mine')
+    const ask = { siteCampaignId: 'g-9', name: 'A', campaignId: 'mine' }
+    const answers = await Promise.all([post(ask), post(ask), post(ask)])
+    expect(answers.map(res => res.status).sort()).toEqual([200, 200, 201])
+  })
+
+  it('is free again once kept, when its site could not say as its campaign went', async () => {
+    await table('mine')
+    await post({ siteCampaignId: 'g-9', name: 'A', campaignId: 'mine' })
+    mute = true
+    await siteCampaignGone(sites(), 'salvageunion', 'mine', GM as PersonId)
+    expect(await answerGone(sites(), 'mine', GM as PersonId, false)).toBe(true)
+    const again = async () => {
+      await env.DB.prepare("UPDATE jobs SET run_at = 0 WHERE kind = 'site.let-go'").run()
+      await drainJobs(sites())
+    }
+    await again()
+    expect(await offered()).toEqual([])
+    mute = false
+    await again()
+    expect(await offered()).toEqual(['mine'])
+  })
+
+  it('is free again when somebody else deleted its campaign on the site', async () => {
+    await table('mine')
+    await post({ siteCampaignId: 'g-9', name: 'A', campaignId: 'mine' })
+    const said = await siteCampaignGone(sites(), 'salvageunion', 'mine', OTHER as PersonId)
+    expect(said).toEqual({ outcome: 'kept' })
+    await env.DB.prepare("UPDATE jobs SET run_at = 0 WHERE kind = 'site.let-go'").run()
+    await drainJobs(sites())
+    expect(await offered()).toEqual(['mine'])
+  })
+
+  it('is free again when its campaign went while it was still being linked', async () => {
+    await table('mine')
+    away = true
+    await post({ siteCampaignId: 'g-9', name: 'A', campaignId: 'mine' })
+    await siteCampaignGone(sites(), 'salvageunion', 'mine', GM as PersonId)
+    away = false
+    await sweepBackports(sites())
+    expect(await offered()).toEqual([])
+    await env.DB.prepare("UPDATE jobs SET run_at = 0 WHERE kind = 'site.let-go'").run()
+    await drainJobs(sites())
+    expect(await offered()).toEqual(['mine'])
+  })
+
+  it('gives way to a new one, asked for after its site refused it', async () => {
+    await table('mine')
+    refusal = 'That campaign is over.'
+    await post({ siteCampaignId: 'g-9', name: 'A', campaignId: 'mine' })
+    refusal = undefined
+    const res = await post({ siteCampaignId: 'g-9', name: 'A' })
+    expect(res.status).toBe(201)
+    expect(((await res.json()) as { campaignId: string }).campaignId).not.toBe('mine')
+    expect(await offered()).toEqual(['mine'])
+  })
+
+  it('adds nobody from an old signup once it has started', async () => {
+    await table('mine')
+    await env.DB.prepare("UPDATE campaigns SET state = 'RUNNING' WHERE id = 'mine'").run()
+    await db(env)
+      .insert(schema.signups)
+      .values({ targetType: 'campaign_forming', targetId: 'mine', userId: OTHER, state: 'in' })
+    await post({ siteCampaignId: 'g-9', name: 'A', campaignId: 'mine' })
+    expect(await db(env).select().from(schema.jobs).all()).toEqual([])
+  })
+
+  it('is offered again once its campaign on the site was deleted and it was kept', async () => {
+    await table('mine')
+    await db(env)
+      .insert(schema.campaignMembers)
+      .values({ campaignId: 'mine', userId: OTHER, role: 'player' })
+    await env.DB.prepare(
+      "INSERT INTO pages (target_type, target_id, slug, title) VALUES ('campaign', 'mine', 'npcs', 'NPCs')"
+    ).run()
+    await post({ siteCampaignId: 'g-9', name: 'A', campaignId: 'mine' })
+    expect(await offered()).toEqual([])
+    const [gm] = await db(env).select().from(schema.siteBackports).all()
+    const gone = () => siteCampaignGone(sites(), 'salvageunion', 'mine', gm?.gmUserId as PersonId)
+    // One the site has on it still, or since, is nobody's to let go of.
+    holds = true
+    expect(await gone()).toEqual({ outcome: 'asked' })
+    expect(await db(env).select().from(schema.siteBackports).all()).toHaveLength(1)
+    holds = false
+    expect(await gone()).toEqual({ outcome: 'asked' })
+    expect(await db(env).select().from(schema.links).all()).toEqual([])
+    expect(await offered()).toEqual(['mine'])
+    await env.DB.prepare('DELETE FROM pages').run()
+  })
+
+  it('is never passed over in silence for a table the campaign already has', async () => {
+    await table('mine')
+    await post({ siteCampaignId: 'g-9', name: 'A' })
+    const res = await post({ siteCampaignId: 'g-9', name: 'A', campaignId: 'mine' })
+    expect(res.status).toBe(409)
+  })
+
+  it('is found and linked for a GM kept by a permanent id, named by their Discord id', async () => {
+    const id = await ensureUser(env, GM)
+    expect(id).not.toBe(GM)
+    await db(env)
+      .insert(schema.signInAccounts)
+      .values({ accountId: `acc-${GM}`, discordId: GM, createdAt: AT, updatedAt: AT })
+    await db(env)
+      .insert(schema.campaigns)
+      .values({ id: 'mine', name: 'Mine', kind: 'run', state: 'FORMING' })
+    await db(env)
+      .insert(schema.campaignMembers)
+      .values({ campaignId: 'mine', userId: id, role: 'gm' })
+    const list = await post(undefined, GM, 'GET')
+    expect(await list.json()).toEqual({ campaigns: [{ campaignId: 'mine', name: 'Mine' }] })
+    const res = await post({ siteCampaignId: 'g-9', name: 'A', campaignId: 'mine' })
+    expect(res.status).toBe(201)
+    expect(asked).toHaveLength(1)
+  })
+
+  it('is refused to somebody who does not run it, and to an id no table has', async () => {
+    await table('mine')
+    for (const [viewer, campaignId] of [
+      [OTHER, 'mine'],
+      [GM, 'nothing']
+    ] as const) {
+      const res = await post({ siteCampaignId: 'g-9', name: 'A', campaignId }, viewer)
+      expect(res.status).toBe(409)
+    }
+    expect((await post({ siteCampaignId: 'g-9', name: 'A', campaignId: 'a b' })).status).toBe(400)
+    expect(await db(env).select().from(schema.siteBackports).all()).toEqual([])
+  })
+
+  it('outlives its GM’s data: a picked table is never taken for one nobody saw', async () => {
+    await table('mine')
+    await siteCampaign(sites(), 'salvageunion', GM, {
+      siteCampaignId: 'g-9',
+      name: 'A',
+      campaignId: 'mine'
+    })
+    await deleteUserData(env, GM)
+    expect(await campaign('mine')).toBeDefined()
   })
 })

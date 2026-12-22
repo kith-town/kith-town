@@ -180,6 +180,32 @@ export const RECORDS: Specimens = {
       </st-inbox-item>`
     }
   ],
+  'st-link-dialog': [
+    {
+      state: 'signed in',
+      markup: html`<st-link-dialog open site="Lantern.example" keeps="Your account, your characters and everything that happens in play." returns="characters go back to their owners’ shelves"></st-link-dialog>`
+    },
+    {
+      state: 'with tables to pick from',
+      markup: html`<st-link-dialog open site="Lantern.example" keeps="Your account, your characters and everything that happens in play." returns="characters go back to their owners’ shelves" tables='[{"campaignId":"salt-road-1","name":"The Salt Road"},{"campaignId":"low-tide-2","name":"Low Tide"}]'></st-link-dialog>`
+    },
+    {
+      state: 'linked already',
+      markup: html`<st-link-dialog open linked site="Lantern.example" tables='[{"campaignId":"salt-road-1","name":"The Salt Road"},{"campaignId":"low-tide-2","name":"Low Tide"}]'></st-link-dialog>`
+    },
+    {
+      state: 'Kith.town away',
+      markup: html`<st-link-dialog open away site="Lantern.example"></st-link-dialog>`
+    },
+    {
+      state: 'signed out',
+      markup: html`<st-link-dialog open signed-out site="Lantern.example" keeps="Your account, your characters and everything that happens in play." returns="characters go back to their owners’ shelves"></st-link-dialog>`
+    },
+    {
+      state: 'not recorded',
+      markup: html`<st-link-dialog open site="Lantern.example" keeps="Your account, your characters and everything that happens in play." returns="characters go back to their owners’ shelves" error="Kith.town couldn’t be reached. Try again in a moment."></st-link-dialog>`
+    }
+  ],
   'st-managed-by': [
     {
       state: 'linked and inviting',

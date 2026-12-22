@@ -13,12 +13,27 @@
  *
  * Asked twice for one campaign, it answers the same table: a site that lost
  * the first answer asks again safely.
+ *
+ * A GM who already has the table here picks it instead (Jrvs, 2026-12-22): the
+ * site lists the ones it may offer (`GET /v1/site-campaigns`, `tablesToLink`)
+ * and names the pick as `campaignId`, which then stands for the campaign.
  */
-import { and, asc, eq, inArray, isNull, like } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, like, ne, or, sql } from 'drizzle-orm'
 import { db, schema } from './db/index.ts'
 import { mintId } from './db/ids.ts'
 import type { Env } from './env.ts'
-import type { Site } from './sites.ts'
+import { HAND_OFF_SITES } from './hand-off-sites.ts'
+import type { PersonId } from './people.ts'
+import { siteNamesOf } from './site-names.ts'
+import {
+  KITH_ID,
+  lacksMethod,
+  SITE_IDS,
+  SITES,
+  type Site,
+  TAKES_WITHOUT_DISCORD,
+  withTimeout
+} from './sites.ts'
 
 /** The circle a GM's site tables go in. */
 const MY_CAMPAIGNS = 'My campaigns'
@@ -29,10 +44,11 @@ const CIRCLE_NAMES = [MY_CAMPAIGNS, 'My tables']
 export const SITE_NAME_LIMIT = 100
 export const SITE_CAMPAIGN_ID_LIMIT = 100
 
-/** What a site asks for: its own id for the campaign, and its name. */
+/** What a site asks for: its own id for the campaign, its name, and the table its GM picked, if one. */
 export interface SiteCampaignInput {
   readonly siteCampaignId: string
   readonly name: string
+  readonly campaignId?: string
 }
 
 /** The table that stands for it on Kith, and whether this ask made it. */
@@ -43,14 +59,22 @@ export interface SiteCampaignAnswer {
 
 /** A request body read as an ask, or why it isn't one. */
 export function siteCampaignInput(body: unknown): SiteCampaignInput | string {
-  const ask = (body ?? {}) as { siteCampaignId?: unknown; name?: unknown }
+  const ask = (body ?? {}) as {
+    siteCampaignId?: unknown
+    name?: unknown
+    campaignId?: unknown
+  }
   const id = typeof ask.siteCampaignId === 'string' ? ask.siteCampaignId.trim() : ''
   const name = typeof ask.name === 'string' ? ask.name.trim() : ''
   if (id === '' || id.length > SITE_CAMPAIGN_ID_LIMIT)
     return `siteCampaignId is the site’s own id for the campaign, 1 to ${SITE_CAMPAIGN_ID_LIMIT} characters.`
   if (name === '' || name.length > SITE_NAME_LIMIT)
     return `name is the campaign’s name, 1 to ${SITE_NAME_LIMIT} characters.`
-  return { siteCampaignId: id, name }
+  const { campaignId } = ask
+  if (campaignId === undefined) return { siteCampaignId: id, name }
+  if (typeof campaignId !== 'string' || !KITH_ID.test(campaignId))
+    return 'campaignId is the id of a Kith.town campaign.'
+  return { siteCampaignId: id, name, campaignId }
 }
 
 /** A table id from a name: lower-case words joined by dashes, or `table` when none are left. */
@@ -74,16 +98,244 @@ export class SiteCampaignClash extends Error {
   }
 }
 
+/** The table the GM picked can't stand for the campaign: not theirs to run, over, or on a site already. */
+export class SiteCampaignUnfit extends Error {
+  constructor() {
+    super(
+      'That Kith.town campaign can’t be linked: you don’t run it, it has ended, or one of the two is linked already.'
+    )
+    this.name = 'SiteCampaignUnfit'
+  }
+}
+
+/** Whether the table they picked is free could not be told just now: worth asking again. */
+export class SiteCampaignUnsure extends Error {
+  constructor() {
+    super('Kith.town couldn’t check that campaign with every game site. Try again in a moment.')
+    this.name = 'SiteCampaignUnsure'
+  }
+}
+
+/** A table one site campaign may still be linked to. */
+export interface TableToLink {
+  readonly campaignId: string
+  readonly name: string
+}
+
+/**
+ * The tables `gm` runs that no game site has yet, newest first: what a site
+ * offers when they start a campaign there. Never one that has ended, a test,
+ * one somebody else hosts, or one whose links hold a game site's page. Read from
+ * Kith alone, so the list never waits on a site; the pick asks them (`heldByASite`).
+ */
+export async function tablesToLink(env: Env, gm: string): Promise<TableToLink[]> {
+  const rows = await db(env)
+    .select({ campaignId: schema.campaigns.id, name: schema.campaigns.name })
+    .from(schema.campaigns)
+    .innerJoin(schema.campaignMembers, eq(schema.campaignMembers.campaignId, schema.campaigns.id))
+    .leftJoin(schema.circles, eq(schema.circles.id, schema.campaigns.circleId))
+    .where(
+      and(
+        eq(schema.campaignMembers.userId, gm),
+        eq(schema.campaignMembers.role, 'gm'),
+        eq(schema.campaigns.kind, 'run'),
+        eq(schema.campaigns.staging, 0),
+        sql`coalesce(${schema.circles.staging}, 0) = 0`,
+        ne(schema.campaigns.state, 'CONCLUDED'),
+        // Hidden with its GM's account (`src/privacy/switch-off.ts`).
+        isNull(schema.campaigns.offAt),
+        // One its site refused is on no site: theirs to link again.
+        sql`NOT EXISTS (SELECT 1 FROM ${schema.siteBackports}
+          WHERE ${schema.siteBackports.campaignId} = ${schema.campaigns.id}
+            AND ${schema.siteBackports.state} != 'refused')`
+      )
+    )
+    .orderBy(sql`${schema.campaigns.createdAt} DESC`, asc(schema.campaigns.id))
+    .all()
+  const free = await Promise.all(
+    // An id the sites would refuse is never offered.
+    rows.map(
+      async row => KITH_ID.test(row.campaignId) && !(await linksToASite(env, row.campaignId))
+    )
+  )
+  return rows.filter((_, index) => free[index])
+}
+
+/** The game sites' campaign pages: any other page there (a rule, a sheet) is only a link. */
+const SITE_CAMPAIGN_PAGES = Object.values(HAND_OFF_SITES).map(
+  address => `${new URL(address).origin}/campaigns/`
+)
+
+/**
+ * Whether a table's links hold a campaign on a game site. Not those written with its page
+ * (`words`), which nobody can take off once that campaign is gone: the pick asks the sites.
+ */
+async function linksToASite(env: Env, campaignId: string): Promise<boolean> {
+  const links = await db(env)
+    .select({ url: schema.links.url })
+    .from(schema.links)
+    .where(and(eq(schema.links.targetType, 'campaign'), eq(schema.links.targetId, campaignId)))
+    .all()
+  return links.some(({ url }) => SITE_CAMPAIGN_PAGES.some(page => url.startsWith(page)))
+}
+
+/**
+ * Whether a site says a campaign of its own is on the table: one linked there
+ * by hand is known only there. `undefined` when none says so but one could not
+ * be asked: the site it is being linked on can't speak for another.
+ */
+async function heldByASite(env: Env, campaignId: string, gm: string): Promise<boolean | undefined> {
+  const answers = await Promise.all(
+    SITE_IDS.map(async site => {
+      try {
+        const bound = SITES[site].binding(env)
+        if (bound === undefined) return false
+        const names = await siteNamesOf(env, gm, TAKES_WITHOUT_DISCORD.has(site))
+        const [answer, linked] = await withTimeout(
+          Promise.all([
+            bound.seated({ ...names, kithCampaignId: campaignId }),
+            // Says so too of one whose GM the site can't name. A site from before it had this can't.
+            bound.linked({ kithCampaignId: campaignId }).catch((error: unknown) => {
+              if (lacksMethod(error)) return false
+              throw error
+            })
+          ]),
+          HELD_TIMEOUT_MS
+        )
+        return linked || typeof answer.gm === 'string' || answer.several === true
+      } catch (error) {
+        console.error(`${site} could not say whether it holds a table`, campaignId, error)
+        return undefined
+      }
+    })
+  )
+  return answers.includes(true) ? true : answers.includes(undefined) ? undefined : false
+}
+
+/** The audit entry of a table picked for a site's campaign. */
+export const PICKED = 'campaign.pick'
+
+/** How long a pick waits on a site: the site asking waits on Kith for eight seconds in all. */
+const HELD_TIMEOUT_MS = 3_000
+
+/** The table its GM picked, standing for the site's campaign from now on. */
+async function pickedTable(
+  env: Env,
+  site: Site,
+  gm: string,
+  { siteCampaignId, name }: SiteCampaignInput,
+  campaignId: string
+): Promise<SiteCampaignAnswer> {
+  // Asked twice at once, the other ask may have picked it by now: that is the answer.
+  const unlessPicked = async (): Promise<SiteCampaignAnswer> => {
+    const now = await standsFor(env, site, siteCampaignId, gm)
+    if (now?.campaignId !== campaignId || now.state === 'refused') throw new SiteCampaignUnfit()
+    return { campaignId, created: false }
+  }
+  const free = await tablesToLink(env, gm)
+  if (!free.some(table => table.campaignId === campaignId)) return unlessPicked()
+  const held = await heldByASite(env, campaignId, gm)
+  if (held === true) return unlessPicked()
+  if (held === undefined) throw new SiteCampaignUnsure()
+  const d = db(env)
+  const { auditLog, campaigns, siteBackports, siteGone, siteRenames } = schema
+  const ours = and(eq(siteBackports.site, site), eq(siteBackports.siteCampaignId, siteCampaignId))
+  // What follows waits on the row, and goes with it in one batch: a retry finds all of it done.
+  const picked = sql`EXISTS (SELECT 1 FROM ${siteBackports}
+    WHERE ${siteBackports.campaignId} = ${campaignId} AND ${ours})`
+  // Still theirs to pick, now the sites have answered, and nobody else's meanwhile.
+  const pickable = sql`EXISTS (SELECT 1 FROM campaigns c
+      JOIN campaign_members m ON m.campaign_id = c.id AND m.user_id = ${gm} AND m.role = 'gm'
+      WHERE c.id = ${campaignId} AND c.state != 'CONCLUDED' AND c.off_at IS NULL)
+    AND NOT EXISTS (SELECT 1 FROM site_backports b
+      WHERE b.campaign_id = ${campaignId} AND b.state != 'refused')`
+  const [, made] = await d.batch([
+    // A refusal ties neither the table nor the site's campaign to anything any more.
+    d
+      .delete(siteBackports)
+      .where(
+        and(
+          eq(siteBackports.state, 'refused'),
+          or(eq(siteBackports.campaignId, campaignId), ours),
+          pickable
+        )
+      ),
+    d
+      .insert(siteBackports)
+      .select(
+        d
+          .select({
+            site: sql<Site>`${site}`.as('site'),
+            siteCampaignId: sql<string>`${siteCampaignId}`.as('site_campaign_id'),
+            campaignId: campaigns.id,
+            gmUserId: sql<PersonId>`${gm}`.as('gm_user_id'),
+            state: sql<'waiting'>`'waiting'`.as('state'),
+            refusal: sql<null>`NULL`.as('refusal'),
+            // Theirs and in use already: never shown afresh, and never taken for a table nobody
+            // saw, which Delete my data deletes whole (`src/privacy/delete.ts`).
+            uncoveredAt: sql<number>`unixepoch()`.as('uncovered_at'),
+            claimedAt: sql<null>`NULL`.as('claimed_at'),
+            createdAt: sql<number>`unixepoch()`.as('created_at'),
+            settledAt: sql<null>`NULL`.as('settled_at')
+          })
+          .from(campaigns)
+          .where(and(eq(campaigns.id, campaignId), pickable))
+      )
+      .onConflictDoNothing()
+      .returning({ campaignId: siteBackports.campaignId }),
+    // Says it was theirs before the site's: never one to go with it (`src/site-gone.ts`).
+    d.insert(auditLog).select(
+      d
+        .select({
+          id: sql<string>`lower(hex(randomblob(16)))`.as('id'),
+          actorUserId: sql<PersonId>`${gm}`.as('actor_user_id'),
+          action: sql<string>`${PICKED}`.as('action'),
+          targetType: sql<string>`'campaign'`.as('target_type'),
+          targetId: siteBackports.campaignId,
+          detail: sql`json_object('site', ${site}, 'siteCampaignId', ${siteCampaignId})`.as(
+            'detail'
+          ),
+          createdAt: sql<number>`unixepoch()`.as('created_at')
+        })
+        .from(siteBackports)
+        .where(and(eq(siteBackports.campaignId, campaignId), ours))
+    ),
+    // In use again: no longer theirs to conclude for its last campaign there.
+    d.delete(siteGone).where(and(eq(siteGone.campaignId, campaignId), picked)),
+    // The name is Kith's (`src/site-changed.ts`): the site is told it once it has linked it.
+    d
+      .insert(siteRenames)
+      .select(
+        d
+          .select({
+            campaignId: campaigns.id,
+            site: sql<Site>`${site}`.as('site'),
+            name: campaigns.name,
+            triedAt: sql<number>`0`.as('tried_at')
+          })
+          .from(campaigns)
+          .where(and(eq(campaigns.id, campaignId), ne(campaigns.name, name), picked))
+      )
+      .onConflictDoUpdate({
+        target: [siteRenames.campaignId, siteRenames.site],
+        set: { name: sql`excluded.name` }
+      })
+  ])
+  if (made.length > 0) return { campaignId, created: true }
+  return unlessPicked()
+}
+
 async function standsFor(
   env: Env,
   site: Site,
   siteCampaignId: string,
   gm: string
-): Promise<string | undefined> {
+): Promise<{ campaignId: string; state: string } | undefined> {
   const row = await db(env)
     .select({
       campaignId: schema.siteBackports.campaignId,
-      gmUserId: schema.siteBackports.gmUserId
+      gmUserId: schema.siteBackports.gmUserId,
+      state: schema.siteBackports.state
     })
     .from(schema.siteBackports)
     .where(
@@ -94,7 +346,23 @@ async function standsFor(
     )
     .get()
   if (row && row.gmUserId !== gm) throw new SiteCampaignClash()
-  return row?.campaignId
+  return row
+}
+
+/** Whether the table was theirs already, and picked for the site's campaign. */
+async function wasPicked(
+  env: Env,
+  site: Site,
+  siteCampaignId: string,
+  { campaignId }: { campaignId: string }
+): Promise<boolean> {
+  const row = await env.DB.prepare(
+    `SELECT 1 FROM audit_log WHERE target_type = 'campaign' AND target_id = ?1 AND action = ?2
+       AND json_extract(detail, '$.site') = ?3 AND json_extract(detail, '$.siteCampaignId') = ?4`
+  )
+    .bind(campaignId, PICKED, site, siteCampaignId)
+    .first()
+  return row !== null
 }
 
 /**
@@ -156,7 +424,8 @@ export async function circleFor(env: Env, site: Site, gm: string): Promise<strin
  * The Kith table for a campaign `gm` made on `site`: the one already made for
  * it, or a new one, hidden until they have signed in. The caller then runs
  * `bringOnto(env, gm)`, which shows it to a GM who has and asks the site to
- * link it. Throws `SiteCampaignClash` when another GM's table stands for it.
+ * link it. Throws `SiteCampaignClash` when another GM's table stands for it, and
+ * `SiteCampaignUnfit` when the table they picked can't.
  */
 export async function siteCampaign(
   env: Env,
@@ -164,8 +433,27 @@ export async function siteCampaign(
   gm: string,
   input: SiteCampaignInput
 ): Promise<SiteCampaignAnswer> {
-  const made = await standsFor(env, site, input.siteCampaignId, gm)
-  if (made !== undefined) return { campaignId: made, created: false }
+  let made = await standsFor(env, site, input.siteCampaignId, gm)
+  if (input.campaignId !== undefined && (made === undefined || made.state === 'refused'))
+    return pickedTable(env, site, gm, input, input.campaignId)
+  // A pick its site refused is no campaign of the site's: they want a new one now.
+  if (made?.state === 'refused' && (await wasPicked(env, site, input.siteCampaignId, made))) {
+    await db(env)
+      .delete(schema.siteBackports)
+      .where(
+        and(
+          eq(schema.siteBackports.campaignId, made.campaignId),
+          eq(schema.siteBackports.state, 'refused')
+        )
+      )
+    made = undefined
+  }
+  if (made !== undefined) {
+    // Never another table than the one they picked without saying so.
+    if (input.campaignId !== undefined && input.campaignId !== made.campaignId)
+      throw new SiteCampaignUnfit()
+    return { campaignId: made.campaignId, created: false }
+  }
 
   const d = db(env)
   const circleId = await circleFor(env, site, gm)
@@ -204,7 +492,7 @@ export async function siteCampaign(
     } catch (error) {
       // Asked twice at once: the batch is all or nothing, so the other ask's table is the one.
       const other = await standsFor(env, site, input.siteCampaignId, gm)
-      if (other !== undefined) return { campaignId: other, created: false }
+      if (other !== undefined) return { campaignId: other.campaignId, created: false }
       if (attempt === 2) throw error
     }
   }

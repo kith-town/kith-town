@@ -48,6 +48,7 @@ import { SUGGESTION_JOB, notifySuggestion } from '../hub/suggestions.ts'
 import { STOP_RESUMED_JOB, sayResumed } from '../hub/stop-now.ts'
 import { settlePlace } from '../campaigns/place.ts'
 import { PLACE_JOB } from './place.ts'
+import { LET_GO_JOB, letGoAgain } from '../site-gone.ts'
 import { SITE_SEAT_JOB, askSiteAgain } from '../site-seats.ts'
 import { SURVEY_DM_JOB, dmSurvey } from '../surveys/index.ts'
 import {
@@ -60,7 +61,9 @@ import {
 
 const BATCH = 25
 /** The jobs that ask the game sites, each with a payload it reads itself. */
-const ASKS_SITES = new Map([[PLACE_JOB, settlePlace]]).set(SITE_SEAT_JOB, askSiteAgain)
+const ASKS_SITES = new Map([[PLACE_JOB, settlePlace]])
+  .set(SITE_SEAT_JOB, askSiteAgain)
+  .set(LET_GO_JOB, letGoAgain)
 
 /**
  * Runs every minute. Claims due jobs with a lease so a slow run and the next

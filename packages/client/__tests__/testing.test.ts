@@ -111,6 +111,19 @@ describe('fakeKith', () => {
     expect((clash as KithError).code).toBe('conflict')
   })
 
+  test('offers its GM the table to link, until it is picked', async () => {
+    const { binding, state } = fakeKith({ name: 'Rook' })
+    const gm = kithGateway(binding, '1')
+    expect(await gm.tablesToLink()).toEqual({ campaigns: [{ campaignId: 'c1', name: 'Rook' }] })
+    expect(await kithGateway(binding, '2').tablesToLink()).toEqual({ campaigns: [] })
+    const body = { siteCampaignId: 'camp1', name: 'Rook', campaignId: 'c1' }
+    const clash = await refusal(kithGateway(binding, '2').siteCampaign(body))
+    expect((clash as KithError).code).toBe('conflict')
+    expect(await gm.siteCampaign(body)).toEqual({ campaignId: 'c1' })
+    expect(state.asked).toEqual([{ viewer: '1', body }])
+    expect(await gm.tablesToLink()).toEqual({ campaigns: [] })
+  })
+
   test('seats somebody once', async () => {
     const kith = kithGateway(fakeKith().binding, '9')
     expect((await kith.seat('c1', { invited: true })).outcome).toBe('seated')
