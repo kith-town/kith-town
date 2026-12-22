@@ -201,7 +201,20 @@ export async function gatewayFetch(
   const app = new Hono<{ Bindings: Env }>()
   app.route('/v1', v1Routes({ via: `gateway:${site}`, viewer: async () => viewer }))
   app.all('*', () => refuse('not_found', 'No such route.'))
-  return app.fetch(request, env, ctx)
+  return app.fetch(pressWithBody(request, path), env, ctx)
+}
+
+/**
+ * A stop sign an older client presses with no body, as the empty JSON `/v1`
+ * asks of a write (a guard against other pages, which no Worker is). Only the
+ * press: lifting one with nothing named would lift them all.
+ */
+function pressWithBody(request: Request, path: string): Request {
+  if (request.method !== 'POST' || request.body !== null) return request
+  if (!/^\/homes\/[^/]+\/stop$/.test(path)) return request
+  const headers = new Headers(request.headers)
+  headers.set('content-type', 'application/json')
+  return new Request(request.url, { method: 'POST', headers, body: '{}' })
 }
 
 /**
