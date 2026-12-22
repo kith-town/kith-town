@@ -11,6 +11,7 @@ import {
 import { useEffect, useState } from 'react'
 import { noteCameFrom } from './came-from.ts'
 import { useRouteTitle } from './title.ts'
+import { showTimesIn } from './zone.ts'
 import { Header } from './components/Header.tsx'
 import { SiteFooter } from './components/SiteFooter.tsx'
 import { Unreached, unreached } from './components/Unreached.tsx'
@@ -99,6 +100,7 @@ function Root() {
   const framed = useRouterState({
     select: state => state.matches.some(m => m.routeId === '/' || m.routeId.startsWith('/shell'))
   })
+  showTimesIn(me.data?.signedIn ? me.data.timezone : null)
   useRouteTitle(
     useRouterState({
       select: state => state.matches.at(-1)?.staticData.title

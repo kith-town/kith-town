@@ -8,7 +8,7 @@ import { Button } from '@kithtown/ui/react/button'
 import { ThemeToggle } from '@kithtown/ui/react/theme-toggle'
 import { MODE } from '../mode-options.ts'
 import { InboxCount } from './Dashboard.tsx'
-import { FillZones } from './FillZones.tsx'
+import { FillZones, TellZone } from './FillZones.tsx'
 import { ModeArt } from './ModeArt.tsx'
 
 /**
@@ -56,6 +56,9 @@ export function Header({
         )}
       </Link>
       {me?.signedIn ? <FillZones /> : null}
+      {me?.signedIn && me.emailTimezone !== undefined ? (
+        <TellZone known={me.emailTimezone} />
+      ) : null}
       {/* Signed out, there is no app to get around: only the front page and the game pages. */}
       {me?.signedIn ? (
         <nav aria-label="Main" className="site-nav">

@@ -12,21 +12,30 @@ import { isOff } from '../privacy/switch-off.ts'
 import { inWords, nudge } from '../attendance/render.ts'
 import { quorumOf, type RuleKind } from '../attendance/quorum.ts'
 import { attendanceRows } from '../attendance/rows.ts'
-import { SETTING_DEFAULTS, SETTING_KEYS, settingOr } from '../db/settings.ts'
+import { dayOf } from '../console/agenda.ts'
+import { readerZone, targetZone } from '../campaigns/clock.ts'
 import { sessionTitle, targetCircle, type ProjectionTarget } from '../projection/target.ts'
 
 const SITE = ORIGIN
 const DEFAULT_FROM = 'kith@kith.town'
 
-/** The start, in the circle's own zone: the one its day-of reminder keeps. */
-async function localTime(env: Env, seconds: number, circleId: string): Promise<string> {
-  const timeZone = await settingOr<string>(
-    env,
-    SETTING_KEYS.timezone,
-    SETTING_DEFAULTS.timezone,
-    circleId
-  )
-  return new Date(seconds * 1000).toLocaleString('en-US', {
+/** The start, in the reader's own zone, or the campaign's when Kith doesn't know theirs. */
+async function localTime(env: Env, target: ProjectionTarget, person: PersonId): Promise<string> {
+  return inZone(target, await zoneOfReader(env, target, person))
+}
+
+/** Falls back to the campaign's: one person's failed read never costs them, or the rest, a reminder. */
+async function zoneOfReader(env: Env, target: ProjectionTarget, person: PersonId): Promise<string> {
+  try {
+    return await readerZone(env, person, target.campaign ?? { timezone: null, circleId: null })
+  } catch (error) {
+    console.error('reading a time zone failed', person, error)
+    return targetZone(env, target)
+  }
+}
+
+function inZone(target: ProjectionTarget, timeZone: string): string {
+  return new Date(target.session.startsAt * 1000).toLocaleString('en-US', {
     timeZone,
     weekday: 'short',
     month: 'short',
@@ -150,7 +159,7 @@ export async function emailReminder(
   try {
     if (!env.EMAIL) return 'off'
     const title = sessionTitle(target)
-    const when = await localTime(env, target.session.startsAt, targetCircle(target))
+    const when = await localTime(env, target, person)
     return await emailOnce(
       env,
       target,
@@ -178,16 +187,24 @@ export async function emailReminder(
  * can't make it and its GM is deciding): "you're in" would be wrong. Never
  * throws: the post and DMs come after it.
  */
-export async function emailDayOf(env: Env, target: ProjectionTarget): Promise<string[]> {
+export async function emailDayOf(
+  env: Env,
+  target: ProjectionTarget,
+  now = new Date()
+): Promise<string[]> {
   if (!target.campaign || !env.EMAIL || target.session.state === 'JEOPARDY') return []
   try {
     const rows = await attendanceRows(env, target.session.id)
     const { rule } = quorumOf(target, rows)
     const title = sessionTitle(target)
-    const when = await localTime(env, target.session.startsAt, targetCircle(target))
     const sent: string[] = []
     for (const row of rows) {
       if (row.intent === 'out') continue
+      const zone = await zoneOfReader(env, target, row.userId)
+      // The campaign's day: its evening may already be the reader's tomorrow.
+      const { startsAt } = target.session
+      const today = dayOf(Math.min(startsAt, now.getTime() / 1000), zone)
+      const day = dayOf(startsAt, zone) === today ? 'today' : 'tomorrow'
       const theirs = row.onRoster ? rule : 'quorum'
       const ask =
         row.intent === 'in'
@@ -198,8 +215,8 @@ export async function emailDayOf(env: Env, target: ProjectionTarget): Promise<st
         target,
         row.userId,
         `day-of:${target.session.startsAt}`,
-        `${title} is today`,
-        [`${title} is today: ${when}.`, ask, '', `${SITE}/inbox`]
+        `${title} is ${day}`,
+        [`${title} is ${day}: ${inZone(target, zone)}.`, ask, '', `${SITE}/inbox`]
       )
       if (outcome === 'sent') sent.push(row.userId)
     }

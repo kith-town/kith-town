@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api } from './api.ts'
+import { api, type Me } from './api.ts'
 
 /** What the Account page reads: one query a panel, and whether they have all answered. */
 
@@ -30,7 +30,37 @@ export function useSetEmailReminders() {
         method: 'PUT',
         body: { emailReminders }
       }),
-    onSuccess: now => client.setQueryData(['email-reminders'], now)
+    onSuccess: now => {
+      client.setQueryData(['email-reminders'], now)
+      // Turned on, the emails need this browser's time zone (`TellZone`).
+      return client.invalidateQueries({ queryKey: ['me'] })
+    }
+  })
+}
+
+/** Choose the zone you see times in, or null for wherever you are. */
+export function useSetTimezone() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (timezone: string | null) =>
+      api<{ timezone: string | null }>('/api/v1/me/timezone', {
+        method: 'PUT',
+        body: { timezone }
+      }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['me'] })
+  })
+}
+
+/** Tell Kith the zone this browser keeps, for the times in your reminder emails. */
+export function useTellZone() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (timezone: string) =>
+      api<{ ok: true }>('/api/v1/me/timezone/seen', { method: 'PUT', body: { timezone } }),
+    onSuccess: (_, timezone) =>
+      client.setQueryData<Me>(['me'], me =>
+        me?.signedIn && me.emailTimezone !== undefined ? { ...me, emailTimezone: timezone } : me
+      )
   })
 }
 

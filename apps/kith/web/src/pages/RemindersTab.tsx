@@ -5,6 +5,7 @@ import { useCampaignEdit, useCampaignPlan, type CampaignPlan } from '../api.ts'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { hourLabel } from '../format.ts'
+import { zoneName } from '../zone.ts'
 import { TableFrame } from './TablePage.tsx'
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour)
@@ -84,7 +85,9 @@ function RemindersForm({ plan }: { plan: CampaignPlan }) {
       </div>
       <div className="panel-body stack" style={{ gap: 16 }}>
         <div className="field" style={{ maxWidth: 260 }}>
-          <label htmlFor="rm-hour">Day-of reminder, in the circle’s time</label>
+          <label htmlFor="rm-hour">
+            Day-of reminder, its own time ({zoneName(plan.timezone ?? plan.circleTimezone)})
+          </label>
           <select id="rm-hour" value={draft.hour} onChange={e => set({ hour: e.target.value })}>
             <option value="">The circle’s hour ({hourLabel(plan.circleDayOfHour)})</option>
             {HOURS.map(hour => (

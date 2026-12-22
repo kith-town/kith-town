@@ -18,8 +18,10 @@ import {
 } from '../api.ts'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { PersonPick, ServerSelect } from '../components/ServerPick.tsx'
+import { ZoneSelect } from '../components/ZoneSelect.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { onDay, stamp } from '../format.ts'
+import { zoneName } from '../zone.ts'
 import { CircleFrame } from './CirclePage.tsx'
 
 /** A circle's Settings tab: every key Kith reads for it, with what changing it costs. */
@@ -265,6 +267,13 @@ function FieldSettingRow({
               value={draft}
               onChange={setDraft}
               blank={shown(field.fallback) ? `Default: ${shown(field.fallback)}` : 'Not set'}
+            />
+          ) : field.kind === 'zone' && field.writable ? (
+            <ZoneSelect
+              id={inputId}
+              value={draft}
+              blank={`Default: ${zoneName(shown(field.fallback))}`}
+              onChange={setDraft}
             />
           ) : (
             <input

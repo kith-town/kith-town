@@ -2,6 +2,7 @@ import type { PersonId } from '../people.ts'
 import { and, asc, eq, gte, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
+import { campaignZone } from '../campaigns/clock.ts'
 import { isAtTable, placesOf } from '../campaigns/claims.ts'
 import { sessionRosterOf } from '../campaigns/roster.ts'
 import { flakeFor, flakeLine } from '../campaigns/flake.ts'
@@ -119,15 +120,15 @@ export async function sessionChoices(
   // they would be typing.
   const rows = await callerSessions(env, userId, asOf, needle)
 
-  return rows
-    .map(row => ({
-      name: `${sessionTitle(campaignTarget(row.session, row.campaign))} — ${stamp(row.session.startsAt)}`.slice(
+  return Promise.all(
+    rows.map(async row => ({
+      name: `${sessionTitle(campaignTarget(row.session, row.campaign))} — ${stamp(row.session.startsAt, await campaignZone(env, row.campaign))}`.slice(
         0,
         100
       ),
       value: row.session.id
     }))
-    .slice(0, MAX_CHOICES)
+  )
 }
 
 /** What the caller reads. */
@@ -229,10 +230,10 @@ async function nextSessionFor(env: Env, userId: PersonId, asOf: Date) {
   return first?.session
 }
 
-function stamp(startsAt: number): string {
+function stamp(startsAt: number, timeZone: string): string {
   return new Date(startsAt * 1000).toLocaleDateString('en-GB', {
     day: 'numeric',
     month: 'short',
-    timeZone: 'UTC'
+    timeZone
   })
 }

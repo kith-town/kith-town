@@ -1,3 +1,4 @@
+import { shownZone } from '../zone.ts'
 import { type CSSProperties, type RefObject, useEffect, useRef, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { Button } from '@kithtown/ui/react/button'
@@ -115,6 +116,7 @@ function Drift({ campaigns }: { campaigns: CampaignCardData[] }) {
                 key={`${campaign.slug}:${i}`}
                 className="front-card"
                 campaign={campaign}
+                timeZone={shownZone()}
               />
             ))}
           </div>

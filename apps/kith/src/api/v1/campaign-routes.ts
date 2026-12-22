@@ -8,6 +8,7 @@ import { isProjectable } from '../../projection/target.ts'
 import { IllegalTransition, transition } from '../../campaigns/lifecycle.ts'
 import { InvalidCampaign, updateCampaign, type CampaignInput } from '../../campaigns/write.ts'
 import { campaignPage } from '../../console/campaign.ts'
+import { circleZone } from '../../campaigns/clock.ts'
 import { healDayOf } from '../../campaigns/materialise.ts'
 import { db, schema } from '../../db/index.ts'
 import { SETTING_DEFAULTS, SETTING_KEYS, settingOr } from '../../db/settings.ts'
@@ -70,6 +71,10 @@ const CampaignEdit = z
         description:
           'How long a regular session runs; null for its game’s usual length. Regular sessions still to come follow, unless the start changes too.'
       }),
+    timezone: z.string().max(80).nullable().optional().openapi({
+      description:
+        'Its own IANA zone; null for its circle’s. Its sessions and reminders keep it; its next session stays when it is.'
+    }),
     quorum: count('Players it needs to run; null for the roster rule.'),
     capacity: count('Most players it seats; null for no limit.'),
     maxSessions: z.number().int().min(1).max(1000).nullable().optional(),
@@ -295,6 +300,8 @@ export async function planOf(
     ...page,
     circleId,
     usualMinutes: await usualMinutes(env, campaign),
+    timezone: campaign.timezone,
+    circleTimezone: await circleZone(env, circleId),
     autoResolvePolls: campaign.autoResolvePolls === 1,
     dayOfHour: campaign.dayOfHour,
     circleDayOfHour: await settingOr<number>(
@@ -390,11 +397,12 @@ export function campaignRoutes(v1: OpenAPIHono<V1Env>) {
       if (error instanceof InvalidCampaign) return refuse(c, 'invalid', error.message)
       throw error
     }
-    // A new reminder hour moves every reminder not yet sent, now rather than on the next tick.
+    // A new reminder hour, or time zone, moves every reminder not yet sent, now rather than on the next tick.
     // Only a table whose sessions go out has day-of reminders to move.
     if (
-      edit.dayOfHour !== undefined &&
-      edit.dayOfHour !== campaign.dayOfHour &&
+      (['dayOfHour', 'timezone'] as const).some(
+        key => edit[key] !== undefined && edit[key] !== campaign[key]
+      ) &&
       isProjectable({ campaign })
     )
       await healDayOf(c.env, campaign.id, new Date(), circleId)

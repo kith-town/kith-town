@@ -45,7 +45,7 @@ export const origin = (c: Context<V1Env>) =>
  * gateway, the token door). Only a door that says so: a route mounted without
  * one is treated as the site's.
  */
-const otherDoor = (c: Context<V1Env>) => {
+export const otherDoor = (c: Context<V1Env>) => {
   const via = c.get('via') as Via | undefined
   return via !== undefined && via !== 'site'
 }

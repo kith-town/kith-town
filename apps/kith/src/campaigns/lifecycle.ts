@@ -195,7 +195,7 @@ async function upcomingJobs(
     runAt: now
   }))
   if (to !== 'RUNNING') return project
-  const clock = await dayOfClock(env, circleOf(campaign), campaign.dayOfHour)
+  const clock = await dayOfClock(env, campaign)
   return [...project, ...upcoming.map(({ id, startsAt }) => dayOfJob(id, clock(startsAt)))]
 }
 

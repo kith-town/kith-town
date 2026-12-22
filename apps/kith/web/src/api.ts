@@ -1,3 +1,4 @@
+import type { Me } from './me.ts'
 import type { CampaignCardData } from '@kithtown/ui/kith/campaign-card'
 import {
   keepPreviousData,
@@ -20,25 +21,7 @@ export interface Person {
   avatarUrl: string | null
 }
 
-/**
- * `server` is where they stand with the Kith Discord server: somebody who
- * signed up from the site without being in it waits to be let in, and their
- * signups are held until then. `invite` is theirs once they're let in.
- */
-export type Me =
-  | { signedIn: false }
-  | {
-      signedIn: true
-      user: Person
-      /** Whether they have a Discord: one they signed up with, or attached since. */
-      discord: boolean
-      organiser: boolean
-      server: 'member' | 'pending' | 'approved' | 'declined'
-      invite: string | null
-      /** What the dashboard's menu is drawn from before the lists themselves arrive. */
-      runsTable: boolean
-      circlesRun: number
-    }
+export type { Me } from './me.ts'
 
 export type Visibility = 'public' | 'members' | 'organisers'
 
@@ -94,8 +77,6 @@ export interface AgendaRow {
   title: string
   startsAt: number
   endsAt: number
-  day: string
-  dayLabel: string
   state: string
   location: string | null
   campaignId: string | null
@@ -834,6 +815,9 @@ export interface CampaignPlan {
   cadence: { anchor: number | null; intervalWeeks: number | null; stated: boolean }
   /** How long its sessions run: its own hours, its game's usual length, or four hours. */
   usualMinutes: number
+  /** Its own time zone, or null for its circle's. */
+  timezone: string | null
+  circleTimezone: string
   autoResolvePolls: boolean
   /** The day-of reminder's hour, or null for its circle's (`circleDayOfHour`). */
   dayOfHour: number | null
@@ -855,8 +839,6 @@ export interface CampaignPlan {
     title: string
     startsAt: number
     endsAt: number
-    day: string
-    dayLabel: string
     state: string
     inJeopardy: boolean
   }[]
@@ -876,6 +858,7 @@ export type CampaignEdit = Partial<
     | 'firstSessionNumber'
     | 'autoResolvePolls'
     | 'dayOfHour'
+    | 'timezone'
     | 'playerDms'
     | 'locationType'
     | 'colour'

@@ -2,7 +2,7 @@ import { and, eq, inArray } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { chunks } from '../db/chunks.ts'
 import { db, schema } from '../db/index.ts'
-import { SETTING_DEFAULTS, SETTING_KEYS, settingOr } from '../db/settings.ts'
+import { circleZone } from '../campaigns/clock.ts'
 import { agendaBetween, windowAround, type AgendaOf, type AgendaRow } from '../console/agenda.ts'
 import { takesIntent } from '../sessions/lifecycle.ts'
 import { canSee, type Viewer } from './visibility.ts'
@@ -38,12 +38,7 @@ export async function agendaFor(
   of: AgendaOf = {}
 ): Promise<{ asOf: number; rows: HubAgendaRow[] }> {
   const window = windowAround(asOf, days)
-  const timeZone = await settingOr<string>(
-    env,
-    SETTING_KEYS.timezone,
-    SETTING_DEFAULTS[SETTING_KEYS.timezone],
-    HOME_CIRCLE
-  )
+  const timeZone = await circleZone(env, HOME_CIRCLE)
   const agenda = await agendaBetween(env, window.from, window.to, asOf, timeZone, of)
   if (agenda.rows.length === 0) return { asOf: agenda.asOf, rows: [] }
 

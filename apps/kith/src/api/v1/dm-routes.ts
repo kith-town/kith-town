@@ -1,6 +1,7 @@
 import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
-import { eq } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
 import { db, schema } from '../../db/index.ts'
+import { isTimeZone } from '../../db/settings.ts'
 import { body, json, refusal, refuse, writeGuard, type V1Env } from './http.ts'
 import { emailRemindersOf } from '../../notify/email-reminders.ts'
 
@@ -64,7 +65,75 @@ const putEmailRoute = createRoute({
   }
 })
 
+/**
+ * The time zone somebody sees times in (Jrvs, 22 Dec: their local time, or the
+ * one they choose). Null follows their browser, which only the browser knows:
+ * `seen` is it saying so, kept for the times in reminder emails and for nobody
+ * who gets none.
+ */
+const Timezone = z.object({ timezone: z.string().nullable() }).openapi('Timezone')
+const Zone = z.string().max(80).refine(isTimeZone, 'not a time zone Kith.town knows')
+
+const putTimezoneRoute = createRoute({
+  method: 'put',
+  path: '/me/timezone',
+  middleware: [writeGuard] as const,
+  summary: 'Choose the time zone you see times in, or null for wherever you are',
+  request: body(z.object({ timezone: Zone.nullable() }).strict()),
+  responses: {
+    200: json(Timezone, 'Your choice now'),
+    400: refusal('Not a time zone Kith.town knows'),
+    401: refusal('Not signed in'),
+    403: refusal('Not sent from Kith.town'),
+    415: refusal('Not JSON')
+  }
+})
+
+const seenTimezoneRoute = createRoute({
+  method: 'put',
+  path: '/me/timezone/seen',
+  middleware: [writeGuard] as const,
+  summary: 'The zone your browser keeps, for the times in your reminder emails',
+  description: 'Kept only while Kith.town emails you reminders and you have chosen no zone.',
+  request: body(z.object({ timezone: Zone }).strict()),
+  responses: {
+    200: json(z.object({ ok: z.literal(true) }), 'Kept, or not needed'),
+    400: refusal('Not a time zone Kith.town knows'),
+    401: refusal('Not signed in'),
+    403: refusal('Not sent from Kith.town'),
+    415: refusal('Not JSON')
+  }
+})
+
 export function dmRoutes(v1: OpenAPIHono<V1Env>) {
+  v1.openapi(putTimezoneRoute, async c => {
+    const userId = c.get('userId')!
+    const { timezone } = c.req.valid('json')
+    const updated = await db(c.env)
+      .update(schema.users)
+      // The browser's is asked for again if it is ever needed.
+      .set({ timezone, emailTimezone: null })
+      .where(eq(schema.users.id, userId))
+      .returning({ timezone: schema.users.timezone })
+    if (updated.length === 0) return refuse(c, 'unauthenticated', 'Sign in first.')
+    return c.json({ timezone: updated[0]!.timezone }, 200)
+  })
+
+  v1.openapi(seenTimezoneRoute, async c => {
+    const userId = c.get('userId')!
+    await db(c.env)
+      .update(schema.users)
+      .set({ emailTimezone: c.req.valid('json').timezone })
+      .where(
+        and(
+          eq(schema.users.id, userId),
+          eq(schema.users.emailReminders, 1),
+          isNull(schema.users.timezone)
+        )
+      )
+    return c.json({ ok: true as const }, 200)
+  })
+
   v1.openapi(getEmailRoute, async c => {
     const userId = c.get('userId')
     if (!userId) return refuse(c, 'unauthenticated', 'Sign in first.')
@@ -86,7 +155,7 @@ export function dmRoutes(v1: OpenAPIHono<V1Env>) {
       )
     await db(c.env)
       .update(schema.users)
-      .set({ emailReminders: emailReminders ? 1 : 0 })
+      .set(emailReminders ? { emailReminders: 1 } : { emailReminders: 0, emailTimezone: null })
       .where(eq(schema.users.id, userId))
     return c.json({ emailReminders, address: before.address }, 200)
   })

@@ -13,10 +13,12 @@ import {
 } from '../api.ts'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { useServerParts } from '../places.ts'
-import { HoursFields, NO_HOURS, hoursAt, lengthOf, spanOf } from '../components/HoursFields.tsx'
+import { HoursFields, lengthOf, regularHours, spanOf } from '../components/HoursFields.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { ServerSelect } from '../components/ServerPick.tsx'
-import { dayHeading } from '../format.ts'
+import { ZoneSelect } from '../components/ZoneSelect.tsx'
+import { dayHeading, dayOf } from '../format.ts'
+import { zoneName } from '../zone.ts'
 import { TableFrame } from './TablePage.tsx'
 import { useCirclesIRun } from './CirclePage.tsx'
 
@@ -230,7 +232,7 @@ export function ComingUp({ plan, skip = 0 }: { plan: CampaignPlan; skip?: number
                   <strong>{s.title}</strong>
                 </Link>
                 <span className="muted">
-                  {dayHeading(s.day)}
+                  {dayHeading(dayOf(s.startsAt))}
                   {s.inJeopardy ? ' · On hold' : ''}
                 </span>
               </li>
@@ -255,6 +257,7 @@ interface Draft {
   starts: string
   ends: string
   intervalWeeks: string
+  timezone: string
   quorum: string
   capacity: string
   maxSessions: string
@@ -273,8 +276,9 @@ const draftOf = (p: CampaignPlan): Draft => ({
   name: p.name,
   kind: p.kind,
   gameId: p.gameId ?? '',
-  ...(p.cadence.anchor === null ? NO_HOURS : hoursAt(p.cadence.anchor, p.usualMinutes)),
+  ...regularHours(p),
   intervalWeeks: num(p.cadence.intervalWeeks),
+  timezone: p.timezone ?? '',
   quorum: num(p.quorum),
   capacity: num(p.capacity),
   maxSessions: num(p.maxSessions),
@@ -307,6 +311,7 @@ function editOf(draft: Draft, base: Draft, usualMinutes: number): CampaignEdit {
     const was = base.starts && base.ends ? lengthOf(base) : usualMinutes
     if (span && (picked || lengthOf(draft) !== was)) edit.durationMinutes = lengthOf(draft)
   }
+  if (changed('timezone')) edit.timezone = idOrNull(draft.timezone)
   if (changed('quorum')) edit.quorum = orNull(draft.quorum)
   if (changed('capacity')) edit.capacity = orNull(draft.capacity)
   if (changed('maxSessions')) edit.maxSessions = orNull(draft.maxSessions)
@@ -320,20 +325,6 @@ function editOf(draft: Draft, base: Draft, usualMinutes: number): CampaignEdit {
     edit.discordVoiceChannelId = idOrNull(draft.discordVoiceChannelId)
   if (changed('staging')) edit.staging = draft.staging
   return edit
-}
-
-/** The clock its sessions and reminders keep, for whoever can change it. */
-function CircleClock({ circleId }: { circleId: string }) {
-  const circle = useCirclesIRun().circles.find(c => c.id === circleId)
-  if (!circle) return null
-  return (
-    <p className="muted" style={{ fontSize: 13 }}>
-      Its sessions repeat, and its reminders go out, on {circle.timezone} time.{' '}
-      <Link to="/circles/$id/settings" params={{ id: circleId }}>
-        Change the time zone
-      </Link>
-    </p>
-  )
 }
 
 function SettingsForm({ plan }: { plan: CampaignPlan }) {
@@ -489,13 +480,27 @@ function SettingsForm({ plan }: { plan: CampaignPlan }) {
             }}
           />
           {field('intervalWeeks', 'Every how many weeks', count('intervalWeeks', 1))}
+          {field(
+            'timezone',
+            'Its time zone',
+            <ZoneSelect
+              id="cs-timezone"
+              value={draft.timezone}
+              blank={`Its circle’s (${zoneName(plan.circleTimezone)})`}
+              onChange={zone => set('timezone', zone)}
+            />,
+            '0 1 280px'
+          )}
         </div>
         <p className="muted" style={{ fontSize: 13 }}>
           Set these for Kith.town to make its sessions, or clear them all and add each one on its
           Sessions tab. A Session 0 or a one-off is added there too. A new closing time also changes
           the regular sessions still to come. A new day or start is only for those not made yet.
         </p>
-        <CircleClock circleId={plan.circleId} />
+        <p className="muted" style={{ fontSize: 13 }}>
+          Its sessions repeat, and its reminders go out, in its time zone. Everybody still sees
+          times in their own. Changing it moves no session already made.
+        </p>
         <div className="row">
           {field('quorum', 'Players it needs (empty: the whole roster)', count('quorum'))}
           {field('capacity', 'Most it seats (empty: no limit)', count('capacity'))}

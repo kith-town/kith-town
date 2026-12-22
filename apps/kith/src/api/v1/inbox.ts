@@ -338,7 +338,7 @@ async function unanswered(env: Env, userId: PersonId, seconds: number): Promise<
     const circleId = circleOf(night.campaign)
     // A test table stays organisers-only, here as on the site.
     if (night.campaign.staging === 1 || (await stagingCircle(circleId))) continue
-    const clock = await dayOfClock(env, circleId, night.campaign.dayOfHour)
+    const clock = await dayOfClock(env, night.campaign)
     const from = clock(night.session.startsAt)
     if (seconds < from) continue
     const rows = await attendanceRows(env, night.session.id)

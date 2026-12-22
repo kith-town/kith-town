@@ -233,9 +233,8 @@ export const games = sqliteTable(
  * Cadence is an anchor plus an interval rather than a weekday, because Discord
  * cannot own recurrence (weekly means exactly one weekday, and `count`/`end`
  * cannot be set externally) and because an anchor in the past is how a campaign
- * that started before Kith existed keeps its rhythm. There is no per-campaign
- * timezone: recurrence is wall-clock work in one guild's zone, and that zone is
- * already `SETTING_KEYS.timezone`.
+ * that started before Kith existed keeps its rhythm. Recurrence is
+ * wall-clock work in one zone: the campaign's own, or its circle's.
  */
 export const campaigns = sqliteTable(
   'campaigns',
@@ -269,15 +268,15 @@ export const campaigns = sqliteTable(
      */
     gameId: text('game_id').references(() => games.id, { onDelete: 'set null' }),
     /**
-     * Unix seconds. Any occurrence of the cadence — commonly the first session
-     * ever played, which may be long past. The materialiser counts forward from it
-     * in `interval_weeks` steps and skips what has already happened, which is what
-     * makes "session 47" arithmetic rather than a counter somebody maintains.
+     * Unix seconds. Any occurrence of the cadence, maybe long past: the materialiser
+     * counts forward from it in `interval_weeks` steps, which makes "session 47" arithmetic.
      */
     recurrenceAnchor: integer('recurrence_anchor'),
     intervalWeeks: integer('interval_weeks'),
     /** How long a regular session runs: its closing time, less its start. Null for its game's usual length. */
     durationMinutes: integer('duration_minutes'),
+    /** Its own IANA zone, which its GM picks; null for its circle's (`src/campaigns/clock.ts`). */
+    timezone: text('timezone'),
     /** How many `in` it takes for the session to be worth holding. Phase 3 acts on it. */
     quorum: integer('quorum'),
     /** How many seats the campaign has at all. */

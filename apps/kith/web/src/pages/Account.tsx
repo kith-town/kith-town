@@ -9,18 +9,21 @@ import {
   useFeeds,
   useSetBotDms,
   useSetEmailReminders,
+  useSetTimezone,
   useSiteAccounts,
   useTokens
 } from '../account.ts'
 import { api, useMe } from '../api.ts'
-import { initials } from '../format.ts'
+import { initials, shortDate as day } from '../format.ts'
 import { signInHref } from '../signin.ts'
 import { Button } from '@kithtown/ui/react/button'
 import { Confirm } from '@kithtown/ui/react/confirm'
 import { AttachDiscord, AttachedSignIns } from '../components/AttachedSignIns.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { LeaveKith } from '../components/LeaveKith.tsx'
+import { ZoneSelect } from '../components/ZoneSelect.tsx'
 import { signOut } from '../sign-out.ts'
+import { browserZone, zoneName } from '../zone.ts'
 
 /**
  * The dashboard's Account: who you are signed in as and your sign-ins, the
@@ -76,6 +79,8 @@ export function Account() {
           {discord ? null : <AttachDiscord />}
           <EmailSignIn />
           <AttachedSignIns />
+
+          <Times chosen={me.data.timezone ?? null} />
 
           <EmailReminders />
 
@@ -220,9 +225,6 @@ function BotDms() {
     </section>
   )
 }
-
-const day = (seconds: number) =>
-  new Date(seconds * 1000).toLocaleDateString(undefined, { dateStyle: 'medium' })
 
 /**
  * Your API tokens, for a program of your own to read `api.kith.town/v1` as
@@ -410,6 +412,38 @@ function EmailSignIn() {
           Confirm the address, or delete this sign-in, on its own page. To change the password of an
           email account, <a href="/forgot-password/">reset it</a>.
         </p>
+      </div>
+    </section>
+  )
+}
+
+/** The time zone you see every time in: wherever you are, unless you choose one. */
+function Times({ chosen }: { chosen: string | null }) {
+  const set = useSetTimezone()
+  const here = browserZone()
+  return (
+    <section className="panel">
+      <h2 className="panel-head label">Times</h2>
+      <div className="panel-body stack" style={{ gap: 8 }}>
+        <div className="field" style={{ maxWidth: 360 }}>
+          <label htmlFor="account-zone">Show me times in</label>
+          <ZoneSelect
+            id="account-zone"
+            value={(set.isPending ? set.variables : chosen) ?? ''}
+            blank={here ? `Wherever I am (now ${zoneName(here)})` : 'Wherever I am'}
+            disabled={set.isPending}
+            onChange={zone => set.mutate(zone || null)}
+          />
+        </div>
+        <p className="muted" style={{ fontSize: 13 }}>
+          Every time on Kith.town and in its emails is in this time zone, and so are the times you
+          pick. Discord shows its own in the time zone of your device.
+        </p>
+        {set.error ? (
+          <p className="notice error" role="alert">
+            {set.error.message}
+          </p>
+        ) : null}
       </div>
     </section>
   )

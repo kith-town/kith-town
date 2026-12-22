@@ -15,7 +15,7 @@ import {
   usedUp
 } from '../campaigns/materialise.ts'
 import { occurrencesFrom } from '../campaigns/recurrence.ts'
-import { SETTING_DEFAULTS, SETTING_KEYS, settingOr } from '../db/settings.ts'
+import { campaignZone } from '../campaigns/clock.ts'
 import { enforceEventCap } from '../campaigns/event-cap.ts'
 
 /**
@@ -89,7 +89,7 @@ export async function addSession(
       : {}
 
   // One batch: a session without its jobs is one nobody is ever told about.
-  const dayOf = (await dayOfClock(env, circleId, campaign.dayOfHour))(startsAt)
+  const dayOf = (await dayOfClock(env, campaign))(startsAt)
   const batch = d.batch([
     d.insert(schema.sessions).values({
       id: sessionId,
@@ -151,12 +151,7 @@ async function openSlot(
     firstSessionNumber: campaign.firstSessionNumber,
     from: startsAt,
     count: 1,
-    timezone: await settingOr(
-      env,
-      SETTING_KEYS.timezone,
-      SETTING_DEFAULTS.timezone,
-      circleOf(campaign)
-    ),
+    timezone: await campaignZone(env, campaign),
     durationMinutes: 0
   })
   if (evening?.startsAt !== startsAt) return undefined

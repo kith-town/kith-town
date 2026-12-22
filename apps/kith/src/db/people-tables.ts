@@ -38,6 +38,13 @@ export const users = sqliteTable('users', {
    * it on on Account (Jrvs, 16 Dec: off by default).
    */
   emailReminders: integer('email_reminders').notNull().default(0),
+  /** The IANA zone they chose to see times in; null for wherever their browser is. */
+  timezone: text('timezone'),
+  /**
+   * The zone their browser last kept, for the times in a reminder email. Kept
+   * only while they have email reminders on and have chosen none.
+   */
+  emailTimezone: text('email_timezone'),
   /**
    * Whether Discord says this account is a bot: 1 or 0 once asked, null until
    * then (`src/campaigns/ghosts.ts`). A bot put on a roster is made a ghost there.

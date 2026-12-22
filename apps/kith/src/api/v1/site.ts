@@ -16,7 +16,7 @@ import { meFor } from './me.ts'
 import { tablesOf } from './table-routes.ts'
 import { siteViewer } from './viewer.ts'
 import { runsCircle } from '../../hub/visibility.ts'
-import { json, origin, refusal, refuse, type V1Env } from './http.ts'
+import { json, origin, otherDoor, refusal, refuse, type V1Env } from './http.ts'
 import type { Context } from 'hono'
 import {
   Agenda,
@@ -209,6 +209,11 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
         signedIn: true,
         user: personFrom(user),
         discord: user.discordId !== null,
+        // Where somebody is, roughly: for the site's own pages, not a game site or an API token.
+        ...(otherDoor(c) ? {} : { timezone: user.timezone }),
+        ...(!otherDoor(c) && user.emailReminders === 1 && user.timezone === null
+          ? { emailTimezone: user.emailTimezone }
+          : {}),
         organiser: (await siteViewer(c.env, user.id)).organiser,
         // The site's own server: the first circle's. A table elsewhere carries its own invite on its listing.
         ...(await serverStatusFor(c.env, user.id, HOME_CIRCLE)),

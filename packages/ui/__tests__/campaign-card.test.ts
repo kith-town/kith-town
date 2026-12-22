@@ -134,6 +134,18 @@ describe('st-campaign-card', () => {
     expect(root(forming).querySelector('.state')?.textContent).toBe('Starting soon')
   })
 
+  test('dates in the zone it is given', async () => {
+    const next = Date.UTC(2026, 11, 18, 23) / 1000
+    const game = { ...GAME, state: 'RUNNING' as const, open: false, next }
+    const card = await mount(game, 'by-label="" time-zone="Asia/Tokyo"')
+    const said = root(card).querySelector('[part="next"]')?.textContent
+    expect(said).toContain('19')
+    expect(said).toContain('8:00')
+    // One nobody knows is left out, never the card with it.
+    const lost = await mount(game, 'time-zone="America/New York"')
+    expect(root(lost).querySelector('[part="next"]')?.textContent).toContain('Next game')
+  })
+
   test('keeps an art URL as given, escapes nothing but what ends its CSS string', async () => {
     const card = await mount({ ...GAME, imageUrl: 'https://art.example/salt%20road.png?a="b"' })
     const style = root(card).querySelector('.art')?.getAttribute('style') ?? ''

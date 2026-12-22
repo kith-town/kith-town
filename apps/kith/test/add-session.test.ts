@@ -1,7 +1,7 @@
 import { signedIn } from './sign-in.ts'
 import { env } from 'cloudflare:test'
 import { asc, eq } from 'drizzle-orm'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Env } from '../src/env.ts'
 import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
@@ -9,6 +9,7 @@ import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { claimedElsewhere } from '../src/circles/discord-ids.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
+import { instantOf, occurrencesFrom, wallClockOf } from '../src/campaigns/recurrence.ts'
 import { materialiseHorizon } from '../src/campaigns/materialise.ts'
 import { campaignPage } from '../src/console/campaign.ts'
 import { addSession } from '../src/sessions/add.ts'
@@ -81,6 +82,10 @@ const add = async (input: Parameters<typeof addSession>[2]) =>
   addSession(env, await campaign(), input, 'gm-1', NOW)
 const sessions = () =>
   db(env).select().from(schema.sessions).orderBy(asc(schema.sessions.startsAt)).all()
+
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 beforeEach(async () => {
   for (const name of [
@@ -657,6 +662,188 @@ describe('a closing time and the sessions already made', () => {
     await updateCampaign(env, 'umbra', slot, 'gm-1')
     await updateCampaign(env, 'umbra', { durationMinutes: 300 }, 'gm-1')
     expect(await hours()).toEqual([2])
+  })
+})
+
+describe('its time zone', () => {
+  const edit = async (body: unknown) =>
+    app.fetch(
+      new Request('https://kith.test/api/v1/campaigns/umbra', {
+        method: 'PATCH',
+        headers: {
+          'content-type': 'application/json',
+          cookie: `${SESSION_COOKIE}=${await signedIn(testEnv(), 'gm-1', new Date())}`
+        },
+        body: JSON.stringify(body)
+      }),
+      testEnv()
+    )
+  // Seven in the evening in London, in summer. Arizona keeps no summer time.
+  const anchor = Date.parse('2026-07-01T18:00:00Z') / 1000
+  const arizona = 'America/Phoenix'
+
+  it('is its circle’s until its GM picks one, and only a real one', async () => {
+    await make({ recurrenceAnchor: anchor, intervalWeeks: 1 })
+    const own = await (await edit({ quorum: 2 })).json()
+    expect(own).toMatchObject({ timezone: null, circleTimezone: 'Europe/London' })
+    expect((await edit({ timezone: 'Middle/Earth' })).status).toBe(400)
+    const picked = await (await edit({ timezone: arizona })).json()
+    expect(picked).toMatchObject({ timezone: arizona, circleTimezone: 'Europe/London' })
+  })
+
+  it('changed, keeps the next evening where it was, with its number', async () => {
+    await make({ recurrenceAnchor: anchor, intervalWeeks: 2, firstSessionNumber: 5 })
+    const ahead = async (count: number) => {
+      const { recurrenceAnchor, timezone } = await campaign()
+      return occurrencesFrom({
+        anchor: recurrenceAnchor!,
+        intervalWeeks: 2,
+        firstSessionNumber: 5,
+        from: Math.floor(Date.now() / 1000),
+        count,
+        timezone: timezone ?? 'Europe/London',
+        durationMinutes: 60
+      })
+    }
+    const [next] = await ahead(1)
+    await updateCampaign(env, 'umbra', { timezone: arizona }, 'gm-1')
+    const after = await ahead(26)
+    expect(after[0]).toEqual(next)
+    // Two weeks to the second, a year round: its clocks never change.
+    expect(new Set(after.slice(1).map((e, i) => e.startsAt - after[i]!.startsAt))).toEqual(
+      new Set([14 * DAY])
+    )
+    // The one it is given in the same go is the one it keeps.
+    await updateCampaign(
+      env,
+      'umbra',
+      { timezone: null, recurrenceAnchor: anchor + 5 * HOUR, intervalWeeks: 2 },
+      'gm-1'
+    )
+    expect((await campaign()).recurrenceAnchor).toBe(anchor + 5 * HOUR)
+  })
+
+  it('changed with the closing time, still moves the sessions already made', async () => {
+    const soon = Math.floor(Date.now() / 1000) + 5 * DAY
+    await make({ recurrenceAnchor: soon - 26 * 7 * DAY, intervalWeeks: 1, timezone: arizona })
+    await materialiseHorizon(env, new Date())
+    const starts = (await sessions()).map(r => r.startsAt)
+    await updateCampaign(env, 'umbra', { timezone: 'UTC', durationMinutes: 180 }, 'gm-1')
+    const rows = await sessions()
+    expect(rows.map(r => r.startsAt)).toEqual(starts)
+    expect(rows.map(r => r.endsAt - r.startsAt)).toEqual(starts.map(() => 3 * HOUR))
+  })
+
+  it('changes the closing time of those made in the old zone, till another start is chosen', async () => {
+    const london = 'Europe/London'
+    const seven = instantOf(
+      { ...wallClockOf(Date.now() / 1000 + 5 * DAY, london), hour: 19, minute: 0, second: 0 },
+      london
+    )
+    await make({ recurrenceAnchor: seven, intervalWeeks: 1, timezone: london })
+    // Far enough out to pass a clock change that Arizona doesn't make.
+    await setSetting(env, SETTING_KEYS.horizonSessions, 30, FIRST_CIRCLE_ID)
+    await materialiseHorizon(env, new Date())
+    const hours = async () => [
+      ...new Set((await sessions()).map(r => (r.endsAt - r.startsAt) / HOUR))
+    ]
+    await updateCampaign(env, 'umbra', { timezone: arizona }, 'gm-1')
+    await updateCampaign(env, 'umbra', { durationMinutes: 180 }, 'gm-1')
+    expect(await hours()).toEqual([3])
+    // Another first day, at the same time, in the same go as another zone.
+    const week = (await campaign()).recurrenceAnchor! + 7 * DAY
+    const moved = { timezone: 'UTC', recurrenceAnchor: week, intervalWeeks: 1 }
+    await updateCampaign(env, 'umbra', { ...moved, durationMinutes: 240 }, 'gm-1')
+    expect(await hours()).toEqual([4])
+    await updateCampaign(env, 'umbra', { durationMinutes: 180 }, 'gm-1')
+    expect(await hours()).toEqual([3])
+    const later = (await campaign()).recurrenceAnchor! + 5 * HOUR
+    await updateCampaign(env, 'umbra', { recurrenceAnchor: later, intervalWeeks: 1 }, 'gm-1')
+    await updateCampaign(env, 'umbra', { durationMinutes: 120 }, 'gm-1')
+    expect(await hours()).toEqual([3])
+  })
+
+  it('leaves those made alone when a new zone comes with a start an hour off', async () => {
+    const london = 'Europe/London'
+    const next = Date.now() / 1000 + 5 * DAY
+    const seven = (year: number, month: number, day: number) =>
+      instantOf({ year, month, day, hour: 19, minute: 0, second: 0 }, london)
+    const { year, month, day } = wallClockOf(next, london)
+    // Kept from the other side of a clock change, where UTC reads another hour.
+    const first = [seven(year - 1, 1, 6), seven(year - 1, 7, 6)].find(
+      at => wallClockOf(at, 'UTC').hour !== wallClockOf(seven(year, month, day), 'UTC').hour
+    )!
+    await make({ recurrenceAnchor: first, intervalWeeks: 1, timezone: london })
+    await materialiseHorizon(env, new Date())
+    const ends = async () => (await sessions()).map(r => r.endsAt)
+    const before = await ends()
+    const { hour } = wallClockOf(first, 'UTC')
+    const moved = instantOf({ year, month, day, hour, minute: 0, second: 0 }, 'UTC')
+    const input = { timezone: 'UTC', recurrenceAnchor: moved, intervalWeeks: 1 }
+    await updateCampaign(env, 'umbra', { ...input, durationMinutes: 180 }, 'gm-1')
+    await updateCampaign(env, 'umbra', { durationMinutes: 240 }, 'gm-1')
+    expect(before.length).toBeGreaterThan(0)
+    expect(await ends()).toEqual(before)
+  })
+
+  it('asks for another first day when the new zone skipped that time on it', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-22T12:00:00Z'), toFake: ['Date'] })
+    // Saturdays at 20:30 in New York, since the night London's clocks went from 1:00 to 2:00.
+    const first = Date.parse('2026-03-29T00:30:00Z') / 1000
+    const timezone = 'Europe/London'
+    await make({ recurrenceAnchor: first, intervalWeeks: 1, timezone: 'America/New_York' })
+    const change = updateCampaign(env, 'umbra', { timezone }, 'gm-1')
+    await expect(change).rejects.toThrow('choose a later session it counts from')
+    expect(await campaign()).toMatchObject({
+      recurrenceAnchor: first,
+      timezone: 'America/New_York'
+    })
+    const recurrenceAnchor = Date.parse('2026-12-27T01:30:00Z') / 1000
+    const input = { timezone, recurrenceAnchor, intervalWeeks: 1, firstSessionNumber: 40 }
+    await updateCampaign(env, 'umbra', input, 'gm-1')
+    expect(await campaign()).toMatchObject(input)
+  })
+
+  it('closes one on a night the clocks skip its time when the others do', async () => {
+    vi.useFakeTimers({ now: new Date('2027-03-10T12:00:00Z'), toFake: ['Date'] })
+    // Sundays at 2:30 in New York, so at 3:30 on March 14.
+    const recurrenceAnchor = Date.parse('2027-02-07T07:30:00Z') / 1000
+    await make({ recurrenceAnchor, intervalWeeks: 1, timezone: 'America/New_York' })
+    await materialiseHorizon(env, new Date())
+    await updateCampaign(env, 'umbra', { timezone: 'UTC', durationMinutes: 180 }, 'gm-1')
+    const made = await sessions()
+    expect(made.length).toBeGreaterThan(1)
+    expect(made[0]?.startsAt).toBe(Date.parse('2027-03-14T07:30:00Z') / 1000)
+    expect(new Set(made.map(r => (r.endsAt - r.startsAt) / HOUR))).toEqual(new Set([3]))
+  })
+
+  it('refuses a session to count from at no date a game could be', async () => {
+    await make({ recurrenceAnchor: Math.floor(Date.now() / 1000) + DAY, intervalWeeks: 1 })
+    for (const recurrenceAnchor of [Date.now(), -1]) {
+      const change = updateCampaign(env, 'umbra', { recurrenceAnchor, intervalWeeks: 1 }, 'gm-1')
+      await expect(change).rejects.toThrow('send unix seconds')
+    }
+  })
+
+  it('clears a schedule in the same go as a new zone', async () => {
+    await make({ recurrenceAnchor: Math.floor(Date.now() / 1000) + 5 * DAY, intervalWeeks: 1 })
+    const none = { timezone: arizona, recurrenceAnchor: null, intervalWeeks: null }
+    await updateCampaign(env, 'umbra', none, 'gm-1')
+    expect(await campaign()).toMatchObject(none)
+  })
+
+  it('moves the reminders still to go out', async () => {
+    const day = Math.floor(Date.now() / 1000 / DAY) * DAY + 5 * DAY
+    await make({ recurrenceAnchor: day + 23 * HOUR, intervalWeeks: 1 })
+    await setSetting(env, SETTING_KEYS.timezone, 'UTC', FIRST_CIRCLE_ID)
+    await materialiseHorizon(env, new Date())
+    const reminders = async () =>
+      (await db(env).select().from(schema.jobs).orderBy(asc(schema.jobs.runAt)).all())
+        .filter(job => job.kind === 'session.day-of')
+        .map(job => job.runAt)
+    expect((await reminders())[0]).toBe(day + 8 * HOUR)
+    await edit({ timezone: arizona })
+    expect((await reminders())[0]).toBe(day + 15 * HOUR)
   })
 })
 

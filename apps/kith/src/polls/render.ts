@@ -42,6 +42,8 @@ export interface PollView {
   dates: PollDateRow[]
   /** How many could answer, so "4 yes" can be read against something. */
   rosterSize: number | null
+  /** Its campaign's zone, for the times Discord can't show in each reader's. */
+  timeZone: string
   /** What this person has already chosen, so the select comes back prefilled. */
   chosen?: string[]
   asOf: Date
@@ -111,7 +113,7 @@ function components(view: PollView): Record<string, unknown>[] {
      * poll-level state, which is the same for every viewer.
      */
     options: dates.slice(0, MAX_DATES).map(date => ({
-      label: label(date),
+      label: label(date, view.timeZone),
       value: date.id
     }))
   }
@@ -133,26 +135,24 @@ function components(view: PollView): Record<string, unknown>[] {
 }
 
 /**
- * A select option's label is plain text — Discord renders no markdown and no
- * `<t:…>` inside one — so this is the one place in the post that has to name a
- * wall-clock time. It says UTC rather than pretending, and the line above it in
- * the body carries the reader's own zone.
+ * A select option's label is plain text (Discord renders no `<t:…>` inside
+ * one), so this is the one place in the post that has to name a wall-clock
+ * time. It is the campaign's own clock, and says whose; the line above it in
+ * the body is in the reader's own zone.
  */
-function label(date: PollDateRow): string {
-  const when = new Date(date.startsAt * 1000).toLocaleString('en-GB', {
+function label(date: PollDateRow, timeZone: string): string {
+  const clock = { hour: 'numeric', minute: '2-digit', timeZone } as const
+  const when = new Date(date.startsAt * 1000).toLocaleString('en-US', {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'UTC'
+    ...clock
   })
-  const until = new Date(date.endsAt * 1000).toLocaleString('en-GB', {
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'UTC'
+  const until = new Date(date.endsAt * 1000).toLocaleString('en-US', {
+    ...clock,
+    timeZoneName: 'short'
   })
-  return `${when} to ${until} UTC`.slice(0, 100)
+  return `${when} to ${until}`.slice(0, 100)
 }
 
 function button(
@@ -190,7 +190,7 @@ export function renderOverride(view: PollView, proposed: string[]): MessagePaylo
     min_values: 0,
     max_values: Math.max(1, Math.min(dates.length, MAX_DATES)),
     options: dates.slice(0, MAX_DATES).map(date => ({
-      label: label(date),
+      label: label(date, view.timeZone),
       value: date.id,
       default: proposed.includes(date.id)
     }))

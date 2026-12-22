@@ -2,6 +2,8 @@ import type { PersonId } from '../people.ts'
 import { asc, eq, inArray } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
+import { zoneById } from '../campaigns/clock.ts'
+import { circleOf } from '../circles/index.ts'
 import { pollRosterSize } from '../campaigns/roster.ts'
 import type { PollDateRow, PollView } from './render.ts'
 
@@ -66,6 +68,7 @@ export async function pollView(
     },
     dates: rows,
     rosterSize: await pollRosterSize(env, poll),
+    timeZone: await zoneById(env, poll.campaignId ?? undefined, circleOf(poll)),
     ...(forUserId
       ? {
           chosen: answers

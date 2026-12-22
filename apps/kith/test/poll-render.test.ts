@@ -20,6 +20,7 @@ function view(over: Partial<PollView> = {}): PollView {
       { id: 'd2', startsAt: START + DAY, endsAt: START + DAY + 14_400, yes: 4, outcome: 'open' }
     ],
     rosterSize: 5,
+    timeZone: 'America/New_York',
     asOf: ASOF,
     ...over
   }
@@ -30,6 +31,18 @@ function rows(payload: { components: Record<string, unknown>[] }) {
     row => (row as { components: Record<string, unknown>[] }).components
   )
 }
+
+describe('the menu', () => {
+  it('names each evening by the campaign’s own clock, and says which', () => {
+    // Midnight in London is still the evening before in New York.
+    const late = START + 4 * 3600
+    const { components } = renderPollPost(
+      view({ dates: [{ id: 'd1', startsAt: late, endsAt: late + 7200, yes: 0, outcome: 'open' }] })
+    )
+    const select = rows({ components })[0]?.[0] as { options: { label: string }[] }
+    expect(select.options[0]?.label.replace(/\s/g, ' ')).toBe('Thu, Oct 1, 7:00 PM to 9:00 PM EDT')
+  })
+})
 
 describe('the body', () => {
   it("renders every date in the reader's own zone", () => {

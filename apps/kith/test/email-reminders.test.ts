@@ -107,6 +107,26 @@ describe('email reminders', () => {
     expect(emails).toHaveLength(2)
   })
 
+  it('say when in the zone each reader chose, or their browser keeps, or the campaign has', async () => {
+    await player('account:a1', { reminders: true, address: 'a@example.com' })
+    await player('account:a2', { reminders: true, address: 'b@example.com' })
+    await player('account:a3', { reminders: true, address: 'c@example.com' })
+    const zone = (person: string, column: string, value: string) =>
+      env.DB.prepare(`UPDATE users SET ${column} = ? WHERE discord_id = ?`)
+        .bind(value, person)
+        .run()
+    await zone('account:a1', 'timezone', 'Asia/Tokyo')
+    await zone('account:a1', 'email_timezone', 'America/Denver')
+    await zone('account:a2', 'email_timezone', 'America/Denver')
+    await env.DB.prepare("UPDATE campaigns SET timezone = 'America/New_York'").run()
+
+    await sendReminder(bindings(), await target(), 24)
+    const text = (to: string) => emails.find(mail => mail.to === to)?.text
+    expect(text('a@example.com')).toContain('Mon, Sep 21, 4:00 AM')
+    expect(text('b@example.com')).toContain('Sun, Sep 20, 1:00 PM MDT')
+    expect(text('c@example.com')).toContain('Sun, Sep 20, 3:00 PM EDT')
+  })
+
   it('never send a rung twice, even one that errored, and skip a locked night or a test campaign', async () => {
     await player('account:a1', { reminders: true, address: 'bea@example.com' })
     const refusing = {
@@ -143,6 +163,20 @@ describe('email reminders', () => {
 })
 
 describe("a running campaign's day-of reminder", () => {
+  it('is tomorrow for a reader whose day has not come yet', async () => {
+    await player('account:a1', { reminders: true, address: 'a@example.com' })
+    await player('account:a2', { reminders: true, address: 'b@example.com' })
+    await env.DB.prepare(
+      "UPDATE users SET timezone = 'Europe/Kyiv' WHERE discord_id = 'account:a1'"
+    ).run()
+    // Three hours later than it was seeded: 10:00 PM in London, past midnight in Kyiv.
+    await env.DB.prepare('UPDATE sessions SET starts_at = starts_at + 10800').run()
+    await emailDayOf(bindings(), await target(), new Date('2026-09-20T07:00:00Z'))
+    const text = (to: string) => emails.find(mail => mail.to === to)?.text
+    expect(text('a@example.com')).toContain('is tomorrow: Mon, Sep 21')
+    expect(text('b@example.com')).toContain('is today: Sun, Sep 20')
+  })
+
   it('emails whoever turned it on, through the day-of job, even with no Discord channel', async () => {
     await player('account:a1', { reminders: true, address: 'bea@example.com' })
     await player('account:a2', { reminders: true, address: 'cy@example.com' })
@@ -169,6 +203,26 @@ describe("a running campaign's day-of reminder", () => {
     expect(emails[0]?.subject).toContain('is today')
     expect(await emailDayOf(bindings(), await target())).toEqual([])
   })
+})
+
+it('goes by the campaign’s clock, and still reaches everybody, when a zone cannot be read', async () => {
+  await player('account:ana', { reminders: true, address: 'ana@example.com' })
+  await player('account:bo', { reminders: true, address: 'bo@example.com' })
+  const real = bindings()
+  let failed = 0
+  const DB = new Proxy(real.DB, {
+    get(d1, key) {
+      if (key !== 'prepare') return Reflect.get(d1, key).bind(d1)
+      return (query: string) => {
+        if (query.startsWith('select "timezone", "email_timezone"') && failed++ === 0)
+          throw new Error('D1 is away')
+        return d1.prepare(query)
+      }
+    }
+  })
+  expect(await emailDayOf({ ...real, DB }, await target())).toHaveLength(2)
+  expect(failed).toBe(2)
+  expect(emails).toHaveLength(2)
 })
 
 describe('the Inbox asks too', () => {
@@ -271,5 +325,35 @@ describe('the setting', () => {
     const cookie = await as('1001')
     const refused = await call('/api/v1/me/email-reminders', cookie, { emailReminders: true })
     expect(refused.status).toBe(409)
+  })
+
+  it('keeps the browser’s zone only while it sends them and none is chosen', async () => {
+    await player('1001', { reminders: false })
+    const cookie = await as('1001')
+    const zones = () => env.DB.prepare('SELECT timezone, email_timezone AS seen FROM users').first()
+    const seen = (timezone: string) => call('/api/v1/me/timezone/seen', cookie, { timezone })
+    const choose = (timezone: string | null) => call('/api/v1/me/timezone', cookie, { timezone })
+    const session = async () => (await call('/api/v1/session', cookie)).json()
+
+    await seen('Asia/Tokyo')
+    expect(await zones()).toEqual({ timezone: null, seen: null })
+    expect(await session()).not.toHaveProperty('emailTimezone')
+    await env.DB.prepare('UPDATE users SET email_reminders = 1').run()
+    expect(await session()).toMatchObject({ timezone: null, emailTimezone: null })
+    await seen('Asia/Tokyo')
+    expect(await zones()).toEqual({ timezone: null, seen: 'Asia/Tokyo' })
+
+    expect((await choose('Middle/Earth')).status).toBe(400)
+    expect(await (await choose('America/New_York')).json()).toEqual({
+      timezone: 'America/New_York'
+    })
+    await seen('Asia/Tokyo')
+    expect(await zones()).toEqual({ timezone: 'America/New_York', seen: null })
+    expect(await session()).toMatchObject({ timezone: 'America/New_York' })
+
+    await choose(null)
+    await seen('Asia/Tokyo')
+    await call('/api/v1/me/email-reminders', cookie, { emailReminders: false })
+    expect(await zones()).toEqual({ timezone: null, seen: null })
   })
 })
