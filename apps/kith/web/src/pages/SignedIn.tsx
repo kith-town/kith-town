@@ -4,6 +4,7 @@ import { sitePathOf } from '@kithtown/ui/kith/sign-in'
 import { useState } from 'react'
 import { useMe } from '../api.ts'
 import { LeaveKith } from '../components/LeaveKith.tsx'
+import { Header } from '../components/Header.tsx'
 
 /** The kit's `GET /auth/session/` (`SessionAnswer` in @kithtown/worker/auth), the fields read. */
 interface Session {
@@ -28,6 +29,15 @@ async function post(path: string, body: unknown = {}): Promise<Response> {
  * sites (Sign in with Kith) and is a person on Kith.town once confirmed.
  */
 export function SignedIn() {
+  return (
+    <>
+      <Header />
+      <SignedInBody />
+    </>
+  )
+}
+
+function SignedInBody() {
   const client = useQueryClient()
   const me = useMe()
   const session = useQuery({

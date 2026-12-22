@@ -51,7 +51,7 @@ function loadApi(): Promise<void> {
     script.onload = () => resolve()
     script.onerror = () => {
       api = null
-      reject(new Error("SoundCloud's player didn't load"))
+      reject(new Error('SoundCloud’s player didn’t load'))
     }
     document.head.append(script)
   })

@@ -1,11 +1,15 @@
 import { privacyBasics } from '@kithtown/core'
 import { describe, expect, it } from 'vitest'
 
-// public/privacy.html is static (it must load on the old hosts too), so the
-// family's shared sections are written into it by hand. This keeps them word
+// web/src/pages/privacy.html is plain words (they also go in the page the
+// Worker sends, web/vite.config.ts), so the family's shared sections are written into it by hand. This keeps them word
 // for word what @kithtown/core says every site promises.
 const page = Object.values(
-  import.meta.glob('../public/privacy.html', { query: '?raw', import: 'default', eager: true })
+  import.meta.glob('../web/src/pages/privacy.html', {
+    query: '?raw',
+    import: 'default',
+    eager: true
+  })
 )[0] as string
 const text = page
   .replace(/<[^>]+>/g, '')
@@ -24,6 +28,6 @@ describe('the privacy page', () => {
   }
 
   it('says the brand as Kith.town, never a bare server organiser', () => {
-    expect(text).not.toContain("server's organiser")
+    expect(text).not.toContain('server’s organiser')
   })
 })

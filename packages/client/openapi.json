@@ -40,7 +40,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "Kith.town's own id for them, which is not always their Discord id."
+            "description": "Kith.town’s own id for them, which is not always their Discord id."
           },
           "name": {
             "type": "string"
@@ -72,7 +72,7 @@
           },
           "timezone": {
             "type": "string",
-            "description": "An IANA zone, the circle's clock."
+            "description": "An IANA zone, the circle’s clock."
           },
           "role": {
             "$ref": "#/components/schemas/CircleRole"
@@ -83,7 +83,7 @@
           },
           "connected": {
             "type": "boolean",
-            "description": "Whether its Discord server is connected (Kith.town's bot added there)."
+            "description": "Whether its Discord server is connected (Kith.town’s bot added there)."
           }
         },
         "required": [
@@ -172,7 +172,7 @@
           },
           "day": {
             "type": "string",
-            "description": "YYYY-MM-DD in the circle's zone."
+            "description": "YYYY-MM-DD in the circle’s zone."
           },
           "dayLabel": {
             "type": "string"
@@ -510,7 +510,7 @@
                 "type": "null"
               }
             ],
-            "description": "The campaign's GM."
+            "description": "The campaign’s GM."
           },
           "capacity": {
             "type": [
@@ -575,14 +575,14 @@
           },
           "held": {
             "type": "boolean",
-            "description": "Your signup waits until you're let into the server."
+            "description": "Your signup waits until you’re let into the server."
           },
           "invite": {
             "type": [
               "string",
               "null"
             ],
-            "description": "Your invite to the campaign's server: signed up, let in, and not there yet."
+            "description": "Your invite to the campaign’s server: signed up, let in, and not there yet."
           },
           "channelUrl": {
             "type": [
@@ -986,14 +986,14 @@
             "items": {
               "$ref": "#/components/schemas/Person"
             },
-            "description": "Who can make it. A campaign's poll names them only to its players and GMs (null for anybody else)."
+            "description": "Who can make it. A campaign’s poll names them only to its players and GMs (null for anybody else)."
           },
           "mine": {
             "type": [
               "boolean",
               "null"
             ],
-            "description": "Whether you picked it; null when you haven't answered the poll at all."
+            "description": "Whether you picked it; null when you haven’t answered the poll at all."
           }
         },
         "required": [
@@ -1092,7 +1092,7 @@
                 "items": {
                   "type": "string"
                 },
-                "description": "Who can't make it."
+                "description": "Who can’t make it."
               },
               "saidIn": {
                 "type": "integer"
@@ -1377,7 +1377,7 @@
               },
               "countedIn": {
                 "type": "boolean",
-                "description": "You are counted in (you said so, or the campaign's veto rule counts silence as in): only Can't make it is offered."
+                "description": "You are counted in (you said so, or the campaign’s veto rule counts silence as in): only Can’t make it is offered."
               }
             },
             "required": [
@@ -1390,7 +1390,7 @@
               "intent",
               "countedIn"
             ],
-            "description": "A running campaign's session today, from its day-of reminder on, that you haven't said you can't make: the reminder, here."
+            "description": "A running campaign’s session today, from its day-of reminder on, that you haven’t said you can’t make: the reminder, here."
           },
           {
             "type": "object",
@@ -1512,7 +1512,7 @@
                 "properties": {
                   "posted": {
                     "type": "boolean",
-                    "description": "The alert is up in the game's Discord channel."
+                    "description": "The alert is up in the game’s Discord channel."
                   },
                   "unconfirmed": {
                     "type": "boolean",
@@ -1702,7 +1702,7 @@
               "string",
               "null"
             ],
-            "description": "Its page's image: `/media/<key>` on Kith.town, or an https link."
+            "description": "Its page’s image: `/media/<key>` on Kith.town, or an https link."
           },
           "logoUrl": {
             "type": [
@@ -1845,11 +1845,11 @@
               "integer",
               "null"
             ],
-            "description": "The day-of reminder's hour; null for its circle's."
+            "description": "The day-of reminder’s hour; null for its circle’s."
           },
           "circleDayOfHour": {
             "type": "integer",
-            "description": "Its circle's day-of hour, which it uses while `dayOfHour` is null."
+            "description": "Its circle’s day-of hour, which it uses while `dayOfHour` is null."
           },
           "playerDms": {
             "type": "boolean",
@@ -1924,7 +1924,7 @@
                 "name"
               ]
             },
-            "description": "Its circle's games, to pick from."
+            "description": "Its circle’s games, to pick from."
           },
           "upcoming": {
             "type": "array",
@@ -2095,7 +2095,7 @@
               "string",
               "null"
             ],
-            "description": "Its GM's name, when it has one."
+            "description": "Its GM’s name, when it has one."
           }
         },
         "required": [
@@ -2117,7 +2117,7 @@
               "held",
               "already"
             ],
-            "description": "seated: on its roster (a forming campaign's, among its signups); waitlisted: behind a forming campaign's full seats; held: a forming campaign's place, kept until you're let into its Discord server; already: on it before, left as it was."
+            "description": "seated: on its roster (a forming campaign’s, among its signups); waitlisted: behind a forming campaign’s full seats; held: a forming campaign’s place, kept until you’re let into its Discord server; already: on it before, left as it was."
           }
         },
         "required": [
@@ -2430,7 +2430,7 @@
           },
           "answered": {
             "type": "integer",
-            "description": "How many of the campaign's players now have answered."
+            "description": "How many of the campaign’s players now have answered."
           }
         },
         "required": [
@@ -2664,7 +2664,7 @@
               "startsAt",
               "note"
             ],
-            "description": "The last session in your campaigns they said they couldn't make; null if never."
+            "description": "The last session in your campaigns they said they couldn’t make; null if never."
           },
           "dms": {
             "type": "string",
@@ -2673,7 +2673,7 @@
               "closed",
               "unknown"
             ],
-            "description": "Whether the bot's last DM reached them."
+            "description": "Whether the bot’s last DM reached them."
           },
           "botDms": {
             "type": "boolean",
@@ -2749,7 +2749,7 @@
                 "name"
               ]
             },
-            "description": "The campaigns that play it: it can't be deleted while any do."
+            "description": "The campaigns that play it: it can’t be deleted while any do."
           }
         },
         "required": [
@@ -2840,7 +2840,7 @@
           },
           "line": {
             "type": "string",
-            "description": "The change in one line, in the circle's time."
+            "description": "The change in one line, in the circle’s time."
           }
         },
         "required": [
@@ -3355,7 +3355,7 @@
         "properties": {
           "connected": {
             "type": "boolean",
-            "description": "False when the circle has no server yet, or Kith.town can't read it."
+            "description": "False when the circle has no server yet, or Kith.town can’t read it."
           },
           "channels": {
             "type": "array",
@@ -4224,7 +4224,7 @@
         }
       },
       "patch": {
-        "summary": "Change a campaign's settings: the fields sent change, the rest stay",
+        "summary": "Change a campaign’s settings: the fields sent change, the rest stay",
         "parameters": [
           {
             "schema": {
@@ -4264,7 +4264,7 @@
                     ],
                     "minLength": 1,
                     "maxLength": 80,
-                    "description": "One of its circle's games, or null."
+                    "description": "One of its circle’s games, or null."
                   },
                   "recurrenceAnchor": {
                     "type": [
@@ -4322,7 +4322,7 @@
                     ],
                     "minimum": 0,
                     "maximum": 23,
-                    "description": "The day-of reminder's hour; null for its circle's."
+                    "description": "The day-of reminder’s hour; null for its circle’s."
                   },
                   "playerDms": {
                     "type": "boolean",
@@ -4579,7 +4579,7 @@
                     "type": "integer",
                     "minimum": 15,
                     "maximum": 1440,
-                    "description": "Its game's usual length when left out, or four hours."
+                    "description": "Its game’s usual length when left out, or four hours."
                   },
                   "title": {
                     "type": "string",
@@ -4659,7 +4659,7 @@
             }
           },
           "409": {
-            "description": "The campaign isn't running, or has a session at that time already",
+            "description": "The campaign isn’t running, or has a session at that time already",
             "content": {
               "application/json": {
                 "schema": {
@@ -4857,7 +4857,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "Null when you may answer it but not read it back: a seat still held at the door, or a test game's roster."
+                      "description": "Null when you may answer it but not read it back: a seat still held at the door, or a test game’s roster."
                     }
                   },
                   "required": [
@@ -5344,7 +5344,7 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 80,
-                    "description": "Whose server's door: the first circle's when left out."
+                    "description": "Whose server’s door: the first circle’s when left out."
                   }
                 },
                 "required": [
@@ -5459,7 +5459,7 @@
     },
     "/sessions/{id}/recap": {
       "post": {
-        "summary": "Write up a session you ran; it is posted in the session's thread",
+        "summary": "Write up a session you ran; it is posted in the session’s thread",
         "parameters": [
           {
             "schema": {
@@ -5708,7 +5708,7 @@
     },
     "/campaigns/{id}/words": {
       "get": {
-        "summary": "What a campaign's page says about it, for whoever runs it",
+        "summary": "What a campaign’s page says about it, for whoever runs it",
         "parameters": [
           {
             "schema": {
@@ -5765,7 +5765,7 @@
         }
       },
       "put": {
-        "summary": "Rewrite a campaign's page: the fields sent change, null or empty clears one, the rest stay",
+        "summary": "Rewrite a campaign’s page: the fields sent change, null or empty clears one, the rest stay",
         "parameters": [
           {
             "schema": {
@@ -5884,7 +5884,7 @@
             }
           },
           "409": {
-            "description": "Its address is a board game's too, or not one its page can be read by",
+            "description": "Its address is a board game’s too, or not one its page can be read by",
             "content": {
               "application/json": {
                 "schema": {
@@ -5908,7 +5908,7 @@
     },
     "/campaigns/{id}/media": {
       "post": {
-        "summary": "Keep an image or a sound for a campaign's page; the answer is where it is served",
+        "summary": "Keep an image or a sound for a campaign’s page; the answer is where it is served",
         "description": "Send the file itself as the body, with its own type (image/png, image/jpeg, image/webp, image/gif, image/avif, audio/mpeg, audio/mp4, audio/ogg, audio/wav), at most 20 MB.",
         "parameters": [
           {
@@ -6066,7 +6066,7 @@
     },
     "/campaigns/{id}/plan": {
       "get": {
-        "summary": "A campaign's plan, for whoever runs it: its state, settings and what is coming up",
+        "summary": "A campaign’s plan, for whoever runs it: its state, settings and what is coming up",
         "parameters": [
           {
             "schema": {
@@ -6126,7 +6126,7 @@
     "/campaigns/{id}/circle": {
       "put": {
         "summary": "Move a campaign to another circle you run, while it is being set up: before anybody signs up, and before it has sessions or a poll",
-        "description": "Its Discord channel, role, voice channel and game are the old circle's, so they are cleared; pick the new circle's own.",
+        "description": "Its Discord channel, role, voice channel and game are the old circle’s, so they are cleared; pick the new circle’s own.",
         "parameters": [
           {
             "schema": {
@@ -6343,7 +6343,7 @@
             }
           },
           "409": {
-            "description": "It can't go there from where it is",
+            "description": "It can’t go there from where it is",
             "content": {
               "application/json": {
                 "schema": {
@@ -6533,7 +6533,7 @@
             }
           },
           "409": {
-            "description": "You'd stop being able to run it",
+            "description": "You’d stop being able to run it",
             "content": {
               "application/json": {
                 "schema": {
@@ -6630,7 +6630,7 @@
             }
           },
           "409": {
-            "description": "You'd stop being able to run it",
+            "description": "You’d stop being able to run it",
             "content": {
               "application/json": {
                 "schema": {
@@ -6644,7 +6644,7 @@
     },
     "/campaigns/{id}/invite": {
       "get": {
-        "summary": "A campaign you run: its invite link, made the first time it's asked for",
+        "summary": "A campaign you run: its invite link, made the first time it’s asked for",
         "parameters": [
           {
             "schema": {
@@ -6699,7 +6699,7 @@
             }
           },
           "409": {
-            "description": "A test campaign, or one Kith doesn't run",
+            "description": "A test campaign, or one Kith doesn’t run",
             "content": {
               "application/json": {
                 "schema": {
@@ -6776,7 +6776,7 @@
             }
           },
           "409": {
-            "description": "A test campaign, or one Kith doesn't run",
+            "description": "A test campaign, or one Kith doesn’t run",
             "content": {
               "application/json": {
                 "schema": {
@@ -6944,7 +6944,7 @@
     },
     "/campaigns/{id}/seat": {
       "put": {
-        "summary": "A linked game site's invite, followed: take a player's seat at its Kith campaign. Only through a site's gateway",
+        "summary": "A linked game site’s invite, followed: take a player’s seat at its Kith campaign. Only through a site’s gateway",
         "parameters": [
           {
             "schema": {
@@ -7104,7 +7104,7 @@
     },
     "/campaigns/{id}/surveys": {
       "get": {
-        "summary": "A campaign's surveys and every answer, for whoever runs it",
+        "summary": "A campaign’s surveys and every answer, for whoever runs it",
         "parameters": [
           {
             "schema": {
@@ -7151,7 +7151,7 @@
         }
       },
       "post": {
-        "summary": "Send a survey to a campaign's players: to each one's Inbox, and by DM",
+        "summary": "Send a survey to a campaign’s players: to each one’s Inbox, and by DM",
         "parameters": [
           {
             "schema": {
@@ -7303,7 +7303,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Its campaign's surveys now",
+            "description": "Its campaign’s surveys now",
             "content": {
               "application/json": {
                 "schema": {
@@ -7347,7 +7347,7 @@
     },
     "/surveys/{id}": {
       "get": {
-        "summary": "A survey you're asked, with your own answers",
+        "summary": "A survey you’re asked, with your own answers",
         "parameters": [
           {
             "schema": {
@@ -7382,7 +7382,7 @@
             }
           },
           "404": {
-            "description": "Not a survey you're asked",
+            "description": "Not a survey you’re asked",
             "content": {
               "application/json": {
                 "schema": {
@@ -7396,7 +7396,7 @@
     },
     "/surveys/{id}/answers": {
       "put": {
-        "summary": "Answer a survey you're asked, replacing what you answered before. Only its campaign's GMs read it",
+        "summary": "Answer a survey you’re asked, replacing what you answered before. Only its campaign’s GMs read it",
         "parameters": [
           {
             "schema": {
@@ -7474,7 +7474,7 @@
             }
           },
           "404": {
-            "description": "Not a survey you're asked",
+            "description": "Not a survey you’re asked",
             "content": {
               "application/json": {
                 "schema": {
@@ -7484,7 +7484,7 @@
             }
           },
           "409": {
-            "description": "It's closed",
+            "description": "It’s closed",
             "content": {
               "application/json": {
                 "schema": {
@@ -7796,7 +7796,7 @@
                     ],
                     "minLength": 1,
                     "maxLength": 80,
-                    "description": "One of the circle's games."
+                    "description": "One of the circle’s games."
                   },
                   "alsoOn": {
                     "type": "string",
@@ -7804,7 +7804,7 @@
                       "salvageunion",
                       "duality-town"
                     ],
-                    "description": "A game site to make it on too, with your account there: salvageunion.io or Duality Town."
+                    "description": "A game site to make it on too, with your account there: salvageunion.io or Duality.town."
                   }
                 },
                 "required": [
@@ -7933,7 +7933,7 @@
     },
     "/circles/{id}/games": {
       "get": {
-        "summary": "A circle's games, and which of its campaigns play each",
+        "summary": "A circle’s games, and which of its campaigns play each",
         "parameters": [
           {
             "schema": {
@@ -8086,7 +8086,7 @@
             }
           },
           "400": {
-            "description": "Not a game Kith.town can keep, or a name another circle's game has",
+            "description": "Not a game Kith.town can keep, or a name another circle’s game has",
             "content": {
               "application/json": {
                 "schema": {
@@ -8150,7 +8150,7 @@
     },
     "/circles/{id}/games/{gameId}": {
       "put": {
-        "summary": "Change one of a circle's games",
+        "summary": "Change one of a circle’s games",
         "parameters": [
           {
             "schema": {
@@ -8297,7 +8297,7 @@
         }
       },
       "delete": {
-        "summary": "Delete one of a circle's games that no campaign plays",
+        "summary": "Delete one of a circle’s games that no campaign plays",
         "parameters": [
           {
             "schema": {
@@ -8397,7 +8397,7 @@
     },
     "/circles/{id}/settings": {
       "get": {
-        "summary": "A circle's settings: each with its value, its default and what changing it costs",
+        "summary": "A circle’s settings: each with its value, its default and what changing it costs",
         "parameters": [
           {
             "schema": {
@@ -8467,7 +8467,7 @@
     },
     "/circles/{id}/settings/{key}": {
       "put": {
-        "summary": "Change one of a circle's settings, in its audit log under your name",
+        "summary": "Change one of a circle’s settings, in its audit log under your name",
         "parameters": [
           {
             "schema": {
@@ -8597,10 +8597,10 @@
             "schema": {
               "type": "string",
               "maxLength": 120,
-              "description": "The last page's cursor."
+              "description": "The last page’s cursor."
             },
             "required": false,
-            "description": "The last page's cursor.",
+            "description": "The last page’s cursor.",
             "name": "cursor",
             "in": "query"
           },
@@ -8738,7 +8738,7 @@
     },
     "/circles/{id}/door": {
       "get": {
-        "summary": "Who has asked into a circle's server and isn't in it yet",
+        "summary": "Who has asked into a circle’s server and isn’t in it yet",
         "parameters": [
           {
             "schema": {
@@ -8931,7 +8931,7 @@
             }
           },
           "400": {
-            "description": "Days Kith.town couldn't read",
+            "description": "Days Kith.town couldn’t read",
             "content": {
               "application/json": {
                 "schema": {
@@ -9596,7 +9596,7 @@
     },
     "/tables/{kind}/{id}/pages/{slug}": {
       "put": {
-        "summary": "Write one of a campaign's knowledge pages",
+        "summary": "Write one of a campaign’s knowledge pages",
         "parameters": [
           {
             "schema": {
@@ -9739,7 +9739,7 @@
         }
       },
       "delete": {
-        "summary": "Delete one of a campaign's knowledge pages",
+        "summary": "Delete one of a campaign’s knowledge pages",
         "parameters": [
           {
             "schema": {
@@ -10074,7 +10074,7 @@
     },
     "/circles/{id}/games/{gameId}/catalog": {
       "patch": {
-        "summary": "What the games page says about one of a circle's games",
+        "summary": "What the games page says about one of a circle’s games",
         "parameters": [
           {
             "schema": {
@@ -10296,7 +10296,7 @@
     },
     "/circles/{id}/connect": {
       "get": {
-        "summary": "Where to add Kith.town's bot to your Discord server, for a circle you run that has none yet; kith.town only",
+        "summary": "Where to add Kith.town’s bot to your Discord server, for a circle you run that has none yet; kith.town only",
         "parameters": [
           {
             "schema": {
@@ -10311,7 +10311,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Discord's page for adding the bot, good for ten minutes",
+            "description": "Discord’s page for adding the bot, good for ten minutes",
             "content": {
               "application/json": {
                 "schema": {
@@ -10733,7 +10733,7 @@
             }
           },
           "409": {
-            "description": "Kith.town's own circle, or one whose campaigns already have something scheduled",
+            "description": "Kith.town’s own circle, or one whose campaigns already have something scheduled",
             "content": {
               "application/json": {
                 "schema": {
@@ -10757,7 +10757,7 @@
     },
     "/circles/{id}/server": {
       "get": {
-        "summary": "The channels and roles of a circle's Discord server, to pick from; kith.town only",
+        "summary": "The channels and roles of a circle’s Discord server, to pick from; kith.town only",
         "parameters": [
           {
             "schema": {
@@ -10806,7 +10806,7 @@
     },
     "/circles/{id}/server/people": {
       "get": {
-        "summary": "People in a circle's server or in its campaigns whose name starts with what you typed; kith.town only",
+        "summary": "People in a circle’s server or in its campaigns whose name starts with what you typed; kith.town only",
         "parameters": [
           {
             "schema": {
@@ -10909,7 +10909,7 @@
             }
           },
           "403": {
-            "description": "Not kith.town's own door",
+            "description": "Not kith.town’s own door",
             "content": {
               "application/json": {
                 "schema": {
@@ -11068,7 +11068,7 @@
     },
     "/session": {
       "get": {
-        "summary": "Who is looking, for the site's chrome; anybody may ask",
+        "summary": "Who is looking, for the site’s chrome; anybody may ask",
         "responses": {
           "200": {
             "description": "Signed in or not",
@@ -11117,7 +11117,7 @@
     },
     "/listings/{kind}/{id}": {
       "get": {
-        "summary": "One campaign's listing",
+        "summary": "One campaign’s listing",
         "parameters": [
           {
             "schema": {
@@ -11189,7 +11189,7 @@
     },
     "/tables/{kind}/{id}": {
       "get": {
-        "summary": "A campaign's own page: its listing, links and knowledge pages",
+        "summary": "A campaign’s own page: its listing, links and knowledge pages",
         "parameters": [
           {
             "schema": {
@@ -11277,7 +11277,7 @@
     },
     "/copy": {
       "get": {
-        "summary": "The site's own words, by slug, as kept in Kith.town's code",
+        "summary": "The site’s own words, by slug, as kept in Kith.town’s code",
         "responses": {
           "200": {
             "description": "The copy",
@@ -11337,7 +11337,7 @@
     },
     "/circle-pages/{slug}": {
       "get": {
-        "summary": "A circle's public page: the games of it you may see",
+        "summary": "A circle’s public page: the games of it you may see",
         "parameters": [
           {
             "schema": {
@@ -11398,7 +11398,7 @@
     },
     "/homes/{slug}": {
       "get": {
-        "summary": "One game's home base",
+        "summary": "One game’s home base",
         "parameters": [
           {
             "schema": {
@@ -11840,7 +11840,7 @@
     },
     "/sessions/{id}/title": {
       "put": {
-        "summary": "Name an episode after it was played, or clear its name with null or an empty one; its GM or the circle's GM",
+        "summary": "Name an episode after it was played, or clear its name with null or an empty one; its GM or the circle’s GM",
         "parameters": [
           {
             "schema": {
@@ -11917,7 +11917,7 @@
             }
           },
           "403": {
-            "description": "Not its GM or the circle's GM, or not from this origin",
+            "description": "Not its GM or the circle’s GM, or not from this origin",
             "content": {
               "application/json": {
                 "schema": {
@@ -11961,7 +11961,7 @@
     },
     "/homes/{slug}/stop": {
       "post": {
-        "summary": "The stop sign: an alert in the game's Discord that never names you, and word to the GM that it was you",
+        "summary": "The stop sign: an alert in the game’s Discord that never names you, and word to the GM that it was you",
         "parameters": [
           {
             "schema": {
@@ -12360,7 +12360,7 @@
     },
     "/views": {
       "post": {
-        "summary": "One public page opened, for the visit counts: { page: front | game, id? }. Always 204; only this origin's own requests count",
+        "summary": "One public page opened, for the visit counts: { page: front | game, id? }. Always 204; only this origin’s own requests count",
         "responses": {
           "204": {
             "description": "Counted, or not"

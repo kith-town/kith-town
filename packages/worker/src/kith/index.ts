@@ -155,7 +155,7 @@ function personOf(raw: unknown, withoutDiscord = false): string {
 /** The Kith campaign id Kith sent, or a refusal. */
 function campaignIdOf(raw: unknown): string {
   if (typeof raw !== 'string' || !KITH_CAMPAIGN_ID.test(raw))
-    throw new ProvisionRefusal('Not a Kith.town table')
+    throw new ProvisionRefusal('Not a Kith.town campaign')
   return raw
 }
 

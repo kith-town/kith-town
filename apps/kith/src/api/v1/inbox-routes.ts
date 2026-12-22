@@ -65,7 +65,7 @@ const doorRoute = createRoute({
           .min(1)
           .max(80)
           .optional()
-          .openapi({ description: "Whose server's door: the first circle's when left out." })
+          .openapi({ description: 'Whose server’s door: the first circle’s when left out.' })
       })
     )
   },
@@ -97,7 +97,7 @@ const recapRoute = createRoute({
   method: 'post',
   path: '/sessions/{id}/recap',
   middleware: [writeGuard] as const,
-  summary: "Write up a session you ran; it is posted in the session's thread",
+  summary: 'Write up a session you ran; it is posted in the session’s thread',
   request: { params: Id, ...body(z.object({ body: z.string().max(4000) })) },
   responses: {
     201: json(z.object({ body: z.string() }), 'Written'),
@@ -211,7 +211,7 @@ export function inboxRoutes(v1: OpenAPIHono<V1Env>): void {
       case 'no-invite':
         return refuse(c, 'conflict', decision.reason)
       case 'already-joined':
-        return refuse(c, 'conflict', "They're already in the server.")
+        return refuse(c, 'conflict', 'They’re already in the server.')
       case 'turned-away':
         return c.json(
           {
@@ -259,7 +259,7 @@ async function keptNames(env: Env, deciderId: PersonId, kept: HeldSignup[]): Pro
   try {
     return await namedFor(env, deciderId, kept)
   } catch (error) {
-    console.error("couldn't name the places a turned-away person keeps", error)
+    console.error('couldn’t name the places a turned-away person keeps', error)
     if (kept.length === 0) return []
     return [kept.length === 1 ? 'one campaign' : `${kept.length} campaigns`]
   }

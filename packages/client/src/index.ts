@@ -140,7 +140,7 @@ export interface KithClient {
 
 /** A game site's own campaign, as `siteCampaign` sends it. */
 export interface SiteCampaignBody {
-  /** The site's own id for it: a Game id on salvageunion.io, a campaign id on Duality Town. */
+  /** The site's own id for it: a Game id on salvageunion.io, a campaign id on Duality.town. */
   readonly siteCampaignId: string
   readonly name: string
 }

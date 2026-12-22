@@ -302,7 +302,7 @@ describe('the three writes', () => {
     // A new message in the thread, never an edit of the attendance post.
     const posts = calls.filter(call => call.path === '/channels/thread-1/messages')
     expect(posts).toHaveLength(1)
-    expect(posts[0]?.body.content).toContain("It's off.")
+    expect(posts[0]?.body.content).toContain('It’s off.')
     expect(calls.some(call => call.path.match(/\/messages\/[^/]+$/))).toBe(false)
   })
 

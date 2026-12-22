@@ -124,9 +124,9 @@ export async function moveTable(
 }
 
 const SETTLED =
-  "It already has sessions or a poll posted in its circle's server, so it stays where it is."
+  'It already has sessions or a poll posted in its circle’s server, so it stays where it is.'
 const PEOPLE =
-  "People have signed up to it in its circle's server already, so it stays where it is: they would not be in the new one."
+  'People have signed up to it in its circle’s server already, so it stays where it is: they would not be in the new one.'
 
 /** Anybody on it but its GMs: a live signup, a name left as interested, or a roster seat. */
 async function hasPlayers(env: Env, campaignId: string): Promise<boolean> {

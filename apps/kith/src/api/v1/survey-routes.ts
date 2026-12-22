@@ -54,7 +54,7 @@ const SurveyResult = z
     answered: z
       .number()
       .int()
-      .openapi({ description: "How many of the campaign's players now have answered." })
+      .openapi({ description: 'How many of the campaign’s players now have answered.' })
   })
   .openapi('SurveyResult')
 
@@ -100,7 +100,7 @@ const NewSurvey = z
 const listRoute = createRoute({
   method: 'get',
   path: '/campaigns/{id}/surveys',
-  summary: "A campaign's surveys and every answer, for whoever runs it",
+  summary: 'A campaign’s surveys and every answer, for whoever runs it',
   request: { params: Id },
   responses: {
     200: json(TableSurveys, 'Its surveys'),
@@ -113,7 +113,7 @@ const sendRoute = createRoute({
   method: 'post',
   path: '/campaigns/{id}/surveys',
   middleware: [writeGuard] as const,
-  summary: "Send a survey to a campaign's players: to each one's Inbox, and by DM",
+  summary: 'Send a survey to a campaign’s players: to each one’s Inbox, and by DM',
   request: { params: Id, ...body(NewSurvey) },
   responses: {
     201: json(TableSurveys, 'Sent; its surveys now'),
@@ -132,7 +132,7 @@ const closeRoute = createRoute({
   summary: 'Close a survey to answers. What was answered stays',
   request: { params: Id },
   responses: {
-    200: json(TableSurveys, "Its campaign's surveys now"),
+    200: json(TableSurveys, 'Its campaign’s surveys now'),
     401: refusal('Not signed in'),
     403: refusal('Not sent from Kith.town'),
     404: refusal('Not a survey of a campaign you run')
@@ -142,12 +142,12 @@ const closeRoute = createRoute({
 const mineRoute = createRoute({
   method: 'get',
   path: '/surveys/{id}',
-  summary: "A survey you're asked, with your own answers",
+  summary: 'A survey you’re asked, with your own answers',
   request: { params: Id },
   responses: {
     200: json(MySurvey, 'The survey'),
     401: refusal('Not signed in'),
-    404: refusal("Not a survey you're asked")
+    404: refusal('Not a survey you’re asked')
   }
 })
 
@@ -156,7 +156,7 @@ const answerRoute = createRoute({
   path: '/surveys/{id}/answers',
   middleware: [writeGuard] as const,
   summary:
-    "Answer a survey you're asked, replacing what you answered before. Only its campaign's GMs read it",
+    'Answer a survey you’re asked, replacing what you answered before. Only its campaign’s GMs read it',
   request: {
     params: Id,
     ...body(
@@ -168,8 +168,8 @@ const answerRoute = createRoute({
     400: refusal('Not one of its questions or choices, or nothing answered'),
     401: refusal('Not signed in'),
     403: refusal('Not sent from Kith.town'),
-    404: refusal("Not a survey you're asked"),
-    409: refusal("It's closed"),
+    404: refusal('Not a survey you’re asked'),
+    409: refusal('It’s closed'),
     415: refusal('Not JSON')
   }
 })

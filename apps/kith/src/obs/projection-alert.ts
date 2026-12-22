@@ -27,7 +27,7 @@ export async function projectionGivenUp(env: Env, body: OutboxMessage): Promise<
       targetId: 'alert:google',
       label: `given-up:${new Date().toISOString().slice(0, 10)}`,
       payload: {
-        content: `Kith.town couldn't update Google Calendar for **${name}** after several tries, so the calendar may be out of date for it. If others fail today they are only logged: look for "projection given up" in Kith's errors in Cloudflare.`,
+        content: `Kith.town couldn’t update Google Calendar for **${name}** after several tries, so the calendar may be out of date for it. If others fail today they are only logged: look for "projection given up" in Kith’s errors in Cloudflare.`,
         components: [],
         allowed_mentions: { parse: [], roles: [] }
       },

@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { longDay } from '@kithtown/core'
 import { inline } from '../markdown.tsx'
 
 /** One day of What's new: its date and what changed, as written in each change's title. */
@@ -24,14 +25,14 @@ export function WhatsNew() {
   })
   return (
     <main className="page">
-      <h1>What's new</h1>
+      <h1>What’s new</h1>
       {days.isPending ? <p className="muted">Loading…</p> : null}
       {days.error ? <p className="notice error">{days.error.message}</p> : null}
       {days.data?.length === 0 ? <p className="muted">Nothing yet.</p> : null}
       {days.data?.map(day => (
         <section key={day.date} id={day.date}>
           <h2>
-            <time dateTime={day.date}>{formatDay(day.date)}</time>
+            <time dateTime={day.date}>{longDay(day.date)}</time>
           </h2>
           <ul>
             {day.items.map(item => (
@@ -42,14 +43,4 @@ export function WhatsNew() {
       ))}
     </main>
   )
-}
-
-/** `2026-12-16` as `16 December 2026`, read as a UTC day. */
-function formatDay(date: string): string {
-  return new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC'
-  })
 }

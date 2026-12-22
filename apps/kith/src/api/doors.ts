@@ -30,11 +30,11 @@ const SITE_ONLY_READS: ReadonlyArray<readonly [RegExp, string]> = [
   [/^\/circles\/[^/]+\/connect$/, 'A server is connected on kith.town.'],
   [
     /^\/circles\/[^/]+\/server(\/|$)/,
-    "A server's channels, roles and people are picked on kith.town."
+    'A server’s channels, roles and people are picked on kith.town.'
   ],
   [/^\/me\/data$/, 'Download your data on kith.town.'],
   [/^\/me\/email-reminders$/, 'Email reminders are set on kith.town.'],
-  [/^\/campaigns\/[^/]+\/invite$/, "A campaign's invite link is read and replaced on kith.town."]
+  [/^\/campaigns\/[^/]+\/invite$/, 'A campaign’s invite link is read and replaced on kith.town.']
 ]
 
 /** May another door make this request at all, before `/v1` reads it. `path` is under `/v1`. */
@@ -55,5 +55,5 @@ export function otherDoorRefusal(method: string, raw: string): string | undefine
   if (siteOnly) return siteOnly[1]
   if (method === 'GET' || method === 'HEAD') return undefined
   if (PLAYER_WRITES.some(([m, pattern]) => m === method && pattern.test(path))) return undefined
-  return "This door takes a player's own answers only. Run a campaign on kith.town."
+  return 'This door takes a player’s own answers only. Run a campaign on kith.town.'
 }

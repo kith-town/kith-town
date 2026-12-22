@@ -149,7 +149,7 @@ describe('which session it answers about', () => {
   })
 
   it('refuses a session on a campaign they are not on', async () => {
-    await campaign('secret', "Somebody Else's Game")
+    await campaign('secret', 'Somebody Else’s Game')
     await member('secret', 'bo', 'Bo')
     await session('secret', 1, 3)
     await addPerson('ada', 'Ada')
@@ -244,7 +244,7 @@ describe('what it says', () => {
 describe('autocomplete', () => {
   it("offers only the caller's own upcoming sessions", async () => {
     await campaign('umbra', 'Age of Umbra')
-    await campaign('secret', "Somebody Else's Game")
+    await campaign('secret', 'Somebody Else’s Game')
     await member('umbra', 'ada', 'Ada')
     await member('secret', 'bo', 'Bo')
     await session('umbra', 1, 3)
@@ -317,7 +317,7 @@ describe('the command', () => {
   })
 
   it("refuses somebody else's session in the response, not just the suggestions", async () => {
-    await campaign('secret', "Somebody Else's Game")
+    await campaign('secret', 'Somebody Else’s Game')
     await member('secret', 'bo', 'Bo')
     await session('secret', 1, 3)
     await addPerson('ada', 'Ada')
@@ -327,7 +327,7 @@ describe('the command', () => {
       discord.env(env)
     )
     expect(((await res.json()) as { data: { content: string } }).data.content).toContain(
-      "isn't on a campaign you're in"
+      'isn’t on a campaign you’re in'
     )
   })
 })

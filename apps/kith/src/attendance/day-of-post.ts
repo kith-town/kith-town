@@ -120,8 +120,8 @@ export async function dmDayOf(
     content: [
       `**${escapeMarkdown(sessionTitle(target))}** is today, <t:${target.session.startsAt}:t>.`,
       where
-        ? `Can't make it? Holler on its post: ${where}`
-        : "Can't make it? Holler on its post in the campaign's channel."
+        ? `Can’t make it? Holler on its post: ${where}`
+        : 'Can’t make it? Holler on its post in the campaign’s channel.'
     ].join('\n')
   })
 }

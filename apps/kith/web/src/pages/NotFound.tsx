@@ -1,17 +1,24 @@
-import { type ErrorComponentProps, Link } from '@tanstack/react-router'
+import { CatchBoundary, type ErrorComponentProps, Link } from '@tanstack/react-router'
 import { useEffect } from 'react'
+import { Header } from '../components/Header.tsx'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { captureException } from '../observability.ts'
+import { usePageTitle } from '../title.ts'
 
-export function NotFound() {
+/** A wrong address, under the site header like any other page. */
+export function NotFoundPage() {
+  usePageTitle('Page not found')
   return (
-    <main className="page">
-      <h1>Well, there's nothing here</h1>
-      <p className="muted">
-        Kith.town doesn't have a page at this address. <Link to="/">Back to the front page</Link>
-      </p>
-      <GetJarvis />
-    </main>
+    <>
+      <Header />
+      <main className="page">
+        <h1>Well, there’s nothing here</h1>
+        <p className="muted">
+          Kith.town doesn’t have a page at this address. <Link to="/">Back to the front page</Link>
+        </p>
+        <GetJarvis />
+      </main>
+    </>
   )
 }
 
@@ -22,13 +29,19 @@ export function NotFound() {
 export function Broken({ error }: ErrorComponentProps) {
   useEffect(() => captureException(error), [error])
   return (
-    <main className="page">
-      <h1>Huh. That broke.</h1>
-      <p className="muted">
-        This page didn't load, so give it a sec and try again, or{' '}
-        <Link to="/">go back to the front page</Link>.
-      </p>
-      <GetJarvis />
-    </main>
+    <>
+      {/* Should the header be what broke, the page still says so without it. */}
+      <CatchBoundary getResetKey={() => 'header'} errorComponent={() => null}>
+        <Header />
+      </CatchBoundary>
+      <main className="page">
+        <h1>Huh. That broke.</h1>
+        <p className="muted">
+          This page didn’t load, so give it a sec and try again, or{' '}
+          <Link to="/">go back to the front page</Link>.
+        </p>
+        <GetJarvis />
+      </main>
+    </>
   )
 }

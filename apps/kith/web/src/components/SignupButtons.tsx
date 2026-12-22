@@ -14,9 +14,9 @@ import { GetJarvis } from './GetJarvis.tsx'
 import { Button } from '@kithtown/ui/react/button'
 
 const MINE: Record<NonNullable<Listing['mine']>, string> = {
-  in: "You're in",
-  waitlisted: "You're on the waitlist",
-  interested: "You're interested"
+  in: 'You’re in',
+  waitlisted: 'You’re on the waitlist',
+  interested: 'You’re interested'
 }
 
 /**
@@ -98,7 +98,7 @@ export function SignupButtons({ listing, big = false }: { listing: Listing; big?
   const inviteUrl = listing.invite
   const invite = inviteUrl ? (
     <Button variant="primary" className={bigClass} href={inviteUrl} target="_blank">
-      Join the game's Discord server
+      Join the game’s Discord server
     </Button>
   ) : null
   const busy = signup.isPending && intent ? <p className="muted">Signing you up…</p> : null
@@ -119,20 +119,20 @@ export function SignupButtons({ listing, big = false }: { listing: Listing; big?
         {busy}
         {listing.held ? (
           <p className="muted">
-            Your spot is saved. You'll be signed up once you're let into the game's Discord server.
+            Your spot is saved. You’ll be signed up once you’re let into the game’s Discord server.
           </p>
         ) : null}
         {invite ? (
           <>
             <p className="muted">
-              You're in. Join the game's Discord server and you'll get its channel.
+              You’re in. Join the game’s Discord server and you’ll get its channel.
             </p>
             {invite}
           </>
         ) : null}
         {listing.channelUrl ? (
           <Button className={bigClass} href={listing.channelUrl} target="_blank">
-            Go to the game's scheduling channel
+            Go to the game’s scheduling channel
           </Button>
         ) : null}
         {error}

@@ -42,8 +42,8 @@ export function StopSign({ slug, game }: { slug: string; game: string }) {
               {sent.posted
                 ? 'The table has been told in Discord.'
                 : sent.unconfirmed
-                  ? "Kith.town sent the alert to Discord but couldn't confirm it went up."
-                  : "Kith.town couldn't reach Discord just now and will keep trying. Please tell the table yourself too."}{' '}
+                  ? 'Kith.town sent the alert to Discord but couldn’t confirm it went up.'
+                  : 'Kith.town couldn’t reach Discord just now and will keep trying. Please tell the table yourself too.'}{' '}
               {sent.emailed
                 ? 'The GM has been emailed.'
                 : 'The GM will be emailed as soon as Kith.town can.'}
@@ -60,7 +60,7 @@ export function StopSign({ slug, game }: { slug: string; game: string }) {
             <h2 id="stop-title">Press the stop sign?</h2>
             <p>
               Kith.town posts an alert in {game}'s Discord channel without your name, and lets the
-              GM know it was you. You don't have to say why.
+              GM know it was you. You don’t have to say why.
             </p>
             {stop.error ? <p className="notice error">{stop.error.message}</p> : null}
             <div className="row">
@@ -138,7 +138,7 @@ export function SuggestionBox({ slug }: { slug: string }) {
         {suggest.error ? <p className="notice error">{suggest.error.message}</p> : null}
         {left ? (
           <p className="notice">
-            Thanks. It's in the box{left === 'anonymous' ? ', with no name on it' : ''}.
+            Thanks. It’s in the box{left === 'anonymous' ? ', with no name on it' : ''}.
           </p>
         ) : null}
         <div className="row">

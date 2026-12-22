@@ -72,7 +72,7 @@ const putRoute = createRoute({
     401: refusal('Not signed in'),
     403: refusal('Not sent from Kith.town'),
     404: refusal('Not a campaign you run'),
-    409: refusal("You'd stop being able to run it"),
+    409: refusal('You’d stop being able to run it'),
     415: refusal('Not JSON')
   }
 })
@@ -89,7 +89,7 @@ const removeRoute = createRoute({
     401: refusal('Not signed in'),
     403: refusal('Not sent from Kith.town'),
     404: refusal('Not a campaign you run'),
-    409: refusal("You'd stop being able to run it")
+    409: refusal('You’d stop being able to run it')
   }
 })
 
@@ -184,7 +184,7 @@ export function rosterRoutes(v1: OpenAPIHono<V1Env>) {
       return refuse(
         c,
         'invalid',
-        "That isn't a Discord id: it's a long number, from Copy User ID in Discord."
+        'That isn’t a Discord id: it’s a long number, from Copy User ID in Discord.'
       )
     const userId = known?.id ?? (await ensureUser(c.env, named))
     const edit = c.req.valid('json')

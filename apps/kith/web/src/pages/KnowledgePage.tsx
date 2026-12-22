@@ -4,6 +4,7 @@ import { ApiError, usePage, useTable, useTableEdits, type Visibility } from '../
 import { Markdown } from '../markdown.tsx'
 import { ToTable } from '../components/To.tsx'
 import { useGameApp } from '../pwa.ts'
+import { usePageTitle } from '../title.ts'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { Button } from '@kithtown/ui/react/button'
 import { SubmitButton } from '../components/SubmitButton.tsx'
@@ -45,6 +46,7 @@ function KnowledgePage({
   const search = { title }
   const table = useTable(kind, id)
   const page = usePage(kind, id, slug)
+  usePageTitle(page.data?.page.title)
   // A campaign's page is inside its game's app.
   useGameApp(kind === 'campaign' && table.data ? id : undefined)
   const canEdit = table.data?.canEdit === true
@@ -173,7 +175,7 @@ function PageEditor({
           >
             <option value="members">The people on it</option>
             <option value="public">Anyone</option>
-            <option value="organisers">Only the circle's GM</option>
+            <option value="organisers">Only the circle’s GM</option>
           </select>
         </div>
       </div>

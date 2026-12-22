@@ -94,7 +94,7 @@ describe('posting a notice once', () => {
 
     expect(id).toBe('msg-1')
     expect(calls).toMatchObject([{ path: '/channels/thread-1/messages' }])
-    expect(calls[0]?.body).toMatchObject({ content: expect.stringContaining("It's on.") })
+    expect(calls[0]?.body).toMatchObject({ content: expect.stringContaining('It’s on.') })
     expect(await find(env, noticeRef)).toMatchObject({ state: 'published', remoteId: 'msg-1' })
   })
 
@@ -199,7 +199,7 @@ describe('the crossing arms it', () => {
     await drainJobs(env)
 
     expect(calls).toMatchObject([{ path: '/channels/thread-1/messages' }])
-    expect(calls[0]?.body).toMatchObject({ content: expect.stringContaining("It's on.") })
+    expect(calls[0]?.body).toMatchObject({ content: expect.stringContaining('It’s on.') })
   })
 
   it('says nothing if the session stopped being confirmed before the drain', async () => {

@@ -424,7 +424,7 @@ describe('what a person reads under the event', () => {
     })
     const target = await loadProjectionTarget(env, 'age-of-umbra-s3')
     expect(scheduledEventBody(target!).description).toBe(
-      "Who's coming, and everything else: https://kith.town/games/age-of-umbra\n\n[orrey:session:age-of-umbra-s3]"
+      'Who’s coming, and everything else: https://kith.town/games/age-of-umbra\n\n[orrey:session:age-of-umbra-s3]'
     )
   })
 })

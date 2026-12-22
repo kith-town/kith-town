@@ -14,6 +14,7 @@ export {
   VELLUM_APP_URL,
   vellumUrl
 } from './carry'
+export { longDay } from './date'
 export type {
   Book,
   Edition,

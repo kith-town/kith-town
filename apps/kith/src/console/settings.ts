@@ -62,14 +62,14 @@ const FIELDS: Omit<SettingField, 'value' | 'fallback'>[] = [
     label: 'Discord server',
     kind: 'text',
     help: 'The server this circle runs in.',
-    caveat: "It can't be changed here: moving a circle to another server is done by hand.",
+    caveat: 'It can’t be changed here: moving a circle to another server is done by hand.',
     writable: false
   },
   {
     key: SETTING_KEYS.schedulingChannelId,
     label: 'Scheduling channel',
     kind: 'channel',
-    help: "Where Kith.town posts anything that isn't for one campaign's own channel.",
+    help: 'Where Kith.town posts anything that isn’t for one campaign’s own channel.',
     writable: true
   },
   {
@@ -77,7 +77,7 @@ const FIELDS: Omit<SettingField, 'value' | 'fallback'>[] = [
     label: 'Test channel',
     kind: 'channel',
     help: 'Where a test campaign posts instead of the scheduling channel. Mark a campaign as a test on its Settings tab.',
-    caveat: "While it is blank, a test campaign's posts wait. They never go to the real channel.",
+    caveat: 'While it is blank, a test campaign’s posts wait. They never go to the real channel.',
     writable: true
   },
   {
@@ -99,7 +99,7 @@ const FIELDS: Omit<SettingField, 'value' | 'fallback'>[] = [
     key: SETTING_KEYS.inviteChannelId,
     label: 'Invite channel',
     kind: 'channel',
-    help: "The channel a new person's invite opens on. Blank uses the scheduling channel.",
+    help: 'The channel a new person’s invite opens on. Blank uses the scheduling channel.',
     caveat:
       'The bot needs the Create Invite permission here, or letting somebody in fails and says so.',
     writable: true
@@ -125,7 +125,7 @@ const FIELDS: Omit<SettingField, 'value' | 'fallback'>[] = [
     key: SETTING_KEYS.dayOfHour,
     label: 'Day-of reminder hour',
     kind: 'number',
-    help: "The hour (1 to 23, circle time) a campaign's reminder goes up in its channel on the day. A campaign can set its own on its Reminders tab.",
+    help: 'The hour (1 to 23, circle time) a campaign’s reminder goes up in its channel on the day. A campaign can set its own on its Reminders tab.',
     max: 23,
     caveat: 'Reminders not yet sent move to the new hour.',
     writable: true
@@ -195,7 +195,7 @@ export async function putSetting(
   if (!field) throw new InvalidSetting(`${key} is not a setting Kith.town reads`)
   if (!field.writable) {
     throw new InvalidSetting(
-      `${field.label} can't be changed here: moving a circle to another server is done by hand (scripts/adopt-ids.ts)`
+      `${field.label} can’t be changed here: moving a circle to another server is done by hand (scripts/adopt-ids.ts)`
     )
   }
 
@@ -205,7 +205,7 @@ export async function putSetting(
   // A circle's channels and role are its own server's, never another circle's.
   if (DISCORD_ID_KEYS.has(key) && (await claimedElsewhere(env, circleId, [String(parsed)]))) {
     throw new InvalidSetting(
-      `${field.label} is another circle's: pick one in this circle's own server`
+      `${field.label} is another circle’s: pick one in this circle’s own server`
     )
   }
   // Staging and scheduling are never one channel, or a test game's posts would be in front of everybody.

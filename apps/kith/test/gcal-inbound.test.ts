@@ -136,12 +136,12 @@ describe('the times moved', () => {
   it('takes a retyped venue in the same drag', async () => {
     const moved = event({
       start: { dateTime: new Date((START + 3600) * 1000).toISOString() },
-      location: "Ada's front room"
+      location: 'Ada’s front room'
     })
 
     await applyChange(outboxEnv(), SESSION_ID, moved)
 
-    expect(await sessionRow()).toMatchObject({ location: "Ada's front room" })
+    expect(await sessionRow()).toMatchObject({ location: 'Ada’s front room' })
   })
 
   it('posts one notice into the thread, and edits nothing', async () => {
@@ -247,7 +247,7 @@ describe('the loop terminates', () => {
 })
 
 describe('nothing Kith adopts moved', () => {
-  const retyped = () => event({ summary: "Umbra — at Ada's this week!!" })
+  const retyped = () => event({ summary: 'Umbra — at Ada’s this week!!' })
 
   it('writes nothing to the session', async () => {
     const before = await sessionRow()

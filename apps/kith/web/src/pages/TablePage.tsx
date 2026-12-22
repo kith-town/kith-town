@@ -15,6 +15,8 @@ import {
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { Markdown } from '../markdown.tsx'
+import { LinkRow } from '../components/LinkRow.tsx'
+import { usePageTitle } from '../title.ts'
 
 /**
  * One table you run, in the dashboard. Its tabs are what you can change about
@@ -49,6 +51,7 @@ export function TablePage() {
  */
 export function TableFrame({ id, children }: { id: string; children: ReactNode }) {
   const table = (useMyTables().data ?? []).find(t => t.id === id)
+  usePageTitle(table?.name)
   // The router's own matches, not the path: Sessions is current on the table's front and on any session's page.
   const onSessions = useRouterState({
     select: state =>
@@ -72,7 +75,7 @@ export function TableFrame({ id, children }: { id: string; children: ReactNode }
             Open its page
           </Link>
         </div>
-        <nav slot="tabs" aria-label="Campaign" className="table-tabs">
+        <LinkRow slot="tabs" aria-label="Campaign" className="table-tabs">
           {/* Sessions is the table's front: what is next and what you can do about it. A session's own page is under it. */}
           {/* Exact: the router counts this link as open on every tab below it otherwise. */}
           <Link
@@ -102,7 +105,7 @@ export function TableFrame({ id, children }: { id: string; children: ReactNode }
           <Link to="/tables/$id/campaign" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
             Settings
           </Link>
-        </nav>
+        </LinkRow>
         <div className="stack kith-campaign-main">{children}</div>
       </Campaign>
     </main>
@@ -296,7 +299,7 @@ function MediaField({
               try {
                 onChange(await uploadMedia(id, file))
               } catch (err) {
-                setError(err instanceof Error ? err.message : "That upload didn't work.")
+                setError(err instanceof Error ? err.message : 'That upload didn’t work.')
               } finally {
                 setBusy(false)
               }
@@ -365,12 +368,12 @@ function Embed({ id }: { id: string }) {
           </>
         ) : card.isPending ? null : card.error instanceof ApiError && card.error.status === 404 ? (
           <p className="muted">
-            Only a public campaign that's running or signing up gets a card. Make it public on
+            Only a public campaign that’s running or signing up gets a card. Make it public on
             Settings and it shows up here.
           </p>
         ) : (
           <div className="notice error">
-            <p>{card.error?.message ?? "Kith.town couldn't load its card."}</p>
+            <p>{card.error?.message ?? 'Kith.town couldn’t load its card.'}</p>
             <GetJarvis />
           </div>
         )}

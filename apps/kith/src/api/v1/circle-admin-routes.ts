@@ -28,7 +28,7 @@ const SettingParams = z.object({ id: z.string().min(1).max(80), key: z.string().
 const settingsRoute = createRoute({
   method: 'get',
   path: '/circles/{id}/settings',
-  summary: "A circle's settings: each with its value, its default and what changing it costs",
+  summary: 'A circle’s settings: each with its value, its default and what changing it costs',
   request: { params: Id },
   responses: {
     200: json(Settings, 'Its settings'),
@@ -42,7 +42,7 @@ const putSettingRoute = createRoute({
   method: 'put',
   path: '/circles/{id}/settings/{key}',
   middleware: [writeGuard] as const,
-  summary: "Change one of a circle's settings, in its audit log under your name",
+  summary: 'Change one of a circle’s settings, in its audit log under your name',
   request: { params: SettingParams, ...body(z.object({ value: z.unknown() }).strict()) },
   responses: {
     200: json(Settings, 'Its settings now'),
@@ -61,7 +61,7 @@ const changesRoute = createRoute({
   request: {
     params: Id,
     query: z.object({
-      cursor: z.string().max(120).optional().openapi({ description: "The last page's cursor." }),
+      cursor: z.string().max(120).optional().openapi({ description: 'The last page’s cursor.' }),
       limit: z.coerce.number().int().min(1).max(200).optional()
     })
   },
@@ -92,7 +92,7 @@ const signupsRoute = createRoute({
 const doorRoute = createRoute({
   method: 'get',
   path: '/circles/{id}/door',
-  summary: "Who has asked into a circle's server and isn't in it yet",
+  summary: 'Who has asked into a circle’s server and isn’t in it yet',
   request: { params: Id },
   responses: {
     200: json(Door, 'Its door'),
@@ -103,7 +103,7 @@ const doorRoute = createRoute({
 })
 
 const NOT_YOURS = 'Kith.town has no circle here that you run.'
-const NO_FUNNEL = "This circle's sign-ups aren't counted apart yet, so it has no funnel of its own."
+const NO_FUNNEL = 'This circle’s sign-ups aren’t counted apart yet, so it has no funnel of its own.'
 
 const now = () => Math.floor(Date.now() / 1000)
 

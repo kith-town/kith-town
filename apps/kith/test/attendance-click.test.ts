@@ -80,7 +80,7 @@ describe('clicking In / Out / Maybe', () => {
     await click('in', { id: '1001', name: 'Ada' })
     const rewrite = await click('out', { id: '1001', name: 'Ada' })
 
-    expect(rewrite.data.content).toContain("**Can't make it (1)** — Ada")
+    expect(rewrite.data.content).toContain('**Can’t make it (1)** — Ada')
     expect(rewrite.data.content).not.toContain('**Hell yeah (1)**')
     expect(await db(env).select().from(schema.attendance).all()).toHaveLength(1)
   })
@@ -91,7 +91,7 @@ describe('clicking In / Out / Maybe', () => {
 
     expect(again.type).toBe(InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE)
     expect(again.data.content).toContain('already in')
-    expect(again.data.content).toContain("I can't make it")
+    expect(again.data.content).toContain('I can’t make it')
 
     await click('out', { id: '1001', name: 'Ada' })
     const out = await click('out', { id: '1001', name: 'Ada' })

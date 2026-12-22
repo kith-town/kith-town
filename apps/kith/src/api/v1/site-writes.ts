@@ -97,13 +97,13 @@ const titleRoute = createRoute({
   path: '/sessions/{id}/title',
   middleware: [writeGuard] as const,
   summary:
-    "Name an episode after it was played, or clear its name with null or an empty one; its GM or the circle's GM",
+    'Name an episode after it was played, or clear its name with null or an empty one; its GM or the circle’s GM',
   request: { params: Id, ...body(z.object({ title: z.string().nullable() })) },
   responses: {
     200: json(Ok, 'Named'),
     400: refusal('Too long'),
     401: refusal('Not signed in'),
-    403: refusal("Not its GM or the circle's GM, or not from this origin"),
+    403: refusal('Not its GM or the circle’s GM, or not from this origin'),
     415: refusal('Not JSON'),
     404: refusal('No such session'),
     409: refusal('Not played yet')
@@ -115,7 +115,7 @@ const stopRoute = createRoute({
   path: '/homes/{slug}/stop',
   middleware: [writeGuard] as const,
   summary:
-    "The stop sign: an alert in the game's Discord that never names you, and word to the GM that it was you",
+    'The stop sign: an alert in the game’s Discord that never names you, and word to the GM that it was you',
   request: { params: Slug },
   responses: {
     200: json(
@@ -209,7 +209,7 @@ const viewRoute = createRoute({
   method: 'post',
   path: '/views',
   summary:
-    "One public page opened, for the visit counts: { page: front | game, id? }. Always 204; only this origin's own requests count",
+    'One public page opened, for the visit counts: { page: front | game, id? }. Always 204; only this origin’s own requests count',
   responses: { 204: { description: 'Counted, or not' } }
 })
 
@@ -275,7 +275,7 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
       return refuse(
         c,
         'invalid',
-        "That doesn't look like a Discord username. It's the name under your display name, like jarvis_42."
+        'That doesn’t look like a Discord username. It’s the name under your display name, like jarvis_42.'
       )
     }
     const outcome = await addClaim(c.env, 'campaign_forming', id, username)
@@ -289,7 +289,7 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
       return refuse(
         c,
         'rate_limited',
-        "Kith.town can't take a name for this right now. Sign in instead."
+        'Kith.town can’t take a name for this right now. Sign in instead.'
       )
     }
     return c.json({ ok: true as const, username }, 200)
@@ -305,7 +305,7 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
       case 'named':
         return c.json({ ok: true as const }, 200)
       case 'not-found':
-        return refuse(c, 'not_found', "Kith.town doesn't know that session.")
+        return refuse(c, 'not_found', 'Kith.town doesn’t know that session.')
       case 'not-yours':
         return refuse(c, 'forbidden', 'Naming a session is for its GM.')
       case 'not-yet':
@@ -384,7 +384,7 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
     const site = /^gateway:(.+)$/.exec(c.get('via'))?.[1]
     const outcome = await putOwnCharacter(c.env, listing.id, actor.person, input, site)
     if (outcome === 'not-a-player')
-      return refuse(c, 'forbidden', "Only players on this game's roster can add a character.")
+      return refuse(c, 'forbidden', 'Only players on this game’s roster can add a character.')
     return c.json({ ok: true as const }, 200)
   })
 

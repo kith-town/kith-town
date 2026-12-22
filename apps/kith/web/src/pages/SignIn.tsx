@@ -1,5 +1,7 @@
+import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { SignIn, type SignInView } from '@kithtown/ui/kith/react/sign-in'
+import { Header } from '../components/Header.tsx'
 import '@kithtown/ui/kith/sign-in.css'
 
 /**
@@ -30,7 +32,7 @@ export function SignInPage({ view }: { view: SignInView }) {
     },
     staleTime: Number.POSITIVE_INFINITY
   })
-  if (methods.isPending) return <main className="page" aria-busy="true" />
+  if (methods.isPending) return <Framed busy />
   // Signing in again to attach Discord (Account): by the account's own way in,
   // never Discord itself, which would be somebody else.
   const attaching = (new URLSearchParams(window.location.search).get('to') ?? '').startsWith(
@@ -38,7 +40,7 @@ export function SignInPage({ view }: { view: SignInView }) {
   )
   const offered = methods.data ?? 'email discord'
   return (
-    <main className="page">
+    <Framed>
       <SignIn
         view={view}
         methods={
@@ -65,6 +67,18 @@ export function SignInPage({ view }: { view: SignInView }) {
           window.location.assign(`/signed-in/?${new URLSearchParams({ to: event.detail.to })}`)
         }}
       />
-    </main>
+    </Framed>
+  )
+}
+
+/** The site header over the form, as on every page. */
+function Framed({ busy = false, children }: { busy?: boolean; children?: ReactNode }) {
+  return (
+    <>
+      <Header />
+      <main className="page" aria-busy={busy}>
+        {children}
+      </main>
+    </>
   )
 }

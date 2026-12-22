@@ -253,15 +253,15 @@ export function quorumLine(quorum: Quorum, outButton = 'Out'): string | undefine
       return `**Not happening as is.** ${who} out of ${roster}. Next up: a date poll.`
     }
     if (state === 'LOCKED') {
-      return `**It's on.** ${roster} on the roster, nobody out. Locked in, so answers are closed.`
+      return `**It’s on.** ${roster} on the roster, nobody out. Locked in, so answers are closed.`
     }
-    return `**It's on.** ${roster} on the roster, nobody out. Silence means yes; hit **${outButton}** if you can't make it.`
+    return `**It’s on.** ${roster} on the roster, nobody out. Silence means yes; hit **${outButton}** if you can’t make it.`
   }
 
   if (required === null) return undefined
 
   if (slipped) {
-    return `**Confirmed**, but ${saidIn} of ${required} are in now. Still on unless the GM says it isn't.`
+    return `**Confirmed**, but ${saidIn} of ${required} are in now. Still on unless the GM says it isn’t.`
   }
   if (confirmed || met) return `**Confirmed** — ${saidIn} of ${required} in.`
   return `${saidIn} of ${required} in.`

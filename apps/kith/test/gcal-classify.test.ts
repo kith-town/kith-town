@@ -105,7 +105,7 @@ describe('the verdict', () => {
 
   it('is changed when the summary was retyped', async () => {
     expect(
-      await classifyEvent(event({ summary: "Umbra (moved to Ada's)" }), await stored(), session)
+      await classifyEvent(event({ summary: 'Umbra (moved to Ada’s)' }), await stored(), session)
     ).toBe('changed')
   })
 

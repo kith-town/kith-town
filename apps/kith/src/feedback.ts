@@ -3,7 +3,7 @@ import type { FeedbackKind, FeedbackRefusal, SweepResult } from '@kithtown/worke
 import type { Env } from './env.ts'
 
 /**
- * Kith's "Suggest or report" (the Account page): a signed-in person's note
+ * Kith's "Suggest or report" (`/feedback`): a signed-in person's note
  * waits in D1's `feedback` table, then the hourly sweep files it as a public,
  * labelled issue on kith-town/kith-town with no name on it (the kit's desk,
  * `@kithtown/worker/feedback`). Without GITHUB_FEEDBACK_TOKEN notes wait, a
@@ -12,14 +12,14 @@ import type { Env } from './env.ts'
 export const feedback = feedbackDesk({
   repo: 'kith-town/kith-town',
   userAgent: 'kith.town feedback',
-  sources: { site: "kith.town's Suggest or report" }
+  sources: { site: 'kith.town’s Suggest or report' }
 })
 
 /** The refusal, in Kith's words. */
 export const FEEDBACK_REFUSAL: Record<FeedbackRefusal, string> = {
   short: 'Say a little more: ten characters at least.',
   long: 'Keep it under 2,000 characters.',
-  limit: "That's five today. Thanks for all of them: try again tomorrow."
+  limit: 'That’s five today. Thanks for all of them: try again tomorrow.'
 }
 
 export const feedbackKind = (raw: unknown): FeedbackKind =>

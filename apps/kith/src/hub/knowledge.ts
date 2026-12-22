@@ -225,7 +225,7 @@ export async function addLink(
 
 export async function removeLink(env: Env, linkId: string, actor: PersonId): Promise<boolean> {
   if (linkId.startsWith('cms:'))
-    throw new InvalidKnowledge("this link came from EmDash and can't be removed here yet")
+    throw new InvalidKnowledge('this link came from EmDash and can’t be removed here yet')
   const d = db(env)
   const before = await d.select().from(schema.links).where(eq(schema.links.id, linkId)).get()
   if (!before) return false
@@ -245,7 +245,7 @@ export async function putPage(
   actor: PersonId
 ): Promise<void> {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 60) {
-    throw new InvalidKnowledge("the page's address is lowercase words joined by hyphens")
+    throw new InvalidKnowledge('the page’s address is lowercase words joined by hyphens')
   }
   const title = requiredText(input.title, 'title', 120)
   const body = typeof input.body === 'string' ? input.body : ''

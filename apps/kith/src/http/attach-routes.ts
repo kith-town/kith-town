@@ -95,7 +95,7 @@ export function attachRoutes(
     if (method !== 'discord' && method !== 'google')
       return c.json({ error: 'Nothing to take off.' }, 400)
     if (!(await detachSignIn(c.env, who, method, cookies, now)))
-      return c.json({ error: "That's not attached, or it's the only way you sign in." }, 409)
+      return c.json({ error: 'That’s not attached, or it’s the only way you sign in.' }, 409)
     return c.json({ attached: (await signInsOf(c.env, cookies, now))?.attached ?? [] })
   })
 }

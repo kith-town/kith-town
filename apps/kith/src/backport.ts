@@ -1,6 +1,6 @@
 /**
  * The game sites' campaigns brought onto Kith (Jrvs, 2026-12-15: every
- * campaign made on salvageunion.io or Duality Town before Kith joined them,
+ * campaign made on salvageunion.io or Duality.town before Kith joined them,
  * in its GM's own circle, linked to the campaign there, no data lost).
  *
  * The back-port run (by hand, once) makes, for every such

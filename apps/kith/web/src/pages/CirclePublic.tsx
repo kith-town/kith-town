@@ -1,10 +1,11 @@
 import { useParams } from '@tanstack/react-router'
 import { ApiError, useCirclePublicPage, useMe } from '../api.ts'
 import { signInHref } from '../signin.ts'
+import { usePageTitle } from '../title.ts'
 import { Header } from '../components/Header.tsx'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { GameCard } from './Games.tsx'
-import { NotFound } from './NotFound.tsx'
+import { NotFoundPage } from './NotFound.tsx'
 
 /**
  * A circle's public page, `/c/<slug>`: its name and the tables of it you may
@@ -15,9 +16,10 @@ export function CirclePublic() {
   const { slug } = useParams({ from: '/c/$slug' })
   const circle = useCirclePublicPage(slug)
   const me = useMe().data
+  usePageTitle(circle.data?.name)
   if (circle.isError) {
     return circle.error instanceof ApiError && circle.error.status === 404 ? (
-      <NotFound />
+      <NotFoundPage />
     ) : (
       <Broken message={circle.error.message} />
     )

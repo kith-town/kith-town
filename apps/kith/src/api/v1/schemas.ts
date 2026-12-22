@@ -37,7 +37,7 @@ export const ErrorBody = z
 export const Person = z
   .object({
     id: z.string().openapi({
-      description: "Kith.town's own id for them, which is not always their Discord id."
+      description: 'Kith.town’s own id for them, which is not always their Discord id.'
     }),
     name: z.string(),
     avatarUrl: z.string().nullable()
@@ -57,14 +57,14 @@ export const Circle = z
     id: z.string(),
     name: z.string(),
     slug: z.string(),
-    timezone: z.string().openapi({ description: "An IANA zone, the circle's clock." }),
+    timezone: z.string().openapi({ description: 'An IANA zone, the circle’s clock.' }),
     role: CircleRole,
     staging: z.boolean().openapi({
       description:
         'A test circle: everything made in it is a test, kept off the site, Google and the real server.'
     }),
     connected: z.boolean().openapi({
-      description: "Whether its Discord server is connected (Kith.town's bot added there)."
+      description: 'Whether its Discord server is connected (Kith.town’s bot added there).'
     })
   })
   .openapi('Circle')
@@ -101,7 +101,7 @@ export const Listing = z
     logoUrl: z.string().nullable(),
     system: z.string().nullable(),
     soundUrl: z.string().nullable(),
-    lead: orNull(Person).openapi({ description: "The campaign's GM." }),
+    lead: orNull(Person).openapi({ description: 'The campaign’s GM.' }),
     capacity: z.number().int().nullable(),
     taken: z.number().int(),
     waitlist: z.number().int(),
@@ -115,9 +115,9 @@ export const Listing = z
     mine: z.enum(['in', 'waitlisted', 'interested']).nullable(),
     held: z
       .boolean()
-      .openapi({ description: "Your signup waits until you're let into the server." }),
+      .openapi({ description: 'Your signup waits until you’re let into the server.' }),
     invite: z.string().nullable().openapi({
-      description: "Your invite to the campaign's server: signed up, let in, and not there yet."
+      description: 'Your invite to the campaign’s server: signed up, let in, and not there yet.'
     }),
     channelUrl: z.string().nullable(),
     circle: z
@@ -158,7 +158,7 @@ export const AgendaEntry = z
     title: z.string(),
     startsAt: z.number().int(),
     endsAt: z.number().int(),
-    day: z.string().openapi({ description: "YYYY-MM-DD in the circle's zone." }),
+    day: z.string().openapi({ description: 'YYYY-MM-DD in the circle’s zone.' }),
     dayLabel: z.string(),
     state: z.string(),
     location: z.string().nullable(),
@@ -203,7 +203,7 @@ export const InboxItem = z
       kind: z.literal('on-hold'),
       ...inboxBase,
       session: InboxSession,
-      out: z.array(z.string()).openapi({ description: "Who can't make it." }),
+      out: z.array(z.string()).openapi({ description: 'Who can’t make it.' }),
       saidIn: z.number().int(),
       roster: z.number().int()
     }),
@@ -223,12 +223,12 @@ export const InboxItem = z
         intent: z.enum(['in', 'maybe']).nullable().openapi({ description: 'Your answer so far.' }),
         countedIn: z.boolean().openapi({
           description:
-            "You are counted in (you said so, or the campaign's veto rule counts silence as in): only Can't make it is offered."
+            'You are counted in (you said so, or the campaign’s veto rule counts silence as in): only Can’t make it is offered.'
         })
       })
       .openapi({
         description:
-          "A running campaign's session today, from its day-of reminder on, that you haven't said you can't make: the reminder, here."
+          'A running campaign’s session today, from its day-of reminder on, that you haven’t said you can’t make: the reminder, here.'
       }),
     z
       .object({
@@ -247,7 +247,7 @@ export const InboxItem = z
         .object({
           posted: z
             .boolean()
-            .openapi({ description: "The alert is up in the game's Discord channel." }),
+            .openapi({ description: 'The alert is up in the game’s Discord channel.' }),
           unconfirmed: z
             .boolean()
             .openapi({ description: 'Kith.town asked Discord to post it and never heard back.' }),
@@ -392,10 +392,10 @@ export const PollDate = z
     available: z.number().int().openapi({ description: 'How many can make it.' }),
     people: z.array(Person).nullable().openapi({
       description:
-        "Who can make it. A campaign's poll names them only to its players and GMs (null for anybody else)."
+        'Who can make it. A campaign’s poll names them only to its players and GMs (null for anybody else).'
     }),
     mine: z.boolean().nullable().openapi({
-      description: "Whether you picked it; null when you haven't answered the poll at all."
+      description: 'Whether you picked it; null when you haven’t answered the poll at all.'
     })
   })
   .openapi('PollDate')
@@ -545,7 +545,7 @@ export const GameWords = z
       .openapi({ description: 'The game it plays, as its page names it: "Daggerheart".' }),
     pitch: z.string().nullable().openapi({ description: 'Markdown.' }),
     heroUrl: wordLink.openapi({
-      description: "Its page's image: `/media/<key>` on Kith.town, or an https link."
+      description: 'Its page’s image: `/media/<key>` on Kith.town, or an https link.'
     }),
     logoUrl: wordLink.openapi({ description: 'Its crest, beside its name.' }),
     soundUrl: wordLink.openapi({
@@ -618,9 +618,9 @@ export const CampaignPlan = z
       .number()
       .int()
       .nullable()
-      .openapi({ description: "The day-of reminder's hour; null for its circle's." }),
+      .openapi({ description: 'The day-of reminder’s hour; null for its circle’s.' }),
     circleDayOfHour: z.number().int().openapi({
-      description: "Its circle's day-of hour, which it uses while `dayOfHour` is null."
+      description: 'Its circle’s day-of hour, which it uses while `dayOfHour` is null.'
     }),
     playerDms: z.boolean().openapi({
       description: 'Its players are DMed the day-of reminder, a date poll and a recap.'
@@ -643,7 +643,7 @@ export const CampaignPlan = z
     }),
     games: z
       .array(z.object({ id: z.string(), name: z.string() }))
-      .openapi({ description: "Its circle's games, to pick from." }),
+      .openapi({ description: 'Its circle’s games, to pick from.' }),
     upcoming: z.array(
       z.object({
         sessionId: z.string(),
@@ -770,7 +770,7 @@ export const CircleGame = z
     staging: z.boolean(),
     tables: z
       .array(z.object({ id: z.string(), name: z.string() }))
-      .openapi({ description: "The campaigns that play it: it can't be deleted while any do." })
+      .openapi({ description: 'The campaigns that play it: it can’t be deleted while any do.' })
   })
   .openapi('CircleGame')
 
@@ -803,7 +803,7 @@ export const CircleChange = z
     targetId: z.string(),
     detail: z.unknown(),
     createdAt: z.number().int(),
-    line: z.string().openapi({ description: "The change in one line, in the circle's time." })
+    line: z.string().openapi({ description: 'The change in one line, in the circle’s time.' })
   })
   .openapi('CircleChange')
 

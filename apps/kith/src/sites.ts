@@ -1,6 +1,6 @@
 /**
  * The game sites a table made on Kith can be made on too (salvageunion.io and
- * Duality Town). Each site exports a `KithSite` entrypoint; Kith binds it by
+ * Duality.town). Each site exports a `KithSite` entrypoint; Kith binds it by
  * service binding (`wrangler.jsonc` `services`, props `{ caller: 'kith' }`)
  * and asks it to `provision` the table: the site finds or makes the GM's
  * account there by the name both products give them (their Discord id, or
@@ -36,7 +36,7 @@ export type {
 
 export const SITES = {
   salvageunion: { name: 'SalvageUnion.io', binding: (env: Env) => env.SALVAGEUNION },
-  'duality-town': { name: 'Duality Town', binding: (env: Env) => env.DUALITY_TOWN }
+  'duality-town': { name: 'Duality.town', binding: (env: Env) => env.DUALITY_TOWN }
 } as const
 
 export type Site = keyof typeof SITES

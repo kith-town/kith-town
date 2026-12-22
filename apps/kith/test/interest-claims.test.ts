@@ -211,7 +211,7 @@ describe('leaving a username', () => {
     await tellAboutClaim(env, c!.id)
     await tellAboutClaim(env, c!.id)
     expect(dms.map(d => d.to).sort()).toEqual(['1003', '1009'])
-    expect(dms[0]!.content).toContain("isn't confirmed")
+    expect(dms[0]!.content).toContain('isn’t confirmed')
     expect(await db(env).select().from(schema.signups).all()).toEqual([])
   })
 

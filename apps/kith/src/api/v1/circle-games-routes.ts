@@ -56,10 +56,10 @@ const makeTableRoute = createRoute({
             .max(80)
             .nullable()
             .optional()
-            .openapi({ description: "One of the circle's games." }),
+            .openapi({ description: 'One of the circle’s games.' }),
           alsoOn: z.enum(SITE_IDS).optional().openapi({
             description:
-              'A game site to make it on too, with your account there: salvageunion.io or Duality Town.'
+              'A game site to make it on too, with your account there: salvageunion.io or Duality.town.'
           })
         })
         .strict()
@@ -93,7 +93,7 @@ const makeTableRoute = createRoute({
 const gamesRoute = createRoute({
   method: 'get',
   path: '/circles/{id}/games',
-  summary: "A circle's games, and which of its campaigns play each",
+  summary: 'A circle’s games, and which of its campaigns play each',
   request: { params: Id },
   responses: {
     200: json(Games, 'Its games'),
@@ -111,7 +111,7 @@ const addGameRoute = createRoute({
   request: { params: Id, ...body(GameBody) },
   responses: {
     201: json(Games, 'Its games now'),
-    400: refusal("Not a game Kith.town can keep, or a name another circle's game has"),
+    400: refusal('Not a game Kith.town can keep, or a name another circle’s game has'),
     401: refusal('Not signed in'),
     403: refusal('Not sent from Kith.town'),
     404: refusal('Not a circle you run'),
@@ -124,7 +124,7 @@ const editGameRoute = createRoute({
   method: 'put',
   path: '/circles/{id}/games/{gameId}',
   middleware: [writeGuard] as const,
-  summary: "Change one of a circle's games",
+  summary: 'Change one of a circle’s games',
   request: { params: GameParams, ...body(GameBody) },
   responses: {
     200: json(Games, 'Its games now'),
@@ -140,7 +140,7 @@ const deleteGameRoute = createRoute({
   method: 'delete',
   path: '/circles/{id}/games/{gameId}',
   middleware: [writeGuard] as const,
-  summary: "Delete one of a circle's games that no campaign plays",
+  summary: 'Delete one of a circle’s games that no campaign plays',
   request: { params: GameParams },
   responses: {
     200: json(Games, 'Its games now'),
@@ -191,7 +191,7 @@ export function circleGamesRoutes(v1: OpenAPIHono<V1Env>) {
     if (!circleId) return refuse(c, 'not_found', NOT_YOURS)
     const { name, kind, gameId, alsoOn } = c.req.valid('json')
     if (gameId && !(await gameIn(c.env, circleId, gameId)))
-      return refuse(c, 'invalid', "That isn't one of this circle's games.")
+      return refuse(c, 'invalid', 'That isn’t one of this circle’s games.')
     // A table of a test game is a test table: it posts to Staging, like its game.
     const testGame = gameId
       ? (

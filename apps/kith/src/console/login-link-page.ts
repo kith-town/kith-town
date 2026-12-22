@@ -26,7 +26,7 @@ export function loginLinkPage(
 ): string {
   const body = link
     ? `<h1>Sign in to Kith.town</h1>
-<p>You're signing in as <strong>${escapeHtml(link.name)}</strong>, from your Discord.</p>
+<p>You’re signing in as <strong>${escapeHtml(link.name)}</strong>, from your Discord.</p>
 <form method="post" action="/console/login/discord">
   <input type="hidden" name="t" value="${escapeHtml(link.token)}">
   ${link.next ? `<input type="hidden" name="next" value="${escapeHtml(link.next)}">` : ''}

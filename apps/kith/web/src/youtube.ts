@@ -51,7 +51,7 @@ function loadApi(): Promise<void> {
     script.async = true
     script.onerror = () => {
       api = null
-      reject(new Error("YouTube's player didn't load"))
+      reject(new Error('YouTube’s player didn’t load'))
     }
     document.head.append(script)
   })

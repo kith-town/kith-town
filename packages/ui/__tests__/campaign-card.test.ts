@@ -149,7 +149,7 @@ describe('st-campaign-card', () => {
       ['maybe', 'TU'],
       ['', 'BO']
     ])
-    expect(shadow.querySelector('.who')?.getAttribute('aria-label')).toBe("Who's coming")
+    expect(shadow.querySelector('.who')?.getAttribute('aria-label')).toBe('Who’s coming')
     expect(shadow.querySelector('.who .visually-hidden')?.textContent).toBe('Ada Grey: In')
     const pressed = shadow.querySelector('.answers button[aria-pressed="true"]')
     expect(pressed?.textContent?.trim()).toBe('In')

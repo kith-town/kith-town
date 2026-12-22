@@ -1,6 +1,6 @@
 /**
  * A site's service worker, as one function that {@link serviceWorkerSource}
- * writes into `/sw.js` (Duality Town's, made general). Pages from the network
+ * writes into `/sw.js` (Duality.town's, made general). Pages from the network
  * first; offline, the page as last seen, then the site's offline page. Hashed
  * files (`/_astro/`) from the cache first; data files from the cache, refreshed
  * behind it. What a request gets is the site's own `strategyFor`.

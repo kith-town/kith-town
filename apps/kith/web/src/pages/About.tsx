@@ -34,7 +34,7 @@ export function About() {
         </div>
         <p className="lede">
           Kith.town is a one-person project: built for my own table first, and free for any GM.
-          Here's the person.
+          Here’s the person.
         </p>
         {about.isPending ? <p className="muted">Loading…</p> : null}
         {about.error ? <p className="notice error">{about.error.message}</p> : null}

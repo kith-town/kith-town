@@ -65,9 +65,8 @@ import { isOff, switchOn } from '../privacy/switch-off.ts'
 import { feedFor, icsResponse, retiredGameFeedFor, tableFeedFor } from '../ics/feed.ts'
 import { feedsPanel, rotateFeedToken } from '../ics/feeds-panel.ts'
 import { v1Routes } from '../api/v1/routes.ts'
-import { gameAppRoutes, squareIcon } from './game-apps.ts'
-import { cardImage } from './social-card.ts'
-import { media } from '../cms/client.ts'
+import { circlePage, gameAppRoutes } from './game-apps.ts'
+import { mediaRoutes } from './media-routes.ts'
 import { storedWatch } from '../google/watch.ts'
 import { armSync } from '../google/sync.ts'
 import { DIRECTORY_HEADERS, directory } from '../api/v1/site.ts'
@@ -187,31 +186,12 @@ export function createApp() {
     handleErrorReport(c.req.raw, { app: 'kith', limiter: c.env.ERROR_REPORT_LIMIT })
   )
 
-  // Uploaded media from the MEDIA bucket (a hero, a cover, a sound): the URLs
-  // src/cms/content.ts's mediaUrl makes. An upload gets a fresh key, so a copy
-  // never changes, and browsers may keep it.
-  /** A game's app icon, cut square from its art (src/http/game-apps.ts). */
-  app.get('/media/:key/app-icon/:size', c =>
-    squareIcon(c.env, c.req.raw, c.req.param('key'), c.req.param('size'))
-  )
-  // The path before the Kith table was drawn on: apps installed then still ask for it.
-  app.get('/media/:key/icon/:size', c =>
-    squareIcon(c.env, c.req.raw, c.req.param('key'), c.req.param('size'))
-  )
-  /** A game's link preview image, cut to 1200x630 from its art (src/http/social-card.ts). */
-  app.get('/media/:key/card', c => cardImage(c.env, c.req.raw, c.req.param('key')))
+  // Uploaded media: art, its cuts, a sound (src/http/media-routes.ts).
+  app.route('/media', mediaRoutes())
 
   /** Each game is its own installable app: its manifest, and its pages loaded with it linked. */
   app.route('/games', gameAppRoutes())
-
-  app.get('/media/:key', async c => {
-    const file = await media(c.env, c.req.param('key'), c.req.raw)
-    if (!file) return c.text('Not found', 404)
-    const out = new Response(file.body, file)
-    out.headers.set('Cache-Control', 'public, max-age=31536000, immutable')
-    out.headers.delete('Set-Cookie')
-    return out
-  })
+  app.get('/c/:slug', c => circlePage(c.env, c.req.raw, c.req.param('slug')))
 
   /**
    * Discord interactions. Signature first, always — Discord probes this
@@ -510,7 +490,7 @@ export function createApp() {
       if (resume) return c.redirect(resume, 302)
       return c.html(
         errorPage(
-          "That sign-in didn't check out",
+          'That sign-in didn’t check out',
           'It may have taken too long. Try signing in again.'
         ),
         400
@@ -616,7 +596,7 @@ export function createApp() {
         return c.redirect(resume, 302)
       }
       return c.html(
-        errorPage("Discord didn't finish that sign-in", 'Try signing in again in a moment.'),
+        errorPage('Discord didn’t finish that sign-in', 'Try signing in again in a moment.'),
         502
       )
     }
