@@ -25,16 +25,17 @@ export function Front() {
   // Shown once, after "Delete my data": leaving the page drops it.
   const [said] = useState(farewell)
   useEffect(() => clearFarewell, [])
-  const campaigns = useDirectory().data?.campaigns ?? []
+  const directory = useDirectory()
+  const campaigns = directory.data?.campaigns ?? []
   return (
     <>
       <Header />
       <div className="front-stage seats-ground">
         {campaigns.length > 0 ? (
           <Drift campaigns={campaigns} />
-        ) : (
+        ) : directory.isSuccess ? (
           <ModeArt name="kith-mark" className="lit-seat" />
-        )}
+        ) : null}
         <main className="page front">
           <div className="front-words">
             {said ? (

@@ -147,7 +147,7 @@ function Feed({ plan }: { plan: CampaignPlan }) {
                 aria-label="Its public calendar feed"
                 onFocus={e => e.currentTarget.select()}
               />
-              <Button onClick={() => void copy(plan.publicFeed ?? '')}>
+              <Button className="copy" onClick={() => void copy(plan.publicFeed ?? '')}>
                 {copied ? 'Copied' : 'Copy'}
               </Button>
             </div>

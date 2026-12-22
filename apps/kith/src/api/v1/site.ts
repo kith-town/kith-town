@@ -12,6 +12,8 @@ import { isMemberOf } from '../../hub/membership.ts'
 import { personFrom } from '../../hub/people.ts'
 import { publicCampaigns } from '../../hub/public-campaigns.ts'
 import { serverStatusFor } from '../../hub/server-door.ts'
+import { meFor } from './me.ts'
+import { tablesOf } from './table-routes.ts'
 import { siteViewer } from './viewer.ts'
 import { runsCircle } from '../../hub/visibility.ts'
 import { json, origin, refusal, refuse, type V1Env } from './http.ts'
@@ -200,6 +202,8 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
       ? await db(c.env).select().from(schema.users).where(eq(schema.users.id, userId)).get()
       : undefined
     if (!user) return c.json({ signedIn: false as const }, 200)
+    // What the dashboard's menu shows, by the rules its own lists answer with, so it is drawn once.
+    const [tables, me] = await Promise.all([tablesOf(c.env, user.id), meFor(c.env, user.id)])
     return c.json(
       SiteSession.parse({
         signedIn: true,
@@ -207,7 +211,9 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
         discord: user.discordId !== null,
         organiser: (await siteViewer(c.env, user.id)).organiser,
         // The site's own server: the first circle's. A table elsewhere carries its own invite on its listing.
-        ...(await serverStatusFor(c.env, user.id, HOME_CIRCLE))
+        ...(await serverStatusFor(c.env, user.id, HOME_CIRCLE)),
+        runsTable: tables.length > 0,
+        circlesRun: (me?.circles ?? []).filter(circle => circle.role !== 'member').length
       }),
       200
     )

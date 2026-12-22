@@ -72,7 +72,14 @@ export function People() {
       ) : null}
       {people.data?.length ? (
         <DataTable>
-          <table>
+          {/* Its columns are set, not fitted to the rows, so a search never moves them. */}
+          <table className="people-table">
+            <colgroup>
+              {['17%', '20%', '11%', '12%', '12%', '13%', '15%'].map((width, i) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: columns are positions
+                <col key={i} style={{ width }} />
+              ))}
+            </colgroup>
             <thead>
               <tr>
                 <th>Person</th>
@@ -104,7 +111,7 @@ export function People() {
         <section className="stack" style={{ gap: 12 }}>
           <h2>Ghosts</h2>
           <DataTable>
-            <table>
+            <table style={{ tableLayout: 'fixed' }}>
               <thead>
                 <tr>
                   <th>Person</th>

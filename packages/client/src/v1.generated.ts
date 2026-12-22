@@ -8160,6 +8160,10 @@ export type components = {
             /** @enum {string} */
             server: "member" | "pending" | "approved" | "declined";
             invite: string | null;
+            /** @description Whether they may run a table: one they GM, or any in a circle they run. */
+            runsTable: boolean;
+            /** @description How many circles they run. */
+            circlesRun: number;
         };
         TableView: {
             listing: components["schemas"]["Listing"];

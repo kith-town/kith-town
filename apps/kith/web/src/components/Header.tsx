@@ -37,9 +37,9 @@ export function Header({ over = false, coal = false }: { over?: boolean; coal?: 
       <Link to="/" className={over ? 'wordmark words-card' : 'wordmark'} aria-label="Kith.town">
         {/* Over a picture, or on a surface that stays coal (a game's splash), the art keeps its coal colours. */}
         {over || coal ? (
-          <img src="/brand/kith-wordmark-small-line-coal.svg" alt="" height="30" />
+          <img src="/brand/kith-wordmark-small-line-coal.svg" alt="" width="157" height="30" />
         ) : (
-          <ModeArt name="kith-wordmark-small-line" height="30" />
+          <ModeArt name="kith-wordmark-small-line" width="157" height="30" />
         )}
       </Link>
       {/* Signed out, there is no app to get around: only the front page and the game pages. */}

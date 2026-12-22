@@ -124,6 +124,10 @@ export const RECORDS: Specimens = {
       markup: html`<st-campaign-card variant="member" .campaign=${MEMBER}></st-campaign-card>`
     },
     {
+      state: 'member, a long name',
+      markup: html`<st-campaign-card variant="member" .campaign=${{ ...MEMBER, name: 'The Extraordinarily Long Winter of the Drowned Lantern Caravan' }}></st-campaign-card>`
+    },
+    {
       state: 'member, closed',
       markup: html`<st-campaign-card variant="member" closed .campaign=${MEMBER}></st-campaign-card>`
     },

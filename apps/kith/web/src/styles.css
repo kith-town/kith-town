@@ -64,7 +64,8 @@
 
 :root {
   --font-body: 'Hanken Grotesk', system-ui, sans-serif;
-  --font-head: 'Schibsted Grotesk', 'Hanken Grotesk', system-ui, sans-serif;
+  /* No second web face: it would land first, and titles would rewrap twice. */
+  --font-head: 'Schibsted Grotesk', system-ui, sans-serif;
   /* Code only: knowledge-page snippets and the page editor. Times and counts use .num. */
   --font-mono: 'Spline Sans Mono', ui-monospace, monospace;
   /* Small text: labels, list headings, pills, chips and who sits where. */
@@ -91,6 +92,14 @@
 html,
 body {
   margin: 0;
+}
+/* The scrollbar's room is kept on a short page too, so going to a long one never moves the site sideways. */
+html {
+  scrollbar-gutter: stable;
+}
+html.no-scroll,
+html:has(.show) {
+  scrollbar-gutter: auto;
 }
 body {
   font-family: var(--font-body);
@@ -241,6 +250,7 @@ img {
   box-shadow: inset 0 -2px 0 var(--accent);
 }
 .avatar {
+  flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -470,6 +480,10 @@ st-button[size='sm']::part(control) {
   min-height: 32px;
   padding: 0 10px;
 }
+/* As wide saying Copied as saying Copy. */
+st-button.copy::part(control) {
+  min-width: 76px;
+}
 st-button.big::part(control) {
   min-height: 56px;
   padding: 0 28px;
@@ -586,6 +600,14 @@ st-segmented::part(option) {
 }
 .panel-row:last-child {
   border-bottom: 0;
+}
+/* Held to the row's end, so a longer or shorter status beside it moves nothing under a finger. */
+.panel-row > .row-answer {
+  margin-left: auto;
+}
+/* Both of its labels in one width. */
+.row-answer::part(control) {
+  min-width: 105px;
 }
 .panel-row.jeopardy {
   box-shadow: inset 2px 0 0 var(--maybe);
@@ -1999,8 +2021,19 @@ body:has(.show) st-footer.site-footer {
   font-size: 12px;
   font-weight: 700;
 }
+/* In a line of links it sits over its link's corner, out of the line, so it moves nothing as it comes and goes. */
+.site-nav a,
+.dash-nav a {
+  position: relative;
+}
 .site-nav .dash-count {
-  margin-left: 6px;
+  position: absolute;
+  top: 6px;
+  left: calc(100% - 6px);
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  font-size: 11px;
 }
 /* On a phone the list of pages runs across the top instead. */
 @media (max-width: 720px) {
@@ -2030,6 +2063,18 @@ body:has(.show) st-footer.site-footer {
   .dash-nav a[aria-current='page'] {
     box-shadow: inset 0 -2px 0 var(--accent);
   }
+  .site-nav .dash-count {
+    top: 1px;
+  }
+  .dash-nav .dash-count {
+    position: absolute;
+    top: 2px;
+    right: 0;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    font-size: 11px;
+  }
 }
 
 /* The inbox: one card a thing waiting, and anything it opens just under it. */
@@ -2048,6 +2093,20 @@ body:has(.show) st-footer.site-footer {
 }
 st-inbox-item {
   --st-raised: var(--panel);
+}
+/* What the last answer did, at the foot of the screen. */
+.inbox-said {
+  position: fixed;
+  z-index: 20;
+  inset: auto var(--gutter) calc(16px + env(safe-area-inset-bottom));
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.inbox-said > .notice {
+  max-width: 640px;
+  overflow-wrap: anywhere;
+  pointer-events: auto;
 }
 .inbox-error {
   color: var(--out);
@@ -2179,10 +2238,38 @@ a.month-session:hover {
   align-items: baseline;
   gap: 4px 12px;
 }
-/* A roster row wraps its boxes under the name on a phone. */
-.roster-list li {
-  flex-wrap: wrap;
+/* A roster row: name, role, character, actions, each in the same place whatever the row says. */
+.people-list.roster-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   padding: 6px 0;
+}
+.roster-edit {
+  display: grid;
+  grid-template-columns: auto auto auto;
+  gap: 8px;
+  align-items: center;
+}
+.roster-acts {
+  display: flex;
+  gap: 8px;
+}
+/* With less room the actions take a line of their own; on a phone the boxes go under the name too. */
+@media (max-width: 1000px) {
+  .roster-edit {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .roster-acts {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 640px) {
+  .people-list.roster-list li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .roster-list .roster-edit input {
+    width: 100%;
+  }
 }
 .roster-list input {
   width: 12em;
@@ -2215,21 +2302,35 @@ a.month-session:hover {
   padding: 0 0 8px;
 }
 /* A table's page: the family's campaign layout (st-campaign) in the dashboard's
-   look. Its name and the way to its public page lead the head; the tabs sit to
-   the right of the name on the same row and wrap under it when there is no room. */
+   look. Its name and the way to its public page are the head; the tabs have the line
+   under it, so a name of any length never moves them. */
 st-campaign.kith-campaign {
   display: block;
+  width: 100%;
   font: inherit;
   color: inherit;
 }
-st-campaign.kith-campaign::part(head) {
-  flex: 0 1 auto;
+st-campaign.kith-campaign::part(head),
+st-campaign.kith-campaign::part(tabs) {
+  flex: 1 0 100%;
 }
 .kith-campaign-head {
   display: flex;
   flex-wrap: wrap;
   gap: 12px 16px;
   align-items: flex-end;
+}
+/* The same room whatever the name, so the button beside it stays put. */
+.kith-campaign-head > .stack {
+  flex: 1 1 12rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* On a phone the button always goes under the name, which has the line to itself. */
+@media (max-width: 640px) {
+  .kith-campaign-head > .stack {
+    flex-basis: 100%;
+  }
 }
 .kith-campaign-head > .btn {
   flex: none;
@@ -2286,6 +2387,23 @@ st-campaign.kith-campaign::part(head) {
   border-radius: 50%;
   flex: none;
 }
+.pitch-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+/* Too narrow for both: the preview goes to the foot of the form, where it pushes nothing. */
+@media (max-width: 940px) {
+  .pitch-row {
+    display: contents;
+  }
+  .pitch-row > .field {
+    flex: none;
+  }
+  .pitch-shown {
+    order: 1;
+  }
+}
 .pitch-preview {
   padding: 10px 12px;
   border: 1px dashed var(--border-strong);
@@ -2298,6 +2416,15 @@ st-campaign.kith-campaign::part(head) {
   object-fit: contain;
   border-radius: var(--radius);
   border: 1px solid var(--border);
+}
+/* People: narrower than this, the table scrolls in its own box. */
+.people-table {
+  min-width: 820px;
+  table-layout: fixed;
+  overflow-wrap: anywhere;
+}
+.people-table .ghost-pick {
+  width: 100%;
 }
 /* A circle's changes: one line each, the log's own register. */
 .change-list {
@@ -2347,13 +2474,11 @@ st-campaign.kith-campaign::part(head) {
   gap: 56px;
   width: 100%;
 }
+/* The card is there before the campaigns are, so their arrival never lays the words out again. */
 .front-words {
-  flex: 1 1 480px;
   display: flex;
   flex-direction: column;
   gap: 20px;
-}
-.front-drift ~ .page.front .front-words {
   flex: 0 1 600px;
   padding: 30px 32px;
   border-radius: 14px;

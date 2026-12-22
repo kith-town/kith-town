@@ -1,7 +1,14 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, useNavigate, useParams } from '@tanstack/react-router'
 import { Button } from '@kithtown/ui/react/button'
-import { useCirclePeople, useCircles, useMakeCircle, type Circle, type Person } from '../api.ts'
+import {
+  useCirclePeople,
+  useCircles,
+  useMakeCircle,
+  useMe,
+  type Circle,
+  type Person
+} from '../api.ts'
 import { CircleGames } from '../components/CircleGames.tsx'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
@@ -117,15 +124,18 @@ export function CirclePage() {
 
 /** A circle's head (its picker and name) and its tabs, around one tab's body. */
 export function CircleFrame({ id, children }: { id: string; children: ReactNode }) {
-  const { circles } = useCirclesIRun()
+  const { circles, loaded } = useCirclesIRun()
   const circle = circles.find(c => c.id === id)
   usePageTitle(circle?.name)
+  // The head keeps its lines while the circles load: the picker's place is held for whoever runs more than one.
+  const me = useMe().data
+  const several = loaded ? circles.length > 1 : me?.signedIn === true && me.circlesRun > 1
   const navigate = useNavigate()
   return (
     <main className="page dash-page">
       <div className="page-head">
         <div className="stack" style={{ gap: 4 }}>
-          {circles.length > 1 ? (
+          {several ? (
             <label className="muted" style={{ fontSize: 13 }}>
               Circle{' '}
               <select
@@ -142,7 +152,7 @@ export function CircleFrame({ id, children }: { id: string; children: ReactNode 
               </select>
             </label>
           ) : null}
-          <h1>{circle?.name ?? 'A circle'}</h1>
+          <h1>{circle?.name ?? (loaded ? 'A circle' : '\u00a0')}</h1>
         </div>
         <div className="row">
           {circle && !circle.staging ? (

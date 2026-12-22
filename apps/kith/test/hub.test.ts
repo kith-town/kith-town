@@ -119,7 +119,23 @@ describe('reading the hub', () => {
     expect(me).toMatchObject({
       signedIn: true,
       organiser: true,
-      user: { id: '1003', name: 'Rowan' }
+      user: { id: '1003', name: 'Rowan' },
+      runsTable: true,
+      circlesRun: 1
+    })
+
+    // What the dashboard's menu is drawn from: somebody who runs nothing gets no table links.
+    expect(await (await call('GET', '/api/v1/session', await as('1002'))).json()).toMatchObject({
+      runsTable: false,
+      circlesRun: 0
+    })
+    // A table's own GM runs a table, and no circle.
+    await db(env)
+      .insert(schema.campaignMembers)
+      .values({ campaignId: 'hollowmere', userId: '1001', role: 'gm' })
+    expect(await (await call('GET', '/api/v1/session', await as('1001'))).json()).toMatchObject({
+      runsTable: true,
+      circlesRun: 0
     })
   })
 
