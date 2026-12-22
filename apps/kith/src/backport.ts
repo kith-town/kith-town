@@ -82,7 +82,7 @@ function pageOf(url: string): string | undefined {
 }
 
 /** Whether they have signed in to Kith: a sign-in account, not only a row a roster made. */
-async function hasSignedIn(env: Env, userId: PersonId): Promise<boolean> {
+export async function hasSignedIn(env: Env, userId: PersonId): Promise<boolean> {
   const row = await db(env)
     .select({ id: schema.signInAccounts.accountId })
     .from(schema.signInAccounts)

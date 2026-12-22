@@ -4,7 +4,7 @@ import { Hono } from 'hono'
 import type { Env } from '../env.ts'
 import { v1Routes } from '../api/v1/routes.ts'
 import { otherDoorRefusal } from '../api/doors.ts'
-import { bringOnto, SIGN_IN_BUDGET_MS } from '../backport.ts'
+import { bringOnto, hasSignedIn, SIGN_IN_BUDGET_MS } from '../backport.ts'
 import {
   SiteCampaignClash,
   SiteCampaignUnfit,
@@ -13,6 +13,7 @@ import {
   siteCampaignInput,
   tablesToLink
 } from '../site-campaigns.ts'
+import { isOff } from '../privacy/switch-off.ts'
 import { forgetCharactersOf } from '../privacy/characters.ts'
 import { InvalidCampaign } from '../campaigns/write.ts'
 import { siteCampaignChanged, siteChangeInput } from '../site-changed.ts'
@@ -149,13 +150,19 @@ export async function gatewayFetch(
   const known = named === undefined ? undefined : await kithPersonOf(env, named)
   const viewer = known ?? undefined
   if (path === SITE_CAMPAIGNS) {
-    // Nobody here runs no tables here.
+    if (request.method !== 'GET' && request.method !== 'POST')
+      return refuse('not_found', 'No such route.')
+    // Said to the reading site too: it starts no campaign for somebody Kith would keep none for.
+    if (known === null) return refuse('forbidden', 'Kith.town has no such account.')
+    // Named by a Discord id, they may be only a row a roster made: no campaign shows to that.
+    if (request.method === 'GET' && viewer !== undefined && !(await hasSignedIn(env, viewer)))
+      return refuse('forbidden', 'They have never signed in to Kith.town.')
+    if (request.method === 'GET' && viewer !== undefined && (await isOff(env, viewer)))
+      return refuse('forbidden', 'That Kith.town account is deleted, until they sign in again.')
     if (request.method === 'GET')
       return Response.json({
         campaigns: viewer === undefined ? [] : await tablesToLink(env, viewer)
       })
-    if (request.method !== 'POST') return refuse('not_found', 'No such route.')
-    if (known === null) return refuse('forbidden', 'Kith.town has no such account.')
     // A table its site would refuse to link (its GM no Discord id there) is never made.
     if (
       known !== undefined &&
@@ -251,7 +258,8 @@ export const SITE_CAMPAIGN_CHANGED = '/site-campaign-changed'
 /**
  * The one write a site makes as a GM: its new campaign's Kith side
  * (`src/site-campaigns.ts`). Read (`GET`), the tables they run that it may be
- * instead, by id and name alone: `{ campaigns: [{ campaignId, name }] }`.
+ * instead, by id and name alone: `{ campaigns: [{ campaignId, name }] }` (`403` for
+ * somebody who has never signed in to Kith, or a deleted account).
  */
 export const SITE_CAMPAIGNS = '/site-campaigns'
 
