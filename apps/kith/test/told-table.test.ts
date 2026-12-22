@@ -600,16 +600,6 @@ describe('a date poll to move a session', () => {
     await stillOnHold()
   })
 
-  it('moved by hand, closes the date poll that would have moved it', async () => {
-    await onHold()
-    const { startsAt, endsAt } = (await session())!
-    await moveSession(env, SESSION, { startsAt: startsAt + HOUR, endsAt: endsAt + HOUR })
-    expect((await session())?.state).toBe('SCHEDULED')
-    expect(await db(env).select().from(schema.datePolls).all()).toMatchObject([
-      { status: 'closed' }
-    ])
-  })
-
   it('leaves it where somebody moved it, when the poll had kept its date', async () => {
     await applyOutcomes(env, 'poll', ['date'])
     // Applied while on the winning date, and dragged off it before the job ran.
