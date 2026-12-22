@@ -127,7 +127,8 @@ describe('telling the table', () => {
     emailed: false,
     postGaveUp: false,
     emailGaveUp: false,
-    toldGm: true
+    toldGm: true,
+    gmReached: true
   }
   const told = async (press: Parameters<typeof tellStop>[0]['press']) => {
     let posts = 0
@@ -200,6 +201,7 @@ describe('one person’s presses', () => {
         unconfirmed: false,
         emailed: true,
         toldGm: true,
+        gmReached: true,
         postGaveUp: false,
         emailGaveUp: false
       }),
