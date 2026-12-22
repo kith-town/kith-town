@@ -9,7 +9,7 @@ import { escapeMarkdown } from '../discord/markdown.ts'
 import { channelOf } from '../attendance/thread.ts'
 import { refusesChannel } from '../discord/rest.ts'
 import { CURRENT_ORIGIN } from '../http/legacy-host.ts'
-import { tellAdminOnce } from './tell-admin.ts'
+import { tellAdminOnce, tellKithOnce } from './tell-admin.ts'
 
 /** A hiccup sorts itself out in a try or two; the fourth is about five minutes in. */
 const TELL_AFTER = 4
@@ -18,8 +18,8 @@ const TELL_AFTER = 4
  * A job failed. It is always logged, and retried; one that keeps failing is
  * also said to somebody, once a day at most. When Discord won't have Kith in a
  * campaign's channel that is its GM, by DM, or its circle's admin when the GM
- * can't be DMed. Anything else is Kith's own trouble, and goes to the first
- * circle's admin, who runs Kith.
+ * can't be DMed. Anything else is Kith's own trouble, and goes to its alerts
+ * channel without naming the campaign: the log has the job's id.
  *
  * Never throws: the telling can fail for the same reason the job did, and the
  * rest of the drain still has to run.
@@ -40,12 +40,11 @@ export async function jobFailed(
     if (!(await getSetting<string>(env, SETTING_KEYS.guildId, circleId))) return
     const label = `job-failed:${new Date().toISOString().slice(0, 10)}`
     if (!refused) {
-      await tellAdminOnce(env, {
+      await tellKithOnce(env, {
         targetId: 'alert:jobs',
         label,
-        circleId,
         payload: words(
-          `Kith.town has tried a job (\`${job.kind}\`${campaign ? ` for **${escapeMarkdown(campaign.name)}**` : ''}) ${tries} times and it keeps failing. If others fail today they are only logged: look for "job failed" in Kith’s errors in Cloudflare.`
+          `Kith.town has tried a job (\`${job.kind}\`) ${tries} times and it keeps failing. If others fail today they are only logged: look for "job failed" in Kith’s errors in Cloudflare.`
         )
       })
       return

@@ -68,7 +68,9 @@ rules that are easy to violate by accident.
   the table's GM turned player DMs on (its Reminders tab), a pointer to its day-of post, a
   date poll or a recap (`src/attendance/player-dm.ts`). Never a test table's, and never to a
   player who turned bot DMs off on Account (`users.bot_dms`). Closed
-  DMs fall back to the approvals channel or the thread (a player's, to their Inbox), never in front of the table.
+  DMs fall back to the approvals channel or the thread (a player's, to their Inbox), never in front of the table. Kith's own
+  trouble (a job that keeps failing) goes to #alerts, `ALERTS_CHANNEL_ID`, naming no campaign
+  (`tellKithOnce`, `src/obs/tell-admin.ts`).
 - **Never write to the user's Social calendar.** Kith writes only to the Kith calendar.
 - **Test games never reach prod.** A campaign or game marked `staging` posts only to the
   Staging channels, stays off Google and server-wide events, and is organisers-only on the

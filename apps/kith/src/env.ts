@@ -51,6 +51,12 @@ export interface Env {
    * hostname is configuration rather than something derived at the callsite.
    */
   PUBLIC_ORIGIN: string
+  /**
+   * The Discord channel Kith's own trouble is said in, #alerts in its server
+   * (`tellKithOnce`, src/obs/tell-admin.ts). Used in production
+   * only, and unset on staging: elsewhere the first circle's admin is told.
+   */
+  ALERTS_CHANNEL_ID?: string
   /** Who the stop sign's email comes from. Defaults to kith@kith.town. */
   EMAIL_FROM?: string
 
