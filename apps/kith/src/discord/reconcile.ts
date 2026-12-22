@@ -4,6 +4,7 @@ import { db, schema } from '../db/index.ts'
 import { FIRST_CIRCLE_ID } from '../circles/index.ts'
 import { DISCORD_EVENT_HORIZON } from '../campaigns/event-cap.ts'
 import { enqueueProjection, enqueueUnprojection } from '../projection/outbox.ts'
+import { PUBLISHED } from '../projection/target.ts'
 import { throughGovernor } from './governor.ts'
 import { deleteScheduledEvent, isUnknownEvent, listScheduledEvents } from './rest.ts'
 
@@ -171,17 +172,17 @@ async function wantedSessions(
   const d = db(env)
   const wanted = new Set<string>()
 
-  const running = await d
+  const published = await d
     .select({ id: schema.campaigns.id })
     .from(schema.campaigns)
     .where(
       and(
-        eq(schema.campaigns.state, 'RUNNING'),
+        inArray(schema.campaigns.state, PUBLISHED),
         eq(sql`coalesce(${schema.campaigns.circleId}, ${FIRST_CIRCLE_ID})`, circleId)
       )
     )
     .all()
-  for (const { id } of running) {
+  for (const { id } of published) {
     const next = await d
       .select({ id: schema.sessions.id })
       .from(schema.sessions)

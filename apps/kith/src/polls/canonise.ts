@@ -1,13 +1,14 @@
 import type { PersonId } from '../people.ts'
-import { and, eq, inArray, sql } from 'drizzle-orm'
+import { and, eq, gt, gte, inArray, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { circleOf } from '../circles/index.ts'
 import { canAct } from '../hub/visibility.ts'
-import { rosterOf } from '../campaigns/roster.ts'
+import { pollRosterSize } from '../campaigns/roster.ts'
 import { decide } from './win-rule.ts'
 import { pollView } from './rows.ts'
 import { moveSession } from './move.ts'
+import { lockSession } from '../sessions/lifecycle.ts'
 import { carryOver } from './carry-over.ts'
 import { anchorFrom, isFormingPoll } from './anchor.ts'
 import type { PollView } from './render.ts'
@@ -41,11 +42,17 @@ import type { Interaction } from '../discord/types.ts'
  */
 export async function mayCanonise(
   env: Env,
-  poll: { openedBy: string | null; circleId: string | null; campaignId: string | null },
+  poll: Pick<
+    typeof schema.datePolls.$inferSelect,
+    'openedBy' | 'circleId' | 'campaignId' | 'targetSessionId'
+  >,
   interaction: Interaction,
   userId: PersonId
 ): Promise<boolean> {
-  if (poll.openedBy && poll.openedBy === userId) return true
+  // Not one that moves a session while its table is forming: anybody can take a
+  // place there, so that is for whoever runs it.
+  const anybody = poll.targetSessionId !== null && (await isFormingPoll(env, poll.campaignId))
+  if (poll.openedBy && poll.openedBy === userId && !anybody) return true
   // Whoever runs the poll's circle (its GM), or its campaign (`canAct`).
   return canAct(env, userId, {
     circleId: circleOf(poll),
@@ -68,7 +75,7 @@ export async function proposal(env: Env, pollId: string): Promise<string[]> {
   return decide({
     rule: poll.winRule,
     threshold: poll.winThreshold,
-    rosterSize: poll.campaignId ? (await rosterOf(env, poll.campaignId)).length : 0,
+    rosterSize: (await pollRosterSize(env, poll)) ?? 0,
     tallies: view.dates.map(date => ({ pollDateId: date.id, yes: date.yes }))
   }).won
 }
@@ -131,6 +138,38 @@ async function pollDateIds(env: Env, pollId: string): Promise<string[]> {
     .where(eq(schema.pollDates.pollId, pollId))
     .all()
   return rows.map(row => row.id)
+}
+
+/**
+ * A session keeps its date when the poll to move it closes with no winner, or
+ * picks the date it has. An "out" that came while the poll was open put nothing
+ * on hold (`SessionLock` leaves a session on the move alone), so it is counted
+ * now, unless the session is under way: that is on, whoever is out. One on hold
+ * already has had its GM asked, so it is read again only when somebody holding
+ * it up can make it after all (`released`).
+ */
+async function settleUnmoved(env: Env, sessionId: string, released = false): Promise<void> {
+  const { sessions } = schema
+  const held = released ? (['JEOPARDY'] as const) : []
+  try {
+    const session = await db(env)
+      .select({ startsAt: sessions.startsAt })
+      .from(sessions)
+      .where(
+        and(
+          eq(sessions.id, sessionId),
+          gt(sessions.endsAt, sql`unixepoch()`),
+          inArray(sessions.state, ['SCHEDULED', 'CONFIRMED', ...held])
+        )
+      )
+      .get()
+    if (!session) return
+    if (session.startsAt * 1000 <= Date.now()) await lockSession(env, sessionId)
+    else await env.SESSION_LOCK.get(env.SESSION_LOCK.idFromName(sessionId)).readIntents(sessionId)
+  } catch (error) {
+    // The poll has closed whatever happens here.
+    console.error('settling a session its poll left where it was', sessionId, error)
+  }
 }
 
 /**
@@ -258,6 +297,7 @@ export async function applyOutcomes(
   // whose consequences would fire against a record nobody can read. `closed`
   // leads so the tuple is non-empty however the dates fall.
   await d.batch([closed, lost, ...marked, ...follow])
+  if (poll.targetSessionId && won.length === 0) await settleUnmoved(env, poll.targetSessionId)
 
   return pollView(env, pollId, new Date())
 }
@@ -305,6 +345,46 @@ export async function applyFollowUp(
   // returns false for exactly that case, including on a retry, because the date
   // it moved *from* comes out of the job's payload rather than off the session.
   if (moved) await carryOver(env, sessionId, winner.id)
+  else {
+    // Whoever ticked the date it keeps since saying they were out can make it after all.
+    const { attendance, pollResponses } = schema
+    const d = db(env)
+    const back = await d
+      .update(attendance)
+      .set({ intent: 'in', updatedAt: sql`(unixepoch())` })
+      .where(
+        and(
+          eq(attendance.sessionId, sessionId),
+          eq(attendance.intent, 'out'),
+          inArray(
+            attendance.sessionId,
+            d
+              .select({ id: schema.sessions.id })
+              .from(schema.sessions)
+              .where(
+                and(
+                  gt(schema.sessions.startsAt, sql`unixepoch()`),
+                  inArray(schema.sessions.state, ['SCHEDULED', 'CONFIRMED', 'JEOPARDY'])
+                )
+              )
+          ),
+          inArray(
+            attendance.userId,
+            d
+              .select({ userId: pollResponses.userId })
+              .from(pollResponses)
+              .where(
+                and(
+                  eq(pollResponses.pollDateId, winner.id),
+                  gte(pollResponses.respondedAt, attendance.updatedAt)
+                )
+              )
+          )
+        )
+      )
+      .returning({ userId: attendance.userId })
+    await settleUnmoved(env, sessionId, back.length > 0)
+  }
 
   return moved
 }

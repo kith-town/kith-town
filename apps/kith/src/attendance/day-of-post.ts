@@ -100,7 +100,7 @@ async function adopt(env: Env, target: ProjectionTarget, messageId: string): Pro
 
 /**
  * The day-of reminder, DMed to the table's players too when its GM asked for
- * that (`dmPlayers`): when it starts, and where to say they can't make it.
+ * that (`dmPlayers`): when it starts, and where to answer.
  */
 export async function dmDayOf(
   env: Env,
@@ -113,15 +113,19 @@ export async function dmDayOf(
     getSetting<string>(env, SETTING_KEYS.guildId, targetCircle(target))
   ])
   const where = channelId && guildId ? messageUrl(guildId, channelId, messageId) : null
+  // A Session 0 before the table starts goes by who said yes (`quorumOf`), so it asks for that.
+  const ask =
+    target.campaign.state === 'FORMING'
+      ? 'Coming? Say so, or that you can’t make it,'
+      : 'Can’t make it? Holler'
   await dmPlayers(env, {
+    signedUp: true,
     campaignId: target.campaign.id,
     targetId: target.session.id,
     label: `day-of-dm:${target.session.startsAt}`,
     content: [
       `**${escapeMarkdown(sessionTitle(target))}** is today, <t:${target.session.startsAt}:t>.`,
-      where
-        ? `Can’t make it? Holler on its post: ${where}`
-        : 'Can’t make it? Holler on its post in the campaign’s channel.'
+      where ? `${ask} on its post: ${where}` : `${ask} on its post in the campaign’s channel.`
     ].join('\n')
   })
 }

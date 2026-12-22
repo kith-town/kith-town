@@ -2,7 +2,7 @@ import { and, asc, eq, inArray } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { SETTING_KEYS, getSetting } from '../db/settings.ts'
-import { gmOf, rosterOf } from '../campaigns/roster.ts'
+import { gmOf, pollRosterSize } from '../campaigns/roster.ts'
 import { decide, type WinRule } from '../polls/win-rule.ts'
 import { circleOf } from '../circles/index.ts'
 
@@ -101,7 +101,8 @@ export async function campaignPolls(env: Env, campaignId: string): Promise<Campa
   }
 
   const guildId = await getSetting<string>(env, SETTING_KEYS.guildId, circleOf(campaign))
-  const rosterSize = (await rosterOf(env, campaignId)).length
+  const rosterSizes = new Map<string, number>()
+  for (const poll of polls) rosterSizes.set(poll.id, (await pollRosterSize(env, poll)) ?? 0)
   const gm = await gmOf(env, campaignId)
 
   const ids = polls.map(poll => poll.id)
@@ -141,6 +142,7 @@ export async function campaignPolls(env: Env, campaignId: string): Promise<Campa
     autoResolvePolls: campaign.autoResolvePolls === 1,
     polls: polls.map(poll => {
       const mine = dates.filter(date => date.pollId === poll.id)
+      const rosterSize = rosterSizes.get(poll.id) ?? 0
       const rows: PollDateRow[] = mine.map(date => ({
         pollDateId: date.id,
         startsAt: date.startsAt,

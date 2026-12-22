@@ -7,6 +7,7 @@ import { SETTING_DEFAULTS, SETTING_KEYS } from '../db/settings.ts'
 import { quorumOf, type Quorum } from '../attendance/quorum.ts'
 import type { AttendanceRow } from '../attendance/render.ts'
 import { isProjectable, sessionTitle, type ProjectionTarget } from '../projection/target.ts'
+import { placesAt } from '../campaigns/claims.ts'
 import { notGhost } from '../campaigns/ghosts.ts'
 
 /**
@@ -263,6 +264,10 @@ async function rosterMembers(env: Env, campaignIds: string[]): Promise<Map<strin
       list.push(row.userId)
       campaigns.set(row.campaignId, list)
     }
+  }
+  // Before a table starts, everybody with a place is on it too.
+  for (const place of await placesAt(env, campaignIds)) {
+    campaigns.set(place.campaignId, [...(campaigns.get(place.campaignId) ?? []), place.userId])
   }
   return campaigns
 }

@@ -1,7 +1,7 @@
 import { asc, eq } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
-import { type RosterMember, rosterOf } from '../campaigns/roster.ts'
+import { type RosterMember, sessionRosterOf } from '../campaigns/roster.ts'
 import type { AttendanceRow } from './render.ts'
 import { unnamed } from '../people.ts'
 
@@ -73,8 +73,8 @@ export async function attendanceRows(env: Env, sessionId: string): Promise<Atten
 }
 
 /**
- * Who this session is for: its campaign's roster, `campaign_members`, or the
- * claimants while it is still forming (`rosterOf`).
+ * Who this session is for: its campaign's roster, `campaign_members`, and
+ * whoever has a place while it is still forming (`sessionRosterOf`).
  */
 async function rosterFor(env: Env, sessionId: string): Promise<RosterMember[]> {
   const row = await db(env)
@@ -83,7 +83,7 @@ async function rosterFor(env: Env, sessionId: string): Promise<RosterMember[]> {
     .where(eq(schema.sessions.id, sessionId))
     .get()
 
-  if (row?.campaignId) return rosterOf(env, row.campaignId)
+  if (row?.campaignId) return sessionRosterOf(env, row.campaignId)
   // A session with no campaign has no roster to be silent.
   return []
 }

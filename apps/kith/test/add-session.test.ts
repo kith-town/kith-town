@@ -552,8 +552,8 @@ describe('what it refuses', () => {
     expect(await add({ startsAt: now + DAY })).toEqual({ ok: false, why: 'taken' })
   })
 
-  it('a campaign that is not running', async () => {
-    await make({ state: 'FORMING' })
+  it('a paused table', async () => {
+    await make({ state: 'HIATUS' })
     expect(await add({ startsAt: now + DAY })).toEqual({ ok: false, why: 'not-running' })
   })
 
@@ -583,6 +583,6 @@ describe('POST /campaigns/{id}/sessions', () => {
     await make({ state: 'HIATUS' })
     const res = await post('gm-1', { startsAt: soon() })
     expect(res.status).toBe(409)
-    expect(await res.text()).toContain('running campaign')
+    expect(await res.text()).toContain('paused')
   })
 })

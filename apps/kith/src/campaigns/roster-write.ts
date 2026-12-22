@@ -3,6 +3,8 @@ import { and, eq, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { ensureUser } from '../db/users.ts'
+import { isWithoutPlace } from './claims.ts'
+import { dropLostAnswers } from './starting.ts'
 import { InvalidCampaign } from './write.ts'
 import { circleIsStaging, stagingIsSettled } from '../projection/staging.ts'
 import { HOME_CIRCLE, circleOf } from '../circles/index.ts'
@@ -149,6 +151,15 @@ export async function removeMember(
       detail: { userId, before: { role: existing.role, characterName: existing.characterName } }
     })
   ])
+
+  // Signed up too, they are still at a forming table; if not, their answers go.
+  const campaign = await d
+    .select({ id: schema.campaigns.id, state: schema.campaigns.state })
+    .from(schema.campaigns)
+    .where(eq(schema.campaigns.id, campaignId))
+    .get()
+  if (await isWithoutPlace(env, campaign ?? null, userId))
+    await d.batch(dropLostAnswers(env, campaignId, userId))
 }
 
 /**

@@ -128,18 +128,22 @@ export function googleFingerprint(target: ProjectionTarget): Promise<string> {
   return fingerprint(googleProjectedContent(target))
 }
 
+/** The states of a campaign whose sessions go out to calendars (`isProjectable`). */
+export const PUBLISHED: (typeof schema.campaigns.$inferSelect)['state'][] = ['FORMING', 'RUNNING']
+
 /**
  * Whether Kith should be publishing this outward at all.
  *
- * A campaign that is not running has nothing to publish — a concluded
+ * A paused or concluded campaign has nothing to publish: a concluded
  * campaign's old sessions must not reappear on a calendar because a queue
- * message was redelivered.
+ * message was redelivered. One still forming has only what its GM added by
+ * hand, a Session 0 (`src/sessions/add.ts`), and that is published.
  *
  * A session with no campaign (one left from the retired game days) publishes
  * nothing.
  */
-export function isProjectable({ campaign }: ProjectionTarget): boolean {
-  return campaign?.state === 'RUNNING'
+export function isProjectable({ campaign }: Pick<ProjectionTarget, 'campaign'>): boolean {
+  return campaign !== null && PUBLISHED.includes(campaign.state)
 }
 
 /**

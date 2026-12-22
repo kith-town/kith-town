@@ -4,6 +4,7 @@ import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { mintId } from '../db/ids.ts'
 import { circleOf } from '../circles/index.ts'
+import { isProjectable } from '../projection/target.ts'
 import { rearmStatement } from '../jobs/arm.ts'
 import { assumeJob } from '../attendance/assume.ts'
 import { dayOfClock, dayOfJob } from '../attendance/day-of.ts'
@@ -27,11 +28,13 @@ import { enforceEventCap } from '../campaigns/event-cap.ts'
  *   cadence's count and the table's maximum never notice it.
  * - **Unnamed**, at a table with no cadence: it is the table's next number.
  *   With a cadence the numbers belong to the anchor's arithmetic
- *   (`src/campaigns/recurrence.ts`), so there it has to be named.
+ *   (`src/campaigns/recurrence.ts`), so there it has to be named. So does one
+ *   before the table starts, which is a Session 0: the count starts with it.
  *
  * Its id is minted, unless it is added in one of the cadence's own evenings
  * not made yet: then it takes that evening's id, so it is that evening
- * wherever it moves, and called off it stays off.
+ * wherever it moves, and called off it stays off. A table still forming has no
+ * regular evenings yet, so there it is only ever itself.
  */
 export const ADDED_TITLE_MAX = 60
 const YEAR_SECONDS = 365 * 86_400
@@ -54,8 +57,8 @@ export async function addSession(
   actor: PersonId,
   now = new Date()
 ): Promise<AddOutcome> {
-  // Only a running table's sessions are published or reminded (`isProjectable`).
-  if (campaign.state !== 'RUNNING') return { ok: false, why: 'not-running' }
+  // A paused or finished table's sessions are neither published nor reminded.
+  if (!isProjectable({ campaign })) return { ok: false, why: 'not-running' }
   const { startsAt } = input
   const nowUnix = Math.floor(now.getTime() / 1000)
   if (startsAt <= nowUnix) return { ok: false, why: 'past' }
@@ -64,7 +67,8 @@ export async function addSession(
 
   const title = input.title?.replace(/\s+/g, ' ').trim() || null
   const hasCadence = campaign.recurrenceAnchor !== null && campaign.intervalWeeks !== null
-  if (!title && hasCadence) return { ok: false, why: 'needs-name' }
+  if (!title && (hasCadence || campaign.state === 'FORMING'))
+    return { ok: false, why: 'needs-name' }
 
   const d = db(env)
   const circleId = circleOf(campaign)
@@ -126,6 +130,7 @@ async function openSlot(
   campaign: typeof schema.campaigns.$inferSelect,
   startsAt: number
 ): Promise<string | undefined> {
+  if (campaign.state === 'FORMING') return undefined
   if (campaign.recurrenceAnchor === null || campaign.intervalWeeks === null) return undefined
   const [evening] = occurrencesFrom({
     anchor: campaign.recurrenceAnchor,

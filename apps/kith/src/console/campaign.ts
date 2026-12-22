@@ -229,7 +229,7 @@ function noteFor(
     return 'This campaign has concluded. Nothing further is materialised, and nothing will be.'
   }
   if (state === 'FORMING') {
-    return 'Nothing is materialised until the campaign starts. Start it to close the roster and fill the horizon.'
+    return 'No regular sessions until the campaign starts. A Session 0 can go on now: add it here.'
   }
   if (state === 'HIATUS') {
     return 'On hiatus, so nothing is being materialised. Bring it back to running to fill the horizon again.'
