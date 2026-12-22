@@ -301,6 +301,7 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
             ? or(eq(schema.campaigns.circleId, circle.id), isNull(schema.campaigns.circleId))
             : eq(schema.campaigns.circleId, circle.id),
           eq(schema.campaigns.staging, 0),
+          isNull(schema.campaigns.offAt),
           eq(schema.campaigns.visibility, 'members'),
           ne(schema.campaigns.state, 'CONCLUDED')
         )

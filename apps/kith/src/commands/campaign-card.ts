@@ -1,5 +1,5 @@
 import type { PersonId } from '../people.ts'
-import { and, asc, desc, eq, gte, inArray, notInArray, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, inArray, isNull, notInArray, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { GAME_WORD_LIMITS, gameWordsOf } from '../cms/game-words.ts'
@@ -158,6 +158,7 @@ async function campaignsOf(env: Env, userId: PersonId, needle = '', limit?: numb
         eq(schema.campaignMembers.userId, userId),
         eq(schema.campaignMembers.ghost, 0),
         inArray(schema.campaigns.state, [...LIVE]),
+        isNull(schema.campaigns.offAt),
         ...(needle
           ? [
               sql`lower(${schema.campaigns.name}) LIKE ${`%${needle.toLowerCase().replaceAll('%', '')}%`}`

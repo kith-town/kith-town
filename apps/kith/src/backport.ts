@@ -27,6 +27,7 @@ import { db, schema } from './db/index.ts'
 import { httpsUrl } from './hub/knowledge.ts'
 import type { Env } from './env.ts'
 import { personOfSignIn, signInAccountOf } from './console/session.ts'
+import { isOff } from './privacy/switch-off.ts'
 import { type SiteNames, siteNamesOf } from './site-names.ts'
 import {
   type AdoptInput,
@@ -97,7 +98,8 @@ export async function bringOnto(
   until: number = Date.now() + BUDGET_MS
 ): Promise<void> {
   try {
-    if (!(await hasSignedIn(env, userId))) return
+    // Not for an account switched off: its campaigns wait until it is back.
+    if (!(await hasSignedIn(env, userId)) || (await isOff(env, userId))) return
     const at = Math.floor(now.getTime() / 1000)
     await uncover(env, userId, at)
     const d = db(env)

@@ -27,6 +27,7 @@ import { agendaFor } from '../src/hub/agenda.ts'
 import { feedFor } from '../src/ics/feed.ts'
 import type { Interaction } from '../src/discord/types.ts'
 import { applyFollowUp, applyOutcomes, mayCanonise } from '../src/polls/canonise.ts'
+import { switchOff, switchOn } from '../src/privacy/switch-off.ts'
 import { openPoll } from '../src/polls/open.ts'
 import { answerPoll } from '../src/polls/respond.ts'
 import { dmPoll } from '../src/polls/post.ts'
@@ -189,6 +190,18 @@ describe('a Session 0 before the table starts', () => {
     expect(await dmPlayers(env, { ...about, label: 'poll-dm' })).toEqual([])
     expect(await dmPlayers(env, { ...about, label: 'day-of-dm', signedUp: true })).toEqual(['ada'])
     expect(told).toEqual(['ada'])
+    await switchOff(env, 'ada', new Date())
+    expect(await dmPlayers(env, { ...about, label: 'after', signedUp: true })).toEqual([])
+  })
+
+  it('leaves the calendar while its GM is switched off, and comes back with them', async () => {
+    const id = await sessionZero()
+    await db(env).update(schema.users).set({ feedToken: 't-ada' }).where(eq(schema.users.id, 'ada'))
+    await switchOff(env, 'gm', new Date())
+    expect(await loadProjectionTarget(env, id)).toBeUndefined()
+    expect((await feedFor(env, 't-ada'))?.events).toEqual([])
+    await switchOn(env, 'gm')
+    expect((await feedFor(env, 't-ada'))?.events).toHaveLength(1)
   })
 
   it('leaves number one to the first evening after it, held then or already played', async () => {

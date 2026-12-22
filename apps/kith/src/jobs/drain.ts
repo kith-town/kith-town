@@ -22,6 +22,7 @@ import { RESCHEDULE_JOB, openRescheduleFor } from '../polls/reschedule.ts'
 import { GM_ASK_JOB, askTheGm, gmAskJob, gmAsked } from '../sessions/gm-call.ts'
 import { CANCELLED_NOTICE_JOB, postCancelledNotice } from '../sessions/lifecycle.ts'
 import { rearm } from './arm.ts'
+import { heldBack } from './held.ts'
 import { hold, reclaimable } from './lease.ts'
 import { confirmedNotice, jeopardyNotice } from '../attendance/render.ts'
 import { correctionPost } from '../attendance/register-post.ts'
@@ -73,6 +74,7 @@ export async function drainJobs(env: Env): Promise<number> {
     const held = await hold(env, job, now)
     if (!held) continue
     try {
+      if (await heldBack(env, job, now)) continue
       await runJob(job, env)
       await held.done()
       ran++
@@ -273,7 +275,7 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
     case CANCELLED_NOTICE_JOB: {
       const { sessionId } = job.payload as { sessionId?: string }
       if (!sessionId) throw new Error(`${CANCELLED_NOTICE_JOB} job ${job.id} has no sessionId`)
-      const target = await loadProjectionTarget(env, sessionId)
+      const target = await loadProjectionTarget(env, sessionId, { evenOff: true })
       // Refused until the evening was over: "It's off" for last night only confuses.
       if (!target || target.session.endsAt <= Math.floor(Date.now() / 1000)) return
       await postCancelledNotice(env, sessionId)

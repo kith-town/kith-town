@@ -1,5 +1,5 @@
 import type { PersonId } from '../people.ts'
-import { eq } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { requireGuildId } from '../db/settings.ts'
@@ -22,7 +22,7 @@ import type { MessagePayload } from './render.ts'
  * changed. The cost of being wrong is that they get a mention instead of a DM,
  * which is the fallback anyway.
  */
-export type DmOutcome = 'sent' | 'closed' | 'already-closed'
+export type DmOutcome = 'sent' | 'closed' | 'already-closed' | 'off'
 
 export async function tryDm(
   env: Env,
@@ -32,11 +32,13 @@ export async function tryDm(
   circleId: string
 ): Promise<DmOutcome> {
   const user = await db(env)
-    .select({ dmState: schema.users.dmState })
+    .select({ dmState: schema.users.dmState, offAt: schema.users.offAt })
     .from(schema.users)
     .where(eq(schema.users.id, userId))
     .get()
 
+  // Their account is switched off: not reached here, nor named anywhere else.
+  if (user?.offAt) return 'off'
   // Asked and answered. No call, no slot spent.
   if (user?.dmState === 'closed') return 'already-closed'
 
@@ -64,5 +66,9 @@ export async function rememberDmState(
   userId: PersonId,
   dmState: 'open' | 'closed'
 ): Promise<void> {
-  await db(env).update(schema.users).set({ dmState }).where(eq(schema.users.id, userId))
+  await db(env)
+    .update(schema.users)
+    .set({ dmState })
+    // Nothing is learned of an account switched off, whose DMs Kith itself refuses.
+    .where(and(eq(schema.users.id, userId), isNull(schema.users.offAt)))
 }

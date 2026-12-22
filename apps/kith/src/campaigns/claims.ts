@@ -65,7 +65,8 @@ function formingPlaces(env: Env, which: SQL) {
       userId: schema.signups.userId,
       characterName: schema.signups.characterName,
       botDms: schema.users.botDms,
-      dmState: schema.users.dmState
+      dmState: schema.users.dmState,
+      offAt: schema.users.offAt
     })
     .from(schema.signups)
     .innerJoin(schema.campaigns, eq(schema.campaigns.id, schema.signups.targetId))

@@ -12,7 +12,7 @@
  * made on Kith, and the GM is told why.
  */
 import type { PersonId } from './people.ts'
-import { eq } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
 import { db, schema } from './db/index.ts'
 import type { Env } from './env.ts'
 import { addLink } from './hub/knowledge.ts'
@@ -182,7 +182,7 @@ export function seatOnSites(
           circleId: schema.campaigns.circleId
         })
         .from(schema.campaigns)
-        .where(eq(schema.campaigns.id, campaignId))
+        .where(and(eq(schema.campaigns.id, campaignId), isNull(schema.campaigns.offAt)))
         .get()
       if (!campaign || !(await takesInvites(env, campaign))) return
       const user = await db(env)

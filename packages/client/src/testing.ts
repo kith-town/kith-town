@@ -17,6 +17,7 @@ import {
   type Seat,
   type Session,
   type SiteCampaignAnswer,
+  type SiteCampaignGoneAnswer,
   type SiteCampaignBody
 } from './index'
 
@@ -68,6 +69,8 @@ export interface FakeKithState {
   asked: FakeKithSent[]
   /** Whose characters a site asked to have forgotten, and their names there. */
   forgotten: FakeKithSent[]
+  /** The Kith campaigns a site said it deleted its own of. */
+  gone: FakeKithSent[]
 }
 
 export interface FakeKith {
@@ -95,7 +98,8 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
     stops: [],
     characters: [],
     asked: [],
-    forgotten: []
+    forgotten: [],
+    gone: []
   }
 
   /** Who asked for each site campaign's table. */
@@ -261,6 +265,10 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
     if (viewer !== null && route === 'POST /forget-characters') {
       state.forgotten.push({ viewer, body: sent })
       return new Response(null, { status: 204 })
+    }
+    if (viewer !== null && route === 'POST /site-campaign-gone') {
+      state.gone.push({ viewer, body: sent })
+      return json<SiteCampaignGoneAnswer>({ outcome: viewer === gm ? 'removed' : 'kept' })
     }
     if (viewer !== null && route === `PUT /campaigns/${campaignId}/seat`) {
       const outcome = sits(viewer) ? 'already' : 'seated'

@@ -1,6 +1,6 @@
 import type { PersonId } from '../../people.ts'
 import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
 import { circleOf } from '../../circles/index.ts'
 import {
   GAME_WORD_LIMITS,
@@ -120,7 +120,11 @@ const STATE_ORDER = { RUNNING: 0, FORMING: 1, HIATUS: 2, CONCLUDED: 3 } as const
 /** The tables `canAct` lets this person run, from the circles they run and the tables they GM. */
 export async function tablesOf(env: Env, userId: PersonId): Promise<Table[]> {
   const d = db(env)
-  const campaigns = await d.select().from(schema.campaigns).all()
+  const campaigns = await d
+    .select()
+    .from(schema.campaigns)
+    .where(isNull(schema.campaigns.offAt))
+    .all()
   // Whoever runs a circle runs every table in it: canAct, asked once per circle.
   // A failed Discord lookup is a circle not run, so one guild can't take the list down.
   const circles = [...new Set(campaigns.map(circleOf))]

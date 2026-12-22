@@ -1,6 +1,7 @@
 import { discordOf } from '../db/users.ts'
 import type { Env } from '../env.ts'
 import type { DiscordId, PersonId } from '../people.ts'
+import { isOff } from '../privacy/switch-off.ts'
 import {
   addGuildMemberRole,
   DiscordError,
@@ -25,6 +26,8 @@ async function onDiscord(env: Env, person: PersonId, code: 50007 | 10007): Promi
 }
 
 export async function openDmTo(env: Env, person: PersonId): Promise<{ id: string }> {
+  // An account switched off is reached by nothing, as if its DMs were closed.
+  if (await isOff(env, person)) throw new DiscordError(403, 50007, `${person} is switched off`)
   return openDm(env, await onDiscord(env, person, 50007))
 }
 

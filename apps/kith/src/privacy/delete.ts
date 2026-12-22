@@ -6,6 +6,7 @@ import { discordOf } from '../db/users.ts'
 import { accountIdIn, type DiscordId, type PersonId, personIdFor, STAND_IN } from '../people.ts'
 import { FIRST_CIRCLE_ID } from '../db/schema.ts'
 import { signInAccountOf } from '../console/session.ts'
+import { settleCampaigns } from './switch-off.ts'
 import { emailedTo } from '../notify/email-reminders.ts'
 
 /**
@@ -132,6 +133,19 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
     .where(eq(schema.surveyAnswers.userId, person))
     .returning({ surveyId: schema.surveyAnswers.surveyId })
 
+  // In the tables' change history: the characters they played, and that the line
+  // is about them. Who was put on a table or taken off it stays, by id alone,
+  // since a table whose GM took them off still refuses them (`src/campaigns/invites.ts`).
+  await env.DB.prepare(
+    `UPDATE audit_log SET detail = json_remove(detail,
+       '$.before.characterName', '$.before.characterSheetUrl', '$.before.characterSite',
+       '$.after.characterName', '$.after.characterSheetUrl', '$.after.characterSite',
+       CASE WHEN action IN ('member.add', 'member.remove') THEN '$.after.characterName' ELSE '$.userId' END)
+     WHERE target_type = 'campaign' AND json_extract(detail, '$.userId') = ?`
+  )
+    .bind(person)
+    .run()
+
   // The servers Kith has seen them act in.
   const visits = await d
     .delete(schema.circleVisits)
@@ -195,7 +209,7 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
        WHERE COALESCE(u.bot, 0) = 0 AND m.ghost = 0
          AND (c.circle_id = circles.id OR (c.circle_id IS NULL AND circles.id = ?2))
          AND m.role = 'gm' AND m.user_id != ?1 AND c.state != 'CONCLUDED'
-       ORDER BY m.joined_at, m.user_id
+       ORDER BY u.off_at IS NOT NULL, m.joined_at, m.user_id
        LIMIT 1`
   await env.DB.prepare(
     `UPDATE circles SET updated_at = unixepoch(), owner_user_id = (${heir})
@@ -223,9 +237,12 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
       .delete(schema.users)
       .where(inArray(schema.users.id, [person, `${STAND_IN}${accountIdIn(person)}`]))
 
-  // `audit_log` is deliberately absent. Its actor is `set null` on delete, so
-  // the person is forgotten while the fact that a campaign was concluded is not
-  // — erasing the entry would erase somebody else's history, not only theirs.
+  // What they alone ran, or ran with somebody switched off, may show or hide now.
+  await settleCampaigns(env)
+
+  // No `audit_log` count: its actor is `set null` on delete and its details of
+  // them went above, while the fact that a campaign was concluded stays —
+  // erasing the entry would erase somebody else's history, not only theirs.
   return {
     person,
     removed: {

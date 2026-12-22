@@ -3,6 +3,7 @@ import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
 import { type HeldSignup, letIn, namedFor, requestOf, turnAway } from '../../hub/server-door.ts'
 import { HOME_CIRCLE } from '../../circles/index.ts'
 import { writeRecap } from '../../logs/recap.ts'
+import { answerGone } from '../../site-gone.ts'
 import { loadProjectionTarget } from '../../projection/target.ts'
 import { decide, decisionWords } from '../../sessions/gm-call.ts'
 import type { Env } from '../../env.ts'
@@ -11,7 +12,7 @@ import { inboxOf, markSuggestionFor, mayAnswerDoor } from './inbox.ts'
 import { Inbox } from './schemas.ts'
 
 /**
- * The inbox and the four answers it gives in place. Each answer is the same
+ * The inbox and the answers it gives in place. Each answer is the same
  * function the DM's buttons call, so the rules (who may, what happens next,
  * what reaches the table) hold whichever door it came through.
  */
@@ -124,6 +125,22 @@ const suggestionRoute = createRoute({
   }
 })
 
+const goneRoute = createRoute({
+  method: 'post',
+  path: '/campaigns/{id}/site-gone',
+  middleware: [writeGuard] as const,
+  summary: 'Conclude or keep a campaign that was deleted on its game site',
+  request: { params: Id, ...body(z.object({ answer: z.enum(['conclude', 'keep']) })) },
+  responses: {
+    200: json(z.object({ concluded: z.boolean() }), 'Answered'),
+    400: refusal('Not an answer'),
+    401: refusal('Not signed in'),
+    403: refusal('Not sent from Kith.town'),
+    404: refusal('Nothing of yours to answer'),
+    415: refusal('Not JSON')
+  }
+})
+
 /** Words written for a Discord DM, as plain text: bold and code marks off, markdown escapes undone. */
 const plain = (words: string) =>
   // One pass, so an escaped mark in a title stays and only Kith's own marks go.
@@ -134,6 +151,14 @@ export function inboxRoutes(v1: OpenAPIHono<V1Env>): void {
     const userId = c.get('userId')
     if (!userId) return refuse(c, 'unauthenticated', 'Sign in first.')
     return c.json(Inbox.parse(await inboxOf(c.env, userId, new Date())), 200)
+  })
+
+  v1.openapi(goneRoute, async c => {
+    const concluded = c.req.valid('json').answer === 'conclude'
+    const { id } = c.req.valid('param')
+    if (!(await answerGone(c.env, id, c.get('userId')!, concluded)))
+      return refuse(c, 'not_found', 'That campaign is not waiting on you any more.')
+    return c.json({ concluded }, 200)
   })
 
   v1.openapi(gmCallRoute, async c => {

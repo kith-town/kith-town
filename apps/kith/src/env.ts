@@ -83,9 +83,10 @@ export interface Env {
 /**
  * Everything Kith projects outward. Note what is absent: Discord *messages*.
  * Messages are send-only and are never reconciled, so they never ride the queue.
+ * `hidden` marks a delete made because its campaign was hidden: void once that shows again.
  */
 export type OutboxMessage =
   | { kind: 'gcal.upsert'; sessionId: string }
-  | { kind: 'gcal.delete'; sessionId: string }
+  | { kind: 'gcal.delete'; sessionId: string; hidden?: true }
   | { kind: 'discord.event.upsert'; sessionId: string }
-  | { kind: 'discord.event.delete'; sessionId: string }
+  | { kind: 'discord.event.delete'; sessionId: string; hidden?: true }

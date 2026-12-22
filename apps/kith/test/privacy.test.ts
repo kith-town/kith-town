@@ -431,6 +431,7 @@ describe('delete my data, from the console', () => {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
+          origin: 'https://kith.test',
           ...(signIn ? { cookie: signIn } : {})
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) })

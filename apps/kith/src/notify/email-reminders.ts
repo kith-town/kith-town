@@ -7,6 +7,7 @@ import { signInAccountOf } from '../console/session.ts'
 import { claim, record, recordFailure } from '../projection/publications.ts'
 import { circleIsStaging, isStaging } from '../projection/staging.ts'
 import { takesIntent } from '../sessions/lifecycle.ts'
+import { isOff } from '../privacy/switch-off.ts'
 import { inWords, nudge } from '../attendance/render.ts'
 import { quorumOf, type RuleKind } from '../attendance/quorum.ts'
 import { attendanceRows } from '../attendance/rows.ts'
@@ -103,7 +104,7 @@ async function emailOnce(
     if (!takesIntent(target.session)) return 'off'
     if (isStaging(target) || (await circleIsStaging(env, targetCircle(target)))) return 'off'
     const choice = await emailRemindersOf(env, person)
-    if (!choice?.on || !choice.address) return 'off'
+    if (!choice?.on || !choice.address || (await isOff(env, person))) return 'off'
     const ref = {
       surface: 'email',
       kind: 'message',

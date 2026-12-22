@@ -7,7 +7,8 @@ import { otherDoorRefusal } from '../api/doors.ts'
 import { bringOnto, SIGN_IN_BUDGET_MS } from '../backport.ts'
 import { SiteCampaignClash, siteCampaign, siteCampaignInput } from '../site-campaigns.ts'
 import { forgetCharactersOf } from '../privacy/characters.ts'
-import { type Site, TAKES_WITHOUT_DISCORD } from '../sites.ts'
+import { siteCampaignGone } from '../site-gone.ts'
+import { KITH_ID, type Site, TAKES_WITHOUT_DISCORD } from '../sites.ts'
 import { isStandIn } from '../people.ts'
 import { kithPersonOf } from '../site-names.ts'
 import { kithAuth } from '../console/hand-off.ts'
@@ -162,6 +163,16 @@ export async function gatewayFetch(
     return new Response(null, { status: 204 })
   }
 
+  if (path === SITE_CAMPAIGN_GONE) {
+    if (request.method !== 'POST') return refuse('not_found', 'No such route.')
+    if (named === undefined) return refuse('invalid', `Name the GM in ${VIEWER_HEADER}.`)
+    const body = (await request.json().catch(() => undefined)) as { campaignId?: unknown } | null
+    if (typeof body?.campaignId !== 'string' || !KITH_ID.test(body.campaignId))
+      return refuse('invalid', "campaignId is Kith.town's id for the campaign.")
+    if (viewer === undefined) return Response.json({ outcome: 'kept' })
+    return Response.json(await siteCampaignGone(env, site, body.campaignId, viewer))
+  }
+
   const refused = gatewayRefusal(request.method, path)
   if (refused) return refuse('forbidden', refused)
 
@@ -178,7 +189,13 @@ export async function gatewayFetch(
  */
 export const FORGET_CHARACTERS = '/forget-characters'
 
-/** The one write a site makes as a GM: its new campaign's Kith side (`src/site-campaigns.ts`). */
+/**
+ * `POST /v1/site-campaign-gone` `{ campaignId }`, as the GM who deleted the
+ * site's campaign linked to it (`src/site-gone.ts`).
+ */
+export const SITE_CAMPAIGN_GONE = '/site-campaign-gone'
+
+/** The write a site makes for a GM's new campaign: its new campaign's Kith side (`src/site-campaigns.ts`). */
 export const SITE_CAMPAIGNS = '/site-campaigns'
 
 /**

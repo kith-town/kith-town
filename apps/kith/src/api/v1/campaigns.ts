@@ -1,5 +1,5 @@
 import type { PersonId } from '../../people.ts'
-import { and, desc, eq, inArray } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull } from 'drizzle-orm'
 import type { Env } from '../../env.ts'
 import { db, schema } from '../../db/index.ts'
 import { circleOf, circleOfCampaign } from '../../circles/index.ts'
@@ -80,7 +80,7 @@ export async function campaignsOf(
     .select({ campaign: schema.campaigns, role: schema.campaignMembers.role })
     .from(schema.campaignMembers)
     .innerJoin(schema.campaigns, eq(schema.campaignMembers.campaignId, schema.campaigns.id))
-    .where(eq(schema.campaignMembers.userId, userId))
+    .where(and(eq(schema.campaignMembers.userId, userId), isNull(schema.campaigns.offAt)))
     .orderBy(desc(schema.campaigns.createdAt))
     .all()
   const shown = []

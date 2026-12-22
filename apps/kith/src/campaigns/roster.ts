@@ -1,4 +1,4 @@
-import { and, asc, eq } from 'drizzle-orm'
+import { and, asc, eq, isNull } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { placesAt } from './claims.ts'
@@ -153,7 +153,7 @@ export function isExhausted(
 }
 
 /**
- * Whoever is running it. The first `gm` on the roster, or nobody — a campaign
+ * Whoever is running it. The first `gm` on the roster whose account is on, or nobody — a campaign
  * can be entered without one, and a notice that invents a name is worse than one
  * that says "whoever is running it".
  *
@@ -164,8 +164,13 @@ export async function gmOf(env: Env, campaignId: string): Promise<PersonId | und
   const row = await db(env)
     .select({ userId: schema.campaignMembers.userId })
     .from(schema.campaignMembers)
+    .innerJoin(schema.users, eq(schema.users.id, schema.campaignMembers.userId))
     .where(
-      and(eq(schema.campaignMembers.campaignId, campaignId), eq(schema.campaignMembers.role, 'gm'))
+      and(
+        eq(schema.campaignMembers.campaignId, campaignId),
+        eq(schema.campaignMembers.role, 'gm'),
+        isNull(schema.users.offAt)
+      )
     )
     .orderBy(asc(schema.campaignMembers.joinedAt))
     .get()

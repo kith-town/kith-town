@@ -214,6 +214,7 @@ export const InboxItem = z
       tables: z.array(z.string()).openapi({ description: 'The campaigns they signed up to.' })
     }),
     z.object({ kind: z.literal('recap'), ...inboxBase, session: InboxSession }),
+    z.object({ kind: z.literal('site-gone'), ...inboxBase, site: z.string() }),
     z
       .object({
         kind: z.literal('answer'),
@@ -236,10 +237,7 @@ export const InboxItem = z
         surveyId: z.string(),
         title: z.string()
       })
-      .openapi({
-        description:
-          'A survey of a campaign you play at, waiting on your answers. Only its GMs read them.'
-      }),
+      .openapi({ description: 'A survey of a campaign you play at. Only its GMs read answers.' }),
     z.object({
       kind: z.literal('stop-sign'),
       ...inboxBase,

@@ -19,8 +19,7 @@ import { Button } from '@kithtown/ui/react/button'
 import { Confirm } from '@kithtown/ui/react/confirm'
 import { AttachDiscord, AttachedSignIns } from '../components/AttachedSignIns.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
-import { clearDrafts } from '../drafts.ts'
-import { leaveFarewell } from '../farewell.ts'
+import { LeaveKith } from '../components/LeaveKith.tsx'
 import { signOut } from '../sign-out.ts'
 
 /**
@@ -34,20 +33,7 @@ import { signOut } from '../sign-out.ts'
 export function Account() {
   const me = useMe()
   const settled = useAccountSettled(me.data?.signedIn ? me.data.discord : undefined)
-  const client = useQueryClient()
-  const [confirming, setConfirming] = useState(false)
   const leave = useMutation({ mutationFn: () => signOut('/console/logout') })
-  const remove = useMutation({
-    mutationFn: () => api<{ said: string }>('/console/me/delete', { method: 'POST' }),
-    // The front page shows the receipt: once `me` reads signed out, the shell
-    // sends this page away to "/".
-    onSuccess: data => {
-      clearDrafts()
-      leaveFarewell(data.said)
-      void client.invalidateQueries()
-    }
-  })
-
   if (me.isPending) return <main className="page dash-page" aria-busy="true" />
   if (!me.data?.signedIn) {
     return (
@@ -114,27 +100,13 @@ export function Account() {
                 <Button disabled={leave.isPending} onClick={() => leave.mutate()}>
                   Sign out
                 </Button>
-                {confirming ? (
-                  <>
-                    <Button
-                      variant="danger"
-                      disabled={remove.isPending}
-                      onClick={() => remove.mutate()}
-                    >
-                      Yes, delete everything Kith.town holds about me
-                    </Button>
-                    <Button onClick={() => setConfirming(false)}>Keep it</Button>
-                  </>
-                ) : (
-                  <Button onClick={() => setConfirming(true)}>Delete my data</Button>
-                )}
               </div>
               {leave.error ? (
                 <p className="notice error" role="alert">
                   {leave.error.message}
                 </p>
               ) : null}
-              {remove.error ? <p className="notice error">{remove.error.message}</p> : null}
+              <LeaveKith discord={discord} />
             </div>
           </section>
         </>
@@ -382,12 +354,12 @@ function SiteAccounts() {
   if (!sites.data)
     return sites.isError ? <p className="notice error">{sites.error.message}</p> : null
   return (
-    <section className="panel">
+    <section className="panel" id="site-accounts">
       <h2 className="panel-head label">Your game site accounts</h2>
       <div className="panel-body">
         <p className="muted">
-          Each game site keeps its own account, signed in with the same Discord. Download or delete
-          one on its site; deleting your Kith.town data below leaves them as they are.
+          Each game site keeps its own account, which you open by signing in with Kith.town.
+          Download or delete one on its site; what you delete below leaves them as they are.
         </p>
         <ul className="plan-list">
           {sites.data.sites.map(row => (

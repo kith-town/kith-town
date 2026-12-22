@@ -1,4 +1,15 @@
-import { and, countDistinct, desc, eq, gt, gte, inArray, notInArray, sql } from 'drizzle-orm'
+import {
+  and,
+  countDistinct,
+  desc,
+  eq,
+  gt,
+  gte,
+  inArray,
+  isNull,
+  notInArray,
+  sql
+} from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { SESSION_MOVED } from '../db/audit.ts'
 import { db, schema } from '../db/index.ts'
@@ -409,6 +420,6 @@ function published(env: Env): Promise<CampaignRow[]> {
     })
     .from(schema.campaigns)
     .leftJoin(schema.games, eq(schema.campaigns.gameId, schema.games.id))
-    .where(inArray(schema.campaigns.state, PUBLISHED))
+    .where(and(inArray(schema.campaigns.state, PUBLISHED), isNull(schema.campaigns.offAt)))
     .all()
 }

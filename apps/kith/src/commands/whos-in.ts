@@ -1,5 +1,5 @@
 import type { PersonId } from '../people.ts'
-import { and, asc, eq, gte, inArray, ne, or, sql } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { isAtTable, placesOf } from '../campaigns/claims.ts'
@@ -213,6 +213,7 @@ async function callerSessions(env: Env, userId: PersonId, asOf: Date, needle = '
         gte(schema.sessions.startsAt, Math.floor(asOf.getTime() / 1000)),
         ne(schema.sessions.state, 'CANCELLED'),
         ne(schema.sessions.state, 'PLAYED'),
+        isNull(schema.campaigns.offAt),
         ...(needle
           ? [sql`lower(${schema.campaigns.name}) LIKE ${`%${needle.replaceAll('%', '')}%`}`]
           : [])

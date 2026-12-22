@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, isNotNull, ne, sql } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { FIRST_CIRCLE_ID } from '../circles/index.ts'
@@ -178,6 +178,7 @@ async function wantedSessions(
     .where(
       and(
         inArray(schema.campaigns.state, PUBLISHED),
+        isNull(schema.campaigns.offAt),
         eq(sql`coalesce(${schema.campaigns.circleId}, ${FIRST_CIRCLE_ID})`, circleId)
       )
     )

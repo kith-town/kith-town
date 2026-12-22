@@ -7,6 +7,7 @@ import { openDmTo } from './to-person.ts'
 import { claim, record, release } from '../projection/publications.ts'
 import { gmOf } from '../campaigns/roster.ts'
 import type { MessagePayload } from '../attendance/render.ts'
+import { isOff } from '../privacy/switch-off.ts'
 
 /**
  * DM is how Kith talks to whoever runs a game (Jrvs, 2026-11-24: "DM the main
@@ -22,9 +23,10 @@ export async function runnerOf(
   return campaignId ? gmOf(env, campaignId) : undefined
 }
 
-/** Whoever runs a circle, from its Settings. */
+/** Whoever runs a circle, from its Settings: nobody while their account is switched off. */
 export async function adminUser(env: Env, circleId: string): Promise<PersonId | undefined> {
-  return (await getSetting<PersonId>(env, SETTING_KEYS.adminUserId, circleId)) ?? undefined
+  const admin = await getSetting<PersonId>(env, SETTING_KEYS.adminUserId, circleId)
+  return admin && !(await isOff(env, admin)) ? admin : undefined
 }
 
 export type DmOnce =
@@ -57,6 +59,8 @@ export async function dmOnce(
     circleId: string
   }
 ): Promise<DmOnce> {
+  // Nothing goes to an account switched off; the caller falls back as for closed DMs.
+  if (await isOff(env, to)) return { outcome: 'closed', forNow: true }
   const guildId = await getSetting<string>(env, SETTING_KEYS.guildId, circleId)
   if (!guildId) return { outcome: 'closed', forNow: true }
   const ref = { surface: 'discord', kind: 'message', targetId, label } as const

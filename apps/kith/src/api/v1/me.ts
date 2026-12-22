@@ -1,5 +1,5 @@
 import type { PersonId } from '../../people.ts'
-import { eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray, isNull } from 'drizzle-orm'
 import type { Env } from '../../env.ts'
 import { db, schema } from '../../db/index.ts'
 import { SETTING_KEYS, SETTING_DEFAULTS, getSetting } from '../../db/settings.ts'
@@ -84,7 +84,7 @@ export async function tiedCircleIds(env: Env, userId: PersonId): Promise<Set<str
       .select({ circleId: schema.campaigns.circleId })
       .from(schema.campaignMembers)
       .innerJoin(schema.campaigns, eq(schema.campaignMembers.campaignId, schema.campaigns.id))
-      .where(eq(schema.campaignMembers.userId, userId))
+      .where(and(eq(schema.campaignMembers.userId, userId), isNull(schema.campaigns.offAt)))
       .all(),
     signupCircles(env, userId)
   ])
@@ -104,7 +104,7 @@ async function signupCircles(env: Env, userId: PersonId): Promise<string[]> {
   const campaigns = await d
     .select({ circleId: schema.campaigns.circleId })
     .from(schema.campaigns)
-    .where(inArray(schema.campaigns.id, campaignIds))
+    .where(and(inArray(schema.campaigns.id, campaignIds), isNull(schema.campaigns.offAt)))
     .all()
   return campaigns.map(circleOf)
 }

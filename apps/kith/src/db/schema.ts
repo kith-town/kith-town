@@ -11,6 +11,7 @@ import {
 import { person, users } from './people-tables.ts'
 
 export { feedAliases, personIds, users } from './people-tables.ts'
+export { siteGone, siteShown } from './site-tables.ts'
 
 /**
  * The footings (phase 0), the smallest slice of the domain that can describe one
@@ -323,11 +324,11 @@ export const campaigns = sqliteTable(
     heroUrl: text('hero_url'),
     soundUrl: text('sound_url'),
     /**
-     * A test campaign: 1 sends everything Kith would post for it to the Staging
-     * channels instead of the real ones, and publishes nothing to the calendar.
-     * `src/projection/staging.ts` is the one place that reads it.
+     * A test campaign: 1 posts only to the Staging channels (`src/projection/staging.ts`).
      */
     staging: integer('staging').notNull().default(0),
+    /** Hidden since: nobody whose account is on runs it (`src/privacy/switch-off.ts`). */
+    offAt: integer('off_at'),
     createdAt: integer('created_at').notNull().default(now),
     updatedAt: integer('updated_at').notNull().default(now)
   },
@@ -1370,8 +1371,7 @@ export interface SurveyQuestion {
 
 /**
  * A GM's private survey of a table's players (phase 11, Jrvs 2026-12-12): a
- * session zero doc. Sent to each player's Inbox and DM'd, answered privately,
- * read only by whoever runs the table. Never on the game's public page.
+ * session zero doc, answered privately, read only by whoever runs the table.
  */
 export const surveys = sqliteTable(
   'surveys',
@@ -1433,9 +1433,9 @@ export const siteBackports = sqliteTable(
       .notNull()
       .default('waiting'),
     refusal: text('refusal'),
-    /** Unix seconds a try took it up; a try cut off lets go after ten minutes. */
     /** When its GM first signed in and it became theirs (shown, run by them); never shown before. */
     uncoveredAt: integer('uncovered_at'),
+    /** Unix seconds a try took it up; a try cut off lets go after ten minutes. */
     claimedAt: integer('claimed_at'),
     createdAt: integer('created_at').notNull().default(now),
     settledAt: integer('settled_at')

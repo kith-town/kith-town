@@ -10,6 +10,7 @@ import {
 } from '../console/attach.ts'
 import { clear } from '../console/cookies.ts'
 import { getUser, personOfDiscord } from '../db/users.ts'
+import { settleCampaigns } from '../privacy/switch-off.ts'
 import type { Env } from '../env.ts'
 import { confirmClaimsFor } from '../hub/interest-claims.ts'
 import { track } from '../obs/funnel.ts'
@@ -66,6 +67,8 @@ export function attachRoutes(
       } catch (error) {
         console.warn('merge: could not confirm interest claims', person, error)
       }
+    // What a switched-off account ran is run by somebody here again; the hourly settle is the net.
+    await settleCampaigns(c.env).catch(error => console.error('merge: settling failed', error))
     await afterSignIn(c, person)
     return c.json({ merged: true })
   })

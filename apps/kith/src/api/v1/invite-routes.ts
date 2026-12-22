@@ -217,7 +217,9 @@ export function inviteRoutes(v1: OpenAPIHono<V1Env>) {
     const joined = await joinAsPlayer(
       c.env,
       { campaignId: campaign.id, state: campaign.state, circleId: circleOf(campaign) },
-      userId
+      userId,
+      undefined,
+      'site'
     )
     if (!joined.ok) return refuseInvite(c, joined.why)
     if (joined.onRoster) alsoOnSites(c, joined.campaignId, userId, site)
