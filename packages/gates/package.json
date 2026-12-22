@@ -1,7 +1,7 @@
 {
   "name": "@kithtown/gates",
   "description": "One registry for every check an SRD site runs: profiles, parallel runs and a pass/fail table, scan floors, rule sets with written exemptions, and the kit's hygiene gates",
-  "version": "3.8.0",
+  "version": "3.9.0",
   "type": "module",
   "license": "MIT",
   "repository": {

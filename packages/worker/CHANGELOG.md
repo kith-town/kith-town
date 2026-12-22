@@ -1,5 +1,13 @@
 # @kithtown/worker
 
+## 3.9.0
+
+### Patch Changes
+
+- Updated dependencies [[`b7a0b4a`](https://github.com/kith-town/kith-town/commit/b7a0b4ab90e1b60c193f2bc103fe35515961ff3a), [`1dc0baa`](https://github.com/kith-town/kith-town/commit/1dc0baaee309f23a24b3c5d01ae8766c86b0dd40)]:
+  - @kithtown/client@3.9.0
+  - @kithtown/core@3.9.0
+
 ## 3.8.0
 
 ### Minor Changes

@@ -1,5 +1,16 @@
 # @kithtown/ui
 
+## 3.9.0
+
+### Minor Changes
+
+- [#389](https://github.com/kith-town/kith-town/pull/389) [`1dc0baa`](https://github.com/kith-town/kith-town/commit/1dc0baaee309f23a24b3c5d01ae8766c86b0dd40) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `<st-link-dialog>` (`kithtown/kith/ui/link-dialog`): what a game site asks before a player's first campaign there. It says that campaigns are kept on Kith.town, what each side keeps, and what goes if they delete their Kith.town account. Given `tables`, it also asks whether the campaign is one of the tables they already run on Kith.town; `linked` asks only that, and `away` says to wait while Kith.town isn't answering. The client's `tablesToLink()` reads those tables, and `siteCampaign` takes the picked one as `campaignId`. `<st-dialog>`'s heading is now a part (`heading`), so a site can style it.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @kithtown/core@3.9.0
+
 ## 3.8.0
 
 ### Minor Changes
