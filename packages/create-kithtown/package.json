@@ -1,7 +1,7 @@
 {
   "name": "create-kithtown",
   "description": "Start a new game site on the Kith Framework: `bun create kithtown my-game.town` writes an Astro site on the kit with its gates, CI, footer stamps and agent settings",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "type": "module",
   "license": "MIT",
   "repository": {
