@@ -58,10 +58,11 @@ async function answer(page: Page, answers: Record<string, unknown>): Promise<() 
   return release
 }
 
-/** Where each stands on the page, to the pixel. */
+/** Where each stands on the page, to the pixel, once its fonts are in. */
 const places = (...parts: Locator[]) =>
   Promise.all(
     parts.map(async part => {
+      await part.evaluate(() => document.fonts.ready)
       const box = await part.boundingBox()
       return box && [box.x, box.y, box.width].map(Math.round)
     })
@@ -215,6 +216,11 @@ test('I can’t make it changes the button’s words and moves nothing', async (
     '/api/v1/sessions/s1/rsvp': {}
   })
   release()
+  // The Worker reads its database for this page, which is empty here: the app alone is enough.
+  await page.route('**/games/lantern-road', async route =>
+    route.fulfill({ response: await route.fetch({ url: new URL('/inbox', page.url()).href }) })
+  )
+  await page.goto('/inbox')
   await page.goto('/games/lantern-road')
   const next = page.locator('.next-up')
   const parts = [page.getByRole('heading', { level: 1 }), next, next.locator('st-button')]
