@@ -215,7 +215,7 @@ export const HOW_TO: HowTo = {
         {
           heading: 'On Kith.town',
           items: [
-            'Who’s in the campaign, and its invites',
+            'Who’s in the campaign, on every site it’s linked to',
             'The schedule, and who can make it',
             'Session recaps'
           ]
