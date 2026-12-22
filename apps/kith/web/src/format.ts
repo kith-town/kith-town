@@ -121,12 +121,7 @@ export function leadLine(game: Pick<GameSummary, 'kind' | 'lead'>): string {
   return `Campaign run by ${game.lead.name}`
 }
 
-/** What kind of game it is, as the first of its chips. */
-export function kindWord(_kind: GameSummary['kind']): string {
-  return 'Campaign'
-}
-
-/** Who runs it, as its own chip: the campaign's GM. */
+/** Who runs it: the campaign's GM. */
 export function leadChip(game: Pick<GameSummary, 'kind' | 'lead'>): string | null {
   if (!game.lead) return null
   return `GM: ${game.lead.name}`

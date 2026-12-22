@@ -13,7 +13,8 @@ export function statusOf(row: Row): { label: string; tone: string } {
   }
   if (row.quorum.confirmed || row.state === 'CONFIRMED') return { label: 'Confirmed', tone: 'in' }
   if (row.state === 'LOCKED') return { label: 'Locked', tone: 'in' }
-  return { label: 'Scheduled', tone: 'accent' }
+  // The usual state of nearly every session, so it says so quietly.
+  return { label: 'Scheduled', tone: '' }
 }
 
 /** One session on the agenda, with your own In / Maybe / Out when it is yours. */
@@ -53,7 +54,8 @@ export function AgendaRow({
           <ToTable
             kind="campaign"
             id={row.campaignId}
-            style={{ fontWeight: 600, color: 'var(--text)' }}
+            className="title-link"
+            style={{ fontWeight: 600 }}
           >
             {row.title}
           </ToTable>
@@ -106,6 +108,7 @@ export function AgendaRow({
           {(['in', 'maybe', 'out'] as const).map(value => (
             <Button
               key={value}
+              data-answer={value}
               size="sm"
               toggle
               pressed={row.myIntent === value}

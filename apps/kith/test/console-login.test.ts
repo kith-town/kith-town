@@ -163,8 +163,8 @@ describe('the callback', () => {
   it('refuses a callback with no state cookie at all', async () => {
     const response = await get('/console/callback?code=c1&state=theirs')
     expect(response.status).toBe(400)
-    // Every error page says who to text.
-    expect(await response.text()).toContain('sms:+17814757398')
+    // Every error page says who to write to.
+    expect(await response.text()).toContain('mailto:admin@kith.town')
     expect(tokenRequests).toEqual([])
   })
 

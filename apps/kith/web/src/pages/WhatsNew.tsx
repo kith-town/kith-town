@@ -8,6 +8,9 @@ interface Day {
   items: string[]
 }
 
+/** A change's title as a line to read: with a capital first. */
+const plain = (item: string) => item.replace(/^./, first => first.toUpperCase())
+
 /**
  * What's new: what changed in Kith, a day at a time, newest first, from the
  * titles of the changes themselves (`/changelog.json`, written at build). For
@@ -36,7 +39,7 @@ export function WhatsNew() {
           </h2>
           <ul>
             {day.items.map(item => (
-              <li key={item}>{inline(item)}</li>
+              <li key={item}>{inline(plain(item))}</li>
             ))}
           </ul>
         </section>

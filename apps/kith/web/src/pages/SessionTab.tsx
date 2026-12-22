@@ -82,10 +82,13 @@ export function SessionBody({ plan }: { plan: SessionPlan }) {
           <span className="muted">{STATE[plan.state] ?? plan.state}</span>
         </div>
         <div className="panel-body stack" style={{ gap: 12 }}>
-          <p>
-            {onDay(plan.startsAt)}, {time(plan.startsAt)} to {time(plan.endsAt)}
-            {plan.location ? ` · ${plan.location}` : ''}
-          </p>
+          <div>
+            <p className="when">{onDay(plan.startsAt)}</p>
+            <p className="num">
+              {time(plan.startsAt)} to {time(plan.endsAt)}
+              {plan.location ? ` at ${plan.location}` : ''}
+            </p>
+          </div>
           <p className="muted" style={{ fontSize: 13 }}>
             {q.rule === 'unanimous'
               ? plan.state === 'LOCKED'
@@ -165,7 +168,9 @@ export function SessionBody({ plan }: { plan: SessionPlan }) {
               {plan.roster.map(r => (
                 <li key={r.userId}>
                   <span>{r.name}</span>
-                  <span className="muted">
+                  <span
+                    className={r.attended === null && r.intent ? `answer ${r.intent}` : 'muted'}
+                  >
                     {r.attended === null
                       ? r.intent
                         ? INTENT[r.intent]

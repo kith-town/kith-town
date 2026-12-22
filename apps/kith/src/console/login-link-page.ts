@@ -10,11 +10,11 @@
  * Plain HTML from the Worker rather than an SPA route: it has one job, and it
  * must work before the site's own script knows who anybody is.
  */
-/** "Something broken?" on every error page the Worker draws (Jrvs, 2026-12-09). */
+/** "Something broken?" on every error page the Worker draws. Nobody is signed in here, so it is the address, not Jrvs's number (2026-12-22). */
 export const GET_JARVIS =
-  '<p class="muted">Something broken? Text <a href="sms:+17814757398">781-475-7398</a> to get Jarvis.</p>'
+  '<p class="muted">Something broken? Write to <a href="mailto:admin@kith.town">admin@kith.town</a>.</p>'
 
-/** A plain page for something that went wrong on the way in, with who to text. */
+/** A plain page for something that went wrong on the way in, with who to write to. */
 export function errorPage(title: string, words: string): string {
   return shell(`<h1>${escapeHtml(title)}</h1>
 <p>${escapeHtml(words)} <a href="/">Back to the front page</a></p>

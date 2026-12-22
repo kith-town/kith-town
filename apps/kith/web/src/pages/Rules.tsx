@@ -42,10 +42,7 @@ const RULES: { title: string; body: ReactNode }[] = [
 export function Rules() {
   return (
     <main className="page">
-      <div className="stack" style={{ gap: 8 }}>
-        <h1>Code of conduct</h1>
-        <p className="muted">How we play together at Kith.town.</p>
-      </div>
+      <h1>Code of conduct</h1>
       <ol className="rules">
         {RULES.map(rule => (
           <li key={rule.title}>

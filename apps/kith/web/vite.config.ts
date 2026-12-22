@@ -18,8 +18,7 @@ function changelog(): Plugin {
   const read = () =>
     JSON.stringify(
       readChangelog(fileURLToPath(new URL('.', import.meta.url)), {
-        scopes: ['kith'],
-        repo: 'https://github.com/kith-town/kith-town'
+        scopes: ['kith']
       }).slice(0, 60)
     )
   return {
