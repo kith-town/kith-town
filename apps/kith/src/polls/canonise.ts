@@ -1,3 +1,4 @@
+import type { PersonId } from '../people.ts'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -42,7 +43,7 @@ export async function mayCanonise(
   env: Env,
   poll: { openedBy: string | null; circleId: string | null; campaignId: string | null },
   interaction: Interaction,
-  userId: string
+  userId: PersonId
 ): Promise<boolean> {
   if (poll.openedBy && poll.openedBy === userId) return true
   // Whoever runs the poll's circle (its GM), or its campaign (`canAct`).

@@ -1,3 +1,4 @@
+import type { PersonId } from '../people.ts'
 import { and, count, eq, isNull } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -46,13 +47,17 @@ const STATE_SECONDS = 10 * 60
 export type MadeCircle = { ok: true; id: string } | { ok: false; reason: 'too-many' | 'unknown' }
 
 /** A new circle, owned by whoever made it, with no server yet. */
-export async function makeCircle(env: Env, ownerUserId: string, name: string): Promise<MadeCircle> {
+export async function makeCircle(
+  env: Env,
+  ownerUserId: PersonId,
+  name: string
+): Promise<MadeCircle> {
   const d = db(env)
   // Somebody Kith has no record of (a cookie that outlived its account) owns nothing.
   const user = await d
-    .select({ id: schema.users.discordId })
+    .select({ id: schema.users.id })
     .from(schema.users)
-    .where(eq(schema.users.discordId, ownerUserId))
+    .where(eq(schema.users.id, ownerUserId))
     .get()
   if (!user) return { ok: false, reason: 'unknown' }
   const owned = await d
@@ -109,7 +114,7 @@ export const connectRedirect = (origin: string): string => `${origin}/console/co
 export async function issueConnectState(
   env: Env,
   circleId: string,
-  userId: string,
+  userId: PersonId,
   now: Date
 ): Promise<string> {
   const payload = `${circleId}.${userId}.${Math.floor(now.getTime() / 1000) + STATE_SECONDS}`
@@ -120,15 +125,11 @@ export async function readConnectState(
   env: Env,
   state: string | undefined,
   now: Date
-): Promise<{ circleId: string; userId: string } | undefined> {
+): Promise<{ circleId: string; userId: PersonId } | undefined> {
   const parts = (state ?? '').split('.')
   if (parts.length !== 4) return undefined
   const [circleId, userId, expiresAt, signature] = parts as [string, string, string, string]
-  if (
-    !/^[0-9a-v]+$/.test(circleId) ||
-    !/^(\d+|account:[0-9a-f-]+)$/.test(userId) ||
-    !/^\d+$/.test(expiresAt)
-  )
+  if (!/^[0-9a-v]+$/.test(circleId) || !/^[\w:-]+$/.test(userId) || !/^\d+$/.test(expiresAt))
     return undefined
   if (!(await verify(env, 'connect', `${circleId}.${userId}.${expiresAt}`, signature)))
     return undefined
@@ -172,7 +173,7 @@ export async function connectServer(
   env: Env,
   circleId: string,
   guildId: string,
-  actor: string
+  actor: PersonId
 ): Promise<Connected> {
   const d = db(env)
   const owner = await d

@@ -6,6 +6,7 @@ import type { Env } from '../src/env.ts'
 import { VIEWER_HEADER, gatewayFetch } from '../src/gateway/index.ts'
 import { siteCampaign, siteCampaignInput } from '../src/site-campaigns.ts'
 import { type Site, TAKES_WITHOUT_DISCORD } from '../src/sites.ts'
+import { bothIds } from './rows.ts'
 
 /**
  * A campaign made on a game site gets its Kith side at once
@@ -120,7 +121,9 @@ describe('a campaign made on a site', () => {
 
 describe('POST /v1/site-campaigns through the gateway', () => {
   it('makes it, and asks the site to link it at once for a GM who has signed in', async () => {
-    await db(env).insert(schema.users).values({ discordId: GM, username: 'gm', feedToken: 't-gm2' })
+    await db(env)
+      .insert(schema.users)
+      .values({ ...bothIds(GM), username: 'gm', feedToken: 't-gm2' })
     await db(env)
       .insert(schema.signInAccounts)
       .values({ accountId: `acc-${GM}`, discordId: GM, createdAt: AT, updatedAt: AT })

@@ -1,3 +1,4 @@
+import type { PersonId } from '../../people.ts'
 import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
 import { and, eq } from 'drizzle-orm'
 import { openPollFromConsole } from '../../console/polls.ts'
@@ -115,7 +116,7 @@ const NOT_YOURS = 'Kith.town has no session here that you run.'
 async function sessionToRun(
   env: Env,
   sessionId: string,
-  userId: string | undefined
+  userId: PersonId | undefined
 ): Promise<string | undefined> {
   if (!userId) return undefined
   const row = await db(env)

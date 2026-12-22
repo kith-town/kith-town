@@ -1,14 +1,15 @@
+import type { PersonId } from '../people.ts'
 import { Hono } from 'hono'
 import { SIGNATURE_HEADER, TIMESTAMP_HEADER, verifyDiscordRequest } from '@kithtown/bot/verify'
 import { legacyRedirect } from './legacy-host.ts'
 import { API_HOSTS, tokenDoorFetch } from '../api/token-door.ts'
 import { connectServer, readConnectState, serverOfCode } from '../circles/connect.ts'
-import { noteVisit } from '../circles/visits.ts'
+import { noteSeen } from '../circles/visits.ts'
 import { circleToRun } from '../api/v1/circle-routes.ts'
 import { bringOnto, SIGN_IN_BUDGET_MS, uncover } from '../backport.ts'
 import type { Env } from '../env.ts'
 import { handleInteraction } from '../discord/interactions.ts'
-import { actorOf, type Interaction } from '../discord/types.ts'
+import type { Interaction } from '../discord/types.ts'
 import {
   NEXT_COOKIE,
   SESSION_COOKIE,
@@ -53,7 +54,7 @@ import {
   SIGN_IN_PAGE,
   SIGNED_IN_PAGE
 } from '../console/hand-off.ts'
-import { getUser, rememberUser } from '../db/users.ts'
+import { getUser, rememberUser, personOfDiscord } from '../db/users.ts'
 import { confirmClaimsFor } from '../hub/interest-claims.ts'
 import { ERROR_REPORT_PATH, handleErrorReport } from '@kithtown/worker/errors'
 import { track } from '../obs/funnel.ts'
@@ -95,7 +96,10 @@ const LEGACY_DIRECTORY = '/api/hub/campaigns'
  * Their campaigns brought onto Kith from the game sites, linked there now they
  * have signed in (`src/backport.ts`). After the answer: never in the sign-in's way.
  */
-async function afterSignIn(c: { env: Env; executionCtx: unknown }, userId: string): Promise<void> {
+async function afterSignIn(
+  c: { env: Env; executionCtx: unknown },
+  userId: PersonId
+): Promise<void> {
   // Theirs before the page they land on is drawn; the sites asked after the answer.
   try {
     await uncover(c.env, userId, Math.floor(Date.now() / 1000))
@@ -117,7 +121,7 @@ function executionOf(c: { executionCtx: unknown }) {
 }
 
 export function createApp() {
-  const app = new Hono<{ Bindings: Env; Variables: { userId: string } }>()
+  const app = new Hono<{ Bindings: Env; Variables: { userId: PersonId } }>()
 
   // api.kith.town is the token door, and nothing else (src/api/token-door.ts).
   app.use('*', async (c, next) => {
@@ -223,8 +227,8 @@ export function createApp() {
       origin: new URL(c.req.url).origin
     })
     // Where they were seen, so their dashboard knows which servers to ask about roles (src/circles/visits.ts).
-    const seen = noteVisit(c.env, actorOf(interaction)?.id, interaction.guild_id, new Date()).catch(
-      (error: unknown) => console.warn('noteVisit failed', error)
+    const seen = noteSeen(c.env, interaction, new Date()).catch((error: unknown) =>
+      console.warn('noteVisit failed', error)
     )
     const execution = executionOf(c)
     if (execution) execution.waitUntil(seen)
@@ -454,12 +458,7 @@ export function createApp() {
     await afterSignIn(c, userId)
     if (who.username) {
       try {
-        await confirmClaimsFor(c.env, {
-          id: userId,
-          username: who.username,
-          global_name: who.globalName,
-          avatar: who.avatar
-        })
+        await confirmClaimsFor(c.env, { id: userId, username: who.username })
       } catch (error) {
         console.warn('sign-in: could not confirm interest claims', userId, error)
       }
@@ -549,8 +548,8 @@ export function createApp() {
             ),
             409
           )
-        await rememberUser(c.env, user)
-        await track(c.env, 'signin.done', { userId: user.id, detail: `attach:${attached}` })
+        const person = await rememberUser(c.env, user)
+        await track(c.env, 'signin.done', { userId: person, detail: `attach:${attached}` })
         if (attached === 'merge') {
           c.header('set-cookie', await mergeCookie(c.env, attaching, user.id, new Date()), {
             append: true
@@ -558,28 +557,28 @@ export function createApp() {
           return c.redirect('/account?merge=discord', 302)
         }
         try {
-          await confirmClaimsFor(c.env, user)
+          await confirmClaimsFor(c.env, { id: person, username: user.username })
         } catch (error) {
-          console.warn('attach: could not confirm interest claims', user.id, error)
+          console.warn('attach: could not confirm interest claims', person, error)
         }
-        await afterSignIn(c, user.id)
+        await afterSignIn(c, person)
         return c.redirect('/account?attached=discord', 302)
       }
       // Who they are, and nothing to act as them later: Kith keeps no Discord token.
-      await rememberUser(c.env, user)
+      const person = await rememberUser(c.env, user)
       // Names they left while signed out (an Interested by typed username)
       // are theirs now. Never in the way of the sign-in itself.
       try {
-        await confirmClaimsFor(c.env, user)
+        await confirmClaimsFor(c.env, { id: person, username: user.username })
       } catch (error) {
-        console.warn('sign-in: could not confirm interest claims', user.id, error)
+        console.warn('sign-in: could not confirm interest claims', person, error)
       }
 
       c.header('set-cookie', clear(STATE_COOKIE))
       const opened = await stillHeld(
         c.env,
-        user.id,
-        await openKithSession(c.env, user.id, new Date())
+        person,
+        await openKithSession(c.env, person, new Date())
       )
       // Deleted their data while this sign-in was on its way: nothing to sign in to.
       if (!opened) {
@@ -593,8 +592,8 @@ export function createApp() {
       }
       await closeEarlier(c.env, c.req.header('cookie'))
       c.header('set-cookie', kitSessionCookie(opened), { append: true })
-      await track(c.env, 'signin.done', { userId: user.id, detail: 'discord' })
-      await afterSignIn(c, user.id)
+      await track(c.env, 'signin.done', { userId: person, detail: 'discord' })
+      await afterSignIn(c, person)
       const next = nextFromCookie(readCookie(c.req.header('cookie'), NEXT_COOKIE))
       c.header('set-cookie', clear(NEXT_COOKIE), { append: true })
       return c.redirect(next ?? '/inbox', 302)
@@ -710,7 +709,7 @@ export function createApp() {
     const offer = await readMergeCookie(c.env, cookies, now)
     const account = await standInAccountOf(c.env, cookies, now)
     if (!offer || offer.accountId !== account) return c.json({ offer: null })
-    const who = await getUser(c.env, offer.discordId)
+    const who = await getUser(c.env, await personOfDiscord(c.env, offer.discordId))
     if (!who) return c.json({ offer: null })
     return c.json({
       offer: { name: who.globalName ?? who.username ?? 'your Discord', username: who.username }
@@ -730,24 +729,20 @@ export function createApp() {
     }
     c.header('set-cookie', clear(MERGE_COOKIE))
     if (answer.merge !== true) return c.json({ merged: false })
-    if (!(await getUser(c.env, offer.discordId)))
+    const person = await personOfDiscord(c.env, offer.discordId)
+    if (!(await getUser(c.env, person)))
       return c.json({ error: 'That Discord is no longer on Kith.' }, 409)
     if ((await join(c.env, offer.accountId, offer.discordId, true)) !== 'attached')
       return c.json({ error: 'Another account attached that Discord first.' }, 409)
-    await track(c.env, 'signin.done', { userId: offer.discordId, detail: 'attach:merged' })
-    const merged = await getUser(c.env, offer.discordId)
+    await track(c.env, 'signin.done', { userId: person, detail: 'attach:merged' })
+    const merged = await getUser(c.env, person)
     if (merged?.username)
       try {
-        await confirmClaimsFor(c.env, {
-          id: offer.discordId,
-          username: merged.username,
-          global_name: merged.globalName,
-          avatar: merged.avatar
-        })
+        await confirmClaimsFor(c.env, { id: person, username: merged.username })
       } catch (error) {
-        console.warn('merge: could not confirm interest claims', offer.discordId, error)
+        console.warn('merge: could not confirm interest claims', person, error)
       }
-    await afterSignIn(c, offer.discordId)
+    await afterSignIn(c, person)
     return c.json({ merged: true })
   })
 

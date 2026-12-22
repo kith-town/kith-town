@@ -8,6 +8,7 @@ import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { resetSettings } from './reset-settings.ts'
 import { testEnv } from './helpers.ts'
+import { bothIds } from './rows.ts'
 
 /** The dashboard's People: everybody at the tables you run, and only those tables. */
 const app = createApp()
@@ -59,7 +60,7 @@ beforeEach(async () => {
     .insert(schema.users)
     .values(
       [GM, ADA, BEA, OTHER_GM].map((id, i) => ({
-        discordId: id,
+        ...bothIds(id),
         username: `u${i}`,
         globalName: ['Gale', 'Ada', 'Bea', 'Oz'][i]!,
         feedToken: `t${i}`

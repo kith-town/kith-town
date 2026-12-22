@@ -11,7 +11,7 @@ import { drainJobs } from '../src/jobs/drain.ts'
 import { MAX_CHOICES } from '../src/commands/whos-in.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
-import { addCampaign, addMember, addSession } from './rows.ts'
+import { addCampaign, addMember, addSession, bothIds } from './rows.ts'
 
 /**
  * Autocomplete a session, open a poll. The refusal that matters is the second
@@ -284,7 +284,7 @@ describe('whose session it is', () => {
     const id = await session('age-of-umbra', 12, 14)
     await db(env)
       .insert(schema.users)
-      .values({ discordId: 'stranger', username: 'stranger', feedToken: 't-s' })
+      .values({ ...bothIds('stranger'), username: 'stranger', feedToken: 't-s' })
 
     const res = await app.fetch(await command(id, 'stranger'), discord.env(env))
     const answer = (await res.json()) as { type: number; data: { content: string } }
@@ -301,7 +301,7 @@ describe('whose session it is', () => {
     const id = await session('age-of-umbra', 12, 14)
     await db(env)
       .insert(schema.users)
-      .values({ discordId: 'stranger', username: 'stranger', feedToken: 't-s' })
+      .values({ ...bothIds('stranger'), username: 'stranger', feedToken: 't-s' })
 
     const res = await app.fetch(await submit(id, '2026-12-01 19:00', 'stranger'), discord.env(env))
     const answer = (await res.json()) as { data: { content: string } }

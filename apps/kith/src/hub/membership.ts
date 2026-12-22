@@ -1,3 +1,4 @@
+import type { PersonId } from '../people.ts'
 import { and, eq, inArray } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -14,7 +15,7 @@ export async function isMemberOf(
   env: Env,
   _kind: 'campaign',
   id: string,
-  userId: string | undefined
+  userId: PersonId | undefined
 ): Promise<boolean> {
   if (!userId) return false
   const claim = await db(env)
@@ -49,7 +50,7 @@ export async function isPlayingIn(
   env: Env,
   _kind: 'campaign',
   id: string,
-  userId: string | undefined
+  userId: PersonId | undefined
 ): Promise<boolean> {
   if (!userId) return false
   const seat = await db(env)
@@ -68,7 +69,7 @@ export async function isPlayingIn(
   return onRoster(env, id, userId)
 }
 
-async function onRoster(env: Env, campaignId: string, userId: string): Promise<boolean> {
+async function onRoster(env: Env, campaignId: string, userId: PersonId): Promise<boolean> {
   const member = await db(env)
     .select({ userId: schema.campaignMembers.userId })
     .from(schema.campaignMembers)

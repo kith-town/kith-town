@@ -1,3 +1,4 @@
+import type { PersonId } from '../people.ts'
 import type { Context } from 'hono'
 import type { Env } from '../env.ts'
 import { directoryCampaign } from '../api/v1/site.ts'
@@ -14,7 +15,7 @@ import { directoryCampaign } from '../api/v1/site.ts'
  * names no people. Any site may frame it; it is cached like the directory.
  */
 export async function embedCard(
-  c: Context<{ Bindings: Env; Variables: { userId: string } }>,
+  c: Context<{ Bindings: Env; Variables: { userId: PersonId } }>,
   slug: string
 ): Promise<Response> {
   const here = new URL(c.req.url).origin

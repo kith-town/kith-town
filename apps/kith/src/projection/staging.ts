@@ -1,3 +1,4 @@
+import type { PersonId } from '../people.ts'
 import { eq, sql } from 'drizzle-orm'
 import { FIRST_CIRCLE_ID } from '../circles/index.ts'
 import type { Env } from '../env.ts'
@@ -118,7 +119,7 @@ export async function setCircleStaging(
   env: Env,
   circleId: string,
   staging: boolean,
-  actor: string
+  actor: PersonId
 ): Promise<void> {
   if (circleId === FIRST_CIRCLE_ID)
     throw new CircleStagingRefused("Kith.town's own circle can't be a test circle.")

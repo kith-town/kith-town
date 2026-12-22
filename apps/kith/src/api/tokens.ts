@@ -1,3 +1,4 @@
+import type { PersonId } from '../people.ts'
 import { and, asc, eq } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -48,7 +49,7 @@ const view = (row: typeof schema.apiTokens.$inferSelect): TokenView => ({
 })
 
 /** One person's tokens, oldest first, without the tokens themselves. */
-export async function tokensOf(env: Env, userId: string): Promise<TokenView[]> {
+export async function tokensOf(env: Env, userId: PersonId): Promise<TokenView[]> {
   const rows = await db(env)
     .select()
     .from(schema.apiTokens)
@@ -58,12 +59,12 @@ export async function tokensOf(env: Env, userId: string): Promise<TokenView[]> {
 }
 
 /** A new token for somebody Kith knows. The token is in the answer and nowhere else. */
-export async function mintToken(env: Env, userId: string, name: string): Promise<MintOutcome> {
+export async function mintToken(env: Env, userId: PersonId, name: string): Promise<MintOutcome> {
   const d = db(env)
   const user = await d
-    .select({ id: schema.users.discordId })
+    .select({ id: schema.users.id })
     .from(schema.users)
-    .where(eq(schema.users.discordId, userId))
+    .where(eq(schema.users.id, userId))
     .get()
   if (!user) return { ok: false, reason: 'unknown' }
   const token = `${TOKEN_PREFIX}${randomText(32)}`
@@ -82,7 +83,7 @@ export async function mintToken(env: Env, userId: string, name: string): Promise
 }
 
 /** Revoke one of your own tokens. Somebody else's, or none, is false. */
-export async function revokeToken(env: Env, userId: string, id: string): Promise<boolean> {
+export async function revokeToken(env: Env, userId: PersonId, id: string): Promise<boolean> {
   const gone = await db(env)
     .delete(schema.apiTokens)
     .where(and(eq(schema.apiTokens.id, id), eq(schema.apiTokens.userId, userId)))

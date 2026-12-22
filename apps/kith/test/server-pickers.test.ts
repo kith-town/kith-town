@@ -5,7 +5,7 @@ import { createApp } from '../src/http/app.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
 import { api, as } from './helpers.ts'
-import { addCampaign } from './rows.ts'
+import { addCampaign, bothIds } from './rows.ts'
 
 /**
  * The dashboard's Discord pickers: a circle's channels and roles, and its
@@ -68,7 +68,7 @@ beforeEach(async () => {
   ] as const) {
     await db(env)
       .insert(schema.users)
-      .values({ discordId: id, username: `u${id}`, globalName: name, feedToken: `t${id}` })
+      .values({ ...bothIds(id), username: `u${id}`, globalName: name, feedToken: `t${id}` })
   }
   await addCampaign('elsewhere', { name: 'Elsewhere', circleId: 'second' })
   await db(env)

@@ -1,3 +1,5 @@
+import { openDmTo } from '../discord/to-person.ts'
+import { discordOf } from '../db/users.ts'
 import { and, eq } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -9,7 +11,7 @@ import {
   settingOr
 } from '../db/settings.ts'
 import { throughGovernor } from '../discord/governor.ts'
-import { isClosedDm, openDm, postMessage } from '../discord/rest.ts'
+import { isClosedDm, postMessage } from '../discord/rest.ts'
 import { encodeCustomId } from '../discord/custom-id.ts'
 import { escapeMarkdown } from '../discord/markdown.ts'
 import { ButtonStyle, ComponentType } from '../discord/types.ts'
@@ -28,7 +30,7 @@ import { rearm } from '../jobs/arm.ts'
 import { RESCHEDULE_JOB, proposalsFor } from '../polls/reschedule.ts'
 import { cancelSession } from './lifecycle.ts'
 import type { MessagePayload } from '../attendance/render.ts'
-import { isStandIn, mention } from '../people.ts'
+import { type PersonId, mention } from '../people.ts'
 
 /**
  * Somebody on the roster can't make it. The GM decides what that means.
@@ -139,14 +141,15 @@ export async function askTheGm(env: Env, sessionId: string, by?: string): Promis
   let outcome: AskOutcome = 'asked-by-dm'
   try {
     messageId = await throughGovernor(env, guildId, async () => {
-      const dm = await openDm(env, gm)
+      const dm = await openDmTo(env, gm)
       return (await postMessage(env, dm.id, payload)).id
     })
   } catch (error) {
     if (!isClosedDm(error)) return failed(env, ref, error)
     // A GM without Discord decides in their Inbox, where an evening on hold
     // waits for them: the evening stays on hold, as a DM would leave it.
-    if (isStandIn(gm)) {
+    const gmDiscordId = await discordOf(env, gm)
+    if (gmDiscordId === null) {
       await record(env, ref, 'inbox')
       return 'asked-in-inbox'
     }
@@ -163,8 +166,8 @@ export async function askTheGm(env: Env, sessionId: string, by?: string): Promis
         await throughGovernor(env, guildId, () =>
           postMessage(env, channelId, {
             ...payload,
-            content: `${mention(gm)} ${payload.content}`,
-            allowed_mentions: { parse: [], roles: [], users: [gm] }
+            content: `${mention(gmDiscordId)} ${payload.content}`,
+            allowed_mentions: { parse: [], roles: [], users: [gmDiscordId] }
           })
         )
       ).id
@@ -298,7 +301,7 @@ export async function decide(
     choice,
     startsAt,
     actorId
-  }: { sessionId: string; choice: GmChoice; startsAt: number; actorId: string }
+  }: { sessionId: string; choice: GmChoice; startsAt: number; actorId: PersonId }
 ): Promise<DecisionResult> {
   const target = await loadProjectionTarget(env, sessionId)
   if (!target?.campaign) return { outcome: 'gone' }

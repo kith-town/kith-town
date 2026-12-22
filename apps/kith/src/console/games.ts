@@ -1,3 +1,4 @@
+import type { PersonId } from '../people.ts'
 import { asc, eq, inArray, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -93,7 +94,7 @@ export async function gameRows(env: Env, circleId?: string): Promise<GameRow[]> 
  * organiser who has to go and look up which four campaigns broke is an organiser
  * who will do it in the database instead.
  */
-export async function deleteGame(env: Env, id: string, actor: string): Promise<void> {
+export async function deleteGame(env: Env, id: string, actor: PersonId): Promise<void> {
   const game = await db(env).select().from(schema.games).where(eq(schema.games.id, id)).get()
   if (!game) throw new InvalidGame(`no game ${id}`)
 

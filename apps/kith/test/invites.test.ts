@@ -10,6 +10,7 @@ import { ROLE_JOB } from '../src/hub/game-role.ts'
 import { resetSettings } from './reset-settings.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { NO_SITES, as, caller, testEnv } from './helpers.ts'
+import { bothIds } from './rows.ts'
 
 /**
  * A table's invite link: whoever runs the table reads and replaces it; anybody
@@ -67,7 +68,7 @@ beforeEach(async () => {
   for (const id of ['owner-1', 'gm-1', 'p-1', 'new-1', 'ghost-1']) {
     await db(env)
       .insert(schema.users)
-      .values({ discordId: id, username: `u${id}`, globalName: `Name ${id}`, feedToken: `t${id}` })
+      .values({ ...bothIds(id), username: `u${id}`, globalName: `Name ${id}`, feedToken: `t${id}` })
   }
   await db(env)
     .insert(schema.campaigns)

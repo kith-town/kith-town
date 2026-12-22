@@ -1,7 +1,7 @@
+import type { PersonId } from '../people.ts'
 import { and, eq, inArray } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
-import { quorumOf } from '../attendance/quorum.ts'
 import type { Quorum } from '../attendance/quorum.ts'
 import { agendaBetween, windowAround } from '../console/agenda.ts'
 
@@ -34,7 +34,11 @@ export interface Upcoming {
   total: number
 }
 
-export async function upcomingFor(env: Env, userId: string, asOf: Date): Promise<UpcomingEntry[]> {
+export async function upcomingFor(
+  env: Env,
+  userId: PersonId,
+  asOf: Date
+): Promise<UpcomingEntry[]> {
   return (await upcomingWithTotal(env, userId, asOf)).entries
 }
 
@@ -45,7 +49,7 @@ export async function upcomingFor(env: Env, userId: string, asOf: Date): Promise
  */
 const HORIZON_DAYS = 365
 
-export async function upcomingWithTotal(env: Env, userId: string, asOf: Date): Promise<Upcoming> {
+export async function upcomingWithTotal(env: Env, userId: PersonId, asOf: Date): Promise<Upcoming> {
   const mine = await campaignsOf(env, userId)
   if (mine.size === 0) return { entries: [], total: 0 }
 
@@ -100,7 +104,7 @@ export async function upcomingWithTotal(env: Env, userId: string, asOf: Date): P
 }
 
 /** The campaigns this person is on. Membership is the whole of "yours". */
-async function campaignsOf(env: Env, userId: string): Promise<Set<string>> {
+async function campaignsOf(env: Env, userId: PersonId): Promise<Set<string>> {
   const rows = await db(env)
     .select({ campaignId: schema.campaignMembers.campaignId })
     .from(schema.campaignMembers)
@@ -111,7 +115,7 @@ async function campaignsOf(env: Env, userId: string): Promise<Set<string>> {
 
 async function intentsOf(
   env: Env,
-  userId: string,
+  userId: PersonId,
   sessionIds: string[]
 ): Promise<Map<string, 'in' | 'out' | 'maybe' | null>> {
   const rows = await db(env)

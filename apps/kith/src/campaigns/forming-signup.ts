@@ -1,3 +1,4 @@
+import type { PersonId } from '../people.ts'
 import { and, eq, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -26,7 +27,7 @@ export type FormingOutcome =
 export async function joinForming(
   env: Env,
   campaignId: string,
-  userId: string,
+  userId: PersonId,
   prefer: 'seat' | 'waitlist' | 'interested' = 'seat'
 ): Promise<FormingOutcome> {
   const campaign = await formingCampaign(env, campaignId)
@@ -75,7 +76,7 @@ export async function joinForming(
 export async function leaveForming(
   env: Env,
   campaignId: string,
-  userId: string
+  userId: PersonId
 ): Promise<FormingOutcome> {
   const campaign = await formingCampaign(env, campaignId)
   if (!campaign) return 'no-such-campaign'
@@ -111,7 +112,7 @@ function formingCampaign(env: Env, campaignId: string) {
     .get()
 }
 
-function claimant(campaignId: string, userId: string) {
+function claimant(campaignId: string, userId: PersonId) {
   return and(
     eq(schema.signups.targetType, TARGET),
     eq(schema.signups.targetId, campaignId),
@@ -119,7 +120,7 @@ function claimant(campaignId: string, userId: string) {
   )
 }
 
-function claimOf(env: Env, campaignId: string, userId: string) {
+function claimOf(env: Env, campaignId: string, userId: PersonId) {
   return db(env).select().from(schema.signups).where(claimant(campaignId, userId)).get()
 }
 

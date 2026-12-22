@@ -2,7 +2,7 @@ import { and, asc, eq } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { notGhost } from './ghosts.ts'
-import { unnamed } from '../people.ts'
+import { type PersonId, unnamed, type DiscordId } from '../people.ts'
 
 /**
  * Who a campaign is for.
@@ -18,7 +18,9 @@ import { unnamed } from '../people.ts'
  * members and this function stops looking at signups at all.
  */
 export interface RosterMember {
-  userId: string
+  userId: PersonId
+  /** Who to mention, or null for somebody without Discord. */
+  discordId: DiscordId | null
   /** The cache in `users`, never the identity. Falls back to a mention. */
   name: string
   /** Null for a signup: nobody is GM of a campaign that has not started. */
@@ -44,10 +46,11 @@ async function members(env: Env, campaignId: string): Promise<RosterMember[]> {
       role: schema.campaignMembers.role,
       characterName: schema.campaignMembers.characterName,
       username: schema.users.username,
-      globalName: schema.users.globalName
+      globalName: schema.users.globalName,
+      discordId: schema.users.discordId
     })
     .from(schema.campaignMembers)
-    .leftJoin(schema.users, eq(schema.campaignMembers.userId, schema.users.discordId))
+    .leftJoin(schema.users, eq(schema.campaignMembers.userId, schema.users.id))
     // Ghosts hold a seat but no longer play: whatever asks "who is this for" never meets them.
     .where(and(eq(schema.campaignMembers.campaignId, campaignId), notGhost))
     .orderBy(asc(schema.campaignMembers.joinedAt), asc(schema.campaignMembers.userId))
@@ -55,6 +58,7 @@ async function members(env: Env, campaignId: string): Promise<RosterMember[]> {
 
   return rows.map(row => ({
     userId: row.userId,
+    discordId: row.discordId,
     name: displayName(row),
     role: row.role,
     characterName: row.characterName
@@ -67,10 +71,11 @@ async function claimants(env: Env, campaignId: string): Promise<RosterMember[]> 
       userId: schema.signups.userId,
       characterName: schema.signups.characterName,
       username: schema.users.username,
-      globalName: schema.users.globalName
+      globalName: schema.users.globalName,
+      discordId: schema.users.discordId
     })
     .from(schema.signups)
-    .leftJoin(schema.users, eq(schema.signups.userId, schema.users.discordId))
+    .leftJoin(schema.users, eq(schema.signups.userId, schema.users.id))
     .where(
       and(
         eq(schema.signups.targetType, 'campaign_forming'),
@@ -84,6 +89,7 @@ async function claimants(env: Env, campaignId: string): Promise<RosterMember[]> 
 
   return rows.map(row => ({
     userId: row.userId,
+    discordId: row.discordId,
     name: displayName(row),
     role: null,
     characterName: row.characterName
@@ -91,11 +97,11 @@ async function claimants(env: Env, campaignId: string): Promise<RosterMember[]> 
 }
 
 function displayName(row: {
-  userId: string
+  discordId: DiscordId | null
   username: string | null
   globalName: string | null
 }): string {
-  return row.globalName ?? row.username ?? unnamed(row.userId)
+  return row.globalName ?? row.username ?? unnamed(row.discordId)
 }
 
 /**
@@ -131,7 +137,7 @@ export function isExhausted(
  * It lives here, below both of phase 3's forks, because both of them want it:
  * the jeopardy notice names the GM, and the correction post is theirs alone.
  */
-export async function gmOf(env: Env, campaignId: string): Promise<string | undefined> {
+export async function gmOf(env: Env, campaignId: string): Promise<PersonId | undefined> {
   const row = await db(env)
     .select({ userId: schema.campaignMembers.userId })
     .from(schema.campaignMembers)
@@ -145,6 +151,6 @@ export async function gmOf(env: Env, campaignId: string): Promise<string | undef
 }
 
 /** Whether this person is the one who decides for this campaign. */
-export async function isGm(env: Env, campaignId: string, userId: string): Promise<boolean> {
+export async function isGm(env: Env, campaignId: string, userId: PersonId): Promise<boolean> {
   return (await gmOf(env, campaignId)) === userId
 }

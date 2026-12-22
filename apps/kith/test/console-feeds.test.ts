@@ -10,7 +10,7 @@ import { LAG } from '../src/ics/feeds-panel.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
 import { testEnv } from './helpers.ts'
-import { addCampaign } from './rows.ts'
+import { addCampaign, bothIds } from './rows.ts'
 
 /**
  * The feeds panel.
@@ -46,7 +46,7 @@ async function send(
 async function signedIn(discordId: string, token: string) {
   await db(env)
     .insert(schema.users)
-    .values({ discordId, username: discordId, feedToken: token })
+    .values({ ...bothIds(discordId), username: discordId, feedToken: token })
     .onConflictDoNothing()
 }
 
@@ -54,7 +54,7 @@ function tokenOf(discordId: string) {
   return db(env)
     .select({ feedToken: schema.users.feedToken })
     .from(schema.users)
-    .where(eq(schema.users.discordId, discordId))
+    .where(eq(schema.users.id, discordId))
     .get()
     .then(row => row?.feedToken)
 }

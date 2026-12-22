@@ -7,7 +7,7 @@ import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { drainJobs } from '../src/jobs/drain.ts'
 import { resetSettings } from './reset-settings.ts'
-import { seedRun } from './rows.ts'
+import { seedRun, bothIds } from './rows.ts'
 import { NO_SITES, as, testEnv, visitor } from './helpers.ts'
 
 /**
@@ -81,7 +81,7 @@ beforeEach(async () => {
   )
   await db(env)
     .insert(schema.users)
-    .values({ discordId: 'gm-1', username: 'ugm', feedToken: 'tgm' })
+    .values({ ...bothIds('gm-1'), username: 'ugm', feedToken: 'tgm' })
   await db(env)
     .insert(schema.campaignMembers)
     .values({ campaignId: CAMPAIGN_ID, userId: 'gm-1', role: 'gm', joinedAt: 1 })

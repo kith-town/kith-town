@@ -1,3 +1,4 @@
+import type { PersonId } from '../people.ts'
 import type { Env } from '../env.ts'
 import { FIRST_CIRCLE_ID, circleOfCampaign } from '../circles/index.ts'
 import type { RoleOutcome } from '../hub/game-role.ts'
@@ -21,7 +22,7 @@ const WORDS: Partial<Record<RoleOutcome, string>> = {
  */
 export async function roleOutcome(
   env: Env,
-  userId: string,
+  userId: PersonId,
   campaignId: string,
   outcome: RoleOutcome
 ): Promise<void> {

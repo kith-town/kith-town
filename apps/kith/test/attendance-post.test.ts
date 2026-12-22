@@ -9,7 +9,7 @@ import { attendanceRows } from '../src/attendance/rows.ts'
 import { renderSignupPost, type AttendanceRow } from '../src/attendance/render.ts'
 import { loadProjectionTarget, type ProjectionTarget } from '../src/projection/target.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
-import { SESSION_12, seedRun } from './rows.ts'
+import { SESSION_12, seedRun, bothIds, discord } from './rows.ts'
 
 let posts: { path: string; body: Record<string, unknown> }[] = []
 
@@ -34,7 +34,7 @@ const row = (
   intent: AttendanceRow['intent'],
   note: string | null = null,
   onRoster = true
-): AttendanceRow => ({ userId, name, intent, note, onRoster })
+): AttendanceRow => ({ userId, discordId: discord(userId), name, intent, note, onRoster })
 
 beforeEach(async () => {
   posts = []
@@ -195,8 +195,8 @@ describe('posting it', () => {
   it('renders the people who have answered, newest answer last', async () => {
     const d = db(env)
     await d.insert(schema.users).values([
-      { discordId: '1', username: 'ada', globalName: 'Ada', feedToken: 't1' },
-      { discordId: '2', username: 'bob', globalName: null, feedToken: 't2' }
+      { ...bothIds('1'), username: 'ada', globalName: 'Ada', feedToken: 't1' },
+      { ...bothIds('2'), username: 'bob', globalName: null, feedToken: 't2' }
     ])
     await d.insert(schema.attendance).values([
       { sessionId: SESSION_ID, userId: '1', intent: 'in', updatedAt: 1_000 },
@@ -207,8 +207,22 @@ describe('posting it', () => {
     // `campaign_members`. An answer is still an answer — the tallies count it —
     // but the veto rule reads a seat, and neither of these is one.
     expect(await attendanceRows(env, SESSION_ID)).toEqual([
-      { userId: '1', name: 'Ada', intent: 'in', note: null, onRoster: false },
-      { userId: '2', name: 'bob', intent: 'out', note: null, onRoster: false }
+      {
+        userId: '1',
+        discordId: discord('1'),
+        name: 'Ada',
+        intent: 'in',
+        note: null,
+        onRoster: false
+      },
+      {
+        userId: '2',
+        discordId: discord('2'),
+        name: 'bob',
+        intent: 'out',
+        note: null,
+        onRoster: false
+      }
     ])
   })
 })

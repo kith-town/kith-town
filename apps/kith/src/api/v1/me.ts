@@ -1,3 +1,4 @@
+import type { PersonId } from '../../people.ts'
 import { eq, inArray } from 'drizzle-orm'
 import type { Env } from '../../env.ts'
 import { db, schema } from '../../db/index.ts'
@@ -14,9 +15,9 @@ import type { Circle, CircleRole, Me } from './schemas.ts'
  *
  * Undefined for somebody Kith has no row for: a cookie outliving its account.
  */
-export async function meFor(env: Env, userId: string): Promise<Me | undefined> {
+export async function meFor(env: Env, userId: PersonId): Promise<Me | undefined> {
   const d = db(env)
-  const user = await d.select().from(schema.users).where(eq(schema.users.discordId, userId)).get()
+  const user = await d.select().from(schema.users).where(eq(schema.users.id, userId)).get()
   if (!user) return undefined
 
   const ids = [...(await tiedCircleIds(env, userId))]
@@ -30,14 +31,14 @@ export async function meFor(env: Env, userId: string): Promise<Me | undefined> {
 export async function circleFor(
   env: Env,
   circleId: string,
-  userId: string
+  userId: PersonId
 ): Promise<Circle | undefined> {
   const d = db(env)
   if (
     !(await d
-      .select({ id: schema.users.discordId })
+      .select({ id: schema.users.id })
       .from(schema.users)
-      .where(eq(schema.users.discordId, userId))
+      .where(eq(schema.users.id, userId))
       .get())
   ) {
     return undefined
@@ -50,7 +51,7 @@ export async function circleFor(
 async function circleView(
   env: Env,
   row: typeof schema.circles.$inferSelect,
-  userId: string
+  userId: PersonId
 ): Promise<Circle> {
   return {
     id: row.id,
@@ -69,12 +70,12 @@ async function circleView(
 }
 
 /** Owner (the circle's GM) or member: Kith has no role between them. */
-function roleIn(row: typeof schema.circles.$inferSelect, userId: string): CircleRole {
+function roleIn(row: typeof schema.circles.$inferSelect, userId: PersonId): CircleRole {
   return row.ownerUserId === userId ? 'owner' : 'member'
 }
 
 /** The circles somebody has a tie to that Kith stores: owned, a seat, a signup, and the home circle. */
-export async function tiedCircleIds(env: Env, userId: string): Promise<Set<string>> {
+export async function tiedCircleIds(env: Env, userId: PersonId): Promise<Set<string>> {
   const d = db(env)
   const [owned, seats, signups] = await Promise.all([
     d
@@ -94,7 +95,7 @@ export async function tiedCircleIds(env: Env, userId: string): Promise<Set<strin
 }
 
 /** The circles of the forming campaigns somebody is signed up to. */
-async function signupCircles(env: Env, userId: string): Promise<string[]> {
+async function signupCircles(env: Env, userId: PersonId): Promise<string[]> {
   const d = db(env)
   const rows = await d
     .select({ type: schema.signups.targetType, id: schema.signups.targetId })

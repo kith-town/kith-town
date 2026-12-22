@@ -1,3 +1,4 @@
+import type { PersonId } from '../people.ts'
 import { eq, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -34,7 +35,7 @@ export async function updateListing(
   _kind: 'campaign',
   id: string,
   input: ListingInput,
-  actor: string
+  actor: PersonId
 ): Promise<boolean> {
   const set: Record<string, unknown> = {}
   // A table's words are its words entry now (src/cms/game-words.ts); writing
@@ -77,7 +78,7 @@ export async function updateCatalogEntry(
   env: Env,
   gameId: string,
   input: CatalogInput,
-  actor: string
+  actor: PersonId
 ): Promise<boolean> {
   const set: Record<string, unknown> = {}
   if (input.category !== undefined) {

@@ -1,25 +1,48 @@
 /**
- * The two kinds of person Kith keys its rows by. Somebody who signed in with
- * Discord is their Discord id. Somebody who signed in without one (by email or
- * Google) is `account:` and their sign-in account's id: the kit's stand-in
- * (`Identity.discordId`), which no Discord id can equal. Discord never hears of
- * a stand-in: `discord/rest.ts` refuses to name one to Discord, and a post
- * names them in words (`mention`).
+ * The two names a person has, and the types that keep them apart.
+ *
+ * A `PersonId` is Kith's own: `users.id`, what every row that belongs to
+ * somebody is keyed by. A `DiscordId` is the account they sign in with or
+ * attached (`users.discordId`), and somebody may have none. Only a Discord id
+ * may be said to Discord, and only a person id may key a row; `db/users.ts`
+ * turns one into the other (`personOfDiscord`, `discordOf`).
+ *
+ * The types catch a mix-up as it is written. A plain string passes for a
+ * person id (it is Kith's own, off a cookie or a row), but a `DiscordId`
+ * doesn't, and nothing passes for a `DiscordId` without saying so.
  *
  * No imports, so the scripts that use `discord/rest.ts` can load it.
  */
+declare const names: unique symbol
+export type PersonId = string & { readonly [names]?: 'person' }
+export type DiscordId = string & { readonly [names]: 'discord' }
 
+/**
+ * What the id of somebody who signed up by email or Google starts with: this
+ * and their sign-in account's id, the kit's stand-in (`Identity.discordId`).
+ * No Discord id can equal one.
+ */
 export const STAND_IN = 'account:'
 
-/** Whether the person is a stand-in: Discord never hears of them. */
+/** Whether the id is a stand-in's, made for somebody with no Discord. */
 export const isStandIn = (person: string): boolean => person.startsWith(STAND_IN)
 
 /**
- * How a Discord post names a person: a mention for somebody on Discord, their
- * name in bold for a stand-in (a mention of them would print as raw text).
+ * The id somebody first met on Discord is given, and the Discord id such a
+ * person id stands for: the same characters, until people are keyed by their
+ * sign-in account (#360). Only for somebody with no `users` row to read it
+ * off; everybody else goes through `db/users.ts`.
  */
-export function mention(person: string, name?: string | null): string {
-  return isStandIn(person) ? `**${plainName(name)}**` : `<@${person}>`
+export const personIdFor = (discordId: DiscordId): PersonId => discordId as string
+export const discordIdIn = (person: PersonId): DiscordId | null =>
+  isStandIn(person) ? null : (person as string as DiscordId)
+
+/**
+ * How a Discord post names a person: a mention for somebody on Discord, their
+ * name in bold for somebody without (there is nobody there to mention).
+ */
+export function mention(discordId: DiscordId | null, name?: string | null): string {
+  return discordId === null ? `**${plainName(name)}**` : `<@${discordId}>`
 }
 
 /**
@@ -35,8 +58,8 @@ export function plainName(name?: string | null): string {
 
 /**
  * What stands for a person's name when Kith has none cached: a mention, which
- * Discord renders as their name, or a plain word for a stand-in.
+ * Discord renders as their name, or a plain word for somebody without Discord.
  */
-export function unnamed(person: string): string {
-  return isStandIn(person) ? 'Someone' : `<@${person}>`
+export function unnamed(discordId: DiscordId | null): string {
+  return discordId === null ? 'Someone' : `<@${discordId}>`
 }

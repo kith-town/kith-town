@@ -16,7 +16,7 @@ import {
 import { GM_ASK_JOB, decide as gmDecides } from '../src/sessions/gm-call.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
-import { AGE_OF_UMBRA, seedRun } from './rows.ts'
+import { AGE_OF_UMBRA, seedRun, bothIds, clicker } from './rows.ts'
 
 /**
  * What happens when one person cannot make it (#173).
@@ -74,7 +74,7 @@ async function roster(gm: string, players: string[]) {
   for (const id of [gm, ...players]) {
     await db(env)
       .insert(schema.users)
-      .values({ discordId: id, username: `u${id}`, feedToken: `tok${id}` })
+      .values({ ...bothIds(id), username: `u${id}`, feedToken: `tok${id}` })
       .onConflictDoNothing()
   }
   await db(env)
@@ -90,7 +90,7 @@ async function roster(gm: string, players: string[]) {
     ])
 }
 
-const actor = (id: string) => ({ id, username: `u${id}`, global_name: null })
+const actor = (id: string) => clicker(id, `u${id}`)
 
 function gmAskJob() {
   return db(env)
@@ -244,7 +244,7 @@ describe('the click that vetoes', () => {
   it('ignores an out from somebody the session is not for', async () => {
     await db(env)
       .insert(schema.users)
-      .values({ discordId: 'stranger', username: 'stranger', feedToken: 'tok-s' })
+      .values({ ...bothIds('stranger'), username: 'stranger', feedToken: 'tok-s' })
 
     await lock().setIntent({ sessionId: SESSION_ID, actor: actor('stranger'), intent: 'out' })
 

@@ -6,6 +6,7 @@ import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { tryDm } from '../src/attendance/dm.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
+import { bothIds } from './rows.ts'
 
 /**
  * Bot DMs cannot be pre-checked. `50007` arrives *after* the attempt, which is
@@ -25,7 +26,7 @@ function dmStateOf(userId = '1001') {
   return db(env)
     .select({ dmState: schema.users.dmState })
     .from(schema.users)
-    .where(eq(schema.users.discordId, userId))
+    .where(eq(schema.users.id, userId))
     .get()
     .then(row => row?.dmState)
 }
@@ -48,7 +49,9 @@ beforeEach(async () => {
   await env.DB.prepare('DELETE FROM users').run()
   await resetSettings()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
-  await db(env).insert(schema.users).values({ discordId: '1001', username: 'ada', feedToken: 't' })
+  await db(env)
+    .insert(schema.users)
+    .values({ ...bothIds('1001'), username: 'ada', feedToken: 't' })
 })
 
 describe('trying a DM', () => {
@@ -77,10 +80,7 @@ describe('trying a DM', () => {
   })
 
   it('does not ask again once it knows', async () => {
-    await db(env)
-      .update(schema.users)
-      .set({ dmState: 'closed' })
-      .where(eq(schema.users.discordId, '1001'))
+    await db(env).update(schema.users).set({ dmState: 'closed' }).where(eq(schema.users.id, '1001'))
 
     expect(await tryDm(env, '1001', payload, FIRST_CIRCLE_ID)).toBe('already-closed')
     // Trying again every reminder would spend a rate-limit slot on a refusal

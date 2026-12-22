@@ -1,3 +1,5 @@
+import { discordOf } from '../db/users.ts'
+import type { PersonId } from '../people.ts'
 import { and, eq, lte, or } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -19,7 +21,8 @@ import { RESCHEDULE_JOB, openRescheduleFor } from '../polls/reschedule.ts'
 import { GM_ASK_JOB, askTheGm, gmAskJob, gmAsked } from '../sessions/gm-call.ts'
 import { CANCELLED_NOTICE_JOB, postCancelledNotice } from '../sessions/lifecycle.ts'
 import { rearm } from './arm.ts'
-import { confirmedNotice, correctionPost, jeopardyNotice } from '../attendance/render.ts'
+import { confirmedNotice, jeopardyNotice } from '../attendance/render.ts'
+import { correctionPost } from '../attendance/register-post.ts'
 import { dmPoll, postCloseNotice, postPollPost } from '../polls/post.ts'
 import { APPLY_JOB, applyFollowUp } from '../polls/canonise.ts'
 import { SYNC_JOB, runSync } from '../google/sync.ts'
@@ -266,7 +269,7 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
         jeopardyNotice({
           target,
           rows,
-          gmId: target.campaign ? await gmOf(env, target.campaign.id) : undefined,
+          gm: await gmFor(env, target.campaign?.id),
           quorum,
           asOf: new Date()
         })
@@ -339,7 +342,7 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
         jeopardyNotice({
           target,
           rows,
-          gmId: target.campaign ? await gmOf(env, target.campaign.id) : undefined,
+          gm: await gmFor(env, target.campaign?.id),
           quorum: quorumOf(target, rows),
           asOf: new Date()
         })
@@ -457,7 +460,7 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
     case ASK_JOB: {
       // A job armed before doors were per circle names none: it is the first circle's.
       const { userId, circleId = HOME_CIRCLE } = job.payload as {
-        userId?: string
+        userId?: PersonId
         circleId?: string
       }
       if (!userId) throw new Error(`${ASK_JOB} job ${job.id} has no userId`)
@@ -506,7 +509,7 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
 
     /** Somebody signed in whose username has typed-name claims waiting. */
     case CONFIRM_JOB: {
-      const { userId } = job.payload as { userId?: string }
+      const { userId } = job.payload as { userId?: PersonId }
       if (!userId) throw new Error(`${CONFIRM_JOB} job ${job.id} has no userId`)
       await confirmClaimsNow(env, userId)
       return
@@ -515,7 +518,7 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
     /** A signup Discord couldn't vouch for at the time: ask whether they're in now. */
     case CHECK_JOB: {
       const { userId, circleId = HOME_CIRCLE } = job.payload as {
-        userId?: string
+        userId?: PersonId
         circleId?: string
       }
       if (!userId) throw new Error(`${CHECK_JOB} job ${job.id} has no userId`)
@@ -529,7 +532,7 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
         userId,
         circleId = HOME_CIRCLE,
         step
-      } = job.payload as { userId?: string; circleId?: string; step?: number }
+      } = job.payload as { userId?: PersonId; circleId?: string; step?: number }
       if (!userId) throw new Error(`${WATCH_JOB} job ${job.id} has no userId`)
       await watchForJoin(env, userId, circleId, step ?? 0)
       return
@@ -537,7 +540,7 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
 
     /** Somebody signed up for a campaign and is in the server: its role. */
     case ROLE_JOB: {
-      const { userId, campaignId } = job.payload as { userId?: string; campaignId?: string }
+      const { userId, campaignId } = job.payload as { userId?: PersonId; campaignId?: string }
       if (!userId || !campaignId)
         throw new Error(`${ROLE_JOB} job ${job.id} has no userId or campaignId`)
       const outcome = await giveGameRole(env, userId, campaignId)
@@ -578,4 +581,10 @@ async function postAndThread(env: Env, sessionId: string): Promise<void> {
   // thread hangs off it.
   const target = await loadProjectionTarget(env, sessionId)
   if (target) await startSessionThread(env, target)
+}
+
+/** A campaign's GM, and who they are on Discord, for a post that names them. */
+async function gmFor(env: Env, campaignId: string | undefined) {
+  const userId = campaignId === undefined ? undefined : await gmOf(env, campaignId)
+  return userId === undefined ? undefined : { userId, discordId: await discordOf(env, userId) }
 }

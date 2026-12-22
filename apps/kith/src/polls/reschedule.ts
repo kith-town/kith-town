@@ -1,6 +1,6 @@
+import { getUser } from '../db/users.ts'
+import type { PersonId } from '../people.ts'
 import type { Env } from '../env.ts'
-import { db, schema } from '../db/index.ts'
-import { eq } from 'drizzle-orm'
 import { SETTING_DEFAULTS, SETTING_KEYS, settingOr } from '../db/settings.ts'
 import { sameTimeDaysLater } from '../campaigns/recurrence.ts'
 import { loadProjectionTarget, targetCircle } from '../projection/target.ts'
@@ -124,7 +124,7 @@ export async function openRescheduleFor(
   const dates = proposalsFor(session, { timezone, now })
   if (dates.length === 0) return { ok: false, reason: 'no-dates' }
 
-  const actor = await actorFor(env, by ?? roster[0]?.userId)
+  const actor = await actorFor(env, by, roster[0]!.userId)
 
   const opened = await openPoll(env, {
     actor,
@@ -178,23 +178,13 @@ export function proposalsFor(
  * Whose name the poll is opened in.
  *
  * The person whose `out` opened it, which is the honest answer to "who asked
- * this" — and `openPoll` writes it to `opened_by`. They are already in `users`,
- * because an intent row cannot exist without one, so this is a read rather than
- * an invention: a poll attributed to a username guessed from an id would be a
- * name in the audit trail that belongs to nobody.
+ * this" — and `openPoll` writes it to `opened_by`. Somebody Kith has forgotten
+ * since (Delete my data) can't be named, so then it is the first on the roster.
  */
-async function actorFor(env: Env, userId: string | undefined) {
-  const row = userId
-    ? await db(env)
-        .select({ username: schema.users.username, globalName: schema.users.globalName })
-        .from(schema.users)
-        .where(eq(schema.users.discordId, userId))
-        .get()
-    : undefined
-
-  return {
-    id: userId ?? 'kith',
-    username: row?.username ?? userId ?? 'kith',
-    global_name: row?.globalName ?? null
-  }
+async function actorFor(
+  env: Env,
+  by: PersonId | undefined,
+  otherwise: PersonId
+): Promise<{ person: PersonId }> {
+  return { person: by !== undefined && (await getUser(env, by)) ? by : otherwise }
 }

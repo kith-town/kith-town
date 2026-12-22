@@ -1,3 +1,4 @@
+import { discordOf } from '../db/users.ts'
 import { WorkerEntrypoint } from 'cloudflare:workers'
 import { Hono } from 'hono'
 import type { Env } from '../env.ts'
@@ -139,7 +140,11 @@ export async function gatewayFetch(
     if (request.method !== 'POST') return refuse('not_found', 'No such route.')
     if (known === null) return refuse('forbidden', 'Kith.town has no such account.')
     // A table its site would refuse to link (its GM no Discord id there) is never made.
-    if (known !== undefined && isStandIn(known) && !TAKES_WITHOUT_DISCORD.has(site))
+    if (
+      known !== undefined &&
+      !TAKES_WITHOUT_DISCORD.has(site) &&
+      (await discordOf(env, known)) === null
+    )
       return refuse('forbidden', 'This site does not take Kith.town accounts without Discord yet.')
     return siteCampaignFetch(request, env, ctx, site, viewer)
   }

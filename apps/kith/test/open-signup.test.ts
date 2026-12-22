@@ -12,6 +12,7 @@ import {
 import { SETTING_KEYS, getSetting } from '../src/db/settings.ts'
 import { resetSettings } from './reset-settings.ts'
 import { as, testEnv, visitor } from './helpers.ts'
+import { bothIds } from './rows.ts'
 
 /**
  * Open sign-up: anybody signed in starts a circle and connects their server
@@ -68,8 +69,8 @@ beforeEach(async () => {
   await db(env)
     .insert(schema.users)
     .values([
-      { discordId: '1001', username: 'ada', globalName: 'Ada', feedToken: 't-1001' },
-      { discordId: '1002', username: 'grace', globalName: 'Grace', feedToken: 't-1002' }
+      { ...bothIds('1001'), username: 'ada', globalName: 'Ada', feedToken: 't-1001' },
+      { ...bothIds('1002'), username: 'grace', globalName: 'Grace', feedToken: 't-1002' }
     ])
 })
 

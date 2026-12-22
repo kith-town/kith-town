@@ -68,7 +68,7 @@ beforeEach(async () => {
   await env.DB.prepare('DELETE FROM sign_in_accounts').run()
   await env.DB.prepare('DELETE FROM users').run()
   await env.DB.prepare(
-    "INSERT INTO users (discord_id, username, global_name, feed_token) VALUES ('1001', 'ada', 'Ada', 'ft-1001')"
+    "INSERT INTO users (discord_id, discord_user_id, username, global_name, feed_token) VALUES ('1001', '1001', 'ada', 'Ada', 'ft-1001')"
   ).run()
 })
 

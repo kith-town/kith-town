@@ -1,8 +1,8 @@
+import type { PersonId } from '../people.ts'
 import { eq } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { SETTING_KEYS, getSetting } from '../db/settings.ts'
-import { getUser } from '../db/users.ts'
 import { parseDates } from '../polls/parse-dates.ts'
 import { openPoll } from '../polls/open.ts'
 import type { WinRule } from '../polls/win-rule.ts'
@@ -48,7 +48,7 @@ const DEFAULT_DURATION_MINUTES = 240
 export async function openPollFromConsole(
   env: Env,
   body: ConsolePollBody,
-  actorUserId: string
+  actorUserId: PersonId
 ): Promise<ConsolePollResult> {
   const gameId = typeof body.gameId === 'string' ? body.gameId : undefined
   const winRule =
@@ -100,8 +100,6 @@ export async function openPollFromConsole(
     }
   }
 
-  const actor = await getUser(env, actorUserId)
-
   // A test campaign's or test game's poll goes to Staging, like its posts. A
   // poll to move a session is its campaign's, whether or not the caller said so.
   const targetCampaignId =
@@ -130,13 +128,8 @@ export async function openPollFromConsole(
         )?.channelId ?? undefined)
       : undefined
   const opened = await openPoll(env, {
-    // The console's caller is a Discord id, so the user row is the actor. It
-    // exists: the session cookie was minted from an identify exchange.
-    actor: {
-      id: actorUserId,
-      username: actor?.username ?? actorUserId,
-      global_name: actor?.globalName ?? null
-    },
+    // Signed in, so Kith has a row for them already.
+    actor: { person: actorUserId },
     ...(gameId ? { gameId } : {}),
     ...(typeof body.campaignId === 'string' ? { campaignId: body.campaignId } : {}),
     ...(typeof body.targetSessionId === 'string' ? { targetSessionId: body.targetSessionId } : {}),

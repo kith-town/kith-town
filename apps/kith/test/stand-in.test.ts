@@ -33,7 +33,9 @@ const people = async () =>
   (
     await env.DB.prepare(
       "SELECT count(*) AS n FROM users WHERE discord_id LIKE 'account:%'"
-    ).first<{ n: number }>()
+    ).first<{
+      n: number
+    }>()
   )?.n
 
 beforeEach(async () => {

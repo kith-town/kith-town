@@ -1,4 +1,5 @@
 import type { Env } from './env.ts'
+import type { DiscordId, PersonId } from './people.ts'
 import { SETTING_KEYS } from './db/settings.ts'
 
 /**
@@ -54,8 +55,10 @@ export const PERSON_COLUMNS: readonly (readonly [table: string, column: string])
  */
 export async function movePerson(
   env: Env,
-  from: string,
-  to: string,
+  from: PersonId,
+  to: PersonId,
+  /** The Discord they have from now on. */
+  discordId: DiscordId,
   merge: boolean,
   first: readonly D1PreparedStatement[] = []
 ): Promise<void> {
@@ -65,8 +68,8 @@ export async function movePerson(
     // Somebody to DM now: the stand-in's row said nobody (`welcomeStandIn`).
     statements.push(
       env.DB.prepare(
-        "UPDATE users SET discord_id = ?, dm_state = 'unknown' WHERE discord_id = ?"
-      ).bind(to, from)
+        "UPDATE users SET discord_id = ?, discord_user_id = ?, dm_state = 'unknown' WHERE discord_id = ?"
+      ).bind(to, discordId, from)
     )
   if (merge) statements.push(...reconcile(env, from, to))
   for (const [table, column] of PERSON_COLUMNS)
@@ -135,7 +138,7 @@ export async function movePerson(
  * seat beats a ghost one and brings its character where the other had none;
  * an "in" beats any other answer. What is left of `from` then goes.
  */
-function reconcile(env: Env, from: string, to: string): D1PreparedStatement[] {
+function reconcile(env: Env, from: PersonId, to: PersonId): D1PreparedStatement[] {
   const fromSeat = (column: string) =>
     `(SELECT ${column} FROM campaign_members f WHERE f.campaign_id = campaign_members.campaign_id AND f.user_id = ?2)`
   const character = [

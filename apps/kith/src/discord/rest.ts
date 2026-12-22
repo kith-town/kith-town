@@ -1,5 +1,5 @@
 import type { Env } from '../env.ts'
-import { isStandIn } from '../people.ts'
+import type { DiscordId } from '../people.ts'
 
 const API = 'https://discord.com/api/v10'
 
@@ -23,22 +23,6 @@ export class DiscordError extends Error {
   get isClosedDm(): boolean {
     return this.code === 50007
   }
-}
-
-/**
- * A person signed in without Discord (`people.ts`) is never named to Discord.
- * Each call that names a user answers for them without asking, in the shape
- * Discord itself would use for somebody it can't reach, so every caller's
- * existing fallback runs: a DM is closed (50007), and they are not a member
- * of any server (10007).
- */
-function refuseStandIn(userId: string, path: string, code: 50007 | 10007): void {
-  if (isStandIn(userId))
-    throw new DiscordError(
-      code === 50007 ? 403 : 404,
-      code,
-      `${path}: ${userId} signed in without Discord`
-    )
 }
 
 /**
@@ -156,20 +140,18 @@ export interface GuildMember {
 export async function getGuildMember(
   env: BotAuth,
   guildId: string,
-  userId: string
+  userId: DiscordId
 ): Promise<GuildMember> {
-  refuseStandIn(userId, 'GET member', 10007)
   return discordFetch<GuildMember>(env, `/guilds/${guildId}/members/${userId}`)
 }
 
 /** A Discord user, as far as Kith asks: whether the account is a bot. */
 export interface DiscordUser {
-  id: string
+  id: DiscordId
   bot?: boolean
 }
 
-export async function getUser(env: BotAuth, userId: string): Promise<DiscordUser> {
-  refuseStandIn(userId, 'GET user', 10007)
+export async function getUser(env: BotAuth, userId: DiscordId): Promise<DiscordUser> {
   return discordFetch<DiscordUser>(env, `/users/${userId}`)
 }
 
@@ -182,7 +164,7 @@ export async function getUser(env: BotAuth, userId: string): Promise<DiscordUser
 export interface SearchedMember {
   /** Their name in this server, when they set one. */
   nick?: string | null
-  user: { id: string; username: string; global_name?: string | null; avatar?: string | null }
+  user: { id: DiscordId; username: string; global_name?: string | null; avatar?: string | null }
 }
 
 export function searchGuildMembers(env: BotAuth, guildId: string, query: string) {
@@ -200,10 +182,9 @@ export function searchGuildMembers(env: BotAuth, guildId: string, query: string)
 export async function addGuildMemberRole(
   env: BotAuth,
   guildId: string,
-  userId: string,
+  userId: DiscordId,
   roleId: string
 ): Promise<void> {
-  refuseStandIn(userId, 'PUT member role', 10007)
   return discordFetch<void>(env, `/guilds/${guildId}/members/${userId}/roles/${roleId}`, {
     method: 'PUT',
     headers: { 'X-Audit-Log-Reason': 'Signed up on Kith.town' }
@@ -295,8 +276,7 @@ export function isThreadAlreadyStarted(error: unknown): boolean {
  * no way to ask**. This call succeeds regardless; the refusal arrives on the
  * message.
  */
-export async function openDm(env: BotAuth, userId: string): Promise<{ id: string }> {
-  refuseStandIn(userId, 'POST DM', 50007)
+export async function openDm(env: BotAuth, userId: DiscordId): Promise<{ id: string }> {
   return discordFetch<{ id: string }>(env, '/users/@me/channels', {
     method: 'POST',
     body: { recipient_id: userId }

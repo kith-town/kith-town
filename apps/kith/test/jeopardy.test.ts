@@ -10,7 +10,7 @@ import { armJeopardyCheck, checkJeopardy } from '../src/attendance/jeopardy.ts'
 import { materialiseHorizon } from '../src/campaigns/materialise.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
-import { AGE_OF_UMBRA, seedRun } from './rows.ts'
+import { AGE_OF_UMBRA, seedRun, bothIds } from './rows.ts'
 
 /**
  * Does it *still* run. The state half: what the clock writes a day out, and
@@ -58,7 +58,7 @@ async function roster(gm: string, players: string[]) {
   for (const id of [gm, ...players]) {
     await db(env)
       .insert(schema.users)
-      .values({ discordId: id, username: `u${id}`, feedToken: `tok${id}` })
+      .values({ ...bothIds(id), username: `u${id}`, feedToken: `tok${id}` })
       .onConflictDoNothing()
   }
   await db(env)
@@ -78,7 +78,7 @@ async function saidIn(count: number) {
   for (let i = 0; i < count; i++) {
     await db(env)
       .insert(schema.users)
-      .values({ discordId: `p${i}`, username: `p${i}`, feedToken: `t${i}` })
+      .values({ ...bothIds(`p${i}`), username: `p${i}`, feedToken: `t${i}` })
       .onConflictDoNothing()
     await db(env)
       .insert(schema.attendance)
@@ -409,7 +409,9 @@ describe('the notice', () => {
   })
 
   it('manages without a GM rather than inventing one', async () => {
-    await db(env).insert(schema.users).values({ discordId: 'p-1', username: 'p', feedToken: 't' })
+    await db(env)
+      .insert(schema.users)
+      .values({ ...bothIds('p-1'), username: 'p', feedToken: 't' })
     await db(env)
       .insert(schema.campaignMembers)
       .values({ campaignId: 'age-of-umbra', userId: 'p-1' })

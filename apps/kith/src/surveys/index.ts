@@ -1,3 +1,4 @@
+import type { PersonId } from '../people.ts'
 import { and, desc, eq, inArray, isNull, ne } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -77,7 +78,7 @@ export async function createSurvey(
   env: Env,
   campaign: { id: string; circleId: string | null },
   input: SurveyInput,
-  actor: string
+  actor: PersonId
 ): Promise<string> {
   const title = input.title.trim()
   if (!title) throw new InvalidSurvey('A survey needs a title.')
@@ -110,7 +111,7 @@ export async function createSurvey(
 }
 
 /** Close a survey to answers. Its answers stay. False when it was closed already. */
-export async function closeSurvey(env: Env, surveyId: string, actor: string): Promise<boolean> {
+export async function closeSurvey(env: Env, surveyId: string, actor: PersonId): Promise<boolean> {
   const d = db(env)
   const survey = await d.select().from(schema.surveys).where(eq(schema.surveys.id, surveyId)).get()
   if (!survey || survey.closedAt !== null) return false
@@ -146,7 +147,7 @@ export async function surveysOf(env: Env, campaignId: string) {
   const answers = await d
     .select({ answer: schema.surveyAnswers, user: schema.users })
     .from(schema.surveyAnswers)
-    .leftJoin(schema.users, eq(schema.surveyAnswers.userId, schema.users.discordId))
+    .leftJoin(schema.users, eq(schema.surveyAnswers.userId, schema.users.id))
     .where(
       inArray(
         schema.surveyAnswers.surveyId,
@@ -165,7 +166,7 @@ export async function surveysOf(env: Env, campaignId: string) {
 }
 
 /** One survey, for a player of its table now, with their own answers. Undefined for anybody else. */
-export async function surveyForPlayer(env: Env, surveyId: string, userId: string) {
+export async function surveyForPlayer(env: Env, surveyId: string, userId: PersonId) {
   const d = db(env)
   const survey = await d.select().from(schema.surveys).where(eq(schema.surveys.id, surveyId)).get()
   if (!survey || !(await playersOf(env, survey.campaignId)).includes(userId)) return undefined
@@ -186,7 +187,7 @@ export async function surveyForPlayer(env: Env, surveyId: string, userId: string
 export async function answerSurvey(
   env: Env,
   survey: SurveyRow,
-  userId: string,
+  userId: PersonId,
   given: Record<string, string>
 ): Promise<void> {
   if (survey.closedAt !== null) throw new SurveyClosed()
@@ -226,7 +227,7 @@ export class SurveyClosed extends Error {
  * The open surveys waiting on somebody: on a table where they play now, not
  * answered yet. For their Inbox.
  */
-export async function surveysWaitingOn(env: Env, userId: string) {
+export async function surveysWaitingOn(env: Env, userId: PersonId) {
   const d = db(env)
   const seats = await d
     .select({ campaignId: schema.campaignMembers.campaignId })

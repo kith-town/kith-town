@@ -1,9 +1,11 @@
+import type { PersonId } from '../people.ts'
 import { eq, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { requireGuildId } from '../db/settings.ts'
 import { throughGovernor } from '../discord/governor.ts'
-import { isClosedDm, openDm, postMessage } from '../discord/rest.ts'
+import { isClosedDm, postMessage } from '../discord/rest.ts'
+import { openDmTo } from '../discord/to-person.ts'
 import type { MessagePayload } from './render.ts'
 
 /**
@@ -24,7 +26,7 @@ export type DmOutcome = 'sent' | 'closed' | 'already-closed'
 
 export async function tryDm(
   env: Env,
-  userId: string,
+  userId: PersonId,
   payload: MessagePayload,
   /** Whose server's governor the DM queues behind: the circle it is about. */
   circleId: string
@@ -32,7 +34,7 @@ export async function tryDm(
   const user = await db(env)
     .select({ dmState: schema.users.dmState })
     .from(schema.users)
-    .where(eq(schema.users.discordId, userId))
+    .where(eq(schema.users.id, userId))
     .get()
 
   // Asked and answered. No call, no slot spent.
@@ -42,7 +44,7 @@ export async function tryDm(
 
   try {
     await throughGovernor(env, guildId, async () => {
-      const channel = await openDm(env, userId)
+      const channel = await openDmTo(env, userId)
       return postMessage(env, channel.id, payload)
     })
   } catch (error) {
@@ -59,11 +61,11 @@ export async function tryDm(
 
 export async function rememberDmState(
   env: Env,
-  userId: string,
+  userId: PersonId,
   dmState: 'open' | 'closed'
 ): Promise<void> {
   await db(env)
     .update(schema.users)
     .set({ dmState, updatedAt: sql`(unixepoch())` })
-    .where(eq(schema.users.discordId, userId))
+    .where(eq(schema.users.id, userId))
 }

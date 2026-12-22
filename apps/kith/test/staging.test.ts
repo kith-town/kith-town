@@ -31,7 +31,7 @@ async function run(sql: string, ...binds: unknown[]) {
 beforeEach(async () => {
   for (const table of ['sessions', 'campaigns', 'games']) await run(`DELETE FROM ${table}`)
   await run(
-    "INSERT OR IGNORE INTO users (discord_id, username, feed_token) VALUES ('jrvs', 'jrvs', 't-jrvs')"
+    "INSERT OR IGNORE INTO users (discord_id, discord_user_id, username, feed_token) VALUES ('jrvs', 'jrvs', 'jrvs', 't-jrvs')"
   )
   await setSetting(env, SETTING_KEYS.schedulingChannelId, PROD, FIRST_CIRCLE_ID)
   await setSetting(env, SETTING_KEYS.stagingChannelId, STAGING, FIRST_CIRCLE_ID)

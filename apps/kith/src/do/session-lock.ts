@@ -1,9 +1,10 @@
+import type { PersonId } from '../people.ts'
 import { DurableObject } from 'cloudflare:workers'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { SESSION_CONFIRMED, SESSION_VETOED } from '../db/audit.ts'
-import { rememberUser } from '../db/users.ts'
+import { type Actor, actingPerson, rememberUser } from '../db/users.ts'
 import { attendanceRows } from '../attendance/rows.ts'
 import { crossesThreshold, quorumOf, vetoed } from '../attendance/quorum.ts'
 import { loadProjectionTarget } from '../projection/target.ts'
@@ -36,18 +37,18 @@ export class SessionLock extends DurableObject<Env> {
   /** What this person now says, and everything the post must show afterwards. */
   async setIntent({ sessionId, actor, intent }: AttendanceIntent): Promise<AttendanceRow[]> {
     return this.serialise(async () => {
-      // Identity is the Discord id; the names are a cache this refreshes.
-      await rememberUser(this.env, actor)
+      // From Discord, the names are a cache this refreshes.
+      const userId = await actingPerson(this.env, actor)
 
       await db(this.env)
         .insert(schema.attendance)
-        .values({ sessionId, userId: actor.id, intent, updatedAt: sql`(unixepoch())` })
+        .values({ sessionId, userId, intent, updatedAt: sql`(unixepoch())` })
         .onConflictDoUpdate({
           target: [schema.attendance.sessionId, schema.attendance.userId],
           set: { intent, updatedAt: sql`(unixepoch())` }
         })
 
-      return this.settle(sessionId, actor.id)
+      return this.settle(sessionId, userId)
     })
   }
 
@@ -66,12 +67,12 @@ export class SessionLock extends DurableObject<Env> {
    */
   async setNote({ sessionId, actor, note }: AttendanceNote): Promise<AttendanceRow[]> {
     return this.serialise(async () => {
-      await rememberUser(this.env, actor)
+      const userId = await actingPerson(this.env, actor)
       const cleaned = normaliseNote(note)
 
       await db(this.env)
         .insert(schema.attendance)
-        .values({ sessionId, userId: actor.id, note: cleaned })
+        .values({ sessionId, userId, note: cleaned })
         .onConflictDoUpdate({
           target: [schema.attendance.sessionId, schema.attendance.userId],
           set: { note: cleaned }
@@ -93,7 +94,7 @@ export class SessionLock extends DurableObject<Env> {
     userId
   }: {
     sessionId: string
-    userId: string
+    userId: PersonId
   }): Promise<void> {
     return this.serialise(async () => {
       const current = await db(this.env)
@@ -165,7 +166,7 @@ export class SessionLock extends DurableObject<Env> {
    * whether a confirmed session is still on once somebody drops out is the
    * organiser's call, so the post says what happened and Kith decides nothing.
    */
-  private async settle(sessionId: string, actorId?: string): Promise<AttendanceRow[]> {
+  private async settle(sessionId: string, actorId?: PersonId): Promise<AttendanceRow[]> {
     const rows = await attendanceRows(this.env, sessionId)
 
     const target = await loadProjectionTarget(this.env, sessionId)
@@ -426,13 +427,13 @@ export class SessionLock extends DurableObject<Env> {
  */
 export interface AttendanceIntent {
   sessionId: string
-  actor: InteractionUser
+  actor: Actor
   intent: 'in' | 'out' | 'maybe'
 }
 
 export interface AttendanceNote {
   sessionId: string
-  actor: InteractionUser
+  actor: Actor
   note: string
 }
 

@@ -8,7 +8,7 @@ import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
 import { makeGm } from './gm.ts'
 import { api, as } from './helpers.ts'
-import { addCampaign } from './rows.ts'
+import { addCampaign, bothIds } from './rows.ts'
 
 /**
  * Rosters and games, entered from the dashboard the same way everything else
@@ -65,7 +65,9 @@ beforeEach(async () => {
   await resetSettings()
   await makeGm(env, '1001')
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
-  await db(env).insert(schema.users).values({ discordId: '1001', username: 'ada', feedToken: 't' })
+  await db(env)
+    .insert(schema.users)
+    .values({ ...bothIds('1001'), username: 'ada', feedToken: 't' })
   await addCampaign(CAMPAIGN)
 })
 
@@ -84,7 +86,7 @@ describe('the roster', () => {
     const user = await db(env)
       .select()
       .from(schema.users)
-      .where(eq(schema.users.discordId, STRANGER))
+      .where(eq(schema.users.id, STRANGER))
       .get()
     expect(user).toMatchObject({ username: null, globalName: null })
     expect(user?.feedToken).toMatch(/^[0-9a-v]{32}$/)

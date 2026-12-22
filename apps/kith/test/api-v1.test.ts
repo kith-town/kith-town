@@ -8,7 +8,7 @@ import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
 import { makeGm } from './gm.ts'
 import { api, as, testEnv } from './helpers.ts'
-import { addCampaign, addPerson } from './rows.ts'
+import { addCampaign, addPerson, bothIds } from './rows.ts'
 
 /**
  * `/api/v1`, the cookie door. What matters: it answers anybody signed in, for
@@ -69,8 +69,8 @@ beforeEach(async () => {
   await db(env)
     .insert(schema.users)
     .values([
-      { discordId: '1001', username: 'ada', globalName: 'Ada', feedToken: 't-1001' },
-      { discordId: '1002', username: 'grace', globalName: 'Grace', feedToken: 't-1002' }
+      { ...bothIds('1001'), username: 'ada', globalName: 'Ada', feedToken: 't-1001' },
+      { ...bothIds('1002'), username: 'grace', globalName: 'Grace', feedToken: 't-1002' }
     ])
   await db(env)
     .insert(schema.circles)

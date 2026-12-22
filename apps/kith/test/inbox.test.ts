@@ -9,7 +9,7 @@ import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { RESCHEDULE_JOB } from '../src/polls/reschedule.ts'
 import { resetSettings } from './reset-settings.ts'
 import { as, caller, testEnv } from './helpers.ts'
-import { seedRun } from './rows.ts'
+import { seedRun, bothIds } from './rows.ts'
 import { outboxInto } from './outbox.ts'
 
 /**
@@ -83,7 +83,7 @@ beforeEach(async () => {
     .insert(schema.users)
     .values(
       people.map(id => ({
-        discordId: id,
+        ...bothIds(id),
         username: `u${id}`,
         globalName: id.toUpperCase(),
         feedToken: `tok${id}`
@@ -136,7 +136,7 @@ describe('an evening on hold', () => {
   it('waits on the first GM only, the one the DM goes to and who may answer it', async () => {
     await db(env)
       .insert(schema.users)
-      .values({ discordId: 'gm-2', username: 'ugm-2', feedToken: 'tokgm-2' })
+      .values({ ...bothIds('gm-2'), username: 'ugm-2', feedToken: 'tokgm-2' })
     await db(env)
       .insert(schema.campaignMembers)
       .values({ campaignId: CAMPAIGN, userId: 'gm-2', role: 'gm' as const, joinedAt: 9 })

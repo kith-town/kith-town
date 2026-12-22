@@ -1,3 +1,4 @@
+import type { PersonId } from '../people.ts'
 import { eq } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -101,7 +102,7 @@ export async function autoResolve(
   return closed ? { outcome: 'resolved', view: closed } : { outcome: 'no-winner' }
 }
 
-async function saidYes(env: Env, pollDateId: string, userId: string): Promise<boolean> {
+async function saidYes(env: Env, pollDateId: string, userId: PersonId): Promise<boolean> {
   const row = await db(env)
     .select({ userId: schema.pollResponses.userId })
     .from(schema.pollResponses)

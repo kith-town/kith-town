@@ -1,3 +1,4 @@
+import type { PersonId } from '../../people.ts'
 import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
 import { and, desc, eq, gte, inArray, isNotNull, lte, sql } from 'drizzle-orm'
 import { db, schema } from '../../db/index.ts'
@@ -72,7 +73,7 @@ const peopleRoute = createRoute({
   responses: { 200: json(PeopleAtYourTables, 'Them, by name'), 401: refusal('Not signed in') }
 })
 
-export async function peopleOf(env: Env, userId: string, now: Date): Promise<PeopleAtYourTables> {
+export async function peopleOf(env: Env, userId: PersonId, now: Date): Promise<PeopleAtYourTables> {
   const tables = await tablesOf(env, userId)
   if (tables.length === 0) return { people: [] }
   const ids = tables.map(t => t.id)
@@ -99,11 +100,12 @@ export async function peopleOf(env: Env, userId: string, now: Date): Promise<Peo
       username: schema.users.username,
       globalName: schema.users.globalName,
       avatar: schema.users.avatar,
+      discordId: schema.users.discordId,
       dmState: schema.users.dmState,
       botDms: schema.users.botDms
     })
     .from(schema.campaignMembers)
-    .leftJoin(schema.users, eq(schema.users.discordId, schema.campaignMembers.userId))
+    .leftJoin(schema.users, eq(schema.users.id, schema.campaignMembers.userId))
     .where(inArray(schema.campaignMembers.campaignId, ids))
     .all()
 
@@ -184,7 +186,8 @@ export async function peopleOf(env: Env, userId: string, now: Date): Promise<Peo
         const flake = flakes.get(seat.userId) ?? { played: 0, attended: 0 }
         const made: PeopleAtYourTables['people'][number] = {
           person: personFrom({
-            discordId: seat.userId,
+            id: seat.userId,
+            discordId: seat.discordId,
             username: seat.username,
             globalName: seat.globalName,
             avatar: seat.avatar

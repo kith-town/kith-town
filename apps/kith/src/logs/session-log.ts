@@ -1,3 +1,4 @@
+import type { PersonId } from '../people.ts'
 import { asc, eq } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -19,7 +20,7 @@ export interface SessionLog {
 
 export async function addSessionLog(
   env: Env,
-  entry: { sessionId: string; authorId: string; body: string }
+  entry: { sessionId: string; authorId: PersonId; body: string }
 ): Promise<SessionLog | undefined> {
   const body = normaliseLogBody(entry.body)
   // Nothing to log is not an error and is not an empty row. A recap is appended,

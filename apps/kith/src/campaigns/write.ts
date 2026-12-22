@@ -1,3 +1,4 @@
+import type { PersonId } from '../people.ts'
 import { eq, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -103,7 +104,7 @@ export function validate(
 export async function createCampaign(
   env: Env,
   input: CampaignInput,
-  actor: string,
+  actor: PersonId,
   circleId: string = HOME_CIRCLE
 ): Promise<string> {
   // Required on a create in a way they are not on an edit. Without this, a body
@@ -163,7 +164,7 @@ export async function updateCampaign(
   env: Env,
   id: string,
   input: Partial<CampaignInput>,
-  actor: string
+  actor: PersonId
 ): Promise<void> {
   const before = await db(env)
     .select()

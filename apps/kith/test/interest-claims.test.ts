@@ -17,7 +17,7 @@ import { deleteUserData } from '../src/privacy/delete.ts'
 import { fakeDiscord } from './discord.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
-import { addPerson } from './rows.ts'
+import { addPerson, bothIds } from './rows.ts'
 import { testEnv } from './helpers.ts'
 
 /**
@@ -142,8 +142,8 @@ beforeEach(async () => {
   await db(env)
     .insert(schema.users)
     .values([
-      { discordId: '1003', username: 'rowan', feedToken: 't-1003' },
-      { discordId: '1009', username: 'jrvs', feedToken: 't-1009' }
+      { ...bothIds('1003'), username: 'rowan', feedToken: 't-1003' },
+      { ...bothIds('1009'), username: 'jrvs', feedToken: 't-1009' }
     ])
   await db(env)
     .insert(schema.games)
@@ -278,9 +278,7 @@ describe('signing in later', () => {
 
   it('only for that exact username', async () => {
     await claim('/api/v1/campaigns/colossus/interest', 'newcomer_4')
-    expect(
-      await confirmClaimsFor(env, { id: '3001', username: 'newcomer_42', global_name: null })
-    ).toBe(false)
+    expect(await confirmClaimsFor(env, { id: '3001', username: 'newcomer_42' })).toBe(false)
   })
 
   it('leaves the claim alone when the game has stopped taking signups', async () => {

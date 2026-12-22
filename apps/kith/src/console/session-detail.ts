@@ -1,3 +1,4 @@
+import type { PersonId } from '../people.ts'
 import { asc, eq } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -21,7 +22,7 @@ import { logsForSession, type LogEntry } from './logs.ts'
  * showing a projection as though it were the thing projected.
  */
 export interface RosterEntry {
-  userId: string
+  userId: PersonId
   name: string
   /** What they said. Null is "not heard from", which is never the same as out. */
   intent: 'in' | 'out' | 'maybe' | null

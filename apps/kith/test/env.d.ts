@@ -1,5 +1,5 @@
-import type { D1Migration } from "@cloudflare/vitest-pool-workers";
-import type { Env } from "../src/env.ts";
+import type { D1Migration } from '@cloudflare/vitest-pool-workers'
+import type { Env } from '../src/env.ts'
 
 /**
  * `cloudflare:test` exposes the Worker's bindings as `Cloudflare.Env`. Kith
@@ -9,9 +9,9 @@ import type { Env } from "../src/env.ts";
 declare global {
   namespace Cloudflare {
     interface Env extends KithEnv {
-      TEST_MIGRATIONS: D1Migration[];
+      TEST_MIGRATIONS: D1Migration[]
     }
   }
 }
 
-type KithEnv = Env;
+type KithEnv = Env

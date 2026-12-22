@@ -12,8 +12,8 @@ import {
 } from '@kithtown/worker/auth'
 import { d1Sql } from '@kithtown/worker/d1'
 import { db, schema } from '../db/index.ts'
-import { mintFeedToken } from '../db/users.ts'
-import { isStandIn, STAND_IN } from '../people.ts'
+import { discordOf, mintFeedToken } from '../db/users.ts'
+import { type DiscordId, type PersonId, STAND_IN } from '../people.ts'
 import { SESSION_COOKIE, readCookie } from './cookies.ts'
 
 /**
@@ -28,8 +28,8 @@ export const SIGN_IN_TABLES: SignInTables = {
 }
 
 export interface ConsoleSession {
-  /** The Discord id: Kith keys everything a person has by it. */
-  userId: string
+  /** The person: Kith keys everything they have by it. */
+  userId: PersonId
 }
 
 /**
@@ -40,41 +40,50 @@ async function standing(
   env: Env,
   token: string,
   now: Date
-): Promise<{ id: string; discordId: string; expiresAt: number } | undefined> {
+): Promise<{ id: string; person: PersonId; expiresAt: number } | undefined> {
   const { accounts, sessions } = SIGN_IN_TABLES
   const id = await sha256Hex(token)
-  const row = await sqlOf(env).first<{ person: string; expires_at: number }>(
+  const row = await sqlOf(env).first<{ person: PersonId; expires_at: number }>(
     `select users.discord_id as person, ${sessions}.expires_at from ${sessions}
      join ${accounts} on ${accounts}.account_id = ${sessions}.account_id
-     join users on users.discord_id = ${personOf(accounts)}
+     join users on ${IS_PERSON}
      where ${sessions}.id = ? and ${sessions}.expires_at > ?`,
     id,
     now.getTime()
   )
-  return row ? { id, discordId: row.person, expiresAt: row.expires_at } : undefined
+  return row ? { id, person: row.person, expiresAt: row.expires_at } : undefined
 }
 
 /**
- * The sign-in accounts of a person: a stand-in's own, or every one that signs
- * in as that Discord id (its own, and one born by email that attached it).
+ * The sign-in accounts of a person: every one that signs in as their Discord
+ * (its own, and one born by email that attached it), or a stand-in's own.
+ * `discordId` is theirs (`discordOf`), read before their row goes.
  */
-export const signInAccountOf = (person: string): SQL =>
-  isStandIn(person)
+export const signInAccountOf = (person: PersonId, discordId: DiscordId | null): SQL =>
+  discordId === null
     ? eq(schema.signInAccounts.accountId, person.slice(STAND_IN.length))
     : (or(
-        eq(schema.signInAccounts.discordId, person),
-        eq(schema.signInAccounts.linkedDiscordId, person)
+        eq(schema.signInAccounts.discordId, discordId),
+        eq(schema.signInAccounts.linkedDiscordId, discordId)
       ) as SQL)
 
-/**
- * The person a sign-in account is, as SQL: its Discord id, the Discord it
- * attached (Account, Attach Discord), or its stand-in.
- */
-export const personOfSignIn: SQL = sql`coalesce(${schema.signInAccounts.discordId}, ${schema.signInAccounts.linkedDiscordId}, ${STAND_IN} || ${schema.signInAccounts.accountId})`
+const { accounts: ACCOUNTS } = SIGN_IN_TABLES
+/** The Discord a sign-in account is: the one it was born with, or attached. */
+const DISCORD_OF_SIGN_IN = `coalesce(${ACCOUNTS}.discord_id, ${ACCOUNTS}.linked_discord_id)`
 
-/** SQL for the person an account row is: as {@link personOfSignIn}. */
-const personOf = (accounts: string): string =>
-  `coalesce(${accounts}.discord_id, ${accounts}.linked_discord_id, '${STAND_IN}' || ${accounts}.account_id)`
+/**
+ * The person a sign-in account is, as SQL: whoever has its Discord, the id
+ * they will have where Kith holds no row for them yet (`personIdFor`), or its
+ * stand-in. Written out in full, so no column is read off the wrong table.
+ */
+export const personOfSignIn: SQL<PersonId> = sql.raw(
+  `coalesce((select users.discord_id from users where users.discord_user_id = ${DISCORD_OF_SIGN_IN}),
+    ${DISCORD_OF_SIGN_IN}, '${STAND_IN}' || ${ACCOUNTS}.account_id)`
+) as SQL<PersonId>
+
+/** SQL joining `users` to the sign-in account that is them. */
+const IS_PERSON = `(users.discord_user_id = ${DISCORD_OF_SIGN_IN}
+  or (${DISCORD_OF_SIGN_IN} is null and users.discord_id = '${STAND_IN}' || ${ACCOUNTS}.account_id))`
 
 /**
  * The users row for a person born by email or Google, made on their first
@@ -180,22 +189,25 @@ export async function sessionFrom(
   const found =
     (await standing(env, raw, now)) ??
     (await welcomeStandIn(env, raw, now).then(() => standing(env, raw, now)))
-  return found ? { userId: found.discordId } : undefined
+  return found ? { userId: found.person } : undefined
 }
 
 /**
- * A kit session opened for this Discord id: its token, for the cookie. The
+ * A kit session opened for this person, who has a Discord: its token, for the cookie. The
  * account is the kit's, found by the Discord id (made on its first sign-in);
  * its name and avatar come from Kith's own row for them, when there is one.
  */
-export async function openKithSession(env: Env, userId: string, now: Date): Promise<string> {
+export async function openKithSession(env: Env, userId: PersonId, now: Date): Promise<string> {
   return openSession(sqlOf(env), await kithAccount(env, userId, now), now.getTime(), SIGN_IN_TABLES)
 }
 
 /** The person's sign-in account, made or brought up to date from their users row. */
-async function kithAccount(env: Env, userId: string, now: Date): Promise<string> {
+async function kithAccount(env: Env, userId: PersonId, now: Date): Promise<string> {
   const sql = sqlOf(env)
   const at = now.getTime()
+  const discordId = await discordOf(env, userId)
+  // Only Discord's sign-in opens one here: email and Google go through the kit's own.
+  if (discordId === null) throw new Error('no Discord to sign in with')
   const who = await db(env)
     .select({
       username: schema.users.username,
@@ -203,20 +215,20 @@ async function kithAccount(env: Env, userId: string, now: Date): Promise<string>
       avatar: schema.users.avatar
     })
     .from(schema.users)
-    .where(eq(schema.users.discordId, userId))
+    .where(eq(schema.users.id, userId))
     .get()
   const save = (accountId: string) =>
     saveAccount(
       sql,
       {
         accountId,
-        discordId: userId,
+        discordId,
         name: who?.globalName ?? who?.username ?? null,
         // Discord's own picture, or the default it draws (which needs a real, numeric id).
         avatarUrl:
-          who?.avatar || /^\d+$/.test(userId)
+          who?.avatar || /^\d+$/.test(discordId)
             ? discordAvatar({
-                id: userId,
+                id: discordId,
                 username: who?.username ?? '',
                 avatar: who?.avatar ?? null
               })
@@ -227,13 +239,14 @@ async function kithAccount(env: Env, userId: string, now: Date): Promise<string>
       true,
       SIGN_IN_TABLES
     )
-  const known = await accountIdOf(sql, userId, undefined, SIGN_IN_TABLES)
+  const known = await accountIdOf(sql, discordId, undefined, SIGN_IN_TABLES)
   let accountId = known ?? crypto.randomUUID()
   try {
     await save(accountId)
   } catch (error) {
     // Two first sign-ins at once (two tabs): the other made the account.
-    const made = known === null ? await accountIdOf(sql, userId, undefined, SIGN_IN_TABLES) : null
+    const made =
+      known === null ? await accountIdOf(sql, discordId, undefined, SIGN_IN_TABLES) : null
     if (made === null) throw error
     accountId = made
     await save(accountId)
@@ -283,27 +296,21 @@ export async function renewSession(
  */
 export async function stillHeld(
   env: Env,
-  userId: string,
+  userId: PersonId,
   token: string
 ): Promise<string | undefined> {
   const known = await db(env)
-    .select({ discordId: schema.users.discordId })
+    .select({ id: schema.users.id })
     .from(schema.users)
-    .where(eq(schema.users.discordId, userId))
+    .where(eq(schema.users.id, userId))
     .get()
   if (known) return token
-  await forgetSignIn(env, userId)
+  // The account this session is of, and every session it has.
+  const session = await db(env)
+    .select({ accountId: schema.signInSessions.accountId })
+    .from(schema.signInSessions)
+    .where(eq(schema.signInSessions.id, await sha256Hex(token)))
+    .get()
+  if (session) await forgetAccount(sqlOf(env), session.accountId, SIGN_IN_TABLES)
   return undefined
-}
-
-/** The person's sign-in account and every session it has. */
-async function forgetSignIn(env: Env, userId: string): Promise<void> {
-  const sql = sqlOf(env)
-  // Every account that signs in as them: theirs, and any that attached their Discord.
-  const accounts = await db(env)
-    .select({ accountId: schema.signInAccounts.accountId })
-    .from(schema.signInAccounts)
-    .where(signInAccountOf(userId))
-    .all()
-  for (const { accountId } of accounts) await forgetAccount(sql, accountId, SIGN_IN_TABLES)
 }

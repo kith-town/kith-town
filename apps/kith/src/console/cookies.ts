@@ -1,3 +1,4 @@
+import type { PersonId } from '../people.ts'
 import type { Env } from '../env.ts'
 
 /**
@@ -41,7 +42,7 @@ export type Purpose = 'login' | 'connect' | 'merge'
  * there (a POST), so a link preview or a link passed to somebody else does not
  * quietly sign anybody in.
  */
-export async function issueLoginToken(env: Env, userId: string, now: Date): Promise<string> {
+export async function issueLoginToken(env: Env, userId: PersonId, now: Date): Promise<string> {
   const expiresAt = Math.floor(now.getTime() / 1000) + LOGIN_LINK_SECONDS
   const payload = `${userId}.${expiresAt}`
   return `${payload}.${await sign(env, 'login', payload)}`
@@ -57,7 +58,7 @@ export async function readLoginToken(
   const parts = token.split('.')
   if (parts.length !== 3) return undefined
   const [userId, expiresAt, signature] = parts as [string, string, string]
-  if (!/^\d+$/.test(userId) || !/^\d+$/.test(expiresAt)) return undefined
+  if (!/^[\w:-]+$/.test(userId) || !/^\d+$/.test(expiresAt)) return undefined
   if (!(await verify(env, 'login', `${userId}.${expiresAt}`, signature))) return undefined
   if (Number(expiresAt) <= Math.floor(now.getTime() / 1000)) return undefined
   return userId

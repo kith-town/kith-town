@@ -1,3 +1,4 @@
+import type { PersonId } from '../people.ts'
 import { and, desc, eq, gte } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -21,7 +22,7 @@ import { notGhost } from './ghosts.ts'
  * roster, where a person can weigh it.
  */
 export interface Flake {
-  userId: string
+  userId: PersonId
   /**
    * Played sessions of this campaign, since they joined, that the register was
    * actually written for. A session Kith holds no answer about is not one they
@@ -40,7 +41,7 @@ export interface Flake {
 /** Below this, the answer is "not enough yet" rather than a proportion. */
 export const ENOUGH = 4
 
-export async function flakeFor(env: Env, campaignId: string, userId: string): Promise<Flake> {
+export async function flakeFor(env: Env, campaignId: string, userId: PersonId): Promise<Flake> {
   // Somebody who joined at session ten is not "came to 2 of 12". The sessions
   // played before they were on the roster are not theirs to have missed, so the
   // window starts when they joined.

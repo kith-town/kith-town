@@ -1,3 +1,4 @@
+import type { PersonId } from '../people.ts'
 import { and, asc, desc, eq, lt, or, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -19,7 +20,7 @@ import { FIRST_CIRCLE_ID, HOME_CIRCLE } from '../circles/index.ts'
 export interface AuditRow {
   id: string
   /** Null is the clock: the materialiser and the reminders act on nobody's behalf. */
-  actorUserId: string | null
+  actorUserId: PersonId | null
   actorName: string | null
   action: string
   targetType: string
@@ -39,7 +40,7 @@ export interface AuditPage {
 }
 
 export interface AuditQuery {
-  actorUserId?: string | undefined
+  actorUserId?: PersonId | undefined
   targetType?: string | undefined
   targetId?: string | undefined
   cursor?: string | undefined
@@ -79,7 +80,7 @@ export async function auditPage(env: Env, query: AuditQuery = {}): Promise<Audit
       globalName: schema.users.globalName
     })
     .from(schema.auditLog)
-    .leftJoin(schema.users, eq(schema.auditLog.actorUserId, schema.users.discordId))
+    .leftJoin(schema.users, eq(schema.auditLog.actorUserId, schema.users.id))
     .where(where.length > 0 ? and(...where) : undefined)
     .orderBy(desc(schema.auditLog.createdAt), desc(schema.auditLog.id))
     // One more than asked for, so "is there another page" is known rather than
@@ -208,7 +209,7 @@ function decode(cursor: string | undefined): { createdAt: number; id: string } |
 }
 
 /** Everybody who has ever appeared in the log, for the actor filter. */
-export async function auditActors(env: Env): Promise<{ userId: string; name: string }[]> {
+export async function auditActors(env: Env): Promise<{ userId: PersonId; name: string }[]> {
   const rows = await db(env)
     .selectDistinct({
       userId: schema.auditLog.actorUserId,
@@ -216,12 +217,12 @@ export async function auditActors(env: Env): Promise<{ userId: string; name: str
       globalName: schema.users.globalName
     })
     .from(schema.auditLog)
-    .leftJoin(schema.users, eq(schema.auditLog.actorUserId, schema.users.discordId))
+    .leftJoin(schema.users, eq(schema.auditLog.actorUserId, schema.users.id))
     .orderBy(asc(schema.auditLog.actorUserId))
     .all()
 
   return rows
-    .filter((row): row is typeof row & { userId: string } => row.userId !== null)
+    .filter((row): row is typeof row & { userId: PersonId } => row.userId !== null)
     .map(row => ({ userId: row.userId, name: row.globalName ?? row.username ?? row.userId }))
 }
 

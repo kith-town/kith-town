@@ -7,6 +7,7 @@ import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { api, as } from './helpers.ts'
+import { bothIds } from './rows.ts'
 
 /**
  * A session's own actions from the dashboard: its plan, a date poll, lock,
@@ -55,7 +56,7 @@ beforeEach(async () => {
   for (const id of ['owner-1', 'owner-2', 'gm-1', 'p-1']) {
     await db(env)
       .insert(schema.users)
-      .values({ discordId: id, username: `u${id}`, feedToken: `t${id}` })
+      .values({ ...bothIds(id), username: `u${id}`, feedToken: `t${id}` })
   }
   await db(env)
     .insert(schema.games)

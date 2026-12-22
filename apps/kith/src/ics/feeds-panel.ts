@@ -1,3 +1,4 @@
+import type { PersonId } from '../people.ts'
 import { asc, eq, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -38,13 +39,13 @@ export const LAG =
 
 export async function feedsPanel(
   env: Env,
-  userId: string,
+  userId: PersonId,
   origin: string
 ): Promise<FeedsPanel | undefined> {
   const holder = await db(env)
     .select({ feedToken: schema.users.feedToken })
     .from(schema.users)
-    .where(eq(schema.users.discordId, userId))
+    .where(eq(schema.users.id, userId))
     .get()
   if (!holder) return undefined
 
@@ -87,7 +88,7 @@ export async function feedsPanel(
  * re-pointed by hand. That is stated on the panel before the click, because it
  * is not a thing anybody can be told afterwards.
  */
-export async function rotateFeedToken(env: Env, userId: string): Promise<string | undefined> {
+export async function rotateFeedToken(env: Env, userId: PersonId): Promise<string | undefined> {
   const token = crypto.randomUUID().replace(/-/g, '')
 
   const d = db(env)
@@ -95,8 +96,8 @@ export async function rotateFeedToken(env: Env, userId: string): Promise<string 
     d
       .update(schema.users)
       .set({ feedToken: token, updatedAt: sql`(unixepoch())` })
-      .where(eq(schema.users.discordId, userId))
-      .returning({ discordId: schema.users.discordId }),
+      .where(eq(schema.users.id, userId))
+      .returning({ discordId: schema.users.id }),
     // New links stop the old ones, those kept from a merge too.
     d.delete(schema.feedAliases).where(eq(schema.feedAliases.userId, userId)),
     d.insert(schema.auditLog).values({

@@ -5,6 +5,7 @@ import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { canAct, isAdministered } from '../src/hub/visibility.ts'
 import { resetSettings } from './reset-settings.ts'
 import { makeGm } from './gm.ts'
+import { bothIds } from './rows.ts'
 
 /**
  * `canAct`, the one rule for who may run a circle: its GM (the owner) and,
@@ -25,7 +26,9 @@ beforeEach(async () => {
   await env.DB.prepare('DELETE FROM circle_organisers').run()
   await makeGm(env, null, 'second')
   await makeGm(env, 'owner-1', FIRST)
-  await db(env).insert(schema.users).values({ discordId: 'gm-1', feedToken: 't-gm' })
+  await db(env)
+    .insert(schema.users)
+    .values({ ...bothIds('gm-1'), feedToken: 't-gm' })
   await db(env)
     .insert(schema.campaigns)
     .values({ id: 'c1', name: 'One', kind: 'run', circleId: FIRST })
@@ -88,8 +91,8 @@ describe('migration 0049', () => {
     await db(env)
       .insert(schema.users)
       .values([
-        { discordId: 'first', feedToken: 't-first' },
-        { discordId: 'later', feedToken: 't-later' }
+        { ...bothIds('first'), feedToken: 't-first' },
+        { ...bothIds('later'), feedToken: 't-later' }
       ])
     await env.DB.batch([
       env.DB.prepare(

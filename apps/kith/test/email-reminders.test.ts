@@ -11,7 +11,7 @@ import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { inboxOf } from '../src/api/v1/inbox.ts'
 import { createApp } from '../src/http/app.ts'
 import { resetSettings } from './reset-settings.ts'
-import { seedRun } from './rows.ts'
+import { seedRun, bothIds } from './rows.ts'
 import { NO_SITES, as, testEnv } from './helpers.ts'
 import { emailInto } from './outbox.ts'
 
@@ -39,7 +39,7 @@ async function player(
   await db(env)
     .insert(schema.users)
     .values({
-      discordId: person,
+      ...bothIds(person),
       globalName: person,
       feedToken: `t-${person}`,
       dmState: person.startsWith('account:') ? 'closed' : 'unknown',
@@ -265,7 +265,9 @@ describe('the setting', () => {
   })
 
   it('will not turn on with nowhere to send them', async () => {
-    await db(env).insert(schema.users).values({ discordId: '1001', feedToken: 't-1001' })
+    await db(env)
+      .insert(schema.users)
+      .values({ ...bothIds('1001'), feedToken: 't-1001' })
     const cookie = await as('1001')
     const refused = await call('/api/v1/me/email-reminders', cookie, { emailReminders: true })
     expect(refused.status).toBe(409)

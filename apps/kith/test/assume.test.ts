@@ -8,7 +8,7 @@ import { loadProjectionTarget } from '../src/projection/target.ts'
 import { armAssume, assumeAttendance, attendedFrom } from '../src/attendance/assume.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
-import { AGE_OF_UMBRA, addAnswer, addMember, seedRun } from './rows.ts'
+import { AGE_OF_UMBRA, addAnswer, addMember, seedRun, bothIds } from './rows.ts'
 
 /**
  * Nobody ticks a register at a table, so Kith assumes — and marks the
@@ -139,7 +139,7 @@ describe('what is assumed', () => {
     // having played the session.
     await db(env)
       .insert(schema.users)
-      .values({ discordId: 'passer-by', username: 'passer-by', feedToken: 't-pb' })
+      .values({ ...bothIds('passer-by'), username: 'passer-by', feedToken: 't-pb' })
     await db(env)
       .insert(schema.attendance)
       .values({ sessionId: SESSION_ID, userId: 'passer-by', note: 'is this open to anyone?' })

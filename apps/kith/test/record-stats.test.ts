@@ -13,7 +13,7 @@ import { resetSettings } from './reset-settings.ts'
 import { makeGm } from './gm.ts'
 import { testEnv } from './helpers.ts'
 import { outboxInto } from './outbox.ts'
-import { addCampaign } from './rows.ts'
+import { addCampaign, bothIds } from './rows.ts'
 
 /**
  * A table's Record tab numbers, and the promise that nothing on them reaches Discord.
@@ -54,8 +54,8 @@ async function seed() {
   await db(env)
     .insert(schema.users)
     .values([
-      { discordId: '1001', username: 'ada', globalName: 'Ada', feedToken: 't-1001' },
-      { discordId: 'b', username: 'bo', globalName: 'Bo', feedToken: 't-b' }
+      { ...bothIds('1001'), username: 'ada', globalName: 'Ada', feedToken: 't-1001' },
+      { ...bothIds('b'), username: 'bo', globalName: 'Bo', feedToken: 't-b' }
     ])
   await db(env)
     .insert(schema.campaignMembers)

@@ -1,3 +1,4 @@
+import type { PersonId } from '../people.ts'
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -7,7 +8,6 @@ import { throughGovernor } from '../discord/governor.ts'
 import { searchGuildMembers } from '../discord/rest.ts'
 import { adminUser, dmOnce, runnerOf } from '../discord/admin-dm.ts'
 import { escapeMarkdown } from '../discord/markdown.ts'
-import { rememberUser } from '../db/users.ts'
 import { joinForming } from '../campaigns/forming-signup.ts'
 import { rearm } from '../jobs/arm.ts'
 import type { InteractionUser } from '../discord/types.ts'
@@ -112,29 +112,28 @@ async function stillOpen(env: Env, claim: Claim): Promise<boolean> {
 export type ConfirmOutcome = 'confirmed' | 'closed' | 'turned-away' | 'not-signed-up'
 
 /**
- * Make a claim a real Interested signup for `actor`, the way the site's own
+ * Make a claim a real Interested signup for `person`, the way the site's own
  * button would: the game must still be taking signups, the door must not have
  * said no, and only a signup that lands confirms the claim. Otherwise the
  * claim stays as it was.
  */
-async function confirm(env: Env, claim: Claim, actor: InteractionUser): Promise<ConfirmOutcome> {
+async function confirm(env: Env, claim: Claim, person: PersonId): Promise<ConfirmOutcome> {
   if (!(await stillOpen(env, claim))) return 'closed'
-  await rememberUser(env, actor)
   const circleId = await circleOfCampaign(env, claim.targetId)
   try {
-    if ((await atTheDoor(env, actor.id, circleId)) === 'declined') return 'turned-away'
+    if ((await atTheDoor(env, person, circleId)) === 'declined') return 'turned-away'
   } catch (error) {
-    console.warn('interest: membership check failed; checking again later', actor.id, error)
-    await checkLater(env, actor.id, circleId)
+    console.warn('interest: membership check failed; checking again later', person, error)
+    await checkLater(env, person, circleId)
   }
-  const outcome = await joinForming(env, claim.targetId, actor.id, 'interested')
+  const outcome = await joinForming(env, claim.targetId, person, 'interested')
   if (outcome !== 'interested' && outcome !== 'unchanged') return 'not-signed-up'
-  if (outcome === 'interested' && !(await isProvisional(env, actor.id, circleId))) {
-    await rearm(db(env), [roleJob(actor.id, claim.targetId)])
+  if (outcome === 'interested' && !(await isProvisional(env, person, circleId))) {
+    await rearm(db(env), [roleJob(person, claim.targetId)])
   }
   await db(env)
     .update(schema.interestClaims)
-    .set({ confirmedBy: actor.id, confirmedAt: Math.floor(Date.now() / 1000) })
+    .set({ confirmedBy: person, confirmedAt: Math.floor(Date.now() / 1000) })
     .where(eq(schema.interestClaims.id, claim.id))
   return 'confirmed'
 }
@@ -143,7 +142,10 @@ async function confirm(env: Env, claim: Claim, actor: InteractionUser): Promise<
  * Somebody just signed in: any names they left while signed out are theirs
  * now. Armed as a job, so the sign-in itself never waits on Discord.
  */
-export async function confirmClaimsFor(env: Env, user: InteractionUser): Promise<boolean> {
+export async function confirmClaimsFor(
+  env: Env,
+  user: { id: PersonId; username: string }
+): Promise<boolean> {
   const username = normaliseUsername(user.username)
   if (!username) return false
   const waiting = await db(env)
@@ -166,20 +168,10 @@ export async function confirmClaimsFor(env: Env, user: InteractionUser): Promise
 }
 
 /** The job: confirm every waiting claim under the signed-in person's username. */
-export async function confirmClaimsNow(env: Env, userId: string): Promise<number> {
-  const user = await db(env)
-    .select()
-    .from(schema.users)
-    .where(eq(schema.users.discordId, userId))
-    .get()
+export async function confirmClaimsNow(env: Env, userId: PersonId): Promise<number> {
+  const user = await db(env).select().from(schema.users).where(eq(schema.users.id, userId)).get()
   const username = normaliseUsername(user?.username)
   if (!user || !username) return 0
-  const actor: InteractionUser = {
-    id: userId,
-    username: user.username!,
-    global_name: user.globalName,
-    avatar: user.avatar
-  }
   const claims = await db(env)
     .select()
     .from(schema.interestClaims)
@@ -190,7 +182,7 @@ export async function confirmClaimsNow(env: Env, userId: string): Promise<number
   let confirmed = 0
   for (const claim of claims) {
     try {
-      const outcome = await confirm(env, claim, actor)
+      const outcome = await confirm(env, claim, userId)
       console.log('interest: confirm on sign-in', claim.id, outcome)
       if (outcome === 'confirmed') {
         confirmed++
@@ -265,7 +257,7 @@ export async function tellAboutClaim(env: Env, claimId: string): Promise<void> {
 
   const runner = await runnerOf(env, { campaignId: claim.targetId })
   const recipients = new Set(
-    [runner, await adminUser(env, circleId)].filter((id): id is string => Boolean(id))
+    [runner, await adminUser(env, circleId)].filter((id): id is PersonId => Boolean(id))
   )
   if (recipients.size === 0) console.warn('interest: nobody to tell about claim', claimId)
   for (const to of recipients) {

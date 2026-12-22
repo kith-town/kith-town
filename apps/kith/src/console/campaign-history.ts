@@ -3,7 +3,7 @@ import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { logsForCampaign, type SessionLogs } from './logs.ts'
 import { ENOUGH, attendanceRate, flakeForRoster, hasHistory } from '../campaigns/flake.ts'
-import { unnamed } from '../people.ts'
+import { type PersonId, unnamed } from '../people.ts'
 
 /**
  * What a campaign has already done.
@@ -23,7 +23,7 @@ import { unnamed } from '../people.ts'
  * is skipped, no waitlist moves — and nothing in phase 6 reads it back.
  */
 export interface RegisterEntry {
-  userId: string
+  userId: PersonId
   name: string
   /** What they said beforehand. Null is "never asked", not "said nothing". */
   intent: 'in' | 'out' | 'maybe' | null
@@ -50,7 +50,7 @@ export interface PlayedSession {
 }
 
 export interface MemberRecord {
-  userId: string
+  userId: PersonId
   name: string
   /** Played sessions since they joined that the register was written for. */
   played: number
@@ -94,7 +94,7 @@ export async function campaignHistory(env: Env, campaignId: string): Promise<Cam
   )
   const members = flakes.map(flake => ({
     userId: flake.userId,
-    name: nameOf(sessions, flake.userId) ?? named.get(flake.userId) ?? unnamed(flake.userId),
+    name: nameOf(sessions, flake.userId) ?? named.get(flake.userId) ?? 'Someone',
     played: flake.played,
     attended: flake.attended,
     // Under ENOUGH there is no honest proportion to state, so there is none.
@@ -130,11 +130,12 @@ async function playedSessions(env: Env, campaignId: string): Promise<PlayedSessi
       attended: schema.attendance.attended,
       attendedSource: schema.attendance.attendedSource,
       username: schema.users.username,
-      globalName: schema.users.globalName
+      globalName: schema.users.globalName,
+      discordId: schema.users.discordId
     })
     .from(schema.sessions)
     .leftJoin(schema.attendance, eq(schema.attendance.sessionId, schema.sessions.id))
-    .leftJoin(schema.users, eq(schema.attendance.userId, schema.users.discordId))
+    .leftJoin(schema.users, eq(schema.attendance.userId, schema.users.id))
     .where(and(eq(schema.sessions.campaignId, campaignId), eq(schema.sessions.state, 'PLAYED')))
     .orderBy(desc(schema.sessions.startsAt), asc(schema.attendance.userId))
     .all()
@@ -164,7 +165,7 @@ async function playedSessions(env: Env, campaignId: string): Promise<PlayedSessi
     const attended = row.attended === null ? null : row.attended === 1
     session.register.push({
       userId: row.userId,
-      name: row.globalName ?? row.username ?? unnamed(row.userId),
+      name: row.globalName ?? row.username ?? unnamed(row.discordId),
       intent: row.intent,
       attended,
       corrected: row.attendedSource === 'gm'
@@ -179,27 +180,27 @@ async function playedSessions(env: Env, campaignId: string): Promise<PlayedSessi
 }
 
 /** Names for people the register doesn't carry, read off their user rows. */
-async function namesOf(env: Env, userIds: string[]): Promise<Map<string, string>> {
+async function namesOf(env: Env, userIds: PersonId[]): Promise<Map<string, string>> {
   if (userIds.length === 0) return new Map()
   const rows = await db(env)
     .select({
-      id: schema.users.discordId,
+      id: schema.users.id,
       username: schema.users.username,
-      globalName: schema.users.globalName
+      globalName: schema.users.globalName,
+      discordId: schema.users.discordId
     })
     .from(schema.users)
-    .where(inArray(schema.users.discordId, userIds))
+    .where(inArray(schema.users.id, userIds))
     .all()
   const names = new Map<string, string>()
   for (const row of rows) {
-    const name = row.globalName ?? row.username
-    if (name) names.set(row.id, name)
+    names.set(row.id, row.globalName ?? row.username ?? unnamed(row.discordId))
   }
   return names
 }
 
 /** The name the register already carries, so this costs no second query. */
-function nameOf(sessions: PlayedSession[], userId: string): string | undefined {
+function nameOf(sessions: PlayedSession[], userId: PersonId): string | undefined {
   for (const session of sessions) {
     const entry = session.register.find(row => row.userId === userId)
     if (entry) return entry.name

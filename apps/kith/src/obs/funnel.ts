@@ -1,3 +1,4 @@
+import type { PersonId } from '../people.ts'
 import { and, desc, eq, gte, isNull, lt, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -37,7 +38,7 @@ export async function track(
     detail = null,
     persist = true
   }: {
-    userId?: string | null
+    userId?: PersonId | null
     target?: string | null
     detail?: string | null
     persist?: boolean
@@ -137,7 +138,7 @@ export async function funnelView(
   const stuck = await d
     .select({ request: schema.serverRequests, user: schema.users })
     .from(schema.serverRequests)
-    .innerJoin(schema.users, eq(schema.serverRequests.userId, schema.users.discordId))
+    .innerJoin(schema.users, eq(schema.serverRequests.userId, schema.users.id))
     .where(
       and(
         eq(schema.serverRequests.state, 'approved'),
@@ -156,7 +157,7 @@ export async function funnelView(
   const failed = await d
     .select({ event: schema.funnelEvents, user: schema.users })
     .from(schema.funnelEvents)
-    .leftJoin(schema.users, eq(schema.funnelEvents.userId, schema.users.discordId))
+    .leftJoin(schema.users, eq(schema.funnelEvents.userId, schema.users.id))
     .where(
       and(
         gte(schema.funnelEvents.at, now - WINDOW_SECONDS),

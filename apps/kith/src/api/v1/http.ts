@@ -1,3 +1,4 @@
+import type { PersonId } from '../../people.ts'
 import { z } from '@hono/zod-openapi'
 import type { Context, MiddlewareHandler } from 'hono'
 import type { Env } from '../../env.ts'
@@ -6,7 +7,7 @@ import type { Refused } from './writes.ts'
 import { CURRENT_ORIGIN } from '../../http/legacy-host.ts'
 
 /** What every `/v1` route shares: the env, the refusal shape, the write guard. */
-export type V1Env = { Bindings: Env; Variables: { userId: string | undefined; via: Via } }
+export type V1Env = { Bindings: Env; Variables: { userId: PersonId | undefined; via: Via } }
 
 /**
  * Which door a request came through: kith.town's own (`site`, the viewer off

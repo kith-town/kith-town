@@ -3,14 +3,13 @@ import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { mintId } from '../db/ids.ts'
 import { SETTING_KEYS, getSetting } from '../db/settings.ts'
-import { rememberUser } from '../db/users.ts'
+import { type Actor, actingPerson } from '../db/users.ts'
 import { loadProjectionTarget } from '../projection/target.ts'
 import { attendanceRows } from '../attendance/rows.ts'
 import { quorumOf } from '../attendance/quorum.ts'
 import { armPollClose, CLOSE_JOB } from './schedule.ts'
 import type { ParsedDate } from './parse-dates.ts'
 import type { WinRule } from './win-rule.ts'
-import type { InteractionUser } from '../discord/types.ts'
 import { circleForPoll } from '../circles/index.ts'
 import { isFormingPoll } from './anchor.ts'
 
@@ -46,7 +45,7 @@ export async function openPoll(
     dates,
     now
   }: {
-    actor: InteractionUser
+    actor: Actor
     targetSessionId?: string | undefined
     campaignId?: string | undefined
     gameId?: string | undefined
@@ -69,7 +68,7 @@ export async function openPoll(
     return { ok: false, reason: 'needs-campaign' }
   }
 
-  await rememberUser(env, actor)
+  const openedBy = await actingPerson(env, actor)
 
   /**
    * What "winning" means, when nobody said.
@@ -129,7 +128,7 @@ export async function openPoll(
         ...(gameId ? { gameId } : {}),
         winRule: derived.winRule,
         ...(derived.winThreshold !== undefined ? { winThreshold: derived.winThreshold } : {}),
-        openedBy: actor.id,
+        openedBy,
         closesAt,
         discordChannelId: channelId
       }),

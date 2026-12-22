@@ -1,3 +1,5 @@
+import type { DiscordId } from '../people.ts'
+
 export const InteractionType = {
   PING: 1,
   APPLICATION_COMMAND: 2,
@@ -41,7 +43,7 @@ export const MessageFlags = {
 } as const
 
 export interface InteractionUser {
-  id: string
+  id: DiscordId
   username: string
   global_name?: string | null
   /** Discord's avatar hash. Absent means "not said", which leaves the cache as it is. */

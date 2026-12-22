@@ -1,3 +1,4 @@
+import type { PersonId } from '../../people.ts'
 import { asc, eq, inArray } from 'drizzle-orm'
 import type { z } from '@hono/zod-openapi'
 import type { Env } from '../../env.ts'
@@ -18,7 +19,7 @@ import { Poll } from './schemas.ts'
 export async function pollAccess(
   env: Env,
   id: string,
-  userId: string | undefined,
+  userId: PersonId | undefined,
   viewerFor: typeof viewerIn = viewerIn
 ): Promise<
   | {
@@ -56,7 +57,7 @@ export async function pollAccess(
 export async function pollOf(
   env: Env,
   id: string,
-  userId: string | undefined
+  userId: PersonId | undefined
 ): Promise<z.infer<typeof Poll> | undefined> {
   const access = await pollAccess(env, id, userId)
   if (!access) return undefined
@@ -73,7 +74,7 @@ export async function pollOf(
     ? await d
         .select({ dateId: schema.pollResponses.pollDateId, user: schema.users })
         .from(schema.pollResponses)
-        .innerJoin(schema.users, eq(schema.pollResponses.userId, schema.users.discordId))
+        .innerJoin(schema.users, eq(schema.pollResponses.userId, schema.users.id))
         .where(
           inArray(
             schema.pollResponses.pollDateId,
@@ -82,7 +83,7 @@ export async function pollOf(
         )
         .all()
     : []
-  const answered = userId !== undefined && responses.some(r => r.user.discordId === userId)
+  const answered = userId !== undefined && responses.some(r => r.user.id === userId)
 
   return Poll.parse({
     id: poll.id,
@@ -100,7 +101,7 @@ export async function pollOf(
         outcome: date.outcome,
         available: yes.length,
         people: named ? yes.map(r => personFrom(r.user)) : null,
-        mine: answered ? yes.some(r => r.user.discordId === userId) : null
+        mine: answered ? yes.some(r => r.user.id === userId) : null
       }
     })
   })

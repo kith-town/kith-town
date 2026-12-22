@@ -1,3 +1,4 @@
+import type { PersonId } from '../../people.ts'
 import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
 import { type HeldSignup, letIn, namedFor, requestOf, turnAway } from '../../hub/server-door.ts'
 import { HOME_CIRCLE } from '../../circles/index.ts'
@@ -229,7 +230,7 @@ export function inboxRoutes(v1: OpenAPIHono<V1Env>): void {
  * decline is already saved by now, so failing to name them is not a failed
  * answer: they are counted instead.
  */
-async function keptNames(env: Env, deciderId: string, kept: HeldSignup[]): Promise<string[]> {
+async function keptNames(env: Env, deciderId: PersonId, kept: HeldSignup[]): Promise<string[]> {
   try {
     return await namedFor(env, deciderId, kept)
   } catch (error) {

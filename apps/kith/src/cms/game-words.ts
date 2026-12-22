@@ -1,3 +1,4 @@
+import type { PersonId } from '../people.ts'
 import { and, eq, sql } from 'drizzle-orm'
 import { circleOf } from '../circles/index.ts'
 import { db, schema } from '../db/index.ts'
@@ -166,7 +167,7 @@ export async function putGameWords(
   env: Env,
   campaign: CampaignRow,
   patch: Partial<Record<(typeof FIELDS)[number], unknown>>,
-  actor: string
+  actor: PersonId
 ): Promise<GameWords> {
   const now = await gameWordsOf(env, campaign)
   const next: GameWords = { ...now }
@@ -302,7 +303,7 @@ export async function upload(
   env: Env,
   sent: string,
   body: ArrayBuffer,
-  actor: string,
+  actor: PersonId,
   campaignId: string
 ): Promise<string | null> {
   const type = uploadType(sent)
