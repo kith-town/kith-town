@@ -1,5 +1,12 @@
 # @kithtown/gates
 
+## 3.8.0
+
+### Patch Changes
+
+- Updated dependencies [[`9da02c4`](https://github.com/kith-town/kith-town/commit/9da02c44a5a407635074740f0dbc2a06e9e6131c)]:
+  - @kithtown/worker@3.8.0
+
 ## 3.7.0
 
 ### Patch Changes
