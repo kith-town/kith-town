@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import { SignIn, type SignInView } from '@kithtown/ui/react/sign-in'
-import '@kithtown/ui/sign-in.css'
+import { SignIn, type SignInView } from '@kithtown/ui/kith/react/sign-in'
+import '@kithtown/ui/kith/sign-in.css'
 
 /**
  * The game sites that sign in through Kith (Sign in with Kith), by the name

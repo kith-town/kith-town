@@ -43,10 +43,10 @@
         "default": "./dist/feedback/index.js"
       }
     },
-    "./packs": {
+    "./kith/packs": {
       "import": {
-        "types": "./dist/packs/index.d.ts",
-        "default": "./dist/packs/index.js"
+        "types": "./dist/kith/packs/index.d.ts",
+        "default": "./dist/kith/packs/index.js"
       }
     },
     "./usage": {
@@ -67,10 +67,10 @@
         "default": "./dist/photos/index.js"
       }
     },
-    "./rooms": {
+    "./kith/rooms": {
       "import": {
-        "types": "./dist/rooms/index.d.ts",
-        "default": "./dist/rooms/index.js"
+        "types": "./dist/kith/rooms/index.d.ts",
+        "default": "./dist/kith/rooms/index.js"
       }
     },
     "./d1": {

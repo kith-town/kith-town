@@ -1,7 +1,12 @@
 import { describe, expect, test } from 'bun:test'
-import { elementMarkup, renderElement, renderToString } from '../src/ssr'
+import { elementMarkup, renderElement, renderToString } from '../src/kith/ssr'
 
 describe('server rendering', () => {
+  test('refuses an element nothing here defines, rather than an empty tag', async () => {
+    expect(renderElement('st-nowhere', {})).rejects.toThrow('kithtown/kith/ui/ssr')
+    expect(renderToString('<p><st-nowhere></st-nowhere></p>')).rejects.toThrow('st-nowhere')
+  })
+
   test('fills each element’s shadow root with declarative Shadow DOM', async () => {
     const out = await renderToString('<st-state kind="not-found"></st-state>')
     expect(out).toContain('shadowrootmode="open"')
@@ -111,9 +116,6 @@ describe('campaign pieces on the server', () => {
     const page = await renderElement('st-campaign', { slots: 'default head' }, '<p>Main</p>')
     expect(page).not.toContain('class="body has-rail"')
     expect(page).toMatch(/<aside[^>]*hidden/)
-    const seat = await renderElement('st-seat', { name: 'Rook', slots: 'default' }, '<p>HP</p>')
-    expect(seat).toMatch(/<footer[^>]*hidden/)
-    expect(seat).not.toMatch(/class="body"[^>]*hidden/)
   })
 
   test('without the slots attribute nothing is hidden', async () => {
@@ -145,30 +147,6 @@ describe('campaign pieces on the server', () => {
     )
     expect(out).toContain('class="qr filled"')
   })
-
-  test('pack elements read their data from the server-rendered attributes', async () => {
-    const queue = await renderElement('st-report-queue', {
-      queue: {
-        reported: [
-          {
-            id: 'p',
-            name: 'Lantern Wardens',
-            madeBy: 'Wick',
-            reportCount: 1,
-            reasons: ['copied'],
-            hiddenAt: null
-          }
-        ],
-        hidden: []
-      }
-    })
-    expect(queue).toContain('Lantern Wardens')
-    expect(queue).toContain('1 report')
-    const editor = await renderElement('st-pack-editor', { refusals: ['Give it a name'] })
-    expect(editor).toContain('Give it a name')
-    const tick = await renderElement('st-licence-tick', { licence: 'CC0 1.0', checked: true })
-    expect(tick).toMatch(/<input[^>]*checked/)
-  })
 })
 
 describe('sheet pieces on the server', () => {
@@ -189,29 +167,6 @@ describe('the live dashboard on the server', () => {
     expect(live).not.toMatch(/part="side"[^>]*hidden/)
     expect(live).toMatch(/part="strip"[^>]*hidden/)
     expect(live).not.toMatch(/part="bar"[^>]*hidden/)
-  })
-})
-
-describe('the live trackers on the server', () => {
-  test('draw their marks and segments before any script runs', async () => {
-    const track = await renderElement('st-track', { label: 'Fear', max: 3, value: 1 })
-    expect(track.match(/part="mark filled"/g)?.length).toBe(1)
-    expect(track.match(/part="mark"/g)?.length).toBe(2)
-    const clock = await renderElement('st-clock', { segments: 4, value: 2 })
-    expect(clock.match(/part="segment filled"/g)?.length).toBe(2)
-    const feed = await renderElement('st-feed', { label: 'Feed' }, '<p>Ash rolled.</p>')
-    expect(feed).toContain('role="log"')
-  })
-})
-
-describe('the feed on the server', () => {
-  test('shows its empty words when the slots say it has no lines', async () => {
-    const feed = await renderElement(
-      'st-feed',
-      { slots: 'empty' },
-      '<p slot="empty">Nothing yet.</p>'
-    )
-    expect(feed).not.toMatch(/part="empty"[^>]*hidden/)
   })
 })
 

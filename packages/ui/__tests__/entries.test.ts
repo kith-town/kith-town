@@ -4,11 +4,12 @@ import { join } from 'node:path'
 import { ENTRIES } from '../scripts/entries'
 import pkg from '../package.json'
 
-// Every file directly in src/, src/react/ and src/vue/ is a public entry with
-// its own subpath (lodash style); src/internal/ is not. There is no root entry.
+// Every file directly in src/, src/react/ and src/vue/, and the same three under
+// src/kith/ (Kith.town's own pieces, the opt-in area), is a public entry with its
+// own subpath (lodash style); src/internal/ is not. There is no root entry.
 const ROOT = join(import.meta.dir, '..')
 const SRC = join(ROOT, 'src')
-const entries = ['', 'react/', 'vue/']
+const entries = ['', 'react/', 'vue/', 'kith/', 'kith/react/', 'kith/vue/']
   .flatMap(dir =>
     readdirSync(join(SRC, dir))
       .filter(file => file.endsWith('.ts'))
@@ -18,14 +19,23 @@ const entries = ['', 'react/', 'vue/']
 
 const elements = entries.filter(
   entry =>
-    !entry.includes('/') && /\bdefine\('st-/.test(readFileSync(join(SRC, `${entry}.ts`), 'utf8'))
+    !/(react|vue)\//.test(entry) &&
+    /\bdefine\('st-/.test(readFileSync(join(SRC, `${entry}.ts`), 'utf8'))
 )
+
+/** `kith/` for one of Kith.town's own entries, else nothing. */
+const areaOf = (entry: string): 'kith/' | '' => (entry.startsWith('kith/') ? 'kith/' : '')
+
+/** An element's wrapper: `react/box`, or `kith/react/campaign`. */
+const wrapperOf = (framework: string, entry: string): string =>
+  `${areaOf(entry)}${framework}/${entry.slice(areaOf(entry).length)}`
 
 describe('entries', () => {
   test('every src file has its own subpath export', () => {
     const exported = Object.keys(pkg.exports)
       .filter(
-        key => !key.startsWith('./astro/') && !key.endsWith('.css') && key !== './package.json'
+        key =>
+          !/^\.\/(kith\/)?astro\//.test(key) && !key.endsWith('.css') && key !== './package.json'
       )
       .map(key => key.slice(2))
       .sort()
@@ -41,23 +51,37 @@ describe('entries', () => {
   // a Vue and an Astro component (Svelte needs only the types in svelte.ts).
   test('every element has React, Vue and Astro wrappers and Svelte types', () => {
     expect(elements.length).toBeGreaterThan(20)
-    expect(elements.filter(entry => entries.includes(`react/${entry}`))).toEqual(elements)
-    expect(elements.filter(entry => entries.includes(`vue/${entry}`))).toEqual(elements)
+    expect(elements.filter(entry => entries.includes(wrapperOf('react', entry)))).toEqual(elements)
+    expect(elements.filter(entry => entries.includes(wrapperOf('vue', entry)))).toEqual(elements)
     const astro = Object.keys(pkg.exports)
-      .filter(key => key.startsWith('./astro/'))
-      .map(key => key.slice('./astro/'.length))
+      .filter(key => /^\.\/(kith\/)?astro\//.test(key))
+      .map(key => key.slice(2))
       .sort()
-    expect(astro).toEqual(elements)
-    const svelte = readFileSync(join(SRC, 'svelte.ts'), 'utf8')
+    expect(astro).toEqual(elements.map(entry => wrapperOf('astro', entry)).sort())
     for (const entry of elements) {
+      const svelte = readFileSync(join(SRC, areaOf(entry), 'svelte.ts'), 'utf8')
       const tag = /define\('(st-[\w-]+)'/.exec(readFileSync(join(SRC, `${entry}.ts`), 'utf8'))?.[1]
       expect(svelte).toContain(`'${tag}':`)
     }
   })
 
-  test('every element is server-rendered by ssr', () => {
-    const ssr = readFileSync(join(SRC, 'ssr.ts'), 'utf8')
-    for (const entry of elements) expect(ssr).toContain(`import './${entry}'`)
+  test('every element is server-rendered by its area’s ssr', () => {
+    for (const entry of elements) {
+      const area = areaOf(entry)
+      const ssr = readFileSync(join(SRC, area, 'ssr.ts'), 'utf8')
+      expect(ssr).toContain(`import './${entry.slice(area.length)}'`)
+    }
+  })
+
+  // The kit never needs Kith.town: a site takes its pieces only by importing kith/ itself.
+  test('nothing outside src/kith/ imports from it', () => {
+    for (const entry of entries.filter(entry => areaOf(entry) === ''))
+      expect({
+        entry,
+        kith: readFileSync(join(SRC, `${entry}.ts`), 'utf8').match(
+          /(?:from|import) '[./]+kith\/.*'/g
+        )
+      }).toEqual({ entry, kith: null })
   })
 
   test('every export points at a file the package ships', () => {

@@ -1,8 +1,7 @@
 // What a campaign, a table and a reference page show. Lanternfall is an invented game.
 import { html } from 'lit'
-import type { CampaignCardData } from '../../src/campaign-card'
+import type { CampaignCardData } from '../../src/kith/campaign-card'
 import type { DiscordReplySample } from '../../src/discord-reply'
-import type { ReportQueueData } from '../../src/report-queue'
 import type { Specimens } from './specimen'
 
 const HOUR = 3_600_000
@@ -37,28 +36,6 @@ const MEMBER: CampaignCardData = {
   channel: { name: 'lantern', server: 'The Harbour', url: 'https://example.test/channel' },
   upcoming: [NEXT + 168 * HOUR, NEXT + 336 * HOUR],
   recap: { session: 11, text: 'The keeper was the wreck all along.' }
-}
-const QUEUE: ReportQueueData = {
-  reported: [
-    {
-      id: 'p1',
-      name: 'Tide Callings',
-      madeBy: 'Dev',
-      reportCount: 2,
-      reasons: ['Copied from a book'],
-      hiddenAt: null
-    }
-  ],
-  hidden: [
-    {
-      id: 'p2',
-      name: 'Salt Creatures',
-      madeBy: 'Mira',
-      reportCount: 1,
-      reasons: [],
-      hiddenAt: NEXT
-    }
-  ]
 }
 const REPLY: DiscordReplySample = {
   command: '/lookup keeper',
@@ -127,25 +104,13 @@ export const RECORDS: Specimens = {
       state: 'every region',
       markup: html`<st-tabs label="Campaign">
         <st-campaign rail-label="Table side">
-          <st-campaign-head slot="head" heading="The Drowned Lantern"></st-campaign-head>
+          <h1 slot="head">The Drowned Lantern</h1>
           <st-tab-list slot="tabs"><st-tab selected>Overview</st-tab><st-tab>Party</st-tab></st-tab-list>
           <st-tab-panel selected>Friday, seven o'clock.</st-tab-panel>
           <st-tab-panel>Four at the table.</st-tab-panel>
           <section slot="rail">Rook is here.</section>
         </st-campaign>
       </st-tabs>`
-    }
-  ],
-  'st-campaign-head': [
-    {
-      state: 'every slot',
-      markup: html`<st-campaign-head heading="The Drowned Lantern">
-        <a slot="back" href="#campaigns">Campaigns</a>
-        <span slot="chip">You run this</span>
-        A lighthouse nobody lit.
-        <span slot="meta">Four players</span>
-        <st-button slot="actions">Settings</st-button>
-      </st-campaign-head>`
     }
   ],
   'st-campaign-card': [
@@ -165,59 +130,6 @@ export const RECORDS: Specimens = {
     {
       state: 'the GM, nothing set up',
       markup: html`<st-campaign-card variant="member" .campaign=${{ ...CAMPAIGN, role: 'gm', next: null, channel: null }}></st-campaign-card>`
-    }
-  ],
-  'st-seat': [
-    {
-      state: 'yours and one away',
-      markup: html`<st-seat name="Rook" player="Dev" detail="Lantern Keeper" you><p>Grit 3 of 6</p></st-seat>
-        <st-seat name="Wren" player="Mira" detail="Moth Singer" away>
-          <p>Grit 2 of 5</p>
-          <st-button slot="actions">Stand in</st-button>
-        </st-seat>`
-    }
-  ],
-  'st-visibility': [
-    {
-      state: 'GM only and shared',
-      markup: html`<st-visibility audience="gm"></st-visibility>
-        <st-visibility audience="shared"></st-visibility>`
-    }
-  ],
-  'st-pack-editor': [
-    {
-      state: 'unsaved, refused',
-      markup: html`<st-pack-editor status="unsaved" .refusals=${['Give it a name.']}>
-        <h2 slot="heading">Tide Callings</h2>
-        <st-field slot="meta" label="Name"></st-field>
-        <section>One calling so far.</section>
-        <st-licence-tick slot="licence" licence="CC BY 4.0"></st-licence-tick>
-        <st-button slot="actions">Save</st-button>
-      </st-pack-editor>`
-    },
-    {
-      state: 'saved',
-      markup: html`<st-pack-editor status="saved"><h2 slot="heading">Tide Callings</h2></st-pack-editor>`
-    }
-  ],
-  'st-report-queue': [
-    {
-      state: 'reported and hidden',
-      markup: html`<st-report-queue noun="pack" .queue=${QUEUE}></st-report-queue>`
-    },
-    {
-      state: 'clear',
-      markup: html`<st-report-queue noun="pack" .queue=${{ reported: [], hidden: [] }}></st-report-queue>`
-    }
-  ],
-  'st-feed': [
-    {
-      state: 'filled',
-      markup: html`<st-feed label="Table log"><p>Wren rolled 9.</p><p>Rook lit the lamp.</p></st-feed>`
-    },
-    {
-      state: 'empty',
-      markup: html`<st-feed label="Table log"><p slot="empty">Nothing yet.</p></st-feed>`
     }
   ],
   'st-data-table': [
@@ -249,16 +161,6 @@ export const RECORDS: Specimens = {
       state: 'linked and inviting',
       markup: html`<p><st-managed-by name="The Drowned Lantern" href="#kith"></st-managed-by></p>
         <p><st-managed-by></st-managed-by></p>`
-    }
-  ],
-  'st-managed-panel': [
-    {
-      state: 'every slot',
-      markup: html`<st-managed-panel heading="The Drowned Lantern" href="#kith" when="Fri 16 Jan, 7pm" datetime="2099-01-16T19:00Z">
-        <st-status slot="status" tone="success">On</st-status>
-        Three of five are in.
-        <st-button slot="actions" size="sm">I'm in</st-button>
-      </st-managed-panel>`
     }
   ],
   'st-month': [

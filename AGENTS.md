@@ -16,7 +16,7 @@ It also holds the apps built on the kit here: dev.kith.town (`apps/site`, its sh
 - Never run `npm publish` or `bun publish`. Publishing goes only through `scripts/publish.ts` in the Release workflow.
 - Never import another package's `src/` or `dist/`; import its published entry (`@kithtown/core`). Biome enforces this.
 - RANDSUM stands alone: the Kith Framework uses `@randsum/*`, never the other way round, and no published RANDSUM package names a Kith Framework package. Dice parts (the roller, the Rolls by RANDSUM stamp) live in `@randsum/ui`; sites reach Discord through `@kithtown/bot`, never `@randsum/discord` directly.
-- The kit never needs Kith the product: a game site built on `kithtown` works with no Kith account, and nothing in `packages/` calls kith.town unless the site opts in.
+- The kit never needs Kith the product: a game site built on `kithtown` works with no Kith account, and nothing in `packages/` calls kith.town unless the site opts in. What is Kith.town's own (campaign, table and sign-in elements, rooms, packs, account words) lives in a package's `src/kith/`, exported under `./kith` and as `kithtown/kith/<package>/…`; nothing outside it imports from it, except types.
 
 ## The agent plugin
 

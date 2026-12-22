@@ -11,7 +11,7 @@ test('subpathPieces leaves out the root, package.json, assets and UI', () => {
       './package.json',
       './worker/usage',
       './ui/button',
-      './astro/Head.astro',
+      './ui/frame.css',
       './client/openapi.json'
     ]).map(p => p.name)
   ).toEqual(['worker/usage'])
@@ -34,6 +34,25 @@ test('a piece is used through any of its entries or its tag', () => {
     '<st-share open></st-share>'
   ]
   expect(unusedPieces(pieces, sources)).toEqual(['worker/usage', 'ui/grid'])
+})
+
+test("Kith.town's own pieces are found under either name, and only there", () => {
+  const pieces = [
+    ...subpathPieces(['./kith/worker', './kith/worker/rooms', './kith/ui/ssr']),
+    ...uiPieces(['campaign.ts', 'sign-in.ts', 'ssr.ts'], 'kith')
+  ]
+  expect(pieces.map(p => p.name)).toEqual([
+    'kith/worker',
+    'kith/worker/rooms',
+    'kith/ui/campaign',
+    'kith/ui/sign-in'
+  ])
+  const sources = [
+    "import { RoomHub } from 'kithtown/kith/worker/rooms'",
+    "import '@kithtown/worker/kith'",
+    "import { SignIn } from 'kithtown/kith/ui/react/sign-in'"
+  ]
+  expect(unusedPieces(pieces, sources)).toEqual(['kith/ui/campaign'])
 })
 
 test('a longer name is not a use of a shorter one', () => {

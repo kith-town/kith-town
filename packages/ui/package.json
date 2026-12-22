@@ -109,28 +109,10 @@
         "default": "./dist/footer.js"
       }
     },
-    "./grid": {
-      "import": {
-        "types": "./dist/grid.d.ts",
-        "default": "./dist/grid.js"
-      }
-    },
     "./inbox-item": {
       "import": {
         "types": "./dist/inbox-item.d.ts",
         "default": "./dist/inbox-item.js"
-      }
-    },
-    "./managed-by": {
-      "import": {
-        "types": "./dist/managed-by.d.ts",
-        "default": "./dist/managed-by.js"
-      }
-    },
-    "./managed-panel": {
-      "import": {
-        "types": "./dist/managed-panel.d.ts",
-        "default": "./dist/managed-panel.js"
       }
     },
     "./install-prompt": {
@@ -167,12 +149,6 @@
       "import": {
         "types": "./dist/note.d.ts",
         "default": "./dist/note.js"
-      }
-    },
-    "./offline-banner": {
-      "import": {
-        "types": "./dist/offline-banner.d.ts",
-        "default": "./dist/offline-banner.js"
       }
     },
     "./page": {
@@ -307,28 +283,10 @@
         "default": "./dist/react/footer.js"
       }
     },
-    "./react/grid": {
-      "import": {
-        "types": "./dist/react/grid.d.ts",
-        "default": "./dist/react/grid.js"
-      }
-    },
     "./react/inbox-item": {
       "import": {
         "types": "./dist/react/inbox-item.d.ts",
         "default": "./dist/react/inbox-item.js"
-      }
-    },
-    "./react/managed-by": {
-      "import": {
-        "types": "./dist/react/managed-by.d.ts",
-        "default": "./dist/react/managed-by.js"
-      }
-    },
-    "./react/managed-panel": {
-      "import": {
-        "types": "./dist/react/managed-panel.d.ts",
-        "default": "./dist/react/managed-panel.js"
       }
     },
     "./react/install-prompt": {
@@ -365,12 +323,6 @@
       "import": {
         "types": "./dist/react/note.d.ts",
         "default": "./dist/react/note.js"
-      }
-    },
-    "./react/offline-banner": {
-      "import": {
-        "types": "./dist/react/offline-banner.d.ts",
-        "default": "./dist/react/offline-banner.js"
       }
     },
     "./react/page": {
@@ -499,10 +451,22 @@
         "default": "./dist/segmented.js"
       }
     },
+    "./sign-out": {
+      "import": {
+        "types": "./dist/sign-out.d.ts",
+        "default": "./dist/sign-out.js"
+      }
+    },
     "./ssr": {
       "import": {
         "types": "./dist/ssr.d.ts",
         "default": "./dist/ssr.js"
+      }
+    },
+    "./kith/ssr": {
+      "import": {
+        "types": "./dist/kith/ssr.d.ts",
+        "default": "./dist/kith/ssr.js"
       }
     },
     "./stack": {
@@ -527,6 +491,12 @@
       "import": {
         "types": "./dist/svelte.d.ts",
         "default": "./dist/svelte.js"
+      }
+    },
+    "./kith/svelte": {
+      "import": {
+        "types": "./dist/kith/svelte.d.ts",
+        "default": "./dist/kith/svelte.js"
       }
     },
     "./switch": {
@@ -667,28 +637,10 @@
         "default": "./dist/vue/footer.js"
       }
     },
-    "./vue/grid": {
-      "import": {
-        "types": "./dist/vue/grid.d.ts",
-        "default": "./dist/vue/grid.js"
-      }
-    },
     "./vue/inbox-item": {
       "import": {
         "types": "./dist/vue/inbox-item.d.ts",
         "default": "./dist/vue/inbox-item.js"
-      }
-    },
-    "./vue/managed-by": {
-      "import": {
-        "types": "./dist/vue/managed-by.d.ts",
-        "default": "./dist/vue/managed-by.js"
-      }
-    },
-    "./vue/managed-panel": {
-      "import": {
-        "types": "./dist/vue/managed-panel.d.ts",
-        "default": "./dist/vue/managed-panel.js"
       }
     },
     "./vue/install-prompt": {
@@ -725,12 +677,6 @@
       "import": {
         "types": "./dist/vue/note.d.ts",
         "default": "./dist/vue/note.js"
-      }
-    },
-    "./vue/offline-banner": {
-      "import": {
-        "types": "./dist/vue/offline-banner.d.ts",
-        "default": "./dist/vue/offline-banner.js"
       }
     },
     "./vue/page": {
@@ -850,12 +796,9 @@
     "./astro/box": "./astro/Box.astro",
     "./astro/data-table": "./astro/DataTable.astro",
     "./astro/inbox-item": "./astro/InboxItem.astro",
-    "./astro/managed-by": "./astro/ManagedBy.astro",
-    "./astro/managed-panel": "./astro/ManagedPanel.astro",
     "./astro/month": "./astro/Month.astro",
     "./astro/stack": "./astro/Stack.astro",
     "./astro/cluster": "./astro/Cluster.astro",
-    "./astro/grid": "./astro/Grid.astro",
     "./astro/page": "./astro/Page.astro",
     "./astro/button": "./astro/Button.astro",
     "./astro/field": "./astro/Field.astro",
@@ -880,7 +823,6 @@
     "./astro/note": "./astro/Note.astro",
     "./astro/account-menu": "./astro/AccountMenu.astro",
     "./astro/install-prompt": "./astro/InstallPrompt.astro",
-    "./astro/offline-banner": "./astro/OfflineBanner.astro",
     "./astro/footer": "./astro/Footer.astro",
     "./astro/jrvs-works-stamp": "./astro/JrvsWorksStamp.astro",
     "./astro/kithtown-stamp": "./astro/KithTownStamp.astro",
@@ -899,130 +841,10 @@
     "./button.css": "./css/button.css",
     "./field.css": "./css/field.css",
     "./choice.css": "./css/choice.css",
-    "./sign-in.css": "./css/sign-in.css",
+    "./kith/sign-in.css": "./css/sign-in.css",
     "./frame.css": "./css/frame.css",
     "./page.css": "./css/page.css",
     "./package.json": "./package.json",
-    "./campaign": {
-      "import": {
-        "types": "./dist/campaign.d.ts",
-        "default": "./dist/campaign.js"
-      }
-    },
-    "./react/campaign": {
-      "import": {
-        "types": "./dist/react/campaign.d.ts",
-        "default": "./dist/react/campaign.js"
-      }
-    },
-    "./vue/campaign": {
-      "import": {
-        "types": "./dist/vue/campaign.d.ts",
-        "default": "./dist/vue/campaign.js"
-      }
-    },
-    "./astro/campaign": "./astro/Campaign.astro",
-    "./campaign-card": {
-      "import": {
-        "types": "./dist/campaign-card.d.ts",
-        "default": "./dist/campaign-card.js"
-      }
-    },
-    "./react/campaign-card": {
-      "import": {
-        "types": "./dist/react/campaign-card.d.ts",
-        "default": "./dist/react/campaign-card.js"
-      }
-    },
-    "./vue/campaign-card": {
-      "import": {
-        "types": "./dist/vue/campaign-card.d.ts",
-        "default": "./dist/vue/campaign-card.js"
-      }
-    },
-    "./astro/campaign-card": "./astro/CampaignCard.astro",
-    "./campaign-head": {
-      "import": {
-        "types": "./dist/campaign-head.d.ts",
-        "default": "./dist/campaign-head.js"
-      }
-    },
-    "./react/campaign-head": {
-      "import": {
-        "types": "./dist/react/campaign-head.d.ts",
-        "default": "./dist/react/campaign-head.js"
-      }
-    },
-    "./vue/campaign-head": {
-      "import": {
-        "types": "./dist/vue/campaign-head.d.ts",
-        "default": "./dist/vue/campaign-head.js"
-      }
-    },
-    "./astro/campaign-head": "./astro/CampaignHead.astro",
-    "./seat": {
-      "import": {
-        "types": "./dist/seat.d.ts",
-        "default": "./dist/seat.js"
-      }
-    },
-    "./react/seat": {
-      "import": {
-        "types": "./dist/react/seat.d.ts",
-        "default": "./dist/react/seat.js"
-      }
-    },
-    "./vue/seat": {
-      "import": {
-        "types": "./dist/vue/seat.d.ts",
-        "default": "./dist/vue/seat.js"
-      }
-    },
-    "./astro/seat": "./astro/Seat.astro",
-    "./visibility": {
-      "import": {
-        "types": "./dist/visibility.d.ts",
-        "default": "./dist/visibility.js"
-      }
-    },
-    "./react/visibility": {
-      "import": {
-        "types": "./dist/react/visibility.d.ts",
-        "default": "./dist/react/visibility.js"
-      }
-    },
-    "./vue/visibility": {
-      "import": {
-        "types": "./dist/vue/visibility.d.ts",
-        "default": "./dist/vue/visibility.js"
-      }
-    },
-    "./astro/visibility": "./astro/Visibility.astro",
-    "./sign-in": {
-      "import": {
-        "types": "./dist/sign-in.d.ts",
-        "default": "./dist/sign-in.js"
-      }
-    },
-    "./sign-out": {
-      "import": {
-        "types": "./dist/sign-out.d.ts",
-        "default": "./dist/sign-out.js"
-      }
-    },
-    "./react/sign-in": {
-      "import": {
-        "types": "./dist/react/sign-in.d.ts",
-        "default": "./dist/react/sign-in.js"
-      }
-    },
-    "./vue/sign-in": {
-      "import": {
-        "types": "./dist/vue/sign-in.d.ts",
-        "default": "./dist/vue/sign-in.js"
-      }
-    },
-    "./astro/sign-in": "./astro/SignIn.astro",
     "./sheet": {
       "import": {
         "types": "./dist/sheet.d.ts",
@@ -1099,63 +921,6 @@
       }
     },
     "./astro/share": "./astro/Share.astro",
-    "./licence-tick": {
-      "import": {
-        "types": "./dist/licence-tick.d.ts",
-        "default": "./dist/licence-tick.js"
-      }
-    },
-    "./react/licence-tick": {
-      "import": {
-        "types": "./dist/react/licence-tick.d.ts",
-        "default": "./dist/react/licence-tick.js"
-      }
-    },
-    "./vue/licence-tick": {
-      "import": {
-        "types": "./dist/vue/licence-tick.d.ts",
-        "default": "./dist/vue/licence-tick.js"
-      }
-    },
-    "./astro/licence-tick": "./astro/LicenceTick.astro",
-    "./report-queue": {
-      "import": {
-        "types": "./dist/report-queue.d.ts",
-        "default": "./dist/report-queue.js"
-      }
-    },
-    "./react/report-queue": {
-      "import": {
-        "types": "./dist/react/report-queue.d.ts",
-        "default": "./dist/react/report-queue.js"
-      }
-    },
-    "./vue/report-queue": {
-      "import": {
-        "types": "./dist/vue/report-queue.d.ts",
-        "default": "./dist/vue/report-queue.js"
-      }
-    },
-    "./astro/report-queue": "./astro/ReportQueue.astro",
-    "./pack-editor": {
-      "import": {
-        "types": "./dist/pack-editor.d.ts",
-        "default": "./dist/pack-editor.js"
-      }
-    },
-    "./react/pack-editor": {
-      "import": {
-        "types": "./dist/react/pack-editor.d.ts",
-        "default": "./dist/react/pack-editor.js"
-      }
-    },
-    "./vue/pack-editor": {
-      "import": {
-        "types": "./dist/vue/pack-editor.d.ts",
-        "default": "./dist/vue/pack-editor.js"
-      }
-    },
-    "./astro/pack-editor": "./astro/PackEditor.astro",
     "./live": {
       "import": {
         "types": "./dist/live.d.ts",
@@ -1175,63 +940,82 @@
       }
     },
     "./astro/live": "./astro/Live.astro",
-    "./track": {
+    "./kith/campaign-card": {
       "import": {
-        "types": "./dist/track.d.ts",
-        "default": "./dist/track.js"
+        "types": "./dist/kith/campaign-card.d.ts",
+        "default": "./dist/kith/campaign-card.js"
       }
     },
-    "./react/track": {
+    "./kith/react/campaign-card": {
       "import": {
-        "types": "./dist/react/track.d.ts",
-        "default": "./dist/react/track.js"
+        "types": "./dist/kith/react/campaign-card.d.ts",
+        "default": "./dist/kith/react/campaign-card.js"
       }
     },
-    "./vue/track": {
+    "./kith/vue/campaign-card": {
       "import": {
-        "types": "./dist/vue/track.d.ts",
-        "default": "./dist/vue/track.js"
+        "types": "./dist/kith/vue/campaign-card.d.ts",
+        "default": "./dist/kith/vue/campaign-card.js"
       }
     },
-    "./astro/track": "./astro/Track.astro",
-    "./clock": {
+    "./kith/astro/campaign-card": "./astro/kith/CampaignCard.astro",
+    "./kith/campaign": {
       "import": {
-        "types": "./dist/clock.d.ts",
-        "default": "./dist/clock.js"
+        "types": "./dist/kith/campaign.d.ts",
+        "default": "./dist/kith/campaign.js"
       }
     },
-    "./react/clock": {
+    "./kith/react/campaign": {
       "import": {
-        "types": "./dist/react/clock.d.ts",
-        "default": "./dist/react/clock.js"
+        "types": "./dist/kith/react/campaign.d.ts",
+        "default": "./dist/kith/react/campaign.js"
       }
     },
-    "./vue/clock": {
+    "./kith/vue/campaign": {
       "import": {
-        "types": "./dist/vue/clock.d.ts",
-        "default": "./dist/vue/clock.js"
+        "types": "./dist/kith/vue/campaign.d.ts",
+        "default": "./dist/kith/vue/campaign.js"
       }
     },
-    "./astro/clock": "./astro/Clock.astro",
-    "./feed": {
+    "./kith/astro/campaign": "./astro/kith/Campaign.astro",
+    "./kith/managed-by": {
       "import": {
-        "types": "./dist/feed.d.ts",
-        "default": "./dist/feed.js"
+        "types": "./dist/kith/managed-by.d.ts",
+        "default": "./dist/kith/managed-by.js"
       }
     },
-    "./react/feed": {
+    "./kith/react/managed-by": {
       "import": {
-        "types": "./dist/react/feed.d.ts",
-        "default": "./dist/react/feed.js"
+        "types": "./dist/kith/react/managed-by.d.ts",
+        "default": "./dist/kith/react/managed-by.js"
       }
     },
-    "./vue/feed": {
+    "./kith/vue/managed-by": {
       "import": {
-        "types": "./dist/vue/feed.d.ts",
-        "default": "./dist/vue/feed.js"
+        "types": "./dist/kith/vue/managed-by.d.ts",
+        "default": "./dist/kith/vue/managed-by.js"
       }
     },
-    "./astro/feed": "./astro/Feed.astro"
+    "./kith/astro/managed-by": "./astro/kith/ManagedBy.astro",
+    "./kith/sign-in": {
+      "import": {
+        "types": "./dist/kith/sign-in.d.ts",
+        "default": "./dist/kith/sign-in.js"
+      }
+    },
+    "./kith/react/sign-in": {
+      "import": {
+        "types": "./dist/kith/react/sign-in.d.ts",
+        "default": "./dist/kith/react/sign-in.js"
+      }
+    },
+    "./kith/vue/sign-in": {
+      "import": {
+        "types": "./dist/kith/vue/sign-in.d.ts",
+        "default": "./dist/kith/vue/sign-in.js"
+      }
+    },
+    "./kith/astro/sign-in": "./astro/kith/SignIn.astro"
   },
   "scripts": {
     "build": "bun -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && bunup && bun scripts/tag-types.ts",

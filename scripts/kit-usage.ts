@@ -11,7 +11,8 @@
  * Kith (`apps/kith`) counts as a site; dev.kith.town and the Storybook, which
  * show every piece by design, do not. A UI element is used through any of its
  * entries (`ui/<el>`, `ui/react/<el>`, `ui/vue/<el>`, `ui/astro/<el>`) or its
- * tag (`<st-<el>`) in a site's own source.
+ * tag (`<st-<el>`) in a site's own source. Kith.town's own pieces are the same
+ * two kinds under `kith/`.
  */
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
@@ -47,22 +48,25 @@ export interface Piece {
   needles: string[]
 }
 
-/** The UI elements: one per module in `packages/ui/src`, but the server render and the index. */
-export function uiPieces(files: readonly string[]): Piece[] {
+/**
+ * The UI elements: one per module in `packages/ui/src` (or, with `area` `kith`, in
+ * `packages/ui/src/kith`), but the server render and the index.
+ */
+export function uiPieces(files: readonly string[], area: 'kith' | '' = ''): Piece[] {
+  // Each element's import, under the framework's name and the block's own.
+  const roots = area === '' ? ['kithtown/ui'] : ['kithtown/kith/ui', '@kithtown/ui/kith']
   return files
     .filter(f => f.endsWith('.ts') && !['index.ts', 'ssr.ts', 'svelte.ts'].includes(f))
     .map(f => f.slice(0, -3))
     .map(el => ({
-      name: `ui/${el}`,
+      name: area === '' ? `ui/${el}` : `kith/ui/${el}`,
       needles: [
-        `kithtown/ui/${el}'`,
-        `kithtown/ui/${el}"`,
-        `kithtown/ui/react/${el}'`,
-        `kithtown/ui/react/${el}"`,
-        `kithtown/ui/vue/${el}'`,
-        `kithtown/ui/vue/${el}"`,
-        `kithtown/ui/astro/${el}'`,
-        `kithtown/ui/astro/${el}"`,
+        ...roots.flatMap(root =>
+          ['', 'react/', 'vue/', 'astro/'].flatMap(framework => [
+            `${root}/${framework}${el}'`,
+            `${root}/${framework}${el}"`
+          ])
+        ),
         `<st-${el} `,
         `<st-${el}>`,
         `<st-${el}\n`,
@@ -74,7 +78,8 @@ export function uiPieces(files: readonly string[]): Piece[] {
 
 /**
  * Every other subpath of `kithtown` (`./worker/usage`), by its import from
- * either name (`kithtown/worker/usage`, `@kithtown/worker/usage`). UI subpaths
+ * either name (`kithtown/worker/usage`, `@kithtown/worker/usage`; Kith.town's
+ * own `kithtown/kith/worker/rooms`, `@kithtown/worker/kith/rooms`). UI subpaths
  * are left to {@link uiPieces}; `./package.json` and assets are not pieces.
  */
 export function subpathPieces(exportKeys: readonly string[]): Piece[] {
@@ -83,13 +88,15 @@ export function subpathPieces(exportKeys: readonly string[]): Piece[] {
       k =>
         k !== '.' &&
         k !== './package.json' &&
-        !k.startsWith('./ui') &&
+        !/^\.\/(kith\/)?ui\//.test(k) &&
         !/\.(json|css|astro)$/.test(k)
     )
     .map(k => k.slice(2))
     .map(sub => ({
       name: sub,
-      needles: [`kithtown/${sub}'`, `kithtown/${sub}"`, `@kithtown/${sub}'`, `@kithtown/${sub}"`]
+      needles: [`kithtown/${sub}`, `@kithtown/${sub.replace(/^kith\/(\w+)/, '$1/kith')}`].flatMap(
+        path => [`${path}'`, `${path}"`]
+      )
     }))
 }
 
@@ -155,7 +162,8 @@ function main(): void {
     )
     const pieces = [
       ...subpathPieces(exportKeys),
-      ...uiPieces(readdirSync(join(ROOT, 'packages/ui/src')))
+      ...uiPieces(readdirSync(join(ROOT, 'packages/ui/src'))),
+      ...uiPieces(readdirSync(join(ROOT, 'packages/ui/src/kith')), 'kith')
     ]
     const unused = unusedPieces(pieces, sources)
     if (asJson) {

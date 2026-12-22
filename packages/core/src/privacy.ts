@@ -4,13 +4,17 @@
 // dress beside the sections only it can write (what it stores, its cookies),
 // so the promises read alike everywhere and change in one place.
 //
-// Also where a site's settings send a person for what Kith.town owns: sign-ins,
-// email and notifications, for a site that signs in through Kith.town.
+// Also what a site's settings say of what its central account owns: sign-ins,
+// email and notifications, for a site that signs in through another one.
+// Kith.town's are ./kith's.
 
-/** Kith.town's Account page: sign-ins, email, reminders, notification channels, data. */
-export const KITH_ACCOUNT_URL = 'https://kith.town/account'
-/** Kith.town's own privacy policy. */
-export const KITH_PRIVACY_URL = 'https://kith.town/privacy'
+/** The central site a site signs people in through, and its Account page. */
+export interface CentralAccount {
+  /** The central site's name as it is written. */
+  readonly name: string
+  /** Its Account page, where a person's sign-ins, email and notifications are set. */
+  readonly url: string
+}
 
 /** One section of a privacy policy: an anchor id, a heading, paragraphs, then an optional list. */
 export interface PrivacySection {
@@ -22,11 +26,11 @@ export interface PrivacySection {
 
 /**
  * How a site signs people in, which decides what it says about email:
- * - `kith`: through Kith.town (Sign in with Kith); the site itself sends no email.
- * - `own`: it holds email accounts itself and sends their mail (Kith.town).
+ * - a `CentralAccount`: through another site, which sends the mail; the site itself sends none.
+ * - `own`: it holds email accounts itself and sends their mail.
  * - `none`: no accounts at all.
  */
-export type PrivacySignIn = 'kith' | 'own' | 'none'
+export type PrivacySignIn = CentralAccount | 'own' | 'none'
 
 export interface PrivacyBasicsOptions {
   /** The site's name as it is written, such as `SalvageUnion.io`. */
@@ -41,6 +45,11 @@ export interface PrivacyBasicsOptions {
  * the site, email, what it never does, your rights, children, changes.
  */
 export function privacyBasics({ site, contact, signIn }: PrivacyBasicsOptions): PrivacySection[] {
+  // A page no typecheck reads (.astro) must not publish a policy about an account it never named.
+  if (typeof signIn === 'string' && signIn !== 'own' && signIn !== 'none')
+    throw new TypeError(
+      `privacyBasics: signIn is 'own', 'none' or a central account, not '${String(signIn)}' (Kith.town's is KITH_ACCOUNT in kithtown/kith/core)`
+    )
   return [
     {
       id: 'who-runs-it',
@@ -93,10 +102,10 @@ function emailParagraphs(site: string, signIn: PrivacySignIn): string[] {
     return [
       `${site} has no accounts and never asks for your email address, so it sends you no email.`
     ]
-  if (signIn === 'kith')
+  if (typeof signIn === 'object')
     return [
-      `${site} sends no email. You sign in with your Kith.town account, and Kith.town sends that account's mail: the links you ask for to confirm your address or reset your password, and a table's reminders only if you turn them on.`,
-      `Choose what reaches you, and how, on your Kith.town account (${KITH_ACCOUNT_URL}).`
+      `${site} sends no email. You sign in with your ${signIn.name} account, and ${signIn.name} sends that account's mail: the links you ask for to confirm your address or reset your password, and a table's reminders only if you turn them on.`,
+      `Choose what reaches you, and how, on your ${signIn.name} account (${signIn.url}).`
     ]
   return [
     `${site} sends email only when you ask it to: the links to confirm your address and to reset your password, and a table's reminders if you turn them on on your Account. Reminders are off until you do, and each one says how to turn them off.`,
@@ -105,22 +114,22 @@ function emailParagraphs(site: string, signIn: PrivacySignIn): string[] {
 }
 
 /**
- * The words a site's settings page shows for what lives on Kith.town, for a
- * site that signs in through Kith.town: rendered in the site's own panel or
+ * The words a site's settings page shows for what lives on its central account,
+ * for a site that signs in through one: rendered in the site's own panel or
  * section, with `label` on a link to `href`.
  */
-export interface KithAccountSettings {
+export interface AccountSettings {
   readonly heading: string
   readonly body: string
   readonly label: string
   readonly href: string
 }
 
-export function kithAccountSettings(site: string): KithAccountSettings {
+export function accountSettings(site: string, account: CentralAccount): AccountSettings {
   return {
     heading: 'Sign-in, email and notifications',
-    body: `You sign in to ${site} with your Kith.town account. Your sign-ins (Discord, Google, email and password), the email Kith.town may send you, reminders and where they reach you are set there, once, for every site. ${site} sends no email of its own.`,
-    label: 'Open your Kith.town account',
-    href: KITH_ACCOUNT_URL
+    body: `You sign in to ${site} with your ${account.name} account. Your sign-ins (Discord, Google, email and password), the email ${account.name} may send you, reminders and where they reach you are set there, once, for every site. ${site} sends no email of its own.`,
+    label: `Open your ${account.name} account`,
+    href: account.url
   }
 }

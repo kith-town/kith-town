@@ -14,7 +14,7 @@ interface Manifest {
 
 const read = async (dir: string): Promise<Manifest> =>
   (await Bun.file(join(dir, 'package.json')).json()) as Manifest
-const kithtown = await read(ROOT)
+const kithtown = (await read(ROOT)) as Manifest & { readonly sideEffects: readonly string[] }
 const blocks: Manifest[] = []
 for (const entry of readdirSync(PACKAGES, { withFileTypes: true })) {
   if (!(entry.isDirectory() && existsSync(join(PACKAGES, entry.name, 'package.json')))) continue
@@ -29,8 +29,14 @@ describe('kithtown', () => {
       const area = block.name.slice('@kithtown/'.length)
       for (const key of Object.keys(block.exports)) {
         if (key === './package.json') continue
-        const subpath =
-          area === 'core' ? '.' : key === '.' ? `./${area}` : `./${area}/${key.slice(2)}`
+        const kith = /^\.\/kith(\/.*)?$/.exec(key)
+        const subpath = kith
+          ? `./kith/${area}${kith[1] ?? ''}`
+          : area === 'core'
+            ? '.'
+            : key === '.'
+              ? `./${area}`
+              : `./${area}/${key.slice(2)}`
         if (!(subpath in kithtown.exports))
           missing.push(`${block.name}${key.slice(1)} -> kithtown${subpath.slice(1)}`)
       }
@@ -46,6 +52,16 @@ describe('kithtown', () => {
       for (const file of files) if (!existsSync(join(ROOT, file))) absent.push(`${key}: ${file}`)
     }
     expect(absent).toEqual([])
+  })
+
+  // Importing an element is what defines it, so a bundler must never drop the bare import.
+  test('every ui entry is marked as having side effects', () => {
+    const kept = kithtown.sideEffects.map(glob => new Bun.Glob(glob))
+    const dropped = Object.entries(kithtown.exports)
+      .filter(([key]) => /^\.\/(kith\/)?ui\//.test(key))
+      .map(([, target]) => (typeof target === 'string' ? target : target.import.default))
+      .filter(file => /\.(js|css)$/.test(file) && !kept.some(glob => glob.match(file)))
+    expect(dropped).toEqual([])
   })
 
   test('a subpath is the block itself, not a copy', async () => {

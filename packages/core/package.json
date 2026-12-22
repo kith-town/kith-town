@@ -30,6 +30,12 @@
         "types": "./dist/privacy.d.ts",
         "default": "./dist/privacy.js"
       }
+    },
+    "./kith": {
+      "import": {
+        "types": "./dist/kith.d.ts",
+        "default": "./dist/kith.js"
+      }
     }
   },
   "scripts": {

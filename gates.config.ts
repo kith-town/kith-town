@@ -91,10 +91,10 @@ export default defineGates({
         'packages/astro/src/index.ts': 753,
         'packages/astro/src/sw.ts': 714,
         'packages/core/src/search.ts': 1101,
-        'packages/ui/src/campaign-card.ts': 1020,
         'packages/ui/src/dialog.ts': 719,
+        'packages/ui/src/kith/campaign-card.ts': 1020,
+        'packages/ui/src/kith/sign-in.ts': 614,
         'packages/ui/src/live.ts': 796,
-        'packages/ui/src/sign-in.ts': 614,
         'packages/worker/src/auth/store.ts': 821
       },
       // Kith's API client is generated from its OpenAPI document.

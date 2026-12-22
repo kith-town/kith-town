@@ -33,7 +33,8 @@ repo, a PR body, an issue or a commit message unless the licence allows it.
   (`/campaigns/`), in that order.
 - A campaign's page is the kit's `<st-campaign>`, and its home (the Overview
   tab) opens on the Kith.town section: `<st-campaign-card variant="member">` once
-  the campaign is on kith.town, an `<st-managed-by>` line before that.
+  the campaign is on kith.town, an `<st-managed-by>` line before that. All
+  three are in `kithtown/kith/ui/`, the kit's opt-in Kith.town area.
 - Styling reads the kit's `--st-*` roles (`src/styles/global.css`). When the
   site needs something the kit lacks, extend the kit instead of working around it.
 - Do NOT add features that were not requested; suggest them instead.

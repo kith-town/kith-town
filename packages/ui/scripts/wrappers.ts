@@ -3,6 +3,9 @@
 //
 //   src/react/<module>.ts   src/vue/<module>.ts   astro/<Name>.astro   src/svelte.ts
 //
+// Kith.town's own elements (a module under `kith/`) keep all four in the opt-in
+// area: src/kith/react/, src/kith/vue/, astro/kith/ and src/kith/svelte.ts.
+//
 // and the element subpaths in package.json's exports (bunup.config.ts reads
 // elements.json itself). An Astro wrapper marked `"astro": "custom"` keeps its
 // own body below its props; the rest of every file is written here.
@@ -13,7 +16,7 @@
 // A new element: add it to elements.json, run this, then `bun --filter kithtown exports`.
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, posix } from 'node:path'
 
 const root = join(import.meta.dir, '..')
 const repo = join(root, '../..')
@@ -39,6 +42,7 @@ interface ElementEvent {
 }
 
 export interface ElementSpec {
+  /** Its entry in src/, without `.ts`; `kith/<name>` for one of Kith.town's own. */
   readonly module: string
   readonly name: string
   readonly tag: string
@@ -63,6 +67,18 @@ export const ELEMENTS: readonly ElementSpec[] = JSON.parse(
 const GENERATED =
   '// Written by scripts/wrappers.ts from elements.json: edit those, never this file.'
 
+/** The element's area as a path prefix, `kith/` or none, and its module's own name. */
+const place = (el: ElementSpec): { area: 'kith/' | ''; base: string } =>
+  el.module.startsWith('kith/')
+    ? { area: 'kith/', base: el.module.slice('kith/'.length) }
+    : { area: '', base: el.module }
+
+/** `to` as an import from a file in `dir`, both paths in the package. */
+const from = (dir: string, to: string): string => {
+  const path = posix.relative(dir, to)
+  return path.startsWith('.') ? path : `./${path}`
+}
+
 const key = (name: string): string => (/^[A-Za-z_$][\w$]*$/.test(name) ? name : `'${name}'`)
 
 /** The type with `| undefined`, a function type in parentheses so it is the prop that may be undefined. */
@@ -82,8 +98,8 @@ function usedTypes(el: ElementSpec, text: string): [string, string[]][] {
     .filter(([, names]) => names.length > 0)
 }
 
-const importLine = (names: readonly string[], from: string): string =>
-  `import type { ${names.join(', ')} } from '${from}'`
+const importLine = (names: readonly string[], module: string): string =>
+  `import type { ${names.join(', ')} } from '${module}'`
 
 function propsBlock(el: ElementSpec, props: readonly Prop[], withEvents: boolean): string[] {
   const lines: string[] = []
@@ -100,22 +116,23 @@ function propsBlock(el: ElementSpec, props: readonly Prop[], withEvents: boolean
 }
 
 export function reactWrapper(el: ElementSpec): string {
+  const at = (module: string): string => from(`src/${place(el).area}react`, `src/${module}`)
   const body = propsBlock(el, el.props, true)
   const reexports = el.reexports ?? (el.reexportTypes ? el.types : undefined) ?? {}
   const events = el.events.map(event => `  ${event.name}: '${event.event}'`)
   return [
-    `// <${el.name}>: <${el.tag}> for React. Props are the element's properties; see ../${el.module}.ts.`,
+    `// <${el.name}>: <${el.tag}> for React. Props are the element's properties; see ${at(el.module)}.ts.`,
     GENERATED,
-    "import { wrap } from '../internal/react'",
-    "import type { Wrapper } from '../internal/react'",
-    ...usedTypes(el, body.join('\n')).map(([module, names]) => importLine(names, `../${module}`)),
-    `import '../${el.module}'`,
+    `import { wrap } from '${at('internal/react')}'`,
+    `import type { Wrapper } from '${at('internal/react')}'`,
+    ...usedTypes(el, body.join('\n')).map(([module, names]) => importLine(names, at(module))),
+    `import '${at(el.module)}'`,
     '',
     ...Object.entries(el.reexportValues ?? {}).map(
-      ([module, names]) => `export { ${names.join(', ')} } from '../${module}'`
+      ([module, names]) => `export { ${names.join(', ')} } from '${at(module)}'`
     ),
     ...Object.entries(reexports).map(
-      ([module, names]) => `export type { ${names.join(', ')} } from '../${module}'`
+      ([module, names]) => `export type { ${names.join(', ')} } from '${at(module)}'`
     ),
     ...(Object.keys(reexports).length + Object.keys(el.reexportValues ?? {}).length > 0
       ? ['']
@@ -132,14 +149,15 @@ export function reactWrapper(el: ElementSpec): string {
 }
 
 export function vueWrapper(el: ElementSpec): string {
+  const at = (module: string): string => from(`src/${place(el).area}vue`, `src/${module}`)
   const body = propsBlock(el, el.props, false)
   return [
     `// <${el.name}>: <${el.tag}> for Vue. Props are the element's properties; listen with \`@st-…\`.`,
     GENERATED,
-    "import { wrapVue } from '../internal/vue'",
-    "import type { VueWrapper } from '../internal/vue'",
-    ...usedTypes(el, body.join('\n')).map(([module, names]) => importLine(names, `../${module}`)),
-    `import '../${el.module}'`,
+    `import { wrapVue } from '${at('internal/vue')}'`,
+    `import type { VueWrapper } from '${at('internal/vue')}'`,
+    ...usedTypes(el, body.join('\n')).map(([module, names]) => importLine(names, at(module))),
+    `import '${at(el.module)}'`,
     '',
     body.length > 0
       ? `export type ${el.name}Props = {\n${body.join('\n')}\n}`
@@ -155,6 +173,10 @@ export function vueWrapper(el: ElementSpec): string {
   ].join('\n')
 }
 
+/** A built module as an Astro wrapper imports it. */
+const astroDist = (el: ElementSpec, module: string): string =>
+  `${from(posix.dirname(astroPath(el)), `dist/${module}`)}.js`
+
 const ASTRO_BODY = (
   el: ElementSpec
 ): string => `const { class: className, ...properties } = Astro.props
@@ -165,7 +187,7 @@ const html = await renderElement('${el.tag}', { ...properties, class: className 
 <Fragment set:html={html} />
 
 <script>
-import '../dist/${el.module}.js'
+import '${astroDist(el, el.module)}'
 </script>
 `
 
@@ -190,9 +212,9 @@ export function astroWrapper(el: ElementSpec, current: string | null): string {
     el.astro === 'custom'
       ? '// Written by scripts/wrappers.ts from elements.json down to Props; the rest is its own.'
       : GENERATED,
-    "import { renderElement } from '../dist/ssr.js'",
+    `import { renderElement } from '${astroDist(el, `${place(el).area}ssr`)}'`,
     ...usedTypes(el, props.join('\n')).map(([module, names]) =>
-      importLine(names, `../dist/${module}.js`)
+      importLine(names, astroDist(el, module))
     ),
     '',
     'interface Props {',
@@ -206,7 +228,8 @@ export function astroWrapper(el: ElementSpec, current: string | null): string {
   ].join('\n')
 }
 
-export function svelteTypes(elements: readonly ElementSpec[]): string {
+export function svelteTypes(all: readonly ElementSpec[], area: 'kith/' | ''): string {
+  const elements = all.filter(el => place(el).area === area)
   const imports = new Map<string, Set<string>>()
   const imported = new Set<string>()
   const blocks: string[] = []
@@ -240,13 +263,17 @@ export function svelteTypes(elements: readonly ElementSpec[]): string {
     "// Svelte's markup. Import it once for types, and each element for its tag:",
     '//',
     '//   <script>',
-    "//     import '@kithtown/ui/search'",
-    "//     import type {} from '@kithtown/ui/svelte'",
+    `//     import '@kithtown/ui/${area === '' ? 'search' : 'kith/managed-by'}'`,
+    `//     import type {} from '@kithtown/ui/${area}svelte'`,
     '//   </script>',
-    '//   <st-search filter results={items} onst-select={e => go(e.detail.result)} />',
+    area === ''
+      ? '//   <st-search filter results={items} onst-select={e => go(e.detail.result)} />'
+      : '//   <st-managed-by name={table.name} href={table.url} />',
     GENERATED,
     "import type { HTMLAttributes } from 'svelte/elements'",
-    ...[...imports].map(([module, names]) => importLine([...names], `./${module}`)),
+    ...[...imports].map(([module, names]) =>
+      importLine([...names], from(`src/${area}`, `src/${module}`))
+    ),
     '',
     '/** What every element takes: the attributes any HTML element does. */',
     'type Base = HTMLAttributes<HTMLElement>',
@@ -260,17 +287,19 @@ export function svelteTypes(elements: readonly ElementSpec[]): string {
   ].join('\n')
 }
 
-const astroPath = (el: ElementSpec): string => `astro/${el.name}.astro`
+const astroPath = (el: ElementSpec): string => `astro/${place(el).area}${el.name}.astro`
 
 /** Every file this writes, by its path in the package, unformatted. */
 export function wrapperFiles(read: (path: string) => string | null): Map<string, string> {
   const files = new Map<string, string>()
   for (const el of ELEMENTS) {
-    files.set(`src/react/${el.module}.ts`, reactWrapper(el))
-    files.set(`src/vue/${el.module}.ts`, vueWrapper(el))
+    const { area, base } = place(el)
+    files.set(`src/${area}react/${base}.ts`, reactWrapper(el))
+    files.set(`src/${area}vue/${base}.ts`, vueWrapper(el))
     files.set(astroPath(el), astroWrapper(el, read(astroPath(el))))
   }
-  files.set('src/svelte.ts', svelteTypes(ELEMENTS))
+  files.set('src/svelte.ts', svelteTypes(ELEMENTS, ''))
+  files.set('src/kith/svelte.ts', svelteTypes(ELEMENTS, 'kith/'))
   return files
 }
 
@@ -284,11 +313,12 @@ export function withElementExports(
   const wanted = new Map<string, unknown>()
   for (const el of ELEMENTS) {
     wanted.set(`./${el.module}`, entry(el.module))
-    wanted.set(`./react/${el.module}`, entry(`react/${el.module}`))
-    wanted.set(`./vue/${el.module}`, entry(`vue/${el.module}`))
-    wanted.set(`./astro/${el.module}`, `./${astroPath(el)}`)
+    const { area, base } = place(el)
+    for (const framework of ['react', 'vue'])
+      wanted.set(`./${area}${framework}/${base}`, entry(`${area}${framework}/${base}`))
+    wanted.set(`./${area}astro/${base}`, `./${astroPath(el)}`)
   }
-  const elementKey = /^\.\/(react|vue|astro)\/[\w-]+$/
+  const elementKey = /^\.\/(kith\/)?(react|vue|astro)\/[\w-]+$/
   const out: Record<string, unknown> = {}
   for (const [path, target] of Object.entries(exports)) {
     if (wanted.has(path)) {

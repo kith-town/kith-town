@@ -34,7 +34,7 @@ import kithtown, {
   sitemapUrls
 } from '../src'
 import { collectFiles, filePathProblems, reusable, writeFiles, writePreviews } from '../src/files'
-import { componentEmbedScript, headTags, renderHead } from '../src/head'
+import { componentEmbedScript, headTags, renderHead } from '../src/head-tags'
 import { game } from './game'
 
 const page = (route: string, body: string, head = '<title>A page</title>'): BuiltPage => ({

@@ -1,4 +1,4 @@
-import type { CampaignCardData } from '@kithtown/ui/campaign-card'
+import type { CampaignCardData } from '@kithtown/ui/kith/campaign-card'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 /**

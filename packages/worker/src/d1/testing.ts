@@ -9,7 +9,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { SIGN_IN_SQL } from './migrations'
 import { SIGN_IN_TABLES, type SignInTables, signInTables } from '../auth/store'
-import type { RoomRow, RoomSql, RoomValue } from '../rooms/sql'
+import type { RoomRow, RoomSql, RoomValue } from '../kith/rooms/sql'
 import type { D1Like, D1Statement, Sql, SqlValue } from './sql'
 
 type Binding = string | number | bigint | boolean | null | Uint8Array

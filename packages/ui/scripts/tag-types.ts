@@ -7,7 +7,12 @@ import { join } from 'node:path'
 const root = join(import.meta.dir, '..')
 const src = join(root, 'src')
 
-for (const file of readdirSync(src).filter(name => name.endsWith('.ts'))) {
+const files = ['', 'kith/'].flatMap(area =>
+  readdirSync(join(src, area))
+    .filter(name => name.endsWith('.ts'))
+    .map(name => `${area}${name}`)
+)
+for (const file of files) {
   const code = await Bun.file(join(src, file)).text()
   const defined = /define\('([\w-]+)', (\w+)\)/.exec(code)
   if (defined === null) continue

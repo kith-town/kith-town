@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test'
-import type { CampaignCardData, MemberTable, StCampaignCard } from '../src/campaign-card'
-import { memberCampaign } from '../src/campaign-card'
+import type { CampaignCardData, MemberTable, StCampaignCard } from '../src/kith/campaign-card'
+import { memberCampaign } from '../src/kith/campaign-card'
 import { renderElement } from '../src/ssr'
 
 afterEach(() => {

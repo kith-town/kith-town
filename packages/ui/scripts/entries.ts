@@ -9,11 +9,13 @@ const elements: readonly { readonly module: string }[] = JSON.parse(
 )
 
 export const ENTRIES: string[] = [
-  ...elements.flatMap(({ module }) => [
-    `src/${module}.ts`,
-    `src/react/${module}.ts`,
-    `src/vue/${module}.ts`
-  ]),
+  ...elements.flatMap(({ module }) => {
+    // Kith.town's own elements keep their wrappers in the opt-in area: kith/react/<name>.
+    const [, area = '', base = module] = /^(kith\/)?(.+)$/.exec(module) ?? []
+    return [`src/${module}.ts`, `src/${area}react/${base}.ts`, `src/${area}vue/${base}.ts`]
+  }),
+  'src/kith/ssr.ts',
+  'src/kith/svelte.ts',
   'src/lantern.ts',
   'src/sign-out.ts',
   'src/ssr.ts',

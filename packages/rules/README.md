@@ -1,6 +1,6 @@
 # @kithtown/rules
 
-One package for a game's rules text: extract a private repo's PDFs or import a web SRD, find a rule with its page, and check a site's data against the books. It holds no rules text: each site points it at its own private rules repo.
+One package for a game's rules text: extract a private repo's PDFs, find a rule with its page, and check a site's data against the books. It holds no rules text: each site points it at its own private rules repo.
 
 - `extractAll`, `extractPdf`: write `extracted/<book>.txt` (poppler's reading order) and `extracted/raw/<book>.txt` (content-stream order) from the PDFs, with a `<!-- page N -->` marker before each page. Needs `pdftotext`.
 - `extractRules`, `manifestTargets`, `unlistedTarget`, `extractTargets`: extract as a rules repo's `manifest.json` lists its PDFs (each entry's `text` and `raw` paths; a PDF on disk it doesn't list yet goes beside its listed neighbours). It writes only those files and deletes nothing, so a transcribed errata beside them stays; a listed PDF that isn't pulled is skipped. `kithtown-rules extract --manifest` uses it; without the flag, `extractAll`.
@@ -24,25 +24,6 @@ A site that copies rules text word for word holds every string to the books, and
 
 ```ts
 import { collectProse, loadLibrary, verifyProse } from '@kithtown/rules/fidelity'
-```
-
-## A web SRD (`@kithtown/rules/web`)
-
-A game whose SRD is open web pages (a `GameConfig` with `rules: { web }`) imports it with one call instead of a script of its own. Install the optional peers `turndown`, `turndown-plugin-gfm` and `node-html-parser` first.
-
-- `importWebSrd`: fetches each page once into a cache (`cached: true` reads only the cache), picks its title and text by CSS selector, and turns the text into Markdown. Art is left out, table cells lose their spans, links between SRD pages point at the site's own `route` (also through `aliases`, such as a CMS's `node/10`), any other link written in full stays, and a bare path to a page the import does not take keeps only its words. A site adds its own `rules` and `tidy` for what is particular to its SRD.
-- `webExtract`, `writeWebExtract`: every page after a `<!-- page N -->` marker, numbered from 1 in the SRD's order, so `kithtown-rules find` cites `Book p.N` for a web SRD as it does for a PDF. Write it to the gitignored `rules/extracted/`, where `find` looks.
-
-```ts
-import { importWebSrd, writeWebExtract } from '@kithtown/rules/web'
-
-const pages = await importWebSrd({
-  pages: [{ slug: 'basics', url: 'https://srd.example/basics' }],
-  cache: 'cache',
-  select: { title: 'h1', body: 'article' },
-  route: slug => `/rules/${slug}/`
-})
-writeWebExtract('rules/extracted', 'SRD', pages)
 ```
 
 ## A PDF SRD read for its layout (`@kithtown/rules/pdf`)

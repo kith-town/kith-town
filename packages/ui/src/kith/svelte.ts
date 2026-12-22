@@ -1,0 +1,87 @@
+// Svelte needs no wrapper: Svelte 5 sets a custom element's properties and
+// listens for its events directly. This entry adds the elements' types to
+// Svelte's markup. Import it once for types, and each element for its tag:
+//
+//   <script>
+//     import '@kithtown/ui/kith/managed-by'
+//     import type {} from '@kithtown/ui/kith/svelte'
+//   </script>
+//   <st-managed-by name={table.name} href={table.url} />
+// Written by scripts/wrappers.ts from elements.json: edit those, never this file.
+import type { HTMLAttributes } from 'svelte/elements'
+import type {
+  CampaignCardAnswerDetail,
+  CampaignCardData,
+  CampaignCardVariant
+} from './campaign-card'
+import type { SignInPaths, SignInView } from './sign-in'
+
+/** What every element takes: the attributes any HTML element does. */
+type Base = HTMLAttributes<HTMLElement>
+
+declare module 'svelte/elements' {
+  interface SvelteHTMLElements {
+    'st-campaign-card': Base & {
+      readonly campaign?: CampaignCardData | undefined
+      readonly variant?: CampaignCardVariant | undefined
+      readonly href?: string | undefined
+      readonly target?: string | undefined
+      readonly 'open-label'?: string | undefined
+      readonly 'running-label'?: string | undefined
+      readonly 'forming-label'?: string | undefined
+      readonly 'next-label'?: string | undefined
+      readonly 'seat-label'?: string | undefined
+      readonly 'seats-label'?: string | undefined
+      readonly 'full-label'?: string | undefined
+      readonly 'by-label'?: string | undefined
+      readonly closed?: boolean | undefined
+      readonly 'session-label'?: string | undefined
+      readonly 'nothing-label'?: string | undefined
+      readonly 'set-up-label'?: string | undefined
+      readonly 'who-label'?: string | undefined
+      readonly 'answer-label'?: string | undefined
+      readonly 'in-label'?: string | undefined
+      readonly 'maybe-label'?: string | undefined
+      readonly 'out-label'?: string | undefined
+      readonly 'channel-label'?: string | undefined
+      readonly 'channel-open-label'?: string | undefined
+      readonly 'channel-name-label'?: string | undefined
+      readonly 'no-channel-label'?: string | undefined
+      readonly 'coming-label'?: string | undefined
+      readonly 'recap-label'?: string | undefined
+      readonly 'kith-label'?: string | undefined
+      readonly 'schedule-label'?: string | undefined
+      readonly 'expand-label'?: string | undefined
+      readonly 'collapse-label'?: string | undefined
+      /** Member variant: the reader picked an answer; save it and hand back `campaign` with it. */
+      readonly 'onst-answer'?: (event: CustomEvent<CampaignCardAnswerDetail>) => void
+      /** Member variant: opened or closed. */
+      readonly 'onst-toggle'?: (event: CustomEvent<{ readonly open: boolean }>) => void
+    }
+    'st-campaign': Base & {
+      readonly 'rail-label'?: string | undefined
+    }
+    'st-managed-by': Base & {
+      readonly name?: string | undefined
+      readonly href?: string | undefined
+      readonly target?: string | undefined
+    }
+    'st-sign-in': Base & {
+      readonly view?: SignInView | undefined
+      readonly methods?: string | undefined
+      readonly site?: string | undefined
+      /** Whose account this is, where it is not this site's own: `Kith.town`. */
+      readonly account?: string | undefined
+      readonly sites?: Readonly<Record<string, string>> | undefined
+      readonly to?: string | undefined
+      readonly token?: string | undefined
+      readonly 'sign-in-href'?: string | undefined
+      readonly 'sign-up-href'?: string | undefined
+      readonly 'forgot-href'?: string | undefined
+      readonly 'cookie-prefix'?: string | undefined
+      readonly paths?: Partial<SignInPaths> | undefined
+      /** Before it goes to `to` after a sign-in; cancel it to go yourself. */
+      readonly 'onst-signed-in'?: (event: CustomEvent<{ readonly to: string }>) => void
+    }
+  }
+}

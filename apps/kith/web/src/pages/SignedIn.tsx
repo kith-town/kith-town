@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@kithtown/ui/react/button'
-import { sitePathOf } from '@kithtown/ui/sign-in'
+import { sitePathOf } from '@kithtown/ui/kith/sign-in'
 import { useState } from 'react'
 
 /** The kit's `GET /auth/session/` (`SessionAnswer` in @kithtown/worker/auth), the fields read. */

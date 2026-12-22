@@ -18,7 +18,7 @@ import {
   roomSchema,
   storageSql,
   toRoom
-} from '@kithtown/worker/rooms'
+} from '@kithtown/worker/kith/rooms'
 
 // An invented game: a lantern-lit table where each seat keeps a candle count.
 const STEPS: RoomMigrations = [

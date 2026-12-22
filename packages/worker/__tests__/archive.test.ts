@@ -5,7 +5,7 @@ import {
   type ArchiveBucket,
   type ArchivedRoom,
   type RoomDump
-} from '@kithtown/worker/rooms'
+} from '@kithtown/worker/kith/rooms'
 
 const NOW = Date.parse('2026-12-15T03:00:00Z')
 

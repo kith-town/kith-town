@@ -4,8 +4,8 @@
  * directory entry already in it (src/http/embed.ts), so the card draws at once
  * and asks Kith for nothing more. Its link opens Kith in a new tab, out of the frame.
  */
-import '@kithtown/ui/campaign-card'
-import type { CampaignCardData, StCampaignCard } from '@kithtown/ui/campaign-card'
+import '@kithtown/ui/kith/campaign-card'
+import type { CampaignCardData, StCampaignCard } from '@kithtown/ui/kith/campaign-card'
 import '@kithtown/ui/themes/lantern.css'
 import './embed.css'
 

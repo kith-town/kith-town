@@ -1,13 +1,10 @@
 import { afterEach, describe, expect, test } from 'bun:test'
 import type { LitElement } from 'lit'
-import '../src/campaign'
-import '../src/campaign-head'
-import '../src/seat'
+import '../src/kith/campaign'
 import '../src/tab'
 import '../src/tab-list'
 import '../src/tab-panel'
 import '../src/tabs'
-import '../src/visibility'
 
 afterEach(() => {
   document.body.replaceChildren()
@@ -65,74 +62,4 @@ test('its tab row works inside st-tabs', async () => {
   written[1]?.click()
   await tabs.updateComplete
   expect(panels[1]?.hasAttribute('selected')).toBe(true)
-})
-
-describe('st-campaign-head', () => {
-  test('shows the name, the chip, the pitch, the facts and the actions', async () => {
-    const head = await mount(
-      '<st-campaign-head heading="The Drowned Lantern"><span slot="chip">You run this</span>' +
-        'A drowned city.<span slot="meta">Level 5</span><button slot="actions">Run session</button></st-campaign-head>'
-    )
-    const root = shadow(head)
-    expect(root.querySelector('h1')?.textContent).toBe('The Drowned Lantern')
-    for (const part of ['chip', 'pitch', 'meta', 'actions'])
-      expect(root.querySelector(`[part="${part}"]`)?.hasAttribute('hidden')).toBe(false)
-    expect(root.querySelector('[part="back"]')?.hasAttribute('hidden')).toBe(true)
-  })
-
-  test('hides what it was not given', async () => {
-    const head = await mount('<st-campaign-head heading="Hull Breach"></st-campaign-head>')
-    const root = shadow(head)
-    for (const part of ['back', 'chip', 'pitch', 'meta', 'actions'])
-      expect(root.querySelector(`[part="${part}"]`)?.hasAttribute('hidden')).toBe(true)
-  })
-})
-
-describe('st-seat', () => {
-  test('names the character, its line and player, and its buttons', async () => {
-    const seat = await mount(
-      '<st-seat name="Rook" player="Dev" detail="Syndicate Rogue"><p>HP 3/6</p>' +
-        '<button slot="actions">Sheet</button></st-seat>'
-    )
-    const root = shadow(seat)
-    expect(root.querySelector('h3')?.textContent).toBe('Rook')
-    expect(root.querySelector('[part="detail"]')?.textContent).toBe('Syndicate Rogue · Dev')
-    expect(root.querySelector('[part~="tag"]')).toBeNull()
-    expect(root.querySelector('[part="actions"]')?.hasAttribute('hidden')).toBe(false)
-  })
-
-  test('says you and away in the site’s words, and reflects them for styling', async () => {
-    const seat = await mount('<st-seat name="Rook" you away away-label="Not here"></st-seat>')
-    const root = shadow(seat)
-    expect(root.querySelector('[part~="you"]')?.textContent).toBe('You')
-    expect(root.querySelector('[part~="away"]')?.textContent).toBe('Not here')
-    expect(seat.hasAttribute('away')).toBe(true)
-    expect(root.querySelector('[part="body"]')?.hasAttribute('hidden')).toBe(true)
-    expect(root.querySelector('[part="actions"]')?.hasAttribute('hidden')).toBe(true)
-  })
-})
-
-describe('st-visibility', () => {
-  test('is GM only with a lock by default', async () => {
-    const tag = await mount('<st-visibility></st-visibility>')
-    expect(tag.getAttribute('audience')).toBe('gm')
-    const root = shadow(tag)
-    expect(root.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
-    expect(root.querySelector('[part="label"]')?.textContent).toBe('GM only')
-  })
-
-  test('shared has no lock, and the site’s words replace the default', async () => {
-    const tag = await mount('<st-visibility audience="shared">Everyone</st-visibility>')
-    const root = shadow(tag)
-    expect(root.querySelector('svg')).toBeNull()
-    expect(root.querySelector('slot')?.textContent).toBe('Shared')
-    expect(tag.textContent).toBe('Everyone')
-  })
-
-  test('whitespace alone is no words: the default ones show', async () => {
-    const tag = await mount('<st-visibility audience="shared">\n  </st-visibility>')
-    const root = shadow(tag)
-    expect(root.querySelector('slot')).toBeNull()
-    expect(root.querySelector('[part="label"]')?.textContent).toBe('Shared')
-  })
 })

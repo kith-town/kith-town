@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { testDatabase } from '@kithtown/worker/d1/testing'
-import { PACK_SHELF_DEFAULTS, packShelf, packShelfSql } from '@kithtown/worker/packs'
+import { PACK_SHELF_DEFAULTS, packShelf, packShelfSql } from '@kithtown/worker/kith/packs'
 
 function shelfWith(options: Parameters<typeof packShelf>[1] = {}) {
   const db = testDatabase({ sql: [packShelfSql(options)] })
