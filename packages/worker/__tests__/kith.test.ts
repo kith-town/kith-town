@@ -114,9 +114,9 @@ describe('kithSiteAnswer', () => {
   it('answers a refusal in words, and keeps anything else back', async () => {
     expect(
       await kithSiteAnswer({ caller: 'kith' }, 'adopt', async () => {
-        throw new ProvisionRefusal('Not a Kith.town table')
+        throw new ProvisionRefusal('Not a Kith.town campaign')
       })
-    ).toEqual({ ok: false, refusal: 'Not a Kith.town table' })
+    ).toEqual({ ok: false, refusal: 'Not a Kith.town campaign' })
     const logged = console.error
     console.error = () => undefined
     try {
@@ -224,7 +224,7 @@ describe('provisionInput', () => {
       'Not a Kith.town account'
     )
     expect(() => provisionInput({ ...good, kithCampaignId: 'a/b' })).toThrow(
-      'Not a Kith.town table'
+      'Not a Kith.town campaign'
     )
     expect(() => provisionInput({ ...good, campaignName: ' ' })).toThrow('A campaign needs a name')
     expect(() => provisionInput({ ...good, campaignName: 3 }, { game: 'Game' })).toThrow(
@@ -254,7 +254,7 @@ describe('adoptInput', () => {
       'Not a Game'
     )
     expect(() => adoptInput({ discordId: VIEWER, gameId: 'g', kithCampaignId: '' })).toThrow(
-      'Not a Kith.town table'
+      'Not a Kith.town campaign'
     )
   })
 })

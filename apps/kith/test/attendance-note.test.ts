@@ -117,7 +117,7 @@ describe('submitting the modal', () => {
     const answer = await submitNote({ id: '1002', name: 'Bob' }, 'might make the second half')
 
     expect(answer.data.content).toContain('**Notes** — Bob (might make the second half)')
-    expect(answer.data.content).not.toContain("Nobody's answered yet")
+    expect(answer.data.content).not.toContain('Nobody’s answered yet')
     expect(await db(env).select().from(schema.attendance).get()).toMatchObject({
       intent: null,
       note: 'might make the second half'

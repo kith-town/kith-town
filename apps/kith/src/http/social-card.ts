@@ -5,7 +5,8 @@ import { CARD_CUT, servedCut } from '../cms/media-cuts.ts'
 /**
  * A game's link preview (src/hub/social-card.ts), written into the page its
  * URLs load. web/index.html carries Kith's own card; a public game's pages
- * swap in the game's, and every other page keeps Kith's.
+ * swap in the game's, a circle's its name, and every other page keeps Kith's.
+ * About and Privacy are written with theirs at build (web/vite.config.ts).
  *
  * Crawlers (Discordbot, Slackbot, iMessage, Twitterbot) read only the HTML the
  * page arrives with, so this has to be there from the first byte: the app
@@ -19,17 +20,22 @@ export async function withSocialCard(
   env: Env,
   site: Response,
   slug: string,
-  url: URL
+  url: URL,
+  cardOf: (env: Env, slug: string) => Promise<SocialCard | undefined> = socialCard
 ): Promise<Response> {
   let card: SocialCard | undefined
   try {
-    card = await socialCard(env, slug)
+    card = await cardOf(env, slug)
   } catch (error) {
     // A preview is never worth a broken page: Kith's own card stands.
     console.error('social card failed', slug, error)
   }
   return card ? rewrite(site, card, url) : site
 }
+
+/** A page's title in the tab: "The Rust Road · Kith.town", as the app writes it (web/src/title.ts). */
+export const tabTitle = (name: string): string =>
+  name === 'Kith.town' ? name : `${name} · Kith.town`
 
 export function cardImageUrl(card: SocialCard, origin: string): string {
   if (!card.image) return new URL(KITH_CARD, origin).href
@@ -48,6 +54,7 @@ function rewrite(site: Response, card: SocialCard, url: URL): Response {
   const drop = { element: (el: Element) => void el.remove() }
 
   let r = new HTMLRewriter()
+    .on('title', { element: el => void el.setInnerContent(tabTitle(card.title)) })
     .on('meta[property="og:type"]', set('article'))
     .on('meta[property="og:url"]', set(page))
     .on('meta[property="og:title"]', set(card.title))

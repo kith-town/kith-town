@@ -70,7 +70,7 @@ export function RosterTab() {
                 ))}
               </ul>
             ) : (
-              <p className="empty">Nobody's on it yet.</p>
+              <p className="empty">Nobody’s on it yet.</p>
             )}
             <AddMember
               circleId={circleId}

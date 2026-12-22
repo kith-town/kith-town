@@ -196,7 +196,7 @@ export function renderOverride(view: PollView, proposed: string[]): MessagePaylo
       `**Closing the poll.**${poll.title ? ` ${escapeMarkdown(poll.title)}` : ''}`,
       proposed.length
         ? 'Kith.town picked the dates below by its rule. Fix them if it got it wrong, then hit Apply.'
-        : "Kith.town's rule couldn't pick a winner. Choose the dates yourself, then hit Apply.",
+        : 'Kith.town’s rule couldn’t pick a winner. Choose the dates yourself, then hit Apply.',
       '',
       ...dates.map(date => tally(date, view.rosterSize))
     ].join('\n'),

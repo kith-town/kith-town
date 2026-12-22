@@ -788,7 +788,7 @@ export async function uploadMedia(id: string, file: File): Promise<string> {
   }
   const url = (parsed as { url?: unknown }).url
   if (typeof url !== 'string')
-    throw new ApiError(response.status, "Kith.town didn't say where it kept that file.")
+    throw new ApiError(response.status, 'Kith.town didn’t say where it kept that file.')
   return url
 }
 
@@ -1149,7 +1149,7 @@ export function useCircleGameEdit(id: string) {
 /** The game sites a table can be made on too. Mirrors `SITES` in src/sites.ts. */
 export const GAME_SITES = [
   { id: 'salvageunion', name: 'SalvageUnion.io' },
-  { id: 'duality-town', name: 'Duality Town' }
+  { id: 'duality-town', name: 'Duality.town' }
 ] as const
 export type GameSite = (typeof GAME_SITES)[number]['id']
 

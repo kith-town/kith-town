@@ -7,6 +7,9 @@
 :where(st-sign-in) {
   display: grid;
   gap: var(--st-space-4, 1rem);
+  /* The whole measure whatever the words inside: auto margins alone would shrink it to them in a flex column. */
+  box-sizing: border-box;
+  inline-size: 100%;
   max-inline-size: 26rem;
   margin-inline: auto;
   font-family: var(--st-font-body, system-ui, sans-serif);

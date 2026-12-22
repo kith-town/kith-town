@@ -48,7 +48,7 @@ export function privacyBasics({ site, contact, signIn }: PrivacyBasicsOptions): 
   // A page no typecheck reads (.astro) must not publish a policy about an account it never named.
   if (typeof signIn === 'string' && signIn !== 'own' && signIn !== 'none')
     throw new TypeError(
-      `privacyBasics: signIn is 'own', 'none' or a central account, not '${String(signIn)}' (Kith.town's is KITH_ACCOUNT in kithtown/kith/core)`
+      `privacyBasics: signIn is 'own', 'none' or a central account, not '${String(signIn)}' (Kith.town’s is KITH_ACCOUNT in kithtown/kith/core)`
     )
   return [
     {
@@ -104,11 +104,11 @@ function emailParagraphs(site: string, signIn: PrivacySignIn): string[] {
     ]
   if (typeof signIn === 'object')
     return [
-      `${site} sends no email. You sign in with your ${signIn.name} account, and ${signIn.name} sends that account's mail: the links you ask for to confirm your address or reset your password, and a campaign's reminders only if you turn them on.`,
+      `${site} sends no email. You sign in with your ${signIn.name} account, and ${signIn.name} sends that account’s mail: the links you ask for to confirm your address or reset your password, and a campaign’s reminders only if you turn them on.`,
       `Choose what reaches you, and how, on your ${signIn.name} account (${signIn.url}).`
     ]
   return [
-    `${site} sends email only when you ask it to: the links to confirm your address and to reset your password, and a campaign's reminders if you turn them on on your Account. Reminders are off until you do, and each one says how to turn them off.`,
+    `${site} sends email only when you ask it to: the links to confirm your address and to reset your password, and a campaign’s reminders if you turn them on on your Account. Reminders are off until you do, and each one says how to turn them off.`,
     'Your address is never shown to other players, never given to anybody else, and never used for anything but this mail and signing you in.'
   ]
 }

@@ -141,7 +141,7 @@ export function renderUpcoming(entries: UpcomingEntry[], asOf: Date, total?: num
   if (entries.length === 0) {
     return [
       '**Nothing coming up.**',
-      "None of your campaigns has a session on the calendar. That's the real answer, not a glitch.",
+      'None of your campaigns has a session on the calendar. That’s the real answer, not a glitch.',
       'If you expected something, its campaign may not have put it on the calendar yet.'
     ].join('\n')
   }
@@ -219,6 +219,6 @@ function mineOf(mine: UpcomingEntry['mine']): string {
     case 'maybe':
       return 'you: maybe'
     default:
-      return "**you haven't said**"
+      return '**you haven’t said**'
   }
 }

@@ -129,7 +129,7 @@ describe('the rule', () => {
     // organiser's call. The post surfaces it; Kith does not act on it.
     expect(line).toContain('Confirmed')
     expect(line).toContain('1 of 3')
-    expect(line).toContain("unless the GM says it isn't")
+    expect(line).toContain('unless the GM says it isn’t')
   })
 })
 
@@ -359,7 +359,7 @@ describe('the veto rule', () => {
       .where(eq(schema.sessions.id, SESSION_ID))
 
     const line = quorumLine(quorumOf(await target(), [row('1', null), row('2', null)]))!
-    expect(line).toContain("**It's on.**")
+    expect(line).toContain('**It’s on.**')
     expect(line).toContain('Locked in, so answers are closed')
     expect(line).not.toContain('hit **Out**')
   })
@@ -379,7 +379,7 @@ describe('the veto rule', () => {
   it('says what silence means, because that is the only thing a reader needs', async () => {
     const line = quorumLine(quorumOf(await target(), [row('1', 'in'), row('2', null)]))!
 
-    expect(line).toContain("**It's on.**")
+    expect(line).toContain('**It’s on.**')
     expect(line).toContain('2 on the roster')
     expect(line).toContain('Silence means yes')
   })

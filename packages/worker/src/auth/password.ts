@@ -262,8 +262,8 @@ export function linkMail(kind: LinkKind, to: string, site: string, link: string)
     ? `Someone asked to reset the password for your ${site} account. Open this link to choose a new one. It works once, for the next hour.`
     : `Open this link to confirm this address for your ${site} account. It works for a week.`
   const tail = reset
-    ? `If it wasn't you, ignore this email: your password stays as it is.`
-    : `If you didn't make an account on ${site}, ignore this email.`
+    ? `If it wasn’t you, ignore this email: your password stays as it is.`
+    : `If you didn’t make an account on ${site}, ignore this email.`
   return {
     to,
     subject,

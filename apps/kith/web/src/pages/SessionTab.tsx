@@ -17,7 +17,7 @@ const STATE: Record<string, string> = {
   CANCELLED: 'Called off'
 }
 
-const INTENT = { in: 'In', out: "Can't make it", maybe: 'Maybe' } as const
+const INTENT = { in: 'In', out: 'Can’t make it', maybe: 'Maybe' } as const
 
 /** The asks before an action that can't be taken back. */
 const ASK: Record<
@@ -31,14 +31,14 @@ const ASK: Record<
   },
   cancel: {
     heading: 'Call it off?',
-    message: "Kith.town posts that it's off and takes it off everyone's calendar.",
+    message: 'Kith.town posts that it’s off and takes it off everyone’s calendar.',
     label: 'Call it off',
     danger: true
   },
   never: {
     heading: 'It never happened?',
     message:
-      "It was marked played but didn't happen. No notice goes out, and its register is wiped.",
+      'It was marked played but didn’t happen. No notice goes out, and its register is wiped.',
     label: 'It never happened',
     danger: true
   }
@@ -86,8 +86,8 @@ export function SessionBody({ plan }: { plan: SessionPlan }) {
           <p className="muted" style={{ fontSize: 13 }}>
             {q.rule === 'unanimous'
               ? q.met
-                ? "Nobody's said they can't make it."
-                : "Somebody can't make it, so it's on hold."
+                ? 'Nobody’s said they can’t make it.'
+                : 'Somebody can’t make it, so it’s on hold.'
               : `${q.saidIn} in${q.required ? ` of the ${q.required} it needs` : ''}.`}
             {plan.threadUrl ? (
               <>
@@ -150,7 +150,7 @@ export function SessionBody({ plan }: { plan: SessionPlan }) {
       </section>
       <section className="panel">
         <div className="panel-head label">
-          <span>Who's coming</span>
+          <span>Who’s coming</span>
         </div>
         <div className="panel-body">
           {plan.roster.length ? (
@@ -165,14 +165,14 @@ export function SessionBody({ plan }: { plan: SessionPlan }) {
                         : 'Not heard from'
                       : r.attended
                         ? 'Came'
-                        : "Didn't come"}
+                        : 'Didn’t come'}
                     {r.note ? ` · ${r.note}` : ''}
                   </span>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="empty">Nobody's on its roster.</p>
+            <p className="empty">Nobody’s on its roster.</p>
           )}
         </div>
       </section>

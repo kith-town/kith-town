@@ -493,7 +493,7 @@ async function mintInvite(
     if (isMissingPermission(error) || asDiscordFailure(error)?.status === 403) {
       return {
         reason:
-          "The Kith.town bot can't make invites on that channel. Give it Create Invite there and try again."
+          'The Kith.town bot can’t make invites on that channel. Give it Create Invite there and try again.'
       }
     }
     throw error
@@ -694,7 +694,7 @@ export async function askPayload(
   const name = escapeMarkdown(user.globalName ?? user.username ?? userId)
   const handle = user.username ? ` (@${escapeMarkdown(user.username)})` : ''
   const signups = await signupsOf(env, userId, circleId)
-  const lines = [`**${name}**${handle} signed up on Kith.town and isn't in the server yet.`]
+  const lines = [`**${name}**${handle} signed up on Kith.town and isn’t in the server yet.`]
   if (signups.length > 0) {
     lines.push('', ...signups.map(s => `- ${escapeMarkdown(s.name)}: ${STATE_WORDS[s.state]}`))
   }
@@ -704,7 +704,7 @@ export async function askPayload(
     : 'Kith.town'
   const components: Record<string, unknown>[] = []
   if (request.joinedAt !== null) {
-    lines.push('', "They're in the server now.")
+    lines.push('', 'They’re in the server now.')
   } else if (request.state === 'pending') {
     lines.push('', 'Their places are held until you decide.')
     components.push({
@@ -735,7 +735,7 @@ export async function askPayload(
   } else if (request.state === 'approved' && request.decidedBy === null) {
     lines.push(
       '',
-      "Kith.town let them straight in and showed them an invite. They get the game's role when they join."
+      'Kith.town let them straight in and showed them an invite. They get the game’s role when they join.'
     )
     components.push({
       type: ComponentType.ACTION_ROW,
@@ -761,7 +761,7 @@ export async function askPayload(
   } else if (signups.length > 0) {
     lines.push(
       '',
-      `Not this time, said ${decider}. The places above have stopped taking changes, so they're still on them. Everything else was given back.`
+      `Not this time, said ${decider}. The places above have stopped taking changes, so they’re still on them. Everything else was given back.`
     )
   } else {
     lines.push('', `Not this time, said ${decider}. Their places were given back.`)

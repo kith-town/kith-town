@@ -14,6 +14,7 @@ import {
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { ServerSelect } from '../components/ServerPick.tsx'
+import { dayHeading } from '../format.ts'
 import { TableFrame } from './TablePage.tsx'
 import { useCirclesIRun } from './CirclePage.tsx'
 
@@ -37,7 +38,7 @@ function move(from: CampaignState, to: CampaignState): { label: string; confirm?
   if (to === 'HIATUS') return { label: 'Rest it' }
   return {
     label: 'Conclude it',
-    confirm: "A concluded campaign stays concluded: it can't be started again."
+    confirm: 'A concluded campaign stays concluded: it can’t be started again.'
   }
 }
 
@@ -121,7 +122,7 @@ function MoveCircle({ plan }: { plan: CampaignPlan }) {
       <Confirm
         open={asking && picked !== undefined}
         heading={picked ? `Move it to ${picked.name}?` : ''}
-        message="Its Discord channel, role and game are cleared, for the new circle's own to be picked."
+        message="Its Discord channel, role and game are cleared, for the new circle’s own to be picked."
         confirmLabel="Move it"
         cancelLabel="Not yet"
         onStConfirm={() => {
@@ -227,7 +228,7 @@ export function ComingUp({ plan, skip = 0 }: { plan: CampaignPlan; skip?: number
                   <strong>{s.title}</strong>
                 </Link>
                 <span className="muted">
-                  {s.dayLabel}
+                  {dayHeading(s.day)}
                   {s.inJeopardy ? ' · On hold' : ''}
                 </span>
               </li>
@@ -235,7 +236,7 @@ export function ComingUp({ plan, skip = 0 }: { plan: CampaignPlan; skip?: number
           </ul>
         ) : (
           <p className="muted">
-            {skip ? 'Nothing after it yet.' : (plan.upcomingNote ?? "Nothing's coming up.")}
+            {skip ? 'Nothing after it yet.' : (plan.upcomingNote ?? 'Nothing’s coming up.')}
           </p>
         )}
       </div>

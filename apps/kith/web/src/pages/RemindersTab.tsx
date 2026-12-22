@@ -4,10 +4,9 @@ import { Button } from '@kithtown/ui/react/button'
 import { useCampaignEdit, useCampaignPlan, type CampaignPlan } from '../api.ts'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
+import { hourLabel } from '../format.ts'
 import { TableFrame } from './TablePage.tsx'
 
-/** An hour of the day as a clock reads it, in the circle's own time. */
-const hourLabel = (hour: number) => `${String(hour).padStart(2, '0')}:00`
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour)
 
 /**
@@ -85,9 +84,9 @@ function RemindersForm({ plan }: { plan: CampaignPlan }) {
       </div>
       <div className="panel-body stack" style={{ gap: 16 }}>
         <div className="field" style={{ maxWidth: 260 }}>
-          <label htmlFor="rm-hour">Day-of reminder, in the circle's time</label>
+          <label htmlFor="rm-hour">Day-of reminder, in the circle’s time</label>
           <select id="rm-hour" value={draft.hour} onChange={e => set({ hour: e.target.value })}>
-            <option value="">The circle's hour ({hourLabel(plan.circleDayOfHour)})</option>
+            <option value="">The circle’s hour ({hourLabel(plan.circleDayOfHour)})</option>
             {HOURS.map(hour => (
               <option key={hour} value={String(hour)}>
                 {hourLabel(hour)}
@@ -159,7 +158,7 @@ function Feed({ plan }: { plan: CampaignPlan }) {
           </>
         ) : (
           <p className="muted">
-            Only a public campaign that isn't a test has a public feed. Its players have it among
+            Only a public campaign that isn’t a test has a public feed. Its players have it among
             their own feeds on Account.
           </p>
         )}

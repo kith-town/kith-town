@@ -68,15 +68,15 @@ export function CircleSettingsTab() {
 
 const CONNECTED: Record<string, { text: string; error?: true }> = {
   connected: {
-    text: "You're hooked up. Kith.town's commands show up in your server within the hour."
+    text: 'You’re hooked up. Kith.town’s commands show up in your server within the hour.'
   },
   taken: {
     text: 'That server already belongs to another circle, and a server only gets one.',
     error: true
   },
   already: { text: 'This circle has its server already.', error: true },
-  cancelled: { text: "Nothing added, since Discord's page got cancelled.", error: true },
-  failed: { text: "Discord didn't confirm which server that was. Try again.", error: true }
+  cancelled: { text: 'Nothing added, since Discord’s page got cancelled.', error: true },
+  failed: { text: 'Discord didn’t confirm which server that was. Try again.', error: true }
 }
 
 /**
@@ -109,8 +109,8 @@ function ConnectServer({ id }: { id: string }) {
           </div>
           <div className="panel-body stack" style={{ gap: 8 }}>
             <p className="muted">
-              Connect your group's Discord server: Kith.town's bot joins it to post your sessions,
-              polls and reminders there. You'll need permission to manage the server.
+              Connect your group’s Discord server: Kith.town’s bot joins it to post your sessions,
+              polls and reminders there. You’ll need permission to manage the server.
             </p>
             <div className="row">
               <Button
@@ -304,7 +304,7 @@ export function CircleChangesTab() {
         </div>
       ) : null}
       {changes.isSuccess && rows.length === 0 ? (
-        <p className="empty">Nothing's changed in it yet.</p>
+        <p className="empty">Nothing’s changed in it yet.</p>
       ) : null}
       {rows.length ? (
         <section className="panel">
@@ -344,10 +344,10 @@ const STEP: Record<string, string> = {
   'door.let-in': 'Let in',
   'door.asked': 'Asked about',
   'door.joined': 'Joined the server',
-  'role.given': "Given a campaign's role",
-  'role.failed': "Role Kith.town couldn't give",
+  'role.given': 'Given a campaign’s role',
+  'role.failed': 'Role Kith.town couldn’t give',
   'door.turned-away': 'Turned away',
-  'door.invite-revoke-failed': "Invite Kith.town couldn't revoke",
+  'door.invite-revoke-failed': 'Invite Kith.town couldn’t revoke',
   'claim.noted': 'Name typed',
   'claim.confirmed': 'Name confirmed'
 }
@@ -380,7 +380,7 @@ export function CircleSignupsTab() {
           </div>
           <div className="panel-body stack" style={{ gap: 12 }}>
             {door.data.rows.length === 0 ? (
-              <p className="empty">Nobody's waiting to get into its server.</p>
+              <p className="empty">Nobody’s waiting to get into its server.</p>
             ) : null}
             <ul className="people-list roster-list">
               {door.data.rows.map(row => (
@@ -413,7 +413,7 @@ export function CircleSignupsTab() {
                 ))}
             </ul>
             {funnel.data.counts.every(c => c.n === 0) ? (
-              <p className="empty">Nobody's come in yet.</p>
+              <p className="empty">Nobody’s come in yet.</p>
             ) : null}
             {funnel.data.notJoined.length ? (
               <p className="muted" style={{ fontSize: 13 }}>

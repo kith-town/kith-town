@@ -103,7 +103,7 @@ describe('what is on the list', () => {
 
   it('shows only the campaigns the caller is on', async () => {
     await campaign('umbra', 'Age of Umbra')
-    await campaign('secret', "Somebody Else's Game")
+    await campaign('secret', 'Somebody Else’s Game')
     await addMember('umbra', 'ada')
     await addMember('secret', 'bo')
     await session('umbra', 1, 3)
@@ -264,7 +264,7 @@ describe('how it reads', () => {
   })
 
   it('calls out that the caller has not said, because that is the ask', () => {
-    expect(renderUpcoming([entry()], ASOF)).toContain("you haven't said")
+    expect(renderUpcoming([entry()], ASOF)).toContain('you haven’t said')
     expect(renderUpcoming([entry({ mine: 'in' })], ASOF)).toContain('you: in')
   })
 

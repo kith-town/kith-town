@@ -5,6 +5,9 @@
 // The first tab (Overview) is the campaign's home, and its main column opens
 // on the Kith.town section (`<st-campaign-card variant="member">`), or, for a
 // campaign not on Kith.town yet, an `<st-managed-by>` line, for every role.
+// An invite to join (its link, or the button that makes one) is the rail's
+// first section on the site's own campaign pages, so inviting is in one place
+// whatever tab is open.
 // The rail sits beside the main column on a wide screen and under it on a
 // narrow one (it wraps by the space it is given; no container query, so the
 // host is no containing block for what is inside it).
@@ -38,13 +41,18 @@ export class StCampaign extends StElement {
          even in a column that is. */
       :host {
         display: block;
+        /* Its column's whole width: auto margins alone would shrink it to its
+           words in a flex column. */
+        inline-size: 100%;
         max-inline-size: var(--_frame);
         margin-inline: auto;
         color: var(--_ink);
         font: var(--_text-md) / 1.45 var(--_font-body);
       }
+      /* A row that scrolls inside it (a phone's tabs) never widens the page. */
       .page {
         display: grid;
+        grid-template-columns: minmax(0, 1fr);
         gap: var(--_space-4);
       }
       /* The tabs sit to the right of the title, on its line; they wrap under

@@ -265,7 +265,7 @@ export class StCampaignCard extends StElement {
         inline-size: 1.15em;
         block-size: 1.15em;
       }
-      /* The member variant: Kith's Lantern colours whatever the site's theme. */
+      /* The member variant: Kith’s Lantern colours whatever the site’s theme. */
       :host([variant='member']) {
         ${lantern}
       }
@@ -613,15 +613,15 @@ export class StCampaignCard extends StElement {
     this.closed = false
     this.sessionLabel = 'Session'
     this.nothingLabel = 'Nothing scheduled yet'
-    this.setUpLabel = "Set its day on Kith.town and Kith.town asks the table who's in."
-    this.whoLabel = "Who's coming"
+    this.setUpLabel = 'Set its day on Kith.town and Kith.town asks the table who’s in.'
+    this.whoLabel = 'Who’s coming'
     this.answerLabel = 'Your answer'
     this.inLabel = 'In'
     this.maybeLabel = 'Maybe'
     this.outLabel = 'Out'
     this.channelLabel = 'Discord'
     this.channelOpenLabel = 'Open'
-    this.channelNameLabel = "The table's channel"
+    this.channelNameLabel = 'The table’s channel'
     this.noChannelLabel =
       'No channel yet. Pick one on Kith.town and rolls, reminders and recaps go there.'
     this.comingLabel = 'Coming up'

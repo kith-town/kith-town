@@ -5,6 +5,8 @@ import { useCirclePeople, useCircles, useMakeCircle, type Circle, type Person } 
 import { CircleGames } from '../components/CircleGames.tsx'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
+import { LinkRow } from '../components/LinkRow.tsx'
+import { usePageTitle } from '../title.ts'
 
 /** The circles you run: the ones you are the GM of, which are the ones you own. */
 export function useCirclesIRun(): { circles: Circle[]; loaded: boolean } {
@@ -34,11 +36,11 @@ export function Circles() {
       </div>
       {expired ? (
         <p className="notice error" role="alert">
-          That server link expired, or it was somebody else's. Start again from the circle's
+          That server link expired, or it was somebody else’s. Start again from the circle’s
           Settings.
         </p>
       ) : null}
-      {loaded && circles.length === 0 ? <p className="empty">You don't run a circle yet.</p> : null}
+      {loaded && circles.length === 0 ? <p className="empty">You don’t run a circle yet.</p> : null}
       {circles.length ? (
         <ul className="table-list">
           {circles.map(circle => (
@@ -81,14 +83,14 @@ function StartCircle() {
       </div>
       <form className="panel-body stack" style={{ gap: 8 }} onSubmit={submit}>
         <p className="muted">
-          A circle is your group's corner of Kith.town: one Discord server, plus its campaigns and
+          A circle is your group’s corner of Kith.town: one Discord server, plus its campaigns and
           games. Name it, then connect your server.
         </p>
         <div className="row">
           <input
             value={name}
             maxLength={80}
-            placeholder="Your group's name"
+            placeholder="Your group’s name"
             aria-label="Circle name"
             onChange={e => setName(e.currentTarget.value)}
           />
@@ -117,6 +119,7 @@ export function CirclePage() {
 export function CircleFrame({ id, children }: { id: string; children: ReactNode }) {
   const { circles } = useCirclesIRun()
   const circle = circles.find(c => c.id === id)
+  usePageTitle(circle?.name)
   const navigate = useNavigate()
   return (
     <main className="page dash-page">
@@ -149,7 +152,7 @@ export function CircleFrame({ id, children }: { id: string; children: ReactNode 
           <Button href="/circles?new">Start a circle</Button>
         </div>
       </div>
-      <nav aria-label="Circle" className="table-tabs">
+      <LinkRow aria-label="Circle" className="table-tabs">
         <Link
           to="/circles/$id"
           params={{ id }}
@@ -167,7 +170,7 @@ export function CircleFrame({ id, children }: { id: string; children: ReactNode 
         <Link to="/circles/$id/signups" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
           Sign-ups
         </Link>
-      </nav>
+      </LinkRow>
       {children}
     </main>
   )
@@ -192,8 +195,8 @@ function CircleBody({ id }: { id: string }) {
           </div>
           <div className="panel-body stack" style={{ gap: 16 }}>
             <p className="muted" style={{ fontSize: 13 }}>
-              A circle's GM adds its games, changes its settings and answers for any of its
-              campaigns. Each campaign's own GMs run that campaign too.
+              A circle’s GM adds its games, changes its settings and answers for any of its
+              campaigns. Each campaign’s own GMs run that campaign too.
             </p>
             <ul className="people-list">
               {data.owner ? (

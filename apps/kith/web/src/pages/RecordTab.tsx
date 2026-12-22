@@ -6,7 +6,7 @@ import { TableFrame } from './TablePage.tsx'
 
 const WAITING: Record<CampaignRecord['polls'][number]['waitingOn'], string> = {
   responses: 'Waiting for answers',
-  gm: "Enough have answered, but the GM hasn't marked those dates",
+  gm: 'Enough have answered, but the GM hasn’t marked those dates',
   organiser: 'Ready: settle it from its post in Discord'
 }
 
@@ -72,7 +72,7 @@ export function RecordTab() {
                           {date.gmAvailable === true
                             ? ' · GM can'
                             : date.gmAvailable === false
-                              ? " · GM hasn't said"
+                              ? ' · GM hasn’t said'
                               : ''}
                         </span>
                       </li>
@@ -96,14 +96,14 @@ export function RecordTab() {
                         Came to {m.attended} of {m.played}
                         {m.rate !== null ? ` (${Math.round(m.rate * 100)}%)` : ''}
                         {m.noShowStreak > 1
-                          ? ` · said in and didn't come the last ${m.noShowStreak}`
+                          ? ` · said in and didn’t come the last ${m.noShowStreak}`
                           : ''}
                       </span>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="muted">Nobody's on it yet.</p>
+                <p className="muted">Nobody’s on it yet.</p>
               )}
             </div>
           </section>
@@ -125,7 +125,7 @@ export function RecordTab() {
                         </strong>
                       </Link>
                       <span className="muted num">
-                        {onDay(s.startsAt)} · {s.came} came{s.missed ? `, ${s.missed} didn't` : ''}
+                        {onDay(s.startsAt)} · {s.came} came{s.missed ? `, ${s.missed} didn’t` : ''}
                         {s.unrecorded ? `, ${s.unrecorded} not written down` : ''}
                       </span>
                     </li>
@@ -148,10 +148,10 @@ function scheduleLine(schedule: CampaignRecord['schedule']): string {
   const most = schedule.mostRescheduled
   const moved = most
     ? `Moved most: ${most.number === null ? 'one session' : `session ${most.number}`}, ${most.moves} ${most.moves === 1 ? 'time' : 'times'}.`
-    : "Nothing's been moved."
+    : 'Nothing’s been moved.'
   const lead =
     schedule.averageLeadSeconds === null
       ? 'No session has confirmed yet.'
-      : `Sessions confirm about ${span(schedule.averageLeadSeconds)} after they're made, over ${schedule.confirmed} ${schedule.confirmed === 1 ? 'session' : 'sessions'}.`
+      : `Sessions confirm about ${span(schedule.averageLeadSeconds)} after they’re made, over ${schedule.confirmed} ${schedule.confirmed === 1 ? 'session' : 'sessions'}.`
   return `${moved} ${lead}`
 }

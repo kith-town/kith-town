@@ -163,7 +163,7 @@ describe('the ways in', () => {
       discord.env(env)
     )
     expect(((await res.json()) as { data: { content: string } }).data.content).toContain(
-      "Kith.town doesn't know that session"
+      'Kith.town doesn’t know that session'
     )
   })
 })

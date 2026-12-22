@@ -56,7 +56,7 @@ const pollRoute = createRoute({
   },
   responses: {
     201: json(z.object({ id: z.string() }), 'Opened'),
-    400: refusal("Days Kith.town couldn't read"),
+    400: refusal('Days Kith.town couldn’t read'),
     401: refusal('Not signed in'),
     403: refusal('Not sent from Kith.town'),
     404: refusal('Not a session you run'),
@@ -178,7 +178,7 @@ export function sessionRoutes(v1: OpenAPIHono<V1Env>) {
         c,
         'conflict',
         state === 'LOCKED'
-          ? "It's locked in, so it can't move."
+          ? 'It’s locked in, so it can’t move.'
           : 'It has already happened or been called off.'
       )
     }
@@ -211,7 +211,7 @@ export function sessionRoutes(v1: OpenAPIHono<V1Env>) {
     if (c.req.valid('json').played === true) {
       const after = await cancelPlayed(c.env, id, userId)
       if (after === 'cancelled' || after === 'already') return c.json({ outcome: after }, 200)
-      if (after === 'not-played') return refuse(c, 'conflict', "That session hasn't been played.")
+      if (after === 'not-played') return refuse(c, 'conflict', 'That session hasn’t been played.')
       return refuse(c, 'not_found', NOT_YOURS)
     }
     const outcome = await cancelSession(c.env, id, userId)

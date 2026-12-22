@@ -40,7 +40,7 @@ const InviteLink = z
 const InvitePreview = z
   .object({
     campaign: z.object({ id: z.string(), name: z.string() }),
-    gm: z.string().nullable().openapi({ description: "Its GM's name, when it has one." })
+    gm: z.string().nullable().openapi({ description: 'Its GM’s name, when it has one.' })
   })
   .openapi('InvitePreview')
 
@@ -49,7 +49,7 @@ const InviteJoined = z
     campaignId: z.string(),
     outcome: z.enum(['seated', 'waitlisted', 'held', 'already']).openapi({
       description:
-        "seated: on its roster (a forming campaign's, among its signups); waitlisted: behind a forming campaign's full seats; held: a forming campaign's place, kept until you're let into its Discord server; already: on it before, left as it was."
+        'seated: on its roster (a forming campaign’s, among its signups); waitlisted: behind a forming campaign’s full seats; held: a forming campaign’s place, kept until you’re let into its Discord server; already: on it before, left as it was.'
     })
   })
   .openapi('InviteJoined')
@@ -59,14 +59,14 @@ const Code = z.object({ code: z.string().regex(INVITE_CODE) })
 const linkRoute = createRoute({
   method: 'get',
   path: '/campaigns/{id}/invite',
-  summary: "A campaign you run: its invite link, made the first time it's asked for",
+  summary: 'A campaign you run: its invite link, made the first time it’s asked for',
   request: { params: Id },
   responses: {
     200: json(InviteLink, 'Its invite link'),
     400: refusal('A malformed id'),
     401: refusal('Not signed in'),
     404: refusal('Not a campaign you run'),
-    409: refusal("A test campaign, or one Kith doesn't run")
+    409: refusal('A test campaign, or one Kith doesn’t run')
   }
 })
 
@@ -82,7 +82,7 @@ const resetRoute = createRoute({
     401: refusal('Not signed in'),
     403: refusal('Not sent from Kith'),
     404: refusal('Not a campaign you run'),
-    409: refusal("A test campaign, or one Kith doesn't run"),
+    409: refusal('A test campaign, or one Kith doesn’t run'),
     415: refusal('Not JSON')
   }
 })
@@ -124,7 +124,7 @@ const seatRoute = createRoute({
   path: '/campaigns/{id}/seat',
   middleware: [writeGuard] as const,
   summary:
-    "A linked game site's invite, followed: take a player's seat at its Kith campaign. Only through a site's gateway",
+    'A linked game site’s invite, followed: take a player’s seat at its Kith campaign. Only through a site’s gateway',
   request: { params: Id, ...body(z.object({}).strict()) },
   responses: {
     200: json(InviteJoined, 'In the campaign'),

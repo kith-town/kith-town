@@ -5,9 +5,12 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
-  redirect
+  redirect,
+  useRouterState
 } from '@tanstack/react-router'
 import { useState } from 'react'
+import { noteCameFrom } from './came-from.ts'
+import { useRouteTitle } from './title.ts'
 import { Header } from './components/Header.tsx'
 import { SiteFooter } from './components/SiteFooter.tsx'
 import { Home } from './pages/Home.tsx'
@@ -15,6 +18,7 @@ import { Games } from './pages/Games.tsx'
 import { GameHome } from './pages/GameHome.tsx'
 import { Join } from './pages/Join.tsx'
 import { Invite } from './pages/Invite.tsx'
+import { Feedback } from './pages/Feedback.tsx'
 import { Agenda } from './pages/Agenda.tsx'
 import { Account } from './pages/Account.tsx'
 import { Landing } from './pages/Landing.tsx'
@@ -27,7 +31,8 @@ import { RemindersTab } from './pages/RemindersTab.tsx'
 import { SurveysTab } from './pages/SurveysTab.tsx'
 import { SurveyPage } from './pages/SurveyPage.tsx'
 import { GameKnowledgePage, TableKnowledgePage } from './pages/KnowledgePage.tsx'
-import { Broken, NotFound } from './pages/NotFound.tsx'
+import { Broken, NotFoundPage } from './pages/NotFound.tsx'
+import { Privacy } from './pages/Privacy.tsx'
 import { WhatsNew } from './pages/WhatsNew.tsx'
 import { About } from './pages/About.tsx'
 import { Rules } from './pages/Rules.tsx'
@@ -77,6 +82,11 @@ function PublicOnly() {
 /** Every page, then the site footer under it once Kith knows who is looking. */
 function Root() {
   const me = useMe()
+  useRouteTitle(
+    useRouterState({
+      select: state => state.matches.at(-1)?.staticData.title
+    })
+  )
   return (
     <>
       <Outlet />
@@ -87,7 +97,7 @@ function Root() {
 
 const rootRoute = createRootRoute({
   component: Root,
-  notFoundComponent: NotFound,
+  notFoundComponent: NotFoundPage,
   errorComponent: Broken
 })
 const shell = createRoute({ getParentRoute: () => rootRoute, id: 'shell', component: Shell })
@@ -118,7 +128,12 @@ const find = createRoute({
     throw redirect({ to: '/games', replace: true })
   }
 })
-const games = createRoute({ getParentRoute: () => shell, path: '/games', component: Games })
+const games = createRoute({
+  getParentRoute: () => shell,
+  path: '/games',
+  component: Games,
+  staticData: { title: 'Games' }
+})
 /** A home base is full screen at the top, so it brings its own header. */
 const gameHome = createRoute({
   getParentRoute: () => rootRoute,
@@ -142,7 +157,12 @@ const dashboard = createRoute({
   id: 'dashboard',
   component: Dashboard
 })
-const inbox = createRoute({ getParentRoute: () => dashboard, path: '/inbox', component: Inbox })
+const inbox = createRoute({
+  getParentRoute: () => dashboard,
+  path: '/inbox',
+  component: Inbox,
+  staticData: { title: 'Inbox' }
+})
 
 /** The agenda as a list or a month; `month` is YYYY-MM. Anything else reads as the list. */
 export interface AgendaSearch {
@@ -159,90 +179,121 @@ const agenda = createRoute({
   getParentRoute: () => dashboard,
   path: '/agenda',
   component: Agenda,
+  staticData: { title: 'Agenda' },
   validateSearch: agendaSearch
 })
 /** The tables you run, and each one's tabs: what its page says first. */
-const tables = createRoute({ getParentRoute: () => dashboard, path: '/tables', component: Tables })
+const tables = createRoute({
+  getParentRoute: () => dashboard,
+  path: '/tables',
+  component: Tables,
+  staticData: { title: 'Campaigns' }
+})
 /** Everybody at the tables you run. */
-const people = createRoute({ getParentRoute: () => dashboard, path: '/people', component: People })
+const people = createRoute({
+  getParentRoute: () => dashboard,
+  path: '/people',
+  component: People,
+  staticData: { title: 'People' }
+})
 const tableSessions = createRoute({
   getParentRoute: () => dashboard,
   path: '/tables/$id',
-  component: TableSessions
+  component: TableSessions,
+  staticData: { title: 'Campaign' }
 })
 const tablePage = createRoute({
   getParentRoute: () => dashboard,
   path: '/tables/$id/page',
-  component: TablePage
+  component: TablePage,
+  staticData: { title: 'Campaign' }
 })
 const campaignTab = createRoute({
   getParentRoute: () => dashboard,
   path: '/tables/$id/campaign',
-  component: CampaignTab
+  component: CampaignTab,
+  staticData: { title: 'Campaign' }
 })
 const rosterTab = createRoute({
   getParentRoute: () => dashboard,
   path: '/tables/$id/roster',
-  component: RosterTab
+  component: RosterTab,
+  staticData: { title: 'Campaign' }
 })
 const recordTab = createRoute({
   getParentRoute: () => dashboard,
   path: '/tables/$id/record',
-  component: RecordTab
+  component: RecordTab,
+  staticData: { title: 'Campaign' }
 })
 const remindersTab = createRoute({
   getParentRoute: () => dashboard,
   path: '/tables/$id/reminders',
-  component: RemindersTab
+  component: RemindersTab,
+  staticData: { title: 'Campaign' }
 })
 const surveysTab = createRoute({
   getParentRoute: () => dashboard,
   path: '/tables/$id/surveys',
-  component: SurveysTab
+  component: SurveysTab,
+  staticData: { title: 'Campaign' }
 })
 /** A survey your GM sent you, from the Inbox or the DM. */
 const survey = createRoute({
   getParentRoute: () => dashboard,
   path: '/surveys/$id',
-  component: SurveyPage
+  component: SurveyPage,
+  staticData: { title: 'Survey' }
 })
 const sessionTab = createRoute({
   getParentRoute: () => dashboard,
   path: '/tables/$id/sessions/$sessionId',
-  component: SessionTab
+  component: SessionTab,
+  staticData: { title: 'Campaign' }
 })
 /** The circles you run, and each one's organisers. */
 const circles = createRoute({
   getParentRoute: () => dashboard,
   path: '/circles',
-  component: Circles
+  component: Circles,
+  staticData: { title: 'Circles' }
 })
 const circlePage = createRoute({
   getParentRoute: () => dashboard,
   path: '/circles/$id',
-  component: CirclePage
+  component: CirclePage,
+  staticData: { title: 'Circle' }
 })
 const circleSettings = createRoute({
   getParentRoute: () => dashboard,
   path: '/circles/$id/settings',
-  component: CircleSettingsTab
+  component: CircleSettingsTab,
+  staticData: { title: 'Circle' }
 })
 const circleChanges = createRoute({
   getParentRoute: () => dashboard,
   path: '/circles/$id/changes',
-  component: CircleChangesTab
+  component: CircleChangesTab,
+  staticData: { title: 'Circle' }
 })
 const circleSignups = createRoute({
   getParentRoute: () => dashboard,
   path: '/circles/$id/signups',
-  component: CircleSignupsTab
+  component: CircleSignupsTab,
+  staticData: { title: 'Circle' }
 })
-const coc = createRoute({ getParentRoute: () => shell, path: '/coc', component: Rules })
+const coc = createRoute({
+  getParentRoute: () => shell,
+  path: '/coc',
+  component: Rules,
+  staticData: { title: 'Code of conduct' }
+})
 /** What's new: Kith's changes, a day at a time. */
 const whatsNew = createRoute({
   getParentRoute: () => shell,
   path: '/changelog',
-  component: WhatsNew
+  component: WhatsNew,
+  staticData: { title: 'What’s new' }
 })
 /** The rules' first address, kept for links already shared. */
 const rules = createRoute({
@@ -256,7 +307,8 @@ const rules = createRoute({
 const account = createRoute({
   getParentRoute: () => dashboard,
   path: '/account',
-  component: Account
+  component: Account,
+  staticData: { title: 'Your account' }
 })
 const profile = createRoute({
   getParentRoute: () => shell,
@@ -281,20 +333,43 @@ const knowledge = createRoute({
 const slideshow = createRoute({
   getParentRoute: () => rootRoute,
   path: '/slideshow',
-  component: Landing
+  component: Landing,
+  staticData: { title: 'Slideshow' }
 })
 
 /**
  * About: who makes Kith.town, Jrvs's shared bio. Open to everyone, so it is
  * outside the shell (which sends a signed-out visitor to the front page).
  */
-const aboutPage = createRoute({ getParentRoute: () => rootRoute, path: '/about', component: About })
+const aboutPage = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/about',
+  component: About,
+  staticData: { title: 'About' }
+})
+
+/** Privacy, open to everyone like About; Discord's listing and the bot's messages link to it. */
+const privacyPage = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/privacy',
+  component: Privacy,
+  staticData: { title: 'Privacy' }
+})
+
+/** Suggest or report: open to everyone, and asks a signed-out reader to sign in there. */
+const feedbackPage = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/feedback',
+  component: Feedback,
+  staticData: { title: 'Suggest or report' }
+})
 
 /** A circle's public page: anybody may read it, signed in or not, so it is outside the shell. */
 const circlePublic = createRoute({
   getParentRoute: () => rootRoute,
   path: '/c/$slug',
-  component: CirclePublic
+  component: CirclePublic,
+  staticData: { title: 'Circle' }
 })
 /**
  * A join link used to open a separate splash page. There is no splash now: a
@@ -311,7 +386,8 @@ const join = createRoute({
 const invite = createRoute({
   getParentRoute: () => rootRoute,
   path: '/invite/$code',
-  component: Invite
+  component: Invite,
+  staticData: { title: 'Join a campaign' }
 })
 
 /**
@@ -320,17 +396,18 @@ const invite = createRoute({
  */
 const signInPages = (
   [
-    ['/sign-in', 'sign-in'],
-    ['/sign-up', 'sign-up'],
-    ['/forgot-password', 'forgot'],
-    ['/reset-password', 'reset'],
-    ['/verify-email', 'verify']
+    ['/sign-in', 'sign-in', 'Sign in'],
+    ['/sign-up', 'sign-up', 'Create account'],
+    ['/forgot-password', 'forgot', 'Forgot password'],
+    ['/reset-password', 'reset', 'Reset password'],
+    ['/verify-email', 'verify', 'Confirm your email']
   ] as const
-).map(([path, view]) =>
+).map(([path, view, title]) =>
   createRoute({
     getParentRoute: () => rootRoute,
     path,
-    component: () => <SignInPage view={view} />
+    component: () => <SignInPage view={view} />,
+    staticData: { title }
   })
 )
 
@@ -338,7 +415,8 @@ const signInPages = (
 const signedIn = createRoute({
   getParentRoute: () => rootRoute,
   path: '/signed-in',
-  component: SignedIn
+  component: SignedIn,
+  staticData: { title: 'Your sign-in' }
 })
 
 const routeTree = rootRoute.addChildren([
@@ -379,6 +457,8 @@ const routeTree = rootRoute.addChildren([
   gameHome,
   circlePublic,
   aboutPage,
+  privacyPage,
+  feedbackPage,
   join,
   invite,
   signedIn,
@@ -387,10 +467,17 @@ const routeTree = rootRoute.addChildren([
 
 export const router = createRouter({ routeTree, defaultPreload: 'intent' })
 
-router.subscribe('onResolved', ({ toLocation }) => sendView(toLocation.pathname))
+router.subscribe('onResolved', ({ fromLocation, toLocation }) => {
+  noteCameFrom(fromLocation?.pathname)
+  sendView(toLocation.pathname)
+})
 
 declare module '@tanstack/react-router' {
   interface Register {
     router: typeof router
+  }
+  /** What a page is called in the tab (title.ts). */
+  interface StaticDataRouteOption {
+    title?: string
   }
 }

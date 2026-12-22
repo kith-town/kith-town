@@ -155,10 +155,10 @@ describe('seeding the one hardcoded campaign', () => {
   })
 
   it('survives a name with an apostrophe in it', async () => {
-    await seedRun({ ...campaign, name: "Ada's Game", id: 'adas-game' }, SESSION_12)
+    await seedRun({ ...campaign, name: 'Ada’s Game', id: 'adas-game' }, SESSION_12)
 
     expect(await env.DB.prepare('SELECT name FROM campaigns').first<{ name: string }>()).toEqual({
-      name: "Ada's Game"
+      name: 'Ada’s Game'
     })
   })
 

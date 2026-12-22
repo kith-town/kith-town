@@ -189,7 +189,7 @@ export async function emailDayOf(env: Env, target: ProjectionTarget): Promise<st
       const theirs = row.onRoster ? rule : 'quorum'
       const ask =
         row.intent === 'in'
-          ? "You're in. Can't make it after all? Say so in your Kith.town inbox."
+          ? 'You’re in. Can’t make it after all? Say so in your Kith.town inbox.'
           : `${nudge(theirs).replaceAll('**', '')} Answer in your Kith.town inbox.`
       const outcome = await emailOnce(
         env,

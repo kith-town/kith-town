@@ -87,7 +87,7 @@ describe('rendering the post', () => {
   })
 
   it('says so plainly when there is nobody to have answered', async () => {
-    expect((await render([])()).content).toContain("Nobody's answered yet")
+    expect((await render([])()).content).toContain('Nobody’s answered yet')
   })
 
   it('names the silence rather than calling it nothing', async () => {
@@ -96,7 +96,7 @@ describe('rendering the post', () => {
     // never reads as "out": silence is silence.
     const content = (await render([row('1', 'Ada', null)])()).content
     expect(content).toContain('**Not heard from (1)** — Ada')
-    expect(content).not.toContain("Nobody's answered yet")
+    expect(content).not.toContain('Nobody’s answered yet')
     // The tally, not the word: since `p8/1` the answer line under the veto rule
     // names the **Out** button, which is the opposite of reading silence as out —
     // it is telling the one person who cannot make it how to say so.

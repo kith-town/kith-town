@@ -37,7 +37,7 @@ function VisibilityEditor({ listing }: { listing: Listing }) {
             >
               <option value="public">Anyone (shown on the games hub)</option>
               <option value="members">The people on it</option>
-              <option value="organisers">Only the circle's GM</option>
+              <option value="organisers">Only the circle’s GM</option>
             </select>
           </div>
           <SubmitButton variant="primary" disabled={edit.isPending}>

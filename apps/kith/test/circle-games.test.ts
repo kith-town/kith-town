@@ -341,7 +341,7 @@ describe('a campaign made on a game site too (src/sites.ts)', () => {
       id: 'refused-there',
       also: {
         site: 'duality-town',
-        refusal: 'Duality Town said: An account holds 100 campaigns at most'
+        refusal: 'Duality.town said: An account holds 100 campaigns at most'
       }
     })
 
@@ -353,7 +353,7 @@ describe('a campaign made on a game site too (src/sites.ts)', () => {
     expect(await away.json()).toMatchObject({
       also: {
         site: 'duality-town',
-        refusal: 'Duality Town couldn’t be reached. The campaign is made on Kith.town.'
+        refusal: 'Duality.town couldn’t be reached. The campaign is made on Kith.town.'
       }
     })
 

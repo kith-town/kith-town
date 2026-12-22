@@ -20,7 +20,7 @@ const Named = z.object({ id: z.string(), name: z.string() })
 const ServerParts = z
   .object({
     connected: z.boolean().openapi({
-      description: "False when the circle has no server yet, or Kith.town can't read it."
+      description: 'False when the circle has no server yet, or Kith.town can’t read it.'
     }),
     channels: z.array(Named.extend({ voice: z.boolean() })),
     roles: z.array(Named)
@@ -33,7 +33,7 @@ const Person = z
 const partsRoute = createRoute({
   method: 'get',
   path: '/circles/{id}/server',
-  summary: "The channels and roles of a circle's Discord server, to pick from; kith.town only",
+  summary: 'The channels and roles of a circle’s Discord server, to pick from; kith.town only',
   request: { params: Id },
   responses: {
     200: json(ServerParts, 'Its channels and roles'),
@@ -46,7 +46,7 @@ const peopleRoute = createRoute({
   method: 'get',
   path: '/circles/{id}/server/people',
   summary:
-    "People in a circle's server or in its campaigns whose name starts with what you typed; kith.town only",
+    'People in a circle’s server or in its campaigns whose name starts with what you typed; kith.town only',
   request: { params: Id, query: z.object({ q: z.string().min(1).max(40) }) },
   responses: {
     200: json(z.object({ people: z.array(Person) }), 'Up to ten people'),

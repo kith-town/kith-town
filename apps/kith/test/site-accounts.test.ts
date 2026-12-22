@@ -56,7 +56,7 @@ describe('siteAccounts', () => {
       },
       {
         site: 'duality-town',
-        name: 'Duality Town',
+        name: 'Duality.town',
         held: false,
         url: 'https://duality.town/account/'
       }
@@ -107,11 +107,11 @@ describe('siteAccounts', () => {
     })
     expect(await siteAccounts(sites, ME)).toEqual([
       { site: 'salvageunion', name: 'SalvageUnion.io', unreachable: true },
-      { site: 'duality-town', name: 'Duality Town', unreachable: true }
+      { site: 'duality-town', name: 'Duality.town', unreachable: true }
     ])
     expect(await siteAccounts(withSites({}), ME)).toEqual([
       { site: 'salvageunion', name: 'SalvageUnion.io', unreachable: true },
-      { site: 'duality-town', name: 'Duality Town', unreachable: true }
+      { site: 'duality-town', name: 'Duality.town', unreachable: true }
     ])
   })
 })

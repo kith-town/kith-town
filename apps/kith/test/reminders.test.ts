@@ -331,7 +331,7 @@ describe('what the nudge says', () => {
 
     // A tally cannot clear a bar without an answer, so somebody who has said
     // nothing is a gap in it.
-    expect(String(dms()[0]?.body.content ?? '')).toContain("haven't said whether you're coming")
+    expect(String(dms()[0]?.body.content ?? '')).toContain('haven’t said whether you’re coming')
   })
 
   it('says the same thing in the thread when a DM is shut', async () => {
@@ -362,7 +362,7 @@ describe('who the veto wording is true for', () => {
 
     // Their Out would write nothing, move nothing and open no poll — pointing
     // them at it would be pointing at a button that does not work for them.
-    expect(to('gone')).toContain("haven't said whether you're coming")
+    expect(to('gone')).toContain('haven’t said whether you’re coming')
     expect(to('seated')).toContain('down as **in**')
   })
 })

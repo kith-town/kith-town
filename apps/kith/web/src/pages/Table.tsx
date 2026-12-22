@@ -9,7 +9,7 @@ import { throughHandOff } from '../../../src/hand-off-sites.ts'
 export const VIS_LABEL: Record<Visibility, string> = {
   public: 'Anyone',
   members: 'The people on it',
-  organisers: "Only the circle's GM"
+  organisers: 'Only the circle’s GM'
 }
 
 /**
@@ -121,7 +121,7 @@ export function NewLink({ kind, id }: { kind: string; id: string }) {
           >
             <option value="members">The people on it</option>
             <option value="public">Anyone</option>
-            <option value="organisers">Only the circle's GM</option>
+            <option value="organisers">Only the circle’s GM</option>
           </select>
         </div>
       </div>

@@ -1,0 +1,118 @@
+import { useState } from 'react'
+import { Button } from '@kithtown/ui/react/button'
+import { useFeedback, useMe } from '../api.ts'
+import { cameFrom } from '../came-from.ts'
+import { Header } from '../components/Header.tsx'
+import { SubmitButton } from '../components/SubmitButton.tsx'
+import { signInHref } from '../signin.ts'
+
+/**
+ * `/feedback`: Suggest or report, linked from every page's footer, as on the
+ * game sites. Anybody may open it; sending needs a sign-in (the five-a-day
+ * limit needs a name), so a signed-out reader is offered one here.
+ */
+export function Feedback() {
+  const me = useMe()
+  return (
+    <>
+      <Header />
+      <main className="page" aria-busy={me.isPending}>
+        <h1>Suggest or report</h1>
+        {me.data?.signedIn ? <FeedbackForm /> : null}
+        {me.data && !me.data.signedIn ? (
+          <>
+            <p className="muted">
+              Got an idea for Kith.town, or found something broken? Sign in to send it: that keeps
+              it to five notes a day each. Your name is never on it.
+            </p>
+            <div className="row">
+              <Button variant="primary" href={signInHref()}>
+                Sign in
+              </Button>
+            </div>
+          </>
+        ) : null}
+      </main>
+    </>
+  )
+}
+
+/**
+ * A note about Kith.town itself (not a game: that is the game's suggestion
+ * box), filed within the hour as a public GitHub issue with no name on it. The
+ * form says it goes public before anybody types.
+ */
+function FeedbackForm() {
+  const send = useFeedback()
+  const [kind, setKind] = useState<'suggestion' | 'report'>('suggestion')
+  const [text, setText] = useState('')
+  const [sent, setSent] = useState(false)
+  return (
+    <section className="panel">
+      <h2 className="panel-head label">Your note</h2>
+      <form
+        className="panel-body"
+        onSubmit={e => {
+          e.preventDefault()
+          const note = text.trim()
+          if (!note) return
+          send.mutate(
+            { kind, text: note, page: cameFrom() },
+            {
+              onSuccess: () => {
+                setText('')
+                setSent(true)
+              }
+            }
+          )
+        }}
+      >
+        <p className="muted" style={{ margin: 0 }}>
+          An idea for Kith.town, or something broken? It becomes a public issue on{' '}
+          <a href="https://github.com/kith-town/kith-town/issues?q=label%3Afeedback">
+            Kith.town’s GitHub
+          </a>{' '}
+          within the hour, with no name on it. Don’t put anything private in it.
+        </p>
+        <div className="row" style={{ gap: 16 }}>
+          <label className="row" style={{ gap: 8 }}>
+            <input
+              type="radio"
+              name="feedback-kind"
+              checked={kind === 'suggestion'}
+              onChange={() => setKind('suggestion')}
+            />
+            <span>A suggestion</span>
+          </label>
+          <label className="row" style={{ gap: 8 }}>
+            <input
+              type="radio"
+              name="feedback-kind"
+              checked={kind === 'report'}
+              onChange={() => setKind('report')}
+            />
+            <span>Something broken</span>
+          </label>
+        </div>
+        <label className="field" style={{ flex: 'none' }}>
+          <span className="visually-hidden">Your note</span>
+          <textarea
+            value={text}
+            maxLength={2000}
+            onChange={e => {
+              setText(e.target.value)
+              setSent(false)
+            }}
+          />
+        </label>
+        {send.error ? <p className="notice error">{send.error.message}</p> : null}
+        {sent ? <p className="notice">Thanks. It goes up within the hour.</p> : null}
+        <div className="row">
+          <SubmitButton variant="primary" disabled={send.isPending || !text.trim()}>
+            {send.isPending ? 'Sending…' : 'Send'}
+          </SubmitButton>
+        </div>
+      </form>
+    </section>
+  )
+}

@@ -63,7 +63,7 @@ export function Inbox() {
       ) : null}
       {inbox.isSuccess && items.length === 0 ? (
         <p className="empty">
-          Nothing's waiting on you. Nice. <Link to="/agenda">See what's coming</Link>
+          Nothing’s waiting on you. Nice. <Link to="/agenda">See what’s coming</Link>
         </p>
       ) : null}
       {items.length > 0 ? (
@@ -200,7 +200,7 @@ function OnHold({ item, shell, onDone }: EntryProps<'on-hold'>) {
   }
   const who = item.out.length > 0 ? item.out.join(', ') : 'Somebody'
   return shell(
-    `${who} can't make ${item.session.title}`,
+    `${who} can’t make ${item.session.title}`,
     <>
       {stamp(item.session.startsAt)}.{' '}
       <span className="num">
@@ -299,7 +299,7 @@ function Door({ item, shell, onDone }: EntryProps<'door'>) {
     <Confirm
       open={confirming}
       heading={`Turn ${item.person.name} away?`}
-      message="Their signups stay on hold, and they don't get into the server."
+      message="Their signups stay on hold, and they don’t get into the server."
       confirmLabel="Turn them away"
       cancelLabel="Keep them waiting"
       danger
@@ -319,7 +319,7 @@ function Recap({ item, shell, onDone }: EntryProps<'recap'>) {
   const field = `recap-${item.session.id}`
   return shell(
     `Write up ${item.session.title}`,
-    <>Played {onDay(item.session.startsAt)}. The recap is posted in the session's thread.</>,
+    <>Played {onDay(item.session.startsAt)}. The recap is posted in the session’s thread.</>,
     open ? null : (
       <Button slot="actions" variant="primary" onClick={() => setOpen(true)}>
         Write the recap
@@ -398,10 +398,10 @@ function deliveryLine(delivery: {
   lastError: string | null
 }): string {
   const channel = delivery.posted
-    ? "The alert is up in the game's channel"
+    ? 'The alert is up in the game’s channel'
     : delivery.unconfirmed
-      ? "Discord never confirmed the alert in the game's channel"
-      : "The alert hasn't reached the game's channel"
+      ? 'Discord never confirmed the alert in the game’s channel'
+      : 'The alert hasn’t reached the game’s channel'
   const email = delivery.emailed ? 'and the email went out.' : 'and no email has gone out.'
   return `${channel}, ${email}${delivery.lastError ? ` Last problem: ${delivery.lastError}` : ''}`
 }
@@ -417,7 +417,7 @@ function Answer({ item, shell, onDone }: EntryProps<'answer'>) {
     intent.mutate(
       { sessionId: item.session.id, intent: answer },
       {
-        onSuccess: () => onDone(answer === 'in' ? "You're in." : "Marked as can't make it."),
+        onSuccess: () => onDone(answer === 'in' ? 'You’re in.' : 'Marked as can’t make it.'),
         onError: error => onDone(refused(error))
       }
     )
@@ -427,9 +427,9 @@ function Answer({ item, shell, onDone }: EntryProps<'answer'>) {
     <>
       {stamp(item.session.startsAt)}.
       {item.intent === 'in'
-        ? " You're in."
+        ? ' You’re in.'
         : item.countedIn
-          ? " You're down as in."
+          ? ' You’re down as in.'
           : item.intent === 'maybe'
             ? ' You said maybe.'
             : null}
@@ -438,12 +438,12 @@ function Answer({ item, shell, onDone }: EntryProps<'answer'>) {
       {item.countedIn ? null : (
         <>
           <Button variant="primary" disabled={intent.isPending} onClick={() => say('in')}>
-            I'm in
+            I’m in
           </Button>{' '}
         </>
       )}
       <Button disabled={intent.isPending} onClick={() => say('out')}>
-        Can't make it
+        Can’t make it
       </Button>
     </span>
   )

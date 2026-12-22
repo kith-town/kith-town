@@ -89,14 +89,14 @@ export function AgendaRow({
       {answer && row.canAnswer && taking && simple ? (
         row.myIntent === 'out' ? (
           <div className="row" style={{ gap: 10 }}>
-            <span className="pill out">You can't make it</span>
+            <span className="pill out">You can’t make it</span>
             <Button size="sm" disabled={intent.isPending} onClick={() => choose('in')}>
               Actually, I can
             </Button>
           </div>
         ) : (
           <Button size="sm" disabled={intent.isPending} onClick={() => choose('out')}>
-            I can't make it
+            I can’t make it
           </Button>
         )
       ) : null}

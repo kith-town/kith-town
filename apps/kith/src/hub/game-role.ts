@@ -101,14 +101,14 @@ export async function giveGameRole(
     // The role was deleted in Discord and the campaign still names it.
     if (failure?.code === 10011) {
       console.warn(
-        `Kith.town can't give role ${roleId}: Discord has no such role. Relink the campaign's role.`
+        `Kith.town can’t give role ${roleId}: Discord has no such role. Relink the campaign’s role.`
       )
       return 'no-role'
     }
     // A missing permission won't fix itself on a retry. Say so in the log.
     if (isMissingPermission(error) || failure?.status === 403) {
       console.warn(
-        `Kith.town can't give role ${roleId}: the bot needs Manage Roles, and its role above the game's role`
+        `Kith.town can’t give role ${roleId}: the bot needs Manage Roles, and its role above the game’s role`
       )
       return 'no-permission'
     }

@@ -47,9 +47,9 @@ export function siteCampaignInput(body: unknown): SiteCampaignInput | string {
   const id = typeof ask.siteCampaignId === 'string' ? ask.siteCampaignId.trim() : ''
   const name = typeof ask.name === 'string' ? ask.name.trim() : ''
   if (id === '' || id.length > SITE_CAMPAIGN_ID_LIMIT)
-    return `siteCampaignId is the site's own id for the campaign, 1 to ${SITE_CAMPAIGN_ID_LIMIT} characters.`
+    return `siteCampaignId is the site’s own id for the campaign, 1 to ${SITE_CAMPAIGN_ID_LIMIT} characters.`
   if (name === '' || name.length > SITE_NAME_LIMIT)
-    return `name is the campaign's name, 1 to ${SITE_NAME_LIMIT} characters.`
+    return `name is the campaign’s name, 1 to ${SITE_NAME_LIMIT} characters.`
   return { siteCampaignId: id, name }
 }
 

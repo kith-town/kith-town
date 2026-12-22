@@ -1421,7 +1421,7 @@ export const siteBackports = sqliteTable(
   'site_backports',
   {
     site: text('site', { enum: ['salvageunion', 'duality-town'] }).notNull(),
-    /** The campaign as its site names it: a Game id on salvageunion.io, a campaign id on Duality Town. */
+    /** The campaign as its site names it: a Game id on salvageunion.io, a campaign id on Duality.town. */
     siteCampaignId: text('site_campaign_id').notNull(),
     campaignId: text('campaign_id')
       .notNull()

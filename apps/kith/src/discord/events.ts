@@ -70,7 +70,7 @@ export function isMarkedFor(event: { description?: string | null }, sessionId: s
 export function eventDescription(target: ProjectionTarget): string {
   const link = sessionLink(target)
   const marker = markerFor(target.session.id)
-  return link ? `Who's coming, and everything else: ${link}\n\n${marker}` : marker
+  return link ? `Who’s coming, and everything else: ${link}\n\n${marker}` : marker
 }
 
 export function scheduledEventBody(target: ProjectionTarget): Record<string, unknown> {

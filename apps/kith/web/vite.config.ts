@@ -1,5 +1,7 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readChangelog } from '@kithtown/astro/changelog'
 import { loadAbout } from '@kithtown/core'
@@ -90,12 +92,57 @@ function modeHead(): Plugin {
 }
 
 /**
+ * About and Privacy as pages of their own: the site's page with their title
+ * and link preview, and Privacy's words already in it, so they read with no
+ * script (Discord's listing links there). The app takes over once it boots.
+ */
+function ownPages(): Plugin {
+  const pages = [
+    {
+      file: 'about.html',
+      title: 'About Kith.town',
+      description: 'Who makes Kith.town, and why.',
+      body: ''
+    },
+    {
+      file: 'privacy.html',
+      title: 'Privacy at Kith.town',
+      description:
+        'What Kith.town keeps about you, why, who sees it, and how to download or delete it.',
+      body: `<main class="page privacy"><h1>Privacy at Kith.town</h1><div class="privacy-words">${readFileSync(new URL('./src/pages/privacy.html', import.meta.url), 'utf8')}</div></main>`
+    }
+  ]
+  return {
+    name: 'kith-own-pages',
+    apply: 'build',
+    writeBundle({ dir }) {
+      if (!dir) return
+      const site = readFileSync(join(dir, 'index.html'), 'utf8')
+      for (const page of pages) {
+        const path = page.file.replace('.html', '')
+        const swap = (html: string, from: RegExp, to: string) => {
+          if (!from.test(html)) this.error(`index.html has nothing like ${from}`)
+          return html.replace(from, (_all, before: string, after: string) => before + to + after)
+        }
+        let html = swap(site, /(<title>)[^<]*(<\/title>)/, page.title)
+        for (const name of ['og:title', 'twitter:title'])
+          html = swap(html, new RegExp(`("${name}" content=")[^"]*(")`), page.title)
+        for (const name of ['description', 'og:description', 'twitter:description'])
+          html = swap(html, new RegExp(`("${name}" content=")[^"]*(")`), page.description)
+        html = swap(html, /("og:url" content=")[^"]*(")/, `https://kith.town/${path}`)
+        html = swap(html, /(<div id="root">)(<\/div>)/, page.body)
+        writeFileSync(join(dir, page.file), html)
+      }
+    }
+  }
+}
+
+/**
  * The site is the Worker's static assets, so it builds into the folder
  * wrangler.jsonc points `assets.directory` at.
  *
- * `publicDir` is the repo's existing `public/`: the old organiser console and
- * the privacy page are copied through untouched, so `/console` and `/privacy`
- * keep working while their pages are ported.
+ * `publicDir` is the repo's existing `public/`: what is in it is copied
+ * through untouched.
  *
  * In dev, Vite serves the app and hands everything the Worker answers to
  * `wrangler dev` on its default port.
@@ -103,7 +150,7 @@ function modeHead(): Plugin {
 const worker = 'http://127.0.0.1:8787'
 
 export default defineConfig({
-  plugins: [react(), changelog(), about(), modeHead()],
+  plugins: [react(), changelog(), about(), modeHead(), ownPages()],
   publicDir: '../public',
   build: {
     outDir: '../dist',
@@ -119,7 +166,6 @@ export default defineConfig({
       '/console/logout': worker,
       '/console/me': worker,
       '/ics': worker,
-      '/privacy': worker,
       '^/embed/': worker,
       '^/games/[^/]+/manifest\\.webmanifest$': worker,
       '^/media/[^/]+/icon/': worker

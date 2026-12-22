@@ -5,16 +5,37 @@
  * Kith.town's page rather than the account page.
  */
 export function signInHref(next: string = currentPath()): string {
-  return `/sign-in/?to=${encodeURIComponent(next)}`
+  return `/sign-in/?${new URLSearchParams({ to: next, ...forSite() })}`
 }
 
 /** Where "Create account" goes: the shared page, on its create-an-account view, with `to` as sign-in has. */
 export function signUpHref(next: string = currentPath()): string {
-  return `/sign-up/?to=${encodeURIComponent(next)}`
+  return `/sign-up/?${new URLSearchParams({ to: next, ...forSite() })}`
 }
 
+/** The pages that sign somebody in: never where a sign-in comes back to. */
+const SIGN_IN_PAGES =
+  /^\/(sign-in|sign-up|forgot-password|reset-password|verify-email|signed-in)\/?$/
+
+function onSignInPage(): boolean {
+  return typeof window !== 'undefined' && SIGN_IN_PAGES.test(window.location.pathname)
+}
+
+/**
+ * This page, or on a sign-in page the one it was already headed for: its own
+ * address would nest one sign-in in another, a reset link's token with it.
+ */
 function currentPath(): string {
-  return typeof window === 'undefined' ? '/' : window.location.pathname + window.location.search
+  if (typeof window === 'undefined') return '/'
+  const { pathname, search } = window.location
+  return onSignInPage() ? (new URLSearchParams(search).get('to') ?? '/') : pathname + search
+}
+
+/** The game site a sign-in page was opened for (`?site=`), kept from one to the next. */
+function forSite(): { site?: string } {
+  if (!onSignInPage()) return {}
+  const site = new URLSearchParams(window.location.search).get('site')
+  return site ? { site } : {}
 }
 
 /**

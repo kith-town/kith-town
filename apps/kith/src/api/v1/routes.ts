@@ -185,7 +185,7 @@ const rsvpRoute = createRoute({
         intent: z.enum(['in', 'out', 'maybe']),
         session: orNull(Session).openapi({
           description:
-            "Null when you may answer it but not read it back: a seat still held at the door, or a test game's roster."
+            'Null when you may answer it but not read it back: a seat still held at the door, or a test game’s roster.'
         })
       }),
       'Your answer, saved, and the session with it'
@@ -270,7 +270,7 @@ export function v1Routes(door: V1Door = SITE_DOOR) {
       )
     }
     console.error('v1 failed', c.req.method, c.req.path, error)
-    return refuse(c, 'internal', "Something went wrong on Kith.town's side.")
+    return refuse(c, 'internal', 'Something went wrong on Kith.town’s side.')
   })
 
   v1.openapi(meRoute, async c => {

@@ -251,7 +251,7 @@ export async function deliverStopSign(env: Env, id: string): Promise<StopSignOut
     try {
       const to = env.STOP_SIGN_EMAIL_TO
       if (!env.EMAIL || !to)
-        throw new Error("email isn't set up yet (the EMAIL binding and STOP_SIGN_EMAIL_TO)")
+        throw new Error('email isn’t set up yet (the EMAIL binding and STOP_SIGN_EMAIL_TO)')
       const at = await localTime(env, row.createdAt, game.circleId)
       // Claimed before the send, like the post, so two deliveries at once send one email.
       const claimed = await d
@@ -269,10 +269,10 @@ export async function deliverStopSign(env: Env, id: string): Promise<StopSignOut
               `${who}${handle} pressed the stop sign for ${game.name} at ${at}.`,
               '',
               posted
-                ? "Kith.town posted the alert in the game's Discord channel, without their name."
+                ? 'Kith.town posted the alert in the game’s Discord channel, without their name.'
                 : unconfirmed
-                  ? "Kith.town tried to post the alert in Discord but couldn't confirm it went up. Check the channel."
-                  : "Kith.town couldn't post the alert in Discord yet. It will keep trying for half an hour.",
+                  ? 'Kith.town tried to post the alert in Discord but couldn’t confirm it went up. Check the channel.'
+                  : 'Kith.town couldn’t post the alert in Discord yet. It will keep trying for half an hour.',
               '',
               `The game: ${SITE}/games/${encodeURIComponent(row.gameId)}`
             ].join('\n')
@@ -310,8 +310,8 @@ export async function deliverStopSign(env: Env, id: string): Promise<StopSignOut
             content: [
               `🛑 **Stop sign, ${escapeMarkdown(game.name)}.** ${escapeMarkdown(who)}${escapeMarkdown(handle)} pressed it.`,
               posted || unconfirmed
-                ? "The alert is up in the game's channel."
-                : "Kith.town is still trying to post the alert in the game's channel.",
+                ? 'The alert is up in the game’s channel.'
+                : 'Kith.town is still trying to post the alert in the game’s channel.',
               '',
               `-# ${SITE}/games/${encodeURIComponent(row.gameId)}`
             ].join('\n'),

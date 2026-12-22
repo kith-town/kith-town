@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useAgenda, useCircles, useMe, type AgendaRow as Row } from '../api.ts'
 import { AgendaRow, statusOf } from '../components/AgendaRow.tsx'
-import { inDays, isoDay, time } from '../format.ts'
+import { dayHeading, inDays, isoDay, time } from '../format.ts'
 import { signInHref } from '../signin.ts'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { ToTable } from '../components/To.tsx'
@@ -124,7 +124,7 @@ function ListView({
         {[...days.entries()].map(([day, list]) => (
           <section key={day} className="panel">
             <h2 className="panel-head label">
-              {list[0]!.dayLabel}, {inDays(list[0]!.startsAt)}
+              {dayHeading(day)}, {inDays(list[0]!.startsAt)}
             </h2>
             {list.map(row => (
               <AgendaRow key={row.sessionId} row={row} circle={circleName(row.circleId)} />
@@ -144,7 +144,7 @@ function ListView({
               >
                 <span style={{ fontWeight: 600 }}>{row.title}: no reply yet</span>
                 <span className="num muted" style={{ fontSize: 12 }}>
-                  {row.dayLabel.toLowerCase()}
+                  {dayHeading(row.day)}
                 </span>
               </div>
             ))}
