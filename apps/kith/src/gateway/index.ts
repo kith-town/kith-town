@@ -5,7 +5,14 @@ import type { Env } from '../env.ts'
 import { v1Routes } from '../api/v1/routes.ts'
 import { otherDoorRefusal } from '../api/doors.ts'
 import { bringOnto, SIGN_IN_BUDGET_MS } from '../backport.ts'
-import { SiteCampaignClash, siteCampaign, siteCampaignInput } from '../site-campaigns.ts'
+import {
+  SiteCampaignClash,
+  SiteCampaignUnfit,
+  SiteCampaignUnsure,
+  siteCampaign,
+  siteCampaignInput,
+  tablesToLink
+} from '../site-campaigns.ts'
 import { forgetCharactersOf } from '../privacy/characters.ts'
 import { InvalidCampaign } from '../campaigns/write.ts'
 import { siteCampaignChanged, siteChangeInput } from '../site-changed.ts'
@@ -142,6 +149,11 @@ export async function gatewayFetch(
   const known = named === undefined ? undefined : await kithPersonOf(env, named)
   const viewer = known ?? undefined
   if (path === SITE_CAMPAIGNS) {
+    // Nobody here runs no tables here.
+    if (request.method === 'GET')
+      return Response.json({
+        campaigns: viewer === undefined ? [] : await tablesToLink(env, viewer)
+      })
     if (request.method !== 'POST') return refuse('not_found', 'No such route.')
     if (known === null) return refuse('forbidden', 'Kith.town has no such account.')
     // A table its site would refuse to link (its GM no Discord id there) is never made.
@@ -236,15 +248,21 @@ export const SITE_CAMPAIGN_GONE = '/site-campaign-gone'
  */
 export const SITE_CAMPAIGN_CHANGED = '/site-campaign-changed'
 
-/** The write a site makes for a GM's new campaign: its new campaign's Kith side (`src/site-campaigns.ts`). */
+/**
+ * The one write a site makes as a GM: its new campaign's Kith side
+ * (`src/site-campaigns.ts`). Read (`GET`), the tables they run that it may be
+ * instead, by id and name alone: `{ campaigns: [{ campaignId, name }] }`.
+ */
 export const SITE_CAMPAIGNS = '/site-campaigns'
 
 /**
- * `POST /v1/site-campaigns` `{ siteCampaignId, name }`, as the GM who made it
+ * `POST /v1/site-campaigns` `{ siteCampaignId, name, campaignId? }`, as the GM who made it
  * on the site: the table that stands for it on Kith (`201` made, `200` made
- * before, `409` another GM's). The one exception to the gateway's reads and
+ * before, `409` another GM's, or a picked table that can't be, `503` when
+ * a site can't say whether it can). `campaignId` is
+ * the table they picked from the `GET`; without it Kith makes one. The one exception to the gateway's reads and
  * a player's own answers (`src/api/doors.ts`): it makes only a hidden table
- * for the GM who asks, never runs one. A site calls it once its campaign is
+ * for the GM who asks, or links one they run, never runs one. A site calls it once its campaign is
  * saved, since the link may be asked for at once. Then, after the answer, Kith shows it to a GM who has signed in
  * and asks the site to link it.
  */
@@ -262,10 +280,14 @@ async function siteCampaignFetch(
   // A GM who may never have opened Kith: the table is a person's, whom they are when they do.
   const viewer = await ensureUser(env, named)
   const answer = await siteCampaign(env, site, viewer, input).catch((error: unknown) => {
-    if (error instanceof SiteCampaignClash) return error
+    if (error instanceof SiteCampaignClash || error instanceof SiteCampaignUnfit) return error
+    // Over 500, so a site tries again as it does when Kith is away.
+    if (error instanceof SiteCampaignUnsure)
+      return Response.json({ error: { code: 'internal', message: error.message } }, { status: 503 })
     throw error
   })
-  if (answer instanceof SiteCampaignClash) return refuse('conflict', answer.message)
+  if (answer instanceof Response) return answer
+  if (answer instanceof Error) return refuse('conflict', answer.message)
   ctx.waitUntil(bringOnto(env, viewer, new Date(), Date.now() + SIGN_IN_BUDGET_MS))
   return Response.json({ campaignId: answer.campaignId }, { status: answer.created ? 201 : 200 })
 }

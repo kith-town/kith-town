@@ -152,6 +152,12 @@ export interface KithClient {
    */
   siteCampaign(body: SiteCampaignBody): Promise<SiteCampaignAnswer>
   /**
+   * Gateway only: the tables the viewer runs on Kith that no game site has yet,
+   * newest first. Offer them when they start a campaign on your site, and send
+   * the one they pick as `siteCampaign`'s `campaignId`.
+   */
+  tablesToLink(): Promise<TablesToLink>
+  /**
    * Gateway only, as somebody deleting their account on your site: their
    * characters from there go from Kith, at every table. Those are the ones
    * linking to a sheet on your site, and those with no link that carry one of
@@ -186,6 +192,16 @@ export interface SiteCampaignBody {
   /** The site's own id for it: a Game id on salvageunion.io, a campaign id on Duality.town. */
   readonly siteCampaignId: string
   readonly name: string
+  /**
+   * A table they already have on Kith, from `tablesToLink`, to be its Kith side;
+   * left out, Kith makes one. A `conflict` when it can't be any more.
+   */
+  readonly campaignId?: string
+}
+
+/** The tables somebody may link a new site campaign to. */
+export interface TablesToLink {
+  readonly campaigns: readonly { readonly campaignId: string; readonly name: string }[]
 }
 
 /** What became of the Kith campaign of one deleted on its site. */
@@ -315,6 +331,7 @@ export function kithClient(options: KithClientOptions = {}): KithClient {
       call('POST', `/homes/${id(slug)}/stop/lift`, ids === undefined ? {} : { ids }),
     character: (slug, body) => call('PUT', `/homes/${id(slug)}/character`, body),
     siteCampaign: body => call('POST', '/site-campaigns', body),
+    tablesToLink: () => call('GET', '/site-campaigns'),
     forgetCharacters: names => call('POST', '/forget-characters', { names }),
     siteCampaignGone: campaignId => call('POST', '/site-campaign-gone', { campaignId }),
     siteCampaignChanged: change => call('POST', '/site-campaign-changed', change),

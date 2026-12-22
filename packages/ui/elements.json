@@ -1073,6 +1073,75 @@
     ]
   },
   {
+    "module": "kith/link-dialog",
+    "name": "LinkDialog",
+    "tag": "st-link-dialog",
+    "types": {
+      "kith/link-dialog": ["LinkChoice", "LinkTable"]
+    },
+    "reexportTypes": true,
+    "props": [
+      {
+        "name": "open",
+        "type": "boolean"
+      },
+      {
+        "name": "site",
+        "type": "string"
+      },
+      {
+        "name": "keeps",
+        "type": "string"
+      },
+      {
+        "name": "returns",
+        "type": "string"
+      },
+      {
+        "name": "signedOut",
+        "type": "boolean",
+        "attribute": "signed-out"
+      },
+      {
+        "name": "linked",
+        "type": "boolean"
+      },
+      {
+        "name": "away",
+        "type": "boolean"
+      },
+      {
+        "name": "tables",
+        "type": "readonly LinkTable[]"
+      },
+      {
+        "name": "busy",
+        "type": "boolean"
+      },
+      {
+        "name": "error",
+        "type": "string"
+      }
+    ],
+    "events": [
+      {
+        "name": "onStLink",
+        "event": "st-link",
+        "type": "CustomEvent<LinkChoice>"
+      },
+      {
+        "name": "onStRetry",
+        "event": "st-retry",
+        "type": "CustomEvent<null>"
+      },
+      {
+        "name": "onStCancel",
+        "event": "st-cancel",
+        "type": "CustomEvent<null>"
+      }
+    ]
+  },
+  {
     "module": "kith/managed-by",
     "name": "ManagedBy",
     "tag": "st-managed-by",
