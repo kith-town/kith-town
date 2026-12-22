@@ -1,6 +1,6 @@
 # @kithtown/rules
 
-## 3.6.0
+## 3.7.0
 
 No changes in this release.
 
