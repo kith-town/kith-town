@@ -1,5 +1,11 @@
 # create-kithtown
 
+## 3.6.0
+
+### Patch Changes
+
+- [#412](https://github.com/kith-town/kith-town/pull/412) [`c89162d`](https://github.com/kith-town/kith-town/commit/c89162d522c820b7d7be8edec02d0f38520d5b98) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A new site's setup steps use `cf`, Cloudflare's new command line tool, for its database and secrets, and its agent settings ask before `cf` changes production.
+
 ## 3.5.0
 
 ### Patch Changes

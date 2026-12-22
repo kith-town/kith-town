@@ -1,5 +1,9 @@
 # @kithtown/bot
 
+## 3.6.0
+
+No changes in this release.
+
 ## 3.5.0
 
 ### Minor Changes

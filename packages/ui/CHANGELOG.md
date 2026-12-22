@@ -1,5 +1,12 @@
 # @kithtown/ui
 
+## 3.6.0
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @kithtown/core@3.6.0
+
 ## 3.5.0
 
 ### Minor Changes
