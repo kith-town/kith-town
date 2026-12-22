@@ -13,6 +13,7 @@ import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { joinForming } from '../src/campaigns/forming-signup.ts'
 import { askedAt, seatedOnSites } from '../src/campaigns/seat-asks.ts'
 import { settleUpcoming } from '../src/campaigns/starting.ts'
+import { putMember } from '../src/campaigns/roster-write.ts'
 import { settlePlace } from '../src/campaigns/place.ts'
 import { mergePeople } from '../src/people-move.ts'
 import { drainJobs } from '../src/jobs/drain.ts'
@@ -400,6 +401,52 @@ describe('one invite path through Kith', () => {
       // Nor does a site that can't be asked keep them here.
       siteDown = true
       expect((await leave()).status).toBe(404)
+    })
+
+    it('hears a leaving from before their GM made them a ghost', async () => {
+      await newcomer()
+      await signUp(NEW)
+      await env.DB.prepare('UPDATE signups SET created_at = 5 WHERE user_id = ?').bind(NEW).run()
+      await env.DB.prepare('DELETE FROM seat_asks').run()
+      await putMember(
+        testEnv(),
+        'forming',
+        { userId: NEW as PersonId, ghost: true },
+        'p-1' as PersonId
+      )
+      const left = await viaSite(
+        '/campaigns/forming/leave',
+        NEW,
+        { site: 'salvageunion' },
+        { method: 'POST', body: { leftAt: Math.floor(Date.now() / 1000) - 600 } }
+      )
+      expect(left.status).toBe(200)
+    })
+
+    it('hears nothing of a leaving from before they took a place here again', async () => {
+      await newcomer()
+      await signUp(NEW)
+      const now = Math.floor(Date.now() / 1000)
+      await env.DB.prepare("INSERT INTO seat_asks VALUES ('forming', ?, ?)").bind(NEW, now).run()
+      const leave = (leftAt: number) =>
+        viaSite(
+          '/campaigns/forming/leave',
+          NEW,
+          { site: 'salvageunion' },
+          {
+            method: 'POST',
+            body: { leftAt }
+          }
+        )
+      expect((await leave(now - 600)).status).toBe(409)
+      expect(unseats).toEqual([])
+      // Put on it another way, by the other site say, counts the same.
+      await env.DB.prepare('DELETE FROM seat_asks').run()
+      expect((await leave(now - 600)).status).toBe(409)
+      expect((await leave(now + 5)).status).toBe(200)
+      // Off it again since: there is nothing left to have come back to.
+      await env.DB.prepare("INSERT INTO seat_asks VALUES ('forming', ?, ?)").bind(NEW, now).run()
+      expect((await leave(now - 600)).status).toBe(404)
     })
 
     it('keeps out somebody the site’s GM took off, who runs this campaign too', async () => {

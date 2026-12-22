@@ -41,6 +41,16 @@ export function dayOfInstant(startsAt: number, timeZone: string, hour: number): 
   return morning < startsAt ? morning : startsAt - 3600
 }
 
+/** The hour a circle's reminders go out, for a campaign with none of its own. */
+export function circleHour(env: Env, circleId: string): Promise<number> {
+  return settingOr<number>(
+    env,
+    SETTING_KEYS.dayOfHour,
+    SETTING_DEFAULTS[SETTING_KEYS.dayOfHour],
+    circleId
+  )
+}
+
 /**
  * When the day-of reminder of a session starting at a given time goes: its
  * table's own hour (its Reminders tab), or its circle's. The settings are read
@@ -51,14 +61,7 @@ export async function dayOfClock(
   campaign: ClockOf & { dayOfHour: number | null }
 ): Promise<(startsAt: number) => number> {
   const timeZone = await campaignZone(env, campaign)
-  const hour =
-    campaign.dayOfHour ??
-    (await settingOr<number>(
-      env,
-      SETTING_KEYS.dayOfHour,
-      SETTING_DEFAULTS[SETTING_KEYS.dayOfHour],
-      circleOf(campaign)
-    ))
+  const hour = campaign.dayOfHour ?? (await circleHour(env, circleOf(campaign)))
   return startsAt => dayOfInstant(startsAt, timeZone, hour)
 }
 

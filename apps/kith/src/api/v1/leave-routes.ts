@@ -1,6 +1,6 @@
 import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
 import { leaveTable } from '../../campaigns/leave.ts'
-import { siteSeatsThemNot } from '../../campaigns/seat-asks.ts'
+import { placedAt, siteSeatsThemNot } from '../../campaigns/seat-asks.ts'
 import { syncSitesAfter } from '../../site-seats.ts'
 import { SITE_IDS, siteSays } from '../../sites.ts'
 import { Id, body, json, keepAliveOf, refusal, refuse, writeGuard, type V1Env } from './http.ts'
@@ -24,6 +24,10 @@ const leaveRoute = createRoute({
           removed: z.literal(true).optional().openapi({
             description:
               'Only through a site’s gateway: the site’s GM took them off, so an invite here no longer seats them.'
+          }),
+          leftAt: z.number().int().positive().optional().openapi({
+            description:
+              'Only through a site’s gateway: when they left there, in Unix seconds, for a leaving told late. One more than a minute before they last took a place here, by an invite say, is `conflict` and changes nothing. A removal stands whenever it was.'
           })
         })
         .strict()
@@ -35,11 +39,20 @@ const leaveRoute = createRoute({
     401: refusal('Not signed in'),
     403: refusal('Not from this origin, or not for this door to say'),
     404: refusal('No such campaign, or you hold no seat in it'),
-    409: refusal('You run it, it has ended, or the site asking still seats you'),
+    409: refusal(
+      'You run it, it has ended, the site asking still seats you, or you took a place here since'
+    ),
     415: refusal('Not JSON'),
     500: refusal('The site could not be asked whether its GM took them off: ask again')
   }
 })
+
+/**
+ * A site's word of a seat, an invite followed there included, can land just after they left
+ * it: only a place taken well after is a return. Whoever came back sooner than this follows
+ * the invite again; the other way round, somebody who left would stay on for good.
+ */
+const TOLD_LATE = 60
 
 const NOT_THERE = 'You have no seat in a campaign here by that name.'
 
@@ -50,7 +63,8 @@ export function leaveRoutes(v1: OpenAPIHono<V1Env>) {
     const via = c.get('via')
     const site = SITE_IDS.find(one => via === `gateway:${one}`)
     let actor = userId
-    if (c.req.valid('json').removed) {
+    const { removed, leftAt } = c.req.valid('json')
+    if (removed) {
       if (!site) return refuse(c, 'forbidden', 'Only a game site says its GM took somebody off.')
       // The site's word that its GM did, who must run the table here too.
       const says = await siteSays(c.env, site, id, userId)
@@ -64,6 +78,8 @@ export function leaveRoutes(v1: OpenAPIHono<V1Env>) {
       const says = await siteSays(c.env, site, id, userId)
       if (says !== 'away' && says?.seated)
         return refuse(c, 'conflict', 'You’re in that campaign on the site again.')
+      if (leftAt !== undefined && (await placedAt(c.env, id, userId)) > leftAt + TOLD_LATE)
+        return refuse(c, 'conflict', 'You’ve taken a place in that campaign on Kith.town since.')
     }
     const left = await leaveTable(c.env, id, userId, { actor, via: site })
     // They are off the site they left on, which says so itself, though Kith had them off already.

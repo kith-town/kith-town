@@ -7681,8 +7681,8 @@
     },
     "/campaigns/{id}/circle": {
       "put": {
-        "summary": "Move a campaign to another circle you run, while it is being set up: before anybody signs up, and before it has sessions or a poll",
-        "description": "Its Discord channel, role, voice channel and game are the old circle’s, so they are cleared; pick the new circle’s own.",
+        "summary": "Move a campaign to another circle you run: out of one with a Discord server, only before anybody signs up and before it has sessions or a poll",
+        "description": "Its Discord channel, role, voice channel and game are the old circle’s, so they are cleared; pick the new circle’s own. Out of a circle with no server it goes with its players, sessions and polls.",
         "parameters": [
           {
             "schema": {
@@ -7768,7 +7768,7 @@
             }
           },
           "409": {
-            "description": "Somebody has signed up, or it has sessions or a poll",
+            "description": "Its old circle has a server, and somebody has signed up or it has sessions or a poll",
             "content": {
               "application/json": {
                 "schema": {
@@ -8681,6 +8681,11 @@
                       true
                     ],
                     "description": "Only through a site’s gateway: the site’s GM took them off, so an invite here no longer seats them."
+                  },
+                  "leftAt": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "description": "Only through a site’s gateway: when they left there, in Unix seconds, for a leaving told late. One more than a minute before they last took a place here, by an invite say, is `conflict` and changes nothing. A removal stands whenever it was."
                   }
                 },
                 "additionalProperties": false
@@ -8751,7 +8756,7 @@
             }
           },
           "409": {
-            "description": "You run it, it has ended, or the site asking still seats you",
+            "description": "You run it, it has ended, the site asking still seats you, or you took a place here since",
             "content": {
               "application/json": {
                 "schema": {

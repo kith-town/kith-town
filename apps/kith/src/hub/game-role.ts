@@ -10,13 +10,17 @@ import { asDiscordFailure, isMissingPermission } from '../discord/rest.ts'
 import type { ArmedJob } from '../jobs/arm.ts'
 
 /**
- * A campaign's Discord role, for somebody in it: let in by whoever runs it, or by
- * its invite link. Somebody already in the server gets it then; anybody else is
+ * A campaign's Discord role, for somebody in it: let in or put on its roster (or
+ * back on it, from a ghost) by whoever runs it, or in by its invite link. Somebody already in the server gets it then; anybody else is
  * invited (server-invite.ts) and gets it when Kith sees them arrive, since an
  * invite cannot carry a role. Never for being only Interested: having the role is
  * being signed up (Jrvs, 2026-12-22).
  *
- * The role is given at those two moments only, never on a sweep or a repeat
+ * And when whoever runs the circle picks a role for the campaign, or another one,
+ * everybody in it gets that role: picking it asks for just that, somebody they had
+ * taken it off before included.
+ *
+ * The role is given at those moments only, never on a sweep or a repeat
  * click, so a GM who takes it off somebody is not overruled the next time Kith
  * looks. Nor does Kith take it away when somebody un-signs up: the role may
  * well have come from elsewhere (a GM holds every role), and Kith keeps no
@@ -72,20 +76,18 @@ export async function giveGameRole(
     )
     .get()
   // Or a player on a running table's roster (an invite to a running table seats them there).
-  const seated =
-    signup ??
-    (await d
-      .select({ role: schema.campaignMembers.role })
-      .from(schema.campaignMembers)
-      .where(
-        and(
-          eq(schema.campaignMembers.campaignId, campaignId),
-          eq(schema.campaignMembers.userId, userId),
-          eq(schema.campaignMembers.role, 'player')
-        )
+  const seat = await d
+    .select({ role: schema.campaignMembers.role, ghost: schema.campaignMembers.ghost })
+    .from(schema.campaignMembers)
+    .where(
+      and(
+        eq(schema.campaignMembers.campaignId, campaignId),
+        eq(schema.campaignMembers.userId, userId)
       )
-      .get())
-  if (!seated) return 'not-signed-up'
+    )
+    .get()
+  // A ghost plays no more, whatever they once signed up for.
+  if (seat?.ghost || !(signup || seat?.role === 'player')) return 'not-signed-up'
 
   const roleId = campaign.roleId
   try {
