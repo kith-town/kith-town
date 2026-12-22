@@ -14,11 +14,10 @@ import {
   openSession,
   readSession,
   saveAccount,
-  forgetUnused,
   accountIdOfCentral,
   waitingFor
 } from './store'
-import { centralOfAttached, tiedToCentral } from './attached'
+import { centralOfAttached, forgetUnused, tiedToCentral } from './attached'
 import { activityOrigin } from '../activity/mappings'
 import type { Identity } from './auth-config'
 import {

@@ -295,21 +295,6 @@ export async function forgetAccount(
   await sql.run(`delete from ${accounts} where account_id = ?`, accountId)
 }
 
-/** An account just made and signed in to by nobody yet, gone; one somebody has a session on stays. */
-export async function forgetUnused(
-  sql: Sql,
-  accountId: string,
-  tables: SignInTables = SIGN_IN_TABLES
-): Promise<void> {
-  const { accounts, sessions } = signInTables(tables)
-  await sql.run(
-    `delete from ${accounts} where account_id = ?
-       and not exists (select 1 from ${sessions} where account_id = ?)`,
-    accountId,
-    accountId
-  )
-}
-
 /** The account with this id, or `null`. */
 export async function accountById(
   sql: Sql,

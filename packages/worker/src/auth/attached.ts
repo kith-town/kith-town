@@ -9,7 +9,13 @@ import {
   inTime
 } from './auth-shared'
 import type { AuthCtx } from './context'
-import { type SignInTables, accountIdOfCentral, saveTiedAccount } from './store'
+import {
+  SIGN_IN_TABLES,
+  type SignInTables,
+  accountIdOfCentral,
+  saveTiedAccount,
+  signInTables
+} from './store'
 
 /**
  * The central site's account a Discord is attached to there, as this site ties
@@ -98,4 +104,19 @@ export async function tiedToCentral(
     if (made === null) throw error
     return made
   }
+}
+
+/** An account just made and signed in to by nobody yet, gone; one somebody has a session on stays. */
+export async function forgetUnused(
+  sql: Sql,
+  accountId: string,
+  tables: SignInTables = SIGN_IN_TABLES
+): Promise<void> {
+  const { accounts, sessions } = signInTables(tables)
+  await sql.run(
+    `delete from ${accounts} where account_id = ?
+       and not exists (select 1 from ${sessions} where account_id = ?)`,
+    accountId,
+    accountId
+  )
 }
