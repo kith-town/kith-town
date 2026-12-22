@@ -62,7 +62,7 @@ export const HOW_TO: HowTo = {
         },
         {
           title: 'Your GM picks what happens.',
-          text: 'The session might move to another date or be called off.'
+          text: 'It might go ahead without you, move to another date, or be called off.'
         }
       ],
       notes: [

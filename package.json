@@ -17,6 +17,7 @@
     "typescript": "7.1.0-dev.20261130.1"
   },
   "overrides": {
+    "css-select": "7.0.0",
     "parse5": "8.1.1",
     "sharp": "0.35.6",
     "zod": "4.6.7",
