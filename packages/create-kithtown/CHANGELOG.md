@@ -1,8 +1,10 @@
 # create-kithtown
 
-## 2.29.1
+## 2.30.0
 
-No changes in this release.
+### Patch Changes
+
+- [#374](https://github.com/kith-town/kith-town/pull/374) [`0073d6a`](https://github.com/kith-town/kith-town/commit/0073d6a2855e4c8516910da3ce1fbdaabafdaa03) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A new site overrides `parse5` to 8.1.1, past the denial of service in 7.x (GHSA-wp8c-jm64-5g84) that `@lit-labs/ssr` still asks for.
 
 ## 2.29.0
 

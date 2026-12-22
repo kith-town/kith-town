@@ -1,5 +1,21 @@
 # kithtown
 
+## 2.30.0
+
+### Patch Changes
+
+- [#375](https://github.com/kith-town/kith-town/pull/375) [`89d638b`](https://github.com/kith-town/kith-town/commit/89d638b85c8b443838c66adb2115b32e82d439df) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Every element now passes an axe scan (WCAG 2.2 AA) in every theme, by day and by night. What it fixed: Lantern's light ember and danger red, Sage's light accent, success and warning, and the unthemed subtle ink are a shade darker, so small text in them reads; an away `st-seat` is dimmed by quieter ink instead of see-through text; `st-search`'s "No matches" is a disabled option, so its list is never an empty listbox; and `st-sign-in`'s links under the form are tall enough to press.
+- Updated dependencies [[`89d638b`](https://github.com/kith-town/kith-town/commit/89d638b85c8b443838c66adb2115b32e82d439df), [`9d471be`](https://github.com/kith-town/kith-town/commit/9d471be6b4ba703f0c3e71c008593a22a0111a0d)]:
+  - @kithtown/ui@2.30.0
+  - @kithtown/api@2.30.0
+  - @kithtown/astro@2.30.0
+  - @kithtown/bot@2.30.0
+  - @kithtown/client@2.30.0
+  - @kithtown/core@2.30.0
+  - @kithtown/gates@2.30.0
+  - @kithtown/rules@2.30.0
+  - @kithtown/worker@2.30.0
+
 ## 2.29.1
 
 ### Patch Changes
