@@ -46,6 +46,7 @@ export async function attendanceRows(
       userId: schema.attendance.userId,
       intent: schema.attendance.intent,
       note: schema.attendance.note,
+      excused: schema.attendance.excused,
       username: schema.users.username,
       globalName: schema.users.globalName,
       discordId: schema.users.discordId,
@@ -81,7 +82,8 @@ export async function attendanceRows(
       intent: row.intent,
       note: row.note,
       onRoster: assigned.has(row.userId),
-      ...(row.ghost === 1 ? { ghost: true } : {})
+      ...(row.ghost === 1 ? { ghost: true } : {}),
+      ...(row.excused === 1 && row.intent === 'out' ? { excused: true } : {})
     }))
 
   // Anyone already holding a row is already in the list, whatever they said —

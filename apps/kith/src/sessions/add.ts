@@ -2,6 +2,7 @@ import { eq, sql } from 'drizzle-orm'
 import type { PersonId } from '../people.ts'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
+import { refusedOn } from '../db/refused.ts'
 import { mintId } from '../db/ids.ts'
 import { circleOf } from '../circles/index.ts'
 import { isProjectable } from '../projection/target.ts'
@@ -160,7 +161,7 @@ async function openSlot(
 }
 
 /** One past the highest number still standing, or the table's first. A session called off gives its number back. */
-function nextNumber(campaign: { id: string; firstSessionNumber: number }) {
+export function nextNumber(campaign: { id: string; firstSessionNumber: number }) {
   const { sessions } = schema
   return sql<number>`(SELECT coalesce(max(${sessions.number}) + 1, ${campaign.firstSessionNumber}) FROM ${sessions} WHERE ${sessions.campaignId} = ${campaign.id} AND ${sessions.state} <> 'CANCELLED')`
 }
@@ -176,13 +177,15 @@ function unlessTaken(campaignId: string, startsAt: number, endsAt: number) {
   return sql<number>`CASE WHEN EXISTS (SELECT 1 FROM ${sessions} WHERE ${sessions.campaignId} = ${campaignId} AND ${sessions.startsAt} = ${startsAt} AND ${sessions.state} <> 'CANCELLED') THEN NULL ELSE ${endsAt} END`
 }
 
-/** Whether the batch failed on that null, or on a slot's id somebody took first. Drizzle and D1 each wrap SQLite's own words. */
-function isTaken(error: unknown): boolean {
-  for (let e: unknown = error, depth = 0; e instanceof Error && depth < 5; e = e.cause, depth++) {
-    if (/constraint failed: sessions\.(ends_at|id)\b/.test(e.message)) return true
-  }
-  return false
+/** The same for one that has its length: null when anything else standing at the table runs into it. */
+export function unlessOverlapping(campaignId: string, startsAt: number, endsAt: number) {
+  const { sessions } = schema
+  return sql<number>`CASE WHEN EXISTS (SELECT 1 FROM ${sessions} WHERE ${sessions.campaignId} = ${campaignId} AND ${sessions.startsAt} < ${endsAt} AND ${sessions.endsAt} > ${startsAt} AND ${sessions.state} <> 'CANCELLED') THEN NULL ELSE ${endsAt} END`
 }
+
+/** Whether the batch failed on that null, or on a slot's id somebody took first. */
+export const isTaken = (error: unknown): boolean =>
+  refusedOn(error, 'sessions.ends_at', 'sessions.id')
 
 /** How long its regular sessions run, or its game usually does, or four hours. */
 export async function usualMinutes(

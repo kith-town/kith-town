@@ -359,7 +359,7 @@ export async function gamesFor(
   const d = db(env)
   const agenda = await agendaFor(env, viewer, 'public', now, HORIZON_DAYS)
   const nextFor = (campaignId: string) =>
-    agenda.rows.find(r => r.campaignId === campaignId)?.startsAt ?? null
+    agenda.rows.find(r => r.campaignId === campaignId && r.state !== 'CANCELLED')?.startsAt ?? null
 
   const out: GameSummary[] = []
   const campaignIds = await d

@@ -34,3 +34,7 @@ export const SESSION_CONFIRMED = 'session.confirm'
  * one state change in this repo with no visible cause.
  */
 export const SESSION_VETOED = 'session.veto'
+
+/** The GM plays without whoever is out, and puts one they called off back on. */
+export const SESSION_PLAY_WITHOUT = 'session.play-without'
+export const SESSION_RESTORED = 'session.restore'

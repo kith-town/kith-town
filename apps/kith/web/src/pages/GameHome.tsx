@@ -14,7 +14,7 @@ import {
   type AgendaRow as Row,
   type Seat
 } from '../api.ts'
-import { AgendaRow } from '../components/AgendaRow.tsx'
+import { AgendaRow, CalledOff, nextOn } from '../components/AgendaRow.tsx'
 import { CalendarLink } from '../components/CalendarLink.tsx'
 import { CancelSession } from '../components/CancelSession.tsx'
 import { SignupButtons } from '../components/SignupButtons.tsx'
@@ -227,6 +227,7 @@ function NextUp({ row, campaign }: { row: Row; campaign: string }) {
 
 function CampaignBase({ home }: { home: CampaignHome }) {
   const { listing, roster, upcoming, links, pages, canEdit, member } = home
+  const { next, off } = nextOn(upcoming)
   const viewer = useMe().data
   const me = viewer?.signedIn ? viewer.user.id : undefined
   // Its GM, or anybody already on the roster, has no seat to ask for. A seat's own mark is a player's only.
@@ -261,7 +262,8 @@ function CampaignBase({ home }: { home: CampaignHome }) {
         ].filter((c): c is string => Boolean(c))}
         actions={signsUp ? <SignupButtons listing={listing} big /> : null}
       >
-        {upcoming[0] ? <NextUp row={upcoming[0]} campaign={listing.name} /> : null}
+        <CalledOff off={off} last={!next} />
+        {next ? <NextUp row={next} campaign={listing.name} /> : null}
       </BaseHero>
       <main className="page">
         <div className="split">

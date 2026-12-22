@@ -1,4 +1,5 @@
 import { z } from '@hono/zod-openapi'
+import { Quorum } from './agenda-schema.ts'
 import { Person } from './schemas.ts'
 
 /** Who is looking, for the site's chrome: signed in or not, and where they stand at the server's door. */
@@ -29,3 +30,70 @@ export const SiteSession = z
     })
   ])
   .openapi('SiteSession')
+
+/** A session, for whoever runs its table. Mirrors `SessionDetail` in src/console/session-detail.ts, with what they can do. */
+export const SessionPlan = z
+  .object({
+    sessionId: z.string(),
+    title: z.string(),
+    name: z.string().openapi({ description: 'Its title without its campaign: “Session 4”.' }),
+    startsAt: z.number().int(),
+    endsAt: z.number().int(),
+    state: z.string(),
+    location: z.string().nullable(),
+    campaignId: z.string().nullable(),
+    quorum: Quorum,
+    roster: z.array(
+      z.object({
+        userId: z.string(),
+        name: z.string(),
+        intent: z
+          .enum(['in', 'out', 'maybe'])
+          .nullable()
+          .openapi({ description: 'Null is not heard from, never the same as out.' }),
+        ghost: z.boolean().openapi({ description: 'Keeps a seat, but isn’t counted.' }),
+        onRoster: z.boolean().openapi({ description: 'False for a passer-by who left a note.' }),
+        excused: z
+          .boolean()
+          .openapi({ description: 'Out, and the GM plays without them: they don’t hold it up.' }),
+        attended: z.boolean().nullable(),
+        corrected: z.boolean(),
+        note: z.string().nullable()
+      })
+    ),
+    threadUrl: z.string().nullable(),
+    eventUrl: z.string().nullable(),
+    sync: z.object({
+      state: z.enum(['not-projected', 'synced', 'failing']),
+      syncedAt: z.number().int().nullable(),
+      lastError: z.string().nullable()
+    }),
+    logs: z.array(
+      z.object({
+        id: z.number().int(),
+        author: z.string(),
+        authorName: z.string(),
+        body: z.string(),
+        createdAt: z.number().int()
+      })
+    ),
+    can: z.object({
+      poll: z.boolean(),
+      lock: z.boolean(),
+      playWithout: z.boolean().openapi({
+        description:
+          'Somebody is out and holds it up, or was and it still waits on a date poll: it can go ahead anyway.'
+      }),
+      cancel: z.boolean(),
+      restore: z.boolean().openapi({ description: 'It was called off, and its time is to come.' }),
+      neverHappened: z.boolean()
+    }),
+    tellsDiscord: z.boolean().openapi({
+      description: 'Whether what happens to it is posted in Discord: there is a channel to post in.'
+    }),
+    outKey: z.string().openapi({
+      description: 'Marks exactly who holds it up now, to play without them and nobody else.'
+    }),
+    openPollIds: z.array(z.string()).openapi({ description: 'The date polls open on it now.' })
+  })
+  .openapi('SessionPlan')

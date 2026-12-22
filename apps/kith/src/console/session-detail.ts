@@ -3,9 +3,15 @@ import { asc, eq } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { SETTING_KEYS, getSetting } from '../db/settings.ts'
+import { destinationFor } from '../attendance/thread.ts'
 import { attendanceRows } from '../attendance/rows.ts'
 import { quorumOf, type Quorum } from '../attendance/quorum.ts'
-import { loadProjectionTarget, sessionTitle, targetCircle } from '../projection/target.ts'
+import {
+  loadProjectionTarget,
+  sessionName,
+  sessionTitle,
+  targetCircle
+} from '../projection/target.ts'
 import { logsForSession, type LogEntry } from './logs.ts'
 
 /**
@@ -30,6 +36,8 @@ export interface RosterEntry {
   ghost: boolean
   /** False for somebody who answered or left a note without being on it: they aren't counted. */
   onRoster: boolean
+  /** Out, and the GM plays without them: they don't hold it up. */
+  excused: boolean
   /**
    * Whether they came. Null until the register is written — which is most of the
    * time, because it is written when the session ends.
@@ -50,6 +58,8 @@ export type SyncState = 'not-projected' | 'synced' | 'failing'
 export interface SessionDetail {
   sessionId: string
   title: string
+  /** Its title without its campaign: `Session 4`. */
+  name: string
   startsAt: number
   endsAt: number
   state: string
@@ -79,6 +89,8 @@ export interface SessionDetail {
    * not happened yet, and plenty that have were never written up.
    */
   logs: LogEntry[]
+  /** Whether a notice about it has anywhere in Discord to go. */
+  tellsDiscord: boolean
 }
 
 export async function sessionDetail(
@@ -101,6 +113,7 @@ export async function sessionDetail(
   return {
     sessionId,
     title: sessionTitle(target),
+    name: sessionName(target),
     startsAt: session.startsAt,
     endsAt: session.endsAt,
     state: session.state,
@@ -118,7 +131,8 @@ export async function sessionDetail(
         ? `https://discord.com/events/${guildId}/${session.discordEventId}`
         : null,
     sync: syncStateOf(link),
-    logs: await logsForSession(env, sessionId)
+    logs: await logsForSession(env, sessionId),
+    tellsDiscord: Boolean(guildId && (await destinationFor(env, target)))
   }
 }
 
@@ -157,6 +171,7 @@ export async function rosterFor(
       intent: row.intent,
       ghost: row.ghost === true,
       onRoster: row.onRoster,
+      excused: row.excused === true,
       // Null, not false. "Did not come" and "nobody has written the register
       // yet" are different answers and the rail shows them differently.
       attended:

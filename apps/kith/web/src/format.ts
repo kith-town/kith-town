@@ -73,6 +73,11 @@ const dayMonthYear = inZone({
   year: 'numeric'
 })
 
+/** A day coming up: "Wed, Dec 23". */
+export function comingDay(unix: number): string {
+  return dayShort.format(new Date(unix * 1000))
+}
+
 /** A day in history, with its year: "Mon, 5 Oct 2026". */
 export function onDay(unix: number): string {
   return dayMonthYear.format(new Date(unix * 1000))
@@ -173,3 +178,8 @@ export function span(seconds: number): string {
   if (h < 48) return `${Math.round(h)} hours`
   return `${Math.round(h / 24)} days`
 }
+
+const and = new Intl.ListFormat('en', { type: 'conjunction' })
+
+/** Names as somebody would say them: "Cleo", "Cleo and Sam". */
+export const listed = (names: string[]): string => and.format(names)

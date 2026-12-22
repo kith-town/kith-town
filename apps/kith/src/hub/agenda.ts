@@ -25,6 +25,8 @@ export interface HubAgendaRow extends AgendaRow {
   ghost: boolean
   /** Their answer, or null for "has not said" (which is not "out"). */
   myIntent: 'in' | 'out' | 'maybe' | null
+  /** They are out, and the GM already plays without them: they don't hold it up. */
+  excused: boolean
   /** The circle the table belongs to. */
   circleId: string
   /** Their seat at the table: running it, playing, or none (a public row). */
@@ -49,7 +51,7 @@ export async function agendaFor(
 
   const myCampaigns = new Map<string, 'gm' | 'player'>()
   const ghostAt = new Set<string>()
-  const intents = new Map<string, HubAgendaRow['myIntent']>()
+  const intents = new Map<string, Pick<HubAgendaRow, 'myIntent' | 'excused'>>()
 
   const visibility = new Map<string, string>()
   const circles = new Map<string, string>()
@@ -90,11 +92,18 @@ export async function agendaFor(
     }
     for (const ids of chunks(agenda.rows.map(r => r.sessionId))) {
       for (const row of await d
-        .select({ sessionId: schema.attendance.sessionId, intent: schema.attendance.intent })
+        .select({
+          sessionId: schema.attendance.sessionId,
+          intent: schema.attendance.intent,
+          excused: schema.attendance.excused
+        })
         .from(schema.attendance)
         .where(and(eq(schema.attendance.userId, userId), inArray(schema.attendance.sessionId, ids)))
         .all()) {
-        intents.set(row.sessionId, row.intent)
+        intents.set(row.sessionId, {
+          myIntent: row.intent,
+          excused: row.intent === 'out' && row.excused === 1
+        })
       }
     }
   }
@@ -115,7 +124,7 @@ export async function agendaFor(
       mine,
       canAnswer: mine && !ghost && takesIntent(row),
       ghost,
-      myIntent: intents.get(row.sessionId) ?? null,
+      ...(intents.get(row.sessionId) ?? { myIntent: null, excused: false }),
       circleId: circles.get(row.campaignId) ?? HOME_CIRCLE,
       role: myCampaigns.get(row.campaignId) ?? null
     })

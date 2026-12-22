@@ -35,7 +35,7 @@ export async function carryOver(
   // because it was about the old date.
   const clear = d
     .update(schema.attendance)
-    .set({ intent: null, updatedAt: sql`(unixepoch())` })
+    .set({ intent: null, excused: 0, updatedAt: sql`(unixepoch())` })
     .where(eq(schema.attendance.sessionId, sessionId))
 
   const written = available.map(row =>

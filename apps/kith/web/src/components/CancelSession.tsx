@@ -1,19 +1,20 @@
 import { useState } from 'react'
 import { Button } from '@kithtown/ui/react/button'
 import { useCancelSession, type AgendaRow as Row } from '../api.ts'
-import { stamp } from '../format.ts'
+import { comingDay, sessionOf } from '../format.ts'
 
 /** Organisers only: call off one session, the same cancel the console makes. */
 export function CancelSession({ row }: { row: Row }) {
   const cancel = useCancelSession()
   const [asking, setAsking] = useState(false)
+  const name = sessionOf(row.title, row.campaignName ?? '') ?? 'the session'
   if (row.state === 'CANCELLED' || row.state === 'PLAYED') return null
   return (
     <div className="row" style={{ gap: 10, padding: '0 16px 12px', justifyContent: 'flex-end' }}>
       {asking ? (
         <>
           <span className="muted" style={{ fontSize: 13 }}>
-            Call off {stamp(row.startsAt)}? Discord and everyone’s calendars hear about it.
+            Call off {name}, {comingDay(row.startsAt)}? It comes off everyone’s calendar.
           </span>
           <Button
             variant="danger"
@@ -21,7 +22,7 @@ export function CancelSession({ row }: { row: Row }) {
             disabled={cancel.isPending}
             onClick={() => cancel.mutate(row.sessionId, { onSuccess: () => setAsking(false) })}
           >
-            Yes, cancel it
+            Call it off
           </Button>
           <Button size="sm" onClick={() => setAsking(false)}>
             Keep it
@@ -29,7 +30,7 @@ export function CancelSession({ row }: { row: Row }) {
         </>
       ) : (
         <Button size="sm" onClick={() => setAsking(true)}>
-          Cancel this session
+          Call it off
         </Button>
       )}
       {cancel.error ? (

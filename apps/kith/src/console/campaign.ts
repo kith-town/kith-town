@@ -80,6 +80,8 @@ export interface CampaignPage {
   staging: boolean
   roster: RosterMember[]
   upcoming: UpcomingSession[]
+  /** The ones to come that were called off, apart from what is coming: they can go back on. */
+  calledOff: UpcomingSession[]
   /**
    * Why `upcoming` is empty, in words, or null when it is not empty.
    *
@@ -122,7 +124,6 @@ export async function campaignPage(
   const materialised = await numberedSessions(env, campaignId)
   const remaining = remainingSessions(campaign, materialised)
   const ahead = await upcomingFor(env, campaignId, asOf, timeZone)
-  // One called off is on the agenda, marked; here its number may be the next one's too.
   const upcoming = ahead.filter(row => row.state !== 'CANCELLED')
 
   return {
@@ -151,6 +152,7 @@ export async function campaignPage(
     // attendance post about who is on a campaign.
     roster: await rosterOf(env, campaignId),
     upcoming,
+    calledOff: ahead.filter(row => row.state === 'CANCELLED'),
     upcomingNote: noteFor(campaign.state, cadence, remaining, upcoming.length, ahead.length)
   }
 }
@@ -231,7 +233,7 @@ function noteFor(
     return 'On hiatus, so nothing is being materialised. Bring it back to running to fill the horizon again.'
   }
   if (ahead > 0) {
-    return 'Every session ahead is called off. They are on the Agenda; add another here to play.'
+    return 'Every session ahead is called off. Put one back on, or add another.'
   }
   if (!cadence.stated) {
     return 'No regular slot set, so Kith.town makes no sessions by itself. Add each one here, or set a slot in Settings.'

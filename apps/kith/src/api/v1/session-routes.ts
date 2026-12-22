@@ -6,9 +6,11 @@ import { MAX_DATES } from '../../polls/parse-dates.ts'
 import { sessionDetail } from '../../console/session-detail.ts'
 import { db, schema } from '../../db/index.ts'
 import type { Env } from '../../env.ts'
+import { outKey } from '../../attendance/out-key.ts'
+import { mayRestore } from '../../sessions/restore.ts'
 import { cancelPlayed, cancelSession, lockSession } from '../../sessions/lifecycle.ts'
 import { Id, body, json, refusal, refuse, writeGuard, type V1Env } from './http.ts'
-import { SessionPlan } from './schemas.ts'
+import { SessionPlan } from './session-schema.ts'
 import { campaignToRun } from './table-routes.ts'
 
 /**
@@ -92,6 +94,38 @@ const lockRoute = createRoute({
   }
 })
 
+const playRoute = createRoute({
+  method: 'post',
+  path: '/sessions/{id}/play',
+  middleware: [writeGuard] as const,
+  summary: 'Play a session you run without whoever can’t make it: it’s on, and the table is told',
+  request: { params: Id, ...body(z.object({ out: z.string() })) },
+  responses: {
+    200: json(z.object({ outcome: z.enum(['playing', 'nobody-out']) }), 'It’s on'),
+    401: refusal('Not signed in'),
+    403: refusal('Not sent from Kith.town'),
+    404: refusal('Not a session you run'),
+    409: refusal('It is over, off or locked in'),
+    415: refusal('Not JSON')
+  }
+})
+
+const restoreRoute = createRoute({
+  method: 'post',
+  path: '/sessions/{id}/restore',
+  middleware: [writeGuard] as const,
+  summary: 'Put a session you run that was called off back on, with its place and its answers',
+  request: { params: Id, ...body(z.object({}).strict()) },
+  responses: {
+    200: json(z.object({ outcome: z.enum(['restored', 'already']) }), 'Back on'),
+    401: refusal('Not signed in'),
+    403: refusal('Not sent from Kith.town'),
+    404: refusal('Not a session you run'),
+    409: refusal('Its time has passed'),
+    415: refusal('Not JSON')
+  }
+})
+
 const cancelRoute = createRoute({
   method: 'post',
   path: '/sessions/{id}/cancel',
@@ -120,6 +154,8 @@ const cancelRoute = createRoute({
   }
 })
 
+const BUSY =
+  'A date poll is just being opened or settled for it. Give it a minute, then look again.'
 const NOT_YOURS = 'Kith.town has no session here that you run.'
 
 /** The session's campaign, when this person may run it; a session with no campaign (a retired game day) is nobody's here. */
@@ -142,6 +178,9 @@ async function planOf(env: Env, sessionId: string) {
   const detail = await sessionDetail(env, sessionId)
   if (!detail) return undefined
   const open = detail.state !== 'PLAYED' && detail.state !== 'CANCELLED'
+  const held = detail.quorum.vetoes.length > 0 && detail.state !== 'LOCKED'
+  // Whoever was out is back in, and the date poll for it goes on: it can still be played as planned.
+  const waiting = detail.quorum.rule === 'unanimous' && detail.state === 'JEOPARDY'
   const polls = await db(env)
     .select({ id: schema.datePolls.id })
     .from(schema.datePolls)
@@ -153,10 +192,13 @@ async function planOf(env: Env, sessionId: string) {
     ...detail,
     can: {
       poll: open && detail.state !== 'LOCKED' && polls.length === 0,
-      lock: open && detail.state !== 'LOCKED',
+      lock: open && detail.state !== 'LOCKED' && !held,
+      playWithout: open && (held || waiting),
       cancel: open,
+      restore: await mayRestore(env, sessionId),
       neverHappened: detail.state === 'PLAYED'
     },
+    outKey: outKey(detail.quorum.vetoes),
     openPollIds: polls.map(p => p.id)
   })
 }
@@ -214,6 +256,56 @@ export function sessionRoutes(v1: OpenAPIHono<V1Env>) {
     if (outcome === 'locked' || outcome === 'already') return c.json({ outcome }, 200)
     if (outcome === 'too-late')
       return refuse(c, 'conflict', 'That session is over, or already off.')
+    return refuse(c, 'not_found', NOT_YOURS)
+  })
+
+  v1.openapi(playRoute, async c => {
+    const userId = c.get('userId')!
+    const { id } = c.req.valid('param')
+    const { out } = c.req.valid('json')
+    if (!(await sessionToRun(c.env, id, userId))) return refuse(c, 'not_found', NOT_YOURS)
+    const lock = c.env.SESSION_LOCK.get(c.env.SESSION_LOCK.idFromName(id))
+    const outcome = await lock.playWithout({ sessionId: id, actorId: userId, out })
+    if (outcome === 'playing' || outcome === 'nobody-out') return c.json({ outcome }, 200)
+    if (outcome === 'out-changed')
+      return refuse(
+        c,
+        'conflict',
+        'Somebody else is out, or back in, since you looked. Look again.'
+      )
+    if (outcome === 'counting')
+      return refuse(c, 'conflict', 'It needs enough people to say yes, whoever is out.')
+    if (outcome === 'moving') return refuse(c, 'conflict', BUSY)
+    if (outcome === 'locked') return refuse(c, 'conflict', 'It’s locked in already, so it’s on.')
+    if (outcome === 'too-late')
+      return refuse(c, 'conflict', 'That session is over, or already off.')
+    return refuse(c, 'not_found', NOT_YOURS)
+  })
+
+  v1.openapi(restoreRoute, async c => {
+    const userId = c.get('userId')!
+    const { id } = c.req.valid('param')
+    if (!(await sessionToRun(c.env, id, userId))) return refuse(c, 'not_found', NOT_YOURS)
+    const lock = c.env.SESSION_LOCK.get(c.env.SESSION_LOCK.idFromName(id))
+    const outcome = await lock.restore({ sessionId: id, actorId: userId })
+    if (outcome === 'restored' || outcome === 'already') return c.json({ outcome }, 200)
+    if (outcome === 'moving') return refuse(c, 'conflict', BUSY)
+    if (outcome === 'not-running')
+      return refuse(c, 'conflict', 'Its campaign isn’t running, so its sessions can’t go back on.')
+    if (outcome === 'number-taken')
+      return refuse(
+        c,
+        'conflict',
+        'Another session has its number now. Add one on that day instead, with a name of its own.'
+      )
+    if (outcome === 'clash')
+      return refuse(
+        c,
+        'conflict',
+        'Another session of this campaign is on at that time. Call that one off first, or add one on another day.'
+      )
+    if (outcome === 'too-late')
+      return refuse(c, 'conflict', 'Its time has passed. Add a session on a new day instead.')
     return refuse(c, 'not_found', NOT_YOURS)
   })
 

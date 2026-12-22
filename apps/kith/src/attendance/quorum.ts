@@ -53,7 +53,7 @@ export interface Quorum {
    * Who is holding it up, under `unanimous` — and only people on the roster,
    * because a veto is a seat saying it cannot make the date. Somebody who
    * answered `out` and has since left the table is not standing in the way of an
-   * evening that is no longer theirs.
+   * evening that is no longer theirs, and nor is one the GM is playing without.
    *
    * Always empty under `quorum`, where an `out` is simply not an `in`.
    */
@@ -148,7 +148,8 @@ export function quorumOf(target: ProjectionTarget, rows: AttendanceRow[]): Quoru
   const confirmed = target.session.state === 'CONFIRMED'
 
   if (isUnanimous(target, roster)) {
-    const vetoes = out.map(row => row.userId)
+    // One the GM is playing without is still out, and in nobody's way.
+    const vetoes = out.filter(row => !row.excused).map(row => row.userId)
     // Locked in is its GM saying it's on, knowing who is out: a Session 0's `out`
     // stopped nothing while the table formed, and doesn't once it has started.
     const met = vetoes.length === 0 || target.session.state === 'LOCKED'
@@ -242,7 +243,7 @@ export function vetoed(quorum: Quorum, target: ProjectionTarget): boolean {
 
 /** The line the post carries about all this, or nothing when there is no rule to state. */
 export function quorumLine(quorum: Quorum, outButton = 'Out'): string | undefined {
-  const { rule, required, saidIn, roster, vetoes, met, confirmed, slipped, state } = quorum
+  const { rule, required, saidIn, saidOut, roster, vetoes, met, confirmed, slipped, state } = quorum
 
   /**
    * Under the veto rule the line is the rule, not a tally — because the tally is
@@ -266,11 +267,11 @@ export function quorumLine(quorum: Quorum, outButton = 'Out'): string | undefine
       const who = vetoes.length === 1 ? 'one person' : `${vetoes.length} people`
       return `**Not happening as is.** ${who} out of ${roster}. Next up: a date poll.`
     }
+    const out = saidOut === 0 ? 'nobody' : saidOut
     if (state === 'LOCKED') {
-      const out = vetoes.length === 0 ? 'nobody' : vetoes.length
       return `**It’s on.** ${roster} on the roster, ${out} out. Locked in, so answers are closed.`
     }
-    return `**It’s on.** ${roster} on the roster, nobody out. Silence means yes; hit **${outButton}** if you can’t make it.`
+    return `**It’s on.** ${roster} on the roster, ${out} out. Silence means yes; hit **${outButton}** if you can’t make it.`
   }
 
   if (required === null) return undefined

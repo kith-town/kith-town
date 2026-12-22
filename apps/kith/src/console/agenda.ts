@@ -62,6 +62,8 @@ export interface AgendaRow {
    * it again would disagree with the notice that went out.
    */
   inJeopardy: boolean
+  /** A date poll is open to move it. */
+  moving: boolean
 }
 
 /** The envelope every page of the console reuses. */
@@ -125,6 +127,11 @@ export async function agendaBetween(
       .filter((id): id is string => id !== undefined && id !== null)
   )
 
+  const moving = await beingMoved(
+    env,
+    live.map(({ session }) => session.id)
+  )
+
   return {
     asOf: unix(asOf),
     rows: live.map(row => {
@@ -154,7 +161,8 @@ export async function agendaBetween(
         // reads who is assigned and not only who answered. A page given the
         // answers alone would see a roster of however many people had clicked.
         quorum: quorumOf(row.target, rowsFor(said, assigned)),
-        inJeopardy: row.session.state === 'JEOPARDY'
+        inJeopardy: row.session.state === 'JEOPARDY',
+        moving: moving.has(row.session.id)
       }
     })
   }
@@ -175,6 +183,7 @@ interface Said {
   userId: PersonId
   intent: 'in' | 'out' | 'maybe' | null
   note: string | null
+  excused: boolean
 }
 
 /**
@@ -194,7 +203,8 @@ function rowsFor(said: Said[], assigned: string[]): AttendanceRow[] {
     name: row.userId,
     intent: row.intent,
     note: row.note,
-    onRoster: onRoster.has(row.userId)
+    onRoster: onRoster.has(row.userId),
+    excused: row.excused
   }))
 
   const heard = new Set(said.map(row => row.userId))
@@ -226,6 +236,22 @@ function tallyOf(said: Said[], assigned: string[]): AgendaTally {
   }
 }
 
+/** Which of these have a date poll open to move them. */
+async function beingMoved(env: Env, sessionIds: string[]): Promise<Set<string | null>> {
+  const { datePolls } = schema
+  const polls: { sessionId: string | null }[] = []
+  for (const ids of chunks(sessionIds)) {
+    polls.push(
+      ...(await db(env)
+        .select({ sessionId: datePolls.targetSessionId })
+        .from(datePolls)
+        .where(and(eq(datePolls.status, 'open'), inArray(datePolls.targetSessionId, ids)))
+        .all())
+    )
+  }
+  return new Set(polls.map(poll => poll.sessionId))
+}
+
 /** Every answer for every session on the list, ninety sessions a query rather than one each. */
 async function answersFor(env: Env, sessionIds: string[]): Promise<Map<string, Said[]>> {
   const said = new Map<string, Said[]>()
@@ -235,14 +261,20 @@ async function answersFor(env: Env, sessionIds: string[]): Promise<Map<string, S
         sessionId: schema.attendance.sessionId,
         userId: schema.attendance.userId,
         intent: schema.attendance.intent,
-        note: schema.attendance.note
+        note: schema.attendance.note,
+        excused: schema.attendance.excused
       })
       .from(schema.attendance)
       .where(inArray(schema.attendance.sessionId, ids))
       .all()
     for (const row of rows) {
       const list = said.get(row.sessionId) ?? []
-      list.push({ userId: row.userId, intent: row.intent, note: row.note })
+      list.push({
+        userId: row.userId,
+        intent: row.intent,
+        note: row.note,
+        excused: row.excused === 1
+      })
       said.set(row.sessionId, list)
     }
   }

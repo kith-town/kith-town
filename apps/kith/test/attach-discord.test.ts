@@ -371,7 +371,14 @@ describe('attaching Discord to an account born by email', () => {
       // In on one, out on the other: the in stands, and so does its register.
       night('s-both'),
       row('s-both', bea.person, 'in', 1, 'auto'),
-      row('s-both', ada, 'out', 0, 'auto')
+      row('s-both', ada, 'out', 0, 'auto'),
+      // Out on both, and the GM plays without only one of them.
+      night('s-still'),
+      row('s-still', bea.person, 'out', 0, 'auto'),
+      row('s-still', ada, 'out', 0, 'auto'),
+      env.DB.prepare(
+        "UPDATE attendance SET excused = 1 WHERE user_id = ? AND session_id IN ('s-out', 's-still')"
+      ).bind(ada)
     ])
     const response = await callback(bea.cookie)
     const both = `${bea.cookie}; ${pairOf(response, MERGE_COOKIE)}`
@@ -383,7 +390,15 @@ describe('attaching Discord to an account born by email', () => {
       { night: 's-both', who: bea.person, intent: 'in', attended: 1, source: 'auto' },
       { night: 's-gm', who: bea.person, intent: 'maybe', attended: 1, source: 'gm' },
       { night: 's-in', who: bea.person, intent: 'in', attended: 1, source: 'auto' },
-      { night: 's-out', who: bea.person, intent: 'out', attended: 0, source: 'auto' }
+      { night: 's-out', who: bea.person, intent: 'out', attended: 0, source: 'auto' },
+      { night: 's-still', who: bea.person, intent: 'out', attended: 0, source: 'auto' }
+    ])
+    const excused = await env.DB.prepare(
+      "SELECT session_id AS night, excused FROM attendance WHERE intent = 'out' ORDER BY session_id"
+    ).all()
+    expect(excused.results).toEqual([
+      { night: 's-out', excused: 1 },
+      { night: 's-still', excused: 0 }
     ])
   })
 

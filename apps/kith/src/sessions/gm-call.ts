@@ -1,6 +1,6 @@
 import { openDmTo } from '../discord/to-person.ts'
 import { discordOf } from '../db/users.ts'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { targetZone } from '../campaigns/clock.ts'
@@ -18,10 +18,12 @@ import {
   type ProjectionTarget
 } from '../projection/target.ts'
 import { attendanceRows } from '../attendance/rows.ts'
+import { outKey } from '../attendance/out-key.ts'
 import { quorumOf } from '../attendance/quorum.ts'
 import { gmOf } from '../campaigns/roster.ts'
 import { adminUser, askedForCircle } from '../discord/admin-dm.ts'
 import { rearm } from '../jobs/arm.ts'
+import { NotYet } from '../jobs/not-yet.ts'
 import { RESCHEDULE_JOB, proposalsFor } from '../polls/reschedule.ts'
 import { cancelSession } from './lifecycle.ts'
 import type { MessagePayload } from '../attendance/render.ts'
@@ -34,8 +36,10 @@ import { type PersonId, mention } from '../people.ts'
  * it is not enough to decide anything. Jrvs, 2026-11-24: "We need the DM to make
  * a decision before anything happens." So the veto marks the session JEOPARDY
  * (on hold, internally) and arms this job, and the job DMs the GM one question
- * with two buttons:
+ * with three buttons:
  *
+ * - **Play without them**: `playWithout`. Their "out" stands and holds nothing
+ *   up; the table is told it's on.
  * - **Call it off**: `cancelSession`, which takes the Discord event and the Kith
  *   calendar entry down and posts the "It's off" note in the campaign's own
  *   scheduling channel.
@@ -134,7 +138,7 @@ export async function askTheGm(env: Env, sessionId: string, by?: string): Promis
 
   const out = new Set(verdict.vetoes)
   const names = rows.filter(row => out.has(row.userId)).map(row => row.name)
-  const payload = gmAskPayload(target, names)
+  const payload = gmAskPayload(target, names, outKey(verdict.vetoes))
 
   let messageId: string
   let outcome: AskOutcome = 'asked-by-dm'
@@ -181,9 +185,21 @@ export async function askTheGm(env: Env, sessionId: string, by?: string): Promis
   // the next `out` on this date ask nobody. The DM's buttons re-read D1, so
   // the GM is told there is nothing to decide.
   const now = quorumOf(target, await attendanceRows(env, sessionId))
-  if (now.vetoes.length === 0) {
+  if (!now.vetoes.some(id => out.has(id))) {
     await forget(env, ref)
-    return 'no-veto'
+    if (now.vetoes.length === 0) return 'no-veto'
+    // The GM played without them on the site meanwhile, and somebody else has
+    // dropped out since: `SessionLock` saw this ask going out and left it to it.
+    await db(env)
+      .update(schema.sessions)
+      .set({ state: 'JEOPARDY', updatedAt: sql`(unixepoch())` })
+      .where(
+        and(
+          eq(schema.sessions.id, sessionId),
+          inArray(schema.sessions.state, ['SCHEDULED', 'CONFIRMED'])
+        )
+      )
+    throw new NotYet(0, `${sessionId} has somebody else out`)
   }
 
   await record(env, ref, messageId)
@@ -226,15 +242,20 @@ async function failed(env: Env, ref: ReturnType<typeof gmAskRef>, error: unknown
   throw error
 }
 
-export function gmAskPayload(target: ProjectionTarget, names: string[]): MessagePayload {
+export function gmAskPayload(
+  target: ProjectionTarget,
+  names: string[],
+  /** Without it, "Play without them" first says who is out. */
+  out?: string
+): MessagePayload {
   const { session } = target
   const who = names.length > 0 ? names.map(escapeMarkdown).join(', ') : 'Somebody on the roster'
   return {
     content: [
       `**${escapeMarkdown(sessionTitle(target))}**, <t:${session.startsAt}:F>`,
-      `${who} can’t make it. Call it off, or find another date?`,
+      `${who} can’t make it. Play without them, find another date, or call it off?`,
       '',
-      '-# Nobody at the table hears a thing until you pick.'
+      '-# The table can see it’s on hold. No message goes out until you pick.'
     ].join('\n'),
     components: [
       {
@@ -242,15 +263,21 @@ export function gmAskPayload(target: ProjectionTarget, names: string[]): Message
         components: [
           {
             type: ComponentType.BUTTON,
-            style: ButtonStyle.DANGER,
-            label: 'Call it off',
-            custom_id: gmCallId('cancel', session.id, session.startsAt)
+            style: ButtonStyle.PRIMARY,
+            label: 'Play without them',
+            custom_id: gmCallId('play', session.id, session.startsAt, out)
           },
           {
             type: ComponentType.BUTTON,
-            style: ButtonStyle.PRIMARY,
+            style: ButtonStyle.SECONDARY,
             label: 'Find another date',
             custom_id: gmCallId('move', session.id, session.startsAt)
+          },
+          {
+            type: ComponentType.BUTTON,
+            style: ButtonStyle.DANGER,
+            label: 'Call it off',
+            custom_id: gmCallId('cancel', session.id, session.startsAt)
           }
         ]
       }
@@ -259,23 +286,44 @@ export function gmAskPayload(target: ProjectionTarget, names: string[]): Message
   }
 }
 
-export type GmChoice = 'cancel' | 'move'
+export type GmChoice = 'cancel' | 'move' | 'play'
 
-/** `o1:gm:cancel-<startsAt>:<sessionId>`. The date is in it so a stale ask can tell it is stale. */
-export function gmCallId(choice: GmChoice, sessionId: string, startsAt: number): string {
-  return encodeCustomId({ action: 'gm', arg: `${choice}-${startsAt}`, target: sessionId })
+/**
+ * `o1:gm:cancel-<startsAt>:<sessionId>`, and `play-<startsAt in base 36>-<out>`.
+ * The date and who is out are in it so a stale ask can tell it is stale. No
+ * longer than `cancel`'s: with a long campaign name there is no room for more.
+ */
+export function gmCallId(
+  choice: GmChoice,
+  sessionId: string,
+  startsAt: number,
+  out?: string
+): string {
+  const arg =
+    choice === 'play'
+      ? ['play', startsAt.toString(36), ...(out ? [out] : [])].join('-')
+      : `${choice}-${startsAt}`
+  return encodeCustomId({ action: 'gm', arg, target: sessionId })
 }
 
 export function parseGmArg(
   arg: string | undefined
-): { choice: GmChoice; startsAt: number } | undefined {
+): { choice: GmChoice; startsAt: number; out?: string } | undefined {
+  const play = /^play-([a-z0-9]+)(?:-([a-z0-9]+))?$/.exec(arg ?? '')
+  if (play) {
+    const startsAt = Number.parseInt(play[1]!, 36)
+    return { choice: 'play', startsAt, ...(play[2] ? { out: play[2] } : {}) }
+  }
   const match = /^(cancel|move)-(\d+)$/.exec(arg ?? '')
   if (!match) return undefined
   return { choice: match[1] as GmChoice, startsAt: Number(match[2]) }
 }
 
 export type DecisionResult =
+  | { outcome: 'out-changed'; names: string[]; out: string }
   | { outcome: 'cancelled' | 'moving' }
+  /** `without`: somebody is still out. */
+  | { outcome: 'playing'; without: boolean }
   | {
       outcome:
         | 'not-gm'
@@ -284,6 +332,10 @@ export type DecisionResult =
         | 'already-off'
         | 'played'
         | 'nothing-to-decide'
+        | 'on-without'
+        | 'counting'
+        | 'paused'
+        | 'busy'
         | 'poll-open'
         | 'locked'
         | 'no-dates'
@@ -299,8 +351,16 @@ export async function decide(
     sessionId,
     choice,
     startsAt,
+    out,
     actorId
-  }: { sessionId: string; choice: GmChoice; startsAt: number; actorId: PersonId }
+  }: {
+    sessionId: string
+    choice: GmChoice
+    startsAt: number
+    /** Who they were told is out (`outKey`), for `play`. */
+    out?: string | undefined
+    actorId: PersonId
+  }
 ): Promise<DecisionResult> {
   const target = await loadProjectionTarget(env, sessionId)
   if (!target?.campaign) return { outcome: 'gone' }
@@ -315,7 +375,7 @@ export async function decide(
   if (session.startsAt !== startsAt) return { outcome: 'moved' }
 
   const verdict = quorumOf(target, await attendanceRows(env, sessionId))
-  const vetoed = verdict.rule === 'unanimous' && verdict.vetoes.length > 0
+  const vetoed = verdict.vetoes.length > 0
 
   if (choice === 'cancel') {
     // A GM may call off an evening nobody objects to any more, too: it's theirs.
@@ -325,7 +385,30 @@ export async function decide(
     return result === 'cancelled' ? { outcome: 'cancelled' } : { outcome: 'already-off' }
   }
 
-  if (!vetoed) return { outcome: 'nothing-to-decide' }
+  // On a break: nothing is decided till it's back, and then this still can be.
+  if (target.campaign.state === 'HIATUS') return { outcome: 'paused' }
+  // The campaign has set how many it needs since they were asked.
+  if (verdict.rule !== 'unanimous') return { outcome: 'counting' }
+
+  // Back in, with a date poll still open: playing as planned ends that too.
+  const held = choice === 'play' && session.state === 'JEOPARDY'
+  if (!vetoed && !held) return { outcome: verdict.saidOut > 0 ? 'on-without' : 'nothing-to-decide' }
+
+  if (choice === 'play') {
+    const lock = env.SESSION_LOCK.get(env.SESSION_LOCK.idFromName(sessionId))
+    const result = await lock.playWithout({ sessionId, actorId, out })
+    if (result === 'playing') return { outcome: result, without: vetoed }
+    if (result === 'locked' || result === 'counting') return { outcome: result }
+    if (result === 'moving') return { outcome: 'busy' }
+    if (result === 'out-changed') {
+      const rows = await attendanceRows(env, sessionId)
+      const { vetoes } = quorumOf(target, rows)
+      const names = rows.filter(row => vetoes.includes(row.userId)).map(row => row.name)
+      return { outcome: 'out-changed', names, out: outKey(vetoes) }
+    }
+    return { outcome: result === 'nobody-out' ? 'nothing-to-decide' : 'already-off' }
+  }
+
   // The same refusals `openRescheduleFor` would give, asked now so the GM is
   // told the truth rather than promised a poll that never comes.
   if (session.state === 'LOCKED') return { outcome: 'locked' }
@@ -371,9 +454,19 @@ export function decisionPayload(
   target: ProjectionTarget | undefined,
   result: DecisionResult
 ): MessagePayload {
-  const final = ['cancelled', 'already-off', 'played', 'moved', 'gone', 'not-gm'].includes(
-    result.outcome
-  )
+  const final = [
+    'cancelled',
+    'playing',
+    'already-off',
+    'played',
+    'moved',
+    'counting',
+    'gone',
+    'not-gm'
+  ].includes(result.outcome)
+  // Asked again, with everybody who is out now.
+  if (result.outcome === 'out-changed' && target)
+    return gmAskPayload(target, result.names, result.out)
   const buttons = !final && target ? gmAskPayload(target, []).components : []
   return {
     content: decisionWords(target, result),
@@ -393,6 +486,8 @@ export function decisionWords(
       return `${title} is off. The Discord event’s coming down, and the table hears about it in their channel within the minute.`
     case 'moving':
       return `On it: finding another date for ${title}. A poll with the next few evenings goes up in the campaign’s channel within the minute. Got other dates in mind? \`/reschedule\` adds them.`
+    case 'playing':
+      return `${title} is on, ${result.without ? 'without them' : 'as planned'}.${target?.campaign?.discordChannelId && target.session.startsAt > Date.now() / 1000 ? ' The table’s told in the campaign’s channel within the minute.' : ''}`
     case 'already-off':
       return `${title} was already called off.`
     case 'played':
@@ -401,6 +496,16 @@ export function decisionWords(
       return `${title} has moved since this was sent, so this question’s stale. Nothing changed.`
     case 'nothing-to-decide':
       return `Everybody’s back in for ${title}, so there’s nothing to decide. It’s on.`
+    case 'busy':
+      return 'A date poll is just being opened or settled for it. Give it a minute, then look again.'
+    case 'out-changed':
+      return `Who can’t make it has changed: it’s ${result.names.map(escapeMarkdown).join(', ')} now. Have another look at ${title}.`
+    case 'on-without':
+      return `${title} is on already, without whoever can’t make it.`
+    case 'paused':
+      return `${escapeMarkdown(target?.campaign?.name ?? 'The campaign')} is on a break, so there’s nothing to decide about ${title} unless it’s running again by then. You can still call it off.`
+    case 'counting':
+      return `${title} needs enough people to say yes now, so one person out doesn’t decide it. Nothing changed.`
     case 'poll-open':
       return `A date poll for ${title} is already open in the campaign’s channel.`
     case 'locked':

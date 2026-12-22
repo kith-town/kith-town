@@ -229,12 +229,15 @@ function reconcile(env: Env, from: PersonId, to: PersonId): D1PreparedStatement[
          WHERE f.campaign_id = seat_asks.campaign_id AND f.user_id = ?2))
        WHERE user_id = ?1 AND campaign_id IN (SELECT campaign_id FROM seat_asks WHERE user_id = ?2)`
     ).bind(to, from),
-    // The merged answer, and whatever was recorded on the other's row.
+    // The merged answer, and whatever was recorded on the other's row. An "out" the GM hasn't played without still holds.
     env.DB.prepare(
       `UPDATE attendance SET
          intent = ${mergedIntent},
          attended = ${register.attended},
          attended_source = ${register.source},
+         excused = CASE WHEN (intent = 'out' AND excused = 0)
+             OR (${fromSession('intent')} = 'out' AND ${fromSession('excused')} = 0)
+           THEN 0 ELSE max(excused, ${fromSession('excused')}) END,
          note = coalesce(note, ${fromSession('note')}),
          tables_played = coalesce(tables_played, ${fromSession('tables_played')})
        WHERE user_id = ?1 AND session_id IN (SELECT session_id FROM attendance WHERE user_id = ?2)`

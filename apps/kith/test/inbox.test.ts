@@ -200,6 +200,18 @@ describe('an evening on hold', () => {
     expect(await inbox('gm-1')).toEqual([])
   })
 
+  it('goes ahead without them, and is asked no more', async () => {
+    await putOnHold()
+    const res = await api('POST', `/sessions/${SESSION_ID}/gm-call`, await as('gm-1'), {
+      choice: 'play',
+      startsAt: STARTS_AT,
+      out: ((await inbox('gm-1')) as { outKey?: string }[])[0]?.outKey
+    })
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ outcome: 'playing' })
+    expect(await inbox('gm-1')).toEqual([])
+  })
+
   it('finds another date by arming the same reschedule job', async () => {
     await putOnHold()
     const res = await api('POST', `/sessions/${SESSION_ID}/gm-call`, await as('gm-1'), {

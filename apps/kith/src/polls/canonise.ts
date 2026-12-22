@@ -2,6 +2,10 @@ import type { PersonId } from '../people.ts'
 import { and, eq, gt, gte, inArray, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
+import { refusedOn } from '../db/refused.ts'
+import { quorumOf } from '../attendance/quorum.ts'
+import { attendanceRows } from '../attendance/rows.ts'
+import { loadProjectionTarget } from '../projection/target.ts'
 import { circleOf } from '../circles/index.ts'
 import { canAct } from '../hub/visibility.ts'
 import { pollRosterSize } from '../campaigns/roster.ts'
@@ -146,30 +150,36 @@ async function pollDateIds(env: Env, pollId: string): Promise<string[]> {
  * on hold (`SessionLock` leaves a session on the move alone), so it is counted
  * now, unless the session is under way: that is on, whoever is out. One on hold
  * already has had its GM asked, so it is read again only when somebody holding
- * it up can make it after all (`released`).
+ * it up can make it after all (`released`), or everybody was back in before this.
  */
 async function settleUnmoved(env: Env, sessionId: string, released = false): Promise<void> {
   const { sessions } = schema
-  const held = released ? (['JEOPARDY'] as const) : []
   try {
     const session = await db(env)
-      .select({ startsAt: sessions.startsAt })
+      .select({ startsAt: sessions.startsAt, state: sessions.state })
       .from(sessions)
       .where(
         and(
           eq(sessions.id, sessionId),
           gt(sessions.endsAt, sql`unixepoch()`),
-          inArray(sessions.state, ['SCHEDULED', 'CONFIRMED', ...held])
+          inArray(sessions.state, ['SCHEDULED', 'CONFIRMED', 'JEOPARDY'])
         )
       )
       .get()
     if (!session) return
+    if (session.state === 'JEOPARDY' && !released && (await stillHeld(env, sessionId))) return
     if (session.startsAt * 1000 <= Date.now()) await lockSession(env, sessionId)
     else await env.SESSION_LOCK.get(env.SESSION_LOCK.idFromName(sessionId)).readIntents(sessionId)
   } catch (error) {
     // The poll has closed whatever happens here.
     console.error('settling a session its poll left where it was', sessionId, error)
   }
+}
+
+/** Whether somebody out still holds it up, or it is short of a count. */
+async function stillHeld(env: Env, sessionId: string): Promise<boolean> {
+  const target = await loadProjectionTarget(env, sessionId)
+  return !target || !quorumOf(target, await attendanceRows(env, sessionId)).met
 }
 
 /**
@@ -208,8 +218,12 @@ export async function applyOutcomes(
   // from closing a poll twice.
   const closed = d
     .update(schema.datePolls)
-    .set({ status: 'closed', updatedAt: sql`(unixepoch())` })
-    .where(and(eq(schema.datePolls.id, pollId), eq(schema.datePolls.status, 'open')))
+    .set({
+      status: 'closed',
+      // Closed since, as when its GM plays on the night as planned: the null takes the whole batch back.
+      updatedAt: sql`CASE WHEN ${schema.datePolls.status} = 'open' THEN unixepoch() ELSE NULL END`
+    })
+    .where(eq(schema.datePolls.id, pollId))
 
   // Everything that did not win, loses. Written as one statement over the ids
   // this poll actually has, so it cannot reach a date belonging to another.
@@ -297,7 +311,12 @@ export async function applyOutcomes(
   // One batch. A poll marked closed with half its dates still `open` is a poll
   // whose consequences would fire against a record nobody can read. `closed`
   // leads so the tuple is non-empty however the dates fall.
-  await d.batch([closed, lost, ...marked, ...follow])
+  try {
+    await d.batch([closed, lost, ...marked, ...follow])
+  } catch (error) {
+    if (refusedOn(error, 'date_polls.updated_at')) return pollView(env, pollId, new Date())
+    throw error
+  }
   if (poll.targetSessionId && won.length === 0) await settleUnmoved(env, poll.targetSessionId)
 
   return pollView(env, pollId, new Date())

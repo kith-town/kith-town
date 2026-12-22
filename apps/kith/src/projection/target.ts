@@ -56,6 +56,12 @@ export function campaignTarget(
   return { session, campaign }
 }
 
+/** Which of its campaign's sessions it is: `Session 12`, or its own title. */
+export function sessionName(target: ProjectionTarget): string {
+  const { number, title } = target.session
+  return number == null ? (title ?? 'This session') : `Session ${number}`
+}
+
 /** `Age of Umbra — Session 12`, or `Age of Umbra — Session 0` for an unnumbered one that was named. */
 export function sessionTitle(target: ProjectionTarget): string {
   const { session, campaign } = target

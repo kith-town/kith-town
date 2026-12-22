@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { useIntent, type AgendaRow as Row, type Intent } from '../api.ts'
-import { sessionOf, time } from '../format.ts'
+import { comingDay, sessionOf, time } from '../format.ts'
 import { TallySquares } from './Squares.tsx'
 import { ToTable } from './To.tsx'
 import { Button } from '@kithtown/ui/react/button'
@@ -11,8 +11,9 @@ export function statusOf(row: Row): { label: string; tone: string } {
     const short = row.quorum.required !== null ? row.quorum.required - row.quorum.saidIn : 0
     return { label: short > 0 ? `Needs ${short} more` : 'On hold', tone: 'maybe' }
   }
-  if (row.quorum.confirmed || row.state === 'CONFIRMED') return { label: 'Confirmed', tone: 'in' }
-  if (row.state === 'LOCKED') return { label: 'Locked', tone: 'in' }
+  // On by its GM's word (locked, or played without somebody) or by its yeses.
+  if (row.state === 'LOCKED' || row.state === 'CONFIRMED')
+    return { label: silenceIsYes(row) || row.state === 'LOCKED' ? 'On' : 'Confirmed', tone: 'in' }
   // The usual state of nearly every session, so it says so quietly.
   return { label: 'Scheduled', tone: '' }
 }
@@ -35,6 +36,66 @@ export function comingLine({ state, quorum }: Row): string | null {
     return quorum.saidOut === 0 ? 'Everyone’s counted as coming' : `${quorum.saidOut} out`
   if (quorum.required !== null) return `${quorum.saidIn} in, needs ${quorum.required}`
   return `${quorum.saidIn} in so far`
+}
+
+/** Your own "out" is in the way: not one the GM already plays without, nor a ghost's. */
+const youHoldIt = (row: Row) => row.myIntent === 'out' && !row.excused && !row.ghost
+
+/** Why it is on hold and what happens next, as whoever reads it stands; nothing when it isn't, or a count decides. */
+export function holdLine(row: Row): string | null {
+  // For whoever is at the table: a passer-by sees that it's on hold, and no more.
+  if (!row.inJeopardy || !silenceIsYes(row) || !row.role) return null
+  if (row.moving) return 'It’s on hold while the table picks another date.'
+  // Everybody is back in, and only its GM can say it's on.
+  if (row.quorum.met) return null
+  const out = youHoldIt(row)
+  if (row.role === 'gm')
+    return `${out ? 'You' : 'Somebody'} can’t make it, so it’s on hold until you decide.`
+  // Short, as it takes the place of a shorter line the moment they press the button.
+  if (out) return 'You can’t make it. Your GM decides.'
+  return 'Somebody can’t make it, so it’s on hold while the GM decides: play without them, find a new date, or call it off.'
+}
+
+/** The next session that is on, what follows it, and those called off before it: whoever hasn't heard is still to be told. */
+export function nextOn(rows: Row[]): { next: Row | undefined; off: Row[]; later: Row[] } {
+  const on = rows.filter(row => row.state !== 'CANCELLED')
+  const next = on[0]
+  const at = next ? rows.indexOf(next) : rows.length
+  // Called off and added again for the same day: the campaign plays that day, so it isn't off.
+  const plays = (off: Row) =>
+    on.some(
+      row =>
+        row.campaignId === off.campaignId && comingDay(row.startsAt) === comingDay(off.startsAt)
+    )
+  return { next, off: rows.slice(0, at).filter(row => !plays(row)), later: rows.slice(at + 1) }
+}
+
+/** Says each of these is off, until its evening has passed. */
+export function CalledOff({
+  off,
+  last,
+  named = false
+}: {
+  off: Row[]
+  /** Nothing comes after them. */
+  last: boolean
+  /** Say which session, where more than one campaign's are shown. */
+  named?: boolean
+}) {
+  if (off.length === 0) return null
+  // A season called off isn't read out: the nearest say enough.
+  const near = off.slice(0, 3)
+  return (
+    <div className="stack" style={{ gap: 2 }}>
+      {near.map((row, i) => (
+        <p key={row.sessionId}>
+          {named ? `${row.title}, ${comingDay(row.startsAt)},` : comingDay(row.startsAt)} is called
+          off.
+          {last && i === near.length - 1 ? ' Nothing else on the calendar yet.' : null}
+        </p>
+      ))}
+    </div>
+  )
 }
 
 /** What a ghost reads where their answer would be. */
@@ -120,10 +181,12 @@ export function AgendaRow({
   const title = (within ? sessionOf(row.title, within) : null) ?? row.title
   const taking = takesAnswers(row)
   const cantMakeIt = answer && row.canAnswer && taking && simple && row.myIntent === 'out'
+  const held = answer ? holdLine(row) : null
   const under = [
     circle,
-    row.location,
-    cantMakeIt ? 'You can’t make it' : null,
+    // No place for whoever isn't going: what happens next fits in its line instead.
+    held && youHoldIt(row) ? null : row.location,
+    held ?? (cantMakeIt ? 'You can’t make it' : null),
     answer && row.ghost && row.state !== 'CANCELLED' ? NOT_PLAYING : null
   ].filter(Boolean)
   const coming = tally ? comingLine(row) : null

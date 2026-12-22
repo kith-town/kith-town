@@ -1,3 +1,4 @@
+import type { AgendaRow } from './agenda-row.ts'
 import type { Me } from './me.ts'
 import type { CampaignCardData } from '@kithtown/ui/kith/campaign-card'
 import {
@@ -22,6 +23,7 @@ export interface Person {
   avatarUrl: string | null
 }
 
+export type { AgendaRow } from './agenda-row.ts'
 export type { Me } from './me.ts'
 
 export type Visibility = 'public' | 'members' | 'organisers'
@@ -72,39 +74,6 @@ export interface CatalogEntry {
 }
 
 export type Intent = 'in' | 'out' | 'maybe'
-
-export interface AgendaRow {
-  sessionId: string
-  title: string
-  startsAt: number
-  endsAt: number
-  state: string
-  location: string | null
-  campaignId: string | null
-  campaignName: string | null
-  rosterSize: number
-  tally: { in: number; out: number; maybe: number; noReply: number }
-  quorum: {
-    rule: string
-    required: number | null
-    saidIn: number
-    /** How many of its own people can't make it. */
-    saidOut: number
-    roster: number
-    met: boolean
-    confirmed: boolean
-  }
-  inJeopardy: boolean
-  mine: boolean
-  canAnswer: boolean
-  /** You keep a seat but aren't down to play, so your answer isn't taken. */
-  ghost: boolean
-  myIntent: Intent | null
-  /** The circle the table belongs to. */
-  circleId: string
-  /** Your seat at the table: running it, playing, or none (a row you only see). */
-  role: 'gm' | 'player' | null
-}
 
 export class ApiError extends Error {
   constructor(
@@ -541,6 +510,7 @@ export type InboxItem =
       kind: 'on-hold'
       session: InboxSession
       out: string[]
+      outKey: string
       saidIn: number
       roster: number
     })
@@ -597,17 +567,20 @@ export function useGmCall() {
     mutationFn: ({
       sessionId,
       choice,
-      startsAt
+      startsAt,
+      out
     }: {
       sessionId: string
-      choice: 'cancel' | 'move'
+      choice: 'cancel' | 'move' | 'play'
       startsAt: number
+      /** Who you were told is out, to play without them. */
+      out: string
     }) =>
-      api<{ outcome: 'cancelled' | 'moving'; message: string }>(
+      api<{ outcome: 'cancelled' | 'moving' | 'playing'; message: string }>(
         `/api/v1/sessions/${encodeURIComponent(sessionId)}/gm-call`,
         {
           method: 'POST',
-          body: { choice, startsAt }
+          body: { choice, startsAt, out }
         }
       ),
     onSettled: refresh
@@ -837,6 +810,7 @@ export interface CampaignPlan {
     state: string
     inJeopardy: boolean
   }[]
+  calledOff: { sessionId: string; title: string; startsAt: number }[]
   upcomingNote: string | null
 }
 
@@ -1230,85 +1204,6 @@ export function useDoorAnswer(id: string) {
       void client.invalidateQueries({ queryKey: ['circle-signups', id] })
       void client.invalidateQueries({ queryKey: ['circle-changes', id] })
       void client.invalidateQueries({ queryKey: ['inbox'] })
-    }
-  })
-}
-
-/** A session, for whoever runs its table. Mirrors `SessionPlan` in src/api/v1/schemas.ts. */
-export interface SessionPlan {
-  sessionId: string
-  title: string
-  startsAt: number
-  endsAt: number
-  state: string
-  location: string | null
-  campaignId: string | null
-  quorum: {
-    rule: 'quorum' | 'unanimous'
-    required: number | null
-    saidIn: number
-    saidOut: number
-    roster: number
-    met: boolean
-    confirmed: boolean
-    state: string
-    slipped: boolean
-  }
-  roster: {
-    userId: string
-    name: string
-    intent: Intent | null
-    /** Neither a ghost nor somebody off the roster is counted. */
-    ghost: boolean
-    onRoster: boolean
-    attended: boolean | null
-    corrected: boolean
-    note: string | null
-  }[]
-  threadUrl: string | null
-  eventUrl: string | null
-  sync: {
-    state: 'not-projected' | 'synced' | 'failing'
-    syncedAt: number | null
-    lastError: string | null
-  }
-  logs: { id: number; author: string; authorName: string; body: string; createdAt: number }[]
-  can: { poll: boolean; lock: boolean; cancel: boolean; neverHappened: boolean }
-  openPollIds: string[]
-}
-
-export const useSessionPlan = (id: string | undefined) =>
-  useQuery({
-    queryKey: ['session-plan', id],
-    queryFn: () => api<SessionPlan>(`/api/v1/sessions/${encodeURIComponent(id ?? '')}/plan`),
-    enabled: Boolean(id),
-    retry: false
-  })
-
-export type SessionAct =
-  | { act: 'lock' }
-  | { act: 'cancel'; played?: boolean }
-  | { act: 'poll'; slots: { startsAt: number; endsAt: number }[] }
-
-/** A session's own actions; afterwards the session, its table and the agenda are read again. */
-export function useSessionAct(id: string, campaignId: string | null) {
-  const client = useQueryClient()
-  return useMutation({
-    mutationFn: (action: SessionAct) => {
-      const { act, ...body } = action
-      return api<unknown>(`/api/v1/sessions/${encodeURIComponent(id)}/${act}`, {
-        method: 'POST',
-        body
-      })
-    },
-    onSettled: () => {
-      void client.invalidateQueries({ queryKey: ['session-plan', id] })
-      void client.invalidateQueries({ queryKey: ['agenda'] })
-      void client.invalidateQueries({ queryKey: ['inbox'] })
-      if (campaignId) {
-        void client.invalidateQueries({ queryKey: ['campaign-plan', campaignId] })
-        void client.invalidateQueries({ queryKey: ['campaign-record', campaignId] })
-      }
     }
   })
 }

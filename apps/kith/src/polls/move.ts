@@ -140,7 +140,7 @@ export async function moveSession(
    */
   const cleared = d
     .update(schema.attendance)
-    .set({ intent: null, updatedAt: sql`(unixepoch())` })
+    .set({ intent: null, excused: 0, updatedAt: sql`(unixepoch())` })
     .where(and(eq(schema.attendance.sessionId, sessionId), eq(schema.attendance.intent, 'out')))
   await d.batch(redated ? [moved, cleared] : [moved])
 
