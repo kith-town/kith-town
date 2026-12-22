@@ -16,8 +16,8 @@ import { emailInto } from './outbox.ts'
 
 /**
  * The stop sign and the suggestion box on a game's home base: the stop sign
- * posts an alert naming who pressed it in the game's channel and emails the
- * organiser; the suggestion box keeps words for the console and, when asked,
+ * posts an alert in the game's channel and emails Kith.town's own address,
+ * neither saying who, and only the campaign's GM is told who it was; the suggestion box keeps words for the console and, when asked,
  * no name at all.
  */
 const app = createApp()
@@ -110,7 +110,7 @@ beforeEach(async () => {
 })
 
 describe('the stop sign', () => {
-  it("posts an alert in the game's channel without who pressed it, and emails the organiser their name", async () => {
+  it("posts an alert in the game's channel and emails Kith.town, neither saying who pressed it", async () => {
     const res = await call('POST', '/api/v1/homes/umbra/stop', await as('1001'), {})
     expect(res.status).toBe(200)
     expect(await res.json()).toMatchObject({ posted: true, emailed: true, unconfirmed: false })
@@ -126,7 +126,8 @@ describe('the stop sign', () => {
     // No time zone set: the default every other clock uses, London's.
     expect(emails[0]!.text).toMatch(/pressed the stop sign for The Age of Umbra at .* GMT/)
     expect(emails[0]!.subject).toBe('Stop sign pressed: The Age of Umbra')
-    expect(emails[0]!.text).toContain('Ada (@ada) pressed the stop sign for The Age of Umbra')
+    expect(emails[0]!.text).toContain('Someone pressed the stop sign for The Age of Umbra')
+    expect(JSON.stringify(emails[0])).not.toMatch(/ada\b|1001/i)
 
     const [row] = await signs()
     expect(row).toMatchObject({
@@ -310,8 +311,54 @@ describe('the GM hears it by DM', () => {
     const dm = posted.filter(p => p.channel === 'dm-1003')
     expect(dm).toHaveLength(1)
     expect(dm[0]!.body.content).toContain('Stop sign, The Age of Umbra')
+    expect(dm[0]!.body.content).toContain('Ada (@ada) pressed it.')
     // The table's alert is where it always was.
     expect(posted.some(p => p.channel === 'umbra-chan')).toBe(true)
+  })
+
+  it('says whether there was a GM to tell, and tells another GM when the GM pressed it', async () => {
+    // The circle's admin hears nothing of the only GM's press: that alone would say who it was.
+    await addPerson('1004', 'Sam')
+    await setSetting(env, SETTING_KEYS.adminUserId, '1004', FIRST_CIRCLE_ID)
+    const byPlayer = await call('POST', '/api/v1/homes/umbra/stop', await as('1001'), {})
+    expect(await byPlayer.json()).toMatchObject({ toldGm: true })
+    const byGm = await call('POST', '/api/v1/homes/umbra/stop', await as('1003'), {})
+    expect(await byGm.json()).toMatchObject({ toldGm: false })
+    expect(dms).toEqual(['1003'])
+
+    await env.DB.prepare('DELETE FROM stop_signs').run()
+    await db(env)
+      .insert(schema.campaignMembers)
+      .values({ campaignId: 'umbra', userId: '1001', role: 'gm', joinedAt: 2 })
+    const withTwo = await call('POST', '/api/v1/homes/umbra/stop', await as('1003'), {})
+    expect(await withTwo.json()).toMatchObject({ toldGm: true })
+    expect(dms).toEqual(['1003', '1001'])
+  })
+
+  it('gives an earlier press the GM it was promised', async () => {
+    await call('POST', '/api/v1/homes/umbra/stop', await as('1001'), {})
+    await call('POST', '/api/v1/homes/umbra/stop', await as('1003'), {})
+    await env.DB.prepare('UPDATE stop_signs SET gm_user_id = NULL').run()
+    const backfill = env.TEST_MIGRATIONS.find(m => m.name.startsWith('0065_'))!.queries[1]!
+    await env.DB.prepare(backfill).run()
+    expect((await signs()).map(s => [s.userId, s.gmUserId]).sort()).toEqual([
+      ['1001', '1003'],
+      ['1003', null]
+    ])
+  })
+
+  it("tells the circle's admin without the name, where nobody runs the game", async () => {
+    await setSetting(env, SETTING_KEYS.adminUserId, '1003', FIRST_CIRCLE_ID)
+    await env.DB.prepare('DELETE FROM campaign_members').run()
+    await call('POST', '/api/v1/homes/umbra/stop', await as('1001'), {})
+    await call('POST', '/api/v1/homes/arcs/stop', await as('1001'), {})
+
+    const dm = posted.filter(p => p.channel === 'dm-1003')
+    expect(dm).toHaveLength(2)
+    for (const { body } of dm) {
+      expect(body.content).toContain('Someone pressed it.')
+      expect(body.content).not.toMatch(/ada\b|1001/i)
+    }
   })
 
   it('gets a suggestion by DM on the next drain, keeping an anonymous one anonymous', async () => {

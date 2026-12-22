@@ -6,7 +6,7 @@ import type { z } from '@hono/zod-openapi'
 import type { Env } from '../../env.ts'
 import { db, schema } from '../../db/index.ts'
 import { circleOf } from '../../circles/index.ts'
-import { adminUser, runnerOf } from '../../discord/admin-dm.ts'
+import { adminUser } from '../../discord/admin-dm.ts'
 import { RESCHEDULE_JOB } from '../../polls/reschedule.ts'
 import { gmOf } from '../../campaigns/roster.ts'
 import { attendanceRows } from '../../attendance/rows.ts'
@@ -14,7 +14,7 @@ import { quorumOf } from '../../attendance/quorum.ts'
 import { sessionTitle, type ProjectionTarget } from '../../projection/target.ts'
 import { doorKey } from '../../hub/door-key.ts'
 import { decidersFor, namedFor, signupsOf } from '../../hub/server-door.ts'
-import { markSuggestion, type GameKind } from '../../hub/safety.ts'
+import { gmsOf, markSuggestion, type GameKind } from '../../hub/safety.ts'
 import { canAct } from '../../hub/visibility.ts'
 import { personFrom } from '../../hub/people.ts'
 import { goneFromSites } from '../../site-gone.ts'
@@ -103,8 +103,8 @@ function actsMemo(env: Env, userId: PersonId) {
 
 /**
  * Whether a stop sign or suggestion about this game is this person's: whoever
- * may act on it, and the circle's admin when the game has no GM, as the DM
- * goes (`runnerOf(...) ?? adminUser(...)` in src/hub/safety.ts).
+ * may act on it, and the circle's admin when the game has no GM who can
+ * be told, as the stop sign's DM goes (`gmsOf` in src/hub/safety.ts).
  */
 async function hearsAbout(
   env: Env,
@@ -114,9 +114,8 @@ async function hearsAbout(
 ): Promise<boolean> {
   // `canAct` reads only Kith's own rows (the circle's GM, the table's GMs); a failure stands.
   if (await acts(game.circleId, game.campaignId)) return true
-  return (
-    (await runnerOf(env, game)) === undefined && (await adminUser(env, game.circleId)) === userId
-  )
+  const gms = game.campaignId ? await gmsOf(env, { kind: 'campaign', id: game.campaignId }) : []
+  return gms.length === 0 && (await adminUser(env, game.circleId)) === userId
 }
 
 async function onHold(env: Env, userId: PersonId, seconds: number): Promise<Item[]> {
@@ -445,7 +444,7 @@ async function safety(
   acts: ReturnType<typeof actsMemo>
 ): Promise<Item[]> {
   const d = db(env)
-  const [signs, notes] = await Promise.all([
+  const [signs, notes, seats] = await Promise.all([
     d
       .select({ sign: schema.stopSigns, user: schema.users })
       .from(schema.stopSigns)
@@ -457,8 +456,14 @@ async function safety(
       .from(schema.suggestions)
       .leftJoin(schema.users, eq(schema.suggestions.authorUserId, schema.users.id))
       .where(isNull(schema.suggestions.readAt))
+      .all(),
+    d
+      .select({ campaignId: schema.campaignMembers.campaignId })
+      .from(schema.campaignMembers)
+      .where(and(eq(schema.campaignMembers.userId, userId), eq(schema.campaignMembers.role, 'gm')))
       .all()
   ])
+  const gmOfIds = new Set(seats.map(r => r.campaignId))
   const games = await gamesOf(env, [...signs.map(r => r.sign), ...notes.map(r => r.note)])
   const out: Item[] = []
   for (const { sign, user } of signs) {
@@ -473,7 +478,10 @@ async function safety(
       circleId: game.circleId,
       table: game.campaignId ? { id: game.campaignId, name: game.name } : null,
       game: game.name,
-      person: user ? personFrom(user) : null,
+      // Only the campaign's GM learns who, and only of presses made while they
+      // were: never the circle's GM, its admin, or somebody made GM since.
+      person:
+        user && sign.gmUserId === userId && gmOfIds.has(sign.gameId) ? personFrom(user) : null,
       delivery: {
         posted: sign.discordMessageId !== null,
         unconfirmed: sign.discordMessageId === null && sign.channelId !== null,

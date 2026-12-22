@@ -7504,7 +7504,7 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** The stop sign: an alert in the game’s Discord that never names you, and word to the GM that it was you */
+        /** The stop sign: an alert in the game’s Discord that never names you, and word to the campaign’s GM alone that it was you */
         post: {
             parameters: {
                 query?: never;
@@ -7527,6 +7527,8 @@ export type paths = {
                             posted: boolean;
                             unconfirmed: boolean;
                             emailed: boolean;
+                            /** @description The campaign had a GM to tell who pressed it */
+                            toldGm: boolean;
                             postGaveUp: boolean;
                             emailGaveUp: boolean;
                         };
@@ -8247,6 +8249,7 @@ export type components = {
                 name: string;
             } | null;
             game: string;
+            /** @description Null to all but the campaign’s GM. */
             person: components["schemas"]["Person"] | null;
             /** @description Whether the alert reached anybody. */
             delivery: {
@@ -8254,7 +8257,7 @@ export type components = {
                 posted: boolean;
                 /** @description Kith.town asked Discord to post it and never heard back. */
                 unconfirmed: boolean;
-                /** @description The stop-sign email went out. */
+                /** @description The email to Kith.town itself went. */
                 emailed: boolean;
                 /** @description The last thing that went wrong delivering it. */
                 lastError: string | null;

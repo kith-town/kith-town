@@ -1,6 +1,6 @@
 import type { PersonId } from '../people.ts'
 import { ORIGIN } from '../origins.ts'
-import { and, desc, eq, gt, isNull } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, isNull } from 'drizzle-orm'
 import { stopSignContent } from '@kithtown/bot/stop-sign'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -114,6 +114,8 @@ export interface StopSignOutcome {
   /** Sent, but Discord never said so: it may be up. Never sent twice. */
   unconfirmed: boolean
   emailed: boolean
+  /** Whether the campaign had a GM to tell who pressed it. */
+  toldGm: boolean
   /** Too old to deliver now, so Kith has stopped trying: the post after half an hour, the email after a day. */
   postGaveUp: boolean
   emailGaveUp: boolean
@@ -147,10 +149,12 @@ export async function pressStopSign(
   if (recent) return deliverStopSign(env, recent.id)
 
   const id = crypto.randomUUID()
+  // Whoever is GM now is who the presser was promised would know, and nobody made GM later.
+  const gmUserId = (await gmsOf(env, game)).find(id => id !== userId)
   await d.batch([
     d
       .insert(schema.stopSigns)
-      .values({ id, gameKind: game.kind, gameId: game.id, userId, createdAt: now }),
+      .values({ id, gameKind: game.kind, gameId: game.id, userId, gmUserId, createdAt: now }),
     // The safety net, a minute out so the send below has the first go.
     rearmStatement(d, [
       {
@@ -168,6 +172,10 @@ export async function pressStopSign(
  * Send whatever of one press hasn't gone yet. Never throws for a delivery that
  * failed: the failure goes on the row, and the outcome says what is still
  * missing so the job can try again.
+ *
+ * Only the campaign's GM at the time is ever told who pressed it (Jrvs, 2026-12-22): by
+ * the DM here and in their Inbox. The channel, the email to Kith.town's own
+ * address, and a circle's admin standing in for a missing GM get no name.
  */
 export async function deliverStopSign(env: Env, id: string): Promise<StopSignOutcome> {
   const d = db(env)
@@ -178,6 +186,7 @@ export async function deliverStopSign(env: Env, id: string): Promise<StopSignOut
       posted: false,
       unconfirmed: false,
       emailed: false,
+      toldGm: false,
       postGaveUp: true,
       emailGaveUp: true
     }
@@ -185,10 +194,7 @@ export async function deliverStopSign(env: Env, id: string): Promise<StopSignOut
   const age = now - row.createdAt
   let gaveUpPost = false
   let gaveUpEmail = false
-  const user = await d.select().from(schema.users).where(eq(schema.users.id, row.userId)).get()
   const game = await gameNamed(env, row.gameKind, row.gameId)
-  const who = user ? personFrom(user).name : 'Someone'
-  const handle = user?.username ? ` (@${user.username})` : ''
   const errors: string[] = []
 
   let posted = row.discordMessageId !== null
@@ -268,10 +274,10 @@ export async function deliverStopSign(env: Env, id: string): Promise<StopSignOut
             to,
             subject: `Stop sign pressed: ${game.name}`,
             text: [
-              `${who}${handle} pressed the stop sign for ${game.name} at ${at}.`,
+              `Someone pressed the stop sign for ${game.name} at ${at}.`,
               '',
               posted
-                ? 'Kith.town posted the alert in the game’s Discord channel, without their name.'
+                ? 'Kith.town posted the alert in the game’s Discord channel, without a name.'
                 : unconfirmed
                   ? 'Kith.town tried to post the alert in Discord but couldn’t confirm it went up. Check the channel.'
                   : 'Kith.town couldn’t post the alert in Discord yet. It will keep trying for half an hour.',
@@ -293,16 +299,22 @@ export async function deliverStopSign(env: Env, id: string): Promise<StopSignOut
     }
   }
 
-  // And the GM hears it by DM, straight away. Best effort and once: it is a
-  // copy of what the channel and the email already say, so a failure here is
-  // noted on the row but never holds the press up.
+  // And the GM hears it by DM, straight away, with who it was; the circle's
+  // admin hears it without, where there is no GM. Best effort and once: the
+  // Inbox says the same, so a failure here is noted on the row but never holds
+  // the press up.
   if (age <= EMAIL_WITHIN_SECONDS) {
     try {
+      const gms = await gmsOf(env, { kind: row.gameKind, id: row.gameId })
+      const gm = gms.find(id => id === row.gmUserId)
+      // The admin only where there is no GM at all: a DM sent because the only
+      // GM pressed it would say who did.
       const to =
-        (row.gameKind === 'campaign'
-          ? await runnerOf(env, { campaignId: row.gameId })
-          : undefined) ?? (await adminUser(env, game.circleId))
+        gm ??
+        gms.find(id => id !== row.userId) ??
+        (gms.length === 0 ? await adminUser(env, game.circleId) : undefined)
       if (to && to !== row.userId) {
+        const who = gm ? await presserName(env, row.userId) : 'Someone'
         await dmOnce(env, {
           to,
           circleId: game.circleId,
@@ -310,7 +322,7 @@ export async function deliverStopSign(env: Env, id: string): Promise<StopSignOut
           label: 'dm',
           payload: {
             content: [
-              `🛑 **Stop sign, ${escapeMarkdown(game.name)}.** ${escapeMarkdown(who)}${escapeMarkdown(handle)} pressed it.`,
+              `🛑 **Stop sign, ${escapeMarkdown(game.name)}.** ${escapeMarkdown(who)} pressed it.`,
               posted || unconfirmed
                 ? 'The alert is up in the game’s channel.'
                 : 'Kith.town is still trying to post the alert in the game’s channel.',
@@ -331,20 +343,53 @@ export async function deliverStopSign(env: Env, id: string): Promise<StopSignOut
     .update(schema.stopSigns)
     .set({ lastError: errors.length ? errors.join('\n') : null })
     .where(eq(schema.stopSigns.id, id))
-  return { id, posted, unconfirmed, emailed, postGaveUp: gaveUpPost, emailGaveUp: gaveUpEmail }
+  return {
+    id,
+    posted,
+    unconfirmed,
+    emailed,
+    toldGm: row.gmUserId !== null,
+    postGaveUp: gaveUpPost,
+    emailGaveUp: gaveUpEmail
+  }
 }
 
 /**
  * The alert itself: the family's stop-sign words (`@kithtown/bot`), naming the
  * game and nothing about who or why. The table never learns who pressed it
- * (Jrvs, 2026-12-15); only whoever runs the game does, in the email, the DM
- * and their inbox.
+ * (Jrvs, 2026-12-15); only the campaign's GM does, in the DM and their Inbox.
  */
 export function alertPayload(game: string) {
   return {
     content: stopSignContent(game),
     allowed_mentions: { parse: [], roles: [] }
   }
+}
+
+/** A campaign's GMs who can be told: accounts on, no bots, first to join first. A board game has none. */
+export async function gmsOf(env: Env, game: Pick<GameRef, 'kind' | 'id'>): Promise<PersonId[]> {
+  if (game.kind !== 'campaign') return []
+  const rows = await db(env)
+    .select({ userId: schema.campaignMembers.userId, bot: schema.users.bot })
+    .from(schema.campaignMembers)
+    .innerJoin(schema.users, eq(schema.users.id, schema.campaignMembers.userId))
+    .where(
+      and(
+        eq(schema.campaignMembers.campaignId, game.id),
+        eq(schema.campaignMembers.role, 'gm'),
+        isNull(schema.users.offAt)
+      )
+    )
+    .orderBy(asc(schema.campaignMembers.joinedAt))
+    .all()
+  return rows.filter(row => row.bot !== 1).map(row => row.userId)
+}
+
+/** Who pressed it, as the GM reads it: "Ada (@ada)". */
+async function presserName(env: Env, userId: PersonId): Promise<string> {
+  const user = await db(env).select().from(schema.users).where(eq(schema.users.id, userId)).get()
+  if (!user) return 'Someone'
+  return `${personFrom(user).name}${user.username ? ` (@${user.username})` : ''}`
 }
 
 /**

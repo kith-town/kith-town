@@ -23,7 +23,7 @@ export interface Env {
    */
   IMAGES?: ImagesBinding
   /**
-   * Cloudflare Email, for the stop sign's email to the organiser
+   * Cloudflare Email, for the stop sign's nameless email to Kith.town
    * (src/hub/safety.ts). Optional: without it, or without STOP_SIGN_EMAIL_TO,
    * the Discord alert still goes and the Inbox says the email didn't.
    */

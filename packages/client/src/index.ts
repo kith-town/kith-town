@@ -94,8 +94,8 @@ export interface KithClient {
   directory(): Promise<Answer<'/directory/campaigns', 'get'>>
   /**
    * Press the stop sign for a game (a campaign by its id): Kith records it, posts
-   * the alert in the game's Discord channel and tells whoever runs it. No reason
-   * is asked. A second press within two minutes is the same press.
+   * the alert in the game's Discord channel without a name, and tells only the
+   * campaign's GM who it was. No reason is asked. A second press within two minutes is the same press.
    */
   stop(slug: string): Promise<Answer<'/homes/{slug}/stop', 'post'>>
   /**

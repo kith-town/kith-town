@@ -24,6 +24,7 @@ export const PERSON_COLUMNS: readonly (readonly [table: string, column: string])
   ['poll_responses', 'user_id'],
   ['pages', 'updated_by'],
   ['stop_signs', 'user_id'],
+  ['stop_signs', 'gm_user_id'],
   ['suggestions', 'author_user_id'],
   ['api_tokens', 'user_id'],
   ['discord_tokens', 'user_id'],

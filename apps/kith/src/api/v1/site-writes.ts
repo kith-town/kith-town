@@ -115,7 +115,7 @@ const stopRoute = createRoute({
   path: '/homes/{slug}/stop',
   middleware: [writeGuard] as const,
   summary:
-    'The stop sign: an alert in the game’s Discord that never names you, and word to the GM that it was you',
+    'The stop sign: an alert in the game’s Discord that never names you, and word to the campaign’s GM alone that it was you',
   request: { params: Slug },
   responses: {
     200: json(
@@ -124,6 +124,9 @@ const stopRoute = createRoute({
         posted: z.boolean(),
         unconfirmed: z.boolean(),
         emailed: z.boolean(),
+        toldGm: z
+          .boolean()
+          .openapi({ description: 'The campaign had a GM to tell who pressed it' }),
         postGaveUp: z.boolean(),
         emailGaveUp: z.boolean()
       }),

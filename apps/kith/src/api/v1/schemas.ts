@@ -243,7 +243,7 @@ export const InboxItem = z
       kind: z.literal('stop-sign'),
       ...inboxBase,
       game: z.string(),
-      person: orNull(Person),
+      person: orNull(Person).openapi({ description: 'Null to all but the campaign’s GM.' }),
       delivery: z
         .object({
           posted: z
@@ -252,7 +252,7 @@ export const InboxItem = z
           unconfirmed: z
             .boolean()
             .openapi({ description: 'Kith.town asked Discord to post it and never heard back.' }),
-          emailed: z.boolean().openapi({ description: 'The stop-sign email went out.' }),
+          emailed: z.boolean().openapi({ description: 'The email to Kith.town itself went.' }),
           lastError: orNull(z.string()).openapi({
             description: 'The last thing that went wrong delivering it.'
           })
