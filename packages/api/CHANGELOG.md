@@ -1,11 +1,11 @@
 # @kithtown/api
 
-## 3.2.0
+## 3.3.0
 
 ### Patch Changes
 
-- Updated dependencies []:
-  - @kithtown/core@3.2.0
+- Updated dependencies [[`f6998b0`](https://github.com/kith-town/kith-town/commit/f6998b0161a8eb217f8992b5ee237b7327bdc7e5), [`8f1f448`](https://github.com/kith-town/kith-town/commit/8f1f44891925d77d45c2f63420ae289ead0c74df)]:
+  - @kithtown/core@3.3.0
 
 ## 3.0.0
 

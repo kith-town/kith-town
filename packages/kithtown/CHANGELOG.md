@@ -1,5 +1,29 @@
 # kithtown
 
+## 3.3.0
+
+### Minor Changes
+
+- [#399](https://github.com/kith-town/kith-town/pull/399) [`8f1f448`](https://github.com/kith-town/kith-town/commit/8f1f44891925d77d45c2f63420ae289ead0c74df) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `longDay` in core writes a day one way on every site ("22 December 2026"). The sign-in form, the campaign layout and the sheet fill their column. The "Run on Kith.town" link reads in the words' own colour. Curly apostrophes, and "campaign" for "table", in the words people read.
+
+### Patch Changes
+
+- [#397](https://github.com/kith-town/kith-town/pull/397) [`f6998b0`](https://github.com/kith-town/kith-town/commit/f6998b0161a8eb217f8992b5ee237b7327bdc7e5) Thanks [@alxjrvs](https://github.com/alxjrvs)! - "Campaign" where Kith.town's words said "table": the API's descriptions, and the reminders `privacyBasics` names.
+
+- [#396](https://github.com/kith-town/kith-town/pull/396) [`804a646`](https://github.com/kith-town/kith-town/commit/804a646ded7911d9884412164398ddd0c24753e4) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The Kith.town stamp in a site's footer (`st-kithtown-stamp`) opens https://kith.town, the site, not dev.kith.town.
+
+- [#396](https://github.com/kith-town/kith-town/pull/396) [`804a646`](https://github.com/kith-town/kith-town/commit/804a646ded7911d9884412164398ddd0c24753e4) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-theme-toggle` takes a choice made in another tab at once, so its button and the page agree.
+- Updated dependencies [[`f6998b0`](https://github.com/kith-town/kith-town/commit/f6998b0161a8eb217f8992b5ee237b7327bdc7e5), [`8f1f448`](https://github.com/kith-town/kith-town/commit/8f1f44891925d77d45c2f63420ae289ead0c74df), [`804a646`](https://github.com/kith-town/kith-town/commit/804a646ded7911d9884412164398ddd0c24753e4), [`804a646`](https://github.com/kith-town/kith-town/commit/804a646ded7911d9884412164398ddd0c24753e4)]:
+  - @kithtown/client@3.3.0
+  - @kithtown/core@3.3.0
+  - @kithtown/ui@3.3.0
+  - @kithtown/worker@3.3.0
+  - @kithtown/api@3.3.0
+  - @kithtown/astro@3.3.0
+  - @kithtown/bot@3.3.0
+  - @kithtown/gates@3.3.0
+  - @kithtown/rules@3.3.0
+
 ## 3.2.0
 
 ### Minor Changes
