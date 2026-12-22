@@ -4,11 +4,14 @@ import {
   GAME_SITES,
   type GameSite,
   useCircleGames,
+  useHomes,
   useMakeTable,
   useMyTables,
   type Circle,
   type TableToRun
 } from '../api.ts'
+import { cardArt } from '../art.ts'
+import { CampaignThumb } from '../components/CampaignThumb.tsx'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { useCirclesIRun } from './CirclePage.tsx'
@@ -29,6 +32,8 @@ export function Tables() {
   const tables = useMyTables()
   const rows = tables.data ?? []
   const { circles } = useCirclesIRun()
+  const homes = useHomes().data?.games ?? []
+  const artOf = (id: string) => cardArt(homes.find(g => g.slug === id)?.imageUrl ?? null)
   return (
     <main className="page dash-page">
       <div className="page-head">
@@ -50,9 +55,12 @@ export function Tables() {
           {rows.map(table => (
             <li key={table.id}>
               <Link to="/tables/$id" params={{ id: table.id }}>
-                <span className="table-list-name">{table.name}</span>
-                <span className="muted">
-                  {STATE[table.state]} · {table.role === 'gm' ? 'You run it' : 'Your circle’s'}
+                <CampaignThumb url={artOf(table.id)} />
+                <span className="table-list-words">
+                  <span className="table-list-name">{table.name}</span>
+                  <span className="muted">
+                    {STATE[table.state]} · {table.role === 'gm' ? 'You run it' : 'Your circle’s'}
+                  </span>
                 </span>
               </Link>
             </li>

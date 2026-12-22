@@ -136,12 +136,6 @@ export function cadence(listing: {
   return chips
 }
 
-/** Who runs it, worded as a game's own page words it. */
-export function leadLine(game: Pick<GameSummary, 'kind' | 'lead'>): string {
-  if (!game.lead) return ''
-  return `Campaign run by ${game.lead.name}`
-}
-
 /** Who runs it: the campaign's GM. */
 export function leadChip(game: Pick<GameSummary, 'kind' | 'lead'>): string | null {
   if (!game.lead) return null

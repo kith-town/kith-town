@@ -18,6 +18,10 @@ export type CampaignCardProps = {
   readonly seatsLabel?: string | undefined
   readonly fullLabel?: string | undefined
   readonly byLabel?: string | undefined
+  readonly mineLabel?: string | undefined
+  readonly gmLabel?: string | undefined
+  readonly playerLabel?: string | undefined
+  readonly playersLabel?: string | undefined
   readonly closed?: boolean | undefined
   readonly sessionLabel?: string | undefined
   readonly nothingLabel?: string | undefined
@@ -70,6 +74,10 @@ export const CampaignCard: VueWrapper<CampaignCardProps> = wrapVue<CampaignCardP
     'seatsLabel',
     'fullLabel',
     'byLabel',
+    'mineLabel',
+    'gmLabel',
+    'playerLabel',
+    'playersLabel',
     'closed',
     'sessionLabel',
     'nothingLabel',

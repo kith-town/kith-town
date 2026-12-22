@@ -74,7 +74,33 @@ describe('st-campaign-card', () => {
       'A scrap caravan crosses the wastes.'
     )
     expect(root(card).querySelector('.system')?.textContent).toBe('Mech Game')
-    expect(root(card).querySelector('.crest')?.textContent?.trim()).toBe('T')
+    expect(root(card).querySelector('.crest')?.textContent?.trim()).toBe('S')
+    expect(root(card).querySelector('.art')?.className).toBe('art bare')
+    expect(root(card).querySelector('.gm')).toBeNull()
+    expect(root(card).querySelector('[part="mine"]')).toBeNull()
+  })
+
+  test('a reader’s own campaign says so, with its GM; its logo stands in for the initial', async () => {
+    const card = await mount({ ...GAME, lead: 'Ada Grey', mine: true, logoUrl: '/logo.png' })
+    expect(root(card).querySelector('[part="mine"]')?.textContent).toBe('Yours')
+    expect(root(card).querySelector('.gm')?.textContent).toBe('Run by Ada Grey')
+    expect(root(card).querySelector('.logo')?.getAttribute('src')).toBe('/logo.png')
+    expect(root(card).querySelector('.crest')).toBeNull()
+  })
+
+  test('an empty by-label drops the Kith.town mark, and a foot with nothing in it', async () => {
+    const seats = await mount(GAME, 'by-label=""')
+    expect(root(seats).querySelector('.by')).toBeNull()
+    expect(root(seats).querySelector('footer')?.textContent).toContain('2 seats open')
+    expect(root(seats).querySelector('[part="players"]')).toBeNull()
+    const next = Date.UTC(2026, 11, 18, 23) / 1000
+    const both = await mount({ ...GAME, next }, 'by-label=""')
+    expect(root(both).querySelector('footer')?.textContent).toContain('2 seats open')
+    expect(root(both).querySelector('[part="next"]')?.textContent).toContain(' · ')
+    const running = await mount({ ...GAME, open: false, next }, 'by-label=""')
+    expect(root(running).querySelector('[part="players"]')?.textContent).toBe('3 players')
+    const quiet = await mount({ ...GAME, open: false, players: 0 }, 'by-label=""')
+    expect(root(quiet).querySelector('footer')).toBeNull()
   })
 
   test('signing up: the open tag and the seats left, as squares', async () => {

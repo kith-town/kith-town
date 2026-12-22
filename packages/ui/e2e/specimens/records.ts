@@ -120,6 +120,10 @@ export const RECORDS: Specimens = {
         <st-campaign-card closed .campaign=${{ ...CAMPAIGN, state: 'FORMING', next: null, slug: 'b', name: 'Hull Breach' }}></st-campaign-card>`
     },
     {
+      state: 'public, the reader’s own',
+      markup: html`<st-campaign-card by-label="" .campaign=${{ ...CAMPAIGN, lead: 'Ada Grey', mine: true }}></st-campaign-card>`
+    },
+    {
       state: 'member',
       markup: html`<st-campaign-card variant="member" .campaign=${MEMBER}></st-campaign-card>`
     },

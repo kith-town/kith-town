@@ -38,6 +38,10 @@ export interface CampaignCardProps {
   readonly seatsLabel?: string | undefined
   readonly fullLabel?: string | undefined
   readonly byLabel?: string | undefined
+  readonly mineLabel?: string | undefined
+  readonly gmLabel?: string | undefined
+  readonly playerLabel?: string | undefined
+  readonly playersLabel?: string | undefined
   readonly closed?: boolean | undefined
   readonly sessionLabel?: string | undefined
   readonly nothingLabel?: string | undefined
@@ -76,12 +80,14 @@ export interface CampaignCardProps {
   readonly onStAnswer?: ((event: CustomEvent<CampaignCardAnswerDetail>) => void) | undefined
   /** Member variant: opened or closed. */
   readonly onStToggle?: ((event: CustomEvent<{ readonly open: boolean }>) => void) | undefined
+  readonly onClick?: ((event: MouseEvent) => void) | undefined
 }
 
 export const CampaignCard: Wrapper<CampaignCardProps> = wrap<CampaignCardProps>(
   'st-campaign-card',
   {
     onStAnswer: 'st-answer',
-    onStToggle: 'st-toggle'
+    onStToggle: 'st-toggle',
+    onClick: 'click'
   }
 )

@@ -774,10 +774,6 @@ st-segmented::part(option) {
   background: var(--out);
   border-color: var(--out);
 }
-.squares.big > span {
-  width: 14px;
-  height: 14px;
-}
 
 /* Privacy: its words, from a file of their own (pages/Privacy.tsx). */
 .privacy-words {
@@ -1047,18 +1043,6 @@ label.row:has(> input[type='checkbox']) {
   max-width: min(420px, 100%);
   object-fit: contain;
   border-radius: 12px;
-}
-.card-logo {
-  position: absolute;
-  left: 12px;
-  bottom: 12px;
-  width: auto;
-  height: auto;
-  max-height: 56px;
-  max-width: 60%;
-  object-fit: contain;
-  border-radius: 8px;
-  filter: drop-shadow(0 2px 6px #0009);
 }
 /* A home base wears the splash: shorter, so the table shows below the fold line. */
 .splash.base {
@@ -2304,12 +2288,10 @@ a.month-session:hover {
 }
 .table-list a {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 12px;
-  min-height: 44px;
-  padding: 10px 14px;
+  align-items: center;
+  gap: 14px;
+  min-height: 64px;
+  padding: 7px 14px 7px 7px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--panel);
@@ -2319,8 +2301,42 @@ a.month-session:hover {
 .table-list a:hover {
   border-color: var(--border-strong);
 }
+.table-list-words {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 14px;
+}
 .table-list-name {
+  flex: 1 1 200px;
+  font-size: 16px;
   font-weight: 600;
+}
+.campaign-thumb {
+  position: relative;
+  flex: none;
+  width: 88px;
+  height: 50px;
+  border-radius: var(--radius-sm);
+  background: var(--deep);
+  overflow: hidden;
+}
+.campaign-thumb::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--seats);
+  mask: url('/brand/kith-pattern-tile.svg') 50% 50% / 52px 30px;
+}
+.campaign-thumb > img {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .table-list .muted {
   font-size: 13px;
