@@ -2525,7 +2525,12 @@ st-campaign.kith-campaign {
   text-decoration: none;
   font-weight: 600;
 }
-.table-tabs a[aria-current='page'] {
+.table-tabs a:hover {
+  color: var(--text);
+  box-shadow: inset 0 -2px 0 var(--border-strong);
+}
+.table-tabs a[aria-current='page'],
+.table-tabs a[aria-current='page']:hover {
   color: var(--text);
   box-shadow: inset 0 -2px 0 var(--accent);
 }
