@@ -1,7 +1,7 @@
 {
   "name": "@kithtown/core",
   "description": "Game-neutral contracts for SRD sites: source citations, slugs, game config, editions and licence manifests",
-  "version": "2.29.1",
+  "version": "2.30.0",
   "type": "module",
   "license": "MIT",
   "repository": {

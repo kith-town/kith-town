@@ -1,11 +1,16 @@
 # @kithtown/ui
 
-## 2.29.1
+## 2.30.0
+
+### Minor Changes
+
+- [#376](https://github.com/kith-town/kith-town/pull/376) [`9d471be`](https://github.com/kith-town/kith-town/commit/9d471be6b4ba703f0c3e71c008593a22a0111a0d) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `signOutHere()` (`@kithtown/ui/sign-out`): signing out of a site that keeps a player's work in the browser. It sends what is still waiting, warns about anything the account does not have, ends the session, then removes this browser's copy. `confirmDialog()` now answers no when the page removes its dialog unanswered, instead of never answering.
 
 ### Patch Changes
 
+- [#375](https://github.com/kith-town/kith-town/pull/375) [`89d638b`](https://github.com/kith-town/kith-town/commit/89d638b85c8b443838c66adb2115b32e82d439df) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Every element now passes an axe scan (WCAG 2.2 AA) in every theme, by day and by night. What it fixed: Lantern's light ember and danger red, Sage's light accent, success and warning, and the unthemed subtle ink are a shade darker, so small text in them reads; an away `st-seat` is dimmed by quieter ink instead of see-through text; `st-search`'s "No matches" is a disabled option, so its list is never an empty listbox; and `st-sign-in`'s links under the form are tall enough to press.
 - Updated dependencies []:
-  - @kithtown/core@2.29.1
+  - @kithtown/core@2.30.0
 
 ## 2.29.0
 
