@@ -132,14 +132,15 @@ export const HOW_TO: HowTo = {
           title: 'Kith.town asks you.',
           text: 'It’s in your Inbox, and in a Discord message if your circle has Discord.'
         },
-        { title: 'You choose.', text: 'Find another date, or call it off.' },
+        { title: 'You choose.', text: 'Play without them, find another date, or call it off.' },
         {
           title: 'Your players hear the answer in Discord.',
-          text: 'Another date opens a poll in the campaign’s channel. Calling it off is posted there, and takes the session off everyone’s calendar.'
+          text: 'If you play without them, it’s posted in the campaign’s channel that the session is on. Another date opens a poll there. Calling it off is posted there too, and takes the session off everyone’s calendar.'
         }
       ],
       notes: [
-        '**No Discord?** Date polls need it for now. Call the session off, tell your players yourself, and settle on another day between you.',
+        '**Called it off by mistake?** Open the session from your campaign’s page and press “Put it back on”.',
+        '**No Discord?** Date polls need it for now. Play without them, or call the session off, tell your players yourself, and settle on another day between you.',
         '**Didn’t answer at all?** That counts as coming, so remind your players to say when they can’t.',
         '**Happy to play with fewer?** Set how many players the campaign needs in its Settings. Then it counts yeses instead.'
       ],

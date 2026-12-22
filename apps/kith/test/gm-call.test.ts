@@ -1,14 +1,18 @@
 import { env } from 'cloudflare:test'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { outKey } from '../src/attendance/out-key.ts'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { seedStatements } from '../src/db/seed-sql.ts'
 import { drainJobs } from '../src/jobs/drain.ts'
 import { handleInteraction } from '../src/discord/interactions.ts'
 import { InteractionResponseType, InteractionType, MessageFlags } from '../src/discord/types.ts'
+import { restoreSession } from '../src/sessions/restore.ts'
+import { cancelSession, lockSession } from '../src/sessions/lifecycle.ts'
+import { applyOutcomes } from '../src/polls/canonise.ts'
 import { RESCHEDULE_JOB } from '../src/polls/reschedule.ts'
-import { GM_ASK_JOB, gmCallId } from '../src/sessions/gm-call.ts'
+import { GM_ASK_JOB, gmCallId, parseGmArg } from '../src/sessions/gm-call.ts'
 import type { OutboxMessage } from '../src/env.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
@@ -44,11 +48,30 @@ function stateOf() {
     .then(row => row?.state)
 }
 
-async function tap(choice: 'cancel' | 'move', by = 'gm-1', startsAt = STARTS_AT) {
+/** Who is out and not excused now, as a DM sent now would carry it. */
+async function outNow() {
+  const { attendance } = schema
+  const rows = await db(env)
+    .select({ userId: attendance.userId })
+    .from(attendance)
+    .where(and(eq(attendance.intent, 'out'), eq(attendance.excused, 0)))
+    .all()
+  return outKey(rows.map(row => row.userId))
+}
+
+async function tap(
+  choice: 'cancel' | 'move' | 'play',
+  by = 'gm-1',
+  startsAt = STARTS_AT,
+  out?: string
+) {
   const res = await handleInteraction(
     {
       type: InteractionType.MESSAGE_COMPONENT,
-      data: { custom_id: gmCallId(choice, SESSION_ID, startsAt), component_type: 2 },
+      data: {
+        custom_id: gmCallId(choice, SESSION_ID, startsAt, out ?? (await outNow())),
+        component_type: 2
+      },
       // A DM: no member, no guild.
       user: actor(by),
       message: { id: 'dm-msg', channel_id: 'dm-chan' }
@@ -150,8 +173,9 @@ describe('asking the GM', () => {
     expect(dm.content).toContain('Age of Umbra — Session 12')
     expect(dm.content).toContain('up-1 can’t make it')
     expect(dm.components[0]?.components.map(b => b.label)).toEqual([
-      'Call it off',
-      'Find another date'
+      'Play without them',
+      'Find another date',
+      'Call it off'
     ])
     expect(await stateOf()).toBe('JEOPARDY')
     expect(await db(env).select().from(schema.datePolls).all()).toEqual([])
@@ -342,6 +366,458 @@ describe('the GM calls it off', () => {
   })
 })
 
+describe('the GM plays without them', () => {
+  it('puts it back on, and tells the table so without naming anybody', async () => {
+    await vetoAndAsk()
+    posted = []
+
+    const res = await tap('play')
+    expect(res.data.components).toEqual([])
+    expect(await stateOf()).toBe('CONFIRMED')
+    await drainJobs(bindings)
+
+    const notices = posted.filter(call => call.method === 'POST')
+    expect(notices).toHaveLength(1)
+    expect(notices[0]?.body.content).toContain('Session 12')
+    expect(notices[0]?.body.content).not.toContain('up-1')
+  })
+
+  it('asks again when somebody else has dropped out since the GM was told', async () => {
+    await vetoAndAsk()
+    const told = await outNow()
+    await lock().setIntent({ sessionId: SESSION_ID, actor: actor('p-2'), intent: 'out' })
+
+    const res = await tap('play', 'gm-1', STARTS_AT, told)
+    expect(res.data.content).toContain('up-1, up-2 can’t make it')
+    expect(res.data.components).toHaveLength(1)
+    expect(await stateOf()).toBe('JEOPARDY')
+
+    await tap('play')
+    expect(await stateOf()).toBe('CONFIRMED')
+  })
+
+  it('says it is on without them when the question is answered twice', async () => {
+    await vetoAndAsk()
+    await tap('play')
+    expect((await tap('move')).data.content).toContain('is on already, without whoever')
+  })
+
+  it('tells the table though it was locked before the notice went', async () => {
+    await vetoAndAsk()
+    await tap('play')
+    await lockSession(bindings, SESSION_ID, 'gm-1' as never)
+    posted = []
+    await drainJobs(bindings)
+    expect(posted.map(call => call.path)).toContain('/channels/chan-1/messages')
+  })
+
+  it('still tells the table when somebody else was out for a moment', async () => {
+    await vetoAndAsk()
+    await tap('play')
+    posted = []
+    await lock().setIntent({ sessionId: SESSION_ID, actor: actor('p-2'), intent: 'out' })
+    await lock().setIntent({ sessionId: SESSION_ID, actor: actor('p-2'), intent: 'in' })
+    await drainJobs(bindings)
+    expect(posted.map(call => call.path)).toContain('/channels/chan-1/messages')
+  })
+
+  it('holds it up again, and asks again, when somebody else drops out', async () => {
+    await vetoAndAsk()
+    await tap('play')
+    await drainJobs(bindings)
+    posted = []
+
+    await vetoAndAsk('p-2')
+    expect(await stateOf()).toBe('JEOPARDY')
+    expect(posted.map(call => call.path)).toContain('/channels/dm-chan/messages')
+  })
+
+  it('takes a second thought from whoever was excused as a new answer', async () => {
+    await vetoAndAsk()
+    await tap('play')
+    await drainJobs(bindings)
+    await lock().setIntent({ sessionId: SESSION_ID, actor: actor('p-1'), intent: 'in' })
+    await vetoAndAsk()
+    expect(await stateOf()).toBe('JEOPARDY')
+  })
+
+  it('leaves it alone for anybody but the GM', async () => {
+    await vetoAndAsk()
+    await tap('play', 'p-2')
+    expect(await stateOf()).toBe('JEOPARDY')
+  })
+})
+
+describe('playing as planned after all', () => {
+  it('ends the date poll when whoever was out is back in', async () => {
+    await vetoAndAsk()
+    await tap('move')
+    await drainJobs(bindings)
+    await lock().setIntent({ sessionId: SESSION_ID, actor: actor('p-1'), intent: 'in' })
+    expect(await stateOf()).toBe('JEOPARDY')
+
+    expect((await tap('play')).data.content).toContain('is on, as planned')
+    expect(await stateOf()).toBe('CONFIRMED')
+    const polls = await db(env).select({ status: schema.datePolls.status }).from(schema.datePolls)
+    expect(polls).toEqual([{ status: 'closed' }])
+  })
+
+  it('is on again once that poll closes with no new date', async () => {
+    await vetoAndAsk()
+    await tap('move')
+    await drainJobs(bindings)
+    await lock().setIntent({ sessionId: SESSION_ID, actor: actor('p-1'), intent: 'in' })
+    const poll = await db(env).select().from(schema.datePolls).get()
+
+    await applyOutcomes(bindings, poll!.id, [])
+    expect(await stateOf()).toBe('SCHEDULED')
+  })
+})
+
+describe('two things at once', () => {
+  it('changes nothing when it is locked while the GM is deciding', async () => {
+    await vetoAndAsk()
+    // The lock lands between what playing reads and what it writes.
+    await env.DB.prepare(
+      `CREATE TRIGGER lands_first AFTER UPDATE OF excused ON attendance BEGIN
+         UPDATE sessions SET state = 'LOCKED' WHERE id = '${SESSION_ID}'; END`
+    ).run()
+    try {
+      await tap('play')
+    } finally {
+      await env.DB.prepare('DROP TRIGGER lands_first').run()
+    }
+    const excused = await db(env)
+      .select({ excused: schema.attendance.excused })
+      .from(schema.attendance)
+      .where(eq(schema.attendance.intent, 'out'))
+      .all()
+    expect(excused).toEqual([{ excused: 0 }])
+    const told = await env.DB.prepare(
+      "SELECT count(*) AS n FROM jobs WHERE kind = 'session.goes-ahead'"
+    ).first<{ n: number }>()
+    expect(told?.n).toBe(0)
+  })
+
+  it('changes nothing when a date poll starts opening while the GM is deciding', async () => {
+    await vetoAndAsk()
+    await tap('move')
+    await env.DB.prepare(
+      `CREATE TRIGGER lands_first AFTER UPDATE OF excused ON attendance BEGIN
+         UPDATE jobs SET state = 'claimed' WHERE id = '${RESCHEDULE_JOB}:${SESSION_ID}'; END`
+    ).run()
+    try {
+      await tap('play')
+    } finally {
+      await env.DB.prepare('DROP TRIGGER lands_first').run()
+    }
+    expect(await stateOf()).toBe('JEOPARDY')
+  })
+})
+
+describe('somebody else dropping out while the GM is being asked', () => {
+  it('asks about them too, once the GM has played without the first', async () => {
+    const inner = globalThis.fetch
+    let first = true
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = new URL(String(input instanceof Request ? input.url : input)).pathname
+      if (first && path.endsWith('/channels/dm-chan/messages')) {
+        first = false
+        await lock().playWithout({
+          sessionId: SESSION_ID,
+          actorId: 'gm-1' as never,
+          out: outKey(['p-1'])
+        })
+        await lock().setIntent({ sessionId: SESSION_ID, actor: actor('p-2'), intent: 'out' })
+      }
+      return inner(input, init)
+    }) as typeof fetch
+    await vetoAndAsk()
+    expect(await stateOf()).toBe('JEOPARDY')
+    await drainJobs(bindings)
+
+    const asks = posted.filter(call => call.path === '/channels/dm-chan/messages')
+    expect(asks).toHaveLength(2)
+    expect(asks[1]?.body.content).toContain('up-2 can’t make it')
+  })
+})
+
+describe('on hold a second time on the same date', () => {
+  it('says again that it has to move', async () => {
+    const moves = () => posted.filter(call => String(call.body?.content).includes('has to move'))
+    await vetoAndAsk()
+    await tap('move')
+    await drainJobs(bindings)
+    expect(moves()).toHaveLength(1)
+    await tap('play')
+    await drainJobs(bindings)
+
+    await lock().setIntent({ sessionId: SESSION_ID, actor: actor('p-2'), intent: 'out' })
+    await drainJobs(bindings)
+    await tap('move')
+    await drainJobs(bindings)
+    expect(moves()).toHaveLength(2)
+  })
+})
+
+describe('its buttons', () => {
+  it('read back as they were made, none longer than the one that calls it off', () => {
+    const [play, off] = (['play', 'cancel'] as const).map(choice =>
+      gmCallId(choice, 's', STARTS_AT, outKey(['p-1', 'p-2']))
+    )
+    expect(play!.length).toBeLessThanOrEqual(off!.length)
+    expect(parseGmArg(play!.split(':')[2])).toEqual({
+      choice: 'play',
+      startsAt: STARTS_AT,
+      out: outKey(['p-2', 'p-1'])
+    })
+  })
+})
+
+describe('playing without one after another', () => {
+  it('tells the table each time, though as many are out as before', async () => {
+    await vetoAndAsk()
+    await tap('play')
+    await drainJobs(bindings)
+    await lock().setIntent({ sessionId: SESSION_ID, actor: actor('p-1'), intent: 'in' })
+    await vetoAndAsk('p-2')
+    // Its first decision was a while ago.
+    await new Promise(done => setTimeout(done, 1100))
+    posted = []
+    await tap('play')
+    await drainJobs(bindings)
+    expect(posted.map(call => call.path)).toContain('/channels/chan-1/messages')
+  })
+
+  it("won't keep a date its poll has already moved it off", async () => {
+    await vetoAndAsk()
+    await db(env).insert(schema.datePolls).values({
+      id: 'decided',
+      targetSessionId: SESSION_ID,
+      campaignId: 'age-of-umbra',
+      status: 'closed'
+    })
+    await db(env)
+      .insert(schema.jobs)
+      .values({
+        id: 'poll.apply:decided',
+        kind: 'poll.apply',
+        payload: { pollId: 'decided' },
+        idempotencyKey: 'poll.apply:decided',
+        runAt: STARTS_AT
+      })
+    expect((await tap('play')).data.content).toContain('Give it a minute')
+    expect(await stateOf()).toBe('JEOPARDY')
+
+    // Moved already, with only its notice still to go out: not in the way.
+    await db(env)
+      .update(schema.jobs)
+      .set({ payload: { pollId: 'decided', wasStartsAt: STARTS_AT - 86_400 } })
+      .where(eq(schema.jobs.id, 'poll.apply:decided'))
+    await tap('play')
+    expect(await stateOf()).toBe('CONFIRMED')
+  })
+})
+
+describe('putting it back on', () => {
+  const said = (words: string) =>
+    posted.filter(call => String(call.body.content ?? '').includes(words)).length
+
+  it('tells the table it was told was off, and says so afresh the next time it is off', async () => {
+    await cancelSession(bindings, SESSION_ID, 'gm-1' as never)
+    await drainJobs(bindings)
+    expect(said('It’s off.')).toBe(1)
+
+    expect(await restoreSession(bindings, SESSION_ID, 'gm-1' as never)).toBe('restored')
+    await drainJobs(bindings)
+    expect(said('It’s back on.')).toBe(1)
+    expect(await stateOf()).not.toBe('CANCELLED')
+
+    await cancelSession(bindings, SESSION_ID, 'gm-1' as never)
+    await drainJobs(bindings)
+    expect(said('It’s off.')).toBe(2)
+    // Under a name of its own, or Discord takes it for the first one sent again.
+    const nonces = posted
+      .filter(call => String(call.body.content ?? '').includes('It’s off.'))
+      .map(call => call.body.nonce)
+    expect(new Set(nonces).size).toBe(2)
+  })
+
+  const wayBack = async () => {
+    await cancelSession(bindings, SESSION_ID, 'gm-1' as never)
+    const outcome = await restoreSession(bindings, SESSION_ID, 'gm-1' as never)
+    await drainJobs(bindings)
+    return outcome
+  }
+
+  it('is on without whoever is still out, and asks nobody about it again', async () => {
+    await vetoAndAsk()
+    posted = []
+    expect(await wayBack()).toBe('restored')
+    expect(await stateOf()).toBe('CONFIRMED')
+    expect(said('It’s back on.')).toBe(1)
+    expect(posted.map(call => call.path)).not.toContain('/channels/dm-chan/messages')
+  })
+
+  it('comes back confirmed when its yeses had confirmed it', async () => {
+    await db(env).update(schema.sessions).set({ state: 'CONFIRMED' })
+    await wayBack()
+    expect(await stateOf()).toBe('CONFIRMED')
+  })
+
+  it('comes back locked when it was locked', async () => {
+    await lockSession(bindings, SESSION_ID, 'gm-1' as never)
+    await wayBack()
+    expect(await stateOf()).toBe('LOCKED')
+  })
+
+  it('takes the next number when one added since has its own, and never another’s time', async () => {
+    const standIn = (id: string, startsAt: number) =>
+      db(env)
+        .insert(schema.sessions)
+        .values({
+          id,
+          kind: 'campaign_session',
+          campaignId: 'age-of-umbra',
+          number: 12,
+          startsAt,
+          endsAt: startsAt + 3600
+        })
+    await cancelSession(bindings, SESSION_ID, 'gm-1' as never)
+    await standIn('instead', STARTS_AT + 3600)
+    expect(await restoreSession(bindings, SESSION_ID, 'gm-1' as never)).toBe('clash')
+    expect(await stateOf()).toBe('CANCELLED')
+
+    await db(env)
+      .update(schema.sessions)
+      .set({ startsAt: STARTS_AT + 86_400, endsAt: STARTS_AT + 90_000 })
+      .where(eq(schema.sessions.id, 'instead'))
+    expect(await restoreSession(bindings, SESSION_ID, 'gm-1' as never)).toBe('restored')
+    const back = await db(env)
+      .select()
+      .from(schema.sessions)
+      .where(eq(schema.sessions.id, SESSION_ID))
+      .get()
+    expect(back?.number).toBe(13)
+  })
+
+  it('keeps a regular evening’s own number', async () => {
+    await db(env).update(schema.campaigns).set({ recurrenceAnchor: STARTS_AT, intervalWeeks: 1 })
+    expect(await wayBack()).toBe('restored')
+    const back = await db(env)
+      .select()
+      .from(schema.sessions)
+      .where(eq(schema.sessions.id, SESSION_ID))
+      .get()
+    expect(back?.number).toBe(12)
+
+    await cancelSession(bindings, SESSION_ID, 'gm-1' as never)
+    await db(env)
+      .insert(schema.sessions)
+      .values({
+        id: 'instead',
+        kind: 'campaign_session',
+        campaignId: 'age-of-umbra',
+        number: 12,
+        startsAt: STARTS_AT + 86_400,
+        endsAt: STARTS_AT + 90_000
+      })
+    expect(await restoreSession(bindings, SESSION_ID, 'gm-1' as never)).toBe('number-taken')
+  })
+
+  it('stays off while its campaign is paused', async () => {
+    await cancelSession(bindings, SESSION_ID, 'gm-1' as never)
+    await db(env).update(schema.campaigns).set({ state: 'HIATUS' })
+    expect(await restoreSession(bindings, SESSION_ID, 'gm-1' as never)).toBe('not-running')
+  })
+
+  it('corrects a notice that is going out as it goes back on', async () => {
+    await cancelSession(bindings, SESSION_ID, 'gm-1' as never, { noticeLater: true })
+    await env.DB.prepare(
+      "UPDATE jobs SET state = 'claimed' WHERE kind = 'session.cancelled-notice'"
+    ).run()
+    await restoreSession(bindings, SESSION_ID, 'gm-1' as never)
+    const armed = await env.DB.prepare(
+      "SELECT count(*) AS n FROM jobs WHERE kind = 'session.restored-notice'"
+    ).first<{ n: number }>()
+    expect(armed?.n).toBe(1)
+  })
+
+  it('waits to say so while it is on hold again', async () => {
+    await cancelSession(bindings, SESSION_ID, 'gm-1' as never)
+    await restoreSession(bindings, SESSION_ID, 'gm-1' as never)
+    await vetoAndAsk()
+    expect(said('It’s back on.')).toBe(0)
+    await lock().setIntent({ sessionId: SESSION_ID, actor: actor('p-1'), intent: 'in' })
+    await env.DB.prepare("UPDATE jobs SET run_at = 0 WHERE kind = 'session.restored-notice'").run()
+    await drainJobs(bindings)
+    expect(said('It’s back on.')).toBe(1)
+  })
+
+  it('drops the date poll asked for before it was called off', async () => {
+    await vetoAndAsk()
+    await tap('move')
+    await cancelSession(bindings, SESSION_ID, 'gm-1' as never)
+    await restoreSession(bindings, SESSION_ID, 'gm-1' as never)
+    posted = []
+
+    await vetoAndAsk('p-2')
+    expect(await stateOf()).toBe('JEOPARDY')
+    expect(posted.filter(call => call.path === '/users/@me/channels')).toHaveLength(1)
+    expect(await db(env).select().from(schema.datePolls).all()).toEqual([])
+  })
+
+  it('is said once, by whichever comes last', async () => {
+    const soon = () =>
+      env.DB.prepare(
+        "UPDATE jobs SET run_at = 0 WHERE state = 'pending' AND kind LIKE 'session.%'"
+      ).run()
+    await cancelSession(bindings, SESSION_ID, 'gm-1' as never)
+    await restoreSession(bindings, SESSION_ID, 'gm-1' as never)
+    await vetoAndAsk()
+    // Off and on again before the first "It's back on" could go out, with nobody told between.
+    await cancelSession(bindings, SESSION_ID, 'gm-1' as never, { noticeLater: true })
+    await env.DB.prepare(
+      "UPDATE jobs SET id = id || '0', idempotency_key = id || '0' WHERE id LIKE 'session.restored%'"
+    ).run()
+    await restoreSession(bindings, SESSION_ID, 'gm-1' as never)
+    await soon()
+    await drainJobs(bindings)
+    expect(said('It’s back on.')).toBe(1)
+  })
+
+  it('is said as "It’s on" when the GM has played without somebody since', async () => {
+    await cancelSession(bindings, SESSION_ID, 'gm-1' as never)
+    await restoreSession(bindings, SESSION_ID, 'gm-1' as never)
+    await vetoAndAsk()
+    await tap('play')
+    await env.DB.prepare(
+      "UPDATE jobs SET run_at = 0 WHERE state = 'pending' AND kind LIKE 'session.%'"
+    ).run()
+    await drainJobs(bindings)
+    expect(said('It’s on.')).toBe(1)
+    expect(said('It’s back on.')).toBe(0)
+  })
+
+  it('says it goes ahead when the table is owed only that', async () => {
+    await vetoAndAsk()
+    await tap('play')
+    await cancelSession(bindings, SESSION_ID, 'gm-1' as never, { noticeLater: true })
+    await restoreSession(bindings, SESSION_ID, 'gm-1' as never)
+    await drainJobs(bindings)
+    expect(said('It’s on.')).toBe(1)
+    expect(said('It’s back on.')).toBe(0)
+  })
+
+  it('says nothing when the table never heard it was off', async () => {
+    await cancelSession(bindings, SESSION_ID, 'gm-1' as never, { noticeLater: true })
+    await restoreSession(bindings, SESSION_ID, 'gm-1' as never)
+    await drainJobs(bindings)
+    expect(said('It’s off.')).toBe(0)
+    expect(said('It’s back on.')).toBe(0)
+  })
+})
+
 describe('the GM looks for another date', () => {
   it('opens the date poll, and the notice follows', async () => {
     await vetoAndAsk()
@@ -391,6 +867,24 @@ describe('the GM looks for another date', () => {
         .where(eq(schema.jobs.id, `${RESCHEDULE_JOB}:${SESSION_ID}`))
         .get()
     ).toBeUndefined()
+  })
+
+  it('never says it is on to a campaign that counts who is in since', async () => {
+    await vetoAndAsk()
+    await db(env).update(schema.campaigns).set({ quorum: 4 })
+
+    for (const choice of ['play', 'move'] as const)
+      expect((await tap(choice)).data.content).toContain('needs enough people to say yes')
+    expect(await stateOf()).toBe('JEOPARDY')
+  })
+
+  it('keeps the question open while its campaign is on a break', async () => {
+    await vetoAndAsk()
+    await db(env).update(schema.campaigns).set({ state: 'HIATUS' })
+
+    const { data } = await tap('play')
+    expect(data.content).toContain('is on a break')
+    expect(data.components).toHaveLength(1)
   })
 
   it('refuses a question about a date the session has moved off', async () => {

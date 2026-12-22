@@ -147,6 +147,21 @@ export function ComingUp({ plan, skip = 0 }: { plan: CampaignPlan; skip?: number
             {skip ? 'Nothing after it yet.' : (plan.upcomingNote ?? 'Nothing’s coming up.')}
           </p>
         )}
+        {plan.calledOff.length ? (
+          <ul className="plan-list">
+            {plan.calledOff.map(s => (
+              <li key={s.sessionId}>
+                <Link
+                  to="/tables/$id/sessions/$sessionId"
+                  params={{ id: plan.id, sessionId: s.sessionId }}
+                >
+                  <strong>{s.title}</strong>
+                </Link>
+                <span className="muted">{dayHeading(dayOf(s.startsAt))} · Called off</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </div>
     </section>
   )

@@ -11,6 +11,8 @@ import { loadProjectionTarget } from '../projection/target.ts'
 import { moveSession } from '../polls/move.ts'
 import { RESCHEDULE_JOB } from '../polls/reschedule.ts'
 import { GM_ASK_JOB, gmAskJob, gmAsked, withdrawGmAsk } from '../sessions/gm-call.ts'
+import { playWithout, type PlayOutcome } from '../sessions/play-without.ts'
+import { restoreSession, type RestoreOutcome } from '../sessions/restore.ts'
 import { rearmStatement } from '../jobs/arm.ts'
 import type { AttendanceRow } from '../attendance/render.ts'
 import type { InteractionUser } from '../discord/types.ts'
@@ -45,7 +47,12 @@ export class SessionLock extends DurableObject<Env> {
         .values({ sessionId, userId, intent, updatedAt: sql`(unixepoch())` })
         .onConflictDoUpdate({
           target: [schema.attendance.sessionId, schema.attendance.userId],
-          set: { intent, updatedAt: sql`(unixepoch())` }
+          set: {
+            intent,
+            // Played without them, until they say anything else.
+            excused: sql`CASE WHEN ${schema.attendance.intent} = 'out' AND ${intent} = 'out' THEN ${schema.attendance.excused} ELSE 0 END`,
+            updatedAt: sql`(unixepoch())`
+          }
         })
 
       return this.settle(sessionId, userId)
@@ -117,6 +124,30 @@ export class SessionLock extends DurableObject<Env> {
           set: { attended, attendedSource: 'gm' }
         })
     })
+  }
+
+  /** The GM plays without whoever is out: behind the same queue as their answers. */
+  async playWithout({
+    sessionId,
+    actorId,
+    out
+  }: {
+    sessionId: string
+    actorId: PersonId
+    out: string | undefined
+  }): Promise<PlayOutcome> {
+    return this.serialise(() => playWithout(this.env, sessionId, actorId, out))
+  }
+
+  /** The GM puts one they called off back on: once, however many ask at once. */
+  async restore({
+    sessionId,
+    actorId
+  }: {
+    sessionId: string
+    actorId: PersonId
+  }): Promise<RestoreOutcome> {
+    return this.serialise(() => restoreSession(this.env, sessionId, actorId))
   }
 
   /**

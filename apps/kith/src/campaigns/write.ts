@@ -1,5 +1,5 @@
 import type { PersonId } from '../people.ts'
-import { and, eq, gt, isNotNull, max, ne, notExists, notInArray, sql } from 'drizzle-orm'
+import { and, eq, gt, isNotNull, max, ne, notExists, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { SESSION_MOVED } from '../db/audit.ts'
@@ -369,7 +369,7 @@ async function newClosingTime(
   const nowUnix = Math.floor(Date.now() / 1000)
   const d = db(env)
   const ahead = await d
-    .select({ id: sessions.id, startsAt: sessions.startsAt })
+    .select({ id: sessions.id, startsAt: sessions.startsAt, state: sessions.state })
     .from(sessions)
     .where(
       and(
@@ -377,7 +377,8 @@ async function newClosingTime(
         isNotNull(sessions.number),
         gt(sessions.startsAt, nowUnix),
         ne(sessions.endsAt, sql`${sessions.startsAt} + ${seconds}`),
-        notInArray(sessions.state, ['CANCELLED', 'PLAYED']),
+        // One called off too: it may be put back on.
+        ne(sessions.state, 'PLAYED'),
         notExists(
           d
             .select({ id: auditLog.id })
@@ -402,7 +403,7 @@ async function newClosingTime(
     ({ id, startsAt }) =>
       id.startsWith(slotId(before.id, '')) && starts.some(start => startsLike(start, startsAt))
   )
-  return made.flatMap(({ id, startsAt }) => [
+  return made.flatMap(({ id, startsAt, state }) => [
     d
       .update(sessions)
       .set({
@@ -411,15 +412,19 @@ async function newClosingTime(
         updatedAt: sql`(unixepoch())`
       })
       .where(eq(sessions.id, id)),
-    rearmStatement(d, [
-      {
-        id: `session.project:${id}`,
-        kind: 'session.project',
-        payload: { sessionId: id },
-        runAt: nowUnix
-      },
-      assumeJob(id, startsAt + seconds)
-    ])
+    ...(state === 'CANCELLED'
+      ? []
+      : [
+          rearmStatement(d, [
+            {
+              id: `session.project:${id}`,
+              kind: 'session.project',
+              payload: { sessionId: id },
+              runAt: nowUnix
+            },
+            assumeJob(id, startsAt + seconds)
+          ])
+        ])
   ])
 }
 

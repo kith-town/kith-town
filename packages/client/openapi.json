@@ -235,6 +235,10 @@
           "inJeopardy": {
             "type": "boolean"
           },
+          "moving": {
+            "type": "boolean",
+            "description": "A date poll is open to move it."
+          },
           "mine": {
             "type": "boolean"
           },
@@ -256,6 +260,10 @@
               "maybe",
               null
             ]
+          },
+          "excused": {
+            "type": "boolean",
+            "description": "You’re out, and the GM already plays without you."
           },
           "circleId": {
             "type": "string",
@@ -289,10 +297,12 @@
           "tally",
           "quorum",
           "inJeopardy",
+          "moving",
           "mine",
           "canAnswer",
           "ghost",
           "myIntent",
+          "excused",
           "circleId",
           "role"
         ]
@@ -1142,6 +1152,10 @@
                 },
                 "description": "Who can’t make it."
               },
+              "outKey": {
+                "type": "string",
+                "description": "Marks exactly those people."
+              },
               "saidIn": {
                 "type": "integer"
               },
@@ -1157,6 +1171,7 @@
               "table",
               "session",
               "out",
+              "outKey",
               "saidIn",
               "roster"
             ]
@@ -2031,6 +2046,29 @@
               ]
             }
           },
+          "calledOff": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sessionId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "startsAt": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "sessionId",
+                "title",
+                "startsAt"
+              ]
+            },
+            "description": "Sessions to come that were called off, which can go back on."
+          },
           "upcomingNote": {
             "type": [
               "string",
@@ -2072,6 +2110,7 @@
           "runsCircle",
           "games",
           "upcoming",
+          "calledOff",
           "upcomingNote"
         ]
       },
@@ -3405,6 +3444,10 @@
           "title": {
             "type": "string"
           },
+          "name": {
+            "type": "string",
+            "description": "Its title without its campaign: “Session 4”."
+          },
           "startsAt": {
             "type": "integer"
           },
@@ -3461,6 +3504,10 @@
                   "type": "boolean",
                   "description": "False for a passer-by who left a note."
                 },
+                "excused": {
+                  "type": "boolean",
+                  "description": "Out, and the GM plays without them: they don’t hold it up."
+                },
                 "attended": {
                   "type": [
                     "boolean",
@@ -3483,6 +3530,7 @@
                 "intent",
                 "ghost",
                 "onRoster",
+                "excused",
                 "attended",
                 "corrected",
                 "note"
@@ -3570,8 +3618,16 @@
               "lock": {
                 "type": "boolean"
               },
+              "playWithout": {
+                "type": "boolean",
+                "description": "Somebody is out and holds it up, or was and it still waits on a date poll: it can go ahead anyway."
+              },
               "cancel": {
                 "type": "boolean"
+              },
+              "restore": {
+                "type": "boolean",
+                "description": "It was called off, and its time is to come."
               },
               "neverHappened": {
                 "type": "boolean"
@@ -3580,9 +3636,19 @@
             "required": [
               "poll",
               "lock",
+              "playWithout",
               "cancel",
+              "restore",
               "neverHappened"
             ]
+          },
+          "tellsDiscord": {
+            "type": "boolean",
+            "description": "Whether what happens to it is posted in Discord: there is a channel to post in."
+          },
+          "outKey": {
+            "type": "string",
+            "description": "Marks exactly who holds it up now, to play without them and nobody else."
           },
           "openPollIds": {
             "type": "array",
@@ -3595,6 +3661,7 @@
         "required": [
           "sessionId",
           "title",
+          "name",
           "startsAt",
           "endsAt",
           "state",
@@ -3607,6 +3674,8 @@
           "sync",
           "logs",
           "can",
+          "tellsDiscord",
+          "outKey",
           "openPollIds"
         ]
       },
@@ -5612,7 +5681,7 @@
     },
     "/sessions/{id}/gm-call": {
       "post": {
-        "summary": "Answer an evening that is on hold: call it off, or find another date",
+        "summary": "Answer an evening that is on hold: play without them, find another date, or call it off",
         "parameters": [
           {
             "schema": {
@@ -5636,12 +5705,17 @@
                     "type": "string",
                     "enum": [
                       "cancel",
-                      "move"
+                      "move",
+                      "play"
                     ]
                   },
                   "startsAt": {
                     "type": "integer",
                     "description": "The date you were asked about; a session that has moved since is refused."
+                  },
+                  "out": {
+                    "type": "string",
+                    "description": "To play without them: the `outKey` you were shown. Refused when somebody else is out since."
                   }
                 },
                 "required": [
@@ -5664,7 +5738,8 @@
                       "type": "string",
                       "enum": [
                         "cancelled",
-                        "moving"
+                        "moving",
+                        "playing"
                       ]
                     },
                     "message": {
@@ -10648,6 +10723,218 @@
           },
           "409": {
             "description": "It is over, or already off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Not JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sessions/{id}/play": {
+      "post": {
+        "summary": "Play a session you run without whoever can’t make it: it’s on, and the table is told",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "out": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "out"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "It’s on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "outcome": {
+                      "type": "string",
+                      "enum": [
+                        "playing",
+                        "nobody-out"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "outcome"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not sent from Kith.town",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a session you run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It is over, off or locked in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Not JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sessions/{id}/restore": {
+      "post": {
+        "summary": "Put a session you run that was called off back on, with its place and its answers",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Back on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "outcome": {
+                      "type": "string",
+                      "enum": [
+                        "restored",
+                        "already"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "outcome"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not sent from Kith.town",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a session you run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Its time has passed",
             "content": {
               "application/json": {
                 "schema": {

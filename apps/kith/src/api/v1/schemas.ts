@@ -1,4 +1,5 @@
 import { z } from '@hono/zod-openapi'
+import { AgendaEntry } from './agenda-schema.ts'
 import { schedule } from './schedule-schema.ts'
 
 /**
@@ -127,65 +128,6 @@ export const Listing = z
   })
   .openapi('Listing')
 
-const Tally = z.object({
-  in: z.number().int(),
-  out: z.number().int(),
-  maybe: z.number().int(),
-  noReply: z.number().int()
-})
-
-/**
- * Whether a session runs, by its rule. Who is holding it up (the vetoes) is
- * left out: it names who said they can't make it, which is the table's
- * business, and an agenda row is shown to anybody who can see the table.
- */
-const Quorum = z
-  .object({
-    rule: z.enum(['quorum', 'unanimous']),
-    required: z.number().int().nullable(),
-    saidIn: z.number().int(),
-    saidOut: z.number().int().openapi({
-      description: 'How many people on its roster can’t make it. Never who.'
-    }),
-    roster: z.number().int(),
-    met: z.boolean(),
-    confirmed: z.boolean(),
-    state: z.string(),
-    slipped: z.boolean()
-  })
-  .openapi('Quorum')
-
-/** One session on somebody's calendar, with the table's answers and their own. Times are unix seconds. */
-export const AgendaEntry = z
-  .object({
-    sessionId: z.string(),
-    title: z.string(),
-    startsAt: z.number().int(),
-    endsAt: z.number().int(),
-    day: z.string().openapi({ description: 'YYYY-MM-DD in the circle’s zone.' }),
-    dayLabel: z.string(),
-    state: z.string(),
-    location: z.string().nullable(),
-    campaignId: z.string().nullable(),
-    campaignName: z.string().nullable(),
-    rosterSize: z.number().int(),
-    tally: Tally,
-    quorum: Quorum,
-    inJeopardy: z.boolean(),
-    mine: z.boolean(),
-    canAnswer: z.boolean(),
-    ghost: z.boolean().openapi({
-      description: 'You keep a seat here but aren’t down to play, so your answer isn’t taken.'
-    }),
-    myIntent: z.enum(['in', 'out', 'maybe']).nullable(),
-    circleId: z.string().openapi({ description: 'The circle the campaign belongs to.' }),
-    role: z
-      .enum(['gm', 'player'])
-      .nullable()
-      .openapi({ description: 'Your seat in the campaign; null on a row you only see.' })
-  })
-  .openapi('AgendaEntry')
-
 export const Agenda = z
   .object({ asOf: z.number().int(), rows: z.array(AgendaEntry) })
   .openapi('Agenda')
@@ -212,6 +154,7 @@ export const InboxItem = z
       ...inboxBase,
       session: InboxSession,
       out: z.array(z.string()).openapi({ description: 'Who can’t make it.' }),
+      outKey: z.string().openapi({ description: 'Marks exactly those people.' }),
       saidIn: z.number().int(),
       roster: z.number().int()
     }),
@@ -380,7 +323,6 @@ export const Session = z
   .openapi('Session')
 
 export type Listing = z.infer<typeof Listing>
-export type AgendaEntry = z.infer<typeof AgendaEntry>
 export type Campaign = z.infer<typeof Campaign>
 export type CampaignSummary = z.infer<typeof CampaignSummary>
 export type Seat = z.infer<typeof Seat>
@@ -650,6 +592,9 @@ export const CampaignPlan = z
         inJeopardy: z.boolean()
       })
     ),
+    calledOff: z
+      .array(z.object({ sessionId: z.string(), title: z.string(), startsAt: z.number().int() }))
+      .openapi({ description: 'Sessions to come that were called off, which can go back on.' }),
     upcomingNote: z
       .string()
       .nullable()
@@ -834,58 +779,6 @@ export const SignupFunnel = z
     )
   })
   .openapi('SignupFunnel')
-
-/** A session, for whoever runs its table. Mirrors `SessionDetail` in src/console/session-detail.ts, with what they can do. */
-export const SessionPlan = z
-  .object({
-    sessionId: z.string(),
-    title: z.string(),
-    startsAt: z.number().int(),
-    endsAt: z.number().int(),
-    state: z.string(),
-    location: z.string().nullable(),
-    campaignId: z.string().nullable(),
-    quorum: Quorum,
-    roster: z.array(
-      z.object({
-        userId: z.string(),
-        name: z.string(),
-        intent: z
-          .enum(['in', 'out', 'maybe'])
-          .nullable()
-          .openapi({ description: 'Null is not heard from, never the same as out.' }),
-        ghost: z.boolean().openapi({ description: 'Keeps a seat, but isn’t counted.' }),
-        onRoster: z.boolean().openapi({ description: 'False for a passer-by who left a note.' }),
-        attended: z.boolean().nullable(),
-        corrected: z.boolean(),
-        note: z.string().nullable()
-      })
-    ),
-    threadUrl: z.string().nullable(),
-    eventUrl: z.string().nullable(),
-    sync: z.object({
-      state: z.enum(['not-projected', 'synced', 'failing']),
-      syncedAt: z.number().int().nullable(),
-      lastError: z.string().nullable()
-    }),
-    logs: z.array(
-      z.object({
-        id: z.number().int(),
-        author: z.string(),
-        authorName: z.string(),
-        body: z.string(),
-        createdAt: z.number().int()
-      })
-    ),
-    can: z.object({
-      poll: z.boolean(),
-      lock: z.boolean(),
-      cancel: z.boolean(),
-      neverHappened: z.boolean()
-    }),
-    openPollIds: z.array(z.string()).openapi({ description: 'The date polls open on it now.' })
-  })
-  .openapi('SessionPlan')
 
 export const ApiToken = z
   .object({

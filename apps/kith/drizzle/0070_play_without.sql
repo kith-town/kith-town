@@ -1,0 +1,1 @@
+ALTER TABLE `attendance` ADD `excused` integer DEFAULT 0 NOT NULL;

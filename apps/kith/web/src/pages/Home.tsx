@@ -5,7 +5,10 @@ import { GameCard } from './Games.tsx'
 import {
   Answers,
   NOT_PLAYING,
+  CalledOff,
   countedTally,
+  holdLine,
+  nextOn,
   silenceIsYes,
   statusOf,
   takesAnswers
@@ -24,7 +27,7 @@ export function Home() {
   // Yours first, then the rest in the hub's order.
   const mine = games.filter(g => g.mine)
   const shown = [...mine, ...games.filter(g => !g.mine)].slice(0, 6)
-  const [next, ...later] = coming.data?.rows ?? []
+  const { next, off, later } = nextOn(coming.data?.rows ?? [])
   const campaignOf = (row: Row) => games.find(g => g.slug === row.campaignId)
 
   // What leads the page depends on both answers, so nothing is drawn to move out of its way.
@@ -32,6 +35,7 @@ export function Home() {
 
   return (
     <main className="page" style={{ gap: 36 }}>
+      <CalledOff off={off} last={!next} named />
       {next ? (
         <NextSession
           row={next}
@@ -108,6 +112,7 @@ function NextSession({
   const session = campaign ? sessionOf(row.title, campaign) : null
   const where = [session, row.location].filter(Boolean).join(', ')
   const silenceIsIn = silenceIsYes(row)
+  const held = holdLine(row)
   const tally = countedTally(row)
   const count = [
     `${tally.in} in`,
@@ -144,8 +149,14 @@ function NextSession({
           <span aria-hidden="true">{count}</span>
           {status.tone ? <span className={`pill ${status.tone}`}>{status.label}</span> : null}
         </div>
-        {row.canAnswer && takesAnswers(row) ? (
-          <Answers row={row} intent={intent} simple={silenceIsIn} size="md" />
+        {/* Beside the button, so what pressing it says moves nothing below. */}
+        {held || (row.canAnswer && takesAnswers(row)) ? (
+          <div className="row" style={{ gap: 12 }}>
+            {row.canAnswer && takesAnswers(row) ? (
+              <Answers row={row} intent={intent} simple={silenceIsIn} size="md" />
+            ) : null}
+            {held ? <p className="muted">{held}</p> : null}
+          </div>
         ) : null}
         {row.ghost && row.state !== 'CANCELLED' ? <p className="muted">{NOT_PLAYING}</p> : null}
         {intent.error ? <p className="notice error">{intent.error.message}</p> : null}

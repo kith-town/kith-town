@@ -216,10 +216,12 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
         slipped: false
       },
       inJeopardy: standing() === 'JEOPARDY',
+      moving: false,
       mine: sits(viewer),
       canAnswer: sits(viewer),
       ghost: false,
       myIntent: (viewer !== null && state.intents.get(viewer)) || null,
+      excused: false,
       circleId: 'k1',
       role: viewer === gm ? 'gm' : sits(viewer) ? 'player' : null
     }

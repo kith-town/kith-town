@@ -1,5 +1,6 @@
 import { z } from '@hono/zod-openapi'
-import { AgendaEntry, Campaign, PastSession } from './schemas.ts'
+import { AgendaEntry } from './agenda-schema.ts'
+import { Campaign, PastSession } from './schemas.ts'
 
 export const CampaignSessions = z
   .object({

@@ -20,7 +20,10 @@ import { attendanceRows } from '../attendance/rows.ts'
 import { quorumOf } from '../attendance/quorum.ts'
 import { RESCHEDULE_JOB, openRescheduleFor } from '../polls/reschedule.ts'
 import { GM_ASK_JOB, askTheGm, gmAskJob, gmAsked } from '../sessions/gm-call.ts'
-import { CANCELLED_NOTICE_JOB, postCancelledNotice } from '../sessions/lifecycle.ts'
+import { GOES_AHEAD_JOB, RESTORED_NOTICE_JOB } from '../sessions/on-notices.ts'
+import { postGoesAhead } from '../sessions/play-without.ts'
+import { postRestored } from '../sessions/restore.ts'
+import { CANCELLED_NOTICE_JOB, postCancelledLater } from '../sessions/lifecycle.ts'
 import { rearm } from './arm.ts'
 import { heldBack } from './held.ts'
 import { hold, reclaimable } from './lease.ts'
@@ -265,7 +268,7 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
         // The date and not the session: a vetoed evening moved by a date poll and
         // vetoed again on its new date found the old claim standing and posted
         // nothing at all.
-        jeopardyLabel(target.session.startsAt),
+        await jeopardyLabel(env, target.session),
         jeopardyNotice({
           target,
           rows,
@@ -287,16 +290,13 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
       return
     }
 
-    /** The GM called it off from their DM: tell the table. */
-    case CANCELLED_NOTICE_JOB: {
-      const { sessionId } = job.payload as { sessionId?: string }
-      if (!sessionId) throw new Error(`${CANCELLED_NOTICE_JOB} job ${job.id} has no sessionId`)
-      const target = await loadProjectionTarget(env, sessionId, { evenOff: true })
-      // Refused until the evening was over: "It's off" for last night only confuses.
-      if (!target || target.session.endsAt <= Math.floor(Date.now() / 1000)) return
-      await postCancelledNotice(env, sessionId)
-      return
-    }
+    /** The GM plays without whoever is out, put one back on, or called it off from their DM: tell the table. */
+    case GOES_AHEAD_JOB:
+      return postGoesAhead(env, job.payload as Parameters<typeof postGoesAhead>[1])
+    case RESTORED_NOTICE_JOB:
+      return postRestored(env, job.payload as Parameters<typeof postRestored>[1])
+    case CANCELLED_NOTICE_JOB:
+      return postCancelledLater(env, job.payload as Parameters<typeof postCancelledLater>[1])
 
     /**
      * The GM chose another date (or there was nobody to ask), so the table is
@@ -341,7 +341,7 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
       await postNoticeOnce(
         env,
         target,
-        jeopardyLabel(target.session.startsAt),
+        await jeopardyLabel(env, target.session),
         jeopardyNotice({
           target,
           rows,

@@ -17,7 +17,7 @@ import {
   useSuggestionRead,
   type InboxItem
 } from '../api.ts'
-import { ago, isoDay, onDay, stamp } from '../format.ts'
+import { ago, isoDay, listed, onDay, stamp } from '../format.ts'
 import { needsAnswer } from '../components/AgendaRow.tsx'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { ToTable } from '../components/To.tsx'
@@ -212,51 +212,61 @@ interface EntryProps<K extends InboxItem['kind']> {
 
 function OnHold({ item, shell, onDone }: EntryProps<'on-hold'>) {
   const call = useGmCall()
-  const [confirming, setConfirming] = useState(false)
-  const choose = (choice: 'cancel' | 'move') => {
+  const [confirming, setConfirming] = useState<'cancel' | 'play' | null>(null)
+  const choose = (choice: 'cancel' | 'move' | 'play') => {
     onDone(null)
     call.mutate(
-      { sessionId: item.session.id, choice, startsAt: item.session.startsAt },
+      { sessionId: item.session.id, choice, startsAt: item.session.startsAt, out: item.outKey },
       { onSuccess: result => onDone(result.message), onError: error => onDone(refused(error)) }
     )
   }
-  const who = item.out.length > 0 ? item.out.join(', ') : 'Somebody'
+  const who = item.out.length > 0 ? listed(item.out) : 'Somebody'
+  const title = item.session.title
   return shell(
-    `${who} can’t make ${item.session.title}`,
+    `${who} can’t make ${title}`,
     <>
-      {stamp(item.session.startsAt)}. Everyone else counts as coming. Nothing reaches the table
-      until you pick.
+      {stamp(item.session.startsAt)}. Everyone else counts as coming. The table can see it’s on
+      hold, but no message goes out until you pick.
     </>,
     <>
       <Button
         slot="actions"
         variant="primary"
         disabled={call.isPending}
-        onClick={() => choose('move')}
+        onClick={() => setConfirming('play')}
       >
+        Play without them
+      </Button>
+      <Button slot="actions" disabled={call.isPending} onClick={() => choose('move')}>
         Find another date
       </Button>
       <Button
         slot="actions"
         variant="danger"
         disabled={call.isPending}
-        onClick={() => setConfirming(true)}
+        onClick={() => setConfirming('cancel')}
       >
         Call it off
       </Button>
     </>,
     <Confirm
-      open={confirming}
-      heading={`Call off ${item.session.title}?`}
-      message={`${stamp(item.session.startsAt)} is called off for the whole table, in Discord and on the calendar.`}
-      confirmLabel="Call it off"
+      open={confirming !== null}
+      heading={confirming === 'play' ? `Play without ${who}?` : `Call off ${title}?`}
+      message={
+        confirming === 'play'
+          ? item.session.startsAt * 1000 > Date.now()
+            ? `The table is told ${title} is on.`
+            : `${title} shows as on for the whole table.`
+          : `${stamp(item.session.startsAt)} is called off for the whole table, and comes off everyone’s calendar.`
+      }
+      confirmLabel={confirming === 'play' ? 'Play without them' : 'Call it off'}
       cancelLabel="Keep it on hold"
-      danger
+      {...(confirming === 'cancel' ? { danger: true } : {})}
       onStConfirm={() => {
-        setConfirming(false)
-        choose('cancel')
+        if (confirming) choose(confirming)
+        setConfirming(null)
       }}
-      onStCancel={() => setConfirming(false)}
+      onStCancel={() => setConfirming(null)}
     />
   )
 }

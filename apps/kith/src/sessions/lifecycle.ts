@@ -1,12 +1,13 @@
 import type { PersonId } from '../people.ts'
 import { and, eq, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
+import { SESSION_RESTORED } from '../db/audit.ts'
 import { db, schema } from '../db/index.ts'
 import { enqueueUnprojection } from '../projection/outbox.ts'
 import { loadProjectionTarget } from '../projection/target.ts'
 import { closePollsFor } from '../polls/close-for.ts'
 import { postNoticeOnce } from '../attendance/notice.ts'
-import { cancelledSessionNotice } from '../attendance/render.ts'
+import { cancelledSessionNotice } from '../attendance/standing-notices.ts'
 import { rearmStatement } from '../jobs/arm.ts'
 
 /**
@@ -54,7 +55,9 @@ export async function lockSession(
       .update(schema.sessions)
       .set({ state: 'LOCKED', updatedAt: sql`(unixepoch())` })
       .where(eq(schema.sessions.id, sessionId)),
-    audit(d, actor, 'session.lock', sessionId, { before: session.state, after: 'LOCKED' })
+    audit(d, actor, 'session.lock', sessionId, { before: session.state, after: 'LOCKED' }),
+    // A poll left open could still move it.
+    ...closePollsFor(d, sessionId)
   ])
 
   return 'locked'
@@ -124,21 +127,41 @@ export async function cancelSession(
 }
 
 /**
+ * The "It's off" note, as the ledger knows it: its own for each time it is
+ * called off, as Discord takes a second one under the first one's name for a retry.
+ */
+export async function cancelledNoticeRef(env: Env, sessionId: string) {
+  const { auditLog } = schema
+  const back = await db(env).$count(
+    auditLog,
+    and(
+      eq(auditLog.targetType, 'session'),
+      eq(auditLog.targetId, sessionId),
+      eq(auditLog.action, SESSION_RESTORED)
+    )
+  )
+  const label = back === 0 ? 'cancelled' : `cancelled:${back}`
+  return { surface: 'discord', kind: 'message', targetId: sessionId, label } as const
+}
+
+/**
  * The "It's off" note. A running campaign's evening is news for the whole
  * table, so it goes in the campaign's own scheduling channel rather than down
  * in the thread (never the server-wide one). A game day's lives in the day's
  * thread, where its signups are.
  */
-export async function postCancelledNotice(env: Env, sessionId: string): Promise<void> {
+async function postCancelledNotice(env: Env, sessionId: string): Promise<void> {
+  // Its label first: put back on in between, the next time it is off needs the next one.
+  const { label } = await cancelledNoticeRef(env, sessionId)
   // Re-read: the notice says the session is off, and it should be rendering the
   // row that says so rather than the one from before the write.
   // Said even of a campaign hidden since: the table was told it was on.
   const off = await loadProjectionTarget(env, sessionId, { evenOff: true })
   if (!off || off.session.state !== 'CANCELLED') return
-  // A new message, claimed under its own label so a second cancel posts nothing.
+  // A new message, claimed under its own label so a retry posts nothing.
   // Nothing in this path edits the attendance post — it renders from D1, so the
   // next click on it shows the new state on its own.
-  await postNoticeOnce(env, off, 'cancelled', cancelledSessionNotice(off), {
+  await postNoticeOnce(env, off, label, cancelledSessionNotice(off), {
     inChannel: off.campaign !== null
   })
 }
@@ -212,4 +235,16 @@ function audit(
     targetId,
     detail
   })
+}
+
+/** The drain's half of a call-off that left its note for later. */
+export async function postCancelledLater(
+  env: Env,
+  { sessionId }: { sessionId?: string }
+): Promise<void> {
+  if (!sessionId) throw new Error(`${CANCELLED_NOTICE_JOB} has no sessionId`)
+  const target = await loadProjectionTarget(env, sessionId, { evenOff: true })
+  // Refused until the evening was over: "It's off" for last night only confuses.
+  if (!target || target.session.endsAt <= Math.floor(Date.now() / 1000)) return
+  await postCancelledNotice(env, sessionId)
 }

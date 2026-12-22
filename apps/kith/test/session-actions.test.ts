@@ -18,8 +18,9 @@ const app = createApp()
 type SessionPlan = {
   sessionId: string
   state: string
-  roster: { userId: string; intent: string | null }[]
+  roster: { userId: string; intent: string | null; excused: boolean }[]
   can: Record<string, boolean>
+  outKey: string
   openPollIds: string[]
 }
 
@@ -125,7 +126,7 @@ describe("a session's own actions", () => {
       const plan = (await res.json()) as SessionPlan
       expect(plan).toMatchObject({
         sessionId: 'h-next',
-        can: { poll: true, lock: true, cancel: true, neverHappened: false },
+        can: { poll: true, lock: true, playWithout: false, cancel: true, neverHappened: false },
         openPollIds: []
       })
       expect(plan.roster.find(r => r.userId === 'p-1')?.intent).toBe('out')
@@ -133,7 +134,14 @@ describe("a session's own actions", () => {
     const played = (await (
       await api('GET', '/sessions/h-played/plan', await as('gm-1'))
     ).json()) as SessionPlan
-    expect(played.can).toEqual({ poll: false, lock: false, cancel: false, neverHappened: true })
+    expect(played.can).toEqual({
+      poll: false,
+      lock: false,
+      playWithout: false,
+      cancel: false,
+      restore: false,
+      neverHappened: true
+    })
   })
 
   it("is nobody else's: a player, another circle's owner, nobody signed in", async () => {
@@ -193,6 +201,72 @@ describe("a session's own actions", () => {
       await (await api('POST', '/sessions/h-played/cancel', cookie, { played: true })).json()
     ).toEqual({ outcome: 'cancelled' })
     expect(await stateOf('h-played')).toBe('CANCELLED')
+  })
+
+  it('goes ahead without whoever is out, until somebody else drops out', async () => {
+    await db(env)
+      .update(schema.campaigns)
+      .set({ state: 'RUNNING' })
+      .where(eq(schema.campaigns.id, 'hollowmere'))
+    const cookie = await as('gm-1')
+    const planNow = async () =>
+      (await (await api('GET', '/sessions/h-next/plan', cookie)).json()) as SessionPlan
+    const held = await planNow()
+    const out = held.outKey
+    expect(held.can).toMatchObject({ playWithout: true, lock: false, cancel: true })
+    expect((await api('POST', '/sessions/h-next/play', cookie, { out: 'old' })).status).toBe(409)
+
+    expect((await api('POST', '/sessions/h-next/play', await as('p-1'), { out: 'k' })).status).toBe(
+      404
+    )
+    expect(await (await api('POST', '/sessions/h-next/play', cookie, { out })).json()).toEqual({
+      outcome: 'playing'
+    })
+    const on = await planNow()
+    expect(on.state).toBe('CONFIRMED')
+    expect(on.can).toMatchObject({ playWithout: false, lock: true })
+    // Their answer stands, and is still shown.
+    expect(on.roster.find(r => r.userId === 'p-1')?.intent).toBe('out')
+    expect(await (await api('POST', '/sessions/h-next/play', cookie, { out })).json()).toEqual({
+      outcome: 'nobody-out'
+    })
+
+    // Back in, with the date poll for it still going: it can be played as planned.
+    await env.DB.prepare("UPDATE attendance SET intent = 'in', excused = 0").run()
+    await env.DB.prepare("UPDATE sessions SET state = 'JEOPARDY' WHERE id = 'h-next'").run()
+    expect((await planNow()).can).toMatchObject({ playWithout: true, lock: true })
+    await env.DB.prepare("UPDATE sessions SET state = 'CONFIRMED' WHERE id = 'h-next'").run()
+
+    const rsvp = await api('PUT', '/sessions/h-next/rsvp', cookie, { intent: 'out' })
+    expect(rsvp.status).toBe(200)
+    expect((await planNow()).can).toMatchObject({ playWithout: true })
+  })
+
+  it('goes back on after it was called off, with its answers, until it was due', async () => {
+    const cookie = await as('gm-1')
+    await api('POST', '/sessions/h-next/cancel', cookie, {})
+    const off = (await (await api('GET', '/sessions/h-next/plan', cookie)).json()) as SessionPlan
+    expect(off.can).toMatchObject({ restore: true, cancel: false, playWithout: false })
+    expect((await api('POST', '/sessions/h-next/restore', await as('p-1'), {})).status).toBe(404)
+    const back = await api('POST', '/sessions/h-next/restore', cookie, {})
+    expect(await back.json()).toEqual({ outcome: 'restored' })
+    expect(await stateOf('h-next')).not.toBe('CANCELLED')
+    const plan = (await (await api('GET', '/sessions/h-next/plan', cookie)).json()) as SessionPlan
+    // Still out, and not excused: nobody holds up a table that is still forming.
+    expect(plan.roster.find(r => r.userId === 'p-1')).toMatchObject({
+      intent: 'out',
+      excused: false
+    })
+    expect(await (await api('POST', '/sessions/h-next/restore', cookie, {})).json()).toEqual({
+      outcome: 'already'
+    })
+
+    await api('POST', '/sessions/h-next/cancel', cookie, {})
+    await db(env)
+      .update(schema.sessions)
+      .set({ startsAt: 1000, endsAt: 4600 })
+      .where(eq(schema.sessions.id, 'h-next'))
+    expect((await api('POST', '/sessions/h-next/restore', cookie, {})).status).toBe(409)
   })
 
   it("posts a test campaign's poll to Staging, never the real channel", async () => {

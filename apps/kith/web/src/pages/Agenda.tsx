@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useAgenda, useCircles, useMe, type AgendaRow as Row } from '../api.ts'
 import { AgendaRow, needsAnswer, silenceIsYes, statusOf } from '../components/AgendaRow.tsx'
-import { dayHeading, dayOf, inDays, isoDay, time } from '../format.ts'
+import { dayHeading, dayOf, inDays, isoDay, listed, time } from '../format.ts'
 import { signInHref } from '../signin.ts'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { ToTable } from '../components/To.tsx'
@@ -20,8 +20,6 @@ const VIEWS = [
   { value: 'month', label: 'Month' }
 ] as const
 
-const and = new Intl.ListFormat('en', { type: 'conjunction' })
-
 /**
  * What saying nothing means, for the sessions you can answer. In some campaigns
  * it counts as coming and in others it doesn't, so somebody in both is told which.
@@ -31,7 +29,7 @@ export function silenceLine(rows: Row[]): string | null {
   const counted = yours.filter(row => silenceIsYes(row) && row.myIntent !== 'out')
   if (counted.length === 0) return null
   const names = [...new Set(counted.map(row => row.campaignName ?? row.title))]
-  const where = yours.some(row => !silenceIsYes(row)) ? `In ${and.format(names)} you’re` : 'You’re'
+  const where = yours.some(row => !silenceIsYes(row)) ? `In ${listed(names)} you’re` : 'You’re'
   return `${where} down as coming unless you say you can’t.`
 }
 

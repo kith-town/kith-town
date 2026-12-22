@@ -48,6 +48,8 @@ export interface AttendanceRow {
    * (`campaigns/ghosts.ts`), so unlike a guest's, their `in` brings nobody.
    */
   ghost?: boolean
+  /** Out, and the GM has said to play without them: holds nothing up. */
+  excused?: boolean
 }
 
 export interface AttendanceView {
@@ -199,7 +201,7 @@ function compose(
     if (off === 'veto') {
       lines.push(
         '',
-        '-# Somebody can’t make it, so it’s on hold while the GM decides: call it off, or find a new date.'
+        '-# Somebody can’t make it, so it’s on hold while the GM decides: play without them, find a new date, or call it off.'
       )
     }
   } else {
@@ -558,27 +560,4 @@ export function inWords(hours: number): string {
   if (hours >= 24) return 'tomorrow'
   if (hours === 1) return 'in an hour'
   return `in ${hours} hours`
-}
-
-/**
- * "It's off." One new message in the session's thread.
- *
- * Never an edit of the attendance post. That post renders from D1, so the next
- * click on it shows the new state on its own — and under send-only there is no
- * rewriting it from outside anyway. This is what "anything changing from outside
- * posts a new notice" means for a cancellation.
- */
-export function cancelledSessionNotice(target: ProjectionTarget): MessagePayload {
-  const { session, campaign } = target
-  return {
-    content: [
-      `**It’s off.** ${escapeMarkdown(sessionTitle(target))} isn’t happening.`,
-      `It was <t:${session.startsAt}:F>${session.location ? `, ${escapeMarkdown(session.location)}` : ''}.`,
-      '',
-      '-# Its calendar entries are gone.'
-    ].join('\n'),
-    components: [],
-    // The roster, because they were going to turn up. Nothing else can fire.
-    allowed_mentions: { parse: [], roles: campaign?.discordRoleId ? [campaign.discordRoleId] : [] }
-  }
 }

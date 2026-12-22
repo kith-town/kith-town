@@ -477,13 +477,9 @@ export const attendance = sqliteTable(
     intent: text('intent', { enum: ['in', 'out', 'maybe'] }),
     attended: integer('attended'),
     attendedSource: text('attended_source', { enum: ['auto', 'gm'] }),
-    /**
-     * What this person actually played, on a day where several tables ran.
-     *
-     * Free text on a row already keyed `(session_id, user_id)`, so it is per
-     * person by construction — which is #7's open question settled: there is no
-     * `tables` table and no per-table seating. Nothing reads this until `p5/13`.
-     */
+    /** 1: out, and the GM said to play without them, so it holds nothing up (src/sessions/play-without.ts). */
+    excused: integer('excused').notNull().default(0),
+    /** What this person played, on a day where several tables ran: free text (#7). */
     tablesPlayed: text('tables_played'),
     note: text('note'),
     updatedAt: integer('updated_at').notNull().default(now)

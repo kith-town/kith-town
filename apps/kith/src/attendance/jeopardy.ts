@@ -1,5 +1,6 @@
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
+import { SESSION_PLAY_WITHOUT, SESSION_RESTORED } from '../db/audit.ts'
 import { db, schema } from '../db/index.ts'
 import { rearm, type ArmedJob } from '../jobs/arm.ts'
 import { SETTING_DEFAULTS, SETTING_KEYS, settingOr } from '../db/settings.ts'
@@ -75,9 +76,24 @@ const WATCHED = new Set(['SCHEDULED', 'JEOPARDY', 'CONFIRMED'])
  * would have been told the first time and never again, however many dates the
  * campaign worked through. `moveSession` already date-scopes its own notice for
  * exactly this reason.
+ *
+ * And its own again once the GM has put it on after all (played without somebody,
+ * or put it back): somebody else dropping out is news on the same date.
  */
-export function jeopardyLabel(startsAt: number): string {
-  return `jeopardy:${startsAt}`
+export async function jeopardyLabel(
+  env: Env,
+  { id, startsAt }: { id: string; startsAt: number }
+): Promise<string> {
+  const { auditLog } = schema
+  const decided = await db(env).$count(
+    auditLog,
+    and(
+      eq(auditLog.targetType, 'session'),
+      eq(auditLog.targetId, id),
+      inArray(auditLog.action, [SESSION_PLAY_WITHOUT, SESSION_RESTORED])
+    )
+  )
+  return decided === 0 ? `jeopardy:${startsAt}` : `jeopardy:${startsAt}:${decided}`
 }
 
 /**

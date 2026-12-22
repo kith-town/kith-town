@@ -10,6 +10,7 @@ import { adminUser, askedForCircle } from '../../discord/admin-dm.ts'
 import { RESCHEDULE_JOB } from '../../polls/reschedule.ts'
 import { gmOf } from '../../campaigns/roster.ts'
 import { attendanceRows } from '../../attendance/rows.ts'
+import { outKey } from '../../attendance/out-key.ts'
 import { quorumOf } from '../../attendance/quorum.ts'
 import { sessionTitle, type ProjectionTarget } from '../../projection/target.ts'
 import { doorKey } from '../../hub/door-key.ts'
@@ -202,6 +203,7 @@ async function onHold(env: Env, userId: PersonId, seconds: number): Promise<Item
         startsAt: target.session.startsAt
       },
       out: names,
+      outKey: outKey(verdict.vetoes),
       saidIn: verdict.saidIn,
       roster: verdict.roster
     })

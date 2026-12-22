@@ -637,6 +637,25 @@ describe('closing time', () => {
       rows[1]!.endsAt
     )
   })
+
+  it('changed, reaches one that is called off, which may be put back on', async () => {
+    const soon = Math.floor(Date.now() / 1000) + 5 * DAY
+    await make({ recurrenceAnchor: soon, intervalWeeks: 1, durationMinutes: 240 })
+    await materialiseHorizon(env, new Date())
+    const [first] = await sessions()
+    await db(env)
+      .update(schema.sessions)
+      .set({ state: 'CANCELLED' })
+      .where(eq(schema.sessions.id, first!.id))
+    await env.DB.prepare("UPDATE jobs SET state = 'done'").run()
+
+    await updateCampaign(env, 'umbra', { durationMinutes: 180 }, 'gm-1')
+
+    expect((await sessions()).map(r => (r.endsAt - r.startsAt) / HOUR)).toEqual([3, 3, 3])
+    // Nothing goes back on a calendar while it is off.
+    const jobs = await db(env).select().from(schema.jobs).all()
+    expect(jobs.some(j => j.state === 'pending' && j.id.endsWith(first!.id))).toBe(false)
+  })
 })
 
 describe('a closing time and the sessions already made', () => {

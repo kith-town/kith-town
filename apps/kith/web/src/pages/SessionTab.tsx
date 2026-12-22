@@ -2,52 +2,103 @@ import { useState, type FormEvent } from 'react'
 import { useParams } from '@tanstack/react-router'
 import { Button } from '@kithtown/ui/react/button'
 import { Confirm } from '@kithtown/ui/react/confirm'
-import { useSessionAct, useSessionPlan, type SessionAct, type SessionPlan } from '../api.ts'
+import { useSessionAct, useSessionPlan, type SessionAct, type SessionPlan } from '../session.ts'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { HoursFields, hoursAt, spanOf, type Hours } from '../components/HoursFields.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
-import { onDay, stamp, time } from '../format.ts'
+import { comingDay, listed, onDay, stamp, time } from '../format.ts'
 
 const STATE: Record<string, string> = {
   SCHEDULED: 'Scheduled',
   CONFIRMED: 'On',
   JEOPARDY: 'On hold',
-  LOCKED: 'Locked',
+  LOCKED: 'On',
   PLAYED: 'Played',
   CANCELLED: 'Called off'
 }
 
 const INTENT = { in: 'In', out: 'Can’t make it', maybe: 'Maybe' } as const
 
-/** The asks before an action that can't be taken back. */
-const ASK: Record<
-  'lock' | 'cancel' | 'never',
-  { heading: string; message: string; label: string; danger?: true }
-> = {
-  lock: {
-    heading: 'Lock it?',
-    message: 'Answers stop moving it, and nothing unlocks it.',
-    label: 'Lock it'
-  },
-  cancel: {
-    heading: 'Call it off?',
-    message: 'Kith.town posts that it’s off and takes it off everyone’s calendar.',
-    label: 'Call it off',
-    danger: true
-  },
-  never: {
-    heading: 'It never happened?',
-    message:
-      'It was marked played but didn’t happen. No notice goes out, and its register is wiped.',
-    label: 'It never happened',
-    danger: true
+type Asked = 'lock' | 'play' | 'cancel' | 'restore' | 'never'
+
+/** Whoever said they can't make it, of those who count. */
+const outOf = (plan: SessionPlan) =>
+  plan.roster.filter(r => r.intent === 'out' && r.onRoster && !r.ghost).map(r => r.name)
+
+/** Those of them the GM hasn't already decided to play without. */
+const holdingUp = (plan: SessionPlan) =>
+  outOf({ ...plan, roster: plan.roster.filter(r => !r.excused) })
+
+/** What going ahead is called: once whoever was out is back in, it's without nobody. */
+const playLabel = (plan: SessionPlan) =>
+  holdingUp(plan).length ? 'Play without them' : 'Play as planned'
+
+/** The asks before an action the table hears about. */
+const asks = (
+  plan: SessionPlan
+): Record<Asked, { heading: string; message: string; label: string; danger?: true }> => {
+  const out = outOf(plan)
+  const held = listed(holdingUp(plan))
+  return {
+    lock: {
+      heading: 'Lock it?',
+      message: 'Answers stop moving it, and nothing unlocks it.',
+      label: 'Lock it'
+    },
+    play: {
+      heading: held ? `Play without ${held}?` : 'Play it as planned?',
+      message: `${plan.openPollIds.length ? 'The date poll closes. ' : ''}${
+        plan.tellsDiscord && plan.startsAt * 1000 > Date.now()
+          ? `The table is told ${plan.name} is on.`
+          : `${plan.name} shows as on for the whole table.`
+      }`,
+      label: playLabel(plan)
+    },
+    cancel: {
+      heading: `Call off ${plan.name}, ${comingDay(plan.startsAt)}?`,
+      message: plan.tellsDiscord
+        ? 'Kith.town posts that it’s off and takes it off everyone’s calendar. You can put it back on until it was due to start.'
+        : 'It comes off everyone’s calendar. You can put it back on until it was due to start.',
+      label: 'Call it off',
+      danger: true
+    },
+    restore: {
+      heading: `Put ${plan.name} back on?`,
+      message: `${plan.tellsDiscord ? 'If the table was told it was off, it’s told it’s on again.' : 'It goes back on everyone’s calendar.'} ${plan.quorum.rule === 'unanimous' && out.length ? `${listed(out)} still can’t make it, so it’s on without them.` : 'What everybody said about it still stands.'}`,
+      label: 'Put it back on'
+    },
+    never: {
+      heading: 'It never happened?',
+      message:
+        'It was marked played but didn’t happen. No notice goes out, and its register is wiped.',
+      label: 'It never happened',
+      danger: true
+    }
   }
+}
+
+/** Where it stands, in words. */
+function standing(plan: SessionPlan): string {
+  const q = plan.quorum
+  const out = listed(outOf(plan))
+  if (plan.state === 'CANCELLED') return 'It’s called off.'
+  if (plan.state === 'PLAYED') return `${plan.roster.filter(r => r.attended).length} came.`
+  if (plan.openPollIds.length)
+    return plan.state === 'JEOPARDY'
+      ? 'It’s on hold while the table picks another date.'
+      : 'A date poll is open to move it.'
+  if (plan.state === 'LOCKED') return 'It’s on, whoever is out.'
+  if (q.rule !== 'unanimous')
+    return `${q.saidIn} in${q.required ? ` of the ${q.required} it needs` : ''}.`
+  if (!q.met)
+    return `${listed(holdingUp(plan)) || 'Somebody'} can’t make it, so it’s on hold until you decide.`
+  return out ? `It’s on without ${out}.` : 'Nobody’s said they can’t make it.'
 }
 
 /**
  * One session of a table you run: who has said what, and what you can do with
- * it (move it with a date poll, lock it, call it off, or say a played one never
- * happened).
+ * it (move it with a date poll, play without somebody, lock it, call it off, put
+ * it back on, or say a played one never happened).
  */
 export function SessionTab() {
   const { id, sessionId } = useParams({
@@ -67,11 +118,19 @@ export function SessionTab() {
   )
 }
 
-export function SessionBody({ plan }: { plan: SessionPlan }) {
+export function SessionBody({
+  plan,
+  onCalledOff
+}: {
+  plan: SessionPlan
+  /** It was just called off here, so whoever shows the next one can say so. */
+  onCalledOff?: (plan: SessionPlan) => void
+}) {
   const act = useSessionAct(plan.sessionId, plan.campaignId)
-  const [asking, setAsking] = useState<'lock' | 'cancel' | 'never' | null>(null)
-  const ask = asking ? ASK[asking] : null
-  const run = (action: SessionAct) => act.mutate(action)
+  const [asking, setAsking] = useState<Asked | null>(null)
+  const ask = asking ? asks(plan)[asking] : null
+  const run = (action: SessionAct, done?: () => void) =>
+    act.mutate(action, done ? { onSuccess: done } : {})
   const q = plan.quorum
   // Somebody who no longer plays keeps their old answer, which counts for nothing: last, and without it.
   const roster = [...plan.roster.filter(r => !r.ghost), ...plan.roster.filter(r => r.ghost)]
@@ -96,13 +155,7 @@ export function SessionBody({ plan }: { plan: SessionPlan }) {
             </p>
           </div>
           <p className="muted" style={{ fontSize: 13 }}>
-            {q.rule === 'unanimous'
-              ? plan.state === 'LOCKED'
-                ? 'It’s on, whoever is out.'
-                : q.met
-                  ? 'Nobody’s said they can’t make it.'
-                  : 'Somebody can’t make it, so it’s on hold.'
-              : `${q.saidIn} in${q.required ? ` of the ${q.required} it needs` : ''}.`}
+            {standing(plan)}
             {plan.threadUrl ? (
               <>
                 {' '}
@@ -125,6 +178,26 @@ export function SessionBody({ plan }: { plan: SessionPlan }) {
             </p>
           ) : null}
           <div className="row">
+            {plan.can.playWithout ? (
+              <Button
+                type="button"
+                variant="primary"
+                disabled={act.isPending}
+                onClick={() => setAsking('play')}
+              >
+                {playLabel(plan)}
+              </Button>
+            ) : null}
+            {plan.can.restore ? (
+              <Button
+                type="button"
+                variant="primary"
+                disabled={act.isPending}
+                onClick={() => setAsking('restore')}
+              >
+                Put it back on
+              </Button>
+            ) : null}
             {plan.can.lock ? (
               <Button type="button" disabled={act.isPending} onClick={() => setAsking('lock')}>
                 Lock it
@@ -151,9 +224,6 @@ export function SessionBody({ plan }: { plan: SessionPlan }) {
               </Button>
             ) : null}
           </div>
-          {plan.openPollIds.length ? (
-            <p className="muted">A date poll is open to move it.</p>
-          ) : null}
           {plan.can.poll ? (
             <PollForm
               busy={act.isPending}
@@ -228,7 +298,9 @@ export function SessionBody({ plan }: { plan: SessionPlan }) {
           const which = asking
           setAsking(null)
           if (which === 'lock') run({ act: 'lock' })
-          if (which === 'cancel') run({ act: 'cancel' })
+          if (which === 'play') run({ act: 'play', out: plan.outKey })
+          if (which === 'restore') run({ act: 'restore' })
+          if (which === 'cancel') run({ act: 'cancel' }, () => onCalledOff?.(plan))
           if (which === 'never') run({ act: 'cancel', played: true })
         }}
         onStCancel={() => setAsking(null)}

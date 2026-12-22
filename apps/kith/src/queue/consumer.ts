@@ -103,12 +103,19 @@ export async function project(body: OutboxMessage, env: Env): Promise<void> {
   switch (body.kind) {
     case 'discord.event.upsert':
     case 'discord.event.delete':
-      return projectDiscordEvent(env, target, body.kind)
+      await projectDiscordEvent(env, target, body.kind)
+      break
 
     case 'gcal.upsert':
     case 'gcal.delete':
-      return projectGoogleEvent(env, target, body.kind)
+      await projectGoogleEvent(env, target, body.kind)
+      break
   }
+
+  // Put back on while its take-down was under way: whatever that took down is wanted.
+  if (target.session.state !== 'CANCELLED') return
+  const since = await loadProjectionTarget(env, body.sessionId)
+  if (since && since.session.state !== 'CANCELLED') return project(body, env)
 }
 
 /**

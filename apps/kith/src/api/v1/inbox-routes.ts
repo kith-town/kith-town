@@ -28,20 +28,28 @@ const gmCallRoute = createRoute({
   method: 'post',
   path: '/sessions/{id}/gm-call',
   middleware: [writeGuard] as const,
-  summary: 'Answer an evening that is on hold: call it off, or find another date',
+  summary:
+    'Answer an evening that is on hold: play without them, find another date, or call it off',
   request: {
     params: Id,
     ...body(
       z.object({
-        choice: z.enum(['cancel', 'move']),
+        choice: z.enum(['cancel', 'move', 'play']),
         startsAt: z.number().int().openapi({
           description: 'The date you were asked about; a session that has moved since is refused.'
+        }),
+        out: z.string().optional().openapi({
+          description:
+            'To play without them: the `outKey` you were shown. Refused when somebody else is out since.'
         })
       })
     )
   },
   responses: {
-    200: json(z.object({ outcome: z.enum(['cancelled', 'moving']), message: z.string() }), 'Done'),
+    200: json(
+      z.object({ outcome: z.enum(['cancelled', 'moving', 'playing']), message: z.string() }),
+      'Done'
+    ),
     400: refusal('Not an answer'),
     401: refusal('Not signed in'),
     403: refusal('Not sent from Kith.town'),
@@ -164,16 +172,18 @@ export function inboxRoutes(v1: OpenAPIHono<V1Env>): void {
 
   v1.openapi(gmCallRoute, async c => {
     const { id } = c.req.valid('param')
-    const { choice, startsAt } = c.req.valid('json')
+    const { choice, startsAt, out } = c.req.valid('json')
     const result = await decide(c.env, {
       sessionId: id,
       choice,
       startsAt,
+      out,
       actorId: c.get('userId')!
     })
     const message = plain(decisionWords(await loadProjectionTarget(c.env, id), result))
-    if (result.outcome === 'cancelled' || result.outcome === 'moving')
-      return c.json({ outcome: result.outcome, message }, 200)
+    const { outcome } = result
+    if (outcome === 'cancelled' || outcome === 'moving' || outcome === 'playing')
+      return c.json({ outcome, message }, 200)
     // Somebody else's session and no session answer the same, as on every read.
     if (result.outcome === 'not-gm' || result.outcome === 'gone')
       return refuse(c, 'not_found', 'No such session.')

@@ -1102,7 +1102,7 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** Answer an evening that is on hold: call it off, or find another date */
+        /** Answer an evening that is on hold: play without them, find another date, or call it off */
         post: {
             parameters: {
                 query?: never;
@@ -1116,9 +1116,11 @@ export type paths = {
                 content: {
                     "application/json": {
                         /** @enum {string} */
-                        choice: "cancel" | "move";
+                        choice: "cancel" | "move" | "play";
                         /** @description The date you were asked about; a session that has moved since is refused. */
                         startsAt: number;
+                        /** @description To play without them: the `outKey` you were shown. Refused when somebody else is out since. */
+                        out?: string;
                     };
                 };
             };
@@ -1131,7 +1133,7 @@ export type paths = {
                     content: {
                         "application/json": {
                             /** @enum {string} */
-                            outcome: "cancelled" | "moving";
+                            outcome: "cancelled" | "moving" | "playing";
                             message: string;
                         };
                     };
@@ -5350,6 +5352,188 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/sessions/{id}/play": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Play a session you run without whoever can’t make it: it’s on, and the table is told */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        out: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description It’s on */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {string} */
+                            outcome: "playing" | "nobody-out";
+                        };
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not sent from Kith.town */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not a session you run */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description It is over, off or locked in */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not JSON */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put a session you run that was called off back on, with its place and its answers */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            responses: {
+                /** @description Back on */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {string} */
+                            outcome: "restored" | "already";
+                        };
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not sent from Kith.town */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not a session you run */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Its time has passed */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not JSON */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sessions/{id}/cancel": {
         parameters: {
             query?: never;
@@ -8483,12 +8667,16 @@ export type components = {
             };
             quorum: components["schemas"]["Quorum"];
             inJeopardy: boolean;
+            /** @description A date poll is open to move it. */
+            moving: boolean;
             mine: boolean;
             canAnswer: boolean;
             /** @description You keep a seat here but aren’t down to play, so your answer isn’t taken. */
             ghost: boolean;
             /** @enum {string|null} */
             myIntent: "in" | "out" | "maybe" | null;
+            /** @description You’re out, and the GM already plays without you. */
+            excused: boolean;
             /** @description The circle the campaign belongs to. */
             circleId: string;
             /**
@@ -8687,6 +8875,8 @@ export type components = {
             };
             /** @description Who can’t make it. */
             out: string[];
+            /** @description Marks exactly those people. */
+            outKey: string;
             saidIn: number;
             roster: number;
         } | {
@@ -8907,6 +9097,12 @@ export type components = {
                 dayLabel: string;
                 state: string;
                 inJeopardy: boolean;
+            }[];
+            /** @description Sessions to come that were called off, which can go back on. */
+            calledOff: {
+                sessionId: string;
+                title: string;
+                startsAt: number;
             }[];
             /** @description Why nothing is coming up, in words, or null when something is. */
             upcomingNote: string | null;
@@ -9235,6 +9431,8 @@ export type components = {
         SessionPlan: {
             sessionId: string;
             title: string;
+            /** @description Its title without its campaign: “Session 4”. */
+            name: string;
             startsAt: number;
             endsAt: number;
             state: string;
@@ -9253,6 +9451,8 @@ export type components = {
                 ghost: boolean;
                 /** @description False for a passer-by who left a note. */
                 onRoster: boolean;
+                /** @description Out, and the GM plays without them: they don’t hold it up. */
+                excused: boolean;
                 attended: boolean | null;
                 corrected: boolean;
                 note: string | null;
@@ -9275,9 +9475,17 @@ export type components = {
             can: {
                 poll: boolean;
                 lock: boolean;
+                /** @description Somebody is out and holds it up, or was and it still waits on a date poll: it can go ahead anyway. */
+                playWithout: boolean;
                 cancel: boolean;
+                /** @description It was called off, and its time is to come. */
+                restore: boolean;
                 neverHappened: boolean;
             };
+            /** @description Whether what happens to it is posted in Discord: there is a channel to post in. */
+            tellsDiscord: boolean;
+            /** @description Marks exactly who holds it up now, to play without them and nobody else. */
+            outKey: string;
             /** @description The date polls open on it now. */
             openPollIds: string[];
         };
