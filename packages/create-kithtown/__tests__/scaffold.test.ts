@@ -220,7 +220,7 @@ describe('scaffold', () => {
     const { read } = site()
     const ci = read(join('.github', 'workflows', 'ci.yml'))
     for (const check of ['test', 'audit', 'review']) {
-      expect(ci).toContain(`uses: jrvs-works/ci/.github/workflows/${check}.yml@v1`)
+      expect(ci).toContain(`uses: alxjrvs/ci/.github/workflows/${check}.yml@v1`)
     }
     const deploy = read(join('.github', 'workflows', 'deploy.yml'))
     expect(deploy).toContain('name: "moves-town"')

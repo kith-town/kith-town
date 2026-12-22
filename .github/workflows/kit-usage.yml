@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jrvs-works/ci/setup-bun@v1
+      - uses: alxjrvs/ci/setup-bun@v1
       - name: List unused kit pieces
         run: bun scripts/kit-usage.ts --json > kit-usage.json
       - name: Open, update or close the issue

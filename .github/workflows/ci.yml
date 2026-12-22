@@ -1,5 +1,5 @@
 # The three required checks, shared across JRVS.works: Test, Audit, Review.
-# See https://github.com/jrvs-works/ci. Release waits on this workflow ("CI").
+# See https://github.com/alxjrvs/ci. Release waits on this workflow ("CI").
 name: CI
 
 on:
@@ -18,7 +18,7 @@ permissions:
 jobs:
   test:
     if: github.event_name != 'schedule'
-    uses: jrvs-works/ci/.github/workflows/test.yml@v1
+    uses: alxjrvs/ci/.github/workflows/test.yml@v1
     with:
       # Kith's Workers test pool and Astro run under Node 22.
       node-version: "22"
@@ -27,7 +27,7 @@ jobs:
       # launch Chromium headless, so only its headless shell is installed.
       run: (cd apps/kith && bunx playwright install chromium --only-shell) && bun run check
   audit:
-    uses: jrvs-works/ci/.github/workflows/audit.yml@v1
+    uses: alxjrvs/ci/.github/workflows/audit.yml@v1
   review:
     if: github.event_name == 'pull_request' || github.event_name == 'push'
-    uses: jrvs-works/ci/.github/workflows/review.yml@v1
+    uses: alxjrvs/ci/.github/workflows/review.yml@v1

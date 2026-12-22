@@ -4,7 +4,7 @@ rules:
   unpinned-uses:
     config:
       policies:
-        "jrvs-works/*": ref-pin
+        "alxjrvs/*": ref-pin
         "*": hash-pin
   # The shared Deploy runs on main's green CI and checks out no PR code.
   dangerous-triggers:

@@ -10,7 +10,7 @@
         "@changesets/cli": "3.1.0",
         "@types/bun": "1.4.5",
         "bunup": "0.16.32",
-        "jrvs-works-ci": "github:jrvs-works/ci#v1",
+        "jrvs-works-ci": "github:alxjrvs/ci#v1",
         "typescript": "7.1.0-dev.20261130.1",
       },
     },
@@ -34,7 +34,7 @@
         "@types/node": "^26.6.11",
         "axe-core": "4.13.0",
         "drizzle-kit": "^0.31.10",
-        "jrvs-works-ci": "github:jrvs-works/ci#v1",
+        "jrvs-works-ci": "github:alxjrvs/ci#v1",
         "openapi-typescript": "7.13.0",
         "typescript": "^5.9.0",
         "vitest": "^4.1.11",
@@ -108,14 +108,14 @@
     },
     "packages/api": {
       "name": "@kithtown/api",
-      "version": "2.29.1",
+      "version": "3.4.0",
       "dependencies": {
         "@kithtown/core": "workspace:^",
       },
     },
     "packages/astro": {
       "name": "@kithtown/astro",
-      "version": "2.29.1",
+      "version": "3.4.0",
       "dependencies": {
         "@astrojs/sitemap": "^3.7.4",
         "@kithtown/api": "workspace:^",
@@ -140,7 +140,7 @@
     },
     "packages/bot": {
       "name": "@kithtown/bot",
-      "version": "2.29.1",
+      "version": "3.4.0",
       "dependencies": {
         "@randsum/discord": "0.3.0",
         "@randsum/roller": "~5.1.0",
@@ -151,22 +151,22 @@
     },
     "packages/client": {
       "name": "@kithtown/client",
-      "version": "2.29.1",
+      "version": "3.4.0",
     },
     "packages/core": {
       "name": "@kithtown/core",
-      "version": "2.29.1",
+      "version": "3.4.0",
     },
     "packages/create-kithtown": {
       "name": "create-kithtown",
-      "version": "2.29.1",
+      "version": "3.4.0",
       "bin": {
         "create-kithtown": "./dist/bin.js",
       },
     },
     "packages/gates": {
       "name": "@kithtown/gates",
-      "version": "2.29.1",
+      "version": "3.4.0",
       "bin": {
         "kithtown-gates": "./dist/bin.js",
       },
@@ -176,7 +176,7 @@
     },
     "packages/kithtown": {
       "name": "kithtown",
-      "version": "2.29.1",
+      "version": "3.4.0",
       "bin": {
         "kithtown": "./bin/kithtown.js",
       },
@@ -214,7 +214,7 @@
     },
     "packages/rules": {
       "name": "@kithtown/rules",
-      "version": "2.29.1",
+      "version": "3.4.0",
       "bin": {
         "kithtown-rules": "./dist/bin.js",
       },
@@ -230,7 +230,7 @@
     },
     "packages/ui": {
       "name": "@kithtown/ui",
-      "version": "2.29.1",
+      "version": "3.4.0",
       "dependencies": {
         "@kithtown/core": "workspace:*",
         "lit": "^3.3.3",
@@ -243,7 +243,7 @@
         "@types/react": "19.3.3",
         "@types/react-dom": "19.3.0",
         "axe-core": "4.13.0",
-        "jrvs-works-ci": "github:jrvs-works/ci#v1",
+        "jrvs-works-ci": "github:alxjrvs/ci#v1",
         "react": "19.3.1",
         "react-dom": "19.3.1",
         "svelte": "5.60.0",
@@ -266,7 +266,7 @@
     },
     "packages/worker": {
       "name": "@kithtown/worker",
-      "version": "2.29.1",
+      "version": "3.4.0",
       "dependencies": {
         "@kithtown/client": "workspace:^",
         "@kithtown/core": "workspace:^",
@@ -1427,7 +1427,7 @@
 
     "jju": ["jju@1.4.0", "", {}, "sha512-8wb9Yw966OSxApiCt0K3yNJL8pnNeIv+OEq2YMidz4FKP6nonSRoOXc80iXY4JaN2FC11B9qsNmDsm+ZOfMROA=="],
 
-    "jrvs-works-ci": ["jrvs-works-ci@github:jrvs-works/ci#c9c5229", { "peerDependencies": { "@playwright/test": ">=1.52", "axe-core": ">=4.10" }, "optionalPeers": ["@playwright/test", "axe-core"], "bin": { "review-stamp": "bin/review-stamp.mjs", "audit-new": "bin/audit-new.mjs", "shot": "bin/shot.mjs", "gallery": "bin/gallery.mjs" } }, "jrvs-works-ci-c9c5229", "sha512-YcvbdUthdf24ma8CDDkQtVCWC9/kkYyHXoUMzZWi1kBnU5e3q32OTULR8jgr/CUpG9OwAbIKLhw8dhVu9FpDEw=="],
+    "jrvs-works-ci": ["jrvs-works-ci@github:alxjrvs/ci#4d02e5b", { "peerDependencies": { "@playwright/test": ">=1.52", "axe-core": ">=4.10" }, "optionalPeers": ["@playwright/test", "axe-core"], "bin": { "review-stamp": "bin/review-stamp.mjs", "audit-new": "bin/audit-new.mjs", "shot": "bin/shot.mjs", "gallery": "bin/gallery.mjs" } }, "alxjrvs-ci-4d02e5b", "sha512-1ZQNbviUgK5ReYx57PrDO+1avo15oN0VJmFZVP6c4wA7RsudjmkXO77BpCk+VMN37eMCE6sjfOO6C83yOmn+mw=="],
 
     "js-levenshtein": ["js-levenshtein@1.1.6", "", {}, "sha512-X2BB11YZtrRqY4EnQcLX5Rh373zbK4alC1FW7D7MBhL2gtcC17cTnr6DmfHZeS0s2rTHjUTMMHfG7gO8SSdw+g=="],
 
@@ -1894,8 +1894,6 @@
     "formdata-node/web-streams-polyfill": ["web-streams-polyfill@4.0.0-beta.3", "", {}, "sha512-QW95TCTaHmsYfHDybGMwO5IJIM93I/6vTRk+daHTWFPhwh+C8Cg7j7XyKrwrj8Ib6vYXe0ocYNrmzY4xAAN6ug=="],
 
     "h3/cookie-es": ["cookie-es@1.2.3", "", {}, "sha512-lXVyvUvrNXblMqzIRrxHb57UUVmqsSWlxqt3XIjCkUP0wDAf6uicO6KMbEgYrMNtEvWgWHwe42CKxPu9MYAnWw=="],
-
-    "kith/jrvs-works-ci": ["jrvs-works-ci@github:jrvs-works/ci#da03adc", { "peerDependencies": { "@playwright/test": ">=1.52", "axe-core": ">=4.10" }, "optionalPeers": ["@playwright/test", "axe-core"], "bin": { "review-stamp": "bin/review-stamp.mjs", "audit-new": "bin/audit-new.mjs", "shot": "bin/shot.mjs", "gallery": "bin/gallery.mjs" } }, "jrvs-works-ci-da03adc", "sha512-4Yh38exa0/2oYrbV2l2DvrRCChPomvTozCPUvLL1VQBGS58uk+n40DyKjvQno6HMltfnmc00cSaU50xJ76CPmA=="],
 
     "kith/openapi-typescript": ["openapi-typescript@7.13.0", "", { "dependencies": { "@redocly/openapi-core": "^1.34.6", "ansi-colors": "^4.1.3", "change-case": "^5.4.4", "parse-json": "^8.3.0", "supports-color": "^10.2.2", "yargs-parser": "^21.1.1" }, "peerDependencies": { "typescript": "^5.x" }, "bin": { "openapi-typescript": "bin/cli.js" } }, "sha512-EFP392gcqXS7ntPvbhBzbF8TyBA+baIYEm791Hy5YkjDYKTnk/Tn5OQeKm5BIZvJihpp8Zzr4hzx0Irde1LNGQ=="],
 

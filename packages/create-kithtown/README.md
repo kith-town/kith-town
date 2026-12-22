@@ -21,7 +21,7 @@ In them:
 - the kit's page shell and footer, so a short page fits the screen with the footer at its foot, and the footer carries the Kith Framework and JRVS.works stamps;
 - `kithtown/astro`'s `/api/info.json`, llms.txt, sitemap, baseline security headers and build refusals;
 - one gate registry (`gates.config.ts`: build, Biome, typecheck, tests, the reference data, and the kit's `workers`, `migrations` and `observability` gates) that `bun run check`, the lefthook pre-push and CI all run;
-- CI on the shared Test, Audit and Review from [jrvs-works/ci](https://github.com/jrvs-works/ci) at `@v1`, a Deploy that ships the site, then the bot, once CI is green on main, workflow lint, and Dependabot for the JRVS.works libraries the day they ship (exempt from `bunfig.toml`'s three-day install hold);
+- CI on the shared Test, Audit and Review from [alxjrvs/ci](https://github.com/alxjrvs/ci) at `@v1`, a Deploy that ships the site, then the bot, once CI is green on main, workflow lint, and Dependabot for the JRVS.works libraries the day they ship (exempt from `bunfig.toml`'s three-day install hold);
 - the `kithtown` Claude Code plugin enabled in `.claude/settings.json` (its `base-settings.json`), and an `AGENTS.md` with the family's rules, read by Claude Code through `CLAUDE.md`.
 
 The folder's name is the domain unless `--domain` says otherwise, and the display name is the domain unless `--name` does. It refuses a folder that already holds anything.

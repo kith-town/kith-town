@@ -6,7 +6,7 @@ import { bundleFindings } from './budget'
 /**
  * The Kith.town half of a site's Playwright specs: what every kit site agrees
  * on that a generic preset cannot know. The preset itself (config, axe,
- * shot, gallery) is jrvs-works/ci's `jrvs-works-ci/playwright`; this adds
+ * shot, gallery) is alxjrvs/ci's `jrvs-works-ci/playwright`; this adds
  *
  * - `kitSettled`: waits until an Astro page is what a reader sees (its
  *   eager and on-screen islands mounted, no loading skeleton, nothing
