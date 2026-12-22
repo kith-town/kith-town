@@ -145,7 +145,7 @@ async function materialiseOne(
     from: Math.floor(now.getTime() / 1000),
     count: horizon,
     timezone,
-    durationMinutes: defaultDurationMinutes ?? DEFAULT_DURATION_MINUTES
+    durationMinutes: campaign.durationMinutes ?? defaultDurationMinutes ?? DEFAULT_DURATION_MINUTES
   })
 
   const held = await heldTimes(env, campaign.id, now)
@@ -193,7 +193,7 @@ async function materialiseOne(
 }
 
 /**
- * Four hours, when the campaign's game does not say. It is a placeholder in the
+ * Four hours, when neither the campaign nor its game says. It is a placeholder in the
  * only sense that matters — the Discord event and the Google event both carry an
  * end time, and a wrong one is better than a missing one, which Discord rejects.
  */

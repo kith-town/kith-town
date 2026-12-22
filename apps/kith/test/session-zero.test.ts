@@ -439,6 +439,37 @@ describe('a Session 0 before the table starts', () => {
     expect((await sessions()).find(row => row.id === id)?.state).not.toBe('JEOPARDY')
   })
 
+  it('comes off hold when a poll changes only its closing time, and a retry finishes the job', async () => {
+    const id = await sessionZero()
+    await transition(env, 'umbra', 'RUNNING', 'gm')
+    await answerSession(env, id, { person: 'ada' }, 'out')
+    const { startsAt, endsAt } = (await sessions()).find(row => row.id === id)!
+    const sooner = endsAt - 1800
+    const poll = await openPoll(env, {
+      actor: { person: 'gm' },
+      targetSessionId: id,
+      channelId: 'c-1',
+      dates: [{ startsAt, endsAt: sooner, source: '' }],
+      now: new Date()
+    })
+    if (!poll.ok) throw new Error(poll.reason)
+    const [date] = await db(env).select().from(schema.pollDates).all()
+    await db(env)
+      .insert(schema.pollResponses)
+      .values({ pollDateId: date!.id, userId: 'ada', respondedAt: now() + 60 })
+    await applyOutcomes(env, poll.pollId, [date!.id])
+    // A first try wrote the session and got no further.
+    await db(env).update(schema.sessions).set({ endsAt: sooner }).where(eq(schema.sessions.id, id))
+    expect(await applyFollowUp(env, poll.pollId, id, startsAt, endsAt)).toBe(true)
+    const assume = await db(env)
+      .select()
+      .from(schema.jobs)
+      .where(eq(schema.jobs.id, `attendance.assume:${id}`))
+      .get()
+    expect(assume?.runAt).toBe(sooner)
+    expect((await sessions()).find(row => row.id === id)?.state).not.toBe('JEOPARDY')
+  })
+
   it('is locked when its poll closes with no winner while it is played', async () => {
     const id = await sessionZero()
     await answerSession(env, id, { person: 'ada' }, 'out')

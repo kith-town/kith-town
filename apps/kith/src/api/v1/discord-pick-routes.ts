@@ -5,8 +5,9 @@ import { and, eq, inArray, or, sql, type SQL } from 'drizzle-orm'
 import type { SQLiteColumn } from 'drizzle-orm/sqlite-core'
 import { db, schema } from '../../db/index.ts'
 import type { Env } from '../../env.ts'
-import { discordFetch, searchGuildMembers } from '../../discord/rest.ts'
+import { searchGuildMembers } from '../../discord/rest.ts'
 import { throughGovernor } from '../../discord/governor.ts'
+import { serverParts } from '../../circles/server-parts.ts'
 import { circleToRun } from './circle-routes.ts'
 import { Id, json, refusal, refuse, type V1Env } from './http.ts'
 
@@ -23,7 +24,14 @@ const ServerParts = z
       description: 'False when the circle has no server yet, or Kith.town can’t read it.'
     }),
     channels: z.array(Named.extend({ voice: z.boolean() })),
-    roles: z.array(Named)
+    roles: z.array(
+      Named.extend({
+        voiceChannelId: z
+          .string()
+          .nullable()
+          .openapi({ description: 'The voice channel that goes with it, when there is one.' })
+      })
+    )
   })
   .openapi('ServerParts')
 const Person = z
@@ -56,23 +64,6 @@ const peopleRoute = createRoute({
   }
 })
 
-/** Discord's channel types Kith may post to (text, announcement) or meet in (voice, stage). */
-const TEXT = new Set([0, 5])
-const VOICE = new Set([2, 13])
-
-interface DiscordChannel {
-  id: string
-  name: string
-  type: number
-  position?: number
-}
-interface DiscordRole {
-  id: string
-  name: string
-  managed?: boolean
-  position?: number
-}
-
 /** A name starting with what was typed; a typed % or _ is a letter, not a wildcard. */
 function startsWith(column: SQLiteColumn, typed: string): SQL {
   const pattern = `${typed.replace(/[\\%_]/g, ch => `\\${ch}`)}%`
@@ -102,26 +93,17 @@ export function discordPickRoutes(v1: OpenAPIHono<V1Env>) {
     const guildId = await guildOf(c.env, circleId)
     if (!guildId) return c.json({ connected: false, channels: [], roles: [] }, 200)
     try {
-      const [channels, roles] = await throughGovernor(c.env, guildId, () =>
-        Promise.all([
-          discordFetch<DiscordChannel[]>(c.env, `/guilds/${guildId}/channels`),
-          discordFetch<DiscordRole[]>(c.env, `/guilds/${guildId}/roles`)
-        ])
-      )
-      const byPosition = (a: { position?: number }, b: { position?: number }) =>
-        (a.position ?? 0) - (b.position ?? 0)
+      const { channels, roles } = await serverParts(c.env, guildId)
       return c.json(
         {
           connected: true,
-          channels: channels
-            .filter(ch => TEXT.has(ch.type) || VOICE.has(ch.type))
-            .sort(byPosition)
-            .map(ch => ({ id: ch.id, name: ch.name, voice: VOICE.has(ch.type) })),
-          // @everyone shares the server's id; a bot's own role is Discord's to give.
-          roles: roles
-            .filter(r => r.id !== guildId && !r.managed)
-            .sort((a, b) => byPosition(b, a))
-            .map(r => ({ id: r.id, name: r.name }))
+          channels: channels.map(({ id, name, voice }) => ({ id, name, voice })),
+          // Picking a role points the campaign's events at its channel, so only one the bot can join.
+          roles: roles.map(role => ({
+            ...role,
+            voiceChannelId:
+              channels.find(ch => ch.id === role.voiceChannelId && ch.joinable)?.id ?? null
+          }))
         },
         200
       )

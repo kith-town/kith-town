@@ -44,7 +44,9 @@ export async function moveSession(
   env: Env,
   sessionId: string,
   when: { startsAt: number; endsAt: number; location?: string | null },
-  wasStartsAt?: number
+  wasStartsAt?: number,
+  /** The closing time it had then, for a retry that finds the new one written already. */
+  wasEndsAt?: number
 ): Promise<boolean> {
   const before = await loadProjectionTarget(env, sessionId)
   if (!before) return false
@@ -53,11 +55,12 @@ export async function moveSession(
   // Called off since: "Moved" about an evening that isn't happening would be a lie.
   if (session.state === 'CANCELLED') return false
   const from = wasStartsAt ?? session.startsAt
+  const until = wasEndsAt ?? session.endsAt
   // `location` is only carried by the caller that has one to carry — the
   // inbound path, where somebody retyped the venue in the same drag. Undefined
   // means "leave it as it is", which is what every other caller means.
   const venueMoved = when.location !== undefined && when.location !== session.location
-  if (from === when.startsAt && session.endsAt === when.endsAt && !venueMoved) return false
+  if (from === when.startsAt && until === when.endsAt && !venueMoved) return false
 
   // By the stored date, not `from`: a retry finds the session already moved, and a
   // hold or a question somebody has raised about the new date since is theirs.
@@ -107,6 +110,10 @@ export async function moveSession(
           }
         : {}),
       ...(when.location === undefined ? {} : { location: when.location }),
+      // Somewhere else typed over its own voice channel: it no longer meets there.
+      ...(venueMoved && when.location && session.locationType === 'voice'
+        ? { locationType: 'external' }
+        : {}),
       ...(lapsed ? { discordEventId: null, discordEventFingerprint: null } : {}),
       // The date moved, so every subscribed calendar has to be told this update
       // supersedes the one it holds. The `+ 1` itself lives in one place.
@@ -150,7 +157,7 @@ export async function moveSession(
       action: SESSION_MOVED,
       targetType: 'session',
       targetId: sessionId,
-      detail: { before: { startsAt: from, endsAt: session.endsAt }, after: when }
+      detail: { before: { startsAt: from, endsAt: until }, after: when }
     })
 
   const after = await loadProjectionTarget(env, sessionId)
@@ -191,7 +198,16 @@ export async function moveSession(
   // a second one. Nothing in this path edits the attendance post or the poll
   // post — the attendance post renders from D1, so the next click on it shows
   // the new date on its own.
-  await postNoticeOnce(env, after, `moved:${when.startsAt}`, movedNotice(after, from))
+  const [label, notice] =
+    from !== when.startsAt
+      ? [`moved:${when.startsAt}`, movedNotice(after, from)]
+      : until !== when.endsAt
+        ? [`closes:${when.endsAt}`, sameDay(after, 'New closing time.', `to <t:${when.endsAt}:t>`)]
+        : [
+            `place:${when.location ?? ''}`,
+            sameDay(after, 'New place.', `at ${escapeMarkdown(when.location ?? 'To be confirmed')}`)
+          ]
+  await postNoticeOnce(env, after, label, notice)
 
   return true
 }
@@ -213,6 +229,18 @@ export function movedNotice(target: ProjectionTarget, wasStartsAt: number): Mess
     allowed_mentions: {
       parse: [],
       roles: campaign?.discordRoleId ? [campaign.discordRoleId] : []
+    }
+  }
+}
+
+/** The same for a session that keeps its day and start: what is new about it, and nothing to answer. */
+function sameDay(target: ProjectionTarget, what: string, now: string): MessagePayload {
+  return {
+    content: `**${what}** ${escapeMarkdown(sessionTitle(target))}\n<t:${target.session.startsAt}:F> ${now}`,
+    components: [],
+    allowed_mentions: {
+      parse: [],
+      roles: target.campaign?.discordRoleId ? [target.campaign.discordRoleId] : []
     }
   }
 }

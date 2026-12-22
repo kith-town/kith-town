@@ -76,6 +76,17 @@ export function locationOf({ session }: ProjectionTarget): string | null {
 }
 
 /**
+ * Whether it meets in a voice channel, and which: the session's own when its
+ * GM picked a place for it, or its campaign's.
+ */
+export function placeOf({ session, campaign }: ProjectionTarget) {
+  return {
+    locationType: session.locationType ?? campaign?.locationType ?? ('external' as const),
+    voiceChannelId: session.discordVoiceChannelId ?? campaign?.discordVoiceChannelId ?? null
+  }
+}
+
+/**
  * A fingerprint per surface, over exactly what that surface renders — because
  * the whole point of a fingerprint is to skip a write that would change
  * nothing. A shared one made moving the voice channel rewrite the *Google*
@@ -83,7 +94,7 @@ export function locationOf({ session }: ProjectionTarget): string | null {
  * one thing phase 7's return path must not have to explain.
  */
 export function discordProjectedContent(target: ProjectionTarget) {
-  const { session, campaign } = target
+  const { session } = target
   return {
     ...googleProjectedContent(target),
     /**
@@ -101,8 +112,7 @@ export function discordProjectedContent(target: ProjectionTarget) {
     // The link back to the game, which the description also carries.
     link: sessionLink(target),
     // Decides EXTERNAL vs VOICE, and which of the two fields the event carries.
-    locationType: campaign?.locationType ?? 'external',
-    voiceChannelId: campaign?.discordVoiceChannelId ?? null
+    ...placeOf(target)
   }
 }
 

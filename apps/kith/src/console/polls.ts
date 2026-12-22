@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { SETTING_KEYS, getSetting } from '../db/settings.ts'
-import { parseDates } from '../polls/parse-dates.ts'
+import { parseDates, type ParseResult } from '../polls/parse-dates.ts'
 import { openPoll } from '../polls/open.ts'
 import type { WinRule } from '../polls/win-rule.ts'
 import { isStagingParent, schedulingChannel } from '../projection/staging.ts'
@@ -28,6 +28,8 @@ export interface ConsolePollBody {
   winThreshold?: unknown
   /** The same one-per-line paragraph the modal takes. */
   dates?: unknown
+  /** The days with their hours already picked, in place of `dates`. */
+  slots?: { startsAt: number; endsAt: number }[] | undefined
   durationMinutes?: unknown
 }
 
@@ -61,7 +63,8 @@ export async function openPollFromConsole(
   if (body.winRule !== undefined && !winRule) {
     return { ok: false, error: 'that is not a win rule Kith.town knows', status: 400 }
   }
-  if (typeof body.dates !== 'string' || body.dates.trim() === '') {
+  const { slots } = body
+  if (!slots && (typeof body.dates !== 'string' || body.dates.trim() === '')) {
     return { ok: false, error: 'say which days might work, one per line', status: 400 }
   }
 
@@ -83,12 +86,20 @@ export async function openPollFromConsole(
     game?.defaultDurationMinutes ??
     DEFAULT_DURATION_MINUTES
 
-  const parsed = parseDates({
-    text: body.dates,
-    timeZone,
-    durationSeconds: minutes * 60,
-    now: new Date()
-  })
+  const nowUnix = Date.now() / 1000
+  if (slots?.some(slot => slot.startsAt <= nowUnix))
+    return { ok: false, error: 'One of those times has already gone by.', status: 400 }
+  if (slots?.some(slot => slot.endsAt <= slot.startsAt || slot.endsAt > slot.startsAt + 86_400))
+    return { ok: false, error: 'A session ends after it starts, within a day.', status: 400 }
+
+  const parsed: ParseResult = slots
+    ? { ok: true, dates: slots.map(slot => ({ ...slot, source: '' })) }
+    : parseDates({
+        text: body.dates as string,
+        timeZone,
+        durationSeconds: minutes * 60,
+        now: new Date()
+      })
 
   if (!parsed.ok) {
     return {

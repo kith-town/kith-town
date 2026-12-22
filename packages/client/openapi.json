@@ -1868,6 +1868,10 @@
               "stated"
             ]
           },
+          "usualMinutes": {
+            "type": "integer",
+            "description": "How long its sessions run: its own hours, its game’s usual length, or four hours."
+          },
           "autoResolvePolls": {
             "type": "boolean"
           },
@@ -2022,6 +2026,7 @@
           "firstSessionNumber",
           "remaining",
           "cadence",
+          "usualMinutes",
           "autoResolvePolls",
           "dayOfHour",
           "circleDayOfHour",
@@ -2038,6 +2043,40 @@
           "games",
           "upcoming",
           "upcomingNote"
+        ]
+      },
+      "SessionPlaces": {
+        "type": "object",
+        "properties": {
+          "channels": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ]
+            }
+          },
+          "suggested": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its own voice channel, or the one that goes with its Discord role."
+          }
+        },
+        "required": [
+          "channels",
+          "suggested"
         ]
       },
       "RosterMembers": {
@@ -3420,11 +3459,19 @@
                 },
                 "name": {
                   "type": "string"
+                },
+                "voiceChannelId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The voice channel that goes with it, when there is one."
                 }
               },
               "required": [
                 "id",
-                "name"
+                "name",
+                "voiceChannelId"
               ]
             }
           }
@@ -4322,6 +4369,15 @@
                     "minimum": 1,
                     "maximum": 52
                   },
+                  "durationMinutes": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 15,
+                    "maximum": 1440,
+                    "description": "How long a regular session runs; null for its game’s usual length. Regular sessions still to come follow, unless the start changes too."
+                  },
                   "quorum": {
                     "type": [
                       "integer",
@@ -4629,7 +4685,13 @@
                   },
                   "location": {
                     "type": "string",
-                    "maxLength": 100
+                    "maxLength": 100,
+                    "description": "Somewhere other than the campaign’s usual place, in words."
+                  },
+                  "voiceChannelId": {
+                    "type": "string",
+                    "pattern": "^\\d{15,21}$",
+                    "description": "A voice channel of its own, one of the campaign’s `places`; kith.town only. Not with `location`."
                   }
                 },
                 "required": [
@@ -6313,6 +6375,55 @@
           },
           "415": {
             "description": "Not JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/campaigns/{id}/places": {
+      "get": {
+        "summary": "The voice channels a session of a campaign you run may meet in, and the one that goes with it; kith.town only",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The channels; none without a Discord server",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionPlaces"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a campaign you run",
             "content": {
               "application/json": {
                 "schema": {
@@ -8991,15 +9102,34 @@
                     "maxLength": 2000,
                     "description": "The days that might work, one per line, as the Discord modal takes them."
                   },
+                  "slots": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "startsAt": {
+                          "type": "integer"
+                        },
+                        "endsAt": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "startsAt",
+                        "endsAt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "minItems": 1,
+                    "maxItems": 10,
+                    "description": "The days that might work, each with its start and closing time in Unix seconds. This or `dates`."
+                  },
                   "durationMinutes": {
                     "type": "integer",
                     "minimum": 15,
                     "maximum": 1440
                   }
                 },
-                "required": [
-                  "dates"
-                ],
                 "additionalProperties": false
               }
             }

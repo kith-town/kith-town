@@ -246,7 +246,12 @@ export function tableWritesRoutes(v1: OpenAPIHono<V1Env>) {
     const input = c.req.valid('json')
     const result = await openPollFromConsole(
       c.env,
-      { ...input, campaignId: id, ...(campaign.gameId ? { gameId: campaign.gameId } : {}) },
+      {
+        ...input,
+        durationMinutes: input.durationMinutes ?? campaign.durationMinutes ?? undefined,
+        campaignId: id,
+        ...(campaign.gameId ? { gameId: campaign.gameId } : {})
+      },
       userId
     )
     if (result.ok) return c.json({ id: result.pollId }, 201)

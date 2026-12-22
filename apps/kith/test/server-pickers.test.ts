@@ -92,7 +92,7 @@ describe('GET /v1/circles/{id}/server', () => {
         { id: 'c-text', name: 'general', voice: false },
         { id: 'c-voice', name: 'Campaign', voice: true }
       ],
-      roles: [{ id: 'r-gm', name: 'GM' }]
+      roles: [{ id: 'r-gm', name: 'GM', voiceChannelId: null }]
     })
   })
 

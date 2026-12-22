@@ -277,6 +277,8 @@ export type paths = {
                         /** @description Unix seconds; set with intervalWeeks, or both null. */
                         recurrenceAnchor?: number | null;
                         intervalWeeks?: number | null;
+                        /** @description How long a regular session runs; null for its game’s usual length. Regular sessions still to come follow, unless the start changes too. */
+                        durationMinutes?: number | null;
                         /** @description Players it needs to run; null for the roster rule. */
                         quorum?: number | null;
                         /** @description Most players it seats; null for no limit. */
@@ -490,7 +492,10 @@ export type paths = {
                         durationMinutes?: number;
                         /** @description What it is called, such as "Session 0". Needed in a campaign with a cadence. */
                         title?: string;
+                        /** @description Somewhere other than the campaign’s usual place, in words. */
                         location?: string;
+                        /** @description A voice channel of its own, one of the campaign’s `places`; kith.town only. Not with `location`. */
+                        voiceChannelId?: string;
                     };
                 };
             };
@@ -1955,6 +1960,62 @@ export type paths = {
                 };
             };
         };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/campaigns/{id}/places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The voice channels a session of a campaign you run may meet in, and the one that goes with it; kith.town only */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The channels; none without a Discord server */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SessionPlaces"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not a campaign you run */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -4302,7 +4363,12 @@ export type paths = {
                 content: {
                     "application/json": {
                         /** @description The days that might work, one per line, as the Discord modal takes them. */
-                        dates: string;
+                        dates?: string;
+                        /** @description The days that might work, each with its start and closing time in Unix seconds. This or `dates`. */
+                        slots?: {
+                            startsAt: number;
+                            endsAt: number;
+                        }[];
                         durationMinutes?: number;
                     };
                 };
@@ -7824,6 +7890,8 @@ export type components = {
                 /** @description Both halves are set, so Kith.town makes its sessions. */
                 stated: boolean;
             };
+            /** @description How long its sessions run: its own hours, its game’s usual length, or four hours. */
+            usualMinutes: number;
             autoResolvePolls: boolean;
             /** @description The day-of reminder’s hour; null for its circle’s. */
             dayOfHour: number | null;
@@ -7861,6 +7929,14 @@ export type components = {
             }[];
             /** @description Why nothing is coming up, in words, or null when something is. */
             upcomingNote: string | null;
+        };
+        SessionPlaces: {
+            channels: {
+                id: string;
+                name: string;
+            }[];
+            /** @description Its own voice channel, or the one that goes with its Discord role. */
+            suggested: string | null;
         };
         RosterMembers: {
             members: {
@@ -8192,6 +8268,8 @@ export type components = {
             roles: {
                 id: string;
                 name: string;
+                /** @description The voice channel that goes with it, when there is one. */
+                voiceChannelId: string | null;
             }[];
         };
         PickedPerson: {

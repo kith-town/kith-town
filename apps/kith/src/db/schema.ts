@@ -12,6 +12,7 @@ import { person, users } from './people-tables.ts'
 
 export { feedAliases, personIds, users } from './people-tables.ts'
 export { siteGone, siteRenames, siteShown } from './site-tables.ts'
+export { pageViews } from './visit-tables.ts'
 
 /**
  * The footings (phase 0), the smallest slice of the domain that can describe one
@@ -273,6 +274,8 @@ export const campaigns = sqliteTable(
      */
     recurrenceAnchor: integer('recurrence_anchor'),
     intervalWeeks: integer('interval_weeks'),
+    /** How long a regular session runs: its closing time, less its start. Null for its game's usual length. */
+    durationMinutes: integer('duration_minutes'),
     /** How many `in` it takes for the session to be worth holding. Phase 3 acts on it. */
     quorum: integer('quorum'),
     /** How many seats the campaign has at all. */
@@ -372,8 +375,12 @@ export const sessions = sqliteTable(
     /** Unix seconds, UTC. The timezone is a rendering concern, held in settings. */
     startsAt: integer('starts_at').notNull(),
     endsAt: integer('ends_at').notNull(),
-    /** Free text for an EXTERNAL event; ignored for a VOICE one. */
+    /** Free text for an EXTERNAL event. For a session in its own voice channel, that channel's name. */
     location: text('location'),
+    /** Where this one session plays when that isn't its campaign's usual place; null follows the campaign (`placeOf`). */
+    locationType: text('location_type', { enum: ['external', 'voice'] }),
+    /** Its own voice channel, when `location_type` is `voice`. */
+    discordVoiceChannelId: text('discord_voice_channel_id'),
     /**
      * The episode's name, given after it is played by the table's GM or an
      * organiser ("The One Where the Mech Fell Over"). Optional, and words a
@@ -797,25 +804,6 @@ export const funnelEvents = sqliteTable(
     detail: text('detail')
   },
   t => [index('funnel_events_at_idx').on(t.at), index('funnel_events_user_idx').on(t.userId, t.at)]
-)
-
-/**
- * How many times each public page was opened, per day, signed in or not.
- * Jrvs, 2026-12-09: "how many visits". A count and nothing else: no cookie,
- * no IP, no person, so it can't follow anybody. Counted only for pages the
- * viewer may see, so nobody can fill it with made-up pages; kept 90 days.
- */
-export const pageViews = sqliteTable(
-  'page_views',
-  {
-    /** UTC day, as `YYYY-MM-DD`. */
-    day: text('day').notNull(),
-    /** `front`, `campaign:<id>`, `game:<id>` (a board game) or `game-day:<id>`, as funnel_events names them. */
-    target: text('target').notNull(),
-    signedIn: integer('signed_in').notNull(),
-    n: integer('n').notNull().default(0)
-  },
-  t => [primaryKey({ columns: [t.day, t.target, t.signedIn] })]
 )
 
 /**

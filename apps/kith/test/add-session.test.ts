@@ -7,6 +7,7 @@ import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
 import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
+import { claimedElsewhere } from '../src/circles/discord-ids.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { materialiseHorizon } from '../src/campaigns/materialise.ts'
 import { campaignPage } from '../src/console/campaign.ts'
@@ -584,5 +585,223 @@ describe('POST /campaigns/{id}/sessions', () => {
     const res = await post('gm-1', { startsAt: soon() })
     expect(res.status).toBe(409)
     expect(await res.text()).toContain('paused')
+  })
+})
+
+describe('closing time', () => {
+  it('is the campaign’s own once it is set, for a regular session and an added one', async () => {
+    await make({ ...weekly, durationMinutes: 150 })
+    await add({ startsAt: now + 3 * DAY, title: 'Session 0' })
+    await materialiseHorizon(env, NOW)
+    expect((await sessions()).map(r => r.endsAt - r.startsAt)).toEqual([9000, 9000, 9000, 9000])
+  })
+
+  it('changed, moves the regular sessions still to come that kept the old one', async () => {
+    const soon = Math.floor(Date.now() / 1000) + 5 * DAY
+    await make({ recurrenceAnchor: soon, intervalWeeks: 1 })
+    await materialiseHorizon(env, new Date())
+    const [first] = await sessions()
+    // A place typed in the calendar isn't hours of its own.
+    const [, second] = await sessions()
+    await moveSession(env, second!.id, {
+      startsAt: second!.startsAt,
+      endsAt: second!.endsAt,
+      location: 'Mine'
+    })
+    // One somebody gave its own hours stays as it is.
+    await moveSession(env, first!.id, {
+      startsAt: first!.startsAt,
+      endsAt: first!.startsAt + HOUR
+    })
+    await env.DB.prepare("UPDATE jobs SET state = 'done'").run()
+
+    await updateCampaign(env, 'umbra', { durationMinutes: 180 }, 'gm-1')
+
+    const rows = await sessions()
+    expect(rows.map(r => (r.endsAt - r.startsAt) / HOUR)).toEqual([1, 3, 3])
+    expect(rows.map(r => r.icsSequence)).toEqual([1, 2, 1])
+    const jobs = await db(env).select().from(schema.jobs).all()
+    const pending = jobs.filter(j => j.state === 'pending')
+    expect(pending.map(j => j.id).sort()).toEqual(
+      rows
+        .slice(1)
+        .flatMap(r => [`attendance.assume:${r.id}`, `session.project:${r.id}`])
+        .sort()
+    )
+    expect(pending.find(j => j.id === `attendance.assume:${rows[1]!.id}`)!.runAt).toBe(
+      rows[1]!.endsAt
+    )
+  })
+})
+
+describe('a closing time and the sessions already made', () => {
+  const hours = async () => (await sessions()).map(r => (r.endsAt - r.startsAt) / HOUR)
+  const soon = () => Math.floor(Date.now() / 1000) + 5 * DAY
+
+  it('leaves them alone when the start changes too', async () => {
+    const recurrenceAnchor = soon()
+    await make({ recurrenceAnchor, intervalWeeks: 1 })
+    await materialiseHorizon(env, new Date())
+    const later = { recurrenceAnchor: recurrenceAnchor + HOUR, durationMinutes: 180 }
+    await updateCampaign(env, 'umbra', later, 'gm-1')
+    expect(await hours()).toEqual([4, 4, 4])
+    // Nor does the next closing time reach them, at the start they no longer share.
+    await updateCampaign(env, 'umbra', { durationMinutes: 120 }, 'gm-1')
+    expect(await hours()).toEqual([4, 4, 4])
+  })
+
+  it('leaves one added by hand its own hours when a schedule is set', async () => {
+    await make()
+    await addSession(env, await campaign(), { startsAt: soon(), durationMinutes: 120 }, 'gm-1')
+    const slot = { recurrenceAnchor: soon() + DAY, intervalWeeks: 1, durationMinutes: 180 }
+    await updateCampaign(env, 'umbra', slot, 'gm-1')
+    await updateCampaign(env, 'umbra', { durationMinutes: 300 }, 'gm-1')
+    expect(await hours()).toEqual([2])
+  })
+})
+
+describe('where it plays', () => {
+  const ROLE = '100000000000000001'
+  const OWN = '100000000000000002'
+  const OTHER = '100000000000000003'
+  const HALL = '100000000000000004'
+  const VIEW = String(1 << 10)
+
+  beforeEach(async () => {
+    await env.DB.prepare(
+      "UPDATE circles SET owner_user_id = 'x-1', guild_id = 'guild-1' WHERE id = ?"
+    )
+      .bind(FIRST_CIRCLE_ID)
+      .run()
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = String(input instanceof Request ? input.url : input)
+      const lets = (...ids: string[]) => ids.map(id => ({ id, type: 0, allow: VIEW }))
+      if (url.endsWith('/channels'))
+        return Response.json([
+          { id: HALL, name: 'Hall', type: 2, permission_overwrites: lets(ROLE, 'r-2', 'r-3') },
+          { id: OWN, name: 'Umbra table', type: 2, permission_overwrites: lets(ROLE) },
+          { id: OTHER, name: 'Other table', type: 2, permission_overwrites: lets('r-2') }
+        ])
+      if (url.endsWith('/roles')) return Response.json([{ id: ROLE, name: 'Umbra' }])
+      // The bot's own roles can't be read here, so no channel is ruled out.
+      if (url.endsWith('/members/app-1')) return new Response('{}', { status: 404 })
+      return Response.json({ roles: [] })
+    }) as typeof fetch
+  })
+
+  const places = async (userId: string) =>
+    (
+      await app.fetch(
+        new Request('https://kith.test/api/v1/campaigns/umbra/places', {
+          headers: { cookie: `${SESSION_COOKIE}=${await signedIn(testEnv(), userId, new Date())}` }
+        }),
+        testEnv()
+      )
+    ).json()
+  const soon = () => Math.floor(Date.now() / 1000) + 5 * DAY
+
+  it('suggests the voice channel that goes with its role, and offers a GM only that one', async () => {
+    await make({ discordRoleId: ROLE })
+    const own = { id: OWN, name: 'Umbra table' }
+    expect(await places('gm-1')).toEqual({ channels: [own], suggested: OWN })
+    expect(await places('x-1')).toEqual({
+      channels: [{ id: HALL, name: 'Hall' }, own, { id: OTHER, name: 'Other table' }],
+      suggested: OWN
+    })
+  })
+
+  it('suggests its own voice channel before its role’s, and nothing at a test campaign', async () => {
+    await make({ discordRoleId: ROLE, discordVoiceChannelId: OTHER })
+    expect(await places('gm-1')).toMatchObject({ suggested: OTHER })
+    await db(env).update(schema.campaigns).set({ discordVoiceChannelId: null, staging: 1 })
+    expect(await places('x-1')).toEqual({ channels: [], suggested: null })
+  })
+
+  it('meets in the channel picked, by name everywhere and as a voice event in Discord', async () => {
+    await make({ discordRoleId: ROLE })
+    const res = await post('gm-1', { startsAt: soon(), title: 'Session 0', voiceChannelId: OWN })
+    expect(res.status).toBe(201)
+    const [row] = await sessions()
+    expect(row).toMatchObject({ location: 'Umbra table', discordVoiceChannelId: OWN })
+    expect(scheduledEventBody((await loadProjectionTarget(env, row!.id))!)).toMatchObject({
+      entity_type: 2,
+      channel_id: OWN
+    })
+    // No other circle may take its channel for its own.
+    expect(await claimedElsewhere(env, 'another', [OWN])).toBe(OWN)
+    expect(await claimedElsewhere(env, FIRST_CIRCLE_ID, [OWN])).toBeUndefined()
+    // The place wiped in the calendar is no other place.
+    await moveSession(env, row!.id, {
+      startsAt: row!.startsAt,
+      endsAt: row!.endsAt,
+      location: null
+    })
+    expect(scheduledEventBody((await loadProjectionTarget(env, row!.id))!)).toMatchObject({
+      channel_id: OWN
+    })
+    // Somebody types another place over it in the calendar.
+    await moveSession(env, row!.id, {
+      startsAt: row!.startsAt,
+      endsAt: row!.endsAt,
+      location: 'Mine'
+    })
+    expect(scheduledEventBody((await loadProjectionTarget(env, row!.id))!)).toMatchObject({
+      entity_type: 3,
+      entity_metadata: { location: 'Mine' }
+    })
+  })
+
+  it('names a channel the bot can’t join, as an outside event Discord will take', async () => {
+    const open = globalThis.fetch
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input instanceof Request ? input.url : input)
+      if (url.endsWith('/members/app-1')) return Response.json({ roles: [] })
+      if (url.endsWith('/channels'))
+        return Response.json([
+          {
+            id: OWN,
+            name: 'Umbra table',
+            type: 2,
+            permission_overwrites: [
+              { id: 'guild-1', type: 0, allow: '0', deny: VIEW },
+              { id: ROLE, type: 0, allow: VIEW, deny: '0' }
+            ]
+          }
+        ])
+      if (url.endsWith('/roles'))
+        return Response.json([
+          { id: 'guild-1', name: '@everyone', permissions: String((1 << 10) | (1 << 20)) },
+          { id: ROLE, name: 'Umbra', permissions: '0' }
+        ])
+      return open(input, init)
+    }) as typeof fetch
+    await make({ discordRoleId: ROLE })
+    const res = await post('gm-1', { startsAt: soon(), title: 'Session 0', voiceChannelId: OWN })
+    expect(res.status).toBe(201)
+    const [row] = await sessions()
+    expect(scheduledEventBody((await loadProjectionTarget(env, row!.id))!)).toMatchObject({
+      entity_type: 3,
+      entity_metadata: { location: 'Umbra table' }
+    })
+  })
+
+  it('refuses a campaign’s GM a channel that isn’t the campaign’s', async () => {
+    await make({ discordRoleId: ROLE })
+    const body = { startsAt: soon(), title: 'Session 0', voiceChannelId: OTHER }
+    expect((await post('gm-1', body)).status).toBe(400)
+    expect((await post('x-1', body)).status).toBe(201)
+  })
+
+  it('plays somewhere else when a voice campaign’s GM says so', async () => {
+    await make({ locationType: 'voice', discordVoiceChannelId: OWN })
+    await add({ startsAt: now + DAY, title: 'Picnic', location: 'The park' })
+    await add({ startsAt: now + 2 * DAY, title: 'Session 0' })
+    const bodies = await Promise.all(
+      (await sessions()).map(async r =>
+        scheduledEventBody((await loadProjectionTarget(env, r.id))!)
+      )
+    )
+    expect(bodies[0]).toMatchObject({ entity_type: 3, entity_metadata: { location: 'The park' } })
+    expect(bodies[1]).toMatchObject({ entity_type: 2, channel_id: OWN })
   })
 })

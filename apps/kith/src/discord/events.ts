@@ -5,6 +5,7 @@ import { requireGuildId } from '../db/settings.ts'
 import {
   discordFingerprint,
   locationOf,
+  placeOf,
   sessionLink,
   sessionTitle,
   targetCircle,
@@ -74,7 +75,8 @@ export function eventDescription(target: ProjectionTarget): string {
 }
 
 export function scheduledEventBody(target: ProjectionTarget): Record<string, unknown> {
-  const { session, campaign } = target
+  const { session } = target
+  const place = placeOf(target)
   const base = {
     // Discord's ceiling is 100 characters, and it rejects an event over it.
     name: sessionTitle(target).slice(0, 100),
@@ -86,14 +88,14 @@ export function scheduledEventBody(target: ProjectionTarget): Record<string, unk
 
   // A VOICE event lives in a channel and needs no location; an EXTERNAL one is
   // the opposite, and Discord rejects it without both an end time and a place.
-  if (campaign?.locationType === 'voice' && campaign.discordVoiceChannelId) {
+  if (place.locationType === 'voice' && place.voiceChannelId) {
     // entity_metadata: null for the same reason the other branch sends
     // channel_id: null — converting an existing event between the two types is
     // a PATCH, and Discord rejects one that still carries the old type's field.
     return {
       ...base,
       entity_type: EntityType.VOICE,
-      channel_id: campaign.discordVoiceChannelId,
+      channel_id: place.voiceChannelId,
       entity_metadata: null
     }
   }

@@ -263,11 +263,12 @@ export async function applyOutcomes(
    *
    * `wasStartsAt` rides in the payload because by the time the job runs the
    * session may already be at its new date, and the notice has to name where it
-   * moved *from*.
+   * moved *from*. `wasEndsAt` beside it is how a retry of a move that only
+   * changed the closing time knows it is one.
    */
   const session = poll.targetSessionId
     ? await db(env)
-        .select({ startsAt: schema.sessions.startsAt })
+        .select({ startsAt: schema.sessions.startsAt, endsAt: schema.sessions.endsAt })
         .from(schema.sessions)
         .where(eq(schema.sessions.id, poll.targetSessionId))
         .get()
@@ -284,7 +285,7 @@ export async function applyOutcomes(
               payload: {
                 pollId,
                 sessionId: poll.targetSessionId,
-                ...(session ? { wasStartsAt: session.startsAt } : {})
+                ...(session ? { wasStartsAt: session.startsAt, wasEndsAt: session.endsAt } : {})
               },
               idempotencyKey: `${APPLY_JOB}:${pollId}`,
               runAt: sql`(unixepoch())`
@@ -320,7 +321,8 @@ export async function applyFollowUp(
   env: Env,
   pollId: string,
   sessionId: string,
-  wasStartsAt?: number
+  wasStartsAt?: number,
+  wasEndsAt?: number
 ): Promise<boolean> {
   const won = await db(env)
     .select({ id: schema.pollDates.id })
@@ -355,8 +357,9 @@ export async function applyFollowUp(
   }
   if (elsewhere && session.state !== 'CANCELLED') await carryOver(env, sessionId, winner.id)
 
-  const moved = await moveSession(env, sessionId, winner, wasStartsAt)
-  if (!moved) {
+  const moved = await moveSession(env, sessionId, winner, wasStartsAt, wasEndsAt)
+  // A new closing time alone keeps its date too.
+  if (!moved || wasStartsAt === winner.startsAt) {
     // Whoever ticked the date it keeps since saying they were out can make it after all.
     const { attendance, pollResponses } = schema
     const d = db(env)

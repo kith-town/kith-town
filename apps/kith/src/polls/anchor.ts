@@ -1,6 +1,7 @@
 import { eq, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
+import { usualMinutes } from '../sessions/add.ts'
 
 /**
  * A winning date that is an anchor rather than a day.
@@ -26,7 +27,11 @@ export async function anchorFrom(
   wonIds: string[]
 ): Promise<AnchorResult> {
   const campaign = await db(env)
-    .select({ state: schema.campaigns.state })
+    .select({
+      state: schema.campaigns.state,
+      gameId: schema.campaigns.gameId,
+      durationMinutes: schema.campaigns.durationMinutes
+    })
     .from(schema.campaigns)
     .where(eq(schema.campaigns.id, campaignId))
     .get()
@@ -41,15 +46,18 @@ export async function anchorFrom(
   if (wonIds.length !== 1) return 'too-many'
 
   const date = await db(env)
-    .select({ startsAt: schema.pollDates.startsAt })
+    .select({ startsAt: schema.pollDates.startsAt, endsAt: schema.pollDates.endsAt })
     .from(schema.pollDates)
     .where(eq(schema.pollDates.id, wonIds[0] as string))
     .get()
   if (!date) return 'too-many'
 
+  // The hours people voted on are the hours it keeps.
+  const minutes = Math.round((date.endsAt - date.startsAt) / 60)
+  const own = minutes === (await usualMinutes(env, campaign)) ? {} : { durationMinutes: minutes }
   await db(env)
     .update(schema.campaigns)
-    .set({ recurrenceAnchor: date.startsAt, updatedAt: sql`(unixepoch())` })
+    .set({ recurrenceAnchor: date.startsAt, ...own, updatedAt: sql`(unixepoch())` })
     .where(eq(schema.campaigns.id, campaignId))
 
   return 'anchored'

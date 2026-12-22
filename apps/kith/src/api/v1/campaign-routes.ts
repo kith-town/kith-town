@@ -20,7 +20,8 @@ import { seatOnSites } from '../../sites.ts'
 import { CampaignPlan } from './schemas.ts'
 import { campaignToRun } from './table-routes.ts'
 import { circleToRun } from './circle-routes.ts'
-import { ADDED_TITLE_MAX, addSession } from '../../sessions/add.ts'
+import { ADDED_TITLE_MAX, addSession, usualMinutes } from '../../sessions/add.ts'
+import { placesFor, type Places } from '../../sessions/places.ts'
 import { MoveRefused, moveTable } from '../../circles/move.ts'
 
 /**
@@ -58,6 +59,17 @@ const CampaignEdit = z
       .optional()
       .openapi({ description: 'Unix seconds; set with intervalWeeks, or both null.' }),
     intervalWeeks: z.number().int().min(1).max(52).nullable().optional(),
+    durationMinutes: z
+      .number()
+      .int()
+      .min(15)
+      .max(24 * 60)
+      .nullable()
+      .optional()
+      .openapi({
+        description:
+          'How long a regular session runs; null for its game’s usual length. Regular sessions still to come follow, unless the start changes too.'
+      }),
     quorum: count('Players it needs to run; null for the roster rule.'),
     capacity: count('Most players it seats; null for no limit.'),
     maxSessions: z.number().int().min(1).max(1000).nullable().optional(),
@@ -167,6 +179,29 @@ const moveRoute = createRoute({
   }
 })
 
+const placesRoute = createRoute({
+  method: 'get',
+  path: '/campaigns/{id}/places',
+  summary:
+    'The voice channels a session of a campaign you run may meet in, and the one that goes with it; kith.town only',
+  request: { params: Id },
+  responses: {
+    200: json(
+      z
+        .object({
+          channels: z.array(z.object({ id: z.string(), name: z.string() })),
+          suggested: z.string().nullable().openapi({
+            description: 'Its own voice channel, or the one that goes with its Discord role.'
+          })
+        })
+        .openapi('SessionPlaces'),
+      'The channels; none without a Discord server'
+    ),
+    401: refusal('Not signed in'),
+    404: refusal('Not a campaign you run')
+  }
+})
+
 const addRoute = createRoute({
   method: 'post',
   path: '/campaigns/{id}/sessions',
@@ -192,7 +227,13 @@ const addRoute = createRoute({
             description:
               'What it is called, such as "Session 0". Needed in a campaign with a cadence.'
           }),
-          location: z.string().trim().max(100).optional()
+          location: z.string().trim().max(100).optional().openapi({
+            description: 'Somewhere other than the campaign’s usual place, in words.'
+          }),
+          voiceChannelId: SNOWFLAKE.optional().openapi({
+            description:
+              'A voice channel of its own, one of the campaign’s `places`; kith.town only. Not with `location`.'
+          })
         })
         .strict()
     )
@@ -253,6 +294,7 @@ export async function planOf(
   return CampaignPlan.parse({
     ...page,
     circleId,
+    usualMinutes: await usualMinutes(env, campaign),
     autoResolvePolls: campaign.autoResolvePolls === 1,
     dayOfHour: campaign.dayOfHour,
     circleDayOfHour: await settingOr<number>(
@@ -377,11 +419,42 @@ export function campaignRoutes(v1: OpenAPIHono<V1Env>) {
     return plan(c, await planOf(c.env, campaign.id, userId))
   })
 
+  v1.openapi(placesRoute, async c => {
+    const userId = c.get('userId')
+    if (!userId) return refuse(c, 'unauthenticated', 'Sign in first.')
+    const campaign =
+      c.get('via') === 'site'
+        ? await campaignToRun(c.env, c.req.valid('param').id, userId)
+        : undefined
+    if (!campaign) return refuse(c, 'not_found', NOT_YOURS)
+    const places = await placesFor(
+      c.env,
+      campaign,
+      await runsCircle(c.env, userId, circleOf(campaign))
+    )
+    return c.json(
+      { ...places, channels: places.channels.map(({ id, name }) => ({ id, name })) },
+      200
+    )
+  })
+
   v1.openapi(addRoute, async c => {
     const userId = c.get('userId')!
     const campaign = await campaignToRun(c.env, c.req.valid('param').id, userId)
     if (!campaign) return refuse(c, 'not_found', NOT_YOURS)
-    const added = await addSession(c.env, campaign, c.req.valid('json'), userId)
+    const { voiceChannelId, ...input } = c.req.valid('json')
+    let voiceChannel: Places['channels'][number] | undefined
+    if (voiceChannelId) {
+      if (input.location)
+        return refuse(c, 'invalid', 'It meets in a voice channel or somewhere else.')
+      if (c.get('via') === 'site')
+        voiceChannel = (
+          await placesFor(c.env, campaign, await runsCircle(c.env, userId, circleOf(campaign)))
+        ).channels.find(channel => channel.id === voiceChannelId)
+      if (!voiceChannel)
+        return refuse(c, 'invalid', 'Kith.town can’t find that voice channel for this campaign.')
+    }
+    const added = await addSession(c.env, campaign, { ...input, voiceChannel }, userId)
     if (added.ok) return c.json({ id: added.sessionId }, 201)
     const [code, message] = NOT_ADDED[added.why]
     return refuse(c, code, message)

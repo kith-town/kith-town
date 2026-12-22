@@ -199,6 +199,7 @@ describe('GET /api/v1/openapi.json', () => {
       '/campaigns/{id}/media',
       '/campaigns/{id}/members',
       '/campaigns/{id}/members/{userId}',
+      '/campaigns/{id}/places',
       '/campaigns/{id}/plan',
       '/campaigns/{id}/poll',
       '/campaigns/{id}/record',
