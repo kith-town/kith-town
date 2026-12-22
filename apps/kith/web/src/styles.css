@@ -2481,6 +2481,14 @@ st-button[variant='primary'] {
   --st-on-brand: #fff;
 }
 
+/* The sign-in page's own button, the same: this page's `button` rule outranks the kit's look for it. */
+st-sign-in [part='submit'] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #fff;
+  font-weight: 600;
+}
+
 /* Somebody found by name: a short list under the box, each with its button. */
 .person-pick-list {
   display: flex;

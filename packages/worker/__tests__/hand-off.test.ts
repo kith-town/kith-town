@@ -250,6 +250,29 @@ describe('giving a pass', () => {
     expect(new URL(location(link)).searchParams.get('none')).toBe('1')
   })
 
+  test('a sign-up never confirmed does not stand between the button and Discord', async () => {
+    kith = site('kith', KITH, {
+      sql: testDatabase({
+        sql: [SIGN_IN_SQL, HAND_OFF_SQL, HAND_OFF_TIE_SQL, PASSWORD_SIGN_IN_SQL, LINKED_DISCORD_SQL]
+      })
+    }).config
+    seedAccounts(kith.sql as ReturnType<typeof testDatabase>, {
+      accountId: 'unconfirmed',
+      discordId: 'none'
+    })
+    await kith.sql.run(
+      "update accounts set discord_id = null, password_email = 'bea@example.com' where account_id = 'unconfirmed'"
+    )
+    const session = `kith_session=${await openSession(kith.sql, 'unconfirmed', clock)}`
+    const ask = `for=su&state=${state}&challenge=${challenge}&sign-in=discord`
+    const res = await give(ask, session)
+    const discord = new URL(location(res), KITH)
+    expect(discord.pathname).toBe(AUTH_PATHS.signIn)
+    // Back without a sign-in, it stops there rather than going round again.
+    const again = await give(`${ask}&tried=1`, session)
+    expect(new URL(location(again)).searchParams.get('none')).toBe('1')
+  })
+
   test('the button’s ask travels with the hand-off', async () => {
     const leave = await answer(su, `${SU}/auth/hand-off/?from=kith&to=/&sign-in=1`)
     expect(new URL(location(leave)).searchParams.get('sign-in')).toBe('1')
@@ -463,6 +486,58 @@ describe('coming back', () => {
     const { back } = await handedOff(await signedInOnKith(), '/x')
     expect(location(back)).toBe(`${AUTH_PATHS.signIn}?to=%2Fx`)
     expect(cookieNamed(back, 'su_session')).toBe('')
+  })
+
+  describe('with claimWaiting and a username from the central site', () => {
+    const named = { usernameOf: async (id: string) => (id === WREN ? 'Wren' : null) }
+
+    test('what was made ahead for them is theirs at once, with no second Discord sign-in', async () => {
+      su = site('su', SU, { claimWaiting: true }).config
+      kith = site('kith', KITH, { handOff: { self: 'kith', sites: SITES, ...named } }).config
+      seedAccounts(su.sql as ReturnType<typeof testDatabase>, {
+        accountId: 'su-ahead',
+        discordId: waitingFor('wren')
+      })
+      const { back } = await handedOff(await signedInOnKith(), '/x')
+      expect(location(back)).toBe('/x')
+      const who = await whoOnSu(cookieNamed(back, 'su_session'))
+      expect(who?.account).toBe('su-ahead')
+      expect(who?.person).toBe(WREN)
+    })
+
+    test('an account the site makes for them at that moment is the one they get', async () => {
+      for (const at of ['update', 'insert'] as const) {
+        su = site('su', SU, { claimWaiting: true }).config
+        kith = site('kith', KITH, { handOff: { self: 'kith', sites: SITES, ...named } }).config
+        const sql = su.sql as ReturnType<typeof testDatabase>
+        if (at === 'update')
+          seedAccounts(sql, { accountId: 'ahead', discordId: waitingFor('wren') })
+        const theirs = `made-at-${at}`
+        // The site's own write lands just before the hand-off's.
+        const before =
+          <T extends 'first' | 'run'>(method: T) =>
+          async (query: string, ...bindings: never[]) => {
+            if (query.trimStart().startsWith(at) && query.includes('central_id') && at !== done) {
+              done = at
+              seedAccounts(sql, { accountId: theirs, discordId: WREN })
+            }
+            return (sql[method] as (q: string, ...b: never[]) => Promise<never>)(query, ...bindings)
+          }
+        let done = ''
+        su.sql = { ...sql, first: before('first') as never, run: before('run') as never }
+        const { back } = await handedOff(await signedInOnKith(), '/x')
+        su.sql = sql
+        expect((await whoOnSu(cookieNamed(back, 'su_session')))?.account).toBe(theirs)
+      }
+    })
+
+    test('with nothing made ahead, a new account is opened at once', async () => {
+      su = site('su', SU, { claimWaiting: true }).config
+      kith = site('kith', KITH, { handOff: { self: 'kith', sites: SITES, ...named } }).config
+      const { back } = await handedOff(await signedInOnKith(), '/x')
+      expect(location(back)).toBe('/x')
+      expect((await whoOnSu(cookieNamed(back, 'su_session')))?.person).toBe(WREN)
+    })
   })
 
   test('with claimWaiting, an account it already has is signed in', async () => {

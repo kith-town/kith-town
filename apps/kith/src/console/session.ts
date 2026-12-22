@@ -242,7 +242,7 @@ export async function openKithSession(env: Env, userId: PersonId, now: Date): Pr
 }
 
 /** Whether a new sign-in account may have this person's id. */
-const freeAccountId = async (env: Env, userId: PersonId): Promise<boolean> =>
+export const freeAccountId = async (env: Env, userId: PersonId): Promise<boolean> =>
   ACCOUNT_ID.test(userId) &&
   !(await db(env)
     .select({ id: schema.signInAccounts.accountId })

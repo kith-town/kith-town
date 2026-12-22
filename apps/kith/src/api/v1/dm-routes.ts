@@ -1,5 +1,5 @@
 import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
-import { eq, sql } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { db, schema } from '../../db/index.ts'
 import { body, json, refusal, refuse, writeGuard, type V1Env } from './http.ts'
 import { emailRemindersOf } from '../../notify/email-reminders.ts'
@@ -86,7 +86,7 @@ export function dmRoutes(v1: OpenAPIHono<V1Env>) {
       )
     await db(c.env)
       .update(schema.users)
-      .set({ emailReminders: emailReminders ? 1 : 0, updatedAt: sql`(unixepoch())` })
+      .set({ emailReminders: emailReminders ? 1 : 0 })
       .where(eq(schema.users.id, userId))
     return c.json({ emailReminders, address: before.address }, 200)
   })
@@ -108,7 +108,7 @@ export function dmRoutes(v1: OpenAPIHono<V1Env>) {
     const { botDms } = c.req.valid('json')
     const updated = await db(c.env)
       .update(schema.users)
-      .set({ botDms: botDms ? 1 : 0, updatedAt: sql`(unixepoch())` })
+      .set({ botDms: botDms ? 1 : 0 })
       .where(eq(schema.users.id, userId))
       .returning({ botDms: schema.users.botDms })
     if (updated.length === 0) return refuse(c, 'unauthenticated', 'Sign in first.')

@@ -254,16 +254,30 @@ const escapeHtml = (text: string): string =>
     c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c
   )
 
-/** The email carrying a reset or verify link. */
-export function linkMail(kind: LinkKind, to: string, site: string, link: string): AuthMail {
+/**
+ * The email carrying a reset or verify link. `site` is the one the player
+ * asked from; `keeper` the one that keeps the account, said once where it is
+ * another, since the email comes from it.
+ */
+export function linkMail(
+  kind: LinkKind,
+  to: string,
+  site: string,
+  link: string,
+  keeper: string = site
+): AuthMail {
   const reset = kind === 'reset'
   const subject = reset ? `Reset your ${site} password` : `Confirm your email for ${site}`
   const lead = reset
     ? `Someone asked to reset the password for your ${site} account. Open this link to choose a new one. It works once, for the next hour.`
     : `Open this link to confirm this address for your ${site} account. It works for a week.`
-  const tail = reset
+  const ignore = reset
     ? `If it wasn’t you, ignore this email: your password stays as it is.`
     : `If you didn’t make an account on ${site}, ignore this email.`
+  const tail =
+    keeper === site
+      ? ignore
+      : `${keeper} keeps the sign-in for ${site}, so this comes from there. ${ignore}`
   return {
     to,
     subject,

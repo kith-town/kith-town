@@ -189,6 +189,32 @@ describe('provisionInput', () => {
     ).toHaveLength(9)
   })
 
+  it('reads the permanent id, alone or beside the names of before', () => {
+    // Born with Discord: made ahead under it, found by either.
+    expect(kithNames({ accountId: 'k1', discordId: VIEWER })).toEqual([VIEWER, 'account:k1'])
+    // Born by email: the account, then a Discord attached to it.
+    expect(kithNames({ accountId: 'k1' })).toEqual(['account:k1'])
+    expect(kithNames({ accountId: 'k1', attachedDiscord: VIEWER })).toEqual(['account:k1', VIEWER])
+    expect(
+      kithNames({
+        accountId: 'k1',
+        attachedDiscord: VIEWER,
+        discordId: 'account:k1',
+        aliases: [VIEWER, 'account:k2']
+      })
+    ).toEqual(['account:k1', VIEWER, 'account:k2'])
+    expect(kithNames({ accountId: 'a/b', attachedDiscord: VIEWER })).toEqual([])
+    const { discordId: _, ...unnamed } = good
+    const made = provisionInput(
+      { ...unnamed, accountId: 'k1', attachedDiscord: VIEWER },
+      { withoutDiscord: true }
+    )
+    expect(made).toEqual({ ...good, discordId: 'account:k1', aliases: [VIEWER] })
+    expect(
+      adoptInput({ accountId: 'k1', gameId: 'g1', kithCampaignId: 'c1' }, { withoutDiscord: true })
+    ).toEqual({ discordId: 'account:k1', aliases: [], gameId: 'g1', kithCampaignId: 'c1' })
+  })
+
   it('takes a person without Discord, as both products name them', () => {
     const made = provisionInput(
       { ...good, discordId: 'account:5f0c-a1', avatarUrl: 'https://x' },

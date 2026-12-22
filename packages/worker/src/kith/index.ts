@@ -26,9 +26,11 @@
 
 import type { AgendaEntry, KithBinding, KithClient, ManagedTable } from '@kithtown/client'
 import { KithError, kithCampaignId, kithGateway, managedTable } from '@kithtown/client'
-import type { SignInTables } from '../auth/store'
-import { SIGN_IN_TABLES, signInTables } from '../auth/store'
-import type { Sql } from '../d1/sql'
+import type { KithPersonInput } from './names'
+import { DISCORD_ID, isDiscord, isKithPerson, kithNames } from './names'
+
+export type { KithPersonInput } from './names'
+export { DISCORD_ID, isKithPerson, KITH_PERSON, kithNames, kithNamesHere } from './names'
 
 /** Why Kith provisioning or adoption refused: Kith shows the GM the message. */
 export class ProvisionRefusal extends Error {
@@ -66,42 +68,12 @@ export async function kithSiteAnswer<T extends object>(
   }
 }
 
-/** A Discord id. */
-export const DISCORD_ID: RegExp = /^\d{1,20}$/
-/**
- * A person as Kith and its sites both name them: their Discord id, or
- * `account:<Kith account id>` for one who signed up by email or Google (the
- * site's account is tied to it, and sign-in names it the same way there).
- */
-export const KITH_PERSON: RegExp = /^(?:\d{1,20}|account:[A-Za-z0-9_-]{1,64})$/
-/** Whether `id` names a person Kith knows: see {@link KITH_PERSON}. */
-export const isKithPerson = (id: unknown): id is string =>
-  typeof id === 'string' && KITH_PERSON.test(id)
-
-/** The most older names Kith sends for one person. */
-const ALIASES_MAX = 8
-
-/**
- * The names a call from Kith gives one person, Kith's own first: `discordId`,
- * then its `aliases`, the names a site may know them by from before (the
- * `account:<id>` of an account born by email that has since attached Discord
- * on Kith). Ill-formed ones are dropped; none when `discordId` is ill-formed.
- * For `accountIdOfPerson` and `accountForPerson` (`kithtown/worker/auth`).
- */
-export function kithNames(raw: unknown): string[] {
-  const input = (raw ?? {}) as { discordId?: unknown; aliases?: unknown }
-  if (!isKithPerson(input.discordId)) return []
-  const aliases = Array.isArray(input.aliases)
-    ? input.aliases.slice(0, ALIASES_MAX).filter(isKithPerson)
-    : []
-  return [...new Set([input.discordId, ...aliases])]
-}
 /** A Discord username (lowercase, 2 to 32 of letters, digits, `_` and `.`). */
 export const DISCORD_USERNAME: RegExp = /^[a-z0-9_.]{2,32}$/
 /** Kith's campaign ids (`@kithtown/client`'s `kithCampaignId`). */
 export const KITH_CAMPAIGN_ID: RegExp = /^[A-Za-z0-9_-]{1,64}$/
 
-/** What Kith knows of the GM and the table they made there, for `KithSite.provision`. */
+/** `provision`'s input, read ({@link provisionInput}): the GM, and the table they made on Kith. */
 export interface ProvisionInput {
   /** Who they are, as both products name them ({@link KITH_PERSON}): their Discord id, or `account:<id>`. */
   discordId: string
@@ -143,13 +115,22 @@ const avatarOf = (names: readonly string[], url: unknown): string | null =>
     ? url
     : null
 
-/** The person Kith sent, or a refusal: a Discord id, or with `withoutDiscord` anybody Kith names. */
-function personOf(raw: unknown, withoutDiscord = false): string {
-  if (withoutDiscord) {
-    if (!isKithPerson(raw)) throw new ProvisionRefusal('Not a Kith.town account')
-  } else if (typeof raw !== 'string' || !DISCORD_ID.test(raw))
-    throw new ProvisionRefusal('Not a Discord account')
-  return raw
+/**
+ * The person Kith sent, as {@link kithNames} names them, or a refusal: their
+ * Discord id alone, or with `withoutDiscord` every name of anybody Kith names.
+ */
+function personOf(
+  input: Record<string, unknown>,
+  withoutDiscord = false
+): { discordId: string; aliases: string[] } {
+  if (!withoutDiscord) {
+    const { discordId } = input
+    if (!isDiscord(discordId)) throw new ProvisionRefusal('Not a Discord account')
+    return { discordId, aliases: [] }
+  }
+  const [discordId, ...aliases] = kithNames(input)
+  if (discordId === undefined) throw new ProvisionRefusal('Not a Kith.town account')
+  return { discordId, aliases }
 }
 
 /** The Kith campaign id Kith sent, or a refusal. */
@@ -162,12 +143,11 @@ function campaignIdOf(raw: unknown): string {
 /** `provision`'s input, checked, or a {@link ProvisionRefusal}. */
 export function provisionInput(raw: unknown, words: ProvisionWords = {}): ProvisionInput {
   const input = (raw ?? {}) as Record<string, unknown>
-  const discordId = personOf(input.discordId, words.withoutDiscord)
+  const { discordId, aliases } = personOf(input, words.withoutDiscord)
   const kithCampaignId = campaignIdOf(input.kithCampaignId)
   const { campaignName, username, name } = input
   if (typeof campaignName !== 'string' || campaignName.trim() === '')
     throw new ProvisionRefusal(`A ${words.game ?? 'campaign'} needs a name`)
-  const aliases = words.withoutDiscord ? kithNames(input).slice(1) : []
   return {
     discordId,
     aliases,
@@ -199,12 +179,11 @@ export function adoptInput(
   words: ProvisionWords & { idKey?: string } = {}
 ): AdoptInput {
   const input = (raw ?? {}) as Record<string, unknown>
-  const discordId = personOf(input.discordId, words.withoutDiscord)
+  const { discordId, aliases } = personOf(input, words.withoutDiscord)
   const kithCampaignId = campaignIdOf(input.kithCampaignId)
   const gameId = input[words.idKey ?? 'gameId']
   if (typeof gameId !== 'string' || gameId === '')
     throw new ProvisionRefusal(`Not a ${words.game ?? 'campaign'}`)
-  const aliases = words.withoutDiscord ? kithNames(input).slice(1) : []
   return {
     discordId,
     aliases,
@@ -217,11 +196,7 @@ export function adoptInput(
  * A player who took a seat at a Kith table, for `KithSite.seat`: the site seats
  * them on its own game linked to that table, as its own invite would.
  */
-export interface SeatInput {
-  /** The player, as Kith names them ({@link KITH_PERSON}). */
-  discordId: string
-  /** Their older names ({@link kithNames}): none from a Kith that sends none. */
-  aliases?: string[]
+export interface SeatInput extends KithPersonInput {
   username?: string
   name: string
   avatarUrl: string | null
@@ -230,10 +205,13 @@ export interface SeatInput {
   gm: string
 }
 
-/** Somebody Kith names, for `KithSite.account`. */
-export interface KithPersonInput {
-  discordId: string
-  aliases?: string[]
+/** What Kith sends `KithSite.provision`; a site reads it with {@link provisionInput}. */
+export interface ProvisionCall extends KithPersonInput {
+  username?: string
+  name: string
+  avatarUrl: string | null
+  kithCampaignId: string
+  campaignName: string
 }
 
 /** Somebody Kith names and a Kith table, for `KithSite.seated`. */
@@ -278,7 +256,7 @@ export type AdoptCall = KithPersonInput & { kithCampaignId: string } & (
  * found; Kith reads its `url`.
  */
 export interface KithSite<Made extends { url: string } = { url: string }> {
-  provision(input: ProvisionInput): Promise<KithSiteAnswer<Made>>
+  provision(input: ProvisionCall): Promise<KithSiteAnswer<Made>>
   adopt(input: AdoptCall): Promise<KithSiteAnswer<Made>>
   seat(input: SeatInput): Promise<KithSiteAnswer<Made>>
   seated(input: SeatedInput): Promise<Seated>
@@ -302,32 +280,6 @@ export function shownOf(raw: unknown): ShownInput | null {
   const { kithCampaignId, shown } = (raw ?? {}) as Partial<Record<keyof ShownInput, unknown>>
   if (typeof kithCampaignId !== 'string' || typeof shown !== 'boolean') return null
   return KITH_CAMPAIGN_ID.test(kithCampaignId) ? { kithCampaignId, shown } : null
-}
-
-/**
- * Kith's names for somebody, less any `account:<id>` that is this site's own
- * account `<id>` (one with neither Discord nor a tie to Kith): an `account:`
- * name from Kith is Kith's account id, never one of the site's. What a site
- * passes to `accountIdOfPerson` and `accountForPerson` (`kithtown/worker/auth`).
- */
-export async function kithNamesHere(
-  sql: Sql,
-  names: readonly string[],
-  tables: SignInTables = SIGN_IN_TABLES
-): Promise<string[]> {
-  const { accounts } = signInTables(tables)
-  const kept: string[] = []
-  for (const name of names) {
-    if (name.startsWith('account:')) {
-      const own = await sql.first<{ own: number }>(
-        `select 1 as own from ${accounts} where account_id = ? and discord_id is null and central_id is null`,
-        name.slice('account:'.length)
-      )
-      if (own !== null) continue
-    }
-    kept.push(name)
-  }
-  return kept
 }
 
 /** How long a call to Kith may take before Kith counts as away. */

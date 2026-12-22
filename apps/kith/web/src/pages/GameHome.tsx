@@ -31,6 +31,7 @@ import { usePageTitle } from '../title.ts'
 import { StopSign, SuggestionBox } from '../components/Safety.tsx'
 import { PastSessions } from '../components/PastSessions.tsx'
 import { Button } from '@kithtown/ui/react/button'
+import { MembersOnly } from '../components/MembersOnly.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 
 const STATE_EYEBROW: Record<string, string> = {
@@ -56,10 +57,9 @@ export function GameHome() {
     )
   // An old address must never dead-end (Jrvs): a board game's page (retired
   // with game days) or a campaign this person cannot see goes to the list of
-  // games, which the signed-out shell turns into the front page. Any other
-  // failure says so, and keeps the address to try again.
+  // games, or signed out is asked to sign in. Any other failure says so.
   if (home.error instanceof ApiError && home.error.status === 404)
-    return <Navigate to="/games" replace />
+    return signedIn ? <Navigate to="/games" replace /> : <MembersOnly />
   if (home.isError) {
     return (
       <>

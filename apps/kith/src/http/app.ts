@@ -36,7 +36,6 @@ import {
   standInAccountOf
 } from '../console/attach.ts'
 import {
-  endSession,
   kitSessionCookie,
   openKithSession,
   anySession,
@@ -47,6 +46,7 @@ import {
   renewSession
 } from '../console/session.ts'
 import { errorPage, loginLinkPage } from '../console/login-link-page.ts'
+import { closeEarlier, signOutRoutes } from '../console/sign-out.ts'
 import {
   HAND_OFF_PATH,
   KIT_AUTH_PATHS,
@@ -72,17 +72,6 @@ import { armSync } from '../google/sync.ts'
 import { DIRECTORY_HEADERS, directory } from '../api/v1/site.ts'
 import { embedCard } from './embed.ts'
 import { siteAccounts } from '../sites.ts'
-
-/**
- * The browser's kit session closed: on signing out, and as a new one opens on
- * signing in (as the kit's own sign-in does). Best effort: the cookie is
- * replaced or cleared even if this fails, and the session runs out on its own.
- */
-async function closeEarlier(env: Env, cookie: string | undefined): Promise<void> {
-  await endSession(env, cookie).catch(error =>
-    console.error('sign-in: could not close the earlier session', error)
-  )
-}
 
 /** A same-origin path with one query parameter set. */
 function withQuery(path: string, key: string, value: string): string {
@@ -701,12 +690,8 @@ export function createApp() {
     return back(await connectServer(c.env, asked.circleId, server.id, session.userId))
   })
 
-  app.post('/console/logout', async c => {
-    // The cookie is cleared whatever happens: signing out never fails.
-    await closeEarlier(c.env, c.req.header('cookie'))
-    c.header('set-cookie', clear(SESSION_COOKIE))
-    return c.redirect('/', 302)
-  })
+  // Signing out here, and from a game site (src/console/sign-out.ts).
+  signOutRoutes(app)
 
   /**
    * Any other old console address (a bookmark, a deep link, its old script)

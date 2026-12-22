@@ -321,9 +321,10 @@ export async function siteAccounts(env: Env, person: PersonId): Promise<SiteAcco
       const names = await siteNamesOf(env, person, TAKES_WITHOUT_DISCORD.has(site)).catch(
         (error: unknown) => {
           console.error('site names not read', error)
-          return { discordId: person, aliases: [] }
+          return null
         }
       )
+      if (names === null) return unreachable
       try {
         const answer = await withTimeout(bound.account(names), ACCOUNT_TIMEOUT_MS)
         if (typeof answer?.held !== 'boolean' || !isHttps(answer.url)) return unreachable

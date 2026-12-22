@@ -280,6 +280,9 @@ export class StSignIn extends StElement {
     return key !== null && sites && Object.hasOwn(sites, key) ? (sites[key] ?? null) : null
   }
 
+  /** This page with its own way on, which signing in first must not lose. */
+  #thisPage = (): string => withTo(location.pathname, this.destination)
+
   #offers(method: SignInMethod): boolean {
     return (this.methods ?? 'email discord').split(/\s+/).includes(method)
   }
@@ -324,7 +327,7 @@ export class StSignIn extends StElement {
     this.status = null
     try {
       if (this.view === 'forgot') {
-        const res = await this.#post(this.#path('forgotPassword'), { email: data.email })
+        const res = await this.#post(this.#path('forgotPassword'), { email: data.email, to })
         if (res === null) return
         this.status = res.ok
           ? {
@@ -421,7 +424,7 @@ export class StSignIn extends StElement {
       if (href) return
       event.preventDefault()
       // Signing in to confirm an email comes back to this page to finish.
-      if (this.view === 'verify' && this.to === undefined) this.to = location.pathname
+      if (this.view === 'verify' && this.to === undefined) this.to = this.#thisPage()
       this.view = view
     }
   }
@@ -429,7 +432,7 @@ export class StSignIn extends StElement {
   #switch(view: SignInView, href: string | undefined, words: string): TemplateResult {
     const query = new URLSearchParams()
     // Signing in to confirm an email comes back to this page to finish.
-    const to = this.view === 'verify' ? location.pathname : this.destination
+    const to = this.view === 'verify' ? this.#thisPage() : this.destination
     const site = this.#query('site')
     if (to !== null) query.set('to', to)
     if (site !== null) query.set('site', site)

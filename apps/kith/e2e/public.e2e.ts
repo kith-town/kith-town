@@ -7,7 +7,7 @@ import { scanPages } from 'jrvs-works-ci/playwright/axe'
  * `jrvs-works-ci/playwright/axe`, at a desktop and as a Pixel 7) and No
  * needless scrolling (`@kithtown/gates/playwright`), on every project.
  */
-const PAGES = ['/', '/tables/', '/games/', '/about']
+const PAGES = ['/', '/sign-in/?to=%2Ftables%2F', '/games/', '/about']
 
 test('no accessibility violations', async ({ browser, baseURL }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'the scan emulates both devices itself')
@@ -32,3 +32,10 @@ for (const path of PAGES) {
     expect(await needlessScroll(page)).toEqual([])
   })
 }
+
+test('a page for people who have signed in asks them to, then comes back to it', async ({
+  page
+}) => {
+  await page.goto('/tables/')
+  await expect(page).toHaveURL(/\/sign-in\/?\?to=%2Ftables%2F$/)
+})

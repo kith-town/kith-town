@@ -1,5 +1,5 @@
 import type { PersonId } from '../people.ts'
-import { and, eq, isNull, sql } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { requireGuildId } from '../db/settings.ts'
@@ -68,7 +68,7 @@ export async function rememberDmState(
 ): Promise<void> {
   await db(env)
     .update(schema.users)
-    .set({ dmState, updatedAt: sql`(unixepoch())` })
+    .set({ dmState })
     // Nothing is learned of an account switched off, whose DMs Kith itself refuses.
     .where(and(eq(schema.users.id, userId), isNull(schema.users.offAt)))
 }
