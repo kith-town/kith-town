@@ -1,5 +1,13 @@
 # @kithtown/gates
 
+## 3.6.0
+
+### Patch Changes
+
+- [#415](https://github.com/kith-town/kith-town/pull/415) [`321271c`](https://github.com/kith-town/kith-town/commit/321271ca30cefc2c7e81a09491e7d429eed6933d) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `deployPreset` refuses three deploys that could have reached production by mistake: `deploy` and `deploy-bot` with `TARGET=preview`, a site with `builtConfig` but no `site.worker` to check its build against, and a staging `deploy-bot` with no `bot.stagingWorker`.
+- Updated dependencies [[`147c0bc`](https://github.com/kith-town/kith-town/commit/147c0bc10b9b4ad2f51f37e5d74a15142f606d16)]:
+  - @kithtown/worker@3.6.0
+
 ## 3.5.0
 
 ### Minor Changes

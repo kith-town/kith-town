@@ -1,5 +1,15 @@
 # @kithtown/client
 
+## 3.6.0
+
+### Minor Changes
+
+- [#414](https://github.com/kith-town/kith-town/pull/414) [`147c0bc`](https://github.com/kith-town/kith-town/commit/147c0bc10b9b4ad2f51f37e5d74a15142f606d16) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A campaign's name and GM live on Kith.town. `siteCampaignChanged` on the client sends a rename or a hand-over made on a game site, before the site changes its own copy. A `KithSite` entrypoint has one more call to answer, `renamed`: a campaign it is linked to has a new name (`renamedOf` checks what is sent). Its `seated` answers `several` when more than one game there is linked to the campaign.
+
+- [#416](https://github.com/kith-town/kith-town/pull/416) [`ef9d9f2`](https://github.com/kith-town/kith-town/commit/ef9d9f2af4420f012613c200192ef83e60a46d94) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The Kith.town API's types know a campaign's closing time (`durationMinutes`, `usualMinutes`), a date poll's days with their own hours (`slots`), and where a session may meet (`/campaigns/{id}/places`, `voiceChannelId`).
+
+- [#418](https://github.com/kith-town/kith-town/pull/418) [`e2aa3b1`](https://github.com/kith-town/kith-town/commit/e2aa3b101485cf042f8bb89f604bd9ad0b39fae0) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The API's survey templates, as types: `GET` and `POST /v1/me/survey-templates`, and `PUT` and `DELETE /v1/me/survey-templates/{id}`. Kith.town's own Session Zero Checklist is among them.
+
 ## 3.5.0
 
 ### Minor Changes

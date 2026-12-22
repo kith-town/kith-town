@@ -1,5 +1,24 @@
 # kithtown
 
+## 3.6.0
+
+### Minor Changes
+
+- [#414](https://github.com/kith-town/kith-town/pull/414) [`147c0bc`](https://github.com/kith-town/kith-town/commit/147c0bc10b9b4ad2f51f37e5d74a15142f606d16) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A campaign's name and GM live on Kith.town. `siteCampaignChanged` on the client sends a rename or a hand-over made on a game site, before the site changes its own copy. A `KithSite` entrypoint has one more call to answer, `renamed`: a campaign it is linked to has a new name (`renamedOf` checks what is sent). Its `seated` answers `several` when more than one game there is linked to the campaign.
+
+### Patch Changes
+
+- Updated dependencies [[`147c0bc`](https://github.com/kith-town/kith-town/commit/147c0bc10b9b4ad2f51f37e5d74a15142f606d16), [`321271c`](https://github.com/kith-town/kith-town/commit/321271ca30cefc2c7e81a09491e7d429eed6933d), [`ef9d9f2`](https://github.com/kith-town/kith-town/commit/ef9d9f2af4420f012613c200192ef83e60a46d94), [`e2aa3b1`](https://github.com/kith-town/kith-town/commit/e2aa3b101485cf042f8bb89f604bd9ad0b39fae0)]:
+  - @kithtown/client@3.6.0
+  - @kithtown/worker@3.6.0
+  - @kithtown/gates@3.6.0
+  - @kithtown/api@3.6.0
+  - @kithtown/astro@3.6.0
+  - @kithtown/bot@3.6.0
+  - @kithtown/core@3.6.0
+  - @kithtown/rules@3.6.0
+  - @kithtown/ui@3.6.0
+
 ## 3.5.0
 
 ### Minor Changes
