@@ -13,8 +13,8 @@ import { CARD_CUT, servedCut } from '../cms/media-cuts.ts'
  * setting tags once it boots is never seen.
  */
 
-/** Kith's own card (public/og.png), for a game with no art Kith can use. */
-export const KITH_CARD = '/og.png'
+/** The card of a campaign or circle with no art Kith can use (public/og-campaign.png): the sign and a lit table, none of the front page's words. */
+export const KITH_CARD = '/og-campaign.png'
 
 export async function withSocialCard(
   env: Env,

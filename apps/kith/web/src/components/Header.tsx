@@ -20,8 +20,17 @@ import { ModeArt } from './ModeArt.tsx'
  * slideshow): the header floats above the picture as text only, with no bar
  * behind it. Same words, same sizes, only the background goes. `coal` is for a
  * header on a surface that stays coal in light mode too (a game's splash).
+ * `wayIn` is false where the page itself is the way in: signing in, and making an account.
  */
-export function Header({ over = false, coal = false }: { over?: boolean; coal?: boolean }) {
+export function Header({
+  over = false,
+  coal = false,
+  wayIn = true
+}: {
+  over?: boolean
+  coal?: boolean
+  wayIn?: boolean
+}) {
   const me = useMe().data
   // The header goes between Kith's parts; the dashboard's own side list goes
   // around the dashboard. So the header has one Dashboard link, current on
@@ -84,7 +93,7 @@ export function Header({ over = false, coal = false }: { over?: boolean; coal?: 
           <Link to="/account">Your account</Link>
           <Link to="/feedback">Suggest or report</Link>
         </AccountMenu>
-      ) : me ? (
+      ) : me && wayIn ? (
         <span className="header-sign-in">
           <Button variant="primary" size="sm" href={signInHref()}>
             Sign in

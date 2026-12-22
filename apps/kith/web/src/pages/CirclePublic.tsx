@@ -33,7 +33,7 @@ export function CirclePublic() {
       <main className="page" aria-busy={circle.isPending}>
         {data ? (
           <>
-            <h1 style={{ fontSize: 40 }}>{data.name}</h1>
+            <h1 className="circle-name">{data.name}</h1>
             {data.games.length === 0 && data.hidden === 0 ? (
               <p className="empty">It has no campaigns yet.</p>
             ) : null}

@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
 import { Header } from '../components/Header.tsx'
 
 /** One run of a paragraph, as `/about.json` ships it (`AboutRun` in @kithtown/core). */
@@ -59,6 +60,13 @@ export function About() {
             ))}
           </section>
         ) : null}
+        <section>
+          <h2>Get in touch</h2>
+          <p>
+            Write to <a href="mailto:admin@kith.town">admin@kith.town</a>, or{' '}
+            <Link to="/feedback">suggest or report something</Link>.
+          </p>
+        </section>
       </main>
     </>
   )

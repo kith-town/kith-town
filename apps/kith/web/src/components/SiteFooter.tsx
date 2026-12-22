@@ -7,9 +7,16 @@ import { Footer } from '@kithtown/ui/react/footer'
  * slideshow and a game's signed-out page show the stamps in their own bottom bar instead
  * (Landing.tsx), so the footer stays hidden under them.
  */
-export function SiteFooter({ signedIn }: { signedIn: boolean }) {
+export function SiteFooter({
+  signedIn,
+  waiting = false
+}: {
+  signedIn: boolean
+  /** Who is looking isn't known yet: the bar and its stamps, with the links' room kept. */
+  waiting?: boolean
+}) {
   return (
-    <Footer className="site-footer" label="Kith.town">
+    <Footer className={waiting ? 'site-footer waiting' : 'site-footer'} label="Kith.town">
       {/* The code of conduct is behind sign-in, like the rest of the app. */}
       {signedIn ? <Link to="/coc">Code of conduct</Link> : null}
       {/* Open to everyone: its page asks a signed-out reader to sign in there. */}

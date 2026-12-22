@@ -372,6 +372,11 @@ img {
   justify-content: space-between;
   align-items: flex-end;
 }
+/* A dashboard page's title sits at one height, whatever controls are beside it. */
+.dash-page > .page-head {
+  align-items: center;
+  min-height: 44px;
+}
 .about > .lede,
 .about > section {
   max-width: 68ch;
@@ -670,8 +675,9 @@ st-segmented::part(option) {
 .empty {
   position: relative;
   padding: 16px 16px 16px 52px;
-  border: 1px dashed var(--border-strong);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
+  background: var(--panel);
   color: var(--muted);
 }
 /* An empty table: the mark's small cut with nobody lit, in the lattice's grey. */
@@ -2001,6 +2007,14 @@ st-footer.site-footer::part(note) {
 st-footer.site-footer::part(stamps) {
   margin-left: auto;
 }
+/* The tip jar, the same size and ink as the links across from it. */
+st-footer.site-footer::part(tip-jar) {
+  font-size: 13px;
+  color: var(--muted);
+}
+st-footer.site-footer.waiting > a {
+  visibility: hidden;
+}
 st-footer.site-footer :is(a) {
   font-size: 13px;
   color: var(--muted);
@@ -2680,6 +2694,78 @@ st-campaign.kith-campaign::part(tabs) {
   }
 }
 
+/* One small thing on a raised panel in the middle of the lattice (Stage.tsx): the sign-in pages. */
+.stage {
+  position: relative;
+  flex: 1 0 auto;
+  display: grid;
+  place-items: center;
+  padding: 28px var(--gutter);
+  overflow: hidden;
+}
+.stage-box {
+  position: relative;
+  z-index: 1;
+  width: min(464px, 100%);
+  padding: 32px;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: 0 30px 80px rgb(0 0 0 / 0.3);
+}
+@media (max-width: 640px) {
+  .stage-box {
+    padding: 24px 18px;
+  }
+}
+/* Nothing to show: the words, and beside them a patch of the lattice with nobody lit. */
+.nobody-here {
+  flex: 1 0 auto;
+  flex-direction: row;
+  align-items: center;
+  gap: 40px;
+}
+.nobody-words {
+  flex: 1 1 380px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+}
+.nobody-words h1 {
+  font-size: clamp(32px, 6vw, 44px);
+  line-height: 1.05;
+}
+.nobody-words p {
+  max-width: 46ch;
+  font-size: 16px;
+}
+.nobody-words .get-jarvis {
+  font-size: 14px;
+}
+.unlit-tables {
+  flex: 0 1 400px;
+  aspect-ratio: 1;
+  background: var(--seats);
+  mask:
+    url('/brand/kith-pattern-tile.svg') 50% 50% / 138.6px 80px repeat,
+    radial-gradient(closest-side, #000 35%, transparent);
+  mask-composite: intersect;
+}
+@media (max-width: 760px) {
+  .nobody-here {
+    align-items: flex-start;
+  }
+  .unlit-tables {
+    display: none;
+  }
+}
+.circle-name {
+  font-size: clamp(36px, 6vw, 56px);
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+}
+
 /* Primary buttons are white on a deeper ember (Jrvs 2026-12-12); the brighter ember stays for accents. */
 st-button[variant='primary'] {
   --st-brand: var(--primary);
@@ -2692,6 +2778,29 @@ st-sign-in [part='submit'] {
   background: var(--primary);
   color: #fff;
   font-weight: 600;
+}
+
+/* Links in it are links; a way in by another account is a button. */
+st-sign-in [part='provider'] {
+  border-color: var(--border-strong);
+  background: var(--raised);
+  color: var(--text);
+}
+st-sign-in [part='provider']:hover {
+  border-color: var(--text);
+}
+st-sign-in [part='input'] {
+  background: var(--deep);
+}
+/* Two links with room between them, never one underline run through both. */
+st-sign-in p:has(> [part='switch']) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+st-sign-in [part='switch'] + [part='switch']::before {
+  content: none;
 }
 
 /* Somebody found by name: a short list under the box, each with its button. */
