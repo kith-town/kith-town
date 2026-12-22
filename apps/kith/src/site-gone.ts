@@ -53,6 +53,7 @@ export async function siteCampaignGone(
       run("DELETE FROM signups WHERE target_type = 'campaign_forming' AND target_id = ?1"),
       run("DELETE FROM links WHERE target_type = 'campaign' AND target_id = ?1"),
       run('DELETE FROM site_gone WHERE campaign_id = ?1'),
+      run('DELETE FROM site_renames WHERE campaign_id = ?1'),
       run('DELETE FROM campaigns WHERE id = ?1')
     ])
     if (gone.at(-1)?.meta.changes) return { outcome: 'removed' }
@@ -91,7 +92,7 @@ const EMPTY = `NOT EXISTS (SELECT 1 FROM sessions WHERE campaign_id = ?1 AND sta
 const ELSEWHERE_MS = 4_000
 
 /** Whether another game site has a campaign linked to it: `unsure` when one can't say. */
-async function linkedElsewhere(
+export async function linkedElsewhere(
   env: Env,
   site: Site,
   campaignId: string,
@@ -107,7 +108,7 @@ async function linkedElsewhere(
           binding.seated({ ...names, kithCampaignId: campaignId }),
           ELSEWHERE_MS
         )
-        return answer.gm === null ? ('no' as const) : ('yes' as const)
+        return answer.gm !== null || answer.several ? ('yes' as const) : ('no' as const)
       } catch (error) {
         console.error(`${other} could not say whether it has`, campaignId, error)
         return 'unsure' as const

@@ -140,6 +140,18 @@ export interface KithClient {
    * `kept`. Call it once your campaign is gone.
    */
   siteCampaignGone(campaignId: string): Promise<SiteCampaignGoneAnswer>
+  /**
+   * Gateway only, as the GM who renamed your site's campaign or handed it to
+   * another GM: Kith holds both, so call it first and change your copy once it
+   * answers `changed`. `none` when Kith has no campaign of theirs for it, and the
+   * change is your site's alone. Refused, so change nothing either: `unknown-gm`
+   * when Kith can't name the new GM, `elsewhere` when a campaign with a new GM is
+   * another game site's too, `later` when that site can't say just now or another
+   * change got there first (a name sent with the new GM may have been taken then,
+   * and your site is told it): ask them to try again. Don't send a new GM while
+   * another campaign of your own site is linked to it: Kith doesn't check that.
+   */
+  siteCampaignChanged(change: SiteCampaignChange): Promise<SiteCampaignChangedAnswer>
 }
 
 /** A game site's own campaign, as `siteCampaign` sends it. */
@@ -152,6 +164,21 @@ export interface SiteCampaignBody {
 /** What became of the Kith campaign of one deleted on its site. */
 export interface SiteCampaignGoneAnswer {
   readonly outcome: 'removed' | 'asked' | 'kept'
+}
+
+/** What a GM changed about your site's campaign, for `siteCampaignChanged`. */
+export interface SiteCampaignChange {
+  /** The site's own id for it, as `siteCampaign` sent it. */
+  readonly siteCampaignId: string
+  /** The Kith campaign it is linked to, when it is. */
+  readonly campaignId?: string
+  readonly name?: string
+  /** Who runs it from now on: their Discord id, or `account:<id>`. */
+  readonly gm?: string
+}
+
+export interface SiteCampaignChangedAnswer {
+  readonly outcome: 'changed' | 'none' | 'unknown-gm' | 'elsewhere' | 'later'
 }
 
 /** The Kith table that stands for a site's campaign. */
@@ -259,6 +286,7 @@ export function kithClient(options: KithClientOptions = {}): KithClient {
     siteCampaign: body => call('POST', '/site-campaigns', body),
     forgetCharacters: names => call('POST', '/forget-characters', { names }),
     siteCampaignGone: campaignId => call('POST', '/site-campaign-gone', { campaignId }),
+    siteCampaignChanged: change => call('POST', '/site-campaign-changed', change),
     seat: campaignId => call('PUT', `/campaigns/${id(campaignId)}/seat`, {})
   }
 }

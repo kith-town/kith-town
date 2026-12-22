@@ -1,3 +1,4 @@
+import { tellRenames } from '../site-changed.ts'
 import { tellSites } from '../site-shown.ts'
 import { settleCampaigns } from '../privacy/switch-off.ts'
 import type { Env } from '../env.ts'
@@ -43,6 +44,11 @@ export async function handleScheduled(event: ScheduledController, env: Env): Pro
           await tellSites(env, new Date(event.scheduledTime))
         } catch (error) {
           console.error('site-shown: sites not told', error)
+        }
+        try {
+          await tellRenames(env, new Date(event.scheduledTime))
+        } catch (error) {
+          console.error('site-changed: sites not told', error)
         }
         break
 

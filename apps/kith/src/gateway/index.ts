@@ -7,6 +7,8 @@ import { otherDoorRefusal } from '../api/doors.ts'
 import { bringOnto, SIGN_IN_BUDGET_MS } from '../backport.ts'
 import { SiteCampaignClash, siteCampaign, siteCampaignInput } from '../site-campaigns.ts'
 import { forgetCharactersOf } from '../privacy/characters.ts'
+import { InvalidCampaign } from '../campaigns/write.ts'
+import { siteCampaignChanged, siteChangeInput } from '../site-changed.ts'
 import { siteCampaignGone } from '../site-gone.ts'
 import { KITH_ID, type Site, TAKES_WITHOUT_DISCORD } from '../sites.ts'
 import { isStandIn } from '../people.ts'
@@ -173,6 +175,25 @@ export async function gatewayFetch(
     return Response.json(await siteCampaignGone(env, site, body.campaignId, viewer))
   }
 
+  if (path === SITE_CAMPAIGN_CHANGED) {
+    if (request.method !== 'POST') return refuse('not_found', 'No such route.')
+    if (named === undefined) return refuse('invalid', `Name the GM in ${VIEWER_HEADER}.`)
+    const change = siteChangeInput(await request.json().catch(() => undefined))
+    if (typeof change === 'string') return refuse('invalid', change)
+    if (viewer === undefined) return Response.json({ outcome: 'none' })
+    const answer = await siteCampaignChanged(env, site, viewer, change).catch((error: unknown) => {
+      if (error instanceof InvalidCampaign) return error
+      throw error
+    })
+    if (answer instanceof InvalidCampaign) return refuse('invalid', answer.message)
+    // Handed on while hidden, it is shown at once to a new GM who has signed in.
+    if (answer.outcome === 'changed' && change.gm !== undefined) {
+      const gm = await kithPersonOf(env, change.gm)
+      if (gm !== null) ctx.waitUntil(bringOnto(env, gm, new Date(), Date.now() + SIGN_IN_BUDGET_MS))
+    }
+    return Response.json(answer)
+  }
+
   const refused = gatewayRefusal(request.method, path)
   if (refused) return refuse('forbidden', refused)
 
@@ -194,6 +215,12 @@ export const FORGET_CHARACTERS = '/forget-characters'
  * site's campaign linked to it (`src/site-gone.ts`).
  */
 export const SITE_CAMPAIGN_GONE = '/site-campaign-gone'
+
+/**
+ * `POST /v1/site-campaign-changed` `{ siteCampaignId, campaignId?, name?, gm? }`,
+ * as the GM who renamed the site's campaign or handed it on (`src/site-changed.ts`).
+ */
+export const SITE_CAMPAIGN_CHANGED = '/site-campaign-changed'
 
 /** The write a site makes for a GM's new campaign: its new campaign's Kith side (`src/site-campaigns.ts`). */
 export const SITE_CAMPAIGNS = '/site-campaigns'

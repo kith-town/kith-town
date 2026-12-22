@@ -12,7 +12,7 @@
  *     calls and each site's class implements;
  *   - {@link provisionInput}, {@link adoptInput} and {@link seatedOf}: what Kith
  *     sends, checked, since an RPC caller's types are not enforced on the wire;
- *   - {@link shownOf}: what `KithSite.shown` is told, checked;
+ *   - {@link shownOf} and {@link renamedOf}: what `KithSite.shown` and `renamed` are told, checked;
  *   - {@link forgetKithCharacters}: a deleted account's characters off Kith too;
  *   - {@link kithNamesHere}: Kith's names for somebody, less this site's own
  *     accounts, as sign-in reads them;
@@ -40,9 +40,13 @@ import {
 } from '@kithtown/client'
 import type { KithPersonInput } from './names'
 import { DISCORD_ID, isDiscord, isKithPerson, kithNames } from './names'
+import type { RenamedInput, ShownInput } from './told'
+import { KITH_CAMPAIGN_ID } from './told'
 
 export type { KithPersonInput } from './names'
 export { DISCORD_ID, isKithPerson, KITH_PERSON, kithNames, kithNamesHere } from './names'
+export type { RenamedInput, ShownInput } from './told'
+export { KITH_CAMPAIGN_ID, renamedOf, shownOf } from './told'
 
 /** Why Kith provisioning or adoption refused: Kith shows the GM the message. */
 export class ProvisionRefusal extends Error {
@@ -82,8 +86,6 @@ export async function kithSiteAnswer<T extends object>(
 
 /** A Discord username (lowercase, 2 to 32 of letters, digits, `_` and `.`). */
 export const DISCORD_USERNAME: RegExp = /^[a-z0-9_.]{2,32}$/
-/** Kith's campaign ids (`@kithtown/client`'s `kithCampaignId`). */
-export const KITH_CAMPAIGN_ID: RegExp = /^[A-Za-z0-9_-]{1,64}$/
 
 /** `provision`'s input, read ({@link provisionInput}): the GM, and the table they made on Kith. */
 export interface ProvisionInput {
@@ -234,25 +236,16 @@ export interface SeatedInput extends KithPersonInput {
 /** What `KithSite.seated` answers: whether they play there, and who runs the game there. */
 export interface Seated {
   seated: boolean
+  /** Null when no game there is linked to it, or `several` are. */
   gm: string | null
+  /** More than one game there is linked to it, so no one GM can be named. */
+  several?: true
 }
 
 /** What `KithSite.account` answers: whether they have an account there, and the page that manages it. */
 export interface SiteAccount {
   held: boolean
   url: string
-}
-
-/**
- * A Kith campaign hidden with its GM's switched off Kith account, or shown
- * again, for `KithSite.shown`: the site stops showing whatever it has linked to
- * it, or shows it as it was. It erases nothing, and every player's characters
- * stay theirs to play. Told again until the site answers, so taking the same
- * word twice changes nothing.
- */
-export interface ShownInput {
-  kithCampaignId: string
-  shown: boolean
 }
 
 /** What Kith sends `KithSite.adopt`: the game as the site names it (`gameId` or `campaignId`). */
@@ -274,6 +267,7 @@ export interface KithSite<Made extends { url: string } = { url: string }> {
   seated(input: SeatedInput): Promise<Seated>
   account(input: KithPersonInput): Promise<SiteAccount>
   shown(input: ShownInput): Promise<{ ok: true }>
+  renamed(input: RenamedInput): Promise<{ ok: true }>
 }
 
 /**
@@ -285,13 +279,6 @@ export function seatedOf(raw: unknown): { names: string[]; kithCampaignId: strin
   const { kithCampaignId } = (raw ?? {}) as { kithCampaignId?: unknown }
   if (names.length === 0 || typeof kithCampaignId !== 'string') return null
   return KITH_CAMPAIGN_ID.test(kithCampaignId) ? { names, kithCampaignId } : null
-}
-
-/** `shown`'s input, checked, or null when it is ill-formed. */
-export function shownOf(raw: unknown): ShownInput | null {
-  const { kithCampaignId, shown } = (raw ?? {}) as Partial<Record<keyof ShownInput, unknown>>
-  if (typeof kithCampaignId !== 'string' || typeof shown !== 'boolean') return null
-  return KITH_CAMPAIGN_ID.test(kithCampaignId) ? { kithCampaignId, shown } : null
 }
 
 /** How long a call to Kith may take before Kith counts as away. */

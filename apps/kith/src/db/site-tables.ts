@@ -2,7 +2,8 @@ import { sql } from 'drizzle-orm'
 import { integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 
 /** What passes between Kith and the game sites about a campaign. `schema.ts` hands these on with the rest. */
-const site = () => text('site', { enum: ['salvageunion', 'duality-town'] }).notNull()
+export const GAME_SITES = ['salvageunion', 'duality-town'] as const
+const site = () => text('site', { enum: GAME_SITES }).notNull()
 
 /**
  * What each game site was last told of a campaign Kith hides or shows
@@ -32,3 +33,15 @@ export const siteGone = sqliteTable('site_gone', {
   site: site(),
   goneAt: integer('gone_at').notNull().default(sql`(unixepoch())`)
 })
+
+/** A campaign's new name each game site is still to be told (`src/site-changed.ts`); gone once it answers. */
+export const siteRenames = sqliteTable(
+  'site_renames',
+  {
+    campaignId: text('campaign_id').notNull(),
+    site: site(),
+    name: text('name').notNull(),
+    triedAt: integer('tried_at').notNull().default(0)
+  },
+  t => [primaryKey({ columns: [t.campaignId, t.site] })]
+)
