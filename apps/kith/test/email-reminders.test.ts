@@ -184,6 +184,11 @@ describe("a running campaign's day-of reminder", () => {
       .insert(schema.attendance)
       .values({ sessionId: SESSION_ID, userId: 'account:a2', intent: 'out' })
     const soon = Math.floor(Date.now() / 1000) + 3600
+    // Midday for the reader, whenever this runs, so an hour from now is still today.
+    const ahead = 12 - new Date().getUTCHours()
+    await env.DB.prepare("UPDATE users SET timezone = ? WHERE discord_id = 'account:a1'")
+      .bind(`Etc/GMT${ahead > 0 ? '-' : '+'}${Math.abs(ahead)}`) // the sign is the zone's, reversed
+      .run()
     await env.DB.prepare(
       'UPDATE sessions SET starts_at = ?1, ends_at = ?1 + 14400, thread_id = NULL'
     )
