@@ -145,33 +145,7 @@
     --st-texture: none;
   }
 
-  /* Kith.town: Lantern, dark (@kithtown/ui/lantern's values). Warm dark, ember orange, Schibsted over Hanken Grotesk. */
-  [data-theme='kith'] {
-    --st-overlay: rgb(12 10 9 / 0.7);
-    --st-danger: #ff7a7a;
-    --st-on-danger: #160f0b;
-    --st-success: #5fbf7a;
-    --st-warning: #f2c94c;
-    --st-shadow: 0 8px 28px rgb(0 0 0 / 0.45);
-    color-scheme: dark;
-    --st-ground: #160f0b;
-    --st-raised: #261b15;
-    --st-sunken: #100a07;
-    --st-line: #4a382c;
-    --st-line-strong: #8f7b6b;
-    --st-ink: #fff6ec;
-    --st-ink-muted: #cdbcad;
-    --st-ink-subtle: #cdbcad;
-    --st-brand: #ff6a2b;
-    --st-on-brand: #160f0b;
-    --st-accent: #f3c35c;
-    --st-focus: #ff6a2b;
-    --st-font-body: 'Hanken Grotesk', system-ui, sans-serif;
-    --st-font-display: 'Schibsted Grotesk', 'Hanken Grotesk', system-ui, sans-serif;
-    --st-radius: 8px;
-    --st-radius-lg: 10px;
-    --st-texture: none;
-  }
+  /* Kith.town's theme, `kith`, is not here: pages/index.astro writes it from @kithtown/ui/lantern. */
 
   /* Vellum: night and signal yellow, square plates, Barlow Condensed. */
   [data-theme='vellum'] {

@@ -1,5 +1,8 @@
 import { expect, test } from 'bun:test'
-import { subpathPieces, uiPieces, unusedPieces } from './kit-usage'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { readSources, subpathPieces, uiPieces, unusedPieces } from './kit-usage'
 
 test('subpathPieces leaves out the root, package.json, assets and UI', () => {
   expect(
@@ -44,4 +47,14 @@ test("another library's ui path is not a use of the kit's", () => {
     unusedPieces(uiPieces(['button.ts']), ["import { Button } from '@/components/ui/button'"])
   ).toEqual(['ui/button'])
   expect(unusedPieces(uiPieces(['button.ts']), ["import '@kithtown/ui/react/button'"])).toEqual([])
+})
+
+test('a preset extended from biome.jsonc is a use', () => {
+  const site = mkdtempSync(join(tmpdir(), 'kit-usage-test-'))
+  try {
+    writeFileSync(join(site, 'biome.jsonc'), '{ "extends": ["kithtown/gates/biome"] }')
+    expect(unusedPieces(subpathPieces(['./gates/biome']), readSources(site))).toEqual([])
+  } finally {
+    rmSync(site, { recursive: true, force: true })
+  }
 })
