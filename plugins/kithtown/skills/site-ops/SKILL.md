@@ -24,14 +24,14 @@ skill, and it wins wherever it differs from what follows.
   Never put one in the repo, a PR, an issue or a log.
 - **Pipe a secret in on stdin; never pass it as an argument**: a failing
   command can echo its whole command line.
-  `op read op://Kith/<item>/<field> | tr -d '[:space:]' | bunx cf workers secrets update NAME --worker <worker> --type secret_text`
+  `op read op://Kith/<item>/<field> | perl -0pe 's/^\s+|\s+$//g' | bunx cf workers secrets update NAME --worker <worker> --type secret_text`
 - **Check presence by name, never by value**: `bunx cf workers secrets list
   --worker <worker>` prints names only.
 - **Sign in to `cf` first**: `bunx cf auth login`, or `CLOUDFLARE_API_TOKEN`; it
   doesn't use wrangler's sign-in. Check with `bunx cf auth whoami` before
   rotating anything.
 - **`cf` keeps stray spaces and line ends in a secret**, which wrangler trimmed:
-  hence the `tr`.
+  hence the `perl`, which trims only the ends (a PEM key needs its inner spaces).
 - **`cf` acts on production unless told `--local`**, and takes a Worker by
   `--worker` and a D1 database by its id, never from the wrangler config.
 
