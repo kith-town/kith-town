@@ -12,9 +12,10 @@
 set -euo pipefail
 
 target="${1:-production}"
+# database: the id of the D1 database this target's config in wrangler.jsonc binds; cf takes no names.
 case "$target" in
-  production) database=orrey; flags=() ;;
-  staging) database=kith-staging; flags=(--env staging); export KITH_ORIGIN=https://staging.kith.town ;;
+  production) database=6d2002e5-7c34-48ee-8177-7d29422160ce; flags=() ;; # orrey
+  staging) database=957ed674-0c84-4e8c-a25b-3c93af0faf87; flags=(--env staging); export KITH_ORIGIN=https://staging.kith.town ;;
   *) echo "bin/deploy: production or staging, not '$target'" >&2; exit 2 ;;
 esac
 : "${CLOUDFLARE_API_TOKEN:?set CLOUDFLARE_API_TOKEN (a key in the kith-town-ci 1Password Environment, loaded by the shared Deploy)}"
@@ -28,11 +29,11 @@ fi
 if [ "$target" = staging ]; then
   # staging.sql makes these again after the migrations: SQLite refuses to rebuild a table a trigger names.
   drops=$(sed -n 's/^CREATE TRIGGER IF NOT EXISTS \([a-z_]*\) .*/DROP TRIGGER IF EXISTS \1;/p' staging.sql | tr '\n' ' ')
-  bunx wrangler d1 execute "$database" --remote --yes "${flags[@]}" --command "$drops"
+  bunx cf d1 query "$database" --sql="$drops"
 fi
-bunx wrangler d1 migrations apply "$database" --remote ${flags[@]+"${flags[@]}"}
+bunx cf d1 migrations apply "$database" --dir drizzle
 if [ "$target" = staging ]; then
-  bunx wrangler d1 execute "$database" --remote --yes "${flags[@]}" --file staging.sql
+  bunx cf d1 query "$database" --sql="$(cat staging.sql)"
 fi
 bunx wrangler deploy ${flags[@]+"${flags[@]}"}
 
