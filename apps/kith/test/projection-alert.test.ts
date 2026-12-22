@@ -13,7 +13,7 @@ const [wrangler] = Object.values(
   import.meta.glob('../wrangler.jsonc', { query: '?raw', import: 'default', eager: true })
 ) as string[]
 const realFetch = globalThis.fetch
-let dms: string[] = []
+let alerts: string[] = []
 
 const SESSION_ID = 'age-of-umbra-s12'
 const startsAt = Math.floor(Date.now() / 1000) + 7 * 86_400
@@ -38,14 +38,13 @@ async function fail(kind: OutboxMessage['kind'], attempts: number) {
 }
 
 beforeEach(async () => {
-  dms = []
+  alerts = []
   vi.spyOn(console, 'error').mockImplementation(() => {})
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
-    if (url.endsWith('/users/@me/channels')) return Response.json({ id: 'dm-1009' })
-    if (url.endsWith('/channels/dm-1009/messages')) {
-      dms.push((JSON.parse(String(init?.body)) as { content: string }).content)
-      return Response.json({ id: `m${dms.length}` })
+    if (url.endsWith(`/channels/${env.ALERTS_CHANNEL_ID}/messages`)) {
+      alerts.push((JSON.parse(String(init?.body)) as { content: string }).content)
+      return Response.json({ id: `m${alerts.length}` })
     }
     return new Response('unexpected', { status: 500 })
   }) as typeof fetch
@@ -74,23 +73,23 @@ describe('a projection on its last try', () => {
     expect(wrangler).toContain(`"max_retries": ${MAX_RETRIES},`)
   })
 
-  it('tells the admin of a failed Google update on the last try, and once a day at most', async () => {
+  it('says a failed Google update in the alerts channel on the last try, once a day at most', async () => {
     await fail('gcal.upsert', MAX_RETRIES)
-    expect(dms).toEqual([])
+    expect(alerts).toEqual([])
     await fail('gcal.upsert', MAX_RETRIES + 1)
     await fail('gcal.upsert', MAX_RETRIES + 1)
-    expect(dms).toHaveLength(1)
-    expect(dms[0]).toContain('Age of Umbra')
+    expect(alerts).toHaveLength(1)
+    expect(alerts[0]).toContain('Google Calendar')
   })
 
   it('says nothing about a test game, which was never on the calendar', async () => {
     await env.DB.prepare('UPDATE campaigns SET staging = 1').run()
     await fail('gcal.delete', MAX_RETRIES + 1)
-    expect(dms).toEqual([])
+    expect(alerts).toEqual([])
   })
 
   it('leaves a Discord one to the log, as the hourly reconcile asks again', async () => {
     await fail('discord.event.upsert', MAX_RETRIES + 1)
-    expect(dms).toEqual([])
+    expect(alerts).toEqual([])
   })
 })

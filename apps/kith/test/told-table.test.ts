@@ -44,6 +44,9 @@ let refuse: (() => Response | undefined) | undefined
 const bindings = () => testEnv({ OUTBOX: outboxInto(() => outbox) })
 const drain = () => drainJobs(bindings())
 const inChannel = () => posts.filter(p => p.path === '/channels/chan-1/messages')
+/** What was said in Kith's alerts channel, #alerts in its server. */
+const ALERTS = `/channels/${env.ALERTS_CHANNEL_ID}/messages`
+const alerted = () => posts.filter(p => p.path === ALERTS)
 const dmed = () => posts.filter(p => p.path.startsWith('/channels/dm-'))
 const gone = () => Response.json({ code: 10003, message: 'Unknown Channel' }, { status: 404 })
 const down = () => new Response('unavailable', { status: 503 })
@@ -216,6 +219,35 @@ describe('when it keeps failing', () => {
     refuse = down
     await armDayOf()
     await fail(5)
+    expect(dmed()).toEqual([])
+    expect(alerted()).toHaveLength(1)
+    // Whose game it was stays out of the alerts channel.
+    expect(alerted()[0]!.content).not.toContain('Umbra')
+  })
+
+  it.each([
+    ['without an alerts channel', { ALERTS_CHANNEL_ID: undefined }],
+    ['anywhere but production', { ENVIRONMENT: 'development' }]
+  ])("DMs the admin of Kith's own trouble %s", async (_what, vars) => {
+    refuse = down
+    await armDayOf()
+    const error = new DiscordError(500, undefined, 'POST /channels/chan-1/messages -> 500')
+    await jobFailed(
+      { ...env, ...vars } as typeof env,
+      { ...(await job(DAY_OF))!, attempts: 5 },
+      error
+    )
+    expect(alerted()).toEqual([])
+    expect(dmed().map(p => p.path)).toEqual(['/channels/dm-admin/messages'])
+  })
+
+  it('DMs the admin once when Discord refuses the alerts channel', async () => {
+    refuse = down
+    const inner = globalThis.fetch
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input).endsWith(ALERTS) ? gone() : inner(input, init)) as typeof fetch
+    await armDayOf()
+    await fail(6)
     expect(dmed().map(p => p.path)).toEqual(['/channels/dm-admin/messages'])
   })
 
@@ -298,9 +330,7 @@ describe('when it keeps failing', () => {
       { id: 'broken', kind: 'reminder.step', payload: { sessionId: SESSION }, runAt: 0 }
     ])
     for (let i = 0; i < 5; i++) await again('broken')
-    expect(dmed()).toMatchObject([
-      { path: '/channels/dm-admin/messages', content: expect.stringContaining('reminder.step') }
-    ])
+    expect(alerted()).toMatchObject([{ content: expect.stringContaining('reminder.step') }])
   })
 
   it.each([
@@ -310,7 +340,8 @@ describe('when it keeps failing', () => {
     const error = new DiscordError(403, 50013, `POST ${path} -> 403`)
     await armDayOf()
     await jobFailed(env, { ...(await job(DAY_OF))!, attempts: 5 }, error)
-    expect(dmed().map(p => p.path)).toEqual(['/channels/dm-admin/messages'])
+    expect(dmed()).toEqual([])
+    expect(alerted()).toHaveLength(1)
   })
 
   it('keeps a job re-armed while it ran', async () => {

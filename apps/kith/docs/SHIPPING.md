@@ -59,7 +59,8 @@ It signs in with the live Discord application (`https://staging.kith.town/consol
 of its redirects), and everything it sends to Discord goes to one channel, #staging-general in
 Kith.town's server, by that channel's webhook (`src/discord/staging.ts`). It holds no bot token, so
 no campaign on it can reach another channel or a person. `staging.sql` connects every
-circle and campaign made there, so nobody picks a server. Not on staging: slash commands and
+circle and campaign made there, so nobody picks a server. `ALERTS_CHANNEL_ID` (#alerts, where
+production says Kith's own trouble) is left out of its vars for the same reason. Not on staging: slash commands and
 buttons (Discord sends them to the live Worker), and real events, roles, threads and invites
 (the channel shows what would have been sent).
 

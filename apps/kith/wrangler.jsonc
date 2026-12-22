@@ -176,7 +176,10 @@
     // an unverified domain — this hostname has to be verified once in the
     // Google console before a real channel can be opened, which is not code and
     // no test can stand in for it.
-    "PUBLIC_ORIGIN": "https://kith.alxjrvs.workers.dev"
+    "PUBLIC_ORIGIN": "https://kith.alxjrvs.workers.dev",
+    // #alerts in Kith.town's server: Kith's own trouble (src/obs/tell-admin.ts).
+    // Left out of staging on purpose, so its trouble never lands there.
+    "ALERTS_CHANNEL_ID": "1584932099792830495"
   },
 
   // Staging (staging.kith.town): `kith-staging`, where every green main lands
