@@ -1,5 +1,18 @@
 # @kithtown/worker
 
+## 3.7.0
+
+### Minor Changes
+
+- [#438](https://github.com/kith-town/kith-town/pull/438) [`4037182`](https://github.com/kith-town/kith-town/commit/403718202e7f9c0040661e0a87a407ebefaa9427) Thanks [@alxjrvs](https://github.com/alxjrvs)! - One stop sign for every site, kept by Kith.town. `<st-stop-sign>` is the red round button floating at the lower left of a campaign's pages (`games` where a page is about more than one; `--st-stop-sign-lift` raises it over a bar at the foot), and `<st-stop-notice>` is the pause while it is up, with who pressed it shown to the GM alone, when they ask. `client.stop(slug, id?)` now reaches Kith.town, which refused every press sent through a site's gateway; `client.stopSign(slug)` reads the sign and `client.resume(slug, ids?)` takes it down. `kithtown/kith/worker` gains the rules a site's room keeps its copy by (`pressStop`, `liftStop`, `stopSeen`, `hearKithStop`), `tellStop`, `resumeKithStop`, and `KithSite.linked` and `KithSite.stopped`, which Kith.town calls whenever a campaign's sign goes up or comes down. `kithtown/bot/stop-sign` adds `stopResumedContent`.
+
+### Patch Changes
+
+- [#421](https://github.com/kith-town/kith-town/pull/421) [`364b366`](https://github.com/kith-town/kith-town/commit/364b3663b821b37a8394d8cbc87b5ab83f46cd0e) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `RosterMembers` lists who has signed up to a campaign still forming (`signups`) and which GM is asked when a player can’t make it (`asks`), and a campaign's maker is its GM. An agenda entry carries its campaign's name, how many people are out (`quorum.saidOut`) and whether you are a ghost there; a session's roster marks its ghosts; and an invite's preview says what it plays, when, how many seats are left and what joining would do.
+- Updated dependencies [[`6b000ef`](https://github.com/kith-town/kith-town/commit/6b000ef54fb0b5e817a8e204edc6849f5471ea53), [`4037182`](https://github.com/kith-town/kith-town/commit/403718202e7f9c0040661e0a87a407ebefaa9427), [`364b366`](https://github.com/kith-town/kith-town/commit/364b3663b821b37a8394d8cbc87b5ab83f46cd0e), [`7dc266c`](https://github.com/kith-town/kith-town/commit/7dc266cb0ad6e56fa6eb56c9de259a3b934e658c), [`08d983d`](https://github.com/kith-town/kith-town/commit/08d983dbdefcf784ec1716f184df3b8ff11c014c)]:
+  - @kithtown/core@3.7.0
+  - @kithtown/client@3.7.0
+
 ## 3.6.0
 
 ### Minor Changes

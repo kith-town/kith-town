@@ -1,5 +1,38 @@
 # kithtown
 
+## 3.7.0
+
+### Minor Changes
+
+- [#426](https://github.com/kith-town/kith-town/pull/426) [`754a506`](https://github.com/kith-town/kith-town/commit/754a506d9303e429a1e6c94e38cd634a85f057da) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The public campaign card (`st-campaign-card`) shows Kith.town's lattice of seats where a campaign has no picture, wears a campaign's logo whole instead of cut to a circle, and skips "The" when it falls back to an initial. `campaign` takes two more fields for a reader you know: `lead`, the GM's name, and `mine`, which tags it "Yours". An empty `by-label` drops the Kith.town mark, which leaves room for the hour of the next session and the number of players. Its framework wrappers take `onClick`. The `member` card is unchanged.
+
+- [#432](https://github.com/kith-town/kith-town/pull/432) [`1fc104d`](https://github.com/kith-town/kith-town/commit/1fc104db86875a831bb2b20d5aed7cb1605c4af7) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The shared campaign layout (`st-campaign`) gives its tabs a line of their own under the head, left-aligned over the section they change, instead of beside the title. A name of any length no longer moves them. A site that placed the `tabs` part itself with `flex` can drop that rule.
+
+- [#425](https://github.com/kith-town/kith-town/pull/425) [`6b000ef`](https://github.com/kith-town/kith-town/commit/6b000ef54fb0b5e817a8e204edc6849f5471ea53) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A site's "How to use" section: `@kithtown/core/how-to` turns its topics into the section's pages (`howToIndexHtml`, `howToTopicHtml`) and checks them (`howToProblems`, `howToLinks`), with the stop sign's page written once (`stopSignTopic`) and a game site's page on Kith.town (`kithTopic`, in `@kithtown/core/kith`). `@kithtown/ui/how-to.css` is its look, which holds over a site's bare `h2`, `p` and `a` rules.
+
+- [#428](https://github.com/kith-town/kith-town/pull/428) [`ad88e79`](https://github.com/kith-town/kith-town/commit/ad88e79315f563bea04e0d040da840ec65dc461e) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Lantern, Kith.town's theme, in light mode: panels and cards are lighter than the page (`--st-raised` is `#fffdf9`), so they rise from it instead of sinking, and the line round a field is darker (`--st-line-strong` is `#8b7462`), past 3:1 on every surface. Dark is unchanged.
+
+- [#438](https://github.com/kith-town/kith-town/pull/438) [`4037182`](https://github.com/kith-town/kith-town/commit/403718202e7f9c0040661e0a87a407ebefaa9427) Thanks [@alxjrvs](https://github.com/alxjrvs)! - One stop sign for every site, kept by Kith.town. `<st-stop-sign>` is the red round button floating at the lower left of a campaign's pages (`games` where a page is about more than one; `--st-stop-sign-lift` raises it over a bar at the foot), and `<st-stop-notice>` is the pause while it is up, with who pressed it shown to the GM alone, when they ask. `client.stop(slug, id?)` now reaches Kith.town, which refused every press sent through a site's gateway; `client.stopSign(slug)` reads the sign and `client.resume(slug, ids?)` takes it down. `kithtown/kith/worker` gains the rules a site's room keeps its copy by (`pressStop`, `liftStop`, `stopSeen`, `hearKithStop`), `tellStop`, `resumeKithStop`, and `KithSite.linked` and `KithSite.stopped`, which Kith.town calls whenever a campaign's sign goes up or comes down. `kithtown/bot/stop-sign` adds `stopResumedContent`.
+
+- [#430](https://github.com/kith-town/kith-town/pull/430) [`34c1f8e`](https://github.com/kith-town/kith-town/commit/34c1f8e5d38265e2bd164fbefa842ad37c683624) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The kit's look for the sign-in form (`kithtown/kith/ui/sign-in.css`): "Continue with Discord" and "Continue with Google" carry each one's mark, and a line with "or" parts them from the email form when a page offers both. Markup, words and parts are unchanged.
+
+- [#435](https://github.com/kith-town/kith-town/pull/435) [`7dc266c`](https://github.com/kith-town/kith-town/commit/7dc266cb0ad6e56fa6eb56c9de259a3b934e658c) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Only the campaign's own GM learns who pressed the stop sign, and `client.stop` answers `toldGm`: whether the campaign had a GM to tell.
+
+- [#431](https://github.com/kith-town/kith-town/pull/431) [`08d983d`](https://github.com/kith-town/kith-town/commit/08d983dbdefcf784ec1716f184df3b8ff11c014c) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Time zones: `timezone` and `circleTimezone` on a campaign's plan, and `PUT /me/timezone` for the zone somebody sees times in. `st-campaign-card` takes `time-zone`, for a reader who chose one other than their browser's.
+
+### Patch Changes
+
+- Updated dependencies [[`754a506`](https://github.com/kith-town/kith-town/commit/754a506d9303e429a1e6c94e38cd634a85f057da), [`1fc104d`](https://github.com/kith-town/kith-town/commit/1fc104db86875a831bb2b20d5aed7cb1605c4af7), [`6b000ef`](https://github.com/kith-town/kith-town/commit/6b000ef54fb0b5e817a8e204edc6849f5471ea53), [`ad88e79`](https://github.com/kith-town/kith-town/commit/ad88e79315f563bea04e0d040da840ec65dc461e), [`4037182`](https://github.com/kith-town/kith-town/commit/403718202e7f9c0040661e0a87a407ebefaa9427), [`364b366`](https://github.com/kith-town/kith-town/commit/364b3663b821b37a8394d8cbc87b5ab83f46cd0e), [`34c1f8e`](https://github.com/kith-town/kith-town/commit/34c1f8e5d38265e2bd164fbefa842ad37c683624), [`7dc266c`](https://github.com/kith-town/kith-town/commit/7dc266cb0ad6e56fa6eb56c9de259a3b934e658c), [`08d983d`](https://github.com/kith-town/kith-town/commit/08d983dbdefcf784ec1716f184df3b8ff11c014c)]:
+  - @kithtown/ui@3.7.0
+  - @kithtown/core@3.7.0
+  - @kithtown/client@3.7.0
+  - @kithtown/worker@3.7.0
+  - @kithtown/bot@3.7.0
+  - @kithtown/api@3.7.0
+  - @kithtown/astro@3.7.0
+  - @kithtown/gates@3.7.0
+  - @kithtown/rules@3.7.0
+
 ## 3.6.0
 
 ### Minor Changes

@@ -1,5 +1,9 @@
 # create-kithtown
 
+## 3.7.0
+
+No changes in this release.
+
 ## 3.6.0
 
 ### Patch Changes

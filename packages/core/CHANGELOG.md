@@ -1,8 +1,10 @@
 # @kithtown/core
 
-## 3.6.0
+## 3.7.0
 
-No changes in this release.
+### Minor Changes
+
+- [#425](https://github.com/kith-town/kith-town/pull/425) [`6b000ef`](https://github.com/kith-town/kith-town/commit/6b000ef54fb0b5e817a8e204edc6849f5471ea53) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A site's "How to use" section: `@kithtown/core/how-to` turns its topics into the section's pages (`howToIndexHtml`, `howToTopicHtml`) and checks them (`howToProblems`, `howToLinks`), with the stop sign's page written once (`stopSignTopic`) and a game site's page on Kith.town (`kithTopic`, in `@kithtown/core/kith`). `@kithtown/ui/how-to.css` is its look, which holds over a site's bare `h2`, `p` and `a` rules.
 
 ## 3.5.0
 

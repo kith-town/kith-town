@@ -1,5 +1,17 @@
 # @kithtown/client
 
+## 3.7.0
+
+### Minor Changes
+
+- [#438](https://github.com/kith-town/kith-town/pull/438) [`4037182`](https://github.com/kith-town/kith-town/commit/403718202e7f9c0040661e0a87a407ebefaa9427) Thanks [@alxjrvs](https://github.com/alxjrvs)! - One stop sign for every site, kept by Kith.town. `<st-stop-sign>` is the red round button floating at the lower left of a campaign's pages (`games` where a page is about more than one; `--st-stop-sign-lift` raises it over a bar at the foot), and `<st-stop-notice>` is the pause while it is up, with who pressed it shown to the GM alone, when they ask. `client.stop(slug, id?)` now reaches Kith.town, which refused every press sent through a site's gateway; `client.stopSign(slug)` reads the sign and `client.resume(slug, ids?)` takes it down. `kithtown/kith/worker` gains the rules a site's room keeps its copy by (`pressStop`, `liftStop`, `stopSeen`, `hearKithStop`), `tellStop`, `resumeKithStop`, and `KithSite.linked` and `KithSite.stopped`, which Kith.town calls whenever a campaign's sign goes up or comes down. `kithtown/bot/stop-sign` adds `stopResumedContent`.
+
+- [#421](https://github.com/kith-town/kith-town/pull/421) [`364b366`](https://github.com/kith-town/kith-town/commit/364b3663b821b37a8394d8cbc87b5ab83f46cd0e) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `RosterMembers` lists who has signed up to a campaign still forming (`signups`) and which GM is asked when a player can’t make it (`asks`), and a campaign's maker is its GM. An agenda entry carries its campaign's name, how many people are out (`quorum.saidOut`) and whether you are a ghost there; a session's roster marks its ghosts; and an invite's preview says what it plays, when, how many seats are left and what joining would do.
+
+- [#435](https://github.com/kith-town/kith-town/pull/435) [`7dc266c`](https://github.com/kith-town/kith-town/commit/7dc266cb0ad6e56fa6eb56c9de259a3b934e658c) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Only the campaign's own GM learns who pressed the stop sign, and `client.stop` answers `toldGm`: whether the campaign had a GM to tell.
+
+- [#431](https://github.com/kith-town/kith-town/pull/431) [`08d983d`](https://github.com/kith-town/kith-town/commit/08d983dbdefcf784ec1716f184df3b8ff11c014c) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Time zones: `timezone` and `circleTimezone` on a campaign's plan, and `PUT /me/timezone` for the zone somebody sees times in. `st-campaign-card` takes `time-zone`, for a reader who chose one other than their browser's.
+
 ## 3.6.0
 
 ### Minor Changes
