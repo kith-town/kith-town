@@ -3,7 +3,8 @@ import { generateCodeVerifier } from 'arctic'
 import { json, sitePath } from '../http'
 import { reportError } from '../errors/server'
 import { sha256Hex } from './crypto'
-import { discordClient, openFresh } from './core'
+import { discordClient, missingColumn, openFresh } from './core'
+import { accountById, accountIdOf, linkedAccountIdOf } from './store'
 import {
   type Relayed,
   bodyOf,
@@ -13,7 +14,7 @@ import {
   signUp,
   signedInAs
 } from './password-routes'
-import { profileFor, tiedAccount } from './hand-off'
+import { passable, profileFor, tiedAccount } from './hand-off'
 import {
   AUTH_PATHS,
   Auth,
@@ -21,7 +22,15 @@ import {
   type RelayRoute,
   type WaitUntil
 } from './auth-config'
-import { TOKEN, inTime, relayRouteOf, siblingAt } from './auth-shared'
+import {
+  ATTACHED_PATH,
+  SNOWFLAKE,
+  TOKEN,
+  inTime,
+  relayRouteOf,
+  siblingAt,
+  withSlash
+} from './auth-shared'
 import type { AuthCtx } from './context'
 
 /**
@@ -133,6 +142,26 @@ export async function relayHere(
   }
 }
 
+/**
+ * `POST attached {discordId}`, from a sibling's Worker alone (never relayed
+ * for a browser): the account here that Discord is attached to, `{account}`,
+ * or null for one attached to none or with an account of its own.
+ */
+async function attachedFor(c: AuthCtx, request: Request, site: string): Promise<Response> {
+  if (siblingAt(c.config.handOff, site, new URL(request.url)) === null || c.config.handOff?.trusts)
+    return json({ errorMessage: 'Not a site this one signs in' }, 404)
+  const { discordId } = await bodyOf(c, request)
+  if (typeof discordId !== 'string' || !SNOWFLAKE.test(discordId))
+    return json({ errorMessage: 'discordId' }, 400)
+  const { sql } = c.config
+  const linked =
+    (await accountIdOf(sql, discordId, undefined, c.tables)) === null
+      ? await linkedAccountIdOf(sql, discordId, c.tables).catch(missingColumn)
+      : null
+  const account = linked === null ? null : await accountById(sql, linked, c.tables)
+  return json({ account: account !== null && passable(c, account) ? account.accountId : null })
+}
+
 /** {@link Auth.relay}: a sibling's sign-in, relayed here by its Worker. */
 export async function relayFor(
   c: AuthCtx,
@@ -140,6 +169,8 @@ export async function relayFor(
   ask: { site: string; ctx?: WaitUntil | undefined }
 ): Promise<Response> {
   const url = new URL(request.url)
+  if (request.method === 'POST' && withSlash(url.pathname) === ATTACHED_PATH)
+    return attachedFor(c, request, ask.site)
   const route = relayRouteOf(url.pathname)
   const home = siblingAt(c.config.handOff, ask.site, url)
   if (request.method !== 'POST')

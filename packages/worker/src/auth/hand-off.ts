@@ -231,7 +231,9 @@ export async function profileFor(
     account: body.account,
     discordId,
     attachedDiscord: attached !== null && SNOWFLAKE.test(attached) ? attached : null,
-    ...(discordId !== null && typeof body.username === 'string' && body.username.length <= NAME_MAX
+    ...((discordId ?? attached) !== null &&
+    typeof body.username === 'string' &&
+    body.username.length <= NAME_MAX
       ? { username: body.username }
       : {}),
     name: typeof body.name === 'string' && body.name.length <= NAME_MAX ? body.name : null,
@@ -301,7 +303,7 @@ export async function arrive(c: AuthCtx, request: Request, url: URL): Promise<Re
   try {
     const at = c.now()
     const centralId = `${central}${profile.account}`
-    const accountId = await tiedAccount(c, centralId, profile, at)
+    const accountId = await tiedAccount(c, centralId, profile, at, ask === 'discord')
     if (accountId === 'discord') {
       // An account made ahead waits for its owner's username, which only
       // Discord gives: a first visit to such a site signs in with Discord.
@@ -373,6 +375,24 @@ async function claimAhead(
 }
 
 /**
+ * The account signing in with this Discord here opens, or `null` where it is
+ * nobody yet: its own, one it is attached to, or (`claimWaiting`) one made
+ * ahead under its username.
+ */
+async function discordHere(
+  c: AuthCtx,
+  discordId: string,
+  username: string | null | undefined
+): Promise<string | null> {
+  const ahead = c.config.claimWaiting && username ? username : undefined
+  return (
+    (c.config.password || c.config.google
+      ? await linkedAccountIdOf(c.config.sql, discordId, c.tables).catch(missingColumn)
+      : null) ?? (await accountIdOf(c.config.sql, discordId, ahead, c.tables))
+  )
+}
+
+/**
  * The account another request made for this person since they were looked up:
  * by a hand-off in another tab, or by the site itself under their Discord id
  * (`accountForPerson`), which is tied here. `null` where there is none.
@@ -393,7 +413,9 @@ export async function tiedAccount(
   c: AuthCtx,
   centralId: string,
   profile: HandOffProfile,
-  at: number
+  at: number,
+  /** They pressed "Continue with Discord" here. */
+  byDiscordButton = false
 ): Promise<string | 'discord'> {
   const tied = await accountIdOfCentral(c.config.sql, centralId, c.tables)
   const byDiscord =
@@ -409,6 +431,18 @@ export async function tiedAccount(
           step: 'hand-off'
         }
       )
+    // Discord, attached there to an account that has its own here, is somebody
+    // else here: what they saved with it is reached by signing in with it.
+    if (
+      byDiscordButton &&
+      c.config.discord &&
+      profile.discordId === null &&
+      profile.attachedDiscord
+    ) {
+      // Not one only made ahead for their username: this one is theirs already.
+      const theirs = await discordHere(c, profile.attachedDiscord, null)
+      if (theirs !== null && theirs !== tied) return 'discord'
+    }
     await refreshProfile(c.config.sql, tied, profile, at, c.tables)
     return tied
   }
@@ -445,14 +479,16 @@ export async function tiedAccount(
   // player's, but an attached Discord never ties (it can be
   // detached, and a tie would outlast it), so they sign in with it here instead.
   if (profile.discordId !== null && (await attachedHere(c, profile.discordId))) return 'discord'
-  // Attached to the account there: where that Discord is someone here, the
-  // player signs in with it, rather than land in a new, empty account.
+  // Attached to the account there: where that Discord is someone here, or an
+  // account was made ahead under its username, the player signs in with it,
+  // rather than land in a new, empty account. A site with no Discord sign-in
+  // has nowhere to send them: they land there.
   const attached = profile.discordId === null ? (profile.attachedDiscord ?? null) : null
   if (
     attached !== null &&
-    (c.config.claimWaiting ||
-      (await accountIdOf(c.config.sql, attached, undefined, c.tables)) !== null ||
-      (await attachedHere(c, attached)))
+    c.config.discord &&
+    ((c.config.claimWaiting && !profile.username) ||
+      (await discordHere(c, attached, profile.username)) !== null)
   )
     return 'discord'
   const accountId = crypto.randomUUID()
@@ -522,12 +558,14 @@ export async function redeem(c: AuthCtx, request: Request): Promise<Response> {
   const discordId = account.discordId
   const attached = account.linkedDiscordId ?? null
   const born = discordId !== null && SNOWFLAKE.test(discordId) ? discordId : null
+  const linked = attached !== null && SNOWFLAKE.test(attached) ? attached : null
+  const theirs = born ?? linked
   const usernameOf = c.config.handOff?.usernameOf
   // Missing, the sibling asks Discord itself: never a reason to refuse the pass.
   const username =
-    born === null || usernameOf === undefined
+    theirs === null || usernameOf === undefined
       ? null
-      : await usernameOf(born).catch(err => {
+      : await usernameOf(theirs).catch(err => {
           reportError(err, { step: 'hand-off', message: 'Could not read a Discord username' })
           return null
         })
@@ -535,7 +573,7 @@ export async function redeem(c: AuthCtx, request: Request): Promise<Response> {
     account: account.accountId,
     discordId: born,
     ...(username === null ? {} : { username }),
-    attachedDiscord: attached !== null && SNOWFLAKE.test(attached) ? attached : null,
+    attachedDiscord: linked,
     name: account.name,
     avatarUrl: account.avatarUrl
   }

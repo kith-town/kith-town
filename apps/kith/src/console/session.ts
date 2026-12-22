@@ -3,6 +3,7 @@ import { eq, or, type SQL, sql } from 'drizzle-orm'
 import {
   type SignInTables,
   accountIdOf,
+  closeSession,
   discordAvatar,
   forgetAccount,
   sha256Hex,
@@ -236,10 +237,39 @@ export async function sessionFrom(
  * A kit session opened for this person, who has a Discord: its token, for the cookie. The
  * account is the kit's, found by the Discord id (made on its first sign-in);
  * its name and avatar come from Kith's own row for them, when there is one.
+ *
+ * A Discord attached to an account born by email or Google opens that account,
+ * not one of its own beside it: a game site keeps their characters under it,
+ * and a new password signs this browser out with the rest. Only where the
+ * Discord had an account first (two people merged) does it go on opening that
+ * one, which is where the sites keep what was made with it.
+ *
+ * Undefined when the Discord came off that account, or it was deleted, meanwhile.
  */
-export async function openKithSession(env: Env, userId: PersonId, now: Date): Promise<string> {
-  return openSession(sqlOf(env), await kithAccount(env, userId, now), now.getTime(), SIGN_IN_TABLES)
+export async function openKithSession(
+  env: Env,
+  userId: PersonId,
+  now: Date
+): Promise<string | undefined> {
+  const { accountId, attached } = await kithAccount(env, userId, now)
+  const token = await openSession(sqlOf(env), accountId, now.getTime(), SIGN_IN_TABLES)
+  // Taken off as this was opening: the sessions it had were closed, so this one is too.
+  if (attached !== undefined && (await attachedTo(env, attached)) !== accountId) {
+    await closeSession(sqlOf(env), token, SIGN_IN_TABLES)
+    return undefined
+  }
+  return token
 }
+
+/** The account born by email or Google that has this Discord attached, if any. */
+const attachedTo = async (env: Env, discordId: DiscordId): Promise<string | undefined> =>
+  (
+    await db(env)
+      .select({ id: schema.signInAccounts.accountId })
+      .from(schema.signInAccounts)
+      .where(eq(schema.signInAccounts.linkedDiscordId, discordId))
+      .get()
+  )?.id
 
 /** Whether a new sign-in account may have this person's id. */
 export const freeAccountId = async (env: Env, userId: PersonId): Promise<boolean> =>
@@ -250,13 +280,26 @@ export const freeAccountId = async (env: Env, userId: PersonId): Promise<boolean
     .where(eq(schema.signInAccounts.accountId, userId))
     .get())
 
-/** The person's sign-in account, made or brought up to date from their users row. */
-async function kithAccount(env: Env, userId: PersonId, now: Date): Promise<string> {
+/**
+ * The person's sign-in account, made or brought up to date from their users
+ * row, or the one that has their Discord attached (`attached`), left as it is.
+ */
+async function kithAccount(
+  env: Env,
+  userId: PersonId,
+  now: Date
+): Promise<{ accountId: string; attached?: DiscordId }> {
   const sql = sqlOf(env)
   const at = now.getTime()
   const discordId = await discordOf(env, userId)
   // Only Discord's sign-in opens one here: email and Google go through the kit's own.
   if (discordId === null) throw new Error('no Discord to sign in with')
+  const known = await accountIdOf(sql, discordId, undefined, SIGN_IN_TABLES)
+  if (known === null) {
+    // Its name and picture stay its own.
+    const theirs = await attachedTo(env, discordId)
+    if (theirs !== undefined) return { accountId: theirs, attached: discordId }
+  }
   const who = await db(env)
     .select({
       username: schema.users.username,
@@ -288,7 +331,6 @@ async function kithAccount(env: Env, userId: PersonId, now: Date): Promise<strin
       true,
       SIGN_IN_TABLES
     )
-  const known = await accountIdOf(sql, discordId, undefined, SIGN_IN_TABLES)
   // Their own id, unless some other account has it (an email's they took this Discord off).
   let accountId = known ?? ((await freeAccountId(env, userId)) ? userId : crypto.randomUUID())
   try {
@@ -301,7 +343,15 @@ async function kithAccount(env: Env, userId: PersonId, now: Date): Promise<strin
     accountId = made
     await save(accountId)
   }
-  return accountId
+  if (known === null) {
+    // Attached to another account while this one was being made: that one wins.
+    const theirs = await attachedTo(env, discordId)
+    if (theirs !== undefined) {
+      await forgetAccount(sql, accountId, SIGN_IN_TABLES)
+      return { accountId: theirs, attached: discordId }
+    }
+  }
+  return { accountId }
 }
 
 /**
@@ -347,20 +397,27 @@ export async function renewSession(
 export async function stillHeld(
   env: Env,
   userId: PersonId,
-  token: string
+  token: string | undefined
 ): Promise<string | undefined> {
+  if (token === undefined) return undefined
   const known = await db(env)
     .select({ id: schema.users.id })
     .from(schema.users)
     .where(eq(schema.users.id, userId))
     .get()
   if (known) return token
-  // The account this session is of, and every session it has.
+  // The account this session is of, and every session it has: only the Discord's
+  // own. One it is attached to is somebody still (merged into them meanwhile).
   const session = await db(env)
-    .select({ accountId: schema.signInSessions.accountId })
+    .select({ accountId: schema.signInSessions.accountId, born: schema.signInAccounts.discordId })
     .from(schema.signInSessions)
+    .innerJoin(
+      schema.signInAccounts,
+      eq(schema.signInAccounts.accountId, schema.signInSessions.accountId)
+    )
     .where(eq(schema.signInSessions.id, await sha256Hex(token)))
     .get()
-  if (session) await forgetAccount(sqlOf(env), session.accountId, SIGN_IN_TABLES)
+  if (session?.born != null) await forgetAccount(sqlOf(env), session.accountId, SIGN_IN_TABLES)
+  else await closeSession(sqlOf(env), token, SIGN_IN_TABLES)
   return undefined
 }

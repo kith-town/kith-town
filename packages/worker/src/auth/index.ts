@@ -15,6 +15,7 @@ export { AUTH_PATHS, isDiscordId, RELAY_CALLER_HEADER, RELAY_ROUTES } from './au
 export type { DiscordUser } from './auth-shared'
 export { discordAvatar } from './auth-shared'
 export { activityOrigin } from '../activity/mappings'
+export { accountIdOfAttached } from './attached'
 export { createAuth } from './auth'
 export { base64urlJson, fromBase64urlJson, passwordHash, randomToken, sha256Hex } from './crypto'
 export type { Account, CentralNaming, Pass, Session, SignIn, SignInTables } from './store'

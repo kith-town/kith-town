@@ -14,8 +14,11 @@ import {
   openSession,
   readSession,
   saveAccount,
+  forgetUnused,
+  accountIdOfCentral,
   waitingFor
 } from './store'
+import { centralOfAttached, tiedToCentral } from './attached'
 import { activityOrigin } from '../activity/mappings'
 import type { Identity } from './auth-config'
 import {
@@ -264,6 +267,14 @@ export async function attachTo(
   }
 }
 
+/** For a GM to sort out: an account made ahead for a player who has another already. */
+const reportWaiting = (waiting: string, linked: string | null): void =>
+  reportError(new Error('An account waits for a Discord attached to another account'), {
+    step: 'linked-discord-waiting',
+    waiting,
+    linked
+  })
+
 /**
  * The Discord user's account saved (made on its first sign-in, or taken over
  * from one made ahead where `claimWaiting` says so) and a session opened: its
@@ -292,12 +303,7 @@ export async function signInAs(
           undefined,
           c.tables
         )
-        if (ahead !== null)
-          reportError(new Error('An account waits for a Discord attached to another account'), {
-            step: 'linked-discord-waiting',
-            waiting: ahead,
-            linked
-          })
+        if (ahead !== null) reportWaiting(ahead, linked)
       }
       const token = await openWhileHeld(c, request, linked, at, async () => {
         return (await linkedAccountIdOf(c.config.sql, user.id, c.tables)) === linked
@@ -307,6 +313,30 @@ export async function signInAs(
   }
   const username = c.config.claimWaiting ? user.username : undefined
   const known = await accountIdOf(c.config.sql, user.id, username, c.tables)
+  const { handOff } = c.config
+  /** Signed in to the account here of the central site's account that has this Discord. */
+  const openTied = async (central: string) => {
+    const tied = await tiedToCentral(c, central, user, at)
+    const held = async () => (await centralOfAttached(handOff, user.id)) === central
+    return { token: await openWhileHeld(c, request, tied, at, held), accountId: tied }
+  }
+  // Nobody here by this Discord yet: at most an account a GM made ahead for the username.
+  const ahead =
+    username !== undefined && known !== null
+      ? (await accountIdOf(c.config.sql, user.id, undefined, c.tables)) === null
+      : false
+  if (known === null || ahead) {
+    // But attached to an account of the central site's: theirs, as a hand-off
+    // lands. Asked each time, since it may come off there. Not answered, it throws, to try again:
+    // an account made now would split them in two for good.
+    const central = await centralOfAttached(handOff, user.id)
+    const tied = central && (await accountIdOfCentral(c.config.sql, central, c.tables))
+    // One made ahead is claimed only by somebody with no account here already.
+    if (central !== null && (known === null || tied !== null)) {
+      if (known !== null) reportWaiting(known, tied)
+      return openTied(central)
+    }
+  }
   const save = (accountId: string) =>
     saveAccount(
       c.config.sql,
@@ -321,7 +351,8 @@ export async function signInAs(
       keepEmail,
       c.tables
     )
-  let accountId = known ?? crypto.randomUUID()
+  const fresh = crypto.randomUUID()
+  let accountId = known ?? fresh
   try {
     await save(accountId)
   } catch (error) {
@@ -341,6 +372,19 @@ export async function signInAs(
         return (await linkedAccountIdOf(c.config.sql, user.id, c.tables)) === linked
       })
       return { token, accountId: linked }
+    }
+  }
+  if (known === null && handOff?.relay) {
+    // Attached at the central site while this one was being made: that one wins there too.
+    // Not answered this time, the first answer, a moment ago, stands.
+    const central = await centralOfAttached(handOff, user.id).catch(err => {
+      reportError(err, { step: 'attached-discord' })
+      return null
+    })
+    if (central !== null) {
+      // Kept where another tab is signed in to it already.
+      if (accountId === fresh) await forgetUnused(c.config.sql, fresh, c.tables)
+      return openTied(central)
     }
   }
   return { token: await openFresh(c, request, accountId, at), accountId }

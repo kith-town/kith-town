@@ -558,15 +558,15 @@ export function createApp() {
         person,
         await openKithSession(c.env, person, new Date())
       )
-      // Deleted their data while this sign-in was on its way: nothing to sign in to.
+      // Deleted their data, or took the Discord off, while this sign-in was on its way.
       if (!opened) {
         const resume = handOffResume(c.req.header('cookie'))
         c.header('set-cookie', clear(NEXT_COOKIE), { append: true })
         if (resume) return c.redirect(resume, 302)
-        return c.html(
-          errorPage('That account was just deleted', 'Sign in again to start afresh.'),
-          409
-        )
+        const page = (await getUser(c.env, person))
+          ? errorPage('That Discord was just taken off its account', 'Sign in again.')
+          : errorPage('That account was just deleted', 'Sign in again to start afresh.')
+        return c.html(page, 409)
       }
       await closeEarlier(c.env, c.req.header('cookie'))
       c.header('set-cookie', kitSessionCookie(opened), { append: true })
