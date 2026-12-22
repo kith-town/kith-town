@@ -263,6 +263,8 @@ describe("a row reads its own circle's settings", () => {
     await setSetting(env, SETTING_KEYS.guildId, 'g-second', 'second')
     await setSetting(env, SETTING_KEYS.schedulingChannelId, 'first-scheduling', FIRST_CIRCLE_ID)
     await setSetting(env, SETTING_KEYS.schedulingChannelId, 'second-scheduling', 'second')
+    await setSetting(env, SETTING_KEYS.stagingChannelId, 'first-staging', FIRST_CIRCLE_ID)
+    await setSetting(env, SETTING_KEYS.stagingChannelId, 'second-staging', 'second')
     await db(env)
       .insert(schema.campaigns)
       .values({ id: 'c-two', name: 'Two', kind: 'run', circleId: 'second' })
@@ -277,10 +279,13 @@ describe("a row reads its own circle's settings", () => {
       })
   })
 
-  it("posts a second circle's session to its own scheduling channel, on its own server", async () => {
+  it("reads a second circle's session from its own server, and posts it in no shared channel", async () => {
     const target = (await loadProjectionTarget(env, 's-two'))!
     expect(targetCircle(target)).toBe('second')
-    expect(await channelOf(env, target)).toBe('second-scheduling')
+    expect(await channelOf(env, target)).toBeUndefined()
+    expect(await channelOf(env, { campaign: { ...target.campaign!, staging: 1 } })).toBe(
+      'second-staging'
+    )
     expect(await requireGuildId(env, targetCircle(target))).toBe('g-second')
     expect(await circleOfSession(env, 's-two')).toBe('second')
   })
@@ -302,7 +307,9 @@ describe("a row reads its own circle's settings", () => {
     const target = (await loadProjectionTarget(env, 's-none'))!
     expect(target.campaign?.circleId).toBeNull()
     expect(targetCircle(target)).toBe(FIRST_CIRCLE_ID)
-    expect(await channelOf(env, target)).toBe('first-scheduling')
+    expect(await channelOf(env, { campaign: { ...target.campaign!, staging: 1 } })).toBe(
+      'first-staging'
+    )
   })
 
   it("keeps the Kith calendar's keys out of any circle", async () => {

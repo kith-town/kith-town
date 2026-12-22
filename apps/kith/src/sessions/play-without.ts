@@ -11,8 +11,9 @@ import { refusedOn } from '../db/refused.ts'
 import type { Env } from '../env.ts'
 import { rearmStatement } from '../jobs/arm.ts'
 import { NotYet } from '../jobs/not-yet.ts'
+import { armNews } from '../notify/news-job.ts'
 import type { PersonId } from '../people.ts'
-import { APPLY_JOB } from '../polls/canonise.ts'
+import { APPLY_JOB } from '../polls/apply-job.ts'
 import { closePollsFor } from '../polls/close-for.ts'
 import { RESCHEDULE_JOB } from '../polls/reschedule.ts'
 import { isResting, loadProjectionTarget } from '../projection/target.ts'
@@ -123,7 +124,9 @@ export async function playWithout(
 /** The drain's half: tell the table, unless that has stopped being so. */
 export async function postGoesAhead(
   env: Env,
-  { sessionId, startsAt, at }: { sessionId?: string; startsAt?: number; at?: number }
+  { sessionId, startsAt, at }: { sessionId?: string; startsAt?: number; at?: number },
+  /** Its post is being tried again (`armNews`). */
+  retried: boolean
 ): Promise<void> {
   if (!sessionId || startsAt === undefined || at === undefined)
     throw new Error(`${GOES_AHEAD_JOB} doesn't say which session`)
@@ -134,6 +137,7 @@ export async function postGoesAhead(
   if (target.session.startsAt !== startsAt || startsAt <= Date.now() / 1000) return
   // On hold again: said once that clears, or by the next time the GM plays anyway.
   if (target.session.state === 'JEOPARDY') throw new NotYet(120, `${sessionId} is on hold`)
+  await armNews(env, { what: 'goes-ahead', sessionId, startsAt, at }, retried)
   // Once for each time it was decided: two people dropping out one after the other are two notices.
   await postNoticeOnce(env, target, `goes-ahead:${at}`, goesAheadNotice(target), {
     inChannel: true

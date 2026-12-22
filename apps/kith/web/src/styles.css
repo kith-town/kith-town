@@ -2387,6 +2387,12 @@ a.month-session:hover {
 .check input {
   flex: none;
 }
+.poll-dates .check {
+  display: flex;
+}
+.poll-dates .check .num {
+  margin-left: auto;
+}
 .panel fieldset {
   margin: 0;
   padding: 12px 0 0;

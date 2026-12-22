@@ -48,6 +48,8 @@ export function useStopSign(slug: string) {
         channel: boolean
         posted: boolean
         unconfirmed: boolean
+        gmReached: boolean
+        toldGm: boolean
         postGaveUp: boolean
       }>(
         `/api/v1/homes/${encodeURIComponent(slug)}/stop`,

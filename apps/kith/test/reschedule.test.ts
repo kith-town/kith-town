@@ -253,7 +253,7 @@ describe('the submission', () => {
     expect(await polls()).toHaveLength(2)
   })
 
-  it('says so rather than failing when there is nowhere to post', async () => {
+  it('opens on Kith.town alone when there is nowhere to post', async () => {
     await db(env)
       .update(schema.campaigns)
       .set({ discordChannelId: null })
@@ -263,9 +263,9 @@ describe('the submission', () => {
     const res = await app.fetch(await submit(id, '2026-10-01 19:00'), discord.env(env))
 
     expect(((await res.json()) as { data: { content: string } }).data.content).toContain(
-      'nowhere to post'
+      'going to everybody’s Kith.town inbox'
     )
-    expect(await polls()).toEqual([])
+    expect(await polls()).toMatchObject([{ status: 'open', discordChannelId: null }])
   })
 
   it('degrades to the retired-post response for a session that is gone', async () => {

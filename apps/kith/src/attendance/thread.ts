@@ -13,7 +13,7 @@ import { claim, find, record, release } from '../projection/publications.ts'
 import { targetZone } from '../campaigns/clock.ts'
 import { sessionTitle, targetCircle, type ProjectionTarget } from '../projection/target.ts'
 import type { MessagePayload } from './render.ts'
-import { isStaging, schedulingChannel } from '../projection/staging.ts'
+import { campaignChannel, isStaging, schedulingChannel } from '../projection/staging.ts'
 
 /**
  * A thread per session.
@@ -111,11 +111,13 @@ export async function postToSession(
       return await post(threadId)
     } catch (error) {
       if (!refusesChannel(error)) throw error
-      // With no channel to fall back to, the refusal is the answer: "nowhere to
-      // post" would call it done and lose the words.
       const channelId = await channelOf(env, target)
-      if (!channelId) throw error
-      return post(channelId)
+      if (channelId) return post(channelId)
+      // A campaign with no channel of its own is on Kith.town only, so there is
+      // nothing to wait for. A session of no campaign is only missing its circle's
+      // scheduling channel: there the refusal stands, and the job tries again.
+      if (target.campaign) return undefined
+      throw error
     }
   }
   const channelId = await channelOf(env, target)
@@ -157,17 +159,17 @@ export async function destinationFor(
 }
 
 /**
- * The channel a session's posts belong in: its campaign's, or its circle's
- * scheduling channel when the campaign has none.
+ * The channel a session's posts belong in: its campaign's own, and nowhere when
+ * it has none (`campaignChannel`). A session of no campaign goes in its circle's
+ * scheduling channel.
  */
 export async function channelOf(
   env: Env,
   target: Pick<ProjectionTarget, 'campaign'>
 ): Promise<string | undefined> {
-  return (
-    target.campaign?.discordChannelId ??
-    (await schedulingChannel(env, isStaging(target), targetCircle(target)))
-  )
+  const { campaign } = target
+  if (!campaign) return schedulingChannel(env, false, targetCircle(target))
+  return campaignChannel(env, campaign.discordChannelId, isStaging(target), targetCircle(target))
 }
 
 function rememberThreadId(env: Env, sessionId: string, threadId: string): Promise<unknown> {

@@ -5,8 +5,9 @@ import type { Env } from '../../env.ts'
 import { db, schema } from '../../db/index.ts'
 import { circleOf } from '../../circles/index.ts'
 import { listingFor } from '../../hub/listings.ts'
-import { isPlayingIn } from '../../hub/membership.ts'
+import { isCounted } from '../../hub/membership.ts'
 import { personFrom } from '../../hub/people.ts'
+import { isStagingParent } from '../../projection/staging.ts'
 import { viewerIn } from './viewer.ts'
 import { Poll } from './schemas.ts'
 
@@ -39,10 +40,22 @@ export async function pollAccess(
   // A poll with no campaign was a game day's; Kith runs campaigns only now,
   // so it is nobody's to read.
   if (!poll.campaignId) return undefined
-  if (!(await listingFor(env, 'campaign', poll.campaignId, viewer))) return undefined
   // A campaign's poll asks its players, and only them: an organiser who
   // isn't playing reads it but doesn't tip it.
-  const playing = await isPlayingIn(env, 'campaign', poll.campaignId, userId)
+  const playing = await isCounted(env, poll.campaignId, userId)
+  // Switched off with its GM's account, it is hidden from everybody.
+  const campaign = await d
+    .select({ offAt: schema.campaigns.offAt })
+    .from(schema.campaigns)
+    .where(eq(schema.campaigns.id, poll.campaignId))
+    .get()
+  if (!campaign || campaign.offAt !== null) return undefined
+  // Its players answer whatever its listing hides, but a test's poll stays its organisers'.
+  if (
+    !(await listingFor(env, 'campaign', poll.campaignId, viewer)) &&
+    !(playing && !(await isStagingParent(env, { campaignId: poll.campaignId })))
+  )
+    return undefined
   return { poll, circleId, named: viewer.organiser || playing, answers: playing }
 }
 

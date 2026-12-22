@@ -3,16 +3,18 @@ import { and, eq, gt, gte, inArray, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { refusedOn } from '../db/refused.ts'
-import { quorumOf } from '../attendance/quorum.ts'
-import { attendanceRows } from '../attendance/rows.ts'
-import { loadProjectionTarget } from '../projection/target.ts'
 import { circleOf } from '../circles/index.ts'
 import { canAct } from '../hub/visibility.ts'
 import { pollRosterSize } from '../campaigns/roster.ts'
 import { decide } from './win-rule.ts'
+import { quorumOf } from '../attendance/quorum.ts'
+import { attendanceRows } from '../attendance/rows.ts'
+import { loadProjectionTarget } from '../projection/target.ts'
 import { pollView } from './rows.ts'
 import { moveSession } from './move.ts'
+import { RESCHEDULE_JOB } from './reschedule.ts'
 import { lockSession } from '../sessions/lifecycle.ts'
+import { APPLY_JOB, type ApplyPayload } from './apply-job.ts'
 import { carryOver } from './carry-over.ts'
 import { anchorFrom, isFormingPoll } from './anchor.ts'
 import type { PollView } from './render.ts'
@@ -311,8 +313,23 @@ export async function applyOutcomes(
   // One batch. A poll marked closed with half its dates still `open` is a poll
   // whose consequences would fire against a record nobody can read. `closed`
   // leads so the tuple is non-empty however the dates fall.
+  // Settled, so whatever opened it and is still trying (its notice refused) must
+  // not find no poll open and start another.
+  const opener = poll.targetSessionId
+    ? [
+        d
+          .update(schema.jobs)
+          .set({ state: 'cancelled', claimedUntil: null, lastError: null })
+          .where(
+            and(
+              eq(schema.jobs.id, `${RESCHEDULE_JOB}:${poll.targetSessionId}`),
+              eq(schema.jobs.state, 'pending')
+            )
+          )
+      ]
+    : []
   try {
-    await d.batch([closed, lost, ...marked, ...follow])
+    await d.batch([closed, lost, ...marked, ...follow, ...opener])
   } catch (error) {
     if (refusedOn(error, 'date_polls.updated_at')) return pollView(env, pollId, new Date())
     throw error
@@ -321,9 +338,6 @@ export async function applyOutcomes(
 
   return pollView(env, pollId, new Date())
 }
-
-/** What closing a poll sets in motion, once the close itself has committed. */
-export const APPLY_JOB = 'poll.apply'
 
 /**
  * The move the closed poll decided on.

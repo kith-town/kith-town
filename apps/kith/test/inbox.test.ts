@@ -133,6 +133,37 @@ describe('an evening on hold', () => {
     expect(await inbox('p-1')).toEqual([])
   })
 
+  it('tells the GM it is short, where the campaign asks for a number of players', async () => {
+    await db(env)
+      .update(schema.campaigns)
+      .set({ quorum: 2 })
+      .where(eq(schema.campaigns.id, CAMPAIGN))
+    await putOnHold()
+    const [item, ...rest] = await inbox('gm-1')
+    expect(rest).toEqual([])
+    expect(item).toMatchObject({
+      kind: 'short',
+      session: { id: SESSION_ID },
+      saidIn: 0,
+      required: 2
+    })
+    // P-1 said no; only the quiet ones are named.
+    expect(JSON.stringify(item)).toContain('P-2')
+    expect(JSON.stringify(item)).not.toContain('P-1')
+    expect(await inbox('p-2')).toEqual([])
+    // On a break, it isn't going ahead anyway.
+    await db(env).update(schema.campaigns).set({ state: 'HIATUS' })
+    expect(await inbox('gm-1')).toEqual([])
+    await db(env).update(schema.campaigns).set({ state: 'RUNNING' })
+    // Enough have said yes since: nothing to know.
+    await db(env)
+      .insert(schema.attendance)
+      .values(
+        ['gm-1', 'p-2'].map(userId => ({ sessionId: SESSION_ID, userId, intent: 'in' as const }))
+      )
+    expect(await inbox('gm-1')).toEqual([])
+  })
+
   it('waits on the first GM only, the one the DM goes to and who may answer it', async () => {
     await db(env)
       .insert(schema.users)

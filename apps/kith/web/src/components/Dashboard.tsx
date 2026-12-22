@@ -1,5 +1,6 @@
 import { Link, Outlet, useRouterState } from '@tanstack/react-router'
-import { useInbox, useMe, useMyTables } from '../api.ts'
+import { useMe, useMyTables } from '../api.ts'
+import { useInbox, waitingIn } from '../inbox.ts'
 import { useCirclesIRun } from '../pages/CirclePage.tsx'
 import { LinkRow } from './LinkRow.tsx'
 
@@ -15,7 +16,7 @@ import { LinkRow } from './LinkRow.tsx'
  */
 export function Dashboard() {
   const inbox = useInbox()
-  const waiting = inbox.data?.items.length ?? 0
+  const waiting = waitingIn(inbox.data?.items ?? [])
   // Until the lists arrive the menu is drawn from the session, which the page has already waited for, so it never gains a link late.
   const me = useMe().data
   const session = me?.signedIn ? me : undefined

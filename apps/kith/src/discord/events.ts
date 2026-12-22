@@ -1,7 +1,7 @@
 import { eq, isNotNull, sql } from 'drizzle-orm'
 import type { Env, OutboxMessage } from '../env.ts'
 import { db, schema } from '../db/index.ts'
-import { requireGuildId } from '../db/settings.ts'
+import { SETTING_KEYS, getSetting } from '../db/settings.ts'
 import {
   discordFingerprint,
   locationOf,
@@ -114,7 +114,9 @@ export async function projectDiscordEvent(
   target: ProjectionTarget,
   kind: 'discord.event.upsert' | 'discord.event.delete'
 ): Promise<void> {
-  const guildId = await requireGuildId(env, targetCircle(target))
+  const guildId = await getSetting<string>(env, SETTING_KEYS.guildId, targetCircle(target))
+  // A circle needs no Discord server, and one without has no event to keep.
+  if (!guildId) return
   return kind === 'discord.event.delete'
     ? unproject(env, target, guildId)
     : upsert(env, target, guildId)

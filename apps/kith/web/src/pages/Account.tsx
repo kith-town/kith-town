@@ -470,7 +470,7 @@ function EmailReminders() {
             disabled={set.isPending || !address}
             onChange={e => set.mutate(e.target.checked)}
           />{' '}
-          Email me a campaign’s reminders before each session
+          Email me a campaign’s reminders, date polls and changes
           {address ? (
             <>
               {' '}
@@ -484,8 +484,9 @@ function EmailReminders() {
             : 'Sign in with email or Google to get them by email. Your Inbox shows them either way.'}
         </p>
         <p className="muted" style={{ fontSize: 13 }}>
-          Besides these, Kith.town emails you only the confirm and reset links you ask for. Never
-          marketing or newsletters, and your address is never shown to other players.
+          Besides these, Kith.town emails you only the confirm and reset links you ask for, and a
+          stop sign pressed in a campaign you run. Never marketing or newsletters, and your address
+          is never shown to other players.
         </p>
         {set.error ? <p className="notice error">{set.error.message}</p> : null}
       </div>

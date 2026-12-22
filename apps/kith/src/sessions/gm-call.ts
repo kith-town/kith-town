@@ -2,6 +2,7 @@ import { openDmTo } from '../discord/to-person.ts'
 import { discordOf } from '../db/users.ts'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
+import { RESCHEDULE_CHOSEN } from '../db/audit.ts'
 import { db, schema } from '../db/index.ts'
 import { targetZone } from '../campaigns/clock.ts'
 import { SETTING_KEYS, getSetting } from '../db/settings.ts'
@@ -10,7 +11,7 @@ import { isClosedDm, postMessage } from '../discord/rest.ts'
 import { encodeCustomId } from '../discord/custom-id.ts'
 import { escapeMarkdown } from '../discord/markdown.ts'
 import { ButtonStyle, ComponentType } from '../discord/types.ts'
-import { claim, find, forget, record, release } from '../projection/publications.ts'
+import { claim, find, forget, publicationId, record, release } from '../projection/publications.ts'
 import {
   loadProjectionTarget,
   sessionTitle,
@@ -19,12 +20,15 @@ import {
 } from '../projection/target.ts'
 import { attendanceRows } from '../attendance/rows.ts'
 import { outKey } from '../attendance/out-key.ts'
+import { onHoldLabel } from '../notify/email-reminders.ts'
+import { armNews } from '../notify/news-job.ts'
 import { quorumOf } from '../attendance/quorum.ts'
 import { gmOf } from '../campaigns/roster.ts'
 import { adminUser, askedForCircle } from '../discord/admin-dm.ts'
-import { rearm } from '../jobs/arm.ts'
+import { rearm, rearmStatement } from '../jobs/arm.ts'
 import { NotYet } from '../jobs/not-yet.ts'
 import { RESCHEDULE_JOB, proposalsFor } from '../polls/reschedule.ts'
+import { gmAnswered } from './gm-answered.ts'
 import { cancelSession } from './lifecycle.ts'
 import type { MessagePayload } from '../attendance/render.ts'
 import { type PersonId, mention } from '../people.ts'
@@ -93,7 +97,21 @@ export function withdrawGmAsk(env: Env, sessionId: string, startsAt: number) {
       .where(
         and(eq(schema.jobs.id, `${GM_ASK_JOB}:${sessionId}`), eq(schema.jobs.state, 'pending'))
       ),
-    forget(env, gmAskRef(sessionId, startsAt))
+    forget(env, gmAskRef(sessionId, startsAt)),
+    // Its email too, whoever it went to, or the next ask would skip it as sent.
+    d.delete(schema.publications).where(
+      and(
+        eq(schema.publications.surface, 'email'),
+        eq(schema.publications.targetId, sessionId),
+        // Not LIKE: D1 refuses a pattern over 50 bytes, and a session's id alone can be most of that.
+        sql`instr(${schema.publications.id}, ${publicationId({
+          surface: 'email',
+          kind: 'message',
+          targetId: sessionId,
+          label: `${onHoldLabel(startsAt)}:`
+        })}) = 1`
+      )
+    )
   ])
 }
 
@@ -108,7 +126,6 @@ export type AskOutcome =
   | 'no-veto'
   | 'settled'
   | 'no-session'
-  | 'nowhere'
 
 /** The drain's half: send the GM the question, once. */
 export async function askTheGm(env: Env, sessionId: string, by?: string): Promise<AskOutcome> {
@@ -129,14 +146,11 @@ export async function askTheGm(env: Env, sessionId: string, by?: string): Promis
   if (!mine) return 'already-asked'
   // The GM, or whoever answers for its circle when its roster has none.
   const gm = (await gmOf(env, target.campaign.id)) ?? (await askedForCircle(env, circleId))
-  if (!gm) return pollWithoutAsking(env, ref, sessionId, by ?? verdict.vetoes[0], 'no-gm')
-  // No server to DM through: the evening on hold waits in the GM's Inbox.
-  if (!guildId) {
-    await record(env, ref, 'inbox')
-    return 'asked-in-inbox'
-  }
-
+  if (!gm) return pollWithoutAsking(env, ref, sessionId, by ?? verdict.vetoes[0])
   const out = new Set(verdict.vetoes)
+  // No server to DM through: the evening on hold waits in the GM's Inbox.
+  if (!guildId) return askInInbox(env, ref, target, out)
+
   const names = rows.filter(row => out.has(row.userId)).map(row => row.name)
   const payload = gmAskPayload(target, names, outKey(verdict.vetoes))
 
@@ -152,18 +166,15 @@ export async function askTheGm(env: Env, sessionId: string, by?: string): Promis
     // A GM without Discord decides in their Inbox, where an evening on hold
     // waits for them: the evening stays on hold, as a DM would leave it.
     const gmDiscordId = await discordOf(env, gm)
-    if (gmDiscordId === null) {
-      await record(env, ref, 'inbox')
-      return 'asked-in-inbox'
-    }
+    if (gmDiscordId === null) return askInInbox(env, ref, target, out)
     // Their DMs are closed to the bot. Ask in the organisers' own channel
     // instead, naming them; never in front of the table. The buttons answer to
     // the GM alone either way.
     const channelId =
       (await getSetting<string>(env, SETTING_KEYS.approvalsChannelId, circleId)) ??
       (await getSetting<string>(env, SETTING_KEYS.stagingChannelId, circleId))
-    if (!channelId)
-      return pollWithoutAsking(env, ref, sessionId, by ?? verdict.vetoes[0], 'nowhere')
+    // Nor there: it waits in their Inbox, as for a GM without Discord.
+    if (!channelId) return askInInbox(env, ref, target, out)
     try {
       messageId = (
         await throughGovernor(env, guildId, () =>
@@ -180,12 +191,27 @@ export async function askTheGm(env: Env, sessionId: string, by?: string): Promis
     }
   }
 
-  // The objection may have been taken back while the DM was going out, and the
-  // withdrawal forgot the ask. Recording it now would bring it back and make
-  // the next `out` on this date ask nobody. The DM's buttons re-read D1, so
-  // the GM is told there is nothing to decide.
-  const now = quorumOf(target, await attendanceRows(env, sessionId))
-  if (!now.vetoes.some(id => out.has(id))) {
+  return settleAsk(env, ref, target, out, messageId, outcome)
+}
+
+/**
+ * The objection may have been taken back while the question was going out, and
+ * the withdrawal forgot the ask. Recording it now would bring it back and make
+ * the next `out` on this date ask nobody. The DM's buttons re-read D1, so the
+ * GM is told there is nothing to decide.
+ */
+async function settleAsk(
+  env: Env,
+  ref: ReturnType<typeof gmAskRef>,
+  target: ProjectionTarget,
+  /** Who it was asked about. */
+  out: ReadonlySet<string>,
+  remoteId: string,
+  outcome: AskOutcome
+): Promise<AskOutcome> {
+  const { id } = target.session
+  const now = quorumOf(target, await attendanceRows(env, id))
+  if (!now.vetoes.some(who => out.has(who))) {
     await forget(env, ref)
     if (now.vetoes.length === 0) return 'no-veto'
     // The GM played without them on the site meanwhile, and somebody else has
@@ -194,21 +220,31 @@ export async function askTheGm(env: Env, sessionId: string, by?: string): Promis
       .update(schema.sessions)
       .set({ state: 'JEOPARDY', updatedAt: sql`(unixepoch())` })
       .where(
-        and(
-          eq(schema.sessions.id, sessionId),
-          inArray(schema.sessions.state, ['SCHEDULED', 'CONFIRMED'])
-        )
+        and(eq(schema.sessions.id, id), inArray(schema.sessions.state, ['SCHEDULED', 'CONFIRMED']))
       )
-    throw new NotYet(0, `${sessionId} has somebody else out`)
+    throw new NotYet(0, `${id} has somebody else out`)
   }
-
-  await record(env, ref, messageId)
+  await record(env, ref, remoteId)
   return outcome
 }
 
+/** The question waits in the GM's Inbox, and an email says that it does. */
+async function askInInbox(
+  env: Env,
+  ref: ReturnType<typeof gmAskRef>,
+  target: ProjectionTarget,
+  out: ReadonlySet<string>
+): Promise<AskOutcome> {
+  try {
+    await armNews(env, { what: 'on-hold', sessionId: ref.targetId })
+  } catch (error) {
+    return failed(env, ref, error)
+  }
+  return settleAsk(env, ref, target, out, 'inbox', 'asked-in-inbox')
+}
+
 /**
- * Nobody can be asked: there is no GM, or their DMs are closed and there is no
- * organisers' channel. The evening still can't run, so do what Kith did before
+ * Nobody can be asked: there is no GM, and nobody runs its circle. The evening still can't run, so do what Kith did before
  * there was a GM to ask, and look for another date. Never a cancellation.
  * Recorded like an ask, so the clicks after this one don't open a second poll.
  */
@@ -216,8 +252,7 @@ async function pollWithoutAsking(
   env: Env,
   ref: ReturnType<typeof gmAskRef>,
   sessionId: string,
-  by: string | undefined,
-  outcome: 'no-gm' | 'nowhere'
+  by: string | undefined
 ): Promise<AskOutcome> {
   await rearm(db(env), [
     {
@@ -227,8 +262,8 @@ async function pollWithoutAsking(
       runAt: Math.floor(Date.now() / 1000)
     }
   ])
-  await record(env, ref, outcome)
-  return outcome
+  await record(env, ref, 'no-gm')
+  return 'no-gm'
 }
 
 /**
@@ -416,31 +451,30 @@ export async function decide(
   if (proposalsFor(session, { timezone, now: new Date() }).length === 0)
     return { outcome: 'no-dates' }
 
-  const open = await db(env)
-    .select({ id: schema.datePolls.id })
-    .from(schema.datePolls)
-    .where(
-      and(eq(schema.datePolls.targetSessionId, sessionId), eq(schema.datePolls.status, 'open'))
-    )
-    .get()
-  if (open) return { outcome: 'poll-open' }
+  const underWay = await gmAnswered(env, sessionId)
+  if (underWay === 'polling') return { outcome: 'poll-open' }
+  if (underWay === 'moving') return { outcome: 'moved' }
 
-  await rearm(db(env), [
-    {
-      id: `${RESCHEDULE_JOB}:${sessionId}`,
-      kind: RESCHEDULE_JOB,
-      payload: { sessionId, by: verdict.vetoes[0] },
-      runAt: Math.floor(Date.now() / 1000)
-    }
+  // Together: whoever chose this may settle the poll it opens (`wasAsked`).
+  const d = db(env)
+  await d.batch([
+    d.insert(schema.auditLog).values({
+      id: crypto.randomUUID(),
+      actorUserId: actorId,
+      action: RESCHEDULE_CHOSEN,
+      targetType: 'session',
+      targetId: sessionId,
+      detail: { startsAt }
+    }),
+    rearmStatement(d, [
+      {
+        id: `${RESCHEDULE_JOB}:${sessionId}`,
+        kind: RESCHEDULE_JOB,
+        payload: { sessionId, by: verdict.vetoes[0] },
+        runAt: Math.floor(Date.now() / 1000)
+      }
+    ])
   ])
-  await db(env).insert(schema.auditLog).values({
-    id: crypto.randomUUID(),
-    actorUserId: actorId,
-    action: 'session.reschedule-chosen',
-    targetType: 'session',
-    targetId: sessionId,
-    detail: { startsAt }
-  })
   return { outcome: 'moving' }
 }
 
@@ -475,6 +509,29 @@ export function decisionPayload(
   }
 }
 
+/**
+ * The same answer on Kith.town, where a campaign may have no channel for a poll
+ * to go up in or slash command to add dates with.
+ */
+export function siteDecisionWords(
+  target: ProjectionTarget | undefined,
+  result: DecisionResult
+): string {
+  const title = target ? `**${escapeMarkdown(sessionTitle(target))}**` : 'That session'
+  switch (result.outcome) {
+    case 'cancelled':
+      return `${title} is off, and it’s coming off everybody’s calendar.`
+    case 'moving':
+      return `On it: finding another date for ${title}. A poll with the next few evenings reaches everybody’s inbox within the minute.`
+    case 'poll-open':
+      return `A date poll for ${title} is already open. Settle it on the campaign’s Record tab, or in your inbox once the answers are in.`
+    case 'no-dates':
+      return `Kith.town’s out of evenings to offer for ${title}. Open a date poll with your own on its Sessions tab, or call it off.`
+    default:
+      return decisionWords(target, result)
+  }
+}
+
 /** What the DM is rewritten to once the GM has tapped a button. */
 export function decisionWords(
   target: ProjectionTarget | undefined,
@@ -483,9 +540,9 @@ export function decisionWords(
   const title = target ? `**${escapeMarkdown(sessionTitle(target))}**` : 'That session'
   switch (result.outcome) {
     case 'cancelled':
-      return `${title} is off. The Discord event’s coming down, and the table hears about it in their channel within the minute.`
+      return `${title} is off. The Discord event’s coming down, and Kith.town tells everybody within the minute.`
     case 'moving':
-      return `On it: finding another date for ${title}. A poll with the next few evenings goes up in the campaign’s channel within the minute. Got other dates in mind? \`/reschedule\` adds them.`
+      return `On it: finding another date for ${title}. A poll with the next few evenings goes out to everybody within the minute. Got other dates in mind? \`/reschedule\` adds them.`
     case 'playing':
       return `${title} is on, ${result.without ? 'without them' : 'as planned'}.${target?.campaign?.discordChannelId && target.session.startsAt > Date.now() / 1000 ? ' The table’s told in the campaign’s channel within the minute.' : ''}`
     case 'already-off':
@@ -507,7 +564,7 @@ export function decisionWords(
     case 'counting':
       return `${title} needs enough people to say yes now, so one person out doesn’t decide it. Nothing changed.`
     case 'poll-open':
-      return `A date poll for ${title} is already open in the campaign’s channel.`
+      return `A date poll for ${title} is already open. Settle it on the campaign’s Record tab on Kith.town, or in your inbox there.`
     case 'locked':
       return `${title} is locked, so there’s no moving it now. You can still call it off.`
     case 'no-dates':

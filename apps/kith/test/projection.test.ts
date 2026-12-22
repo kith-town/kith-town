@@ -10,6 +10,8 @@ import {
   loadProjectionTarget,
   sessionTitle
 } from '../src/projection/target.ts'
+import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
+import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { seedRun } from './rows.ts'
 
 /** A queue binding that records instead of sending. */
@@ -181,11 +183,11 @@ describe('the consumer spine', () => {
 
   it('handles every message in a batch independently', async () => {
     await seed()
-    // The first cannot be projected — no guild id has been seeded, so the
-    // Discord projector throws. The second has no session at all. One retries,
+    // The first cannot be projected — no calendar has been set up, so the
+    // Google projector throws. The second has no session at all. One retries,
     // one acks, and neither decides anything for the other.
     const { batch, messages } = batchOf(
-      { kind: 'discord.event.upsert', sessionId: SESSION_ID },
+      { kind: 'gcal.upsert', sessionId: SESSION_ID },
       { kind: 'gcal.upsert', sessionId: 'no-such-session' }
     )
     await handleQueueBatch(batch, env, {} as ExecutionContext)
@@ -202,15 +204,21 @@ describe('the consumer spine', () => {
 
     // The upsert is gated — nothing new gets published. The delete is not, or a
     // concluded campaign's events would stay up forever with an ack saying the
-    // work was done. Neither projector can run here (no guild id, no calendar),
+    // work was done. Neither projector can run here (Discord is down, no calendar),
     // so reaching them at all is what the throw proves.
     await expect(
       project({ kind: 'gcal.upsert', sessionId: SESSION_ID }, env)
     ).resolves.toBeUndefined()
     await expect(project({ kind: 'gcal.delete', sessionId: SESSION_ID }, env)).rejects.toThrow()
+    await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
+    globalThis.fetch = (() => Promise.reject(new Error('Discord is down'))) as typeof fetch
+    await env.DB.prepare("UPDATE sessions SET discord_event_id = 'evt-1'").run()
     await expect(
-      project({ kind: 'discord.event.delete', sessionId: SESSION_ID }, env)
-    ).rejects.toThrow(/discord.guild_id/)
+      project(
+        { kind: 'discord.event.delete', sessionId: SESSION_ID },
+        { ...env, DISCORD_BOT_TOKEN: 'bot-token' }
+      )
+    ).rejects.toThrow(/Discord is down/)
   })
 
   it('does not project a campaign that is no longer running', async () => {

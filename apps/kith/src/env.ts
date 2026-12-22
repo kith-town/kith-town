@@ -23,9 +23,9 @@ export interface Env {
    */
   IMAGES?: ImagesBinding
   /**
-   * Cloudflare Email, for the stop sign's nameless email to Kith.town
-   * (src/hub/safety.ts). Optional: without it, or without STOP_SIGN_EMAIL_TO,
-   * the Discord alert still goes and the Inbox says the email didn't.
+   * Cloudflare Email, for the stop sign's email to the game's GM
+   * (src/hub/safety.ts) and the emails people turn on. Optional: without it
+   * the Discord alert and the Inbox still have the stop sign.
    */
   EMAIL?: SendEmail
   /**
@@ -82,8 +82,6 @@ export interface Env {
   GOOGLE_SERVICE_ACCOUNT_EMAIL: string
   GOOGLE_SERVICE_ACCOUNT_KEY: string
   CONSOLE_SESSION_SECRET: string
-  /** Where the stop sign's email goes: the organiser's own address. A secret, so it isn't in the repo. */
-  STOP_SIGN_EMAIL_TO?: string
   /**
    * A GitHub token that may open issues on kith-town/kith-town, for the hourly
    * feedback sweep (src/feedback.ts). Optional: without it notes wait a week, then go.

@@ -46,6 +46,7 @@ beforeEach(async () => {
   }
   await resetSettings()
   await setSetting(env, SETTING_KEYS.timezone, 'Europe/London', FIRST_CIRCLE_ID)
+  await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
   await db(env).insert(schema.campaigns).values(campaign)
 })
 
@@ -91,6 +92,13 @@ describe('which surfaces a session is published to', () => {
 })
 
 describe('rolling the horizon forward', () => {
+  it('asks for nothing in a circle with no Discord server', async () => {
+    await setSetting(env, SETTING_KEYS.guildId, null, FIRST_CIRCLE_ID)
+    await session('s1', 3)
+    await enforceEventCap(outboxEnv(), CAMPAIGN, NOW)
+    expect(sent).toEqual([])
+  })
+
   it('asks for an event for a session inside the cap that has none', async () => {
     await session('s1', 3)
     await session('s2', 17)

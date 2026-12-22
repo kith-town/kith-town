@@ -5,37 +5,62 @@ import { and, eq, isNotNull, like, or } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { signInAccountOf } from '../console/session.ts'
-import { claim, record, recordFailure } from '../projection/publications.ts'
+import {
+  claim,
+  record,
+  recordFailure,
+  release,
+  retakeUnfinished
+} from '../projection/publications.ts'
 import { circleIsStaging, isStaging } from '../projection/staging.ts'
-import { takesIntent } from '../sessions/lifecycle.ts'
+import { takesIntent } from '../sessions/takes-intent.ts'
 import { isOff } from '../privacy/switch-off.ts'
 import { inWords, nudge } from '../attendance/render.ts'
 import { quorumOf, type RuleKind } from '../attendance/quorum.ts'
 import { attendanceRows } from '../attendance/rows.ts'
 import { dayOf } from '../console/agenda.ts'
-import { readerZone, targetZone } from '../campaigns/clock.ts'
+import { campaignZone, type ClockOf, readerZone } from '../campaigns/clock.ts'
 import { sessionTitle, targetCircle, type ProjectionTarget } from '../projection/target.ts'
 
-const SITE = ORIGIN
-const DEFAULT_FROM = 'kith@kith.town'
+export const SITE = ORIGIN
+export const DEFAULT_FROM = 'kith@kith.town'
 
-/** The start, in the reader's own zone, or the campaign's when Kith doesn't know theirs. */
-async function localTime(env: Env, target: ProjectionTarget, person: PersonId): Promise<string> {
-  return inZone(target, await zoneOfReader(env, target, person))
+/** A time, in the reader's own zone, or the campaign's when Kith doesn't know theirs. */
+export async function localTime(
+  env: Env,
+  seconds: number,
+  person: PersonId,
+  campaign: ClockOf
+): Promise<string> {
+  return inZone(seconds, await zoneOfReader(env, person, campaign))
+}
+
+/** Every time in one email, as its reader's own clock has it. */
+export async function timesFor(
+  env: Env,
+  person: PersonId,
+  campaign: ClockOf
+): Promise<(seconds: number) => string> {
+  const zone = await zoneOfReader(env, person, campaign)
+  return seconds => inZone(seconds, zone)
 }
 
 /** Falls back to the campaign's: one person's failed read never costs them, or the rest, a reminder. */
-async function zoneOfReader(env: Env, target: ProjectionTarget, person: PersonId): Promise<string> {
+async function zoneOfReader(env: Env, person: PersonId, campaign: ClockOf): Promise<string> {
   try {
-    return await readerZone(env, person, target.campaign ?? { timezone: null, circleId: null })
+    return await readerZone(env, person, campaign)
   } catch (error) {
     console.error('reading a time zone failed', person, error)
-    return targetZone(env, target)
+    return campaignZone(env, campaign)
   }
 }
 
-function inZone(target: ProjectionTarget, timeZone: string): string {
-  return new Date(target.session.startsAt * 1000).toLocaleString('en-US', {
+/** Whose clock a session keeps: its campaign's, or the home circle's. */
+export const clockOf = (target: ProjectionTarget): ClockOf =>
+  target.campaign ?? { timezone: null, circleId: null }
+
+function inZone(seconds: number, timeZone: string): string {
+  return new Date(seconds * 1000).toLocaleString('en-US', {
     timeZone,
     weekday: 'short',
     month: 'short',
@@ -94,13 +119,7 @@ export async function emailRemindersOf(
   return { on: user.on === 1, address: await reminderAddressOf(env, person) }
 }
 
-/**
- * One email, once per person and label: claimed in the publications ledger
- * before the send, so a retried run never sends twice (one that errored is not
- * tried again: it may have gone). Never throws: an email that fails must not
- * stop the post or the DMs beside it. Only to whoever turned them on, never on
- * a locked night, and never from a test game.
- */
+/** A reminder, by `emailClaimed`: never on a locked night. */
 async function emailOnce(
   env: Env,
   target: ProjectionTarget,
@@ -108,21 +127,66 @@ async function emailOnce(
   label: string,
   subject: string,
   lines: readonly string[]
-): Promise<'sent' | 'off' | 'failed'> {
+): Promise<'sent' | 'off' | 'failed' | 'missed'> {
+  if (!takesIntent(target.session)) return 'off'
+  const about = {
+    targetId: target.session.id,
+    circleId: targetCircle(target),
+    staging: isStaging(target)
+  }
+  return emailClaimed(env, about, person, label, subject, lines)
+}
+
+/** The label of "it's on hold", once per date asked about. `withdrawGmAsk` forgets it with the ask. */
+export const onHoldLabel = (startsAt: number) => `on-hold:${startsAt}`
+
+/** What an email is about: the session or poll its ledger row names, and whose. */
+export interface EmailAbout {
+  targetId: string
+  circleId: string
+  staging: boolean
+}
+
+/**
+ * One email, once per person and label: claimed in the publications ledger
+ * before the send, so a retried run never sends twice (one that errored is not
+ * tried again, unless `again`: it may have gone). Never throws: an email that fails must not
+ * stop the post or the DMs beside it. `missed` is one that never got as far as
+ * its claim, so a job with nothing else to do can try it again. Only to whoever turned them on, and never
+ * from a test game.
+ */
+export async function emailClaimed(
+  env: Env,
+  about: EmailAbout,
+  person: PersonId,
+  label: string,
+  subject: string,
+  lines: readonly string[],
+  /**
+   * For news nothing else says: whether a send that errors now is tried again, since twice is
+   * better than never. Set either way, a claim whose run died is taken over. Unset for a reminder.
+   */
+  again?: boolean
+): Promise<'sent' | 'off' | 'failed' | 'missed'> {
+  let claimed = false
   try {
     if (!env.EMAIL) return 'off'
-    if (!takesIntent(target.session)) return 'off'
-    if (isStaging(target) || (await circleIsStaging(env, targetCircle(target)))) return 'off'
+    if (about.staging || (await circleIsStaging(env, about.circleId))) return 'off'
     const choice = await emailRemindersOf(env, person)
     if (!choice?.on || !choice.address || (await isOff(env, person))) return 'off'
     const ref = {
       surface: 'email',
       kind: 'message',
-      targetId: target.session.id,
+      targetId: about.targetId,
       label: `${label}:${person}`
     } as const
-    const { mine } = await claim(env, ref)
-    if (!mine) return 'off'
+    const { mine, publication } = await claim(env, ref)
+    if (!mine) {
+      const unfinished = publication.remoteId === null && publication.lastError === null
+      if (again === undefined || !unfinished) return 'off'
+      if (!(await retakeUnfinished(env, ref))) return 'missed'
+    }
+    claimed = true
     try {
       await env.EMAIL.send({
         from: { name: 'Kith.town', email: env.EMAIL_FROM ?? DEFAULT_FROM },
@@ -137,14 +201,17 @@ async function emailOnce(
     } catch (error) {
       // Kept claimed: a send that errored may still have gone (a timeout), and
       // a reminder twice is worse than one missed. Their Inbox still has it.
-      await recordFailure(env, ref, String(error).slice(0, 200))
+      if (again) {
+        await release(env, ref)
+        claimed = false
+      } else await recordFailure(env, ref, String(error).slice(0, 200))
       throw error
     }
     await record(env, ref, 'sent')
     return 'sent'
   } catch (error) {
-    console.error('reminder email failed', target.session.id, person, error)
-    return 'failed'
+    console.error('reminder email failed', about.targetId, person, error)
+    return claimed ? 'failed' : 'missed'
   }
 }
 
@@ -155,11 +222,11 @@ export async function emailReminder(
   person: PersonId,
   hours: number,
   rule: RuleKind
-): Promise<'sent' | 'off' | 'failed'> {
+): Promise<'sent' | 'off' | 'failed' | 'missed'> {
   try {
     if (!env.EMAIL) return 'off'
     const title = sessionTitle(target)
-    const when = await localTime(env, target, person)
+    const when = await localTime(env, target.session.startsAt, person, clockOf(target))
     return await emailOnce(
       env,
       target,
@@ -200,7 +267,7 @@ export async function emailDayOf(
     const sent: string[] = []
     for (const row of rows) {
       if (row.intent === 'out') continue
-      const zone = await zoneOfReader(env, target, row.userId)
+      const zone = await zoneOfReader(env, row.userId, clockOf(target))
       // The campaign's day: its evening may already be the reader's tomorrow.
       const { startsAt } = target.session
       const today = dayOf(Math.min(startsAt, now.getTime() / 1000), zone)
@@ -216,7 +283,7 @@ export async function emailDayOf(
         row.userId,
         `day-of:${target.session.startsAt}`,
         `${title} is ${day}`,
-        [`${title} is ${day}: ${inZone(target, zone)}.`, ask, '', `${SITE}/inbox`]
+        [`${title} is ${day}: ${inZone(startsAt, zone)}.`, ask, '', `${SITE}/inbox`]
       )
       if (outcome === 'sent') sent.push(row.userId)
     }

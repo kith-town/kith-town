@@ -1,5 +1,5 @@
 import type { PersonId } from '../people.ts'
-import { and, eq, gt, inArray, isNotNull, notExists, sql } from 'drizzle-orm'
+import { and, eq, gt, inArray, isNotNull, notExists, or, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { rearmStatement } from '../jobs/arm.ts'
@@ -129,7 +129,11 @@ export async function leaveForming(
     .from(sessions)
     .where(and(eq(sessions.campaignId, campaignId), gt(sessions.endsAt, sql`unixepoch()`)))
   // Closed ones too: one just decided is still to be applied (`carryOver`).
-  const moves = and(eq(datePolls.campaignId, campaignId), isNotNull(datePolls.targetSessionId))
+  // One moving a session, or one still looking for the campaign's first day.
+  const moves = and(
+    eq(datePolls.campaignId, campaignId),
+    or(isNotNull(datePolls.targetSessionId), eq(datePolls.status, 'open'))
+  )
   const moving = d
     .select({ id: pollDates.id })
     .from(pollDates)

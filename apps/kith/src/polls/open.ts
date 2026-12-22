@@ -28,7 +28,6 @@ export const DEFAULT_WINDOW_HOURS = 72
 export type OpenResult =
   | { ok: true; pollId: string }
   | { ok: false; reason: 'already-open'; pollId?: string }
-  | { ok: false; reason: 'no-channel' }
   | { ok: false; reason: 'needs-campaign' }
   | { ok: false; reason: 'no-dates' }
 
@@ -51,12 +50,12 @@ export async function openPoll(
     gameId?: string | undefined
     winRule?: WinRule | undefined
     winThreshold?: number | undefined
+    /** Where Discord shows it too. Without one, it is asked and settled on Kith.town. */
     channelId: string | undefined
     dates: ParsedDate[]
     now: Date
   }
 ): Promise<OpenResult> {
-  if (!channelId) return { ok: false, reason: 'no-channel' }
   if (dates.length === 0) return { ok: false, reason: 'no-dates' }
 
   /**
@@ -130,7 +129,7 @@ export async function openPoll(
         ...(derived.winThreshold !== undefined ? { winThreshold: derived.winThreshold } : {}),
         openedBy,
         closesAt,
-        discordChannelId: channelId
+        discordChannelId: channelId ?? null
       }),
       d.insert(schema.pollDates).values(
         dates.map(date => ({

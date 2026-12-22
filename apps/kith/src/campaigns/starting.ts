@@ -3,7 +3,7 @@ import type { PersonId } from '../people.ts'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { campaignZone } from './clock.ts'
-import { APPLY_JOB } from '../polls/canonise.ts'
+import { APPLY_JOB } from '../polls/apply-job.ts'
 import { lockSession } from '../sessions/lifecycle.ts'
 import { usualMinutes } from '../sessions/add.ts'
 import { heldTimes, isHeld } from './materialise.ts'
@@ -80,18 +80,23 @@ export function dropLostAnswers(
         gt(ahead ? sessions.startsAt : sessions.endsAt, sql`unixepoch()`)
       )
     )
+  // One still open, for a session or the campaign's first day, or one that moved a session.
   const moves = and(
     eq(datePolls.campaignId, campaignId),
-    isNotNull(datePolls.targetSessionId),
-    ahead
-      ? or(
-          eq(datePolls.status, 'open'),
-          inArray(datePolls.targetSessionId, toCome),
-          // Decided, and about to move it (`isMoving`).
-          sql`EXISTS (SELECT 1 FROM jobs j WHERE j.id = ${`${APPLY_JOB}:`} || ${datePolls.id}
-            AND j.state IN ('pending', 'claimed'))`
-        )
-      : undefined
+    or(
+      eq(datePolls.status, 'open'),
+      and(
+        isNotNull(datePolls.targetSessionId),
+        ahead
+          ? or(
+              inArray(datePolls.targetSessionId, toCome),
+              // Decided, and about to move it (`isMoving`).
+              sql`EXISTS (SELECT 1 FROM jobs j WHERE j.id = ${`${APPLY_JOB}:`} || ${datePolls.id}
+                AND j.state IN ('pending', 'claimed'))`
+            )
+          : undefined
+      )
+    )
   )
   const moving = d
     .select({ id: pollDates.id })

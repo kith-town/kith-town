@@ -5,6 +5,7 @@ import { targetZone } from '../campaigns/clock.ts'
 import { sameTimeDaysLater } from '../campaigns/recurrence.ts'
 import { loadProjectionTarget } from '../projection/target.ts'
 import { attendanceRows } from '../attendance/rows.ts'
+import { channelOf } from '../attendance/thread.ts'
 import { quorumOf } from '../attendance/quorum.ts'
 import { rosterOf } from '../campaigns/roster.ts'
 import { openPoll, type OpenResult } from './open.ts'
@@ -130,7 +131,7 @@ export async function openRescheduleFor(
     campaignId: campaign.id,
     winRule: 'quorum_of_roster',
     winThreshold: WHOLE_ROSTER_THRESHOLD,
-    channelId: campaign.discordChannelId ?? undefined,
+    channelId: await channelOf(env, target),
     dates,
     now
   })

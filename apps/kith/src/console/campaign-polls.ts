@@ -3,6 +3,7 @@ import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { SETTING_KEYS, getSetting } from '../db/settings.ts'
 import { gmOf, pollRosterSize } from '../campaigns/roster.ts'
+import { pickRefused } from '../polls/settle.ts'
 import { decide, type WinRule } from '../polls/win-rule.ts'
 import { circleOf } from '../circles/index.ts'
 
@@ -12,11 +13,9 @@ import { circleOf } from '../circles/index.ts'
  * This is phase 4's surface arriving in the console rather than more of the
  * campaign itself, which is why it forks off `p6/5` instead of extending it.
  *
- * **It lists and links. It never canonises.** Canonise is an organiser-only
- * button on the poll post, and giving the console a second way to trigger the
- * same decision would put it behind two different confirmations — which is how a
- * date gets chosen twice, or once by somebody who thought they were looking at a
- * preview. Every row here ends at a link to the post.
+ * It lists, and never settles. The Record tab and the Inbox settle a poll from
+ * this list through `settlePoll` (`src/polls/settle.ts`), which takes the same
+ * lock as the post's Canonise, so a date is never chosen twice.
  *
  * Nothing in this file writes. `waitingOn` restates `autoResolve`'s three
  * questions for display, deliberately without calling it: `autoResolve` closes
@@ -59,13 +58,15 @@ export interface OpenPoll {
   targetSessionId: string | null
   gameId: string | null
   gameDayKind: 'single' | 'multi' | null
-  /** The post, assembled from ids. The only action this page offers. */
+  /** The post, assembled from ids. Null for a poll with no Discord to be posted in. */
   postUrl: string | null
   rosterSize: number
   dates: PollDateRow[]
   /** The dates the rule proposes right now. Ties are returned whole. */
   proposed: string[]
   waitingOn: WaitingOn
+  /** No date can win any more (`pickRefused`, or they have all gone): it can only be closed. */
+  closeOnly: boolean
 }
 
 export interface CampaignPolls {
@@ -138,6 +139,10 @@ export async function campaignPolls(env: Env, campaignId: string): Promise<Campa
     if (gm && response.userId === gm) gmSaid.add(response.pollDateId)
   }
 
+  const refused = new Map<string, boolean>()
+  for (const poll of polls) refused.set(poll.id, (await pickRefused(env, poll)) !== undefined)
+  const now = Math.floor(Date.now() / 1000)
+
   return {
     autoResolvePolls: campaign.autoResolvePolls === 1,
     polls: polls.map(poll => {
@@ -153,11 +158,13 @@ export async function campaignPolls(env: Env, campaignId: string): Promise<Campa
         outcome: date.outcome
       }))
 
+      // A session can't move to an evening that has gone (`settlePoll`).
+      const ahead = poll.targetSessionId ? rows.filter(row => row.startsAt > now) : rows
       const decision = decide({
         rule: poll.winRule,
         threshold: poll.winThreshold,
         rosterSize,
-        tallies: rows.map(row => ({ pollDateId: row.pollDateId, yes: row.yes }))
+        tallies: ahead.map(row => ({ pollDateId: row.pollDateId, yes: row.yes }))
       })
 
       return {
@@ -176,7 +183,8 @@ export async function campaignPolls(env: Env, campaignId: string): Promise<Campa
         rosterSize,
         dates: rows,
         proposed: decision.won,
-        waitingOn: waitingOn(decision.won, rows)
+        waitingOn: waitingOn(decision.won, rows),
+        closeOnly: ahead.length === 0 || refused.get(poll.id) === true
       }
     })
   }

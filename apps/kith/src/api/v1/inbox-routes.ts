@@ -6,11 +6,11 @@ import { HOME_CIRCLE } from '../../circles/index.ts'
 import { writeRecap } from '../../logs/recap.ts'
 import { answerGone } from '../../site-gone.ts'
 import { loadProjectionTarget } from '../../projection/target.ts'
-import { decide, decisionWords } from '../../sessions/gm-call.ts'
+import { decide, siteDecisionWords } from '../../sessions/gm-call.ts'
 import type { Env } from '../../env.ts'
 import { Id, body, json, refusal, refuse, writeGuard, type V1Env } from './http.ts'
 import { inboxOf, markSuggestionFor, mayAnswerDoor } from './inbox.ts'
-import { Inbox } from './schemas.ts'
+import { Inbox } from './inbox-schemas.ts'
 
 /**
  * The inbox and the answers it gives in place. Each answer is the same
@@ -180,7 +180,7 @@ export function inboxRoutes(v1: OpenAPIHono<V1Env>): void {
       out,
       actorId: c.get('userId')!
     })
-    const message = plain(decisionWords(await loadProjectionTarget(c.env, id), result))
+    const message = plain(siteDecisionWords(await loadProjectionTarget(c.env, id), result))
     const { outcome } = result
     if (outcome === 'cancelled' || outcome === 'moving' || outcome === 'playing')
       return c.json({ outcome, message }, 200)

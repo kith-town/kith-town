@@ -204,13 +204,12 @@ describe('the attendance post, under #73', () => {
 
   it('does not burn the claim on a failure that never reached Discord', async () => {
     await seed()
-    // The guild id is what `requireGuildId` needs, and without it the post
-    // throws before any call is made. Burning a claim there would suppress this
-    // post for good: the retry would find a claim, return undefined, and the job
-    // would be marked done.
+    // No Discord server is no failure: there is nowhere to post, and nothing
+    // happens. A claim burned there would suppress this post for good once a
+    // server is connected.
     await resetSettings()
 
-    await expect(postAttendancePost(env, SESSION_ID)).rejects.toThrow()
+    expect(await postAttendancePost(env, SESSION_ID)).toBeUndefined()
     expect(await find(env, messageRef)).toBeUndefined()
 
     await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)

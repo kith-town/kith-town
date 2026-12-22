@@ -6,14 +6,15 @@ import {
   useCampaignEdit,
   useCampaignMove,
   useCampaignPlan,
+  useCircles,
   type CampaignEdit,
   type CampaignPlan
 } from '../api.ts'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { useServerParts } from '../places.ts'
 import { HoursFields, lengthOf, regularHours, spanOf } from '../components/HoursFields.tsx'
+import { OnDiscord } from '../components/OnDiscord.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
-import { ServerSelect } from '../components/ServerPick.tsx'
 import { ZoneSelect } from '../components/ZoneSelect.tsx'
 import { dayHeading, dayOf } from '../format.ts'
 import { zoneName } from '../zone.ts'
@@ -70,9 +71,9 @@ function MoveCircle({ plan }: { plan: CampaignPlan }) {
       </div>
       <div className="panel-body stack" style={{ gap: 8 }}>
         <p className="muted">
-          A circle is one Discord server. Move the campaign to another circle you run while it is
-          still being set up: before anybody signs up, and before it has sessions or a poll. Its
-          channel, role and game are then picked in the new circle.
+          Move the campaign to another circle you run while it is still being set up: before anybody
+          signs up, and before it has sessions or a poll. Its game, and its Discord channel and role
+          if it has them, are then picked in the new circle.
         </p>
         <div className="row">
           <select
@@ -99,7 +100,7 @@ function MoveCircle({ plan }: { plan: CampaignPlan }) {
       <Confirm
         open={asking && picked !== undefined}
         heading={picked ? `Move it to ${picked.name}?` : ''}
-        message="Its Discord channel, role and game are cleared, for the new circle’s own to be picked."
+        message="Its game is cleared, and its Discord channel and role if it has them, for the new circle’s own to be picked."
         confirmLabel="Move it"
         cancelLabel="Not yet"
         onStConfirm={() => {
@@ -248,7 +249,13 @@ function editOf(draft: Draft, base: Draft, usualMinutes: number): CampaignEdit {
 
 function SettingsForm({ plan }: { plan: CampaignPlan }) {
   const edit = useCampaignEdit(plan.id)
-  const server = useServerParts(plan.runsCircle ? plan.circleId : undefined)
+  // Its circle's Discord server, if it has one. A campaign needs none.
+  // Not known yet is neither; a list that won't load must not hide what is picked.
+  const circles = useCircles()
+  const connected = circles.data
+    ? circles.data.some(c => c.id === plan.circleId && c.connected)
+    : circles.isError
+  const server = useServerParts(plan.runsCircle && connected ? plan.circleId : undefined)
   const [draft, setDraft] = useState<Draft>(() => draftOf(plan))
   // What the draft was made from, so a refetch never reads as this person's edit.
   const [base, setBase] = useState<Draft>(() => draftOf(plan))
@@ -436,7 +443,9 @@ function SettingsForm({ plan }: { plan: CampaignPlan }) {
               onChange={e => setPlace(e.target.value as Draft['locationType'])}
             >
               <option value="external">Somewhere else</option>
-              <option value="voice">A voice channel</option>
+              {connected || draft.locationType === 'voice' ? (
+                <option value="voice">A voice channel</option>
+              ) : null}
             </select>
           )}
           <label className="check" style={{ alignSelf: 'end' }}>
@@ -450,42 +459,18 @@ function SettingsForm({ plan }: { plan: CampaignPlan }) {
         </div>
         {plan.runsCircle ? (
           <fieldset className="stack" style={{ gap: 12 }}>
-            <legend className="label">Its place in the server</legend>
-            <div className="row">
-              {field(
-                'discordChannelId',
-                'Its channel',
-                <ServerSelect
-                  circleId={plan.circleId}
-                  id="cs-discordChannelId"
-                  what="channel"
-                  value={draft.discordChannelId}
-                  onChange={v => set('discordChannelId', v)}
-                />
-              )}
-              {field(
-                'discordRoleId',
-                'Its role',
-                <ServerSelect
-                  circleId={plan.circleId}
-                  id="cs-discordRoleId"
-                  what="role"
-                  value={draft.discordRoleId}
-                  onChange={setRole}
-                />
-              )}
-              {field(
-                'discordVoiceChannelId',
-                'Where it plays (voice)',
-                <ServerSelect
-                  circleId={plan.circleId}
-                  id="cs-discordVoiceChannelId"
-                  what="voice"
-                  value={draft.discordVoiceChannelId}
-                  onChange={v => set('discordVoiceChannelId', v)}
-                />
-              )}
-            </div>
+            <legend className="label">On Discord (optional)</legend>
+            <OnDiscord
+              circleId={plan.circleId}
+              connected={connected}
+              none={circles.data !== undefined && !connected}
+              channel={draft.discordChannelId}
+              role={draft.discordRoleId}
+              voice={draft.discordVoiceChannelId}
+              onChannel={v => set('discordChannelId', v)}
+              onRole={setRole}
+              onVoice={v => set('discordVoiceChannelId', v)}
+            />
             <label className="check">
               <input
                 type="checkbox"
@@ -498,7 +483,7 @@ function SettingsForm({ plan }: { plan: CampaignPlan }) {
           </fieldset>
         ) : (
           <p className="muted" style={{ fontSize: 13 }}>
-            Its Discord channel and role are set by whoever runs its circle.
+            If its circle uses Discord, whoever runs the circle picks its channel and role.
           </p>
         )}
         {edit.error ? <p className="notice error">{edit.error.message}</p> : null}

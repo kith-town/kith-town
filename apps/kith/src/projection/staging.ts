@@ -89,6 +89,20 @@ export async function schedulingChannel(
   return getSetting<string>(env, SETTING_KEYS.schedulingChannelId, circleId)
 }
 
+/**
+ * Where a campaign's own business goes in Discord: its own channel, never the
+ * one its whole server reads (Jrvs, Dec 22). With none, it is on Kith.town alone.
+ * A test's goes to Staging.
+ */
+export async function campaignChannel(
+  env: Env,
+  own: string | null | undefined,
+  staging: boolean,
+  circleId: string
+): Promise<string | undefined> {
+  return own ?? (staging ? await schedulingChannel(env, true, circleId) : undefined)
+}
+
 /** Whether a circle is a test circle: everything made in it is a test. */
 export async function circleIsStaging(env: Env, circleId: string): Promise<boolean> {
   const row = await db(env)

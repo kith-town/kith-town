@@ -5,21 +5,19 @@ import { Button } from '@kithtown/ui/react/button'
 import { Confirm } from '@kithtown/ui/react/confirm'
 import { InboxItem as Item } from '@kithtown/ui/react/inbox-item'
 import { Status, type StatusTone } from '@kithtown/ui/react/status'
+import { api, useAgenda, useCircles, useIntent } from '../api.ts'
 import {
-  api,
-  useAgenda,
-  useCircles,
   useDoor,
   useGmCall,
   useInbox,
-  useIntent,
   useRecap,
   useSuggestionRead,
   type InboxItem
-} from '../api.ts'
+} from '../inbox.ts'
 import { ago, isoDay, listed, onDay, stamp } from '../format.ts'
 import { needsAnswer } from '../components/AgendaRow.tsx'
 import { GetJarvis } from '../components/GetJarvis.tsx'
+import { InboxPoll } from '../components/InboxPoll.tsx'
 import { ToTable } from '../components/To.tsx'
 
 /**
@@ -101,7 +99,9 @@ export function Inbox() {
 
 const KIND: Record<InboxItem['kind'], { label: string; tone: StatusTone }> = {
   'on-hold': { label: 'On hold', tone: 'danger' },
+  short: { label: 'Short of players', tone: 'warning' },
   door: { label: 'At the door', tone: 'warning' },
+  poll: { label: 'Date poll', tone: 'warning' },
   recap: { label: 'Recap', tone: 'brand' },
   answer: { label: 'Today', tone: 'warning' },
   survey: { label: 'Survey', tone: 'brand' },
@@ -149,8 +149,32 @@ function InboxEntry({
   switch (item.kind) {
     case 'on-hold':
       return <OnHold item={item} shell={shell} onDone={onDone} />
+    case 'short':
+      return shell(
+        `${item.session.title} is short of players`,
+        <>
+          {stamp(item.session.startsAt)}. {item.saidIn} of the {item.required} it needs said yes.
+          {item.silent.length > 0 ? ` Not heard from: ${item.silent.join(', ')}.` : ''}
+        </>,
+        item.table ? (
+          <span slot="actions">
+            <ToTable kind="campaign" id={item.table.id} className="btn">
+              Open the campaign
+            </ToTable>
+          </span>
+        ) : null
+      )
     case 'door':
       return <Door item={item} shell={shell} onDone={onDone} />
+    case 'poll':
+      return (
+        <InboxPoll
+          item={item}
+          shell={shell}
+          onDone={onDone}
+          onRefused={error => onDone(refused(error))}
+        />
+      )
     case 'recap':
       return <Recap item={item} shell={shell} onDone={onDone} />
     case 'answer':
@@ -161,7 +185,7 @@ function InboxEntry({
           ? `${item.person.name} put up a stop sign at ${item.game}`
           : `A stop sign went up at ${item.game}`,
         <>
-          Raised {onDay(item.at)}. Talk to the table before the next session.{' '}
+          Raised {onDay(item.at)}. Talk to your players before the next session.{' '}
           {deliveryLine(item.delivery)}
         </>,
         item.table ? (
@@ -348,7 +372,7 @@ function Recap({ item, shell, onDone }: EntryProps<'recap'>) {
   const field = `recap-${item.session.id}`
   return shell(
     `Write up ${item.session.title}`,
-    <>Played {onDay(item.session.startsAt)}. The recap is posted in the session’s thread.</>,
+    <>Played {onDay(item.session.startsAt)}. The recap goes on the campaign’s page.</>,
     open ? null : (
       <Button slot="actions" variant="primary" onClick={() => setOpen(true)}>
         Write the recap
@@ -385,7 +409,7 @@ function Recap({ item, shell, onDone }: EntryProps<'recap'>) {
         {recap.error ? <p className="notice error">{recap.error.message}</p> : null}
         <div className="row">
           <Button type="submit" variant="primary" disabled={recap.isPending || body.trim() === ''}>
-            Post the recap
+            Save the recap
           </Button>
           <Button disabled={recap.isPending} onClick={() => setOpen(false)}>
             Not now
@@ -474,20 +498,20 @@ function Suggestion({ item, shell, onDone }: EntryProps<'suggestion'>) {
 
 /** Whether a stop sign's alert reached anybody, in a sentence. */
 function deliveryLine(delivery: {
+  channel: boolean
   posted: boolean
   unconfirmed: boolean
   emailed: boolean
   lastError: string | null
 }): string {
-  const channel = delivery.posted
-    ? 'The alert is up in the game’s channel'
+  const alert = delivery.posted
+    ? 'The alert is up in the game’s Discord channel.'
     : delivery.unconfirmed
-      ? 'Discord never confirmed the alert in the game’s channel'
-      : 'No alert has gone up in Discord'
-  const email = delivery.emailed
-    ? 'and Kith.town was emailed.'
-    : 'and Kith.town hasn’t been emailed.'
-  return `${channel}, ${email}${delivery.lastError ? ` Last problem: ${delivery.lastError}` : ''}`
+      ? 'Discord never confirmed the alert in the game’s channel.'
+      : delivery.channel
+        ? 'The alert hasn’t reached the game’s Discord channel.'
+        : 'It has no Discord channel, so the alert is on the site alone.'
+  return `${alert}${delivery.emailed ? ' An email went out about it too.' : ''}${delivery.lastError ? ` Last problem: ${delivery.lastError}` : ''}`
 }
 
 /**

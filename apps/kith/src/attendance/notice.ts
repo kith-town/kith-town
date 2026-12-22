@@ -38,7 +38,7 @@ export async function postNoticeOnce(
    * In the campaign's own channel rather than the session's thread: for news
    * the whole table needs to see, such as an evening being called off. Never
    * the server-wide scheduling channel; a campaign with no channel of its own
-   * gets the thread, as before.
+   * gets the thread, if it has one.
    */
   { inChannel = false }: { inChannel?: boolean } = {}
 ): Promise<string | undefined> {

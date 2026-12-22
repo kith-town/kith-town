@@ -150,7 +150,10 @@ const stopRoute = createRoute({
           .openapi({ description: 'The campaign has a Discord channel of its own.' }),
         posted: z.boolean(),
         unconfirmed: z.boolean(),
-        emailed: z.boolean(),
+        emailed: z.boolean().openapi({ description: 'The GM was emailed.' }),
+        gmReached: z.boolean().openapi({
+          description: 'The GM was emailed or DMed. It is in their Inbox whatever this says.'
+        }),
         toldGm: z
           .boolean()
           .openapi({ description: 'The campaign had a GM to tell who pressed it' }),

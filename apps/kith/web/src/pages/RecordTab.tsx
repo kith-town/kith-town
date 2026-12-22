@@ -1,24 +1,28 @@
+import { useState } from 'react'
 import { Link, useParams } from '@tanstack/react-router'
+import { Button } from '@kithtown/ui/react/button'
 import { useCampaignEdit, useCampaignRecord, type CampaignRecord } from '../api.ts'
 import { GetJarvis } from '../components/GetJarvis.tsx'
+import { PollSettle } from '../components/PollSettle.tsx'
 import { onDay, span, stamp } from '../format.ts'
 
 const WAITING: Record<CampaignRecord['polls'][number]['waitingOn'], string> = {
   responses: 'Waiting for answers',
   gm: 'Enough have answered, but the GM hasn’t marked those dates',
-  organiser: 'Ready: settle it from its post in Discord'
+  organiser: 'Ready to settle'
 }
 
 /**
  * A table's Record tab: what it has played and who came, each member's
  * attendance once there is enough of it to mean something, and its open date
- * polls with the switch that lets them settle on their own.
+ * polls, each to settle here or with the switch that lets them settle on their own.
  */
 export function RecordTab() {
   const { id } = useParams({ from: '/shell/dashboard/campaign/tables/$id/record' })
   const record = useCampaignRecord(id)
   const edit = useCampaignEdit(id)
   const data = record.data
+  const [settling, setSettling] = useState<string | null>(null)
   return (
     <>
       {record.isError ? (
@@ -61,7 +65,7 @@ export function RecordTab() {
                   </p>
                   <ul className="plan-list">
                     {poll.dates.map(date => (
-                      <li key={date.startsAt}>
+                      <li key={date.pollDateId}>
                         <span>
                           {stamp(date.startsAt)}
                           {date.proposed ? <span className="pill in"> Leading</span> : null}
@@ -77,6 +81,25 @@ export function RecordTab() {
                       </li>
                     ))}
                   </ul>
+                  {settling === poll.pollId ? (
+                    <PollSettle
+                      pollId={poll.pollId}
+                      movesSession={poll.targetSessionId !== null}
+                      closeOnly={poll.closeOnly}
+                      // A session can't move to an evening that has gone; a first day may be past.
+                      dates={poll.dates
+                        .filter(
+                          date => poll.targetSessionId === null || date.startsAt * 1000 > Date.now()
+                        )
+                        .map(date => ({ ...date, id: date.pollDateId }))}
+                      roster={poll.rosterSize}
+                      onCancel={() => setSettling(null)}
+                    />
+                  ) : (
+                    <div className="row">
+                      <Button onClick={() => setSettling(poll.pollId)}>Settle it</Button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

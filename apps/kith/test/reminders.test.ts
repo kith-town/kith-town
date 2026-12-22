@@ -336,6 +336,10 @@ describe('what the nudge says', () => {
     // A tally cannot clear a bar without an answer, so somebody who has said
     // nothing is a gap in it.
     expect(String(dms()[0]?.body.content ?? '')).toContain('haven’t said whether you’re coming')
+    // No attendance post up: the campaign's page takes the answer.
+    expect(String(dms()[0]?.body.content ?? '')).toContain(
+      'Answer on Kith.town: https://kith.town/games/'
+    )
   })
 
   it('says the same thing in the thread when a DM is shut', async () => {

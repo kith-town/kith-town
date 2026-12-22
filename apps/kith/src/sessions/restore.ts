@@ -12,6 +12,7 @@ import type { Env } from '../env.ts'
 import { bumpIcsSequence } from '../ics/sequence.ts'
 import { rearmStatement } from '../jobs/arm.ts'
 import { NotYet } from '../jobs/not-yet.ts'
+import { newsStatement } from '../notify/news-job.ts'
 import type { PersonId } from '../people.ts'
 import { RESCHEDULE_JOB } from '../polls/reschedule.ts'
 import { find } from '../projection/publications.ts'
@@ -185,6 +186,8 @@ export async function restoreSession(
             ]
           : [])
       ]),
+      // By email to whoever an email told it was off, with Discord or without.
+      ...(env.EMAIL ? [newsStatement(d, { what: 'back-on', sessionId, startsAt, at: now })] : []),
       d.insert(auditLog).values({
         id: crypto.randomUUID(),
         actorUserId: actorId,

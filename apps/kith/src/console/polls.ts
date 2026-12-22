@@ -7,7 +7,7 @@ import { SETTING_KEYS } from '../db/settings.ts'
 import { parseDates, type ParseResult } from '../polls/parse-dates.ts'
 import { openPoll } from '../polls/open.ts'
 import type { WinRule } from '../polls/win-rule.ts'
-import { isStagingParent, schedulingChannel } from '../projection/staging.ts'
+import { isStagingParent, campaignChannel, schedulingChannel } from '../projection/staging.ts'
 import { circleForPoll } from '../circles/index.ts'
 
 /**
@@ -36,7 +36,7 @@ export interface ConsolePollBody {
 
 export type ConsolePollResult =
   | { ok: true; pollId: string }
-  | { ok: false; error: string; status: 400 | 409 | 503 }
+  | { ok: false; error: string; status: 400 | 409 }
 
 const RULES = new Set<WinRule>([
   'min_players',
@@ -125,19 +125,22 @@ export async function openPollFromConsole(
 
   // A test campaign's or test game's poll goes to Staging, like its posts.
   const staging = await isStagingParent(env, { campaignId: pollCampaignId, gameId })
-  // A poll to move a session goes where the bot's own modal puts it: the
-  // table's channel first. A forming table's poll stays in the scheduling (or
-  // Staging) channel, where the sign-ups who vote on it can see it.
-  const tableChannel =
-    pollCampaignId && typeof body.targetSessionId === 'string'
-      ? ((
+  // A campaign's poll, to move a session or to find its first day, goes in the
+  // campaign's own channel, or nowhere but Kith.town.
+  const channelId = pollCampaignId
+    ? await campaignChannel(
+        env,
+        (
           await db(env)
             .select({ channelId: schema.campaigns.discordChannelId })
             .from(schema.campaigns)
             .where(eq(schema.campaigns.id, pollCampaignId))
             .get()
-        )?.channelId ?? undefined)
-      : undefined
+        )?.channelId,
+        staging,
+        circleId
+      )
+    : await schedulingChannel(env, staging, circleId)
   const opened = await openPoll(env, {
     // Signed in, so Kith has a row for them already.
     actor: { person: actorUserId },
@@ -146,7 +149,7 @@ export async function openPollFromConsole(
     ...(typeof body.targetSessionId === 'string' ? { targetSessionId: body.targetSessionId } : {}),
     ...(winRule ? { winRule } : {}),
     ...(typeof body.winThreshold === 'number' ? { winThreshold: body.winThreshold } : {}),
-    channelId: tableChannel ?? (await schedulingChannel(env, staging, circleId)) ?? undefined,
+    channelId,
     dates: parsed.dates,
     now: new Date()
   })
@@ -166,13 +169,5 @@ export async function openPollFromConsole(
       // The same sentence the bot gives, because it is the same refusal coming
       // from the same partial unique index.
       return { ok: false, error: 'there is already a poll open for that', status: 409 }
-    default:
-      return {
-        ok: false,
-        // A missing setting, not a refused person — the same shape the roles
-        // check uses when the organiser role has not been seeded.
-        error: `setting ${staging ? SETTING_KEYS.stagingChannelId : SETTING_KEYS.schedulingChannelId} is not seeded — there is nowhere to post`,
-        status: 503
-      }
   }
 }

@@ -7,11 +7,12 @@ import { mintId } from '../src/db/ids.ts'
 import { createApp } from '../src/http/app.ts'
 import { encodeCustomId } from '../src/discord/custom-id.ts'
 import { fakeDiscord } from './discord.ts'
+import { removeMember } from '../src/campaigns/roster-write.ts'
 import { drainJobs } from '../src/jobs/drain.ts'
 import { find } from '../src/projection/publications.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
-import { addCampaign, addPerson } from './rows.ts'
+import { addCampaign, addMember, addPerson } from './rows.ts'
 
 /**
  * The available players, onto the new date. The half that matters most is what
@@ -67,6 +68,7 @@ async function seed() {
 async function availableOn(pollDateId: string, ...userIds: string[]) {
   for (const userId of userIds) {
     await addPerson(userId)
+    await addMember('umbra', userId)
     await db(env).insert(schema.pollResponses).values({ pollDateId, userId })
   }
 }
@@ -147,6 +149,26 @@ describe('who comes across', () => {
     expect(intentOf(rows, 'cy')).toBe('in')
     // Available on a losing date is not available on the winning one.
     expect(rows.find(row => row.userId === 'di')).toBeUndefined()
+  })
+
+  it('leaves out somebody taken off the campaign, or made a ghost, and keeps a guest', async () => {
+    await availableOn(dates[0]!, 'ada', 'bo', 'cy')
+    await addPerson('guest')
+    await db(env)
+      .insert(schema.pollResponses)
+      .values({ pollDateId: dates[0]!, userId: 'guest' as never })
+    await removeMember(discord.env(env), 'umbra', 'bo' as never, 'ada' as never)
+    await db(env)
+      .update(schema.campaignMembers)
+      .set({ ghost: 1 })
+      .where(eq(schema.campaignMembers.userId, 'cy' as never))
+
+    await canoniseWith(dates[0]!)
+
+    expect((await register()).filter(row => row.intent === 'in').map(row => row.userId)).toEqual([
+      'ada',
+      'guest'
+    ])
   })
 
   it('clears an answer about the old date rather than carrying it', async () => {

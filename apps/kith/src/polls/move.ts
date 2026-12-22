@@ -1,8 +1,9 @@
 import { and, eq, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
-import { db, schema } from '../db/index.ts'
+import { type Db, db, schema } from '../db/index.ts'
 import { SESSION_MOVED } from '../db/audit.ts'
 import { withdrawGmAsk } from '../sessions/gm-call.ts'
+import { NEWS_JOB, type News, newsJobId } from '../notify/news-job.ts'
 import { RESCHEDULE_JOB } from './reschedule.ts'
 import { bumpIcsSequence } from '../ics/sequence.ts'
 import { armAssume } from '../attendance/assume.ts'
@@ -142,7 +143,7 @@ export async function moveSession(
     .update(schema.attendance)
     .set({ intent: null, excused: 0, updatedAt: sql`(unixepoch())` })
     .where(and(eq(schema.attendance.sessionId, sessionId), eq(schema.attendance.intent, 'out')))
-  await d.batch(redated ? [moved, cleared] : [moved])
+  await d.batch(redated ? [moved, cleared, owesEmail(d, sessionId, session.startsAt)] : [moved])
 
   // The move, on the record. Written here rather than at each caller because a
   // session moves from three places — a poll that resolved, a reschedule, and
@@ -210,6 +211,42 @@ export async function moveSession(
   await postNoticeOnce(env, after, label, notice)
 
   return true
+}
+
+/**
+ * Word of a move by email, for whoever turned that on: a job of its own, in the
+ * batch that writes the date, so it goes for a drag in Google too and whatever
+ * Discord says to the notice. Each move is new news, even to a date it has been
+ * on before. One made before the last was heard of keeps the date people
+ * know, and `told` says when some of them may have been sent it already.
+ */
+function owesEmail(d: Db, sessionId: string, from: number) {
+  const { jobs } = schema
+  const id = newsJobId('moved', sessionId)
+  const news: News = { what: 'moved', sessionId, from, move: crypto.randomUUID() }
+  return d
+    .insert(jobs)
+    .values({
+      id,
+      kind: NEWS_JOB,
+      payload: news,
+      idempotencyKey: id,
+      runAt: sql`(unixepoch())`
+    })
+    .onConflictDoUpdate({
+      target: jobs.id,
+      set: {
+        payload: sql`CASE WHEN ${jobs.state} <> 'done'
+          THEN json_set(excluded.payload,
+            '$.from', json_extract(${jobs.payload}, '$.from'),
+            '$.told', ${jobs.attempts} > 0 OR COALESCE(json_extract(${jobs.payload}, '$.told'), 0))
+          ELSE excluded.payload END`,
+        runAt: sql`(unixepoch())`,
+        state: 'pending',
+        attempts: 0,
+        lastError: null
+      }
+    })
 }
 
 /**

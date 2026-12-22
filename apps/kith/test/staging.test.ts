@@ -62,8 +62,8 @@ beforeEach(async () => {
 })
 
 describe('where a test posts', () => {
-  it("sends a test campaign's scheduling-channel posts to Staging, and a real one's to the real channel", async () => {
-    expect(await channelOf(env, (await loadProjectionTarget(env, 'real-s1'))!)).toBe(PROD)
+  it("sends a test campaign's posts to Staging, and a real one's nowhere but its own channel", async () => {
+    expect(await channelOf(env, (await loadProjectionTarget(env, 'real-s1'))!)).toBeUndefined()
     expect(await channelOf(env, (await loadProjectionTarget(env, 'test-s1'))!)).toBe(STAGING)
   })
 

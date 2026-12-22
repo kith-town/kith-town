@@ -14,6 +14,8 @@ import { postNoticeOnce } from '../attendance/notice.ts'
 import { checkJeopardy, jeopardyLabel } from '../attendance/jeopardy.ts'
 import { sendReminder } from '../attendance/reminders.ts'
 import { emailDayOf } from '../notify/email-reminders.ts'
+import { NEWS_JOB, type News, armNews } from '../notify/news-job.ts'
+import { emailNews } from '../notify/table-news.ts'
 import { assumeAttendance, registerRows } from '../attendance/assume.ts'
 import { gmOf } from '../campaigns/roster.ts'
 import { attendanceRows } from '../attendance/rows.ts'
@@ -30,7 +32,8 @@ import { hold, reclaimable } from './lease.ts'
 import { confirmedNotice, jeopardyNotice } from '../attendance/render.ts'
 import { correctionPost } from '../attendance/register-post.ts'
 import { dmPoll, postCloseNotice, postPollPost } from '../polls/post.ts'
-import { APPLY_JOB, applyFollowUp } from '../polls/canonise.ts'
+import { applyFollowUp } from '../polls/canonise.ts'
+import { APPLY_JOB, type ApplyPayload } from '../polls/apply-job.ts'
 import { SYNC_JOB, runSync } from '../google/sync.ts'
 import { isResting, loadProjectionTarget, targetCircle } from '../projection/target.ts'
 import { dmOnce, runnerOf } from '../discord/admin-dm.ts'
@@ -105,6 +108,7 @@ export async function drainJobs(env: Env): Promise<number> {
 async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<void> {
   const asks = ASKS_SITES.get(job.kind)
   if (asks) return asks(env, job.payload as Record<string, unknown>)
+  const retried = job.attempts > 0
   switch (job.kind) {
     /**
      * The bridge from D1 to the outbox. A session is created or changed in the
@@ -292,11 +296,15 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
 
     /** The GM plays without whoever is out, put one back on, or called it off from their DM: tell the table. */
     case GOES_AHEAD_JOB:
-      return postGoesAhead(env, job.payload as Parameters<typeof postGoesAhead>[1])
+      return postGoesAhead(env, job.payload as Parameters<typeof postGoesAhead>[1], retried)
     case RESTORED_NOTICE_JOB:
       return postRestored(env, job.payload as Parameters<typeof postRestored>[1])
     case CANCELLED_NOTICE_JOB:
-      return postCancelledLater(env, job.payload as Parameters<typeof postCancelledLater>[1])
+      return postCancelledLater(
+        env,
+        job.payload as Parameters<typeof postCancelledLater>[1],
+        retried
+      )
 
     /**
      * The GM chose another date (or there was nobody to ask), so the table is
@@ -418,8 +426,9 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
       const { pollId } = job.payload as { pollId?: string }
       if (!pollId) throw new Error(`poll.post job ${job.id} has no pollId`)
 
+      await armNews(env, { what: 'poll', pollId }, retried)
       const messageId = await postPollPost(env, pollId)
-      if (messageId) await dmPoll(env, pollId, messageId)
+      await dmPoll(env, pollId, messageId)
       return
     }
 
@@ -447,18 +456,14 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
      * notice under a claim.
      */
     case APPLY_JOB: {
-      const { pollId, sessionId, wasStartsAt, wasEndsAt } = job.payload as {
-        pollId?: string
-        sessionId?: string
-        wasStartsAt?: number
-        wasEndsAt?: number
-      }
+      const { pollId, sessionId, wasStartsAt, wasEndsAt } = job.payload as ApplyPayload
       if (!pollId) throw new Error(`${APPLY_JOB} job ${job.id} has no pollId`)
-      if (!sessionId) return
-
-      await applyFollowUp(env, pollId, sessionId, wasStartsAt, wasEndsAt)
+      if (sessionId) await applyFollowUp(env, pollId, sessionId, wasStartsAt, wasEndsAt)
       return
     }
+
+    case NEWS_JOB:
+      return emailNews(env, job.payload as News, job.attempts)
 
     /** Somebody not in the server signed up: ask an organiser to let them in. */
     case ASK_JOB: {
@@ -583,7 +588,6 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
       return
     }
 
-    // horizon.extend — added in the phase that needs it.
     default:
       throw new Error(`unknown job kind: ${job.kind}`)
   }

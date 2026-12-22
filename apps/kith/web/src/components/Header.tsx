@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { Link, useRouterState } from '@tanstack/react-router'
-import { useInbox, useMe } from '../api.ts'
+import { useMe } from '../api.ts'
+import { useInbox, waitingIn } from '../inbox.ts'
 import { signOut } from '../sign-out.ts'
 import { signInHref, signUpHref } from '../signin.ts'
 import { AccountMenu } from '@kithtown/ui/react/account-menu'
@@ -37,7 +38,7 @@ export function Header({
   // every dashboard page, with the inbox count beside it.
   const inbox = useInbox(me?.signedIn === true)
   const leave = useMutation({ mutationFn: () => signOut('/console/logout') })
-  const waiting = inbox.data?.items.length ?? 0
+  const waiting = waitingIn(inbox.data?.items ?? [])
   const inDashboard = useRouterState({
     select: state => state.matches.some(match => match.routeId.startsWith('/shell/dashboard'))
   })

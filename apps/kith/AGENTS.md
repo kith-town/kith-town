@@ -28,7 +28,12 @@ rules that are easy to violate by accident.
   its own tables. A player's own character stays on their roster row, and a session's
   episode name on the session row. The site's own copy (its front page, the games hub)
   is neither: it is code, in `src/site-copy.ts`, and changes by pull request. `docs/CMS.md`.
-- **Discord is the only identity system.** `identify` scope only; never request `guilds`.
+- **A campaign never needs Discord** (Jrvs, Dec 22: "That is just a helpful addition").
+  A circle may have no server and a person no Discord, so whatever a post, DM or button
+  does can also be done and heard of on Kith.town (the Inbox, the campaign's tabs, email
+  for whoever turned it on). No server is not a failure: skip the post, don't throw or
+  retry. No wording may say a campaign needs one. `test/gm-without-discord.test.ts`.
+- **Sign-in with Discord asks for `identify` only**; never request `guilds`.
   Who may run a circle is `canAct` (`src/hub/visibility.ts`) and nothing else: its GM,
   the owner, and a campaign's GMs for that campaign. Kith has two roles, GM and player
   (Jrvs, Dec 16): no organiser list and no server role grant anything. Beside it, only

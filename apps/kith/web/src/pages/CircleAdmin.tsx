@@ -108,12 +108,13 @@ function ConnectServer({ id }: { id: string }) {
       {circle && !circle.connected ? (
         <section className="panel">
           <div className="panel-head label">
-            <span>Discord server</span>
+            <span>Discord server (optional)</span>
           </div>
           <div className="panel-body stack" style={{ gap: 8 }}>
             <p className="muted">
-              Connect your group’s Discord server: Kith.town’s bot joins it to post your sessions,
-              polls and reminders there. You’ll need permission to manage the server.
+              Everything works without one. If your group has a Discord server, connect it and
+              Kith.town’s bot posts your sessions, polls and reminders there too. You’ll need
+              permission to manage the server.
             </p>
             <div className="row">
               <Button

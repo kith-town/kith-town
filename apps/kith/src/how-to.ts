@@ -80,7 +80,7 @@ export const HOW_TO: HowTo = {
         {
           heading: 'On your account',
           items: [
-            '**Email:** off until you turn it on. It needs an email or Google sign-in.',
+            '**Email:** reminders, date polls, and word that a session moved or is off. It’s off until you turn it on, and needs an email or Google sign-in.',
             '**Calendar:** copy a link into your calendar app, and your sessions show up and stay up to date.',
             '**Discord messages:** you can turn off the ones the bot sends you.'
           ]
@@ -134,13 +134,13 @@ export const HOW_TO: HowTo = {
         },
         { title: 'You choose.', text: 'Play without them, find another date, or call it off.' },
         {
-          title: 'Your players hear the answer in Discord.',
-          text: 'If you play without them, it’s posted in the campaign’s channel that the session is on. Another date opens a poll there. Calling it off is posted there too, and takes the session off everyone’s calendar.'
+          title: 'Your players hear the answer.',
+          text: 'If you play without them, the session shows as on again. Another date puts a poll in their Inbox. Calling it off takes the session off everyone’s calendar. Players who turned email on get an email, and with Discord it’s posted in the campaign’s channel too.'
         }
       ],
       notes: [
         '**Called it off by mistake?** Open the session from your campaign’s page and press “Put it back on”.',
-        '**No Discord?** Date polls need it for now. Play without them, or call the session off, tell your players yourself, and settle on another day between you.',
+        '**When the answers are in,** pick the date in your Inbox, or keep the one it has.',
         '**Didn’t answer at all?** That counts as coming, so remind your players to say when they can’t.',
         '**Happy to play with fewer?** Set how many players the campaign needs in its Settings. Then it counts yeses instead.'
       ],
@@ -165,7 +165,8 @@ export const HOW_TO: HowTo = {
           heading: 'Without it',
           items: [
             'Who’s coming, the schedule and recaps, here on the site',
-            'Reminders by email, for players who turn them on',
+            'Date polls, in everyone’s Inbox',
+            'Reminders and changes by email, for players who turn them on',
             'Sessions in everyone’s own calendar'
           ]
         }
