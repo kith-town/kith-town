@@ -14,6 +14,7 @@ import { ToTable } from '../components/To.tsx'
 import { useGameApp } from '../pwa.ts'
 import { usePageTitle } from '../title.ts'
 import { GetJarvis } from '../components/GetJarvis.tsx'
+import { shortDate } from '../format.ts'
 import { Button } from '@kithtown/ui/react/button'
 import { Confirm } from '@kithtown/ui/react/confirm'
 import { SubmitButton } from '../components/SubmitButton.tsx'
@@ -137,7 +138,7 @@ function KnowledgePage({
         <div className="stack" style={{ gap: 4 }}>
           <h1>{data.title}</h1>
           <span className="muted" style={{ fontSize: 12 }}>
-            Updated {new Date(data.updatedAt * 1000).toLocaleDateString()}
+            Updated {shortDate(data.updatedAt)}
             {data.updatedBy ? ` by ${data.updatedBy.name}` : ''}
           </span>
         </div>

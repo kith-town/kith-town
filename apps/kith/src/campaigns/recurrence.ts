@@ -73,6 +73,40 @@ export function occurrencesFrom(cadence: Cadence): Occurrence[] {
   return occurrences
 }
 
+/** The columns a campaign's cadence is kept in. */
+export interface Cadenced {
+  recurrenceAnchor: number | null
+  intervalWeeks: number | null
+  firstSessionNumber: number
+}
+
+/** Whether two moments are at the same hour and minute, by that zone's clock. */
+export function sameClock(one: number, other: number, timeZone: string): boolean {
+  const [a, b] = [wallClockOf(one, timeZone), wallClockOf(other, timeZone)]
+  return a.hour === b.hour && a.minute === b.minute
+}
+
+/** Whether a game could meet then: from 1970 to 2199, so never milliseconds taken for seconds. */
+export function isGameTime(unixSeconds: number): boolean {
+  return unixSeconds >= 0 && unixSeconds < 7_258_118_400
+}
+
+/**
+ * The next evening a cadence falls on at its usual time, or nothing without one
+ * that can be worked out. A night the clocks skip that time isn't one: its hour is only its own.
+ */
+export function nextEvening(
+  { recurrenceAnchor: anchor, intervalWeeks, firstSessionNumber }: Cadenced,
+  timezone: string
+): Occurrence | undefined {
+  if (anchor === null || intervalWeeks === null || intervalWeeks < 1) return undefined
+  if (!isGameTime(anchor)) return undefined
+  const from = Math.floor(Date.now() / 1000)
+  const cadence = { anchor, intervalWeeks, firstSessionNumber, timezone }
+  const evenings = occurrencesFrom({ ...cadence, from, count: 2, durationMinutes: 0 })
+  return evenings.find(({ startsAt }) => sameClock(anchor, startsAt, timezone)) ?? evenings[0]
+}
+
 /**
  * The same time of day, `days` later, in that zone.
  *
@@ -158,11 +192,13 @@ function startOf(anchor: WallClock, days: number, timeZone: string): number {
 export function instantOf(wall: WallClock, timeZone: string): number {
   const asIfUtc = Date.UTC(wall.year, wall.month - 1, wall.day, wall.hour, wall.minute, wall.second)
 
-  let instant = asIfUtc
-  for (let pass = 0; pass < 2; pass++) {
-    instant = asIfUtc - offsetMs(instant, timeZone)
-  }
-  return Math.floor(instant / 1000)
+  const first = asIfUtc - offsetMs(asIfUtc, timeZone)
+  const offset = offsetMs(first, timeZone)
+  const second = asIfUtc - offset
+  // A time that exists settles. One the clocks skip has each guess land on the
+  // other side of the change, and the later of the two is past it.
+  const settled = offsetMs(second, timeZone) === offset
+  return Math.floor((settled ? second : Math.max(first, second)) / 1000)
 }
 
 /** How far ahead of UTC the zone is at that instant, in milliseconds. */

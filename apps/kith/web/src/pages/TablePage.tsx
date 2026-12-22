@@ -1,3 +1,4 @@
+import { shownZone } from '../zone.ts'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useParams, useRouterState } from '@tanstack/react-router'
 import { Button } from '@kithtown/ui/react/button'
@@ -338,6 +339,7 @@ function Embed({ id }: { id: string }) {
             <div className="row" style={{ alignItems: 'flex-start', gap: 20 }}>
               <CampaignCard
                 campaign={campaign}
+                timeZone={shownZone()}
                 style={{ width: 'min(300px, 100%)', flex: 'none' }}
               />
               <div className="stack" style={{ flex: '1 1 260px', gap: 10 }}>

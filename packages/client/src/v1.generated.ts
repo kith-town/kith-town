@@ -279,6 +279,8 @@ export type paths = {
                         intervalWeeks?: number | null;
                         /** @description How long a regular session runs; null for its game’s usual length. Regular sessions still to come follow, unless the start changes too. */
                         durationMinutes?: number | null;
+                        /** @description Its own IANA zone; null for its circle’s. Its sessions and reminders keep it; its next session stays when it is. */
+                        timezone?: string | null;
                         /** @description Players it needs to run; null for the roster rule. */
                         quorum?: number | null;
                         /** @description Most players it seats; null for no limit. */
@@ -3444,6 +3446,168 @@ export type paths = {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/timezone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Choose the time zone you see times in, or null for wherever you are */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        timezone: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Your choice now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Timezone"];
+                    };
+                };
+                /** @description Not a time zone Kith.town knows */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not sent from Kith.town */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not JSON */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/timezone/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * The zone your browser keeps, for the times in your reminder emails
+         * @description Kept only while Kith.town emails you reminders and you have chosen no zone.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        timezone: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Kept, or not needed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            ok: true;
+                        };
+                    };
+                };
+                /** @description Not a time zone Kith.town knows */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not sent from Kith.town */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not JSON */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -8167,6 +8331,9 @@ export type components = {
             };
             /** @description How long its sessions run: its own hours, its game’s usual length, or four hours. */
             usualMinutes: number;
+            /** @description The IANA zone its GM picked, or null for its circle’s (`circleTimezone`). */
+            timezone: string | null;
+            circleTimezone: string;
             autoResolvePolls: boolean;
             /** @description The day-of reminder’s hour; null for its circle’s. */
             dayOfHour: number | null;
@@ -8358,6 +8525,9 @@ export type components = {
             }[];
             /** @description Kith.town’s own: copy it to change it. Otherwise it’s yours. */
             builtIn: boolean;
+        };
+        Timezone: {
+            timezone: string | null;
         };
         EmailReminders: {
             emailReminders: boolean;
@@ -8591,6 +8761,10 @@ export type components = {
             user: components["schemas"]["Person"];
             /** @description Whether they have a Discord: one they signed up with, or attached since. */
             discord: boolean;
+            /** @description The IANA zone they chose to see times in; null for their browser’s own. kith.town only. */
+            timezone?: string | null;
+            /** @description The zone Kith.town last heard their browser keep. Only while it emails them reminders and they have chosen none. kith.town only. */
+            emailTimezone?: string | null;
             organiser: boolean;
             /** @enum {string} */
             server: "member" | "pending" | "approved" | "declined";

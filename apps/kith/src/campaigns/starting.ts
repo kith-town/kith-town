@@ -1,9 +1,8 @@
 import { and, eq, gt, inArray, isNotNull, isNull, or, sql, type SQLWrapper } from 'drizzle-orm'
 import type { PersonId } from '../people.ts'
 import type { Env } from '../env.ts'
-import { circleOf } from '../circles/index.ts'
 import { db, schema } from '../db/index.ts'
-import { SETTING_DEFAULTS, SETTING_KEYS, settingOr } from '../db/settings.ts'
+import { campaignZone } from './clock.ts'
 import { APPLY_JOB } from '../polls/canonise.ts'
 import { lockSession } from '../sessions/lifecycle.ts'
 import { usualMinutes } from '../sessions/add.ts'
@@ -41,12 +40,7 @@ export async function firstFreeEvening(
     anchor,
     intervalWeeks,
     firstSessionNumber: campaign.firstSessionNumber,
-    timezone: await settingOr(
-      env,
-      SETTING_KEYS.timezone,
-      SETTING_DEFAULTS.timezone,
-      circleOf(campaign)
-    ),
+    timezone: await campaignZone(env, campaign),
     durationMinutes: await usualMinutes(env, campaign),
     from: Math.max(anchor, Math.floor(now.getTime() / 1000)),
     // A session can run into two evenings at most, so this reaches past them all.

@@ -488,7 +488,9 @@ describe('attaching Discord to an account born by email', () => {
     await callback('', false)
     const ada = await adaIs()
     await env.DB.batch([
-      env.DB.prepare('UPDATE users SET bot_dms = 0 WHERE discord_id = ?').bind(ada),
+      env.DB.prepare(
+        "UPDATE users SET bot_dms = 0, timezone = 'America/New_York' WHERE discord_id = ?"
+      ).bind(ada),
       env.DB.prepare(
         "INSERT INTO publications (id, surface, kind, target_id, state) VALUES ('discord:message:server-request:' || ?1 || '.c2:ask:dm:' || ?1, 'discord', 'message', 'server-request:' || ?1 || '.c2', 'published')"
       ).bind(ada),
@@ -497,12 +499,17 @@ describe('attaching Discord to an account born by email', () => {
       ).bind(ada)
     ])
     const bea = await signUp()
+    await env.DB.prepare("UPDATE users SET email_timezone = 'Asia/Tokyo' WHERE discord_id = ?")
+      .bind(bea.person)
+      .run()
     const response = await callback(bea.cookie)
     const both = `${bea.cookie}; ${pairOf(response, MERGE_COOKIE)}`
     await call('/console/me/merge', { method: 'POST', cookie: both, body: { merge: true } })
 
-    const row = await env.DB.prepare('SELECT bot_dms AS dms FROM users').first()
-    expect(row).toEqual({ dms: 0 })
+    const row = await env.DB.prepare(
+      'SELECT bot_dms AS dms, timezone, email_timezone AS seen FROM users'
+    ).first()
+    expect(row).toEqual({ dms: 0, timezone: 'America/New_York', seen: null })
     // Not sent twice, and still taken off the table.
     const sent = await env.DB.prepare('SELECT id, target_id AS target FROM publications').all()
     expect(sent.results).toEqual([

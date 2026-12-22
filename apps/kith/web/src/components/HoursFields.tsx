@@ -1,6 +1,15 @@
+import {
+  instantOf,
+  isGameTime,
+  nextEvening,
+  wallClockOf
+} from '../../../src/campaigns/recurrence.ts'
+import type { CampaignPlan } from '../api.ts'
+import { knowsZone, shownZone, zoneName } from '../zone.ts'
+
 /**
  * When something is on: its day, its start and its closing time, each its own
- * picker, in the reader's own clock. A closing time at or before the start is
+ * picker, in the reader's own zone (`shownZone`). A closing time at or before the start is
  * the next day's, which is how an evening past midnight is written.
  */
 export interface Hours {
@@ -9,13 +18,14 @@ export interface Hours {
   /** HH:MM, or empty. */
   starts: string
   ends: string
+  /** The zone they were picked in, once any was: the one they are read back in. */
+  zone?: string
 }
 
 export const NO_HOURS: Hours = { day: '', starts: '', ends: '' }
 
 const DAY_MINUTES = 24 * 60
 const pad = (n: number) => String(n).padStart(2, '0')
-const clockOf = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`
 const minutesOf = (clock: string) => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5))
 const later = (clock: string, minutes: number) => {
   const at = (minutesOf(clock) + minutes) % DAY_MINUTES
@@ -28,14 +38,33 @@ export function lengthOf({ starts, ends }: Hours): number {
 }
 
 /** The fields for something that starts then and usually runs that long. */
-export function hoursAt(startsAt: number, minutes: number): Hours {
-  const start = new Date(startsAt * 1000)
-  const starts = clockOf(start)
+export function hoursAt(startsAt: number, minutes: number, zone = shownZone()): Hours {
+  const at = wallClockOf(startsAt, zone)
+  const starts = `${pad(at.hour)}:${pad(at.minute)}`
   return {
-    day: `${start.getFullYear()}-${pad(start.getMonth() + 1)}-${pad(start.getDate())}`,
+    day: `${at.year}-${pad(at.month)}-${pad(at.day)}`,
     starts,
-    ends: later(starts, minutes)
+    ends: later(starts, minutes),
+    zone
   }
+}
+
+/**
+ * A campaign's regular hours, in the reader's own zone. Where that zone's clocks have
+ * moved against the campaign's since the session it counts from, that session
+ * would show a start it no longer has here, so they are in the campaign's
+ * (or in UTC, in a browser that doesn't know the campaign's).
+ */
+export function regularHours(p: CampaignPlan): Hours {
+  const { anchor, intervalWeeks } = p.cadence
+  if (anchor === null || !isGameTime(anchor)) return NO_HOURS
+  const own = p.timezone ?? p.circleTimezone
+  if (!knowsZone(own)) return hoursAt(anchor, p.usualMinutes, 'UTC')
+  const here = hoursAt(anchor, p.usualMinutes)
+  const { firstSessionNumber } = p
+  const next = nextEvening({ recurrenceAnchor: anchor, intervalWeeks, firstSessionNumber }, own)
+  const moved = next && hoursAt(next.startsAt, p.usualMinutes).starts !== here.starts
+  return moved ? hoursAt(anchor, p.usualMinutes, own) : here
 }
 
 const overnight = ({ starts, ends }: Hours) =>
@@ -43,13 +72,14 @@ const overnight = ({ starts, ends }: Hours) =>
 
 /** Both times in unix seconds, or null until all three are picked. */
 export function spanOf(hours: Hours): { startsAt: number; endsAt: number } | null {
-  const { day, starts, ends } = hours
+  const { day, starts, ends, zone = shownZone() } = hours
   if (!day || !starts || !ends) return null
-  const start = new Date(`${day}T${starts}`)
-  const end = new Date(`${day}T${ends}`)
-  if (overnight(hours)) end.setDate(end.getDate() + 1)
-  const [startsAt, endsAt] = [start, end].map(at => Math.floor(at.getTime() / 1000))
-  return startsAt && endsAt ? { startsAt, endsAt } : null
+  const [year = 0, month = 0, date = 0] = day.split('-').map(Number)
+  const at = (clock: string, days: number) => {
+    const [hour = 0, minute = 0] = clock.split(':').map(Number)
+    return instantOf({ year, month, day: date + days, hour, minute, second: 0 }, zone)
+  }
+  return { startsAt: at(starts, 0), endsAt: at(ends, overnight(hours) ? 1 : 0) }
 }
 
 /** A new start keeps the length: the closing time moves with it, or is the usual one the first time. */
@@ -76,8 +106,8 @@ export function HoursFields({
   dayLabel?: string
   required?: boolean
 }) {
-  const { day, starts, ends } = value
-  const hours = { day, starts, ends }
+  const { day, starts, ends, zone = shownZone() } = value
+  const hours = { day, starts, ends, zone }
   return (
     <>
       <div className="field" style={{ flex: '0 1 180px' }}>
@@ -91,7 +121,9 @@ export function HoursFields({
         />
       </div>
       <div className="field" style={{ flex: '0 1 150px' }}>
-        <label htmlFor={`${id}-starts`}>Starts, your time</label>
+        <label htmlFor={`${id}-starts`}>
+          Starts, {zone === shownZone() ? 'your time' : `${zoneName(zone)} time`}
+        </label>
         <input
           id={`${id}-starts`}
           type="time"

@@ -1,5 +1,10 @@
-import { describe, expect, it } from 'vitest'
-import { occurrencesFrom, type Cadence } from '../src/campaigns/recurrence.ts'
+import { describe, expect, it, vi } from 'vitest'
+import {
+  instantOf,
+  nextEvening,
+  occurrencesFrom,
+  type Cadence
+} from '../src/campaigns/recurrence.ts'
 
 /**
  * The anchor is usually in the past, and the step is taken in wall-clock time.
@@ -60,6 +65,39 @@ describe('occurrences from an anchor and an interval', () => {
 
     // `from` is the anchor's own day, so this is the anchor occurrence itself.
     expect(first).toMatchObject({ number: 47, startsAt: unix('2024-01-06T19:00:00Z') })
+  })
+
+  it('has no next evening for a cadence that cannot be worked out', () => {
+    const cadence = { recurrenceAnchor: 9e15, intervalWeeks: 1, firstSessionNumber: 1 }
+    expect(nextEvening(cadence, 'UTC')).toBeUndefined()
+    expect(nextEvening({ ...cadence, recurrenceAnchor: -9.3e10 }, 'UTC')).toBeUndefined()
+    expect(
+      nextEvening({ ...cadence, recurrenceAnchor: 0, intervalWeeks: 0 }, 'UTC')
+    ).toBeUndefined()
+  })
+
+  it('takes the usual time from the evening after one the clocks move', () => {
+    vi.useFakeTimers({ now: new Date('2027-03-10T12:00:00Z'), toFake: ['Date'] })
+    // Sundays at 2:30 in New York, whose clocks skip it on March 14.
+    const recurrenceAnchor = Date.parse('2027-02-07T07:30:00Z') / 1000
+    const cadence = { recurrenceAnchor, intervalWeeks: 1, firstSessionNumber: 1 }
+    const next = nextEvening(cadence, 'America/New_York')
+    vi.useRealTimers()
+    expect(next).toMatchObject({ number: 7, startsAt: Date.parse('2027-03-21T06:30:00Z') / 1000 })
+  })
+
+  it('puts a time the clocks skip after the change, east and west of UTC', () => {
+    const skipped = (month: number, day: number, hour: number, minute: number, zone: string) =>
+      new Date(
+        instantOf({ year: 2027, month, day, hour, minute, second: 0 }, zone) * 1000
+      ).toISOString()
+    expect(skipped(3, 14, 2, 0, 'America/New_York')).toBe('2027-03-14T07:00:00.000Z')
+    expect(skipped(3, 14, 2, 30, 'America/New_York')).toBe('2027-03-14T07:30:00.000Z')
+    expect(skipped(3, 28, 1, 30, 'Europe/London')).toBe('2027-03-28T01:30:00.000Z')
+    expect(skipped(10, 3, 2, 30, 'Australia/Sydney')).toBe('2027-10-02T16:30:00.000Z')
+    // Either side of it, nothing changes.
+    expect(skipped(3, 14, 1, 59, 'America/New_York')).toBe('2027-03-14T06:59:00.000Z')
+    expect(skipped(3, 14, 3, 0, 'America/New_York')).toBe('2027-03-14T07:00:00.000Z')
   })
 
   it('keeps its wall-clock hour across the spring change', () => {

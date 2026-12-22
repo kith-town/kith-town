@@ -30,6 +30,7 @@ export interface CampaignCardProps {
   readonly variant?: CampaignCardVariant | undefined
   readonly href?: string | undefined
   readonly target?: string | undefined
+  readonly timeZone?: string | undefined
   readonly openLabel?: string | undefined
   readonly runningLabel?: string | undefined
   readonly formingLabel?: string | undefined

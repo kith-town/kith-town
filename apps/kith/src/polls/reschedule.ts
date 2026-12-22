@@ -1,9 +1,9 @@
 import { getUser } from '../db/users.ts'
 import type { PersonId } from '../people.ts'
 import type { Env } from '../env.ts'
-import { SETTING_DEFAULTS, SETTING_KEYS, settingOr } from '../db/settings.ts'
+import { targetZone } from '../campaigns/clock.ts'
 import { sameTimeDaysLater } from '../campaigns/recurrence.ts'
-import { loadProjectionTarget, targetCircle } from '../projection/target.ts'
+import { loadProjectionTarget } from '../projection/target.ts'
 import { attendanceRows } from '../attendance/rows.ts'
 import { quorumOf } from '../attendance/quorum.ts'
 import { rosterOf } from '../campaigns/roster.ts'
@@ -115,12 +115,7 @@ export async function openRescheduleFor(
     return { ok: false, reason: 'no-veto' }
   }
 
-  const timezone = await settingOr(
-    env,
-    SETTING_KEYS.timezone,
-    SETTING_DEFAULTS.timezone,
-    targetCircle(target)
-  )
+  const timezone = await targetZone(env, target)
   const dates = proposalsFor(session, { timezone, now })
   if (dates.length === 0) return { ok: false, reason: 'no-dates' }
 

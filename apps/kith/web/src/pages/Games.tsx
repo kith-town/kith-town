@@ -1,3 +1,4 @@
+import { shownZone } from '../zone.ts'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { SITE_COPY } from '../../../src/site-copy.ts'
@@ -149,6 +150,7 @@ export function GameCard({ game }: { game: GameSummary }) {
       formingLabel="Forming"
       byLabel=""
       nextLabel="Next"
+      timeZone={shownZone()}
       onClick={open}
     />
   )

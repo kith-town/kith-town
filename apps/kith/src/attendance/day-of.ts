@@ -1,6 +1,8 @@
 import type { Env } from '../env.ts'
 import { eq } from 'drizzle-orm'
 import { db, schema } from '../db/index.ts'
+import { campaignZone, type ClockOf } from '../campaigns/clock.ts'
+import { circleOf } from '../circles/index.ts'
 import { SETTING_DEFAULTS, SETTING_KEYS, settingOr } from '../db/settings.ts'
 import { instantOf, wallClockOf } from '../campaigns/recurrence.ts'
 import { rearm, type ArmedJob } from '../jobs/arm.ts'
@@ -28,8 +30,8 @@ export function isDayOf(target: Pick<ProjectionTarget, 'session'>): boolean {
 }
 
 /**
- * The instant of `hour`:00 on the session's own calendar day, in the guild's
- * zone. A session that starts before that hour is reminded an hour before it
+ * The instant of `hour`:00 on the session's own calendar day, in its
+ * campaign's zone. A session that starts before that hour is reminded an hour before it
  * starts instead, so a morning game is never reminded after it began.
  */
 export function dayOfInstant(startsAt: number, timeZone: string, hour: number): number {
@@ -46,35 +48,32 @@ export function dayOfInstant(startsAt: number, timeZone: string, hour: number): 
  */
 export async function dayOfClock(
   env: Env,
-  circleId: string,
-  tableHour?: number | null
+  campaign: ClockOf & { dayOfHour: number | null }
 ): Promise<(startsAt: number) => number> {
-  const timeZone = await settingOr<string>(
-    env,
-    SETTING_KEYS.timezone,
-    SETTING_DEFAULTS.timezone,
-    circleId
-  )
+  const timeZone = await campaignZone(env, campaign)
   const hour =
-    tableHour ??
+    campaign.dayOfHour ??
     (await settingOr<number>(
       env,
       SETTING_KEYS.dayOfHour,
       SETTING_DEFAULTS[SETTING_KEYS.dayOfHour],
-      circleId
+      circleOf(campaign)
     ))
   return startsAt => dayOfInstant(startsAt, timeZone, hour)
 }
 
-/** A session's table's own reminder hour, if it set one. */
-async function tableHourOf(env: Env, sessionId: string): Promise<number | null> {
-  const row = await db(env)
-    .select({ hour: schema.campaigns.dayOfHour })
+/** What a session's table's reminder clock is read from. */
+function tableClockOf(env: Env, sessionId: string) {
+  return db(env)
+    .select({
+      timezone: schema.campaigns.timezone,
+      circleId: schema.campaigns.circleId,
+      dayOfHour: schema.campaigns.dayOfHour
+    })
     .from(schema.sessions)
     .innerJoin(schema.campaigns, eq(schema.campaigns.id, schema.sessions.campaignId))
     .where(eq(schema.sessions.id, sessionId))
     .get()
-  return row?.hour ?? null
 }
 
 export function dayOfJob(sessionId: string, runAt: number): ArmedJob {
@@ -91,6 +90,7 @@ export async function armDayOf(
   startsAt: number,
   circleId: string
 ): Promise<void> {
-  const clock = await dayOfClock(env, circleId, await tableHourOf(env, sessionId))
+  const table = await tableClockOf(env, sessionId)
+  const clock = await dayOfClock(env, table ?? { timezone: null, circleId, dayOfHour: null })
   await rearm(db(env), [dayOfJob(sessionId, clock(startsAt))])
 }

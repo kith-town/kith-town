@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { useTellZone } from '../account.ts'
 import { useCircleSettingEdit, useCircles } from '../api.ts'
 import { browserZone } from '../zone.ts'
 
@@ -21,5 +22,15 @@ function FillZone({ circleId }: { circleId: string }) {
     const zone = browserZone()
     if (zone) mutate({ key: 'timezone', value: zone, onlyIfUnset: true })
   }, [mutate])
+  return null
+}
+
+/** Keeps the zone the times in your reminder emails are in the one this browser is in, while you have chosen none. */
+export function TellZone({ known }: { known: string | null }) {
+  const { mutate } = useTellZone()
+  const zone = browserZone()
+  useEffect(() => {
+    if (zone && zone !== known) mutate(zone)
+  }, [zone, known, mutate])
   return null
 }

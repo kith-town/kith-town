@@ -1,12 +1,13 @@
 import { eq } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
-import { SETTING_DEFAULTS, SETTING_KEYS, getSetting, settingOr } from '../db/settings.ts'
+import { SETTING_KEYS, getSetting } from '../db/settings.ts'
 import { numberedSessions } from '../campaigns/materialise.ts'
 import { remainingSessions, rosterOf, type RosterMember } from '../campaigns/roster.ts'
 import type { CampaignState } from '../campaigns/lifecycle.ts'
 import { agendaBetween, windowAround, type AgendaRow } from './agenda.ts'
 import { syncStateOf, type SyncState } from './session-detail.ts'
+import { campaignZone } from '../campaigns/clock.ts'
 import { circleOf } from '../circles/index.ts'
 
 /**
@@ -107,12 +108,7 @@ export async function campaignPage(
   const { campaign } = row
   const circleId = circleOf(campaign)
   const guildId = await getSetting<string>(env, SETTING_KEYS.guildId, circleId)
-  const timeZone = await settingOr<string>(
-    env,
-    SETTING_KEYS.timezone,
-    SETTING_DEFAULTS[SETTING_KEYS.timezone],
-    circleId
-  )
+  const timeZone = await campaignZone(env, campaign)
 
   const cadence: Cadence = {
     anchor: campaign.recurrenceAnchor,

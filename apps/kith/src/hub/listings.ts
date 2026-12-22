@@ -2,6 +2,8 @@ import { and, asc, eq, inArray } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { circleOf } from '../circles/index.ts'
+import { campaignZone } from '../campaigns/clock.ts'
+import { nextEvening } from '../campaigns/recurrence.ts'
 import type { Visibility } from '../db/schema.ts'
 import { personFrom, type Person } from './people.ts'
 import { canSee, runsCircle, type Viewer } from './visibility.ts'
@@ -40,7 +42,11 @@ export interface Listing {
   waitlist: number
   /** Signed up as Interested: no seat held. */
   interested: number
-  /** The campaign's cadence. Unix seconds. */
+  /**
+   * The campaign's cadence, in unix seconds: its day and usual time, read off the next
+   * evening it has them, since an old one can read an hour off in another zone. Not its
+   * next session, which can be moved, called off, or on a night the clocks change.
+   */
   when: {
     startsAt: number | null
     endsAt: number | null
@@ -177,7 +183,10 @@ async function campaignListing(
     waitlist: claims.filter(c => c.state === 'waitlisted').length,
     interested: claims.filter(c => c.state === 'interested').length,
     when: {
-      startsAt: campaign.recurrenceAnchor,
+      startsAt:
+        campaign.intervalWeeks === null
+          ? campaign.recurrenceAnchor
+          : (nextEvening(campaign, await campaignZone(env, campaign))?.startsAt ?? null),
       endsAt: null,
       intervalWeeks: campaign.intervalWeeks
     },

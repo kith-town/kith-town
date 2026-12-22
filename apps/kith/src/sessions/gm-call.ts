@@ -3,7 +3,8 @@ import { discordOf } from '../db/users.ts'
 import { and, eq } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
-import { SETTING_DEFAULTS, SETTING_KEYS, getSetting, settingOr } from '../db/settings.ts'
+import { targetZone } from '../campaigns/clock.ts'
+import { SETTING_KEYS, getSetting } from '../db/settings.ts'
 import { throughGovernor } from '../discord/governor.ts'
 import { isClosedDm, postMessage } from '../discord/rest.ts'
 import { encodeCustomId } from '../discord/custom-id.ts'
@@ -326,12 +327,7 @@ export async function decide(
   // The same refusals `openRescheduleFor` would give, asked now so the GM is
   // told the truth rather than promised a poll that never comes.
   if (session.state === 'LOCKED') return { outcome: 'locked' }
-  const timezone = await settingOr(
-    env,
-    SETTING_KEYS.timezone,
-    SETTING_DEFAULTS.timezone,
-    targetCircle(target)
-  )
+  const timezone = await targetZone(env, target)
   if (proposalsFor(session, { timezone, now: new Date() }).length === 0)
     return { outcome: 'no-dates' }
 

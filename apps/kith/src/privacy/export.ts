@@ -33,6 +33,8 @@ export async function exportUserData(
       dmState: schema.users.dmState,
       botDms: schema.users.botDms,
       emailReminders: schema.users.emailReminders,
+      timezone: schema.users.timezone,
+      emailTimezone: schema.users.emailTimezone,
       createdAt: schema.users.createdAt,
       updatedAt: schema.users.updatedAt
     })

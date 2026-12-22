@@ -1,21 +1,35 @@
+import { wallClockOf } from '../../src/campaigns/recurrence.ts'
 import type { GameSummary } from './api.ts'
+import { shownZone } from './zone.ts'
+
 /**
- * Times on the site are the reader's local clock, and every date is written the
- * way their own language writes one. A day the server grouped sessions by is
- * the circle's (`dayHeading`), whatever zone the reader is in.
+ * Times on the site are the reader's local clock, or the zone they chose on
+ * Account, and every date is written the way their own language writes one.
  */
-const dayShort = new Intl.DateTimeFormat(undefined, {
+function inZone(options: Intl.DateTimeFormatOptions) {
+  const made = new Map<string, Intl.DateTimeFormat>()
+  return {
+    format(date: Date): string {
+      const timeZone = shownZone()
+      const format =
+        made.get(timeZone) ?? new Intl.DateTimeFormat(undefined, { ...options, timeZone })
+      made.set(timeZone, format)
+      return format.format(date)
+    }
+  }
+}
+const dayShort = inZone({
   weekday: 'short',
   day: 'numeric',
   month: 'short'
 })
-const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
+const clock = inZone({ hour: 'numeric', minute: '2-digit' })
 const clockUtc = new Intl.DateTimeFormat(undefined, {
   hour: 'numeric',
   minute: '2-digit',
   timeZone: 'UTC'
 })
-const weekdayLong = new Intl.DateTimeFormat(undefined, { weekday: 'long' })
+const weekdayLong = inZone({ weekday: 'long' })
 const dayLong = new Intl.DateTimeFormat(undefined, {
   weekday: 'long',
   day: 'numeric',
@@ -28,18 +42,11 @@ export function stamp(unix: number): string {
   return `${dayShort.format(d)} at ${clock.format(d)}`
 }
 
-const sameDay = (a: Date, b: Date): boolean => a.toDateString() === b.toDateString()
-
 /** When a session starts, as somebody would say it: "Today, 7:00 PM", "Tomorrow, 7:00 PM", then "Fri, Dec 25, 7:00 PM". */
 export function dayAndTime(unix: number, now = Date.now()): string {
   const at = new Date(unix * 1000)
-  const tomorrow = new Date(now)
-  tomorrow.setDate(tomorrow.getDate() + 1)
-  const day = sameDay(at, new Date(now))
-    ? 'Today'
-    : sameDay(at, tomorrow)
-      ? 'Tomorrow'
-      : dayShort.format(at)
+  const days = daysUntil(unix, now)
+  const day = days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : dayShort.format(at)
   return `${day}, ${clock.format(at)}`
 }
 
@@ -49,7 +56,7 @@ export function sessionOf(title: string, campaign: string): string | null {
   return title.startsWith(start) ? title.slice(start.length) : null
 }
 
-/** A day's heading from its `YYYY-MM-DD`, which is already the circle's own day: "Tuesday, December 22". */
+/** A day's heading from its `YYYY-MM-DD` (`dayOf`): "Tuesday, December 22". */
 export function dayHeading(day: string): string {
   return dayLong.format(new Date(`${day}T00:00:00Z`))
 }
@@ -59,7 +66,7 @@ export function hourLabel(hour: number): string {
   return clockUtc.format(new Date(Date.UTC(2000, 0, 1, hour)))
 }
 
-const dayMonthYear = new Intl.DateTimeFormat(undefined, {
+const dayMonthYear = inZone({
   weekday: 'short',
   day: 'numeric',
   month: 'short',
@@ -75,7 +82,7 @@ export function time(unix: number): string {
   return clock.format(new Date(unix * 1000))
 }
 
-const dayMonthOnly = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' })
+const dayMonthOnly = inZone({ day: 'numeric', month: 'short' })
 
 /** How long ago something started waiting: "just now", "12 min ago", "3 h ago", then the day. */
 export function ago(unix: number, now = Date.now()): string {
@@ -90,16 +97,33 @@ export function ago(unix: number, now = Date.now()): string {
 
 /** The reader's own date as YYYY-MM-DD, as `<st-month>` names its days. */
 export function isoDay(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+  const { year, month, day } = wallClockOf(Math.floor(date.getTime() / 1000), shownZone())
+  return [year, month, day].map(n => String(n).padStart(2, '0')).join('-')
+}
+
+/** The day something starts on, for its reader: what lists group by. */
+export function dayOf(unix: number): string {
+  return isoDay(new Date(unix * 1000))
+}
+
+const dayMedium = inZone({ dateStyle: 'medium' })
+
+/** A plain date: "Dec 22, 2026". */
+export function shortDate(unix: number): string {
+  return dayMedium.format(new Date(unix * 1000))
 }
 
 export function asOf(unix: number): string {
   return `as of ${time(unix)}`
 }
 
+/** How many days off that is by the reader's calendar: 0 is today, whatever the hour. */
+function daysUntil(unix: number, now: number): number {
+  return (Date.parse(dayOf(unix)) - Date.parse(isoDay(new Date(now)))) / 86_400_000
+}
+
 export function inDays(unix: number, now = Date.now()): string {
-  const days = Math.round((unix * 1000 - now) / 86_400_000)
+  const days = daysUntil(unix, now)
   if (days <= 0) return 'today'
   if (days === 1) return 'tomorrow'
   return `in ${days} days`

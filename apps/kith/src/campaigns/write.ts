@@ -5,13 +5,21 @@ import { db, schema } from '../db/index.ts'
 import { SESSION_MOVED } from '../db/audit.ts'
 import { slugify } from '../db/seed-sql.ts'
 import { circleIsStaging, stagingIsSettled } from '../projection/staging.ts'
-import { SETTING_DEFAULTS, SETTING_KEYS, settingOr } from '../db/settings.ts'
+import { isTimeZone } from '../db/settings.ts'
+import { campaignZone } from './clock.ts'
 import { usualMinutes } from '../sessions/add.ts'
 import { assumeJob } from '../attendance/assume.ts'
 import { rearmStatement } from '../jobs/arm.ts'
 import { bumpIcsSequence } from '../ics/sequence.ts'
 import { heldTimes, isHeld, slotId } from './materialise.ts'
-import { occurrencesFrom, wallClockOf } from './recurrence.ts'
+import {
+  isGameTime,
+  nextEvening,
+  occurrencesFrom,
+  sameTimeDaysLater,
+  type Cadenced
+} from './recurrence.ts'
+import { startsLike, startsOf, type Rezoned } from './starts.ts'
 import { HOME_CIRCLE, circleOf } from '../circles/index.ts'
 import { GAME_SITES } from '../db/site-tables.ts'
 import { KITH_ID } from '../sites.ts'
@@ -42,6 +50,8 @@ export interface CampaignInput {
   intervalWeeks?: number | null
   /** How long a regular session runs, or null for its game's usual length. */
   durationMinutes?: number | null
+  /** Its own time zone, or null for its circle's. */
+  timezone?: string | null
   quorum?: number | null
   capacity?: number | null
   maxSessions?: number | null
@@ -87,10 +97,16 @@ export function validate(
   if (input.kind !== undefined && !KINDS.includes(input.kind)) {
     throw new InvalidCampaign(`kind is run, play or tracked — not ${JSON.stringify(input.kind)}`)
   }
+  if (input.timezone != null && !isTimeZone(input.timezone)) {
+    throw new InvalidCampaign('that is not a time zone Kith.town knows')
+  }
   if (input.intervalWeeks != null && input.intervalWeeks <= 0) {
     throw new InvalidCampaign(
       `interval_weeks must be positive, not ${input.intervalWeeks} — a cadence of zero never advances`
     )
+  }
+  if (input.recurrenceAnchor != null && !isGameTime(input.recurrenceAnchor)) {
+    throw new InvalidCampaign('that session is not at a date a game could be; send unix seconds')
   }
   if (input.firstSessionNumber != null && input.firstSessionNumber < 0) {
     throw new InvalidCampaign('a campaign cannot start at a negative session number')
@@ -192,7 +208,21 @@ export async function updateCampaign(
   validate(input, { ...(before as unknown as Partial<CampaignInput>), ...input })
 
   const changes = columns(input)
+  const zoneWas =
+    changes.timezone === undefined ? undefined : await zoneLeft(env, before, changes.timezone)
+  const zone = await campaignZone(env, { ...before, ...changes } as typeof before)
+  const { recurrenceAnchor: chosen = before.recurrenceAnchor } = changes
+  // Another time zone changes what the clock says, never when it next meets.
+  const kept =
+    zoneWas !== undefined && chosen === before.recurrenceAnchor
+      ? anchorKept(before, zoneWas, zone)
+      : undefined
+  if (kept !== undefined) changes.recurrenceAnchor = kept
   const after = { ...before, ...changes } as typeof before
+  const rezoned =
+    zoneWas === undefined
+      ? undefined
+      : { from: zoneWas, sameStart: kept !== undefined || startStays(before, zoneWas, after, zone) }
   // A cadence where there was none: carry on from the numbers already used.
   const anchor = changes.recurrenceAnchor ?? before.recurrenceAnchor
   const interval = changes.intervalWeeks ?? before.intervalWeeks
@@ -223,7 +253,7 @@ export async function updateCampaign(
   const closing =
     changes.durationMinutes === undefined || changes.durationMinutes === before.durationMinutes
       ? []
-      : await newClosingTime(env, before, after)
+      : await newClosingTime(env, before, after, rezoned)
   await d.batch([
     d
       .update(schema.campaigns)
@@ -237,7 +267,11 @@ export async function updateCampaign(
       targetId: id,
       // Only the fields that moved, and both sides of each. A diff is what makes
       // the log answer "who changed this, and to what" a year later.
-      detail: { before: pick(before, Object.keys(changes)), after: changes }
+      detail: {
+        before: pick(before, Object.keys(changes)),
+        after: changes,
+        ...(rezoned ? { rezoned } : {})
+      }
     }),
     ...closing,
     // The game sites show the name too, and are told it (`src/site-changed.ts`): never
@@ -258,6 +292,49 @@ export async function updateCampaign(
   ])
 }
 
+/** The zone a campaign was in, when picking `next` (null for its circle's) takes it to another. */
+async function zoneLeft(
+  env: Env,
+  before: typeof schema.campaigns.$inferSelect,
+  next: string | null
+): Promise<string | undefined> {
+  const was = await campaignZone(env, before)
+  return was === (await campaignZone(env, { ...before, timezone: next })) ? undefined : was
+}
+
+/**
+ * The anchor that keeps a campaign's next regular evening at the same moment in
+ * a new time zone, with its numbering; undefined when it has no cadence.
+ * Repeating the old anchor in a zone whose clocks change on other days, or not
+ * at all, would move every evening by an hour. Sessions already made keep
+ * their times.
+ */
+function anchorKept(before: Cadenced, was: string, now: string): number | undefined {
+  const next = nextEvening(before, was)
+  if (!next || before.intervalWeeks === null) return undefined
+  const days = (before.firstSessionNumber - next.number) * before.intervalWeeks * 7
+  const anchor = sameTimeDaysLater(next.startsAt, days, now)
+  // The new zone's clocks can have skipped that time on the first evening's own
+  // day. No anchor there keeps it, so its GM says where to count from.
+  if (!startsLike({ anchor, zone: now }, next.startsAt)) {
+    throw new InvalidCampaign(
+      'the clocks in that time zone skipped this time on its first day; choose a later session it counts from, and its number, along with it'
+    )
+  }
+  return anchor
+}
+
+/**
+ * Whether a new schedule in a new zone starts when the old one did. Asked of
+ * its next evening, since two anchors either side of a clock change can read
+ * the same for starts an hour apart.
+ */
+function startStays(before: Cadenced, was: string, after: Cadenced, now: string): boolean {
+  const next = nextEvening(after, now)
+  if (!next || before.recurrenceAnchor === null) return false
+  return startsLike({ anchor: before.recurrenceAnchor, zone: was }, next.startsAt)
+}
+
 /**
  * A new closing time, on the regular sessions still to come. One that was
  * moved keeps the hours it was given, one under way is left alone, and so are
@@ -268,20 +345,16 @@ export async function updateCampaign(
 async function newClosingTime(
   env: Env,
   before: typeof schema.campaigns.$inferSelect,
-  after: typeof schema.campaigns.$inferSelect
+  after: typeof schema.campaigns.$inferSelect,
+  rezoned: Rezoned | undefined
 ) {
   const { auditLog, sessions } = schema
   // With no schedule before or after, there are no regular sessions to follow it.
   if (before.recurrenceAnchor === null || after.recurrenceAnchor === null) return []
-  const zone = await settingOr(
-    env,
-    SETTING_KEYS.timezone,
-    SETTING_DEFAULTS.timezone,
-    circleOf(before)
-  )
-  const was = wallClockOf(before.recurrenceAnchor, zone)
-  const now = wallClockOf(after.recurrenceAnchor, zone)
-  if (was.hour !== now.hour || was.minute !== now.minute) return []
+  const now = { anchor: after.recurrenceAnchor, zone: await campaignZone(env, after) }
+  const was = { anchor: before.recurrenceAnchor, zone: rezoned?.from ?? now.zone }
+  if (!(rezoned?.sameStart ?? startsLike(now, was.anchor))) return []
+  const starts = [now, ...(await startsOf(env, before.id, was))]
   const seconds = (await usualMinutes(env, after)) * 60
   const nowUnix = Math.floor(Date.now() / 1000)
   const d = db(env)
@@ -315,14 +388,10 @@ async function newClosingTime(
     .all()
   // One added by hand has the hours its GM picked, whatever its number.
   // One made before the start last changed kept its old start, so its old closing time too.
-  const made = ahead.filter(({ id, startsAt }) => {
-    const starts = wallClockOf(startsAt, zone)
-    return (
-      id.startsWith(slotId(before.id, '')) &&
-      starts.hour === now.hour &&
-      starts.minute === now.minute
-    )
-  })
+  const made = ahead.filter(
+    ({ id, startsAt }) =>
+      id.startsWith(slotId(before.id, '')) && starts.some(start => startsLike(start, startsAt))
+  )
   return made.flatMap(({ id, startsAt }) => [
     d
       .update(sessions)
@@ -374,12 +443,7 @@ async function numberCarriedOn(
     firstSessionNumber: 0,
     from: Math.floor(now.getTime() / 1000),
     count: held.length + 1,
-    timezone: await settingOr(
-      env,
-      SETTING_KEYS.timezone,
-      SETTING_DEFAULTS.timezone,
-      circleOf(campaign)
-    ),
+    timezone: await campaignZone(env, campaign),
     durationMinutes: await usualMinutes(env, campaign)
   }).find(evening => !isHeld(held, evening))
   if (!next || campaign.firstSessionNumber + next.number > highest) return undefined
@@ -404,6 +468,7 @@ const WRITABLE = [
   'recurrenceAnchor',
   'intervalWeeks',
   'durationMinutes',
+  'timezone',
   'quorum',
   'capacity',
   'maxSessions',

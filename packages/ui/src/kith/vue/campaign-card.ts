@@ -10,6 +10,7 @@ export type CampaignCardProps = {
   readonly variant?: CampaignCardVariant | undefined
   readonly href?: string | undefined
   readonly target?: string | undefined
+  readonly timeZone?: string | undefined
   readonly openLabel?: string | undefined
   readonly runningLabel?: string | undefined
   readonly formingLabel?: string | undefined
@@ -66,6 +67,7 @@ export const CampaignCard: VueWrapper<CampaignCardProps> = wrapVue<CampaignCardP
     'variant',
     'href',
     'target',
+    'timeZone',
     'openLabel',
     'runningLabel',
     'formingLabel',

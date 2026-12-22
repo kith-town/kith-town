@@ -1,7 +1,7 @@
 import { eq, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
-import { SETTING_DEFAULTS, SETTING_KEYS, requireGuildId, settingOr } from '../db/settings.ts'
+import { requireGuildId } from '../db/settings.ts'
 import { throughGovernor } from '../discord/governor.ts'
 import {
   isThreadAlreadyStarted,
@@ -10,6 +10,7 @@ import {
   startThreadFromMessage
 } from '../discord/rest.ts'
 import { claim, find, record, release } from '../projection/publications.ts'
+import { targetZone } from '../campaigns/clock.ts'
 import { sessionTitle, targetCircle, type ProjectionTarget } from '../projection/target.ts'
 import type { MessagePayload } from './render.ts'
 import { isStaging, schedulingChannel } from '../projection/staging.ts'
@@ -62,12 +63,7 @@ export async function startSessionThread(
 
   const circleId = targetCircle(target)
   const guildId = await requireGuildId(env, circleId)
-  const timeZone = await settingOr<string>(
-    env,
-    SETTING_KEYS.timezone,
-    SETTING_DEFAULTS[SETTING_KEYS.timezone],
-    circleId
-  )
+  const timeZone = await targetZone(env, target)
   let threadId: string
   try {
     const thread = await throughGovernor(env, guildId, () =>

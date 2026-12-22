@@ -2,7 +2,8 @@ import type { PersonId } from '../people.ts'
 import { eq } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
-import { SETTING_KEYS, getSetting } from '../db/settings.ts'
+import { zoneById } from '../campaigns/clock.ts'
+import { SETTING_KEYS } from '../db/settings.ts'
 import { parseDates, type ParseResult } from '../polls/parse-dates.ts'
 import { openPoll } from '../polls/open.ts'
 import type { WinRule } from '../polls/win-rule.ts'
@@ -79,8 +80,19 @@ export async function openPollFromConsole(
     gameId,
     typeof body.targetSessionId === 'string' ? body.targetSessionId : undefined
   )
-  const timeZone =
-    (await getSetting<string>(env, SETTING_KEYS.timezone, circleId)) ?? 'Europe/London'
+  // A poll to move a session is its campaign's, whether or not the caller said so.
+  const targetCampaignId =
+    typeof body.targetSessionId === 'string'
+      ? ((
+          await db(env)
+            .select({ campaignId: schema.sessions.campaignId })
+            .from(schema.sessions)
+            .where(eq(schema.sessions.id, body.targetSessionId))
+            .get()
+        )?.campaignId ?? undefined)
+      : undefined
+  const pollCampaignId = typeof body.campaignId === 'string' ? body.campaignId : targetCampaignId
+  const timeZone = await zoneById(env, pollCampaignId, circleId)
   const minutes =
     (typeof body.durationMinutes === 'number' ? body.durationMinutes : undefined) ??
     game?.defaultDurationMinutes ??
@@ -111,19 +123,7 @@ export async function openPollFromConsole(
     }
   }
 
-  // A test campaign's or test game's poll goes to Staging, like its posts. A
-  // poll to move a session is its campaign's, whether or not the caller said so.
-  const targetCampaignId =
-    typeof body.targetSessionId === 'string'
-      ? ((
-          await db(env)
-            .select({ campaignId: schema.sessions.campaignId })
-            .from(schema.sessions)
-            .where(eq(schema.sessions.id, body.targetSessionId))
-            .get()
-        )?.campaignId ?? undefined)
-      : undefined
-  const pollCampaignId = typeof body.campaignId === 'string' ? body.campaignId : targetCampaignId
+  // A test campaign's or test game's poll goes to Staging, like its posts.
   const staging = await isStagingParent(env, { campaignId: pollCampaignId, gameId })
   // A poll to move a session goes where the bot's own modal puts it: the
   // table's channel first. A forming table's poll stays in the scheduling (or

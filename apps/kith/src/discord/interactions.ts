@@ -27,7 +27,7 @@ import { MAX_CHOICES, renderWhosIn, sessionChoices, whosIn } from '../commands/w
 import { campaignCard, campaignChoices, renderCampaignCard } from '../commands/campaign-card.ts'
 import { parseDates } from '../polls/parse-dates.ts'
 import { openPoll } from '../polls/open.ts'
-import { SETTING_KEYS, getSetting } from '../db/settings.ts'
+import { targetZone } from '../campaigns/clock.ts'
 import type { SmokeTally } from '../do/session-lock.ts'
 import {
   ButtonStyle,
@@ -273,8 +273,7 @@ async function openDatePoll(interaction: Interaction, env: Env, sessionId: strin
       ?.flatMap(row => row.components)
       .find(input => input.custom_id === DATES_INPUT)?.value ?? ''
 
-  const timeZone =
-    (await getSetting<string>(env, SETTING_KEYS.timezone, targetCircle(target))) ?? 'Europe/London'
+  const timeZone = await targetZone(env, target)
   const parsed = parseDates({
     text,
     timeZone,

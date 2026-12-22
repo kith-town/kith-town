@@ -27,6 +27,7 @@ declare module 'svelte/elements' {
       readonly variant?: CampaignCardVariant | undefined
       readonly href?: string | undefined
       readonly target?: string | undefined
+      readonly 'time-zone'?: string | undefined
       readonly 'open-label'?: string | undefined
       readonly 'running-label'?: string | undefined
       readonly 'forming-label'?: string | undefined

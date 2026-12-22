@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useAgenda, useCircles, useMe, type AgendaRow as Row } from '../api.ts'
 import { AgendaRow, statusOf } from '../components/AgendaRow.tsx'
-import { dayHeading, inDays, isoDay, time } from '../format.ts'
+import { dayHeading, dayOf, inDays, isoDay, time } from '../format.ts'
 import { signInHref } from '../signin.ts'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { ToTable } from '../components/To.tsx'
@@ -122,7 +122,10 @@ function ListView({
   loaded: boolean
 }) {
   const days = new Map<string, Row[]>()
-  for (const row of rows) days.set(row.day, [...(days.get(row.day) ?? []), row])
+  for (const row of rows) {
+    const day = dayOf(row.startsAt)
+    days.set(day, [...(days.get(day) ?? []), row])
+  }
   const waiting = rows.filter(
     r => r.canAnswer && r.myIntent === null && r.state !== 'LOCKED' && r.state !== 'CANCELLED'
   )
@@ -153,7 +156,7 @@ function ListView({
                 >
                   <span style={{ fontWeight: 600 }}>{row.title}: no reply yet</span>
                   <span className="num muted" style={{ fontSize: 12 }}>
-                    {dayHeading(row.day)}
+                    {dayHeading(dayOf(row.startsAt))}
                   </span>
                 </div>
               ))}
@@ -188,8 +191,7 @@ function ListView({
 /** "2026-12" plus `by` months. */
 function shiftMonth(month: string, by: number): string {
   const [year, index] = month.split('-').map(Number) as [number, number]
-  const date = new Date(year, index - 1 + by, 1)
-  return isoDay(date).slice(0, 7)
+  return new Date(Date.UTC(year, index - 1 + by, 1)).toISOString().slice(0, 7)
 }
 
 /**
@@ -210,15 +212,14 @@ function MonthView({
 }) {
   const now = new Date()
   const today = isoDay(now)
-  // A row's day is in its circle's zone, which may be a day either side of the reader's.
-  const days = rows.map(row => row.day.slice(0, 7)).sort()
+  const days = rows.map(row => dayOf(row.startsAt).slice(0, 7)).sort()
   const horizon = isoDay(new Date(now.getTime() + HORIZON_DAYS * 86_400_000)).slice(0, 7)
   const first = [today.slice(0, 7), ...days.slice(0, 1)].sort()[0]!
   const last = [horizon, ...days.slice(-1)].sort().at(-1)!
   // The router keeps a search key it did not validate, so a month that is no month is checked here too.
   const real = month !== undefined && /^\d{4}-(0[1-9]|1[0-2])$/.test(month)
   const shown = real && month >= first && month <= last ? month : first
-  const inMonth = rows.filter(row => row.day.startsWith(shown))
+  const inMonth = rows.filter(row => dayOf(row.startsAt).startsWith(shown))
   return (
     <section className="stack agenda-month" aria-label="Month">
       <div className="row" style={{ justifyContent: 'space-between' }}>
@@ -247,7 +248,7 @@ function MonthView({
           return row.campaignId ? (
             <ToTable
               key={row.sessionId}
-              slot={row.day}
+              slot={dayOf(row.startsAt)}
               kind="campaign"
               id={row.campaignId}
               className={className}
@@ -256,7 +257,7 @@ function MonthView({
               <span aria-hidden="true">{words}</span>
             </ToTable>
           ) : (
-            <span key={row.sessionId} slot={row.day} className={className}>
+            <span key={row.sessionId} slot={dayOf(row.startsAt)} className={className}>
               <span className="visually-hidden">{label}</span>
               <span aria-hidden="true">{words}</span>
             </span>

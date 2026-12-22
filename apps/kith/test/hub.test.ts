@@ -263,6 +263,19 @@ describe('signing up from the site', () => {
   })
 })
 
+describe('when a campaign says it meets', () => {
+  it('goes by its next evening, not the one it counts from', async () => {
+    const week = 7 * 86_400
+    const next = Math.floor(Date.now() / 1000) + 86_400
+    await db(env)
+      .update(schema.campaigns)
+      .set({ recurrenceAnchor: next - 30 * week, intervalWeeks: 1, timezone: 'UTC' })
+    const res = await call('GET', '/api/v1/listings/campaign/hollowmere')
+    const { listing } = (await res.json()) as { listing: { when: unknown } }
+    expect(listing.when).toMatchObject({ startsAt: next, intervalWeeks: 1 })
+  })
+})
+
 describe('saying in or out from the site', () => {
   beforeEach(async () => {
     await db(env)

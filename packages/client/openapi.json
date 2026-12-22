@@ -1872,6 +1872,16 @@
             "type": "integer",
             "description": "How long its sessions run: its own hours, its game’s usual length, or four hours."
           },
+          "timezone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The IANA zone its GM picked, or null for its circle’s (`circleTimezone`)."
+          },
+          "circleTimezone": {
+            "type": "string"
+          },
           "autoResolvePolls": {
             "type": "boolean"
           },
@@ -2027,6 +2037,8 @@
           "remaining",
           "cadence",
           "usualMinutes",
+          "timezone",
+          "circleTimezone",
           "autoResolvePolls",
           "dayOfHour",
           "circleDayOfHour",
@@ -2676,6 +2688,20 @@
           "title",
           "questions",
           "builtIn"
+        ]
+      },
+      "Timezone": {
+        "type": "object",
+        "properties": {
+          "timezone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "timezone"
         ]
       },
       "EmailReminders": {
@@ -3660,6 +3686,20 @@
                 "type": "boolean",
                 "description": "Whether they have a Discord: one they signed up with, or attached since."
               },
+              "timezone": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The IANA zone they chose to see times in; null for their browser’s own. kith.town only."
+              },
+              "emailTimezone": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The zone Kith.town last heard their browser keep. Only while it emails them reminders and they have chosen none. kith.town only."
+              },
               "organiser": {
                 "type": "boolean"
               },
@@ -4440,6 +4480,14 @@
                     "minimum": 15,
                     "maximum": 1440,
                     "description": "How long a regular session runs; null for its game’s usual length. Regular sessions still to come follow, unless the start changes too."
+                  },
+                  "timezone": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 80,
+                    "description": "Its own IANA zone; null for its circle’s. Its sessions and reminders keep it; its next session stays when it is."
                   },
                   "quorum": {
                     "type": [
@@ -8103,6 +8151,175 @@
           },
           "404": {
             "description": "Not a template of yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Not JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/timezone": {
+      "put": {
+        "summary": "Choose the time zone you see times in, or null for wherever you are",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "timezone": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 80
+                  }
+                },
+                "required": [
+                  "timezone"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Your choice now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Timezone"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a time zone Kith.town knows",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not sent from Kith.town",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Not JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/timezone/seen": {
+      "put": {
+        "summary": "The zone your browser keeps, for the times in your reminder emails",
+        "description": "Kept only while Kith.town emails you reminders and you have chosen no zone.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "timezone": {
+                    "type": "string",
+                    "maxLength": 80
+                  }
+                },
+                "required": [
+                  "timezone"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Kept, or not needed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a time zone Kith.town knows",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not sent from Kith.town",
             "content": {
               "application/json": {
                 "schema": {

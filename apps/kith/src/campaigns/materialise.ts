@@ -15,6 +15,7 @@ import { SESSION_MOVED } from '../db/audit.ts'
 import { db, schema } from '../db/index.ts'
 import { SETTING_DEFAULTS, SETTING_KEYS, settingOr } from '../db/settings.ts'
 import { circleOf } from '../circles/index.ts'
+import { circleZone } from './clock.ts'
 import { armAssume } from '../attendance/assume.ts'
 import { armDayOf, dayOfInstant, dayOfJob } from '../attendance/day-of.ts'
 import { enforceEventCap } from './event-cap.ts'
@@ -104,7 +105,7 @@ async function circleSettings(env: Env, circleId: string): Promise<CircleSetting
       SETTING_DEFAULTS['horizon.sessions'],
       circleId
     ),
-    settingOr<string>(env, SETTING_KEYS.timezone, SETTING_DEFAULTS.timezone, circleId),
+    circleZone(env, circleId),
     settingOr<number>(
       env,
       SETTING_KEYS.dayOfHour,
@@ -144,7 +145,7 @@ async function materialiseOne(
     firstSessionNumber: campaign.firstSessionNumber,
     from: Math.floor(now.getTime() / 1000),
     count: horizon,
-    timezone,
+    timezone: campaign.timezone ?? timezone,
     durationMinutes: campaign.durationMinutes ?? defaultDurationMinutes ?? DEFAULT_DURATION_MINUTES
   })
 
@@ -267,7 +268,8 @@ export async function healDayOf(
     .select({
       id: schema.sessions.id,
       startsAt: schema.sessions.startsAt,
-      tableHour: schema.campaigns.dayOfHour
+      tableHour: schema.campaigns.dayOfHour,
+      tableZone: schema.campaigns.timezone
     })
     .from(schema.sessions)
     .innerJoin(schema.campaigns, eq(schema.campaigns.id, schema.sessions.campaignId))
@@ -284,7 +286,10 @@ export async function healDayOf(
 
   const { timezone, dayOfHour } = known ?? (await circleSettings(env, circleId))
   const jobs = upcoming.map(row =>
-    dayOfJob(row.id, dayOfInstant(row.startsAt, timezone, row.tableHour ?? dayOfHour))
+    dayOfJob(
+      row.id,
+      dayOfInstant(row.startsAt, row.tableZone ?? timezone, row.tableHour ?? dayOfHour)
+    )
   )
   // Ten at a time: D1 binds a hundred values a statement, and a row is seven.
   for (let from = 0; from < jobs.length; from += 10) {

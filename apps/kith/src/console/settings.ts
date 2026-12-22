@@ -114,8 +114,8 @@ const FIELDS: Omit<SettingField, 'value' | 'fallback'>[] = [
     key: SETTING_KEYS.timezone,
     label: 'Time zone',
     kind: 'zone',
-    help: 'The time zone sessions repeat in, reminders go out in, and days are named in.',
-    caveat: 'It can change which day a late session falls on, for everybody. It moves no session.',
+    help: 'The time zone sessions repeat in and reminders go out in, for each campaign that hasn’t picked its own in its Settings.',
+    caveat: 'Everybody still sees times in their own time zone. It moves no session already made.',
     writable: true
   },
   {
@@ -131,7 +131,7 @@ const FIELDS: Omit<SettingField, 'value' | 'fallback'>[] = [
     key: SETTING_KEYS.dayOfHour,
     label: 'Day-of reminder hour',
     kind: 'number',
-    help: 'The hour (1 to 23, circle time) a campaign’s reminder goes up in its channel on the day. A campaign can set its own on its Reminders tab.',
+    help: 'The hour (1 to 23, in the campaign’s time zone) a campaign’s reminder goes up in its channel on the day. A campaign can set its own on its Reminders tab.',
     max: 23,
     caveat: 'Reminders not yet sent move to the new hour.',
     writable: true

@@ -255,6 +255,8 @@ describe('GET /api/v1/openapi.json', () => {
       '/me/survey-templates',
       '/me/survey-templates/{id}',
       '/me/tables',
+      '/me/timezone',
+      '/me/timezone/seen',
       '/me/tokens',
       '/me/tokens/{id}',
       '/polls/{id}',

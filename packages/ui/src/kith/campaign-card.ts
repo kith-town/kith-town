@@ -82,6 +82,7 @@ export class StCampaignCard extends StElement {
     variant: { type: String, reflect: true },
     href: { type: String },
     target: { type: String },
+    timeZone: { type: String, attribute: 'time-zone' },
     openLabel: { type: String, attribute: 'open-label' },
     runningLabel: { type: String, attribute: 'running-label' },
     formingLabel: { type: String, attribute: 'forming-label' },
@@ -137,6 +138,8 @@ export class StCampaignCard extends StElement {
   declare href: string | undefined
   /** Where the link opens: `_blank` from an embed, so a click leaves the frame. */
   declare target: string | undefined
+  /** The IANA zone its dates are in, when not the reader's browser's own. */
+  declare timeZone: string | undefined
   /** The tag on a campaign taking signups. */
   declare openLabel: string
   /** The tag on a running one. */
@@ -372,7 +375,7 @@ export class StCampaignCard extends StElement {
           >${
             game.next === null
               ? this.nothingLabel
-              : html`${this.#nextWord(game)}: <strong>${when(game.next)}</strong>`
+              : html`${this.#nextWord(game)}: <strong>${when(game.next, this.timeZone)}</strong>`
           }</span
         >
         ${
@@ -390,7 +393,7 @@ export class StCampaignCard extends StElement {
                 <ul class="dates">
                   ${game.upcoming.map(
                     at =>
-                      html`<li><span>${sessionDay(at)}</span><span class="muted">${time(at)}</span></li>`
+                      html`<li><span>${sessionDay(at, this.timeZone)}</span><span class="muted">${time(at, this.timeZone)}</span></li>`
                   )}
                 </ul>
               </div>`
@@ -437,7 +440,8 @@ export class StCampaignCard extends StElement {
   /** The sessions called off before the next one. */
   #calledOff(game: CampaignCardData): TemplateResult[] {
     return (game.calledOff ?? []).map(
-      at => html`<span class="muted" part="called-off">${this.calledOffLabel}: ${when(at)}</span>`
+      at =>
+        html`<span class="muted" part="called-off">${this.calledOffLabel}: ${when(at, this.timeZone)}</span>`
     )
   }
 
@@ -475,7 +479,7 @@ export class StCampaignCard extends StElement {
     const standing = this.#standing(game)
     return html`<div class="panel" part="next">
       <span class="label">${this.#nextWord(game)}</span>
-      <span class="when">${when(game.next)}</span>
+      <span class="when">${when(game.next, this.timeZone)}</span>
       ${sub ? html`<span class="muted">${sub}</span>` : nothing}
       ${standing ? html`<span part="standing">${standing}</span>` : nothing}
       ${
@@ -577,17 +581,13 @@ export class StCampaignCard extends StElement {
     emit<CampaignCardAnswerDetail>(this, 'st-answer', { answer })
   }
 
-  /** Signing up: the seats. Otherwise: when it meets next, if it is on the calendar. */
-  /**
-   * The seats while it signs up, or when it meets next. With no Kith.town mark at
-   * the end there is room for the other fact too, and for the hour.
-   */
+  /** The seats while it signs up, or when it meets next. With no Kith.town mark there is room for both, and the hour. */
   #foot(game: CampaignCardData): TemplateResult | typeof nothing {
     const roomy = !this.byLabel
     const seats = game.open && game.capacity !== null ? this.#seats(game, game.capacity) : null
     const next =
       game.next !== null && (roomy || !seats)
-        ? html`<span part="next">${this.nextLabel} ${roomy ? when(game.next) : day(game.next)}</span>`
+        ? html`<span part="next">${this.nextLabel} ${roomy ? when(game.next, this.timeZone) : day(game.next, this.timeZone)}</span>`
         : null
     const players =
       roomy && !seats && game.players > 0

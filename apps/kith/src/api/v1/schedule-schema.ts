@@ -15,5 +15,9 @@ export const schedule = {
   }),
   usualMinutes: z.number().int().openapi({
     description: 'How long its sessions run: its own hours, its game’s usual length, or four hours.'
-  })
+  }),
+  timezone: z.string().nullable().openapi({
+    description: 'The IANA zone its GM picked, or null for its circle’s (`circleTimezone`).'
+  }),
+  circleTimezone: z.string()
 }

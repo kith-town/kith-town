@@ -18,7 +18,7 @@ import { AgendaRow } from '../components/AgendaRow.tsx'
 import { CancelSession } from '../components/CancelSession.tsx'
 import { SignupButtons } from '../components/SignupButtons.tsx'
 import { ToPage } from '../components/To.tsx'
-import { cadence, dayHeading, inDays, stamp } from '../format.ts'
+import { cadence, dayHeading, dayOf, inDays, stamp } from '../format.ts'
 import { LinkRow, VIS_LABEL } from './Table.tsx'
 import { Markdown } from '../markdown.tsx'
 import { TableMotif } from '../components/TableMotif.tsx'
@@ -232,7 +232,10 @@ function CampaignBase({ home }: { home: CampaignHome }) {
   const kind = 'campaign'
   const id = listing.id
   const days = new Map<string, Row[]>()
-  for (const row of upcoming) days.set(row.day, [...(days.get(row.day) ?? []), row])
+  for (const row of upcoming) {
+    const day = dayOf(row.startsAt)
+    days.set(day, [...(days.get(day) ?? []), row])
+  }
 
   return (
     <>
