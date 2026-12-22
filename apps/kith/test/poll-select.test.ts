@@ -1,4 +1,6 @@
 import { env } from 'cloudflare:test'
+import type { DiscordId } from '../src/people.ts'
+import { personOfDiscord } from '../src/db/users.ts'
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
@@ -48,7 +50,8 @@ async function seed() {
   }
 }
 
-function answers(userId?: string) {
+async function answers(discordId?: string) {
+  const userId = discordId && (await personOfDiscord(env, discordId as DiscordId))
   return db(env)
     .select()
     .from(schema.pollResponses)
@@ -248,7 +251,11 @@ describe('the click', () => {
     )
 
     expect(
-      await db(env).select().from(schema.users).where(eq(schema.users.id, '9001')).get()
+      await db(env)
+        .select()
+        .from(schema.users)
+        .where(eq(schema.users.discordId, '9001' as DiscordId))
+        .get()
     ).toBeTruthy()
   })
 })

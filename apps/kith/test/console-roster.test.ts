@@ -1,4 +1,6 @@
+import { personOfDiscord } from '../src/db/users.ts'
 import { env } from 'cloudflare:test'
+import type { DiscordId } from '../src/people.ts'
 import { asc, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
@@ -20,7 +22,9 @@ const seconds = Math.floor(NOW.getTime() / 1000)
 const ORGANISER_ROLE = 'role-organiser'
 const CAMPAIGN = 'age-of-umbra'
 /** Somebody Kith has never seen: a Discord id, which is a long number. */
-const STRANGER = '200200200200200200'
+const STRANGER = '200200200200200200' as DiscordId
+/** Whom they are on Kith, once added. */
+const stranger = () => personOfDiscord(env, STRANGER)
 
 let roles = [ORGANISER_ROLE]
 
@@ -77,7 +81,7 @@ describe('the roster', () => {
 
     expect(response.status).toBe(200)
     expect(await members()).toMatchObject([
-      { userId: STRANGER, role: 'gm', characterName: 'The GM' }
+      { userId: await stranger(), role: 'gm', characterName: 'The GM' }
     ])
 
     // A person can be put on a roster before they have clicked anything. The row
@@ -86,7 +90,7 @@ describe('the roster', () => {
     const user = await db(env)
       .select()
       .from(schema.users)
-      .where(eq(schema.users.id, STRANGER))
+      .where(eq(schema.users.discordId, STRANGER))
       .get()
     expect(user).toMatchObject({ username: null, globalName: null })
     expect(user?.feedToken).toMatch(/^[0-9a-v]{32}$/)
@@ -109,7 +113,7 @@ describe('the roster', () => {
 
     expect((await audit()).map(row => row.action)).toEqual(['member.add', 'member.update'])
     expect((await audit())[1]).toMatchObject({
-      detail: { userId: STRANGER, before: { role: 'player' }, after: { role: 'gm' } }
+      detail: { userId: await stranger(), before: { role: 'player' }, after: { role: 'gm' } }
     })
   })
 
@@ -126,9 +130,9 @@ describe('the roster', () => {
       })
     await db(env)
       .insert(schema.attendance)
-      .values({ sessionId: 's1', userId: STRANGER, intent: 'in' })
+      .values({ sessionId: 's1', userId: await stranger(), intent: 'in' })
 
-    await send('DELETE', `/campaigns/${CAMPAIGN}/members/${STRANGER}`, {})
+    await send('DELETE', `/campaigns/${CAMPAIGN}/members/${await stranger()}`, {})
 
     expect(await members()).toEqual([])
     // Leaving the roster is not the same as never having been on it: they said
@@ -164,12 +168,12 @@ describe('the roster', () => {
     await member(STRANGER, { role: 'gm' })
     await env.DB.prepare('DELETE FROM audit_log').run()
 
-    await send('DELETE', `/campaigns/${CAMPAIGN}/members/${STRANGER}`, {})
+    await send('DELETE', `/campaigns/${CAMPAIGN}/members/${await stranger()}`, {})
 
     // Removing somebody and then failing to record it is the one outcome the
     // log cannot be read around afterwards, so the two go in one batch.
     expect(await audit()).toMatchObject([
-      { action: 'member.remove', detail: { userId: STRANGER, before: { role: 'gm' } } }
+      { action: 'member.remove', detail: { userId: await stranger(), before: { role: 'gm' } } }
     ])
   })
 

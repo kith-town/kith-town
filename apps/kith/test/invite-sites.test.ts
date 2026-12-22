@@ -1,3 +1,5 @@
+import { personOfDiscord } from '../src/db/users.ts'
+import type { DiscordId } from '../src/people.ts'
 import { createExecutionContext, env, waitOnExecutionContext } from 'cloudflare:test'
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -56,7 +58,8 @@ async function viaSite(path: string, viewer: string, props: unknown = { site: 's
   return res
 }
 
-async function onKith(userId: string) {
+async function onKith(discordId: string) {
+  const userId = await personOfDiscord(env, discordId as DiscordId)
   return db(env)
     .select({ role: schema.campaignMembers.role })
     .from(schema.campaignMembers)

@@ -1,4 +1,5 @@
 import { env } from 'cloudflare:test'
+import { ACCOUNT_ID } from '../src/people.ts'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '../src/http/app.ts'
 import { visitor } from './helpers.ts'
@@ -31,9 +32,7 @@ const confirm = () =>
 
 const people = async () =>
   (
-    await env.DB.prepare(
-      "SELECT count(*) AS n FROM users WHERE discord_id LIKE 'account:%'"
-    ).first<{
+    await env.DB.prepare('SELECT count(*) AS n FROM users WHERE discord_user_id IS NULL').first<{
       n: number
     }>()
   )?.n
@@ -46,7 +45,7 @@ beforeEach(async () => {
     'sign_in_accounts'
   ])
     await env.DB.prepare(`DELETE FROM ${table}`).run()
-  await env.DB.prepare("DELETE FROM users WHERE discord_id LIKE 'account:%'").run()
+  await env.DB.prepare('DELETE FROM users WHERE discord_user_id IS NULL').run()
 })
 
 describe('a person without Discord', () => {
@@ -67,13 +66,14 @@ describe('a person without Discord', () => {
       user?: { id: string; name: string; avatarUrl: string | null }
     }
     expect(session.signedIn).toBe(true)
-    expect(session.user?.id.startsWith('account:')).toBe(true)
+    expect(await people()).toBe(1)
+    expect(session.user?.id).toMatch(ACCOUNT_ID)
     expect(session.user?.name).toBe('Bea')
     expect(session.user?.avatarUrl).toBeNull()
     // Nobody to DM: Kith reaches them in their Inbox.
     // Never asked about on Discord either: not a bot.
     const row = await env.DB.prepare(
-      "SELECT dm_state, bot FROM users WHERE discord_id LIKE 'account:%'"
+      'SELECT dm_state, bot FROM users WHERE discord_user_id IS NULL'
     ).first<{ dm_state: string; bot: number }>()
     expect(row).toEqual({ dm_state: 'closed', bot: 0 })
   })
@@ -85,7 +85,7 @@ describe('a person without Discord', () => {
     const gone = await call('/console/me/delete', { method: 'POST', cookie })
     expect(gone.status).toBe(200)
     const left = await env.DB.prepare(
-      "SELECT (SELECT count(*) FROM users WHERE discord_id LIKE 'account:%') AS people, (SELECT count(*) FROM sign_in_accounts) AS accounts"
+      'SELECT (SELECT count(*) FROM users WHERE discord_user_id IS NULL) AS people, (SELECT count(*) FROM sign_in_accounts) AS accounts'
     ).first<{ people: number; accounts: number }>()
     expect(left).toEqual({ people: 0, accounts: 0 })
     const after = (await (await call('/api/v1/session', { cookie })).json()) as {

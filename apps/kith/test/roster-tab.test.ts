@@ -1,4 +1,6 @@
 import { env } from 'cloudflare:test'
+import type { DiscordId } from '../src/people.ts'
+import { personOfDiscord } from '../src/db/users.ts'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
@@ -111,7 +113,9 @@ describe("a table's Party tab", () => {
       role: 'player'
     })
     expect(res.status).toBe(200)
-    expect(ids((await res.json()) as Roster)).toContain('123456789012345678:player')
+    expect(ids((await res.json()) as Roster)).toContain(
+      `${await personOfDiscord(env, '123456789012345678' as DiscordId)}:player`
+    )
     res = await api('PUT', '/campaigns/hollowmere/members/p-1', cookie, {
       role: 'gm',
       characterName: 'Vess'

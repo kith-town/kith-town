@@ -193,7 +193,7 @@ export function adoptionStatements(
     ['timezone', timezone]
   ]
   return [
-    `INSERT INTO circles (id, name, slug, guild_id, owner_user_id) VALUES (${lit(FIRST_CIRCLE_ID)}, 'Kith.town', 'kith', ${lit(guildId)}, ${lit(gmId)})
+    `INSERT INTO circles (id, name, slug, guild_id, owner_user_id) VALUES (${lit(FIRST_CIRCLE_ID)}, 'Kith.town', 'kith', ${lit(guildId)}, COALESCE((SELECT discord_id FROM users WHERE discord_user_id = ${lit(gmId)}), ${lit(gmId)}))
      ON CONFLICT(id) DO UPDATE SET guild_id = excluded.guild_id, owner_user_id = COALESCE(circles.owner_user_id, excluded.owner_user_id), updated_at = unixepoch()`,
     ...settings.map(
       ([key, value]) =>

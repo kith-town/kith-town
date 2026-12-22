@@ -264,7 +264,6 @@ export async function sweepBackports(env: Env, now: Date = new Date()): Promise<
   const gms = await db(env)
     .selectDistinct({ userId: schema.siteBackports.gmUserId })
     .from(schema.siteBackports)
-    // A GM born by email or Google is their stand-in (`account:<id>`).
     .innerJoin(schema.signInAccounts, eq(personOfSignIn, schema.siteBackports.gmUserId))
     .where(eq(schema.siteBackports.state, 'waiting'))
     // In no fixed order, so a site away for the first few never starves the rest.

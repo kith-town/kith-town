@@ -1,3 +1,4 @@
+import { currentPerson } from '../db/users.ts'
 import type { PersonId } from '../people.ts'
 import { and, count, eq, isNull } from 'drizzle-orm'
 import type { Env } from '../env.ts'
@@ -134,7 +135,7 @@ export async function readConnectState(
   if (!(await verify(env, 'connect', `${circleId}.${userId}.${expiresAt}`, signature)))
     return undefined
   if (Number(expiresAt) <= Math.floor(now.getTime() / 1000)) return undefined
-  return { circleId, userId }
+  return { circleId, userId: await currentPerson(env, userId) }
 }
 
 /** The server a bot authorization added Kith to, learned by exchanging its code. */

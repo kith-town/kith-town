@@ -1,10 +1,11 @@
 import { resetSettings } from './reset-settings.ts'
 import { env } from 'cloudflare:test'
+import type { DiscordId } from '../src/people.ts'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '../src/http/app.ts'
 import { encodeCustomId } from '../src/discord/custom-id.ts'
 import { InteractionResponseType, InteractionType } from '../src/discord/types.ts'
-import { getUser } from '../src/db/users.ts'
+import { getUser, personOfDiscord } from '../src/db/users.ts'
 import { tally, tallyKey } from '../src/do/session-lock.ts'
 import { fakeDiscord } from './discord.ts'
 
@@ -55,11 +56,11 @@ describe('the phase-0 exit criterion', () => {
 
   it('remembers the clicker, minting one feed token and refreshing the name cache', async () => {
     await clickPing('s1', { id: '1001', name: 'Ada' })
-    const first = await getUser(env, '1001')
+    const first = await getUser(env, await personOfDiscord(env, '1001' as DiscordId))
     expect(first?.feedToken).toMatch(/^[0-9a-v]{32}$/)
 
     await clickPing('s1', { id: '1001', name: 'Ada Lovelace' })
-    const second = await getUser(env, '1001')
+    const second = await getUser(env, await personOfDiscord(env, '1001' as DiscordId))
     expect(second?.globalName).toBe('Ada Lovelace')
     // A calendar client cannot re-subscribe on its own: the token must not move.
     expect(second?.feedToken).toBe(first?.feedToken)

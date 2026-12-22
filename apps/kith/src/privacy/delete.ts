@@ -1,8 +1,9 @@
+import { renamePerson } from '../people-move.ts'
 import { and, eq, inArray, isNull, or } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { discordOf } from '../db/users.ts'
-import { accountIdIn, type DiscordId, type PersonId, STAND_IN } from '../people.ts'
+import { accountIdIn, type DiscordId, type PersonId, personIdFor, STAND_IN } from '../people.ts'
 import { FIRST_CIRCLE_ID } from '../db/schema.ts'
 import { signInAccountOf } from '../console/session.ts'
 import { emailedTo } from '../notify/email-reminders.ts'
@@ -205,10 +206,15 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
     .bind(person, FIRST_CIRCLE_ID)
     .run()
 
-  const users = await d
-    .delete(schema.users)
-    .where(eq(schema.users.id, person))
-    .returning({ id: schema.users.id })
+  // What outlives them goes by their Discord id from the same moment, which
+  // `newPerson` reads back: a circle nobody else could run is theirs if they
+  // return, and a table whose GM took them off still refuses them.
+  const [users] = await env.DB.batch<{ id: string }>([
+    env.DB.prepare('DELETE FROM users WHERE discord_id = ? RETURNING discord_id AS id').bind(
+      person
+    ),
+    ...(discordId === null ? [] : renamePerson(env, person, personIdFor(discordId)))
+  ])
   const raced = await forgetSignIn(env, person, discordId)
   // A stand-in who signed in again meanwhile may have been made again
   // (`welcomeStandIn`); with their account gone now, nothing could reach it.
@@ -223,7 +229,7 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
   return {
     person,
     removed: {
-      users: users.length,
+      users: users?.results.length ?? 0,
       attendance: attendance.length,
       campaign_members: campaignMembers.length,
       signups: signups.length,

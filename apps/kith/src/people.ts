@@ -18,9 +18,9 @@ export type PersonId = string & { readonly [names]?: 'person' }
 export type DiscordId = string & { readonly [names]: 'discord' }
 
 /**
- * What the id of somebody who signed up by email or Google starts with: this
- * and their sign-in account's id, the kit's stand-in (`Identity.discordId`).
- * No Discord id can equal one.
+ * What the game sites' name for somebody without Discord starts with: this and
+ * their sign-in account's id, the kit's stand-in (`Identity.discordId`), as
+ * their id here was before #360. No Discord id can equal one.
  */
 export const STAND_IN = 'account:'
 
@@ -28,18 +28,17 @@ export const STAND_IN = 'account:'
 export const isStandIn = (person: string): boolean => person.startsWith(STAND_IN)
 
 /**
- * The id somebody first met on Discord is given, and the Discord id such a
- * person id stands for: the same characters, until people are keyed by their
- * sign-in account (#360). Only for somebody with no `users` row to read it
- * off; everybody else goes through `db/users.ts`. An account's id stands for
- * no Discord.
+ * What stands for somebody on Discord Kith holds no `users` row for: their
+ * Discord id, until a row gives them an id of their own (`ensureUser`,
+ * `rememberUser`), and the Discord id read back off it. Everybody else goes
+ * through `db/users.ts`. An account's id stands for no Discord.
  */
 export const personIdFor = (discordId: DiscordId): PersonId => discordId as string
 export const discordIdIn = (person: PersonId): DiscordId | null =>
   isStandIn(person) || ACCOUNT_ID.test(person) ? null : (person as string as DiscordId)
 
-/** A sign-in account's id (`crypto.randomUUID`): a person's own id once converted (#360). */
-const ACCOUNT_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
+/** A person's own id, and a sign-in account's (`crypto.randomUUID`). */
+export const ACCOUNT_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
 
 /** The sign-in account a person with no Discord is: their id, with the stand-in's mark or without. */
 export const accountIdIn = (person: PersonId): string =>

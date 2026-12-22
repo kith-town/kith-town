@@ -16,7 +16,7 @@ import { CURRENT_ORIGIN } from '../../http/legacy-host.ts'
 import { circleOf } from '../../circles/index.ts'
 import { Id, body, json, keepAliveOf, refusal, refuse, writeGuard, type V1Env } from './http.ts'
 import { SITE_IDS, type Site, seatOnSites, siteVouches } from '../../sites.ts'
-import { ensureUser } from '../../campaigns/roster-write.ts'
+import { ensureUser, getUser } from '../../db/users.ts'
 import { db, schema } from '../../db/index.ts'
 import { eq } from 'drizzle-orm'
 import { campaignToRun } from './table-routes.ts'
@@ -195,7 +195,7 @@ export function inviteRoutes(v1: OpenAPIHono<V1Env>) {
     const via = c.get('via')
     const site = SITE_IDS.find(id => via === `gateway:${id}`) as Site | undefined
     if (!site) return refuse(c, 'forbidden', 'Only a game site’s own invite seats somebody here.')
-    const userId = c.get('userId')!
+    const asked = c.get('userId')!
     const campaign = await db(c.env)
       .select()
       .from(schema.campaigns)
@@ -208,10 +208,12 @@ export function inviteRoutes(v1: OpenAPIHono<V1Env>) {
     // linked there and they are seated on it, Kith asks the site itself. The
     // site's own invite is its GM's say-so, as Kith's link is Kith's: replacing
     // Kith's link doesn't stop the site's, which is replaced on the site.
-    if (!(await siteVouches(c.env, site, campaign.id, userId)))
+    if (!(await siteVouches(c.env, site, campaign.id, asked)))
       return refuse(c, 'not_found', INVITE_REFUSALS.unknown)
     // Somebody a site seats may never have used Kith: their row, with no names yet.
-    await ensureUser(c.env, userId)
+    const userId = await ensureUser(c.env, asked)
+    // An account whose address nobody confirmed, or deleted on the way: nobody to seat.
+    if (!(await getUser(c.env, userId))) return refuse(c, 'not_found', INVITE_REFUSALS.unknown)
     const joined = await joinAsPlayer(
       c.env,
       { campaignId: campaign.id, state: campaign.state, circleId: circleOf(campaign) },

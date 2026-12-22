@@ -215,7 +215,7 @@ function PersonSettingRow({
     <div className="stack" style={{ gap: 6 }}>
       <p>
         <span className="label">{field.label}</span>{' '}
-        {now ? (known?.name ?? `Discord id ${now}`) : 'Not set'}
+        {now ? (known?.name ?? 'Somebody not at one of its tables') : 'Not set'}
       </p>
       <PersonPick
         circleId={circleId}

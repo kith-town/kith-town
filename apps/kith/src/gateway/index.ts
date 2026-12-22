@@ -1,4 +1,4 @@
-import { discordOf } from '../db/users.ts'
+import { discordOf, ensureUser } from '../db/users.ts'
 import { WorkerEntrypoint } from 'cloudflare:workers'
 import { Hono } from 'hono'
 import type { Env } from '../env.ts'
@@ -195,12 +195,14 @@ async function siteCampaignFetch(
   env: Env,
   ctx: ExecutionContext,
   site: Site,
-  viewer: string | undefined
+  named: string | undefined
 ): Promise<Response> {
-  if (viewer === undefined) return refuse('invalid', `Name the GM in ${VIEWER_HEADER}.`)
+  if (named === undefined) return refuse('invalid', `Name the GM in ${VIEWER_HEADER}.`)
   const body: unknown = await request.json().catch(() => undefined)
   const input = siteCampaignInput(body)
   if (typeof input === 'string') return refuse('invalid', input)
+  // A GM who may never have opened Kith: the table is a person's, whom they are when they do.
+  const viewer = await ensureUser(env, named)
   const answer = await siteCampaign(env, site, viewer, input).catch((error: unknown) => {
     if (error instanceof SiteCampaignClash) return error
     throw error

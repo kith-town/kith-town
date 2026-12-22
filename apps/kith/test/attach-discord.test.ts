@@ -1,9 +1,10 @@
 import { env } from 'cloudflare:test'
+import { ACCOUNT_ID, type DiscordId } from '../src/people.ts'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '../src/http/app.ts'
 import { STATE_COOKIE } from '../src/console/cookies.ts'
 import { ATTACH_COOKIE, MERGE_COOKIE } from '../src/console/attach.ts'
-import { currentPerson } from '../src/db/users.ts'
+import { currentPerson, ensureUser, personOfDiscord } from '../src/db/users.ts'
 import { startWatch, WATCH_JOB, watchJob } from '../src/hub/server-door.ts'
 import { PERSON_COLUMNS } from '../src/people-move.ts'
 import { putSetting } from '../src/console/settings.ts'
@@ -63,6 +64,9 @@ const ownerOf = async (circleId: string) =>
       .first<{ owner: string }>()
   )?.owner
 
+/** Whom Kith holds under Ada's Discord. */
+const adaIs = () => personOfDiscord(env, '1001' as DiscordId)
+
 /** Kith's Discord sign-in coming back, from Account's Attach Discord or not. */
 const callback = (cookie = '', attach = true) =>
   call('/console/callback?code=c1&state=s1', {
@@ -94,6 +98,7 @@ beforeEach(async () => {
     'sign_in_tokens',
     'sign_in_attempts',
     'sign_in_accounts',
+    'signups',
     'users'
   ])
     await env.DB.prepare(`DELETE FROM ${table}`).run()
@@ -124,7 +129,7 @@ describe('attaching Discord to an account born by email', () => {
 
   it('leaves them who they were, now with that Discord, in the same session', async () => {
     const bea = await signUp()
-    expect(bea.person.startsWith('account:')).toBe(true)
+    expect(bea.person).toMatch(ACCOUNT_ID)
     const circle = await circleOf(bea.cookie)
 
     const response = await callback(bea.cookie)
@@ -192,7 +197,9 @@ describe('attaching Discord to an account born by email', () => {
     expect((await call('/console/me/sign-ins', { cookie: withDiscord })).status).toBe(200)
     expect((await call('/console/me/feeds', { cookie: withDiscord })).status).toBe(401)
     const again = pairOf(await callback('', false), 'kith_session') ?? ''
-    expect(await personOf(again)).toBe('1001')
+    // Somebody new, not who they were.
+    expect(await personOf(again)).toBe(await adaIs())
+    expect(await personOf(again)).not.toBe(bea.person)
     expect((await detach(bea.cookie)).status).toBe(409)
   })
 
@@ -257,8 +264,8 @@ describe('attaching Discord to an account born by email', () => {
       ).bind(table, bea.person),
       // Long ago, as Discord: a seat gone ghost, with an old character.
       env.DB.prepare(
-        "INSERT INTO campaign_members (campaign_id, user_id, role, ghost, character_name, joined_at) VALUES (?, '1001', 'player', 1, 'Old', 1700000000)"
-      ).bind(table)
+        "INSERT INTO campaign_members (campaign_id, user_id, role, ghost, character_name, joined_at) VALUES (?, ?, 'player', 1, 'Old', 1700000000)"
+      ).bind(table, await adaIs())
     ])
     const response = await callback(bea.cookie)
     const both = `${bea.cookie}; ${pairOf(response, MERGE_COOKIE)}`
@@ -289,8 +296,8 @@ describe('attaching Discord to an account born by email', () => {
         "INSERT INTO campaign_members (campaign_id, user_id, role) VALUES (?, ?, 'player')"
       ).bind(table, bea.person),
       env.DB.prepare(
-        "INSERT INTO campaign_members (campaign_id, user_id, role, ghost, character_name) VALUES (?, '1001', 'player', 1, 'Old')"
-      ).bind(table)
+        "INSERT INTO campaign_members (campaign_id, user_id, role, ghost, character_name) VALUES (?, ?, 'player', 1, 'Old')"
+      ).bind(table, await adaIs())
     ])
     const response = await callback(bea.cookie)
     const both = `${bea.cookie}; ${pairOf(response, MERGE_COOKIE)}`
@@ -317,6 +324,7 @@ describe('attaching Discord to an account born by email', () => {
       env.DB.prepare(
         "INSERT INTO sessions (id, kind, campaign_id, starts_at, ends_at) VALUES (?, 'campaign_session', ?, 1, 2)"
       ).bind(id, table)
+    const ada = await adaIs()
     const row = (
       session: string,
       who: string,
@@ -333,17 +341,17 @@ describe('attaching Discord to an account born by email', () => {
       night('s-out'),
       // Said in on the email account; silent and assumed absent as Discord.
       row('s-in', bea.person, 'in', 1, 'auto'),
-      row('s-in', '1001', null, 0, 'auto'),
+      row('s-in', ada, null, 0, 'auto'),
       // The GM marked the email account present.
       row('s-gm', bea.person, null, 1, 'gm'),
-      row('s-gm', '1001', 'maybe', 0, 'auto'),
+      row('s-gm', ada, 'maybe', 0, 'auto'),
       // Out as Discord; assumed present by the email account's roster seat.
       row('s-out', bea.person, null, 1, 'auto'),
-      row('s-out', '1001', 'out', 0, 'auto'),
+      row('s-out', ada, 'out', 0, 'auto'),
       // In on one, out on the other: the in stands, and so does its register.
       night('s-both'),
       row('s-both', bea.person, 'in', 1, 'auto'),
-      row('s-both', '1001', 'out', 0, 'auto')
+      row('s-both', ada, 'out', 0, 'auto')
     ])
     const response = await callback(bea.cookie)
     const both = `${bea.cookie}; ${pairOf(response, MERGE_COOKIE)}`
@@ -379,7 +387,8 @@ describe('attaching Discord to an account born by email', () => {
     // Ada signed in with Discord before, and owns a circle as that.
     const adaSignIn = await callback('', false)
     const ada = pairOf(adaSignIn, 'kith_session') ?? ''
-    expect(await personOf(ada)).toBe('1001')
+    const before = await adaIs()
+    expect(await personOf(ada)).toBe(before)
     const hers = await circleOf(ada)
 
     const bea = await signUp()
@@ -416,7 +425,7 @@ describe('attaching Discord to an account born by email', () => {
     ).toBeNull()
 
     const link = await env.DB.prepare(
-      "SELECT feed_token AS t FROM users WHERE discord_id = '1001'"
+      "SELECT feed_token AS t FROM users WHERE discord_user_id = '1001'"
     ).first<{ t: string }>()
 
     const merged = await call('/console/me/merge', {
@@ -440,6 +449,7 @@ describe('attaching Discord to an account born by email', () => {
     // down under their old id (a button on a post, a job) finds them.
     expect((await call(`/ics/${link?.t}/all.ics`)).status).toBe(200)
     expect(await currentPerson(env, '1001')).toBe(bea.person)
+    expect(await currentPerson(env, before)).toBe(bea.person)
     const emailed = await env.DB.prepare(
       "SELECT id FROM publications WHERE surface = 'email'"
     ).all<{ id: string }>()
@@ -456,14 +466,15 @@ describe('attaching Discord to an account born by email', () => {
 
   it('keeps what was written down under the Discord person, merged', async () => {
     await callback('', false)
+    const ada = await adaIs()
     await env.DB.batch([
-      env.DB.prepare("UPDATE users SET bot_dms = 0 WHERE discord_id = '1001'"),
+      env.DB.prepare('UPDATE users SET bot_dms = 0 WHERE discord_id = ?').bind(ada),
       env.DB.prepare(
-        "INSERT INTO publications (id, surface, kind, target_id, state) VALUES ('discord:message:server-request:1001.c2:ask:dm:1001', 'discord', 'message', 'server-request:1001.c2', 'published')"
-      ),
+        "INSERT INTO publications (id, surface, kind, target_id, state) VALUES ('discord:message:server-request:' || ?1 || '.c2:ask:dm:' || ?1, 'discord', 'message', 'server-request:' || ?1 || '.c2', 'published')"
+      ).bind(ada),
       env.DB.prepare(
-        `INSERT INTO audit_log (id, action, target_type, target_id, detail) VALUES ('a1', 'member.remove', 'campaign', 'c1', '{"userId":"1001"}')`
-      )
+        `INSERT INTO audit_log (id, action, target_type, target_id, detail) VALUES ('a1', 'member.remove', 'campaign', 'c1', json_object('userId', ?1))`
+      ).bind(ada)
     ])
     const bea = await signUp()
     const response = await callback(bea.cookie)
@@ -489,11 +500,43 @@ describe('attaching Discord to an account born by email', () => {
   it('brings the tables a game site made for a Discord Kith had never met', async () => {
     const bea = await signUp()
     await env.DB.prepare(
-      "INSERT INTO circles (id, name, slug, owner_user_id) VALUES ('mine', 'My tables', 'tables-1', '1001')"
-    ).run()
-    await callback(bea.cookie)
+      "INSERT INTO circles (id, name, slug, owner_user_id) VALUES ('mine', 'My tables', 'tables-1', ?)"
+    )
+      .bind(await ensureUser(env, '1001'))
+      .run()
+    const response = await callback(bea.cookie)
+    // Nobody Kith has met, so nothing to ask: theirs.
+    expect(response.headers.get('location')).toBe('/account?attached=discord')
     expect(await personOf(bea.cookie)).toBe(bea.person)
     expect(await ownerOf('mine')).toBe(bea.person)
+  })
+
+  it('attaches one a game site named, to an account that never opened Kith', async () => {
+    await ensureUser(env, '1001')
+    const bea = await signUp()
+    await env.DB.prepare('DELETE FROM users WHERE discord_id = ?').bind(bea.person).run()
+    expect((await callback(bea.cookie)).headers.get('location')).toBe('/account?attached=discord')
+    expect(await personOf(bea.cookie)).toBe(await adaIs())
+  })
+
+  it('asks first when that Discord has a place at a table still forming', async () => {
+    const named = await ensureUser(env, '1001')
+    await env.DB.prepare(
+      "INSERT INTO signups (target_type, target_id, user_id, state) VALUES ('campaign_forming', 't', ?, 'in')"
+    )
+      .bind(named)
+      .run()
+    const bea = await signUp()
+    expect((await callback(bea.cookie)).headers.get('location')).toBe('/account?merge=discord')
+  })
+
+  it('brings what is kept under that Discord id alone', async () => {
+    const bea = await signUp()
+    await env.DB.prepare(
+      "INSERT INTO circles (id, name, slug, owner_user_id) VALUES ('left', 'Folk', 'folk', '1001')"
+    ).run()
+    await callback(bea.cookie)
+    expect(await ownerOf('left')).toBe(bea.person)
   })
 
   it('keeps both apart on not now', async () => {

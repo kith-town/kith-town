@@ -400,6 +400,13 @@
       "when": 1797913851820,
       "tag": "0056_character_site",
       "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "6",
+      "when": 1797914451820,
+      "tag": "0057_permanent_people",
+      "breakpoints": true
     }
   ]
 }
