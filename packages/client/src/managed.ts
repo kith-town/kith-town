@@ -1,13 +1,16 @@
 import type { AgendaEntry, KithClient, PastSession } from './index'
-
-/** Where Kith shows a table to people: its page on kith.town. */
-const KITH_ORIGIN = 'https://kith.town'
+import { KITH_SITE } from './origin'
 
 /** A campaign id as Kith writes them in a table's address. */
 const CAMPAIGN_ID = /^[A-Za-z0-9_-]{1,64}$/
 
 /** The hosts a table's address may be pasted from. */
-const KITH_HOSTS: ReadonlySet<string> = new Set(['kith.town', 'www.kith.town'])
+const KITH_HOSTS: ReadonlySet<string> = new Set([
+  'kith.town',
+  'www.kith.town',
+  // On a staging build, staging's own; live, the same as the first.
+  new URL(KITH_SITE).hostname
+])
 
 /**
  * The Kith campaign a pasted link names, for a game site's "Run on Kith" box:
@@ -58,7 +61,7 @@ const OVER: ReadonlySet<string> = new Set(['CANCELLED', 'PLAYED'])
 
 /** A campaign's page on kith.town. */
 export function kithCampaignUrl(campaignId: string): string {
-  return `${KITH_ORIGIN}/table/campaign/${encodeURIComponent(campaignId)}`
+  return `${KITH_SITE}/table/campaign/${encodeURIComponent(campaignId)}`
 }
 
 /** What a game site shows of a table managed on Kith, for the person it asked as. */
@@ -129,7 +132,7 @@ export async function readManagedTable(
     campaignId: campaign.id,
     name: campaign.listing.name,
     url: gm
-      ? `${KITH_ORIGIN}/tables/${encodeURIComponent(campaign.id)}`
+      ? `${KITH_SITE}/tables/${encodeURIComponent(campaign.id)}`
       : kithCampaignUrl(campaign.id),
     member: campaign.member,
     runs: campaign.canEdit,

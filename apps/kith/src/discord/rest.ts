@@ -1,5 +1,6 @@
 import type { Env } from '../env.ts'
 import type { DiscordId } from '../people.ts'
+import { stagingDiscord } from './staging.ts'
 
 const API = 'https://discord.com/api/v10'
 
@@ -87,13 +88,21 @@ interface DiscordRequest {
 }
 
 /** Only the bot token is needed, so scripts can call this without a full Env. */
-export type BotAuth = Pick<Env, 'DISCORD_BOT_TOKEN'>
+export type BotAuth = Pick<Env, 'DISCORD_BOT_TOKEN'> &
+  Partial<Pick<Env, 'ENVIRONMENT' | 'DISCORD_WEBHOOK_URL'>>
 
 export async function discordFetch<T>(
   env: BotAuth,
   path: string,
   init: DiscordRequest = {}
 ): Promise<T> {
+  // Staging reaches one channel, by its webhook, and never Discord as the live bot.
+  if (env.ENVIRONMENT === 'staging') {
+    const method = init.method ?? 'GET'
+    const { status, body, message } = await stagingDiscord(env, method, path, init.body)
+    if (message) throw new DiscordError(status, undefined, `${method} ${path} -> ${message}`)
+    return body as T
+  }
   const response = await fetch(`${API}${path}`, {
     method: init.method ?? 'GET',
     headers: {

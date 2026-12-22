@@ -39,6 +39,31 @@ with **merge `pr`** and **deploy `production`**. The `## Shipping` block in
    Review) or `Deploy Kith` fails on main, and never when green. Whoever broke it fixes or
    reverts it before anything else lands.
 
+## Staging
+
+`https://staging.kith.town` is the Worker `kith-staging`, `env.staging` in `wrangler.jsonc`:
+its own database (`kith-staging`), bucket and queue, bound to
+`staging.salvageunion.io` and `staging.duality.town`, never to a live site.
+`TARGET`'s one place is `bin/deploy`'s argument: `bin/deploy staging` builds with
+`KITH_ORIGIN=https://staging.kith.town` (what `src/origins.ts` and `@kithtown/core/kith` read),
+migrates `kith-staging` and deploys `--env staging`. A new binding or var goes in
+`env.staging` too: wrangler doesn't inherit them. Google Calendar is off there while
+`GOOGLE_CALENDAR_ID` is unset.
+
+It signs in with the live Discord application (`https://staging.kith.town/console/callback` is one
+of its redirects), and everything it sends to Discord goes to one channel, "staging" in
+Kith.town's server, by that channel's webhook (`src/discord/staging.ts`). It holds no bot token, so
+no campaign on it can reach another channel or a person. `staging.sql` connects every
+circle and campaign made there, so nobody picks a server. Not on staging: slash commands and
+buttons (Discord sends them to the live Worker), and real events, roles, threads and invites
+(the channel shows what would have been sent).
+
+Its secrets are set once by hand, on `kith-staging` only:
+`bunx wrangler secret put <NAME> --env staging` for `DISCORD_WEBHOOK_URL`, `DISCORD_APPLICATION_ID`,
+`DISCORD_CLIENT_SECRET` and `CONSOLE_SESSION_SECRET` (its own, not production's). If one ever
+goes in the `kith-town-ci` Environment, start its key with `STAGING_KITH_`, never `KITH_`: every
+production deploy pushes `KITH_` keys to the live Worker.
+
 ## Ways out
 
 | Stuck on | Way out |

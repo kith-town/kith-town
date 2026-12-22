@@ -257,6 +257,14 @@ export function watchCalendarId(env: Env): string {
   return calendarId(env)
 }
 
+/**
+ * Whether this is staging with no calendar set, which then does without Google.
+ * Live, a missing calendar is a fault, and still throws.
+ */
+export function noGoogle(env: Env): boolean {
+  return env.ENVIRONMENT === 'staging' && !env.GOOGLE_CALENDAR_ID
+}
+
 /** The one calendar Kith writes to. Never a calendar id from anywhere else. */
 function calendarId(env: Env): string {
   if (!env.GOOGLE_CALENDAR_ID) throw new Error('GOOGLE_CALENDAR_ID is not set')

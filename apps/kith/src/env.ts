@@ -42,7 +42,7 @@ export interface Env {
   DUALITY_TOWN?: KithSiteBinding
 
   // Vars
-  ENVIRONMENT: 'development' | 'production'
+  ENVIRONMENT: 'development' | 'staging' | 'production'
   /**
    * Where Google should push to.
    *
@@ -58,6 +58,11 @@ export interface Env {
   DISCORD_APPLICATION_ID: string
   DISCORD_PUBLIC_KEY: string
   DISCORD_BOT_TOKEN: string
+  /**
+   * Staging only: the webhook of the one channel everything staging sends to Discord goes to
+   * (src/discord/staging.ts). Staging holds no `DISCORD_BOT_TOKEN`, and would not use one.
+   */
+  DISCORD_WEBHOOK_URL?: string
   DISCORD_CLIENT_SECRET: string
   DISCORD_GUILD_ID: string
   /**

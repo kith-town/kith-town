@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { Button } from '@kithtown/ui/react/button'
+import { SITE_ORIGINS } from '../../../src/origins.ts'
 import { api } from '../api.ts'
 import { clearDrafts } from '../drafts.ts'
 import { leaveFarewell } from '../farewell.ts'
@@ -72,8 +73,8 @@ export function LeaveKith({
               // Not on the Account page: signing in to open it would switch this account back on.
               <>
                 in your settings on{' '}
-                <a href="https://salvageunion.io/build/settings">SalvageUnion.io</a> and{' '}
-                <a href="https://duality.town/account/">Duality.town</a>.
+                <a href={`${SITE_ORIGINS.salvageunion}/build/settings`}>SalvageUnion.io</a> and{' '}
+                <a href={`${SITE_ORIGINS['duality-town']}/account/`}>Duality.town</a>.
               </>
             ) : (
               <>

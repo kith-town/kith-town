@@ -9,8 +9,7 @@
 //
 // It renders only what it is handed: it never fetches, so a site that shows
 // one calls nobody unless it chose to. `campaign` is Kith's public directory
-// shape (`/api/v1/directory/campaigns`), which names no people, so the card
-// names none either.
+// shape (`/api/v1/directory/campaigns`), which names no people.
 //
 // `variant` is `public` (the default, this card) or `member`: the Kith.town
 // section that leads a campaign's home (its Overview tab, the first thing in
@@ -22,6 +21,7 @@
 // on Kith.town. Its data is the same `campaign`, with the optional member
 // fields filled in; a site's own extras go in its `member` slot, above that
 // button. The words are the site's (`open-label`, `next-label`, …).
+import { KITH_ACCOUNT_URL } from '@kithtown/core/kith'
 import { css, html, nothing, svg } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
 import { StElement, define, emit } from '../internal/element'
@@ -395,7 +395,7 @@ export class StCampaignCard extends StElement {
     this.calledOffLabel = 'Called off'
     this.setUpQuietLabel = 'Set its day on Kith.town and it shows here for everyone to answer.'
     this.remindersLabel = 'Get reminders by email'
-    this.remindersHref = 'https://kith.town/account'
+    this.remindersHref = KITH_ACCOUNT_URL
     this.loadingLabel = 'Asking Kith.town…'
     this.pendingLabel = 'Kith.town is still setting this campaign up. Check back in a minute.'
     this.awayLabel = 'Kith.town isn’t answering right now. Your campaign here still works.'

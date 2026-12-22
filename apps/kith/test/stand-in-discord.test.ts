@@ -51,10 +51,11 @@ describe('the guard', () => {
 
   it('is the only way a user id reaches Discord', () => {
     // A path naming a user or a member, or a DM's recipient: only `discord/rest.ts`,
-    // whose calls take a `DiscordId` alone, which nobody without Discord has.
+    // whose calls take a `DiscordId` alone, which nobody without Discord has. `discord/staging.ts`
+    // is only its answer on staging, and calls no path of Discord's but the webhook's.
     const naming = /\/users\/\$\{|\/members\/\$\{|recipient_id/
     const outside = Object.entries(sources)
-      .filter(([path, text]) => !path.endsWith('/discord/rest.ts') && naming.test(text))
+      .filter(([path, text]) => !/\/discord\/(rest|staging)\.ts$/.test(path) && naming.test(text))
       .map(([path]) => path)
     expect(outside).toEqual([])
   })

@@ -139,7 +139,7 @@ const run = workersBuilds(
 if (import.meta.main) process.exit(run(process.argv.slice(2), process.env, nodeShell(ROOT)))
 ```
 
-It gives `build` (the site's build with its commit, and off production its Preview's origin; `fullHistory` unshallows first, `beforeBuild` runs in CI only), `deploy` (production only: the database's migrations, `wrangler deploy`, `afterDeploy`), `preview` with `site.preview` (never production: the Previews' database, then `deployPreview`) and `deploy-bot` with `bot` (production only, never from another Worker's build). A database's `migrate` replaces `wrangler d1 migrations apply <name> --remote`. Or write the table yourself from the parts:
+It gives `build` (the site's build with its commit, and off production its Preview's origin; `fullHistory` unshallows first, `beforeBuild` runs in CI only), `deploy` (production only: the database's migrations, `wrangler deploy`, `afterDeploy`), `preview` with `site.preview` (never production: the Previews' database, then `deployPreview`) and `deploy-bot` with `bot` (production only, never from another Worker's build). With `site.staging` (`{ worker, vars, headers?, sql? }`) and `database.staging`, `TARGET=staging` sends `build`, `deploy` and `deploy-bot` to the config's `env.staging` instead, never to production: a target it doesn't know, or a staging with no database of its own, is refused. `site.builtConfig` (`apps/web/dist/server/wrangler.json`) makes a deploy check which Worker the build is for. A database's `migrate` replaces `wrangler d1 migrations apply <name> --remote`. Or write the table yourself from the parts:
 
 ```ts
 // tools/workers-builds.ts (ROOT, WEB and BOT: the repo's, site's and bot's directories)
@@ -172,6 +172,7 @@ if (import.meta.main) process.exit(run(process.argv.slice(2), process.env, nodeS
 | `previewName`, `previewOrigin` | A branch's Preview name and where it answers, known before it exists |
 | `deployPreview(sh, opts)` | `wrangler preview`, remade when it lacks a base secret, checked against its origin |
 | `secretNames`, `previewUrlOf` | Read wrangler's JSON output |
+| `targetOf(env)` | `TARGET` as `production` (the default) or `staging`; anything else throws |
 | `deployPreset(options)`, `deployBuildEnv` | The command table above, and the variables its build sets |
 | `workersBuilds(commands, { script })` | The command table as a CLI: exit 0, 1 on `FATAL:`, 2 for usage |
 

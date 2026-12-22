@@ -11,6 +11,7 @@ import {
   createRelay,
   eventLines,
   postToChannel,
+  postToWebhook,
   relayAnswer,
   relayClient,
   relayUrl
@@ -257,5 +258,66 @@ describe('relayClient', () => {
     expect(await relayClient(odd).stop({ channelId: CHANNEL })).toMatchObject({
       message: 'The bot did not answer.'
     })
+  })
+})
+
+describe('a staging webhook', () => {
+  const url = 'https://discord.com/api/webhooks/1/secret'
+
+  test('every relay post goes to it, whichever channel it names, with no token', async () => {
+    const { sent, fetch } = fakeDiscord()
+    const relay = createRelay({
+      token: 'live-token',
+      webhook: { url, name: 'Lantern staging' },
+      design,
+      fetch
+    })
+    const response = await relay(
+      new Request(relayUrl(RELAY_POST_STOP_PATH), {
+        method: 'POST',
+        body: JSON.stringify({ channelId: CHANNEL })
+      })
+    )
+    expect(await response.json()).toEqual({ ok: true, messageId: '999' })
+    expect(sent).toEqual([
+      {
+        url: `${url}?wait=true&with_components=true`,
+        auth: '',
+        body: {
+          content: 'STOP table',
+          username: 'Lantern staging',
+          allowed_mentions: { parse: [] }
+        }
+      }
+    ])
+  })
+
+  test('leaves out what only an app can answer, and keeps the rest', async () => {
+    const { sent, fetch } = fakeDiscord()
+    const text = { type: 10, content: 'Hello' }
+    const press = { type: 2, style: 1, custom_id: 'x', label: 'Press' }
+    const link = { type: 2, style: 5, url: 'https://example.com', label: 'Open' }
+    await postToWebhook(
+      { url },
+      {
+        flags: 1 << 15,
+        components: [
+          {
+            type: 17,
+            components: [
+              text,
+              { type: 9, components: [text], accessory: press },
+              { type: 1, components: [press, link] },
+              { type: 1, components: [press] },
+              { type: 1, components: [{ type: 3, custom_id: 'menu' }] }
+            ]
+          }
+        ]
+      },
+      { fetch }
+    )
+    expect(sent[0]?.body.components).toEqual([
+      { type: 17, components: [text, text, { type: 1, components: [link] }] }
+    ])
   })
 })

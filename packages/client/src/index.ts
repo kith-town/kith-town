@@ -1,3 +1,4 @@
+import { KITH_SITE } from './origin'
 import type { components, paths } from './v1.generated'
 
 export type { components, paths } from './v1.generated'
@@ -158,7 +159,7 @@ export interface SiteCampaignAnswer {
   readonly campaignId: string
 }
 
-const DEFAULT_BASE = 'https://kith.town/api/v1'
+const DEFAULT_BASE = `${KITH_SITE}/api/v1`
 /** What a refusal means when it comes from something in front of Kith, with no body of Kith's. */
 const BY_STATUS: Partial<Record<number, ErrorCode>> = {
   401: 'unauthenticated',

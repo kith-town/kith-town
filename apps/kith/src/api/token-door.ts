@@ -15,7 +15,7 @@ import { holderOf } from './tokens.ts'
  * Cross-origin pages may call it: a token is no cookie, so a page can only
  * send one its own user gave it.
  */
-export const API_HOSTS: readonly string[] = ['api.kith.town']
+export const API_HOSTS: readonly string[] = ['api.kith.town', 'api.staging.kith.town']
 
 const CORS = {
   'access-control-allow-origin': '*',

@@ -31,7 +31,7 @@
  */
 
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { appendFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -227,6 +227,22 @@ export function deployPreview(sh: Shell, opts: PreviewOptions): string {
   return url
 }
 
+/** Where a deploy goes: `TARGET`, as the shared Deploy names it. */
+export type DeployTarget = 'production' | 'staging'
+
+/**
+ * The build's or deploy's target: `TARGET` in the environment, production when it is unset.
+ * Any other value throws: a typo must never deploy to production.
+ */
+export function targetOf(env: BuildEnv): DeployTarget {
+  const target = env.TARGET || 'production'
+  // A preview's build and upload name their branch, never a target of their own.
+  if (target === 'preview') return 'production'
+  if (target !== 'production' && target !== 'staging')
+    throw new Error(`TARGET is '${target}': it is production or staging`)
+  return target
+}
+
 /** One Workers Builds command. */
 export type BuildCommand = (env: BuildEnv, sh: Shell) => void
 
@@ -259,6 +275,8 @@ export function workersBuilds(
 export interface DeployDatabase {
   /** The production database's name. */
   readonly production: string
+  /** Staging's database, as `env.staging` in the wrangler config names it. */
+  readonly staging?: string
   /**
    * The Previews' database, migrated before a Preview uploads: a database of its own, named in
    * the site's config, or a `migrate` that knows how to reach it. Absent: none.
@@ -266,7 +284,7 @@ export interface DeployDatabase {
   readonly preview?: string
   /**
    * Migrates one database. Default: `wrangler d1 migrations apply <name> --remote` in the
-   * site's folder.
+   * site's folder, with `--env staging` for staging's.
    */
   readonly migrate?: (name: string, sh: Shell) => void
 }
@@ -281,6 +299,28 @@ export interface DeployPreview {
   readonly originVar: string
 }
 
+/**
+ * Staging: the site's `env.staging` in its wrangler config, a Worker, database and address of
+ * its own. Every build and deploy with `TARGET=staging` is for it.
+ */
+export interface DeployStaging {
+  /** Variables the staging build gets besides the commit: its own origin, the Kith.town it talks to. */
+  readonly vars: Readonly<Record<string, string>>
+  /** Staging's Worker, as `env.staging` names it: what `builtConfig` must name before it ships. */
+  readonly worker: string
+  /**
+   * SQL run on staging's database after its migrations, relative to the root and safe to run
+   * again on every deploy: what staging alone has, such as every campaign bound to one channel.
+   * Triggers it creates are dropped before the migrations, which may rebuild their tables.
+   */
+  readonly sql?: string
+  /**
+   * The built `_headers` file, relative to the root: a staging build adds `X-Robots-Tag: noindex`
+   * to every path in it, so no search engine lists staging.
+   */
+  readonly headers?: string
+}
+
 /** The site's Worker: its build and its deploy. */
 export interface DeploySite {
   /** The site's folder, relative to the root, where its wrangler config is: `apps/web`. */
@@ -290,6 +330,12 @@ export interface DeploySite {
    * it. Default `preview.worker`.
    */
   readonly worker?: string
+  /**
+   * The Worker's config as the build writes it, relative to the root
+   * (`apps/web/dist/server/wrangler.json`, from the Astro adapter). With it, a deploy reads which
+   * Worker was built and refuses any but its target's, before it migrates anything.
+   */
+  readonly builtConfig?: string
   /** The build. Default `bun --filter web build`. */
   readonly build?: readonly string[]
   /** The variable the build reads the commit from: the release every error report names. */
@@ -300,7 +346,9 @@ export interface DeploySite {
   readonly fullHistory?: boolean
   /** Runs just before the build, in CI: install a browser the build draws with, say. */
   readonly beforeBuild?: BuildCommand
-  /** Runs after `wrangler deploy` on the production branch: a smoke check, say. */
+  /** Staging (`TARGET=staging`). Absent: this site has none, and a staging build or deploy is refused. */
+  readonly staging?: DeployStaging
+  /** Runs after `wrangler deploy` on the production branch: a smoke check, say. `targetOf(env)` says where it went. */
   readonly afterDeploy?: BuildCommand
   readonly database?: DeployDatabase
   /** A Preview per branch (the `preview` command). Absent: no `preview` command. */
@@ -316,7 +364,9 @@ export interface DeployBot {
    * since Workers Builds would rename the deploy to that Worker's.
    */
   readonly worker?: string
-  /** Runs after its `wrangler deploy`: registering its slash commands, say. */
+  /** Its staging Worker's name, as `env.staging` in its config has it. */
+  readonly stagingWorker?: string
+  /** Runs after its `wrangler deploy`: registering its slash commands, say. `targetOf(env)` says where it went. */
   readonly afterDeploy?: BuildCommand
 }
 
@@ -327,7 +377,7 @@ export interface DeployPresetOptions {
   /** The branch that deploys to production. Default `main`. */
   readonly production?: string
   readonly site: DeploySite
-  /** The bot (the `deploy-bot` command). Absent: none. */
+  /** The bot (the `deploy-bot` command). Absent: none. With `site.staging`, its config has an `env.staging` too. */
   readonly bot?: DeployBot
 }
 
@@ -361,16 +411,29 @@ export function deployBuildEnv(
  * - `preview` (never production): the Previews' database, then `wrangler preview` under the
  *   branch's name, checked to answer where the build linked;
  * - `deploy-bot` (production only): the bot's `wrangler deploy`, then its `afterDeploy`.
+ *
+ * With `site.staging`, `TARGET=staging` sends `build`, `deploy` and `deploy-bot` to staging
+ * instead (still from the production branch): the staging build's variables, staging's database,
+ * and `wrangler deploy --env staging`. A site without it refuses that target.
  */
 export function deployPreset(options: DeployPresetOptions): Record<string, BuildCommand> {
   const production = options.production ?? 'main'
   const { site, bot } = options
   const siteDir = join(options.root, site.dir)
-  const migrate = (name: string, sh: Shell): void => {
+  const migrate = (name: string, sh: Shell, flags: readonly string[] = []): void => {
     if (site.database?.migrate) site.database.migrate(name, sh)
     else
-      sh.run(['bunx', 'wrangler', 'd1', 'migrations', 'apply', name, '--remote'], { cwd: siteDir })
+      sh.run(['bunx', 'wrangler', 'd1', 'migrations', 'apply', name, '--remote', ...flags], {
+        cwd: siteDir
+      })
   }
+  /** Whether this run is for staging; refused where the site has none. */
+  const toStaging = (env: BuildEnv): boolean => {
+    const staging = targetOf(env) === 'staging'
+    if (staging && !site.staging) throw new Error('this site has no staging (site.staging)')
+    return staging
+  }
+  const envFlags = (staging: boolean): string[] => (staging ? ['--env', 'staging'] : [])
   const commands: Record<string, BuildCommand> = {
     build(env, sh) {
       // The whole history, for a changelog: a shallow clone has only its last commits.
@@ -383,18 +446,64 @@ export function deployPreset(options: DeployPresetOptions): Record<string, Build
       // A build with no history still ships, its reports naming release 'unknown'.
       const commit =
         env.WORKERS_CI_COMMIT_SHA || sh.read(['git', 'rev-parse', 'HEAD'])?.trim() || 'unknown'
-      const vars = deployBuildEnv(options, branch, commit)
+      const staging = toStaging(env)
+      const vars: Record<string, string> = {
+        ...deployBuildEnv(options, branch, commit),
+        // CLOUDFLARE_ENV: the environment a Vite or Astro build writes its Worker's config for.
+        ...(staging ? { CLOUDFLARE_ENV: 'staging', ...site.staging?.vars } : {})
+      }
       const origin = site.preview ? vars[site.preview.originVar] : ''
-      process.stdout.write(`Building ${branch} at ${commit} for ${origin || 'production'}\n`)
+      const where = staging ? 'staging' : origin || 'production'
+      process.stdout.write(`Building ${branch} at ${commit} for ${where}\n`)
       if (site.beforeBuild && (env.CI || env.WORKERS_CI)) site.beforeBuild(env, sh)
       sh.run(site.build ?? ['bun', '--filter', 'web', 'build'], { env: vars })
+      if (staging && site.staging?.headers)
+        appendFileSync(
+          join(options.root, site.staging.headers),
+          '\n# Staging is never listed by a search engine.\n/*\n  X-Robots-Tag: noindex\n'
+        )
     },
     deploy(env, sh) {
       onlyOn(branchOf(env, sh), production, true, 'deploy')
-      const worker = site.worker ?? site.preview?.worker
-      if (worker) refuseOtherBuild(env, worker, 'deploy')
-      if (site.database) migrate(site.database.production, sh)
-      sh.run(['bunx', 'wrangler', 'deploy'], { cwd: siteDir })
+      const staging = toStaging(env)
+      const wanted = staging ? site.staging?.worker : (site.worker ?? site.preview?.worker)
+      if (wanted) refuseOtherBuild(env, wanted, 'deploy')
+      if (site.builtConfig && wanted) {
+        const { name } = JSON.parse(sh.file(join(options.root, site.builtConfig))) as {
+          name?: string
+        }
+        if (name !== wanted) throw new Error(`the build is for ${name}, not ${wanted}`)
+      }
+      if (site.database) {
+        const name = staging ? site.database.staging : site.database.production
+        // Never fall back to production's: a staging deploy without a database of its own stops here.
+        if (!name) throw new Error('this site names no staging database (site.database.staging)')
+        const sql = staging && site.staging?.sql && join(options.root, site.staging.sql)
+        const execute = (...what: string[]): void =>
+          sh.run(
+            [
+              'bunx',
+              'wrangler',
+              'd1',
+              'execute',
+              name,
+              '--remote',
+              '--yes',
+              '--env',
+              'staging'
+            ].concat(what),
+            { cwd: siteDir }
+          )
+        // Its triggers go before the migrations: SQLite refuses to rebuild a table one names.
+        const triggers = sql
+          ? [...sh.file(sql).matchAll(/create trigger (?:if not exists )?(\w+)/gi)].map(m => m[1])
+          : []
+        if (triggers.length > 0)
+          execute('--command', triggers.map(t => `DROP TRIGGER IF EXISTS ${t};`).join(' '))
+        migrate(name, sh, envFlags(staging))
+        if (sql) execute('--file', sql)
+      }
+      sh.run(['bunx', 'wrangler', 'deploy', ...envFlags(staging)], { cwd: siteDir })
       site.afterDeploy?.(env, sh)
     }
   }
@@ -417,8 +526,15 @@ export function deployPreset(options: DeployPresetOptions): Record<string, Build
   if (bot) {
     commands['deploy-bot'] = (env, sh) => {
       onlyOn(branchOf(env, sh), production, true, 'deploy-bot')
-      if (bot.worker) refuseOtherBuild(env, bot.worker, 'deploy-bot')
-      sh.run(['bunx', 'wrangler', 'deploy'], { cwd: join(options.root, bot.dir) })
+      const staging = toStaging(env)
+      const wanted = staging ? bot.stagingWorker : bot.worker
+      // Unnamed on staging: any Workers Builds build would rename it to its own Worker, maybe the live one.
+      if (staging && !wanted && env.WRANGLER_CI_OVERRIDE_NAME)
+        throw new Error('this site names no staging bot Worker (bot.stagingWorker)')
+      if (wanted) refuseOtherBuild(env, wanted, 'deploy-bot')
+      sh.run(['bunx', 'wrangler', 'deploy', ...envFlags(staging)], {
+        cwd: join(options.root, bot.dir)
+      })
       bot.afterDeploy?.(env, sh)
     }
   }

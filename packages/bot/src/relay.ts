@@ -183,6 +183,83 @@ export async function postToChannel(
   }
 }
 
+/** Where a staging copy's posts go, and who they say they are from. */
+export interface WebhookPost {
+  /**
+   * The channel's webhook: `https://discord.com/api/webhooks/<id>/<token>`. It
+   * posts to that one channel and can do nothing else, so a Worker that holds
+   * it and no bot token cannot reach another channel or a person.
+   */
+  readonly url: string
+  /** The name on the post: which site it is from, and where it would have gone. */
+  readonly name?: string | undefined
+}
+
+/** Whether a component works only on an app's own message (a button with a `custom_id`, a menu). */
+function isInteractive(component: unknown): boolean {
+  const { type, style } = component as { type?: number; style?: number }
+  // 2 is a button, whose link style (5) needs no app; 3 and 5 to 8 are menus.
+  return (type === 2 && style !== 5) || type === 3 || (type !== undefined && type >= 5 && type <= 8)
+}
+
+/** Components as a webhook may post them: rows and accessories only an app can answer are left out. */
+function withoutInteractive(components: readonly unknown[]): unknown[] {
+  return components.flatMap(component => {
+    const {
+      type,
+      components: inner,
+      accessory
+    } = component as {
+      type?: number
+      components?: readonly unknown[]
+      accessory?: unknown
+    }
+    if (isInteractive(component)) return []
+    const kept = inner && withoutInteractive(inner)
+    // An action row (1) or a container (17) left empty is refused.
+    if (kept?.length === 0) return []
+    // A section (9) must have its accessory: without one, its texts stand alone.
+    if (type === 9 && accessory && isInteractive(accessory)) return kept ?? []
+    return [kept ? { ...(component as object), components: kept } : component]
+  })
+}
+
+/**
+ * Posts one message through a webhook, answering as `postToChannel` does. For a
+ * staging copy, whose every post lands in one channel whatever channel it names.
+ * Buttons and menus are left out: Discord takes them only from an app. Pings nobody.
+ */
+export async function postToWebhook(
+  webhook: WebhookPost,
+  message: RelayMessage,
+  options: PostToChannelOptions = {}
+): Promise<RelayPostResult> {
+  const { content, embeds, flags } = message
+  const components = message.components && withoutInteractive(message.components)
+  const send = options.fetch ?? fetch
+  try {
+    const response = await send(`${webhook.url}?wait=true&with_components=true`, {
+      method: 'POST',
+      headers: { ...USER_AGENT, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...(content === undefined ? {} : { content }),
+        ...(embeds === undefined ? {} : { embeds }),
+        ...(components?.length ? { components } : {}),
+        ...(flags === undefined ? {} : { flags }),
+        ...(webhook.name === undefined ? {} : { username: webhook.name.slice(0, 80) }),
+        allowed_mentions: { parse: [] }
+      }),
+      signal: AbortSignal.timeout(DISCORD_POST_TIMEOUT_MS)
+    })
+    const body = (await response.json().catch(() => null)) as { id?: unknown } | null
+    if (response.ok) return { ok: true, messageId: typeof body?.id === 'string' ? body.id : '' }
+    return { ok: false, status: response.status, message: discordFailure(response.status) }
+  } catch (error) {
+    options.onError?.(error)
+    return { ok: false, status: null, message: 'Discord could not be reached.' }
+  }
+}
+
 /** The bot's own design for each post. A post a bot leaves out answers 404, as an unknown path. */
 export interface RelayDesign {
   readonly stop?: ((request: PostStopRequest) => RelayMessage) | undefined
@@ -201,6 +278,8 @@ export type RelayRoute = (
 export interface RelayOptions extends PostToChannelOptions {
   /** The bot token. Unset, every post answers that posting is not set up. */
   readonly token: string | undefined
+  /** On a staging copy: every post goes here, whichever channel it names, and `token` is never used. */
+  readonly webhook?: WebhookPost | undefined
   readonly design: RelayDesign
   /** The game's own paths (a roll, a channel look-up), by path, answered as they answer. */
   readonly routes?: Readonly<Record<string, RelayRoute>> | undefined
@@ -233,9 +312,11 @@ function refused(message: string, status: number): Response {
  */
 export function createRelay(options: RelayOptions): (request: Request) => Promise<Response> {
   const post = (channelId: string, message: RelayMessage): Promise<RelayPostResult> =>
-    options.token
-      ? postToChannel(options.token, channelId, message, options)
-      : Promise.resolve({ ok: false, status: null, message: 'Posting to Discord is not set up.' })
+    options.webhook
+      ? postToWebhook(options.webhook, message, options)
+      : options.token
+        ? postToChannel(options.token, channelId, message, options)
+        : Promise.resolve({ ok: false, status: null, message: 'Posting to Discord is not set up.' })
   const { design } = options
 
   const handle = async (request: Request): Promise<Response> => {

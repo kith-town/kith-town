@@ -177,5 +177,79 @@
     // Google console before a real channel can be opened, which is not code and
     // no test can stand in for it.
     "PUBLIC_ORIGIN": "https://kith.alxjrvs.workers.dev"
+  },
+
+  // Staging (staging.kith.town): `kith-staging`, where every green main lands
+  // first (docs/SHIPPING.md). A database, bucket and queue of its own, Discord by one channel's webhook,
+  // bound to the game sites' staging Workers and never to a live one. Bindings
+  // and vars are not inherited, so each one above is said again here: a new
+  // binding goes in both. Production stays the top level, never `env.production`.
+  "env": {
+    "staging": {
+      "name": "kith-staging",
+      "routes": [
+        { "pattern": "staging.kith.town", "custom_domain": true },
+        { "pattern": "api.staging.kith.town", "custom_domain": true }
+      ],
+      "workers_dev": false,
+      // Read by @kithtown/core/kith and src/origins.ts; bin/deploy gives the site's build the same.
+      "define": { "KITH_ORIGIN": "\"https://staging.kith.town\"" },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "kith-staging",
+          "database_id": "957ed674-0c84-4e8c-a25b-3c93af0faf87",
+          "migrations_dir": "drizzle"
+        }
+      ],
+      "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "kith-media-staging" }],
+      "ratelimits": [
+        {
+          "name": "ERROR_REPORT_LIMIT",
+          "namespace_id": "2003",
+          "simple": { "limit": 30, "period": 60 }
+        }
+      ],
+      "images": { "binding": "IMAGES" },
+      "services": [
+        {
+          "binding": "SALVAGEUNION",
+          "service": "su-srd-staging",
+          "entrypoint": "KithSite",
+          "props": { "caller": "kith" }
+        },
+        {
+          "binding": "DUALITY_TOWN",
+          "service": "duality-town-staging",
+          "entrypoint": "KithSite",
+          "props": { "caller": "kith" }
+        }
+      ],
+      "send_email": [{ "name": "EMAIL" }],
+      "queues": {
+        "producers": [{ "binding": "OUTBOX", "queue": "kith-outbox-staging" }],
+        "consumers": [
+          {
+            "queue": "kith-outbox-staging",
+            "max_batch_size": 10,
+            "max_batch_timeout": 10,
+            "max_retries": 5,
+            "retry_delay": 60,
+            "dead_letter_queue": "kith-outbox-staging-dlq"
+          }
+        ]
+      },
+      "durable_objects": {
+        "bindings": [
+          { "name": "GUILD", "class_name": "GuildGovernor" },
+          { "name": "SESSION_LOCK", "class_name": "SessionLock" },
+          { "name": "POLL_LOCK", "class_name": "PollLock" }
+        ]
+      },
+      "vars": {
+        "ENVIRONMENT": "staging",
+        "PUBLIC_ORIGIN": "https://staging.kith.town"
+      }
+    }
   }
 }

@@ -4,10 +4,23 @@
 import type { AccountSettings, CentralAccount } from './privacy'
 import { accountSettings } from './privacy'
 
+/** Set by a build (`define` in Vite or wrangler) that talks to another Kith.town: a staging site. */
+declare const KITH_ORIGIN: string | undefined
+
+/**
+ * Kith.town as this build reaches it: `https://kith.town`, unless the build names another as
+ * `KITH_ORIGIN`, a bundler `define` or, for pages rendered under Node, an environment variable.
+ */
+export const KITH_SITE: string =
+  (typeof KITH_ORIGIN === 'string' && KITH_ORIGIN) ||
+  (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env
+    ?.KITH_ORIGIN ||
+  'https://kith.town'
+
 /** Kith.town's Account page: sign-ins, email, reminders, notification channels, data. */
-export const KITH_ACCOUNT_URL = 'https://kith.town/account'
+export const KITH_ACCOUNT_URL: string = `${KITH_SITE}/account`
 /** Kith.town's own privacy policy. */
-export const KITH_PRIVACY_URL = 'https://kith.town/privacy'
+export const KITH_PRIVACY_URL: string = `${KITH_SITE}/privacy`
 
 /** Kith.town's account as `privacyBasics`' `signIn`, for a site that signs in through it. */
 export const KITH_ACCOUNT: CentralAccount = { name: 'Kith.town', url: KITH_ACCOUNT_URL }
@@ -26,5 +39,5 @@ export function kithAccountSettings(site: string): AccountSettings {
  * A page load, never a `fetch`: a background request carries no cookie of Kith.town's.
  */
 export function kithSignOutHref(site: string, to: string = '/'): string {
-  return `https://kith.town/auth/sign-out-from/?${new URLSearchParams({ for: site, to })}`
+  return `${KITH_SITE}/auth/sign-out-from/?${new URLSearchParams({ for: site, to })}`
 }

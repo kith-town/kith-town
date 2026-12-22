@@ -4,6 +4,7 @@ import {
   unprojectOrphanedEvent as unprojectOrphanedDiscordEvent
 } from '../discord/events.ts'
 import {
+  noGoogle,
   projectGoogleEvent,
   unprojectOrphanedEvent as unprojectOrphanedGoogleEvent
 } from '../google/calendar.ts'
@@ -51,6 +52,8 @@ export async function handleQueueBatch(
  * from projecting once.
  */
 export async function project(body: OutboxMessage, env: Env): Promise<void> {
+  // Staging has no Google calendar of its own: nothing is up there, or comes down.
+  if (body.kind.startsWith('gcal') && noGoogle(env)) return
   const target = await loadProjectionTarget(env, body.sessionId, { evenOff: true })
 
   // `isProjectable` guards what Kith *publishes*. A delete is the opposite —

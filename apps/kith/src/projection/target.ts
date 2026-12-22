@@ -2,6 +2,7 @@ import { and, eq, isNull } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { FIRST_CIRCLE_ID } from '../circles/index.ts'
+import { ORIGIN } from '../origins.ts'
 import { fingerprint } from './fingerprint.ts'
 
 /**
@@ -115,7 +116,7 @@ export function sessionLink({ campaign }: ProjectionTarget): string | null {
 }
 
 /** The site people use. Not PUBLIC_ORIGIN, which is where Google pushes to. */
-const SITE = 'https://kith.town'
+const SITE = ORIGIN
 
 export function googleProjectedContent(target: ProjectionTarget) {
   const { session } = target
