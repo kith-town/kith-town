@@ -1,11 +1,17 @@
-import { and, eq, isNotNull, sql } from 'drizzle-orm'
+import { and, desc, eq, isNotNull, or, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { type Db, db, schema } from '../db/index.ts'
 import { SESSION_MOVED } from '../db/audit.ts'
-import { owedSince, ownChannel } from '../sessions/changed-news.ts'
+import { refusedOn } from '../db/refused.ts'
+import {
+  owedSince,
+  regularMoveOwed,
+  ownChannel,
+  type RegularMove
+} from '../sessions/changed-news.ts'
 import { unreadStatements } from '../sessions/unread-news.ts'
 import { withdrawGmAsk } from '../sessions/gm-call.ts'
-import { NEWS_JOB, type News, newsJobId } from '../notify/news-job.ts'
+import { NEWS_JOB, type News, newDayUnsent, newsJobId } from '../notify/news-job.ts'
 import { RESCHEDULE_JOB } from './reschedule.ts'
 import { bumpIcsSequence } from '../ics/sequence.ts'
 import { placeholderLocation } from '../campaigns/materialise.ts'
@@ -105,7 +111,8 @@ export async function moveSession(
     .update(schema.sessions)
     .set({
       startsAt: when.startsAt,
-      endsAt: when.endsAt,
+      // Its regular day moved it since the read: the null takes the whole batch back.
+      endsAt: sql`CASE WHEN ${schema.sessions.startsAt} = ${session.startsAt} THEN ${when.endsAt} ELSE NULL END`,
       // JEOPARDY was about the old date, and every reader of the state would go on
       // calling the new one on hold until somebody clicked. Another date still
       // being voted on keeps it. The new date's own check, or a veto, marks it again.
@@ -158,17 +165,43 @@ export async function moveSession(
   // Its own voice channel's name cleared, it still meets there.
   const placed = venueMoved && !(ownChannel(session) && !when.location)
   // Not again by a retry, which finds it all written.
+  // Its regular day had just moved, and nobody was told: it comes from where they know it.
+  const regular =
+    from === when.startsAt
+      ? undefined
+      : await regularMoveOwed(d, before.campaign?.id, { id: sessionId, startsAt: from })
+  const unmailed = redated
+    ? await newDayUnsent(d, before.campaign?.id, { id: sessionId, startsAt: from })
+    : undefined
+  const known = unmailed?.mailWas ?? unmailed?.was ?? session.startsAt
+  const asKnown = { ...session, startsAt: known, endsAt: known + session.endsAt - session.startsAt }
   const news = redated || session.endsAt !== when.endsAt || venueMoved
-  await d.batch([
-    moved,
-    ...(news ? [owesEmail(d, session, redated)] : []),
-    // Read before the batch: `before` is how they knew it.
-    ...(news ? await unreadStatements(env, before, { to: { ...when, placed } }) : []),
-    ...(redated ? [cleared] : [])
-  ])
+  // Read before the batch: `before` is how they knew it.
+  const unread = news ? await unreadStatements(env, before, { to: { ...when, placed } }) : []
+  try {
+    await d.batch([
+      moved,
+      ...(news ? [owesEmail(d, asKnown, redated, unmailed)] : []),
+      ...unread,
+      ...(redated ? [cleared] : [])
+    ])
+  } catch (error) {
+    if (!refusedOn(error, 'sessions.ends_at')) throw error
+    // From where it is by now.
+    return from === session.startsAt
+      ? moveSession(env, sessionId, when)
+      : moveSession(env, sessionId, when, wasStartsAt, wasEndsAt)
+  }
 
   // Its GM may have changed it, and the table not heard: that notice goes with this new date.
-  const heard = from === when.startsAt ? undefined : (await owedSince(d, sessionId))?.was.startsAt
+  const unsaid =
+    from === when.startsAt || redated || regular
+      ? regular
+      : await knownBefore(d, sessionId, when.startsAt)
+  const heard =
+    from === when.startsAt
+      ? undefined
+      : (unsaid?.was ?? (await owedSince(d, sessionId))?.was.startsAt)
 
   // The move, on the record. Written here rather than at each caller because a
   // session moves from three places — a poll that resolved, a reschedule, and
@@ -183,7 +216,12 @@ export async function moveSession(
       action: SESSION_MOVED,
       targetType: 'session',
       targetId: sessionId,
-      detail: { before: { startsAt: from, endsAt: until }, after: when }
+      detail: {
+        before: { startsAt: from, endsAt: until },
+        after: when,
+        // For a retry: by then that news may have gone out without this session.
+        ...(regular ? { known: regular } : {})
+      }
     })
 
   const after = await loadProjectionTarget(env, sessionId)
@@ -228,7 +266,7 @@ export async function moveSession(
     from !== when.startsAt
       ? [
           `moved:${when.startsAt}`,
-          movedNotice(after, heard === undefined || heard === when.startsAt ? from : heard)
+          movedNotice(after, heard === undefined || heard === when.startsAt ? from : heard, unsaid)
         ]
       : until !== when.endsAt
         ? [`closes:${when.endsAt}`, sameDay(after, 'New closing time.', `to <t:${when.endsAt}:t>`)]
@@ -236,6 +274,26 @@ export async function moveSession(
   await postNoticeOnce(env, after, `${label}${await changesOf(d, sessionId)}`, notice)
 
   return true
+}
+
+/** What its regular day's move still had to say when it was first moved to this one, for a retry. */
+async function knownBefore(d: Db, sessionId: string, startsAt: number) {
+  const { auditLog } = schema
+  const row = await d
+    .select({ known: sql<string>`json_extract(${auditLog.detail}, '$.known')` })
+    .from(auditLog)
+    .where(
+      and(
+        eq(auditLog.targetType, 'session'),
+        eq(auditLog.targetId, sessionId),
+        eq(auditLog.action, SESSION_MOVED),
+        sql`json_extract(${auditLog.detail}, '$.after.startsAt') = ${startsAt}`,
+        sql`json_extract(${auditLog.detail}, '$.known') IS NOT NULL`
+      )
+    )
+    .orderBy(desc(sql`${auditLog}.rowid`))
+    .get()
+  return row && (JSON.parse(row.known) as RegularMove)
 }
 
 /**
@@ -247,11 +305,20 @@ export async function changesOf(d: Db, sessionId: string): Promise<string> {
   const { auditLog } = schema
   const changes = await d.$count(
     auditLog,
-    and(
-      eq(auditLog.targetType, 'session'),
-      eq(auditLog.targetId, sessionId),
-      eq(auditLog.action, SESSION_MOVED),
-      isNotNull(auditLog.actorUserId)
+    or(
+      and(
+        eq(auditLog.targetType, 'session'),
+        eq(auditLog.targetId, sessionId),
+        eq(auditLog.action, SESSION_MOVED),
+        isNotNull(auditLog.actorUserId)
+      ),
+      // Along with its regular day, which is on its campaign's record.
+      and(
+        eq(auditLog.targetType, 'campaign'),
+        sql`${auditLog.targetId} = (SELECT ${schema.sessions.campaignId} FROM ${schema.sessions} WHERE ${schema.sessions.id} = ${sessionId})`,
+        eq(auditLog.action, 'campaign.update'),
+        sql`EXISTS (SELECT 1 FROM json_each(${auditLog.detail}, '$.moved') WHERE json_extract(value, '$.sessionId') = ${sessionId})`
+      )
     )
   )
   return changes === 0 ? '' : `:${changes}`
@@ -265,7 +332,13 @@ export async function changesOf(d: Db, sessionId: string): Promise<string> {
  * been on before. One made before the last was heard of keeps what people
  * know, and `told` says when some of them may have been sent it already.
  */
-export function owesEmail(d: Db, was: ProjectionTarget['session'], redated: boolean) {
+export function owesEmail(
+  d: Db,
+  was: ProjectionTarget['session'],
+  redated: boolean,
+  /** What its regular day's move still had to say of it. */
+  regular?: RegularMove
+) {
   const { attendance, jobs } = schema
   const id = newsJobId('moved', was.id)
   const news: News = {
@@ -274,6 +347,8 @@ export function owesEmail(d: Db, was: ProjectionTarget['session'], redated: bool
     from: was.startsAt,
     move: crypto.randomUUID(),
     dated: redated ? 1 : 0,
+    // Its place and hours may be news too, which only this says now.
+    told: regular?.unsure || regular?.whole ? 1 : 0,
     was: { endsAt: was.endsAt, location: was.location, channel: ownChannel(was) }
   }
   return d
@@ -283,7 +358,7 @@ export function owesEmail(d: Db, was: ProjectionTarget['session'], redated: bool
       kind: NEWS_JOB,
       payload: redated
         ? sql`json_set(${JSON.stringify(news)}, '$.cleared', EXISTS (SELECT 1 FROM ${attendance}
-              WHERE ${attendance.sessionId} = ${was.id} AND ${attendance.intent} = 'out'))`
+              WHERE ${attendance.sessionId} = ${was.id} AND ${attendance.intent} = 'out') OR ${regular?.cleared ? 1 : 0})`
         : news,
       idempotencyKey: id,
       runAt: sql`(unixepoch())`
@@ -299,7 +374,8 @@ export function owesEmail(d: Db, was: ProjectionTarget['session'], redated: bool
                 OR json_extract(excluded.payload, '$.dated'),
               '$.cleared', COALESCE(json_extract(${jobs.payload}, '$.cleared'), 0)
                 OR COALESCE(json_extract(excluded.payload, '$.cleared'), 0),
-              '$.told', ${jobs.attempts} > 0 OR COALESCE(json_extract(${jobs.payload}, '$.told'), 0))
+              '$.told', ${jobs.attempts} > 0 OR COALESCE(json_extract(${jobs.payload}, '$.told'), 0)
+                OR json_extract(excluded.payload, '$.told'))
             ELSE excluded.payload END`,
         runAt: sql`(unixepoch())`,
         state: 'pending',
@@ -309,17 +385,27 @@ export function owesEmail(d: Db, was: ProjectionTarget['session'], redated: bool
     })
 }
 
+/** Said where an answer about another day was taken off. */
+export const OUT_NO_LONGER =
+  'If you said you were out, that no longer counts. Say so again if you still are.'
+
 /**
  * What the thread is told. It names the old date as well as the new one, because
  * "it moved" is only useful to somebody who knows what it moved from.
  */
-export function movedNotice(target: ProjectionTarget, wasStartsAt: number): MessagePayload {
+export function movedNotice(
+  target: ProjectionTarget,
+  wasStartsAt: number,
+  /** What its regular day's move hadn't said yet. */
+  unsaid?: RegularMove
+): MessagePayload {
   const { session, campaign } = target
   return {
     content: [
-      `**Moved.** ${escapeMarkdown(sessionTitle(target))}`,
-      `~~<t:${wasStartsAt}:F>~~ → <t:${session.startsAt}:F>`,
+      `**${unsaid?.back ? 'Back on, and moved.' : 'Moved.'}** ${escapeMarkdown(sessionTitle(target))}`,
+      `~~<t:${wasStartsAt}:F>~~ → <t:${session.startsAt}:F>${unsaid?.whole ? ` to <t:${session.endsAt}:t>, at ${whereNow(target)}` : ''}`,
       '',
+      ...(unsaid?.cleared || unsaid?.unsure ? [OUT_NO_LONGER] : []),
       'Answer on the post above, same as before. It shows the new date now.'
     ].join('\n'),
     components: [],

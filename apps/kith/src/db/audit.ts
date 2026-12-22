@@ -13,6 +13,9 @@
  * to read them, not ahead of it.
  */
 
+/** A session is off, said before it was to be played. */
+export const SESSION_CANCELLED = 'session.cancel'
+
 /** A session's date changed. Written wherever a session moves, by anybody. */
 export const SESSION_MOVED = 'session.move'
 

@@ -6,6 +6,7 @@ import { circleOf } from '../../circles/index.ts'
 import { claimedElsewhere } from '../../circles/discord-ids.ts'
 import { isProjectable } from '../../projection/target.ts'
 import { IllegalTransition, transition } from '../../campaigns/lifecycle.ts'
+import { regularSessions } from '../../campaigns/regular-move.ts'
 import { InvalidCampaign, updateCampaign, type CampaignInput } from '../../campaigns/write.ts'
 import { campaignPage } from '../../console/campaign.ts'
 import { circleZone } from '../../campaigns/clock.ts'
@@ -61,6 +62,10 @@ const CampaignEdit = z
       .optional()
       .openapi({ description: 'Unix seconds; set with intervalWeeks, or both null.' }),
     intervalWeeks: z.number().int().min(1).max(52).nullable().optional(),
+    sessionsMade: z.enum(['move', 'move-after-next', 'leave']).optional().openapi({
+      description:
+        'With a new regular day: whether the regular sessions still to come move to it, all but the next one do, or none does. Left out, they stay, and the new day starts after the last of them.'
+    }),
     durationMinutes: z
       .number()
       .int()
@@ -116,6 +121,8 @@ const CampaignEdit = z
     })
   })
   .strict()
+
+const MOVING = { move: 'all', 'move-after-next': 'rest', leave: 'none' } as const
 
 const planRoute = createRoute({
   method: 'get',
@@ -322,6 +329,10 @@ export async function planOf(
   const page = await campaignPage(env, campaignId, new Date())
   if (!campaign || !page) return undefined
   const circleId = circleOf(campaign)
+  const now = Math.floor(Date.now() / 1000)
+  const { made, others, off, highest, byHand } = await regularSessions(env, campaignId, now)
+  const played = others.filter(one => one.startsAt <= now).sort((a, b) => b.startsAt - a.startsAt)
+  const isBefore = (one: { number: number }) => one.number < (made[0]?.number ?? 0)
   const games = await db(env)
     .select({ id: schema.games.id, name: schema.games.name, circleId: schema.games.circleId })
     .from(schema.games)
@@ -330,6 +341,17 @@ export async function planOf(
     ...page,
     circleId,
     usualMinutes: await usualMinutes(env, campaign),
+    // Of those played, only the last one says how soon the next can be: and, played out of turn, the last numbered before it.
+    regular: {
+      made,
+      others: [
+        ...new Set([...played.slice(0, 1), ...played.filter(isBefore).slice(0, 1)]),
+        ...others.filter(one => one.startsAt > now)
+      ],
+      off,
+      highest,
+      byHand
+    },
     timezone: campaign.timezone,
     circleTimezone: await circleZone(env, circleId),
     autoResolvePolls: campaign.autoResolvePolls === 1,
@@ -424,7 +446,14 @@ export function campaignRoutes(v1: OpenAPIHono<V1Env>) {
       )
     }
     try {
-      await updateCampaign(c.env, campaign.id, edit as Partial<CampaignInput>, userId)
+      const { sessionsMade = 'leave', ...input } = edit
+      await updateCampaign(
+        c.env,
+        campaign.id,
+        input as Partial<CampaignInput>,
+        userId,
+        MOVING[sessionsMade]
+      )
     } catch (error) {
       if (error instanceof InvalidCampaign) return refuse(c, 'invalid', error.message)
       throw error

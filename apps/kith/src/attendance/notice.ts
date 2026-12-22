@@ -40,12 +40,19 @@ export async function postNoticeOnce(
    * the server-wide scheduling channel; a campaign with no channel of its own
    * gets the thread, if it has one.
    */
-  { inChannel = false }: { inChannel?: boolean } = {}
+  {
+    inChannel = false,
+    about = target.session.id
+  }: {
+    inChannel?: boolean
+    /** What it is claimed under, where it is about more than this session. */
+    about?: string
+  } = {}
 ): Promise<string | undefined> {
   const ref = {
     surface: 'discord',
     kind: 'message',
-    targetId: target.session.id,
+    targetId: about,
     label
   } as const
 

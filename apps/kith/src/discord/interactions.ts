@@ -645,7 +645,7 @@ async function handleAttend(
   // The session is gone, so the post in front of them is about nothing.
   const target = await loadProjectionTarget(env, sessionId)
   if (!target) return retiredPost()
-
+  const { startsAt: heldAt } = target.session
   const lock = env.SESSION_LOCK.get(env.SESSION_LOCK.idFromName(sessionId))
 
   // A locked session has stopped taking answers, and a cancelled or played one
@@ -673,7 +673,7 @@ async function handleAttend(
     case 'in':
     case 'out':
     case 'maybe':
-      rows = await lock.setIntent({ sessionId, actor: actor.user, intent: arg })
+      rows = await lock.setIntent({ sessionId, heldAt, actor: actor.user, intent: arg })
       break
     case 'refresh':
       rows = await lock.readIntents(sessionId)

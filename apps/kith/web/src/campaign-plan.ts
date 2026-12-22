@@ -18,6 +18,14 @@ export interface CampaignPlan {
   cadence: { anchor: number | null; intervalWeeks: number | null; stated: boolean }
   /** How long its sessions run: its own hours, its game's usual length, or four hours. */
   usualMinutes: number
+  /** Its regular sessions: those a new regular day would move, and the rest that stand. */
+  regular: {
+    made: { sessionId: string; number: number; startsAt: number }[]
+    others: { number: number; startsAt: number }[]
+    off: { number: number; startsAt: number }[]
+    highest: number
+    byHand: number[]
+  }
   /** Its own time zone, or null for its circle's. */
   timezone: string | null
   circleTimezone: string
@@ -79,5 +87,7 @@ export type CampaignEdit = Partial<
     recurrenceAnchor: number | null
     intervalWeeks: number | null
     durationMinutes: number | null
+    /** With a new regular day: what the sessions already made do. */
+    sessionsMade: 'move' | 'move-after-next' | 'leave'
   }
 >

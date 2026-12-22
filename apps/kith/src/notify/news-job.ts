@@ -1,7 +1,8 @@
-import { sql } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import { type Db, db, schema } from '../db/index.ts'
 import type { Env } from '../env.ts'
 import { AGAIN } from '../jobs/arm.ts'
+import { regularMovesOwed, type RegularMove } from '../sessions/changed-news.ts'
 
 /**
  * The rest of a campaign's news, sent by `emailNews`. A job each, armed beside
@@ -32,6 +33,8 @@ export type News =
       /** A move they have still to hear of took somebody's "out" with it. */
       cleared?: boolean
     }
+  /** A new regular day, and the sessions that went with it. `change` is new each time. */
+  | { what: 'new-days'; campaignId: string; change: string; moves: RegularMove[] }
   /** `move` is new each time; `told`, that some may have been sent an earlier one (`owesEmail`). */
   | {
       what: 'moved'
@@ -57,7 +60,9 @@ const aboutOf = (news: News) =>
       ? `${news.askId}:${news.place}`
       : 'askId' in news
         ? news.askId
-        : news.sessionId
+        : news.what === 'new-days'
+          ? news.campaignId
+          : news.sessionId
 
 const newsJob = (news: News) => ({
   id: newsJobId(news.what, aboutOf(news)),
@@ -86,4 +91,93 @@ export function newsStatement(d: Db, news: News, onlyNew = false) {
  */
 export async function armNews(env: Env, news: News, retried = false): Promise<void> {
   if (env.EMAIL) await newsStatement(db(env), news, retried)
+}
+
+/**
+ * A new regular day, by email. What the last one's email still had to say goes
+ * in this one, counted from the day those people last heard of.
+ */
+export async function armNewDays(
+  env: Env,
+  campaignId: string,
+  /** The job whose post says the same, which arms this once however often it is tried. */
+  job: string,
+  moves: RegularMove[]
+): Promise<void> {
+  if (!env.EMAIL) return
+  const d = db(env)
+  const { jobs } = schema
+  const last = await d
+    .select({ payload: jobs.payload, state: jobs.state, attempts: jobs.attempts })
+    .from(jobs)
+    .where(eq(jobs.id, newsJobId('new-days', campaignId)))
+    .get()
+  const before = last?.payload as Extract<News, { what: 'new-days' }> | undefined
+  const unsent = new Map(
+    last && last.state !== 'done' ? before?.moves.map(move => [move.sessionId, move]) : []
+  )
+  const merged = moves.map(({ mailWas, ...rest }) => {
+    const move = { ...rest, was: mailWas ?? rest.was }
+    const left = unsent.get(move.sessionId)
+    unsent.delete(move.sessionId)
+    // Moved some other way since, and told of it, that is no day they still think it is on.
+    const prior = left && (left.startsAt === rest.was || left.was === move.was) ? left : undefined
+    if (!prior) return move
+    // Tried before, some may have had it: back where it was is then news too.
+    const tried = (last?.attempts ?? 0) > 0 || last?.state === 'claimed'
+    return {
+      ...move,
+      was: prior.was,
+      cleared: move.cleared || prior.cleared,
+      unsure: tried || (move.unsure ?? false) || (prior.unsure ?? false),
+      whole: (move.whole ?? false) || (prior.whole ?? false)
+    }
+  })
+  const all = [...unsent.values(), ...merged].sort((a, b) => a.startsAt - b.startsAt)
+  const change = crypto.randomUUID()
+  await d.batch([
+    newsStatement(d, { what: 'new-days', campaignId, change, moves: all }),
+    d
+      .update(jobs)
+      .set({ payload: sql`json_set(${jobs.payload}, '$.mailed', 1)` })
+      .where(eq(jobs.id, job))
+  ])
+}
+
+/** Where a session's regular day went, while the email of that hasn't gone. */
+export async function newDayUnsent(
+  d: Db,
+  campaignId: string | null | undefined,
+  { id, startsAt }: { id: string; startsAt: number }
+): Promise<RegularMove | undefined> {
+  if (!campaignId) return undefined
+  // Not armed yet, it waits with the post.
+  const waiting = (await regularMovesOwed(d, campaignId)).get(id)
+  const held = waiting?.startsAt === startsAt && !waiting.mailed ? waiting : undefined
+  const { jobs } = schema
+  const job = await d
+    .select({ payload: jobs.payload, state: jobs.state, attempts: jobs.attempts })
+    .from(jobs)
+    .where(
+      and(
+        eq(jobs.id, newsJobId('new-days', campaignId)),
+        inArray(jobs.state, ['pending', 'claimed'])
+      )
+    )
+    .get()
+  const { moves } = (job?.payload ?? {}) as { moves?: RegularMove[] }
+  // An email before that one, not gone either, has the day those people knew.
+  const at = held ? (held.mailWas ?? held.was) : startsAt
+  const move = moves?.find(one => one.sessionId === id && one.startsAt === at)
+  if (!move) return held
+  // Tried once, or being sent this moment, some may have it.
+  const tried = job !== undefined && (job.attempts > 0 || job.state === 'claimed')
+  return {
+    ...move,
+    startsAt,
+    cleared: move.cleared || (held?.cleared ?? false),
+    back: (move.back ?? false) || (held?.back ?? false),
+    unsure: tried || (move.unsure ?? false) || (held?.unsure ?? false),
+    whole: (move.whole ?? false) || (held?.whole ?? false)
+  }
 }

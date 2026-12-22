@@ -277,6 +277,11 @@ export type paths = {
                         /** @description Unix seconds; set with intervalWeeks, or both null. */
                         recurrenceAnchor?: number | null;
                         intervalWeeks?: number | null;
+                        /**
+                         * @description With a new regular day: whether the regular sessions still to come move to it, all but the next one do, or none does. Left out, they stay, and the new day starts after the last of them.
+                         * @enum {string}
+                         */
+                        sessionsMade?: "move" | "move-after-next" | "leave";
                         /** @description How long a regular session runs; null for its game’s usual length. Regular sessions still to come follow, unless the start changes too. */
                         durationMinutes?: number | null;
                         /** @description Its own IANA zone; null for its circle’s. Its sessions and reminders keep it; its next session stays when it is. */
@@ -9776,6 +9781,29 @@ export type components = {
             circleTimezone: string;
             /** @description Where its sessions meet unless one says otherwise, in words. Null when nobody has said; not used by a voice campaign. */
             usualPlace: string | null;
+            /** @description Its regular sessions, to say what a new regular day would do to them. */
+            regular: {
+                /** @description Made for its regular day and still to come: a new one can move them. */
+                made: {
+                    sessionId: string;
+                    number: number;
+                    startsAt: number;
+                }[];
+                /** @description The last one played, and any on a day of its own: put off for long, by the day it was due. */
+                others: {
+                    number: number;
+                    startsAt: number;
+                }[];
+                /** @description Called off, and still to come. */
+                off: {
+                    number: number;
+                    startsAt: number;
+                }[];
+                /** @description The highest number used. */
+                highest: number;
+                /** @description The numbers its GM’s own sessions have, added by hand. */
+                byHand: number[];
+            };
             autoResolvePolls: boolean;
             /** @description The day-of reminder’s hour; null for its circle’s. */
             dayOfHour: number | null;

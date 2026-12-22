@@ -87,9 +87,10 @@ function words(content: string) {
   return { content, components: [], allowed_mentions: { parse: [], roles: [] } }
 }
 
-/** The campaign a job is about, by the session, the poll or the recap it names. */
+/** The campaign a job is about, by its own name or the session, the poll or the recap's. */
 async function campaignOf(env: Env, payload: unknown) {
-  const { sessionId, pollId, logId } = (payload ?? {}) as {
+  const { campaignId, sessionId, pollId, logId } = (payload ?? {}) as {
+    campaignId?: string
     sessionId?: string
     pollId?: string
     logId?: number
@@ -115,6 +116,6 @@ async function campaignOf(env: Env, payload: unknown) {
             .where(eq(sessionLogs.id, logId))
             .get()
         : undefined
-  const id = (await about)?.id
+  const id = (await about)?.id ?? campaignId
   return id ? db(env).select().from(campaigns).where(eq(campaigns.id, id)).get() : undefined
 }

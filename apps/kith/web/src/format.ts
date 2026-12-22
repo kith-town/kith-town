@@ -9,8 +9,7 @@ import { shownZone } from './zone.ts'
 function inZone(options: Intl.DateTimeFormatOptions) {
   const made = new Map<string, Intl.DateTimeFormat>()
   return {
-    format(date: Date): string {
-      const timeZone = shownZone()
+    format(date: Date, timeZone = shownZone()): string {
       const format =
         made.get(timeZone) ?? new Intl.DateTimeFormat(undefined, { ...options, timeZone })
       made.set(timeZone, format)
@@ -79,12 +78,12 @@ export function comingDay(unix: number): string {
 }
 
 /** A day in history, with its year: "Mon, 5 Oct 2026". */
-export function onDay(unix: number): string {
-  return dayMonthYear.format(new Date(unix * 1000))
+export function onDay(unix: number, zone?: string): string {
+  return dayMonthYear.format(new Date(unix * 1000), zone)
 }
 
-export function time(unix: number): string {
-  return clock.format(new Date(unix * 1000))
+export function time(unix: number, zone?: string): string {
+  return clock.format(new Date(unix * 1000), zone)
 }
 
 const dayMonthOnly = inZone({ day: 'numeric', month: 'short' })
@@ -98,6 +97,11 @@ export function ago(unix: number, now = Date.now()): string {
   if (hours < 24) return `${hours} h ago`
   if (hours < 48) return '1 day ago'
   return dayMonthOnly.format(new Date(unix * 1000))
+}
+
+/** The day of the week something starts on: "Thursday". */
+export function weekday(unix: number, zone?: string): string {
+  return weekdayLong.format(new Date(unix * 1000), zone)
 }
 
 /** The reader's own date as YYYY-MM-DD, as `<st-month>` names its days. */
@@ -143,13 +147,16 @@ export function initials(name: string): string {
     .join('')
 }
 
-export function cadence(listing: {
-  when: { startsAt: number | null; endsAt: number | null; intervalWeeks: number | null }
-}): string[] {
+export function cadence(
+  listing: {
+    when: { startsAt: number | null; endsAt: number | null; intervalWeeks: number | null }
+  },
+  zone?: string
+): string[] {
   const { startsAt, endsAt, intervalWeeks } = listing.when
   const chips: string[] = []
   if (intervalWeeks && startsAt) {
-    const day = weekdayLong.format(new Date(startsAt * 1000))
+    const day = weekday(startsAt, zone)
     chips.push(
       intervalWeeks === 1
         ? `Every ${day}`
@@ -157,7 +164,7 @@ export function cadence(listing: {
           ? `Every other ${day}`
           : `Every ${intervalWeeks} weeks on ${day}`
     )
-    chips.push(time(startsAt))
+    chips.push(time(startsAt, zone))
   } else if (startsAt) {
     chips.push(stamp(startsAt))
     if (endsAt) chips.push(`to ${time(endsAt)}`)

@@ -254,12 +254,12 @@ describe('a campaign with no regular slot', () => {
     const got = (await numbers()).filter(n => n !== null)
     expect(new Set(got).size).toBe(got.length)
 
-    // On another weekday: none of its evenings is lost to a number already used.
+    // On another weekday: it starts after the last one made, and no week has both days.
     await updateCampaign(env, 'umbra', none, 'gm-1')
     await updateCampaign(env, 'umbra', { ...slot, recurrenceAnchor: today + 2 * DAY }, 'gm-1')
     await materialiseHorizon(env, new Date())
     const later = (await sessions()).map(r => (r.startsAt - today) / DAY)
-    expect(later.filter(d => d % 7 === 2)).toEqual([2, 9, 16, 23, 30, 37, 44])
+    expect(later.filter(d => d > 43)).toEqual([51, 58, 65, 72, 79, 86, 93])
   })
 
   it('leaves an evening empty when its hand-added session moves off it', async () => {
@@ -812,7 +812,7 @@ describe('its time zone', () => {
     const timezone = 'Europe/London'
     await make({ recurrenceAnchor: first, intervalWeeks: 1, timezone: 'America/New_York' })
     const change = updateCampaign(env, 'umbra', { timezone }, 'gm-1')
-    await expect(change).rejects.toThrow('choose a later session it counts from')
+    await expect(change).rejects.toThrow('choose a later session for it to count from')
     expect(await campaign()).toMatchObject({
       recurrenceAnchor: first,
       timezone: 'America/New_York'

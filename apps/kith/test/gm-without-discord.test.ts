@@ -756,6 +756,164 @@ describe('a GM without Discord', () => {
     expect(discord).toEqual([])
   })
 
+  it('hears of a new regular day in one email, however many sessions go with it', async () => {
+    const { gm, id } = await runningCampaign()
+    const evening = await start(id, gm.cookie)
+    const made = await db(env).select().from(schema.sessions).all()
+    expect(made.length).toBeGreaterThan(1)
+    const res = await call(`/api/v1/campaigns/${id}`, {
+      method: 'PATCH',
+      cookie: gm.cookie,
+      body: {
+        recurrenceAnchor: evening.startsAt + 86_400,
+        intervalWeeks: 1,
+        sessionsMade: 'move'
+      }
+    })
+    expect(res.status).toBe(200)
+    await tick()
+    expect(to(/ has new days$/).sort()).toEqual(['gale@example.com', 'pip@example.com'])
+    const { text } = emails.find(e => / has new days$/.test(e.subject))!
+    expect(text.match(/ is now /g)).toHaveLength(made.length)
+    expect(discord).toEqual([])
+  })
+
+  it('hears that its "out" is gone when a session leaves its regular day and is put back', async () => {
+    const { gm, player, id } = await runningCampaign()
+    const evening = await start(id, gm.cookie)
+    const { startsAt, endsAt } = evening
+    await call(`/api/v1/sessions/${evening.id}/rsvp`, {
+      method: 'PUT',
+      cookie: player.cookie,
+      body: { intent: 'out' }
+    })
+    const day = 86_400
+    await call(`/api/v1/campaigns/${id}`, {
+      method: 'PATCH',
+      cookie: gm.cookie,
+      body: { recurrenceAnchor: startsAt + day, intervalWeeks: 1, sessionsMade: 'move' }
+    })
+    const back = await act(evening.id, 'change', gm.cookie, {
+      seen: { startsAt: startsAt + day, endsAt: endsAt + day },
+      startsAt,
+      endsAt
+    })
+    expect(back.status).toBe(200)
+    await tick()
+    expect(to(/ is still on$/).sort()).toEqual(['gale@example.com', 'pip@example.com'])
+  })
+
+  it('hears a new day that a session called off and put back on would have lost', async () => {
+    const { gm, id } = await runningCampaign()
+    const evening = await start(id, gm.cookie)
+    await call(`/api/v1/campaigns/${id}`, {
+      method: 'PATCH',
+      cookie: gm.cookie,
+      body: {
+        recurrenceAnchor: evening.startsAt + 86_400,
+        intervalWeeks: 1,
+        sessionsMade: 'move'
+      }
+    })
+    await act(evening.id, 'cancel', gm.cookie)
+    // Its email hasn't gone when it is back on.
+    await db(env)
+      .update(schema.jobs)
+      .set({ state: 'cancelled' })
+      .where(eq(schema.jobs.kind, 'campaign.regular-moved'))
+    await act(evening.id, 'restore', gm.cookie)
+    await tick()
+    expect(to(/ has a new day$/).sort()).toEqual(['gale@example.com', 'pip@example.com'])
+  })
+
+  it('counts a new regular day from the one it last heard of, when an email never went', async () => {
+    const { gm, id } = await runningCampaign()
+    const evening = await start(id, gm.cookie)
+    const { NEWS_JOB, armNewDays, newsJobId } = await import('../src/notify/news-job.ts')
+    const day = 86_400
+    const { startsAt } = evening
+    const move = (was: number, to: number) => [
+      { sessionId: evening.id, was, startsAt: to, cleared: false }
+    ]
+    const waiting = async () => {
+      const row = await db(env)
+        .select()
+        .from(schema.jobs)
+        .where(eq(schema.jobs.id, newsJobId('new-days', id)))
+        .get()
+      expect(row?.kind).toBe(NEWS_JOB)
+      return row?.payload
+    }
+    await armNewDays(testEnv(), id, 'one', move(startsAt, startsAt + day))
+    await armNewDays(testEnv(), id, 'two', move(startsAt + day, startsAt + 2 * day))
+    expect(await waiting()).toMatchObject({
+      moves: move(startsAt, startsAt + 2 * day)
+    })
+    // Of one they've heard moved on its own, an email that never went is no guide.
+    await armNewDays(testEnv(), id, 'three', move(startsAt + 5 * day, startsAt + 6 * day))
+    expect(await waiting()).toMatchObject({
+      moves: move(startsAt + 5 * day, startsAt + 6 * day)
+    })
+    await db(env).update(schema.jobs).set({ state: 'done' })
+    await armNewDays(testEnv(), id, 'four', move(startsAt, startsAt + 2 * day))
+    // And changed on its own since: its email counts from there too.
+    await db(env)
+      .update(schema.sessions)
+      .set({ startsAt: startsAt + 2 * day, endsAt: evening.endsAt + 2 * day })
+      .where(eq(schema.sessions.id, evening.id))
+    await act(evening.id, 'change', gm.cookie, {
+      seen: { startsAt: startsAt + 2 * day, endsAt: evening.endsAt + 2 * day },
+      startsAt: startsAt + 3 * day,
+      endsAt: evening.endsAt + 3 * day
+    })
+    const moved = await db(env)
+      .select()
+      .from(schema.jobs)
+      .where(eq(schema.jobs.id, newsJobId('moved', evening.id)))
+      .get()
+    expect(moved?.payload).toMatchObject({ from: startsAt })
+  })
+
+  it('hears the day it knew when the regular day moves twice, and one of them again', async () => {
+    const { gm, id } = await runningCampaign()
+    const evening = await start(id, gm.cookie)
+    const { armNewDays, newsJobId } = await import('../src/notify/news-job.ts')
+    const { startsAt, endsAt } = evening
+    const day = 86_400
+    const regular = async (days: number) => {
+      const body = {
+        recurrenceAnchor: startsAt + days * day,
+        intervalWeeks: 1,
+        sessionsMade: 'move'
+      }
+      const to = `/api/v1/campaigns/${id}`
+      expect((await call(to, { method: 'PATCH', cookie: gm.cookie, body })).status).toBe(200)
+    }
+    await regular(1)
+    // Posted, with its email still to go.
+    const { jobs } = schema
+    const post = await db(env)
+      .select()
+      .from(jobs)
+      .where(eq(jobs.kind, 'campaign.regular-moved'))
+      .get()
+    await armNewDays(testEnv(), id, post!.id, (post!.payload as { moves: [] }).moves)
+    await db(env).update(jobs).set({ state: 'done' }).where(eq(jobs.id, post!.id))
+    await regular(2)
+    const changed = await act(evening.id, 'change', gm.cookie, {
+      seen: { startsAt: startsAt + 2 * day, endsAt: endsAt + 2 * day },
+      startsAt: startsAt + 3 * day,
+      endsAt: endsAt + 3 * day
+    })
+    expect(changed.status).toBe(200)
+    const moved = await db(env)
+      .select()
+      .from(jobs)
+      .where(eq(jobs.id, newsJobId('moved', evening.id)))
+      .get()
+    expect(moved?.payload).toMatchObject({ from: startsAt })
+  })
+
   it('hears the day it knew when a session is moved and called off at once', async () => {
     const { gm, player, id } = await runningCampaign()
     const evening = await start(id, gm.cookie)

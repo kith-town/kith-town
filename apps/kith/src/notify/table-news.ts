@@ -11,7 +11,7 @@ import type { PersonId } from '../people.ts'
 import { isClosedToAnswers } from '../polls/respond.ts'
 import { pickRefused } from '../polls/settle.ts'
 import { gmAnswered } from '../sessions/gm-answered.ts'
-import { ownChannel } from '../sessions/changed-news.ts'
+import { ownChannel, type RegularMove } from '../sessions/changed-news.ts'
 import { gmAsked } from '../sessions/gm-call.ts'
 import { NotYet } from '../jobs/not-yet.ts'
 import { publicationId } from '../projection/publications.ts'
@@ -96,6 +96,8 @@ export function emailNews(env: Env, news: News, tried = 0): Promise<void> {
       return emailAsk(env, news.askId, again)
     case 'place':
       return emailPlace(env, news, again)
+    case 'new-days':
+      return emailNewDays(env, news, again)
     case 'moved':
       return emailMoved(env, news, again)
   }
@@ -159,6 +161,55 @@ async function emailMoved(
           state === 'LOCKED'
           ? `Your Kith.town agenda: ${SITE}/agenda`
           : `Can’t make ${back ? 'it' : 'the new date'}? Say so on your Kith.town agenda: ${SITE}/agenda`
+    ]
+  )
+}
+
+/** Its campaign plays on another day from now on: one email, however many sessions went. */
+async function emailNewDays(
+  env: Env,
+  { campaignId, change, moves }: Extract<News, { what: 'new-days' }>,
+  again: boolean
+): Promise<void> {
+  if (!env.EMAIL) return
+  const told: { move: RegularMove; target: ProjectionTarget }[] = []
+  for (const move of moves) {
+    const target = await loadProjectionTarget(env, move.sessionId)
+    if (!target || target.campaign?.state === 'CONCLUDED') continue
+    if (isResting(target)) throw new NotYet(600, `${campaignId} is resting`)
+    const { state, startsAt } = target.session
+    // Called off, or changed again since: that has an email of its own.
+    if (state === 'CANCELLED' || state === 'PLAYED' || startsAt !== move.startsAt) continue
+    // Put back before anybody heard, with nobody's answer lost on the way.
+    if (move.was === startsAt && !move.cleared && !move.unsure && !move.whole) continue
+    if (ahead(startsAt)) told.push({ move, target })
+  }
+  const [first] = told
+  if (!first?.target.campaign) return
+  const people = new Set<PersonId>()
+  for (const { target } of told) for (const who of await heard(env, target, true)) people.add(who)
+  const { name } = first.target.campaign
+  await tellAll(
+    env,
+    again,
+    { ...about(first.target), targetId: campaignId },
+    [...people],
+    `new-days:${change}`,
+    told.length === 1 ? `${name} has a new day` : `${name} has new days`,
+    clockOf(first.target),
+    at => [
+      ...told.map(({ move, target: { session } }) => {
+        const place = session.location ?? (ownChannel(session) ? 'its own voice channel' : null)
+        const now =
+          move.was === session.startsAt
+            ? `Session ${session.number} is on ${at(session.startsAt)}, as before.`
+            : `Session ${session.number} is now ${at(session.startsAt)}. It was ${at(move.was)}.`
+        return move.whole
+          ? `${now} It ends ${at(session.endsAt)}, at ${place ?? 'its usual place'}.`
+          : now
+      }),
+      '',
+      `If you were out of one of these, say so again on your Kith.town agenda: ${SITE}/agenda`
     ]
   )
 }

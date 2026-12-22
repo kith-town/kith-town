@@ -77,8 +77,8 @@ export async function playWithout(
         .update(sessions)
         .set({
           state: 'CONFIRMED',
-          // Locked, called off or about to move since the read: the null takes the whole batch back.
-          endsAt: sql`CASE WHEN ${sessions.state} IN ('SCHEDULED', 'CONFIRMED', 'JEOPARDY') AND NOT EXISTS ${applying(d, target.session)} AND NOT EXISTS ${opening(d, sessionId)} THEN ${sessions.endsAt} ELSE NULL END`,
+          // Locked, called off, moved or about to move since the read: the null takes the whole batch back.
+          endsAt: sql`CASE WHEN ${sessions.state} IN ('SCHEDULED', 'CONFIRMED', 'JEOPARDY') AND ${sessions.startsAt} = ${startsAt} AND NOT EXISTS ${applying(d, target.session)} AND NOT EXISTS ${opening(d, sessionId)} THEN ${sessions.endsAt} ELSE NULL END`,
           updatedAt: sql`(unixepoch())`
         })
         .where(eq(sessions.id, sessionId)),

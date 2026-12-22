@@ -6,20 +6,20 @@ import { quorumOf } from '../attendance/quorum.ts'
 import { attendanceRows } from '../attendance/rows.ts'
 import { restoredSessionNotice } from '../attendance/standing-notices.ts'
 import { enforceEventCap } from '../campaigns/event-cap.ts'
-import { SESSION_RESTORED } from '../db/audit.ts'
+import { SESSION_CANCELLED, SESSION_RESTORED } from '../db/audit.ts'
 import { db, schema } from '../db/index.ts'
 import type { Env } from '../env.ts'
 import { bumpIcsSequence } from '../ics/sequence.ts'
 import { rearmStatement } from '../jobs/arm.ts'
 import { NotYet } from '../jobs/not-yet.ts'
-import { newsStatement } from '../notify/news-job.ts'
+import { newDayUnsent, newsStatement } from '../notify/news-job.ts'
 import type { PersonId } from '../people.ts'
 import { RESCHEDULE_JOB } from '../polls/reschedule.ts'
 import { find } from '../projection/publications.ts'
 import { isProjectable, isResting, loadProjectionTarget } from '../projection/target.ts'
 import { isTaken, nextNumber, unlessOverlapping } from './add.ts'
 import { aboutToMove } from './play-without.ts'
-import { owedSince } from './changed-news.ts'
+import { owedSince, REGULAR_MOVED_JOB, regularMovesOwed, type RegularMove } from './changed-news.ts'
 import { withdrawGmAsk } from './gm-call.ts'
 import { CANCELLED_NOTICE_JOB, cancelledNoticeRef } from './lifecycle.ts'
 import { unreadStatements } from './unread-news.ts'
@@ -100,7 +100,7 @@ export async function restoreSession(
     if (taken) return 'number-taken'
   }
   const { rule, vetoes } = quorumOf(target, await attendanceRows(env, sessionId))
-  const before = await stateBefore(env, sessionId)
+  const { before, move, posted } = await calledOff(env, sessionId)
   const after =
     before === 'LOCKED' || before === 'CONFIRMED'
       ? before
@@ -122,7 +122,15 @@ export async function restoreSession(
   // Never told it was off, but still to hear that it goes ahead without somebody.
   const says = told ? RESTORED_NOTICE_JOB : owed[0]
   // Moved just before it was called off, which cleared who was out: that change's notice says so.
-  const cleared = (await owedSince(d, sessionId))?.cleared
+  const cleared = move?.cleared || (await owedSince(d, sessionId))?.cleared
+  // Nor that it had moved with its regular day: the news of that left it out while it was off.
+  const lost =
+    move !== undefined &&
+    move.startsAt === startsAt &&
+    !(await regularMovesOwed(d, campaign.id, ['pending'])).has(sessionId)
+  // Told it was off, the table heard of the move in the same breath. Those on email may not have.
+  const post = lost && !posted && !told
+  const mail = lost && !move.mailed && !(await newDayUnsent(d, campaign.id, session))
   const dayOf = (await dayOfClock(env, campaign))(startsAt)
 
   const unread = await unreadStatements(env, target, { actor: actorId })
@@ -181,6 +189,19 @@ export async function restoreSession(
         },
         dayOfJob(sessionId, dayOf),
         assumeJob(sessionId, endsAt),
+        ...(post || mail
+          ? [
+              {
+                id: `${REGULAR_MOVED_JOB}:${campaign.id}:${crypto.randomUUID()}`,
+                kind: REGULAR_MOVED_JOB,
+                payload: {
+                  campaignId: campaign.id,
+                  moves: [{ ...move, posted: !post, mailed: !mail }]
+                },
+                runAt: now
+              }
+            ]
+          : []),
         ...(says
           ? [
               {
@@ -228,16 +249,16 @@ export async function restoreSession(
 }
 
 /** How it stood when it was last called off. */
-async function stateBefore(env: Env, sessionId: string): Promise<string | undefined> {
+async function calledOff(env: Env, sessionId: string) {
   const { auditLog } = schema
   const off = await db(env)
     .select({ detail: auditLog.detail })
     .from(auditLog)
-    .where(and(eq(auditLog.targetId, sessionId), eq(auditLog.action, 'session.cancel')))
+    .where(and(eq(auditLog.targetId, sessionId), eq(auditLog.action, SESSION_CANCELLED)))
     .orderBy(desc(auditLog.createdAt), desc(sql`rowid`))
     .limit(1)
     .get()
-  return (off?.detail as { before?: string } | null)?.before
+  return (off?.detail as { before?: string; move?: RegularMove; posted?: boolean } | null) ?? {}
 }
 
 /** The drain's half: tell the table where it was told it was off. */
