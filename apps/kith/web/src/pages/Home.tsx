@@ -6,6 +6,7 @@ import { Answers, statusOf, takesAnswers } from '../components/AgendaRow.tsx'
 import { ModeArt } from '../components/ModeArt.tsx'
 import { TallySquares } from '../components/Squares.tsx'
 import { ToTable } from '../components/To.tsx'
+import { cardArt } from '../art.ts'
 import { dayAndTime, sessionOf, stamp } from '../format.ts'
 
 /** The signed-in front page: your next session first, then your campaigns and what else is on. */
@@ -28,7 +29,7 @@ export function Home() {
         <NextSession
           row={next}
           campaign={campaignOf(next)?.name}
-          art={campaignOf(next)?.imageUrl ?? null}
+          art={cardArt(campaignOf(next)?.imageUrl ?? null)}
         />
       ) : (
         <h1>{SITE_COPY.home.title}</h1>

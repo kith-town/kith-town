@@ -1,5 +1,5 @@
 // <st-campaign-card>: one campaign as a card, the whole card a link to it.
-// Its art (or a wash of the brand colour), its crest, its name, a line about
+// Its art (or Kith.town's lattice of seats), its logo or an initial, its name, a line about
 // it, the game it plays, and at its foot when it meets next or how many seats
 // are open, with Kith.town's mark. Kith.town's front page drifts these across
 // the screen, and anybody can embed one on their own site.
@@ -33,6 +33,7 @@ import {
 } from '../internal/kithtown-stamp-art'
 import { day, sessionDay, time, when } from '../internal/campaign-card-dates'
 import { memberStyles } from '../internal/campaign-card-member-styles'
+import { publicStyles } from '../internal/campaign-card-public-styles'
 import type {
   CampaignCardAnswer,
   CampaignCardData,
@@ -67,146 +68,7 @@ const MOST_SQUARES = 12
 export class StCampaignCard extends StElement {
   static override styles: CSSResultGroup = [
     tokens,
-    css`
-      :host {
-        display: block;
-        color: var(--_ink);
-        font: var(--_text-sm) / 1.45 var(--_font-body);
-      }
-      a.card {
-        display: flex;
-        flex-direction: column;
-        block-size: 100%;
-        border: var(--_border) solid var(--_line);
-        border-radius: var(--_radius-lg);
-        background: var(--_raised);
-        color: inherit;
-        text-decoration: none;
-        overflow: hidden;
-        transition: border-color var(--_motion);
-      }
-      a.card:hover {
-        border-color: var(--_line-strong);
-      }
-      a.card:focus-visible {
-        outline: 2px solid var(--_focus);
-        outline-offset: 2px;
-      }
-      .art {
-        position: relative;
-        block-size: 92px;
-        flex: none;
-        background: linear-gradient(
-          135deg,
-          var(--_sunken),
-          color-mix(in srgb, var(--_brand) 55%, var(--_sunken))
-        );
-        background-size: cover;
-        background-position: center;
-      }
-      .state {
-        position: absolute;
-        inset-block-start: var(--_space-2);
-        inset-inline-end: var(--_space-2);
-        border-radius: 999px;
-        padding: 0 0.7em;
-        background: color-mix(in srgb, var(--_sunken) 80%, transparent);
-        font-weight: 700;
-        line-height: 1.6;
-      }
-      .state.open {
-        background: var(--_brand);
-        color: var(--_on-brand);
-      }
-      .crest {
-        position: absolute;
-        inset-inline-start: var(--_space-4);
-        inset-block-end: -18px;
-        display: grid;
-        place-items: center;
-        inline-size: 40px;
-        block-size: 40px;
-        border: 2px solid var(--_raised);
-        border-radius: 50%;
-        background: var(--_sunken);
-        color: var(--_brand);
-        font: 800 var(--_text-md) / 1 var(--_font-display);
-        overflow: hidden;
-      }
-      .crest img {
-        inline-size: 100%;
-        block-size: 100%;
-        object-fit: cover;
-      }
-      .words {
-        display: flex;
-        flex: 1;
-        flex-direction: column;
-        gap: var(--_space-1);
-        padding: calc(var(--_space-5) + 2px) var(--_space-4) var(--_space-3);
-      }
-      h3 {
-        margin: 0;
-        font: 700 var(--_text-lg) / 1.15 var(--_font-display);
-        letter-spacing: -0.02em;
-        overflow-wrap: anywhere;
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-      }
-      .line {
-        margin: 0;
-        color: var(--_ink-muted);
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-      }
-      .system {
-        align-self: flex-start;
-        margin-block-start: var(--_space-1);
-        border: var(--_border) solid var(--_brand);
-        border-radius: var(--_radius);
-        padding: 0 0.5em;
-        font-weight: 600;
-        line-height: 1.6;
-      }
-      footer {
-        display: flex;
-        align-items: center;
-        gap: var(--_space-2);
-        border-block-start: var(--_border) solid var(--_line);
-        padding: var(--_space-2) var(--_space-4);
-        font-variant-numeric: tabular-nums;
-      }
-      .seats {
-        display: flex;
-        gap: 3px;
-      }
-      .seats i {
-        inline-size: 9px;
-        block-size: 9px;
-        border-radius: 2px;
-        background: var(--_success);
-      }
-      .seats i.empty {
-        background: none;
-        box-shadow: inset 0 0 0 1px var(--_line-strong);
-      }
-      .by {
-        display: flex;
-        align-items: center;
-        gap: 0.35em;
-        margin-inline-start: auto;
-        color: var(--_ink-muted);
-        white-space: nowrap;
-      }
-      .by svg {
-        inline-size: 1.15em;
-        block-size: 1.15em;
-      }
-    `,
+    publicStyles,
     memberStyles,
     css`
       [hidden] {
@@ -228,6 +90,10 @@ export class StCampaignCard extends StElement {
     seatsLabel: { type: String, attribute: 'seats-label' },
     fullLabel: { type: String, attribute: 'full-label' },
     byLabel: { type: String, attribute: 'by-label' },
+    mineLabel: { type: String, attribute: 'mine-label' },
+    gmLabel: { type: String, attribute: 'gm-label' },
+    playerLabel: { type: String, attribute: 'player-label' },
+    playersLabel: { type: String, attribute: 'players-label' },
     waiting: { type: String },
     closed: { type: Boolean, reflect: true },
     sessionLabel: { type: String, attribute: 'session-label' },
@@ -284,8 +150,15 @@ export class StCampaignCard extends StElement {
   declare seatsLabel: string
   /** A campaign signing up with no seat left. */
   declare fullLabel: string
-  /** Beside the Kith.town mark at its foot. */
+  /** Beside the Kith.town mark at its foot. Empty leaves both out: on Kith.town itself. */
   declare byLabel: string
+  /** The tag on a campaign the reader is in (`mine`). */
+  declare mineLabel: string
+  /** Before its GM's name (`lead`). */
+  declare gmLabel: string
+  /** After a count of one player, and of several, where there is room for it. */
+  declare playerLabel: string
+  declare playersLabel: string
 
   // The member variant's state and words.
 
@@ -366,6 +239,10 @@ export class StCampaignCard extends StElement {
     this.seatsLabel = 'seats open'
     this.fullLabel = 'Table full'
     this.byLabel = 'kith.town'
+    this.mineLabel = 'Yours'
+    this.gmLabel = 'Run by'
+    this.playerLabel = 'player'
+    this.playersLabel = 'players'
     this.closed = false
     this.sessionLabel = 'Session'
     this.nothingLabel = 'Nothing scheduled yet'
@@ -408,6 +285,8 @@ export class StCampaignCard extends StElement {
     if (this.variant === 'member') return this.#member(game)
     const line = game.tagline ?? game.description ?? null
     const image = safeUrl(game.imageUrl)
+    const logo = safeUrl(game.logoUrl)
+    const foot = this.#foot(game)
     const art = image ? `background-image: url("${cssString(image)}")` : ''
     return html`<a
       class="card"
@@ -416,20 +295,30 @@ export class StCampaignCard extends StElement {
       target=${this.target ?? nothing}
       rel=${relFor(undefined, this.target) ?? nothing}
     >
-      <div class="art" part="art" style=${art}>
-        <span class=${game.open ? 'state open' : 'state'} part="state"
-          >${game.open ? this.openLabel : game.state === 'FORMING' ? this.formingLabel : this.runningLabel}</span
-        >
-        <span class="crest" part="crest" aria-hidden="true"
-          >${game.logoUrl ? html`<img src=${safeUrl(game.logoUrl) ?? nothing} alt="" />` : initial(game.name)}</span
-        >
+      <div class=${image ? 'art' : 'art bare'} part="art" style=${art}>
+        <span class="tags" part="tags">
+          ${game.mine ? html`<span class="state" part="mine">${this.mineLabel}</span>` : nothing}
+          <span class=${game.open ? 'state open' : 'state'} part="state"
+            >${game.open ? this.openLabel : game.state === 'FORMING' ? this.formingLabel : this.runningLabel}</span
+          >
+        </span>
+        ${
+          logo
+            ? html`<img class="logo" part="logo" src=${logo} alt="" />`
+            : html`<span class="crest" part="crest" aria-hidden="true">${initial(game.name)}</span>`
+        }
       </div>
       <div class="words" part="words">
         <h3 part="name">${game.name}</h3>
         ${line ? html`<p class="line" part="line">${line}</p>` : nothing}
+        ${game.lead ? html`<p class="gm" part="gm">${this.gmLabel} ${game.lead}</p>` : nothing}
         ${game.system ? html`<span class="system" part="system">${game.system}</span>` : nothing}
       </div>
-      <footer part="foot">${this.#foot(game)}${this.#by()}</footer>
+      ${
+        foot === nothing && !this.byLabel
+          ? nothing
+          : html`<footer part="foot">${foot}${this.byLabel ? this.#by() : nothing}</footer>`
+      }
     </a>`
   }
 
@@ -689,26 +578,41 @@ export class StCampaignCard extends StElement {
   }
 
   /** Signing up: the seats. Otherwise: when it meets next, if it is on the calendar. */
+  /**
+   * The seats while it signs up, or when it meets next. With no Kith.town mark at
+   * the end there is room for the other fact too, and for the hour.
+   */
   #foot(game: CampaignCardData): TemplateResult | typeof nothing {
-    if (game.open && game.capacity !== null) {
-      const left = Math.max(0, game.capacity - game.players)
-      const words =
-        left === 0 ? this.fullLabel : `${left} ${left === 1 ? this.seatLabel : this.seatsLabel}`
-      const squares =
-        game.capacity <= MOST_SQUARES
-          ? html`<span class="seats" part="seats" aria-hidden="true"
-              >${Array.from(
-                { length: game.capacity },
-                (_, i) => html`<i class=${i < game.players ? '' : 'empty'}></i>`
-              )}</span
-            >`
-          : nothing
-      return html`${squares}<span>${words}</span>`
-    }
-    if (game.next !== null) {
-      return html`<span part="next">${this.nextLabel} ${day(game.next)}</span>`
-    }
-    return nothing
+    const roomy = !this.byLabel
+    const seats = game.open && game.capacity !== null ? this.#seats(game, game.capacity) : null
+    const next =
+      game.next !== null && (roomy || !seats)
+        ? html`<span part="next">${this.nextLabel} ${roomy ? when(game.next) : day(game.next)}</span>`
+        : null
+    const players =
+      roomy && !seats && game.players > 0
+        ? html`<span part="players"
+            >${game.players} ${game.players === 1 ? this.playerLabel : this.playersLabel}</span
+          >`
+        : null
+    if (!seats && !next && !players) return nothing
+    return html`${seats}${next}${players}`
+  }
+
+  #seats(game: CampaignCardData, capacity: number): TemplateResult {
+    const left = Math.max(0, capacity - game.players)
+    const words =
+      left === 0 ? this.fullLabel : `${left} ${left === 1 ? this.seatLabel : this.seatsLabel}`
+    const squares =
+      capacity <= MOST_SQUARES
+        ? html`<span class="seats" part="seats" aria-hidden="true"
+            >${Array.from(
+              { length: capacity },
+              (_, i) => html`<i class=${i < game.players ? '' : 'empty'}></i>`
+            )}</span
+          >`
+        : nothing
+    return html`<span class="open-seats">${squares}${words}</span>`
   }
 
   #by(): TemplateResult {
@@ -734,9 +638,10 @@ function cssString(url: string): string {
   return url.replace(/[\\"\n\r\f]/g, ch => `\\${ch.charCodeAt(0).toString(16)} `)
 }
 
-/** The first letter of the name, for a crest with no picture. */
+/** The first letter of the name, past any "The" or "A", for a campaign with no logo. */
 function initial(name: string): string {
-  return [...name.trim()][0]?.toUpperCase() ?? ''
+  const words = name.trim()
+  return [...words.replace(/^(the|an?)\s+/i, '')][0]?.toUpperCase() ?? ''
 }
 
 /** Up to two letters for a person's dot: "Ada Grey" is AG, "rook" is R. */

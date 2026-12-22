@@ -35,6 +35,10 @@ declare module 'svelte/elements' {
       readonly 'seats-label'?: string | undefined
       readonly 'full-label'?: string | undefined
       readonly 'by-label'?: string | undefined
+      readonly 'mine-label'?: string | undefined
+      readonly 'gm-label'?: string | undefined
+      readonly 'player-label'?: string | undefined
+      readonly 'players-label'?: string | undefined
       readonly closed?: boolean | undefined
       readonly 'session-label'?: string | undefined
       readonly 'nothing-label'?: string | undefined

@@ -17,12 +17,16 @@ export interface CampaignCardData {
   readonly url: string
   /** The art across its top. */
   readonly imageUrl: string | null
-  /** The crest, worn over the art. */
+  /** Its logo, worn over the art; without one, its initial. */
   readonly logoUrl: string | null
   /** Unix seconds of its next session, if one is on the calendar. */
   readonly next: number | null
   readonly players: number
   readonly capacity: number | null
+  /** Its GM's name, where the reader may know it. The public directory names no people. */
+  readonly lead?: string | null | undefined
+  /** The reader is in it: the card is tagged. */
+  readonly mine?: boolean | undefined
 
   // What only the people on the table see: the `member` variant reads these.
 

@@ -1,13 +1,13 @@
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { SITE_COPY } from '../../../src/site-copy.ts'
 import { useGames, useHomes, useMe, type CatalogEntry, type GameSummary } from '../api.ts'
 import { CatalogEditor } from '../components/CatalogEditor.tsx'
-import { inDays, leadLine, stamp } from '../format.ts'
+import { cardArt } from '../art.ts'
 import { signInHref } from '../signin.ts'
-import { SeatSquares } from '../components/Squares.tsx'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { Button } from '@kithtown/ui/react/button'
+import { CampaignCard } from '@kithtown/ui/kith/react/campaign-card'
 
 const STATE_LABEL: Record<string, string> = {
   FORMING: 'Forming',
@@ -117,67 +117,39 @@ function CatalogRow({ game }: { game: CatalogEntry }) {
   )
 }
 
+/** A campaign as the same card the front page shows, with its GM and whether you are in it. */
 export function GameCard({ game }: { game: GameSummary }) {
+  const navigate = useNavigate()
+  const open = (event: MouseEvent) => {
+    // A plain press stays in the app; anything else (a new tab, a copied link) is the browser's.
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+      return
+    event.preventDefault()
+    void navigate({ to: '/games/$slug', params: { slug: game.slug } })
+  }
   return (
-    <article className="panel" style={{ display: 'flex', flexDirection: 'column' }}>
-      {game.imageUrl ? (
-        <div style={{ position: 'relative' }}>
-          <img
-            src={game.imageUrl}
-            alt=""
-            style={{ display: 'block', width: '100%', aspectRatio: '16 / 7', objectFit: 'cover' }}
-          />
-          {game.logoUrl ? <img className="card-logo" src={game.logoUrl} alt="" /> : null}
-        </div>
-      ) : null}
-      <div className="panel-head label">
-        <span>{STATE_LABEL[game.state] ?? game.state.toLowerCase()}</span>
-      </div>
-      <div className="panel-body" style={{ flexGrow: 1 }}>
-        {game.label ? (
-          <span className="chip system" style={{ alignSelf: 'flex-start' }}>
-            {game.label}
-          </span>
-        ) : null}
-        <h3 style={{ fontSize: 20, fontWeight: 600 }}>
-          <Link to="/games/$slug" params={{ slug: game.slug }} className="title-link">
-            {game.name}
-          </Link>
-        </h3>
-        {game.tagline ? (
-          <p className="muted" style={{ fontSize: 13 }}>
-            {game.tagline}
-          </p>
-        ) : null}
-        {game.next ? (
-          <p className="num" style={{ fontSize: 12 }}>
-            Next game {inDays(game.next)}, {stamp(game.next)}
-          </p>
-        ) : null}
-        {game.lead ? (
-          <p className="muted" style={{ fontSize: 12 }}>
-            {leadLine(game)}
-          </p>
-        ) : null}
-        <div className="row" style={{ marginTop: 'auto', gap: 10 }}>
-          {game.open ? (
-            <>
-              <SeatSquares capacity={game.capacity} taken={game.players} />
-              <span className="num" style={{ fontSize: 13 }}>
-                {game.capacity === null
-                  ? `${game.players} in`
-                  : `${game.players} / ${game.capacity}`}
-              </span>
-            </>
-          ) : game.players > 0 ? (
-            <span className="num" style={{ fontSize: 13 }}>
-              {game.players} {game.players === 1 ? 'player' : 'players'}
-            </span>
-          ) : null}
-          {game.mine ? <span className="pill in">Yours</span> : null}
-          {game.open ? <span className="pill accent">Signing up</span> : null}
-        </div>
-      </div>
-    </article>
+    <CampaignCard
+      campaign={{
+        slug: game.slug,
+        name: game.name,
+        state: game.state === 'FORMING' ? 'FORMING' : 'RUNNING',
+        open: game.open,
+        system: game.label,
+        tagline: game.tagline,
+        url: `/games/${encodeURIComponent(game.slug)}`,
+        imageUrl: cardArt(game.imageUrl),
+        logoUrl: game.logoUrl,
+        next: game.next,
+        players: game.players,
+        capacity: game.capacity,
+        lead: game.lead?.name ?? null,
+        mine: game.mine
+      }}
+      runningLabel={STATE_LABEL[game.state] ?? game.state.toLowerCase()}
+      formingLabel="Forming"
+      byLabel=""
+      nextLabel="Next"
+      onClick={open}
+    />
   )
 }

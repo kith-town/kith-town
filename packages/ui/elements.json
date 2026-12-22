@@ -309,6 +309,26 @@
         "attribute": "by-label"
       },
       {
+        "name": "mineLabel",
+        "type": "string",
+        "attribute": "mine-label"
+      },
+      {
+        "name": "gmLabel",
+        "type": "string",
+        "attribute": "gm-label"
+      },
+      {
+        "name": "playerLabel",
+        "type": "string",
+        "attribute": "player-label"
+      },
+      {
+        "name": "playersLabel",
+        "type": "string",
+        "attribute": "players-label"
+      },
+      {
         "name": "closed",
         "type": "boolean"
       },
@@ -489,6 +509,11 @@
         "event": "st-toggle",
         "type": "CustomEvent<{ readonly open: boolean }>",
         "doc": "Member variant: opened or closed."
+      },
+      {
+        "name": "onClick",
+        "event": "click",
+        "type": "MouseEvent"
       }
     ]
   },
