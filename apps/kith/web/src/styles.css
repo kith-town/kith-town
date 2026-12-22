@@ -1785,101 +1785,26 @@ html.no-scroll body {
   }
 }
 
-/*
- * The stop sign: always in the corner of a signed-in home base, the one red
- * thing on the page, so it can be found mid-game without looking for it.
- */
-.stop-sign {
-  position: fixed;
-  z-index: 20;
-  right: 20px;
-  bottom: calc(20px + env(safe-area-inset-bottom));
-  display: inline-flex;
+/* A game's pause, kept in view at the top of every page of it while its stop sign is up. */
+.stop-banner {
+  position: sticky;
+  z-index: 25;
+  top: 0;
+  padding: 8px;
+  background: var(--page);
+}
+.stop-banner p {
+  margin: 0;
+}
+.stop-banner.notice {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  min-height: 48px;
-  padding: 6px 16px 6px 6px;
-  border: 1px solid color-mix(in srgb, var(--out) 60%, var(--border));
-  border-radius: 999px;
-  background: var(--deep);
-  color: var(--text);
-  font-weight: 700;
-  cursor: pointer;
-  box-shadow: 0 6px 20px rgb(0 0 0 / 0.45);
-}
-.stop-sign:hover {
-  border-color: var(--out);
-}
-.stop-sign:focus-visible {
-  outline: 2px solid var(--out);
-  outline-offset: 3px;
-}
-.stop-octagon {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  clip-path: polygon(
-    29.3% 0,
-    70.7% 0,
-    100% 29.3%,
-    100% 70.7%,
-    70.7% 100%,
-    29.3% 100%,
-    0 70.7%,
-    0 29.3%
-  );
-  background: var(--stop);
-  color: #fff;
-  font-family: var(--font-small);
-  font-size: 10px;
-  letter-spacing: 0.04em;
-}
-.stop-dialog {
-  width: min(440px, calc(100vw - 32px));
-  padding: 22px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--panel);
-  color: var(--text);
-}
-.stop-dialog::backdrop {
-  background: rgb(12 10 9 / 0.7);
-}
-.stop-dialog h2 {
-  margin: 0;
-  font-family: var(--font-head);
-}
-.stop-dialog p {
-  margin: 0;
-  line-height: 1.5;
-}
-/*
- * On a phone the page runs the full width under it, so the sign is the octagon
- * alone: still the one red thing in the corner, without sitting on the buttons
- * of every row it scrolls past. Its name stays for screen readers.
- */
-@media (max-width: 640px) {
-  .stop-sign {
-    right: 16px;
-    bottom: calc(16px + env(safe-area-inset-bottom));
-    padding: 6px;
-  }
-  .stop-sign .stop-octagon {
-    width: 40px;
-    height: 40px;
-  }
-  .stop-sign .stop-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-  }
+  justify-content: space-between;
+  gap: 8px;
 }
 /* Room under the footer, so the stop sign never sits on its stamp or the last panel. */
-body:has(.stop-sign) st-footer.site-footer::part(footer) {
+body:has(st-stop-sign) st-footer.site-footer::part(footer) {
   padding-bottom: calc(96px + env(safe-area-inset-bottom));
 }
 
@@ -2013,7 +1938,7 @@ body:has(.stop-sign) st-footer.site-footer::part(footer) {
   /* biome-ignore lint/suspicious/noDuplicateProperties: 100vh above is the fallback where dvh is unknown */
   min-height: 100dvh;
 }
-#root > :not(.stop-sign, dialog) {
+#root > :not(st-stop-sign, dialog) {
   width: 100%;
   flex-shrink: 0;
 }

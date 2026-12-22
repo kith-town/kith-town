@@ -45,3 +45,16 @@ export const siteRenames = sqliteTable(
   },
   t => [primaryKey({ columns: [t.campaignId, t.site] })]
 )
+
+/** A campaign whose stop sign went up or came down, and each game site still to be told (`src/hub/stop-now.ts`); gone once it answers. */
+export const siteStops = sqliteTable(
+  'site_stops',
+  {
+    campaignId: text('campaign_id').notNull(),
+    site: site(),
+    triedAt: integer('tried_at').notNull(),
+    /** Counts each change, so an answer about an older one leaves the row. */
+    asks: integer('asks').notNull()
+  },
+  t => [primaryKey({ columns: [t.campaignId, t.site] })]
+)

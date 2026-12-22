@@ -64,6 +64,8 @@ export interface FakeKithState {
   seats: (string | null)[]
   /** Who pressed the stop sign. */
   stops: (string | null)[]
+  /** The sign's presses that are up, by id, and who made each. */
+  stopsUp: Map<string, string | null>
   /** Characters put on a seat. */
   characters: FakeKithSent[]
   /** Campaigns a site asked a Kith side for. */
@@ -99,6 +101,7 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
     viewers: [],
     seats: [],
     stops: [],
+    stopsUp: new Map(),
     characters: [],
     asked: [],
     forgotten: [],
@@ -315,17 +318,46 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
         if (viewer === gm || !sits(viewer)) return refuse(403, 'forbidden')
         state.characters.push({ viewer, body: sent })
         return json<Answer<'/homes/{slug}/character', 'put'>>({ ok: true })
-      case `POST /homes/${campaignId}/stop`:
+      case `GET /homes/${campaignId}/stop`: {
+        if (!sits(viewer)) return refuse(404, 'not_found')
+        const pressers = [...state.stopsUp.values()]
+        return json<Answer<'/homes/{slug}/stop', 'get'>>({
+          name,
+          tellsGm: viewer !== gm,
+          stop:
+            pressers.length === 0
+              ? null
+              : {
+                  at: now,
+                  mine: pressers.includes(viewer),
+                  presses: [...state.stopsUp.keys()],
+                  mayLift: viewer === gm || pressers.every(who => who === viewer)
+                }
+        })
+      }
+      case `POST /homes/${campaignId}/stop`: {
+        const { id = `p${state.stops.length + 1}` } = (sent ?? {}) as { id?: string }
         state.stops.push(viewer)
+        state.stopsUp.set(id, viewer)
         return json<Answer<'/homes/{slug}/stop', 'post'>>({
-          id: 'p1',
-          posted: true,
+          id,
+          channel: state.channel,
+          posted: state.channel,
           unconfirmed: false,
           emailed: true,
           toldGm: true,
-          postGaveUp: false,
+          postGaveUp: !state.channel,
           emailGaveUp: false
         })
+      }
+      case `POST /homes/${campaignId}/stop/lift`: {
+        const { ids } = (sent ?? {}) as { ids?: string[] }
+        const up = [...state.stopsUp]
+        if (up.length > 0 && viewer !== gm && up.some(([, who]) => who !== viewer))
+          return refuse(403, 'forbidden')
+        for (const id of ids ?? up.map(([id]) => id)) state.stopsUp.delete(id)
+        return json<Answer<'/homes/{slug}/stop/lift', 'post'>>({ ok: true })
+      }
       default:
         return refuse(404, 'not_found')
     }

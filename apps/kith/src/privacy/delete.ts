@@ -1,6 +1,7 @@
 import { renamePerson } from '../people-move.ts'
 import { and, eq, inArray, isNull, or } from 'drizzle-orm'
 import type { Env } from '../env.ts'
+import { ALERTED, oweSites, resumedLater } from '../hub/stop-now.ts'
 import { db, schema } from '../db/index.ts'
 import { discordOf } from '../db/users.ts'
 import { accountIdIn, type DiscordId, type PersonId, personIdFor, STAND_IN } from '../people.ts'
@@ -60,10 +61,34 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
   // Their stop sign presses, and the suggestions they put their name to. An
   // anonymous suggestion was never theirs on record, so there is nothing of
   // theirs in it to find, and it stays.
-  const stopSigns = await d
-    .delete(schema.stopSigns)
-    .where(eq(schema.stopSigns.userId, person))
-    .returning({ id: schema.stopSigns.id })
+  // One that was up comes down with them, on the game sites and in its channel
+  // too: owed in the same batch, so a deletion that fails here can be tried again.
+  const endOf = (
+    game: Parameters<typeof oweSites>[1],
+    alerted: Parameters<typeof resumedLater>[2][number]
+  ) => [...oweSites(env, game), ...resumedLater(env, game, [alerted])]
+  const up = await d
+    .select({ kind: schema.stopSigns.gameKind, id: schema.stopSigns.gameId, ...ALERTED })
+    .from(schema.stopSigns)
+    .where(and(eq(schema.stopSigns.userId, person), isNull(schema.stopSigns.liftedAt)))
+    .all()
+  const [stopSigns] = await d.batch([
+    d
+      .delete(schema.stopSigns)
+      .where(eq(schema.stopSigns.userId, person))
+      .returning({
+        id: schema.stopSigns.id,
+        kind: schema.stopSigns.gameKind,
+        game: schema.stopSigns.gameId,
+        liftedAt: schema.stopSigns.liftedAt,
+        ...ALERTED
+      }),
+    ...up.flatMap(({ kind, id, ...alerted }) => endOf({ kind, id }, alerted))
+  ])
+  // Pressed, or its alert gone up, between the two.
+  for (const { kind, game, liftedAt, channelId, messageId } of stopSigns)
+    if (liftedAt === null && !up.some(one => one.id === game && one.messageId === messageId))
+      await Promise.all(endOf({ kind, id: game }, { channelId, messageId }))
   const suggestions = await d
     .delete(schema.suggestions)
     .where(eq(schema.suggestions.authorUserId, person))

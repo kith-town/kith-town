@@ -1,0 +1,25 @@
+// <StopSign>: <st-stop-sign> for Vue. Props are the element's properties; listen with `@st-…`.
+// Written by scripts/wrappers.ts from elements.json: edit those, never this file.
+import { wrapVue } from '../internal/vue'
+import type { VueWrapper } from '../internal/vue'
+import type { StopSignGame } from '../stop-sign'
+import '../stop-sign'
+
+export type StopSignProps = {
+  readonly game?: string | undefined
+  /** For a page about somebody in more than one campaign: the question asks which. */
+  readonly games?: readonly StopSignGame[] | undefined
+  /** The reader runs the campaign: there is no GM to be told. */
+  readonly runs?: boolean | undefined
+  /** What the game calls whoever runs it. Default "GM". */
+  readonly runner?: string | undefined
+  /** Why a press can't be sent now, and what to do instead. */
+  readonly unavailable?: string | undefined
+  readonly busy?: boolean | undefined
+}
+
+export const StopSign: VueWrapper<StopSignProps> = wrapVue<StopSignProps>(
+  'StStopSign',
+  'st-stop-sign',
+  ['game', 'games', 'runs', 'runner', 'unavailable', 'busy']
+)

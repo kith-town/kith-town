@@ -152,6 +152,19 @@ export const LAYOUT: Specimens = {
       markup: html`<st-confirm open heading="Retire Wren Ashby?" message="The sheet moves to your retired characters." confirm-label="Retire" danger></st-confirm>`
     }
   ],
+  'st-stop-sign': [
+    { state: 'floating', markup: html`<st-stop-sign game="The Hollow Crown"></st-stop-sign>` }
+  ],
+  'st-stop-notice': [
+    {
+      state: 'as a player sees it',
+      markup: html`<st-stop-notice game="The Hollow Crown"></st-stop-notice>`
+    },
+    {
+      state: 'as the GM sees it',
+      markup: html`<st-stop-notice may-lift by="Wren Ashby" error="Couldn’t resume play. Try again."></st-stop-notice>`
+    }
+  ],
   'st-popover': [
     {
       state: 'open',

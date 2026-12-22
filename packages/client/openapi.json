@@ -12954,7 +12954,7 @@
     },
     "/homes/{slug}/stop": {
       "post": {
-        "summary": "The stop sign: an alert in the game’s Discord that never names you, and word to the campaign’s GM alone that it was you",
+        "summary": "The stop sign: up on every site the campaign is on, an alert in its Discord that never names you, and word to the campaign’s GM alone that it was you",
         "parameters": [
           {
             "schema": {
@@ -12967,6 +12967,23 @@
             "in": "path"
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{8,64}$",
+                    "description": "The caller’s own id for the press."
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Where the alert got to",
@@ -12977,6 +12994,10 @@
                   "properties": {
                     "id": {
                       "type": "string"
+                    },
+                    "channel": {
+                      "type": "boolean",
+                      "description": "The campaign has a Discord channel of its own."
                     },
                     "posted": {
                       "type": "boolean"
@@ -13000,6 +13021,7 @@
                   },
                   "required": [
                     "id",
+                    "channel",
                     "posted",
                     "unconfirmed",
                     "emailed",
@@ -13007,6 +13029,229 @@
                     "postGaveUp",
                     "emailGaveUp"
                   ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not from this origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not one you can see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Not JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "The stop sign while it is up, or null. Who pressed it is told to the GM alone",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "required": true,
+            "name": "slug",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "As it is now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "description": "The game’s name."
+                    },
+                    "tellsGm": {
+                      "type": "boolean",
+                      "description": "It has a GM, not you, who would be told it was you."
+                    },
+                    "stop": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "integer"
+                            },
+                            "mine": {
+                              "type": "boolean"
+                            },
+                            "presses": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "pattern": "^[A-Za-z0-9_-]{8,64}$"
+                              },
+                              "description": "The presses that are up, for `/stop/lift`: one made since stays up."
+                            },
+                            "mayLift": {
+                              "type": "boolean",
+                              "description": "Yours to take down: the GM’s, or its one presser’s."
+                            },
+                            "by": {
+                              "type": "string",
+                              "description": "Who pressed it. For the campaign’s GM alone."
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "mine",
+                            "presses",
+                            "mayLift"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "tellsGm",
+                    "stop"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not one you can see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/homes/{slug}/stop/lift": {
+      "post": {
+        "summary": "Take the stop sign down on every site: the GM, or the one person who pressed it",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "required": true,
+            "name": "slug",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{8,64}$"
+                    },
+                    "maxItems": 1000,
+                    "description": "Only these presses: one made since stays up."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Down",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }

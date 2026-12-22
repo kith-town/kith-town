@@ -48,9 +48,10 @@ describe('kithClient', () => {
     expect(JSON.parse(sent?.body ?? '')).toEqual({ intent: 'in', note: 'late' })
   })
 
-  test('presses the stop sign with a POST and no body', async () => {
+  test('presses the stop sign with JSON, which Kith asks of every write', async () => {
     const answer = {
       id: 'p1',
+      channel: true,
       posted: true,
       unconfirmed: false,
       emailed: true,
@@ -64,8 +65,11 @@ describe('kithClient', () => {
     expect(f.seen[0]).toMatchObject({
       method: 'POST',
       url: 'https://kith.test/api/v1/homes/camp%2F1/stop',
-      body: ''
+      body: '{}'
     })
+    expect(f.seen[0]?.headers.get('content-type')).toBe('application/json')
+    await client.stop('camp/1', 'press-01')
+    expect(f.seen[1]?.body).toBe('{"id":"press-01"}')
   })
 
   test("puts the person's own character on a campaign", async () => {

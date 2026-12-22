@@ -473,7 +473,7 @@ function deliveryLine(delivery: {
     ? 'The alert is up in the game’s channel'
     : delivery.unconfirmed
       ? 'Discord never confirmed the alert in the game’s channel'
-      : 'The alert hasn’t reached the game’s channel'
+      : 'No alert has gone up in Discord'
   const email = delivery.emailed
     ? 'and Kith.town was emailed.'
     : 'and Kith.town hasn’t been emailed.'

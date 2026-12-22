@@ -1,20 +1,36 @@
 # The stop sign and the suggestion box
 
-Every game's home base (`/games/<slug>`) has both, for anybody signed in who can
-see that game. The code is `src/hub/safety.ts`.
+A game's home base (`/games/<slug>`) has a suggestion box, for anybody signed in
+who can see that game. Every page of a campaign has the stop sign, for the people
+in it. The code is `src/hub/safety.ts` and `src/hub/stop-now.ts`.
 
 ## The stop sign
 
-A safety tool, like the X-card. Pressing it asks once ("Press the stop sign?"),
-then:
+A safety tool, like the X-card, and one for every site: Kith.town keeps it, and
+Duality.town and SalvageUnion.io show and press the same one. It is a red round
+button floating at the lower left (`<st-stop-sign>`), and while it is up every
+open page of the campaign shows the pause (`<st-stop-notice>`). Pressing it asks
+once ("Press the stop sign?"), then:
 
-1. writes a `stop_signs` row (who, which game, when);
-2. posts a short alert, never saying who, in the game's Discord channel: the campaign's
-   own channel, or the scheduling channel when it has none (a board game always
-   uses the scheduling channel). A test game's goes to the Staging channel, by
-   the usual rule in `src/projection/staging.ts`;
+1. writes a `stop_signs` row (who, which game, when), which is up until
+   `lifted_at` is set;
+2. posts a short alert, with no name, in the campaign's own Discord channel. A
+   campaign with none is told on its pages alone; a board game uses the
+   scheduling channel. A test game's goes to the Staging channel, by the usual
+   rule in `src/projection/staging.ts`. Somebody else pressing within two minutes
+   posts no second alert;
 3. emails Kith.town's own address which game, without who;
-4. tells the campaign's GM who it was, by DM and in their Inbox.
+4. tells the campaign's GM who it was, by DM and in their Inbox;
+5. tells each game site (`KithSite.stopped`): every press that is up, whole, with
+   a rising `rev`, so a late or repeated call does no harm. A site is asked first whether
+   the campaign is linked there (`KithSite.linked`): one it isn't hears nothing of who. A site that doesn't
+   answer is asked again every minute from `site_stops`. It answers with any
+   press taken down there, which Kith.town takes down too.
+
+It comes down (`POST /v1/homes/<slug>/stop/lift`) by the campaign's GM (or the
+circle's owner), or by whoever pressed it until somebody else has too. The channel
+that heard the alert hears once that it is over. Only the GM's own answer names
+who pressed, and their page shows the name only when they ask.
 
 **Only the campaign's GM learns who pressed it** (Jrvs, 2026-12-22). A circle's
 GM or admin who isn't that campaign's GM sees the press in their Inbox, and gets
@@ -24,7 +40,7 @@ row keeps who that was (`gm_user_id`), so somebody made GM later sees earlier
 presses without a name too. A board game has no GM, so nobody is told. Who
 pressed it stays on the row, for the GM's Inbox and that person's own data export.
 
-Two presses by the same person on the same game within two minutes are one
+Two taps by the same person on the same game within 30 seconds are one
 press. Whatever doesn't go out straight away is retried by the
 `stop-sign.deliver` job: the Discord alert for half an hour (after that the
 evening has moved on, and a late alert alarms more than it helps), the email

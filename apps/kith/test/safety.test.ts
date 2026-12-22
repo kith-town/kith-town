@@ -11,7 +11,7 @@ import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
 import { makeGm } from './gm.ts'
 import { as, caller, testEnv } from './helpers.ts'
-import { addPerson } from './rows.ts'
+import { addMember, addPerson } from './rows.ts'
 import { emailInto } from './outbox.ts'
 
 /**
@@ -107,9 +107,21 @@ beforeEach(async () => {
       { id: 'hidden', name: 'Hidden', kind: 'run', visibility: 'organisers' },
       { id: 'test-game', name: 'Test game', kind: 'run', visibility: 'public', staging: 1 }
     ])
+  for (const campaign of ['umbra', 'test-game'])
+    for (const person of ['1001', '1002']) await addMember(campaign, person)
 })
 
 describe('the stop sign', () => {
+  it('is for the people in the campaign, not everybody who can see its page', async () => {
+    await addPerson('1009', 'Zed')
+    expect((await call('GET', '/api/v1/homes/umbra', await as('1009'))).status).toBe(200)
+    expect((await call('GET', '/api/v1/homes/umbra/stop', await as('1009'))).status).toBe(404)
+    expect((await call('POST', '/api/v1/homes/umbra/stop', await as('1009'), {})).status).toBe(404)
+    expect(await signs()).toEqual([])
+    const now = await call('GET', '/api/v1/homes/umbra/stop', await as('1001'))
+    expect(await now.json()).toEqual({ name: 'The Age of Umbra', tellsGm: false, stop: null })
+  })
+
   it("posts an alert in the game's channel and emails Kith.town, neither saying who pressed it", async () => {
     const res = await call('POST', '/api/v1/homes/umbra/stop', await as('1001'), {})
     expect(res.status).toBe(200)
@@ -206,6 +218,7 @@ describe('the stop sign', () => {
     expect(posted).toHaveLength(1)
 
     // A 5xx may have posted. It is left alone rather than sent twice.
+    await env.DB.prepare('UPDATE stop_signs SET lifted_at = 1').run()
     discordAnswer = 500
     res = await call('POST', '/api/v1/homes/umbra/stop', await as('1003'), {})
     expect(await res.json()).toMatchObject({ posted: false, unconfirmed: true })
@@ -291,6 +304,7 @@ describe('the GM hears it by DM', () => {
     await db(env)
       .insert(schema.campaignMembers)
       .values({ campaignId: 'umbra', userId: '1003', role: 'gm', joinedAt: 1 })
+    await addMember('umbra', '1001')
     const inner = globalThis.fetch
     globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
@@ -327,9 +341,9 @@ describe('the GM hears it by DM', () => {
     expect(dms).toEqual(['1003'])
 
     await env.DB.prepare('DELETE FROM stop_signs').run()
-    await db(env)
-      .insert(schema.campaignMembers)
-      .values({ campaignId: 'umbra', userId: '1001', role: 'gm', joinedAt: 2 })
+    await env.DB.prepare(
+      "UPDATE campaign_members SET role = 'gm', joined_at = 2 WHERE user_id = '1001'"
+    ).run()
     const withTwo = await call('POST', '/api/v1/homes/umbra/stop', await as('1003'), {})
     expect(await withTwo.json()).toMatchObject({ toldGm: true })
     expect(dms).toEqual(['1003', '1001'])
@@ -349,7 +363,7 @@ describe('the GM hears it by DM', () => {
 
   it("tells the circle's admin without the name, where nobody runs the game", async () => {
     await setSetting(env, SETTING_KEYS.adminUserId, '1003', FIRST_CIRCLE_ID)
-    await env.DB.prepare('DELETE FROM campaign_members').run()
+    await env.DB.prepare("DELETE FROM campaign_members WHERE role = 'gm'").run()
     await call('POST', '/api/v1/homes/umbra/stop', await as('1001'), {})
     await call('POST', '/api/v1/homes/arcs/stop', await as('1001'), {})
 

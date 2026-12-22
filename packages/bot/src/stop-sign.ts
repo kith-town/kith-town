@@ -42,3 +42,9 @@ export function stopSignContent(game?: string): string {
   const words = stopSignWords(game)
   return `🛑 **${words.title}**\n${words.body}\n-# ${words.note}`
 }
+
+/** Play is on again, for the channel that heard the stop sign: never who took it down. */
+export function stopResumedContent(game?: string): string {
+  const where = game?.trim() ? escapeMarkdown(game.trim()) : 'the game'
+  return `▶️ **The stop sign is down.** ${where.charAt(0).toUpperCase()}${where.slice(1)} is ready to play on.`
+}

@@ -1207,6 +1207,44 @@
       }
     },
     "./kith/ui/astro/sign-in": "./files/ui/astro/kith/SignIn.astro",
+    "./ui/stop-notice": {
+      "import": {
+        "types": "./dist/ui/stop-notice/index.d.ts",
+        "default": "./dist/ui/stop-notice/index.js"
+      }
+    },
+    "./ui/react/stop-notice": {
+      "import": {
+        "types": "./dist/ui/react/stop-notice/index.d.ts",
+        "default": "./dist/ui/react/stop-notice/index.js"
+      }
+    },
+    "./ui/vue/stop-notice": {
+      "import": {
+        "types": "./dist/ui/vue/stop-notice/index.d.ts",
+        "default": "./dist/ui/vue/stop-notice/index.js"
+      }
+    },
+    "./ui/astro/stop-notice": "./files/ui/astro/StopNotice.astro",
+    "./ui/stop-sign": {
+      "import": {
+        "types": "./dist/ui/stop-sign/index.d.ts",
+        "default": "./dist/ui/stop-sign/index.js"
+      }
+    },
+    "./ui/react/stop-sign": {
+      "import": {
+        "types": "./dist/ui/react/stop-sign/index.d.ts",
+        "default": "./dist/ui/react/stop-sign/index.js"
+      }
+    },
+    "./ui/vue/stop-sign": {
+      "import": {
+        "types": "./dist/ui/vue/stop-sign/index.d.ts",
+        "default": "./dist/ui/vue/stop-sign/index.js"
+      }
+    },
+    "./ui/astro/stop-sign": "./files/ui/astro/StopSign.astro",
     "./worker": {
       "import": {
         "types": "./dist/worker/index.d.ts",
