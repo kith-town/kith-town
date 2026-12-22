@@ -1,87 +1,62 @@
 import { Link } from '@tanstack/react-router'
-import { useAgenda, useHomes, useMe } from '../api.ts'
-import { Markdown } from '../markdown.tsx'
+import { type AgendaRow as Row, useAgenda, useHomes, useIntent } from '../api.ts'
 import { SITE_COPY } from '../../../src/site-copy.ts'
 import { GameCard } from './Games.tsx'
+import { Answers, statusOf, takesAnswers } from '../components/AgendaRow.tsx'
+import { ModeArt } from '../components/ModeArt.tsx'
 import { TallySquares } from '../components/Squares.tsx'
-import { statusOf } from '../components/AgendaRow.tsx'
-import { inDays, stamp } from '../format.ts'
+import { ToTable } from '../components/To.tsx'
+import { dayAndTime, sessionOf, stamp } from '../format.ts'
 
+/** The signed-in front page: your next session first, then your campaigns and what else is on. */
 export function Home() {
-  const signedIn = useMe().data?.signedIn === true
-  const copy = SITE_COPY.home
   const homes = useHomes()
+  const coming = useAgenda('mine')
   const games = (homes.data?.games ?? []).filter(g => g.state !== 'CONCLUDED')
   // Yours first, then the rest in the hub's order.
-  const shown = [...games.filter(g => g.mine), ...games.filter(g => !g.mine)].slice(0, 6)
-  const coming = useAgenda(signedIn ? 'mine' : 'public')
-  const agenda = coming.data?.rows ?? []
-  const next = signedIn ? agenda[0] : undefined
-  // Its panel is drawn empty while the agenda loads, so the headline beside it never rewraps.
-  const awaiting = signedIn && coming.isPending
+  const mine = games.filter(g => g.mine)
+  const shown = [...mine, ...games.filter(g => !g.mine)].slice(0, 6)
+  const [next, ...later] = coming.data?.rows ?? []
+  const campaignOf = (row: Row) => games.find(g => g.slug === row.campaignId)
+
+  // What leads the page depends on both answers, so nothing is drawn to move out of its way.
+  if (coming.isPending || homes.isPending) return <main className="page" aria-busy="true" />
 
   return (
     <main className="page" style={{ gap: 36 }}>
-      <section className="row" style={{ alignItems: 'stretch', gap: 24 }}>
-        <div className="stack" style={{ flex: '1 1 440px', justifyContent: 'center', gap: 14 }}>
-          <span className="label">{copy.kicker}</span>
-          <h1 style={{ fontSize: 40, lineHeight: 1.08, letterSpacing: '-0.02em' }}>{copy.title}</h1>
-          <div className="muted" style={{ fontSize: 15, maxWidth: '50ch' }}>
-            <Markdown source={copy.body} />
-          </div>
-          <div className="row">
-            <Link to="/games" className="btn primary">
-              See the games
-            </Link>
-            <Link to="/agenda" className="btn">
-              See the agenda
-            </Link>
-          </div>
-        </div>
-        {next || awaiting ? (
-          <div className="panel" style={{ flex: '1 1 340px' }} aria-busy={awaiting}>
-            <div className="panel-head label">Next up {next ? inDays(next.startsAt) : null}</div>
-            <div className="panel-body">
-              <span className="num" style={{ fontSize: 26 }}>
-                {next ? stamp(next.startsAt) : '\u00a0'}
-              </span>
-              <span style={{ fontSize: 17, fontWeight: 600 }}>{next?.title ?? '\u00a0'}</span>
-              <div className="row" style={{ gap: 10, minHeight: 22 }}>
-                {next ? (
-                  <>
-                    <TallySquares tally={next.tally} />
-                    <span className="num" style={{ fontSize: 13 }}>
-                      {next.tally.in} / {next.rosterSize}
-                    </span>
-                    <span className={`pill ${statusOf(next).tone}`}>{statusOf(next).label}</span>
-                  </>
-                ) : null}
-              </div>
-            </div>
-          </div>
-        ) : null}
-      </section>
+      {next ? (
+        <NextSession
+          row={next}
+          campaign={campaignOf(next)?.name}
+          art={campaignOf(next)?.imageUrl ?? null}
+        />
+      ) : (
+        <h1>{SITE_COPY.home.title}</h1>
+      )}
+      {coming.isError && !coming.data ? (
+        <p className="notice error">{coming.error.message}</p>
+      ) : null}
 
       <section className="stack">
         <div className="section-head">
           <h2 className="label">
-            {homes.isPending
-              ? '\u00a0'
-              : signedIn && shown.some(g => g.mine)
-                ? 'Your games and the rest'
-                : 'The games'}
+            {mine.length === 0
+              ? 'Campaigns'
+              : shown.every(g => g.mine)
+                ? 'Your campaigns'
+                : 'Your campaigns and the rest'}
           </h2>
           <Link to="/games" style={{ fontSize: 13 }}>
-            See every game
+            See every campaign
           </Link>
         </div>
-        {/* Say there are none only once the answer is in: while loading, the space waits. */}
+        {/* A failed refresh keeps what is already here: the error shows only when there is nothing else to. */}
         {games.length === 0 ? (
           homes.isError ? (
             <p className="notice error">{homes.error.message}</p>
-          ) : homes.isSuccess ? (
-            <p className="empty">No games you can see yet.</p>
-          ) : null
+          ) : (
+            <p className="empty">No campaigns you can see yet.</p>
+          )
         ) : (
           <div className="grid">
             {shown.map(game => (
@@ -91,31 +66,104 @@ export function Home() {
         )}
       </section>
 
-      {agenda.length > 0 ? (
+      {later.length > 0 ? (
         <section className="stack">
           <div className="section-head">
-            <h2 className="label">Coming up</h2>
+            <h2 className="label">After that</h2>
             <Link to="/agenda" style={{ fontSize: 13 }}>
               See the full agenda
             </Link>
           </div>
           <div className="panel">
-            {agenda.slice(0, 5).map(row => (
-              <div
-                key={row.sessionId}
-                className={`panel-row${row.inJeopardy ? ' jeopardy' : ''}`}
-                style={{ minHeight: 48 }}
-              >
-                <span className="num" style={{ width: 170, fontSize: 13 }}>
-                  {stamp(row.startsAt)}
-                </span>
-                <span style={{ flex: '1 1 240px', fontWeight: 500 }}>{row.title}</span>
-                <span className={`pill ${statusOf(row).tone}`}>{statusOf(row).label}</span>
-              </div>
+            {later.slice(0, 5).map(row => (
+              <LaterRow key={row.sessionId} row={row} campaign={campaignOf(row)?.name} />
             ))}
           </div>
         </section>
       ) : null}
     </main>
+  )
+}
+
+/** Your next session, across the page: whose it is, when, who is coming, and your own answer. */
+function NextSession({
+  row,
+  campaign,
+  art
+}: {
+  row: Row
+  campaign: string | undefined
+  art: string | null
+}) {
+  const intent = useIntent()
+  const status = statusOf(row)
+  const session = campaign ? sessionOf(row.title, campaign) : null
+  const where = [session, row.location].filter(Boolean).join(', ')
+  // Where silence means yes, everybody who has said nothing is coming.
+  const silenceIsIn = row.quorum.rule === 'unanimous'
+  const tally = silenceIsIn
+    ? { ...row.tally, in: row.tally.in + row.tally.noReply, noReply: 0 }
+    : row.tally
+  const count = [
+    `${tally.in} in`,
+    tally.maybe ? `${tally.maybe} maybe` : null,
+    tally.out ? `${tally.out} out` : null,
+    tally.noReply ? `${tally.noReply} to answer` : null
+  ]
+    .filter(Boolean)
+    .join(', ')
+  return (
+    <section className="next-session">
+      <div className="next-session-words">
+        <h1>
+          {row.campaignId ? (
+            <ToTable kind="campaign" id={row.campaignId} className="title-link">
+              {campaign ?? row.title}
+            </ToTable>
+          ) : (
+            row.title
+          )}
+        </h1>
+        <div>
+          <p className="when">{dayAndTime(row.startsAt)}</p>
+          {where || row.role === 'gm' ? (
+            <p className="muted">
+              {where}
+              {where && row.role === 'gm' ? <span aria-hidden="true"> · </span> : null}
+              {row.role === 'gm' ? <span className="gm-word">You run it</span> : null}
+            </p>
+          ) : null}
+        </div>
+        <div className="row" style={{ gap: 10 }}>
+          <TallySquares tally={tally} />
+          <span aria-hidden="true">{count}</span>
+          {status.tone ? <span className={`pill ${status.tone}`}>{status.label}</span> : null}
+        </div>
+        {row.canAnswer && takesAnswers(row) ? (
+          <Answers row={row} intent={intent} simple={silenceIsIn} size="md" />
+        ) : null}
+        {intent.error ? <p className="notice error">{intent.error.message}</p> : null}
+      </div>
+      <div className="next-session-art" aria-hidden="true">
+        {art ? <img src={art} alt="" /> : <ModeArt name="kith-lit-table" />}
+      </div>
+    </section>
+  )
+}
+
+function LaterRow({ row, campaign }: { row: Row; campaign: string | undefined }) {
+  const session = campaign ? sessionOf(row.title, campaign) : null
+  const status = statusOf(row)
+  return (
+    <div className={`panel-row${row.inJeopardy ? ' jeopardy' : ''}`} style={{ minHeight: 48 }}>
+      <span className="num" style={{ width: 190, fontSize: 14 }}>
+        {stamp(row.startsAt)}
+      </span>
+      <span style={{ flex: '1 1 240px' }}>
+        <span style={{ fontWeight: 600 }}>{session ? campaign : row.title}</span>
+        {session ? <span className="muted"> {session}</span> : null}
+      </span>
+      <span className={`pill ${status.tone}`}>{status.label}</span>
+    </div>
   )
 }

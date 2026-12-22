@@ -83,6 +83,83 @@ test('the front page’s words stay put when the campaigns arrive', async ({ pag
   expect(await places(...words)).toEqual(before)
 })
 
+const SESSION = {
+  sessionId: 'lantern-road-s4',
+  title: 'The Lantern Road — Session 4',
+  startsAt: NEXT,
+  endsAt: NEXT + 14_400,
+  day: '2099-01-01',
+  dayLabel: 'Thursday, January 1',
+  state: 'SCHEDULED',
+  location: 'The Old Pier',
+  campaignId: 'lantern-road',
+  rosterSize: 5,
+  tally: { in: 3, out: 0, maybe: 1, noReply: 1 },
+  quorum: { rule: 'count', required: 3, saidIn: 3, roster: 5, met: true, confirmed: false },
+  inJeopardy: false,
+  mine: true,
+  canAnswer: true,
+  myIntent: 'in',
+  circleId: 'a',
+  role: 'player'
+}
+const HOME = {
+  ...CARD,
+  kind: 'campaign',
+  label: 'Lanternfall',
+  pitch: null,
+  lead: null,
+  soundUrl: null,
+  mine: true
+}
+
+test('home leads with the next session, in place from the moment it is drawn', async ({ page }) => {
+  const release = await answer(page, {
+    '/api/v1/session': SIGNED_IN,
+    '/api/v1/agenda': { asOf: 0, rows: [SESSION] },
+    '/api/v1/homes': { asOf: 0, games: [HOME] }
+  })
+  await page.goto('/')
+  await page.locator('.site-header').waitFor()
+  await expect(page.locator('main')).toHaveAttribute('aria-busy', 'true')
+  await expect(page.locator('main')).toBeEmpty()
+  release()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('The Lantern Road')
+  const lead = page.locator('.next-session')
+  await expect(lead).toContainText('Session 4, The Old Pier')
+  await expect(lead).toContainText('3 in, 1 maybe, 1 to answer')
+  await expect(lead.getByRole('button', { name: 'In', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  )
+})
+
+test('home counts silence as in where the campaign does', async ({ page }) => {
+  const quorum = { ...SESSION.quorum, rule: 'unanimous', required: null }
+  const release = await answer(page, {
+    '/api/v1/session': SIGNED_IN,
+    '/api/v1/agenda': { asOf: 0, rows: [{ ...SESSION, quorum, myIntent: null }] },
+    '/api/v1/homes': { asOf: 0, games: [HOME] }
+  })
+  release()
+  await page.goto('/')
+  const lead = page.locator('.next-session')
+  await expect(lead).toContainText('4 in, 1 maybe')
+  await expect(lead).not.toContainText('to answer')
+  await expect(lead.getByRole('button', { name: 'I can’t make it' })).toBeVisible()
+})
+
+test('home with nothing on is called Home', async ({ page }) => {
+  const release = await answer(page, {
+    '/api/v1/session': SIGNED_IN,
+    '/api/v1/agenda': { asOf: 0, rows: [] },
+    '/api/v1/homes': { asOf: 0, games: [HOME] }
+  })
+  release()
+  await page.goto('/')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Home')
+})
+
 test('the dashboard’s menu and a table’s tabs are drawn once', async ({ page }) => {
   const release = await answer(page, {
     '/api/v1/session': SIGNED_IN,

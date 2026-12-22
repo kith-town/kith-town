@@ -210,13 +210,18 @@ function BaseHero({
 }
 
 /** The next session, big, where the eye lands first. */
-function NextUp({ row }: { row: Row }) {
+function NextUp({ row, campaign }: { row: Row; campaign: string }) {
   return (
     <div className="next-up">
       <span className="label">Next up {inDays(row.startsAt)}</span>
       <span className="num next-stamp">{stamp(row.startsAt)}</span>
       <div className="panel" style={{ marginTop: 4 }}>
-        <AgendaRow row={row} tally={false} simple={row.quorum.rule === 'unanimous'} />
+        <AgendaRow
+          row={row}
+          within={campaign}
+          tally={false}
+          simple={row.quorum.rule === 'unanimous'}
+        />
       </div>
     </div>
   )
@@ -248,7 +253,7 @@ function CampaignBase({ home }: { home: CampaignHome }) {
         ].filter((c): c is string => Boolean(c))}
         actions={listing.open ? <SignupButtons listing={listing} big /> : null}
       >
-        {upcoming[0] ? <NextUp row={upcoming[0]} /> : null}
+        {upcoming[0] ? <NextUp row={upcoming[0]} campaign={listing.name} /> : null}
       </BaseHero>
       <main className="page">
         <div className="split">
@@ -274,6 +279,7 @@ function CampaignBase({ home }: { home: CampaignHome }) {
                       <div key={row.sessionId}>
                         <AgendaRow
                           row={row}
+                          within={listing.name}
                           tally={false}
                           simple={row.quorum.rule === 'unanimous'}
                         />
