@@ -1,8 +1,10 @@
 # create-kithtown
 
-## 3.9.0
+## 3.10.0
 
-No changes in this release.
+### Patch Changes
+
+- [#448](https://github.com/kith-town/kith-town/pull/448) [`74ffd54`](https://github.com/kith-town/kith-town/commit/74ffd54573a36cd2ae32c5046e4ecfa2b5a5c2ef) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A new site holds `css-select` at 7, whose `domutils` 4 fixes GHSA-42h4-gpjh-8xhf.
 
 ## 3.6.0
 

@@ -1,5 +1,36 @@
 # kithtown
 
+## 3.10.0
+
+### Minor Changes
+
+- [#447](https://github.com/kith-town/kith-town/pull/447) [`c02fc7c`](https://github.com/kith-town/kith-town/commit/c02fc7cca100a1eb74d450720c4ca0e348331df3) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A Discord attached to a Kith.town account opens that account's characters on a game site too.
+  
+  - A site's own Discord sign-in (its Activity) asks the central site, over `HandOffConfig.relay`, whose attached Discord it is, and opens the account Sign in with Kith.town does. While the central site can't say, a Discord with no account of its own on the site can't sign in and is asked to try again, rather than given a second account. The account it opens has no Discord of its own, so `adminIds` does not make it an admin.
+  - Two people merged at the central site keep the account each had: their Discord goes on opening the one it had first, there and on the sites.
+  - An account made ahead (`claimWaiting`) for a player who already has one here is reported, not claimed.
+  - New `accountIdOfAttached` (`kithtown/worker/auth`): the account here of a Discord attached at the central site, for a site's bot, which knows a player by Discord alone.
+  - "Continue with Discord" still reaches an account that Discord has of its own on the site.
+  - `HandOffConfig.usernameOf` is asked for an attached Discord too, so a `claimWaiting` site sends the player to Discord only where something waits under that username.
+
+- [#449](https://github.com/kith-town/kith-town/pull/449) [`9933910`](https://github.com/kith-town/kith-town/commit/9933910fefb48b67870fa91c40c42fd034e1b126) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `deployPreset({ cf: true })` builds, migrates and deploys a site and its bot with Cloudflare's `cf` from `cloudflare.config.ts`, and the `observability` gate reads that file as well as `wrangler.jsonc`.
+
+- [#446](https://github.com/kith-town/kith-town/pull/446) [`67013d6`](https://github.com/kith-town/kith-town/commit/67013d6c89a89ce3e3af84b98d617d4a143d27f8) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A session's GM can play without whoever can't make it (`POST /sessions/{id}/play`) and put a called-off one back on (`POST /sessions/{id}/restore`). Agenda rows say when a date poll is moving a session (`moving`) and when the GM already plays without you (`excused`), and a campaign's plan lists what was called off (`calledOff`).
+
+### Patch Changes
+
+- [#452](https://github.com/kith-town/kith-town/pull/452) [`dc3481d`](https://github.com/kith-town/kith-town/commit/dc3481d5bbbbc86d9abadc8f62849e8896f8f7a5) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A game site's Kith.town page (`kithTopic`) no longer says a campaign's invites live only on Kith.town: each site has its own.
+- Updated dependencies [[`c02fc7c`](https://github.com/kith-town/kith-town/commit/c02fc7cca100a1eb74d450720c4ca0e348331df3), [`1670bed`](https://github.com/kith-town/kith-town/commit/1670bed01f38b081e35c479fa336d5cd943523c9), [`9933910`](https://github.com/kith-town/kith-town/commit/9933910fefb48b67870fa91c40c42fd034e1b126), [`dc3481d`](https://github.com/kith-town/kith-town/commit/dc3481d5bbbbc86d9abadc8f62849e8896f8f7a5), [`1baf912`](https://github.com/kith-town/kith-town/commit/1baf9126d1567cbac5dc3a92f7eecd4105ada145), [`67013d6`](https://github.com/kith-town/kith-town/commit/67013d6c89a89ce3e3af84b98d617d4a143d27f8)]:
+  - @kithtown/worker@3.10.0
+  - @kithtown/client@3.10.0
+  - @kithtown/gates@3.10.0
+  - @kithtown/core@3.10.0
+  - @kithtown/ui@3.10.0
+  - @kithtown/api@3.10.0
+  - @kithtown/astro@3.10.0
+  - @kithtown/bot@3.10.0
+  - @kithtown/rules@3.10.0
+
 ## 3.9.0
 
 ### Minor Changes

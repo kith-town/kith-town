@@ -1,5 +1,15 @@
 # @kithtown/client
 
+## 3.10.0
+
+### Minor Changes
+
+- [#451](https://github.com/kith-town/kith-town/pull/451) [`1670bed`](https://github.com/kith-town/kith-town/commit/1670bed01f38b081e35c479fa336d5cd943523c9) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A player's character reaches Kith.town before their campaign starts there: `syncKithSeat` now finds the seat of somebody signed up to a campaign still being set up, with its sheet. `syncKithSeat(…, null)` takes the site's own character off the seat of a player who plays none any more, and leaves one from elsewhere. A roster's `Seat` says on the player's own, as `characterSite`, which game site the character is from, and leaves out `sheetUrl` wherever it leaves out the person.
+
+- [#436](https://github.com/kith-town/kith-town/pull/436) [`1baf912`](https://github.com/kith-town/kith-town/commit/1baf9126d1567cbac5dc3a92f7eecd4105ada145) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Date polls in the Inbox (`poll`), settling one (`POST /polls/{id}/settle`), and what a stop sign reached: `channel` (the game has a Discord channel; it needs none), `gmReached` (the GM was emailed or DMed).
+
+- [#446](https://github.com/kith-town/kith-town/pull/446) [`67013d6`](https://github.com/kith-town/kith-town/commit/67013d6c89a89ce3e3af84b98d617d4a143d27f8) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A session's GM can play without whoever can't make it (`POST /sessions/{id}/play`) and put a called-off one back on (`POST /sessions/{id}/restore`). Agenda rows say when a date poll is moving a session (`moving`) and when the GM already plays without you (`excused`), and a campaign's plan lists what was called off (`calledOff`).
+
 ## 3.9.0
 
 ### Minor Changes
