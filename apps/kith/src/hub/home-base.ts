@@ -52,6 +52,8 @@ export interface CampaignHome {
   /** The roster once it runs; the signups while it forms. GMs first. */
   roster: Seat[]
   upcoming: HubAgendaRow[]
+  /** The one being played right now, begun and not over yet. */
+  underway: HubAgendaRow | null
   /**
    * The sessions already played, newest first, each with its episode name if
    * it has one. Empty signed out: the public page says nothing about when.
@@ -165,6 +167,11 @@ async function mayName(env: Env, campaignId: string, viewer: Viewer): Promise<bo
   return canAct(env, viewer.userId, { circleId, campaignId })
 }
 
+/** Whether a session whose time has come is being played. */
+function playing(row: HubAgendaRow): boolean {
+  return !row.inJeopardy && row.state !== 'CANCELLED' && row.state !== 'PLAYED'
+}
+
 async function campaignHome(
   env: Env,
   listing: Listing,
@@ -173,7 +180,11 @@ async function campaignHome(
   now: Date
 ): Promise<CampaignHome> {
   const member = await isMemberOf(env, 'campaign', listing.id, viewer.userId)
-  const agenda = await agendaFor(env, viewer, 'public', now, HORIZON_DAYS)
+  const { asOf, rows } = await agendaFor(env, viewer, 'public', now, HORIZON_DAYS, {
+    campaignId: listing.id,
+    underway: true
+  })
+  const underway = rows.find(row => row.startsAt < asOf && playing(row))
   return {
     kind: 'campaign',
     slug: listing.id,
@@ -186,7 +197,10 @@ async function campaignHome(
       runsCircle(viewer, listing.circle.id) || member,
       viewer.userId
     ),
-    upcoming: agenda.rows.filter(row => row.campaignId === listing.id),
+    // One that starts this second is still to come, as on every calendar here.
+    upcoming: rows.filter(row => row.startsAt >= asOf),
+    // Nobody is asked about a session they are in the middle of: a late Out would put it on hold.
+    underway: underway ? { ...underway, canAnswer: false } : null,
     past: viewer.userId
       ? await pastSessions(env, listing.id, now, member || runsCircle(viewer, listing.circle.id))
       : [],

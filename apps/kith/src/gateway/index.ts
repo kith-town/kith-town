@@ -55,7 +55,7 @@ const PLAYER_READS: ReadonlyArray<RegExp> = [
   /^\/circles\/[^/]+\/games$/,
   /^\/campaigns$/,
   /^\/campaigns\/[^/]+$/,
-  /^\/campaigns\/[^/]+\/(roster|sessions)$/,
+  /^\/campaigns\/[^/]+\/(roster|sessions|table)$/,
   /^\/sessions\/[^/]+$/,
   /^\/polls\/[^/]+$/,
   /^\/surveys\/[^/]+$/,

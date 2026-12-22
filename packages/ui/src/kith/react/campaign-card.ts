@@ -5,7 +5,8 @@ import type { Wrapper } from '../../internal/react'
 import type {
   CampaignCardAnswerDetail,
   CampaignCardData,
-  CampaignCardVariant
+  CampaignCardVariant,
+  CampaignCardWaiting
 } from '../campaign-card'
 import '../campaign-card'
 
@@ -17,8 +18,10 @@ export type {
   CampaignCardData,
   CampaignCardRecap,
   CampaignCardSeat,
+  CampaignCardStanding,
   CampaignCardTally,
   CampaignCardVariant,
+  CampaignCardWaiting,
   MemberTable
 } from '../campaign-card'
 
@@ -54,6 +57,21 @@ export interface CampaignCardProps {
   readonly scheduleLabel?: string | undefined
   readonly expandLabel?: string | undefined
   readonly collapseLabel?: string | undefined
+  readonly waiting?: CampaignCardWaiting | undefined
+  readonly nowLabel?: string | undefined
+  readonly lockedLabel?: string | undefined
+  readonly holdLabel?: string | undefined
+  readonly holdGmLabel?: string | undefined
+  readonly needsLabel?: string | undefined
+  readonly countedInLabel?: string | undefined
+  readonly calledOffLabel?: string | undefined
+  readonly setUpQuietLabel?: string | undefined
+  readonly remindersLabel?: string | undefined
+  readonly loadingLabel?: string | undefined
+  readonly pendingLabel?: string | undefined
+  readonly awayLabel?: string | undefined
+  readonly unseatedLabel?: string | undefined
+  readonly remindersHref?: string | undefined
   /** Member variant: the reader picked an answer; save it and hand back `campaign` with it. */
   readonly onStAnswer?: ((event: CustomEvent<CampaignCardAnswerDetail>) => void) | undefined
   /** Member variant: opened or closed. */

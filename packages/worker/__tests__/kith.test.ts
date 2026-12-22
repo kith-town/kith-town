@@ -81,11 +81,18 @@ function kith(answers: Answers): KithBinding & { calls: Call[] } {
 }
 
 const table = (over: { canEdit?: boolean; upcoming?: unknown[] } = {}): Answers => ({
-  'GET /campaigns/c1': [
+  'GET /campaigns/c1/table': [
     200,
-    { id: 'c1', listing: { name: 'The Hollow Crown' }, member: true, canEdit: over.canEdit ?? true }
-  ],
-  'GET /campaigns/c1/sessions': [200, { upcoming: over.upcoming ?? [next], past: [] }]
+    {
+      campaign: {
+        id: 'c1',
+        listing: { name: 'The Hollow Crown' },
+        member: true,
+        canEdit: over.canEdit ?? true
+      },
+      sessions: { upcoming: over.upcoming ?? [next], underway: null, past: [] }
+    }
+  ]
 })
 
 /** What a call rejected with, or undefined when it answered. */
@@ -289,7 +296,7 @@ describe('adoptInput', () => {
 describe('siteGateway', () => {
   it('asks as the viewer', async () => {
     const binding = kith(table())
-    await siteGateway(binding, VIEWER).campaign('c1')
+    await siteGateway(binding, VIEWER).campaignTable('c1')
     expect(binding.calls[0]?.viewer).toBe(VIEWER)
   })
 
@@ -333,6 +340,8 @@ describe('linkKithTable', () => {
     )
     expect(await refused(linkKithTable(undefined, VIEWER, 'c1'))).toSatisfy(refusal('unreachable'))
     expect(await refused(linkKithTable(kith({}), VIEWER, 'c1'))).toSatisfy(refusal('notFound'))
+    const down = kith({ 'GET /campaigns/c1/table': [503, {}] })
+    expect(await refused(linkKithTable(down, VIEWER, 'c1'))).toSatisfy(refusal('unreachable'))
     expect(await refused(linkKithTable(kith(table({ canEdit: false })), VIEWER, 'c1'))).toSatisfy(
       refusal('notYours')
     )
@@ -354,7 +363,7 @@ describe('answerKithSession', () => {
         const path = new URL(request.url).pathname.replace(/^\/v1/, '')
         if (request.method === 'PUT') return new Response('{}', { status: 200 })
         reads += 1
-        if (reads > 2) return new Response('{}', { status: 503 })
+        if (reads > 1) return new Response('{}', { status: 503 })
         const [status, body] = table()[`GET ${path}`] ?? [404, {}]
         return new Response(JSON.stringify(body), { status })
       }
@@ -364,6 +373,27 @@ describe('answerKithSession', () => {
     // The read-back failed, so the tally is moved by hand: one fewer unanswered, one more out.
     expect(after.next?.tally.out).toBe(next.tally.out + 1)
     expect(after.next?.tally.noReply).toBe(next.tally.noReply - 1)
+    expect(after.next?.quorum.saidIn).toBe(after.next?.tally.in ?? -1)
+  })
+
+  it('says it confirmed when the answer reached the count and can’t be read back', async () => {
+    const short = table({ upcoming: [{ ...next, state: 'JEOPARDY', inJeopardy: true }] })
+    let reads = 0
+    const binding: KithBinding = {
+      async fetch(request) {
+        if (request.method === 'PUT') return new Response('{}', { status: 200 })
+        reads += 1
+        if (reads > 1) return new Response('{}', { status: 503 })
+        const [status, body] = short['GET /campaigns/c1/table'] ?? [404, {}]
+        return new Response(JSON.stringify(body), { status })
+      }
+    }
+    const after = await answerKithSession(binding, VIEWER, 'c1', 's1', 'in')
+    expect(after.next).toMatchObject({
+      state: 'CONFIRMED',
+      inJeopardy: false,
+      quorum: { saidIn: 3, met: true, confirmed: true }
+    })
   })
 
   it('refuses with a code, and passes Kith’s own refusal on', async () => {
@@ -379,6 +409,9 @@ describe('answerKithSession', () => {
     expect(
       await refused(answerKithSession(kith(table({ upcoming: [] })), VIEWER, 'c1', 's1', 'in'))
     ).toSatisfy(refusal('notNext'))
+    const begun = kith(table({ upcoming: [{ ...next, startsAt: 1_700_000_000 }] }))
+    const late = await answerKithSession(begun, VIEWER, 'c1', 's1', 'in').catch(e => e)
+    expect([late.code, late.message]).toEqual(['kith', 'That session has already started.'])
     const said = kith({
       ...table(),
       'PUT /sessions/s1/rsvp': [403, { error: { code: 'forbidden', message: 'Not your seat.' } }]

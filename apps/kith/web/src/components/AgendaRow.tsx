@@ -9,7 +9,7 @@ export function statusOf(row: Row): { label: string; tone: string } {
   if (row.state === 'CANCELLED') return { label: 'Called off', tone: 'out' }
   if (row.inJeopardy) {
     const short = row.quorum.required !== null ? row.quorum.required - row.quorum.saidIn : 0
-    return { label: short > 0 ? `Needs ${short} more` : 'Jeopardy', tone: 'maybe' }
+    return { label: short > 0 ? `Needs ${short} more` : 'On hold', tone: 'maybe' }
   }
   if (row.quorum.confirmed || row.state === 'CONFIRMED') return { label: 'Confirmed', tone: 'in' }
   if (row.state === 'LOCKED') return { label: 'Locked', tone: 'in' }

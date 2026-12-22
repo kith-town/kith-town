@@ -5,6 +5,7 @@ import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { drainJobs } from '../src/jobs/drain.ts'
 import { SESSION_VETOED } from '../src/db/audit.ts'
+import { moveSession } from '../src/polls/move.ts'
 import { decide } from '../src/polls/win-rule.ts'
 import {
   PROPOSED_DAYS,
@@ -266,7 +267,7 @@ describe('the click that vetoes', () => {
     expect(await rescheduleJob()).toBeUndefined()
   })
 
-  it('acts on a session that was already marked, because a moved one still is', async () => {
+  it('acts on a session that was already marked, because the clock marks one too', async () => {
     await db(env)
       .update(schema.sessions)
       .set({ state: 'JEOPARDY' })
@@ -274,9 +275,7 @@ describe('the click that vetoes', () => {
 
     await lock().setIntent({ sessionId: SESSION_ID, actor: actor('p-1'), intent: 'out' })
 
-    // `moveSession` changes the date and not the state, so a session that has been
-    // rescheduled once is still JEOPARDY. Refusing here would give a campaign
-    // exactly one reschedule, ever.
+    // Marked is not acted on: refusing here would leave a veto of it doing nothing.
     expect(await gmAskJob()).toBeDefined()
   })
 })
@@ -497,6 +496,18 @@ describe('the second look, and the ones after it', () => {
     // organiser's, like every other reversal here.
     expect(await stateOf()).toBe('JEOPARDY')
     expect(await polls()).toHaveLength(1)
+  })
+
+  it('asks again about a date the session has come back to', async () => {
+    await lock().setIntent({ sessionId: SESSION_ID, actor: actor('p-1'), intent: 'out' })
+    await drainJobs(env)
+    for (const startsAt of [STARTS_AT + 86_400, STARTS_AT])
+      await moveSession(env, SESSION_ID, { startsAt, endsAt: startsAt + 3600 })
+    expect(await stateOf()).toBe('SCHEDULED')
+
+    await lock().setIntent({ sessionId: SESSION_ID, actor: actor('p-1'), intent: 'out' })
+    expect(await stateOf()).toBe('JEOPARDY')
+    expect(await gmAskJob()).toMatchObject({ state: 'pending' })
   })
 
   it('asks nothing when the objection is taken back before the drain runs', async () => {

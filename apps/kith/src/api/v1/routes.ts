@@ -2,10 +2,10 @@ import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
 import type { Context } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { sessionFrom } from '../../console/session.ts'
+import { CampaignSessions, CampaignTable } from './campaign-table-schema.ts'
 import {
   Agenda,
   Campaign,
-  CampaignSessions,
   CampaignSummary,
   Circle,
   Me,
@@ -48,7 +48,15 @@ import { circleGamesRoutes } from './circle-games-routes.ts'
 import { circleAdminRoutes } from './circle-admin-routes.ts'
 import { sessionRoutes } from './session-routes.ts'
 import { tableWritesRoutes } from './table-writes-routes.ts'
-import { agendaOf, campaignOf, campaignsOf, rosterOf, sessionOf, sessionsOf } from './campaigns.ts'
+import {
+  agendaOf,
+  campaignOf,
+  campaignTableOf,
+  campaignsOf,
+  rosterOf,
+  sessionOf,
+  sessionsOf
+} from './campaigns.ts'
 
 /**
  * `/api/v1`: Kith's API, one service layer with three doors (the plan:
@@ -131,6 +139,18 @@ const campaignSessionsRoute = createRoute({
   request: { params: Id },
   responses: {
     200: json(CampaignSessions, 'Its sessions'),
+    400: refusal('A malformed id'),
+    404: refusal('Not one you can see')
+  }
+})
+
+const campaignTableRoute = createRoute({
+  method: 'get',
+  path: '/campaigns/{id}/table',
+  summary: 'The campaign and its sessions in one answer, for a game site’s panel',
+  request: { params: Id },
+  responses: {
+    200: json(CampaignTable, 'The campaign and its sessions'),
     400: refusal('A malformed id'),
     404: refusal('Not one you can see')
   }
@@ -336,6 +356,18 @@ export function v1Routes(door: V1Door = SITE_DOOR) {
     )
     if (!sessions) return refuse(c, 'not_found', 'No such campaign.')
     return c.json(sessions, 200)
+  })
+
+  v1.openapi(campaignTableRoute, async c => {
+    const table = await campaignTableOf(
+      c.env,
+      c.req.valid('param').id,
+      c.get('userId'),
+      origin(c),
+      new Date()
+    )
+    if (!table) return refuse(c, 'not_found', 'No such campaign.')
+    return c.json(table, 200)
   })
 
   v1.openapi(sessionRoute, async c => {

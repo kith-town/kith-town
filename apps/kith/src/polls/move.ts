@@ -2,6 +2,8 @@ import { and, eq, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { SESSION_MOVED } from '../db/audit.ts'
+import { withdrawGmAsk } from '../sessions/gm-call.ts'
+import { RESCHEDULE_JOB } from './reschedule.ts'
 import { bumpIcsSequence } from '../ics/sequence.ts'
 import { armAssume } from '../attendance/assume.ts'
 import { armJeopardyCheck } from '../attendance/jeopardy.ts'
@@ -55,6 +57,10 @@ export async function moveSession(
   const venueMoved = when.location !== undefined && when.location !== session.location
   if (from === when.startsAt && session.endsAt === when.endsAt && !venueMoved) return false
 
+  // By the stored date, not `from`: a retry finds the session already moved, and a
+  // hold or a question somebody has raised about the new date since is theirs.
+  const redated = session.startsAt !== when.startsAt
+
   /**
    * Discord's scheduled event is the half that cannot be updated in place.
    * `COMPLETED` and `CANCELED` are terminal and fire on their own, so an event
@@ -67,11 +73,36 @@ export async function moveSession(
    */
   const lapsed = from <= Math.floor(Date.now() / 1000)
 
+  // Back on a date the GM was asked about before, a new objection is a new question.
+  // A new date the GM asked for and nobody has opened a poll on yet was about the old one.
+  // Before the date is written, so a retry of a move that failed here does it again.
+  if (redated) {
+    await withdrawGmAsk(env, sessionId, when.startsAt)
+    await db(env)
+      .update(schema.jobs)
+      .set({ state: 'cancelled', claimedUntil: null, lastError: null })
+      .where(
+        and(eq(schema.jobs.id, `${RESCHEDULE_JOB}:${sessionId}`), eq(schema.jobs.state, 'pending'))
+      )
+  }
+
   await db(env)
     .update(schema.sessions)
     .set({
       startsAt: when.startsAt,
       endsAt: when.endsAt,
+      // JEOPARDY was about the old date, and every reader of the state would go on
+      // calling the new one on hold until somebody clicked. Another date still
+      // being voted on keeps it. The new date's own check, or a veto, marks it again.
+      ...(redated
+        ? {
+            state: sql`CASE WHEN ${schema.sessions.state} = 'JEOPARDY' AND NOT EXISTS (
+              SELECT 1 FROM ${schema.datePolls}
+              WHERE ${schema.datePolls.targetSessionId} = ${sessionId}
+                AND ${schema.datePolls.status} = 'open'
+            ) THEN 'SCHEDULED' ELSE ${schema.sessions.state} END`
+          }
+        : {}),
       ...(when.location === undefined ? {} : { location: when.location }),
       ...(lapsed ? { discordEventId: null, discordEventFingerprint: null } : {}),
       // The date moved, so every subscribed calendar has to be told this update

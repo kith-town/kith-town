@@ -8,6 +8,7 @@ import { SESSION_MOVED } from '../src/db/audit.ts'
 import { createApp } from '../src/http/app.ts'
 import { encodeCustomId } from '../src/discord/custom-id.ts'
 import { fakeDiscord } from './discord.ts'
+import { moveSession } from '../src/polls/move.ts'
 import { isLapsedEvent } from '../src/discord/rest.ts'
 import { drainJobs } from '../src/jobs/drain.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
@@ -142,6 +143,42 @@ describe('the move', () => {
       startsAt: dates[1]!.startsAt,
       endsAt: dates[1]!.startsAt + 4 * 3600
     })
+  })
+
+  it('stops calling it on hold, unless another date is still being voted on', async () => {
+    const hold = () => db(env).update(schema.sessions).set({ state: 'JEOPARDY' })
+    await seed({ startsAt: NOW + 7 * DAY })
+    await hold()
+    await canoniseWith(dates[1]!.id)
+    expect((await sessionRow())?.state).toBe('SCHEDULED')
+
+    await hold()
+    await db(env).update(schema.datePolls).set({ status: 'open' })
+    const at = NOW + 50 * DAY
+    await moveSession(env, SESSION, { startsAt: at, endsAt: at + 3600 })
+    expect(await sessionRow()).toMatchObject({ startsAt: at, state: 'JEOPARDY' })
+  })
+
+  it('leaves a hold raised about the new date when the move is run again', async () => {
+    const was = NOW + 7 * DAY
+    const at = NOW + 50 * DAY
+    await seed({ startsAt: was })
+    await db(env).delete(schema.pollDates)
+    await db(env).delete(schema.datePolls)
+    await moveSession(env, SESSION, { startsAt: at, endsAt: at + 3600 }, was)
+    await db(env).update(schema.sessions).set({ state: 'JEOPARDY' })
+    await moveSession(env, SESSION, { startsAt: at, endsAt: at + 3600 }, was)
+    expect((await sessionRow())?.state).toBe('JEOPARDY')
+  })
+
+  it('leaves it on hold when only its venue or length is edited', async () => {
+    const at = NOW + 7 * DAY
+    await seed({ startsAt: at })
+    await db(env).delete(schema.pollDates)
+    await db(env).delete(schema.datePolls)
+    await db(env).update(schema.sessions).set({ state: 'JEOPARDY' })
+    await moveSession(env, SESSION, { startsAt: at, endsAt: at + 3600, location: 'The Pier' })
+    expect(await sessionRow()).toMatchObject({ location: 'The Pier', state: 'JEOPARDY' })
   })
 
   it('leaves the move on the record', async () => {
