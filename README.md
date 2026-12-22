@@ -47,7 +47,7 @@ Every package shares one version, so a site never mixes them. A site that uses m
 
 [`apps/site`](apps/site) is dev.kith.town, built on the framework itself: one Astro page whose every element is `@kithtown/ui` in the Sage theme, with the sites built on the Kith Framework, every package (its README opens in place) and a live gallery of the UI. It is private and never published to npm. `bun run site:dev` serves it; `bun run check` builds it; a green CI on main deploys it to dev.kith.town (`.github/workflows/deploy-site.yml`).
 
-[`apps/kith`](apps/kith) is Kith, the campaign hub at kith.town: a Cloudflare Worker with its site (`web/`) and its CMS (`cms/`). It is private to this repo, never published. `bun run kith:dev` serves it; `bun run kith:check` checks it; a green CI on main deploys it when anything since its last deploy touches it (`.github/workflows/deploy-kith.yml`).
+[`apps/kith`](apps/kith) is Kith, the campaign hub at kith.town: a Cloudflare Worker with its site (`web/`) and its CMS (`cms/`). It is private to this repo, never published. `bun run kith:dev` serves it; `bun run kith:check` checks it; a green CI on main deploys it to staging.kith.town when anything since its last deploy there touches it, and running that workflow by hand sends what staging runs to kith.town (`.github/workflows/deploy-kith.yml`).
 
 ## Develop
 

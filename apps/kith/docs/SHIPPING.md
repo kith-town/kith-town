@@ -2,7 +2,7 @@
 
 How a change gets from a commit to kith.town. Kith follows The Gnar's
 `factory:repo-ruleset` ([TheGnarCo/agent-skills](https://github.com/TheGnarCo/agent-skills/tree/main/factory/skills/repo-ruleset))
-with **merge `pr`** and **deploy `production`**. The `## Shipping` block in
+with **merge `pr`**, staging on merge and **production by hand**. The `## Shipping` block in
 `AGENTS.md` is the short version and wins where the two differ.
 
 ## The path
@@ -27,15 +27,20 @@ with **merge `pr`** and **deploy `production`**. The `## Shipping` block in
 3. **Merge:** squash, once green. The stack workflow (the kithtown plugin's `stack` skill)
    still applies: bottom PR first, and a human reads it.
 4. **Deploy:** when the `CI` workflow passes on main (all three checks),
-   `deploy-kith.yml` deploys the commit if anything since Kith's last deploy touches Kith and it is still main's
-   head (`bin/deploy`: build, D1 migrations, `wrangler deploy`), then
-   checks `https://kith.town/healthz` answers: 200 when the Worker and its database do, 503
-   when the database doesn't. `smoke-kith.yml` asks the live pages (`bin/smoke`) every day
+   `deploy-kith.yml` deploys the commit to [staging](#staging) if anything since Kith's last staging deploy
+   touches Kith and it is still main's head (`bin/deploy staging`: build, D1 migrations, `wrangler deploy`), then
+   checks `https://staging.kith.town/healthz` answers: 200 when the Worker and its database do, 503
+   when the database doesn't.
+5. **Production:** Actions > Deploy Kith > Run workflow, on main (or
+   `gh workflow run deploy-kith.yml --ref main`). It deploys the commit staging runs, migrations
+   included, the same way, and checks `https://kith.town/healthz`. One run can carry several
+   merges, so a migration that drops something merges only once the code that stopped using it is
+   live on kith.town, not just on staging. `smoke-kith.yml` asks the live pages (`bin/smoke`) every day
    too, and keeps an open `smoke-kith` issue while one fails.
-5. **Release:** a verified deploy is tagged `kith-vYYYY.MM.DD` (UTC; a second deploy
+6. **Release:** a verified production deploy is tagged `kith-vYYYY.MM.DD` (UTC; a second deploy
    that day is `.2`, then `.3`) and published as a GitHub release with notes
    generated from its PRs. A tag means "this ran in production and answered".
-6. **Red main:** `notify-red.yml` posts once when `CI` (Test, Audit or
+7. **Red main:** `notify-red.yml` posts once when `CI` (Test, Audit or
    Review) or `Deploy Kith` fails on main, and never when green. Whoever broke it fixes or
    reverts it before anything else lands.
 
@@ -51,7 +56,7 @@ migrates `kith-staging` and deploys `--env staging`. A new binding or var goes i
 `GOOGLE_CALENDAR_ID` is unset.
 
 It signs in with the live Discord application (`https://staging.kith.town/console/callback` is one
-of its redirects), and everything it sends to Discord goes to one channel, "staging" in
+of its redirects), and everything it sends to Discord goes to one channel, #staging-general in
 Kith.town's server, by that channel's webhook (`src/discord/staging.ts`). It holds no bot token, so
 no campaign on it can reach another channel or a person. `staging.sql` connects every
 circle and campaign made there, so nobody picks a server. Not on staging: slash commands and

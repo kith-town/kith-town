@@ -130,7 +130,7 @@ slicing while it is under way (deleted once it lands), and `bun run stack -- sta
 
 - Ruleset: factory:repo-ruleset (this block wins where it differs)
 - Merge: pr. Every change reaches main by a squash-merged PR with `test / Test`, `audit / Audit` and `review / Review` green (alxjrvs/ci@v1)
-- Deploy: production. A green main commit deploys when anything since Kith's last deploy touches Kith (`.github/workflows/deploy-kith.yml`) and is tagged `kith-vYYYY.MM.DD[.N]` as a GitHub release
+- Deploy: staging on merge, production by hand. A green main commit deploys to staging.kith.town when anything since its last deploy there touches Kith (`.github/workflows/deploy-kith.yml`); Run workflow on main sends the commit staging runs to kith.town, tagged `kith-vYYYY.MM.DD[.N]` as a GitHub release
 - Always a PR: everything, including `.github/`
 - Before pushing: `bun run check build kith` at the repo root, main green, /code-review, then the
   stamp the repo root's `AGENTS.md` names. Never stamp without the review

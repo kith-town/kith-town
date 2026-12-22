@@ -1,8 +1,10 @@
-# Deploys Kith (apps/kith) to production once CI is green on main, then tags it
-# as a release. It runs the shared Deploy from alxjrvs/ci.
+# Deploys Kith (apps/kith) to staging (https://staging.kith.town) once CI is
+# green on main. Production ships by hand: Run workflow, on main, sends the
+# commit staging runs to https://kith.town, then tags it as a release. Both run
+# the shared Deploy from alxjrvs/ci.
 #
 # Only main's green head ships, one deploy at a time, and only when something
-# since Kith's last successful deploy touches Kith (apps/kith, the kit packages
+# since Kith's last successful staging deploy touches Kith (apps/kith, the kit packages
 # it builds from, packages/ui, core, worker and bot, the lockfile, the Bun
 # version or this workflow); any other kit-only commit leaves Kith as it is. A red
 # CI deploys nothing. To redeploy, re-run the last green Deploy Kith run (a
@@ -22,12 +24,14 @@
 # that is never marked latest, so the kit's package releases keep that spot.
 # Rollback: apps/kith/docs/SHIPPING.md.
 name: Deploy Kith
+run-name: Deploy Kith to ${{ github.event_name == 'workflow_dispatch' && 'production' || 'staging' }}
 
 on:
   workflow_run:
     workflows: [CI]
     types: [completed]
     branches: [main]
+  workflow_dispatch: # Run workflow: ships what staging runs to kith.town
 
 permissions:
   contents: read
@@ -43,6 +47,7 @@ jobs:
     with:
       name: kith
       environment: kith
+      staging-environment: kith-staging
       paths: '^(apps/kith/|packages/(ui|core|worker|bot)/|bun\.lock$|package\.json$|\.bun-version$|\.github/workflows/deploy-kith\.yml$)'
       # Kith's site builds from the workspace kit, so the packages build first.
       build: bun run build
@@ -50,6 +55,9 @@ jobs:
       # What's new (/changelog) is read from main's history at build.
       fetch-depth: 0
       run: ./bin/deploy "$TARGET"
+      staging-keys: CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID
+      staging-url: https://staging.kith.town
+      staging-health-url: https://staging.kith.town/healthz
       keys: CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID KITH_DISCORD_APPLICATION_ID KITH_DISCORD_BOT_TOKEN KITH_DISCORD_GUILD_ID
       op-environment-id: ${{ vars.OP_ENVIRONMENT_ID }}
       worker-secrets: KITH_ --name kith

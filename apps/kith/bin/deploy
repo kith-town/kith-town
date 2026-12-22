@@ -7,7 +7,8 @@
 # (the same keys the Worker gets as secrets). Staging registers none. Migrations
 # expand before code that needs them, and contract only once no deployed
 # release reads the old shape, so rolling the Worker back never needs a schema
-# rollback.
+# rollback. Production ships several merges at once, so a contract merges only
+# after its expand is live on kith.town, not just on staging.
 set -euo pipefail
 
 target="${1:-production}"
