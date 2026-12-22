@@ -1016,7 +1016,45 @@
         "default": "./dist/kith/vue/sign-in.js"
       }
     },
-    "./kith/astro/sign-in": "./astro/kith/SignIn.astro"
+    "./kith/astro/sign-in": "./astro/kith/SignIn.astro",
+    "./stop-notice": {
+      "import": {
+        "types": "./dist/stop-notice.d.ts",
+        "default": "./dist/stop-notice.js"
+      }
+    },
+    "./react/stop-notice": {
+      "import": {
+        "types": "./dist/react/stop-notice.d.ts",
+        "default": "./dist/react/stop-notice.js"
+      }
+    },
+    "./vue/stop-notice": {
+      "import": {
+        "types": "./dist/vue/stop-notice.d.ts",
+        "default": "./dist/vue/stop-notice.js"
+      }
+    },
+    "./astro/stop-notice": "./astro/StopNotice.astro",
+    "./stop-sign": {
+      "import": {
+        "types": "./dist/stop-sign.d.ts",
+        "default": "./dist/stop-sign.js"
+      }
+    },
+    "./react/stop-sign": {
+      "import": {
+        "types": "./dist/react/stop-sign.d.ts",
+        "default": "./dist/react/stop-sign.js"
+      }
+    },
+    "./vue/stop-sign": {
+      "import": {
+        "types": "./dist/vue/stop-sign.d.ts",
+        "default": "./dist/vue/stop-sign.js"
+      }
+    },
+    "./astro/stop-sign": "./astro/StopSign.astro"
   },
   "scripts": {
     "build": "bun -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && bunup && bun scripts/tag-types.ts",

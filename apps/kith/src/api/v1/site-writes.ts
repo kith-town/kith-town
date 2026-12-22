@@ -1,12 +1,15 @@
 import type { PersonId } from '../../people.ts'
 import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
 import { eq } from 'drizzle-orm'
+import type { Context } from 'hono'
 import { HOME_CIRCLE, circleOf, circleOfCampaign } from '../../circles/index.ts'
 import { db, schema } from '../../db/index.ts'
 import { InvalidCharacter, characterFrom, putOwnCharacter } from '../../hub/characters.ts'
 import { addClaim, normaliseUsername } from '../../hub/interest-claims.ts'
 import { listingFor } from '../../hub/listings.ts'
-import { SUGGESTION_MAX, gameFor, leaveSuggestion, pressStopSign } from '../../hub/safety.ts'
+import { type GameRef, gameFor, pressStopSign } from '../../hub/safety.ts'
+import { gmsOf, isIn, liftStopSign, oweSites, stopNow, tellSites } from '../../hub/stop-now.ts'
+import { SUGGESTION_MAX, leaveSuggestion } from '../../hub/suggestions.ts'
 import { ANONYMOUS } from '../../hub/visibility.ts'
 import { track } from '../../obs/funnel.ts'
 import { viewTarget } from '../../obs/view-target.ts'
@@ -17,6 +20,7 @@ import {
   Id,
   body,
   json,
+  keepAliveOf,
   originGuard,
   refusal,
   refuse,
@@ -110,17 +114,40 @@ const titleRoute = createRoute({
   }
 })
 
+const PressId = z.string().regex(/^[A-Za-z0-9_-]{8,64}$/)
+const StopNow = z.object({
+  at: z.number().int(),
+  mine: z.boolean(),
+  presses: z.array(PressId).openapi({
+    description: 'The presses that are up, for `/stop/lift`: one made since stays up.'
+  }),
+  mayLift: z
+    .boolean()
+    .openapi({ description: 'Yours to take down: the GM’s, or its one presser’s.' }),
+  by: z.string().optional().openapi({ description: 'Who pressed it. For the campaign’s GM alone.' })
+})
+
 const stopRoute = createRoute({
   method: 'post',
   path: '/homes/{slug}/stop',
   middleware: [writeGuard] as const,
   summary:
-    'The stop sign: an alert in the game’s Discord that never names you, and word to the campaign’s GM alone that it was you',
-  request: { params: Slug },
+    'The stop sign: up on every site the campaign is on, an alert in its Discord that never names you, and word to the campaign’s GM alone that it was you',
+  request: {
+    params: Slug,
+    ...body(
+      z.object({
+        id: PressId.optional().openapi({ description: 'The caller’s own id for the press.' })
+      })
+    )
+  },
   responses: {
     200: json(
       z.object({
         id: z.string(),
+        channel: z
+          .boolean()
+          .openapi({ description: 'The campaign has a Discord channel of its own.' }),
         posted: z.boolean(),
         unconfirmed: z.boolean(),
         emailed: z.boolean(),
@@ -132,6 +159,53 @@ const stopRoute = createRoute({
       }),
       'Where the alert got to'
     ),
+    400: refusal('A malformed request'),
+    ...Signed,
+    404: refusal('Not one you can see')
+  }
+})
+
+const stopNowRoute = createRoute({
+  method: 'get',
+  path: '/homes/{slug}/stop',
+  summary: 'The stop sign while it is up, or null. Who pressed it is told to the GM alone',
+  request: { params: Slug },
+  responses: {
+    200: json(
+      z.object({
+        name: z.string().openapi({ description: 'The game’s name.' }),
+        tellsGm: z
+          .boolean()
+          .openapi({ description: 'It has a GM, not you, who would be told it was you.' }),
+        stop: orNull(StopNow)
+      }),
+      'As it is now'
+    ),
+    401: refusal('Not signed in'),
+    404: refusal('Not one you can see')
+  }
+})
+
+const liftRoute = createRoute({
+  method: 'post',
+  path: '/homes/{slug}/stop/lift',
+  middleware: [writeGuard] as const,
+  summary: 'Take the stop sign down on every site: the GM, or the one person who pressed it',
+  request: {
+    params: Slug,
+    ...body(
+      z.object({
+        ids: z
+          .array(PressId)
+          .max(1000)
+          .optional()
+          .openapi({ description: 'Only these presses: one made since stays up.' })
+      })
+    )
+  },
+  responses: {
+    200: json(Ok, 'Down'),
+    400: refusal('A malformed request'),
     ...Signed,
     404: refusal('Not one you can see')
   }
@@ -320,17 +394,63 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
     }
   })
 
+  /**
+   * The game whose stop sign it is, for somebody in it: the cached answer will
+   * do (`writerAt`). It pauses every open screen, so on Kith.town a campaign's
+   * is for its own people; a game site vouches for who sits at its table.
+   */
+  const stopGame = async (c: Context<V1Env>, slug: string, person: PersonId) => {
+    const game = await gameFor(c.env, slug, await writerAt(c.env, person, slug, 'cached'))
+    if (game?.kind !== 'campaign' || c.get('via').startsWith('gateway:')) return game
+    return (await isIn(c.env, game, person)) ? game : undefined
+  }
+  /** Every site is told, after the answer where the request can outlive it. */
+  const onSites = async (c: Context<V1Env>, game: GameRef) => {
+    const telling = tellSites(c.env, game)
+    const keep = keepAliveOf(c)
+    if (keep) keep(telling)
+    else await telling
+  }
+  const NO_GAME = 'Kith.town has no game here, or it is not yours to see.'
+
   v1.openapi(stopRoute, async c => {
     const actor = await actorOf(c.env, c.get('userId')!)
     if (!actor) return refuse(c, 'unauthenticated', 'Sign in first.')
-    const game = await gameFor(
-      c.env,
-      c.req.valid('param').slug,
-      await writerAt(c.env, actor.person, c.req.valid('param').slug, 'cached')
-    )
-    if (!game)
-      return refuse(c, 'not_found', 'Kith.town has no game here, or it is not yours to see.')
-    return c.json(await pressStopSign(c.env, game, actor.person), 200)
+    const game = await stopGame(c, c.req.valid('param').slug, actor.person)
+    if (!game) return refuse(c, 'not_found', NO_GAME)
+    const pressed = await pressStopSign(c.env, game, actor.person, {
+      id: c.req.valid('json').id,
+      // The screens first: they wait for neither Discord nor the mail.
+      up: () => onSites(c, game)
+    })
+    return c.json(pressed, 200)
+  })
+
+  v1.openapi(stopNowRoute, async c => {
+    const actor = c.get('userId') && (await actorOf(c.env, c.get('userId')!))
+    if (!actor) return refuse(c, 'unauthenticated', 'Sign in first.')
+    const game = await stopGame(c, c.req.valid('param').slug, actor.person)
+    if (!game) return refuse(c, 'not_found', NO_GAME)
+    const stop = await stopNow(c.env, game, actor.person)
+    const tellsGm = (await gmsOf(c.env, game)).some(gm => gm !== actor.person)
+    return c.json({ name: game.name, tellsGm, stop }, 200)
+  })
+
+  v1.openapi(liftRoute, async c => {
+    const actor = await actorOf(c.env, c.get('userId')!)
+    if (!actor) return refuse(c, 'unauthenticated', 'Sign in first.')
+    const game = await stopGame(c, c.req.valid('param').slug, actor.person)
+    if (!game) return refuse(c, 'not_found', NO_GAME)
+    if (!(await liftStopSign(c.env, game, actor.person, c.req.valid('json').ids))) {
+      // Taken down all the same where the site knows them for its GM: asked, it says so.
+      if (c.get('via').startsWith('gateway:')) {
+        await Promise.all(oweSites(c.env, game))
+        await onSites(c, game)
+      }
+      return refuse(c, 'forbidden', 'Only its GM, or whoever pressed it, can take it down.')
+    }
+    await onSites(c, game)
+    return c.json({ ok: true as const }, 200)
   })
 
   v1.openapi(suggestionRoute, async c => {

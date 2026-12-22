@@ -1,5 +1,6 @@
 import { tellRenames } from '../site-changed.ts'
 import { tellSites } from '../site-shown.ts'
+import { tellStops } from '../hub/stop-now.ts'
 import { settleCampaigns } from '../privacy/switch-off.ts'
 import type { Env } from '../env.ts'
 import { drainJobs } from '../jobs/drain.ts'
@@ -40,6 +41,11 @@ export async function handleScheduled(event: ScheduledController, env: Env): Pro
     switch (tick) {
       case 'drain':
         await drainJobs(env)
+        try {
+          await tellStops(env, new Date(event.scheduledTime))
+        } catch (error) {
+          console.error('stop signs: sites not told', error)
+        }
         try {
           await tellSites(env, new Date(event.scheduledTime))
         } catch (error) {

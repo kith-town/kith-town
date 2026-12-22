@@ -14,7 +14,9 @@ import { quorumOf } from '../../attendance/quorum.ts'
 import { sessionTitle, type ProjectionTarget } from '../../projection/target.ts'
 import { doorKey } from '../../hub/door-key.ts'
 import { decidersFor, namedFor, signupsOf } from '../../hub/server-door.ts'
-import { gmsOf, markSuggestion, type GameKind } from '../../hub/safety.ts'
+import type { GameKind } from '../../hub/safety.ts'
+import { gmsOf } from '../../hub/stop-now.ts'
+import { markSuggestion } from '../../hub/suggestions.ts'
 import { canAct } from '../../hub/visibility.ts'
 import { personFrom } from '../../hub/people.ts'
 import { goneFromSites } from '../../site-gone.ts'
@@ -104,7 +106,7 @@ function actsMemo(env: Env, userId: PersonId) {
 /**
  * Whether a stop sign or suggestion about this game is this person's: whoever
  * may act on it, and the circle's admin when the game has no GM who can
- * be told, as the stop sign's DM goes (`gmsOf` in src/hub/safety.ts).
+ * be told, as the stop sign's DM goes (`gmsOf` in src/hub/stop-now.ts).
  */
 async function hearsAbout(
   env: Env,

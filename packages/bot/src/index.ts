@@ -108,7 +108,7 @@ export { renderGeneratedModule } from './generated'
 export type { PicturedComponent, SampleRepliesModuleOptions, SampleReply } from './samples'
 export { renderSampleRepliesModule, sampleReply } from './samples'
 export type { StopSignWords } from './stop-sign'
-export { stopSignContent, stopSignWords } from './stop-sign'
+export { stopResumedContent, stopSignContent, stopSignWords } from './stop-sign'
 export type { FoundTerm, Term, TermFinderOptions } from './terms'
 export { createTermFinder } from './terms'
 export type {

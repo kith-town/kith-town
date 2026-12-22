@@ -13,12 +13,14 @@
  *   - {@link provisionInput}, {@link adoptInput} and {@link seatedOf}: what Kith
  *     sends, checked, since an RPC caller's types are not enforced on the wire;
  *   - {@link shownOf} and {@link renamedOf}: what `KithSite.shown` and `renamed` are told, checked;
+ *   - {@link stoppedOf}, {@link StopState} and {@link tellStop}: the stop sign, which Kith runs for
+ *     every site, as a site's live room keeps it;
  *   - {@link forgetKithCharacters}: a deleted account's characters off Kith too;
  *   - {@link kithNamesHere}: Kith's names for somebody, less this site's own
  *     accounts, as sign-in reads them;
  *   - {@link siteGateway}, {@link kithTableOf}, {@link linkKithTable},
- *     {@link answerKithSession}, {@link syncKithSeat} and {@link pressKithStop}:
- *     Kith's gateway as a signed-in player, each refusal a {@link KithRefusal}
+ *     {@link answerKithSession}, {@link syncKithSeat}, {@link pressKithStop} and
+ *     {@link resumeKithStop}: Kith's gateway as a signed-in player, each refusal a {@link KithRefusal}
  *     with a code the site turns into its own words.
  *
  * Unbound, away or refusing, Kith shows nothing and the site's game plays on.
@@ -31,20 +33,40 @@ import type {
   ManagedTable,
   ManagedTableMissing
 } from '@kithtown/client'
-import {
-  KithError,
-  kithCampaignId,
-  kithGateway,
-  managedTable,
-  readManagedTable
-} from '@kithtown/client'
+import { kithCampaignId, kithGateway, managedTable, readManagedTable } from '@kithtown/client'
 import type { KithPersonInput } from './names'
 import { DISCORD_ID, isDiscord, isKithPerson, kithNames } from './names'
+import { KithRefusal, passOn, refuse } from './refusal'
+import type { StoppedAnswer, StoppedInput } from './stop'
 import type { RenamedInput, ShownInput } from './told'
 import { KITH_CAMPAIGN_ID } from './told'
 
 export type { KithPersonInput } from './names'
 export { DISCORD_ID, isKithPerson, KITH_PERSON, kithNames, kithNamesHere } from './names'
+export type {
+  StopAlert,
+  StopPress,
+  StopSeen,
+  StopState,
+  StopTold,
+  StopUp,
+  StopViewer,
+  StoppedAnswer,
+  StoppedInput
+} from './stop'
+export {
+  forgetStopPresser,
+  hearKithStop,
+  liftStop,
+  NO_STOP,
+  pressStop,
+  stopSeen,
+  stopTaken,
+  stoppedOf,
+  tellStop
+} from './stop'
+export type { KithRefusalCode } from './refusal'
+export { KithRefusal } from './refusal'
 export type { RenamedInput, ShownInput } from './told'
 export { KITH_CAMPAIGN_ID, renamedOf, shownOf } from './told'
 
@@ -268,6 +290,10 @@ export interface KithSite<Made extends { url: string } = { url: string }> {
   account(input: KithPersonInput): Promise<SiteAccount>
   shown(input: ShownInput): Promise<{ ok: true }>
   renamed(input: RenamedInput): Promise<{ ok: true }>
+  /** Whether the site has a campaign linked to this one: asked before it is told anything about anybody. */
+  linked(input: { kithCampaignId: string }): Promise<boolean>
+  /** The stop sign went up or came down on Kith. `lifted`: what it has up that was taken down on the site. */
+  stopped(input: StoppedInput): Promise<StoppedAnswer>
 }
 
 /**
@@ -352,58 +378,6 @@ export function readKithTable(
 export function kithTableOf(client: KithClient, campaignId: string): Promise<ManagedTable | null> {
   return managedTable(client, campaignId).catch(() => null)
 }
-
-/**
- * Why a Kith call refused, as a code the site words its own way:
- *
- *   - `notALink`: not a Kith table's address;
- *   - `unreachable`: no binding, or Kith away;
- *   - `notFound`: Kith shows the viewer no such table;
- *   - `notYours`: the viewer doesn't run it, so may not link to it;
- *   - `notLinked`: the site's game has no Kith table;
- *   - `notNext`: not the table's next session;
- *   - `kith`: Kith's own refusal (`status` below 500), its words in `message`.
- */
-export type KithRefusalCode =
-  | 'notALink'
-  | 'unreachable'
-  | 'notFound'
-  | 'notYours'
-  | 'notLinked'
-  | 'notNext'
-  | 'kith'
-
-export class KithRefusal extends Error {
-  override name = 'KithRefusal'
-  readonly code: KithRefusalCode
-  /** Kith's status, for `kith`; otherwise what an HTTP answer would say. */
-  readonly status: number
-
-  constructor(code: KithRefusalCode, status: number, message: string = code) {
-    super(message)
-    this.code = code
-    this.status = status
-  }
-}
-
-/** The status a code answers with over HTTP. */
-const STATUS: Record<Exclude<KithRefusalCode, 'kith'>, number> = {
-  notALink: 400,
-  unreachable: 503,
-  notFound: 404,
-  notYours: 403,
-  notLinked: 404,
-  notNext: 409
-}
-
-const refuse = (code: Exclude<KithRefusalCode, 'kith'>): KithRefusal =>
-  new KithRefusal(code, STATUS[code])
-
-/** Kith's own refusal passed on, or `unreachable` for anything else. */
-const passOn = (error: unknown): KithRefusal =>
-  error instanceof KithError && error.status < 500
-    ? new KithRefusal('kith', error.status, error.message)
-    : refuse('unreachable')
 
 /**
  * The Kith table a pasted `link` names, as `viewer` sees it, for the site to
@@ -557,20 +531,42 @@ export async function syncKithSeat(
   }
 }
 
-/**
- * The stop sign, pressed for the linked Kith table: Kith runs it for every
- * site. Refuses `notLinked`, `unreachable` or Kith's own `kith`.
- */
-export async function pressKithStop(
+/** The stop sign's half of Kith's gateway, for a site: refusals as {@link KithRefusal}. */
+async function stopCall<T>(
   kith: KithBinding | undefined,
   viewer: string,
-  campaignId: string | null
-): Promise<Awaited<ReturnType<KithClient['stop']>>> {
+  campaignId: string | null,
+  call: (client: KithClient, campaignId: string) => Promise<T>
+): Promise<T> {
   if (campaignId === null) throw refuse('notLinked')
   if (kith === undefined) throw refuse('unreachable')
   try {
-    return await siteGateway(kith, viewer).stop(campaignId)
+    return await call(siteGateway(kith, viewer), campaignId)
   } catch (error) {
     throw passOn(error)
   }
+}
+
+/**
+ * The stop sign, pressed for the linked Kith table: Kith runs it for every
+ * site. `id` is the site's own for the press ({@link StopState}). Refuses
+ * `notLinked`, `unreachable` or Kith's own `kith`.
+ */
+export function pressKithStop(
+  kith: KithBinding | undefined,
+  viewer: string,
+  campaignId: string | null,
+  id?: string
+): Promise<Awaited<ReturnType<KithClient['stop']>>> {
+  return stopCall(kith, viewer, campaignId, (client, campaign) => client.stop(campaign, id))
+}
+
+/** The presses taken down on the site ({@link liftStop}), taken down on Kith too. Refuses as {@link pressKithStop}. */
+export async function resumeKithStop(
+  kith: KithBinding | undefined,
+  viewer: string,
+  campaignId: string | null,
+  ids: readonly string[]
+): Promise<void> {
+  await stopCall(kith, viewer, campaignId, (client, campaign) => client.resume(campaign, ids))
 }

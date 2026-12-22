@@ -69,6 +69,7 @@ const PLAYER_READS: ReadonlyArray<RegExp> = [
   /^\/copy$/,
   /^\/homes$/,
   /^\/homes\/[^/]+$/,
+  /^\/homes\/[^/]+\/stop$/,
   /^\/circle-pages\/[^/]+$/,
   /^\/agenda$/,
   /^\/directory\/campaigns$/

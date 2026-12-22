@@ -34,6 +34,7 @@ import type { ShareChoice, ShareVisibility, StShareChangeEvent } from './share'
 import type { Stat } from './stat-block'
 import type { StateKind } from './state'
 import type { StatusTone } from './status'
+import type { StopSignGame, StStopEvent } from './stop-sign'
 import type { StTabsChangeEvent } from './tabs'
 import type { ThemeChoice, StThemeEvent } from './theme-toggle'
 import type { ToasterIcons, ToasterPosition } from './toaster'
@@ -334,6 +335,29 @@ declare module 'svelte/elements' {
     }
     'st-status': Base & {
       readonly tone?: StatusTone | undefined
+    }
+    'st-stop-notice': Base & {
+      /** The campaign's name, on a page about more than one. */
+      readonly game?: string | undefined
+      /** Who pressed it: only ever on the page of the campaign's GM. */
+      readonly by?: string | undefined
+      readonly 'may-lift'?: boolean | undefined
+      readonly busy?: boolean | undefined
+      readonly error?: string | undefined
+      readonly 'onst-resume'?: (event: CustomEvent<null>) => void
+    }
+    'st-stop-sign': Base & {
+      readonly game?: string | undefined
+      /** For a page about somebody in more than one campaign: the question asks which. */
+      readonly games?: readonly StopSignGame[] | undefined
+      /** The reader runs the campaign: there is no GM to be told. */
+      readonly runs?: boolean | undefined
+      /** What the game calls whoever runs it. Default "GM". */
+      readonly runner?: string | undefined
+      /** Why a press can't be sent now, and what to do instead. */
+      readonly unavailable?: string | undefined
+      readonly busy?: boolean | undefined
+      readonly 'onst-stop'?: (event: StStopEvent) => void
     }
     'st-switch': Base & {
       readonly checked?: boolean | undefined

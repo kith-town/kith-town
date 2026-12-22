@@ -19,7 +19,7 @@ const PLAYER_WRITES: ReadonlyArray<readonly [string, RegExp]> = [
   // A game site's invite, followed there; the route itself refuses any door but a site's gateway.
   ['PUT', /^\/campaigns\/[^/]+\/seat$/],
   ['PUT', /^\/homes\/[^/]+\/character$/],
-  ['POST', /^\/homes\/[^/]+\/stop$/],
+  ['POST', /^\/homes\/[^/]+\/stop(\/lift)?$/],
   ['POST', /^\/homes\/[^/]+\/suggestions$/],
   ['PUT', /^\/surveys\/[^/]+\/answers$/]
 ]

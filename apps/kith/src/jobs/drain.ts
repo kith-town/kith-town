@@ -43,7 +43,9 @@ import { CONFIRM_JOB, TELL_JOB, confirmClaimsNow, tellAboutClaim } from '../hub/
 import { roleOutcome } from '../obs/role-alert.ts'
 import { ROLE_JOB, giveGameRole } from '../hub/game-role.ts'
 import { HOME_CIRCLE } from '../circles/index.ts'
-import { STOP_SIGN_JOB, SUGGESTION_JOB, notifySuggestion, retryStopSign } from '../hub/safety.ts'
+import { STOP_SIGN_JOB, retryStopSign } from '../hub/safety.ts'
+import { SUGGESTION_JOB, notifySuggestion } from '../hub/suggestions.ts'
+import { STOP_RESUMED_JOB, sayResumed } from '../hub/stop-now.ts'
 import { SURVEY_DM_JOB, dmSurvey } from '../surveys/index.ts'
 import {
   RECAP_DM_JOB,
@@ -484,20 +486,20 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
       return
     }
 
-    /** A stop sign whose alert or email didn't go when it was pressed. */
     case SUGGESTION_JOB: {
       const { suggestionId } = job.payload as { suggestionId?: string }
       if (!suggestionId) throw new Error(`${SUGGESTION_JOB} job ${job.id} has no suggestionId`)
-      await notifySuggestion(env, suggestionId)
-      return
+      return void (await notifySuggestion(env, suggestionId))
     }
 
     case STOP_SIGN_JOB: {
       const { stopSignId } = job.payload as { stopSignId?: string }
-      if (!stopSignId) throw new Error(`${STOP_SIGN_JOB} job ${job.id} has no stopSignId`)
-      await retryStopSign(env, stopSignId)
-      return
+      if (!stopSignId) throw new Error(`${job.kind} job ${job.id} has no stopSignId`)
+      return retryStopSign(env, stopSignId)
     }
+
+    case STOP_RESUMED_JOB:
+      return sayResumed(env, job.payload)
 
     /** A typed username from somebody who fell off sign-in: match it, and tell the GM. */
     case TELL_JOB: {

@@ -54,6 +54,7 @@ export async function siteCampaignGone(
       run("DELETE FROM links WHERE target_type = 'campaign' AND target_id = ?1"),
       run('DELETE FROM site_gone WHERE campaign_id = ?1'),
       run('DELETE FROM site_renames WHERE campaign_id = ?1'),
+      run('DELETE FROM site_stops WHERE campaign_id = ?1'),
       run('DELETE FROM campaigns WHERE id = ?1')
     ])
     if (gone.at(-1)?.meta.changes) return { outcome: 'removed' }

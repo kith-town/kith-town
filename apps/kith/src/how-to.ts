@@ -221,13 +221,14 @@ export const HOW_TO: HowTo = {
     {
       ...stopSignTopic({
         gm: 'GM',
-        where: 'in the corner of your campaign’s page',
-        told: 'An alert goes up in the campaign’s Discord channel, or in the circle’s if it has none.',
+        where:
+          'the red button at the lower left of every page of your campaign, here and on its game site',
+        told: 'Every open page of the campaign says so, and an alert goes up in its Discord channel if it has one.',
         action: { label: 'Read the code of conduct', href: '/coc' }
       }),
       notes: [
-        '**No Discord?** There’s no alert for the others to see, so say out loud that you’re stopping.',
-        '**Take the time you need.** The game starts again when you’re ready.'
+        '**No Discord?** Only open pages show the pause, so say out loud that you’re stopping.',
+        '**Take the time you need.** You or your GM press Resume play when everybody is ready.'
       ]
     }
   ]

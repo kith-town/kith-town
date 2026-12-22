@@ -1,6 +1,6 @@
 import type { PersonId } from '../people.ts'
 import { ORIGIN } from '../origins.ts'
-import { and, asc, desc, eq, gt, isNull } from 'drizzle-orm'
+import { and, desc, eq, gt, isNotNull, isNull } from 'drizzle-orm'
 import { stopSignContent } from '@kithtown/bot/stop-sign'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -12,15 +12,16 @@ import { asDiscordFailure, postMessage } from '../discord/rest.ts'
 import { escapeMarkdown } from '../discord/markdown.ts'
 import { schedulingChannel } from '../projection/staging.ts'
 import { rearmStatement } from '../jobs/arm.ts'
-import { adminUser, dmOnce, runnerOf } from '../discord/admin-dm.ts'
+import { adminUser, dmOnce } from '../discord/admin-dm.ts'
 import { catalog } from './catalog.ts'
 import { listingFor } from './listings.ts'
 import { personFrom } from './people.ts'
+import { ALERTED, gmsOf, oweSites, resumedLater } from './stop-now.ts'
 import type { Viewer } from './visibility.ts'
 
 /**
- * Two things every game's home base has for the people on it: a stop sign and
- * a suggestion box.
+ * Two things every game has for the people in it: a stop sign (here, and
+ * `./stop-now.ts` while it is up) and a suggestion box (`./suggestions.ts`).
  *
  * Both belong to one game, named the way the home base names it (a campaign by
  * its id, a board game by the game's id), and both are open to anybody signed
@@ -89,8 +90,10 @@ export async function gameFor(
 // ---------------------------------------------------------------------------
 
 export const STOP_SIGN_JOB = 'stop-sign.deliver'
-/** Two presses this close together are one press: a double tap, or a second try while the first was sending. */
+/** Presses this close together, of one pause, share one alert in Discord. */
 const SAME_PRESS_SECONDS = 120
+/** One person's taps this close are one press: longer than their page waits for an answer. */
+const TAP_SECONDS = 30
 /** The address the email comes from. Its domain has to be set up for Cloudflare Email. */
 const DEFAULT_FROM = 'kith@kith.town'
 /**
@@ -109,6 +112,8 @@ const EMAIL_WITHIN_SECONDS = 24 * 3600
 
 export interface StopSignOutcome {
   id: string
+  /** The game has a Discord channel of its own, which is where the alert goes. */
+  channel: boolean
   /** Whether the alert is up in Discord, and whether the email went. */
   posted: boolean
   /** Sent, but Discord never said so: it may be up. Never sent twice. */
@@ -129,7 +134,16 @@ export interface StopSignOutcome {
 export async function pressStopSign(
   env: Env,
   game: GameRef,
-  userId: PersonId
+  userId: PersonId,
+  {
+    id: pressId,
+    up = async () => {}
+  }: {
+    /** The press's id, where a game site made it. */
+    id?: string | undefined
+    /** Told once it is up, before anything is sent. */
+    up?: () => Promise<void>
+  } = {}
 ): Promise<StopSignOutcome> {
   const d = db(env)
   const now = Math.floor(Date.now() / 1000)
@@ -141,14 +155,30 @@ export async function pressStopSign(
         eq(schema.stopSigns.gameKind, game.kind),
         eq(schema.stopSigns.gameId, game.id),
         eq(schema.stopSigns.userId, userId),
-        gt(schema.stopSigns.createdAt, now - SAME_PRESS_SECONDS)
+        // Taken down since, another press is a new one.
+        isNull(schema.stopSigns.liftedAt)
       )
     )
     .orderBy(desc(schema.stopSigns.createdAt))
     .get()
-  if (recent) return deliverStopSign(env, recent.id)
+  // Tapped twice, or sent again by its site: the same press. Any other is a new
+  // one, for a site may have taken the last one down with Kith.town yet to hear.
+  if (
+    recent &&
+    (pressId === undefined ? recent.createdAt > now - TAP_SECONDS : pressId === recent.id)
+  )
+    return deliverStopSign(env, recent.id)
 
-  const id = crypto.randomUUID()
+  const known =
+    pressId !== undefined &&
+    (await d.select().from(schema.stopSigns).where(eq(schema.stopSigns.id, pressId)).get())
+  if (known && known.userId === userId && known.gameId === game.id) {
+    if (known.liftedAt === null) return deliverStopSign(env, known.id)
+    // Over here, but its site still shows it: pressed anew, once however often it is
+    // sent. A pause too many is better than one nobody sees.
+    if (recent) return deliverStopSign(env, recent.id)
+  }
+  const id = known ? crypto.randomUUID() : (pressId ?? crypto.randomUUID())
   // Whoever is GM now is who the presser was promised would know, and nobody made GM later.
   const gmUserId = (await gmsOf(env, game)).find(id => id !== userId)
   await d.batch([
@@ -163,9 +193,11 @@ export async function pressStopSign(
         payload: { stopSignId: id },
         runAt: now + 60
       }
-    ])
+    ]),
+    ...oweSites(env, game)
   ])
-  return deliverStopSign(env, id)
+  const [sent] = await Promise.all([deliverStopSign(env, id), up()])
+  return sent
 }
 
 /**
@@ -183,6 +215,7 @@ export async function deliverStopSign(env: Env, id: string): Promise<StopSignOut
   if (!row)
     return {
       id,
+      channel: false,
       posted: false,
       unconfirmed: false,
       emailed: false,
@@ -197,13 +230,20 @@ export async function deliverStopSign(env: Env, id: string): Promise<StopSignOut
   const game = await gameNamed(env, row.gameKind, row.gameId)
   const errors: string[] = []
 
-  let posted = row.discordMessageId !== null
+  // A campaign with no channel of its own hears it on the site alone (Jrvs, Dec 22).
+  const quiet = row.gameKind === 'campaign' && !game.staging && game.channelId === null
+  const alert =
+    row.channelId === null && !quiet ? await alertJustUp(env, row, now - SAME_PRESS_SECONDS) : null
+  let posted = row.discordMessageId !== null || alert !== null
   // A channel recorded with no message is an attempt whose outcome is unknown
   // (Discord timed out, the isolate died). It may be up, and a second alert is
   // louder than a missing one is quiet, so it is never sent again; the console
   // shows it as unconfirmed.
   let unconfirmed = !posted && row.channelId !== null
-  if (!posted && !unconfirmed && age > POST_WITHIN_SECONDS) {
+  // Nothing to say of a pause that is over, or in a campaign with nowhere to say it.
+  if (!posted && !unconfirmed && (quiet || row.liftedAt !== null)) {
+    gaveUpPost = true
+  } else if (!posted && !unconfirmed && age > POST_WITHIN_SECONDS) {
     gaveUpPost = true
     errors.push('Discord: too late to post the alert now, so Kith.town stopped trying')
   } else if (!posted && !unconfirmed) {
@@ -226,10 +266,14 @@ export async function deliverStopSign(env: Env, id: string): Promise<StopSignOut
           const message = await throughGovernor(env, guildId, () =>
             postMessage(env, channelId, alertPayload(game.name))
           )
-          await d
+          const [now] = await d
             .update(schema.stopSigns)
             .set({ discordMessageId: message.id })
             .where(eq(schema.stopSigns.id, id))
+            .returning({ liftedAt: schema.stopSigns.liftedAt, ...ALERTED })
+          // Taken down while this was on its way.
+          if (now?.liftedAt)
+            await Promise.all(resumedLater(env, { kind: row.gameKind, id: row.gameId }, [now]))
           posted = true
         } catch (error) {
           // A 4xx is Discord refusing, so nothing went up and the retry may send.
@@ -280,7 +324,9 @@ export async function deliverStopSign(env: Env, id: string): Promise<StopSignOut
                 ? 'Kith.town posted the alert in the game’s Discord channel, without a name.'
                 : unconfirmed
                   ? 'Kith.town tried to post the alert in Discord but couldn’t confirm it went up. Check the channel.'
-                  : 'Kith.town couldn’t post the alert in Discord yet. It will keep trying for half an hour.',
+                  : quiet
+                    ? 'The campaign has no Discord channel, so the alert is on the site alone.'
+                    : 'Kith.town couldn’t post the alert in Discord yet. It will keep trying for half an hour.',
               '',
               `The game: ${SITE}/games/${encodeURIComponent(row.gameId)}`
             ].join('\n')
@@ -325,7 +371,9 @@ export async function deliverStopSign(env: Env, id: string): Promise<StopSignOut
               `🛑 **Stop sign, ${escapeMarkdown(game.name)}.** ${escapeMarkdown(who)} pressed it.`,
               posted || unconfirmed
                 ? 'The alert is up in the game’s channel.'
-                : 'Kith.town is still trying to post the alert in the game’s channel.',
+                : quiet
+                  ? 'The campaign has no Discord channel, so the alert is on the site alone.'
+                  : 'Kith.town is still trying to post the alert in the game’s channel.',
               '',
               `-# ${SITE}/games/${encodeURIComponent(row.gameId)}`
             ].join('\n'),
@@ -345,6 +393,7 @@ export async function deliverStopSign(env: Env, id: string): Promise<StopSignOut
     .where(eq(schema.stopSigns.id, id))
   return {
     id,
+    channel: game.channelId !== null,
     posted,
     unconfirmed,
     emailed,
@@ -352,6 +401,38 @@ export async function deliverStopSign(env: Env, id: string): Promise<StopSignOut
     postGaveUp: gaveUpPost,
     emailGaveUp: gaveUpEmail
   }
+}
+
+/**
+ * The alert already up for this pause, pressed by somebody else a moment ago:
+ * this press shares it, rather than the channel hearing the same thing twice.
+ */
+async function alertJustUp(
+  env: Env,
+  row: typeof schema.stopSigns.$inferSelect,
+  since: number
+): Promise<string | null> {
+  if (row.liftedAt !== null) return null
+  const d = db(env)
+  const other = await d
+    .select({
+      channelId: schema.stopSigns.channelId,
+      discordMessageId: schema.stopSigns.discordMessageId
+    })
+    .from(schema.stopSigns)
+    .where(
+      and(
+        eq(schema.stopSigns.gameKind, row.gameKind),
+        eq(schema.stopSigns.gameId, row.gameId),
+        isNull(schema.stopSigns.liftedAt),
+        isNotNull(schema.stopSigns.discordMessageId),
+        gt(schema.stopSigns.createdAt, since)
+      )
+    )
+    .get()
+  if (!other) return null
+  await d.update(schema.stopSigns).set(other).where(eq(schema.stopSigns.id, row.id))
+  return other.discordMessageId
 }
 
 /**
@@ -364,25 +445,6 @@ export function alertPayload(game: string) {
     content: stopSignContent(game),
     allowed_mentions: { parse: [], roles: [] }
   }
-}
-
-/** A campaign's GMs who can be told: accounts on, no bots, first to join first. A board game has none. */
-export async function gmsOf(env: Env, game: Pick<GameRef, 'kind' | 'id'>): Promise<PersonId[]> {
-  if (game.kind !== 'campaign') return []
-  const rows = await db(env)
-    .select({ userId: schema.campaignMembers.userId, bot: schema.users.bot })
-    .from(schema.campaignMembers)
-    .innerJoin(schema.users, eq(schema.users.id, schema.campaignMembers.userId))
-    .where(
-      and(
-        eq(schema.campaignMembers.campaignId, game.id),
-        eq(schema.campaignMembers.role, 'gm'),
-        isNull(schema.users.offAt)
-      )
-    )
-    .orderBy(asc(schema.campaignMembers.joinedAt))
-    .all()
-  return rows.filter(row => row.bot !== 1).map(row => row.userId)
 }
 
 /** Who pressed it, as the GM reads it: "Ada (@ada)". */
@@ -411,7 +473,7 @@ export async function retryStopSign(env: Env, id: string): Promise<void> {
 }
 
 /** A game by kind and id, whatever the viewer: the sender is Kith, not a person looking. */
-async function gameNamed(
+export async function gameNamed(
   env: Env,
   kind: GameKind,
   id: string
@@ -446,133 +508,4 @@ async function localTime(env: Env, seconds: number, circleId: string): Promise<s
     minute: '2-digit',
     timeZoneName: 'short'
   })
-}
-
-// ---------------------------------------------------------------------------
-// The suggestion box
-// ---------------------------------------------------------------------------
-
-export const SUGGESTION_MAX = 2000
-
-/**
- * Leave a suggestion. Anonymous means the row has no author and keeps only the
- * day, and nothing else written here or anywhere names them.
- */
-export async function leaveSuggestion(
-  env: Env,
-  game: GameRef,
-  userId: PersonId,
-  body: string,
-  anonymous: boolean
-): Promise<{ id: string }> {
-  const now = Math.floor(Date.now() / 1000)
-  const id = crypto.randomUUID()
-  const d = db(env)
-  await d.batch([
-    d.insert(schema.suggestions).values({
-      id,
-      gameKind: game.kind,
-      gameId: game.id,
-      authorUserId: anonymous ? null : userId,
-      body,
-      createdAt: anonymous ? now - (now % 86_400) : now
-    }),
-    // The GM hears about it by DM, on the next drain.
-    rearmStatement(d, [
-      {
-        id: `${SUGGESTION_JOB}:${id}`,
-        kind: SUGGESTION_JOB,
-        payload: { suggestionId: id },
-        runAt: now
-      }
-    ])
-  ])
-  return { id }
-}
-
-export const SUGGESTION_JOB = 'suggestion.notify'
-
-/**
- * Tell whoever runs the game about a new suggestion, by DM: the campaign's GM,
- * or Kith's admin for a board game. Anonymous stays anonymous. Nobody to tell,
- * or DMs closed, leaves it in the console's suggestion box, where it always is.
- */
-export async function notifySuggestion(env: Env, id: string): Promise<void> {
-  const row = await db(env)
-    .select()
-    .from(schema.suggestions)
-    .where(eq(schema.suggestions.id, id))
-    .get()
-  if (!row) return
-  const { name, circleId } = await gameNamed(env, row.gameKind, row.gameId)
-  const to =
-    (row.gameKind === 'campaign' ? await runnerOf(env, { campaignId: row.gameId }) : undefined) ??
-    (await adminUser(env, circleId))
-  if (!to) return
-  const author = row.authorUserId
-    ? await db(env).select().from(schema.users).where(eq(schema.users.id, row.authorUserId)).get()
-    : undefined
-  const from = author
-    ? escapeMarkdown(author.globalName ?? author.username ?? 'Somebody')
-    : 'Somebody, anonymously,'
-  const quoted = row.body
-    .split('\n')
-    .map(line => `> ${escapeMarkdown(line)}`)
-    .join('\n')
-  await dmOnce(env, {
-    to,
-    circleId,
-    targetId: `suggestion:${id}`,
-    label: 'dm',
-    payload: {
-      content: [
-        `**Suggestion box, ${escapeMarkdown(name)}.** ${from} left this:`,
-        quoted,
-        '',
-        `-# All of them: ${SITE}/inbox`
-      ]
-        .join('\n')
-        .slice(0, 2000),
-      components: [],
-      allowed_mentions: { parse: [], roles: [] }
-    }
-  })
-}
-
-// ---------------------------------------------------------------------------
-// Marking a suggestion read
-// ---------------------------------------------------------------------------
-
-/**
- * Mark a suggestion read, or new again. Logged as the organiser who did it,
- * and as the suggestion's id alone: never anything about who wrote it.
- */
-export async function markSuggestion(
-  env: Env,
-  id: string,
-  read: boolean,
-  actorId: PersonId
-): Promise<boolean> {
-  const d = db(env)
-  const found = await d
-    .select({ id: schema.suggestions.id })
-    .from(schema.suggestions)
-    .where(eq(schema.suggestions.id, id))
-    .get()
-  if (!found) return false
-  await d.batch([
-    d
-      .update(schema.suggestions)
-      .set({ readAt: read ? Math.floor(Date.now() / 1000) : null })
-      .where(eq(schema.suggestions.id, id)),
-    d.insert(schema.auditLog).values({
-      id: crypto.randomUUID(),
-      actorUserId: actorId,
-      action: read ? 'suggestion.read' : 'suggestion.unread',
-      targetType: 'suggestion',
-      targetId: id,
-      detail: {}
-    })
-  ])
-  return true
 }

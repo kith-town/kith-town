@@ -29,7 +29,7 @@ import { Header } from '../components/Header.tsx'
 import { Unreached, unreached } from '../components/Unreached.tsx'
 import { useGameApp } from '../pwa.ts'
 import { usePageTitle } from '../title.ts'
-import { StopSign, SuggestionBox } from '../components/Safety.tsx'
+import { SuggestionBox } from '../components/Safety.tsx'
 import { PastSessions } from '../components/PastSessions.tsx'
 import { Button } from '@kithtown/ui/react/button'
 import { MembersOnly } from '../components/MembersOnly.tsx'
@@ -354,7 +354,6 @@ function CampaignBase({ home }: { home: CampaignHome }) {
         <EditPageLink id={listing.id} maybe={canEdit || member} />
         {canEdit ? <ListingEditor listing={listing} /> : null}
       </main>
-      <StopSign slug={home.slug} game={listing.name} />
     </>
   )
 }

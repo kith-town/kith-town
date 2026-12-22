@@ -7502,10 +7502,8 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
-        /** The stop sign: an alert in the game’s Discord that never names you, and word to the campaign’s GM alone that it was you */
-        post: {
+        /** The stop sign while it is up, or null. Who pressed it is told to the GM alone */
+        get: {
             parameters: {
                 query?: never;
                 header?: never;
@@ -7516,6 +7514,70 @@ export type paths = {
             };
             requestBody?: never;
             responses: {
+                /** @description As it is now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description The game’s name. */
+                            name: string;
+                            /** @description It has a GM, not you, who would be told it was you. */
+                            tellsGm: boolean;
+                            stop: {
+                                at: number;
+                                mine: boolean;
+                                /** @description The presses that are up, for `/stop/lift`: one made since stays up. */
+                                presses: string[];
+                                /** @description Yours to take down: the GM’s, or its one presser’s. */
+                                mayLift: boolean;
+                                /** @description Who pressed it. For the campaign’s GM alone. */
+                                by?: string;
+                            } | null;
+                        };
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not one you can see */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** The stop sign: up on every site the campaign is on, an alert in its Discord that never names you, and word to the campaign’s GM alone that it was you */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    slug: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description The caller’s own id for the press. */
+                        id?: string;
+                    };
+                };
+            };
+            responses: {
                 /** @description Where the alert got to */
                 200: {
                     headers: {
@@ -7524,6 +7586,8 @@ export type paths = {
                     content: {
                         "application/json": {
                             id: string;
+                            /** @description The campaign has a Discord channel of its own. */
+                            channel: boolean;
                             posted: boolean;
                             unconfirmed: boolean;
                             emailed: boolean;
@@ -7532,6 +7596,108 @@ export type paths = {
                             postGaveUp: boolean;
                             emailGaveUp: boolean;
                         };
+                    };
+                };
+                /** @description A malformed request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not from this origin */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not one you can see */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not JSON */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/homes/{slug}/stop/lift": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take the stop sign down on every site: the GM, or the one person who pressed it */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    slug: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description Only these presses: one made since stays up. */
+                        ids?: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Down */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            ok: true;
+                        };
+                    };
+                };
+                /** @description A malformed request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
                     };
                 };
                 /** @description Not signed in */

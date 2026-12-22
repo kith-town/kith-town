@@ -1778,6 +1778,90 @@
     "events": []
   },
   {
+    "module": "stop-notice",
+    "name": "StopNotice",
+    "tag": "st-stop-notice",
+    "props": [
+      {
+        "name": "game",
+        "type": "string",
+        "doc": "The campaign's name, on a page about more than one."
+      },
+      {
+        "name": "by",
+        "type": "string",
+        "doc": "Who pressed it: only ever on the page of the campaign's GM."
+      },
+      {
+        "name": "mayLift",
+        "type": "boolean",
+        "attribute": "may-lift"
+      },
+      {
+        "name": "busy",
+        "type": "boolean"
+      },
+      {
+        "name": "error",
+        "type": "string"
+      }
+    ],
+    "events": [
+      {
+        "name": "onStResume",
+        "event": "st-resume",
+        "type": "CustomEvent<null>"
+      }
+    ]
+  },
+  {
+    "module": "stop-sign",
+    "name": "StopSign",
+    "tag": "st-stop-sign",
+    "types": {
+      "stop-sign": ["StopSignGame", "StStopEvent"]
+    },
+    "reexportTypes": true,
+    "props": [
+      {
+        "name": "game",
+        "type": "string"
+      },
+      {
+        "name": "games",
+        "type": "readonly StopSignGame[]",
+        "astro": false,
+        "doc": "For a page about somebody in more than one campaign: the question asks which."
+      },
+      {
+        "name": "runs",
+        "type": "boolean",
+        "doc": "The reader runs the campaign: there is no GM to be told."
+      },
+      {
+        "name": "runner",
+        "type": "string",
+        "doc": "What the game calls whoever runs it. Default \"GM\"."
+      },
+      {
+        "name": "unavailable",
+        "type": "string",
+        "doc": "Why a press can't be sent now, and what to do instead."
+      },
+      {
+        "name": "busy",
+        "type": "boolean"
+      }
+    ],
+    "events": [
+      {
+        "name": "onStStop",
+        "event": "st-stop",
+        "type": "StStopEvent"
+      }
+    ]
+  },
+  {
     "module": "switch",
     "name": "Switch",
     "tag": "st-switch",

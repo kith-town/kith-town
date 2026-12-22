@@ -16,7 +16,7 @@
  *
  * Only GETs on this origin are touched. Nothing is ever written offline.
  */
-const VERSION = 2
+const VERSION = 3
 const SCOPE = new URL(self.registration.scope).pathname.replace(/\/$/, '')
 const CACHE = `kith-game:${SCOPE}:v${VERSION}`
 
@@ -32,7 +32,10 @@ const SITE_VIEWS = [
   '/api/v1/homes',
   '/api/v1/agenda'
 ]
+/** A stop sign is as it is now or not known: an old answer would hide a pause, or keep one up. */
+const stopSign = path => /^\/api\/v1\/homes\/[^/]+\/stop$/.test(path)
 const siteView = path =>
+  !stopSign(path) &&
   SITE_VIEWS.some(p => path === p || path.startsWith(p.endsWith('/') ? p : `${p}/`))
 const immutable = path => path.startsWith('/assets/') || path.startsWith('/media/')
 

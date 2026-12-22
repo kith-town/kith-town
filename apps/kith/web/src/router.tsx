@@ -12,6 +12,7 @@ import { useEffect, useState } from 'react'
 import { noteCameFrom } from './came-from.ts'
 import { useRouteTitle } from './title.ts'
 import { showTimesIn } from './zone.ts'
+import { CampaignStop } from './components/CampaignStop.tsx'
 import { Header } from './components/Header.tsx'
 import { SiteFooter } from './components/SiteFooter.tsx'
 import { Unreached, unreached } from './components/Unreached.tsx'
@@ -108,6 +109,7 @@ function Root() {
   )
   return (
     <>
+      {me.data?.signedIn ? <CampaignStop /> : null}
       <Outlet />
       {me.data || unreached(me) ? (
         <SiteFooter signedIn={me.data?.signedIn === true} />

@@ -94,10 +94,19 @@ export interface KithClient {
   directory(): Promise<Answer<'/directory/campaigns', 'get'>>
   /**
    * Press the stop sign for a game (a campaign by its id): Kith records it, posts
-   * the alert in the game's Discord channel without a name, and tells only the
-   * campaign's GM who it was. No reason is asked. A second press within two minutes is the same press.
+   * the alert in the campaign's own Discord channel (`channel`, when it has one), tells its GM alone
+   * who it was, and puts it up on every game site the campaign is linked to. No reason
+   * is asked. `id` is the caller's own for the press; the answer's `id` is
+   * another where a press of theirs a moment before still stands for it.
    */
-  stop(slug: string): Promise<Answer<'/homes/{slug}/stop', 'post'>>
+  stop(slug: string, id?: string): Promise<Answer<'/homes/{slug}/stop', 'post'>>
+  /** The stop sign as it is now: `null` while it is down. `by` is there for the campaign's GM alone. */
+  stopSign(slug: string): Promise<Answer<'/homes/{slug}/stop', 'get'>>
+  /**
+   * Take the stop sign down, everywhere: the GM, or the one person who pressed it.
+   * With `ids`, only those presses; one made since stays up.
+   */
+  resume(slug: string, ids?: readonly string[]): Promise<Answer<'/homes/{slug}/stop/lift', 'post'>>
   /**
    * Your own character on a campaign (by its id) whose roster you play on: its
    * name, and a sheet link and a line about it if you like. Kith shows it beside
@@ -281,7 +290,11 @@ export function kithClient(options: KithClientOptions = {}): KithClient {
     rsvp: (sessionId, body) => call('PUT', `/sessions/${id(sessionId)}/rsvp`, body),
     answerPoll: (pollId, body) => call('PUT', `/polls/${id(pollId)}/response`, body),
     directory: () => call('GET', '/directory/campaigns'),
-    stop: slug => call('POST', `/homes/${id(slug)}/stop`),
+    stop: (slug, press) =>
+      call('POST', `/homes/${id(slug)}/stop`, press === undefined ? {} : { id: press }),
+    stopSign: slug => call('GET', `/homes/${id(slug)}/stop`),
+    resume: (slug, ids) =>
+      call('POST', `/homes/${id(slug)}/stop/lift`, ids === undefined ? {} : { ids }),
     character: (slug, body) => call('PUT', `/homes/${id(slug)}/character`, body),
     siteCampaign: body => call('POST', '/site-campaigns', body),
     forgetCharacters: names => call('POST', '/forget-characters', { names }),
