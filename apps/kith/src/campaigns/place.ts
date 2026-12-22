@@ -28,7 +28,7 @@ export async function settlePlace(env: Env, payload: Record<string, unknown>): P
   const userId = await currentPerson(env, named.userId)
   const { campaigns, serverRequests, signups } = schema
   const held = await db(env)
-    .select({ state: campaigns.state, characterName: signups.characterName })
+    .select({ state: campaigns.state })
     .from(campaigns)
     .innerJoin(signups, and(eq(signups.targetId, campaigns.id), eq(signups.userId, userId)))
     // Not for one still waiting at the server's door; nor let in and not there yet, who can't
@@ -51,7 +51,7 @@ export async function settlePlace(env: Env, payload: Record<string, unknown>): P
     // Whoever came back since is on record as put on it.
     if (
       last?.action !== 'member.remove' &&
-      (await takeRosterSeat(env, campaignId, userId, held.characterName, 'invite', true))
+      (await takeRosterSeat(env, campaignId, userId, 'invite', true))
     )
       // What they said about sessions to come, as a guest, counts now.
       await settleUpcoming(env, campaignId, 'leave')

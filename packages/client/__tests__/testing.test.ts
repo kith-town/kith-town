@@ -98,8 +98,11 @@ describe('fakeKith', () => {
     expect((await kith.roster('c1')).roster[1]).toMatchObject({
       character: 'Rook',
       sheetUrl: null,
-      mine: true
+      mine: true,
+      characterSite: 'site'
     })
+    await kith.character('c1', { name: null })
+    expect((await kith.roster('c1')).roster[1]).toMatchObject({ character: null })
     expect((await kith.stop('c1')).posted).toBe(true)
     expect(state.stops).toEqual(['2'])
     const body = { siteCampaignId: 'camp1', name: 'Rook' }

@@ -35,7 +35,7 @@ const leaveRoute = createRoute({
     401: refusal('Not signed in'),
     403: refusal('Not from this origin, or not for this door to say'),
     404: refusal('No such campaign, or you hold no seat in it'),
-    409: refusal('You run it, or it has ended'),
+    409: refusal('You run it, it has ended, or the site asking still seats you'),
     415: refusal('Not JSON'),
     500: refusal('The site could not be asked whether its GM took them off: ask again')
   }
@@ -59,6 +59,11 @@ export function leaveRoutes(v1: OpenAPIHono<V1Env>) {
       if (says === null || says.seated)
         return refuse(c, 'forbidden', 'Nobody there who runs this campaign took them off.')
       actor = says.gm
+    } else if (site) {
+      // Their own leaving, heard late or of another account of theirs there: they play there now.
+      const says = await siteSays(c.env, site, id, userId)
+      if (says !== 'away' && says?.seated)
+        return refuse(c, 'conflict', 'You’re in that campaign on the site again.')
     }
     const left = await leaveTable(c.env, id, userId, { actor, via: site })
     // They are off the site they left on, which says so itself, though Kith had them off already.

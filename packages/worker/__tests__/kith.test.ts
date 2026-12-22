@@ -471,11 +471,29 @@ describe('syncKithSeat', () => {
   })
 
   it('writes nothing when the seat says so already', async () => {
-    const binding = kith({ 'GET /campaigns/c1/roster': [200, { roster: [seat] }] })
+    const binding = kith({
+      'GET /campaigns/c1/roster': [200, { roster: [{ ...seat, characterSite: 'duality-town' }] }]
+    })
     expect(await syncKithSeat(binding, VIEWER, 'c1', { name: 'Old Name', sheetUrl: null })).toBe(
       true
     )
     expect(binding.calls.map(c => c.method)).toEqual(['GET'])
+  })
+
+  it('says so again when Kith doesn’t know it for a site’s', async () => {
+    const binding = kith({
+      'GET /campaigns/c1/roster': [200, { roster: [seat] }],
+      'PUT /homes/c1/character': [200, {}]
+    })
+    await syncKithSeat(binding, VIEWER, 'c1', { name: 'Old Name', sheetUrl: null })
+    expect(binding.calls.map(c => c.method)).toEqual(['GET', 'PUT'])
+  })
+
+  it('takes the site’s character off for a player who plays none, whatever the roster shows', async () => {
+    const binding = kith({ 'PUT /homes/c1/character': [200, {}] })
+    expect(await syncKithSeat(binding, VIEWER, 'c1', null)).toBe(true)
+    expect(binding.calls.map(c => c.method)).toEqual(['PUT'])
+    expect(binding.calls[0]?.body).toEqual({ name: null, sheetUrl: null })
   })
 
   it('answers false for a GM’s seat, a blank name, no binding or Kith away', async () => {

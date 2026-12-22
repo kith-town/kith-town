@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { throughHandOff } from '../src/hand-off-sites.ts'
+import { siteOfCampaignLink, throughHandOff } from '../src/hand-off-sites.ts'
 
 describe('throughHandOff', () => {
   it('sends a vassal site page through its hand-off, keeping the whole page', () => {
@@ -20,5 +20,14 @@ describe('throughHandOff', () => {
       'not a url'
     ])
       expect(throughHandOff(url)).toBe(url)
+  })
+})
+
+describe('siteOfCampaignLink', () => {
+  it('names the game site whose campaign a link goes to, and nothing else', () => {
+    expect(siteOfCampaignLink('https://duality.town/campaigns/g/c-1/')).toBe('duality-town')
+    expect(siteOfCampaignLink('https://duality.town/classes/bard/')).toBeUndefined()
+    expect(siteOfCampaignLink('https://example.com/duality.town/')).toBeUndefined()
+    expect(siteOfCampaignLink('not a url')).toBeUndefined()
   })
 })

@@ -17,7 +17,7 @@ export function LeaveCampaign({ home }: { home: CampaignHome }) {
   const runs =
     myId !== undefined && roster.some(({ role, person }) => role === 'gm' && person?.id === myId)
   const signedUp = listing.mine !== null && !listing.open && !runs
-  const seated = roster.some(seat => seat.mine) || signedUp
+  const seated = roster.some(seat => seat.mine && !(seat.signup && listing.open)) || signedUp
   if (!seated || listing.state === 'CONCLUDED') return null
   return <Leave id={listing.id} name={listing.name} />
 }

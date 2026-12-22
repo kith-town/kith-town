@@ -1,0 +1,132 @@
+import { useState } from 'react'
+import { Button } from '@kithtown/ui/react/button'
+import {
+  HAND_OFF_SITES,
+  HAND_OFF_SITE_NAMES,
+  siteOfCampaignLink,
+  throughHandOff
+} from '../../../src/hand-off-sites.ts'
+import { type TableLink, useCharacter } from '../api.ts'
+import type { Seat } from '../seat.ts'
+import { SubmitButton } from './SubmitButton.tsx'
+
+/**
+ * A player's own character: a name and a link to their sheet. Shut
+ * until they open it, so the roster stays a roster. One from the game site the
+ * campaign is linked to is changed there, as the site writes its own over it; one no longer played
+ * there can be taken off here.
+ */
+export function YourCharacter({
+  slug,
+  seat,
+  links
+}: {
+  slug: string
+  seat: Seat
+  links: TableLink[]
+}) {
+  const save = useCharacter(slug)
+  const [open, setOpen] = useState(false)
+  const [name, setName] = useState(seat.character ?? '')
+  const [sheetUrl, setSheetUrl] = useState(seat.sheetUrl ?? '')
+  const [saved, setSaved] = useState(false)
+
+  const { characterSite } = seat
+  const link = links.find(({ url }) => siteOfCampaignLink(url) === characterSite)
+  // A signup may not see the campaign's links, and is only ever from a site linked now.
+  if (seat.character && characterSite && (link || seat.signup)) {
+    const site = HAND_OFF_SITE_NAMES[characterSite]
+    const there = link?.url ?? seat.sheetUrl ?? HAND_OFF_SITES[characterSite]
+    return (
+      <div className="panel-body stack" style={{ gap: 8 }}>
+        <p className="muted">
+          Your character comes from {site}.{' '}
+          <a href={there && throughHandOff(there)} target="_blank" rel="noopener noreferrer">
+            Change it there
+          </a>
+        </p>
+        {save.error ? <p className="notice error">{save.error.message}</p> : null}
+        <div className="row">
+          <Button
+            disabled={save.isPending}
+            onClick={() => save.mutate({ name: null, sheetUrl: '' })}
+          >
+            Take it off this campaign
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
+  if (!open) {
+    return (
+      <div className="panel-body character-ask">
+        {saved ? <p className="notice">Saved. Your character’s on the roster.</p> : null}
+        <div className="row">
+          <Button
+            onClick={() => {
+              setName(seat.character ?? '')
+              setSheetUrl(seat.sheetUrl ?? '')
+              setSaved(false)
+              setOpen(true)
+            }}
+          >
+            {seat.character ? 'Edit your character' : 'Add your character'}
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <form
+      className="panel-body character-form"
+      onSubmit={e => {
+        e.preventDefault()
+        if (!name.trim()) return
+        save.mutate(
+          { name: name.trim(), sheetUrl: sheetUrl.trim() },
+          {
+            onSuccess: () => {
+              setOpen(false)
+              setSaved(true)
+            }
+          }
+        )
+      }}
+    >
+      <h3 className="label">Your character</h3>
+      <div className="field">
+        <label htmlFor="character-name">Name</label>
+        <input
+          id="character-name"
+          value={name}
+          maxLength={80}
+          required
+          autoComplete="off"
+          onChange={e => setName(e.target.value)}
+        />
+      </div>
+      <div className="field">
+        <label htmlFor="character-sheet">Link to your character sheet (optional)</label>
+        <input
+          id="character-sheet"
+          type="url"
+          inputMode="url"
+          placeholder="https://"
+          value={sheetUrl}
+          maxLength={500}
+          autoComplete="off"
+          onChange={e => setSheetUrl(e.target.value)}
+        />
+      </div>
+      {save.error ? <p className="notice error">{save.error.message}</p> : null}
+      <div className="row">
+        <SubmitButton variant="primary" disabled={save.isPending || !name.trim()}>
+          {save.isPending ? 'Saving…' : 'Save character'}
+        </SubmitButton>
+        <Button onClick={() => setOpen(false)}>Cancel</Button>
+      </div>
+    </form>
+  )
+}

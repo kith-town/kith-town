@@ -469,7 +469,7 @@ export async function joinAsPlayer(
     rearmStatement(d, [placeJob(userId, campaignId, 'counted')]),
     ...(asked ? [asksForSeat(d, campaignId, userId)] : [])
   ])
-  if (!(await takeRosterSeat(env, campaignId, userId, null, from ? 'site' : 'invite'))) {
+  if (!(await takeRosterSeat(env, campaignId, userId, from ? 'site' : 'invite'))) {
     const raced = await d
       .select({ role: schema.campaignMembers.role })
       .from(schema.campaignMembers)
@@ -491,13 +491,13 @@ export async function joinAsPlayer(
 /**
  * A player's seat on a running table's roster, decided by SQLite: none past
  * capacity, however many press at once, and none for somebody already on it.
- * With its audit row in one write, the row only when the seat was taken.
+ * With its audit row in one write, the row only when the seat was taken, and
+ * the character they gave their signup.
  */
 export async function takeRosterSeat(
   env: Env,
   campaignId: string,
   userId: PersonId,
-  characterName: string | null = null,
   /** Whose invite it was, Kith's or the game site's: kept in the audit row (`src/site-gone.ts`). */
   via: 'invite' | 'site' = 'invite',
   /** Only while they are still signed up In: a place turned into a seat. */
@@ -506,16 +506,19 @@ export async function takeRosterSeat(
   const detail = JSON.stringify({ userId, before: null, after: { role: 'player' }, via })
   const [inserted] = await env.DB.batch([
     env.DB.prepare(
-      `INSERT INTO campaign_members (campaign_id, user_id, role, character_name)
-       SELECT ?1, ?2, 'player', ?3
+      `INSERT INTO campaign_members (campaign_id, user_id, role, character_name,
+         character_sheet_url, character_set_at, character_site)
+       SELECT ?1, ?2, 'player', s.character_name, s.character_sheet_url, s.character_set_at,
+         s.character_site
+       FROM (SELECT 1) LEFT JOIN signups s ON s.target_type = 'campaign_forming'
+         AND s.target_id = ?1 AND s.user_id = ?2 AND s.state <> 'out'
        WHERE ((SELECT capacity FROM campaigns WHERE id = ?1) IS NULL
           OR (SELECT count(*) FROM campaign_members
               WHERE campaign_id = ?1 AND role = 'player' AND ghost = 0)
              < (SELECT capacity FROM campaigns WHERE id = ?1))
-         AND (?4 = 0 OR EXISTS (SELECT 1 FROM signups WHERE target_type = 'campaign_forming'
-           AND target_id = ?1 AND user_id = ?2 AND state = 'in'))
+         AND (?3 = 0 OR s.state = 'in')
        ON CONFLICT DO NOTHING`
-    ).bind(campaignId, userId, characterName, fromSignup ? 1 : 0),
+    ).bind(campaignId, userId, fromSignup ? 1 : 0),
     env.DB.prepare(
       `INSERT INTO audit_log (id, actor_user_id, action, target_type, target_id, detail)
        SELECT ?1, ?2, 'member.add', 'campaign', ?3, ?4 WHERE changes() = 1`

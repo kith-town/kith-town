@@ -9,6 +9,7 @@ import { listingFor, type Listing } from './listings.ts'
 import { isMemberOf, isPlayingIn } from './membership.ts'
 import { personFrom, type Person } from './people.ts'
 import { canAct, runsCircle, type Viewer } from './visibility.ts'
+import { SITE_IDS, type Site } from '../sites.ts'
 import { charactersFor, type CmsCharacter } from '../cms/content.ts'
 import { circleOfCampaign } from '../circles/index.ts'
 
@@ -34,10 +35,14 @@ export interface Seat {
    */
   person: Person | null
   character: string | null
-  /** The character's sheet: the player's own link, or the words table's. */
+  /** The character's sheet: the player's own link, or the words table's. Null wherever `person` is, but on your own. */
   sheetUrl: string | null
   /** This seat is the viewer's own, and its character theirs to write. */
   mine: boolean
+  /** On the viewer's own: the game site its character was last saved from, if one was. */
+  characterSite?: Site
+  /** Held by a signup while the campaign forms, not yet on its roster. */
+  signup?: true
   role: 'gm' | 'player'
   /** `in` is on the table; `waitlisted` is queued behind capacity. */
   state: 'in' | 'waitlisted'
@@ -298,18 +303,32 @@ async function campaignRoster(
     return { character: c?.name ?? fallback, sheetUrl: c?.sheetUrl ?? null }
   }
   // A ghost keeps the seat only in the GM's roster: the table's page never shows one.
+  const seatOf = (
+    row: typeof schema.campaignMembers.$inferSelect | typeof schema.signups.$inferSelect,
+    user: typeof schema.users.$inferSelect,
+    role: Seat['role']
+  ) => {
+    const person = showPeople || role === 'gm' ? personFrom(user) : null
+    const { character, sheetUrl } =
+      row.characterSetAt !== null
+        ? { character: row.characterName, sheetUrl: row.characterSheetUrl }
+        : characterOf(user, row.characterName)
+    const mine = viewerId !== undefined && row.userId === viewerId && role === 'player'
+    const characterSite = mine ? SITE_IDS.find(site => site === row.characterSite) : undefined
+    return {
+      person,
+      character,
+      // A sheet can say whose it is, which is the table's to know.
+      sheetUrl: person || mine ? sheetUrl : null,
+      mine,
+      ...(characterSite ? { characterSite } : {}),
+      role
+    }
+  }
   const seats: Seat[] = members
     .filter(({ member }) => member.ghost === 0)
     .map(({ member, user }) => ({
-      person: showPeople || member.role === 'gm' ? personFrom(user) : null,
-      ...(member.characterSetAt !== null
-        ? {
-            character: member.characterName,
-            sheetUrl: member.characterSheetUrl
-          }
-        : characterOf(user, member.characterName)),
-      mine: viewerId !== undefined && member.userId === viewerId && member.role === 'player',
-      role: member.role,
+      ...seatOf(member, user, member.role),
       state: 'in'
     }))
 
@@ -332,10 +351,8 @@ async function campaignRoster(
     for (const { signup, user } of claims) {
       if (onRoster.has(signup.userId)) continue
       seats.push({
-        person: showPeople ? personFrom(user) : null,
-        ...characterOf(user, signup.characterName),
-        mine: false,
-        role: 'player',
+        ...seatOf(signup, user, 'player'),
+        signup: true,
         state: signup.state as Seat['state']
       })
     }

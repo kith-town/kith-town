@@ -389,6 +389,20 @@ describe('one invite path through Kith', () => {
       expect(seats).toEqual([])
     })
 
+    it('hears nothing of a leaving from a site that seats them again since', async () => {
+      await newcomer()
+      await signUp(NEW)
+      const site = { site: 'salvageunion' }
+      vouched = [`salvageunion:forming:${NEW}`]
+      const leave = () => viaSite('/campaigns/forming/leave', NEW, site, { method: 'POST' })
+      expect((await leave()).status).toBe(409)
+      vouched = []
+      expect((await leave()).status).toBe(200)
+      // Nor does a site that can't be asked keep them here.
+      siteDown = true
+      expect((await leave()).status).toBe(404)
+    })
+
     it('keeps out somebody the site’s GM took off, who runs this campaign too', async () => {
       await newcomer()
       await signUp(NEW)
@@ -551,7 +565,10 @@ describe('one invite path through Kith', () => {
       // It has them still, so its page opened, by a site that can't say so, is no way back.
       expect((await viaSite('/campaigns/hollowmere/seat', NEW)).status).toBe(409)
       const post = { method: 'POST' }
+      const seated = vouched
+      vouched = []
       expect((await viaSite('/campaigns/hollowmere/leave', NEW, undefined, post)).status).toBe(404)
+      vouched = seated
       expect((await viaSite('/campaigns/hollowmere/seat', NEW)).status).toBe(200)
     })
 

@@ -68,6 +68,11 @@ export async function joinForming(
       // Only a withdrawal is moved; coming back joins the back of the queue.
       set: {
         state: sql`CASE WHEN ${schema.signups.state} = 'out' THEN excluded.state ELSE ${schema.signups.state} END`,
+        // Signed up afresh, they say afresh who they play.
+        characterName: sql`CASE WHEN ${schema.signups.state} <> 'out' THEN ${schema.signups.characterName} END`,
+        characterSheetUrl: sql`CASE WHEN ${schema.signups.state} <> 'out' THEN ${schema.signups.characterSheetUrl} END`,
+        characterSetAt: sql`CASE WHEN ${schema.signups.state} <> 'out' THEN ${schema.signups.characterSetAt} END`,
+        characterSite: sql`CASE WHEN ${schema.signups.state} <> 'out' THEN ${schema.signups.characterSite} END`,
         position: sql`CASE WHEN ${schema.signups.state} = 'out' THEN excluded.position ELSE ${schema.signups.position} END`,
         updatedAt: sql`(unixepoch())`
       }

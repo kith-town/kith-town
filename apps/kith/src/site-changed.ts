@@ -9,6 +9,7 @@
  *    is told (`tellRenames`, `KithSite.renamed`) and asked again until it answers.
  */
 import type { Env } from './env.ts'
+import { oneCharacter } from './campaigns/signup-character.ts'
 import { ensureUser } from './db/users.ts'
 import { mintId } from './db/ids.ts'
 import { circleOfCampaign } from './circles/index.ts'
@@ -190,7 +191,7 @@ async function handTo(
          claimed_at = CASE WHEN state = 'waiting' THEN unixepoch() ELSE claimed_at END
        WHERE campaign_id = ?1 AND ${ours}`
     ).bind(id, gm),
-    ...(hidden ? [] : [seat(gm, 'gm'), seat(before, 'player')]),
+    ...(hidden ? [] : [seat(gm, 'gm'), seat(before, 'player'), ...oneCharacter(env, before, id)]),
     ...move
   ])
   return first?.meta.changes === 1

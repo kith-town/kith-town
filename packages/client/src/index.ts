@@ -135,7 +135,8 @@ export interface KithClient {
    * site's gateway, call it once they are off your own game. `removed: true`
    * there says your game's GM took them off: Kith asks your `KithSite.seated`
    * who that is, and its own invite no longer seats them. `not_found` when they
-   * weren't on it, `conflict` for whoever runs it or one that has ended.
+   * weren't on it, `conflict` for whoever runs it, one that has ended, or somebody
+   * your site still seats under any name of theirs.
    */
   leave(
     campaignId: string,
