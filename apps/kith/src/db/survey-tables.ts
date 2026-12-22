@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+import type { SafetyCredit } from '../safety-credits.ts'
 import { person, users } from './people-tables.ts'
 
 /** What a survey asks, and the templates people keep. `schema.ts` hands these on with the rest. */
@@ -12,6 +13,8 @@ export interface SurveyQuestion {
   kind: 'text' | 'choice'
   /** A choice question's options, in order. */
   choices?: string[]
+  /** Whose tools it uses, credited at the survey’s foot. It stays with the question in every copy. */
+  credits?: SafetyCredit[]
 }
 
 /**

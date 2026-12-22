@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useParams } from '@tanstack/react-router'
 import { useAnswerSurvey, useMySurvey, type MySurvey } from '../api.ts'
 import { GetJarvis } from '../components/GetJarvis.tsx'
+import { SafetyCredits } from '../components/SafetyCredits.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { stamp } from '../format.ts'
 import { usePageTitle } from '../title.ts'
@@ -88,6 +89,7 @@ function Answers({ survey }: { survey: MySurvey }) {
         )}
         {saved ? <p className="notice">Sent.</p> : null}
         {answer.error ? <p className="notice error">{answer.error.message}</p> : null}
+        <SafetyCredits questions={survey.questions} />
       </div>
     </form>
   )

@@ -2,6 +2,7 @@ import { type PersonId, discordIdIn } from '../../people.ts'
 import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
 import { eq } from 'drizzle-orm'
 import { db, schema } from '../../db/index.ts'
+import { SAFETY_CREDIT_IDS } from '../../safety-credits.ts'
 import { avatarUrl, personFrom } from '../../hub/people.ts'
 import {
   InvalidSurvey,
@@ -25,12 +26,21 @@ import { campaignToRun } from './table-routes.ts'
  * or the DM. A player never sees another's answers, and nobody else learns a
  * survey exists: every other asker is told there is no such thing.
  */
+const Credits = z
+  .array(z.enum(SAFETY_CREDIT_IDS))
+  .max(SAFETY_CREDIT_IDS.length)
+  .optional()
+  .openapi({
+    description: 'Whose safety and session zero tools it uses, credited at the survey’s foot.'
+  })
+
 export const SurveyQuestion = z
   .object({
     id: z.string(),
     prompt: z.string(),
     kind: z.enum(['text', 'choice']),
-    choices: z.array(z.string()).optional()
+    choices: z.array(z.string()).optional(),
+    credits: Credits
   })
   .openapi('SurveyQuestion')
 
@@ -88,7 +98,8 @@ export const NewSurvey = z
           .object({
             prompt: z.string().trim().min(1).max(500),
             kind: z.enum(['text', 'choice']),
-            choices: z.array(z.string().trim().min(1).max(100)).max(MAX_CHOICES).optional()
+            choices: z.array(z.string().trim().min(1).max(100)).max(MAX_CHOICES).optional(),
+            credits: Credits
           })
           .strict()
       )

@@ -18,7 +18,7 @@ type Template = {
   id: string
   title: string
   builtIn: boolean
-  questions: { prompt: string; kind: string; choices?: string[] }[]
+  questions: { prompt: string; kind: string; choices?: string[]; credits?: string[] }[]
 }
 const call = async (method: string, path: string, who?: string, body?: unknown) =>
   api(method, path, who && (await as(who)), body)
@@ -57,6 +57,12 @@ describe('Kith.town’s own templates', () => {
         id: 'session-zero',
         title: 'Session Zero Checklist',
         builtIn: true
+      }),
+      expect.objectContaining({
+        id: 'session-zero-duality-town',
+        title: 'Session Zero Checklist for Duality.town',
+        about: 'Daggerheart™ Compatible.',
+        builtIn: true
       })
     ])
   })
@@ -67,7 +73,13 @@ describe('Kith.town’s own templates', () => {
     for (const q of template.questions) {
       expect(q.prompt.length).toBeLessThanOrEqual(500)
       expect((q.choices ?? []).length).toBeLessThanOrEqual(MAX_CHOICES)
+      for (const c of q.choices ?? []) expect(c.length).toBeLessThanOrEqual(100)
     }
+  })
+
+  // DPCGL §2.5: never in a title, and only ever as "Compatible".
+  it('keep a game’s trademark out of their titles', () => {
+    for (const t of BUILT_IN) expect(t.title).not.toMatch(/daggerheart/i)
   })
 
   it('is sent as it comes by a GM, and only when they send it', async () => {
@@ -82,6 +94,10 @@ describe('Kith.town’s own templates', () => {
     expect(await env.DB.prepare('SELECT COUNT(*) AS n FROM surveys').first('n')).toBe(0)
     const sent = await call('POST', '/campaigns/umbra/surveys', GM, { title, questions })
     expect(sent.status).toBe(201)
+    const { surveys } = (await sent.json()) as {
+      surveys: { questions: { credits?: string[] }[] }[]
+    }
+    expect(surveys[0]!.questions.map(q => q.credits)).toEqual(questions.map(q => q.credits))
   })
 
   it('can’t be changed or deleted', async () => {
@@ -95,12 +111,14 @@ describe('your own templates', () => {
   it('start as a copy, change, and go, and are nobody else’s', async () => {
     const { questions } = (await list(GM))[0]!
     const copy = await save(GM, { title: 'Copy of Session Zero Checklist', questions })
+    // The tools' makers stay credited in the copy.
     expect(copy).toMatchObject({ builtIn: false, questions })
+    expect(copy.questions.some(q => q.credits?.includes('lines-and-veils'))).toBe(true)
     expect((await list(GM)).map(t => t.title)).toEqual([
-      'Session Zero Checklist',
+      ...BUILT_IN.map(t => t.title),
       'Copy of Session Zero Checklist'
     ])
-    expect(await list(OTHER)).toHaveLength(1)
+    expect(await list(OTHER)).toHaveLength(BUILT_IN.length)
 
     const at = `/me/survey-templates/${copy.id}`
     expect((await call('PUT', at, OTHER, MINE)).status).toBe(404)
@@ -108,7 +126,7 @@ describe('your own templates', () => {
 
     expect(await (await call('PUT', at, GM, MINE)).json()).toMatchObject({ id: copy.id, ...MINE })
     expect((await call('DELETE', at, GM, {})).status).toBe(200)
-    expect(await list(GM)).toHaveLength(1)
+    expect(await list(GM)).toHaveLength(BUILT_IN.length)
   })
 
   it('refuses what could never be sent', async () => {
