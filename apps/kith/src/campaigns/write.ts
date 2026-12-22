@@ -66,7 +66,7 @@ const KINDS = ['run', 'play', 'tracked'] as const
 /**
  * `merged` is the row as it will be *after* this request, which is not the same
  * as the request. A PATCH sends only what changed, so checking a rule against
- * the body alone refuses `{intervalWeeks: 3}` on a campaign that already has an
+ * the body alone refuses `{intervalWeeks: 3}` in a campaign that already has an
  * anchor — a valid edit, rejected for a field it did not mention.
  */
 export function validate(
@@ -137,7 +137,7 @@ export async function createCampaign(
     .get()
   // Ids are Kith-wide, so the table holding the name may be another circle's,
   // or hidden: say only that the name is taken.
-  if (existing) throw new InvalidCampaign('that name is taken; give the table another one')
+  if (existing) throw new InvalidCampaign('that name is taken; give the campaign another one')
 
   const d = db(env)
   await d.batch([

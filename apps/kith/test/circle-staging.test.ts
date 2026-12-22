@@ -69,7 +69,7 @@ afterEach(async () => {
 })
 
 describe('making a circle a test circle', () => {
-  it("makes every table and game in it a test, under its runner's name", async () => {
+  it("makes every campaign and game in it a test, under its runner's name", async () => {
     const res = await api('PUT', '/circles/second/staging', await as('owner-2'), { staging: true })
     expect(res.status).toBe(200)
     expect(await staging('campaigns', 'hollowmere')).toBe(1)
@@ -114,7 +114,7 @@ describe('making a circle a test circle', () => {
     expect(await staging('campaigns', made.id)).toBe(1)
   })
 
-  it('turns back into a real circle, and its tables and games with it', async () => {
+  it('turns back into a real circle, and its campaigns and games with it', async () => {
     const cookie = await as('owner-2')
     await api('PUT', '/circles/second/staging', cookie, { staging: true })
     const made = (await (
@@ -136,7 +136,7 @@ describe('making a circle a test circle', () => {
     expect(await staging('campaigns', 'hollowmere')).toBe(0)
   })
 
-  it('refuses a real table asked for in a test circle', async () => {
+  it('refuses a real campaign asked for in a test circle', async () => {
     const cookie = await as('owner-2')
     await api('PUT', '/circles/second/staging', cookie, { staging: true })
     await expect(
@@ -149,7 +149,7 @@ describe('making a circle a test circle', () => {
     ).rejects.toThrow(InvalidCampaign)
   })
 
-  it('is refused once one of its tables has something scheduled', async () => {
+  it('is refused once one of its campaigns has something scheduled', async () => {
     await db(env).insert(schema.sessions).values({
       id: 's1',
       kind: 'campaign_session',
@@ -180,7 +180,7 @@ describe('making a circle a test circle', () => {
   })
 })
 
-describe("where a test circle's tables post", () => {
+describe("where a test circle's campaigns post", () => {
   it("falls back to its scheduling channel, which is a test server's, when it names no Staging channel", async () => {
     await setSetting(env, SETTING_KEYS.schedulingChannelId, 'sched-2', 'second')
     // A real circle's test with no Staging channel has nowhere to post.

@@ -33,7 +33,7 @@ export const PersonAtYourTables = z
       })
     ),
     played: z.number().int().openapi({
-      description: 'Played sessions at your tables, since they joined each, with a register.'
+      description: 'Played sessions in your campaigns, since they joined each, with a register.'
     }),
     attended: z.number().int(),
     lastOut: z
@@ -45,14 +45,15 @@ export const PersonAtYourTables = z
       })
       .nullable()
       .openapi({
-        description: "The last session at your tables they said they couldn't make; null if never."
+        description:
+          "The last session in your campaigns they said they couldn't make; null if never."
       }),
     dms: z
       .enum(['open', 'closed', 'unknown'])
       .openapi({ description: "Whether the bot's last DM reached them." }),
-    botDms: z
-      .boolean()
-      .openapi({ description: 'Whether they let the bot DM them about their tables (Account).' }),
+    botDms: z.boolean().openapi({
+      description: 'Whether they let the bot DM them about their campaigns (Account).'
+    }),
     bot: z.boolean().openapi({
       description:
         'Whether Discord says this account is a bot. A bot is made a ghost where it sits.'
@@ -69,7 +70,7 @@ type PeopleAtYourTables = z.infer<typeof PeopleAtYourTables>
 const peopleRoute = createRoute({
   method: 'get',
   path: '/me/people',
-  summary: 'Everybody at the tables you run',
+  summary: 'Everybody in the campaigns you run',
   responses: { 200: json(PeopleAtYourTables, 'Them, by name'), 401: refusal('Not signed in') }
 })
 

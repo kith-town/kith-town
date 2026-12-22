@@ -95,9 +95,9 @@ export function Account() {
         <h2 className="panel-head label">You and Kith.town</h2>
         <div className="panel-body">
           <p className="muted">
-            Kith.town keeps your sign-ins, name and picture, your tables, answers and seats, these
-            settings, your feed token and the hashes of your API tokens. It never sells or shares
-            them. <a href="/privacy">Privacy at Kith.town</a>
+            Kith.town keeps your sign-ins, name and picture, your campaigns, answers and seats,
+            these settings, your feed token and the hashes of your API tokens. It never sells or
+            shares them. <a href="/privacy">Privacy at Kith.town</a>
           </p>
           <div className="row">
             <Button href="/api/v1/me/data">Download my data</Button>
@@ -311,7 +311,7 @@ function BotDms() {
             disabled={set.isPending}
             onChange={e => set.mutate(e.target.checked)}
           />{' '}
-          DM me a table's reminders, date polls and recaps, when its GM sends them
+          DM me a campaign's reminders, date polls and recaps, when its GM sends them
         </label>
         <p className="muted" style={{ fontSize: 13 }}>
           Surveys from your GM still come by DM, since only you can answer them.
@@ -375,7 +375,7 @@ function Tokens() {
       <div className="panel-body stack" style={{ gap: 12 }}>
         <p className="muted">
           A token lets a program of yours read your games, sessions and polls at{' '}
-          <code>api.kith.town/v1</code>, and answer them as you. It can't run a table.
+          <code>api.kith.town/v1</code>, and answer them as you. It can't run a campaign.
         </p>
         {made ? (
           <div className="notice stack" style={{ gap: 8 }}>
@@ -557,7 +557,7 @@ function EmailReminders() {
             disabled={set.isPending || !address}
             onChange={e => set.mutate(e.target.checked)}
           />{' '}
-          Email me a table's reminders before each session
+          Email me a campaign's reminders before each session
           {address ? (
             <>
               {' '}

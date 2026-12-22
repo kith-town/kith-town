@@ -68,7 +68,7 @@ function Empty() {
       <div className="show-slide-words" style={{ position: 'relative' }}>
         <h1>An invite-only bunch of gamers.</h1>
         <p className="show-tagline">
-          Most tables only show to the folks sitting at them. Nothing personal.
+          Most campaigns only show to the folks playing in them. Nothing personal.
         </p>
       </div>
       <Footer />

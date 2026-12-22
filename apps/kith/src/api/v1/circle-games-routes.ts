@@ -30,7 +30,7 @@ const GameBody = z
     staging: z
       .boolean()
       .optional()
-      .openapi({ description: 'A test game. Only before any table plays it.' })
+      .openapi({ description: 'A test game. Only before any campaign plays it.' })
   })
   .strict()
 const Games = z.object({ games: z.array(CircleGame) })
@@ -39,7 +39,7 @@ const makeTableRoute = createRoute({
   method: 'post',
   path: '/circles/{id}/campaigns',
   middleware: [writeGuard] as const,
-  summary: 'Make a table in a circle you run. It starts forming, taking sign-ups',
+  summary: 'Make a campaign in a circle you run. It starts forming, taking sign-ups',
   request: {
     params: Id,
     ...body(
@@ -77,7 +77,7 @@ const makeTableRoute = createRoute({
           .optional()
           .openapi({
             description:
-              'Asked to make it on a game site too: its page there, or why it isn’t made there (the table is made here either way).'
+              'Asked to make it on a game site too: its page there, or why it isn’t made there (the campaign is made here either way).'
           })
       }),
       'Made'
@@ -93,7 +93,7 @@ const makeTableRoute = createRoute({
 const gamesRoute = createRoute({
   method: 'get',
   path: '/circles/{id}/games',
-  summary: "A circle's games, and which of its tables play each",
+  summary: "A circle's games, and which of its campaigns play each",
   request: { params: Id },
   responses: {
     200: json(Games, 'Its games'),
@@ -140,7 +140,7 @@ const deleteGameRoute = createRoute({
   method: 'delete',
   path: '/circles/{id}/games/{gameId}',
   middleware: [writeGuard] as const,
-  summary: "Delete one of a circle's games that no table plays",
+  summary: "Delete one of a circle's games that no campaign plays",
   request: { params: GameParams },
   responses: {
     200: json(Games, 'Its games now'),
@@ -148,7 +148,7 @@ const deleteGameRoute = createRoute({
     401: refusal('Not signed in'),
     403: refusal('Not sent from Kith.town'),
     404: refusal('Not a circle you run, or not its game'),
-    409: refusal('A table plays it')
+    409: refusal('A campaign plays it')
   }
 })
 
@@ -218,7 +218,7 @@ export function circleGamesRoutes(v1: OpenAPIHono<V1Env>) {
       // A test table posts only to Staging: it is never made on a live game site.
       if (testGame || (await circleIsStaging(c.env, circleId)))
         return c.json(
-          { id, also: { site: alsoOn, refusal: 'A test table is made on Kith.town only.' } },
+          { id, also: { site: alsoOn, refusal: 'A test campaign is made on Kith.town only.' } },
           201
         )
       return c.json({ id, also: await alsoMakeOn(c.env, alsoOn, id, userId, waitUntilOf(c)) }, 201)

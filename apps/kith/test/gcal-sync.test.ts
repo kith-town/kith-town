@@ -157,7 +157,7 @@ describe('a cursor Google has expired', () => {
 })
 
 describe('the job', () => {
-  it('drains without touching any other table', async () => {
+  it('drains without touching any other campaign', async () => {
     reply({ items: [event('a')], nextSyncToken: 'cursor' })
     await db(env)
       .insert(schema.jobs)

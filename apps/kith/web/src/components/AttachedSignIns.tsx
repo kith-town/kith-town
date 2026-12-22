@@ -40,8 +40,8 @@ export function AttachDiscord() {
           <>
             <p>
               Kith.town already knows that Discord as <strong>{offer.data.offer.name}</strong>
-              {offer.data.offer.username ? ` (@${offer.data.offer.username})` : ''}, with tables and
-              answers of its own. Merge them with this account into one person?
+              {offer.data.offer.username ? ` (@${offer.data.offer.username})` : ''}, with campaigns
+              and answers of its own. Merge them with this account into one person?
             </p>
             <div className="row">
               <Button
@@ -65,7 +65,7 @@ export function AttachDiscord() {
               <p className="notice">That offer ran out. Attach Discord again.</p>
             ) : null}
             <p className="muted">
-              Kith.town works without Discord. Attach it to see your tables' Discord servers, be
+              Kith.town works without Discord. Attach it to see your campaigns' Discord servers, be
               mentioned in their channels and sign in with it too.
             </p>
             <div className="row">

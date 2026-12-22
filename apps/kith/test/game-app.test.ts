@@ -215,7 +215,7 @@ describe("a game's pages", () => {
 })
 
 describe("a game's icon", () => {
-  it('is the cut kept at upload, with the Kith table drawn over it', async () => {
+  it('is the cut kept at upload, with the Kith campaign drawn over it', async () => {
     const MEDIA = (env as unknown as { MEDIA: R2Bucket }).MEDIA
     await MEDIA.put('cut/01AB.01CD.png/app-icon/512', 'png')
     const res = await get('/media/01AB.01CD.png/app-icon/512')

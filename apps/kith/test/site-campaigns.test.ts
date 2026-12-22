@@ -70,7 +70,7 @@ beforeEach(async () => {
 })
 
 describe('a campaign made on a site', () => {
-  it('gets a hidden table in a new "My tables" circle of its GM, and a back-port row', async () => {
+  it('gets a hidden table in a new "My campaigns" circle of its GM, and a back-port row', async () => {
     const made = await siteCampaign(env, 'salvageunion', GM, {
       siteCampaignId: 'g-9',
       name: 'The Salt Road'
@@ -85,7 +85,7 @@ describe('a campaign made on a site', () => {
       .where(eq(schema.circles.id, table?.circleId ?? ''))
       .get()
     expect(circle).toMatchObject({
-      name: 'My tables',
+      name: 'My campaigns',
       slug: expect.stringMatching(/^tables-[a-z0-9]{6}$/),
       ownerUserId: GM
     })
@@ -99,7 +99,7 @@ describe('a campaign made on a site', () => {
     })
   })
 
-  it('answers the same table when asked again, and uses the circle the GM already has', async () => {
+  it('answers the same campaign when asked again, and uses the circle the GM already has', async () => {
     const first = await siteCampaign(env, 'salvageunion', GM, { siteCampaignId: 'g-9', name: 'A' })
     const again = await siteCampaign(env, 'salvageunion', GM, { siteCampaignId: 'g-9', name: 'A' })
     expect(again).toEqual({ campaignId: first.campaignId, created: false })
@@ -157,7 +157,7 @@ describe('POST /v1/site-campaigns through the gateway', () => {
     expect(await db(env).select().from(schema.campaigns).all()).toEqual([])
   })
 
-  it('makes the table for a GM without Discord on a site that names them as Kith does', async () => {
+  it('makes the campaign for a GM without Discord on a site that names them as Kith does', async () => {
     await db(env)
       .insert(schema.signInAccounts)
       .values({ accountId: 'by-mail', discordId: null, createdAt: AT, updatedAt: AT })
@@ -188,7 +188,7 @@ describe('POST /v1/site-campaigns through the gateway', () => {
     expect(typeof siteCampaignInput({ siteCampaignId: 'g', name: 'x'.repeat(101) })).toBe('string')
   })
 
-  it('refuses a site campaign another GM already has a table for', async () => {
+  it('refuses a site campaign another GM already has a campaign for', async () => {
     await siteCampaign(env, 'salvageunion', OTHER, { siteCampaignId: 'g-9', name: 'Theirs' })
     const res = await post({ siteCampaignId: 'g-9', name: 'Mine' })
     expect(res.status).toBe(409)
@@ -204,13 +204,13 @@ describe('POST /v1/site-campaigns through the gateway', () => {
     expect(second.campaignId).toMatch(/^[A-Za-z0-9_-]{1,64}$/)
   })
 
-  it("goes in the GM's own \"My tables\", never a server's, a test or somebody else's circle", async () => {
+  it("goes in the GM's own \"My campaigns\", never a server's, a test or somebody else's circle", async () => {
     await env.DB.prepare(
       `INSERT INTO circles (id, name, slug, owner_user_id, guild_id, staging) VALUES
         ('server-c', 'Our server', 'our-server', ?1, '999999999999999999', 0),
-        ('test-c', 'My tables', 'tables-test', ?1, NULL, 1),
-        ('hand-c', 'My tables', 'my-tables', ?1, NULL, 0),
-        ('theirs-c', 'My tables', 'tables-theirs', ?2, NULL, 0)`
+        ('test-c', 'My campaigns', 'tables-test', ?1, NULL, 1),
+        ('hand-c', 'My campaigns', 'my-tables', ?1, NULL, 0),
+        ('theirs-c', 'My campaigns', 'tables-theirs', ?2, NULL, 0)`
     )
       .bind(GM, OTHER)
       .run()
@@ -219,7 +219,7 @@ describe('POST /v1/site-campaigns through the gateway', () => {
     expect(['server-c', 'test-c', 'hand-c', 'theirs-c']).not.toContain(circleId)
   })
 
-  it('uses the "My tables" circle the back-port made for the GM', async () => {
+  it('uses the circle the back-port made for the GM, under its first name', async () => {
     await env.DB.prepare(
       "INSERT INTO circles (id, name, slug, owner_user_id) VALUES ('bp-c', 'My tables', 'tables-bpc123', ?1)"
     )
@@ -229,7 +229,7 @@ describe('POST /v1/site-campaigns through the gateway', () => {
     expect((await campaign(made.campaignId))?.circleId).toBe('bp-c')
   })
 
-  it('makes another "My tables" once a server has joined the first', async () => {
+  it('makes another "My campaigns" once a server has joined the first', async () => {
     const first = await siteCampaign(env, 'salvageunion', GM, { siteCampaignId: 'g-1', name: 'A' })
     const circleId = (await campaign(first.campaignId))?.circleId ?? ''
     await env.DB.prepare("UPDATE circles SET guild_id = '999999999999999999' WHERE id = ?1")
@@ -247,7 +247,7 @@ describe('POST /v1/site-campaigns through the gateway', () => {
     expect(made.campaignId).not.toBe('salt')
   })
 
-  it('makes one "My tables" circle when two asks come at once', async () => {
+  it('makes one "My campaigns" circle when two asks come at once', async () => {
     await Promise.all([
       siteCampaign(env, 'salvageunion', GM, { siteCampaignId: 'g-1', name: 'A' }),
       siteCampaign(env, 'salvageunion', GM, { siteCampaignId: 'g-2', name: 'B' })

@@ -416,7 +416,7 @@ describe('campaigns and sessions', () => {
       ])
   })
 
-  it('lists only your own tables, with your seat', async () => {
+  it('lists only your own campaigns, with your seat', async () => {
     const res = await get('/campaigns', await as('1003'))
     const { campaigns } = (await res.json()) as {
       campaigns: { id: string; role: string; circleId: string }[]
@@ -440,7 +440,7 @@ describe('campaigns and sessions', () => {
     ])
   })
 
-  it('shows a public campaign to anybody, and a members-only one only to its table', async () => {
+  it('shows a public campaign to anybody, and a members-only one only to its campaign', async () => {
     expect((await get('/campaigns/umbra')).status).toBe(200)
     expect((await get('/campaigns/quiet')).status).toBe(404)
     expect((await get('/campaigns/quiet', await as('1002'))).status).toBe(404)
@@ -462,7 +462,7 @@ describe('campaigns and sessions', () => {
     expect((await get('/campaigns/nowhere', await as('1003'))).status).toBe(404)
   })
 
-  it("shows the roster's people to the table and only its characters to everybody else", async () => {
+  it("shows the roster's people to the campaign and only its characters to everybody else", async () => {
     const outside = (await (await get('/campaigns/umbra/roster')).json()) as {
       roster: { person: unknown; character: string | null; role: string }[]
     }
@@ -490,7 +490,7 @@ describe('campaigns and sessions', () => {
     ])
   })
 
-  it("answers a session's attendance to its table and its organisers, and nobody else", async () => {
+  it("answers a session's attendance to its campaign and its organisers, and nobody else", async () => {
     const res = await get('/sessions/u-next', await as('1003'))
     expect(res.status).toBe(200)
     const session = (await res.json()) as {
@@ -533,7 +533,7 @@ describe('campaigns and sessions', () => {
     expect(anon.upcoming[0]!.quorum).not.toHaveProperty('vetoes')
   })
 
-  it("keeps a session's answers from somebody only interested in its table", async () => {
+  it("keeps a session's answers from somebody only interested in its campaign", async () => {
     await db(env).insert(schema.signups).values({
       targetType: 'campaign_forming',
       targetId: 'umbra',
@@ -543,7 +543,7 @@ describe('campaigns and sessions', () => {
     expect((await get('/sessions/u-next', await as('1002'))).status).toBe(404)
   })
 
-  it('takes an answer from somebody at the table, through the same lock as the buttons', async () => {
+  it('takes an answer from somebody in the campaign, through the same lock as the buttons', async () => {
     const res = await put(
       '/sessions/u-next/rsvp',
       { intent: 'in', note: '  running   late ' },
@@ -672,7 +672,7 @@ describe('polls', () => {
     )
   })
 
-  it("names who can make a campaign's dates only to its table, and counts them for anybody", async () => {
+  it("names who can make a campaign's dates only to its campaign, and counts them for anybody", async () => {
     const outside = (await (await get('/polls/p-camp', await as('1002'))).json()) as {
       dates: { id: string; available: number; people: unknown; mine: unknown }[]
     }

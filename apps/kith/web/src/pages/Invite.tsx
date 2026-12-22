@@ -8,7 +8,7 @@ import { signInHref } from '../signin.ts'
 const JOINED = {
   seated: 'You’re on it as a player.',
   waitlisted: 'Its seats are full, so you’re on its waitlist: first in line when one opens up.',
-  held: 'Your place is held. Kith has asked for you to be let into its Discord server, and you’re on the table once you’re in.',
+  held: 'Your place is held. Kith has asked for you to be let into its Discord server, and you’re in the campaign once you’re in.',
   already: 'You were already on it: nothing has changed.'
 } as const
 
@@ -39,7 +39,7 @@ export function Invite() {
           <p>{JOINED[join.data.outcome]}</p>
           {join.data.outcome === 'held' ? null : (
             <Link to="/games/$slug" params={{ slug: join.data.campaignId }}>
-              Open the table
+              Open the campaign
             </Link>
           )}
         </>

@@ -24,7 +24,7 @@ import { Circle, CircleOrganisers, CirclePeople } from './schemas.ts'
 const peopleRoute = createRoute({
   method: 'get',
   path: '/circles/{id}/people',
-  summary: 'The GM of one of the circles you run, and everybody at its tables',
+  summary: 'The GM of one of the circles you run, and everybody in its campaigns',
   request: { params: Id },
   responses: {
     200: json(CirclePeople, 'Its people'),
@@ -89,7 +89,7 @@ const stagingRoute = createRoute({
   path: '/circles/{id}/staging',
   middleware: [writeGuard] as const,
   summary:
-    'Make a circle you run a test circle, or a real one again, before any of its tables has anything scheduled',
+    'Make a circle you run a test circle, or a real one again, before any of its campaigns has anything scheduled',
   request: { params: Id, ...body(z.object({ staging: z.boolean() }).strict()) },
   responses: {
     200: json(z.object({ staging: z.boolean() }), 'What it is now'),
@@ -97,7 +97,7 @@ const stagingRoute = createRoute({
     401: refusal('Not signed in'),
     403: refusal('Not sent from Kith.town'),
     404: refusal('Not a circle you run'),
-    409: refusal("Kith.town's own circle, or one whose tables already have something scheduled"),
+    409: refusal("Kith.town's own circle, or one whose campaigns already have something scheduled"),
     415: refusal('Not JSON')
   }
 })

@@ -157,7 +157,7 @@ function InboxEntry({
     case 'survey':
       return shell(
         item.title,
-        <>Only whoever runs the table sees your answers.</>,
+        <>Only whoever runs the campaign sees your answers.</>,
         <Button
           slot="actions"
           variant="primary"

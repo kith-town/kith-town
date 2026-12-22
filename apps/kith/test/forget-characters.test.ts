@@ -112,7 +112,7 @@ describe('a site forgetting its characters', () => {
     })
   })
 
-  it('leaves the record of the change, without its characters, even at a table they left', async () => {
+  it('leaves the record of the change, without its characters, even in a campaign they left', async () => {
     // Another site's character first, then this one's.
     await save('elsewhere', ME, 'Vex', SU)
     await env.DB.prepare("DELETE FROM campaign_members WHERE campaign_id = 'shared'").run()
@@ -191,7 +191,7 @@ describe('a site forgetting its characters', () => {
     })
   })
 
-  it('never brings back an older character kept in the words table', async () => {
+  it('never brings back an older character kept in the words campaign', async () => {
     const saved = () =>
       env.DB.prepare(
         "SELECT character_set_at AS at FROM campaign_members WHERE campaign_id = 'shared'"
@@ -201,7 +201,7 @@ describe('a site forgetting its characters', () => {
     expect(await saved()).toEqual(before)
   })
 
-  it('takes a sign-up’s character, and those kept in the words table', async () => {
+  it('takes a sign-up’s character, and those kept in the words campaign', async () => {
     const claim = (targetId: string, characterName: string) => ({
       targetType: 'campaign_forming' as const,
       targetId,

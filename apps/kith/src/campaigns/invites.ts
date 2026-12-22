@@ -407,13 +407,13 @@ async function full(env: Env, campaignId: string): Promise<boolean> {
 
 /** Each refusal in a player's words. */
 export const INVITE_REFUSALS = {
-  unknown: 'That invite link isn’t one Kith knows. Ask whoever runs the table for theirs.',
-  revoked: 'That invite link was replaced. Ask whoever runs the table for the new one.',
-  ended: 'That table has ended, so it isn’t taking players.',
-  full: 'That table is full. Ask whoever runs it whether a seat opens up.',
-  removed: 'You were taken off that table. Ask whoever runs it if you’d like back on.',
+  unknown: 'That invite link isn’t one Kith knows. Ask whoever runs the campaign for theirs.',
+  revoked: 'That invite link was replaced. Ask whoever runs the campaign for the new one.',
+  ended: 'That campaign has ended, so it isn’t taking players.',
+  full: 'That campaign is full. Ask whoever runs it whether a seat opens up.',
+  removed: 'You were taken off that campaign. Ask whoever runs it if you’d like back on.',
   door: 'Kith can’t sign you up there, because you haven’t been let into its Discord server.',
   waiting:
-    'That table plays in a Discord server you’re not in yet. Ask whoever runs it to let you in, then follow the link again.',
+    'That campaign plays in a Discord server you’re not in yet. Ask whoever runs it to let you in, then follow the link again.',
   retry: 'Kith couldn’t reach Discord to check its server just now. Try again in a minute.'
 } as const

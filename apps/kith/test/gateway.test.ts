@@ -247,7 +247,7 @@ describe('reads, as the person the site names', () => {
     expect((await call('/campaigns/quiet', { viewer: 'account:nobody' })).status).toBe(404)
   })
 
-  it('keeps a members-only table to its members, as on kith.town', async () => {
+  it('keeps a members-only campaign to its members, as on kith.town', async () => {
     expect((await call('/campaigns/umbra')).status).toBe(200)
     expect((await call('/campaigns/quiet')).status).toBe(404)
     expect((await call('/campaigns/quiet', { viewer: ADA })).status).toBe(404)
@@ -274,7 +274,7 @@ describe('writes', () => {
     expect(row?.intent).toBe('out')
   })
 
-  it('refuses an answer for somebody not at the table, or nobody', async () => {
+  it('refuses an answer for somebody not in the campaign, or nobody', async () => {
     expect(
       (
         await call('/sessions/u-next/rsvp', {
@@ -316,7 +316,7 @@ describe('writes', () => {
     expect(form.status).toBe(415)
   })
 
-  it('never runs a table, even for its GM', async () => {
+  it('never runs a campaign, even for its GM', async () => {
     for (const [method, path, body] of [
       ['PATCH', '/campaigns/umbra', { name: 'Mine now' }],
       ['POST', '/campaigns/umbra/transition', { to: 'PAUSED' }],
@@ -333,7 +333,7 @@ describe('writes', () => {
     expect(umbra).toEqual({ name: 'Umbra', state: 'RUNNING' })
   })
 
-  it('shows nothing only whoever runs a table or circle reads, even to its GM', async () => {
+  it('shows nothing only whoever runs a campaign or circle reads, even to its GM', async () => {
     for (const path of [
       '/campaigns/umbra/plan',
       '/campaigns/umbra/members',

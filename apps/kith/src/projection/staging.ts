@@ -143,7 +143,7 @@ export async function setCircleStaging(
   for (const { id } of campaigns) {
     if (await stagingIsSettled(env, { campaignId: id })) {
       throw new CircleStagingRefused(
-        'One of its tables already has sessions or a poll, so the circle stays as it is.'
+        'One of its campaigns already has sessions or a poll, so the circle stays as it is.'
       )
     }
   }

@@ -35,7 +35,7 @@ export const SITE_COPY = {
   games: {
     title: 'Games',
     kicker: null,
-    body: "Every table we've got going. Pick one to see who's playing whom and when it's on next."
+    body: "Every campaign we've got going. Pick one to see who's playing whom and when it's on next."
   },
   agenda: { title: 'Agenda', kicker: null, body: null }
 } as const satisfies Record<string, SiteCopy>

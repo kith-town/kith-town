@@ -78,7 +78,7 @@ const doorRoute = createRoute({
           .openapi({ description: 'Their invite, to pass on by hand when their DMs are closed.' }),
         kept: z.array(z.string()).openapi({
           description:
-            'Turned away: the tables, by name, that had stopped taking changes and so keep their place.'
+            'Turned away: the campaigns, by name, that had stopped taking changes and so keep their place.'
         })
       }),
       'Answered'
@@ -236,6 +236,6 @@ async function keptNames(env: Env, deciderId: PersonId, kept: HeldSignup[]): Pro
   } catch (error) {
     console.error("couldn't name the places a turned-away person keeps", error)
     if (kept.length === 0) return []
-    return [kept.length === 1 ? 'one table' : `${kept.length} tables`]
+    return [kept.length === 1 ? 'one campaign' : `${kept.length} campaigns`]
   }
 }

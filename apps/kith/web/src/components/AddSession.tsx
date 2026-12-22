@@ -145,8 +145,8 @@ export function AddSession({ plan }: { plan: CampaignPlan }) {
       ) : (
         <p className="panel-body muted">
           {plan.state === 'FORMING'
-            ? 'Start the table to add a Session 0 or any other session.'
-            : 'Bring the table back to add a session.'}
+            ? 'Start the campaign to add a Session 0 or any other session.'
+            : 'Bring the campaign back to add a session.'}
         </p>
       )}
     </section>

@@ -52,7 +52,7 @@ export function Games() {
           No games you can see yet.{' '}
           {me && !me.signedIn ? (
             <>
-              Most tables show to the people on them, so <a href={signInHref()}>sign in</a>.
+              Most campaigns show to the people in them, so <a href={signInHref()}>sign in</a>.
             </>
           ) : null}
         </p>

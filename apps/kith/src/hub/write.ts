@@ -42,7 +42,7 @@ export async function updateListing(
   // D1's older columns here would be hidden behind it.
   if ([input.tagline, input.pitch, input.heroUrl, input.soundUrl].some(v => v !== undefined)) {
     throw new InvalidListing(
-      "A table's tagline, pitch, image and sound are written on its Page tab in the dashboard"
+      "A campaign's tagline, pitch, image and sound are written on its Page tab in the dashboard"
     )
   }
   if (input.visibility !== undefined) {

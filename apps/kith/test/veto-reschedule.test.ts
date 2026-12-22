@@ -292,7 +292,7 @@ describe('the poll it opens', () => {
     await gmMoves()
   }
 
-  it("asks the session's own table, on the days around the one that fell through", async () => {
+  it("asks the session's own campaign, on the days around the one that fell through", async () => {
     await veto()
 
     const [poll] = await polls()

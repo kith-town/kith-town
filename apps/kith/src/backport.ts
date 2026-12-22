@@ -187,7 +187,11 @@ async function adoptOne(env: Env, row: Row, at: number, until: number): Promise<
     // No site takes it, and never will: kept as a refusal, not asked again.
     await d
       .update(schema.siteBackports)
-      .set({ state: 'refused', refusal: 'Not a Kith.town table id the sites take', settledAt: at })
+      .set({
+        state: 'refused',
+        refusal: 'Not a Kith.town campaign id the sites take',
+        settledAt: at
+      })
       .where(held)
     return
   }

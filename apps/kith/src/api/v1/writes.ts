@@ -59,7 +59,7 @@ export async function answerSession(
   const target = await loadProjectionTarget(env, sessionId)
   if (!target) return { refused: 'unknown', message: "Kith.town doesn't know that session." }
   if (!(await atTable(env, target, actor.person))) {
-    return { refused: 'not-yours', message: 'That is for the people at that table.' }
+    return { refused: 'not-yours', message: 'That is for the people in that campaign.' }
   }
   if (!takesIntent(target.session))
     return { refused: 'closed', message: 'That session has stopped taking answers.' }

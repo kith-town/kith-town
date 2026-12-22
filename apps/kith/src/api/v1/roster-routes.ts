@@ -18,7 +18,7 @@ import { campaignToRun } from './table-routes.ts'
 
 /**
  * A table's Party tab: who is on it, as GM or player, and their character.
- * Whoever runs the table (`canAct` on the campaign) adds, changes and removes
+ * Whoever runs the table (`canAct` in the campaign) adds, changes and removes
  * people, through the console's own `putMember` and `removeMember`, so each
  * change and its audit row land together. Anybody else is told there is no
  * such table.
@@ -29,13 +29,13 @@ const MemberParams = z.object({ id: z.string().min(1).max(80), userId: z.string(
 const membersRoute = createRoute({
   method: 'get',
   path: '/campaigns/{id}/members',
-  summary: 'Who is on a table you run, as GM or player',
+  summary: 'Who is in a campaign you run, as GM or player',
   request: { params: Id },
   responses: {
     200: json(RosterMembers, 'Its roster'),
     400: refusal('A malformed id'),
     401: refusal('Not signed in'),
-    404: refusal('Not a table you run')
+    404: refusal('Not a campaign you run')
   }
 })
 
@@ -44,7 +44,7 @@ const putRoute = createRoute({
   path: '/campaigns/{id}/members/{userId}',
   middleware: [writeGuard] as const,
   summary:
-    'Put somebody on a table, or change their role, character or ghost: anybody Kith.town knows, or any Discord id',
+    'Put somebody in a campaign, or change their role, character or ghost: anybody Kith.town knows, or any Discord id',
   request: {
     params: MemberParams,
     ...body(
@@ -71,7 +71,7 @@ const putRoute = createRoute({
     400: refusal('Not a Discord id, or not a role'),
     401: refusal('Not signed in'),
     403: refusal('Not sent from Kith.town'),
-    404: refusal('Not a table you run'),
+    404: refusal('Not a campaign you run'),
     409: refusal("You'd stop being able to run it"),
     415: refusal('Not JSON')
   }
@@ -81,21 +81,21 @@ const removeRoute = createRoute({
   method: 'delete',
   path: '/campaigns/{id}/members/{userId}',
   middleware: [writeGuard] as const,
-  summary: 'Take somebody off a table. What they answered and attended stays',
+  summary: 'Take somebody off a campaign. What they answered and attended stays',
   request: { params: MemberParams },
   responses: {
     200: json(RosterMembers, 'Its roster now'),
     400: refusal('A malformed id'),
     401: refusal('Not signed in'),
     403: refusal('Not sent from Kith.town'),
-    404: refusal('Not a table you run'),
+    404: refusal('Not a campaign you run'),
     409: refusal("You'd stop being able to run it")
   }
 })
 
-const NOT_YOURS = 'Kith.town has no table here that you run.'
+const NOT_YOURS = 'Kith.town has no campaign here that you run.'
 const LOCKED_OUT =
-  'That would take away your own say over this table. Ask whoever runs its circle, or make somebody else its GM first.'
+  'That would take away your own say over this campaign. Ask whoever runs its circle, or make somebody else its GM first.'
 
 /** The roster as `rosterRows` reads it (joined order), with each person's face. */
 async function rosterOf(env: Env, campaignId: string) {

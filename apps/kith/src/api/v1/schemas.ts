@@ -117,12 +117,12 @@ export const Listing = z
       .boolean()
       .openapi({ description: "Your signup waits until you're let into the server." }),
     invite: z.string().nullable().openapi({
-      description: "Your invite to the table's server: signed up, let in, and not there yet."
+      description: "Your invite to the campaign's server: signed up, let in, and not there yet."
     }),
     channelUrl: z.string().nullable(),
     circle: z
       .object({ id: z.string(), name: z.string() })
-      .openapi({ description: 'The circle whose table it is: the group that runs it.' })
+      .openapi({ description: 'The circle whose campaign it is: the group that runs it.' })
   })
   .openapi('Listing')
 
@@ -170,11 +170,11 @@ export const AgendaEntry = z
     mine: z.boolean(),
     canAnswer: z.boolean(),
     myIntent: z.enum(['in', 'out', 'maybe']).nullable(),
-    circleId: z.string().openapi({ description: 'The circle the table belongs to.' }),
+    circleId: z.string().openapi({ description: 'The circle the campaign belongs to.' }),
     role: z
       .enum(['gm', 'player'])
       .nullable()
-      .openapi({ description: 'Your seat at the table; null on a row you only see.' })
+      .openapi({ description: 'Your seat in the campaign; null on a row you only see.' })
   })
   .openapi('AgendaEntry')
 
@@ -211,7 +211,7 @@ export const InboxItem = z
       kind: z.literal('door'),
       ...inboxBase,
       person: Person,
-      tables: z.array(z.string()).openapi({ description: 'The tables they signed up to.' })
+      tables: z.array(z.string()).openapi({ description: 'The campaigns they signed up to.' })
     }),
     z.object({ kind: z.literal('recap'), ...inboxBase, session: InboxSession }),
     z
@@ -222,12 +222,12 @@ export const InboxItem = z
         intent: z.enum(['in', 'maybe']).nullable().openapi({ description: 'Your answer so far.' }),
         countedIn: z.boolean().openapi({
           description:
-            "You are counted in (you said so, or the table's veto rule counts silence as in): only Can't make it is offered."
+            "You are counted in (you said so, or the campaign's veto rule counts silence as in): only Can't make it is offered."
         })
       })
       .openapi({
         description:
-          "A running table's session today, from its day-of reminder on, that you haven't said you can't make: the reminder, here."
+          "A running campaign's session today, from its day-of reminder on, that you haven't said you can't make: the reminder, here."
       }),
     z
       .object({
@@ -238,7 +238,7 @@ export const InboxItem = z
       })
       .openapi({
         description:
-          'A survey of a table you play at, waiting on your answers. Only its GMs read them.'
+          'A survey of a campaign you play at, waiting on your answers. Only its GMs read them.'
       }),
     z.object({
       kind: z.literal('stop-sign'),
@@ -351,7 +351,7 @@ export const PastSession = z
     title: z.string().nullable(),
     recaps: z.array(Recap).openapi({
       description:
-        'What was written about it, oldest first; empty unless you sit at the table or run its circle.'
+        'What was written about it, oldest first; empty unless you sit in the campaign or run its circle.'
     })
   })
   .openapi('PastSession')
@@ -564,7 +564,7 @@ export const CirclePeople = z
     owner: orNull(Person).openapi({
       description: 'Its GM: who made it and runs it. Kith.town has no role between GM and player.'
     }),
-    people: z.array(Person).openapi({ description: 'Everybody else seated at its tables.' })
+    people: z.array(Person).openapi({ description: 'Everybody else seated in its campaigns.' })
   })
   .openapi('CirclePeople')
 
@@ -575,7 +575,7 @@ export const CircleOrganisers = z
     organisers: z
       .array(Person)
       .openapi({ description: 'Always empty: Kith.town has no role between GM and player.' }),
-    candidates: z.array(Person).openapi({ description: 'Everybody else seated at its tables.' }),
+    candidates: z.array(Person).openapi({ description: 'Everybody else seated in its campaigns.' }),
     role: z.boolean().openapi({ description: 'Always false: no Discord role runs a circle.' })
   })
   .openapi('CircleOrganisers')
@@ -627,10 +627,9 @@ export const CampaignPlan = z
     playerDms: z.boolean().openapi({
       description: 'Its players are DMed the day-of reminder, a date poll and a recap.'
     }),
-    publicFeed: z
-      .string()
-      .nullable()
-      .openapi({ description: 'Its public calendar feed, for a public table that is not a test.' }),
+    publicFeed: z.string().nullable().openapi({
+      description: 'Its public calendar feed, for a public campaign that is not a test.'
+    }),
     locationType: z.enum(['external', 'voice']),
     colour: z.number().int().nullable(),
     discordChannelId: z.string().nullable(),
@@ -639,7 +638,7 @@ export const CampaignPlan = z
     channelUrl: z.string().nullable(),
     staging: z
       .boolean()
-      .openapi({ description: 'A test table: it posts only to the Staging channels.' }),
+      .openapi({ description: 'A test campaign: it posts only to the Staging channels.' }),
     runsCircle: z.boolean().openapi({
       description:
         'Whether you run its circle, and so may change its Discord channels, role and test flag.'
@@ -773,7 +772,7 @@ export const CircleGame = z
     staging: z.boolean(),
     tables: z
       .array(z.object({ id: z.string(), name: z.string() }))
-      .openapi({ description: "The tables that play it: it can't be deleted while any do." })
+      .openapi({ description: "The campaigns that play it: it can't be deleted while any do." })
   })
   .openapi('CircleGame')
 

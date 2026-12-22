@@ -175,7 +175,7 @@ describe('a Session 0 beside regular sessions', () => {
   })
 })
 
-describe('a table with no regular slot', () => {
+describe('a campaign with no regular slot', () => {
   it('numbers each unnamed session after the last still standing', async () => {
     await make({ firstSessionNumber: 4 })
     await add({ startsAt: now + DAY, title: 'Session 0' })
@@ -498,7 +498,7 @@ describe('a table with no regular slot', () => {
     expect(await numbers()).toEqual([1, 1, 2, 3])
   })
 
-  it('makes a capped table all it is owed, past a special in one of its evenings', async () => {
+  it('makes a capped campaign all it is owed, past a special in one of its evenings', async () => {
     await make({ ...weekly, maxSessions: 3 })
     await setSetting(env, SETTING_KEYS.horizonSessions, 6, FIRST_CIRCLE_ID)
     await add({ startsAt: weekly.recurrenceAnchor + 7 * DAY, title: 'Halloween' })
@@ -530,7 +530,7 @@ describe('a table with no regular slot', () => {
     expect(await db(env).select().from(schema.jobs).all()).toHaveLength(3)
   })
 
-  it('keeps its reminders on the hourly tick, as a table with a slot does', async () => {
+  it('keeps its reminders on the hourly tick, as a campaign with a slot does', async () => {
     await make()
     const added = await add({ startsAt: now + 5 * DAY })
     if (!added.ok) throw new Error(added.why)
@@ -544,7 +544,7 @@ describe('a table with no regular slot', () => {
 })
 
 describe('what it refuses', () => {
-  it('a time gone by, one over a year off, and one the table already has', async () => {
+  it('a time gone by, one over a year off, and one the campaign already has', async () => {
     await make()
     expect(await add({ startsAt: now - 1 })).toEqual({ ok: false, why: 'past' })
     expect(await add({ startsAt: now + 400 * DAY })).toEqual({ ok: false, why: 'too-far' })
@@ -552,7 +552,7 @@ describe('what it refuses', () => {
     expect(await add({ startsAt: now + DAY })).toEqual({ ok: false, why: 'taken' })
   })
 
-  it('a table that is not running', async () => {
+  it('a campaign that is not running', async () => {
     await make({ state: 'FORMING' })
     expect(await add({ startsAt: now + DAY })).toEqual({ ok: false, why: 'not-running' })
   })
@@ -569,7 +569,7 @@ describe('what it refuses', () => {
 describe('POST /campaigns/{id}/sessions', () => {
   const soon = () => Math.floor(Date.now() / 1000) + 3 * DAY
 
-  it("is its GM's: a player and a stranger find no such table", async () => {
+  it("is its GM's: a player and a stranger find no such campaign", async () => {
     await make()
     for (const who of ['p-1', 'x-1'])
       expect((await post(who, { startsAt: soon() })).status).toBe(404)
@@ -583,6 +583,6 @@ describe('POST /campaigns/{id}/sessions', () => {
     await make({ state: 'HIATUS' })
     const res = await post('gm-1', { startsAt: soon() })
     expect(res.status).toBe(409)
-    expect(await res.text()).toContain('running table')
+    expect(await res.text()).toContain('running campaign')
   })
 })

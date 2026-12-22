@@ -15,7 +15,7 @@ const BotDms = z.object({ botDms: z.boolean() }).openapi('BotDms')
 const getRoute = createRoute({
   method: 'get',
   path: '/me/dms',
-  summary: 'Whether the bot may DM you about the tables you play at',
+  summary: 'Whether the bot may DM you about the campaigns you play in',
   responses: { 200: json(BotDms, 'Your choice'), 401: refusal('Not signed in') }
 })
 
@@ -23,7 +23,7 @@ const putRoute = createRoute({
   method: 'put',
   path: '/me/dms',
   middleware: [writeGuard] as const,
-  summary: 'Let the bot DM you about the tables you play at, or not',
+  summary: 'Let the bot DM you about the campaigns you play in, or not',
   request: body(BotDms.strict()),
   responses: {
     200: json(BotDms, 'Your choice now'),

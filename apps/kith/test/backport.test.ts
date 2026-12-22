@@ -81,7 +81,7 @@ beforeEach(async () => {
     .values({ ...bothIds(GM), username: 'gm', feedToken: 't-gm' })
 })
 
-describe('bringing a back-ported table onto its site', () => {
+describe('bringing a back-ported campaign onto its site', () => {
   it('asks nothing of the sites until its GM has signed in', async () => {
     await backport('salvageunion', 'g-1', 'union-crawl')
     const sites = withSites({
@@ -139,7 +139,7 @@ describe('bringing a back-ported table onto its site', () => {
     expect(asked).toEqual([])
   })
 
-  it('keeps a refusal, and the table stays theirs unlinked', async () => {
+  it('keeps a refusal, and the campaign stays theirs unlinked', async () => {
     await backport('salvageunion', 'g-1', 'union-crawl')
     await signIn(GM)
     const sites = withSites({
@@ -239,7 +239,7 @@ describe('bringing a back-ported table onto its site', () => {
     expect(await db(env).select().from(schema.links).all()).toEqual([])
   })
 
-  it('makes the tables theirs once: what they do with them after stands', async () => {
+  it('makes the campaigns theirs once: what they do with them after stands', async () => {
     await backport('salvageunion', 'g-1', 'union-crawl')
     await signIn(GM)
     await bringOnto(withSites({}), GM, NOW)
@@ -254,7 +254,7 @@ describe('bringing a back-ported table onto its site', () => {
     expect(seat?.role).toBe('player')
   })
 
-  it('settles a table id no site takes as refused, without asking', async () => {
+  it('settles a campaign id no site takes as refused, without asking', async () => {
     const long = 'a'.repeat(70)
     await backport('salvageunion', 'g-1', long)
     await signIn(GM)

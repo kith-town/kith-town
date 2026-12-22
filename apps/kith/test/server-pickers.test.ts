@@ -21,7 +21,7 @@ beforeEach(async () => {
     if (url.endsWith('/channels')) {
       return Response.json([
         { id: 'c-text', name: 'general', type: 0 },
-        { id: 'c-voice', name: 'Table', type: 2 },
+        { id: 'c-voice', name: 'Campaign', type: 2 },
         { id: 'c-cat', name: 'Games', type: 4 }
       ])
     }
@@ -90,7 +90,7 @@ describe('GET /v1/circles/{id}/server', () => {
       connected: true,
       channels: [
         { id: 'c-text', name: 'general', voice: false },
-        { id: 'c-voice', name: 'Table', voice: true }
+        { id: 'c-voice', name: 'Campaign', voice: true }
       ],
       roles: [{ id: 'r-gm', name: 'GM' }]
     })
@@ -107,7 +107,7 @@ describe('GET /v1/circles/{id}/server', () => {
 })
 
 describe('GET /v1/circles/{id}/server/people', () => {
-  it("finds people at the circle's tables by the start of their name", async () => {
+  it("finds people at the circle's campaigns by the start of their name", async () => {
     const res = await get('/circles/second/server/people?q=Mar', 'owner-2')
     const body = (await res.json()) as { people: { id: string; name: string }[] }
     expect(body.people.map(p => p.name).sort()).toEqual(['Mara', 'Marcus'])

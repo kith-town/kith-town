@@ -9,7 +9,7 @@
  * tokens, stay on kith.town behind Kith's own sign-in. One exception, outside
  * this list: the gateway's `POST /v1/site-campaigns` (`src/site-campaigns.ts`),
  * the Kith side of a campaign a GM just made on that site. It makes a table
- * only in that GM's own "My tables" circle, and the site is a first-party
+ * only in that GM's own "My campaigns" circle, and the site is a first-party
  * Worker bound by service binding, trusted as it already is for who is asking.
  */
 const PLAYER_WRITES: ReadonlyArray<readonly [string, RegExp]> = [
@@ -34,7 +34,7 @@ const SITE_ONLY_READS: ReadonlyArray<readonly [RegExp, string]> = [
   ],
   [/^\/me\/data$/, 'Download your data on kith.town.'],
   [/^\/me\/email-reminders$/, 'Email reminders are set on kith.town.'],
-  [/^\/campaigns\/[^/]+\/invite$/, "A table's invite link is read and replaced on kith.town."]
+  [/^\/campaigns\/[^/]+\/invite$/, "A campaign's invite link is read and replaced on kith.town."]
 ]
 
 /** May another door make this request at all, before `/v1` reads it. `path` is under `/v1`. */
@@ -55,5 +55,5 @@ export function otherDoorRefusal(method: string, raw: string): string | undefine
   if (siteOnly) return siteOnly[1]
   if (method === 'GET' || method === 'HEAD') return undefined
   if (PLAYER_WRITES.some(([m, pattern]) => m === method && pattern.test(path))) return undefined
-  return "This door takes a player's own answers only. Run a table on kith.town."
+  return "This door takes a player's own answers only. Run a campaign on kith.town."
 }

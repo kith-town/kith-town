@@ -27,7 +27,7 @@ const writeRefusals = {
   400: refusal('Not something Kith.town can keep'),
   401: refusal('Not signed in'),
   403: refusal('Not sent from Kith.town'),
-  404: refusal('Not a table you run'),
+  404: refusal('Not a campaign you run'),
   415: refusal('Not JSON')
 }
 
@@ -35,7 +35,7 @@ const listingRoute = createRoute({
   method: 'put',
   path: '/tables/{kind}/{id}/listing',
   middleware: [writeGuard] as const,
-  summary: 'Who may see a table you run',
+  summary: 'Who may see a campaign you run',
   request: { params: TableParams, ...body(z.object({ visibility: Visibility }).strict()) },
   responses: { 200: json(Ok, 'Saved'), ...writeRefusals }
 })
@@ -44,7 +44,7 @@ const addLinkRoute = createRoute({
   method: 'post',
   path: '/tables/{kind}/{id}/links',
   middleware: [writeGuard] as const,
-  summary: 'Add a link to a table you run',
+  summary: 'Add a link to a campaign you run',
   request: {
     params: TableParams,
     ...body(
@@ -65,7 +65,7 @@ const removeLinkRoute = createRoute({
   method: 'delete',
   path: '/tables/{kind}/{id}/links/{linkId}',
   middleware: [writeGuard] as const,
-  summary: 'Take a link off a table you run',
+  summary: 'Take a link off a campaign you run',
   request: { params: LinkParams },
   responses: { 200: json(Ok, 'Removed'), ...writeRefusals }
 })
@@ -74,7 +74,7 @@ const putPageRoute = createRoute({
   method: 'put',
   path: '/tables/{kind}/{id}/pages/{slug}',
   middleware: [writeGuard] as const,
-  summary: "Write one of a table's knowledge pages",
+  summary: "Write one of a campaign's knowledge pages",
   request: {
     params: PageParams,
     ...body(
@@ -94,7 +94,7 @@ const removePageRoute = createRoute({
   method: 'delete',
   path: '/tables/{kind}/{id}/pages/{slug}',
   middleware: [writeGuard] as const,
-  summary: "Delete one of a table's knowledge pages",
+  summary: "Delete one of a campaign's knowledge pages",
   request: { params: PageParams },
   responses: { 200: json(Ok, 'Deleted'), ...writeRefusals }
 })
@@ -103,7 +103,7 @@ const formingPollRoute = createRoute({
   method: 'post',
   path: '/campaigns/{id}/poll',
   middleware: [writeGuard] as const,
-  summary: 'Open a date poll to find a forming table its first day',
+  summary: 'Open a date poll to find a forming campaign its first day',
   request: {
     params: Id,
     ...body(
@@ -160,7 +160,7 @@ const catalogRoute = createRoute({
   }
 })
 
-const NOT_YOURS = 'Kith.town has no table here that you run.'
+const NOT_YOURS = 'Kith.town has no campaign here that you run.'
 
 function invalid(c: Context<V1Env>, error: unknown) {
   if (error instanceof InvalidKnowledge || error instanceof InvalidListing)
@@ -208,7 +208,7 @@ export function tableWritesRoutes(v1: OpenAPIHono<V1Env>) {
         )
       )
       .get()
-    if (!link) return refuse(c, 'not_found', 'That table has no such link.')
+    if (!link) return refuse(c, 'not_found', 'That campaign has no such link.')
     try {
       await removeLink(c.env, linkId, userId)
     } catch (error) {
@@ -234,7 +234,7 @@ export function tableWritesRoutes(v1: OpenAPIHono<V1Env>) {
     const { kind, id, slug } = c.req.valid('param')
     if (!(await campaignToRun(c.env, id, userId))) return refuse(c, 'not_found', NOT_YOURS)
     if (!(await removePage(c.env, kind, id, slug, userId)))
-      return refuse(c, 'not_found', 'That table has no such page.')
+      return refuse(c, 'not_found', 'That campaign has no such page.')
     return c.json({ ok: true as const }, 200)
   })
 

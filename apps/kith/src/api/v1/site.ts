@@ -50,20 +50,20 @@ const sessionRoute = createRoute({
 const listingsRoute = createRoute({
   method: 'get',
   path: '/listings',
-  summary: 'Every open table you may see, campaigns first',
+  summary: 'Every open campaign you may see',
   responses: {
-    200: json(z.object({ asOf: z.number().int(), listings: z.array(Listing) }), 'Open tables')
+    200: json(z.object({ asOf: z.number().int(), listings: z.array(Listing) }), 'Open campaigns')
   }
 })
 
 const listingRoute = createRoute({
   method: 'get',
   path: '/listings/{kind}/{id}',
-  summary: "One table's listing",
+  summary: "One campaign's listing",
   request: { params: TableParams },
   responses: {
     200: json(z.object({ asOf: z.number().int(), listing: Listing }), 'The listing'),
-    400: refusal('Not a kind of table'),
+    400: refusal('Not a kind of campaign'),
     404: refusal('Not one you can see')
   }
 })
@@ -71,11 +71,11 @@ const listingRoute = createRoute({
 const tableRoute = createRoute({
   method: 'get',
   path: '/tables/{kind}/{id}',
-  summary: "A table's own page: its listing, links and knowledge pages",
+  summary: "A campaign's own page: its listing, links and knowledge pages",
   request: { params: TableParams },
   responses: {
-    200: json(TableView, 'The table'),
-    400: refusal('Not a kind of table'),
+    200: json(TableView, 'The campaign'),
+    400: refusal('Not a kind of campaign'),
     404: refusal('Not one you can see')
   }
 })
@@ -83,11 +83,11 @@ const tableRoute = createRoute({
 const pageRoute = createRoute({
   method: 'get',
   path: '/tables/{kind}/{id}/pages/{slug}',
-  summary: 'One knowledge page of a table',
+  summary: 'One knowledge page of a campaign',
   request: { params: TableParams.extend({ slug: z.string().min(1).max(120) }) },
   responses: {
     200: json(z.object({ page: Page }), 'The page'),
-    400: refusal('Not a kind of table'),
+    400: refusal('Not a kind of campaign'),
     404: refusal('Not one you can see')
   }
 })
@@ -117,7 +117,7 @@ export const CirclePage = z
     slug: z.string(),
     games: z.array(GameSummary),
     hidden: z.number().int().openapi({
-      description: 'Its other live members-only tables, which show only to the people on them.'
+      description: 'Its other live members-only campaigns, which show only to the people in them.'
     })
   })
   .openapi('CirclePage')
@@ -160,7 +160,7 @@ const publicAgendaRoute = createRoute({
   method: 'get',
   path: '/agenda',
   summary:
-    "The next six weeks: every session anybody may see (public, the default), or only your own tables' (mine)",
+    "The next six weeks: every session anybody may see (public, the default), or only your own campaigns' (mine)",
   request: { query: z.object({ scope: z.enum(['public', 'mine']).optional() }) },
   responses: { 200: json(Agenda, 'The agenda') }
 })
@@ -232,7 +232,7 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
     const v = await viewer(c)
     const listing = await listingFor(c.env, kind, id, v)
     if (!listing)
-      return refuse(c, 'not_found', 'Kith.town has no table here, or it is not yours to see.')
+      return refuse(c, 'not_found', 'Kith.town has no campaign here, or it is not yours to see.')
     const member = await isMemberOf(c.env, kind, id, v.userId)
     return c.json(
       TableView.parse({

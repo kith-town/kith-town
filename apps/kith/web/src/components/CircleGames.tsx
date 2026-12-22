@@ -98,7 +98,7 @@ export function CircleGames({ circleId }: { circleId: string }) {
       <Confirm
         open={deleting !== null}
         heading={deleting ? `Delete ${deleting.name}?` : ''}
-        message="No table plays it, so nothing else changes."
+        message="No campaign plays it, so nothing else changes."
         confirmLabel="Delete"
         cancelLabel="Keep it"
         danger
@@ -121,7 +121,7 @@ function describe(game: CircleGame): string {
   else if (game.minPlayers) parts.push(`${game.minPlayers}+ players`)
   if (game.defaultDurationMinutes)
     parts.push(`${Math.round((game.defaultDurationMinutes / 60) * 10) / 10} hours`)
-  parts.push(game.tables.length ? game.tables.map(t => t.name).join(', ') : 'No table plays it')
+  parts.push(game.tables.length ? game.tables.map(t => t.name).join(', ') : 'No campaign plays it')
   return parts.join(' · ')
 }
 

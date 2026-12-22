@@ -88,7 +88,7 @@ afterEach(() => {
 })
 
 describe('making things in a circle you run', () => {
-  it("makes a forming table in that circle, run by default, under the maker's name", async () => {
+  it("makes a forming campaign in that circle, run by default, under the maker's name", async () => {
     const res = await api('POST', `/circles/${FIRST_CIRCLE_ID}/campaigns`, await as('owner-1'), {
       name: 'Saltmarsh Nights',
       gameId: 'mothership'
@@ -118,7 +118,7 @@ describe('making things in a circle you run', () => {
     expect(made?.circleId).toBe('second')
   })
 
-  it('makes a test table of a test game', async () => {
+  it('makes a test campaign of a test game', async () => {
     await env.DB.prepare("UPDATE games SET staging = 1 WHERE id = 'mothership'").run()
     const res = await api('POST', `/circles/${FIRST_CIRCLE_ID}/campaigns`, await as('owner-1'), {
       name: 'Trial run',
@@ -131,7 +131,7 @@ describe('making things in a circle you run', () => {
     ).toBe(1)
   })
 
-  it("won't flip a game a table plays to or from a test", async () => {
+  it("won't flip a game a campaign plays to or from a test", async () => {
     await env.DB.prepare(
       "UPDATE campaigns SET game_id = 'mothership' WHERE id = 'hollowmere'"
     ).run()
@@ -163,7 +163,7 @@ describe('making things in a circle you run', () => {
     ).toBe(400)
   })
 
-  it("is nobody else's: a table's GM, a player, another circle's owner, nobody signed in", async () => {
+  it("is nobody else's: a campaign's GM, a player, another circle's owner, nobody signed in", async () => {
     for (const who of ['gm-1', 'p-1', 'owner-2']) {
       const cookie = await as(who)
       expect(
@@ -192,7 +192,7 @@ describe('making things in a circle you run', () => {
     ).toBe(403)
   })
 
-  it("lists only that circle's games, with how many tables play each", async () => {
+  it("lists only that circle's games, with how many campaigns play each", async () => {
     await env.DB.prepare(
       "UPDATE campaigns SET game_id = 'mothership' WHERE id = 'hollowmere'"
     ).run()
@@ -203,7 +203,7 @@ describe('making things in a circle you run', () => {
     ])
   })
 
-  it('adds, changes and deletes a game, and never one a table plays or another circle keeps', async () => {
+  it('adds, changes and deletes a game, and never one a campaign plays or another circle keeps', async () => {
     const cookie = await as('owner-1')
     const added = await api('POST', `/circles/${FIRST_CIRCLE_ID}/games`, cookie, {
       name: 'Cairn',
@@ -264,7 +264,7 @@ describe('making things in a circle you run', () => {
   })
 })
 
-describe('a table made on a game site too (src/sites.ts)', () => {
+describe('a campaign made on a game site too (src/sites.ts)', () => {
   const asked: unknown[] = []
   const answering = (answer: () => Promise<unknown>) =>
     ({
@@ -282,7 +282,7 @@ describe('a table made on a game site too (src/sites.ts)', () => {
     ).run()
   })
 
-  it('asks the site for the GM, answers its page and keeps it as one of the table’s links', async () => {
+  it('asks the site for the GM, answers its page and keeps it as one of the campaign’s links', async () => {
     sites = {
       SALVAGEUNION: answering(async () => ({
         ok: true,
@@ -320,7 +320,7 @@ describe('a table made on a game site too (src/sites.ts)', () => {
     ])
   })
 
-  it('makes the table on Kith whatever the site answers, and says why it isn’t made there', async () => {
+  it('makes the campaign on Kith whatever the site answers, and says why it isn’t made there', async () => {
     sites = {
       DUALITY_TOWN: answering(async () => ({
         ok: false,
@@ -353,7 +353,7 @@ describe('a table made on a game site too (src/sites.ts)', () => {
     expect(await away.json()).toMatchObject({
       also: {
         site: 'duality-town',
-        refusal: 'Duality Town couldn’t be reached. The table is made on Kith.town.'
+        refusal: 'Duality Town couldn’t be reached. The campaign is made on Kith.town.'
       }
     })
 
@@ -387,7 +387,7 @@ describe('a table made on a game site too (src/sites.ts)', () => {
     expect(asked).toEqual([])
   })
 
-  it('never makes a test table on a live game site, nor answers a page that is not https', async () => {
+  it('never makes a test campaign on a live game site, nor answers a page that is not https', async () => {
     sites = { SALVAGEUNION: answering(async () => ({ ok: true, url: 'http://plain.example/' })) }
     await db(env)
       .insert(schema.games)
@@ -398,7 +398,7 @@ describe('a table made on a game site too (src/sites.ts)', () => {
       alsoOn: 'salvageunion'
     })
     expect(await test.json()).toMatchObject({
-      also: { site: 'salvageunion', refusal: 'A test table is made on Kith.town only.' }
+      also: { site: 'salvageunion', refusal: 'A test campaign is made on Kith.town only.' }
     })
     expect(asked).toEqual([])
     const plain = await api('POST', `/circles/${FIRST_CIRCLE_ID}/campaigns`, await as('owner-1'), {
@@ -406,7 +406,7 @@ describe('a table made on a game site too (src/sites.ts)', () => {
       alsoOn: 'salvageunion'
     })
     expect(await plain.json()).toMatchObject({
-      also: { refusal: expect.stringContaining('made the table, but its page') }
+      also: { refusal: expect.stringContaining('made the campaign, but its page') }
     })
   })
 

@@ -608,7 +608,7 @@ function EditPageLink({ id, maybe }: { id: string; maybe: boolean }) {
   const runs = (useMyTables(maybe).data ?? []).some(t => t.id === id)
   return runs ? (
     <p className="muted" style={{ fontSize: 13 }}>
-      You run this table.{' '}
+      You run this campaign.{' '}
       <Link to="/tables/$id/page" params={{ id }}>
         Change what its page says
       </Link>

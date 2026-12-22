@@ -135,7 +135,7 @@ beforeEach(async () => {
 })
 
 describe('asking the GM', () => {
-  it('DMs the GM and nobody else, and posts nothing to the table', async () => {
+  it('DMs the GM and nobody else, and posts nothing to the campaign', async () => {
     await vetoAndAsk()
 
     expect(posted.map(call => call.path)).toEqual([
@@ -271,7 +271,7 @@ describe('asking the GM', () => {
 })
 
 describe('the GM calls it off', () => {
-  it('cancels it, tells the table in its channel, and takes the event down', async () => {
+  it('cancels it, tells the campaign in its channel, and takes the event down', async () => {
     await vetoAndAsk()
     posted = []
 

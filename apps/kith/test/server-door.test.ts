@@ -391,7 +391,7 @@ describe('what the review caught', () => {
     expect(await isMemberOf(env, 'campaign', 'colossus', '2001')).toBe(true)
   })
 
-  it('says which places a table that stopped moving kept', async () => {
+  it('says which places a campaign that stopped moving kept', async () => {
     const cookie = await as('2001')
     await call('PUT', '/api/v1/campaigns/colossus/signup', cookie, { action: 'seat' })
     await call('PUT', '/api/v1/campaigns/ember/signup', cookie, { action: 'seat' })
@@ -492,7 +492,7 @@ describe('asking the GM by DM', () => {
     expect(JSON.stringify(posted[0]!.body.components)).toContain('o1:door:in:2001')
   })
 
-  it('DMs the GM of the table they signed up for', async () => {
+  it('DMs the GM of the campaign they signed up for', async () => {
     await db(env)
       .insert(schema.campaignMembers)
       .values({ campaignId: 'ember', userId: '1001', role: 'gm', joinedAt: 1 })
@@ -835,7 +835,7 @@ describe('a door per circle', () => {
     await env.DB.prepare("UPDATE circles SET guild_id = NULL WHERE id = 'second'").run()
   })
 
-  it("opens on the table's own circle's server, and leaves the first circle's alone", async () => {
+  it("opens on the campaign's own circle's server, and leaves the first circle's alone", async () => {
     const cookie = await as('2001')
     const res = await call('PUT', '/api/v1/campaigns/far/signup', cookie, { action: 'seat' })
     const body = (await res.json()) as { listing: { held: boolean; invite: string | null } }

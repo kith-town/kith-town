@@ -37,7 +37,7 @@ function move(from: CampaignState, to: CampaignState): { label: string; confirm?
   if (to === 'HIATUS') return { label: 'Rest it' }
   return {
     label: 'Conclude it',
-    confirm: "A concluded table stays concluded: it can't be started again."
+    confirm: "A concluded campaign stays concluded: it can't be started again."
   }
 }
 
@@ -92,9 +92,9 @@ function MoveCircle({ plan }: { plan: CampaignPlan }) {
       </div>
       <div className="panel-body stack" style={{ gap: 8 }}>
         <p className="muted">
-          A circle is one Discord server. Move the table to another circle you run while it is still
-          being set up: before anybody signs up, and before it has sessions or a poll. Its channel,
-          role and game are then picked in the new circle.
+          A circle is one Discord server. Move the campaign to another circle you run while it is
+          still being set up: before anybody signs up, and before it has sessions or a poll. Its
+          channel, role and game are then picked in the new circle.
         </p>
         <div className="row">
           <select
@@ -167,7 +167,7 @@ export function Lifecycle({ plan }: { plan: CampaignPlan }) {
             <span className="muted"> · {plan.remaining} sessions left</span>
           ) : null}
           {plan.staging ? (
-            <span className="muted"> · A test table: it posts only to the Staging channels</span>
+            <span className="muted"> · A test campaign: it posts only to the Staging channels</span>
           ) : null}
         </p>
         {transition.error ? <p className="notice error">{transition.error.message}</p> : null}
@@ -507,7 +507,7 @@ function SettingsForm({ plan }: { plan: CampaignPlan }) {
                 checked={draft.staging}
                 onChange={e => set('staging', e.target.checked)}
               />{' '}
-              A test table: it posts only to the Staging channels (only before it has sessions or
+              A test campaign: it posts only to the Staging channels (only before it has sessions or
               polls)
             </label>
           </fieldset>

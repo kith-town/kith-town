@@ -10,7 +10,7 @@ import { GAME_SLUG, toGame, type CmsGame } from './content.ts'
 /**
  * A table's own words, as the dashboard's Page tab edits them: what its
  * page says about it (docs/CMS.md). They are the table's people's to write:
- * whoever may act on the campaign (`canAct`), never site copy, which is code
+ * whoever may act in the campaign (`canAct`), never site copy, which is code
  * (src/site-copy.ts).
  *
  * They are the `games` entry of the words table whose slug is the campaign's
@@ -185,7 +185,7 @@ export async function putGameWords(
 
   if (!GAME_SLUG.test(campaign.id))
     throw new WordsConflict(
-      "This table's address can't carry words: ask Jrvs to give it a plain one"
+      "This campaign's address can't carry words: ask Jrvs to give it a plain one"
     )
   const entry = await entryOf(env, campaign.id)
   // An entry that may be a catalog game's (it says so, or doesn't say and a game has that id) is never taken over.
@@ -196,7 +196,7 @@ export async function putGameWords(
       (entry.data.category !== 'campaign' && (await catalogHas(env, campaign.id))))
   ) {
     throw new WordsConflict(
-      "This table's address is a game's in the catalog too: ask Jrvs to rename one of them"
+      "This campaign's address is a game's in the catalog too: ask Jrvs to rename one of them"
     )
   }
   const set = (fields: readonly (typeof FIELDS)[number][], from: GameWords) =>

@@ -3,7 +3,7 @@
  * 2026-12-16: "creating a campaign automatically sets up the kith side").
  *
  * The site's Worker asks through KithGateway (`POST /v1/site-campaigns`) as
- * the GM who made it. Kith makes a table for it in the GM's own "My tables"
+ * the GM who made it. Kith makes a table for it in the GM's own "My campaigns"
  * circle, its id the name's slug plus a mark, and a `site_backports` row saying which
  * campaign on which site it stands for: the same as a back-ported campaign,
  * so the rest is `src/backport.ts`'s. A GM who has signed in to Kith has the
@@ -14,14 +14,16 @@
  * Asked twice for one campaign, it answers the same table: a site that lost
  * the first answer asks again safely.
  */
-import { and, asc, eq, isNull, like } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, like } from 'drizzle-orm'
 import { db, schema } from './db/index.ts'
 import { mintId } from './db/ids.ts'
 import type { Env } from './env.ts'
 import type { Site } from './sites.ts'
 
 /** The circle a GM's site tables go in. */
-const MY_TABLES = 'My tables'
+const MY_CAMPAIGNS = 'My campaigns'
+/** Its names: one made before Kith said "campaign" is still "My tables". */
+const CIRCLE_NAMES = [MY_CAMPAIGNS, 'My tables']
 
 /** The longest name or site id Kith takes from a site. */
 export const SITE_NAME_LIMIT = 100
@@ -67,7 +69,7 @@ function slugOf(name: string): string {
 /** The site's campaign is another GM's on Kith: a site never moves a table between GMs. */
 export class SiteCampaignClash extends Error {
   constructor() {
-    super('That campaign already has a Kith table run by another GM.')
+    super('That campaign is already run by another GM on Kith.town.')
     this.name = 'SiteCampaignClash'
   }
 }
@@ -96,7 +98,7 @@ async function standsFor(
 }
 
 /**
- * The circle a GM's site tables go in: their own "My tables" (the back-port
+ * The circle a GM's site tables go in: their own "My campaigns" (the back-port
  * made one for most site GMs), made the first time. Never a server's circle
  * or a test one, so nobody else, organisers included, sees a table its GM
  * has not yet signed in for. Its slug is the id's mark, like the back-port's,
@@ -108,7 +110,7 @@ async function circleFor(env: Env, site: Site, gm: string): Promise<string> {
   const d = db(env)
   const mine = and(
     eq(schema.circles.ownerUserId, gm),
-    eq(schema.circles.name, MY_TABLES),
+    inArray(schema.circles.name, CIRCLE_NAMES),
     isNull(schema.circles.guildId),
     eq(schema.circles.staging, 0),
     like(schema.circles.slug, 'tables-%')
@@ -128,13 +130,13 @@ async function circleFor(env: Env, site: Site, gm: string): Promise<string> {
   for (const slug of [`tables-${id.slice(0, 6)}`, `tables-${id}`]) {
     const made = await d
       .insert(schema.circles)
-      .values({ id, name: MY_TABLES, slug, ownerUserId: gm })
+      .values({ id, name: MY_CAMPAIGNS, slug, ownerUserId: gm })
       .onConflictDoNothing()
       .returning({ id: schema.circles.id })
     if (made[0]) break
   }
   const kept = await first()
-  if (!kept) throw new Error(`No "${MY_TABLES}" circle for ${gm}.`)
+  if (!kept) throw new Error(`No "${MY_CAMPAIGNS}" circle for ${gm}.`)
   if (kept.id !== id) {
     await d.delete(schema.circles).where(eq(schema.circles.id, id))
     return kept.id
@@ -145,7 +147,7 @@ async function circleFor(env: Env, site: Site, gm: string): Promise<string> {
     action: 'circle.create',
     targetType: 'circle',
     targetId: id,
-    detail: { name: MY_TABLES, site }
+    detail: { name: MY_CAMPAIGNS, site }
   })
   return id
 }

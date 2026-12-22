@@ -258,7 +258,7 @@ export async function putGame(
         .get()))
   ) {
     throw new InvalidGame(
-      'a game a table plays, or one with polls, cannot become a test or stop being one; make a new one instead'
+      'a game a campaign plays, or one with polls, cannot become a test or stop being one; make a new one instead'
     )
   }
 

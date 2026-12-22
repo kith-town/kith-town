@@ -75,13 +75,13 @@ export async function alsoMakeOn(
   const { name, binding } = SITES[site]
   const away: AlsoMade = {
     site,
-    refusal: `${name} couldn’t be reached. The table is made on Kith.town.`
+    refusal: `${name} couldn’t be reached. The campaign is made on Kith.town.`
   }
   // The sites read a Kith table's id as `kithtown/client` does: 64 characters at most.
   if (!KITH_ID.test(campaignId))
     return {
       site,
-      refusal: `Its name is too long for ${name}. The table is made on Kith.town; a shorter name can be linked there by hand.`
+      refusal: `Its name is too long for ${name}. The campaign is made on Kith.town; a shorter name can be linked there by hand.`
     }
   const bound = binding(env)
   if (bound === undefined) return away
@@ -120,7 +120,7 @@ export async function alsoMakeOn(
         console.error(`${site} answered a page that is not https`, answer.url)
         return {
           site,
-          refusal: `${name} made the table, but its page there couldn’t be kept here. Find it in your campaigns on ${name}.`
+          refusal: `${name} made the campaign, but its page there couldn’t be kept here. Find it in your campaigns on ${name}.`
         }
       }
       try {
@@ -219,7 +219,7 @@ export function seatOnSites(
             const theirs = there.gm
             const gm = typeof theirs === 'string' ? await kithPersonOf(env, theirs) : null
             if (theirs === null || gm === null || !(await canAct(env, gm, scope))) {
-              console.log(`${site} has no campaign of this table's GMs for ${campaignId}`)
+              console.log(`${site} has no campaign of these GMs for ${campaignId}`)
               return
             }
             // The site's own name for its GM: what it checks the seat against.

@@ -87,7 +87,7 @@ beforeEach(async () => {
     ])
 })
 
-describe("a table's Party tab", () => {
+describe("a campaign's Party tab", () => {
   const ids = (r: Roster) => r.members.map(m => `${m.person.id}:${m.role}`)
 
   it('shows who is on it to its GM and its circle, and to nobody else', async () => {

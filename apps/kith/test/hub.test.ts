@@ -76,7 +76,7 @@ beforeEach(async () => {
         visibility: 'public',
         tagline: 'Fog on the water.'
       },
-      { id: 'secret', name: 'Secret table', kind: 'run', gameId: 'daggerheart' }
+      { id: 'secret', name: 'Secret campaign', kind: 'run', gameId: 'daggerheart' }
     ])
   await db(env)
     .insert(schema.gameDays)
@@ -94,7 +94,7 @@ beforeEach(async () => {
 })
 
 describe('the visibility rule', () => {
-  it('is public for anybody, members for the table, organisers for organisers', () => {
+  it('is public for anybody, members for the campaign, organisers for organisers', () => {
     const anon = { userId: undefined, organiser: false }
     const ada = { userId: '1001', organiser: false }
     const boss = { userId: '1003', organiser: true }
@@ -123,7 +123,7 @@ describe('reading the hub', () => {
     })
   })
 
-  it('lists public open tables to anybody and hides the rest', async () => {
+  it('lists public open campaigns to anybody and hides the rest', async () => {
     const { listings } = (await (await call('GET', '/api/v1/listings')).json()) as {
       listings: { id: string; kind: string }[]
     }
@@ -266,7 +266,7 @@ describe('saying in or out from the site', () => {
       })
   })
 
-  it('is for the people at that table', async () => {
+  it('is for the people in that campaign', async () => {
     const stranger = await call('PUT', '/api/v1/sessions/s1/rsvp', await as('1002'), {
       intent: 'in'
     })
@@ -295,7 +295,7 @@ describe('saying in or out from the site', () => {
 })
 
 describe('organisers writing a listing', () => {
-  it('is organisers only, sets who may see it, leaves its words to the Table Page tab, and is audited', async () => {
+  it('is organisers only, sets who may see it, leaves its words to the Campaign Page tab, and is audited', async () => {
     const refused = await call(
       'PUT',
       '/api/v1/tables/campaign/hollowmere/listing',
@@ -493,7 +493,7 @@ describe("each game's home base", () => {
     }
   })
 
-  it("serves the site's own copy from its code, whatever the words table holds", async () => {
+  it("serves the site's own copy from its code, whatever the words campaign holds", async () => {
     await setWords({ sections: [{ slug: 'home', data: { title: 'An old EmDash heading' } }] })
     try {
       const { copy } = (await (await call('GET', '/api/v1/copy')).json()) as {
@@ -505,7 +505,7 @@ describe("each game's home base", () => {
     }
   })
 
-  it('shows anyone off the table the characters but not the people', async () => {
+  it('shows anyone off the campaign the characters but not the people', async () => {
     await runHollowmere()
     for (const cookie of [undefined, await as('1002')]) {
       const { home } = (await (await call('GET', '/api/v1/homes/hollowmere', cookie)).json()) as {
@@ -524,7 +524,7 @@ describe("each game's home base", () => {
     const missing = await call('GET', '/api/v1/homes/nope')
     expect(hidden.status).toBe(404)
     expect(await hidden.json()).toEqual(await missing.json())
-    // A TTRPG system is a label on a campaign, not a game with a home of its own.
+    // A TTRPG system is a label in a campaign, not a game with a home of its own.
     expect((await call('GET', '/api/v1/homes/daggerheart')).status).toBe(404)
   })
 
@@ -619,7 +619,7 @@ describe('naming past sessions', () => {
     expect(outside.home.past).toEqual([])
   })
 
-  it("carries each session's recaps for those at the table, and none for anyone else", async () => {
+  it("carries each session's recaps for those in the campaign, and none for anyone else", async () => {
     await playedHollowmere()
     await db(env)
       .insert(schema.sessionLogs)
@@ -671,7 +671,7 @@ describe('naming past sessions', () => {
     ])
   })
 
-  it('lets an organiser off the table name one, and nobody else', async () => {
+  it('lets an organiser off the campaign name one, and nobody else', async () => {
     await playedHollowmere()
     expect(
       (await call('PUT', '/api/v1/sessions/last/title', await as('1001'), { title: 'Mine now' }))
@@ -1124,7 +1124,7 @@ describe("the site's views under /api/v1", () => {
     await env.DB.prepare('DELETE FROM pages').run()
   })
 
-  it("serves the site's copy and a public page, and hides another table's", async () => {
+  it("serves the site's copy and a public page, and hides another campaign's", async () => {
     const copy = (await body('/api/v1/copy')) as { json: { copy: Record<string, unknown> } }
     expect(copy.json.copy.home).toMatchObject({ title: SITE_COPY.home.title })
     expect(await body('/api/v1/tables/campaign/hollowmere/pages/house-rules')).toMatchObject({
@@ -1324,7 +1324,7 @@ describe("the site's writes under /api/v1", () => {
     ).toBe(404)
   })
 
-  it("asks afresh, in the table's own circle, before a write", async () => {
+  it("asks afresh, in the campaign's own circle, before a write", async () => {
     // The home circle's GM only: another circle's members-only table stays out of reach.
     await db(env).insert(schema.circles).values({ id: 'other', name: 'Other', slug: 'other' })
     await db(env).insert(schema.campaigns).values({
@@ -1356,7 +1356,7 @@ describe("the site's writes under /api/v1", () => {
   })
 })
 
-describe("the hub, with every circle's tables (phase 14)", () => {
+describe("the hub, with every circle's campaigns (phase 14)", () => {
   beforeEach(async () => {
     await env.DB.prepare('DELETE FROM circle_visits').run()
     await env.DB.prepare(`DELETE FROM circles WHERE id <> '${FIRST_CIRCLE_ID}'`).run()
@@ -1368,7 +1368,7 @@ describe("the hub, with every circle's tables (phase 14)", () => {
       .values([
         {
           id: 'den-open',
-          name: 'Den open table',
+          name: 'Den open campaign',
           kind: 'run',
           gameId: 'daggerheart',
           visibility: 'public',
@@ -1376,7 +1376,7 @@ describe("the hub, with every circle's tables (phase 14)", () => {
         },
         {
           id: 'den-quiet',
-          name: 'Den quiet table',
+          name: 'Den quiet campaign',
           kind: 'run',
           gameId: 'daggerheart',
           visibility: 'organisers',
@@ -1406,14 +1406,14 @@ describe("the hub, with every circle's tables (phase 14)", () => {
       }
     ).listings
 
-  it("lists another circle's public table to anybody, naming its circle", async () => {
+  it("lists another circle's public campaign to anybody, naming its circle", async () => {
     const listings = await ids()
     expect(listings.map(l => l.id)).toEqual(['den-open', 'hollowmere'])
     expect(listings.find(l => l.id === 'den-open')?.circle).toEqual({ id: 'den', name: 'The Den' })
     expect(listings.find(l => l.id === 'hollowmere')?.circle.id).toBe(FIRST_CIRCLE_ID)
   })
 
-  it("shows a circle's hidden and test tables to whoever runs it, and to nobody else", async () => {
+  it("shows a circle's hidden and test campaigns to whoever runs it, and to nobody else", async () => {
     const owner = (await ids(await as('1002'))).map(l => l.id)
     expect(owner).toEqual(expect.arrayContaining(['den-open', 'den-quiet', 'den-trial']))
     expect(owner).not.toContain('secret')
@@ -1426,7 +1426,7 @@ describe("the hub, with every circle's tables (phase 14)", () => {
     expect(homeOrganiser).not.toContain('den-trial')
   })
 
-  it("lets only the table's own circle edit it from its page", async () => {
+  it("lets only the campaign's own circle edit it from its page", async () => {
     const table = async (cookie: string) =>
       (
         (await (await call('GET', '/api/v1/tables/campaign/den-open', cookie)).json()) as {

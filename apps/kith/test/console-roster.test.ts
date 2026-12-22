@@ -150,7 +150,7 @@ describe('the roster', () => {
     expect((await send('DELETE', byEmail, {})).status).toBe(response.status)
   })
 
-  it("refuses somebody who isn't a Discord id, and a table that isn't there", async () => {
+  it("refuses somebody who isn't a Discord id, and a campaign that isn't there", async () => {
     expect((await member('not-a-person')).status).toBe(400)
     expect((await send('PUT', `/campaigns/nope/members/${STRANGER}`, {})).status).toBe(404)
     expect(await members()).toEqual([])

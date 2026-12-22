@@ -161,10 +161,10 @@ function TestCircle({ id }: { id: string }) {
           This circle is for testing
         </label>
         <p className="muted">
-          Every table and game in a test circle is a test: only its GM sees it on the site, nothing
-          goes on the Kith.town calendar, and its posts go to its Staging channel, or its scheduling
-          channel when it has none. Turning it off makes them all real again. It can only change
-          before any of its tables has something scheduled.
+          Every campaign and game in a test circle is a test: only its GM sees it on the site,
+          nothing goes on the Kith.town calendar, and its posts go to its Staging channel, or its
+          scheduling channel when it has none. Turning it off makes them all real again. It can only
+          change before any of its campaigns has something scheduled.
         </p>
         {staging.error ? (
           <p className="notice error" role="alert">
@@ -215,7 +215,7 @@ function PersonSettingRow({
     <div className="stack" style={{ gap: 6 }}>
       <p>
         <span className="label">{field.label}</span>{' '}
-        {now ? (known?.name ?? 'Somebody not at one of its tables') : 'Not set'}
+        {now ? (known?.name ?? 'Somebody not in one of its campaigns') : 'Not set'}
       </p>
       <PersonPick
         circleId={circleId}
@@ -344,7 +344,7 @@ const STEP: Record<string, string> = {
   'door.let-in': 'Let in',
   'door.asked': 'Asked about',
   'door.joined': 'Joined the server',
-  'role.given': "Given a table's role",
+  'role.given': "Given a campaign's role",
   'role.failed': "Role Kith.town couldn't give",
   'door.turned-away': 'Turned away',
   'door.invite-revoke-failed': "Invite Kith.town couldn't revoke",

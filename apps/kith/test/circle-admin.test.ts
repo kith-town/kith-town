@@ -131,7 +131,7 @@ describe("a circle's settings", () => {
     ).toBe(400)
   })
 
-  it("are nobody else's: a table's GM, a player, another circle's owner, nobody signed in", async () => {
+  it("are nobody else's: a campaign's GM, a player, another circle's owner, nobody signed in", async () => {
     for (const who of ['gm-1', 'p-1', 'owner-2']) {
       const cookie = await as(who)
       expect((await api('GET', `/circles/${FIRST_CIRCLE_ID}/settings`, cookie)).status).toBe(404)
@@ -216,7 +216,7 @@ describe("a circle's Discord ids", () => {
     ).toBe(400)
   })
 
-  it("can't be another circle's table's channel either", async () => {
+  it("can't be another circle's campaign's channel either", async () => {
     await env.DB.prepare(
       "UPDATE campaigns SET discord_channel_id = '333333333333333333' WHERE id = 'hollowmere'"
     ).run()

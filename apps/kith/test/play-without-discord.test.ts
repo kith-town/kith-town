@@ -95,7 +95,7 @@ async function inviteCode(): Promise<string> {
 }
 
 describe('playing without Discord', () => {
-  it('takes a seat at a running table in a circle with a server', async () => {
+  it('takes a seat at a running campaign in a circle with a server', async () => {
     const { cookie, person } = await bea()
     const code = await inviteCode()
     const joined = await call(`/api/v1/invites/${code}`, { method: 'POST', cookie, body: {} })
@@ -149,7 +149,7 @@ describe('playing without Discord', () => {
     expect(discord.filter(line => line.includes(person))).toEqual([])
   })
 
-  it('signs up for a forming table with no server door to wait at', async () => {
+  it('signs up for a forming campaign with no server door to wait at', async () => {
     const { cookie, person } = await bea()
     await env.DB.prepare(
       `UPDATE campaigns SET state = 'FORMING', visibility = 'public' WHERE id = ?`

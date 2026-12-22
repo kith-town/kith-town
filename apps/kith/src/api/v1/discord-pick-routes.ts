@@ -46,7 +46,7 @@ const peopleRoute = createRoute({
   method: 'get',
   path: '/circles/{id}/server/people',
   summary:
-    "People in a circle's server or at its tables whose name starts with what you typed; kith.town only",
+    "People in a circle's server or in its campaigns whose name starts with what you typed; kith.town only",
   request: { params: Id, query: z.object({ q: z.string().min(1).max(40) }) },
   responses: {
     200: json(z.object({ people: z.array(Person) }), 'Up to ten people'),
