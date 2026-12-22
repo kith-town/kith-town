@@ -1253,11 +1253,10 @@ export const GAME_KINDS = ['campaign', 'board'] as const
 /**
  * Somebody pressed the stop sign on a game's home base.
  *
- * A safety tool, like the X-card: pressing it says "we need to stop and check
- * in", and the person pressing never has to say why. Kith posts a short alert
- * naming them in the game's own Discord channel and emails the organiser. The
- * row is the record of the press, written before either goes out, and each
- * delivery is recorded on it as it lands so a retry sends only what is missing.
+ * A safety tool, like the X-card: pressing it says "stop and check in", and never
+ * why. Discord and Kith.town's own address hear of it without a name; the GM
+ * alone hears who. Written before anything goes out, and each delivery recorded
+ * as it lands, so a retry sends only what is missing.
  */
 export const stopSigns = sqliteTable(
   'stop_signs',
@@ -1265,10 +1264,11 @@ export const stopSigns = sqliteTable(
     id: text('id').primaryKey(),
     gameKind: text('game_kind', { enum: GAME_KINDS }).notNull(),
     gameId: text('game_id').notNull(),
-    /** Who pressed it. Only whoever runs the game is told (email, DM, inbox); the table's alert never names them. */
     userId: person('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
+    /** The GM when it was pressed: only they are shown who did. Null, and nobody ever is. */
+    gmUserId: person('gm_user_id').references(() => users.id, { onDelete: 'set null' }),
     /** Where the alert went. Recorded, then forgotten: messages are send-only. */
     channelId: text('channel_id'),
     discordMessageId: text('discord_message_id'),

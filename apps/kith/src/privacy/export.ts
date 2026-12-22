@@ -157,7 +157,8 @@ export async function exportUserData(
     attendance,
     signups,
     sessionLogs,
-    stopSigns,
+    // Without who their GM was: that is somebody else's id.
+    stopSigns: stopSigns.map(({ gmUserId: _, ...sign }) => sign),
     suggestions,
     interestClaims,
     funnelEvents,

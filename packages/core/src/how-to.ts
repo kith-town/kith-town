@@ -186,29 +186,26 @@ export interface StopSignTopicOptions {
   readonly sign?: string | undefined
   /** Where it is: "in the corner of your campaign’s page". */
   readonly where: string
-  /** Who else is told who pressed it, after the GM: "the people who run your circle". */
-  readonly alsoTold?: string | undefined
   /** What the others get: "Everyone’s screen says the game is paused." */
   readonly told: string
   readonly action: HowToTopic['action']
 }
 
 /**
- * The stop sign, the same promise on every site: anyone may press it, and the
- * other players never learn who did. Name everybody who does, with `alsoTold`.
+ * The stop sign, the same promise on every site: anyone may press it, and only
+ * the campaign's GM learns who did.
  */
 export function stopSignTopic({
   gm,
   sign = 'stop sign',
   where,
-  alsoTold,
   told,
   action
 }: StopSignTopicOptions): HowToTopic {
   return {
     slug: 'the-stop-sign',
     title: `The ${sign}`,
-    summary: 'Pause the game. The other players never learn who asked.',
+    summary: `Pause the game. Only the ${gm} learns who asked.`,
     group: 'everyone',
     lede: `Anyone in the game can pause it, at any time, for any reason. You never have to say why.`,
     steps: [
@@ -219,7 +216,7 @@ export function stopSignTopic({
       { title: 'The game pauses.', text: `${told} It doesn’t say who pressed it.` },
       {
         title: `Your ${gm} is told it was you.`,
-        text: `${alsoTold ? `So are ${alsoTold}. ` : ''}The other players aren’t.`
+        text: 'Nobody else is.'
       }
     ],
     notes: ['**Take the time you need.** The game starts again when you’re ready.'],

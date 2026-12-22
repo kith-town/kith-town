@@ -319,6 +319,7 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
           posted: true,
           unconfirmed: false,
           emailed: true,
+          toldGm: true,
           postGaveUp: false,
           emailGaveUp: false
         })

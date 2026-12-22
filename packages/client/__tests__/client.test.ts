@@ -54,6 +54,7 @@ describe('kithClient', () => {
       posted: true,
       unconfirmed: false,
       emailed: true,
+      toldGm: true,
       postGaveUp: false,
       emailGaveUp: false
     }

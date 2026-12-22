@@ -42,7 +42,7 @@
   <li><strong>Your settings.</strong> Whether the bot may DM you, whether Kith.town emails you reminders, which reminders it has already sent you, so none is sent twice, and the time zone you choose to see times in, if you choose one. While you get reminders by email and haven’t chosen one, also the time zone your browser was last in, so the times in them are yours.</li>
   <li><strong>Sign-in sessions.</strong> For each browser you are signed in on, a one-way hash of its cookie and when it runs out (30 days, renewed while you keep using Kith.town).</li>
   <li><strong>Calendar feed and API tokens.</strong> A random calendar feed token that lets a calendar app subscribe to your games, and for each API token you make its name, when it was made and last used, and a one-way hash of it. Kith.town never keeps the token itself.</li>
-  <li><strong>Stop signs.</strong> When you press a game’s stop sign: that you pressed it, for which game, and when. The alert in Discord never names you; the GM is told it was you, by email, Discord message and their Inbox.</li>
+  <li><strong>Stop signs.</strong> When you press a game’s stop sign: that you pressed it, for which game, when, and who its GM was. The alert in Discord never names you. Only whoever is the campaign’s GM at that moment is told it was you, by Discord message and in their Inbox. The email Kith.town sends itself about it has no name in it.</li>
   <li><strong>Anonymous suggestions</strong> are stored with no name and only the day they were left, so nobody, the GM included, can tell who wrote one.</li>
   <li><strong>Suggest or report.</strong> A note about Kith.town itself waits up to an hour, then becomes a public issue on Kith.town’s GitHub with no name on it, and its text is deleted here. Your id stays beside it for a day, to hold you to five a day; a note GitHub could not take within a week is dropped.</li>
   <li><strong>Game site campaigns.</strong> For a campaign you run on SalvageUnion.io or Duality.town: the site’s own id for it, the Kith.town campaign that stands for it in your circle, and whether it is linked. A campaign made this way stays out of sight until you first sign in to Kith.town.</li>
@@ -158,7 +158,6 @@
 <h2 id="email">Email</h2>
 <p>Kith.town sends email only when you ask it to: the links to confirm your address and to reset your password, and a campaign’s reminders if you turn them on on your Account. Reminders are off until you do, and each one says how to turn them off.</p>
 <p>Your address is never shown to other players, never given to anybody else, and never used for anything but this mail and signing you in.</p>
-<p>A GM gets one more kind: when a player presses a game’s stop sign, its GM is told by email so they can act.</p>
 
 <h2 id="never">What it never does</h2>
 <p>Kith.town never:</p>

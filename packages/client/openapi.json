@@ -1536,7 +1536,8 @@
                   {
                     "type": "null"
                   }
-                ]
+                ],
+                "description": "Null to all but the campaign’s GM."
               },
               "delivery": {
                 "type": "object",
@@ -1551,7 +1552,7 @@
                   },
                   "emailed": {
                     "type": "boolean",
-                    "description": "The stop-sign email went out."
+                    "description": "The email to Kith.town itself went."
                   },
                   "lastError": {
                     "anyOf": [
@@ -12824,7 +12825,7 @@
     },
     "/homes/{slug}/stop": {
       "post": {
-        "summary": "The stop sign: an alert in the game’s Discord that never names you, and word to the GM that it was you",
+        "summary": "The stop sign: an alert in the game’s Discord that never names you, and word to the campaign’s GM alone that it was you",
         "parameters": [
           {
             "schema": {
@@ -12857,6 +12858,10 @@
                     "emailed": {
                       "type": "boolean"
                     },
+                    "toldGm": {
+                      "type": "boolean",
+                      "description": "The campaign had a GM to tell who pressed it"
+                    },
                     "postGaveUp": {
                       "type": "boolean"
                     },
@@ -12869,6 +12874,7 @@
                     "posted",
                     "unconfirmed",
                     "emailed",
+                    "toldGm",
                     "postGaveUp",
                     "emailGaveUp"
                   ]

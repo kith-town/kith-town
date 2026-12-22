@@ -70,18 +70,18 @@ describe('How to use', () => {
     }
   })
 
-  test('the stop sign names everybody who is told', () => {
-    const sign = {
-      gm: 'GM',
+  test('the stop sign says only who runs the game is told', () => {
+    const topic = stopSignTopic({
+      gm: 'Mediator',
       where: 'here',
       told: 'It pauses.',
       action: { label: 'Go', href: '/campaigns/' }
-    }
-    const last = (topic: ReturnType<typeof stopSignTopic>) => topic.steps?.at(-1)?.text
-    expect(last(stopSignTopic(sign))).toBe('The other players aren’t.')
-    expect(last(stopSignTopic({ ...sign, alsoTold: 'the organisers' }))).toBe(
-      'So are the organisers. The other players aren’t.'
-    )
+    })
+    expect(topic.summary).toBe('Pause the game. Only the Mediator learns who asked.')
+    expect(topic.steps?.at(-1)).toEqual({
+      title: 'Your Mediator is told it was you.',
+      text: 'Nobody else is.'
+    })
   })
 
   test('names every link once, and what is wrong with the data', () => {

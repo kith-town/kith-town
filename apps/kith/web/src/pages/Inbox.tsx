@@ -459,7 +459,9 @@ function deliveryLine(delivery: {
     : delivery.unconfirmed
       ? 'Discord never confirmed the alert in the game’s channel'
       : 'The alert hasn’t reached the game’s channel'
-  const email = delivery.emailed ? 'and the email went out.' : 'and no email has gone out.'
+  const email = delivery.emailed
+    ? 'and Kith.town was emailed.'
+    : 'and Kith.town hasn’t been emailed.'
   return `${channel}, ${email}${delivery.lastError ? ` Last problem: ${delivery.lastError}` : ''}`
 }
 

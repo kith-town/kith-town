@@ -127,7 +127,7 @@
   ],
 
   // Cloudflare Email Sending (kith.town is onboarded, so any recipient): the
-  // stop sign's email to the organiser (src/hub/safety.ts; the address is the
+  // stop sign's nameless email to Kith.town (src/hub/safety.ts; the address is the
   // STOP_SIGN_EMAIL_TO secret, not written here), and the sign-in's reset and
   // confirm links (src/console/hand-off.ts).
   "send_email": [{ "name": "EMAIL" }],

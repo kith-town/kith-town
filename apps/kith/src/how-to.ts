@@ -222,12 +222,11 @@ export const HOW_TO: HowTo = {
       ...stopSignTopic({
         gm: 'GM',
         where: 'in the corner of your campaign’s page',
-        alsoTold: 'the people who run your circle and Kith.town',
         told: 'An alert goes up in the campaign’s Discord channel, or in the circle’s if it has none.',
         action: { label: 'Read the code of conduct', href: '/coc' }
       }),
       notes: [
-        '**No Discord?** Only the people named above hear about it, so say out loud that you’re stopping.',
+        '**No Discord?** There’s no alert for the others to see, so say out loud that you’re stopping.',
         '**Take the time you need.** The game starts again when you’re ready.'
       ]
     }

@@ -458,11 +458,11 @@ export function useNameSession() {
   })
 }
 
-/** The stop sign: an alert naming you in the game's Discord, and an email to the organiser. */
+/** The stop sign: an alert in the game's Discord that never names you, and word to the campaign's GM that it was you. */
 export function useStopSign(slug: string) {
   return useMutation({
     mutationFn: () =>
-      api<{ id: string; posted: boolean; unconfirmed: boolean; emailed: boolean }>(
+      api<{ id: string; posted: boolean; unconfirmed: boolean; toldGm: boolean }>(
         `/api/v1/homes/${encodeURIComponent(slug)}/stop`,
         { method: 'POST', body: {} }
       )

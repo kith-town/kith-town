@@ -9,7 +9,7 @@ import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { RESCHEDULE_JOB } from '../src/polls/reschedule.ts'
 import { resetSettings } from './reset-settings.ts'
 import { as, caller, testEnv } from './helpers.ts'
-import { seedRun, bothIds } from './rows.ts'
+import { addPerson, bothIds, seedRun } from './rows.ts'
 import { outboxInto } from './outbox.ts'
 
 /**
@@ -356,6 +356,7 @@ describe('stop signs and suggestions', () => {
         gameKind: 'campaign',
         gameId: CAMPAIGN,
         userId: 'p-1',
+        gmUserId: 'gm-1',
         createdAt: NOW - 3600
       })
     await db(env)
@@ -373,8 +374,30 @@ describe('stop signs and suggestions', () => {
   it('reach whoever runs the game, newest first, and never a player', async () => {
     const items = await inbox('gm-1')
     expect(items.map(i => i.id)).toEqual(['stop-sign:stop-1', 'suggestion:idea-1'])
+    expect(items[0]).toMatchObject({ person: { name: expect.any(String) } })
     expect(items[1]).toMatchObject({ body: 'More mechs.', author: null, dayOnly: true })
     expect(await inbox('p-2')).toEqual([])
+  })
+
+  it("name who pressed the stop sign to the campaign's own GM alone", async () => {
+    // The circle's GM sees the press without the name, GM at the table or not.
+    await db(env)
+      .update(schema.circles)
+      .set({ ownerUserId: 'p-2' })
+      .where(eq(schema.circles.id, FIRST_CIRCLE_ID))
+    const [forOwner] = await inbox('p-2')
+    expect(forOwner).toMatchObject({ id: 'stop-sign:stop-1', person: null })
+    // So does its admin, where the game has no GM.
+    await setSetting(env, SETTING_KEYS.adminUserId, 'admin', FIRST_CIRCLE_ID)
+    await addPerson('admin', 'Rowan')
+    await db(env).delete(schema.campaignMembers).where(eq(schema.campaignMembers.userId, 'gm-1'))
+    expect((await inbox('admin'))[0]).toMatchObject({ id: 'stop-sign:stop-1', person: null })
+    // And a player made GM since.
+    await db(env)
+      .update(schema.campaignMembers)
+      .set({ role: 'gm' })
+      .where(eq(schema.campaignMembers.userId, 'p-2'))
+    expect((await inbox('p-2'))[0]).toMatchObject({ id: 'stop-sign:stop-1', person: null })
   })
 
   it("a suggestion leaves once it is read, and only its game's runner may mark it", async () => {
