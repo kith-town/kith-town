@@ -27,9 +27,7 @@ export async function switchOff(env: Env, person: PersonId, now: Date): Promise<
 }
 
 /**
- * They signed in on Kith.town (again): the account is on, and their campaigns
- * show. At every such sign-in, since campaigns can have come to them from an
- * account switched off (two people merged).
+ * They signed in on Kith.town again: the account is on, and their campaigns show.
  */
 export async function switchOn(env: Env, person: PersonId): Promise<void> {
   await env.DB.batch([

@@ -23,9 +23,10 @@ export async function runnerOf(
   return campaignId ? gmOf(env, campaignId) : undefined
 }
 
-/** Whoever runs a circle, from its Settings. */
+/** Whoever runs a circle, from its Settings: nobody while their account is switched off. */
 export async function adminUser(env: Env, circleId: string): Promise<PersonId | undefined> {
-  return (await getSetting<PersonId>(env, SETTING_KEYS.adminUserId, circleId)) ?? undefined
+  const admin = await getSetting<PersonId>(env, SETTING_KEYS.adminUserId, circleId)
+  return admin && !(await isOff(env, admin)) ? admin : undefined
 }
 
 export type DmOnce =

@@ -3,8 +3,13 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { NEXT_COOKIE, SESSION_COOKIE, STATE_COOKIE } from '../src/console/cookies.ts'
 import { HAND_OFF_PATH } from '../src/console/hand-off.ts'
 import { db, schema } from '../src/db/index.ts'
-import { backOn, passingThrough } from '../src/http/account-routes.ts'
+import { backOn, onAgain, passingThrough } from '../src/http/account-routes.ts'
 import { gmOf } from '../src/campaigns/roster.ts'
+import { adminUser } from '../src/discord/admin-dm.ts'
+import { setSetting, SETTING_KEYS } from '../src/db/settings.ts'
+import { FIRST_CIRCLE_ID } from '../src/db/schema.ts'
+import type { PersonId } from '../src/people.ts'
+import { project } from '../src/queue/consumer.ts'
 import { openDmTo } from '../src/discord/to-person.ts'
 import type { Env } from '../src/env.ts'
 import { drainJobs } from '../src/jobs/drain.ts'
@@ -292,5 +297,51 @@ describe('Delete my data, in the change history', () => {
       ['member.character', { before: {}, after: {} }],
       ['member.remove', { userId: PLAYER, before: { role: 'player' } }]
     ])
+  })
+})
+
+describe('the edges of switching off', () => {
+  const post = async (path: string, origin?: string) =>
+    app.fetch(
+      new Request(`https://kith.test${path}`, {
+        method: 'POST',
+        headers: { cookie: await session(GM), ...(origin ? { origin } : {}) }
+      }),
+      testEnv()
+    )
+
+  it('leaves only from Kith.town’s own page', async () => {
+    for (const path of ['/console/me/off', '/console/me/delete'])
+      for (const origin of [undefined, 'https://dev.kith.town'])
+        expect((await post(path, origin)).status).toBe(403)
+    expect(await isOff(env, GM)).toBe(false)
+  })
+
+  it('lets a sign-in through when switching back on fails', async () => {
+    const broken = {
+      DB: {
+        prepare: () => {
+          throw new Error('D1 is away')
+        }
+      }
+    } as unknown as Env
+    await expect(onAgain(broken, GM as PersonId)).resolves.toBeUndefined()
+  })
+
+  it('does not turn to an admin who is switched off', async () => {
+    await setSetting(env, SETTING_KEYS.adminUserId, GM, FIRST_CIRCLE_ID)
+    expect(await adminUser(env, FIRST_CIRCLE_ID)).toBe(GM)
+    await switchOff(env, GM, new Date())
+    expect(await adminUser(env, FIRST_CIRCLE_ID)).toBeUndefined()
+  })
+
+  it('voids a take-down that comes after the campaign shows again', async () => {
+    const link = () =>
+      count("SELECT count(*) AS n FROM calendar_links WHERE session_id = 'mine-s1'")
+    await env.DB.prepare(
+      "INSERT INTO calendar_links (session_id, gcal_event_id) VALUES ('mine-s1', 'e1')"
+    ).run()
+    await project({ kind: 'gcal.delete', sessionId: 'mine-s1', hidden: true }, testEnv())
+    expect(await link()).toBe(1)
   })
 })

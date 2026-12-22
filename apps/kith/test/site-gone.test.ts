@@ -91,6 +91,27 @@ describe('a campaign deleted on its game site', () => {
     await env.DB.prepare('DELETE FROM pages').run()
   })
 
+  it.each([
+    [undefined, 'asked'],
+    ['invite', 'asked'],
+    ['site', 'removed']
+  ])('with a player seated by %s is %s', async (via, outcome) => {
+    await env.DB.prepare(
+      "INSERT INTO audit_log (id, action, target_type, target_id, detail) VALUES ('a', 'member.add', 'campaign', 'mine', ?)"
+    )
+      .bind(JSON.stringify({ userId: PLAYER, via }))
+      .run()
+    expect(await gone()).toBe(outcome)
+  })
+
+  it('asks when its GM put a link of their own on it', async () => {
+    await env.DB.prepare(
+      "INSERT INTO links (id, target_type, target_id, label, url) VALUES ('l', 'campaign', 'mine', 'Rules', 'https://example.com/')"
+    ).run()
+    expect(await gone()).toBe('asked')
+    await env.DB.prepare('DELETE FROM links').run()
+  })
+
   it('is left alone for anybody who does not run it, or while the other site plays it', async () => {
     expect(await gone(PLAYER)).toBe('kept')
     elsewhere = GM

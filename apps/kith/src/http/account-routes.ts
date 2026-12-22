@@ -5,18 +5,19 @@ import { anySession, sessionFrom } from '../console/session.ts'
 import type { Env } from '../env.ts'
 import type { PersonId } from '../people.ts'
 import { deleteUserData, describeReceipt } from '../privacy/delete.ts'
-import { switchOff, switchOn } from '../privacy/switch-off.ts'
+import { isOff, switchOff, switchOn } from '../privacy/switch-off.ts'
 
 type App = { Bindings: Env; Variables: { userId: PersonId } }
 
 /** What Account says once the account is switched off, on the signed-out front page. */
 const SWITCHED_OFF =
-  'Your Kith.town account is deleted and you are signed out. Your game site accounts are as they were. Signing in to Kith.town again brings it all back.'
+  'Your Kith.town account is deleted and you are signed out. Your game site accounts and characters are as they were, but the campaigns only you run are hidden there too. Signing in to Kith.town again brings it all back.'
 
 /** The two ways to leave, both for whoever is signed in and nobody else: no id is ever read. */
 export function accountRoutes(app: Hono<App>): void {
   /** Delete my account: switched off, nothing erased (`switchOff`). */
   app.post('/console/me/off', async c => {
+    if (c.req.header('origin') !== new URL(c.req.url).origin) return c.text('Forbidden', 403)
     const now = new Date()
     const session = await sessionFrom(c.env, c.req.header('cookie'), now)
     if (!session) return c.json({ error: 'Not signed in. Sign in on the front page.' }, 401)
@@ -33,6 +34,7 @@ export function accountRoutes(app: Hono<App>): void {
    * erases someone else's data.
    */
   app.post('/console/me/delete', async c => {
+    if (c.req.header('origin') !== new URL(c.req.url).origin) return c.text('Forbidden', 403)
     const cookie = c.req.header('cookie')
     const now = new Date()
     // One switched off may be erased too, without being switched on for it.
@@ -58,6 +60,15 @@ export function passingThrough(next: string | undefined): boolean {
   }
 }
 
+/** Switches a deleted account back on at a sign-in, which must go through whatever comes of it. */
+export async function onAgain(env: Env, person: PersonId): Promise<void> {
+  try {
+    if (await isOff(env, person)) await switchOn(env, person)
+  } catch (error) {
+    console.error('switching an account back on failed', person, error)
+  }
+}
+
 const NOT_SIGN_INS = ['/auth/session', '/auth/password/change']
 
 /**
@@ -80,5 +91,5 @@ export async function backOn(env: Env, path: string, answer: Response): Promise<
         .catch(() => null)) as { to?: string } | null)
   if (passingThrough(answer.headers.get('location') ?? told?.to)) return
   const person = await anySession(env, cookies, new Date())
-  if (person !== undefined) await switchOn(env, person)
+  if (person !== undefined) await onAgain(env, person)
 }

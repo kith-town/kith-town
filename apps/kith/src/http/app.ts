@@ -55,13 +55,13 @@ import {
   SIGN_IN_PAGE,
   SIGNED_IN_PAGE
 } from '../console/hand-off.ts'
-import { accountRoutes, backOn, passingThrough } from './account-routes.ts'
+import { accountRoutes, backOn, onAgain, passingThrough } from './account-routes.ts'
 import { attachRoutes } from './attach-routes.ts'
 import { getUser, rememberUser, personOfDiscord } from '../db/users.ts'
 import { confirmClaimsFor } from '../hub/interest-claims.ts'
 import { ERROR_REPORT_PATH, handleErrorReport } from '@kithtown/worker/errors'
 import { track } from '../obs/funnel.ts'
-import { isOff, switchOn } from '../privacy/switch-off.ts'
+import { isOff } from '../privacy/switch-off.ts'
 import { feedFor, icsResponse, retiredGameFeedFor, tableFeedFor } from '../ics/feed.ts'
 import { feedsPanel, rotateFeedToken } from '../ics/feeds-panel.ts'
 import { v1Routes } from '../api/v1/routes.ts'
@@ -104,7 +104,7 @@ async function afterSignIn(
   /** Where the sign-in goes: on to a game site, it leaves a switched off account off. */
   next?: string
 ): Promise<void> {
-  if (!passingThrough(next)) await switchOn(c.env, userId)
+  if (!passingThrough(next)) await onAgain(c.env, userId)
   else if (await isOff(c.env, userId)) return
   // Theirs before the page they land on is drawn; the sites asked after the answer.
   try {

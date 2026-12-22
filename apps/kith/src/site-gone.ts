@@ -50,8 +50,6 @@ export async function siteCampaignGone(
       // Kept by its id alone, which the next campaign of that name may take.
       run("DELETE FROM signups WHERE target_type = 'campaign_forming' AND target_id = ?1"),
       run("DELETE FROM links WHERE target_type = 'campaign' AND target_id = ?1"),
-      run("DELETE FROM stop_signs WHERE game_kind = 'campaign' AND game_id = ?1"),
-      run("DELETE FROM suggestions WHERE game_kind = 'campaign' AND game_id = ?1"),
       run('DELETE FROM site_gone WHERE campaign_id = ?1'),
       run('DELETE FROM campaigns WHERE id = ?1')
     ])
@@ -68,8 +66,8 @@ export async function siteCampaignGone(
 
 /**
  * A campaign (`?1`) nobody would miss: never met and no date for it, nobody
- * signed up on Kith, and nothing written or asked there. Who was seated is not
- * counted: joining on the site is what seated them.
+ * signed up or was seated on Kith, and nothing written or asked there. Players
+ * the site seated (`via` in their audit row) are not counted, nor is its own link.
  */
 const EMPTY = `NOT EXISTS (SELECT 1 FROM sessions WHERE campaign_id = ?1 AND state != 'CANCELLED')
   AND NOT EXISTS (SELECT 1 FROM date_polls WHERE campaign_id = ?1)
@@ -77,7 +75,15 @@ const EMPTY = `NOT EXISTS (SELECT 1 FROM sessions WHERE campaign_id = ?1 AND sta
   AND NOT EXISTS (SELECT 1 FROM signups WHERE target_type = 'campaign_forming' AND target_id = ?1 AND state != 'out')
   AND NOT EXISTS (SELECT 1 FROM interest_claims WHERE target_type = 'campaign_forming' AND target_id = ?1)
   AND NOT EXISTS (SELECT 1 FROM pages WHERE target_type = 'campaign' AND target_id = ?1)
-  AND NOT EXISTS (SELECT 1 FROM words WHERE collection = 'games' AND slug = ?1)`
+  AND NOT EXISTS (SELECT 1 FROM words WHERE collection = 'games' AND slug = ?1)
+  AND NOT EXISTS (SELECT 1 FROM suggestions WHERE game_kind = 'campaign' AND game_id = ?1)
+  AND NOT EXISTS (SELECT 1 FROM stop_signs WHERE game_kind = 'campaign' AND game_id = ?1)
+  AND NOT EXISTS (SELECT 1 FROM links WHERE target_type = 'campaign' AND target_id = ?1
+    AND url NOT LIKE 'https://salvageunion.io/%' AND url NOT LIKE 'https://duality.town/%')
+  AND NOT EXISTS (SELECT 1 FROM audit_log a JOIN campaign_members m
+    ON m.campaign_id = ?1 AND m.role = 'player' AND m.user_id = json_extract(a.detail, '$.userId')
+    WHERE a.target_type = 'campaign' AND a.target_id = ?1 AND a.action = 'member.add'
+      AND coalesce(json_extract(a.detail, '$.via'), '') != 'site')`
 
 /** The site that asks waits eight seconds for its answer (`KITH_TIMEOUT_MS`): well inside that. */
 const ELSEWHERE_MS = 4_000

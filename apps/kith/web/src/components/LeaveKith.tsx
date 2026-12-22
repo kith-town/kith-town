@@ -44,9 +44,10 @@ export function LeaveKith({
         <div className="stack" style={{ gap: 8 }}>
           <p style={{ margin: 0 }}>
             <strong>Delete your Kith.town account?</strong> You are signed out everywhere on
-            Kith.town, its emails and DMs stop, and the campaigns only you run disappear from it for
-            everybody. Your SalvageUnion.io and Duality.town accounts and characters stay as they
-            are. Nothing is erased: sign in to Kith.town again and it all comes back.
+            Kith.town, its emails and DMs stop, and the campaigns only you run disappear for
+            everybody, there and on SalvageUnion.io and Duality.town. Your accounts and characters
+            on those sites stay as they are. Nothing is erased: sign in to Kith.town again and it
+            all comes back.
           </p>
           <div className="row">
             <Button variant="danger" disabled={leave.isPending} onClick={() => leave.mutate('off')}>

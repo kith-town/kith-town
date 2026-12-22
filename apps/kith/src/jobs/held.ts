@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { db, schema } from '../db/index.ts'
 import type { Env } from '../env.ts'
-import { enqueueUnprojection } from '../projection/outbox.ts'
+import { enqueueHiding } from '../projection/outbox.ts'
 
 /** How long a job of a campaign switched off waits before it is looked at again. */
 const HELD_SECONDS = 3600
@@ -66,7 +66,7 @@ export async function heldBack(
     row.starts_at <= now
   if (!off && !late) return false
   const takeDown = job.kind === 'session.project' && ids.sessionId
-  if (takeDown && !late) await enqueueUnprojection(env, takeDown)
+  if (takeDown && !late) await enqueueHiding(env, takeDown)
   await db(env)
     .update(schema.jobs)
     .set(

@@ -74,6 +74,8 @@ export async function project(body: OutboxMessage, env: Env): Promise<void> {
   }
 
   if (!retracting && !isProjectable(target)) return
+  // Its campaign was hidden and shows again: this take-down, late or retried, is void.
+  if ('hidden' in body && isProjectable(target) && target.session.state !== 'CANCELLED') return
   // A test game keeps off the calendar people subscribe to, and off the
   // server's event list (src/projection/staging.ts). Deletes still pass, for
   // the same reason as above.

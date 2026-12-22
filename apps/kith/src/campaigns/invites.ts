@@ -233,7 +233,9 @@ export async function joinAsPlayer(
   table: { campaignId: string; state: string; circleId: string },
   userId: PersonId,
   /** Asked again before a retry: why the way in no longer opens, if it doesn't. */
-  stillOpen: () => Promise<Refusal | undefined> = async () => undefined
+  stillOpen: () => Promise<Refusal | undefined> = async () => undefined,
+  /** Whose invite it was, Kith's or the game site's: kept in the audit row (`src/site-gone.ts`). */
+  via: 'invite' | 'site' = 'invite'
 ): Promise<Redeemed> {
   const target = table
   const campaignId = table.campaignId
@@ -310,7 +312,7 @@ export async function joinAsPlayer(
       if (now.state === 'FORMING') return { ok: false, why: 'unknown' }
       const closed = await stillOpen()
       if (closed) return { ok: false, why: closed }
-      return joinAsPlayer(env, { ...table, state: now.state }, userId, stillOpen)
+      return joinAsPlayer(env, { ...table, state: now.state }, userId, stillOpen, via)
     }
     if (outcome !== 'seated' && outcome !== 'waitlisted') return { ok: false, why: 'unknown' }
     await track(env, 'signup.made', {
@@ -350,7 +352,7 @@ export async function joinAsPlayer(
 
   // The seat, decided by SQLite: none past capacity, however many press at once.
   // With its audit row in one write, the row only when the seat was taken.
-  const detail = JSON.stringify({ userId, before: null, after: { role: 'player' }, via: 'invite' })
+  const detail = JSON.stringify({ userId, before: null, after: { role: 'player' }, via })
   const [inserted] = await env.DB.batch([
     env.DB.prepare(
       `INSERT INTO campaign_members (campaign_id, user_id, role)

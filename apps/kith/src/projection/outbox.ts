@@ -16,10 +16,10 @@ const UPSERTS: Record<ProjectionSurface, OutboxMessage['kind']> = {
   google: 'gcal.upsert'
 }
 
-const DELETES: Record<ProjectionSurface, OutboxMessage['kind']> = {
+const DELETES = {
   discord: 'discord.event.delete',
   google: 'gcal.delete'
-}
+} as const satisfies Record<ProjectionSurface, OutboxMessage['kind']>
 
 export async function enqueueProjection(
   env: Env,
@@ -40,6 +40,14 @@ export async function enqueueUnprojection(
   await send(
     env,
     surfaces.map(surface => ({ kind: DELETES[surface], sessionId }))
+  )
+}
+
+/** Takes down what a campaign now hidden had up, unless it shows again first. */
+export async function enqueueHiding(env: Env, sessionId: string): Promise<void> {
+  await send(
+    env,
+    Object.values(DELETES).map(kind => ({ kind, sessionId, hidden: true }))
   )
 }
 
