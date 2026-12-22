@@ -1,148 +1,144 @@
 /*
  * @kithtown/ui how-to: the look of a site's "How to use" section, over the HTML
  * `howToIndexHtml` and `howToTopicHtml` (`@kithtown/core/how-to`) return. It is a
- * page stylesheet, so the pages need no script. It reads the --st-* role tokens
- * and its selectors are wrapped in :where(), so a site's own rules win without a
- * fight. The two rules that are not set a link's ink: a site's plain `a { color }`
- * would leave the button's words the colour of the button.
+ * page stylesheet, so the pages need no script. It reads the --st-* role tokens.
+ *
+ * Its selectors carry their class's weight, unlike page.css's: every site here
+ * dresses bare `h2`, `p` and `a`, and those rules would win over a :where() and
+ * pull the pages apart.
  */
-:where(.st-how-to-index) {
+.st-how-to-index {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
   gap: var(--st-space-4, 1rem);
 }
-:where(.st-how-to-group) {
+.st-how-to-group {
   min-inline-size: 0;
   padding: var(--st-space-3, 0.75rem) var(--st-space-4, 1rem);
   border: 1px solid var(--st-line, #d5d9d0);
   border-radius: var(--st-radius, 0.5rem);
   background: var(--st-raised, #fff);
 }
-:where(.st-how-to-group, .st-how-to-lists) :where(h2) {
+:is(.st-how-to-group, .st-how-to-lists) h2 {
   margin: 0;
   font:
     700 var(--st-text-lg, 1.25rem) / 1.3
     var(--st-font-display, var(--st-font-body, system-ui, sans-serif));
 }
-:where(.st-how-to-index, .st-how-to-topic) :where(ul, ol) {
+:is(.st-how-to-index, .st-how-to-topic) :is(ul, ol) {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-:where(.st-how-to-index, .st-how-to-topic) :where(p) {
+:is(.st-how-to-index, .st-how-to-topic) :is(p, li) {
   margin: 0;
 }
-:where(.st-how-to-group) :where(li) {
+.st-how-to-group li {
   padding-block: var(--st-space-2, 0.5rem);
 }
-:where(.st-how-to-group) :where(li + li) {
+.st-how-to-group li + li {
   border-block-start: 1px solid var(--st-line, #d5d9d0);
 }
-:where(.st-how-to-group) :where(a) {
+.st-how-to-group a {
   display: inline-block;
   padding-block: 0.25rem;
   font-weight: 700;
 }
-:where(.st-how-to-group) :where(li p) {
+.st-how-to-group li p {
   color: var(--st-ink-muted, #5b6258);
   font-size: var(--st-text-sm, 0.875rem);
 }
 
-:where(.st-how-to-topic) {
+.st-how-to-topic {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--st-space-6, 2.5rem);
 }
-:where(.st-how-to-topic) > :where(nav) > :where(p) {
+.st-how-to-topic > nav > p {
   color: var(--st-ink-muted, #5b6258);
   font-size: var(--st-text-sm, 0.875rem);
   font-weight: 600;
 }
-:where(.st-how-to-topic) > :where(nav) > :where(ul + p) {
+.st-how-to-topic > nav > ul + p {
   padding-block-start: var(--st-space-3, 0.75rem);
 }
-:where(.st-how-to-topic) > :where(nav) :where(a) {
+.st-how-to-topic > nav a {
   display: block;
   margin-inline: -0.5rem;
   padding: 0.3rem 0.5rem;
   border-radius: var(--st-radius-sm, 0.25rem);
+  color: var(--st-ink, #1b1f1a);
   text-decoration: none;
 }
-.st-how-to-topic > nav a {
-  color: var(--st-ink, #1b1f1a);
-}
-:where(.st-how-to-topic) > :where(nav) :where(a:hover) {
+.st-how-to-topic > nav a:hover {
   text-decoration: underline;
 }
-:where(.st-how-to-topic) > :where(nav) :where([aria-current]) {
+.st-how-to-topic > nav [aria-current] {
   background: var(--st-raised, #fff);
   box-shadow: inset 0 0 0 1px var(--st-line-strong, #7a8276);
   font-weight: 600;
 }
-:where(.st-how-to-topic) > :where(article) {
+.st-how-to-topic > article {
   display: grid;
   align-content: start;
   gap: var(--st-space-4, 1rem);
   max-inline-size: 42rem;
   line-height: 1.55;
 }
-:where(.st-how-to-lede) {
+.st-how-to-lede {
   font-size: 1.125em;
 }
-:where(.st-how-to-steps) {
+.st-how-to-steps {
   display: grid;
   gap: var(--st-space-4, 1rem);
   counter-reset: st-how-to;
 }
-:where(.st-how-to-steps) > :where(li) {
+.st-how-to-steps > li {
   position: relative;
   padding-inline-start: 2.25rem;
   counter-increment: st-how-to;
 }
-:where(.st-how-to-steps) > :where(li)::before {
+.st-how-to-steps > li::before {
   position: absolute;
   inset-inline-start: 0;
-  color: var(--st-brand, #2f5d46);
   font: 700 1.375em / 1.15 var(--st-font-display, var(--st-font-body, system-ui, sans-serif));
   content: counter(st-how-to);
 }
-:where(.st-how-to-lists) {
+.st-how-to-lists {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
   gap: var(--st-space-4, 1rem) var(--st-space-6, 2.5rem);
 }
-:where(.st-how-to-lists) :where(h2) {
+.st-how-to-lists h2 {
   padding-block-end: var(--st-space-2, 0.5rem);
 }
-:where(.st-how-to-lists) :where(li) {
+.st-how-to-lists li {
   padding-block: var(--st-space-2, 0.5rem);
   border-block-start: 1px solid var(--st-line, #d5d9d0);
 }
-:where(.st-how-to-foot) {
+.st-how-to-foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--st-space-2, 0.5rem) var(--st-space-4, 1rem);
   padding-block-start: var(--st-space-2, 0.5rem);
 }
-:where(.st-how-to-action) {
+.st-how-to-topic .st-how-to-action {
   display: inline-flex;
   align-items: center;
   min-block-size: 2.75rem;
   padding-inline: var(--st-space-4, 1rem);
   border-radius: var(--st-radius, 0.5rem);
   background: var(--st-brand, #2f5d46);
+  color: var(--st-on-brand, #fff);
   font-weight: 700;
   text-decoration: none;
 }
-.st-how-to-topic .st-how-to-action {
-  color: var(--st-on-brand, #fff);
-}
 @media (width >= 52rem) {
-  :where(.st-how-to-topic) {
+  .st-how-to-topic {
     grid-template-columns: 14rem minmax(0, 1fr);
   }
-  :where(.st-how-to-topic) > :where(nav) {
+  .st-how-to-topic > nav {
     order: -1;
   }
 }
