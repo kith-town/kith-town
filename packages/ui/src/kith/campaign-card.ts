@@ -293,7 +293,7 @@ export class StCampaignCard extends StElement {
         display: flex;
         flex: 1;
         flex-direction: column;
-        min-inline-size: 0;
+        inline-size: 0;
       }
       .kith {
         font: 800 16px / 1.3 var(--_font-display);

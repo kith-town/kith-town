@@ -6,11 +6,14 @@
 export function ModeArt({
   name,
   className = '',
-  height
+  height,
+  width
 }: {
   name: string
   className?: string
   height?: string
+  /** With `height`, holds the picture's room before it arrives. */
+  width?: string
 }) {
   return (['coal', 'paper'] as const).map(mode => (
     <img
@@ -20,6 +23,7 @@ export function ModeArt({
       alt=""
       aria-hidden="true"
       height={height}
+      width={width}
     />
   ))
 }

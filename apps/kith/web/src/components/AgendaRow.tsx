@@ -38,6 +38,9 @@ export function AgendaRow({
   const intent = useIntent()
   const status = statusOf(row)
   const taking = row.state !== 'LOCKED' && row.state !== 'CANCELLED' && row.state !== 'PLAYED'
+  const oneButton = answer && row.canAnswer && taking && simple
+  const cantMakeIt = oneButton && row.myIntent === 'out'
+  const under = [circle, row.location, cantMakeIt ? 'You can’t make it' : null].filter(Boolean)
   const choose = (value: Intent) => intent.mutate({ sessionId: row.sessionId, intent: value })
 
   return (
@@ -57,9 +60,9 @@ export function AgendaRow({
         ) : (
           <span style={{ fontWeight: 600 }}>{row.title}</span>
         )}
-        {row.location || circle ? (
+        {under.length ? (
           <span className="muted" style={{ fontSize: 12 }}>
-            {[circle, row.location].filter(Boolean).join(' · ')}
+            {under.join(' · ')}
           </span>
         ) : null}
       </div>
@@ -86,19 +89,16 @@ export function AgendaRow({
         )
       ) : null}
       <span className={`pill ${status.tone}`}>{status.label}</span>
-      {answer && row.canAnswer && taking && simple ? (
-        row.myIntent === 'out' ? (
-          <div className="row" style={{ gap: 10 }}>
-            <span className="pill out">You can’t make it</span>
-            <Button size="sm" disabled={intent.isPending} onClick={() => choose('in')}>
-              Actually, I can
-            </Button>
-          </div>
-        ) : (
-          <Button size="sm" disabled={intent.isPending} onClick={() => choose('out')}>
-            I can’t make it
-          </Button>
-        )
+      {oneButton ? (
+        // One button that stays where it is: only its words change.
+        <Button
+          className="row-answer"
+          size="sm"
+          disabled={intent.isPending}
+          onClick={() => choose(cantMakeIt ? 'in' : 'out')}
+        >
+          {cantMakeIt ? 'Actually, I can' : 'I can’t make it'}
+        </Button>
       ) : null}
       {answer && row.canAnswer && taking && !simple ? (
         // biome-ignore lint/a11y/useSemanticElements: a row of buttons, styled as one segmented control; a fieldset would add a legend and its own box

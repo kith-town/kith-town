@@ -1,5 +1,5 @@
 import { Link, Outlet } from '@tanstack/react-router'
-import { useInbox, useMyTables } from '../api.ts'
+import { useInbox, useMe, useMyTables } from '../api.ts'
 import { useCirclesIRun } from '../pages/CirclePage.tsx'
 import { LinkRow } from './LinkRow.tsx'
 
@@ -14,19 +14,19 @@ import { LinkRow } from './LinkRow.tsx'
 export function Dashboard() {
   const inbox = useInbox()
   const waiting = inbox.data?.items.length ?? 0
-  const runsATable = (useMyTables().data?.length ?? 0) > 0
-  const circlesRun = useCirclesIRun().circles.length
+  // Until the lists arrive the menu is drawn from the session, which the page has already waited for, so it never gains a link late.
+  const me = useMe().data
+  const session = me?.signedIn ? me : undefined
+  const tables = useMyTables().data
+  const runsATable = tables ? tables.length > 0 : session?.runsTable === true
+  const { circles, loaded } = useCirclesIRun()
+  const circlesRun = loaded ? circles.length : (session?.circlesRun ?? 0)
   return (
     <div className="dash">
       <LinkRow aria-label="Dashboard" className="dash-nav">
         <Link to="/inbox" activeProps={{ 'aria-current': 'page' }}>
           Inbox
-          {waiting > 0 ? (
-            <span className="dash-count num">
-              <span aria-hidden="true">{waiting}</span>
-              <span className="visually-hidden">{waiting} waiting</span>
-            </span>
-          ) : null}
+          <InboxCount waiting={waiting} />
         </Link>
         <Link to="/agenda" activeProps={{ 'aria-current': 'page' }}>
           Agenda
