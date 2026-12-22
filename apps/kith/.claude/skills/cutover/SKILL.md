@@ -23,7 +23,7 @@ Secrets never appear on stdout. Every command that needs one runs under
 - The whole phase-0 PR stack is merged to `main`; `bun run test` is green.
 - `wrangler login` and `cf auth login` both done in an interactive terminal (or `CLOUDFLARE_API_TOKEN` set).
 - `.env.op` exists and `op run --env-file=.env.op -- env | grep -c DISCORD_` prints `5`.
-- The D1 `orrey` exists (`6d2002e5-…` in `wrangler.jsonc`).
+- The D1 `orrey` exists (`6d2002e5-…` in `cloudflare.config.ts`).
 
 ## 1. The ids — #10
 
@@ -58,7 +58,7 @@ bun run db:migrate:remote                       # users, settings, jobs
 bunx cf queues create --queue-name kith-outbox
 bunx cf queues create --queue-name kith-outbox-dlq
 for s in DISCORD_APPLICATION_ID DISCORD_PUBLIC_KEY DISCORD_BOT_TOKEN DISCORD_CLIENT_SECRET; do
-  op run --env-file=.env.op -- sh -c "printenv $s | bunx wrangler secret put $s"   # not cf: the Worker does not exist yet
+  op run --env-file=.env.op -- sh -c "printenv $s | bunx wrangler secret put $s --name kith"   # not cf: the Worker does not exist yet
 done
 bun run deploy
 ```

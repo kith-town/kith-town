@@ -9,8 +9,8 @@ import { fakeDiscord } from './discord.ts'
 
 /** A projection that runs out of retries is said out loud, not left in a queue nobody reads. */
 await fakeDiscord()
-const [wrangler] = Object.values(
-  import.meta.glob('../wrangler.jsonc', { query: '?raw', import: 'default', eager: true })
+const [config] = Object.values(
+  import.meta.glob('../cloudflare.config.ts', { query: '?raw', import: 'default', eager: true })
 ) as string[]
 const realFetch = globalThis.fetch
 let alerts: string[] = []
@@ -69,8 +69,8 @@ afterEach(() => {
 })
 
 describe('a projection on its last try', () => {
-  it('counts the retries wrangler.jsonc gives it', () => {
-    expect(wrangler).toContain(`"max_retries": ${MAX_RETRIES},`)
+  it('counts the retries the config gives it', () => {
+    expect(config).toContain(`const MAX_RETRIES = ${MAX_RETRIES}\n`)
   })
 
   it('says a failed Google update in the alerts channel on the last try, once a day at most', async () => {

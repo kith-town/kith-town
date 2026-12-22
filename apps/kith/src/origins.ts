@@ -1,7 +1,7 @@
 /**
  * Where this build of Kith and its game sites live: kith.town and the live
  * sites, or staging's, which talk only to each other. The build says which, as
- * `KITH_ORIGIN` (`env.staging`'s `define` in wrangler.jsonc for the Worker,
+ * `KITH_ORIGIN` (the staging `define` in wrangler.config.ts for the Worker,
  * web/vite.config.ts for the site), read by the kit's `KITH_SITE`. No Worker
  * imports: the web app shares it.
  */

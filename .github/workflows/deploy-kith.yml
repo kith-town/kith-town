@@ -11,7 +11,7 @@
 # re-run deploys whatever changed).
 #
 # The deploy is apps/kith/bin/deploy (build the site, apply D1
-# migrations, wrangler deploy, register the Discord slash commands).
+# migrations, cf deploy, register the Discord slash commands).
 # CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and the three KITH_DISCORD_ keys
 # the commands need come from the kith-town-ci 1Password Environment (org secret
 # OP_SERVICE_ACCOUNT_TOKEN, org variable OP_ENVIRONMENT_ID), and every key named

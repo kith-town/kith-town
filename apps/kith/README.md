@@ -65,9 +65,8 @@ Bun workspaces: the root package is the Worker, `web/` is the site it serves.
 bun install
 cp .dev.vars.example .dev.vars      # fill in the Discord application secrets
 
-bunx cf d1 create --name orrey      # paste its uuid into wrangler.jsonc as database_id
 bun run db:generate                 # drizzle-kit → ./drizzle
-bun run db:migrate:local
+bun run db:migrate:local            # a database on this machine; no Cloudflare account needed
 
 bun run build && bun run dev        # the Worker on :8787, serving dist/
 bun run dev:web                     # the site with hot reload on :5173, proxying the Worker
@@ -79,7 +78,7 @@ interactions, or POST a signed request yourself. The Worker's tests stay on Vite
 
 ## Deploying
 
-`bun run deploy` builds the site and runs `wrangler deploy`. On GitHub, the Deploy
+`bun run deploy` builds the site and runs `cf deploy`. On GitHub, the Deploy
 workflow does the same to staging after CI passes on `main`, and to production when run by hand, D1 migrations first;
 it needs the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets.
 
@@ -99,7 +98,7 @@ bun run stack -- push p1 --apply      # --force-with-lease, in order
 ## The custom domain
 
 The Worker answers at **kith.town** (a Workers Custom Domain, declared in
-`wrangler.jsonc`), at its two old hostnames **orrey.alxjrvs.com** and **kith.alxjrvs.com**
+`cloudflare.config.ts`), at its two old hostnames **orrey.alxjrvs.com** and **kith.alxjrvs.com**
 (kept so nothing shared breaks) and at kith.alxjrvs.workers.dev, which stays on. Code
 derives its origin from the request. On the old hostnames, page loads move to kith.town (a 301 from the Worker,
 and a one-line hop in each static HTML page, which the Worker never sees); Discord's

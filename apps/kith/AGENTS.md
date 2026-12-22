@@ -106,7 +106,7 @@ contract check and its tests. CI runs it as the `kith` gate of the root's
 
 ```bash
 bun install          # at the repo root
-bun run dev          # the Worker on wrangler dev
+bun run dev          # the Worker on cf dev
 bun run dev:web      # the site (web/)
 bun run typecheck    # Worker, web and cms
 bun run test         # builds the site, then vitest

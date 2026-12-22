@@ -1,9 +1,9 @@
 import path from 'node:path'
-import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-pool-workers'
+import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-plugin'
 import { defineConfig } from 'vitest/config'
 
 /**
- * Tests run inside workerd with the real bindings from wrangler.jsonc: a
+ * Tests run inside workerd with the real bindings from cloudflare.config.ts: a
  * throwaway D1 with the migrations applied, the two Durable Object classes,
  * and the outbox queue. Nothing here touches Discord or Google.
  */
@@ -12,8 +12,10 @@ export default defineConfig(async () => {
   return {
     plugins: [
       cloudflareTest({
-        wrangler: { configPath: './wrangler.jsonc' },
+        config: true,
         miniflare: {
+          // The built site: where it is comes from wrangler.config.ts, which this doesn't read.
+          assets: { directory: './dist' },
           bindings: { TEST_MIGRATIONS: migrations },
           // The game sites (src/sites.ts) are other Workers, not run here: a test
           // that needs one sets its own stand-in on the env it passes.
