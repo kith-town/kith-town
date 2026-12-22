@@ -407,6 +407,13 @@
       "when": 1797914451820,
       "tag": "0057_permanent_people",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "6",
+      "when": 1797916877081,
+      "tag": "0058_drop_character_description",
+      "breakpoints": true
     }
   ]
 }
