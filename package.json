@@ -40,6 +40,7 @@
     "test:plugin": "bun test ./scripts/plugin.test.ts",
     "kith:check": "test -d packages/ui/dist -a -d packages/worker/dist -a -d packages/bot/dist || { echo 'kith:check uses the built kit: run bun run check (or bun run build) first' >&2; exit 1; }; bun run --filter kith typecheck && bun run --filter kith contract:check && bun run --filter kith test",
     "kith:dev": "bun run --filter kith dev",
-    "kith:e2e": "bun run --filter kith e2e"
+    "kith:e2e": "bun run --filter kith e2e",
+    "ui:e2e": "bun run --filter '@kithtown/ui' e2e"
   }
 }

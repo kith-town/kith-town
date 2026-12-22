@@ -46,6 +46,7 @@ A new gate goes in `gates.config.ts`, which `check` and CI both read, never in a
 - Tests: `bun:test` in each package's `__tests__/`.
 - A new game site starts from `packages/create-kithtown` (`bun create kithtown <domain>`); its `template/` is what every new site gets, so a family-wide rule (top sections, footer, gates) changes there too. In it, a leading `_` becomes `.` and `.tmpl` is dropped.
 - A new kit piece (a subpath or a UI element) lands with its first use in a site, in the same stack of PRs. `bun scripts/kit-usage.ts` lists the pieces no site uses; a weekly run keeps them in one `kit-usage` issue.
+- Every UI element has a specimen of each of its states in `packages/ui/e2e/specimens/`, which the `ui-e2e` gate scans with axe; a new element without one fails it.
 - A new package: copy `packages/core`'s `package.json`, `tsconfig.json`, `bunup.config.ts`, then add it to the README table.
 
 ## Before you push

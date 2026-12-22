@@ -92,7 +92,14 @@ export class StSeat extends StElement {
       :host([away]) header,
       :host([away]) .body {
         filter: grayscale(1);
-        opacity: 0.72;
+        opacity: 0.92;
+      }
+      /* Most of the dimming is the quieter ink: more transparency than that and
+         the small text falls under WCAG AA's contrast. On the head, not the name,
+         so a site's own ::part(head) colour still wins. */
+      :host([away]) header,
+      :host([away]) .body {
+        color: var(--_ink-muted);
       }
       [hidden] {
         display: none;

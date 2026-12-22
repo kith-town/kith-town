@@ -144,8 +144,12 @@ export class StSearch extends StElement {
         font-size: var(--_text-sm);
         color: var(--_ink-subtle);
       }
+      /* An option too, disabled: a listbox may hold nothing else. It keeps a line's look. */
       .none {
+        display: block;
+        min-block-size: 0;
         padding: var(--_space-3);
+        cursor: default;
         color: var(--_ink-subtle);
       }
     `
@@ -519,7 +523,7 @@ export class StSearch extends StElement {
       <ul id="results" role="listbox" part="results" aria-label=${this.label} ?hidden=${!open}>
         ${
           shown.length === 0
-            ? html`<li class="none" part="none" role="presentation">${this.emptyLabel}</li>`
+            ? html`<li class="none" part="none" role="option" aria-disabled="true" aria-selected="false">${this.emptyLabel}</li>`
             : shown.map(
                 (result, index) =>
                   html`<li

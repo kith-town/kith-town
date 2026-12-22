@@ -109,6 +109,13 @@ export default defineGates({
       fix: 'read the failing spec in apps/kith/e2e (bun run --filter kith shot / to look)',
       cmd: ['bun', 'run', 'kith:e2e'],
       profiles: FULL
+    },
+    {
+      id: 'ui-e2e',
+      guards: 'every kit element in Chromium, in each theme by day and by night: WCAG 2.2 AA (axe)',
+      fix: 'read the failing spec in packages/ui/e2e; a new element needs a specimen in e2e/specimens',
+      cmd: ['bun', 'run', 'ui:e2e'],
+      profiles: FULL
     }
   ]
 })
