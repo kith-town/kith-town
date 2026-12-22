@@ -54,7 +54,7 @@ went.
 The email goes through Cloudflare Email (the `send_email` binding). It is set up
 (2026-11-23): Email Routing is on for kith.town, Kith.town's own address is a
 verified destination and the `STOP_SIGN_EMAIL_TO` secret, and the binding is in
-`wrangler.jsonc`. To set it up again from nothing:
+`cloudflare.config.ts`. To set it up again from nothing:
 
 1. In the Cloudflare dashboard, open the kith.town zone, then **Email > Email
    Routing**, and turn it on. It adds the DNS records it needs.
@@ -63,10 +63,10 @@ verified destination and the `STOP_SIGN_EMAIL_TO` secret, and the binding is in
 3. Set that address as a secret: sign in with
    `bunx cf auth login`, then pipe it, with no line end, to
    `bunx cf workers secrets update STOP_SIGN_EMAIL_TO --worker kith --type secret_text`.
-4. Keep the binding in `wrangler.jsonc` and deploy:
+4. Keep the binding in `cloudflare.config.ts` and deploy:
 
-   ```jsonc
-   "send_email": [{ "name": "EMAIL" }]
+   ```ts
+   EMAIL: bindings.sendEmail({})
    ```
 
 The mail comes from `kith@kith.town` (override with the `EMAIL_FROM` var).

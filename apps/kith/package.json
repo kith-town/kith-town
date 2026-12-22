@@ -10,17 +10,17 @@
     "bun": ">=1.4"
   },
   "scripts": {
-    "dev": "wrangler dev",
-    "deploy": "bun run build && wrangler deploy",
+    "dev": "cf dev",
+    "deploy": "bun run build && cf deploy --mode production",
     "typecheck": "tsc --noEmit && bun run --filter @kith/web typecheck",
     "test": "bun run build && vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",
-    "shot": "shot --base http://localhost:4420 --serve '[ -d dist ] || bun run build; bunx wrangler dev --port 4420'",
-    "gallery": "gallery --pages e2e/gallery.json --title Kith --base http://localhost:4420 --serve '[ -d dist ] || bun run build; bunx wrangler dev --port 4420'",
-    "types": "wrangler types",
+    "shot": "shot --base http://localhost:4420 --serve '[ -d dist ] || bun run build; bunx cf dev --port 4420'",
+    "gallery": "gallery --pages e2e/gallery.json --title Kith --base http://localhost:4420 --serve '[ -d dist ] || bun run build; bunx cf dev --port 4420'",
+    "types": "cf workers types",
     "db:generate": "drizzle-kit generate",
-    "db:migrate:local": "wrangler d1 migrations apply orrey --local",
+    "db:migrate:local": "cf d1 migrations apply 6d2002e5-7c34-48ee-8177-7d29422160ce --dir drizzle --local",
     "db:migrate:remote": "cf d1 migrations apply 6d2002e5-7c34-48ee-8177-7d29422160ce --dir drizzle",
     "db:studio": "drizzle-kit studio",
     "stack": "node --experimental-strip-types scripts/stack.ts",
@@ -41,7 +41,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@cloudflare/vitest-pool-workers": "^0.22.0",
+    "@cloudflare/vitest-plugin": "1.11.3",
     "@cloudflare/workers-types": "^5.20260911.1",
     "@kithtown/core": "workspace:*",
     "@kithtown/gates": "workspace:*",

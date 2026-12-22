@@ -153,13 +153,13 @@ function ownPages(): Plugin {
 
 /**
  * The site is the Worker's static assets, so it builds into the folder
- * wrangler.jsonc points `assets.directory` at.
+ * wrangler.config.ts points `assetsDirectory` at.
  *
  * `publicDir` is the repo's existing `public/`: what is in it is copied
  * through untouched.
  *
  * In dev, Vite serves the app and hands everything the Worker answers to
- * `wrangler dev` on its default port.
+ * `cf dev` on its default port.
  */
 const worker = 'http://127.0.0.1:8787'
 

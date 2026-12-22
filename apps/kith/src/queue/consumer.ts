@@ -14,7 +14,7 @@ import { surfacesFor } from '../campaigns/event-cap.ts'
 import type { ProjectionSurface } from '../projection/outbox.ts'
 import { projectionGivenUp } from '../obs/projection-alert.ts'
 
-/** `max_retries` in wrangler.jsonc: the first try and this many more. */
+/** `MAX_RETRIES` in cloudflare.config.ts: the first try and this many more. */
 export const MAX_RETRIES = 5
 
 /**

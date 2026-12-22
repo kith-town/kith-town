@@ -28,7 +28,7 @@ with **merge `pr`**, staging on merge and **production by hand**. The `## Shippi
    still applies: bottom PR first, and a human reads it.
 4. **Deploy:** when the `CI` workflow passes on main (all three checks),
    `deploy-kith.yml` deploys the commit to [staging](#staging) if anything since Kith's last staging deploy
-   touches Kith and it is still main's head (`bin/deploy staging`: build, D1 migrations, `wrangler deploy`), then
+   touches Kith and it is still main's head (`bin/deploy staging`: build, D1 migrations, `cf deploy`), then
    checks `https://staging.kith.town/healthz` answers: 200 when the Worker and its database do, 503
    when the database doesn't.
 5. **Production:** Actions > Deploy Kith > Run workflow, on main (or
@@ -46,13 +46,13 @@ with **merge `pr`**, staging on merge and **production by hand**. The `## Shippi
 
 ## Staging
 
-`https://staging.kith.town` is the Worker `kith-staging`, `env.staging` in `wrangler.jsonc`:
+`https://staging.kith.town` is the Worker `kith-staging`, `STAGING` in `cloudflare.config.ts`:
 its own database (`kith-staging`), bucket and queue, bound to
 `staging.salvageunion.io` and `staging.duality.town`, never to a live site.
 `TARGET`'s one place is `bin/deploy`'s argument: `bin/deploy staging` builds with
 `KITH_ORIGIN=https://staging.kith.town` (what `src/origins.ts` and `@kithtown/core/kith` read),
-migrates `kith-staging` and deploys `--env staging`. A new binding or var goes in
-`env.staging` too: wrangler doesn't inherit them. Google Calendar is off there while
+migrates `kith-staging` and deploys with `--mode staging`. A new binding reaches both; what
+differs goes in both `PRODUCTION` and `STAGING`. Google Calendar is off there while
 `GOOGLE_CALENDAR_ID` is unset.
 
 It signs in with the live Discord application (`https://staging.kith.town/console/callback` is one
@@ -77,7 +77,7 @@ production deploy pushes `KITH_` keys to the live Worker.
 | A commit without its stamp | review it and `bun review-stamp stamp pass` (on a branch), or `bun review-stamp vouch <sha>` (on main) |
 | A bad commit on main | `git revert <sha>` in a PR; a pure revert needs no stamp |
 | An advisory you accept | its ID and a `# reason` in `.github/audit-allow.txt` |
-| A deploy that went out bad | `bunx wrangler rollback` to the last good version (the release before it), then revert the commit and, once staging runs the revert, run Deploy Kith by hand |
+| A deploy that went out bad | `bunx wrangler rollback --name kith` to the last good version (the release before it), then revert the commit and, once staging runs the revert, run Deploy Kith by hand. Not across the first deploy that declared the Durable Objects as `exports` (`cloudflare.config.ts`): Cloudflare takes no Worker back to `migrations`, so fix that one forward |
 
 Migrations expand, then contract, so the release before runs on the new
 schema and a Worker rollback never needs a schema rollback. The `migrations` gate
@@ -125,7 +125,7 @@ health URL is fixed in `deploy-kith.yml`.
    the shared Deploy's `worker-secrets` action. Edit them in 1Password, never with
    `cf workers secrets update`, or the next deploy overwrites the change.
    The deploy also loads `KITH_DISCORD_APPLICATION_ID`, `KITH_DISCORD_BOT_TOKEN`
-   and `KITH_DISCORD_GUILD_ID` itself, and after `wrangler deploy` runs
+   and `KITH_DISCORD_GUILD_ID` itself, and after `cf deploy` runs
    `scripts/register-commands.ts` with them, so a deploy that changes the slash
    commands registers them too; nobody runs `commands:register` by hand.
 3. **Red-main alerts.** Add `SLACK_ALERTS_WEBHOOK_URL` to the `kith-town-ci`

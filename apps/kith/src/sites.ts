@@ -1,7 +1,7 @@
 /**
  * The game sites a table made on Kith can be made on too (salvageunion.io and
  * Duality.town). Each site exports a `KithSite` entrypoint; Kith binds it by
- * service binding (`wrangler.jsonc` `services`, props `{ caller: 'kith' }`)
+ * service binding (`cloudflare.config.ts` `services`, props `{ caller: 'kith' }`)
  * and asks it to `provision` the table: the site finds or makes the GM's
  * account there by the name both products give them (their Discord id, or
  * `account:<id>` without Discord, `KITH_PERSON` in `kithtown/worker/kith`), makes its own campaign (a Game on

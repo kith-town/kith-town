@@ -22,7 +22,7 @@ interface Notice {
  */
 export async function tellKithOnce(env: Env, about: Omit<Notice, 'circleId'>): Promise<void> {
   const notice = { ...about, circleId: FIRST_CIRCLE_ID }
-  // `wrangler dev` reads production's vars, and its trouble is nobody else's.
+  // `cf dev` reads production's vars, and its trouble is nobody else's.
   if (env.ENVIRONMENT === 'production' && env.ALERTS_CHANNEL_ID) {
     try {
       await postOnce(env, env.ALERTS_CHANNEL_ID, notice)
