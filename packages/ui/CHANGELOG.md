@@ -1,11 +1,16 @@
 # @kithtown/ui
 
-## 3.2.0
+## 3.3.0
 
 ### Patch Changes
 
-- Updated dependencies []:
-  - @kithtown/core@3.2.0
+- [#399](https://github.com/kith-town/kith-town/pull/399) [`8f1f448`](https://github.com/kith-town/kith-town/commit/8f1f44891925d77d45c2f63420ae289ead0c74df) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `longDay` in core writes a day one way on every site ("22 December 2026"). The sign-in form, the campaign layout and the sheet fill their column. The "Run on Kith.town" link reads in the words' own colour. Curly apostrophes, and "campaign" for "table", in the words people read.
+
+- [#396](https://github.com/kith-town/kith-town/pull/396) [`804a646`](https://github.com/kith-town/kith-town/commit/804a646ded7911d9884412164398ddd0c24753e4) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The Kith.town stamp in a site's footer (`st-kithtown-stamp`) opens https://kith.town, the site, not dev.kith.town.
+
+- [#396](https://github.com/kith-town/kith-town/pull/396) [`804a646`](https://github.com/kith-town/kith-town/commit/804a646ded7911d9884412164398ddd0c24753e4) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-theme-toggle` takes a choice made in another tab at once, so its button and the page agree.
+- Updated dependencies [[`f6998b0`](https://github.com/kith-town/kith-town/commit/f6998b0161a8eb217f8992b5ee237b7327bdc7e5), [`8f1f448`](https://github.com/kith-town/kith-town/commit/8f1f44891925d77d45c2f63420ae289ead0c74df)]:
+  - @kithtown/core@3.3.0
 
 ## 3.1.0
 
