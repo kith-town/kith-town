@@ -301,6 +301,7 @@ describe('a campaign made on a game site too (src/sites.ts)', () => {
     })
     expect(asked).toEqual([
       {
+        accountId: expect.any(String),
         discordId: 'owner-1',
         aliases: [],
         username: 'uowner-1',

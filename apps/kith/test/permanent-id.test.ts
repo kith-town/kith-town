@@ -71,12 +71,32 @@ describe('somebody keyed by their account', () => {
     expect(discordIdIn(EMAIL)).toBeNull()
   })
 
-  it('goes by the same names to the game sites as before', async () => {
+  it('goes to the game sites by the permanent id, beside the same names as before', async () => {
     expect(await siteNamesOf(env, EMAIL, true)).toEqual({
+      accountId: EMAIL,
       discordId: `account:${EMAIL}`,
       aliases: []
     })
-    expect(await siteNamesOf(env, DISCORD, true)).toEqual({ discordId: '1001', aliases: [] })
+    expect(await siteNamesOf(env, DISCORD, true)).toEqual({
+      accountId: DISCORD,
+      discordId: '1001',
+      aliases: []
+    })
+    await env.DB.batch([
+      env.DB.prepare(
+        "UPDATE sign_in_accounts SET linked_discord_id = '1002' WHERE account_id = ?"
+      ).bind(EMAIL),
+      env.DB.prepare("UPDATE users SET discord_user_id = '1002' WHERE discord_id = ?").bind(EMAIL)
+    ])
+    expect(await siteNamesOf(env, EMAIL, true)).toEqual({
+      accountId: EMAIL,
+      attachedDiscord: '1002',
+      discordId: `account:${EMAIL}`,
+      aliases: ['1002']
+    })
+    // Their own id is another account's by now (that Discord came off it): not theirs to send.
+    await env.DB.prepare('UPDATE sign_in_accounts SET linked_discord_id = NULL').run()
+    expect(await siteNamesOf(env, EMAIL, true)).toEqual({ discordId: '1002', aliases: [] })
     expect(await kithPersonOf(env, `account:${EMAIL}`)).toBe(EMAIL)
     expect(await kithPersonOf(env, '1001')).toBe(DISCORD)
   })

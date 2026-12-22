@@ -43,6 +43,11 @@ export function AttachDiscord() {
               {offer.data.offer.username ? ` (@${offer.data.offer.username})` : ''}, with campaigns
               and answers of its own. Merge them with this account into one person?
             </p>
+            <p>
+              Merging happens on Kith.town only. If both have characters on SalvageUnion.io or
+              Duality.town, they stay in two accounts there: Discord opens one, and your email or
+              Google the other.
+            </p>
             <div className="row">
               <Button
                 variant="primary"
