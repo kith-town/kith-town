@@ -1,5 +1,46 @@
 # kithtown
 
+## 3.0.0
+
+### Major Changes
+
+- [#378](https://github.com/kith-town/kith-town/pull/378) [`d212d31`](https://github.com/kith-town/kith-town/commit/d212d31742ebbe9b258aa72dd1d4e9bcbd217885) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Kith.town's own pieces are one opt-in area, `kithtown/kith/…`, so a site built on the kit never takes them in by default. What moved:
+  
+  | Was | Is |
+  | --- | --- |
+  | `kithtown/ui/campaign`, `campaign-card`, `managed-by`, `sign-in` (and under `react/`, `vue/`, `astro/`) | `kithtown/kith/ui/…` |
+  | `kithtown/ui/sign-in.css` | `kithtown/kith/ui/sign-in.css` |
+  | `kithtown/worker/kith` | `kithtown/kith/worker` |
+  | `kithtown/worker/rooms`, `kithtown/worker/packs` | `kithtown/kith/worker/rooms`, `kithtown/kith/worker/packs` |
+  | `kithAccountSettings`, `KITH_ACCOUNT_URL`, `KITH_PRIVACY_URL` from `kithtown` or `kithtown/core/privacy` | `kithtown/kith/core` |
+  | `privacyBasics({ signIn: 'kith' })` | `privacyBasics({ signIn: KITH_ACCOUNT })`, `KITH_ACCOUNT` from `kithtown/kith/core` |
+  | `kithtown/astro/Head.astro` | `kithtown/astro/head` |
+  | `headTags`, `renderHead`, `componentEmbedScript` and the rest from `kithtown/astro/head` | `kithtown/astro/head-tags` |
+  
+  In a single package the area is its `kith` subpaths: `@kithtown/ui/kith/campaign`, `@kithtown/worker/kith/rooms`, `@kithtown/core/kith`. `@kithtown/ui/ssr` and `@kithtown/ui/svelte` no longer know Kith.town's elements; `@kithtown/ui/kith/ssr` and `@kithtown/ui/kith/svelte` do.
+  
+  Dropped, because no site used them: `rules/web`, and from `ui` `clock`, `feed`, `track`, `seat`, `grid`, `campaign-head`, `pack-editor`, `licence-tick`, `report-queue`, `managed-panel`, `visibility` and `offline-banner`.
+  
+  `accountSettings(site, account)` gives the settings words for a site that signs in through any central account.
+
+### Minor Changes
+
+- [#379](https://github.com/kith-town/kith-town/pull/379) [`206e530`](https://github.com/kith-town/kith-town/commit/206e5308203792971c9e190fa311cd7e67c4fce3) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `kithtown/client/testing`: `fakeKith()`, a KithGateway binding for a site's tests, with one table, its people and a session to come, every answer in the contract's shape. `state` takes Kith down, hides the table or drops its channel, and keeps what the site asked.
+
+### Patch Changes
+
+- [#380](https://github.com/kith-town/kith-town/pull/380) [`8abd463`](https://github.com/kith-town/kith-town/commit/8abd4630608afb70cda31e9e973ad9c0c1ff2e62) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `ABANDONED_VIEW_TRANSITIONS` drops the browser's newer wording too: `Skipped view transition due to viewport resize`.
+- Updated dependencies [[`206e530`](https://github.com/kith-town/kith-town/commit/206e5308203792971c9e190fa311cd7e67c4fce3), [`d212d31`](https://github.com/kith-town/kith-town/commit/d212d31742ebbe9b258aa72dd1d4e9bcbd217885), [`8abd463`](https://github.com/kith-town/kith-town/commit/8abd4630608afb70cda31e9e973ad9c0c1ff2e62)]:
+  - @kithtown/client@3.0.0
+  - @kithtown/ui@3.0.0
+  - @kithtown/worker@3.0.0
+  - @kithtown/core@3.0.0
+  - @kithtown/astro@3.0.0
+  - @kithtown/rules@3.0.0
+  - @kithtown/gates@3.0.0
+  - @kithtown/api@3.0.0
+  - @kithtown/bot@3.0.0
+
 ## 2.30.0
 
 ### Patch Changes

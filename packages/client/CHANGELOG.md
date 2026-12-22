@@ -1,8 +1,10 @@
 # @kithtown/client
 
-## 2.30.0
+## 3.0.0
 
-No changes in this release.
+### Minor Changes
+
+- [#379](https://github.com/kith-town/kith-town/pull/379) [`206e530`](https://github.com/kith-town/kith-town/commit/206e5308203792971c9e190fa311cd7e67c4fce3) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `kithtown/client/testing`: `fakeKith()`, a KithGateway binding for a site's tests, with one table, its people and a session to come, every answer in the contract's shape. `state` takes Kith down, hides the table or drops its channel, and keeps what the site asked.
 
 ## 2.27.0
 

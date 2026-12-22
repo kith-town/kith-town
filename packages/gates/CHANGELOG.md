@@ -1,11 +1,11 @@
 # @kithtown/gates
 
-## 2.30.0
+## 3.0.0
 
 ### Patch Changes
 
-- Updated dependencies []:
-  - @kithtown/worker@2.30.0
+- Updated dependencies [[`d212d31`](https://github.com/kith-town/kith-town/commit/d212d31742ebbe9b258aa72dd1d4e9bcbd217885), [`8abd463`](https://github.com/kith-town/kith-town/commit/8abd4630608afb70cda31e9e973ad9c0c1ff2e62)]:
+  - @kithtown/worker@3.0.0
 
 ## 2.29.0
 
