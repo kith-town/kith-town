@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, isNull } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { loadProjectionTarget } from '../projection/target.ts'
+import { placesOf } from '../campaigns/claims.ts'
 import { feedZone, icsEventFor } from './event.ts'
 import { serialise, type IcsEvent } from './serialise.ts'
 import { listingFor } from '../hub/listings.ts'
@@ -52,7 +53,7 @@ export async function feedFor(
 
   // A test table reaches nobody's calendar but its GMs': players on its roster
   // are testers, and a subscribed feed is a calendar, not the site.
-  const onRosters = await db(env)
+  const seats = await db(env)
     .select({
       id: schema.campaignMembers.campaignId,
       role: schema.campaignMembers.role,
@@ -62,6 +63,11 @@ export async function feedFor(
     .innerJoin(schema.campaigns, eq(schema.campaigns.id, schema.campaignMembers.campaignId))
     .where(eq(schema.campaignMembers.userId, holder.discordId))
     .all()
+  const places = await placesOf(env, holder.discordId)
+  const onRosters = [
+    ...seats,
+    ...places.map(place => ({ id: place.campaignId, role: 'player', staging: place.staging }))
+  ]
   const campaigns = onRosters.filter(feedShows).map(row => row.id)
   // A test table's own feed, subscribed to before it was kept off, still answers (an old address never 404s), empty.
   if (campaignId !== undefined && onRosters.some(row => row.id === campaignId && !feedShows(row))) {

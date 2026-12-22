@@ -2,8 +2,7 @@ import type { PersonId } from '../people.ts'
 import { eq } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
-import { gmOf } from '../campaigns/roster.ts'
-import { rosterOf } from '../campaigns/roster.ts'
+import { gmOf, pollRosterSize } from '../campaigns/roster.ts'
 import { decide } from './win-rule.ts'
 import { applyOutcomes } from './canonise.ts'
 import { pollView } from './rows.ts'
@@ -85,7 +84,7 @@ export async function autoResolve(
   const won = decide({
     rule: poll.winRule,
     threshold: poll.winThreshold,
-    rosterSize: (await rosterOf(env, poll.campaignId)).length,
+    rosterSize: (await pollRosterSize(env, poll)) ?? 0,
     tallies: view.dates.map(date => ({ pollDateId: date.id, yes: date.yes }))
   }).won
 

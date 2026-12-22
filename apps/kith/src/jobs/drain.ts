@@ -1,3 +1,4 @@
+import { CHECK_JOB, vouchFor } from '../campaigns/claims.ts'
 import { currentPerson, discordOf } from '../db/users.ts'
 import type { PersonId } from '../people.ts'
 import { and, eq, lte, or } from 'drizzle-orm'
@@ -31,9 +32,9 @@ import { loadProjectionTarget, targetCircle } from '../projection/target.ts'
 import { dmOnce, runnerOf } from '../discord/admin-dm.ts'
 import {
   ASK_JOB,
-  CHECK_JOB,
   WATCH_JOB,
   atTheDoor,
+  giveBackPlaces,
   postAsk,
   watchForJoin
 } from '../hub/server-door.ts'
@@ -54,8 +55,7 @@ const BATCH = 25
  *
  * The second half is what makes `claimed_until` mean anything. It was written
  * and never read, so a job whose isolate died mid-run — a cron invocation
- * evicted, a CPU limit — stayed `claimed` for ever and no later drain would look
- * at it again. The lease was a lease nobody collected.
+ * evicted, a CPU limit — stayed `claimed` for ever: a lease nobody collected.
  *
  * Phase 5 is what makes that bite. A `game-day.lock` job that dies leaves the
  * day in SEATING through its own evening, and a `game-day.post-signup` job that
@@ -524,7 +524,11 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
         circleId?: string
       }
       if (!userId) throw new Error(`${CHECK_JOB} job ${job.id} has no userId`)
-      await atTheDoor(env, await currentPerson(env, userId), circleId)
+      const person = await currentPerson(env, userId)
+      // Turned away before, and still not in: the signup would have been refused.
+      const standing = await atTheDoor(env, person, circleId)
+      if (standing === 'declined') await giveBackPlaces(env, person, circleId)
+      if (standing === 'member') await vouchFor(env, person, circleId)
       return
     }
 

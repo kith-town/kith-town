@@ -1,6 +1,7 @@
 import { and, asc, eq, isNull } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
+import { placesAt } from './claims.ts'
 import { notGhost } from './ghosts.ts'
 import { type PersonId, unnamed, type DiscordId } from '../people.ts'
 
@@ -37,6 +38,28 @@ export async function rosterOf(env: Env, campaignId: string): Promise<RosterMemb
 
   if (!campaign) return []
   return campaign.state === 'FORMING' ? claimants(env, campaignId) : members(env, campaignId)
+}
+
+/**
+ * Who a session is for. `rosterOf`, except before the table starts: then it is
+ * whoever is on its roster already (its GM) and everybody with a place.
+ */
+export async function sessionRosterOf(env: Env, campaignId: string): Promise<RosterMember[]> {
+  const seated = await members(env, campaignId)
+  const places = new Set((await placesAt(env, [campaignId])).map(place => place.userId))
+  if (places.size === 0) return seated
+  const claimed = await claimants(env, campaignId)
+  return [...seated, ...claimed.filter(row => places.has(row.userId))]
+}
+
+/** Who a date poll is put to: its session's people, or its campaign's when it looks for the slot. */
+export async function pollRosterSize(
+  env: Env,
+  poll: { campaignId: string | null; targetSessionId: string | null }
+): Promise<number | null> {
+  if (!poll.campaignId) return null
+  const whose = poll.targetSessionId ? sessionRosterOf : rosterOf
+  return (await whose(env, poll.campaignId)).length
 }
 
 async function members(env: Env, campaignId: string): Promise<RosterMember[]> {

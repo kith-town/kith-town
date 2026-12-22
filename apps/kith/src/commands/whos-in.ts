@@ -1,8 +1,9 @@
 import type { PersonId } from '../people.ts'
-import { and, asc, eq, gte, isNull, ne, sql } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
-import { rosterOf } from '../campaigns/roster.ts'
+import { isAtTable, placesOf } from '../campaigns/claims.ts'
+import { sessionRosterOf } from '../campaigns/roster.ts'
 import { flakeFor, flakeLine } from '../campaigns/flake.ts'
 import { campaignTarget, sessionTitle } from '../projection/target.ts'
 import { escapeMarkdown } from '../attendance/render.ts'
@@ -63,9 +64,9 @@ export async function whosIn(
   if (!target) return 'no-session'
 
   const campaignId = target.session.campaignId
-  if (!campaignId || !(await isOnRoster(env, campaignId, userId))) return 'not-yours'
+  if (!campaignId || !(await isAtTable(env, campaignId, userId))) return 'not-yours'
 
-  const roster = await rosterOf(env, campaignId)
+  const roster = await sessionRosterOf(env, campaignId)
   const register = await db(env)
     .select({
       userId: schema.attendance.userId,
@@ -192,37 +193,23 @@ function describe(row: WhosInRow, detail: { notes: boolean }): string {
   return parts.join(' ')
 }
 
-/**
- * Whether this person is on this campaign.
- *
- * Exported because an autocomplete is a convenience and not an access check: a
- * person can type any id they like, and session ids are `<campaign-slug>-s<n>`,
- * which is guessable rather than secret. Anything that discloses or changes a
- * session on somebody else's behalf asks this, not the autocomplete.
- */
-export async function isOnRoster(env: Env, campaignId: string, userId: PersonId): Promise<boolean> {
-  const row = await db(env)
-    .select({ userId: schema.campaignMembers.userId })
-    .from(schema.campaignMembers)
-    .where(
-      and(
-        eq(schema.campaignMembers.campaignId, campaignId),
-        eq(schema.campaignMembers.userId, userId)
-      )
-    )
-    .get()
-  return row !== undefined
-}
-
 async function callerSessions(env: Env, userId: PersonId, asOf: Date, needle = '') {
+  const places = (await placesOf(env, userId)).map(place => place.campaignId)
+  const seats = db(env)
+    .select({ id: schema.campaignMembers.campaignId })
+    .from(schema.campaignMembers)
+    .where(eq(schema.campaignMembers.userId, userId))
   return db(env)
     .select({ session: schema.sessions, campaign: schema.campaigns })
-    .from(schema.campaignMembers)
-    .innerJoin(schema.campaigns, eq(schema.campaigns.id, schema.campaignMembers.campaignId))
-    .innerJoin(schema.sessions, eq(schema.sessions.campaignId, schema.campaigns.id))
+    .from(schema.sessions)
+    .innerJoin(schema.campaigns, eq(schema.sessions.campaignId, schema.campaigns.id))
     .where(
       and(
-        eq(schema.campaignMembers.userId, userId),
+        or(
+          inArray(schema.campaigns.id, seats),
+          // Few enough to bind: the tables still forming that they signed up to.
+          inArray(schema.campaigns.id, places.slice(0, 80))
+        ),
         gte(schema.sessions.startsAt, Math.floor(asOf.getTime() / 1000)),
         ne(schema.sessions.state, 'CANCELLED'),
         ne(schema.sessions.state, 'PLAYED'),

@@ -1,4 +1,15 @@
-import { and, countDistinct, desc, eq, gt, gte, isNull, notInArray, sql } from 'drizzle-orm'
+import {
+  and,
+  countDistinct,
+  desc,
+  eq,
+  gt,
+  gte,
+  inArray,
+  isNull,
+  notInArray,
+  sql
+} from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { SESSION_MOVED } from '../db/audit.ts'
 import { db, schema } from '../db/index.ts'
@@ -9,6 +20,7 @@ import { armDayOf, dayOfClock, dayOfJob } from '../attendance/day-of.ts'
 import { enforceEventCap } from './event-cap.ts'
 import { occurrencesFrom } from './recurrence.ts'
 import { remainingSessions } from './roster.ts'
+import { PUBLISHED } from '../projection/target.ts'
 
 /**
  * The hourly tick: every RUNNING campaign with a cadence gets sessions out to
@@ -40,7 +52,7 @@ export interface MaterialisedSession {
 export async function materialiseHorizon(env: Env, now: Date): Promise<MaterialisedSession[]> {
   const made: MaterialisedSession[] = []
 
-  for (const row of await running(env)) {
+  for (const row of await published(env)) {
     // One campaign's bad cadence must not stop the others' from being made.
     try {
       // Each campaign runs on its own circle's horizon and clock.
@@ -59,7 +71,7 @@ export async function materialiseHorizon(env: Env, now: Date): Promise<Materiali
       )
       made.push(...(await materialiseOne(env, row, { now, horizon, timezone })))
       await healDayOf(env, row.campaign.id, now, circleId)
-      // Every running campaign, not only the ones that gained a session: the
+      // Every one of them, not only the ones that gained a session: the
       // Discord horizon moves when a session *passes*, not only when one is made.
       await enforceEventCap(env, row.campaign.id, now)
     } catch (error) {
@@ -102,6 +114,8 @@ async function materialiseOne(
   { campaign, defaultDurationMinutes }: CampaignRow,
   { now, horizon, timezone }: Settings
 ): Promise<MaterialisedSession[]> {
+  // One still forming has only what its GM adds, a Session 0: the clock starts with the table.
+  if (campaign.state !== 'RUNNING') return []
   // A cadence is both columns or neither. With none, its sessions are added by hand.
   if (campaign.recurrenceAnchor === null || campaign.intervalWeeks === null) return []
 
@@ -219,7 +233,7 @@ async function armJobs(
 }
 
 /**
- * Every upcoming session of a running campaign has its day-of job.
+ * Every upcoming session of a campaign has its day-of job.
  *
  * The sessions materialised before the day-of reminder existed were armed with
  * a signup post and a ladder instead, and some of those posts already went up.
@@ -379,8 +393,8 @@ export function numberedSessions(env: Env, campaignId: string): Promise<number> 
     .then(row => row?.n ?? 0)
 }
 
-/** Only RUNNING and not switched off, with a cadence or without. */
-function running(env: Env): Promise<CampaignRow[]> {
+/** Those whose sessions go out (`isProjectable`), with a cadence or without. */
+function published(env: Env): Promise<CampaignRow[]> {
   return db(env)
     .select({
       campaign: schema.campaigns,
@@ -388,6 +402,6 @@ function running(env: Env): Promise<CampaignRow[]> {
     })
     .from(schema.campaigns)
     .leftJoin(schema.games, eq(schema.campaigns.gameId, schema.games.id))
-    .where(and(eq(schema.campaigns.state, 'RUNNING'), isNull(schema.campaigns.offAt)))
+    .where(and(inArray(schema.campaigns.state, PUBLISHED), isNull(schema.campaigns.offAt)))
     .all()
 }

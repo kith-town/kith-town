@@ -243,7 +243,9 @@ export function renderDayOfPost({ target, rows, asOf }: AttendanceView): Message
   // and gone for everybody after the first click would take it from the rest.
   const closed = session.state === 'CANCELLED' || session.state === 'PLAYED'
   const roster = rows.filter(row => row.onRoster)
-  const allIn = roster.length > 0 && roster.every(row => row.intent === 'in')
+  // While the campaign forms its roster still grows, and silence isn't a yes there.
+  const allIn =
+    campaign?.state !== 'FORMING' && roster.length > 0 && roster.every(row => row.intent === 'in')
 
   return {
     content,

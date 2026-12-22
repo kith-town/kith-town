@@ -136,7 +136,7 @@ describe('what counts', () => {
     expect((await agenda()).rows).toEqual([])
   })
 
-  it('leaves out a campaign that is forming, and one that has concluded', async () => {
+  it('leaves out a campaign that has concluded, and keeps the Session 0 of one forming', async () => {
     for (const [id, state] of [
       ['a', 'FORMING'],
       ['b', 'CONCLUDED']
@@ -145,7 +145,7 @@ describe('what counts', () => {
       await session(`s-${id}`, id, START + DAY)
     }
 
-    expect((await agenda()).rows).toEqual([])
+    expect((await agenda()).rows.map(row => row.sessionId)).toEqual(['s-a'])
   })
 
   it('keeps a cancelled session, because the console has to show it was', async () => {

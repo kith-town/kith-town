@@ -8,7 +8,9 @@ import { mayCanonise, proposal, stagePicks, staged } from './canonise.ts'
 import { pollView } from './rows.ts'
 import type { Interaction } from '../discord/types.ts'
 import type { MessagePayload } from '../attendance/render.ts'
-import type { Actor } from '../db/users.ts'
+import { type Actor, actingPerson } from '../db/users.ts'
+import { lacksPlaceNow } from '../hub/place.ts'
+import { isFormingPoll } from './anchor.ts'
 import type { PersonId } from '../people.ts'
 
 /**
@@ -23,6 +25,7 @@ export type PollAnswer =
   | { ok: true; payload: MessagePayload }
   | { ok: false; reason: 'unknown' }
   | { ok: false; reason: 'closed' }
+  | { ok: false; reason: 'not-at-table' }
 
 export async function answerPoll(
   env: Env,
@@ -37,6 +40,12 @@ export async function answerPoll(
   const poll = await loadPoll(env, pollId)
   if (!poll) return { ok: false, reason: 'unknown' }
   if (isClosedToAnswers(poll, now)) return { ok: false, reason: 'closed' }
+  // A Session 0's post reaches the waitlist too, whose days don't decide when it is.
+  if (poll.targetSessionId && poll.campaignId && (await isFormingPoll(env, poll.campaignId))) {
+    const campaign = { id: poll.campaignId, state: 'FORMING' }
+    if (await lacksPlaceNow(env, campaign, await actingPerson(env, actor)))
+      return { ok: false, reason: 'not-at-table' }
+  }
 
   const lock = env.POLL_LOCK.get(env.POLL_LOCK.idFromName(pollId))
   const view = await lock.select({ pollId, actor, pollDateIds })

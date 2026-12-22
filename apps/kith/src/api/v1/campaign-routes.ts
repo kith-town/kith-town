@@ -4,6 +4,7 @@ import type { Context } from 'hono'
 import { eq } from 'drizzle-orm'
 import { circleOf } from '../../circles/index.ts'
 import { claimedElsewhere } from '../../circles/discord-ids.ts'
+import { isProjectable } from '../../projection/target.ts'
 import { IllegalTransition, transition } from '../../campaigns/lifecycle.ts'
 import { InvalidCampaign, updateCampaign, type CampaignInput } from '../../campaigns/write.ts'
 import { campaignPage } from '../../console/campaign.ts'
@@ -171,7 +172,7 @@ const addRoute = createRoute({
   path: '/campaigns/{id}/sessions',
   middleware: [writeGuard] as const,
   summary:
-    'Add one session to a running campaign you run: a Session 0, a special, an irregular evening',
+    'Add one session to a campaign you run: a Session 0 (before it starts too), a special, an irregular evening',
   description:
     'Beside its regular ones, or instead of them. A named session takes no number; an unnamed one is the next number, in a campaign with no cadence only.',
   request: {
@@ -210,14 +211,14 @@ const addRoute = createRoute({
 const NOT_ADDED = {
   'not-running': [
     'conflict',
-    'Only a running campaign takes sessions. Start it, or bring it back, first.'
+    'A campaign that is paused or has ended takes no sessions. Bring it back first.'
   ],
   taken: ['conflict', 'It already has a session at that time.'],
   past: ['invalid', 'That time has already gone by.'],
   'too-far': ['invalid', 'That’s more than a year away.'],
   'needs-name': [
     'invalid',
-    'Give it a name: this campaign numbers its regular sessions from its slot.'
+    'Give it a name. A campaign numbers its regular sessions itself, once it has started.'
   ]
 } as const
 
@@ -348,11 +349,11 @@ export function campaignRoutes(v1: OpenAPIHono<V1Env>) {
       throw error
     }
     // A new reminder hour moves every reminder not yet sent, now rather than on the next tick.
-    // Only a running table has day-of reminders, so only its move.
+    // Only a table whose sessions go out has day-of reminders to move.
     if (
       edit.dayOfHour !== undefined &&
       edit.dayOfHour !== campaign.dayOfHour &&
-      campaign.state === 'RUNNING'
+      isProjectable({ campaign })
     )
       await healDayOf(c.env, campaign.id, new Date(), circleId)
     return plan(c, await planOf(c.env, campaign.id, userId))

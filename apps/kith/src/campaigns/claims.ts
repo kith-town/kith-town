@@ -1,0 +1,137 @@
+import type { PersonId } from '../people.ts'
+import { and, asc, eq, inArray, sql, type SQL } from 'drizzle-orm'
+import type { Env } from '../env.ts'
+import { chunks } from '../db/chunks.ts'
+import { db, schema } from '../db/index.ts'
+import { FIRST_CIRCLE_ID } from '../db/schema.ts'
+
+/** Asks Discord again about a signup it couldn't vouch for at the time. */
+export const CHECK_JOB = 'server-request.check'
+
+/**
+ * Who has a place at a table that hasn't started: everybody signed up In.
+ *
+ * They are its players for anything held before it starts, which is a Session 0
+ * its GM added by hand (`src/sessions/add.ts`), and its roster the moment it
+ * does (`transition`). Somebody waitlisted isn't one of them, and nor is
+ * somebody still waiting to be let into the server, or turned away: a roster
+ * member who can't see Discord would count as "in" every week under the
+ * unanimous rule. One who signed up after being turned away was in the server by
+ * then, or `atTheDoor` would have refused them, unless Discord couldn't say and
+ * that is still to be checked. The door is the campaign's circle's (one with no
+ * circle is the first's), and somebody without Discord never waits at it.
+ */
+export function hasPlace(): SQL | undefined {
+  const { signups, serverRequests, campaigns, jobs, users } = schema
+  return and(
+    eq(signups.targetType, 'campaign_forming'),
+    eq(signups.state, 'in'),
+    sql`NOT EXISTS (SELECT 1 FROM ${serverRequests}
+      WHERE ${serverRequests.userId} = ${signups.userId}
+        AND ${serverRequests.circleId} = (SELECT coalesce(c.circle_id, ${FIRST_CIRCLE_ID}) FROM ${campaigns} c WHERE c.id = ${signups.targetId})
+        AND ((${serverRequests.state} = 'pending' AND EXISTS (SELECT 1 FROM ${users}
+            WHERE ${users.id} = ${signups.userId} AND ${users.discordId} IS NOT NULL))
+          OR (${serverRequests.state} = 'declined' AND (
+            ${signups.updatedAt} <= coalesce(${serverRequests.decidedAt}, ${signups.updatedAt})
+            OR EXISTS (SELECT 1 FROM ${jobs} WHERE ${jobs.kind} = ${CHECK_JOB} AND ${jobs.state} <> 'done'
+              AND json_extract(${jobs.payload}, '$.userId') = ${signups.userId}
+              AND json_extract(${jobs.payload}, '$.circleId') = ${serverRequests.circleId})))))`
+  )
+}
+
+/**
+ * The places at those of these tables still forming, in the order they were
+ * taken, but for anybody on the table's roster already: the roster says who they
+ * are there, its GM or a ghost.
+ */
+export async function placesAt(env: Env, campaignIds: string[]) {
+  const places = []
+  for (const ids of chunks([...new Set(campaignIds)])) {
+    places.push(...(await formingPlaces(env, inArray(schema.campaigns.id, ids))))
+  }
+  return places
+}
+
+/** The tables still forming where this person has a place and isn't on the roster. */
+export function placesOf(env: Env, userId: PersonId) {
+  return formingPlaces(env, eq(schema.signups.userId, userId))
+}
+
+function formingPlaces(env: Env, which: SQL) {
+  return db(env)
+    .select({
+      campaignId: schema.campaigns.id,
+      staging: schema.campaigns.staging,
+      userId: schema.signups.userId,
+      characterName: schema.signups.characterName,
+      botDms: schema.users.botDms,
+      dmState: schema.users.dmState,
+      offAt: schema.users.offAt
+    })
+    .from(schema.signups)
+    .innerJoin(schema.campaigns, eq(schema.campaigns.id, schema.signups.targetId))
+    .innerJoin(schema.users, eq(schema.users.id, schema.signups.userId))
+    .where(
+      and(
+        eq(schema.campaigns.state, 'FORMING'),
+        hasPlace(),
+        sql`NOT EXISTS (SELECT 1 FROM ${schema.campaignMembers}
+          WHERE ${schema.campaignMembers.campaignId} = ${schema.signups.targetId}
+            AND ${schema.campaignMembers.userId} = ${schema.signups.userId})`,
+        which
+      )
+    )
+    .orderBy(asc(schema.signups.createdAt), asc(schema.signups.userId))
+    .all()
+}
+
+/** Whether they are at this table: on its roster, or with a place while it forms. */
+export async function isAtTable(env: Env, campaignId: string, userId: PersonId): Promise<boolean> {
+  const member = await db(env)
+    .select({ userId: schema.campaignMembers.userId })
+    .from(schema.campaignMembers)
+    .where(
+      and(
+        eq(schema.campaignMembers.campaignId, campaignId),
+        eq(schema.campaignMembers.userId, userId)
+      )
+    )
+    .get()
+  if (member) return true
+  return (await placesOf(env, userId)).some(place => place.campaignId === campaignId)
+}
+
+/**
+ * Whether the table is still forming and they have no place at it. Its posts
+ * reach the waitlist too, but only a place answers for its Session 0.
+ */
+export async function isWithoutPlace(
+  env: Env,
+  campaign: { id: string; state: string } | null,
+  userId: PersonId
+): Promise<boolean> {
+  return campaign?.state === 'FORMING' && !(await isAtTable(env, campaign.id, userId))
+}
+
+/** What somebody without one is told. */
+export const NO_PLACE = 'That is for the people in that campaign.'
+
+/**
+ * Discord has said somebody turned away here is in the server after all, so
+ * what they hold here counts from now (`hasPlace`), as if signed up again.
+ */
+export async function vouchFor(env: Env, userId: PersonId, circleId: string): Promise<void> {
+  const { signups, campaigns } = schema
+  await db(env)
+    .update(signups)
+    .set({ updatedAt: sql`(unixepoch())` })
+    .where(
+      and(
+        eq(signups.userId, userId),
+        eq(signups.targetType, 'campaign_forming'),
+        eq(signups.state, 'in'),
+        sql`${signups.targetId} IN (SELECT id FROM ${campaigns}
+          WHERE coalesce(${campaigns.circleId}, ${FIRST_CIRCLE_ID}) = ${circleId})`
+      )
+    )
+}

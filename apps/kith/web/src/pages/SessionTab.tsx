@@ -85,9 +85,11 @@ export function SessionBody({ plan }: { plan: SessionPlan }) {
           </p>
           <p className="muted" style={{ fontSize: 13 }}>
             {q.rule === 'unanimous'
-              ? q.met
-                ? 'Nobody’s said they can’t make it.'
-                : 'Somebody can’t make it, so it’s on hold.'
+              ? plan.state === 'LOCKED'
+                ? 'It’s on, whoever is out.'
+                : q.met
+                  ? 'Nobody’s said they can’t make it.'
+                  : 'Somebody can’t make it, so it’s on hold.'
               : `${q.saidIn} in${q.required ? ` of the ${q.required} it needs` : ''}.`}
             {plan.threadUrl ? (
               <>

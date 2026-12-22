@@ -5,6 +5,8 @@ import { CANT_MAKE_IT, HELL_YEAH, dayOfWindow, renderAttendancePost } from '../a
 import { correctionPost } from '../attendance/register-post.ts'
 import { registerRows, toggledPerson } from '../attendance/assume.ts'
 import { isGm } from '../campaigns/roster.ts'
+import { lacksPlaceNow } from '../hub/place.ts'
+import { isAtTable, NO_PLACE } from '../campaigns/claims.ts'
 import { cancelPlayed, takesIntent } from '../sessions/lifecycle.ts'
 import { adminUser, runnerOf } from './admin-dm.ts'
 import { loadProjectionTarget, sessionTitle, targetCircle } from '../projection/target.ts'
@@ -21,13 +23,7 @@ import {
   pickWinners
 } from '../polls/respond.ts'
 import { renderUpcoming, upcomingWithTotal } from '../commands/upcoming.ts'
-import {
-  MAX_CHOICES,
-  isOnRoster,
-  renderWhosIn,
-  sessionChoices,
-  whosIn
-} from '../commands/whos-in.ts'
+import { MAX_CHOICES, renderWhosIn, sessionChoices, whosIn } from '../commands/whos-in.ts'
 import { campaignCard, campaignChoices, renderCampaignCard } from '../commands/campaign-card.ts'
 import { parseDates } from '../polls/parse-dates.ts'
 import { openPoll } from '../polls/open.ts'
@@ -179,7 +175,7 @@ async function reschedule(interaction: Interaction, env: Env): Promise<Json> {
   // words and checks the roster anyway. Session ids are `<slug>-s<n>`, so they
   // are guessable; without this, anybody could open a date poll on anybody's
   // session by typing its id. A one-off has no roster to be on.
-  if (target.campaign && !(await isOnRoster(env, target.campaign.id, actor.id))) {
+  if (target.campaign && !(await isAtTable(env, target.campaign.id, actor.id))) {
     return ephemeral('That session isn’t on a campaign you’re in.')
   }
 
@@ -213,7 +209,7 @@ async function handleSuggest(
   // own channel, which is close to an access check and is not one: a `custom_id`
   // is a string the client sends, and anybody who can read one post can send
   // another post's id.
-  if (target.campaign && !(await isOnRoster(env, target.campaign.id, actor.id))) {
+  if (target.campaign && !(await isAtTable(env, target.campaign.id, actor.id))) {
     return ephemeral('That session isn’t on a campaign you’re in.')
   }
 
@@ -268,7 +264,7 @@ async function openDatePoll(interaction: Interaction, env: Env, sessionId: strin
   // `custom_id` is the only thing carried across the round trip, and it is a
   // string the client sends — so trusting that the modal was issued to a member
   // is trusting the caller with the guard.
-  if (target.campaign && !(await isOnRoster(env, target.campaign.id, actor.id))) {
+  if (target.campaign && !(await isAtTable(env, target.campaign.id, actor.id))) {
     return ephemeral('That session isn’t on a campaign you’re in.')
   }
 
@@ -689,6 +685,7 @@ async function handleAttend(
   if (writing && !takesIntent(target.session)) {
     return ephemeral(intentClosed(target.session.state))
   }
+  if (writing && (await lacksPlaceNow(env, target.campaign, actor.id))) return ephemeral(NO_PLACE)
 
   // The morning reminder's buttons are one row shared by the whole channel, so
   // the answer somebody already gave cannot vanish for them alone. Tapping it
@@ -868,6 +865,8 @@ async function handlePoll(
     switch (answer.reason) {
       case 'refused':
         return ephemeral('Only the person who opened this poll, or a GM, can close it.')
+      case 'not-at-table':
+        return ephemeral(NO_PLACE)
       case 'closed':
         return ephemeral('This poll’s closed, so it’s not taking answers. Ask whoever opened it.')
       default:
@@ -1020,6 +1019,7 @@ async function handleModal(interaction: Interaction, env: Env): Promise<Json> {
 
   const target = await loadProjectionTarget(env, id.target)
   if (!target) return retiredPost()
+  if (await lacksPlaceNow(env, target.campaign, actor.id)) return ephemeral(NO_PLACE)
 
   const note =
     interaction.data?.components

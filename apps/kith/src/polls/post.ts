@@ -171,6 +171,8 @@ export async function dmPoll(env: Env, pollId: string, messageId: string): Promi
     campaignId: poll.poll.campaignId,
     targetId: pollId,
     label: 'poll-dm',
+    // One moving a session is for everybody the session is for; one looking for the slot is the channel's.
+    signedUp: poll.poll.targetSessionId !== null,
     content: [
       `**${escapeMarkdown(poll.table)}** needs a new date.`,
       where

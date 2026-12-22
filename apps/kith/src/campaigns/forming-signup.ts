@@ -1,5 +1,5 @@
 import type { PersonId } from '../people.ts'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, gt, inArray, isNotNull, notExists, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 
@@ -71,7 +71,9 @@ export async function joinForming(
 
 /**
  * Giving the seat back. The row stays, holding `out`, so a re-claim lands
- * behind everyone who has arrived since. The first in the queue moves up.
+ * behind everyone who has arrived since. The first in the queue moves up. What
+ * they said about a session still to come (a Session 0), or about a day to move
+ * it to, goes with the seat, or they would count toward it with no way to take it back.
  */
 export async function leaveForming(
   env: Env,
@@ -86,10 +88,44 @@ export async function leaveForming(
   if (!existing || existing.state === 'out') return 'not-claimed'
 
   const d = db(env)
-  await d
-    .update(schema.signups)
-    .set({ state: 'out', updatedAt: sql`(unixepoch())` })
-    .where(claimant(campaignId, userId))
+  const { attendance, campaignMembers, datePolls, pollDates, pollResponses, sessions } = schema
+  // Its GM signed up too stays at the table, and so do their answers.
+  const notSeated = notExists(
+    d
+      .select({ userId: campaignMembers.userId })
+      .from(campaignMembers)
+      .where(and(eq(campaignMembers.campaignId, campaignId), eq(campaignMembers.userId, userId)))
+  )
+  const toCome = d
+    .select({ id: sessions.id })
+    .from(sessions)
+    .where(and(eq(sessions.campaignId, campaignId), gt(sessions.endsAt, sql`unixepoch()`)))
+  // Closed ones too: one just decided is still to be applied (`carryOver`).
+  const moves = and(eq(datePolls.campaignId, campaignId), isNotNull(datePolls.targetSessionId))
+  const moving = d
+    .select({ id: pollDates.id })
+    .from(pollDates)
+    .innerJoin(datePolls, eq(datePolls.id, pollDates.pollId))
+    .where(moves)
+  await d.batch([
+    d
+      .update(schema.signups)
+      .set({ state: 'out', updatedAt: sql`(unixepoch())` })
+      .where(claimant(campaignId, userId)),
+    d
+      .delete(attendance)
+      .where(and(eq(attendance.userId, userId), inArray(attendance.sessionId, toCome), notSeated)),
+    // Nor is one they opened theirs to decide once the campaign starts (`mayCanonise`).
+    d
+      .update(datePolls)
+      .set({ openedBy: null })
+      .where(and(moves, eq(datePolls.openedBy, userId), notSeated)),
+    d
+      .delete(pollResponses)
+      .where(
+        and(eq(pollResponses.userId, userId), inArray(pollResponses.pollDateId, moving), notSeated)
+      )
+  ])
 
   if (existing.state === 'in' && campaign.capacity !== null) {
     // One seat came free, so one person comes off the queue, in arrival order,

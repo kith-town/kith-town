@@ -10,6 +10,7 @@ import { takesIntent } from '../../sessions/lifecycle.ts'
 import { campaignTarget, track } from '../../obs/funnel.ts'
 import { joinForming, leaveForming, type FormingOutcome } from '../../campaigns/forming-signup.ts'
 import { rearm } from '../../jobs/arm.ts'
+import { isAtTable, NO_PLACE } from '../../campaigns/claims.ts'
 import { roleJob } from '../../hub/game-role.ts'
 import { answerPoll } from '../../polls/respond.ts'
 import { pollAccess } from './polls.ts'
@@ -58,8 +59,8 @@ export async function answerSession(
 ): Promise<{ ok: true } | Refused> {
   const target = await loadProjectionTarget(env, sessionId)
   if (!target) return { refused: 'unknown', message: 'Kith.town doesn’t know that session.' }
-  if (!(await atTable(env, target, actor.person))) {
-    return { refused: 'not-yours', message: 'That is for the people in that campaign.' }
+  if (!target.campaign || !(await isAtTable(env, target.campaign.id, actor.person))) {
+    return { refused: 'not-yours', message: NO_PLACE }
   }
   if (!takesIntent(target.session))
     return { refused: 'closed', message: 'That session has stopped taking answers.' }
@@ -170,27 +171,4 @@ export async function doorRefusal(
     }
   }
   return undefined
-}
-
-/** On the roster of the session's campaign. */
-async function atTable(
-  env: Env,
-  target: NonNullable<Awaited<ReturnType<typeof loadProjectionTarget>>>,
-  userId: PersonId
-): Promise<boolean> {
-  const d = db(env)
-  if (target.campaign) {
-    const member = await d
-      .select({ userId: schema.campaignMembers.userId })
-      .from(schema.campaignMembers)
-      .where(
-        and(
-          eq(schema.campaignMembers.campaignId, target.campaign.id),
-          eq(schema.campaignMembers.userId, userId)
-        )
-      )
-      .get()
-    return member !== undefined
-  }
-  return false
 }

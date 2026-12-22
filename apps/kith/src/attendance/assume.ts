@@ -1,6 +1,6 @@
 import { toggleKey } from './register-post.ts'
 import { currentPerson } from '../db/users.ts'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, gte, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { rearm, type ArmedJob } from '../jobs/arm.ts'
@@ -122,7 +122,10 @@ export async function assumeAttendance(env: Env, target: ProjectionTarget): Prom
   // Which rule the evening ran under, asked of the one function that decides it.
   // The register is a statement about what the rule meant, so it cannot be written
   // without knowing which one was in force.
-  const { rule, met } = quorumOf(target, rows)
+  const now = quorumOf(target, rows)
+  // A Session 0 under way when its table started was asked for a yes, so it is
+  // read as it was asked, and no veto stood in its way.
+  const rule = (await startedDuring(env, session)) ? 'quorum' : now.rule
 
   /**
    * An evening the rule said could not run is assumed not to have run.
@@ -139,7 +142,7 @@ export async function assumeAttendance(env: Env, target: ProjectionTarget): Prom
    * correction post is a few taps and the truth; if it did not play, this is
    * already right.
    */
-  const couldNotRun = rule === 'unanimous' && !met
+  const couldNotRun = rule === 'unanimous' && !now.met
 
   const assumed: Assumed[] = rows.map(row => ({
     userId: row.userId,
@@ -240,4 +243,29 @@ export async function toggledPerson(
     .where(eq(schema.attendance.sessionId, sessionId))
     .all()
   return before.find(row => toggleKey(row.oldId) === key)?.userId
+}
+
+/**
+ * Whether the table started once this session of its had: a Session 0 under way
+ * at the time went ahead, whatever anybody had answered before it.
+ */
+async function startedDuring(
+  env: Env,
+  session: { campaignId: string | null; startsAt: number }
+): Promise<boolean> {
+  if (!session.campaignId) return false
+  const { auditLog } = schema
+  const start = await db(env)
+    .select({ id: auditLog.id })
+    .from(auditLog)
+    .where(
+      and(
+        eq(auditLog.action, 'campaign.transition'),
+        eq(auditLog.targetId, session.campaignId),
+        gte(auditLog.createdAt, session.startsAt),
+        sql`json_extract(${auditLog.detail}, '$.before') = 'FORMING'`
+      )
+    )
+    .get()
+  return start !== undefined
 }

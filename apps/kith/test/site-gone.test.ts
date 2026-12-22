@@ -1,12 +1,14 @@
 import { createExecutionContext, env, waitOnExecutionContext } from 'cloudflare:test'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Env } from '../src/env.ts'
+import type { Env, OutboxMessage } from '../src/env.ts'
 import { gatewayFetch, VIEWER_HEADER } from '../src/gateway/index.ts'
 import { inboxOf } from '../src/api/v1/inbox.ts'
 import { switchOff, switchOn } from '../src/privacy/switch-off.ts'
+import { answerGone } from '../src/site-gone.ts'
 import { tellSites } from '../src/site-shown.ts'
 import { api, as } from './helpers.ts'
 import { makeGm } from './gm.ts'
+import { outboxInto } from './outbox.ts'
 import { addCampaign, addMember, addPerson, addSession } from './rows.ts'
 
 const GM = '111111111111111111'
@@ -34,6 +36,7 @@ beforeEach(async () => {
   for (const table of [
     'site_gone',
     'site_shown',
+    'jobs',
     'audit_log',
     'sessions',
     'campaign_members',
@@ -132,6 +135,30 @@ describe('a campaign deleted on its game site', () => {
     expect((await answer(GM, 'conclude')).status).toBe(200)
     expect(await state()).toBe('CONCLUDED')
     expect((await inboxOf(env, GM, new Date())).items).toEqual([])
+  })
+
+  it('calls its Session 0 off without a word when concluded before it started, even on a second try', async () => {
+    await env.DB.prepare("UPDATE campaigns SET state = 'FORMING' WHERE id = 'mine'").run()
+    await addSession('s0', 'mine', NOW + 2 * 86_400)
+    await env.DB.prepare(
+      "INSERT INTO attendance (session_id, user_id, intent) VALUES ('s0', ?, 'out')"
+    )
+      .bind(PLAYER)
+      .run()
+    expect(await gone()).toBe('asked')
+    const broken = { ...env, OUTBOX: { sendBatch: () => Promise.reject(new Error('queue down')) } }
+    await expect(answerGone(broken as unknown as Env, 'mine', GM, true)).rejects.toThrow(
+      'queue down'
+    )
+    const s0 = () => env.DB.prepare("SELECT state FROM sessions WHERE id = 's0'").first('state')
+    expect(await s0()).not.toBe('CANCELLED')
+    const down: OutboxMessage[] = []
+    const works = { ...env, OUTBOX: outboxInto(() => down) } as unknown as Env
+    expect(await answerGone(works, 'mine', GM, true)).toBe(true)
+    expect(await state()).toBe('CONCLUDED')
+    expect(await s0()).toBe('CANCELLED')
+    expect(down.map(message => message.kind)).toEqual(['discord.event.delete', 'gcal.delete'])
+    expect(await answerGone(works, 'mine', GM, true)).toBe(false)
   })
 
   it('asks too when it has a date coming, and may be kept', async () => {

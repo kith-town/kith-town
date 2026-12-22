@@ -133,12 +133,17 @@ function isUnanimous(target: ProjectionTarget, roster: number): boolean {
 
 export function quorumOf(target: ProjectionTarget, rows: AttendanceRow[]): Quorum {
   const roster = rows.filter(row => row.onRoster).length
-  const saidIn = rows.filter(row => row.intent === 'in').length
+  // While it forms, somebody who lost their place has no way to take an answer
+  // back, so only a place counts. A running campaign's guests do count.
+  const forming = target.campaign?.state === 'FORMING'
+  const saidIn = rows.filter(row => row.intent === 'in' && (row.onRoster || !forming)).length
   const confirmed = target.session.state === 'CONFIRMED'
 
   if (isUnanimous(target, roster)) {
     const vetoes = rows.filter(row => row.onRoster && row.intent === 'out').map(row => row.userId)
-    const met = vetoes.length === 0
+    // Locked in is its GM saying it's on, knowing who is out: a Session 0's `out`
+    // stopped nothing while the table formed, and doesn't once it has started.
+    const met = vetoes.length === 0 || target.session.state === 'LOCKED'
 
     return {
       rule: 'unanimous',
@@ -253,7 +258,8 @@ export function quorumLine(quorum: Quorum, outButton = 'Out'): string | undefine
       return `**Not happening as is.** ${who} out of ${roster}. Next up: a date poll.`
     }
     if (state === 'LOCKED') {
-      return `**It’s on.** ${roster} on the roster, nobody out. Locked in, so answers are closed.`
+      const out = vetoes.length === 0 ? 'nobody' : vetoes.length
+      return `**It’s on.** ${roster} on the roster, ${out} out. Locked in, so answers are closed.`
     }
     return `**It’s on.** ${roster} on the roster, nobody out. Silence means yes; hit **${outButton}** if you can’t make it.`
   }

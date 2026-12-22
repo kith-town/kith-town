@@ -11,6 +11,7 @@ import { FIRST_CIRCLE_ID } from './db/schema.ts'
 import type { Env } from './env.ts'
 import { canAct } from './hub/visibility.ts'
 import type { PersonId } from './people.ts'
+import { enqueueUnprojection } from './projection/outbox.ts'
 import { SITE_IDS, SITES, type Site, TAKES_WITHOUT_DISCORD, withTimeout } from './sites.ts'
 import { siteNamesOf } from './site-names.ts'
 
@@ -118,12 +119,14 @@ async function linkedElsewhere(
 /** The campaigns a person runs that were deleted on their game site, for their Inbox. */
 export async function goneFromSites(
   env: Env,
-  person: PersonId
+  person: PersonId,
+  /** Those concluded since as well: one whose answer failed after that. */
+  { concluded = false }: { concluded?: boolean } = {}
 ): Promise<z.infer<typeof InboxItem>[]> {
   const { results } = await env.DB.prepare(
     `SELECT c.id, c.name, coalesce(c.circle_id, ?2) AS circle_id, g.site, g.gone_at
      FROM site_gone g JOIN campaigns c ON c.id = g.campaign_id
-     WHERE c.state != 'CONCLUDED' AND c.off_at IS NULL AND (
+     WHERE ${concluded ? '' : "c.state != 'CONCLUDED' AND "}c.off_at IS NULL AND (
        EXISTS (SELECT 1 FROM campaign_members m WHERE m.campaign_id = c.id AND m.user_id = ?1 AND m.role = 'gm')
        OR EXISTS (SELECT 1 FROM circles WHERE id = coalesce(c.circle_id, ?2) AND owner_user_id = ?1))`
   )
@@ -139,22 +142,49 @@ export async function goneFromSites(
   }))
 }
 
-/** Its GM's answer: concluded, or kept. False when there is nothing of theirs to answer. */
+/**
+ * Its GM's answer: concluded, or kept. False when there is nothing of theirs to
+ * answer. The question goes last, so an answer that failed partway can be given again.
+ */
 export async function answerGone(
   env: Env,
   campaignId: string,
   person: PersonId,
   conclude: boolean
 ): Promise<boolean> {
-  if (!(await goneFromSites(env, person)).some(item => item.table?.id === campaignId)) return false
-  if (conclude) {
-    // One that met before it was started passes through RUNNING, the only way to its end.
-    const row = await env.DB.prepare('SELECT state FROM campaigns WHERE id = ?')
-      .bind(campaignId)
-      .first<{ state: string }>()
-    if (row?.state === 'FORMING') await transition(env, campaignId, 'RUNNING', person)
-    await transition(env, campaignId, 'CONCLUDED', person)
+  const asked = await goneFromSites(env, person, { concluded: conclude })
+  if (!asked.some(item => item.table?.id === campaignId)) return false
+  const answered = env.DB.prepare('DELETE FROM site_gone WHERE campaign_id = ?').bind(campaignId)
+  if (!conclude) {
+    await answered.run()
+    return true
   }
-  await env.DB.prepare('DELETE FROM site_gone WHERE campaign_id = ?').bind(campaignId).run()
+  // One that met before it was started passes through RUNNING, the only way to its end.
+  const row = await env.DB.prepare('SELECT state FROM campaigns WHERE id = ?')
+    .bind(campaignId)
+    .first<{ state: string }>()
+  if (row?.state === 'FORMING') await transition(env, campaignId, 'RUNNING', person)
+  await transition(env, campaignId, 'CONCLUDED', person)
+  // Over, so its dates still to come are off, and nobody is reminded of one or asked about it.
+  const { results: toCome } = await env.DB.prepare(`SELECT id FROM sessions WHERE ${TO_COME}`)
+    .bind(campaignId)
+    .all<{ id: string }>()
+  for (const { id } of toCome) await enqueueUnprojection(env, id)
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO audit_log (id, actor_user_id, action, target_type, target_id, detail)
+       SELECT lower(hex(randomblob(16))), ?2, 'session.cancel', 'session', id,
+         json_object('before', state, 'after', 'CANCELLED')
+       FROM sessions WHERE ${TO_COME}`
+    ).bind(campaignId, person),
+    env.DB.prepare(
+      `UPDATE sessions SET state = 'CANCELLED', updated_at = unixepoch() WHERE ${TO_COME}`
+    ).bind(campaignId),
+    answered
+  ])
   return true
 }
+
+/** A campaign's (`?1`) dates still to come. */
+const TO_COME = `campaign_id = ?1 AND starts_at > unixepoch()
+  AND state NOT IN ('CANCELLED', 'PLAYED')`

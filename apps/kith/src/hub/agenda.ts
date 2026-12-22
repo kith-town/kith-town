@@ -5,6 +5,7 @@ import { db, schema } from '../db/index.ts'
 import { SETTING_DEFAULTS, SETTING_KEYS, settingOr } from '../db/settings.ts'
 import { agendaBetween, windowAround, type AgendaRow } from '../console/agenda.ts'
 import { canSee, type Viewer } from './visibility.ts'
+import { placesOf } from '../campaigns/claims.ts'
 import { siteVisibility } from '../projection/staging.ts'
 import { HOME_CIRCLE, circleOf } from '../circles/index.ts'
 
@@ -13,7 +14,7 @@ import { HOME_CIRCLE, circleOf } from '../circles/index.ts'
  *
  * The numbers are the console's and the bot's, from the one query; this file
  * only decides which rows a person sees and adds their own answer. `mine` is a
- * roster seat on the campaign. `public` adds what is listed for anyone.
+ * roster seat on the campaign, or a place while it forms. `public` adds what is listed for anyone.
  */
 export interface HubAgendaRow extends AgendaRow {
   mine: boolean
@@ -77,6 +78,10 @@ export async function agendaFor(
       // A GM row wins over a player row for the same table.
       if (myCampaigns.get(row.id) !== 'gm')
         myCampaigns.set(row.id, row.role === 'gm' ? 'gm' : 'player')
+    }
+    // A place at a table still forming is a seat at its Session 0.
+    for (const { campaignId } of await placesOf(env, userId)) {
+      if (!myCampaigns.has(campaignId)) myCampaigns.set(campaignId, 'player')
     }
     for (const ids of chunks(agenda.rows.map(r => r.sessionId))) {
       for (const row of await d

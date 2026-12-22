@@ -3,6 +3,7 @@ import { and, eq, inArray } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import type { Quorum } from '../attendance/quorum.ts'
+import { placesOf } from '../campaigns/claims.ts'
 import { agendaBetween, windowAround } from '../console/agenda.ts'
 
 /**
@@ -22,7 +23,7 @@ export interface UpcomingEntry {
   sessionId: string
   title: string
   startsAt: number
-  state: 'SCHEDULED' | 'CONFIRMED' | 'JEOPARDY'
+  state: 'SCHEDULED' | 'CONFIRMED' | 'LOCKED' | 'JEOPARDY'
   quorum: Quorum
   /** What the caller themselves said. Null is "not heard from", which is the point. */
   mine: 'in' | 'out' | 'maybe' | null
@@ -61,7 +62,7 @@ export async function upcomingWithTotal(env: Env, userId: PersonId, asOf: Date):
    * with the first by the phase after next. So there is one window query, one
    * roster count and one `quorumOf`, and this is a caller of it.
    *
-   * It also picks up the model's rule that a campaign which is not RUNNING
+   * It also picks up the model's rule that a paused or finished campaign
    * contributes nothing: a session Kith is not putting on anybody's calendar is
    * not one to put on somebody's agenda either.
    */
@@ -103,14 +104,14 @@ export async function upcomingWithTotal(env: Env, userId: PersonId, asOf: Date):
   }
 }
 
-/** The campaigns this person is on. Membership is the whole of "yours". */
+/** The campaigns this person is on: a seat, or a place at one still forming. */
 async function campaignsOf(env: Env, userId: PersonId): Promise<Set<string>> {
   const rows = await db(env)
     .select({ campaignId: schema.campaignMembers.campaignId })
     .from(schema.campaignMembers)
     .where(eq(schema.campaignMembers.userId, userId))
     .all()
-  return new Set(rows.map(row => row.campaignId))
+  return new Set([...rows, ...(await placesOf(env, userId))].map(row => row.campaignId))
 }
 
 async function intentsOf(
@@ -172,7 +173,7 @@ function line(entry: UpcomingEntry): string {
 }
 
 /** Does it run — the same answers the post gives, in one phrase. */
-function standingOf(entry: UpcomingEntry): string | undefined {
+export function standingOf(entry: UpcomingEntry): string | undefined {
   const { rule, required, saidIn, slipped, vetoes, roster } = entry.quorum
 
   /**
@@ -194,6 +195,7 @@ function standingOf(entry: UpcomingEntry): string | undefined {
     const out = vetoes.length === 0 ? undefined : `${who} of ${roster} out`
 
     if (entry.state === 'JEOPARDY') return out ? `moving — ${out}` : 'moving'
+    if (out && entry.state === 'LOCKED') return `on — ${out}`
     return out ? `moving — ${out}` : 'on'
   }
 

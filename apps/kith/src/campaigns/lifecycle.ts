@@ -2,7 +2,8 @@ import type { PersonId } from '../people.ts'
 import { and, eq, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
-import { FIRST_CIRCLE_ID } from '../db/schema.ts'
+import { hasPlace } from './claims.ts'
+import { dropLostAnswers, firstFreeEvening, settleUpcoming } from './starting.ts'
 
 /**
  * `FORMING → RUNNING ⇄ HIATUS → CONCLUDED`, and nothing else.
@@ -85,7 +86,9 @@ export async function transition(
   // INSERT … SELECT, but not through this query builder, and the thing that has
   // to be atomic is the write: a roster half-converted by a crash is worse than
   // one read a moment before it was written.
-  const joining = to === 'RUNNING' && from === 'FORMING' ? await accepted(env, campaignId) : []
+  const starting = to === 'RUNNING' && from === 'FORMING'
+  const joining = starting ? await accepted(env, campaignId) : []
+  const firstEvening = starting ? await firstFreeEvening(env, campaign) : undefined
   // Who of them the roster doesn't hold yet: somebody already on it (a GM put
   // there by hand) stays as they are, below, and so isn't newly joined.
   const onRoster = new Set(
@@ -102,7 +105,11 @@ export async function transition(
 
   const moved = d
     .update(schema.campaigns)
-    .set({ state: to, updatedAt: sql`(unixepoch())` })
+    .set({
+      state: to,
+      ...(firstEvening === undefined ? {} : { recurrenceAnchor: firstEvening }),
+      updatedAt: sql`(unixepoch())`
+    })
     .where(eq(schema.campaigns.id, campaignId))
 
   const logged = d.insert(schema.auditLog).values({
@@ -114,8 +121,10 @@ export async function transition(
     detail: { before: from, after: to, membersAdded: joining.length }
   })
 
+  const cleared = starting ? dropLostAnswers(env, campaignId) : []
+
   if (joining.length === 0) {
-    await d.batch([moved, logged])
+    await d.batch([moved, logged, ...cleared])
   } else {
     const enrolled = d
       .insert(schema.campaignMembers)
@@ -131,8 +140,9 @@ export async function transition(
       // there by hand before the campaign started.
       .onConflictDoNothing()
 
-    await d.batch([moved, enrolled, logged])
+    await d.batch([moved, enrolled, logged, ...cleared])
   }
+  if (starting) await settleUpcoming(env, campaignId)
 
   return {
     from,
@@ -146,7 +156,7 @@ export async function transition(
 /**
  * The people who claimed a place while the campaign was forming and did not
  * withdraw. `waitlisted` is not accepted: a waitlist is a queue, and starting the
- * campaign is not the same as letting the queue in.
+ * campaign is not the same as letting the queue in (`hasPlace`).
  */
 function accepted(env: Env, campaignId: string) {
   return db(env)
@@ -155,21 +165,7 @@ function accepted(env: Env, campaignId: string) {
       characterName: schema.signups.characterName
     })
     .from(schema.signups)
-    .where(
-      and(
-        eq(schema.signups.targetType, 'campaign_forming'),
-        eq(schema.signups.targetId, campaignId),
-        eq(schema.signups.state, 'in'),
-        // Somebody still waiting to be let into the server (or turned away)
-        // holds a place, not a seat on the roster: a roster member who can't
-        // see Discord would count as "in" every week under the unanimous rule.
-        // The door is the campaign's circle's (a campaign with no circle is the first's).
-        sql`NOT EXISTS (SELECT 1 FROM ${schema.serverRequests}
-          WHERE ${schema.serverRequests.userId} = ${schema.signups.userId}
-            AND ${schema.serverRequests.circleId} = (SELECT coalesce(${schema.campaigns.circleId}, ${FIRST_CIRCLE_ID}) FROM ${schema.campaigns} WHERE ${schema.campaigns.id} = ${campaignId})
-            AND ${schema.serverRequests.state} IN ('pending', 'declined'))`
-      )
-    )
+    .where(and(hasPlace(), eq(schema.signups.targetId, campaignId)))
     .all()
 }
 
