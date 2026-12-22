@@ -4,7 +4,8 @@ import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 
 /**
- * A player's own character on a campaign, written by them on the game's home base.
+ * A player's own character on a campaign, written by them on the game's home base:
+ * a name and a link to its sheet. The character itself lives where the sheet does.
  *
  * Only somebody on the roster as a player has one: a GM runs the table, and
  * somebody who isn't on it has no seat to describe. Whether they are on the
@@ -13,12 +14,11 @@ import { db, schema } from '../db/index.ts'
  * still shows for anyone who hasn't written their own; once they have, theirs
  * wins (`character_set_at`).
  */
-export const CHARACTER_LIMITS = { name: 80, sheetUrl: 500, description: 500 } as const
+export const CHARACTER_LIMITS = { name: 80, sheetUrl: 500 } as const
 
 export interface CharacterInput {
   name: string
   sheetUrl: string | null
-  description: string | null
 }
 
 export class InvalidCharacter extends Error {}
@@ -44,13 +44,7 @@ export function characterFrom(input: Record<string, unknown>): CharacterInput {
     }
     if (!ok) throw new InvalidCharacter('The sheet link should start with https://')
   }
-  const description = text(input.description)
-  if (description.length > CHARACTER_LIMITS.description) {
-    throw new InvalidCharacter(
-      `Keep the description under ${CHARACTER_LIMITS.description} characters.`
-    )
-  }
-  return { name, sheetUrl: sheetUrl || null, description: description || null }
+  return { name, sheetUrl: sheetUrl || null }
 }
 
 /**
@@ -78,7 +72,6 @@ export async function putOwnCharacter(
   const after = {
     characterName: input.name,
     characterSheetUrl: input.sheetUrl,
-    characterDescription: input.description,
     characterSite: site ?? (same ? before.characterSite : 'kith')
   }
   await d.batch([
@@ -97,7 +90,6 @@ export async function putOwnCharacter(
         before: {
           characterName: before.characterName,
           characterSheetUrl: before.characterSheetUrl,
-          characterDescription: before.characterDescription,
           characterSite: before.characterSite
         },
         after

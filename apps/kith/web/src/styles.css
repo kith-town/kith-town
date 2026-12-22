@@ -920,14 +920,6 @@ label.row:has(> input[type='checkbox']) {
   font-weight: 600;
   text-align: right;
 }
-.roster-character .character-description {
-  display: block;
-  margin-top: 2px;
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--muted);
-  overflow-wrap: anywhere;
-}
 /* A player's own character, under the roster it sits on. */
 .panel > .character-ask {
   border-top: 1px solid var(--rule);

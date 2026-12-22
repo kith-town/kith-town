@@ -371,13 +371,12 @@ describe('syncKithSeat', () => {
     person: null,
     character: 'Old Name',
     sheetUrl: null,
-    description: 'Scarred.',
     mine: true,
     role: 'player',
     state: 'in'
   }
 
-  it('puts the character on the player’s seat, keeping its description', async () => {
+  it('puts the character on the player’s seat', async () => {
     const binding = kith({
       'GET /campaigns/c1/roster': [200, { roster: [seat] }],
       'PUT /homes/c1/character': [200, {}]
@@ -389,8 +388,7 @@ describe('syncKithSeat', () => {
     expect(synced).toBe(true)
     expect(binding.calls.at(-1)?.body).toEqual({
       name: 'x'.repeat(80),
-      sheetUrl: 'https://site.example/c/1/',
-      description: 'Scarred.'
+      sheetUrl: 'https://site.example/c/1/'
     })
   })
 
@@ -405,8 +403,7 @@ describe('syncKithSeat', () => {
     })
     expect(binding.calls.at(-1)?.body).toEqual({
       name: 'x'.repeat(79),
-      sheetUrl: null,
-      description: 'Scarred.'
+      sheetUrl: null
     })
   })
 

@@ -188,12 +188,10 @@ const characterRoute = createRoute({
       z
         .object({
           name: z.unknown().optional(),
-          sheetUrl: z.unknown().optional(),
-          description: z.unknown().optional()
+          sheetUrl: z.unknown().optional()
         })
         .openapi({
-          description:
-            'name (text, needed), sheetUrl (https, optional), description (text, optional)'
+          description: 'name (text, needed), sheetUrl (https, optional)'
         })
     )
   },

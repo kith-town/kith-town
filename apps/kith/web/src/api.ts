@@ -347,8 +347,6 @@ export interface Seat {
   character: string | null
   /** The character's sheet: the player's own link, or the words table's. */
   sheetUrl: string | null
-  /** A few words about the character, as the player wrote them. */
-  description: string | null
   /** The viewer's own seat, whose character they can write. */
   mine: boolean
   role: 'gm' | 'player'
@@ -504,7 +502,7 @@ export function useFeedback() {
 export function useCharacter(slug: string) {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (input: { name: string; sheetUrl: string; description: string }) =>
+    mutationFn: (input: { name: string; sheetUrl: string }) =>
       api<{ ok: true }>(`/api/v1/homes/${encodeURIComponent(slug)}/character`, {
         method: 'PUT',
         body: input

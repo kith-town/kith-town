@@ -616,7 +616,6 @@ export const campaignMembers = sqliteTable(
     characterName: text('character_name'),
     /** What the player writes of their character on the site: kept here, as the CMS isn't theirs. */
     characterSheetUrl: text('character_sheet_url'),
-    characterDescription: text('character_description'),
     /**
      * When the player last saved their character on the site. Set, their
      * words win over a character kept in the words table; null, that one shows.

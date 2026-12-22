@@ -226,7 +226,6 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
       person: id === gm || sits(viewer) ? person(id) : null,
       character: kept(put?.name),
       sheetUrl: kept(put?.sheetUrl),
-      description: put === undefined && id !== gm ? 'Scarred.' : kept(put?.description),
       mine: viewer === id && id !== gm,
       role: id === gm ? 'gm' : 'player',
       state: 'in'
@@ -347,7 +346,6 @@ const refuse = (status: number, code: keyof typeof REFUSALS): Response =>
 interface Character {
   name: string
   sheetUrl?: string | null
-  description?: string | null
 }
 
 const isIntent = (value: unknown): value is Intent =>
@@ -358,12 +356,11 @@ const filled = (value: unknown, limit: number): boolean =>
 
 /** A character Kith would keep: a name, and a web address for its sheet if it has one. */
 function isCharacter(value: unknown): value is Character {
-  const { name, sheetUrl, description } = (value ?? {}) as Record<string, unknown>
+  const { name, sheetUrl } = (value ?? {}) as Record<string, unknown>
   const link = kept(sheetUrl)
   return (
     filled(name, 80) &&
-    (link === null || (link.length <= 500 && /^https?:$/.test(protocolOf(link)))) &&
-    (kept(description)?.length ?? 0) <= 500
+    (link === null || (link.length <= 500 && /^https?:$/.test(protocolOf(link))))
   )
 }
 

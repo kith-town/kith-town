@@ -375,7 +375,7 @@ function Roster({
 }
 
 /**
- * A player's own character: a name, a link to their sheet, a few words. Shut
+ * A player's own character: a name and a link to their sheet. Shut
  * until they open it, so the roster stays a roster.
  */
 function YourCharacter({ slug, seat }: { slug: string; seat: Seat }) {
@@ -383,7 +383,6 @@ function YourCharacter({ slug, seat }: { slug: string; seat: Seat }) {
   const [open, setOpen] = useState(false)
   const [name, setName] = useState(seat.character ?? '')
   const [sheetUrl, setSheetUrl] = useState(seat.sheetUrl ?? '')
-  const [description, setDescription] = useState(seat.description ?? '')
   const [saved, setSaved] = useState(false)
 
   if (!open) {
@@ -395,7 +394,6 @@ function YourCharacter({ slug, seat }: { slug: string; seat: Seat }) {
             onClick={() => {
               setName(seat.character ?? '')
               setSheetUrl(seat.sheetUrl ?? '')
-              setDescription(seat.description ?? '')
               setSaved(false)
               setOpen(true)
             }}
@@ -414,7 +412,7 @@ function YourCharacter({ slug, seat }: { slug: string; seat: Seat }) {
         e.preventDefault()
         if (!name.trim()) return
         save.mutate(
-          { name: name.trim(), sheetUrl: sheetUrl.trim(), description: description.trim() },
+          { name: name.trim(), sheetUrl: sheetUrl.trim() },
           {
             onSuccess: () => {
               setOpen(false)
@@ -447,15 +445,6 @@ function YourCharacter({ slug, seat }: { slug: string; seat: Seat }) {
           maxLength={500}
           autoComplete="off"
           onChange={e => setSheetUrl(e.target.value)}
-        />
-      </div>
-      <div className="field">
-        <label htmlFor="character-description">A few words about them (optional)</label>
-        <textarea
-          id="character-description"
-          value={description}
-          maxLength={500}
-          onChange={e => setDescription(e.target.value)}
         />
       </div>
       {save.error ? <p className="notice error">{save.error.message}</p> : null}
@@ -531,9 +520,6 @@ function RosterRows({
                     ) : (
                       (seat.character ?? <span className="muted">—</span>)
                     )}
-                    {seat.description ? (
-                      <span className="character-description">{seat.description}</span>
-                    ) : null}
                   </>
                 )}
               </td>

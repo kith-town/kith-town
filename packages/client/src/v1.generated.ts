@@ -7127,7 +7127,6 @@ export type paths = {
                     "application/json": {
                         name?: unknown;
                         sheetUrl?: unknown;
-                        description?: unknown;
                     };
                 };
             };
@@ -7401,7 +7400,6 @@ export type components = {
             person: components["schemas"]["Person"] | null;
             character: string | null;
             sheetUrl: string | null;
-            description: string | null;
             mine: boolean;
             /** @enum {string} */
             role: "gm" | "player";
