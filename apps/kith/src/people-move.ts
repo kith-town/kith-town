@@ -35,7 +35,8 @@ export const PERSON_COLUMNS: readonly (readonly [table: string, column: string])
   ['survey_answers', 'user_id'],
   ['site_backports', 'gm_user_id'],
   ['feedback', 'sender'],
-  ['feed_aliases', 'user_id']
+  ['feed_aliases', 'user_id'],
+  ['person_ids', 'user_id']
 ]
 
 /**
@@ -83,6 +84,11 @@ export async function mergePeople(
     env.DB.prepare(
       'INSERT OR IGNORE INTO feed_aliases (token, user_id) SELECT feed_token, ? FROM users WHERE discord_id = ?'
     ).bind(to, from),
+    // A job or a posted button that names `from` still finds them (`currentPerson`).
+    env.DB.prepare('INSERT OR REPLACE INTO person_ids (old_id, user_id) VALUES (?, ?)').bind(
+      from,
+      to
+    ),
     // What either of them chose stays chosen: reminders by email turned on, the
     // bot's DMs turned off.
     env.DB.prepare(

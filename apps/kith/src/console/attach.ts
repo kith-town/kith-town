@@ -1,9 +1,9 @@
 import type { Env } from '../env.ts'
 import { failUnlessChanged, mergePeople, renamePerson } from '../people-move.ts'
-import { type DiscordId, personIdFor, STAND_IN } from '../people.ts'
+import { type DiscordId, type PersonId, personIdFor, STAND_IN } from '../people.ts'
 import { mintFeedToken, personOfDiscord } from '../db/users.ts'
 import { readCookie, SESSION_COOKIE, sign, verify } from './cookies.ts'
-import { SIGN_IN_TABLES } from './session.ts'
+import { personOfAccount, SIGN_IN_TABLES } from './session.ts'
 import { sha256Hex } from '@kithtown/worker/auth'
 
 /**
@@ -114,7 +114,8 @@ export async function join(
   discordId: DiscordId,
   merge: boolean
 ): Promise<Attached> {
-  const person = `${STAND_IN}${accountId}`
+  const person = await personOfAccount(env, accountId)
+  if (person === undefined) throw new Error('no such account')
   const attach = [
     env.DB.prepare(
       `update ${SIGN_IN_TABLES.accounts} set linked_discord_id = ?
@@ -150,7 +151,7 @@ export type Method = 'discord' | 'google'
 
 interface SignIns {
   account: string
-  person: string
+  person: PersonId
   /**
    * What can come off it. Discord while the person is this account's own, not
    * the Discord's (as an attach before 22 Dec left them); Google beside a
@@ -173,7 +174,7 @@ export async function signInsOf(
   const row = await env.DB.prepare(
     `select a.account_id as account, a.discord_id is not null as born,
        exists (select 1 from users u where u.discord_user_id = a.linked_discord_id
-         and u.discord_id = '${STAND_IN}' || a.account_id) as linked,
+         and u.discord_id in ('${STAND_IN}' || a.account_id, a.account_id)) as linked,
        a.google_id is not null as google, a.password_hash is not null as password,
        exists (select 1 from ${accounts} b where b.linked_discord_id = a.discord_id) as elsewhere
      from ${sessions} s join ${accounts} a on a.account_id = s.account_id
@@ -188,10 +189,11 @@ export async function signInsOf(
       password: number
       elsewhere: number
     }>()
-  if (!row) return undefined
+  const person = row && (await personOfAccount(env, row.account))
+  if (!row || person === undefined || person === null) return undefined
   return {
     account: row.account,
-    person: `${STAND_IN}${row.account}`,
+    person,
     attached: [
       ...(row.linked && (row.google || row.password) ? ['discord' as const] : []),
       ...(row.google && (row.born || row.password) ? ['google' as const] : [])
@@ -225,6 +227,11 @@ export async function detachSignIn(
        and coalesce(${other}, password_hash) is not null`
   ).bind(now.getTime(), who.account)
   const letGo = [
+    // Every old id of theirs but their own came with the Discord, and is no longer them.
+    env.DB.prepare('DELETE FROM person_ids WHERE user_id = ? AND old_id <> ?').bind(
+      who.person,
+      `${STAND_IN}${who.account}`
+    ),
     env.DB.prepare(
       `UPDATE users SET discord_user_id = NULL, username = NULL, avatar = NULL, dm_state = 'closed',
          bot = 0, global_name = coalesce((SELECT name FROM ${accounts} WHERE account_id = ?2), global_name)

@@ -13,7 +13,7 @@ import {
 import { d1Sql } from '@kithtown/worker/d1'
 import { db, schema } from '../db/index.ts'
 import { discordOf, mintFeedToken } from '../db/users.ts'
-import { type DiscordId, type PersonId, STAND_IN } from '../people.ts'
+import { accountIdIn, type DiscordId, type PersonId, STAND_IN } from '../people.ts'
 import { SESSION_COOKIE, readCookie } from './cookies.ts'
 
 /**
@@ -61,7 +61,7 @@ async function standing(
  */
 export const signInAccountOf = (person: PersonId, discordId: DiscordId | null): SQL =>
   discordId === null
-    ? eq(schema.signInAccounts.accountId, person.slice(STAND_IN.length))
+    ? eq(schema.signInAccounts.accountId, accountIdIn(person))
     : (or(
         eq(schema.signInAccounts.discordId, discordId),
         eq(schema.signInAccounts.linkedDiscordId, discordId)
@@ -72,18 +72,35 @@ const { accounts: ACCOUNTS } = SIGN_IN_TABLES
 const DISCORD_OF_SIGN_IN = `coalesce(${ACCOUNTS}.discord_id, ${ACCOUNTS}.linked_discord_id)`
 
 /**
+ * The id a sign-in account with no Discord goes by, as SQL: its own where the
+ * person is keyed by it (#360), else its stand-in's.
+ */
+const OWN_PERSON = `coalesce((select users.discord_id from users where users.discord_id = ${ACCOUNTS}.account_id),
+    '${STAND_IN}' || ${ACCOUNTS}.account_id)`
+
+/**
  * The person a sign-in account is, as SQL: whoever has its Discord, the id
  * they will have where Kith holds no row for them yet (`personIdFor`), or its
- * stand-in. Written out in full, so no column is read off the wrong table.
+ * own. Written out in full, so no column is read off the wrong table.
  */
 export const personOfSignIn: SQL<PersonId> = sql.raw(
   `coalesce((select users.discord_id from users where users.discord_user_id = ${DISCORD_OF_SIGN_IN}),
-    ${DISCORD_OF_SIGN_IN}, '${STAND_IN}' || ${ACCOUNTS}.account_id)`
+    ${DISCORD_OF_SIGN_IN}, ${OWN_PERSON})`
 ) as SQL<PersonId>
 
 /** SQL joining `users` to the sign-in account that is them. */
 const IS_PERSON = `(users.discord_user_id = ${DISCORD_OF_SIGN_IN}
-  or (${DISCORD_OF_SIGN_IN} is null and users.discord_id = '${STAND_IN}' || ${ACCOUNTS}.account_id))`
+  or (${DISCORD_OF_SIGN_IN} is null and users.discord_id = ${OWN_PERSON}))`
+
+/** The person a sign-in account is ({@link personOfSignIn}), or undefined for no such account. */
+export async function personOfAccount(env: Env, accountId: string): Promise<PersonId | undefined> {
+  const row = await db(env)
+    .select({ person: personOfSignIn })
+    .from(schema.signInAccounts)
+    .where(eq(schema.signInAccounts.accountId, accountId))
+    .get()
+  return typeof row?.person === 'string' ? row.person : undefined
+}
 
 /**
  * The users row for a person born by email or Google, made on their first
@@ -98,7 +115,7 @@ async function welcomeStandIn(env: Env, token: string, now: Date): Promise<void>
   // and not a Discord bot (bot 0: Discord is never asked about them).
   await sqlOf(env).run(
     `insert into users (discord_id, username, global_name, feed_token, dm_state, bot)
-     select '${STAND_IN}' || ${accounts}.account_id, null, ${accounts}.name, ?, 'closed', 0
+     select ${OWN_PERSON}, null, ${accounts}.name, ?, 'closed', 0
      from ${sessions}
      join ${accounts} on ${accounts}.account_id = ${sessions}.account_id
      where ${sessions}.id = ? and ${sessions}.expires_at > ? and ${accounts}.discord_id is null

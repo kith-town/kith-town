@@ -2,7 +2,7 @@ import { and, eq, inArray, isNull, or } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { discordOf } from '../db/users.ts'
-import { type DiscordId, type PersonId, STAND_IN } from '../people.ts'
+import { accountIdIn, type DiscordId, type PersonId, STAND_IN } from '../people.ts'
 import { FIRST_CIRCLE_ID } from '../db/schema.ts'
 import { signInAccountOf } from '../console/session.ts'
 import { emailedTo } from '../notify/email-reminders.ts'
@@ -212,7 +212,10 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
   const raced = await forgetSignIn(env, person, discordId)
   // A stand-in who signed in again meanwhile may have been made again
   // (`welcomeStandIn`); with their account gone now, nothing could reach it.
-  if (discordId === null) await d.delete(schema.users).where(eq(schema.users.id, person))
+  if (discordId === null)
+    await d
+      .delete(schema.users)
+      .where(inArray(schema.users.id, [person, `${STAND_IN}${accountIdIn(person)}`]))
 
   // `audit_log` is deliberately absent. Its actor is `set null` on delete, so
   // the person is forgotten while the fact that a campaign was concluded is not
@@ -253,7 +256,7 @@ async function signOutEverywhere(
   person: PersonId
 ): Promise<{ accounts: number; sessions: number }> {
   const d = db(env)
-  const accountId = person.slice(STAND_IN.length)
+  const accountId = accountIdIn(person)
   await d.delete(schema.signInPasses).where(eq(schema.signInPasses.accountId, accountId))
   const sessions = await d
     .delete(schema.signInSessions)

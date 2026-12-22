@@ -10,8 +10,8 @@ import { asc, eq, or } from 'drizzle-orm'
 import { db, schema } from './db/index.ts'
 import { discordOf, personOfDiscord } from './db/users.ts'
 import type { Env } from './env.ts'
-import { type DiscordId, isStandIn, type PersonId, STAND_IN } from './people.ts'
-import { personOfSignIn } from './console/session.ts'
+import { accountIdIn, type DiscordId, isStandIn, type PersonId, STAND_IN } from './people.ts'
+import { personOfAccount } from './console/session.ts'
 
 /** The most older names sent for one person (`kithNames` in `kithtown/worker/kith` reads as many). */
 const ALIASES_MAX = 8
@@ -25,12 +25,7 @@ export async function kithPersonOf(env: Env, name: string): Promise<PersonId | n
   if (!isStandIn(name)) return personOfDiscord(env, name as DiscordId)
   const accountId = name.slice(STAND_IN.length)
   if (accountId === '') return null
-  const row = await db(env)
-    .select({ person: personOfSignIn })
-    .from(schema.signInAccounts)
-    .where(eq(schema.signInAccounts.accountId, accountId))
-    .get()
-  return typeof row?.person === 'string' ? row.person : null
+  return (await personOfAccount(env, accountId)) ?? null
 }
 
 /**
@@ -50,7 +45,7 @@ export async function siteNamesOf(
   standInFirst: boolean
 ): Promise<{ discordId: string; aliases: string[] }> {
   const discordId = await discordOf(env, person)
-  if (discordId === null) return { discordId: person, aliases: [] }
+  if (discordId === null) return { discordId: `${STAND_IN}${accountIdIn(person)}`, aliases: [] }
   const rows = await db(env)
     .select({
       accountId: schema.signInAccounts.accountId,

@@ -230,5 +230,14 @@ export async function toggledPerson(
 ): Promise<PersonId | undefined> {
   const now = await currentPerson(env, key)
   const register = await registerRows(env, sessionId)
-  return register.find(row => toggleKey(row.userId) === key || row.userId === now)?.userId
+  const found = register.find(row => toggleKey(row.userId) === key || row.userId === now)
+  if (found) return found.userId
+  // Posted before they merged, with the end of an id they had then.
+  const before = await db(env)
+    .select({ oldId: schema.personIds.oldId, userId: schema.personIds.userId })
+    .from(schema.personIds)
+    .innerJoin(schema.attendance, eq(schema.attendance.userId, schema.personIds.userId))
+    .where(eq(schema.attendance.sessionId, sessionId))
+    .all()
+  return before.find(row => toggleKey(row.oldId) === key)?.userId
 }
