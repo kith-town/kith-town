@@ -1,5 +1,17 @@
 # @kithtown/ui
 
+## 3.1.0
+
+### Minor Changes
+
+- [#386](https://github.com/kith-town/kith-town/pull/386) [`b514547`](https://github.com/kith-town/kith-town/commit/b5145473295f1bd4f1dab9fb4bdbe93e4e626687) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A new password changes only the password. Resetting or changing it still signs out every browser, but Google and Discord attached to the account stay attached and still sign in to it; before, both came off and had to be attached again. One exception: a reset on an account whose address was never confirmed takes them off, since a stranger who signed up with that address may have attached them. The `taken-off` outcome is gone, so `password.pages.signIn` and `<st-sign-in cookie-prefix>` are no longer read (both are still accepted).
+
+### Patch Changes
+
+- [#385](https://github.com/kith-town/kith-town/pull/385) [`004a4cc`](https://github.com/kith-town/kith-town/commit/004a4cc0d5e78d7375fe038f43675689950fa77b) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A form control (`st-button`, `st-field`, `st-select`, `st-checkbox`, `st-switch`, `st-segmented`, `st-radio-group`) that was disabled and is enabled again takes presses again. It stayed drawn disabled, so a form's Save button that waits for a change could be used only with Enter.
+- Updated dependencies []:
+  - @kithtown/core@3.1.0
+
 ## 3.0.0
 
 ### Major Changes

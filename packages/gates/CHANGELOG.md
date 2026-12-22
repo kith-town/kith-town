@@ -1,5 +1,16 @@
 # @kithtown/gates
 
+## 3.1.0
+
+### Minor Changes
+
+- [#381](https://github.com/kith-town/kith-town/pull/381) [`0f3bb0c`](https://github.com/kith-town/kith-town/commit/0f3bb0c86599c2d8378905b2df1c140567a4177f) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `needlessScroll` reads what a page draws, through shadow roots, not `main`'s own children: it now finds empty height held by a nested block (a `min-height` deep in the page), a page that would fit the screen but for the room above its footer, and one that scrolls only over the foot of its footer. A last paragraph's margin is no longer a finding. `{ room }` sets the empty height allowed, or `false` for a page that fills the window by design. `ScrollState` has `mainRoom` and `footer.room` in place of `mainSlack`.
+
+### Patch Changes
+
+- Updated dependencies [[`b514547`](https://github.com/kith-town/kith-town/commit/b5145473295f1bd4f1dab9fb4bdbe93e4e626687)]:
+  - @kithtown/worker@3.1.0
+
 ## 3.0.0
 
 ### Patch Changes

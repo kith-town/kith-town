@@ -1,5 +1,13 @@
 # @kithtown/client
 
+## 3.1.0
+
+### Minor Changes
+
+- [#385](https://github.com/kith-town/kith-town/pull/385) [`004a4cc`](https://github.com/kith-town/kith-town/commit/004a4cc0d5e78d7375fe038f43675689950fa77b) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Kith.town's contract gains `POST /v1/campaigns/{id}/sessions`, which adds one session to a running table by hand (a Session 0, a special, an irregular evening), and a table's record gives each session's `title`.
+
+- [#386](https://github.com/kith-town/kith-town/pull/386) [`b514547`](https://github.com/kith-town/kith-town/commit/b5145473295f1bd4f1dab9fb4bdbe93e4e626687) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `SiteSession` says whether the person has a Discord (`discord`), and `Person.id` is described as Kith.town's own id for somebody, which is not always their Discord id.
+
 ## 3.0.0
 
 ### Minor Changes
