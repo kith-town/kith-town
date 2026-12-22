@@ -1230,6 +1230,7 @@
   "scripts": {
     "build": "bun -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && bunup && bun scripts/tag-types.ts",
     "test": "bun test",
+    "e2e": "playwright test",
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
@@ -1263,9 +1264,12 @@
   "devDependencies": {
     "@happy-dom/global-registrator": "21.0.4",
     "@lit-labs/ssr": "4.1.0",
+    "@playwright/test": "1.63.0",
     "@testing-library/react": "16.3.3",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "axe-core": "4.13.0",
+    "jrvs-works-ci": "github:jrvs-works/ci#v1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "svelte": "5.60.0",

@@ -15,7 +15,7 @@ export const tokens: CSSResult = css`
     --_line-strong: var(--st-line-strong, #8d9486);
     --_ink: var(--st-ink, #1b1f1a);
     --_ink-muted: var(--st-ink-muted, #474e44);
-    --_ink-subtle: var(--st-ink-subtle, #6a7266);
+    --_ink-subtle: var(--st-ink-subtle, #676f63);
     --_brand: var(--st-brand, #2f5d46);
     --_on-brand: var(--st-on-brand, #ffffff);
     --_accent: var(--st-accent, #b8361f);

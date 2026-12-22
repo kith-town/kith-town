@@ -1,0 +1,63 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { expect, test } from '@playwright/test'
+import { axeViolations } from 'jrvs-works-ci/playwright/axe'
+
+/**
+ * WCAG 2.2 AA (the family's axe scan) over every element in `elements.json`, in
+ * each of its states (`specimens/`), in the kit's themes by day and by night. An
+ * element with no specimen fails, so a new one can't be missed.
+ */
+const ELEMENTS = JSON.parse(
+  readFileSync(join(import.meta.dirname, '../elements.json'), 'utf8')
+) as readonly { readonly tag: string }[]
+
+/** What a page can wear: the kit's fallbacks with no theme, and each theme by day and by night. */
+const LOOKS = [
+  { theme: '', mode: 'light' },
+  ...['sage', 'lantern'].flatMap(theme => [
+    { theme, mode: 'light' },
+    { theme, mode: 'dark' }
+  ])
+]
+
+test.use({ contextOptions: { reducedMotion: 'reduce' } })
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/')
+  await page.waitForFunction(() => 'specimens' in window)
+})
+
+test('every specimen is of an element the kit has', async ({ page }) => {
+  const tags = await page.evaluate(() => window.specimens.tags())
+  expect(tags.toSorted()).toEqual(ELEMENTS.map(({ tag }) => tag).toSorted())
+})
+
+for (const { tag } of ELEMENTS) {
+  test(`${tag} has no accessibility violations`, async ({ page }) => {
+    const states = await page.evaluate(name => window.specimens.states(name), tag)
+    expect(states, `write ${tag} a specimen in e2e/specimens/`).not.toEqual([])
+    const found: string[] = []
+    for (const { theme, mode } of LOOKS) {
+      await page.evaluate(
+        ([name, scheme]) => {
+          document.documentElement.dataset.stMode = scheme
+          for (const sheet of document.querySelectorAll<HTMLStyleElement>('style[data-theme]'))
+            sheet.disabled = sheet.dataset.theme !== name
+        },
+        [theme, mode] as const
+      )
+      for (const state of states) {
+        const where = `${state} (${theme || 'no theme'}, ${mode})`
+        const wrong = await page.evaluate(([name, which]) => window.specimens.show(name, which), [
+          tag,
+          state
+        ] as const)
+        if (wrong !== '') found.push(`${where}: ${wrong}`)
+        for (const { id, nodes } of await axeViolations(page))
+          found.push(...nodes.map(node => `${where}: ${id}: ${node.html}\n${node.failureSummary}`))
+      }
+    }
+    expect(found).toEqual([])
+  })
+}

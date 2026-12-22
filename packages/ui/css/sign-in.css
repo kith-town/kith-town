@@ -82,6 +82,9 @@
   color: var(--st-danger, #b3261e);
 }
 :where(st-sign-in) :where([part='switch']) {
+  /* WCAG 2.2's target size: two of these stand side by side, or stacked on a phone. */
+  display: inline-block;
+  line-height: 1.5rem;
   color: var(--st-link, var(--st-brand, #2f5d46));
 }
 :where(st-sign-in) :where([part='switch'] + [part='switch'])::before {
