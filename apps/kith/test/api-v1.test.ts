@@ -252,6 +252,8 @@ describe('GET /api/v1/openapi.json', () => {
       '/me/email-reminders',
       '/me/inbox',
       '/me/people',
+      '/me/survey-templates',
+      '/me/survey-templates/{id}',
       '/me/tables',
       '/me/tokens',
       '/me/tokens/{id}',

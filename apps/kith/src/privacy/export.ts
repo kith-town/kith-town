@@ -52,6 +52,7 @@ export async function exportUserData(
     funnelEvents,
     apiTokens,
     surveyAnswers,
+    surveyTemplates,
     circleVisits,
     serverRequests,
     pollResponses,
@@ -90,6 +91,7 @@ export async function exportUserData(
       .where(eq(schema.apiTokens.userId, person))
       .all(),
     d.select().from(schema.surveyAnswers).where(eq(schema.surveyAnswers.userId, person)).all(),
+    d.select().from(schema.surveyTemplates).where(eq(schema.surveyTemplates.userId, person)).all(),
     d.select().from(schema.circleVisits).where(eq(schema.circleVisits.userId, person)).all(),
     d.select().from(schema.serverRequests).where(eq(schema.serverRequests.userId, person)).all(),
     d.select().from(schema.pollResponses).where(eq(schema.pollResponses.userId, person)).all(),
@@ -159,6 +161,7 @@ export async function exportUserData(
     funnelEvents,
     apiTokens,
     surveyAnswers,
+    surveyTemplates,
     circleVisits,
     serverRequests,
     pollResponses,

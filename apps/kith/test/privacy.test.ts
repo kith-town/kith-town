@@ -207,6 +207,10 @@ describe('delete-my-data', () => {
     await env.DB.prepare(
       "INSERT INTO survey_answers (survey_id, user_id, answers) VALUES ('sv1', '1001', '{}')"
     ).run()
+    // A survey template they kept.
+    await env.DB.prepare(
+      "INSERT INTO survey_templates (id, user_id, title, questions) VALUES ('st1', '1001', 'Mine', '[]')"
+    ).run()
 
     // A campaign of theirs on a game site, waiting to be linked to its table here.
     await env.DB.prepare(
@@ -236,6 +240,7 @@ describe('delete-my-data', () => {
       'stop_signs',
       'suggestions',
       'survey_answers',
+      'survey_templates',
       'users'
     ])
     expect(receipt.removed).toEqual({
@@ -253,6 +258,7 @@ describe('delete-my-data', () => {
       api_tokens: 1,
       circle_visits: 1,
       survey_answers: 1,
+      survey_templates: 1,
       site_backports: 1,
       feedback: 1,
       empty_circles: 0
@@ -272,6 +278,7 @@ describe('delete-my-data', () => {
       'circle_visits',
       'feedback',
       'survey_answers',
+      'survey_templates',
       'attendance',
       'campaign_members',
       'signups',
@@ -481,6 +488,7 @@ describe('delete my data, from the console', () => {
       'stop_signs',
       'suggestions',
       'survey_answers',
+      'survey_templates',
       'users'
     ])
     expect(body.said).toContain('users (1)')

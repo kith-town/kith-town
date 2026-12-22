@@ -132,6 +132,11 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
     .delete(schema.surveyAnswers)
     .where(eq(schema.surveyAnswers.userId, person))
     .returning({ surveyId: schema.surveyAnswers.surveyId })
+  // The survey templates they kept.
+  const surveyTemplates = await d
+    .delete(schema.surveyTemplates)
+    .where(eq(schema.surveyTemplates.userId, person))
+    .returning({ id: schema.surveyTemplates.id })
 
   // In the tables' change history: the characters they played, and that the line
   // is about them. Who was put on a table or taken off it stays, by id alone,
@@ -261,6 +266,7 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
       api_tokens: apiTokens.length,
       circle_visits: visits.length,
       survey_answers: surveyAnswers.length,
+      survey_templates: surveyTemplates.length,
       site_backports: backports.length,
       empty_circles: emptyCircles.results.length
     },

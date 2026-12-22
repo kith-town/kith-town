@@ -195,9 +195,12 @@ describe('the conversion', () => {
   })
 })
 
+/** Made since the conversion, so never held an old id. */
+const SINCE = ['survey_templates']
+
 it('converts every column that names a person', () => {
   const sql = queries('0057_').join('\n')
-  for (const [table, column] of PERSON_COLUMNS)
+  for (const [table, column] of PERSON_COLUMNS.filter(([table]) => !SINCE.includes(table)))
     expect(sql).toMatch(new RegExp(`UPDATE (OR IGNORE )?\`${table}\` SET \`${column}\` =`))
 })
 
