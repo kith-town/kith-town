@@ -6,6 +6,7 @@ import { v1Routes } from '../api/v1/routes.ts'
 import { otherDoorRefusal } from '../api/doors.ts'
 import { bringOnto, SIGN_IN_BUDGET_MS } from '../backport.ts'
 import { SiteCampaignClash, siteCampaign, siteCampaignInput } from '../site-campaigns.ts'
+import { forgetCharactersOf } from '../privacy/characters.ts'
 import { type Site, TAKES_WITHOUT_DISCORD } from '../sites.ts'
 import { isStandIn } from '../people.ts'
 import { kithPersonOf } from '../site-names.ts'
@@ -149,6 +150,18 @@ export async function gatewayFetch(
     return siteCampaignFetch(request, env, ctx, site, viewer)
   }
 
+  if (path === FORGET_CHARACTERS) {
+    if (request.method !== 'POST') return refuse('not_found', 'No such route.')
+    if (named === undefined) return refuse('invalid', `Name the person in ${VIEWER_HEADER}.`)
+    const body = (await request.json().catch(() => undefined)) as { names?: unknown } | null
+    const names = body?.names
+    if (!Array.isArray(names) || !names.every(name => typeof name === 'string'))
+      return refuse('invalid', 'names is a list of character names.')
+    // An account born on the site alone is nobody here, and plays nobody.
+    if (viewer !== undefined) await forgetCharactersOf(env, viewer, site, names)
+    return new Response(null, { status: 204 })
+  }
+
   const refused = gatewayRefusal(request.method, path)
   if (refused) return refuse('forbidden', refused)
 
@@ -157,6 +170,13 @@ export async function gatewayFetch(
   app.all('*', () => refuse('not_found', 'No such route.'))
   return app.fetch(request, env, ctx)
 }
+
+/**
+ * `POST /v1/forget-characters` `{ names }`, as somebody deleting their account
+ * on the site: their characters from there go from here
+ * (`src/privacy/characters.ts`), and never another site's.
+ */
+export const FORGET_CHARACTERS = '/forget-characters'
 
 /** The one write a site makes as a GM: its new campaign's Kith side (`src/site-campaigns.ts`). */
 export const SITE_CAMPAIGNS = '/site-campaigns'

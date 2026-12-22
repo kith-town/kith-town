@@ -1,0 +1,1 @@
+ALTER TABLE `campaign_members` ADD `character_site` text;

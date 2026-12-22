@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'bun:test'
 import { KITH_VIEWER_HEADER, type KithBinding } from '@kithtown/client'
+import { fakeKith } from '@kithtown/client/testing'
 import {
   adoptInput,
   answerKithSession,
+  forgetKithCharacters,
   KithRefusal,
   kithSiteAnswer,
   linkKithTable,
@@ -441,6 +443,29 @@ describe('pressKithStop', () => {
     expect(await refused(pressKithStop(kith({}), VIEWER, null))).toSatisfy(refusal('notLinked'))
     expect(await refused(pressKithStop(undefined, VIEWER, 'c1'))).toSatisfy(refusal('unreachable'))
     expect(await refused(pressKithStop(kith({}), VIEWER, 'c1'))).toSatisfy(refusal('kith'))
+  })
+})
+
+describe('forgetKithCharacters', () => {
+  it('asks Kith, as the person, with each name once, as a seat keeps it', async () => {
+    const { binding, state } = fakeKith()
+    await forgetKithCharacters(binding, VIEWER, [' Wren ', 'Wren', '', 'x'.repeat(90)])
+    expect(state.forgotten).toEqual([{ viewer: VIEWER, body: { names: ['Wren', 'x'.repeat(80)] } }])
+  })
+
+  it('refuses as unreachable when Kith is away', async () => {
+    const { binding, state } = fakeKith()
+    state.up = false
+    expect(await refused(forgetKithCharacters(binding, VIEWER, []))).toSatisfy(
+      refusal('unreachable')
+    )
+  })
+
+  it('has nobody to ask without a binding, or about a test account', async () => {
+    await forgetKithCharacters(undefined, VIEWER, ['Wren'])
+    const { binding, state } = fakeKith()
+    await forgetKithCharacters(binding, 'test:abc', ['Wren'])
+    expect(state.asks).toEqual([])
   })
 })
 

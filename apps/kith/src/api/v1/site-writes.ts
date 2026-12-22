@@ -383,7 +383,8 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
       if (error instanceof InvalidCharacter) return refuse(c, 'invalid', error.message)
       throw error
     }
-    const outcome = await putOwnCharacter(c.env, listing.id, actor.person, input)
+    const site = /^gateway:(.+)$/.exec(c.get('via'))?.[1]
+    const outcome = await putOwnCharacter(c.env, listing.id, actor.person, input, site)
     if (outcome === 'not-a-player')
       return refuse(c, 'forbidden', "Only players on this game's roster can add a character.")
     return c.json({ ok: true as const }, 200)

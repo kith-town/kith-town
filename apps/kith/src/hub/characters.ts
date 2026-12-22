@@ -61,7 +61,9 @@ export async function putOwnCharacter(
   env: Env,
   campaignId: string,
   userId: PersonId,
-  input: CharacterInput
+  input: CharacterInput,
+  /** The game site that saved it for them, through the gateway; else they wrote it on Kith. */
+  site?: string
 ): Promise<'saved' | 'not-a-player'> {
   const d = db(env)
   const where = and(
@@ -71,10 +73,13 @@ export async function putOwnCharacter(
   const before = await d.select().from(schema.campaignMembers).where(where).get()
   if (!before || before.role !== 'player') return 'not-a-player'
 
+  // Saved again on Kith with nothing of who it is changed, it is still from where it was.
+  const same = before.characterName === input.name && before.characterSheetUrl === input.sheetUrl
   const after = {
     characterName: input.name,
     characterSheetUrl: input.sheetUrl,
-    characterDescription: input.description
+    characterDescription: input.description,
+    characterSite: site ?? (same ? before.characterSite : 'kith')
   }
   await d.batch([
     d
@@ -92,7 +97,8 @@ export async function putOwnCharacter(
         before: {
           characterName: before.characterName,
           characterSheetUrl: before.characterSheetUrl,
-          characterDescription: before.characterDescription
+          characterDescription: before.characterDescription,
+          characterSite: before.characterSite
         },
         after
       }
