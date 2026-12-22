@@ -12,12 +12,37 @@ export const NEWS_JOB = 'campaign.news-email'
 export type News =
   | { what: 'on-hold'; sessionId: string }
   /** `label` is its own for each time it is called off (`cancelledNoticeRef`). */
-  | { what: 'called-off'; sessionId: string; label: string }
+  | {
+      what: 'called-off'
+      sessionId: string
+      label: string
+      /** The last start they heard of, where it was moved since and not told. */
+      told?: number
+    }
   | { what: 'poll'; pollId: string }
   /** On after all: played without somebody, or put back on. `at` is when it was decided, of the date it had. */
-  | { what: 'goes-ahead' | 'back-on'; sessionId: string; startsAt: number; at: number }
+  | {
+      what: 'goes-ahead' | 'back-on'
+      sessionId: string
+      startsAt: number
+      at: number
+      /** A move they have still to hear of took somebody's "out" with it. */
+      cleared?: boolean
+    }
   /** `move` is new each time; `told`, that some may have been sent an earlier one (`owesEmail`). */
-  | { what: 'moved'; sessionId: string; from: number; move: string; told?: number }
+  | {
+      what: 'moved'
+      sessionId: string
+      from: number
+      move: string
+      told?: number
+      /** A new date is among what changed since they last heard. */
+      dated?: number
+      /** The rest of how it stood when they last heard. */
+      was?: { endsAt: number; location: string | null; channel: string | null } | null
+      /** Somebody's "out" went with the date it was about. */
+      cleared?: number
+    }
 
 export const newsJobId = (what: News['what'], about: string) => `${NEWS_JOB}:${what}:${about}`
 

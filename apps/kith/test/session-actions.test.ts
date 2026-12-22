@@ -138,6 +138,7 @@ describe("a session's own actions", () => {
       poll: false,
       lock: false,
       playWithout: false,
+      change: false,
       cancel: false,
       restore: false,
       neverHappened: true

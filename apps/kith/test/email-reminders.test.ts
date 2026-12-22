@@ -194,7 +194,10 @@ describe("a running campaign's day-of reminder", () => {
     )
       .bind(soon)
       .run()
-    await env.DB.prepare('UPDATE campaigns SET discord_channel_id = NULL').run()
+    // On a clock where it isn't nearly midnight, or an hour from now is tomorrow.
+    await env.DB.prepare('UPDATE campaigns SET discord_channel_id = NULL, timezone = ?')
+      .bind(new Date().getUTCHours() < 12 ? 'UTC' : 'Etc/GMT+12')
+      .run()
     await env.DB.prepare('DELETE FROM jobs').run()
     await env.DB.prepare(
       "INSERT INTO jobs (id, kind, payload, run_at, idempotency_key) VALUES ('d1', 'session.day-of', ?, ?, 'd1')"

@@ -145,8 +145,11 @@ export async function postGoesAhead(
 }
 
 /** The move a decided date poll owes this session, while it is still to be made. */
-function applying(d: ReturnType<typeof db>, { id, startsAt }: { id: string; startsAt: number }) {
-  const { datePolls, jobs } = schema
+export function applying(
+  d: ReturnType<typeof db>,
+  { id, startsAt, endsAt }: { id: string; startsAt: number; endsAt: number }
+) {
+  const { datePolls, jobs, pollDates } = schema
   return d
     .select({ id: jobs.id })
     .from(datePolls)
@@ -156,13 +159,37 @@ function applying(d: ReturnType<typeof db>, { id, startsAt }: { id: string; star
         eq(datePolls.targetSessionId, id),
         inArray(jobs.state, ['pending', 'claimed']),
         // Moved already, and only its notice still to go out: not in the way.
-        sql`coalesce(json_extract(${jobs.payload}, '$.wasStartsAt'), ${startsAt}) = ${startsAt}`
+        sql`coalesce(json_extract(${jobs.payload}, '$.wasStartsAt'), ${startsAt}) = ${startsAt}`,
+        sql`json_extract(${jobs.payload}, '$.moved') IS NULL`,
+        // The date that won can keep its start, and change only when it ends.
+        sql`NOT EXISTS (SELECT 1 FROM ${pollDates} WHERE ${pollDates.pollId} = ${datePolls.id}
+          AND ${pollDates.outcome} = 'won' AND ${pollDates.startsAt} = ${startsAt} AND ${pollDates.endsAt} = ${endsAt})`
+      )
+    )
+}
+
+/** Decided date polls of it whose follow-up isn't finished: the move itself, or only its notice. */
+export function followUps(
+  d: ReturnType<typeof db>,
+  sessionId: string,
+  states: ('pending' | 'claimed')[]
+) {
+  const { datePolls, jobs } = schema
+  return d
+    .select({ id: jobs.id })
+    .from(datePolls)
+    .innerJoin(jobs, eq(jobs.id, sql`${`${APPLY_JOB}:`} || ${datePolls.id}`))
+    .where(
+      and(
+        eq(datePolls.targetSessionId, sessionId),
+        inArray(jobs.state, states),
+        sql`json_extract(${jobs.payload}, '$.moved') IS NULL`
       )
     )
 }
 
 /** The job opening a date poll for it, while it runs. */
-function opening(d: ReturnType<typeof db>, sessionId: string) {
+export function opening(d: ReturnType<typeof db>, sessionId: string) {
   const { jobs } = schema
   return d
     .select({ id: jobs.id })
@@ -173,7 +200,7 @@ function opening(d: ReturnType<typeof db>, sessionId: string) {
 /** Whether a date poll is being opened for it right now, or has picked its new date and is about to move it. */
 export async function aboutToMove(
   env: Env,
-  session: { id: string; startsAt: number }
+  session: { id: string; startsAt: number; endsAt: number }
 ): Promise<boolean> {
   const d = db(env)
   if (await applying(d, session).get()) return true

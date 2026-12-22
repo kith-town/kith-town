@@ -97,8 +97,12 @@ export async function project(body: OutboxMessage, env: Env): Promise<void> {
   // A test game keeps off the calendar people subscribe to, and off the
   // server's event list (src/projection/staging.ts). Deletes still pass, for
   // the same reason as above.
-  if (!retracting && !publishesTo(target, body.kind.startsWith('gcal') ? 'google' : 'discord'))
+  if (!retracting && !publishesTo(target, body.kind.startsWith('gcal') ? 'google' : 'discord')) {
+    // It met in its voice channel and no longer does: the event it had there comes down.
+    if (body.kind === 'discord.event.upsert' && target.session.discordEventId)
+      await projectDiscordEvent(env, target, 'discord.event.delete')
     return
+  }
 
   switch (body.kind) {
     case 'discord.event.upsert':

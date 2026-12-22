@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { agendaBetween, windowAround } from '../src/console/agenda.ts'
+import { feedFor } from '../src/ics/feed.ts'
+import { ANONYMOUS, type Viewer } from '../src/hub/visibility.ts'
 import { agendaFor } from '../src/hub/agenda.ts'
 import { upcomingWithTotal } from '../src/commands/upcoming.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
@@ -294,6 +296,24 @@ describe('grouping by day', () => {
     expect(await mine()).toMatchObject({ campaignName: 'umbra', canAnswer: true, ghost: false })
     await env.DB.prepare("UPDATE campaign_members SET ghost = 1 WHERE user_id = '1001'").run()
     expect(await mine()).toMatchObject({ mine: true, canAnswer: false, ghost: true })
+  })
+
+  it('says where a public table meets to its table and its circle, and to nobody else', async () => {
+    await campaign('umbra', { visibility: 'public' })
+    await member('umbra', '1002')
+    await session('s', 'umbra', START + DAY, { location: '12 Elm Street' })
+    const where = async (viewer: Viewer) =>
+      (await agendaFor(env, viewer, 'public', NOW, 30)).rows.map(row => row.location)
+    expect(await where(ANONYMOUS)).toEqual([null])
+    expect(await where({ userId: '1003', organiser: false })).toEqual([null])
+    expect(await where({ userId: '1002', organiser: false })).toEqual(['12 Elm Street'])
+    expect(await where(ORGANISER)).toEqual(['12 Elm Street'])
+    // Nor in a calendar somebody else's token opens.
+    await person('1003')
+    const told = async (id: string) =>
+      (await feedFor(env, `t-${id}`, 'umbra'))?.events.map(event => event.location)
+    expect(await told('1003')).toEqual([null])
+    expect(await told('1002')).toEqual(['12 Elm Street'])
   })
 
   it('falls back to the stated default rather than silently to UTC', async () => {

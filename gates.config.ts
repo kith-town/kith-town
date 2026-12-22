@@ -86,7 +86,7 @@ export default defineGates({
         'apps/kith/src/discord/interactions.ts': 1104,
         'apps/kith/src/http/app.ts': 789,
         'apps/kith/src/hub/server-door.ts': 854,
-        'apps/kith/web/src/api.ts': 1176,
+        'apps/kith/web/src/api.ts': 1096,
         'packages/astro/src/index.ts': 753,
         'packages/astro/src/sw.ts': 714,
         'packages/core/src/search.ts': 1101,

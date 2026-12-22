@@ -8,6 +8,7 @@ import { loadProjectionTarget } from '../projection/target.ts'
 import { closePollsFor } from '../polls/close-for.ts'
 import { postNoticeOnce } from '../attendance/notice.ts'
 import { cancelledSessionNotice } from '../attendance/standing-notices.ts'
+import { owedSince } from './changed-news.ts'
 import { rearmStatement } from '../jobs/arm.ts'
 import { armNews } from '../notify/news-job.ts'
 
@@ -162,7 +163,8 @@ async function postCancelledNotice(env: Env, sessionId: string): Promise<void> {
   // A new message, claimed under its own label so a retry posts nothing.
   // Nothing in this path edits the attendance post — it renders from D1, so the
   // next click on it shows the new state on its own.
-  await postNoticeOnce(env, off, label, cancelledSessionNotice(off), {
+  const untold = await owedSince(db(env), sessionId)
+  await postNoticeOnce(env, off, label, cancelledSessionNotice(off, untold?.was.startsAt), {
     inChannel: off.campaign !== null
   })
 }
@@ -233,6 +235,11 @@ export async function postCancelledLater(
   // Refused until the evening was over: "It's off" for last night only confuses.
   if (!target || target.session.endsAt <= Math.floor(Date.now() / 1000)) return
   const { label } = await cancelledNoticeRef(env, sessionId)
-  await armNews(env, { what: 'called-off', sessionId, label }, retried)
+  const told = (await owedSince(db(env), sessionId))?.was.startsAt
+  await armNews(
+    env,
+    { what: 'called-off', sessionId, label, ...(told === undefined ? {} : { told }) },
+    retried
+  )
   await postCancelledNotice(env, sessionId)
 }

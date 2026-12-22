@@ -97,23 +97,31 @@ export function withdrawGmAsk(env: Env, sessionId: string, startsAt: number) {
       .where(
         and(eq(schema.jobs.id, `${GM_ASK_JOB}:${sessionId}`), eq(schema.jobs.state, 'pending'))
       ),
-    forget(env, gmAskRef(sessionId, startsAt)),
-    // Its email too, whoever it went to, or the next ask would skip it as sent.
-    d.delete(schema.publications).where(
-      and(
-        eq(schema.publications.surface, 'email'),
-        eq(schema.publications.targetId, sessionId),
-        // Not LIKE: D1 refuses a pattern over 50 bytes, and a session's id alone can be most of that.
-        sql`instr(${schema.publications.id}, ${publicationId({
-          surface: 'email',
-          kind: 'message',
-          targetId: sessionId,
-          label: `${onHoldLabel(startsAt)}:`
-        })}) = 1`
-      )
-    )
+    forgetGmAsk(env, sessionId, startsAt)
   ])
 }
+
+/** The question sent about one of its dates is void, so an "out" on that date asks afresh. */
+export const forgetGmAsk = (env: Env, sessionId: string, startsAt: number) =>
+  Promise.all([
+    forget(env, gmAskRef(sessionId, startsAt)),
+    // Its email too, whoever it went to, or the next ask would skip it as sent.
+    db(env)
+      .delete(schema.publications)
+      .where(
+        and(
+          eq(schema.publications.surface, 'email'),
+          eq(schema.publications.targetId, sessionId),
+          // Not LIKE: D1 refuses a pattern over 50 bytes, and a session's id alone can be most of that.
+          sql`instr(${schema.publications.id}, ${publicationId({
+            surface: 'email',
+            kind: 'message',
+            targetId: sessionId,
+            label: `${onHoldLabel(startsAt)}:`
+          })}) = 1`
+        )
+      )
+  ])
 
 const UNSETTLED = new Set(['SCHEDULED', 'CONFIRMED', 'JEOPARDY'])
 

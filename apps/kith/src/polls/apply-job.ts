@@ -5,4 +5,6 @@ export type ApplyPayload = {
   sessionId?: string
   wasStartsAt?: number
   wasEndsAt?: number
+  /** Its move is over, and only the answers it settled are still to be put right (`changeSession`). */
+  moved?: number
 }

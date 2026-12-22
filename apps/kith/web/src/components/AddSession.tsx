@@ -1,18 +1,17 @@
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, type CampaignPlan } from '../api.ts'
-import { useSessionPlaces } from '../places.ts'
 import { onDay, time } from '../format.ts'
 import { HoursFields, NO_HOURS, spanOf, type Hours } from './HoursFields.tsx'
+import { OverlapAsk, overlapping } from './Overlap.tsx'
+import { usePlaceFields, type PlaceSaid } from './PlaceFields.tsx'
 import { SubmitButton } from './SubmitButton.tsx'
 
 /** One session added by hand. Mirrors `POST /campaigns/{id}/sessions` in src/api/v1/campaign-routes.ts. */
-interface NewSession {
+interface NewSession extends PlaceSaid {
   startsAt: number
   durationMinutes?: number
   title?: string
-  location?: string
-  voiceChannelId?: string
 }
 
 function useAddSession(id: string) {
@@ -40,15 +39,11 @@ function useAddSession(id: string) {
   })
 }
 
-/** `where` is a voice channel's id, `ELSEWHERE`, or null while nobody has picked: then it is the campaign's own. */
 interface Draft {
   title: string
   hours: Hours
-  where: string | null
-  location: string
 }
-const EMPTY: Draft = { title: '', hours: NO_HOURS, where: null, location: '' }
-const ELSEWHERE = 'elsewhere'
+const EMPTY: Draft = { title: '', hours: NO_HOURS }
 
 /**
  * Add one session by hand: a Session 0, a special, or the next evening of a
@@ -57,7 +52,8 @@ const ELSEWHERE = 'elsewhere'
  */
 export function AddSession({ plan }: { plan: CampaignPlan }) {
   const add = useAddSession(plan.id)
-  const places = useSessionPlaces(plan.id)
+  const where = usePlaceFields({ plan, id: 'as' })
+  const [asking, setAsking] = useState<ReturnType<typeof overlapping>>(null)
   const [draft, setDraft] = useState(EMPTY)
   const [said, setSaid] = useState<string | null>(null)
   if (plan.state === 'CONCLUDED') return null
@@ -68,20 +64,7 @@ export function AddSession({ plan }: { plan: CampaignPlan }) {
     setDraft(d => ({ ...d, ...change }))
   }
   const span = spanOf(draft.hours)
-  // A voice campaign plays in its own channel unless somebody says otherwise.
-  const usual = plan.locationType === 'voice' ? plan.discordVoiceChannelId : null
-  const offered = places.data?.channels ?? []
-  // Its own may be one no session is offered, such as a stage: it is still the usual place.
-  const channels =
-    usual !== null && offered.length > 0 && !offered.some(c => c.id === usual)
-      ? [{ id: usual, name: 'Its usual channel' }, ...offered]
-      : offered
-  const where = draft.where ?? usual ?? places.data?.suggested ?? ELSEWHERE
-  const placed = channels.some(c => c.id === where)
-  // Until its channels are read, or when they can't be, a voice campaign has nothing to choose.
-  const asksWhere = channels.length > 0 || usual === null
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
+  const send = () => {
     if (!span) return
     const { startsAt, endsAt } = span
     add.mutate(
@@ -89,21 +72,22 @@ export function AddSession({ plan }: { plan: CampaignPlan }) {
         startsAt,
         durationMinutes: Math.round((endsAt - startsAt) / 60),
         ...(draft.title.trim() ? { title: draft.title.trim() } : {}),
-        ...(placed
-          ? where === usual
-            ? {}
-            : { voiceChannelId: where }
-          : asksWhere && draft.location.trim()
-            ? { location: draft.location.trim() }
-            : {})
+        ...where.place
       },
       {
         onSuccess: () => {
           setDraft(EMPTY)
+          where.reset()
           setSaid(`Added for ${onDay(startsAt)}, ${time(startsAt)} to ${time(endsAt)}.`)
         }
       }
     )
+  }
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    const other = span && overlapping(plan, span)
+    if (other) setAsking(other)
+    else send()
   }
   return (
     <section className="panel">
@@ -138,42 +122,7 @@ export function AddSession({ plan }: { plan: CampaignPlan }) {
               usualMinutes={plan.usualMinutes}
               onChange={hours => set({ hours })}
             />
-            {channels.length ? (
-              <div className="field" style={{ flex: '1 1 200px' }}>
-                <label htmlFor="as-where">Where</label>
-                <select
-                  id="as-where"
-                  value={placed ? where : ELSEWHERE}
-                  onChange={e => set({ where: e.target.value })}
-                >
-                  {channels.map(c => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                  <option value={ELSEWHERE}>Somewhere else</option>
-                </select>
-              </div>
-            ) : null}
-            {asksWhere && !placed ? (
-              <div className="field" style={{ flex: '1 1 200px' }}>
-                <label htmlFor="as-location">
-                  {channels.length === 0
-                    ? 'Where (optional)'
-                    : usual === null
-                      ? 'The place (optional)'
-                      : 'The place'}
-                </label>
-                <input
-                  id="as-location"
-                  value={draft.location}
-                  maxLength={100}
-                  required={usual !== null}
-                  // Typed before the channels were read, it is still somewhere else.
-                  onChange={e => set({ location: e.target.value, where: ELSEWHERE })}
-                />
-              </div>
-            ) : null}
+            {where.fields}
           </div>
           {add.error ? (
             <p className="notice error" role="alert">
@@ -183,6 +132,17 @@ export function AddSession({ plan }: { plan: CampaignPlan }) {
           <div className="row">
             <SubmitButton disabled={add.isPending || !span}>Add it</SubmitButton>
           </div>
+          <OverlapAsk
+            plan={plan}
+            other={asking}
+            question="Add this as well?"
+            yes="Add it"
+            onYes={() => {
+              setAsking(null)
+              send()
+            }}
+            onNo={() => setAsking(null)}
+          />
         </form>
       ) : (
         <p className="panel-body muted">Bring the campaign back to add a session.</p>

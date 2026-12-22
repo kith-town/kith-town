@@ -44,6 +44,29 @@ export async function applyDeletion(env: Env, sessionId: string): Promise<'re-in
   return 're-inserted'
 }
 
+type WhenAndWhere = Pick<SessionShape, 'startsAt' | 'endsAt' | 'location'>
+
+/**
+ * `shown`, but for whatever is still as it `was`: that nobody changed there, so
+ * it is as the session has it `now`, however that has changed on the site since.
+ */
+export function onlyEdits(
+  shown: WhenAndWhere,
+  was: WhenAndWhere | null | undefined,
+  now: WhenAndWhere
+): WhenAndWhere {
+  if (!was) return shown
+  const startsAt = shown.startsAt === was.startsAt ? now.startsAt : shown.startsAt
+  const endsAt = shown.endsAt === was.endsAt ? now.endsAt : shown.endsAt
+  return {
+    // A start from one and an end from the other can cross: then as shown.
+    ...(startsAt < endsAt
+      ? { startsAt, endsAt }
+      : { startsAt: shown.startsAt, endsAt: shown.endsAt }),
+    location: shown.location === was.location ? now.location : shown.location
+  }
+}
+
 export async function applyChange(
   env: Env,
   sessionId: string,
@@ -62,7 +85,12 @@ export async function applyChange(
     .get()
   if (!session) return 'nothing'
 
-  const shown = shapeOf(event, session as SessionShape)
+  const link = await db(env)
+    .select({ written: schema.calendarLinks.written })
+    .from(schema.calendarLinks)
+    .where(eq(schema.calendarLinks.sessionId, sessionId))
+    .get()
+  const shown = onlyEdits(shapeOf(event, session as SessionShape), link?.written, session)
   const moved =
     shown.startsAt !== session.startsAt ||
     shown.endsAt !== session.endsAt ||
@@ -79,17 +107,19 @@ export async function applyChange(
     // computed from the new row — so the push *that* write provokes classifies
     // as `echo` and stops there. That is the whole termination argument.
     const lock = env.SESSION_LOCK.get(env.SESSION_LOCK.idFromName(sessionId))
-    await lock.moveFromGoogle({
+    const taken = await lock.moveFromGoogle({
       sessionId,
       startsAt: shown.startsAt,
       endsAt: shown.endsAt,
-      location: shown.location ?? null
+      location: shown.location ?? null,
+      was: { startsAt: session.startsAt, endsAt: session.endsAt, location: session.location }
     })
-    return 'moved'
+    if (taken) return 'moved'
+    // Its place cleared where it is its campaign's usual one: Kith writes it back, as below.
   }
 
   /**
-   * Nothing Kith adopts moved — somebody retyped the summary.
+   * Nothing Kith adopts moved: somebody retyped the summary, or cleared a usual place.
    *
    * The naive version of this case never terminates. The row is unchanged, so
    * `calendar_links.fingerprint` still matches what `googleFingerprint`

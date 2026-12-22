@@ -1,4 +1,5 @@
 import type { AgendaRow } from './agenda-row.ts'
+import type { CampaignEdit, CampaignPlan, CampaignState } from './campaign-plan.ts'
 import type { Me } from './me.ts'
 import type { CampaignCardData } from '@kithtown/ui/kith/campaign-card'
 import {
@@ -26,6 +27,7 @@ export interface Person {
 }
 
 export type { AgendaRow } from './agenda-row.ts'
+export type { CampaignEdit, CampaignPlan, CampaignState }
 export type { Me } from './me.ts'
 
 export type Visibility = 'public' | 'members' | 'organisers'
@@ -600,85 +602,6 @@ export const useCirclePeople = (id: string) =>
     retry: false
   })
 
-export type CampaignState = 'FORMING' | 'RUNNING' | 'HIATUS' | 'CONCLUDED'
-
-/** A table's plan, for its Sessions and Settings tabs. Mirrors `CampaignPlan` in src/api/v1/schemas.ts. */
-export interface CampaignPlan {
-  id: string
-  circleId: string
-  name: string
-  kind: 'run' | 'play' | 'tracked'
-  state: CampaignState
-  nextStates: CampaignState[]
-  gameId: string | null
-  gameName: string | null
-  quorum: number | null
-  capacity: number | null
-  maxSessions: number | null
-  firstSessionNumber: number
-  remaining: number | null
-  cadence: { anchor: number | null; intervalWeeks: number | null; stated: boolean }
-  /** How long its sessions run: its own hours, its game's usual length, or four hours. */
-  usualMinutes: number
-  /** Its own time zone, or null for its circle's. */
-  timezone: string | null
-  circleTimezone: string
-  autoResolvePolls: boolean
-  /** The day-of reminder's hour, or null for its circle's (`circleDayOfHour`). */
-  dayOfHour: number | null
-  circleDayOfHour: number
-  playerDms: boolean
-  /** Its public calendar feed: null unless it is public and not a test table. */
-  publicFeed: string | null
-  locationType: 'external' | 'voice'
-  colour: number | null
-  discordChannelId: string | null
-  discordRoleId: string | null
-  discordVoiceChannelId: string | null
-  channelUrl: string | null
-  staging: boolean
-  runsCircle: boolean
-  games: { id: string; name: string }[]
-  upcoming: {
-    sessionId: string
-    title: string
-    startsAt: number
-    endsAt: number
-    state: string
-    inJeopardy: boolean
-  }[]
-  calledOff: { sessionId: string; title: string; startsAt: number }[]
-  upcomingNote: string | null
-}
-
-/** What the Settings tab may change. Discord ids and `staging` only for whoever runs its circle. */
-export type CampaignEdit = Partial<
-  Pick<
-    CampaignPlan,
-    | 'name'
-    | 'kind'
-    | 'gameId'
-    | 'quorum'
-    | 'capacity'
-    | 'maxSessions'
-    | 'firstSessionNumber'
-    | 'autoResolvePolls'
-    | 'dayOfHour'
-    | 'timezone'
-    | 'playerDms'
-    | 'locationType'
-    | 'colour'
-    | 'discordChannelId'
-    | 'discordRoleId'
-    | 'discordVoiceChannelId'
-    | 'staging'
-  > & {
-    recurrenceAnchor: number | null
-    intervalWeeks: number | null
-    durationMinutes: number | null
-  }
->
-
 export const useCampaignPlan = (id: string) =>
   useQuery({
     queryKey: ['campaign-plan', id],
@@ -694,16 +617,13 @@ function afterCampaignChange(
   plan: CampaignPlan
 ) {
   client.setQueryData(['campaign-plan', id], plan)
-  void client.invalidateQueries({ queryKey: ['campaign-record', id] })
-  void client.invalidateQueries({ queryKey: ['session-places', id] })
-  void client.invalidateQueries({ queryKey: ['roster-members', id] })
-  void client.invalidateQueries({ queryKey: ['my-tables'] })
-  void client.invalidateQueries({ queryKey: ['listing', 'campaign', id] })
-  void client.invalidateQueries({ queryKey: ['table', 'campaign', id] })
-  void client.invalidateQueries({ queryKey: ['agenda'] })
-  void client.invalidateQueries({ queryKey: ['games'] })
-  // Its state or visibility decides whether it has a public card.
-  void client.invalidateQueries({ queryKey: ['directory'] })
+  for (const queryKey of [
+    ...['campaign-record', 'session-places', 'roster-members'].map(what => [what, id]),
+    ...['listing', 'table'].map(what => [what, 'campaign', id]),
+    // Its state or visibility decides whether it has a public card.
+    ...['session-plan', 'my-tables', 'agenda', 'games', 'directory'].map(what => [what])
+  ])
+    void client.invalidateQueries({ queryKey })
 }
 
 export function useCampaignEdit(id: string) {

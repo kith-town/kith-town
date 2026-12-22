@@ -19,5 +19,9 @@ export const schedule = {
   timezone: z.string().nullable().openapi({
     description: 'The IANA zone its GM picked, or null for its circle’s (`circleTimezone`).'
   }),
-  circleTimezone: z.string()
+  circleTimezone: z.string(),
+  usualPlace: z.string().nullable().openapi({
+    description:
+      'Where its sessions meet unless one says otherwise, in words. Null when nobody has said; not used by a voice campaign.'
+  })
 }

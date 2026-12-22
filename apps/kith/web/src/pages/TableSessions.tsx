@@ -1,34 +1,29 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useParams } from '@tanstack/react-router'
 import { useCampaignPlan } from '../api.ts'
 import { comingDay, sessionOf } from '../format.ts'
-import { useSessionPlan, type SessionPlan } from '../session.ts'
+import { useSessionPlan } from '../session.ts'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { AddSession } from '../components/AddSession.tsx'
 import { Lifecycle } from '../components/Lifecycle.tsx'
 import { ComingUp } from './CampaignTab.tsx'
-import { SessionBody } from './SessionTab.tsx'
+import { SaidNotice, SessionBody, type Said } from './SessionTab.tsx'
 
 /**
  * A table's front in the dashboard, the tab it opens on: its next session with
- * who is coming and what you can do about it (lock it, call it off, find
- * another date), the sessions after it, and where the table is in its life.
+ * who is coming and what you can do about it (change it, lock it, call it
+ * off, ask for another day), the sessions after it, and where the table is in its life.
  */
 export function TableSessions() {
   const { id } = useParams({ from: '/shell/dashboard/campaign/tables/$id' })
   const plan = useCampaignPlan(id)
   const next = plan.data?.upcoming[0]
   const nextPlan = useSessionPlan(next?.sessionId)
-  const [last, setOff] = useState<SessionPlan | null>(null)
+  const [last, setLast] = useState<(Said & { off?: true }) | null>(null)
   // This page stays up from one campaign to the next: only its own.
-  const off = last?.campaignId === id ? last : null
-  const said = useRef<HTMLParagraphElement>(null)
-  // Its panel gives way to the next session's, so the reader is put where that is said.
-  useEffect(() => {
-    if (off) said.current?.focus()
-  }, [off])
+  const said = last?.plan.campaignId === id ? last : null
   // Not until the list has caught up: it still names the one just called off.
-  const after = next && next.sessionId !== off?.sessionId ? next : null
+  const after = said?.off && next && next.sessionId !== said.plan.sessionId ? next : null
   return (
     <>
       {plan.isError ? (
@@ -39,19 +34,25 @@ export function TableSessions() {
       ) : null}
       {plan.data ? (
         <>
-          {off ? (
-            <p className="notice" role="status" tabIndex={-1} ref={said}>
-              {off.name} is called off.
-              {off.tellsDiscord ? ' The table will be told in Discord.' : ''}
-              {after
+          <SaidNotice
+            said={said}
+            after={
+              after
                 ? ` Next up: ${sessionOf(after.title, plan.data.name) ?? after.title}, ${comingDay(after.startsAt)}.`
-                : ''}
-            </p>
-          ) : null}
+                : ''
+            }
+          />
           {nextPlan.isError ? <p className="notice error">{nextPlan.error.message}</p> : null}
           {/* Keyed by the session, so its forms start afresh when another session becomes next. */}
           {nextPlan.data ? (
-            <SessionBody key={nextPlan.data.sessionId} plan={nextPlan.data} onCalledOff={setOff} />
+            <SessionBody
+              key={nextPlan.data.sessionId}
+              plan={nextPlan.data}
+              onCalledOff={off =>
+                setLast({ plan: off, words: `${off.name} is called off.`, off: true })
+              }
+              onChanged={setLast}
+            />
           ) : null}
           {/* The next session is listed with the rest when its own panel can't show it. */}
           <ComingUp plan={plan.data} skip={nextPlan.data ? 1 : 0} />
