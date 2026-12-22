@@ -203,6 +203,8 @@ describe('POST /v1/site-campaigns through the gateway', () => {
     // Even from a site that names people as Kith does: one Kith has no sign-in account for.
     const stranger = await post({ siteCampaignId: 'g-9', name: 'The Salt Road' }, 'account:nobody')
     expect(stranger.status).toBe(403)
+    // The site hears so before it makes anything, by asking what they could link.
+    expect((await post(undefined, 'account:nobody', 'GET')).status).toBe(403)
     expect(asked).toEqual([])
     expect(await db(env).select().from(schema.campaigns).all()).toEqual([])
   })
@@ -216,6 +218,8 @@ describe('POST /v1/site-campaigns through the gateway', () => {
   })
 
   it('keeps it hidden and asks nothing for a GM who has never signed in', async () => {
+    // What they could link is refused, so a site can have them sign in first.
+    expect((await post(undefined, GM, 'GET')).status).toBe(403)
     const res = await post({ siteCampaignId: 'g-9', name: 'The Salt Road' })
     expect(res.status).toBe(201)
     expect(asked).toEqual([])
@@ -621,6 +625,10 @@ describe('a table the GM already has on Kith', () => {
     await db(env)
       .insert(schema.campaignMembers)
       .values({ campaignId: 'mine', userId: id, role: 'gm' })
+    // Deleted, until they sign in again.
+    await env.DB.prepare('UPDATE users SET off_at = 1 WHERE discord_id = ?').bind(id).run()
+    expect((await post(undefined, GM, 'GET')).status).toBe(403)
+    await env.DB.prepare('UPDATE users SET off_at = NULL WHERE discord_id = ?').bind(id).run()
     const list = await post(undefined, GM, 'GET')
     expect(await list.json()).toEqual({ campaigns: [{ campaignId: 'mine', name: 'Mine' }] })
     const res = await post({ siteCampaignId: 'g-9', name: 'A', campaignId: 'mine' })
