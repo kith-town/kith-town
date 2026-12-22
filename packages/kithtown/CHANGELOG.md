@@ -1,5 +1,43 @@
 # kithtown
 
+## 3.4.0
+
+### Minor Changes
+
+- [#405](https://github.com/kith-town/kith-town/pull/405) [`7742f90`](https://github.com/kith-town/kith-town/commit/7742f90a7b088177ead9493398ce4a6c32025a64) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `/v1`'s `Circle` says whether its time zone was chosen (`timezoneSet`), `POST /circles` takes a `timezone`, and `PUT /circles/{id}/settings/{key}` takes `onlyIfUnset`. A circle made without one keeps the default until its owner next uses Kith.town in a browser.
+
+- [#400](https://github.com/kith-town/kith-town/pull/400) [`b8554b0`](https://github.com/kith-town/kith-town/commit/b8554b02980c81463198b41944f988ce6fff993d) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A game site's `KithSite` entrypoint has one more call to answer, `shown`: Kith.town says a campaign it is linked to is hidden with its GM's switched off account, or shown again (`shownOf` checks what is sent). `siteCampaignGone` on the client tells Kith.town that a site's campaign was deleted, so the one that stood for it goes too, or its GM is asked.
+
+- [#403](https://github.com/kith-town/kith-town/pull/403) [`1f563f0`](https://github.com/kith-town/kith-town/commit/1f563f0ca86cdf1db1865d104a1bb8671ccbb223) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Kith.town names people to a site by one permanent id.
+  
+  - `KithPersonInput` (and so `seat`, `seated`, `account`, `adopt` and the new `ProvisionCall`) carries `accountId`, the person's Kith.town account, with `discordId` for the Discord they signed up with and `attachedDiscord` for one attached since. `kithNames`, `provisionInput`, `adoptInput` and `seatedOf` read it, beside the `discordId` and `aliases` sent until every site does. Nothing to change in a site that reads its calls with them.
+
+- [#404](https://github.com/kith-town/kith-town/pull/404) [`4ecc69a`](https://github.com/kith-town/kith-town/commit/4ecc69a0dde36bc6649f997ecb30208a9dedf9e6) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `SiteSession` says whether the person runs a table (`runsTable`) and how many circles they run (`circlesRun`).
+
+- [#398](https://github.com/kith-town/kith-town/pull/398) [`3f59a8c`](https://github.com/kith-town/kith-town/commit/3f59a8c16e0fa1cdcacd2e2d2c364becd7790f6e) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Signing in and out across sites.
+  
+  - `kithSignOutHref(site, to)` (`kithtown/kith/core`): where a site that signs in through Kith.town sends the browser after signing a player out, so the Kith.town session its Discord or Google sign-in opened ends too. Go there with `location.assign` once `signOutHere` answers `signed-out`.
+  - The emailed confirm and reset links carry the page the visitor was on, so an invite survives making an account.
+  - `HandOffConfig.siteNames`: an email a sibling asked for names that sibling first.
+  - `HandOffConfig.usernameOf`: a `claimWaiting` site hands over what was made ahead for a player on their first visit, without a second Discord sign-in.
+  - "Continue with Discord" and "Continue with Google" work even where an unconfirmed sign-up is still open on the central site.
+
+### Patch Changes
+
+- [#404](https://github.com/kith-town/kith-town/pull/404) [`4ecc69a`](https://github.com/kith-town/kith-town/commit/4ecc69a0dde36bc6649f997ecb30208a9dedf9e6) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-campaign-card`'s `member` variant shortens a long campaign name with "…" instead of growing wider than its page.
+
+- [#405](https://github.com/kith-town/kith-town/pull/405) [`7742f90`](https://github.com/kith-town/kith-town/commit/7742f90a7b088177ead9493398ce4a6c32025a64) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Sign-in says what happened when something goes wrong. A sign-in button whose hand-back breaks is marked failed (`failedMark`) even where the site has its own sign-in page. A reset that landed but could not sign in says the password is changed. Discord, Google, the relay and the form's own request have time limits. A sign-up whose email cannot be sent says so, within the relay's limit, and can be tried again; an account confirmed meanwhile is kept. An email slow to send is never sent twice: it counts as on its way and goes on past the answer. A relayed sign-in, sign-up or reset finishes even when the site stops waiting (`relay`'s `ctx`). Twenty sign-ups an hour from one address, up from five. A session that cannot be renewed still signs in. The feedback sweep reports why GitHub refuses, and any note it deletes unfiled.
+- Updated dependencies [[`6d42ea9`](https://github.com/kith-town/kith-town/commit/6d42ea9eb99a2148fcd6901fb132226f5bf46351), [`7742f90`](https://github.com/kith-town/kith-town/commit/7742f90a7b088177ead9493398ce4a6c32025a64), [`b8554b0`](https://github.com/kith-town/kith-town/commit/b8554b02980c81463198b41944f988ce6fff993d), [`4ecc69a`](https://github.com/kith-town/kith-town/commit/4ecc69a0dde36bc6649f997ecb30208a9dedf9e6), [`1f563f0`](https://github.com/kith-town/kith-town/commit/1f563f0ca86cdf1db1865d104a1bb8671ccbb223), [`4ecc69a`](https://github.com/kith-town/kith-town/commit/4ecc69a0dde36bc6649f997ecb30208a9dedf9e6), [`3d3ffad`](https://github.com/kith-town/kith-town/commit/3d3ffade194e223473b37ec8f6eb9274a0459724), [`3f59a8c`](https://github.com/kith-town/kith-town/commit/3f59a8c16e0fa1cdcacd2e2d2c364becd7790f6e), [`7742f90`](https://github.com/kith-town/kith-town/commit/7742f90a7b088177ead9493398ce4a6c32025a64)]:
+  - @kithtown/client@3.4.0
+  - @kithtown/worker@3.4.0
+  - @kithtown/ui@3.4.0
+  - @kithtown/core@3.4.0
+  - @kithtown/api@3.4.0
+  - @kithtown/astro@3.4.0
+  - @kithtown/bot@3.4.0
+  - @kithtown/gates@3.4.0
+  - @kithtown/rules@3.4.0
+
 ## 3.3.0
 
 ### Minor Changes
