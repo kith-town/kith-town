@@ -1,0 +1,12 @@
+{
+  // Astro's own strictest settings, then the JRVS.works baseline. The workerd
+  // globals come from workers-types: worker-configuration.d.ts holds `Env` alone.
+  "extends": ["astro/tsconfigs/strictest", "jrvs-works-ci/tsconfig"],
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["node", "bun-types", "@cloudflare/workers-types"],
+    "verbatimModuleSyntax": true
+  },
+  "include": ["src", "tests", "*.config.ts", "worker-configuration.d.ts", ".astro/types.d.ts"],
+  "exclude": ["dist"]
+}

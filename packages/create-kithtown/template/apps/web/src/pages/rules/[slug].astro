@@ -1,0 +1,22 @@
+---
+import { all, type Rule } from 'game-reference'
+import { formatCitation } from 'kithtown'
+import Base from '../../layouts/Base.astro'
+
+export const getStaticPaths = () =>
+  all('rules').map(rule => ({ params: { slug: rule.slug }, props: { rule } }))
+
+interface Props {
+  rule: Rule
+}
+const { rule } = Astro.props
+const paragraphs = rule.text.split('\n\n')
+---
+<Base title={rule.name} description={paragraphs[0] ?? rule.name}>
+  <article class="prose">
+    <p class="eyebrow"><a href="/rules/">Reference</a></p>
+    <h1>{rule.name}</h1>
+    {paragraphs.map(text => <p>{text}</p>)}
+    <p><cite>{formatCitation(rule.source)}</cite></p>
+  </article>
+</Base>
