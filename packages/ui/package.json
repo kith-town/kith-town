@@ -1004,6 +1004,12 @@
         "default": "./dist/sign-in.js"
       }
     },
+    "./sign-out": {
+      "import": {
+        "types": "./dist/sign-out.d.ts",
+        "default": "./dist/sign-out.js"
+      }
+    },
     "./react/sign-in": {
       "import": {
         "types": "./dist/react/sign-in.d.ts",

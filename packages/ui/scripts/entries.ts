@@ -15,6 +15,7 @@ export const ENTRIES: string[] = [
     `src/vue/${module}.ts`
   ]),
   'src/lantern.ts',
+  'src/sign-out.ts',
   'src/ssr.ts',
   'src/svelte.ts'
 ]

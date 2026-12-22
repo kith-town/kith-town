@@ -53,6 +53,14 @@ export class StConfirm extends StElement {
     this.danger = false
   }
 
+  /** Told when it leaves the page, answered or not: `confirmDialog` then stops waiting. */
+  onRemoved: (() => void) | undefined
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback()
+    this.onRemoved?.()
+  }
+
   #answer(yes: boolean): void {
     if (!this.open) return
     this.open = false
@@ -94,7 +102,10 @@ export interface ConfirmOptions {
   readonly danger?: boolean
 }
 
-/** Opens an `<st-confirm>` on `document.body` and resolves to the answer. */
+/**
+ * Opens an `<st-confirm>` on `document.body` and resolves to the answer: no,
+ * when the page takes the dialog away unanswered (a client router's new body).
+ */
 export function confirmDialog(options: ConfirmOptions): Promise<boolean> {
   const element = document.createElement('st-confirm') as StConfirm
   element.heading = options.heading
@@ -104,9 +115,10 @@ export function confirmDialog(options: ConfirmOptions): Promise<boolean> {
   element.danger = options.danger ?? false
   return new Promise(resolve => {
     const done = (answer: boolean): void => {
-      element.remove()
       resolve(answer)
+      element.remove()
     }
+    element.onRemoved = () => resolve(false)
     element.addEventListener('st-confirm', () => done(true), { once: true })
     element.addEventListener('st-cancel', () => done(false), { once: true })
     document.body.append(element)

@@ -1181,6 +1181,12 @@
         "default": "./dist/ui/sign-in/index.js"
       }
     },
+    "./ui/sign-out": {
+      "import": {
+        "types": "./dist/ui/sign-out/index.d.ts",
+        "default": "./dist/ui/sign-out/index.js"
+      }
+    },
     "./ui/react/sign-in": {
       "import": {
         "types": "./dist/ui/react/sign-in/index.d.ts",
