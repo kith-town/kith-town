@@ -1,0 +1,18 @@
+---
+import { all } from 'game-reference'
+import { entityPath, formatCitation } from 'kithtown'
+import Base from '../../layouts/Base.astro'
+
+const rules = all('rules')
+---
+<Base title="Reference" description="The rules of {{name}}, cited and linkable.">
+  <div class="prose">
+    <p class="eyebrow">Reference</p>
+    <h1>Rules</h1>
+    <ul>
+      {rules.map(({ slug, name, source }) => (
+        <li><a href={entityPath('rules', slug)}>{name}</a> ({formatCitation(source)})</li>
+      ))}
+    </ul>
+  </div>
+</Base>

@@ -2,7 +2,15 @@ import { afterEach, describe, expect, test } from 'bun:test'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fill, outputPath, parseArgs, scaffold, workerName } from '../src/index'
+import {
+  fill,
+  keyPrefix,
+  outputPath,
+  parseArgs,
+  rateLimitId,
+  scaffold,
+  workerName
+} from '../src/index'
 
 const TEMPLATE = join(import.meta.dir, '..', 'template')
 const VERSION = (
@@ -73,6 +81,21 @@ describe('fill sections', () => {
   })
 })
 
+describe('rateLimitId', () => {
+  test("is a whole number, steady for one domain and another site's own", () => {
+    expect(rateLimitId('moves.town')).toMatch(/^[1-9]\d+$/)
+    expect(rateLimitId('moves.town')).toBe(rateLimitId('moves.town'))
+    expect(rateLimitId('moves.town')).not.toBe(rateLimitId('duality.town'))
+  })
+})
+
+describe('keyPrefix', () => {
+  test('is a shell variable name, even for a domain that starts with a digit', () => {
+    expect(keyPrefix('moves.town')).toBe('MOVES_TOWN')
+    expect(keyPrefix('5e-moves.town')).toBe('SITE_5E_MOVES_TOWN')
+  })
+})
+
 describe('workerName', () => {
   test('dots become dashes', () => expect(workerName('www.moves.town')).toBe('www-moves-town'))
 })
@@ -118,7 +141,7 @@ describe('scaffold', () => {
     const { files, read } = site()
     expect(files).toContain('.gitignore')
     expect(files).toContain('package.json')
-    expect(files).toContain(join('public', '_headers'))
+    expect(files).toContain(join('apps', 'web', 'public', '_headers'))
     expect(files).toContain('.bun-version')
     expect(files.some(file => file.endsWith('.tmpl'))).toBe(false)
     for (const file of files) expect(read(file)).not.toMatch(/\{\{[a-zA-Z]+\}\}/)
@@ -128,17 +151,18 @@ describe('scaffold', () => {
     const { read } = site()
     const pkg = JSON.parse(read('package.json')) as {
       name: string
-      dependencies: Record<string, string>
+      workspaces: { catalog: Record<string, string> }
     }
     expect(pkg.name).toBe('moves-town')
-    expect(pkg.dependencies['kithtown']).toBe(VERSION)
-    expect(read('wrangler.jsonc')).toContain('"name": "moves-town"')
-    expect(read('wrangler.jsonc')).toContain('"pattern": "moves.town"')
-    expect(read('astro.config.ts')).toContain("'https://moves.town'")
+    expect(pkg.workspaces.catalog['kithtown']).toBe(VERSION)
+    const wrangler = read(join('apps', 'web', 'wrangler.jsonc'))
+    expect(wrangler).toContain('"name": "moves-town"')
+    expect(wrangler).toContain('"pattern": "moves.town"')
+    expect(read(join('packages', 'reference', 'lib', 'game.ts'))).toContain("'https://moves.town'")
   })
 
   test('the header reads Reference, Build, Campaigns, in that order, inside the page shell', () => {
-    const base = site().read(join('src', 'layouts', 'Base.astro'))
+    const base = site().read(join('apps', 'web', 'src', 'layouts', 'Base.astro'))
     const order = ['Reference', 'Build', 'Campaigns'].map(label =>
       base.indexOf(`label: '${label}'`)
     )
@@ -149,12 +173,31 @@ describe('scaffold', () => {
     expect(base).not.toMatch(/position:\s*(fixed|sticky)/)
   })
 
+  test("a punycode domain's game id is still a slug", () => {
+    const dir = join(tempDir(), 'site')
+    const domain = 'xn--caf-dma.town'
+    scaffold(TEMPLATE, { dir, name: 'Café', domain, kithtownVersion: VERSION })
+    const game = readFileSync(join(dir, 'packages', 'reference', 'lib', 'game.ts'), 'utf8')
+    expect(game).toContain("id: 'xn-caf-dma-town'")
+  })
+
   test('every top section has a page', () => {
     const { files } = site()
     for (const section of ['rules', 'build', 'campaigns']) {
-      expect(files).toContain(join('src', 'pages', section, 'index.astro'))
+      expect(files).toContain(join('apps', 'web', 'src', 'pages', section, 'index.astro'))
     }
-    expect(files).toContain(join('src', 'pages', '404.astro'))
+    expect(files).toContain(join('apps', 'web', 'src', 'pages', '404.astro'))
+  })
+
+  test('the packed tarball holds every template file', () => {
+    // A packer leaves some names out (`bunfig.toml`, `.gitignore`): such a file needs `.tmpl` or `_`.
+    const root = join(import.meta.dir, '..')
+    const packed = Bun.spawnSync(['bun', 'pm', 'pack', '--dry-run'], {
+      cwd: root
+    }).stdout.toString()
+    const files = [...new Bun.Glob('template/**/*').scanSync({ cwd: root, dot: true })]
+    expect(files.length).toBeGreaterThan(50)
+    expect(files.filter(file => !packed.includes(` ${file}\n`))).toEqual([])
   })
 
   test('refuses a folder that already holds something', () => {
@@ -173,7 +216,7 @@ describe('scaffold', () => {
     ).toBeGreaterThan(5)
   })
 
-  test('CI runs the shared Test, Audit and Review at v1, and Deploy ships the Worker', () => {
+  test('CI runs the shared Test, Audit and Review at v1, and Deploy ships both Workers', () => {
     const { read } = site()
     const ci = read(join('.github', 'workflows', 'ci.yml'))
     for (const check of ['test', 'audit', 'review']) {
@@ -182,6 +225,9 @@ describe('scaffold', () => {
     const deploy = read(join('.github', 'workflows', 'deploy.yml'))
     expect(deploy).toContain('name: "moves-town"')
     expect(deploy).toContain('health-url: https://moves.town/')
+    expect(deploy).toContain('name: "moves-town-discord-bot"')
+    expect(deploy).toContain('bun tools/workers-builds.ts deploy-bot')
+    expect(deploy).toContain('MOVES_TOWN_DISCORD_CLIENT_ID')
     expect(deploy).toContain('${{ vars.OP_ENVIRONMENT_ID }}')
     const dependabot = read(join('.github', 'dependabot.yml'))
     expect(dependabot).toContain('dependency-name: "kithtown"')
@@ -189,10 +235,34 @@ describe('scaffold', () => {
     expect(dependabot).toContain('exclude: ["kithtown", "@kithtown/*", "@randsum/*"]')
   })
 
-  test('the gates cover build, Biome, typecheck, the rules-text guard and tests, and pre-push runs them', () => {
+  test('the site and its bot are the two Workers the gate and the deploy name, and D1 has its migrations', () => {
+    const { files, read } = site()
+    const workers = files.filter(file => file.endsWith('wrangler.jsonc'))
+    expect(workers).toEqual(['discord-bot', 'web'].map(app => join('apps', app, 'wrangler.jsonc')))
+    expect(read('gates.config.ts')).toContain("workers: ['apps/discord-bot', 'apps/web']")
+    const deploy = read(join('tools', 'workers-builds.ts'))
+    expect(deploy).toContain('deployPreset(')
+    // The database the deploy migrates is the one the site binds.
+    expect(deploy).toContain("production: 'moves-town-shared'")
+    expect(read(join('apps', 'web', 'wrangler.jsonc'))).toContain(
+      '"database_name": "moves-town-shared"'
+    )
+    expect(files).toContain(join('apps', 'web', 'migrations', '0001_sign_in.sql'))
+  })
+
+  test("the first migration is the kit's sign-in tables", () => {
+    const kit = readFileSync(
+      join(import.meta.dir, '..', '..', 'worker', 'src', 'd1', 'migrations.ts'),
+      'utf8'
+    )
+    const sql = kit.match(/export const SIGN_IN_SQL = `([^`]*)`/)?.[1]
+    expect(site().read(join('apps', 'web', 'migrations', '0001_sign_in.sql'))).toBe(sql ?? '')
+  })
+
+  test('the gates cover build, Biome, typecheck, the reference, the rules-text guard and tests, and pre-push runs them', () => {
     const { read } = site()
     const gates = read('gates.config.ts')
-    for (const id of ['build', 'biome', 'typecheck', 'no-rules-text', 'test'])
+    for (const id of ['build', 'biome', 'typecheck', 'reference', 'no-rules-text', 'test'])
       expect(gates).toContain(`id: '${id}'`)
     expect(read('lefthook.yml')).toContain('bun run check --fast')
     const pkg = JSON.parse(read('package.json')) as { scripts: Record<string, string> }
@@ -236,6 +306,7 @@ describe('scaffold', () => {
     expect(pkg.scripts['rules:find']).toBeUndefined()
     expect(files).not.toContain(join('rules', '.gitkeep'))
     expect(read('.gitignore')).not.toContain('rules/*')
+    expect(read(join('packages', 'reference', 'lib', 'game.ts'))).toContain('rules: { web:')
     expect(read('AGENTS.md')).not.toContain('Find a rule')
   })
 
@@ -245,6 +316,9 @@ describe('scaffold', () => {
     expect(pkg.scripts['rules:find']).toBe('kithtown rules find --rules-repo=moves-rules')
     expect(pkg.scripts['rules:extract']).toBe('kithtown rules extract')
     expect(files).toContain(join('rules', '.gitkeep'))
+    expect(read(join('packages', 'reference', 'lib', 'game.ts'))).toContain(
+      "rules: { repo: 'kith-town/moves-rules'"
+    )
     expect(read('.gitignore')).toContain('rules/*\n!rules/.gitkeep')
     expect(read('AGENTS.md')).toContain('private `moves-rules` repo')
   })

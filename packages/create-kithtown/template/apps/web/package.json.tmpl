@@ -1,0 +1,25 @@
+{
+  "name": "web",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler d1 migrations apply SHARED --local && astro dev",
+    "build": "astro build",
+    "preview": "wrangler dev",
+    "typecheck": "astro sync && tsc --noEmit",
+    "test": "bun test tests",
+    "types": "wrangler types --strict-vars=false --include-runtime=false",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "@lit-labs/ssr": "4.1.0",
+    "kithtown": "catalog:",
+    "lit-html": "3.3.3",
+    "game-reference": "workspace:*"
+  },
+  "devDependencies": {
+    "@astrojs/cloudflare": "14.4.2",
+    "astro": "7.4.10"
+  }
+}

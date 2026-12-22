@@ -1,0 +1,32 @@
+/**
+ * The game as the Kith Framework reads it: the books the data cites, its
+ * editions, and the licence the text is published under. Every value here is a
+ * sample until you replace it.
+ */
+import { defineGame, type GameConfig } from 'kithtown'
+
+export const GAME: GameConfig = defineGame({
+  id: '{{gameId}}',
+  name: '{{name}}',
+  site: 'https://{{domain}}',
+  // The keys are what an entry's `source.book` says; `pages` is the PDF's page count.
+  books: { SRD: { title: 'System Reference Document', edition: '1.0', pages: 1 } },
+  editions: [{ version: '1.0', books: ['SRD'], date: '{{year}}-01-01', errata: [] }],
+  licence: {
+    name: 'Name the licence',
+    url: 'https://{{domain}}/license/',
+    attribution: 'Say whose game this is and the licence its rules text is used under.',
+    notices: [],
+    text: 'paraphrase',
+    commercial: false,
+    excluded: []
+  },
+{{#rules}}
+  rules: { repo: 'kith-town/{{rulesRepo}}', extracted: 'extracted' }
+{{/rules}}
+{{#noRules}}
+  // Where the rules text comes from: the publisher's web SRD, or a private repo
+  // of its PDFs as `{ repo, extracted }`.
+  rules: { web: 'https://{{domain}}/rules/' }
+{{/noRules}}
+})

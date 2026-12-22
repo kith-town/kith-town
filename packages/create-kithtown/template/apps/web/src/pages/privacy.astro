@@ -1,12 +1,17 @@
 ---
 // /privacy: what {{name}} handles, then the sections every Kith Framework family
 // site says the same way (kithtown's privacyBasics). Keep "What it handles" true
-// to the site: add accounts, cookies and storage here as the site grows, and
+// to the site: add what it saves here as the site grows, and
 // switch signIn to KITH_ACCOUNT (kithtown/kith/core) once it signs in through Kith.town.
 import { privacyBasics } from 'kithtown/core/privacy'
 import Base from '../layouts/Base.astro'
 
-const basics = privacyBasics({ site: '{{name}}', contact: 'privacy@{{domain}}', signIn: 'none' })
+// The shared email section is for a site that holds email addresses; this one says its own below.
+const basics = privacyBasics({
+  site: '{{name}}',
+  contact: 'privacy@{{domain}}',
+  signIn: 'own'
+}).filter(({ id }) => id !== 'email')
 ---
 <Base title="Privacy" description="What {{name}} handles about you, and what it never does.">
   <div class="prose">
@@ -15,9 +20,13 @@ const basics = privacyBasics({ site: '{{name}}', contact: 'privacy@{{domain}}', 
     <p>Last updated: say when.</p>
     <h2 id="what-it-handles">What it handles</h2>
     <p>
-      {{name}} serves static pages from Cloudflare, which keeps operational request logs for a few
-      days at most. It sets no cookies. Characters you build stay in your browser's own storage, on
-      your device.
+      {{name}} is served from Cloudflare, which keeps operational request logs for a few days at
+      most. If a page breaks, your browser sends what went wrong, never what you wrote.
+    </p>
+    <p>
+      You can read everything without signing in, and then it sets no cookies. If you sign in with
+      Discord, it keeps your Discord id, name and picture, and one cookie that keeps you signed in. It
+      never asks for your email address, and sends you no email. You can <a href="/auth/export-account/">download your account</a>.
     </p>
     {
       basics.map(section => (

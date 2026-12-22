@@ -10,7 +10,8 @@
  * - `{{key}}` is replaced by the value `placeholders()` gives it. An unknown key is an error,
  *   so a typo never ships;
  * - lines between `{{#section}}` and `{{/section}}` lines are kept only when the site has
- *   that section (`rules`: a private rules repo), and the marker lines go either way.
+ *   that section (`rules`: a private rules repo; `noRules`: none), and the marker lines go
+ *   either way.
  *
  * Node >= 20 APIs only: `bun create` runs it under Bun, `npm create` under Node.
  */
@@ -36,7 +37,7 @@ export interface SiteOptions {
 
 /** The optional parts a template file may mark, by name. */
 export function sections(options: SiteOptions): ReadonlySet<string> {
-  return new Set(options.rulesRepo === undefined ? [] : ['rules'])
+  return new Set([options.rulesRepo === undefined ? 'noRules' : 'rules'])
 }
 
 /** A domain as the CLI accepts it: lowercase labels joined by dots, no scheme or path. */
@@ -58,14 +59,34 @@ export function workerName(domain: string): string {
   return domain.replaceAll('.', '-')
 }
 
+/**
+ * A rate limit's `namespace_id` for a domain: the family's sites share one Cloudflare account,
+ * where two limits with one id would share a count, so each site's comes from its domain.
+ */
+export function rateLimitId(domain: string): string {
+  let hash = 0
+  for (const char of domain) hash = (hash * 31 + char.charCodeAt(0)) % 1_000_000
+  return String(100_000 + hash)
+}
+
+/** What a site's own keys in the shared 1Password Environment start with: a shell variable name. */
+export function keyPrefix(domain: string): string {
+  const name = workerName(domain).replaceAll('-', '_').toUpperCase()
+  return /^\d/.test(name) ? `SITE_${name}` : name
+}
+
 /** Every `{{key}}` a template file may use, and its value for these options. */
 export function placeholders(options: SiteOptions): Readonly<Record<string, string>> {
   return {
     name: options.name,
     domain: options.domain,
     worker: workerName(options.domain),
+    // A game's id is a slug, which has no double hyphen; a punycode domain does.
+    gameId: workerName(options.domain).replace(/-+/g, '-'),
     kithtownVersion: options.kithtownVersion,
     rulesRepo: options.rulesRepo ?? '',
+    rateLimitId: rateLimitId(options.domain),
+    keyPrefix: keyPrefix(options.domain),
     year: String(new Date().getUTCFullYear())
   }
 }
@@ -87,7 +108,7 @@ export function fill(
   file = 'template',
   kept: ReadonlySet<string> = new Set()
 ): string {
-  const known = new Set(['rules'])
+  const known = new Set(['rules', 'noRules'])
   const sectioned = text.replace(
     /^\{\{#([a-zA-Z]+)\}\}\n([\s\S]*?)^\{\{\/\1\}\}\n/gm,
     (_match, name: string, body: string) => {

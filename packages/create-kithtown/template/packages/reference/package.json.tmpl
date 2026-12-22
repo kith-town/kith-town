@@ -1,0 +1,19 @@
+{
+  "name": "game-reference",
+  "private": true,
+  "version": "0.0.0",
+  "description": "The rules of {{name}} as schema-validated JSON, with typed accessors",
+  "type": "module",
+  "exports": {
+    ".": "./lib/index.ts",
+    "./game": "./lib/game.ts"
+  },
+  "scripts": {
+    "validate": "bun tools/validate.ts",
+    "test": "bun test tests"
+  },
+  "dependencies": {
+    "kithtown": "catalog:",
+    "zod": "catalog:"
+  }
+}

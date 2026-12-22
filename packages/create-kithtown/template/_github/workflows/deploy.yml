@@ -1,5 +1,5 @@
-# Publishes {{name}} once CI is green on main: the static Astro build
-# as assets on the `{{worker}}` Worker (wrangler.jsonc).
+# Publishes {{name}} and its Discord bot once CI is green on main. What each step
+# does is tools/workers-builds.ts (the kit's deployPreset).
 #
 # It runs the shared Deploy from jrvs-works/ci: only main's green head ships,
 # one deploy at a time, and the Cloudflare credentials come from the
@@ -19,7 +19,7 @@ permissions:
   contents: read
 
 jobs:
-  deploy:
+  site:
     uses: jrvs-works/ci/.github/workflows/deploy.yml@v1
     permissions:
       contents: write
@@ -28,10 +28,33 @@ jobs:
       deployments: read
     with:
       name: "{{worker}}"
-      build: bun run build
-      run: bunx wrangler deploy
+      # The D1 migrations, then `wrangler deploy` from apps/web.
+      build: WORKERS_CI_BRANCH="$BRANCH" WORKERS_CI_COMMIT_SHA="$SHA" bun tools/workers-builds.ts build
+      run: WORKERS_CI_BRANCH="$BRANCH" bun tools/workers-builds.ts deploy
       op-environment-id: ${{ vars.OP_ENVIRONMENT_ID }}
       url: https://{{domain}}
       health-url: https://{{domain}}/
+    secrets:
+      OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+
+  bot:
+    needs: site
+    uses: jrvs-works/ci/.github/workflows/deploy.yml@v1
+    permissions:
+      contents: write
+      actions: write
+      pull-requests: read
+      deployments: read
+    with:
+      name: "{{worker}}-discord-bot"
+      environment: "{{worker}}-discord-bot"
+      paths: '^(apps/discord-bot/|packages/|tools/|bun\.lock$|bunfig\.toml$|package\.json$|tsconfig\.json$|\.bun-version$|\.github/workflows/deploy\.yml$)'
+      # `wrangler deploy` from apps/discord-bot. To register the slash commands too, put the
+      # Discord application's client in the 1Password Environment as {{keyPrefix}}_DISCORD_CLIENT_ID
+      # and {{keyPrefix}}_DISCORD_CLIENT_SECRET, then use these two lines instead of `run`:
+      #   run: DISCORD_CLIENT_ID="${{keyPrefix}}_DISCORD_CLIENT_ID" DISCORD_CLIENT_SECRET="${{keyPrefix}}_DISCORD_CLIENT_SECRET" WORKERS_CI_BRANCH="$BRANCH" bun tools/workers-builds.ts deploy-bot
+      #   keys: CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID {{keyPrefix}}_DISCORD_CLIENT_ID {{keyPrefix}}_DISCORD_CLIENT_SECRET
+      run: WORKERS_CI_BRANCH="$BRANCH" bun tools/workers-builds.ts deploy-bot
+      op-environment-id: ${{ vars.OP_ENVIRONMENT_ID }}
     secrets:
       OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}

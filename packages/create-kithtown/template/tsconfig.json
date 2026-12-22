@@ -1,12 +1,13 @@
 {
-  // The JRVS.works baseline (strict, bundler resolution, noEmit) under
-  // Astro's own strictest settings; this site's choices sit on top.
-  "extends": ["astro/tsconfigs/strictest", "jrvs-works-ci/tsconfig"],
+  // The type-check of tools/, packages/ and the gate registry. The apps extend
+  // the same JRVS.works baseline (strict, bundler resolution, noEmit) in their own.
+  "extends": "jrvs-works-ci/tsconfig",
   "compilerOptions": {
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "target": "ES2022",
+    "module": "ESNext",
+    "lib": ["ES2022"],
     "types": ["node", "bun-types"],
     "verbatimModuleSyntax": true
   },
-  "include": ["src", "tools", "tests", "*.config.ts", ".astro/types.d.ts"],
-  "exclude": ["dist"]
+  "include": ["tools", "packages", "gates.config.ts"]
 }

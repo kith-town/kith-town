@@ -4,9 +4,9 @@
 // Never fix the footer or give a page a height of its own.
 import 'kithtown/ui/themes/sage.css'
 import '../styles/global.css'
+import { speculationRulesScript } from 'kithtown/astro/head-tags'
 import Footer from 'kithtown/ui/astro/footer'
 import Page from 'kithtown/ui/astro/page'
-import { speculationRulesScript } from 'kithtown/astro/head-tags'
 
 interface Props {
   title: string
@@ -17,7 +17,8 @@ interface Props {
 const { title, description, noindex = false } = Astro.props
 const { pathname } = Astro.url
 const canonical = new URL(pathname, Astro.site).href
-const pageTitle = pathname === '/' ? '{{name}}' : `${title} · {{name}}`
+const name = '{{name}}'
+const pageTitle = pathname === '/' ? name : `${title} · ${name}`
 
 /* Every Kith Framework game site's top sections, in this order: Reference, Build, Campaigns. */
 const top = pathname.split('/').filter(Boolean)[0]
@@ -26,8 +27,8 @@ const sections = [
   { href: '/build/', label: 'Build', here: top === 'build' },
   { href: '/campaigns/', label: 'Campaigns', here: top === 'campaigns' }
 ]
-/* A hovered link to a reference page is drawn before the click. The app halves run signed in: never speculated. */
-const speculation = speculationRulesScript({ exclude: ['/build/*', '/campaigns/*'] })
+/* A hovered link to a reference page is drawn before the click. The app halves run signed in, and sign-in answers each request it gets: never speculated. */
+const speculation = speculationRulesScript({ exclude: ['/build/*', '/campaigns/*', '/auth/*'] })
 const footerLinks = [
   { href: '/rules/', label: 'Rules' },
   { href: '/license/', label: 'License' },
@@ -75,6 +76,10 @@ const footerLinks = [
         <p slot="note" class="legal">Rules text: say whose it is and the licence it is used under.</p>
       </Footer>
     </Page>
+    <script>
+      import { initBrowserObservability } from '../lib/observability'
+      initBrowserObservability()
+    </script>
   </body>
 </html>
 

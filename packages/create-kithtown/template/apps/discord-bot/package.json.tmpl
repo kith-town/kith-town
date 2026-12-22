@@ -1,0 +1,22 @@
+{
+  "name": "discord-bot",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test tests",
+    "types": "wrangler types --strict-vars=false --include-runtime=false",
+    "register": "bun src/register.ts",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "@discordjs/builders": "1.15.0",
+    "kithtown": "catalog:",
+    "game-reference": "workspace:*"
+  },
+  "devDependencies": {
+    "discord-api-types": "0.38.62"
+  }
+}
