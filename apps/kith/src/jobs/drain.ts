@@ -431,15 +431,16 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
      * notice under a claim.
      */
     case APPLY_JOB: {
-      const { pollId, sessionId, wasStartsAt } = job.payload as {
+      const { pollId, sessionId, wasStartsAt, wasEndsAt } = job.payload as {
         pollId?: string
         sessionId?: string
         wasStartsAt?: number
+        wasEndsAt?: number
       }
       if (!pollId) throw new Error(`${APPLY_JOB} job ${job.id} has no pollId`)
       if (!sessionId) return
 
-      await applyFollowUp(env, pollId, sessionId, wasStartsAt)
+      await applyFollowUp(env, pollId, sessionId, wasStartsAt, wasEndsAt)
       return
     }
 

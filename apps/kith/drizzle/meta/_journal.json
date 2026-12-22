@@ -435,6 +435,13 @@
       "when": 1797941893253,
       "tag": "0061_site_renames",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "6",
+      "when": 1797948408675,
+      "tag": "0062_session_hours_and_place",
+      "breakpoints": true
     }
   ]
 }

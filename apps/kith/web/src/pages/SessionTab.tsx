@@ -4,6 +4,7 @@ import { Button } from '@kithtown/ui/react/button'
 import { Confirm } from '@kithtown/ui/react/confirm'
 import { useSessionAct, useSessionPlan, type SessionAct, type SessionPlan } from '../api.ts'
 import { GetJarvis } from '../components/GetJarvis.tsx'
+import { HoursFields, hoursAt, spanOf, type Hours } from '../components/HoursFields.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { onDay, stamp, time } from '../format.ts'
 import { TableFrame } from './TablePage.tsx'
@@ -148,7 +149,8 @@ export function SessionBody({ plan }: { plan: SessionPlan }) {
             <PollForm
               busy={act.isPending}
               refused={pollRefused ? act.error.message : null}
-              open={(dates, done) => act.mutate({ act: 'poll', dates }, { onSuccess: done })}
+              session={plan}
+              open={(slots, done) => act.mutate({ act: 'poll', slots }, { onSuccess: done })}
             />
           ) : null}
         </div>
@@ -218,37 +220,72 @@ export function SessionBody({ plan }: { plan: SessionPlan }) {
   )
 }
 
-/** Another date: the days that might work, one per line, as Discord's modal takes them. */
+/** The most days one poll takes (`MAX_DATES` in src/polls/parse-dates.ts). */
+const MAX_DAYS = 10
+
+/** Another date: the days that might work, each at the session's own hours until somebody changes them. */
 function PollForm({
   busy,
   refused,
+  session,
   open
 }: {
   busy: boolean
   refused: string | null
-  open: (dates: string, done: () => void) => void
+  session: { startsAt: number; endsAt: number }
+  open: (slots: { startsAt: number; endsAt: number }[], done: () => void) => void
 }) {
-  const [dates, setDates] = useState('')
+  const usualMinutes = Math.round((session.endsAt - session.startsAt) / 60)
+  const blank = (key: number): Hours & { key: number } => ({
+    ...hoursAt(session.startsAt, usualMinutes),
+    day: '',
+    key
+  })
+  const [days, setDays] = useState(() => [blank(0)])
+  const slots = days.map(spanOf).filter(span => span !== null)
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    if (dates.trim()) open(dates.trim(), () => setDates(''))
+    if (slots.length === days.length) open(slots, () => setDays([blank(0)]))
   }
   return (
     <form className="stack" style={{ gap: 8 }} onSubmit={submit}>
-      <div className="field">
-        <label htmlFor="poll-dates">
-          Find another date: the days that might work, one per line
-        </label>
-        <textarea
-          id="poll-dates"
-          rows={3}
-          value={dates}
-          placeholder={'Fri 9 Jan 19:00\nSat 10 Jan 14:00'}
-          onChange={e => setDates(e.target.value)}
-        />
-      </div>
+      <p className="label">Find another date: the days that might work</p>
+      {days.map((day, i) => (
+        <fieldset
+          key={day.key}
+          className="row"
+          style={{ padding: 0, border: 0 }}
+          aria-label={days.length > 1 ? `Day ${i + 1}` : 'The day'}
+        >
+          <HoursFields
+            id={`poll-${day.key}`}
+            value={day}
+            usualMinutes={usualMinutes}
+            onChange={hours =>
+              setDays(all => all.map(one => (one.key === day.key ? { ...one, ...hours } : one)))
+            }
+          />
+          {days.length > 1 ? (
+            <Button
+              type="button"
+              aria-label={`Take off day ${i + 1}`}
+              onClick={() => setDays(all => all.filter(one => one.key !== day.key))}
+            >
+              Take off
+            </Button>
+          ) : null}
+        </fieldset>
+      ))}
       <div className="row">
-        <SubmitButton disabled={busy || !dates.trim()}>Open a date poll</SubmitButton>
+        {days.length < MAX_DAYS ? (
+          <Button
+            type="button"
+            onClick={() => setDays(all => [...all, blank(Math.max(...all.map(d => d.key)) + 1)])}
+          >
+            Add another day
+          </Button>
+        ) : null}
+        <SubmitButton disabled={busy || slots.length < days.length}>Open a date poll</SubmitButton>
       </div>
       {refused ? (
         <p className="notice error" role="alert">

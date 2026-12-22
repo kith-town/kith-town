@@ -43,7 +43,10 @@ export interface NewSession {
   startsAt: number
   durationMinutes?: number | undefined
   title?: string | undefined
+  /** Somewhere else than the campaign's usual place, in words. */
   location?: string | undefined
+  /** A voice channel of its own; the caller has checked it is one of the server's. */
+  voiceChannel?: { id: string; name: string; joinable: boolean } | undefined
 }
 
 export type AddOutcome =
@@ -74,7 +77,16 @@ export async function addSession(
   const circleId = circleOf(campaign)
   const sessionId = (await openSlot(env, campaign, startsAt)) ?? mintId()
   const endsAt = startsAt + (input.durationMinutes ?? (await usualMinutes(env, campaign))) * 60
-  const location = input.location?.trim() || placeholderLocation(campaign)
+  const typed = input.location?.trim()
+  const { voiceChannel } = input
+  // The channel's name is the location too, so everywhere that names a place names it.
+  const location = voiceChannel?.name ?? (typed || placeholderLocation(campaign))
+  // Said here, it stays its own wherever the campaign plays later. Discord takes no event in a channel the bot can't join: then the event is an outside one that names it.
+  const place = voiceChannel?.joinable
+    ? { locationType: 'voice' as const, discordVoiceChannelId: voiceChannel.id }
+    : voiceChannel || typed
+      ? { locationType: 'external' as const }
+      : {}
 
   // One batch: a session without its jobs is one nobody is ever told about.
   const dayOf = (await dayOfClock(env, circleId, campaign.dayOfHour))(startsAt)
@@ -87,7 +99,8 @@ export async function addSession(
       title,
       startsAt,
       endsAt: unlessTaken(campaign.id, startsAt, endsAt),
-      location
+      location,
+      ...place
     }),
     rearmStatement(d, [
       {
@@ -176,8 +189,12 @@ function isTaken(error: unknown): boolean {
   return false
 }
 
-/** How long its game usually runs, or four hours. */
-export async function usualMinutes(env: Env, campaign: { gameId: string | null }): Promise<number> {
+/** How long its regular sessions run, or its game usually does, or four hours. */
+export async function usualMinutes(
+  env: Env,
+  campaign: { gameId: string | null; durationMinutes: number | null }
+): Promise<number> {
+  if (campaign.durationMinutes !== null) return campaign.durationMinutes
   if (!campaign.gameId) return DEFAULT_DURATION_MINUTES
   const game = await db(env)
     .select({ minutes: schema.games.defaultDurationMinutes })

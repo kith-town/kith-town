@@ -81,7 +81,7 @@ export function renderPollPost(view: PollView): MessagePayload {
 function tally(date: PollDateRow, rosterSize: number | null): string {
   const of = rosterSize === null ? '' : ` of ${rosterSize}`
   const mark = date.outcome === 'won' ? '**✓** ' : date.outcome === 'lost' ? '-# ' : ''
-  return `${mark}<t:${date.startsAt}:F> — ${date.yes}${of}`
+  return `${mark}<t:${date.startsAt}:F> to <t:${date.endsAt}:t> — ${date.yes}${of}`
 }
 
 function components(view: PollView): Record<string, unknown>[] {
@@ -147,7 +147,12 @@ function label(date: PollDateRow): string {
     minute: '2-digit',
     timeZone: 'UTC'
   })
-  return `${when} UTC`.slice(0, 100)
+  const until = new Date(date.endsAt * 1000).toLocaleString('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'UTC'
+  })
+  return `${when} to ${until} UTC`.slice(0, 100)
 }
 
 function button(

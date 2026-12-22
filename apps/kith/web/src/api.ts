@@ -832,6 +832,8 @@ export interface CampaignPlan {
   firstSessionNumber: number
   remaining: number | null
   cadence: { anchor: number | null; intervalWeeks: number | null; stated: boolean }
+  /** How long its sessions run: its own hours, its game's usual length, or four hours. */
+  usualMinutes: number
   autoResolvePolls: boolean
   /** The day-of reminder's hour, or null for its circle's (`circleDayOfHour`). */
   dayOfHour: number | null
@@ -881,7 +883,11 @@ export type CampaignEdit = Partial<
     | 'discordRoleId'
     | 'discordVoiceChannelId'
     | 'staging'
-  > & { recurrenceAnchor: number | null; intervalWeeks: number | null }
+  > & {
+    recurrenceAnchor: number | null
+    intervalWeeks: number | null
+    durationMinutes: number | null
+  }
 >
 
 export const useCampaignPlan = (id: string) =>
@@ -900,6 +906,7 @@ function afterCampaignChange(
 ) {
   client.setQueryData(['campaign-plan', id], plan)
   void client.invalidateQueries({ queryKey: ['campaign-record', id] })
+  void client.invalidateQueries({ queryKey: ['session-places', id] })
   void client.invalidateQueries({ queryKey: ['my-tables'] })
   void client.invalidateQueries({ queryKey: ['listing', 'campaign', id] })
   void client.invalidateQueries({ queryKey: ['table', 'campaign', id] })
@@ -1371,7 +1378,7 @@ export const useSessionPlan = (id: string | undefined) =>
 export type SessionAct =
   | { act: 'lock' }
   | { act: 'cancel'; played?: boolean }
-  | { act: 'poll'; dates: string }
+  | { act: 'poll'; slots: { startsAt: number; endsAt: number }[] }
 
 /** A session's own actions; afterwards the session, its table and the agenda are read again. */
 export function useSessionAct(id: string, campaignId: string | null) {
@@ -1529,38 +1536,6 @@ export const useCirclePublicPage = (slug: string) =>
     select: data => data.circle,
     retry: false
   })
-
-/** A circle's server's channels and roles, for the pickers. `connected` false: no server yet, or Kith can't read it. */
-export interface ServerParts {
-  connected: boolean
-  channels: { id: string; name: string; voice: boolean }[]
-  roles: { id: string; name: string }[]
-}
-
-export function useServerParts(circleId: string | undefined) {
-  return useQuery({
-    queryKey: ['server-parts', circleId],
-    queryFn: () => api<ServerParts>(`/api/v1/circles/${encodeURIComponent(circleId ?? '')}/server`),
-    enabled: Boolean(circleId),
-    staleTime: 5 * 60_000,
-    retry: false
-  })
-}
-
-/** People in a circle's server or at its tables whose name starts with `q`. */
-export function useServerPeople(circleId: string | undefined, q: string) {
-  const query = q.trim()
-  return useQuery({
-    queryKey: ['server-people', circleId, query],
-    queryFn: () =>
-      api<{ people: Person[] }>(
-        `/api/v1/circles/${encodeURIComponent(circleId ?? '')}/server/people?q=${encodeURIComponent(query)}`
-      ),
-    enabled: Boolean(circleId) && query.length >= 2 && !/^\d{15,22}$/.test(query),
-    staleTime: 60_000,
-    retry: false
-  })
-}
 
 /** A table's invite link, for whoever runs it (Party tab). */
 export type InviteLink = { code: string; url: string }

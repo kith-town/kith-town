@@ -238,6 +238,23 @@ describe("a session's own actions", () => {
     ).toBe(409)
   })
 
+  it('opens a date poll on days picked with their own hours', async () => {
+    await setSetting(env, SETTING_KEYS.schedulingChannelId, 'chan-1', FIRST_CIRCLE_ID)
+    const cookie = await as('gm-1')
+    const day = Math.floor(Date.now() / 1000) + 9 * 86_400
+    const slots = [
+      { startsAt: day, endsAt: day + 3 * 3600 },
+      { startsAt: day + 86_400, endsAt: day + 86_400 + 5 * 3600 }
+    ]
+    const poll = (body: unknown) => api('POST', '/sessions/h-next/poll', cookie, body)
+    expect((await poll({})).status).toBe(400)
+    expect((await poll({ slots: [{ startsAt: day, endsAt: day }] })).status).toBe(400)
+    expect((await poll({ slots: [{ startsAt: 1000, endsAt: 2000 }] })).status).toBe(400)
+    expect((await poll({ slots })).status).toBe(201)
+    const dates = await db(env).select().from(schema.pollDates).all()
+    expect(dates.map(({ startsAt, endsAt }) => ({ startsAt, endsAt }))).toEqual(slots)
+  })
+
   it("opens a date poll to move it, once, and refuses days it can't read", async () => {
     await setSetting(env, SETTING_KEYS.schedulingChannelId, 'chan-1', FIRST_CIRCLE_ID)
     const cookie = await as('gm-1')

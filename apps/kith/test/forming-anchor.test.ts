@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:test'
-import { asc, eq } from 'drizzle-orm'
+import { asc, eq, sql } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
@@ -145,6 +145,16 @@ describe("a forming campaign's poll", () => {
     // Nobody entered a date. The anchor plus the interval is the whole schedule.
     expect(sessions).toHaveLength(2)
     expect(sessions[1]!.startsAt - sessions[0]!.startsAt).toBe(14 * 86_400)
+  })
+
+  it('keeps the hours people voted on, when they aren’t the usual ones', async () => {
+    await campaign('FORMING')
+    await poll()
+    await db(env)
+      .update(schema.pollDates)
+      .set({ endsAt: sql`${schema.pollDates.startsAt} + 9000` })
+    await canoniseWith(dates[0]!)
+    expect(await campaignRow()).toMatchObject({ durationMinutes: 150 })
   })
 
   it('refuses two dates and leaves the poll open', async () => {

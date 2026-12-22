@@ -165,6 +165,20 @@ export async function getUser(env: BotAuth, userId: DiscordId): Promise<DiscordU
 }
 
 /**
+ * The roles the bot itself holds in a server: an app's bot has the app's own
+ * id. Null when Discord won't say; a rate limit is thrown, for the governor.
+ */
+export async function botRoles(env: Env, guildId: string): Promise<string[] | null> {
+  try {
+    const path = `/guilds/${guildId}/members/${env.DISCORD_APPLICATION_ID}`
+    return (await discordFetch<{ roles: string[] }>(env, path)).roles
+  } catch (error) {
+    if (error instanceof DiscordError && error.status === 429) throw error
+    return null
+  }
+}
+
+/**
  * Members whose username or nickname starts with `query`. Used only to match a
  * typed Discord username to somebody already in the server; the caller keeps
  * exact username matches alone. Needs the Server Members intent, and a refusal

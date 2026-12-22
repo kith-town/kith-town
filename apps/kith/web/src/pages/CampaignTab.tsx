@@ -12,6 +12,8 @@ import {
   type CampaignState
 } from '../api.ts'
 import { GetJarvis } from '../components/GetJarvis.tsx'
+import { useServerParts } from '../places.ts'
+import { HoursFields, NO_HOURS, hoursAt, lengthOf, spanOf } from '../components/HoursFields.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { ServerSelect } from '../components/ServerPick.tsx'
 import { dayHeading } from '../format.ts'
@@ -249,7 +251,9 @@ interface Draft {
   name: string
   kind: CampaignPlan['kind']
   gameId: string
-  anchor: string
+  day: string
+  starts: string
+  ends: string
   intervalWeeks: string
   quorum: string
   capacity: string
@@ -264,19 +268,12 @@ interface Draft {
 }
 
 const num = (n: number | null) => (n === null ? '' : String(n))
-/** Unix seconds as a `datetime-local` value, in the reader's own clock. */
-function localInput(seconds: number | null): string {
-  if (seconds === null) return ''
-  const d = new Date(seconds * 1000)
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
-}
 
 const draftOf = (p: CampaignPlan): Draft => ({
   name: p.name,
   kind: p.kind,
   gameId: p.gameId ?? '',
-  anchor: localInput(p.cadence.anchor),
+  ...(p.cadence.anchor === null ? NO_HOURS : hoursAt(p.cadence.anchor, p.usualMinutes)),
   intervalWeeks: num(p.cadence.intervalWeeks),
   quorum: num(p.quorum),
   capacity: num(p.capacity),
@@ -294,17 +291,21 @@ const orNull = (text: string) => (text.trim() === '' ? null : Number(text))
 const idOrNull = (text: string) => (text.trim() === '' ? null : text.trim())
 
 /** The changed fields, as the API takes them. The cadence goes as a pair, since it is both halves or neither. */
-function editOf(draft: Draft, base: Draft): CampaignEdit {
+function editOf(draft: Draft, base: Draft, usualMinutes: number): CampaignEdit {
   const edit: CampaignEdit = {}
   const changed = (key: keyof Draft) => draft[key] !== base[key]
   if (changed('name')) edit.name = draft.name.trim()
   if (changed('kind')) edit.kind = draft.kind
   if (changed('gameId')) edit.gameId = idOrNull(draft.gameId)
-  if (changed('anchor') || changed('intervalWeeks')) {
-    edit.recurrenceAnchor = draft.anchor
-      ? Math.floor(new Date(draft.anchor).getTime() / 1000)
-      : null
+  if (changed('day') || changed('starts') || changed('ends') || changed('intervalWeeks')) {
+    const span = spanOf(draft)
+    edit.recurrenceAnchor = span?.startsAt ?? null
     edit.intervalWeeks = orNull(draft.intervalWeeks)
+    // Its own length from now on, but only once somebody picks one: until then it follows its game's.
+    // With another game picked in the same go, hours somebody set are kept as they read.
+    const picked = changed('gameId') && (changed('starts') || changed('ends'))
+    const was = base.starts && base.ends ? lengthOf(base) : usualMinutes
+    if (span && (picked || lengthOf(draft) !== was)) edit.durationMinutes = lengthOf(draft)
   }
   if (changed('quorum')) edit.quorum = orNull(draft.quorum)
   if (changed('capacity')) edit.capacity = orNull(draft.capacity)
@@ -337,11 +338,12 @@ function CircleClock({ circleId }: { circleId: string }) {
 
 function SettingsForm({ plan }: { plan: CampaignPlan }) {
   const edit = useCampaignEdit(plan.id)
+  const server = useServerParts(plan.runsCircle ? plan.circleId : undefined)
   const [draft, setDraft] = useState<Draft>(() => draftOf(plan))
   // What the draft was made from, so a refetch never reads as this person's edit.
   const [base, setBase] = useState<Draft>(() => draftOf(plan))
   const [saved, setSaved] = useState(false)
-  const patch = editOf(draft, base)
+  const patch = editOf(draft, base, plan.usualMinutes)
   const dirty = Object.keys(patch).length > 0
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => {
     setSaved(false)
@@ -363,6 +365,48 @@ function SettingsForm({ plan }: { plan: CampaignPlan }) {
         setSaved(true)
       }
     })
+  }
+
+  /** The voice channel that goes with its role, until it has one of its own. */
+  const roleVoice = (roleId: string) =>
+    server.data?.roles.find(r => r.id === roleId)?.voiceChannelId ?? ''
+  const setRole = (discordRoleId: string) => {
+    setSaved(false)
+    setDraft(d => {
+      const now = { ...d, discordRoleId }
+      // A test's events go only where somebody points them, never to a role's real channel.
+      const voice = d.staging ? '' : roleVoice(discordRoleId)
+      // A channel somebody picked stays; one that only came with the old role goes with it.
+      if (d.discordVoiceChannelId && d.discordVoiceChannelId !== roleVoice(d.discordRoleId))
+        return now
+      if (!voice)
+        return d.discordVoiceChannelId
+          ? { ...now, discordVoiceChannelId: '', locationType: 'external' }
+          : now
+      return { ...now, discordVoiceChannelId: voice, locationType: 'voice' }
+    })
+  }
+  const setPlace = (locationType: Draft['locationType']) => {
+    setSaved(false)
+    setDraft(d => ({
+      ...d,
+      locationType,
+      ...(locationType === 'voice'
+        ? {
+            discordVoiceChannelId:
+              d.discordVoiceChannelId || (d.staging ? '' : roleVoice(d.discordRoleId))
+          }
+        : {})
+    }))
+  }
+
+  const setStaging = (staging: boolean) => {
+    setSaved(false)
+    setDraft(d =>
+      staging && d.discordVoiceChannelId && d.discordVoiceChannelId === roleVoice(d.discordRoleId)
+        ? { ...d, staging, discordVoiceChannelId: '', locationType: 'external' }
+        : { ...d, staging }
+    )
   }
 
   const field = (key: keyof Draft, label: string, input: ReactNode, width = '0 1 200px') => (
@@ -433,22 +477,23 @@ function SettingsForm({ plan }: { plan: CampaignPlan }) {
           )}
         </div>
         <div className="row">
-          {field(
-            'anchor',
-            'A session it counts from, in your time',
-            <input
-              id="cs-anchor"
-              type="datetime-local"
-              value={draft.anchor}
-              onChange={e => set('anchor', e.target.value)}
-            />,
-            '0 1 260px'
-          )}
+          <HoursFields
+            id="cs"
+            dayLabel="A session it counts from"
+            value={draft}
+            usualMinutes={plan.usualMinutes}
+            required={Boolean(draft.day || draft.starts || draft.ends)}
+            onChange={hours => {
+              setSaved(false)
+              setDraft(d => ({ ...d, ...hours }))
+            }}
+          />
           {field('intervalWeeks', 'Every how many weeks', count('intervalWeeks', 1))}
         </div>
         <p className="muted" style={{ fontSize: 13 }}>
-          Set both for Kith.town to make its sessions, or clear both and add each one on its
-          Sessions tab. A Session 0 or a one-off is added there too.
+          Set these for Kith.town to make its sessions, or clear them all and add each one on its
+          Sessions tab. A Session 0 or a one-off is added there too. A new closing time also changes
+          the regular sessions still to come. A new day or start is only for those not made yet.
         </p>
         <CircleClock circleId={plan.circleId} />
         <div className="row">
@@ -464,7 +509,7 @@ function SettingsForm({ plan }: { plan: CampaignPlan }) {
             <select
               id="cs-locationType"
               value={draft.locationType}
-              onChange={e => set('locationType', e.target.value as Draft['locationType'])}
+              onChange={e => setPlace(e.target.value as Draft['locationType'])}
             >
               <option value="external">Somewhere else</option>
               <option value="voice">A voice channel</option>
@@ -502,7 +547,7 @@ function SettingsForm({ plan }: { plan: CampaignPlan }) {
                   id="cs-discordRoleId"
                   what="role"
                   value={draft.discordRoleId}
-                  onChange={v => set('discordRoleId', v)}
+                  onChange={setRole}
                 />
               )}
               {field(
@@ -521,7 +566,7 @@ function SettingsForm({ plan }: { plan: CampaignPlan }) {
               <input
                 type="checkbox"
                 checked={draft.staging}
-                onChange={e => set('staging', e.target.checked)}
+                onChange={e => setStaging(e.target.checked)}
               />{' '}
               A test campaign: it posts only to the Staging channels (only before it has sessions or
               polls)

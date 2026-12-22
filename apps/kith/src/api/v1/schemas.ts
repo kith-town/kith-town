@@ -1,4 +1,5 @@
 import { z } from '@hono/zod-openapi'
+import { schedule } from './schedule-schema.ts'
 
 /**
  * The `/v1` contract: what each resource returns. `scripts/contract.ts` turns
@@ -598,17 +599,7 @@ export const CampaignPlan = z
       .int()
       .nullable()
       .openapi({ description: 'Sessions left to play, or null when it is open-ended.' }),
-    cadence: z.object({
-      anchor: z
-        .number()
-        .int()
-        .nullable()
-        .openapi({ description: 'Unix seconds of a session the cadence counts from.' }),
-      intervalWeeks: z.number().int().nullable(),
-      stated: z
-        .boolean()
-        .openapi({ description: 'Both halves are set, so Kith.town makes its sessions.' })
-    }),
+    ...schedule,
     autoResolvePolls: z.boolean(),
     dayOfHour: z
       .number()

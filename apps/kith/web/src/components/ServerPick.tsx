@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { useServerParts, useServerPeople, type Person } from '../api.ts'
+import type { Person } from '../api.ts'
+import { useServerParts, useServerPeople } from '../places.ts'
 
 /**
  * Pickers for a circle's Discord server, so nobody copies an id out of

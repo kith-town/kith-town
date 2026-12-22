@@ -5,7 +5,7 @@ import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import type { Visibility } from '../db/schema.ts'
 import { getSetting, SETTING_KEYS } from '../db/settings.ts'
-import type { ProjectionTarget } from './target.ts'
+import { placeOf, type ProjectionTarget } from './target.ts'
 
 /**
  * Test games, and the one rule for where they may show up.
@@ -22,7 +22,7 @@ import type { ProjectionTarget } from './target.ts'
  *   at its own.
  * - nothing goes on the **Google calendar**, which people subscribe to.
  * - a **Discord scheduled event** goes up only as a voice event in the test
- *   campaign's own voice channel. Discord shows an event only to people who
+ *   campaign's own voice channel (`src/sessions/places.ts` offers no other). Discord shows an event only to people who
  *   can see its channel, so one in a Staging voice channel stays there; an
  *   external event is shown to the whole server, so a test never makes one.
  * - on the **site**, only organisers see it.
@@ -183,7 +183,8 @@ export async function setCircleStaging(
 export function publishesTo(target: ProjectionTarget, surface: 'discord' | 'google'): boolean {
   if (!isStaging(target)) return true
   if (surface === 'google') return false
-  return target.campaign?.locationType === 'voice' && Boolean(target.campaign.discordVoiceChannelId)
+  const place = placeOf(target)
+  return place.locationType === 'voice' && Boolean(place.voiceChannelId)
 }
 
 /**

@@ -1,4 +1,4 @@
-import { and, inArray, isNotNull, ne, or, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, ne, or, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { FIRST_CIRCLE_ID } from '../db/schema.ts'
@@ -31,7 +31,7 @@ export async function claimedElsewhere(
   if (wanted.length === 0) return undefined
   const d = db(env)
   const circle = sql`coalesce(${schema.campaigns.circleId}, ${FIRST_CIRCLE_ID})`
-  const [servers, settings, tables] = await Promise.all([
+  const [servers, settings, tables, places] = await Promise.all([
     d
       .select({ id: schema.circles.guildId })
       .from(schema.circles)
@@ -73,11 +73,21 @@ export async function claimedElsewhere(
           )
         )
       )
+      .all(),
+    // A session's own voice channel is its campaign's circle's too.
+    d
+      .select({ voice: schema.sessions.discordVoiceChannelId })
+      .from(schema.sessions)
+      .innerJoin(schema.campaigns, eq(schema.campaigns.id, schema.sessions.campaignId))
+      .where(
+        and(sql`${circle} <> ${circleId}`, inArray(schema.sessions.discordVoiceChannelId, wanted))
+      )
       .all()
   ])
   const taken = new Set<string>([
     ...servers.map(r => r.id).filter((id): id is string => !!id),
     ...settings.map(r => String(r.value)),
+    ...places.map(r => r.voice).filter((id): id is string => !!id),
     ...tables.flatMap(r => [r.channel, r.role, r.voice]).filter((id): id is string => !!id)
   ])
   return wanted.find(id => taken.has(id))

@@ -1,13 +1,17 @@
 import type { PersonId } from '../people.ts'
-import { eq, max, sql } from 'drizzle-orm'
+import { and, eq, gt, isNotNull, max, ne, notExists, notInArray, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
+import { SESSION_MOVED } from '../db/audit.ts'
 import { slugify } from '../db/seed-sql.ts'
 import { circleIsStaging, stagingIsSettled } from '../projection/staging.ts'
 import { SETTING_DEFAULTS, SETTING_KEYS, settingOr } from '../db/settings.ts'
 import { usualMinutes } from '../sessions/add.ts'
-import { heldTimes, isHeld } from './materialise.ts'
-import { occurrencesFrom } from './recurrence.ts'
+import { assumeJob } from '../attendance/assume.ts'
+import { rearmStatement } from '../jobs/arm.ts'
+import { bumpIcsSequence } from '../ics/sequence.ts'
+import { heldTimes, isHeld, slotId } from './materialise.ts'
+import { occurrencesFrom, wallClockOf } from './recurrence.ts'
 import { HOME_CIRCLE, circleOf } from '../circles/index.ts'
 import { GAME_SITES } from '../db/site-tables.ts'
 import { KITH_ID } from '../sites.ts'
@@ -36,6 +40,8 @@ export interface CampaignInput {
   locationType?: 'external' | 'voice'
   recurrenceAnchor?: number | null
   intervalWeeks?: number | null
+  /** How long a regular session runs, or null for its game's usual length. */
+  durationMinutes?: number | null
   quorum?: number | null
   capacity?: number | null
   maxSessions?: number | null
@@ -186,6 +192,7 @@ export async function updateCampaign(
   validate(input, { ...(before as unknown as Partial<CampaignInput>), ...input })
 
   const changes = columns(input)
+  const after = { ...before, ...changes } as typeof before
   // A cadence where there was none: carry on from the numbers already used.
   const anchor = changes.recurrenceAnchor ?? before.recurrenceAnchor
   const interval = changes.intervalWeeks ?? before.intervalWeeks
@@ -195,7 +202,7 @@ export async function updateCampaign(
     interval != null &&
     input.firstSessionNumber === undefined
   ) {
-    const first = await numberCarriedOn(env, before, anchor, interval)
+    const first = await numberCarriedOn(env, after, anchor, interval)
     if (first !== undefined) changes.firstSessionNumber = first
   }
   if (Object.keys(changes).length === 0) return
@@ -213,6 +220,10 @@ export async function updateCampaign(
   }
 
   const d = db(env)
+  const closing =
+    changes.durationMinutes === undefined || changes.durationMinutes === before.durationMinutes
+      ? []
+      : await newClosingTime(env, before, after)
   await d.batch([
     d
       .update(schema.campaigns)
@@ -228,6 +239,7 @@ export async function updateCampaign(
       // the log answer "who changed this, and to what" a year later.
       detail: { before: pick(before, Object.keys(changes)), after: changes }
     }),
+    ...closing,
     // The game sites show the name too, and are told it (`src/site-changed.ts`): never
     // of an id too long for them, which none is linked to.
     ...(changes.name === undefined || changes.name === before.name || !KITH_ID.test(id)
@@ -243,6 +255,92 @@ export async function updateCampaign(
               set: { name }
             })
         }))
+  ])
+}
+
+/**
+ * A new closing time, on the regular sessions still to come. One that was
+ * moved keeps the hours it was given, one under way is left alone, and so are
+ * all of them when the start changes too: a session already made keeps its
+ * start, so the new length would close it at a time nobody chose. Nobody is
+ * told, since when to turn up hasn't changed; the events and calendars follow.
+ */
+async function newClosingTime(
+  env: Env,
+  before: typeof schema.campaigns.$inferSelect,
+  after: typeof schema.campaigns.$inferSelect
+) {
+  const { auditLog, sessions } = schema
+  // With no schedule before or after, there are no regular sessions to follow it.
+  if (before.recurrenceAnchor === null || after.recurrenceAnchor === null) return []
+  const zone = await settingOr(
+    env,
+    SETTING_KEYS.timezone,
+    SETTING_DEFAULTS.timezone,
+    circleOf(before)
+  )
+  const was = wallClockOf(before.recurrenceAnchor, zone)
+  const now = wallClockOf(after.recurrenceAnchor, zone)
+  if (was.hour !== now.hour || was.minute !== now.minute) return []
+  const seconds = (await usualMinutes(env, after)) * 60
+  const nowUnix = Math.floor(Date.now() / 1000)
+  const d = db(env)
+  const ahead = await d
+    .select({ id: sessions.id, startsAt: sessions.startsAt })
+    .from(sessions)
+    .where(
+      and(
+        eq(sessions.campaignId, before.id),
+        isNotNull(sessions.number),
+        gt(sessions.startsAt, nowUnix),
+        ne(sessions.endsAt, sql`${sessions.startsAt} + ${seconds}`),
+        notInArray(sessions.state, ['CANCELLED', 'PLAYED']),
+        notExists(
+          d
+            .select({ id: auditLog.id })
+            .from(auditLog)
+            .where(
+              and(
+                eq(auditLog.targetType, 'session'),
+                eq(auditLog.targetId, sessions.id),
+                eq(auditLog.action, SESSION_MOVED),
+                // A new place alone, typed in the calendar, is on the record as a move too.
+                sql`(json_extract(${auditLog.detail}, '$.before.startsAt') <> json_extract(${auditLog.detail}, '$.after.startsAt')
+                  OR json_extract(${auditLog.detail}, '$.before.endsAt') <> json_extract(${auditLog.detail}, '$.after.endsAt'))`
+              )
+            )
+        )
+      )
+    )
+    .all()
+  // One added by hand has the hours its GM picked, whatever its number.
+  // One made before the start last changed kept its old start, so its old closing time too.
+  const made = ahead.filter(({ id, startsAt }) => {
+    const starts = wallClockOf(startsAt, zone)
+    return (
+      id.startsWith(slotId(before.id, '')) &&
+      starts.hour === now.hour &&
+      starts.minute === now.minute
+    )
+  })
+  return made.flatMap(({ id, startsAt }) => [
+    d
+      .update(sessions)
+      .set({
+        endsAt: sql`${sessions.startsAt} + ${seconds}`,
+        ...bumpIcsSequence,
+        updatedAt: sql`(unixepoch())`
+      })
+      .where(eq(sessions.id, id)),
+    rearmStatement(d, [
+      {
+        id: `session.project:${id}`,
+        kind: 'session.project',
+        payload: { sessionId: id },
+        runAt: nowUnix
+      },
+      assumeJob(id, startsAt + seconds)
+    ])
   ])
 }
 
@@ -305,6 +403,7 @@ const WRITABLE = [
   'locationType',
   'recurrenceAnchor',
   'intervalWeeks',
+  'durationMinutes',
   'quorum',
   'capacity',
   'maxSessions',

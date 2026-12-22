@@ -2,6 +2,7 @@ import type { PersonId } from '../../people.ts'
 import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
 import { and, eq } from 'drizzle-orm'
 import { openPollFromConsole } from '../../console/polls.ts'
+import { MAX_DATES } from '../../polls/parse-dates.ts'
 import { sessionDetail } from '../../console/session-detail.ts'
 import { db, schema } from '../../db/index.ts'
 import type { Env } from '../../env.ts'
@@ -41,9 +42,18 @@ const pollRoute = createRoute({
     ...body(
       z
         .object({
-          dates: z.string().min(1).max(2000).openapi({
+          dates: z.string().min(1).max(2000).optional().openapi({
             description: 'The days that might work, one per line, as the Discord modal takes them.'
           }),
+          slots: z
+            .array(z.object({ startsAt: z.number().int(), endsAt: z.number().int() }).strict())
+            .min(1)
+            .max(MAX_DATES)
+            .optional()
+            .openapi({
+              description:
+                'The days that might work, each with its start and closing time in Unix seconds. This or `dates`.'
+            }),
           durationMinutes: z
             .number()
             .int()
@@ -166,13 +176,16 @@ export function sessionRoutes(v1: OpenAPIHono<V1Env>) {
     const { id } = c.req.valid('param')
     if (!(await sessionToRun(c.env, id, userId))) return refuse(c, 'not_found', NOT_YOURS)
     // Only a session still to come can be moved: the plan's own rule.
-    const state = (
-      await db(c.env)
-        .select({ state: schema.sessions.state })
-        .from(schema.sessions)
-        .where(eq(schema.sessions.id, id))
-        .get()
-    )?.state
+    const { sessions } = schema
+    const session = await db(c.env)
+      .select({ state: sessions.state, startsAt: sessions.startsAt, endsAt: sessions.endsAt })
+      .from(sessions)
+      .where(eq(sessions.id, id))
+      .get()
+    if (!session) return refuse(c, 'not_found', NOT_YOURS)
+    const { state } = session
+    // Days typed as text keep the session's own length, as the Discord modal's do.
+    const durationMinutes = Math.round((session.endsAt - session.startsAt) / 60)
     if (state === 'PLAYED' || state === 'CANCELLED' || state === 'LOCKED') {
       return refuse(
         c,
@@ -184,7 +197,7 @@ export function sessionRoutes(v1: OpenAPIHono<V1Env>) {
     }
     const result = await openPollFromConsole(
       c.env,
-      { ...c.req.valid('json'), targetSessionId: id },
+      { durationMinutes, ...c.req.valid('json'), targetSessionId: id },
       userId
     )
     if (result.ok) return c.json({ id: result.pollId }, 201)
