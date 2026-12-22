@@ -11,7 +11,7 @@ const KITH_HOSTS: ReadonlySet<string> = new Set(['kith.town', 'www.kith.town'])
 
 /**
  * The Kith campaign a pasted link names, for a game site's "Run on Kith" box:
- * `https://kith.town/table/campaign/<id>` (with or without a page after it, the
+ * `https://kith.town/table/campaign/<id>` (or `/tables/<id>`, with or without a page after it, the
  * `https://` or the `www.`), or the bare id. Anything else is `undefined`.
  */
 export function kithCampaignId(link: string): string | undefined {
@@ -25,8 +25,9 @@ export function kithCampaignId(link: string): string | undefined {
   }
   if (!/^https?:$/.test(url.protocol) || !KITH_HOSTS.has(url.hostname) || url.port !== '')
     return undefined
-  const match = /^\/table\/campaign\/([^/]+)/.exec(url.pathname)
-  const id = match?.[1] === undefined ? undefined : decodeURIComponent(match[1])
+  const match = /^\/(?:table\/campaign|tables)\/([^/]+)/.exec(url.pathname)
+  // As it stands: no id has a character an address would escape.
+  const id = match?.[1]
   return id !== undefined && CAMPAIGN_ID.test(id) ? id : undefined
 }
 
@@ -52,6 +53,9 @@ export const MANAGED_RECENT = 3
 /** How many sessions after the next one a site's panel is given. */
 export const MANAGED_UPCOMING = 3
 
+/** Sessions in these states won't be played again. */
+const OVER: ReadonlySet<string> = new Set(['CANCELLED', 'PLAYED'])
+
 /** A campaign's page on kith.town. */
 export function kithCampaignUrl(campaignId: string): string {
   return `${KITH_ORIGIN}/table/campaign/${encodeURIComponent(campaignId)}`
@@ -62,14 +66,18 @@ export interface ManagedTable {
   readonly campaignId: string
   /** The campaign's name on Kith. */
   readonly name: string
-  /** Its page on kith.town. */
+  /** Its page on kith.town; for its GM, the one where they schedule. */
   readonly url: string
   /** Whether the person has a seat at it. */
   readonly member: boolean
   /** Whether the person runs it, so may link a site's game to it or unlink it. */
   readonly runs: boolean
-  /** Its next session that is still to play, or `null` when none is scheduled. */
+  /** Whether the person schedules it: its GM, or whoever runs its circle. */
+  readonly gm: boolean
+  /** The session being played now, else the next still to play; `null` when there is none. */
   readonly next: AgendaEntry | null
+  /** Sessions called off before `next` (all of them when there is none), soonest first. */
+  readonly calledOff: readonly AgendaEntry[]
   /** The sessions on the calendar after `next`, soonest first (up to `MANAGED_UPCOMING`). */
   readonly upcoming: readonly AgendaEntry[]
   /**
@@ -85,39 +93,66 @@ export interface ManagedTable {
   readonly recent: readonly PastSession[]
 }
 
+/** Why there is no table to show: Kith can't be asked just now, or it won't show this person one. */
+export type ManagedTableMissing = 'away' | 'refused'
+
+/** The refusals that are about the person asking: anything else is Kith having trouble. */
+const REFUSED: ReadonlySet<unknown> = new Set(['unauthenticated', 'forbidden', 'not_found'])
+
 /**
  * A table managed on Kith, as a game site's Worker shows it beside its own game,
- * read through KithGateway (`kithGateway(env.KITH, discordId)`).
+ * read through KithGateway (`kithGateway(env.KITH, discordId)`), or why there is
+ * none, so the site can say which. Its game plays on either way.
  *
- * `null` when Kith won't show the table (not found, not this person's, rate
- * limited, Kith's own failure) or can't be reached: the site then leaves the
- * panel out and its game plays on without Kith. A bad request (`invalid`) still
- * throws, since that is the site's bug, and so does an answer not in the shape
- * the contract promises.
+ * A bad request (`invalid`) still throws, since that is the site's bug, and so
+ * does an answer not in the shape the contract promises.
  */
+export async function readManagedTable(
+  kith: KithClient,
+  campaignId: string
+): Promise<ManagedTable | ManagedTableMissing> {
+  let read: Awaited<ReturnType<KithClient['campaignTable']>>
+  try {
+    read = await kith.campaignTable(campaignId)
+  } catch (error) {
+    // A KithError, read by its shape: index.ts re-exports this file, so it can't import the class.
+    const code = error instanceof Error && 'code' in error ? error.code : undefined
+    if (code === 'invalid') throw error
+    return REFUSED.has(code) ? 'refused' : 'away'
+  }
+  const { campaign, sessions } = read
+  const coming = sessions.upcoming.filter(session => !OVER.has(session.state))
+  // Kith lets the same people name a campaign's sessions as schedule them.
+  const gm = campaign.canEdit || campaign.canName
+  const next = sessions.underway ?? coming.shift() ?? null
+  return {
+    campaignId: campaign.id,
+    name: campaign.listing.name,
+    url: gm
+      ? `${KITH_ORIGIN}/tables/${encodeURIComponent(campaign.id)}`
+      : kithCampaignUrl(campaign.id),
+    member: campaign.member,
+    runs: campaign.canEdit,
+    gm,
+    next,
+    calledOff: sessions.upcoming.filter(
+      session =>
+        session.state === 'CANCELLED' && (next === null || session.startsAt < next.startsAt)
+    ),
+    upcoming: coming.slice(0, MANAGED_UPCOMING),
+    channel: kithChannel(campaign.listing.channelUrl),
+    // Kith's past holds everything begun, the one being played with it.
+    recent: sessions.past
+      .filter(session => session.sessionId !== sessions.underway?.sessionId)
+      .slice(0, MANAGED_RECENT)
+  }
+}
+
+/** `readManagedTable` for a site that only leaves its panel out: `null` whatever the reason. */
 export async function managedTable(
   kith: KithClient,
   campaignId: string
 ): Promise<ManagedTable | null> {
-  const [campaign, sessions] = await Promise.allSettled([
-    kith.campaign(campaignId),
-    kith.campaignSessions(campaignId)
-  ])
-  for (const result of [campaign, sessions]) {
-    // A KithError, read by its shape: index.ts re-exports this file, so it can't import the class.
-    const error: unknown = result.status === 'rejected' ? result.reason : undefined
-    if (error instanceof Error && 'code' in error && error.code === 'invalid') throw error
-  }
-  if (campaign.status === 'rejected' || sessions.status === 'rejected') return null
-  return {
-    campaignId: campaign.value.id,
-    name: campaign.value.listing.name,
-    url: kithCampaignUrl(campaign.value.id),
-    member: campaign.value.member,
-    runs: campaign.value.canEdit,
-    next: sessions.value.upcoming[0] ?? null,
-    upcoming: sessions.value.upcoming.slice(1, 1 + MANAGED_UPCOMING),
-    channel: kithChannel(campaign.value.listing.channelUrl),
-    recent: sessions.value.past.slice(0, MANAGED_RECENT)
-  }
+  const table = await readManagedTable(kith, campaignId)
+  return typeof table === 'string' ? null : table
 }

@@ -184,8 +184,7 @@ export function standingOf(entry: UpcomingEntry): string | undefined {
    */
   /**
    * **The state is read before the vetoes**, and that ordering is the whole of it.
-   * `moveSession` leaves a rescheduled session JEOPARDY and `carryOver` clears
-   * every intent with the date, so a session whose poll has already resolved has
+   * An Out taken back while its date poll is open leaves the session JEOPARDY with
    * no vetoes left — and a tally-first reading called it "on" over a row the
    * database, the console and the thread all still call JEOPARDY. This line is the
    * only state signal `/upcoming` carries, so it cannot be the one that disagrees.

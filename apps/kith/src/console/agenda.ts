@@ -1,5 +1,5 @@
 import type { PersonId } from '../people.ts'
-import { and, asc, eq, gte, inArray, lt } from 'drizzle-orm'
+import { and, asc, eq, gt, gte, inArray, lt } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { chunks } from '../db/chunks.ts'
 import { db, schema } from '../db/index.ts'
@@ -74,12 +74,19 @@ export interface Agenda {
   rows: AgendaRow[]
 }
 
+/** One campaign's sessions rather than everybody's, and those begun but not over with them. */
+export interface AgendaOf {
+  campaignId?: string
+  underway?: boolean
+}
+
 export async function agendaBetween(
   env: Env,
   from: number,
   to: number,
   asOf: Date,
-  timeZone: string = SETTING_DEFAULTS[SETTING_KEYS.timezone]
+  timeZone: string = SETTING_DEFAULTS[SETTING_KEYS.timezone],
+  { campaignId, underway = false }: AgendaOf = {}
 ): Promise<Agenda> {
   // Half-open. A session starting exactly at `to` belongs to the next window,
   // or a month grid would show the first of next month twice.
@@ -87,7 +94,13 @@ export async function agendaBetween(
     .select({ session: schema.sessions, campaign: schema.campaigns })
     .from(schema.sessions)
     .leftJoin(schema.campaigns, eq(schema.sessions.campaignId, schema.campaigns.id))
-    .where(and(gte(schema.sessions.startsAt, from), lt(schema.sessions.startsAt, to)))
+    .where(
+      and(
+        campaignId === undefined ? undefined : eq(schema.sessions.campaignId, campaignId),
+        underway ? gt(schema.sessions.endsAt, from) : gte(schema.sessions.startsAt, from),
+        lt(schema.sessions.startsAt, to)
+      )
+    )
     .orderBy(asc(schema.sessions.startsAt), asc(schema.sessions.id))
     .all()
 

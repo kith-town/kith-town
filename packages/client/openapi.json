@@ -754,6 +754,16 @@
               "$ref": "#/components/schemas/AgendaEntry"
             }
           },
+          "underway": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgendaEntry"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "past": {
             "type": "array",
             "items": {
@@ -763,6 +773,7 @@
         },
         "required": [
           "upcoming",
+          "underway",
           "past"
         ]
       },
@@ -821,6 +832,21 @@
           "author",
           "body",
           "writtenAt"
+        ]
+      },
+      "CampaignTable": {
+        "type": "object",
+        "properties": {
+          "campaign": {
+            "$ref": "#/components/schemas/Campaign"
+          },
+          "sessions": {
+            "$ref": "#/components/schemas/CampaignSessions"
+          }
+        },
+        "required": [
+          "campaign",
+          "sessions"
         ]
       },
       "Session": {
@@ -4625,6 +4651,55 @@
           },
           "415": {
             "description": "Not JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/campaigns/{id}/table": {
+      "get": {
+        "summary": "The campaign and its sessions in one answer, for a game site’s panel",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The campaign and its sessions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignTable"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A malformed id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not one you can see",
             "content": {
               "application/json": {
                 "schema": {

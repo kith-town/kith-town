@@ -10,7 +10,8 @@ import { agendaFor } from '../../hub/agenda.ts'
 import { personFrom } from '../../hub/people.ts'
 import { HOME_CIRCLE } from '../../circles/index.ts'
 import { viewerIn } from './viewer.ts'
-import { Agenda, Campaign, CampaignSessions, CampaignSummary, Seat, Session } from './schemas.ts'
+import { CampaignSessions, CampaignTable } from './campaign-table-schema.ts'
+import { Agenda, Campaign, CampaignSummary, Seat, Session } from './schemas.ts'
 import type { z } from '@hono/zod-openapi'
 
 /**
@@ -146,7 +147,21 @@ export async function sessionsOf(
   now: Date
 ): Promise<z.infer<typeof CampaignSessions> | undefined> {
   const home = await homeOf(env, id, userId, origin, now)
-  return home ? CampaignSessions.parse({ upcoming: home.upcoming, past: home.past }) : undefined
+  return home ? CampaignSessions.parse(home) : undefined
+}
+
+/** Both of those from one read of the campaign's home. */
+export async function campaignTableOf(
+  env: Env,
+  id: string,
+  userId: PersonId | undefined,
+  origin: string,
+  now: Date
+): Promise<z.infer<typeof CampaignTable> | undefined> {
+  const home = await homeOf(env, id, userId, origin, now)
+  return home
+    ? CampaignTable.parse({ campaign: { id: home.slug, ...home }, sessions: home })
+    : undefined
 }
 
 /**

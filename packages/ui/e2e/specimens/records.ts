@@ -134,7 +134,23 @@ export const RECORDS: Specimens = {
     {
       state: 'the GM, nothing set up',
       markup: html`<st-campaign-card variant="member" .campaign=${{ ...CAMPAIGN, role: 'gm', next: null, channel: null }}></st-campaign-card>`
-    }
+    },
+    ...(
+      [
+        ['on now', { standing: 'now' }],
+        ['locked', { standing: 'locked', answer: undefined, said: 'maybe' }],
+        ['on hold, one called off', { standing: 'hold', calledOff: [1_789_000_000] }],
+        ['short', { standing: 'short', needs: 1 }],
+        ['counted in', { countedIn: true, answer: null }]
+      ] as const
+    ).map(([state, extra]) => ({
+      state: `member, ${state}`,
+      markup: html`<st-campaign-card variant="member" .campaign=${{ ...MEMBER, ...extra }}></st-campaign-card>`
+    })),
+    ...(['loading', 'setup', 'away', 'unseated'] as const).map(waiting => ({
+      state: `member, waiting: ${waiting}`,
+      markup: html`<st-campaign-card variant="member" waiting=${waiting}></st-campaign-card>`
+    }))
   ],
   'st-data-table': [
     {

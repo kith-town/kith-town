@@ -24,6 +24,8 @@ const GAME: CampaignCardData = {
   capacity: 5
 }
 
+const GAME_DAY = Date.UTC(2026, 11, 11, 23) / 1000
+
 // The same campaign as one of its players sees it.
 const MEMBER: CampaignCardData = {
   ...GAME,
@@ -202,6 +204,59 @@ describe('st-campaign-card', () => {
     expect(root(card).querySelector('.answers')).toBeNull()
   })
 
+  test('member: says how the next session stands', async () => {
+    const next = async (extra: Partial<CampaignCardData>): Promise<string> => {
+      const card = await mount({ ...MEMBER, ...extra }, 'variant="member"')
+      const text = root(card).querySelector('[part="next"]')?.textContent ?? ''
+      card.remove()
+      return text
+    }
+    expect(await next({ standing: 'now' })).toContain('On now')
+    expect(await next({ standing: 'locked' })).toContain('Answers are closed')
+    expect(await next({ standing: 'locked', answer: undefined, said: 'maybe' })).toContain(
+      'Your answer: Maybe'
+    )
+    expect(await next({ standing: 'hold' })).toContain('It may move')
+    expect(await next({ standing: 'hold', role: 'gm' })).toContain('Move it or call it off')
+    expect(await next({ standing: 'short', needs: 1 })).toContain('1 more needed')
+    expect(await next({ countedIn: true, answer: null })).toContain('unless you say Out')
+    expect(await next({ countedIn: true, answer: 'in' })).not.toContain('unless you say Out')
+    expect(await next({ calledOff: [GAME_DAY] })).toContain('Called off: ')
+    expect(await next({ next: null, calledOff: [GAME_DAY] })).toContain('Called off: ')
+  })
+
+  test('member: with no channel, offers reminders by email and promises no asking', async () => {
+    const card = await mount(
+      { ...MEMBER, role: 'gm', next: null, channel: null },
+      'variant="member"'
+    )
+    expect(root(card).querySelector('[part="channel"] a')?.getAttribute('href')).toBe(
+      'https://kith.town/account'
+    )
+    expect(root(card).querySelector('[part="next"]')?.textContent).not.toContain('asks the table')
+  })
+
+  test('member: a seated player with nothing scheduled is still offered reminders', async () => {
+    const card = await mount(
+      { ...GAME, role: 'player', next: null, channel: null, seated: true },
+      'variant="member"'
+    )
+    expect(root(card).querySelector('[part="channel"]')?.textContent?.trim()).toBe(
+      'Get reminders by email'
+    )
+  })
+
+  test('member: with no campaign, keeps its place and says why', async () => {
+    const card = await mount(undefined, 'variant="member" waiting="loading"')
+    expect(root(card).querySelector('[role="status"]')?.textContent).toContain('Asking Kith.town')
+    card.waiting = 'away'
+    await card.updateComplete
+    expect(root(card).querySelector('[role="status"]')?.textContent).toContain('isn’t answering')
+    card.waiting = undefined
+    await card.updateComplete
+    expect(root(card).querySelector('section')).toBeNull()
+  })
+
   test('member: folds to its header and one line, and says so', async () => {
     const card = await mount(MEMBER, 'variant="member"')
     const toggles: boolean[] = []
@@ -296,7 +351,12 @@ describe('memberCampaign', () => {
     name: 'The Salt Road',
     url: 'https://kith.town/table/campaign/c1',
     runs: false,
-    next: { startsAt: 100, canAnswer: true, myIntent: null, tally: { in: 2, maybe: 1, out: 0 } },
+    next: {
+      startsAt: 4_000_000_000,
+      canAnswer: true,
+      myIntent: null,
+      tally: { in: 2, maybe: 1, out: 0 }
+    },
     upcoming: [{ startsAt: 200 }, { startsAt: 300 }],
     channel: { guildId: '11', channelId: '22' },
     recent: [
@@ -311,7 +371,7 @@ describe('memberCampaign', () => {
       slug: 'c1',
       name: 'The Salt Road',
       url: TABLE.url,
-      next: 100,
+      next: 4_000_000_000,
       role: 'player',
       tally: { in: 2, maybe: 1, out: 0 },
       answer: null,
@@ -324,6 +384,7 @@ describe('memberCampaign', () => {
   test('a GM of a table with nothing set up; no answer when they cannot give one', () => {
     const card = memberCampaign({ ...TABLE, runs: true, next: null, channel: null, recent: [] })
     expect(card.role).toBe('gm')
+    expect(memberCampaign({ ...TABLE, gm: true }).role).toBe('gm')
     expect(card.next).toBeNull()
     expect(card.answer).toBeUndefined()
     expect(card.channel).toBeNull()
@@ -333,5 +394,41 @@ describe('memberCampaign', () => {
       next: { startsAt: 100, canAnswer: false, myIntent: 'in', tally: { in: 1, maybe: 0, out: 0 } }
     })
     expect(seatless.answer).toBeUndefined()
+    expect(seatless.said).toBe('in')
+  })
+
+  test('how the next session stands, from what Kith says of it', () => {
+    const now = Math.floor(Date.now() / 1000)
+    const card = (next: object) =>
+      memberCampaign({
+        ...TABLE,
+        next: { ...TABLE.next, startsAt: now + 60, endsAt: now + 120, ...next } as never
+      })
+    expect(card({ state: 'SCHEDULED' }).standing).toBeUndefined()
+    expect(card({ state: 'LOCKED' }).standing).toBe('locked')
+    expect(card({ state: 'LOCKED', startsAt: now - 60 }).standing).toBe('now')
+    expect(card({ state: 'JEOPARDY', inJeopardy: true }).standing).toBe('hold')
+    // Kith marks it while a vote on another date is open, whoever has said In since.
+    const voting = { inJeopardy: true, quorum: { rule: 'unanimous', met: true } }
+    expect(card(voting).standing).toBe('hold')
+    const objected = { quorum: { rule: 'unanimous', met: false } }
+    expect(card(objected).standing).toBe('hold')
+    expect(card({ ...objected, startsAt: now - 60 }).standing).toBe('now')
+    const count = { rule: 'quorum', met: false, required: 4, saidIn: 3 }
+    expect(card({ inJeopardy: true, quorum: count })).toMatchObject({ standing: 'short', needs: 1 })
+    expect(card({ quorum: count }).standing).toBe('short')
+    expect(card({ quorum: { ...count, confirmed: true } }).standing).toBeUndefined()
+    expect(card({ quorum: count, startsAt: now - 60 }).standing).toBe('now')
+    expect(card({ inJeopardy: true, quorum: count, startsAt: now - 60 }).standing).toBe('short')
+    expect(card({ quorum: { rule: 'unanimous', met: true } }).countedIn).toBe(true)
+    expect(card({ quorum: { rule: 'quorum', met: true } }).countedIn).toBe(false)
+    expect(card({ inJeopardy: true, startsAt: now - 60 }).answer).toBeUndefined()
+    expect(card({ startsAt: now - 60, endsAt: now - 30 }).answer).toBeUndefined()
+    // Read before it began and drawn after: no buttons that would be refused.
+    expect(card({}).answer).toBeNull()
+    expect(card({ startsAt: now - 60, myIntent: 'in' })).toMatchObject({
+      answer: undefined,
+      said: 'in'
+    })
   })
 })

@@ -240,8 +240,10 @@
         "CampaignCardData",
         "CampaignCardRecap",
         "CampaignCardSeat",
+        "CampaignCardStanding",
         "CampaignCardTally",
         "CampaignCardVariant",
+        "CampaignCardWaiting",
         "MemberTable"
       ]
     },
@@ -399,6 +401,80 @@
         "name": "collapseLabel",
         "type": "string",
         "attribute": "collapse-label"
+      },
+      {
+        "name": "waiting",
+        "type": "CampaignCardWaiting"
+      },
+      {
+        "name": "nowLabel",
+        "type": "string",
+        "attribute": "now-label"
+      },
+      {
+        "name": "lockedLabel",
+        "type": "string",
+        "attribute": "locked-label"
+      },
+      {
+        "name": "holdLabel",
+        "type": "string",
+        "attribute": "hold-label"
+      },
+      {
+        "name": "holdGmLabel",
+        "type": "string",
+        "attribute": "hold-gm-label"
+      },
+      {
+        "name": "needsLabel",
+        "type": "string",
+        "attribute": "needs-label"
+      },
+      {
+        "name": "countedInLabel",
+        "type": "string",
+        "attribute": "counted-in-label"
+      },
+      {
+        "name": "calledOffLabel",
+        "type": "string",
+        "attribute": "called-off-label"
+      },
+      {
+        "name": "setUpQuietLabel",
+        "type": "string",
+        "attribute": "set-up-quiet-label"
+      },
+      {
+        "name": "remindersLabel",
+        "type": "string",
+        "attribute": "reminders-label"
+      },
+      {
+        "name": "loadingLabel",
+        "type": "string",
+        "attribute": "loading-label"
+      },
+      {
+        "name": "pendingLabel",
+        "type": "string",
+        "attribute": "pending-label"
+      },
+      {
+        "name": "awayLabel",
+        "type": "string",
+        "attribute": "away-label"
+      },
+      {
+        "name": "unseatedLabel",
+        "type": "string",
+        "attribute": "unseated-label"
+      },
+      {
+        "name": "remindersHref",
+        "type": "string",
+        "attribute": "reminders-href"
       }
     ],
     "events": [

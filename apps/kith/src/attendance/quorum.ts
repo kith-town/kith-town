@@ -209,10 +209,9 @@ export function crossesThreshold(quorum: Quorum, target: ProjectionTarget): bool
  *
  * **JEOPARDY is here**, and it is worth saying why, because "a session already
  * marked has already been acted on" is the obvious reading and it is wrong twice
- * over. A session moved by a date poll keeps the JEOPARDY it was marked with —
- * `moveSession` changes the date and not the state — so excluding it would mean a
- * campaign got exactly one reschedule ever, and a veto of the *new* date did
- * nothing at all. And a session the clock marked a day out has had nothing acted
+ * over. A session moved while its date poll is still open keeps the JEOPARDY it was
+ * marked with (`moveSession`), so excluding it would mean a veto of the *new* date
+ * did nothing at all. And a session the clock marked a day out has had nothing acted
  * on: the notice says a date poll is the next step, and this is what takes it.
  *
  * What stops two polls about one evening is not this set. It is

@@ -16,6 +16,7 @@ export type Listing = Schemas['Listing']
 export type Visibility = Schemas['Visibility']
 export type Seat = Schemas['Seat']
 export type CampaignSessions = Schemas['CampaignSessions']
+export type CampaignTable = Schemas['CampaignTable']
 export type PastSession = Schemas['PastSession']
 export type Recap = Schemas['Recap']
 export type Session = Schemas['Session']
@@ -74,6 +75,8 @@ export interface KithClient {
   campaign(id: string): Promise<Answer<'/campaigns/{id}', 'get'>>
   roster(campaignId: string): Promise<Answer<'/campaigns/{id}/roster', 'get'>>
   campaignSessions(campaignId: string): Promise<Answer<'/campaigns/{id}/sessions', 'get'>>
+  /** The campaign and its sessions in one read. */
+  campaignTable(campaignId: string): Promise<Answer<'/campaigns/{id}/table', 'get'>>
   session(id: string): Promise<Answer<'/sessions/{id}', 'get'>>
   poll(id: string): Promise<Answer<'/polls/{id}', 'get'>>
   /** Say whether you can make a session, with a line beside it if you like. */
@@ -231,6 +234,7 @@ export function kithClient(options: KithClientOptions = {}): KithClient {
     campaign: campaignId => call('GET', `/campaigns/${id(campaignId)}`),
     roster: campaignId => call('GET', `/campaigns/${id(campaignId)}/roster`),
     campaignSessions: campaignId => call('GET', `/campaigns/${id(campaignId)}/sessions`),
+    campaignTable: campaignId => call('GET', `/campaigns/${id(campaignId)}/table`),
     session: sessionId => call('GET', `/sessions/${id(sessionId)}`),
     poll: pollId => call('GET', `/polls/${id(pollId)}`),
     rsvp: (sessionId, body) => call('PUT', `/sessions/${id(sessionId)}/rsvp`, body),
@@ -261,12 +265,13 @@ function refusal(status: number, parsed: unknown): KithError {
   )
 }
 
-export type { KithChannel, ManagedTable } from './managed'
+export type { KithChannel, ManagedTable, ManagedTableMissing } from './managed'
 export {
   kithCampaignId,
   kithCampaignUrl,
   kithChannel,
   MANAGED_RECENT,
   MANAGED_UPCOMING,
-  managedTable
+  managedTable,
+  readManagedTable
 } from './managed'

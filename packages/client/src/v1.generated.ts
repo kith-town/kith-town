@@ -568,6 +568,62 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/campaigns/{id}/table": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The campaign and its sessions in one answer, for a game site’s panel */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The campaign and its sessions */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CampaignTable"];
+                    };
+                };
+                /** @description A malformed id */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not one you can see */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sessions/{id}": {
         parameters: {
             query?: never;
@@ -7408,6 +7464,7 @@ export type components = {
         };
         CampaignSessions: {
             upcoming: components["schemas"]["AgendaEntry"][];
+            underway: components["schemas"]["AgendaEntry"] | null;
             past: components["schemas"]["PastSession"][];
         };
         PastSession: {
@@ -7423,6 +7480,10 @@ export type components = {
             body: string;
             /** @description Unix seconds. */
             writtenAt: number;
+        };
+        CampaignTable: {
+            campaign: components["schemas"]["Campaign"];
+            sessions: components["schemas"]["CampaignSessions"];
         };
         Session: {
             id: string;

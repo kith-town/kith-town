@@ -356,10 +356,6 @@ export const PastSession = z
   })
   .openapi('PastSession')
 
-export const CampaignSessions = z
-  .object({ upcoming: z.array(AgendaEntry), past: z.array(PastSession) })
-  .openapi('CampaignSessions')
-
 /** One session and who has answered, for the people at its table. */
 export const Session = z
   .object({

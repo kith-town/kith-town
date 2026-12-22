@@ -23,8 +23,20 @@
  * Unbound, away or refusing, Kith shows nothing and the site's game plays on.
  */
 
-import type { AgendaEntry, KithBinding, KithClient, ManagedTable } from '@kithtown/client'
-import { KithError, kithCampaignId, kithGateway, managedTable } from '@kithtown/client'
+import type {
+  AgendaEntry,
+  KithBinding,
+  KithClient,
+  ManagedTable,
+  ManagedTableMissing
+} from '@kithtown/client'
+import {
+  KithError,
+  kithCampaignId,
+  kithGateway,
+  managedTable,
+  readManagedTable
+} from '@kithtown/client'
 import type { KithPersonInput } from './names'
 import { DISCORD_ID, isDiscord, isKithPerson, kithNames } from './names'
 
@@ -320,6 +332,14 @@ export async function forgetKithCharacters(
   }
 }
 
+/** A Kith table as `client` sees it, or why not. Kith saying something odd counts as away. */
+export function readKithTable(
+  client: KithClient,
+  campaignId: string
+): Promise<ManagedTable | ManagedTableMissing> {
+  return readManagedTable(client, campaignId).catch(() => 'away' as const)
+}
+
 /** A Kith table as `client` sees it, or null: Kith away, refusing or saying something odd. */
 export function kithTableOf(client: KithClient, campaignId: string): Promise<ManagedTable | null> {
   return managedTable(client, campaignId).catch(() => null)
@@ -381,9 +401,6 @@ const passOn = (error: unknown): KithRefusal =>
  * The Kith table a pasted `link` names, as `viewer` sees it, for the site to
  * link its game to: only one they run. Refuses `notALink`, `unreachable`,
  * `notFound` or `notYours`. The site stores the link and binds its channel.
- * `managedTable` does not tell a table Kith won't show from Kith away, so
- * `notFound` covers both: its words say so ("no such table you can see, or
- * can't be reached just now").
  */
 export async function linkKithTable(
   kith: KithBinding | undefined,
@@ -393,8 +410,9 @@ export async function linkKithTable(
   const campaignId = kithCampaignId(link)
   if (campaignId === undefined) throw refuse('notALink')
   if (kith === undefined) throw refuse('unreachable')
-  const table = await kithTableOf(siteGateway(kith, viewer), campaignId)
-  if (table === null) throw refuse('notFound')
+  const table = await readKithTable(siteGateway(kith, viewer), campaignId)
+  if (table === 'away') throw refuse('unreachable')
+  if (table === 'refused') throw refuse('notFound')
   if (!table.runs) throw refuse('notYours')
   return table
 }
@@ -423,7 +441,10 @@ export async function answerKithSession(
   const client = siteGateway(kith, viewer)
   const table = await kithTableOf(client, campaignId)
   if (table === null) throw refuse('unreachable')
-  if (table.next === null || table.next.sessionId !== sessionId) throw refuse('notNext')
+  if (table.next?.sessionId !== sessionId) throw refuse('notNext')
+  // Kith would take it, and a late Out puts the evening on hold in the middle of it.
+  if (table.next.startsAt * 1000 <= Date.now())
+    throw new KithRefusal('kith', 409, 'That session has already started.')
   try {
     await client.rsvp(sessionId, { intent })
   } catch (error) {
@@ -442,7 +463,30 @@ function answered(next: AgendaEntry, intent: KithIntent): AgendaEntry {
   if (before === null) tally.noReply = Math.max(0, tally.noReply - 1)
   else tally[before] = Math.max(0, tally[before] - 1)
   tally[intent] += 1
-  return { ...next, myIntent: intent, tally }
+  // What the answer does to the rule Kith decides by, so a card can't contradict it.
+  // Somebody else's Out may not count, and only Kith knows when a hold is over.
+  const { rule, required } = next.quorum
+  const saidIn = next.quorum.saidIn + (intent === 'in' ? 1 : 0) - (before === 'in' ? 1 : 0)
+  const vetoed = rule === 'unanimous' && intent === 'out'
+  const met =
+    rule === 'unanimous' ? next.quorum.met && !vetoed : required !== null && saidIn >= required
+  // The In that reaches the count confirms it, on hold or not.
+  const confirms = rule === 'quorum' && met && !next.quorum.met
+  const state = confirms ? 'CONFIRMED' : next.state
+  return {
+    ...next,
+    state,
+    myIntent: intent,
+    tally,
+    quorum: {
+      ...next.quorum,
+      state,
+      saidIn,
+      met,
+      confirmed: confirms || next.quorum.confirmed
+    },
+    inJeopardy: !confirms && (next.inJeopardy || vetoed)
+  }
 }
 
 /** Kith's limit on a character's name (`CHARACTER_LIMITS` in Kith's hub). */
