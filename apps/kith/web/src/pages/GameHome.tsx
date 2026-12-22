@@ -156,7 +156,7 @@ function BaseHero({
 }: {
   /** What kind of game it is, the first of its chips. */
   kind: string
-  /** Who runs it ("GM: Jrvs"), its own chip after the system. */
+  /** Who runs it ("GM: Jrvs"), after the system. */
   lead: string | null
   title: string
   tagline: string | null
@@ -509,7 +509,7 @@ function RosterRows({
             {characters ? (
               <td className="roster-character">
                 {seat.role === 'gm' ? (
-                  <span className="muted">GM</span>
+                  <span className="gm-word">GM</span>
                 ) : (
                   <>
                     {seat.character && seat.sheetUrl ? (

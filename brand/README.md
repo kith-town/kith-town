@@ -82,10 +82,13 @@ Dark is the default; light mode is required wherever a person can pick it.
 | Brass (who runs a game, highlights) | `#f3c35c` | `#a06f12` |
 | On ember | `#160f0b` | `#ffffff` |
 
-- Ember is the one hot colour. Use it for the GM, the lit table, the primary action and a word
-  of emphasis, never for large fills of text.
-- Brass marks the person who runs a game, and small highlights.
-- In, Maybe and Out keep their own greens, yellows and reds.
+- Ember is the one hot colour. Use it for the lit table, the main button, the page you are on,
+  counts, links and a word of emphasis, never for large fills of text. A picked view or a state
+  is not hot: a quiet fill, with an ember line under a picked view (Jrvs, 22 Dec 2026).
+- Brass marks the person who runs a game everywhere in the interface, and small highlights. The
+  GM is ember only inside the mark and the pattern.
+- In, Maybe and Out keep their own greens, yellows and reds, on the buttons too.
+- One red fill, `#c8322a`: stopping the game, and saying yes to calling something off.
 
 ## Type
 

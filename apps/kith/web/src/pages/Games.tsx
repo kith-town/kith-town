@@ -2,7 +2,6 @@ import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { SITE_COPY } from '../../../src/site-copy.ts'
 import { useGames, useHomes, useMe, type CatalogEntry, type GameSummary } from '../api.ts'
-import { Markdown } from '../markdown.tsx'
 import { CatalogEditor } from '../components/CatalogEditor.tsx'
 import { inDays, leadLine, stamp } from '../format.ts'
 import { signInHref } from '../signin.ts'
@@ -35,12 +34,7 @@ export function Games() {
 
   return (
     <main className="page">
-      <div className="stack" style={{ gap: 8 }}>
-        <h1>{copy.title}</h1>
-        <div className="muted">
-          <Markdown source={copy.body} />
-        </div>
-      </div>
+      <h1>{copy.title}</h1>
       {homes.isError ? (
         <div className="notice error">
           <p>{homes.error.message}</p>
@@ -146,7 +140,7 @@ export function GameCard({ game }: { game: GameSummary }) {
           </span>
         ) : null}
         <h3 style={{ fontSize: 20, fontWeight: 600 }}>
-          <Link to="/games/$slug" params={{ slug: game.slug }} style={{ color: 'var(--text)' }}>
+          <Link to="/games/$slug" params={{ slug: game.slug }} className="title-link">
             {game.name}
           </Link>
         </h3>

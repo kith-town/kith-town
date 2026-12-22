@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useHomes, useMe, type GameSummary } from '../api.ts'
-import { inDays, kindWord, leadChip, stamp } from '../format.ts'
+import { inDays, leadChip, stamp } from '../format.ts'
 import { Markdown } from '../markdown.tsx'
 import { signInHref } from '../signin.ts'
 import { Header } from '../components/Header.tsx'
@@ -211,7 +211,7 @@ export function StillSlide({ game, action }: { game: GameSummary; action?: React
   useNoScroll()
   return (
     <div className="show" data-st-mode="dark">
-      <Top about />
+      <Top about={false} />
       <section className="show-slides">
         <Slide game={game} current still position="" />
       </section>
@@ -294,18 +294,10 @@ function GameLink({ game, children }: { game: GameSummary; children: ReactNode }
 }
 
 /**
- * A game's chips, the same on its slide and on its own page signed out: what
- * kind of game, its system, who runs it, and its theme (played only on a press).
+ * A game's line, the same on its slide and on its own page signed out: its system, who runs it, and its theme (played only on a press).
  */
 function GameChips({ game }: { game: GameSummary }) {
-  return (
-    <GameMarks
-      kind={kindWord(game.kind)}
-      system={game.label}
-      lead={leadChip(game)}
-      soundUrl={game.soundUrl}
-    />
-  )
+  return <GameMarks system={game.label} lead={leadChip(game)} soundUrl={game.soundUrl} />
 }
 
 /** The bottom of the slideshow and of a game's own page: the dots on the left, the game's chips just above the way in. */

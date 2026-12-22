@@ -4,11 +4,11 @@ import { youTubeVideo } from '../sound-link.ts'
 import { youTubePlayer } from '../youtube.ts'
 
 /**
- * A game's chips, in one row, the same everywhere the game is shown big: what
- * kind of game it is, its system, who runs it, and its sound. A home base sets
- * them beside "I Want To Play", a game's own page signed out sets them beside
- * its way in, and the slideshow sets them above the name. The slideshow passes
- * no sound: it never plays one. A home base adds its calendar link at the end.
+ * What a game is, in one row, the same everywhere it is shown big: a line of
+ * words (where it stands, its system, who runs it), then its sound, a button. A
+ * home base sets them beside "I Want To Play", and the slideshow and a game's
+ * own page signed out beside the way in. A home base adds its calendar link at
+ * the end. Words are not boxed: only what can be pressed looks like a button.
  */
 export function GameMarks({
   kind = null,
@@ -23,14 +23,18 @@ export function GameMarks({
   soundUrl?: string | null
   children?: ReactNode
 }) {
-  // A board game's system is "Board game" already: say it once.
-  const what = kind && kind !== system ? kind : null
+  // Every game here is a campaign: only another state ("On a break") is worth its words.
+  const what = kind && kind !== 'Campaign' ? kind : null
   if (!what && !system && !lead && !soundUrl && !children) return null
   return (
     <div className="game-marks">
-      {what ? <span className="chip">{what}</span> : null}
-      {system ? <span className="chip system">{system}</span> : null}
-      {lead ? <span className="chip lead">{lead}</span> : null}
+      {what || system || lead ? (
+        <p className="game-line">
+          {[what, system].filter(Boolean).join(', ')}
+          {(what || system) && lead ? <span className="muted"> · </span> : null}
+          {lead ? <span className="gm-word">{lead}</span> : null}
+        </p>
+      ) : null}
       <SoundButton url={soundUrl} />
       {children}
     </div>
