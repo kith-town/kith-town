@@ -1,5 +1,26 @@
 # kithtown
 
+## 3.2.0
+
+### Minor Changes
+
+- [#391](https://github.com/kith-town/kith-town/pull/391) [`b6d096d`](https://github.com/kith-town/kith-town/commit/b6d096de79bc928a15d2bbfa013de98df54a8248) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A seat on Kith.town holds a character's name and the link to its sheet, and no longer a description: `Seat.description` is gone, and saving a character takes only `name` and `sheetUrl`.
+
+- [#390](https://github.com/kith-town/kith-town/pull/390) [`69878a6`](https://github.com/kith-town/kith-town/commit/69878a6b47deb2c114b9588b368370a653875ca6) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `forgetKithCharacters` in `kithtown/kith/worker`: before a site deletes an account, that person's characters from the site go from their Kith.town seats too. Their seats stay, and so do characters from another site.
+
+### Patch Changes
+
+- Updated dependencies [[`b6d096d`](https://github.com/kith-town/kith-town/commit/b6d096de79bc928a15d2bbfa013de98df54a8248), [`69878a6`](https://github.com/kith-town/kith-town/commit/69878a6b47deb2c114b9588b368370a653875ca6)]:
+  - @kithtown/client@3.2.0
+  - @kithtown/worker@3.2.0
+  - @kithtown/api@3.2.0
+  - @kithtown/astro@3.2.0
+  - @kithtown/bot@3.2.0
+  - @kithtown/core@3.2.0
+  - @kithtown/gates@3.2.0
+  - @kithtown/rules@3.2.0
+  - @kithtown/ui@3.2.0
+
 ## 3.1.0
 
 ### Minor Changes
