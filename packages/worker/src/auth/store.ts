@@ -2,6 +2,7 @@
 
 import type { Sql } from '../d1/sql'
 import { randomToken, sha256Hex } from './crypto'
+import { renewSession } from './renew'
 
 /** How an account signs in, and the profile that sign-in brings. */
 export interface SignIn {
@@ -265,9 +266,8 @@ export async function readSession(
     now
   )
   if (row === null) return null
-  const renewed = renew && row.expires_at - now < SESSION_MS / 2
-  if (renewed)
-    await sql.run(`update ${sessions} set expires_at = ? where id = ?`, now + SESSION_MS, id)
+  const due = renew && row.expires_at - now < SESSION_MS / 2
+  const renewed = due && (await renewSession(sql, sessions, id, now + SESSION_MS))
   return { account: accountOf(row), renewed }
 }
 

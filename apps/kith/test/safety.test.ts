@@ -123,6 +123,8 @@ describe('the stop sign', () => {
 
     expect(emails).toHaveLength(1)
     expect(emails[0]!.to).toBe('organiser@example.com')
+    // No time zone set: the default every other clock uses, London's.
+    expect(emails[0]!.text).toMatch(/pressed the stop sign for The Age of Umbra at .* GMT/)
     expect(emails[0]!.subject).toBe('Stop sign pressed: The Age of Umbra')
     expect(emails[0]!.text).toContain('Ada (@ada) pressed the stop sign for The Age of Umbra')
 

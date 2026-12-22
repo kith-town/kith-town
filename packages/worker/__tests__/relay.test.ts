@@ -9,6 +9,7 @@ import {
   SIGN_IN_SQL
 } from '../src/d1'
 import { testDatabase } from '../src/d1/testing'
+import { shortLimits } from './short-limits'
 
 /**
  * A game site (`su`) that signs in on its own page, relaying email sign-in to
@@ -61,6 +62,7 @@ beforeEach(() => {
     sql: testDatabase({ sql: [SIGN_IN_SQL, HAND_OFF_SQL, HAND_OFF_TIE_SQL] }),
     cookiePrefix: 'su',
     frontDoor: '/',
+    failedMark: 'su_failed=1',
     handOff: {
       self: 'su',
       sites: SITES,
@@ -171,6 +173,141 @@ describe('signing up on a game site', () => {
     await signedUp()
     expect((await onSu('sign-up', WREN)).status).toBe(409)
   })
+
+  test('a whole group on one connection can, though not without end', async () => {
+    const statuses: number[] = []
+    for (let i = 0; i < 21; i++)
+      statuses.push((await onSu('sign-up', { ...WREN, email: `p${i}@example.com` })).status)
+    expect(statuses.slice(0, 20)).toEqual(Array(20).fill(202))
+    expect(statuses[20]).toBe(429)
+  })
+
+  test('an email that fails once is sent again', async () => {
+    let tries = 0
+    kith.password = {
+      site: 'Kith.town',
+      mail: async mail => {
+        tries += 1
+        if (tries === 1) throw new Error('mail is down')
+        sent.push(mail)
+      }
+    }
+    expect((await onSu('sign-up', WREN)).status).toBe(202)
+    expect(sent).toHaveLength(1)
+  })
+
+  test('an email that cannot be sent is said so, and signing up again works', async () => {
+    const working = kith.password
+    kith.password = {
+      site: 'Kith.town',
+      mail: async () => {
+        throw new Error('mail is down')
+      }
+    }
+    const res = await onSu('sign-up', WREN)
+    expect(res.status).toBe(503)
+    expect(((await res.json()) as { errorMessage: string }).errorMessage).toContain(
+      'couldn’t send the email'
+    )
+    kith.password = working
+    expect((await onSu('sign-up', WREN)).status).toBe(202)
+    expect(sent).toHaveLength(1)
+  })
+
+  const mailing = (mail: (mail: AuthMail) => Promise<void>) => {
+    kith.password = { site: 'Kith.town', mail }
+  }
+  const accounts = () => kith.sql.all('select account_id from accounts')
+
+  test('an email slow to go is not sent twice, nor its account taken away', async () => {
+    let done = (): void => undefined
+    let tries = 0
+    mailing(() => {
+      tries += 1
+      return new Promise(resolve => {
+        done = resolve
+      })
+    })
+    const waiting: Promise<unknown>[] = []
+    const relay = {
+      fetch: (request: Request) =>
+        createAuth(kith).relay(request, {
+          site: 'su',
+          ctx: { waitUntil: p => void waiting.push(p) }
+        })
+    }
+    su = { ...su, handOff: { ...su.handOff!, relay } }
+    const restore = shortLimits(ms => ms / 20)
+    try {
+      // Before the site stops waiting: the answer says to look for the email, which may yet come.
+      const res = await onSu('sign-up', WREN)
+      expect(res.status).toBe(202)
+      expect(await res.text()).toContain('Check your email')
+      expect(tries).toBe(1)
+      expect(await accounts()).toHaveLength(1)
+      // Still being sent, and kept going past the answer.
+      const last = waiting.at(-1)
+      expect(await Promise.race([last, new Promise(r => setTimeout(() => r('going'), 20))])).toBe(
+        'going'
+      )
+      done()
+      await last
+      expect(tries).toBe(1)
+    } finally {
+      restore()
+    }
+  })
+
+  test('an account confirmed while its email seemed to fail is kept', async () => {
+    mailing(async () => {
+      await kith.sql.run('update accounts set email_verified_at = ?', clock)
+      throw new Error('the answer was lost')
+    })
+    const res = await onSu('sign-up', WREN)
+    expect(res.status).toBe(202)
+    expect(await res.text()).toContain('Sign in')
+    expect(await accounts()).toHaveLength(1)
+    expect((await onSu('sign-in', WREN)).status).toBe(200)
+  })
+
+  /** Deletes of accounts fail this many times. */
+  const failDeletes = (times: number) => {
+    const { run, first } = kith.sql
+    let left = times
+    const guard = (query: string) => {
+      if (query.startsWith('delete from accounts') && left-- > 0) throw new Error('D1 is away')
+    }
+    kith.sql.run = async (query, ...params) => {
+      guard(query)
+      return run(query, ...params)
+    }
+    kith.sql.first = async (query, ...params) => {
+      guard(query)
+      return first(query, ...params)
+    }
+  }
+
+  test('an account that could not be taken away at first is tried once more', async () => {
+    mailing(async () => Promise.reject(new Error('mail is down')))
+    failDeletes(1)
+    expect(await (await onSu('sign-up', WREN)).text()).toContain('isn’t made yet')
+    expect(await accounts()).toHaveLength(0)
+  })
+
+  test('an account that stays is never called not made: a reset finishes it', async () => {
+    const working = kith.password
+    mailing(async () => Promise.reject(new Error('mail is down')))
+    failDeletes(2)
+    const res = await onSu('sign-up', WREN)
+    const said = await res.text()
+    expect(res.status).toBe(503)
+    expect(said).not.toContain('isn’t made')
+    expect(said).toContain('reset your password')
+    kith.password = working
+    await onSu('forgot', { email: WREN.email })
+    const token = linkIn(sent.at(-1)).searchParams.get('token')
+    expect((await onSu('reset', { token, password: 'a brand new password' })).status).toBe(200)
+  })
 })
 
 describe('signing in on a game site', () => {
@@ -242,6 +379,55 @@ describe('a forgotten password on a game site', () => {
     expect(res.status).toBe(200)
     expect((await whoOnSu(sessionOf(res)))?.name).toBe('Wren')
   })
+
+  test('changed on Kith but not signed in here, it says to sign in with the new one', async () => {
+    await signedUp()
+    await onSu('forgot', { email: WREN.email })
+    const token = linkIn(sent.at(-1)).searchParams.get('token')
+    ;(
+      globalThis.fetch as unknown as { mockImplementationOnce(f: unknown): void }
+    ).mockImplementationOnce(async () => new Response('busy', { status: 503 }))
+    const res = await onSu('reset', { token, password: 'a brand new password' })
+    expect(res.status).toBe(202)
+    expect(await res.json()).toEqual({ message: 'Your password is changed. Sign in with it.' })
+    expect(sessionOf(res)).toBe('')
+    const now = await onSu('sign-in', { email: WREN.email, password: 'a brand new password' })
+    expect(now.status).toBe(200)
+  })
+})
+
+describe('Kith.town going quiet', () => {
+  const quiet = (relay: { fetch(request: Request): Promise<Response> }) => {
+    su = { ...su, handOff: { ...su.handOff!, relay } }
+  }
+  let restore: () => void
+  beforeEach(() => {
+    restore = shortLimits()
+  })
+  afterEach(() => restore())
+
+  test('ends a sign-in with an answer, headers sent or not', async () => {
+    quiet({ fetch: () => new Promise(() => undefined) })
+    expect((await onSu('sign-in', WREN)).status).toBe(502)
+    quiet({ fetch: async () => new Response(new ReadableStream()) })
+    expect((await onSu('sign-in', WREN)).status).toBe(502)
+  })
+
+  test('ends a reset saying the new password may already work', async () => {
+    quiet({ fetch: () => new Promise(() => undefined) })
+    const res = await onSu('reset', { token: 't', password: 'a brand new password' })
+    expect(res.status).toBe(502)
+    const { errorMessage } = (await res.json()) as { errorMessage: string }
+    expect(errorMessage).toContain('Try signing in with your new password')
+    expect(errorMessage).toContain('ask for a new one')
+  })
+
+  test('ends a sign-up saying the account may be made', async () => {
+    quiet({ fetch: () => new Promise(() => undefined) })
+    const res = await onSu('sign-up', WREN)
+    expect(res.status).toBe(502)
+    expect(await res.text()).toContain('may be made')
+  })
 })
 
 describe('the central site’s relay', () => {
@@ -250,6 +436,29 @@ describe('the central site’s relay', () => {
     expect((await onSu('sign-up', WREN)).status).toBe(404)
     expect(sent).toHaveLength(0)
   })
+
+  for (const route of ['sign-up', 'sign-in', 'reset'] as const)
+    test(`finishes a ${route} even when the site stops waiting`, async () => {
+      await signedUp()
+      await onSu('forgot', { email: WREN.email })
+      const token = linkIn(sent.at(-1)).searchParams.get('token')
+      const kept: Promise<unknown>[] = []
+      const answer = createAuth(kith).relay(
+        new Request(`https://kith.internal/auth/relay/${route}/`, {
+          method: 'POST',
+          body: JSON.stringify({
+            ...WREN,
+            email: 'new@example.com',
+            token,
+            challenge: 'a'.repeat(64)
+          })
+        }),
+        { site: 'su', ctx: { waitUntil: p => void kept.push(p) } }
+      )
+      const res = await answer
+      expect(kept).toHaveLength(1)
+      expect(await kept[0]).toBe(res)
+    })
 
   test('gives a pass only for a challenge', async () => {
     const res = await createAuth(kith).relay(
@@ -283,7 +492,42 @@ describe('the Sign in button on a game site', () => {
     expect(at.pathname).toBe('/sign-in/')
     expect(at.searchParams.get('to')).toBe('/build/')
     expect(back?.headers.getSetCookie().some(c => c.startsWith('su_session='))).toBe(false)
+    expect(back?.headers.getSetCookie().some(c => c.startsWith('su_failed='))).toBe(false)
   })
+
+  for (const [what, broken] of [
+    ['Kith fails to answer for them', 'kith'],
+    ['the sign-in cannot be saved here', 'su']
+  ] as const)
+    test(`signed in on Kith, but ${what}: lands on the sign-in page, marked failed`, async () => {
+      const token = await signedUp()
+      await onSu('sign-in', { email: WREN.email, password: WREN.password, confirm: token })
+      const account = await kith.sql.first<{ account_id: string }>(
+        'select account_id from accounts'
+      )
+      const kithSession = `kith_session=${await openSession(kith.sql, account?.account_id ?? '', clock)}`
+      const out = await leave('1')
+      const handOff = (out?.headers.getSetCookie() ?? [])[0]?.split(';')[0] ?? ''
+      const give = await createAuth(kith).handle(
+        new Request(out?.headers.get('location') ?? '', { headers: { cookie: kithSession } })
+      )
+      if (broken === 'kith')
+        (
+          globalThis.fetch as unknown as { mockImplementationOnce(f: unknown): void }
+        ).mockImplementationOnce(async () => new Response('busy', { status: 503 }))
+      else {
+        const run = su.sql.run.bind(su.sql)
+        su.sql.run = async (query, ...params) => {
+          if (query.includes('insert into sessions')) throw new Error('D1 is away')
+          return run(query, ...params)
+        }
+      }
+      const back = await createAuth(su).handle(
+        new Request(give?.headers.get('location') ?? '', { headers: { cookie: handOff } })
+      )
+      expect(new URL(back?.headers.get('location') ?? '', SU).pathname).toBe('/sign-in/')
+      expect(back?.headers.getSetCookie().some(c => c.startsWith('su_failed=1'))).toBe(true)
+    })
 
   test('signed in on Kith, signs in here at once', async () => {
     const token = await signedUp()

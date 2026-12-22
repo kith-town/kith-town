@@ -19,9 +19,9 @@ export class DiscordError extends Error {
     this.retryAfterMs = retryAfterMs
   }
 
-  /** 50007 — cannot DM this user. Permanent; fall back to a channel mention. */
+  /** Cannot DM this user; fall back to a channel mention. */
   get isClosedDm(): boolean {
-    return this.code === 50007
+    return isClosedDm(this)
   }
 }
 
@@ -284,12 +284,29 @@ export async function openDm(env: BotAuth, userId: DiscordId): Promise<{ id: str
 }
 
 /**
- * 50007 — cannot send messages to this user. The only way to learn somebody's
- * DMs were never open to Kith, and it arrives after the attempt rather than
- * before it. Treated as permanent: it is a setting they chose, not a blip.
+ * 50007 (cannot send messages to this user) or 50278 (they share no server with
+ * the bot). The only way to learn somebody can't be DMed, and it arrives after
+ * the attempt rather than before it.
  */
 export function isClosedDm(error: unknown): boolean {
-  return asDiscordFailure(error)?.code === 50007
+  return asDiscordFailure(error)?.code === 50007 || sharesNoServer(error)
+}
+
+/**
+ * 50278 — closed only until they join the server again, so unlike 50007, a
+ * setting they chose, it is never remembered against them.
+ */
+export function sharesNoServer(error: unknown): boolean {
+  return asDiscordFailure(error)?.code === 50278
+}
+
+/**
+ * Unknown Channel, Missing Access, Missing Permissions, or a thread that is
+ * locked (160005) or archived for good (50083): Discord won't have Kith post
+ * there, and only a person can change that.
+ */
+export function refusesChannel(error: unknown): boolean {
+  return [10003, 50001, 50013, 50083, 160005].includes(asDiscordFailure(error)?.code ?? 0)
 }
 
 /** Fire-and-forget. Record the id if you want it; never reconcile it. */

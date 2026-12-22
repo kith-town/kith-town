@@ -1,9 +1,12 @@
 import type { PersonId } from '../people.ts'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, gt, notInArray, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { hasPlace } from './claims.ts'
 import { dropLostAnswers, firstFreeEvening, settleUpcoming } from './starting.ts'
+import { circleOf } from '../circles/index.ts'
+import { dayOfClock, dayOfJob } from '../attendance/day-of.ts'
+import { type ArmedJob, rearmStatement } from '../jobs/arm.ts'
 
 /**
  * `FORMING → RUNNING ⇄ HIATUS → CONCLUDED`, and nothing else.
@@ -123,8 +126,15 @@ export async function transition(
 
   const cleared = starting ? dropLostAnswers(env, campaignId) : []
 
+  // In the same batch, so a table can't stop with its sessions still announced.
+  const rearmed = await upcomingJobs(env, campaign, to)
+  const jobs = []
+  // Ten at a time: D1 binds a hundred values a statement, and a row is seven.
+  for (let from = 0; from < rearmed.length; from += 10)
+    jobs.push(rearmStatement(d, rearmed.slice(from, from + 10)))
+
   if (joining.length === 0) {
-    await d.batch([moved, logged, ...cleared])
+    await d.batch([moved, logged, ...cleared, ...jobs])
   } else {
     const enrolled = d
       .insert(schema.campaignMembers)
@@ -140,7 +150,7 @@ export async function transition(
       // there by hand before the campaign started.
       .onConflictDoNothing()
 
-    await d.batch([moved, enrolled, logged, ...cleared])
+    await d.batch([moved, enrolled, logged, ...cleared, ...jobs])
   }
   if (starting) await settleUpcoming(env, campaignId)
 
@@ -151,6 +161,42 @@ export async function transition(
     membersAdded: joining.length,
     joined: joining.map(signup => signup.userId).filter(userId => !onRoster.has(userId))
   }
+}
+
+/**
+ * The jobs that make the sessions still to come follow the campaign: off the
+ * calendars when it rests or concludes, back on when it runs again
+ * (`session.project` decides which). Running again also re-arms each day-of
+ * reminder, as one that came due while it rested went by unsaid; one already
+ * posted is posted once.
+ */
+async function upcomingJobs(
+  env: Env,
+  campaign: typeof schema.campaigns.$inferSelect,
+  to: CampaignState
+): Promise<ArmedJob[]> {
+  const now = Math.floor(Date.now() / 1000)
+  const upcoming = await db(env)
+    .select({ id: schema.sessions.id, startsAt: schema.sessions.startsAt })
+    .from(schema.sessions)
+    .where(
+      and(
+        eq(schema.sessions.campaignId, campaign.id),
+        gt(schema.sessions.startsAt, now),
+        notInArray(schema.sessions.state, ['CANCELLED', 'PLAYED'])
+      )
+    )
+    .all()
+  if (upcoming.length === 0) return []
+  const project = upcoming.map(({ id }) => ({
+    id: `session.project:${id}`,
+    kind: 'session.project',
+    payload: { sessionId: id },
+    runAt: now
+  }))
+  if (to !== 'RUNNING') return project
+  const clock = await dayOfClock(env, circleOf(campaign), campaign.dayOfHour)
+  return [...project, ...upcoming.map(({ id, startsAt }) => dayOfJob(id, clock(startsAt)))]
 }
 
 /**

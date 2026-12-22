@@ -29,7 +29,9 @@ with **merge `pr`** and **deploy `production`**. The `## Shipping` block in
 4. **Deploy:** when the `CI` workflow passes on main (all three checks),
    `deploy-kith.yml` deploys the commit if anything since Kith's last deploy touches Kith and it is still main's
    head (`bin/deploy`: build, D1 migrations, `wrangler deploy`), then
-   checks `https://kith.town/healthz` answers.
+   checks `https://kith.town/healthz` answers: 200 when the Worker and its database do, 503
+   when the database doesn't. `smoke-kith.yml` asks the live pages (`bin/smoke`) every day
+   too, and keeps an open `smoke-kith` issue while one fails.
 5. **Release:** a verified deploy is tagged `kith-vYYYY.MM.DD` (UTC; a second deploy
    that day is `.2`, then `.3`) and published as a GitHub release with notes
    generated from its PRs. A tag means "this ran in production and answered".
@@ -47,7 +49,10 @@ with **merge `pr`** and **deploy `production`**. The `## Shipping` block in
 | A deploy that went out bad | `bunx wrangler rollback` to the last good version (the release before it), then revert the commit |
 
 Migrations expand, then contract, so the release before runs on the new
-schema and a Worker rollback never needs a schema rollback.
+schema and a Worker rollback never needs a schema rollback. The `migrations` gate
+(`gates.config.ts`) refuses one that drops or renames without a `-- contract:` line saying
+no deployed Worker still reads it. The line can't make a rebuild of a referenced table
+safe: that empties the tables that point at it (`GOTCHAS.md`).
 
 ## Admin steps (Jrvs)
 

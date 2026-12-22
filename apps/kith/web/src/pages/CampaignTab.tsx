@@ -321,6 +321,20 @@ function editOf(draft: Draft, base: Draft): CampaignEdit {
   return edit
 }
 
+/** The clock its sessions and reminders keep, for whoever can change it. */
+function CircleClock({ circleId }: { circleId: string }) {
+  const circle = useCirclesIRun().circles.find(c => c.id === circleId)
+  if (!circle) return null
+  return (
+    <p className="muted" style={{ fontSize: 13 }}>
+      Its sessions repeat, and its reminders go out, on {circle.timezone} time.{' '}
+      <Link to="/circles/$id/settings" params={{ id: circleId }}>
+        Change the time zone
+      </Link>
+    </p>
+  )
+}
+
 function SettingsForm({ plan }: { plan: CampaignPlan }) {
   const edit = useCampaignEdit(plan.id)
   const [draft, setDraft] = useState<Draft>(() => draftOf(plan))
@@ -436,6 +450,7 @@ function SettingsForm({ plan }: { plan: CampaignPlan }) {
           Set both for Kith.town to make its sessions, or clear both and add each one on its
           Sessions tab. A Session 0 or a one-off is added there too.
         </p>
+        <CircleClock circleId={plan.circleId} />
         <div className="row">
           {field('quorum', 'Players it needs (empty: the whole roster)', count('quorum'))}
           {field('capacity', 'Most it seats (empty: no limit)', count('capacity'))}

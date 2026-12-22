@@ -19,7 +19,9 @@ import { Button } from '@kithtown/ui/react/button'
 import { Confirm } from '@kithtown/ui/react/confirm'
 import { AttachDiscord, AttachedSignIns } from '../components/AttachedSignIns.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
+import { clearDrafts } from '../drafts.ts'
 import { leaveFarewell } from '../farewell.ts'
+import { signOut } from '../sign-out.ts'
 
 /**
  * The dashboard's Account: who you are signed in as and your sign-ins, the
@@ -34,11 +36,13 @@ export function Account() {
   const settled = useAccountSettled(me.data?.signedIn ? me.data.discord : undefined)
   const client = useQueryClient()
   const [confirming, setConfirming] = useState(false)
+  const leave = useMutation({ mutationFn: () => signOut('/console/logout') })
   const remove = useMutation({
     mutationFn: () => api<{ said: string }>('/console/me/delete', { method: 'POST' }),
     // The front page shows the receipt: once `me` reads signed out, the shell
     // sends this page away to "/".
     onSuccess: data => {
+      clearDrafts()
       leaveFarewell(data.said)
       void client.invalidateQueries()
     }
@@ -107,9 +111,9 @@ export function Account() {
               </p>
               <div className="row">
                 <Button href="/api/v1/me/data">Download my data</Button>
-                <form method="post" action="/console/logout">
-                  <SubmitButton>Sign out</SubmitButton>
-                </form>
+                <Button disabled={leave.isPending} onClick={() => leave.mutate()}>
+                  Sign out
+                </Button>
                 {confirming ? (
                   <>
                     <Button
@@ -125,6 +129,11 @@ export function Account() {
                   <Button onClick={() => setConfirming(true)}>Delete my data</Button>
                 )}
               </div>
+              {leave.error ? (
+                <p className="notice error" role="alert">
+                  {leave.error.message}
+                </p>
+              ) : null}
               {remove.error ? <p className="notice error">{remove.error.message}</p> : null}
             </div>
           </section>

@@ -1,5 +1,5 @@
 import { kitSettled, needlessScroll } from '@kithtown/gates/playwright'
-import { expect, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
 import { scanPages } from 'jrvs-works-ci/playwright/axe'
 
 /**
@@ -9,6 +9,12 @@ import { scanPages } from 'jrvs-works-ci/playwright/axe'
  */
 const PAGES = ['/', '/sign-in/?to=%2Ftables%2F', '/games/', '/about']
 
+/** The site draws in the browser, and a page not drawn yet looks settled: its heading first. */
+async function drawn(page: Page) {
+  await page.locator('h1').first().waitFor({ state: 'attached' })
+  await kitSettled(page)
+}
+
 test('no accessibility violations', async ({ browser, baseURL }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'the scan emulates both devices itself')
   test.setTimeout(120_000)
@@ -16,7 +22,7 @@ test('no accessibility violations', async ({ browser, baseURL }, testInfo) => {
     browser,
     baseURL: baseURL ?? '',
     pages: PAGES,
-    settled: kitSettled
+    settled: drawn
   })
   await testInfo.attach('a11y-report.json', {
     body: JSON.stringify(results, null, 2),
@@ -28,7 +34,7 @@ test('no accessibility violations', async ({ browser, baseURL }, testInfo) => {
 for (const path of PAGES) {
   test(`${path} scrolls only when its content demands it`, async ({ page }) => {
     await page.goto(path)
-    await kitSettled(page)
+    await drawn(page)
     expect(await needlessScroll(page)).toEqual([])
   })
 }

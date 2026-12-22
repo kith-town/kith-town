@@ -132,6 +132,7 @@ describe('GET /api/v1/me', () => {
         name: expect.any(String),
         slug: expect.any(String),
         timezone: 'Europe/London',
+        timezoneSet: false,
         role: 'owner',
         staging: false,
         connected: true
@@ -141,6 +142,7 @@ describe('GET /api/v1/me', () => {
         name: 'Second',
         slug: 'second',
         timezone: 'America/New_York',
+        timezoneSet: true,
         role: 'owner',
         staging: false,
         connected: false

@@ -69,6 +69,7 @@ import { storedWatch } from '../google/watch.ts'
 import { armSync } from '../google/sync.ts'
 import { DIRECTORY_HEADERS, directory } from '../api/v1/site.ts'
 import { embedCard } from './embed.ts'
+import { health } from './health.ts'
 import { siteAccounts } from '../sites.ts'
 
 /** A same-origin path with one query parameter set. */
@@ -80,7 +81,6 @@ function withQuery(path: string, key: string, value: string): string {
 
 const LEGACY_DIRECTORY = '/api/hub/campaigns'
 
-/** The request's execution context, or none (a test's bare `app.fetch`). */
 /**
  * Their campaigns brought onto Kith from the game sites, linked there now they
  * have signed in (`src/backport.ts`). After the answer: never in the sign-in's way.
@@ -101,6 +101,7 @@ async function afterSignIn(
   if (execution) execution.waitUntil(work)
 }
 
+/** The request's execution context, or none (a test's bare `app.fetch`). */
 function executionOf(c: { executionCtx: unknown }) {
   try {
     return c.executionCtx as Parameters<typeof tokenDoorFetch>[2]
@@ -161,10 +162,9 @@ export function createApp() {
     c.res.headers.append('set-cookie', fresh)
   })
 
-  app.get('/healthz', c => c.json({ ok: true, environment: c.env.ENVIRONMENT }))
+  app.get('/healthz', health)
 
-  // The browser's errors (web/src/observability.ts): logged as Errors, so
-  // Workers Issues groups them with the Worker's own. Rate-limited per address.
+  // The browser's errors, logged for Workers Issues beside the Worker's own. Rate-limited per address.
   app.all(ERROR_REPORT_PATH, c =>
     handleErrorReport(c.req.raw, { app: 'kith', limiter: c.env.ERROR_REPORT_LIMIT })
   )

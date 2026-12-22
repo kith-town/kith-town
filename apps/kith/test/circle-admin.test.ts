@@ -113,6 +113,36 @@ describe("a circle's settings", () => {
     ])
   })
 
+  it('are filled in only where nobody has chosen, whatever the browser last read', async () => {
+    const Z = SETTING_KEYS.timezone
+    const cookie = await as('owner-2')
+    const fill = async (value: string) => {
+      const res = await api('PUT', `/circles/second/settings/${Z}`, cookie, {
+        value,
+        onlyIfUnset: true
+      })
+      expect(res.status).toBe(200)
+      return settingValue((await res.json()) as Settings, Z)
+    }
+    expect(await fill('America/New_York')).toBe('America/New_York')
+    expect(await fill('Asia/Tokyo')).toBe('America/New_York')
+    expect(await getSetting(env, Z, 'second')).toBe('America/New_York')
+    // Nothing changed the second time, so nothing says it did.
+    const audit = await db(env)
+      .select()
+      .from(schema.auditLog)
+      .where(eq(schema.auditLog.action, 'setting.update'))
+      .all()
+    expect(audit).toMatchObject([
+      {
+        actorUserId: 'owner-2',
+        targetType: 'setting',
+        targetId: Z,
+        detail: { before: null, after: 'America/New_York', circleId: 'second' }
+      }
+    ])
+  })
+
   it("refuses a key Kith doesn't read, a read-only one, and a bad value", async () => {
     const cookie = await as('owner-1')
     expect(
@@ -231,6 +261,22 @@ describe("a circle's Discord ids", () => {
 })
 
 describe("a circle's changes", () => {
+  it('names its times on the clock the rest of Kith uses when it has no time zone', async () => {
+    await db(env).insert(schema.auditLog).values({
+      id: 'moved',
+      actorUserId: 'owner-2',
+      action: 'campaign.update',
+      targetType: 'campaign',
+      targetId: 'elsewhere',
+      createdAt: 1_784_055_600
+    })
+    const changes = (await (
+      await api('GET', '/circles/second/changes', await as('owner-2'))
+    ).json()) as Changes
+    // 19:00 UTC in July is 20:00 in London, the default.
+    expect(changes.rows.map(row => row.line).join()).toContain('20:00')
+  })
+
   it("shows only that circle's rows, each with its line", async () => {
     await env.DB.prepare(
       `INSERT INTO audit_log (id, actor_user_id, action, target_type, target_id, detail, created_at) VALUES

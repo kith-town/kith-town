@@ -6,10 +6,6 @@ import { dmOnce } from '../discord/admin-dm.ts'
 import { rememberDmState } from './dm.ts'
 import { placesAt } from '../campaigns/claims.ts'
 import { notGhost } from '../campaigns/ghosts.ts'
-import { asDiscordFailure } from '../discord/rest.ts'
-
-/** Discord's refusal to DM somebody who shares no server with the bot. */
-const NO_SHARED_SERVER = 50278
 
 /**
  * A table's players, DMed as well as told in its channel (phase 11, Jrvs
@@ -89,13 +85,10 @@ export async function dmPlayers(
         payload: { content, components: [], allowed_mentions: { parse: [], roles: [] } }
       })
       // Somebody signed up may not be in the server yet, which refuses a DM too.
-      if (outcome.outcome === 'closed' && !waiting.has(player.userId))
+      if (outcome.outcome === 'closed' && !outcome.forNow && !waiting.has(player.userId))
         await rememberDmState(env, player.userId, 'closed')
       if (outcome.outcome === 'sent') sent.push(player.userId)
     } catch (error) {
-      // In no server with the bot yet, so there is nowhere to reach them. Not
-      // their setting, so it isn't remembered, and not worth trying again.
-      if (asDiscordFailure(error)?.code === NO_SHARED_SERVER) continue
       console.error('player DM failed', label, player.userId, error)
       failed ??= error
     }

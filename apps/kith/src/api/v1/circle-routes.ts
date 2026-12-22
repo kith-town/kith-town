@@ -2,6 +2,7 @@ import type { PersonId } from '../../people.ts'
 import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
 import { eq } from 'drizzle-orm'
 import { db, schema } from '../../db/index.ts'
+import { isTimeZone } from '../../db/settings.ts'
 import type { Env } from '../../env.ts'
 import { circlePeople } from '../../hub/circle-people.ts'
 import { canAct } from '../../hub/visibility.ts'
@@ -107,7 +108,19 @@ const makeRoute = createRoute({
   path: '/circles',
   middleware: [writeGuard] as const,
   summary: 'Start a circle, owned by you, with no Discord server yet',
-  request: { ...body(z.object({ name: z.string().trim().min(1).max(80) }).strict()) },
+  request: {
+    ...body(
+      z
+        .object({
+          name: z.string().trim().min(1).max(80),
+          timezone: z.string().max(80).optional().openapi({
+            description:
+              'An IANA zone, the circle’s clock: the one you are in. One Kith.town doesn’t know is left unset.'
+          })
+        })
+        .strict()
+    )
+  },
   responses: {
     201: json(Circle, 'The new circle'),
     400: refusal('No name, or one too long'),
@@ -160,7 +173,10 @@ const NOT_YOURS = 'Kith.town has no circle here that you run.'
 export function circleRoutes(v1: OpenAPIHono<V1Env>) {
   v1.openapi(makeRoute, async c => {
     const userId = c.get('userId')!
-    const made = await makeCircle(c.env, userId, c.req.valid('json').name)
+    const { name, timezone } = c.req.valid('json')
+    // A browser may know a zone this runtime doesn't yet: no reason not to start the circle.
+    const known = timezone && isTimeZone(timezone) ? timezone : undefined
+    const made = await makeCircle(c.env, userId, name, known)
     if (!made.ok && made.reason === 'unknown') return refuse(c, 'unauthenticated', 'Sign in first.')
     if (!made.ok) return refuse(c, 'conflict', `You own ${MAX_OWNED_CIRCLES} circles already.`)
     const circle = await circleFor(c.env, made.id, userId)

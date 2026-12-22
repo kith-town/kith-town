@@ -245,6 +245,42 @@ describe('st-sign-in', () => {
     expect(part(again, 'form')).toBeNull()
   })
 
+  test('a new password that could not sign in says so, forgets the link and leads to sign in', async () => {
+    answer = () =>
+      Response.json({ message: 'Your password is changed. Sign in with it.' }, { status: 202 })
+    const el = await mount(
+      '<st-sign-in view="reset" sign-in-href="/sign-in/"></st-sign-in>',
+      '/reset-password/?token=once'
+    )
+    await submit(el, { password: 'a whole new one', confirm: 'a whole new one' })
+    expect(part(el, 'message')?.textContent).toContain('Your password is changed')
+    expect(part(el, 'message')?.dataset.tone).toBe('ok')
+    expect(part(el, 'form')).toBeNull()
+    expect(part(el, 'switch')?.getAttribute('href')).toBe('/sign-in/')
+    expect(went).toEqual([])
+  })
+
+  test('a site that never answers gives the form back', async () => {
+    const signal = AbortSignal.timeout.bind(AbortSignal)
+    const timeout = spyOn(AbortSignal, 'timeout').mockImplementation(ms => signal(Math.min(ms, 5)))
+    ;(globalThis.fetch as unknown as { mockImplementation(f: unknown): void }).mockImplementation(
+      (_: string, init?: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(init.signal?.reason))
+        })
+    )
+    try {
+      const el = await mount('<st-sign-in></st-sign-in>')
+      await submit(el, { email: 'a@b.example', password: 'long enough words' })
+      await new Promise(resolve => setTimeout(resolve, 20))
+      await el.updateComplete
+      expect(part(el, 'message')?.textContent).toContain('Couldn’t reach the site')
+      expect((part(el, 'submit') as HTMLButtonElement).disabled).toBe(false)
+    } finally {
+      timeout.mockRestore()
+    }
+  })
+
   test('a reset link works where the browser refuses storage', async () => {
     const refuse = spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('refused')

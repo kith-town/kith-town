@@ -4,7 +4,6 @@ import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import type { SurveyQuestion } from '../db/schema.ts'
 import { circleOf } from '../circles/index.ts'
-import { getSetting, SETTING_KEYS } from '../db/settings.ts'
 import { dmOnce } from '../discord/admin-dm.ts'
 import { escapeMarkdown } from '../discord/markdown.ts'
 import { CURRENT_ORIGIN } from '../http/legacy-host.ts'
@@ -293,22 +292,30 @@ export async function dmSurvey(env: Env, surveyId: string): Promise<void> {
     .get()
   // A test table reaches nobody (AGENTS.md: test games never reach prod).
   if (!row || row.survey.closedAt !== null || row.staging === 1) return
-  if (!(await getSetting<string>(env, SETTING_KEYS.guildId, row.survey.circleId))) return
   const link = `${CURRENT_ORIGIN}/surveys/${row.survey.id}`
+  let failed: unknown
   for (const to of await playersOf(env, row.survey.campaignId)) {
-    await dmOnce(env, {
-      to,
-      targetId: row.survey.id,
-      label: `survey-dm:${to}`,
-      circleId: row.survey.circleId,
-      payload: {
-        content: [
-          `**${escapeMarkdown(row.table)}: ${escapeMarkdown(row.survey.title)}.** A few questions for you. Only whoever runs the campaign sees your answers.`,
-          link
-        ].join('\n'),
-        components: [],
-        allowed_mentions: { parse: [], roles: [] }
-      }
-    })
+    // As in `dmPlayers`: one player Discord refuses never keeps it from the rest,
+    // and the job's retry reaches only whoever missed it.
+    try {
+      await dmOnce(env, {
+        to,
+        targetId: row.survey.id,
+        label: `survey-dm:${to}`,
+        circleId: row.survey.circleId,
+        payload: {
+          content: [
+            `**${escapeMarkdown(row.table)}: ${escapeMarkdown(row.survey.title)}.** A few questions for you. Only whoever runs the campaign sees your answers.`,
+            link
+          ].join('\n'),
+          components: [],
+          allowed_mentions: { parse: [], roles: [] }
+        }
+      })
+    } catch (error) {
+      console.error('survey DM failed', row.survey.id, to, error)
+      failed ??= error
+    }
   }
+  if (failed !== undefined) throw failed
 }

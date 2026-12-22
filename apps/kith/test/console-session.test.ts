@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting, clearSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
+import { drainJobs } from '../src/jobs/drain.ts'
 import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { InteractionResponseType, InteractionType } from '../src/discord/types.ts'
 import { encodeCustomId } from '../src/discord/custom-id.ts'
@@ -299,7 +300,9 @@ describe('the three writes', () => {
     ).toMatchObject({ state: 'CANCELLED' })
     expect(await audit()).toMatchObject([{ action: 'session.cancel', actorUserId: '1001' }])
 
-    // A new message in the thread, never an edit of the attendance post.
+    // From a job, which tries again when Discord won't take it. A new message
+    // in the thread, never an edit of the attendance post.
+    await drainJobs(env)
     const posts = calls.filter(call => call.path === '/channels/thread-1/messages')
     expect(posts).toHaveLength(1)
     expect(posts[0]?.body.content).toContain('It’s off.')

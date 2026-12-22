@@ -79,6 +79,14 @@ describe('trying a DM', () => {
     expect(await dmStateOf()).toBe('closed')
   })
 
+  it('does not hold leaving the server against somebody who may come back', async () => {
+    messageResponse = () =>
+      Response.json({ code: 50278, message: 'No mutual guilds' }, { status: 403 })
+
+    expect(await tryDm(env, '1001', payload, FIRST_CIRCLE_ID)).toBe('closed')
+    expect(await dmStateOf()).toBe('unknown')
+  })
+
   it('does not ask again once it knows', async () => {
     await db(env).update(schema.users).set({ dmState: 'closed' }).where(eq(schema.users.id, '1001'))
 

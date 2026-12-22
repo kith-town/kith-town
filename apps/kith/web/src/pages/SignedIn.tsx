@@ -1,8 +1,10 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { Button } from '@kithtown/ui/react/button'
 import { sitePathOf } from '@kithtown/ui/kith/sign-in'
 import { useState } from 'react'
 import { Header } from '../components/Header.tsx'
+import { clearDrafts } from '../drafts.ts'
+import { signOut } from '../sign-out.ts'
 
 /** The kit's `GET /auth/session/` (`SessionAnswer` in @kithtown/worker/auth), the fields read. */
 interface Session {
@@ -36,7 +38,7 @@ export function SignedIn() {
 }
 
 function SignedInBody() {
-  const client = useQueryClient()
+  const leave = useMutation({ mutationFn: () => signOut('/auth/sign-out/') })
   const session = useQuery({
     queryKey: ['auth-session'],
     queryFn: async () => {
@@ -119,17 +121,15 @@ function SignedInBody() {
         </Button>
       ) : null}
       <p>
-        <Button
-          variant="secondary"
-          onClick={async () => {
-            await post('/auth/sign-out/')
-            await client.invalidateQueries()
-            window.location.assign('/')
-          }}
-        >
+        <Button variant="secondary" disabled={leave.isPending} onClick={() => leave.mutate()}>
           Sign out
         </Button>
       </p>
+      {leave.error ? (
+        <p className="notice error" role="alert">
+          {leave.error.message}
+        </p>
+      ) : null}
       <p>
         <Button variant="secondary" href="/auth/export-account/">
           Download my data
@@ -143,7 +143,10 @@ function SignedInBody() {
             variant="danger"
             onClick={async () => {
               const response = await post('/auth/delete-account/')
-              if (response.ok) return window.location.assign('/')
+              if (response.ok) {
+                clearDrafts()
+                return window.location.assign('/')
+              }
               await say(response, '')
             }}
           >

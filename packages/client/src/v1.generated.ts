@@ -3846,6 +3846,8 @@ export type paths = {
                 content: {
                     "application/json": {
                         value?: unknown;
+                        /** @description Leave a value somebody already chose as it is. */
+                        onlyIfUnset?: boolean;
                     };
                 };
             };
@@ -5203,6 +5205,8 @@ export type paths = {
                 content: {
                     "application/json": {
                         name: string;
+                        /** @description An IANA zone, the circle’s clock: the one you are in. One Kith.town doesn’t know is left unset. */
+                        timezone?: string;
                     };
                 };
             };
@@ -7307,6 +7311,8 @@ export type components = {
             slug: string;
             /** @description An IANA zone, the circle’s clock. */
             timezone: string;
+            /** @description False: nobody chose it, it is the default. */
+            timezoneSet: boolean;
             role: components["schemas"]["CircleRole"];
             /** @description A test circle: everything made in it is a test, kept off the site, Google and the real server. */
             staging: boolean;
