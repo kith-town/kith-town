@@ -65,7 +65,7 @@ buttons (Discord sends them to the live Worker), and real events, roles, threads
 (the channel shows what would have been sent).
 
 Its secrets are set once by hand, on `kith-staging` only:
-`bunx wrangler secret put <NAME> --env staging` for `DISCORD_WEBHOOK_URL`, `DISCORD_APPLICATION_ID`,
+`bunx cf workers secrets update <NAME> --worker kith-staging --type secret_text` (the value on stdin) for `DISCORD_WEBHOOK_URL`, `DISCORD_APPLICATION_ID`,
 `DISCORD_CLIENT_SECRET` and `CONSOLE_SESSION_SECRET` (its own, not production's). If one ever
 goes in the `kith-town-ci` Environment, start its key with `STAGING_KITH_`, never `KITH_`: every
 production deploy pushes `KITH_` keys to the live Worker.

@@ -21,7 +21,7 @@
     "types": "wrangler types",
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "wrangler d1 migrations apply orrey --local",
-    "db:migrate:remote": "wrangler d1 migrations apply orrey --remote",
+    "db:migrate:remote": "cf d1 migrations apply 6d2002e5-7c34-48ee-8177-7d29422160ce --dir drizzle",
     "db:studio": "drizzle-kit studio",
     "stack": "node --experimental-strip-types scripts/stack.ts",
     "commands:register": "bun scripts/register-commands.ts",
