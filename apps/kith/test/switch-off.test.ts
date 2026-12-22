@@ -264,6 +264,9 @@ describe('coming back', () => {
     expect(await isOff(env, GM)).toBe(true)
     await backOn(env, '/auth/session/', Response.json({ person: GM }, { headers }))
     expect(await isOff(env, GM)).toBe(true)
+    // A forgotten password set anew: its link does not say it was asked for at a game site.
+    await backOn(env, '/auth/password/reset/', Response.json({ to: '/signed-in' }, { headers }))
+    expect(await isOff(env, GM)).toBe(true)
     await backOn(env, '/auth/sign-in/', Response.json({ to: '/signed-in' }, { headers }))
     expect(await isOff(env, GM)).toBe(false)
   })

@@ -65,8 +65,19 @@ export function LeaveKith({
             {discord
               ? 'but only the Discord you sign in with now opens them afterwards.'
               : 'but nothing will open them afterwards: this account is how you sign in to them, and signing up again starts new, empty ones.'}{' '}
-            Download or delete what you have there first, under{' '}
-            <a href="/account#site-accounts">Your game site accounts</a>.
+            Download or delete what you have there first,{' '}
+            {off ? (
+              // Not on the Account page: signing in to open it would switch this account back on.
+              <>
+                in your settings on{' '}
+                <a href="https://salvageunion.io/build/settings">SalvageUnion.io</a> and{' '}
+                <a href="https://duality.town/account/">Duality.town</a>.
+              </>
+            ) : (
+              <>
+                under <a href="/account#site-accounts">Your game site accounts</a>.
+              </>
+            )}
           </p>
           <div className="row">
             <Button

@@ -69,14 +69,16 @@ export async function onAgain(env: Env, person: PersonId): Promise<void> {
   }
 }
 
-const NOT_SIGN_INS = ['/auth/session', '/auth/password/change']
+const NOT_SIGN_INS = ['/auth/session', '/auth/password/change', '/auth/password/reset']
 
 /**
  * The kit's answer to a sign-in by email or Google: one to Kith.town itself
  * switches a deleted account back on, as Discord's does (`afterSignIn`).
  */
 export async function backOn(env: Env, path: string, answer: Response): Promise<void> {
-  // A session renewed, or a password changed, is nobody signing in.
+  // A session renewed, or a password changed, is nobody signing in. A forgotten one set
+  // anew may have been asked for at a game site, which its emailed link does not say:
+  // the page it opens says how to bring the account back.
   if (NOT_SIGN_INS.some(start => path.startsWith(start))) return
   const cookies = answer.headers
     .getSetCookie()
