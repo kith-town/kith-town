@@ -1,9 +1,10 @@
-import { env } from 'cloudflare:test'
+import { createExecutionContext, env, waitOnExecutionContext } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { eq } from 'drizzle-orm'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
+import { gatewayFetch, VIEWER_HEADER } from '../src/gateway/index.ts'
 import { STOP_SIGN_JOB, retryStopSign } from '../src/hub/safety.ts'
 import { drainJobs } from '../src/jobs/drain.ts'
 import { fakeDiscord } from './discord.ts'
@@ -11,6 +12,7 @@ import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
 import { makeGm } from './gm.ts'
 import { as, caller, testEnv } from './helpers.ts'
+import type { DiscordId } from '../src/people.ts'
 import { addMember, addPerson } from './rows.ts'
 import { emailInto } from './outbox.ts'
 
@@ -150,6 +152,30 @@ describe('the stop sign', () => {
       lastError: null
     })
     expect(row!.emailedAt).not.toBeNull()
+  })
+
+  it('takes a press sent with no body, as a game site on an older client sends it', async () => {
+    const ctx = createExecutionContext()
+    const press = new Request('https://kith/v1/homes/umbra/stop', {
+      method: 'POST',
+      headers: { [VIEWER_HEADER]: '100000000000001001' }
+    })
+    await db(env)
+      .update(schema.users)
+      .set({ discordId: '100000000000001001' as DiscordId })
+      .where(eq(schema.users.id, '1001'))
+    const res = await gatewayFetch(press, bindings(), ctx, { site: 'duality-town' })
+    await waitOnExecutionContext(ctx)
+    expect(res.status).toBe(200)
+    expect(await signs()).toMatchObject([{ gameId: 'umbra', userId: '1001' }])
+    expect(posted).toHaveLength(1)
+
+    const lift = new Request('https://kith/v1/homes/umbra/stop/lift', {
+      method: 'POST',
+      headers: { [VIEWER_HEADER]: '100000000000001001' }
+    })
+    const refused = await gatewayFetch(lift, bindings(), ctx, { site: 'duality-town' })
+    expect(refused.status).toBe(415)
   })
 
   it('treats a second press straight after as the same press', async () => {
