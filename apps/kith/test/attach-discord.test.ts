@@ -1,10 +1,11 @@
 import { env } from 'cloudflare:test'
-import { ACCOUNT_ID, type DiscordId } from '../src/people.ts'
+import { ACCOUNT_ID, type DiscordId, type PersonId } from '../src/people.ts'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '../src/http/app.ts'
 import { STATE_COOKIE } from '../src/console/cookies.ts'
 import { ATTACH_COOKIE, MERGE_COOKIE } from '../src/console/attach.ts'
 import { CHECK_JOB } from '../src/campaigns/claims.ts'
+import { openKithSession, stillHeld } from '../src/console/session.ts'
 import { currentPerson, ensureUser, personOfDiscord } from '../src/db/users.ts'
 import { startWatch, WATCH_JOB, watchJob } from '../src/hub/server-door.ts'
 import { PERSON_COLUMNS } from '../src/people-move.ts'
@@ -163,6 +164,74 @@ describe('attaching Discord to an account born by email', () => {
     expect(kitDelete.status).toBe(409)
   })
 
+  it('opens the account it is attached to, in any browser, and a new password signs it out', async () => {
+    const bea = await signUp()
+    await callback(bea.cookie)
+    const elsewhere = pairOf(await callback('', false), 'kith_session') ?? ''
+    expect(await personOf(elsewhere)).toBe(bea.person)
+    const rows = await env.DB.prepare(
+      'SELECT account_id AS id, name, discord_id AS born FROM sign_in_accounts'
+    ).all()
+    // One account, still the one born by email, by its own name.
+    expect(rows.results).toEqual([{ id: bea.person, name: 'Bea', born: null }])
+    const reset = await call('/auth/password/change/', {
+      method: 'POST',
+      cookie: bea.cookie,
+      body: { current: 'a long enough password', password: 'another long password' }
+    })
+    expect(reset.status).toBe(204)
+    expect((await call('/console/me/feeds', { cookie: elsewhere })).status).toBe(401)
+    // And signs in again as before.
+    const again = pairOf(await callback('', false), 'kith_session') ?? ''
+    expect(await personOf(again)).toBe(bea.person)
+  })
+
+  it('goes on opening the account it had first, once the two are merged', async () => {
+    const first = pairOf(await callback('', false), 'kith_session') ?? ''
+    const had = await adaIs()
+    const bea = await signUp()
+    const both = `${bea.cookie}; ${pairOf(await callback(bea.cookie), MERGE_COOKIE)}`
+    await call('/console/me/merge', { method: 'POST', cookie: both, body: { merge: true } })
+    const again = pairOf(await callback('', false), 'kith_session') ?? ''
+    for (const cookie of [first, again]) expect(await personOf(cookie)).toBe(bea.person)
+    const opened = await env.DB.prepare(
+      'SELECT DISTINCT account_id AS id FROM sign_in_sessions ORDER BY account_id'
+    ).all()
+    expect(opened.results).toEqual([had, bea.person].sort().map(id => ({ id })))
+  })
+
+  it('is never forgotten for a sign-in that finds its Discord merged away meanwhile', async () => {
+    const bea = await signUp()
+    await callback(bea.cookie)
+    const token = await openKithSession(bindings(), bea.person as PersonId, new Date())
+    // Whoever that Discord was as the sign-in began is gone by the time it is open.
+    expect(await stillHeld(bindings(), 'merged-away' as PersonId, token)).toBeUndefined()
+    expect(await personOf(bea.cookie)).toBe(bea.person)
+    expect((await call('/console/me/feeds', { cookie: `kith_session=${token}` })).status).toBe(401)
+  })
+
+  it('opens nothing for a Discord taken off as it signs in, and says so', async () => {
+    const bea = await signUp()
+    await callback(bea.cookie)
+    // Taken off in another tab, just as the session is written.
+    await env.DB.prepare(
+      `CREATE TRIGGER taken_off AFTER INSERT ON sign_in_sessions
+       BEGIN UPDATE sign_in_accounts SET linked_discord_id = NULL; END`
+    ).run()
+    try {
+      const token = await openKithSession(bindings(), bea.person as PersonId, new Date())
+      expect(await stillHeld(bindings(), bea.person as PersonId, token)).toBeUndefined()
+      await env.DB.prepare("UPDATE sign_in_accounts SET linked_discord_id = '1001'").run()
+      const back = await callback('', false)
+      expect(back.status).toBe(409)
+      expect(pairOf(back, 'kith_session')).toBeUndefined()
+      expect(await back.text()).toContain('just taken off its account')
+    } finally {
+      await env.DB.prepare('DROP TRIGGER taken_off').run()
+    }
+    expect(await personOf(bea.cookie)).toBe(bea.person)
+  })
+
   const detach = (cookie: string, method = 'discord') =>
     call('/console/me/sign-ins/detach', { method: 'POST', cookie, body: { method } })
   const signIns = async (cookie: string) => (await call('/console/me/sign-ins', { cookie })).json()
@@ -179,8 +248,8 @@ describe('attaching Discord to an account born by email', () => {
       .bind(bea.person, circle)
       .run()
     expect(await signIns(bea.cookie)).toEqual({ attached: ['discord'], elsewhere: false })
-    // Signed in with the Discord, the others are managed on the account itself.
-    expect(await signIns(withDiscord)).toEqual({ attached: [], elsewhere: true })
+    // Signed in with the Discord is the same account, which changes only for a sign-in of its own.
+    expect(await signIns(withDiscord)).toEqual({ attached: ['discord'], elsewhere: false })
     expect((await detach(withDiscord)).status).toBe(403)
 
     expect((await detach(bea.cookie)).status).toBe(200)
@@ -195,7 +264,7 @@ describe('attaching Discord to an account born by email', () => {
     const doors = await env.DB.prepare('SELECT count(*) AS n FROM server_requests').first()
     expect(doors).toEqual({ n: 0 })
     // The browser that Discord was signed in on is out, and signing in again is somebody apart.
-    expect((await call('/console/me/sign-ins', { cookie: withDiscord })).status).toBe(200)
+    expect((await call('/console/me/sign-ins', { cookie: withDiscord })).status).toBe(401)
     expect((await call('/console/me/feeds', { cookie: withDiscord })).status).toBe(401)
     const again = pairOf(await callback('', false), 'kith_session') ?? ''
     // Somebody new, not who they were.

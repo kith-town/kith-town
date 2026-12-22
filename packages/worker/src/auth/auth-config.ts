@@ -255,7 +255,7 @@ export interface HandOffConfig {
    */
   siteNames?: Readonly<Record<string, string>> | undefined
   /**
-   * On the central site: the Discord username of the account born with this
+   * On the central site: the Discord username of the account with this
    * Discord id, sent with its pass. A `claimWaiting` site then hands over what
    * was made ahead for it at once, rather than after a second Discord sign-in.
    * Only one Discord gave just now, else `null`: a username can change hands.
@@ -288,7 +288,7 @@ export interface HandOffProfile {
    * saves it (it can be detached on the giving site).
    */
   attachedDiscord?: string | null | undefined
-  /** The Discord username of `discordId` (`HandOffConfig.usernameOf`); never that of an attached one. */
+  /** The Discord username of `discordId` or `attachedDiscord` (`HandOffConfig.usernameOf`). */
   username?: string | null | undefined
   name: string | null
   avatarUrl: string | null

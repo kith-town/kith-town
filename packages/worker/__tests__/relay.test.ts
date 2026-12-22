@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import type { AuthConfig, AuthMail, RelayRoute, SessionAnswer } from '../src/auth'
-import { AUTH_PATHS, createAuth, openSession, RELAY_CALLER_HEADER } from '../src/auth'
+import {
+  accountIdOfAttached,
+  AUTH_PATHS,
+  createAuth,
+  openSession,
+  RELAY_CALLER_HEADER
+} from '../src/auth'
 import {
   HAND_OFF_SQL,
   HAND_OFF_TIE_SQL,
@@ -427,6 +433,210 @@ describe('Kith.town going quiet', () => {
     const res = await onSu('sign-up', WREN)
     expect(res.status).toBe(502)
     expect(await res.text()).toContain('may be made')
+  })
+})
+
+describe('a game site’s own Discord sign-in (its Activity)', () => {
+  const DISCORD = '123456789012345678'
+  const kithRow = (sql: string, ...bindings: string[]) =>
+    (kith.sql as ReturnType<typeof testDatabase>).sqlite.run(sql, bindings)
+  const accountsOnSu = () =>
+    (su.sql as ReturnType<typeof testDatabase>).sqlite
+      .query('select account_id, discord_id, central_id from accounts order by created_at')
+      .all() as { account_id: string; discord_id: string | null; central_id: string | null }[]
+
+  /** Signed in on SU by SU's own Discord round trip. */
+  async function byDiscord(): Promise<Response> {
+    su = { ...su, discord: { clientId: 'client', clientSecret: 'secret' } }
+    spyOn(globalThis, 'fetch').mockImplementation((async (
+      input: string | URL | Request,
+      init?: RequestInit
+    ) => {
+      const request = new Request(input instanceof Request ? input.url : String(input), init)
+      const { url } = request
+      if (url.includes('/oauth2/token'))
+        return Response.json({ access_token: 'at', token_type: 'Bearer', expires_in: 60 })
+      if (url.includes('/users/@me'))
+        return Response.json({ id: DISCORD, username: 'wren', global_name: 'Wren', avatar: null })
+      return (await createAuth(kith).handle(request)) ?? new Response('none', { status: 404 })
+    }) as unknown as typeof fetch)
+    const auth = createAuth(su)
+    const leave = await auth.handle(new Request(`${SU}${AUTH_PATHS.signIn}`))
+    const state = new URL(leave?.headers.get('location') ?? '').searchParams.get('state')
+    const cookie = (leave?.headers.getSetCookie() ?? []).map(c => c.split(';')[0]).join('; ')
+    const back = await auth.handle(
+      new Request(`${SU}${AUTH_PATHS.callback}?code=c&state=${state}`, { headers: { cookie } })
+    )
+    if (!back) throw new Error('no answer')
+    return back
+  }
+
+  test('opens the account of the Kith account that Discord is attached to', async () => {
+    const token = await signedUp()
+    const mail = await onSu('sign-in', { ...WREN, confirm: token })
+    const mine = (await whoOnSu(sessionOf(mail)))?.account
+    kithRow('update accounts set linked_discord_id = ?', DISCORD)
+    expect((await whoOnSu(sessionOf(await byDiscord())))?.account).toBe(mine ?? 'none')
+    expect(accountsOnSu()).toHaveLength(1)
+    // Taken off on Kith, it is somebody apart at once.
+    kithRow('update accounts set linked_discord_id = null')
+    const apart = await whoOnSu(sessionOf(await byDiscord()))
+    expect(apart?.account).not.toBe(mine)
+    expect(accountsOnSu().map(row => row.discord_id)).toEqual([null, DISCORD])
+  })
+
+  test('makes that account when it comes first, as Sign in with Kith would', async () => {
+    await signedUp()
+    kithRow('update accounts set linked_discord_id = ?, email_verified_at = 1', DISCORD)
+    const first = (await whoOnSu(sessionOf(await byDiscord())))?.account
+    expect(accountsOnSu()).toMatchObject([{ discord_id: null, account_id: first ?? '' }])
+    const mail = await onSu('sign-in', WREN)
+    expect((await whoOnSu(sessionOf(mail)))?.account).toBe(first ?? 'none')
+  })
+
+  test('is its own account for any other Discord, an unconfirmed address, or a Kith from before it was asked', async () => {
+    await signedUp()
+    kithRow('update accounts set linked_discord_id = ?', DISCORD)
+    await byDiscord()
+    expect(accountsOnSu()).toMatchObject([{ discord_id: DISCORD, central_id: null }])
+    su = {
+      ...su,
+      sql: testDatabase({ sql: [SIGN_IN_SQL, HAND_OFF_SQL, HAND_OFF_TIE_SQL] }),
+      handOff: {
+        ...su.handOff!,
+        relay: { fetch: () => Promise.resolve(new Response(null, { status: 404 })) }
+      }
+    }
+    kithRow('update accounts set email_verified_at = 1')
+    await byDiscord()
+    expect(accountsOnSu()).toMatchObject([{ discord_id: DISCORD }])
+  })
+
+  test('makes no account while Kith cannot say, and opens the one here all the same', async () => {
+    const relay = su.handOff!.relay
+    const away = { fetch: () => Promise.reject(new Error('Kith is away')) }
+    su = { ...su, handOff: { ...su.handOff!, relay: away } }
+    expect(sessionOf(await byDiscord())).toBe('')
+    expect(accountsOnSu()).toEqual([])
+    su = { ...su, handOff: { ...su.handOff!, relay } }
+    const mine = (await whoOnSu(sessionOf(await byDiscord())))?.account
+    su = { ...su, handOff: { ...su.handOff!, relay: away } }
+    expect((await whoOnSu(sessionOf(await byDiscord())))?.account).toBe(mine ?? 'none')
+  })
+
+  test('waits no longer on an answer that stalls after its headers', async () => {
+    const stalled = new Response(new ReadableStream({ start: () => undefined }), { status: 200 })
+    const relay = { fetch: () => Promise.resolve(stalled) }
+    const timer = spyOn(globalThis, 'setTimeout').mockImplementation(((done: () => void) => {
+      queueMicrotask(done)
+      return 0
+    }) as unknown as typeof setTimeout)
+    try {
+      await expect(accountIdOfAttached(su.sql, { relay, trusts: 'kith' }, DISCORD)).rejects.toThrow(
+        'in time'
+      )
+    } finally {
+      timer.mockRestore()
+    }
+  })
+
+  test('opens that account when the Discord is attached as its own is being made', async () => {
+    await signedUp()
+    kithRow('update accounts set email_verified_at = 1')
+    const relay = su.handOff!.relay!
+    let asked = 0
+    const attaching = {
+      fetch: async (request: Request) => {
+        // As the account is saved here, between the two times Kith is asked.
+        if (++asked === 2) kithRow('update accounts set linked_discord_id = ?', DISCORD)
+        return relay.fetch(request)
+      }
+    }
+    su = { ...su, handOff: { ...su.handOff!, relay: attaching } }
+    const mine = (await whoOnSu(sessionOf(await byDiscord())))?.account
+    expect(accountsOnSu()).toMatchObject([{ account_id: mine ?? 'none', discord_id: null }])
+    // Not answered the second time, the first answer stands and nothing is taken back.
+    kithRow('update accounts set linked_discord_id = null')
+    let again = 0
+    const failing = {
+      fetch: (request: Request) =>
+        ++again === 2 ? Promise.reject(new Error('Kith is away')) : relay.fetch(request)
+    }
+    su = { ...su, handOff: { ...su.handOff!, relay: failing } }
+    expect(sessionOf(await byDiscord())).not.toBe('')
+    expect(accountsOnSu().map(row => row.discord_id)).toEqual([null, DISCORD])
+  })
+
+  test('never takes the new account from another tab already signed in to it', async () => {
+    await signedUp()
+    kithRow('update accounts set email_verified_at = 1')
+    const relay = su.handOff!.relay!
+    let asked = 0
+    const joined = {
+      fetch: async (request: Request) => {
+        if (++asked === 2) {
+          await openSession(su.sql, accountsOnSu()[0]?.account_id ?? '', clock)
+          kithRow('update accounts set linked_discord_id = ?', DISCORD)
+        }
+        return relay.fetch(request)
+      }
+    }
+    su = { ...su, handOff: { ...su.handOff!, relay: joined } }
+    await byDiscord()
+    expect(accountsOnSu().map(row => row.discord_id)).toEqual([DISCORD, null])
+  })
+
+  test('claims one made ahead only for somebody with no account here already', async () => {
+    const ahead = () =>
+      (su.sql as ReturnType<typeof testDatabase>).sqlite.run(
+        `insert into accounts (account_id, discord_id, name, created_at, updated_at)
+         values ('su-ahead', 'pending:wren', 'Wren', 1, 1)`
+      )
+    const token = await signedUp()
+    su = { ...su, claimWaiting: true }
+    const mail = await onSu('sign-in', { ...WREN, confirm: token })
+    const mine = (await whoOnSu(sessionOf(mail)))?.account
+    kithRow('update accounts set linked_discord_id = ?', DISCORD)
+    ahead()
+    expect((await whoOnSu(sessionOf(await byDiscord())))?.account).toBe(mine ?? 'none')
+    expect(accountsOnSu().map(row => row.discord_id)).toContain('pending:wren')
+    // With nothing of theirs here, it is theirs.
+    su = { ...su, sql: testDatabase({ sql: [SIGN_IN_SQL, HAND_OFF_SQL, HAND_OFF_TIE_SQL] }) }
+    ahead()
+    expect((await whoOnSu(sessionOf(await byDiscord())))?.account).toBe('su-ahead')
+  })
+
+  test('finds the account here for a bot that knows only the Discord', async () => {
+    const find = () => accountIdOfAttached(su.sql, su.handOff, DISCORD)
+    const token = await signedUp()
+    expect(await find()).toBeNull()
+    kithRow('update accounts set linked_discord_id = ?', DISCORD)
+    const mail = await onSu('sign-in', { ...WREN, confirm: token })
+    expect(await find()).toBe((await whoOnSu(sessionOf(mail)))?.account ?? 'none')
+    expect(accountsOnSu()).toHaveLength(1)
+  })
+
+  test('is asked by a site it lists, never through a browser', async () => {
+    const ask = (site: string, discordId: unknown) =>
+      createAuth(kith).relay(
+        new Request('https://kith.internal/auth/relay/attached/', {
+          method: 'POST',
+          body: JSON.stringify({ discordId })
+        }),
+        { site }
+      )
+    expect((await ask('elsewhere', DISCORD)).status).toBe(404)
+    expect((await ask('su', 'x')).status).toBe(400)
+    expect(await (await ask('su', DISCORD)).json()).toEqual({ account: null })
+    const typed = await createAuth(su).handle(
+      new Request(`${SU}/auth/relay/attached/`, {
+        method: 'POST',
+        headers: { origin: SU },
+        body: JSON.stringify({ discordId: DISCORD })
+      })
+    )
+    expect(typed?.status ?? 404).toBe(404)
+    expect(relayed).toHaveLength(0)
   })
 })
 

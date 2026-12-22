@@ -97,8 +97,12 @@ async function signedInOnKith(): Promise<string> {
  * The whole hand-off, following the browser's redirects: a link to `su` from
  * `kith`, with Kith's session cookie. What `su` answers last.
  */
-async function handedOff(kithSession: string, to = '/build/#/mech') {
-  const leave = await answer(su, `${SU}/auth/hand-off/?from=kith&to=${encodeURIComponent(to)}`)
+async function handedOff(kithSession: string, to = '/build/#/mech', signIn?: string) {
+  const button = signIn === undefined ? '' : `&sign-in=${signIn}`
+  const leave = await answer(
+    su,
+    `${SU}/auth/hand-off/?from=kith&to=${encodeURIComponent(to)}${button}`
+  )
   const handOff = cookies(leave).find(c => c.startsWith('su_handoff_')) ?? ''
   const give = await answer(kith, location(leave), kithSession)
   const back = await answer(su, location(give), handOff)
@@ -900,6 +904,65 @@ describe('email accounts', () => {
       .query("select central_id from accounts where account_id = 'su-wren'")
       .get() as { central_id: string | null }
     expect(tie.central_id).toBeNull()
+
+    // With an account of the email's here too, the Discord button still reaches the Discord's own.
+    seedAccounts(su.sql as ReturnType<typeof testDatabase>, { accountId: 'su-mail', discordId: '' })
+    ;(su.sql as ReturnType<typeof testDatabase>).sqlite.run(
+      "update accounts set discord_id = null, central_id = ? where account_id = 'su-mail'",
+      [`kith:${account}`]
+    )
+    const pressed = await handedOff(session, '/x', 'discord')
+    expect(location(pressed.back)).toStartWith(AUTH_PATHS.signIn)
+    const plain = await handedOff(session, '/x', 'here')
+    expect((await whoOnSu(cookieNamed(plain.back, 'su_session')))?.account).toBe('su-mail')
+  })
+
+  test('an attached Discord nothing waits for here needs no Discord sign-in on a claimWaiting site', async () => {
+    const usernameOf = async (id: string) => (id === WREN ? 'Wren' : null)
+    kith = site('kith', KITH, {
+      sql: testDatabase({
+        sql: [SIGN_IN_SQL, HAND_OFF_SQL, HAND_OFF_TIE_SQL, PASSWORD_SIGN_IN_SQL, LINKED_DISCORD_SQL]
+      }),
+      password: { site: 'Kith' },
+      handOff: { self: 'kith', sites: SITES, usernameOf }
+    }).config
+    const { session, account } = await signUp()
+    await markVerified(kith.sql, 'accounts', account, clock)
+    ;(kith.sql as ReturnType<typeof testDatabase>).sqlite.run(
+      'update accounts set linked_discord_id = ? where account_id = ?',
+      [WREN, account]
+    )
+    su = site('su', SU, { claimWaiting: true }).config
+    const { back } = await handedOff(session, '/x')
+    expect(location(back)).toBe('/x')
+    const made = await whoOnSu(cookieNamed(back, 'su_session'))
+    const row = (su.sql as ReturnType<typeof testDatabase>).sqlite
+      .query('select central_id, discord_id from accounts where account_id = ?')
+      .get(made?.account ?? '') as unknown
+    // Tied to the account, never to the Discord.
+    expect(row).toEqual({ central_id: `kith:${account}`, discord_id: null })
+
+    // An account made ahead since is no reason to leave the one they have.
+    seedAccounts(su.sql as ReturnType<typeof testDatabase>, {
+      accountId: 'su-late',
+      discordId: waitingFor('wren')
+    })
+    const pressed = await handedOff(session, '/x', 'discord')
+    expect((await whoOnSu(cookieNamed(pressed.back, 'su_session')))?.account).toBe(made?.account)
+
+    // Something made ahead under that username is claimed by signing in with it.
+    su = site('su', SU, { claimWaiting: true }).config
+    seedAccounts(su.sql as ReturnType<typeof testDatabase>, {
+      accountId: 'su-ahead',
+      discordId: waitingFor('wren')
+    })
+    const waiting = await handedOff(session, '/x')
+    expect(location(waiting.back)).toStartWith(AUTH_PATHS.signIn)
+    // A site with no Discord sign-in never sends them back signed out for it.
+    const { discord: _none, ...plain } = su
+    su = plain
+    const landed = await handedOff(session, '/x')
+    expect(cookieNamed(landed.back, 'su_session')).not.toBe('')
   })
 })
 

@@ -139,6 +139,9 @@ export interface HandOffCookie {
   ask?: SignInAsk
 }
 
+/** Where a site's Worker asks the central site, over `HandOffConfig.relay`, whose attached Discord one is. */
+export const ATTACHED_PATH = '/auth/relay/attached/'
+
 /** The relayed route a path ends in (`…/sign-in/`), or `null`. */
 export function relayRouteOf(pathname: string): RelayRoute | null {
   const last = pathname.replace(/\/+$/, '').split('/').pop() ?? ''

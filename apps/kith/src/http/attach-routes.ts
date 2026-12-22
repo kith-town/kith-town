@@ -91,7 +91,10 @@ export function attachRoutes(
     const who = await signInsOf(c.env, cookies, now)
     if (!who) return c.json({ error: 'Not signed in. Sign in on the front page.' }, 401)
     if (!(await signedInJustNow(c.env, cookies, who.account, now)))
-      return c.json({ error: 'Sign in again to change how you sign in.' }, 403)
+      return c.json(
+        { error: 'Sign in again with your email or Google to change how you sign in.' },
+        403
+      )
     const { method } = (await c.req.json<{ method?: unknown }>().catch(() => ({}))) as {
       method?: unknown
     }
