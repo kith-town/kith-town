@@ -1,5 +1,5 @@
 import type { PersonId } from '../people.ts'
-import { asc, eq, sql } from 'drizzle-orm'
+import { asc, eq } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { feedShows } from './feed.ts'
@@ -95,7 +95,7 @@ export async function rotateFeedToken(env: Env, userId: PersonId): Promise<strin
   const [updated] = await d.batch([
     d
       .update(schema.users)
-      .set({ feedToken: token, updatedAt: sql`(unixepoch())` })
+      .set({ feedToken: token })
       .where(eq(schema.users.id, userId))
       .returning({ discordId: schema.users.id }),
     // New links stop the old ones, those kept from a merge too.

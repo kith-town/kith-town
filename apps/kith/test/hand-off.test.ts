@@ -250,3 +250,19 @@ describe('Sign in with Kith', () => {
     expect(res.status).toBe(400)
   })
 })
+
+describe('the username a pass carries', () => {
+  const username = async () => {
+    const session = `${SESSION_COOKIE}=${await signedIn(env, '1001')}`
+    const code =
+      new URL((await ask(session)).headers.get('location') ?? '').searchParams.get('code') ?? ''
+    const res = await redeem({ code, verifier: VERIFIER, for: 'salvageunion' })
+    return ((await res.json()) as { username?: string }).username
+  }
+
+  it('is one Discord gave a moment ago, never an older one', async () => {
+    expect(await username()).toBe('ada')
+    await env.DB.prepare('UPDATE users SET updated_at = unixepoch() - 300').run()
+    expect(await username()).toBeUndefined()
+  })
+})

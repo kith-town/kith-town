@@ -10,6 +10,12 @@ export const HAND_OFF_SITES: Readonly<Record<string, string>> = {
   'duality-town': 'https://duality.town/auth/hand-off/'
 }
 
+/** Each vassal site's name as its players know it, by the same key. */
+export const HAND_OFF_SITE_NAMES: Readonly<Record<string, string>> = {
+  salvageunion: 'SalvageUnion.io',
+  'duality-town': 'Duality.town'
+}
+
 /**
  * A link to a page on a vassal site, through that site's hand-off: whoever is
  * signed in to Kith lands on it signed in there too. Signed out of Kith, or

@@ -248,6 +248,19 @@ export interface HandOffConfig {
    * `reset` sets a new password. Default `/sign-in/` and `/reset-password/`.
    */
   relayPages?: Readonly<{ signIn: string; reset: string }> | undefined
+  /**
+   * On the central site: each sibling's name as its players know it, by its
+   * key in `sites` (`{ su: 'SalvageUnion.io' }`). An email it asked for then
+   * names it first, and this site only as the one that keeps the account.
+   */
+  siteNames?: Readonly<Record<string, string>> | undefined
+  /**
+   * On the central site: the Discord username of the account born with this
+   * Discord id, sent with its pass. A `claimWaiting` site then hands over what
+   * was made ahead for it at once, rather than after a second Discord sign-in.
+   * Only one Discord gave just now, else `null`: a username can change hands.
+   */
+  usernameOf?: ((discordId: string) => Promise<string | null>) | undefined
 }
 
 /** The sign-in routes a site relays to the central site (`HandOffConfig.relay`). */
@@ -275,6 +288,8 @@ export interface HandOffProfile {
    * saves it (it can be detached on the giving site).
    */
   attachedDiscord?: string | null | undefined
+  /** The Discord username of `discordId` (`HandOffConfig.usernameOf`); never that of an attached one. */
+  username?: string | null | undefined
   name: string | null
   avatarUrl: string | null
 }

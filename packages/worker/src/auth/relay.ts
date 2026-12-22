@@ -46,6 +46,9 @@ export async function relayHere(
   const forwarded: Record<string, unknown> = { challenge: await sha256Hex(verifier) }
   for (const key of ['email', 'password', 'name', 'token', 'confirm'])
     if (typeof body[key] === 'string') forwarded[key] = body[key]
+  // Kept on the emailed link, so confirming or resetting still ends where they were going.
+  if ((route === 'sign-up' || route === 'forgot') && typeof body.to === 'string')
+    forwarded.to = body.to
   let res: Response
   try {
     res = await handOff.relay.fetch(

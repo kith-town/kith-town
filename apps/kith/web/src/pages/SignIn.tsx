@@ -3,19 +3,10 @@ import { useQuery } from '@tanstack/react-query'
 import { SignIn, type SignInView } from '@kithtown/ui/kith/react/sign-in'
 import { Header } from '../components/Header.tsx'
 import '@kithtown/ui/kith/sign-in.css'
+import { HAND_OFF_SITE_NAMES } from '../../../src/hand-off-sites.ts'
 
-/**
- * The game sites that sign in through Kith (Sign in with Kith), by the name
- * their hand-off sends as `?site=` (`HAND_OFF_SITES` in src/hand-off-sites.ts).
- * The page then reads as that game's: its players never need Kith itself.
- */
 /** The confirm-your-address page (`EMAIL_PAGES.verify` in src/console/hand-off.ts). */
 const VERIFY_PAGE = '/verify-email/'
-
-const SITES: Readonly<Record<string, string>> = {
-  salvageunion: 'SalvageUnion.io',
-  'duality-town': 'Duality.town'
-}
 
 /**
  * Kith's sign-in pages: the kit's shared one (`<st-sign-in>`), the same on
@@ -52,7 +43,8 @@ export function SignInPage({ view }: { view: SignInView }) {
             : offered
         }
         site="Kith.town"
-        sites={SITES}
+        // Come from a game site (`?site=`), the page reads as that game's.
+        sites={HAND_OFF_SITE_NAMES}
         signInHref="/sign-in/"
         signUpHref="/sign-up/"
         forgotHref="/forgot-password/"

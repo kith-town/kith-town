@@ -8,7 +8,7 @@ import {
   redirect,
   useRouterState
 } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { noteCameFrom } from './came-from.ts'
 import { useRouteTitle } from './title.ts'
 import { Header } from './components/Header.tsx'
@@ -47,6 +47,8 @@ import { TableSessions } from './pages/TableSessions.tsx'
 import { CampaignTab } from './pages/CampaignTab.tsx'
 import { RosterTab } from './pages/RosterTab.tsx'
 import { RecordTab } from './pages/RecordTab.tsx'
+import { farewell } from './farewell.ts'
+import { signInHref } from './signin.ts'
 import { SignInPage } from './pages/SignIn.tsx'
 import { SignedIn } from './pages/SignedIn.tsx'
 
@@ -54,13 +56,15 @@ import { SignedIn } from './pages/SignedIn.tsx'
  * Every page here wears the site header, and every one of them is for people
  * who have signed in. Signed out, the only pages are the front page, the
  * slideshow, a circle's public page and each game's own page, as somebody not
- * on it sees it. Anything else goes to the nearest of them
- * rather than showing the app around it.
+ * on it sees it. A page under a game goes to the game's own, the list of games
+ * to the front page, and anything else asks them to sign in and comes back to it.
  */
 function Shell() {
   const me = useMe()
   if (me.isPending) return null
-  if (!me.data?.signedIn) return <PublicOnly />
+  // Not known is not signed out: say it broke (`Broken`) rather than ask them to sign in again.
+  if (me.data === undefined) throw me.error
+  if (!me.data.signedIn) return <PublicOnly />
   return (
     <>
       <Header />
@@ -76,7 +80,15 @@ function PublicOnly() {
   const game = path.match(/^\/(?:games|table\/campaign)\/([^/]+)/)
   if (game)
     return <Navigate to="/games/$slug" params={{ slug: decodeURIComponent(game[1]!) }} replace />
-  return <Navigate to="/" replace />
+  // Deleting one's data signs out on the spot: the front page says goodbye.
+  if (/^\/(?:games|find)\/?$/.test(path) || farewell() !== null) return <Navigate to="/" replace />
+  return <AskToSignIn />
+}
+
+/** A page for people who have signed in, opened signed out: sign in, then back to it. */
+function AskToSignIn() {
+  useEffect(() => window.location.replace(signInHref()), [])
+  return <main className="page" aria-busy="true" />
 }
 
 /** Every page, then the site footer under it once Kith knows who is looking. */
