@@ -4,6 +4,14 @@ import { useRouterState } from '@tanstack/react-router'
 /** How far the row fades at an edge with more past it, as styles.css has it. */
 const FADE = 48
 
+/** Brings a link clear of the fade at either edge. Only sideways: scrollIntoView could move the page as well. */
+function show(nav: HTMLElement, link: HTMLElement) {
+  const { left, right } = link.getBoundingClientRect()
+  const box = nav.getBoundingClientRect()
+  if (left < box.left + FADE || right > box.right - FADE)
+    nav.scrollLeft += (left + right) / 2 - (box.left + box.right) / 2
+}
+
 /**
  * A row of links around a page (the dashboard's list, a campaign's or a
  * circle's tabs). On a phone it stays one row and scrolls sideways
@@ -23,12 +31,8 @@ export function LinkRow(props: ComponentPropsWithoutRef<'nav'>) {
     const now = `${path} ${nav.scrollWidth}`
     if (settled.current === now) return
     settled.current = now
-    // Only sideways: scrollIntoView could move the page as well.
-    const { left, right } = open.getBoundingClientRect()
-    const box = nav.getBoundingClientRect()
-    // Clear of the fade at either edge, too.
-    if (left < box.left + FADE || right > box.right - FADE)
-      nav.scrollLeft += (left + right) / 2 - (box.left + box.right) / 2
+    // The link the keyboard is on comes first: the row never moves it out of sight.
+    show(nav, nav.querySelector<HTMLElement>(':focus-visible') ?? open)
   })
   useEffect(() => {
     const nav = row.current
@@ -51,11 +55,18 @@ export function LinkRow(props: ComponentPropsWithoutRef<'nav'>) {
     const links = new MutationObserver(watch)
     links.observe(nav, { childList: true })
     nav.addEventListener('scroll', look, { passive: true })
+    // The browser leaves a link that is in the row but under its fade where it
+    // is. Never on a press, which would move the link from under the pointer.
+    const reach = ({ target }: FocusEvent) => {
+      if (target instanceof HTMLElement && target.matches(':focus-visible')) show(nav, target)
+    }
+    nav.addEventListener('focusin', reach)
     watch()
     return () => {
       size.disconnect()
       links.disconnect()
       nav.removeEventListener('scroll', look)
+      nav.removeEventListener('focusin', reach)
     }
   }, [])
   return <nav ref={row} {...props} />
