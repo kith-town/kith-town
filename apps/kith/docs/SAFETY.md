@@ -35,7 +35,9 @@ verified destination and the `STOP_SIGN_EMAIL_TO` secret, and the binding is in
    Routing**, and turn it on. It adds the DNS records it needs.
 2. Under **Destination addresses**, add the address the alerts should go to and
    click the link in the verification email.
-3. Set that address as a secret: `wrangler secret put STOP_SIGN_EMAIL_TO`.
+3. Set that address as a secret: sign in with
+   `bunx cf auth login`, then pipe it, with no line end, to
+   `bunx cf workers secrets update STOP_SIGN_EMAIL_TO --worker kith --type secret_text`.
 4. Keep the binding in `wrangler.jsonc` and deploy:
 
    ```jsonc

@@ -65,7 +65,7 @@ Bun workspaces: the root package is the Worker, `web/` is the site it serves.
 bun install
 cp .dev.vars.example .dev.vars      # fill in the Discord application secrets
 
-bunx wrangler d1 create orrey       # paste database_id into wrangler.jsonc
+bunx cf d1 create --name orrey      # paste its uuid into wrangler.jsonc as database_id
 bun run db:generate                 # drizzle-kit → ./drizzle
 bun run db:migrate:local
 

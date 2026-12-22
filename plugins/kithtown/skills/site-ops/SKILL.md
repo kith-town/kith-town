@@ -24,17 +24,24 @@ skill, and it wins wherever it differs from what follows.
   Never put one in the repo, a PR, an issue or a log.
 - **Pipe a secret in on stdin; never pass it as an argument**: a failing
   command can echo its whole command line.
-  `op read op://Kith/<item>/<field> | bunx wrangler secret put NAME`
-- **Check presence by name, never by value**: `bunx wrangler secret list`
-  prints names only.
+  `op read op://Kith/<item>/<field> | tr -d '[:space:]' | bunx cf workers secrets update NAME --worker <worker> --type secret_text`
+- **Check presence by name, never by value**: `bunx cf workers secrets list
+  --worker <worker>` prints names only.
+- **Sign in to `cf` first**: `bunx cf auth login`, or `CLOUDFLARE_API_TOKEN`; it
+  doesn't use wrangler's sign-in. Check with `bunx cf auth whoami` before
+  rotating anything.
+- **`cf` keeps stray spaces and line ends in a secret**, which wrangler trimmed:
+  hence the `tr`.
+- **`cf` acts on production unless told `--local`**, and takes a Worker by
+  `--worker` and a D1 database by its id, never from the wrangler config.
 
 ## Discord sign-in (`@kithtown/worker/auth`)
 
-Two Worker secrets, from the Worker's own directory:
+Two Worker secrets:
 
 ```bash
-bunx wrangler secret put DISCORD_CLIENT_ID      # on stdin
-bunx wrangler secret put DISCORD_CLIENT_SECRET  # on stdin
+bunx cf workers secrets update DISCORD_CLIENT_ID --worker <worker> --type secret_text      # on stdin
+bunx cf workers secrets update DISCORD_CLIENT_SECRET --worker <worker> --type secret_text  # on stdin
 ```
 
 The Discord application lists `<origin>/auth/callback` as a redirect for every
@@ -42,7 +49,7 @@ origin that signs in. Without the pair, `/auth/sign-in` answers 503. Scope is
 `identify` only; never ask for `guilds`.
 
 **Rotating the client secret:** resetting it in the Discord portal invalidates
-the old one at once, so have the `secret put` ready and run it straight after.
+the old one at once, so have the `secrets update` ready and run it straight after.
 Check the copied value's length before writing: refusing beats writing garbage
 into production auth.
 
@@ -69,7 +76,7 @@ round trip.
 
 ## Ask first
 
-Deploys, `wrangler secret put` on production, D1 `--remote` writes, deletes
+Deploys, `cf workers secrets update`, D1 writes without `--local`, deletes
 and rollbacks change production: confirm with the owner before running them
 unless they asked for that exact step.
 

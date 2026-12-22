@@ -122,7 +122,7 @@ health URL is fixed in `deploy-kith.yml`.
    prefixed `KITH_` (`KITH_DISCORD_BOT_TOKEN` is the Worker's
    `DISCORD_BOT_TOKEN`); each deploy pushes them with
    the shared Deploy's `worker-secrets` action. Edit them in 1Password, never with
-   `wrangler secret put`, or the next deploy overwrites the change.
+   `cf workers secrets update`, or the next deploy overwrites the change.
    The deploy also loads `KITH_DISCORD_APPLICATION_ID`, `KITH_DISCORD_BOT_TOKEN`
    and `KITH_DISCORD_GUILD_ID` itself, and after `wrangler deploy` runs
    `scripts/register-commands.ts` with them, so a deploy that changes the slash
