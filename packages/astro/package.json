@@ -1,7 +1,7 @@
 {
   "name": "@kithtown/astro",
   "description": "The Astro integration for SRD sites: one line in astro.config serves /api/info.json, llms.txt and the dataset API files, draws link previews, writes the sitemap, sets redirects, and refuses a broken build",
-  "version": "2.30.0",
+  "version": "3.0.0",
   "type": "module",
   "license": "MIT",
   "repository": {
