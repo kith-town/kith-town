@@ -7,6 +7,7 @@ import { isWithoutPlace } from './claims.ts'
 import { rearmStatement } from '../jobs/arm.ts'
 import { placeJob } from '../jobs/place.ts'
 import { asksForSeat } from './seat-asks.ts'
+import { nextInQueue } from './forming-signup.ts'
 import { characterFromSignup } from './signup-character.ts'
 import { takenOff } from './seat-record.ts'
 import { dropLostAnswers, settleUpcoming } from './starting.ts'
@@ -85,7 +86,7 @@ export async function putMember(
   }
 
   const campaign = await db(env)
-    .select({ id: schema.campaigns.id })
+    .select({ state: schema.campaigns.state })
     .from(schema.campaigns)
     .where(eq(schema.campaigns.id, campaignId))
     .get()
@@ -211,6 +212,10 @@ export async function putMember(
     ...(keepGm && before?.role === 'gm' && role !== 'gm'
       ? [stillHasGm(env, campaignId, input.userId)]
       : []),
+    // A player's seat came free: they run it now, or no longer play.
+    ...(campaign.state === 'FORMING' && played && (role === 'gm' || ghost)
+      ? nextInQueue(d, campaignId)
+      : []),
     // Playing here now, and not before (new, a GM made a player, a ghost brought back):
     // playing on its linked game sites' campaigns too.
     ...(role === 'player' && !(ghost ?? (before ? before.ghost === 1 : bornGhost)) && !played
@@ -293,6 +298,8 @@ export async function removeMember(
       }
     ),
     giveUpSignup(d, campaignId, userId, campaign?.state === 'FORMING'),
+    // Their seat goes to the first in the queue, unless a signup of theirs still holds it.
+    ...(campaign?.state === 'FORMING' ? nextInQueue(d, campaignId) : []),
     // A running table counts a guest's answer, so theirs would still say they are coming.
     ...(running ? dropLostAnswers(env, campaignId, userId, { ahead: true }) : []),
     // Off its linked game sites too, whatever becomes of the rest of this.

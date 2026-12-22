@@ -1,7 +1,7 @@
 import type { PersonId } from '../people.ts'
 import { and, eq, gt, inArray, isNotNull, notExists, or, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
-import { db, schema } from '../db/index.ts'
+import { type Db, db, schema } from '../db/index.ts'
 import { rearmStatement } from '../jobs/arm.ts'
 import { placeJob, placeJobsOf } from '../jobs/place.ts'
 import { toldOnSites } from './claims.ts'
@@ -165,24 +165,31 @@ export async function leaveForming(
     ...recorded,
     // Off its linked game sites too, for one who had a seat.
     ...(told ? [rearmStatement(d, [placeJob(userId, campaignId, 'gaveUp')])] : []),
-    ...(existing.state === 'in' && campaign.capacity !== null
-      ? [
-          // One seat came free, so one person comes off the queue, in arrival order,
-          // and only if a seat is still free once this runs.
-          d
-            .update(schema.signups)
-            .set({ state: 'in', updatedAt: sql`(unixepoch())` })
-            .where(sql`${schema.signups.targetType} = ${TARGET}
-              AND ${schema.signups.targetId} = ${campaignId} AND ${schema.signups.userId} = (
-                SELECT s.user_id FROM ${schema.signups} s
-                 WHERE s.target_type = ${TARGET} AND s.target_id = ${campaignId} AND s.state = 'waitlisted'
-                 ORDER BY s.position ASC, s.created_at ASC LIMIT 1)
-              AND ${seatedCount(campaignId)} < ${campaign.capacity}`),
-          placeJobsOf(d, campaignId)
-        ]
-      : [])
+    ...(existing.state === 'in' && campaign.capacity !== null ? nextInQueue(d, campaignId) : [])
   ])
   return 'withdrawn'
+}
+
+/**
+ * A seat came free at a forming table, so one person comes off its queue, in arrival order,
+ * and only if a seat is still free once this runs. Whoever is on the roster has theirs.
+ */
+export function nextInQueue(d: Db, campaignId: string) {
+  return [
+    d
+      .update(schema.signups)
+      .set({ state: 'in', updatedAt: sql`(unixepoch())` })
+      .where(sql`${schema.signups.targetType} = ${TARGET}
+        AND ${schema.signups.targetId} = ${campaignId} AND ${schema.signups.userId} = (
+          SELECT s.user_id FROM ${schema.signups} s
+           WHERE s.target_type = ${TARGET} AND s.target_id = ${campaignId} AND s.state = 'waitlisted'
+             AND NOT EXISTS (SELECT 1 FROM campaign_members m
+               WHERE m.campaign_id = s.target_id AND m.user_id = s.user_id)
+           ORDER BY s.position ASC, s.created_at ASC LIMIT 1)
+        AND ${seatedCount(campaignId)} < (SELECT c.capacity FROM campaigns c
+          WHERE c.id = ${campaignId} AND c.state = 'FORMING')`),
+    placeJobsOf(d, campaignId)
+  ] as const
 }
 
 function formingCampaign(env: Env, campaignId: string) {
@@ -205,11 +212,14 @@ function claimOf(env: Env, campaignId: string, userId: PersonId) {
   return db(env).select().from(schema.signups).where(claimant(campaignId, userId)).get()
 }
 
+/** How many seats are taken, as `signedUpTo` counts them: its roster's players, and who is In besides. */
 function seatedCount(campaignId: string) {
-  return sql`(SELECT COUNT(*) FROM ${schema.signups}
-     WHERE ${schema.signups.targetType} = ${TARGET}
-       AND ${schema.signups.targetId} = ${campaignId}
-       AND ${schema.signups.state} = 'in')`
+  return sql`((SELECT COUNT(*) FROM campaign_members m
+     WHERE m.campaign_id = ${campaignId} AND m.role = 'player' AND m.ghost = 0)
+    + (SELECT COUNT(*) FROM signups c
+     WHERE c.target_type = ${TARGET} AND c.target_id = ${campaignId} AND c.state = 'in'
+       AND NOT EXISTS (SELECT 1 FROM campaign_members m
+         WHERE m.campaign_id = c.target_id AND m.user_id = c.user_id)))`
 }
 
 function seatOrQueue(campaignId: string, capacity: number | null) {

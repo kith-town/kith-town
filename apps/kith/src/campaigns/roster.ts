@@ -14,9 +14,10 @@ import { type PersonId, unnamed, type DiscordId } from '../people.ts'
  * signups and must not be asked for them. Started campaigns skip stages 1 and 2,
  * and this is what that means once something has to answer "who".
  *
- * A FORMING campaign has no members yet, so its roster is the people who have
- * claimed a place. The moment it starts, `transition` converts those into
- * members and this function stops looking at signups at all.
+ * A FORMING campaign's roster is whoever its GM has put on it already, who count as
+ * signed up without a signup of their own, and the people who have claimed a place.
+ * The moment it starts, `transition` converts those into members and this function
+ * stops looking at signups at all.
  */
 export interface RosterMember {
   userId: PersonId
@@ -24,7 +25,7 @@ export interface RosterMember {
   discordId: DiscordId | null
   /** The cache in `users`, never the identity. Falls back to a mention. */
   name: string
-  /** Null for a signup: nobody is GM of a campaign that has not started. */
+  /** Null for a signup: they have no seat until the campaign starts. */
   role: 'gm' | 'player' | null
   characterName: string | null
 }
@@ -37,7 +38,16 @@ export async function rosterOf(env: Env, campaignId: string): Promise<RosterMemb
     .get()
 
   if (!campaign) return []
-  return campaign.state === 'FORMING' ? claimants(env, campaignId) : members(env, campaignId)
+  const seated = await members(env, campaignId)
+  if (campaign.state !== 'FORMING') return seated
+  // Every seat, a ghost's too: whoever is on the roster is who it says they are there.
+  const onRoster = await db(env)
+    .select({ userId: schema.campaignMembers.userId })
+    .from(schema.campaignMembers)
+    .where(eq(schema.campaignMembers.campaignId, campaignId))
+    .all()
+  const claimed = await claimants(env, campaignId)
+  return [...seated, ...claimed.filter(row => !onRoster.some(seat => seat.userId === row.userId))]
 }
 
 /**

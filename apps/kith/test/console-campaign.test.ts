@@ -473,7 +473,7 @@ describe('who the page says is on it', () => {
     expect((await page())!.roster).toEqual(await rosterOf(env, 'umbra'))
   })
 
-  it('is the claimants while it is still forming', async () => {
+  it('is who is on it already and the claimants while it is still forming', async () => {
     await planned({ state: 'FORMING' })
     await person('d')
     await db(env).insert(schema.signups).values({
@@ -483,7 +483,7 @@ describe('who the page says is on it', () => {
       state: 'in'
     })
 
-    expect((await page())!.roster.map(row => row.userId)).toEqual(['d'])
+    expect((await page())!.roster.map(row => row.userId)).toEqual(['a', 'b', 'c', 'd'])
   })
 })
 

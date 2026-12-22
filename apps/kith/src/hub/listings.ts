@@ -2,6 +2,7 @@ import { and, asc, eq, inArray } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { circleOf } from '../circles/index.ts'
+import { signedUpTo } from '../campaigns/claims.ts'
 import { campaignZone } from '../campaigns/clock.ts'
 import { nextEvening } from '../campaigns/recurrence.ts'
 import type { Visibility } from '../db/schema.ts'
@@ -141,6 +142,11 @@ async function campaignListing(
     .where(eq(schema.campaignMembers.campaignId, campaign.id))
     .all()
 
+  const forming = campaign.state === 'FORMING'
+  const roster = members.map(({ member }) => member)
+  const signedUp = signedUpTo(roster, forming ? claims : [])
+  // Somebody on its roster is past the queue, and past being only interested.
+  const waiting = claims.filter(c => !roster.some(seat => seat.userId === c.userId))
   const mineClaim = claims.find(c => c.userId === viewer.userId)
   // A held signup is a place, not membership: the same answer isMemberOf gives.
   const held = mineClaim ? await isProvisional(env, viewer.userId, circleOf(campaign)) : false
@@ -175,13 +181,10 @@ async function campaignListing(
     ...words,
     lead: gm ? personFrom(gm.user) : null,
     capacity: campaign.capacity,
-    // While forming, the seats are the signups; once it runs, the roster.
-    taken:
-      campaign.state === 'FORMING'
-        ? claims.filter(c => c.state === 'in').length
-        : members.filter(m => m.member.role === 'player' && m.member.ghost === 0).length,
-    waitlist: claims.filter(c => c.state === 'waitlisted').length,
-    interested: claims.filter(c => c.state === 'interested').length,
+    // While forming, the roster's players and the signups; once it runs, the roster.
+    taken: signedUp.size,
+    waitlist: waiting.filter(c => c.state === 'waitlisted').length,
+    interested: waiting.filter(c => c.state === 'interested').length,
     when: {
       startsAt:
         campaign.intervalWeeks === null
@@ -191,7 +194,11 @@ async function campaignListing(
       intervalWeeks: campaign.intervalWeeks
     },
     where: campaign.locationType === 'voice' ? 'voice' : null,
-    mine: mineClaim ? (mineClaim.state as Listing['mine']) : null,
+    mine: mineClaim
+      ? signedUp.has(mineClaim.userId)
+        ? 'in'
+        : (mineClaim.state as Listing['mine'])
+      : null,
     held,
     // Its own circle's invite, made afresh when the last one ran out.
     invite:

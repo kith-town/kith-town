@@ -2,7 +2,7 @@ import { discordOf } from '../db/users.ts'
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
-import { placesAt, turnedAway } from './claims.ts'
+import { placesAt, signedUpTo, turnedAway } from './claims.ts'
 import { campaignZone } from './clock.ts'
 import { nextEvening } from './recurrence.ts'
 import { joinForming, leaveForming } from './forming-signup.ts'
@@ -236,10 +236,8 @@ export async function inviteFacts(
           .all()
       : []
   ])
-  // While it forms the seats are its signups, as `joinForming` counts them; then its players.
-  const taken = forming
-    ? claims.filter(claim => claim.state === 'in').length
-    : seats.filter(seat => seat.role === 'player' && seat.ghost === 0).length
+  // While it forms, its signups hold seats too, as `joinForming` counts them; then only its players.
+  const taken = signedUpTo(seats, claims).size
   const seatsLeft = campaign.capacity === null ? null : Math.max(0, campaign.capacity - taken)
   const claim = claims.find(one => one.userId === userId)
   // Turned away at the server's door: Join tells them so, as if they had no place.

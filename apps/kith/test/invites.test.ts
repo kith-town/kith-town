@@ -169,8 +169,10 @@ describe("a campaign's invite link", () => {
 
     await set({ capacity: 1 })
     expect(await facts('new-1')).toMatchObject({ seatsLeft: 0, joining: 'full', mine: null })
-    // Forming, its seats are its signups, and a full one has a waitlist.
+    // Forming, its player holds a seat as a signup does, and a full one has a waitlist.
     await set({ state: 'FORMING' })
+    expect(await facts('new-1')).toMatchObject({ seatsLeft: 0, joining: 'waitlist' })
+    await set({ capacity: 2 })
     expect(await facts('new-1')).toMatchObject({ seatsLeft: 1, joining: 'seat' })
     await db(env)
       .insert(schema.signups)
@@ -304,8 +306,9 @@ describe("a campaign's invite link", () => {
   })
 
   it('fills a forming campaign through its signups, seats then waitlist', async () => {
+    // One seat is its player's already, so one is left.
     await env.DB.prepare(
-      "UPDATE campaigns SET state = 'FORMING', capacity = 1 WHERE id = 'hollowmere'"
+      "UPDATE campaigns SET state = 'FORMING', capacity = 2 WHERE id = 'hollowmere'"
     ).run()
     const { code } = await linkFor('gm-1')
     expect(await (await api('POST', `/invites/${code}`, await as('new-1'), {})).json()).toEqual({
@@ -333,8 +336,9 @@ describe("a campaign's invite link", () => {
   })
 
   it('says waitlist to somebody waiting for a seat, though they wait at the server’s door too', async () => {
+    // One seat is its player's already, so one is left.
     await env.DB.prepare(
-      "UPDATE campaigns SET state = 'FORMING', capacity = 1 WHERE id = 'hollowmere'"
+      "UPDATE campaigns SET state = 'FORMING', capacity = 2 WHERE id = 'hollowmere'"
     ).run()
     await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
     globalThis.fetch = (async () =>
