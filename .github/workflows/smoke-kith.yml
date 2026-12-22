@@ -3,7 +3,7 @@
 # before a player finds it. No secrets, nothing written, one request a check.
 #
 # A failure keeps one open issue labelled `smoke-kith` (the shared Nightly
-# report from jrvs-works/ci), which the next green run closes. Run it any time
+# report from alxjrvs/ci), which the next green run closes. Run it any time
 # with the "Run workflow" button.
 name: Smoke Kith
 
@@ -41,7 +41,7 @@ jobs:
       issues: write
     steps:
       - name: Open, update or close the issue
-        uses: jrvs-works/ci/nightly-report@v1
+        uses: alxjrvs/ci/nightly-report@v1
         with:
           results: ${{ toJSON(needs) }}
           label: smoke-kith

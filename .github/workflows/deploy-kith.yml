@@ -1,5 +1,5 @@
 # Deploys Kith (apps/kith) to production once CI is green on main, then tags it
-# as a release. It runs the shared Deploy from jrvs-works/ci.
+# as a release. It runs the shared Deploy from alxjrvs/ci.
 #
 # Only main's green head ships, one deploy at a time, and only when something
 # since Kith's last successful deploy touches Kith (apps/kith, the kit packages
@@ -34,7 +34,7 @@ permissions:
 
 jobs:
   deploy:
-    uses: jrvs-works/ci/.github/workflows/deploy.yml@v1
+    uses: alxjrvs/ci/.github/workflows/deploy.yml@v1
     permissions:
       contents: write
       actions: write

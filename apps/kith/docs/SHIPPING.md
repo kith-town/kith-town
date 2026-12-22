@@ -14,7 +14,7 @@ with **merge `pr`** and **deploy `production`**. The `## Shipping` block in
    the code, the commit body lists each finding and what was done. There is no
    pre-push hook: run `bun run kith:check` at the repo root before you push.
 2. **On the PR:** three checks, all required to merge. They are the shared
-   checks from [jrvs-works/ci](https://github.com/jrvs-works/ci) `@v1`, called
+   checks from [alxjrvs/ci](https://github.com/alxjrvs/ci) `@v1`, called
    from the kithtown repo's `CI` workflow (`.github/workflows/ci.yml`), which
    runs the kit's check and then `bun run kith:check`.
    - `test / Test`: typecheck, tests and the site build.
@@ -67,16 +67,16 @@ health URL is fixed in `deploy-kith.yml`.
    checkout of TheGnarCo/agent-skills:
 
    ```sh
-   node factory/skills/repo-ruleset/scripts/ruleset.mjs apply --repo jrvs-works/kith-town \
+   node factory/skills/repo-ruleset/scripts/ruleset.mjs apply --repo alxjrvs/kith-town \
      --merge pr --deploy production --adopt --dry-run   # look, then drop --dry-run
    ```
 
    It also restricts the `production` environment to main, sets the workflow
    token to read-only, and turns on Dependabot and secret push protection.
    It doesn't touch the old ruleset (another name), so delete that one too:
-   `gh api -X DELETE repos/jrvs-works/kith-town/rulesets/23124853`.
+   `gh api -X DELETE repos/alxjrvs/kith-town/rulesets/23124853`.
    Done 2026-11-21; the old `quality-checks` job is gone.
-   With the move to jrvs-works/ci (2026-12-10) the ruleset's required checks
+   With the move to alxjrvs/ci (2026-12-10) the ruleset's required checks
    change to `test / Test`, `audit / Audit` and `review / Review`, replacing
    `CI`, `Audit` and `Review`. Switch them when that PR merges: a PR without
    the new workflow can't report the new names, and one with it can't report
@@ -88,7 +88,7 @@ health URL is fixed in `deploy-kith.yml`.
    that Environment) and the variable `OP_ENVIRONMENT_ID`, both set on the
    jrvs-works org. The deploy runs in the `kith` environment and checks
    `https://kith.town/healthz`, fixed in `deploy-kith.yml`, which runs the shared Deploy from
-   jrvs-works/ci; its `op-env` action loads the values into the job, masked. The Worker's runtime secrets live there too,
+   alxjrvs/ci; its `op-env` action loads the values into the job, masked. The Worker's runtime secrets live there too,
    prefixed `KITH_` (`KITH_DISCORD_BOT_TOKEN` is the Worker's
    `DISCORD_BOT_TOKEN`); each deploy pushes them with
    the shared Deploy's `worker-secrets` action. Edit them in 1Password, never with

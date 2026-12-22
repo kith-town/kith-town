@@ -55,4 +55,4 @@ Run `bun run check` (Kith included), then `/code-review` in Claude Code until it
 
 ## Merging
 
-Squash-merge only, conventional-commit titles with a scope (`feat(core):`, `ci:`). Releases are batched: the Release workflow opens or refreshes the `chore: version packages` PR once a day (or when run by hand for an urgent fix), and merging it publishes. `main` needs the shared checks from [jrvs-works/ci](https://github.com/jrvs-works/ci): Test, Audit and Review.
+Squash-merge only, conventional-commit titles with a scope (`feat(core):`, `ci:`). Releases are batched: the Release workflow opens or refreshes the `chore: version packages` PR once a day (or when run by hand for an urgent fix), and merging it publishes. `main` needs the shared checks from [alxjrvs/ci](https://github.com/alxjrvs/ci): Test, Audit and Review.

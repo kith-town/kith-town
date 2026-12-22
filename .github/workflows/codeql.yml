@@ -1,5 +1,5 @@
 # CodeQL security analysis of the shipped TypeScript, on every PR, main and
-# weekly for new queries. The shared check from https://github.com/jrvs-works/ci.
+# weekly for new queries. The shared check from https://github.com/alxjrvs/ci.
 # pull_request stays unfiltered: a skipped run never uploads results.
 name: CodeQL
 
@@ -22,7 +22,7 @@ jobs:
       contents: read
       security-events: write
       actions: read
-    uses: jrvs-works/ci/.github/workflows/codeql.yml@v1
+    uses: alxjrvs/ci/.github/workflows/codeql.yml@v1
     with:
       # Test code never ships.
       config: |
