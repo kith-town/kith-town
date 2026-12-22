@@ -2,7 +2,8 @@
 // moves to the next choice; the icon shows the current one. The choice is
 // kept in localStorage under `storage-key`, and the page's theme is written to
 // `<html data-theme>` ("light" or "dark") and its color-scheme meta. On
-// System it follows the device as that changes.
+// System it follows the device as that changes. A choice made in another tab
+// is taken here too.
 //
 // It works in the browser only: the server renders its space, empty, so the
 // header does not shift. To keep a dark page from flashing light before it
@@ -139,12 +140,20 @@ export class StThemeToggle extends StElement {
     if (isChoice(detail?.choice)) this.choice = detail.choice
   }
 
+  /** The choice was made in another tab: show it and apply it here too. */
+  readonly #elsewhere = (event: StorageEvent): void => {
+    if (event.key !== this.storageKey && event.key !== null) return
+    this.choice = this.#read()
+    this.#apply()
+  }
+
   override connectedCallback(): void {
     super.connectedCallback()
     this.choice = this.#read()
     this.#media = matchMedia('(prefers-color-scheme: dark)')
     this.#media.addEventListener('change', this.#follow)
     document.addEventListener('st-theme', this.#other)
+    window.addEventListener('storage', this.#elsewhere)
     this.#apply(false)
   }
 
@@ -165,6 +174,7 @@ export class StThemeToggle extends StElement {
     super.disconnectedCallback()
     this.#media?.removeEventListener('change', this.#follow)
     document.removeEventListener('st-theme', this.#other)
+    window.removeEventListener('storage', this.#elsewhere)
   }
 
   get #current(): ThemeChoice {

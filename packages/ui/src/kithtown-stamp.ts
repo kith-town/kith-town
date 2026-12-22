@@ -1,7 +1,7 @@
 // <st-kithtown-stamp>: the Kith.town stamp, the Kith.town sign (KITH, the round
 // table as its dot, TOWN, punched through an enamel plate), which
 // every site built on the kit carries in its footer (st-footer draws it between
-// Rolls by RANDSUM and JRVS.works), linking to dev.kith.town. One colour,
+// Rolls by RANDSUM and JRVS.works), linking to Kith.town itself. One colour,
 // currentColor, so it takes the footer's ink; it is 2em tall unless the page
 // sets a height. `mark-only` shows the round table alone, for a row too narrow for the sign.
 import { css, html, nothing, svg } from 'lit'
@@ -16,7 +16,7 @@ import {
 } from './internal/kithtown-stamp-art'
 
 /** Where the stamp links unless `href` says otherwise. */
-export const KITHTOWN_HREF = 'https://dev.kith.town'
+export const KITHTOWN_HREF = 'https://kith.town'
 
 /** The stamp's accessible name. */
 export const KITHTOWN_LABEL = 'Kith.town'

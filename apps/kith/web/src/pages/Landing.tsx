@@ -341,6 +341,12 @@ function Footer({
           <KithTownStamp className="show-made show-made-wide" />
           <KithTownStamp className="show-made show-made-narrow" markOnly />
           <JrvsWorksStamp className="show-made" />
+          {/* The site footer's one link this bar needs: signed out, nothing else here reaches it. */}
+          {signedIn ? null : (
+            <a className="show-privacy" href="/privacy">
+              Privacy
+            </a>
+          )}
           {hint ? <span className="muted show-hint">Playing in one of these?</span> : null}
           {action ?? (
             <Button variant="primary" href={signInHref()}>
