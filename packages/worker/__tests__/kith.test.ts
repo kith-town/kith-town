@@ -15,6 +15,7 @@ import {
   kithNamesHere,
   provisionInput,
   seatedOf,
+  shownOf,
   siteGateway,
   syncKithSeat
 } from '@kithtown/worker/kith'
@@ -463,6 +464,18 @@ describe('forgetKithCharacters', () => {
     const { binding, state } = fakeKith()
     await forgetKithCharacters(binding, 'test:abc', ['Wren'])
     expect(state.asks).toEqual([])
+  })
+})
+
+describe('shownOf', () => {
+  it('reads a Kith campaign and whether it is shown, and nothing else', () => {
+    expect(shownOf({ kithCampaignId: 'c-1', shown: false, more: 1 })).toEqual({
+      kithCampaignId: 'c-1',
+      shown: false
+    })
+    expect(shownOf({ kithCampaignId: 'not one', shown: true })).toBeNull()
+    expect(shownOf({ kithCampaignId: 'c-1', shown: 'no' })).toBeNull()
+    expect(shownOf(null)).toBeNull()
   })
 })
 

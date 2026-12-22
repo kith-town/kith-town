@@ -568,6 +568,7 @@ export type InboxItem =
       countedIn: boolean
     })
   | (InboxBase & { kind: 'survey'; surveyId: string; title: string })
+  | (InboxBase & { kind: 'site-gone'; site: string })
   | (InboxBase & {
       kind: 'stop-sign'
       game: string
@@ -595,7 +596,6 @@ export const useInbox = (enabled = true) =>
     enabled
   })
 
-/** After an answer from the inbox: the inbox, and whatever the answer moved on the agenda. */
 function useInboxRefresh() {
   const client = useQueryClient()
   return () => {

@@ -1,3 +1,4 @@
+import { tellSites } from '../site-shown.ts'
 import { settleCampaigns } from '../privacy/switch-off.ts'
 import type { Env } from '../env.ts'
 import { drainJobs } from '../jobs/drain.ts'
@@ -37,6 +38,11 @@ export async function handleScheduled(event: ScheduledController, env: Env): Pro
     switch (tick) {
       case 'drain':
         await drainJobs(env)
+        try {
+          await tellSites(env, new Date(event.scheduledTime))
+        } catch (error) {
+          console.error('site-shown: sites not told', error)
+        }
         break
 
       case 'horizon':

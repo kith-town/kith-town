@@ -1,0 +1,157 @@
+import { createExecutionContext, env, waitOnExecutionContext } from 'cloudflare:test'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Env } from '../src/env.ts'
+import { gatewayFetch, VIEWER_HEADER } from '../src/gateway/index.ts'
+import { inboxOf } from '../src/api/v1/inbox.ts'
+import { switchOff, switchOn } from '../src/privacy/switch-off.ts'
+import { tellSites } from '../src/site-shown.ts'
+import { api, as } from './helpers.ts'
+import { makeGm } from './gm.ts'
+import { addCampaign, addMember, addPerson, addSession } from './rows.ts'
+
+const GM = '111111111111111111'
+const PLAYER = '222222222222222222'
+const NOW = Math.floor(Date.now() / 1000)
+
+let shown: ReturnType<typeof vi.fn>
+let elsewhere: string | null
+const bindings = () =>
+  ({
+    ...env,
+    SALVAGEUNION: { shown, seated: async () => ({ seated: false, gm: null }) },
+    DUALITY_TOWN: { shown, seated: async () => ({ seated: false, gm: elsewhere }) }
+  }) as unknown as Env
+
+const state = (id = 'mine') =>
+  env.DB.prepare('SELECT state FROM campaigns WHERE id = ?')
+    .bind(id)
+    .first<{ state: string }>()
+    .then(row => row?.state)
+
+beforeEach(async () => {
+  shown = vi.fn(async () => ({ ok: true }))
+  elsewhere = null
+  for (const table of [
+    'site_gone',
+    'site_shown',
+    'audit_log',
+    'sessions',
+    'campaign_members',
+    'campaigns',
+    'users'
+  ])
+    await env.DB.prepare(`DELETE FROM ${table}`).run()
+  await makeGm(env, null)
+  await addPerson(GM, 'Ada')
+  await addPerson(PLAYER, 'Bo')
+  await addCampaign('mine')
+  await addMember('mine', GM, { role: 'gm' })
+  await addMember('mine', PLAYER)
+})
+
+const answer = async (person: string, choice: string) =>
+  api('POST', '/campaigns/mine/site-gone', await as(person), { answer: choice })
+
+describe('a campaign deleted on its game site', () => {
+  const gone = async (viewer = GM, body: unknown = { campaignId: 'mine' }) => {
+    const ctx = createExecutionContext()
+    const res = await gatewayFetch(
+      new Request('https://kith/v1/site-campaign-gone', {
+        method: 'POST',
+        headers: { [VIEWER_HEADER]: viewer },
+        body: JSON.stringify(body)
+      }),
+      bindings(),
+      ctx,
+      { site: 'salvageunion' }
+    )
+    await waitOnExecutionContext(ctx)
+    return res.ok ? ((await res.json()) as { outcome: string }).outcome : res.status
+  }
+
+  it('goes from Kith too when it never met', async () => {
+    expect(await gone()).toBe('removed')
+    expect(await state()).toBeUndefined()
+    expect(await gone()).toBe('kept')
+  })
+
+  it('leaves nothing behind for the next campaign of that name', async () => {
+    await env.DB.prepare(
+      "INSERT INTO links (id, target_type, target_id, label, url) VALUES ('l', 'campaign', 'mine', 'SU', 'https://salvageunion.io/')"
+    ).run()
+    expect(await gone()).toBe('removed')
+    expect((await env.DB.prepare('SELECT * FROM links').all()).results).toEqual([])
+  })
+
+  it('asks when something was written for it here', async () => {
+    await env.DB.prepare(
+      "INSERT INTO pages (target_type, target_id, slug, title) VALUES ('campaign', 'mine', 'npcs', 'NPCs')"
+    ).run()
+    expect(await gone()).toBe('asked')
+    await env.DB.prepare('DELETE FROM pages').run()
+  })
+
+  it('is left alone for anybody who does not run it, or while the other site plays it', async () => {
+    expect(await gone(PLAYER)).toBe('kept')
+    elsewhere = GM
+    expect(await gone()).toBe('kept')
+    expect(await state()).toBe('RUNNING')
+    expect((await inboxOf(env, GM, new Date())).items).toEqual([])
+    expect(await gone(GM, { campaignId: 7 })).toBe(400)
+  })
+
+  it('asks its GM when it has met, who may conclude it', async () => {
+    await addSession('s1', 'mine', NOW - 40 * 86_400, { state: 'PLAYED' })
+    expect(await gone()).toBe('asked')
+    expect((await inboxOf(env, GM, new Date())).items).toMatchObject([
+      { kind: 'site-gone', site: 'SalvageUnion.io', table: { id: 'mine' } }
+    ])
+    expect((await inboxOf(env, PLAYER, new Date())).items).toEqual([])
+    expect((await answer(PLAYER, 'conclude')).status).toBe(404)
+    expect((await answer(GM, 'conclude')).status).toBe(200)
+    expect(await state()).toBe('CONCLUDED')
+    expect((await inboxOf(env, GM, new Date())).items).toEqual([])
+  })
+
+  it('asks too when it has a date coming, and may be kept', async () => {
+    await addSession('s1', 'mine', NOW + 40 * 86_400)
+    expect(await gone()).toBe('asked')
+    expect((await answer(GM, 'keep')).status).toBe(200)
+    expect(await state()).toBe('RUNNING')
+    expect((await inboxOf(env, GM, new Date())).items).toEqual([])
+  })
+})
+
+describe('telling the sites what is hidden', () => {
+  const later = (minutes: number) => new Date(Date.now() + minutes * 60_000)
+
+  it('hides a switched off GM’s campaign on each once, and shows it again', async () => {
+    await tellSites(bindings(), new Date())
+    expect(shown).not.toHaveBeenCalled()
+    await switchOff(env, GM, new Date())
+    await tellSites(bindings(), new Date())
+    await tellSites(bindings(), later(60))
+    expect(shown.mock.calls).toEqual(Array(2).fill([{ kithCampaignId: 'mine', shown: false }]))
+    shown.mockClear()
+    await switchOn(env, GM)
+    await tellSites(bindings(), new Date())
+    await tellSites(bindings(), later(60))
+    expect(shown.mock.calls).toEqual(Array(2).fill([{ kithCampaignId: 'mine', shown: true }]))
+  })
+
+  it('asks a site that did not answer again, and puts right one it may have missed', async () => {
+    shown.mockRejectedValue(new Error('no such method'))
+    await switchOff(env, GM, new Date())
+    await tellSites(bindings(), new Date())
+    await tellSites(bindings(), later(1))
+    expect(shown).toHaveBeenCalledTimes(2)
+    await tellSites(bindings(), later(11))
+    expect(shown).toHaveBeenCalledTimes(4)
+    // Gone from Kith while hidden there: shown again.
+    shown.mockClear()
+    shown.mockResolvedValue({ ok: true })
+    await env.DB.prepare('DELETE FROM campaigns').run()
+    await tellSites(bindings(), later(12))
+    expect(shown.mock.calls).toEqual(Array(2).fill([{ kithCampaignId: 'mine', shown: true }]))
+  })
+})

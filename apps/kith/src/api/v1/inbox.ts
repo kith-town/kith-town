@@ -17,6 +17,7 @@ import { decidersFor, namedFor, signupsOf } from '../../hub/server-door.ts'
 import { markSuggestion, type GameKind } from '../../hub/safety.ts'
 import { canAct } from '../../hub/visibility.ts'
 import { personFrom } from '../../hub/people.ts'
+import { goneFromSites } from '../../site-gone.ts'
 import { surveysWaitingOn } from '../../surveys/index.ts'
 import type { Inbox, InboxItem } from './schemas.ts'
 
@@ -40,6 +41,8 @@ export const STOP_SIGN_DAYS = 14
  *   about it, for its GM (`mayRecap`).
  * - **Survey**: an open survey of a table somebody plays at, until they answer
  *   it (`src/surveys/`). The DM about it went to them too.
+ * - **Site gone**: a campaign deleted on its game site, for whoever runs it
+ *   (`src/site-gone.ts`), until they conclude or keep it.
  * - **Stop sign** and **suggestion**: for whoever may act on that game
  *   (`canAct`). A suggestion leaves once it is marked read; a stop sign after
  *   a fortnight.
@@ -60,7 +63,8 @@ export async function inboxOf(
       recapsDue(env, userId, seconds),
       unanswered(env, userId, seconds),
       safety(env, userId, seconds, acts),
-      surveys(env, userId)
+      surveys(env, userId),
+      goneFromSites(env, userId)
     ])
   ).flat()
   items.sort((a, b) => b.at - a.at || a.id.localeCompare(b.id))

@@ -938,6 +938,98 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/campaigns/{id}/site-gone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Conclude or keep a campaign that was deleted on its game site */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        answer: "conclude" | "keep";
+                    };
+                };
+            };
+            responses: {
+                /** @description Answered */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            concluded: boolean;
+                        };
+                    };
+                };
+                /** @description Not an answer */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not sent from Kith.town */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Nothing of yours to answer */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not JSON */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sessions/{id}/gm-call": {
         parameters: {
             query?: never;
@@ -7519,6 +7611,19 @@ export type components = {
                 title: string;
                 startsAt: number;
             };
+        } | {
+            /** @enum {string} */
+            kind: "site-gone";
+            /** @description Stable for as long as the item waits: kind and what it is about. */
+            id: string;
+            /** @description When it started waiting, unix seconds. */
+            at: number;
+            circleId: string;
+            table: {
+                id: string;
+                name: string;
+            } | null;
+            site: string;
         } | {
             /** @enum {string} */
             kind: "answer";

@@ -12,6 +12,7 @@
  *     calls and each site's class implements;
  *   - {@link provisionInput}, {@link adoptInput} and {@link seatedOf}: what Kith
  *     sends, checked, since an RPC caller's types are not enforced on the wire;
+ *   - {@link shownOf}: what `KithSite.shown` is told, checked;
  *   - {@link forgetKithCharacters}: a deleted account's characters off Kith too;
  *   - {@link kithNamesHere}: Kith's names for somebody, less this site's own
  *     accounts, as sign-in reads them;
@@ -252,6 +253,18 @@ export interface SiteAccount {
   url: string
 }
 
+/**
+ * A Kith campaign hidden with its GM's switched off Kith account, or shown
+ * again, for `KithSite.shown`: the site stops showing whatever it has linked to
+ * it, or shows it as it was. It erases nothing, and every player's characters
+ * stay theirs to play. Told again until the site answers, so taking the same
+ * word twice changes nothing.
+ */
+export interface ShownInput {
+  kithCampaignId: string
+  shown: boolean
+}
+
 /** What Kith sends `KithSite.adopt`: the game as the site names it (`gameId` or `campaignId`). */
 export type AdoptCall = KithPersonInput & { kithCampaignId: string } & (
     | { gameId: string }
@@ -270,6 +283,7 @@ export interface KithSite<Made extends { url: string } = { url: string }> {
   seat(input: SeatInput): Promise<KithSiteAnswer<Made>>
   seated(input: SeatedInput): Promise<Seated>
   account(input: KithPersonInput): Promise<SiteAccount>
+  shown(input: ShownInput): Promise<{ ok: true }>
 }
 
 /**
@@ -281,6 +295,13 @@ export function seatedOf(raw: unknown): { names: string[]; kithCampaignId: strin
   const { kithCampaignId } = (raw ?? {}) as { kithCampaignId?: unknown }
   if (names.length === 0 || typeof kithCampaignId !== 'string') return null
   return KITH_CAMPAIGN_ID.test(kithCampaignId) ? { names, kithCampaignId } : null
+}
+
+/** `shown`'s input, checked, or null when it is ill-formed. */
+export function shownOf(raw: unknown): ShownInput | null {
+  const { kithCampaignId, shown } = (raw ?? {}) as Partial<Record<keyof ShownInput, unknown>>
+  if (typeof kithCampaignId !== 'string' || typeof shown !== 'boolean') return null
+  return KITH_CAMPAIGN_ID.test(kithCampaignId) ? { kithCampaignId, shown } : null
 }
 
 /**

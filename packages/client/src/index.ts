@@ -128,6 +128,14 @@ export interface KithClient {
    * does any other character. Call it before your site deletes anything.
    */
   forgetCharacters(names: readonly string[]): Promise<void>
+  /**
+   * Gateway only, as the GM who deleted your site's campaign linked to the
+   * Kith campaign `campaignId`: Kith's goes too if it never met and has no
+   * date (`removed`), else its GM is asked on Kith whether to conclude it
+   * (`asked`), and one they don't run, or your sister site still plays, is
+   * `kept`. Call it once your campaign is gone.
+   */
+  siteCampaignGone(campaignId: string): Promise<SiteCampaignGoneAnswer>
 }
 
 /** A game site's own campaign, as `siteCampaign` sends it. */
@@ -135,6 +143,11 @@ export interface SiteCampaignBody {
   /** The site's own id for it: a Game id on salvageunion.io, a campaign id on Duality Town. */
   readonly siteCampaignId: string
   readonly name: string
+}
+
+/** What became of the Kith campaign of one deleted on its site. */
+export interface SiteCampaignGoneAnswer {
+  readonly outcome: 'removed' | 'asked' | 'kept'
 }
 
 /** The Kith table that stands for a site's campaign. */
@@ -240,6 +253,7 @@ export function kithClient(options: KithClientOptions = {}): KithClient {
     character: (slug, body) => call('PUT', `/homes/${id(slug)}/character`, body),
     siteCampaign: body => call('POST', '/site-campaigns', body),
     forgetCharacters: names => call('POST', '/forget-characters', { names }),
+    siteCampaignGone: campaignId => call('POST', '/site-campaign-gone', { campaignId }),
     seat: campaignId => call('PUT', `/campaigns/${id(campaignId)}/seat`, {})
   }
 }
