@@ -5,7 +5,7 @@ import { Confirm } from '@kithtown/ui/react/confirm'
 import { useCampaignTransition, type CampaignPlan, type CampaignState } from '../api.ts'
 import { cadence } from '../format.ts'
 import { knowsZone } from '../zone.ts'
-import { useRosterMembers, type RosterSignup } from '../roster.ts'
+import { playersOf, useRosterMembers, type RosterList } from '../roster.ts'
 
 const STATE: Record<CampaignState, string> = {
   FORMING: 'Forming',
@@ -31,8 +31,8 @@ function move(from: CampaignState, to: CampaignState): { label: string; confirm?
   }
 }
 
-/** Who is waiting for it to start: "2 signed up, 1 on the waitlist". Only the first join its roster. */
-function signupCount(signups: RosterSignup[]): string {
+/** Who is waiting for it to start: "2 signed up, 1 on the waitlist". The first are its players, on its roster already or once it starts. */
+function signupCount({ members, signups }: RosterList): string {
   const said = (
     [
       ['in', 'signed up'],
@@ -41,7 +41,9 @@ function signupCount(signups: RosterSignup[]): string {
       ['interested', 'interested']
     ] as const
   ).flatMap(([state, words]) => {
-    const n = signups.filter(s => s.state === state).length
+    const n =
+      signups.filter(s => s.state === state).length +
+      (state === 'in' ? playersOf(members).length : 0)
     return n ? [`${n} ${words}`] : []
   })
   return said.join(', ') || 'Nobody’s signed up yet'
@@ -63,8 +65,8 @@ export function Lifecycle({ plan }: { plan: CampaignPlan }) {
   }
   const pending = asking ? move(plan.state, asking) : null
   const forming = plan.state === 'FORMING'
-  const signups = useRosterMembers(plan.id, forming).data?.signups
-  const signedUp = signups && signupCount(signups)
+  const people = useRosterMembers(plan.id, forming).data
+  const signedUp = people && signupCount(people)
   const { anchor, intervalWeeks } = plan.cadence
   const { firstSessionNumber } = plan
   // The next one, not the first: the reader's clocks may change on other days than the campaign's.

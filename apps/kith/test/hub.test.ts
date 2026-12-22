@@ -6,6 +6,11 @@ import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
 import { canSee } from '../src/hub/visibility.ts'
+import { listingFor } from '../src/hub/listings.ts'
+import { rosterOf } from '../src/campaigns/roster.ts'
+import { learnBots } from '../src/campaigns/ghosts.ts'
+import { deleteUserData } from '../src/privacy/delete.ts'
+import { putMember, removeMember } from '../src/campaigns/roster-write.ts'
 import { setWords } from './words-fixture.ts'
 import { plain } from '../src/hub/public-campaigns.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
@@ -1465,5 +1470,79 @@ describe("the hub, with every circle's campaigns (phase 14)", () => {
     expect(await table(await as('1002'))).toBe(true)
     await makeGm(env, '1003')
     expect(await table(await as('1003'))).toBe(false)
+  })
+})
+
+describe('being on the roster of a campaign still forming', () => {
+  it('moves the queue up when whoever held the seat runs it, is a bot, or is deleted', async () => {
+    const d = db(env)
+    const path = '/api/v1/campaigns/hollowmere/signup'
+    const stateOf = async (who: string) =>
+      (await d.select().from(schema.signups).where(eq(schema.signups.userId, who)).get())?.state
+    const queued = async () => {
+      await d.delete(schema.signups)
+      await d.delete(schema.campaignMembers)
+      await d.delete(schema.auditLog)
+      await call('PUT', path, await as('1001'), { action: 'seat' })
+      await call('PUT', path, await as('1002'), { action: 'seat' })
+      expect(await stateOf('1002')).toBe('waitlisted')
+    }
+
+    await queued()
+    await putMember(env, 'hollowmere', { userId: '1001', role: 'gm' }, '1003')
+    expect(await stateOf('1002')).toBe('in')
+
+    await queued()
+    await d
+      .insert(schema.campaignMembers)
+      .values({ campaignId: 'hollowmere', userId: '1001', role: 'player' })
+    await d.update(schema.users).set({ bot: null }).where(eq(schema.users.id, '1001'))
+    globalThis.fetch = (async () =>
+      Response.json({ id: '1001', username: 'x', bot: true })) as typeof fetch
+    await learnBots({ ...env, DISCORD_BOT_TOKEN: 'token' }, ['1001'])
+    expect(await stateOf('1002')).toBe('in')
+
+    await d.update(schema.users).set({ bot: 0 })
+    globalThis.fetch = (async () => Response.json({ roles: [] })) as typeof fetch
+    await queued()
+    await deleteUserData(env, '1001')
+    expect(await stateOf('1002')).toBe('in')
+  })
+
+  it('counts as signed up, whatever their own signup says, and takes a seat', async () => {
+    const d = db(env)
+    const path = '/api/v1/campaigns/hollowmere/signup'
+    await call('PUT', path, await as('1001'), { action: 'interested' })
+    await d
+      .insert(schema.campaignMembers)
+      .values({ campaignId: 'hollowmere', userId: '1001', role: 'player' })
+    const read = async (who: string) =>
+      (await listingFor(env, 'campaign', 'hollowmere', { userId: who, organiser: false }))!
+    expect(await read('1001')).toMatchObject({ taken: 1, interested: 0, mine: 'in' })
+    expect((await rosterOf(env, 'hollowmere')).map(row => row.userId)).toEqual(['1001'])
+
+    // Its one seat is theirs, so the next to sign up queues.
+    const next = await call('PUT', path, await as('1002'), { action: 'seat' })
+    expect(await next.json()).toMatchObject({
+      outcome: 'waitlisted',
+      listing: { taken: 1, waitlist: 1 }
+    })
+    // Taken off, their seat goes to whoever is next.
+    await removeMember(env, 'hollowmere', '1001', '1003')
+    expect(await read('1002')).toMatchObject({ taken: 1, waitlist: 0, mine: 'in' })
+    // Put on it by its GM, un-signing up takes them off it too.
+    await d
+      .insert(schema.campaignMembers)
+      .values({ campaignId: 'hollowmere', userId: '1002', role: 'player' })
+    await call('PUT', path, await as('1002'), { action: 'out' })
+    expect(await read('1002')).toMatchObject({ taken: 0, mine: null })
+    expect(await rosterOf(env, 'hollowmere')).toEqual([])
+    // A ghost holds none.
+    await d
+      .insert(schema.campaignMembers)
+      .values({ campaignId: 'hollowmere', userId: '1002', role: 'player' })
+    await d.update(schema.campaignMembers).set({ ghost: 1 })
+    expect(await read('1002')).toMatchObject({ taken: 0 })
+    expect(await rosterOf(env, 'hollowmere')).toEqual([])
   })
 })

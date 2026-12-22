@@ -6,6 +6,7 @@ import { db, schema } from '../db/index.ts'
 import { discordOf } from '../db/users.ts'
 import { accountIdIn, type DiscordId, type PersonId, personIdFor, STAND_IN } from '../people.ts'
 import { FIRST_CIRCLE_ID } from '../db/schema.ts'
+import { nextInQueue } from '../campaigns/forming-signup.ts'
 import { signInAccountOf } from '../console/session.ts'
 import { SEAT_JOBS } from '../site-seats.ts'
 import { settleCampaigns } from './switch-off.ts'
@@ -50,6 +51,12 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
     .delete(schema.signups)
     .where(eq(schema.signups.userId, person))
     .returning({ targetId: schema.signups.targetId })
+  // A seat they held at a table still forming goes to the first in its queue.
+  for (const id of new Set([
+    ...campaignMembers.map(row => row.campaignId),
+    ...signups.map(row => row.targetId)
+  ]))
+    await d.batch([...nextInQueue(d, id)])
   const seatAsks = await d
     .delete(schema.seatAsks)
     .where(eq(schema.seatAsks.userId, person))

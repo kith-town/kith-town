@@ -36,6 +36,25 @@ export function hasPlace(): SQL | undefined {
   )
 }
 
+/**
+ * Who counts as signed up to a table still forming: everybody its GM has put on its roster
+ * as a player, whatever their own signup says or without one, and everybody signed up In who
+ * isn't on it (Jrvs, 2026-12-22: having the role is signing up). A GM or a ghost holds no
+ * player's seat. `seatedCount` in `forming-signup.ts` is the same count in SQL.
+ */
+export function signedUpTo(
+  roster: { userId: PersonId; role: 'gm' | 'player'; ghost: number }[],
+  claims: { userId: PersonId; state: string }[]
+): Set<PersonId> {
+  const onRoster = new Set(roster.map(seat => seat.userId))
+  return new Set([
+    ...roster.filter(seat => seat.role === 'player' && seat.ghost === 0).map(seat => seat.userId),
+    ...claims
+      .filter(claim => claim.state === 'in' && !onRoster.has(claim.userId))
+      .map(claim => claim.userId)
+  ])
+}
+
 /** The request a signup waits on, at the server's door of its campaign's circle. */
 function atTheirDoor(): SQL {
   const { signups, serverRequests, campaigns } = schema

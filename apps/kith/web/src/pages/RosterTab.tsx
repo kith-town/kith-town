@@ -5,6 +5,7 @@ import { Confirm } from '@kithtown/ui/react/confirm'
 import { Status } from '@kithtown/ui/react/status'
 import { ApiError, useMe, useMyTables } from '../api.ts'
 import {
+  playersOf,
   useInviteLink,
   useResetInvite,
   useRosterEdit,
@@ -104,7 +105,11 @@ export function RosterTab() {
         </section>
       ) : null}
       {members.data && settled && (forming || members.data.signups.length) ? (
-        <SignedUp signups={members.data.signups} link={!refusesLink(link.error)} />
+        <SignedUp
+          players={playersOf(seated).length}
+          signups={members.data.signups}
+          link={!refusesLink(link.error)}
+        />
       ) : null}
       {members.data && settled ? <InvitePanel id={id} link={link} /> : null}
       {settled && ghosts.length ? (
@@ -210,9 +215,20 @@ const SIGNUP: Record<RosterSignup['state'], string> = {
   interested: 'Interested'
 }
 
-/** Who has signed up while it forms. They join its roster when it starts, so there is nothing to edit yet. */
-function SignedUp({ signups, link }: { signups: RosterSignup[]; link: boolean }) {
-  const placed = signups.filter(s => s.state === 'in').length
+/**
+ * Who has signed up while it forms. Its players on the roster count as signed up, and are
+ * edited there; the others join it when it starts, so there is nothing to edit yet.
+ */
+function SignedUp({
+  players,
+  signups,
+  link
+}: {
+  players: number
+  signups: RosterSignup[]
+  link: boolean
+}) {
+  const placed = players + signups.filter(s => s.state === 'in').length
   return (
     <section className="panel">
       <h2 className="panel-head label">
@@ -246,7 +262,8 @@ function SignedUp({ signups, link }: { signups: RosterSignup[]; link: boolean })
           </>
         ) : (
           <p className="empty">
-            Nobody’s signed up yet.{link ? ' Send them the invite link.' : ''}
+            {players ? 'Everybody signed up is on it already.' : 'Nobody’s signed up yet.'}
+            {!players && link ? ' Send them the invite link.' : ''}
           </p>
         )}
       </div>

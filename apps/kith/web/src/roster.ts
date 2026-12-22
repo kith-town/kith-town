@@ -14,6 +14,10 @@ export interface RosterMember {
   bot: boolean
 }
 
+/** The players on its roster: each counts as signed up while it forms. */
+export const playersOf = (members: RosterMember[]): RosterMember[] =>
+  members.filter(m => m.role === 'player' && !m.ghost)
+
 /** Somebody signed up to a campaign still forming, not on its roster yet. */
 export interface RosterSignup {
   person: Person
