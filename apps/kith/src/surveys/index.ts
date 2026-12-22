@@ -9,6 +9,7 @@ import { escapeMarkdown } from '../discord/markdown.ts'
 import { CURRENT_ORIGIN } from '../http/legacy-host.ts'
 import { rearmStatement } from '../jobs/arm.ts'
 import { notGhost } from '../campaigns/ghosts.ts'
+import type { SafetyCredit } from '../safety-credits.ts'
 
 /**
  * Private surveys (phase 11, Jrvs 2026-12-12): whoever runs a table asks its
@@ -35,7 +36,12 @@ export class InvalidSurvey extends Error {
 
 export interface SurveyInput {
   title: string
-  questions: { prompt: string; kind: 'text' | 'choice'; choices?: string[] | undefined }[]
+  questions: {
+    prompt: string
+    kind: 'text' | 'choice'
+    choices?: string[] | undefined
+    credits?: SafetyCredit[] | undefined
+  }[]
 }
 
 /** The players a survey asks: the table's `player` rows, now. */
@@ -68,14 +74,15 @@ function questionsOf(input: SurveyInput): SurveyQuestion[] {
   return input.questions.map((q, i) => {
     const prompt = q.prompt.trim()
     if (!prompt) throw new InvalidSurvey(`Question ${i + 1} has no words.`)
-    if (q.kind === 'text') return { id: `q${i + 1}`, prompt, kind: 'text' }
+    const credits = q.credits?.length ? { credits: [...new Set(q.credits)] } : {}
+    if (q.kind === 'text') return { id: `q${i + 1}`, prompt, kind: 'text', ...credits }
     const choices = (q.choices ?? []).map(c => c.trim()).filter(Boolean)
     if (choices.length < 2) throw new InvalidSurvey(`Question ${i + 1} needs at least two choices.`)
     if (choices.length > MAX_CHOICES)
       throw new InvalidSurvey(`Question ${i + 1} has more than ${MAX_CHOICES} choices.`)
     if (new Set(choices).size !== choices.length)
       throw new InvalidSurvey(`Question ${i + 1} names a choice twice.`)
-    return { id: `q${i + 1}`, prompt, kind: 'choice', choices }
+    return { id: `q${i + 1}`, prompt, kind: 'choice', choices, ...credits }
   })
 }
 

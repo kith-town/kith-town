@@ -2667,6 +2667,23 @@
             "items": {
               "type": "string"
             }
+          },
+          "credits": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "safety-toolkit",
+                "daggerheart",
+                "cats",
+                "lines-and-veils",
+                "x-card",
+                "open-door",
+                "stars-and-wishes"
+              ]
+            },
+            "maxItems": 7,
+            "description": "Whose safety and session zero tools it uses, credited at the survey’s foot."
           }
         },
         "required": [
@@ -2790,6 +2807,23 @@
                   "items": {
                     "type": "string"
                   }
+                },
+                "credits": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "safety-toolkit",
+                      "daggerheart",
+                      "cats",
+                      "lines-and-veils",
+                      "x-card",
+                      "open-door",
+                      "stars-and-wishes"
+                    ]
+                  },
+                  "maxItems": 7,
+                  "description": "Whose safety and session zero tools it uses, credited at the survey’s foot."
                 }
               },
               "required": [
@@ -2797,6 +2831,10 @@
                 "kind"
               ]
             }
+          },
+          "about": {
+            "type": "string",
+            "description": "Which campaigns one of Kith.town’s own is for."
           },
           "builtIn": {
             "type": "boolean",
@@ -7778,6 +7816,23 @@
                             "maxLength": 100
                           },
                           "maxItems": 12
+                        },
+                        "credits": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "safety-toolkit",
+                              "daggerheart",
+                              "cats",
+                              "lines-and-veils",
+                              "x-card",
+                              "open-door",
+                              "stars-and-wishes"
+                            ]
+                          },
+                          "maxItems": 7,
+                          "description": "Whose safety and session zero tools it uses, credited at the survey’s foot."
                         }
                       },
                       "required": [
@@ -8148,6 +8203,23 @@
                             "maxLength": 100
                           },
                           "maxItems": 12
+                        },
+                        "credits": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "safety-toolkit",
+                              "daggerheart",
+                              "cats",
+                              "lines-and-veils",
+                              "x-card",
+                              "open-door",
+                              "stars-and-wishes"
+                            ]
+                          },
+                          "maxItems": 7,
+                          "description": "Whose safety and session zero tools it uses, credited at the survey’s foot."
                         }
                       },
                       "required": [
@@ -8285,6 +8357,23 @@
                             "maxLength": 100
                           },
                           "maxItems": 12
+                        },
+                        "credits": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "safety-toolkit",
+                              "daggerheart",
+                              "cats",
+                              "lines-and-veils",
+                              "x-card",
+                              "open-door",
+                              "stars-and-wishes"
+                            ]
+                          },
+                          "maxItems": 7,
+                          "description": "Whose safety and session zero tools it uses, credited at the survey’s foot."
                         }
                       },
                       "required": [

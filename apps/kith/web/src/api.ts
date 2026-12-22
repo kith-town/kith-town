@@ -8,6 +8,7 @@ import {
   useQueryClient
 } from '@tanstack/react-query'
 import { errorMessage, readAnswer } from './answer.ts'
+import type { NewSurvey, SurveyQuestion } from './survey-question.ts'
 
 /**
  * The site's one door to the Worker. Same origin, so the session cookie rides
@@ -1312,14 +1313,6 @@ export function useSessionAct(id: string, campaignId: string | null) {
   })
 }
 
-/** One question of a survey. Mirrors `SurveyQuestion` in src/api/v1/survey-routes.ts. */
-export interface SurveyQuestion {
-  id: string
-  prompt: string
-  kind: 'text' | 'choice'
-  choices?: string[]
-}
-
 interface SurveyBase {
   id: string
   campaignId: string
@@ -1343,11 +1336,6 @@ export interface MySurvey extends SurveyBase {
   table: string
   answers: Record<string, string> | null
   answeredAt: number | null
-}
-
-export interface NewSurvey {
-  title: string
-  questions: { prompt: string; kind: 'text' | 'choice'; choices?: string[] }[]
 }
 
 export const useTableSurveys = (id: string) =>

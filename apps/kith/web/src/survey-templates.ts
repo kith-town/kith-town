@@ -1,9 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, type NewSurvey } from './api.ts'
+import { api } from './api.ts'
+import type { NewSurvey } from './survey-question.ts'
 
 /** What a survey can start from. Mirrors `SurveyTemplate` in src/api/v1/survey-template-routes.ts. */
 export interface SurveyTemplate extends NewSurvey {
   id: string
+  /** Kith.town's own only: which campaigns it is for. */
+  about?: string
   /** Kith.town's own: copied, never changed. */
   builtIn: boolean
 }

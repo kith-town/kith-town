@@ -20,6 +20,10 @@ const SurveyTemplate = z
     id: z.string(),
     title: z.string(),
     questions: z.array(SurveyQuestion.omit({ id: true })),
+    about: z
+      .string()
+      .optional()
+      .openapi({ description: 'Which campaigns one of Kith.town’s own is for.' }),
     builtIn: z
       .boolean()
       .openapi({ description: 'Kith.town’s own: copy it to change it. Otherwise it’s yours.' })

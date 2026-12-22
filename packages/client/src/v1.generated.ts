@@ -3005,6 +3005,8 @@ export type paths = {
                             /** @enum {string} */
                             kind: "text" | "choice";
                             choices?: string[];
+                            /** @description Whose safety and session zero tools it uses, credited at the survey’s foot. */
+                            credits?: ("safety-toolkit" | "daggerheart" | "cats" | "lines-and-veils" | "x-card" | "open-door" | "stars-and-wishes")[];
                         }[];
                     };
                 };
@@ -3348,6 +3350,8 @@ export type paths = {
                             /** @enum {string} */
                             kind: "text" | "choice";
                             choices?: string[];
+                            /** @description Whose safety and session zero tools it uses, credited at the survey’s foot. */
+                            credits?: ("safety-toolkit" | "daggerheart" | "cats" | "lines-and-veils" | "x-card" | "open-door" | "stars-and-wishes")[];
                         }[];
                     };
                 };
@@ -3442,6 +3446,8 @@ export type paths = {
                             /** @enum {string} */
                             kind: "text" | "choice";
                             choices?: string[];
+                            /** @description Whose safety and session zero tools it uses, credited at the survey’s foot. */
+                            credits?: ("safety-toolkit" | "daggerheart" | "cats" | "lines-and-veils" | "x-card" | "open-door" | "stars-and-wishes")[];
                         }[];
                     };
                 };
@@ -8817,6 +8823,8 @@ export type components = {
             /** @enum {string} */
             kind: "text" | "choice";
             choices?: string[];
+            /** @description Whose safety and session zero tools it uses, credited at the survey’s foot. */
+            credits?: ("safety-toolkit" | "daggerheart" | "cats" | "lines-and-veils" | "x-card" | "open-door" | "stars-and-wishes")[];
         };
         MySurvey: {
             id: string;
@@ -8844,7 +8852,11 @@ export type components = {
                 /** @enum {string} */
                 kind: "text" | "choice";
                 choices?: string[];
+                /** @description Whose safety and session zero tools it uses, credited at the survey’s foot. */
+                credits?: ("safety-toolkit" | "daggerheart" | "cats" | "lines-and-veils" | "x-card" | "open-door" | "stars-and-wishes")[];
             }[];
+            /** @description Which campaigns one of Kith.town’s own is for. */
+            about?: string;
             /** @description Kith.town’s own: copy it to change it. Otherwise it’s yours. */
             builtIn: boolean;
         };

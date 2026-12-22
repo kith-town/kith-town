@@ -1,7 +1,10 @@
 import { useState } from 'react'
 import { Button } from '@kithtown/ui/react/button'
 import { Confirm } from '@kithtown/ui/react/confirm'
-import { useSendSurvey, type NewSurvey } from '../api.ts'
+import { SafetyCredits } from './SafetyCredits.tsx'
+import { SAFETY_CREDITS } from '../../../src/safety-credits.ts'
+import { useSendSurvey } from '../api.ts'
+import type { NewQuestion, NewSurvey } from '../survey-question.ts'
 import {
   useDeleteTemplate,
   useSaveTemplate,
@@ -13,7 +16,11 @@ import {
 const MAX_QUESTIONS = 20
 const MAX_TITLE = 120
 
-type DraftQuestion = { prompt: string; kind: 'text' | 'choice'; choices: string }
+type DraftQuestion = Omit<NewQuestion, 'choices'> & {
+  choices: string
+  /** Rewritten, and its writer says it no longer uses the tools it credited. */
+  uncredited?: boolean
+}
 type Draft = { title: string; questions: DraftQuestion[] }
 const blankQuestion = (): DraftQuestion => ({ prompt: '', kind: 'text', choices: '' })
 const blank = (): Draft => ({ title: '', questions: [blankQuestion()] })
@@ -23,18 +30,21 @@ const draftOf = (survey: NewSurvey): Draft => ({
   questions: survey.questions.map(q => ({ ...q, choices: (q.choices ?? []).join('\n') }))
 })
 
+const creditsOf = (q: DraftQuestion) => (q.credits && !q.uncredited ? { credits: q.credits } : {})
+
 const surveyOf = (draft: Draft): NewSurvey => ({
   title: draft.title.trim(),
   questions: draft.questions.map(q =>
     q.kind === 'text'
-      ? { prompt: q.prompt.trim(), kind: 'text' }
+      ? { prompt: q.prompt.trim(), kind: 'text', ...creditsOf(q) }
       : {
           prompt: q.prompt.trim(),
           kind: 'choice',
           choices: q.choices
             .split('\n')
             .map(c => c.trim())
-            .filter(Boolean)
+            .filter(Boolean),
+          ...creditsOf(q)
         }
   )
 })
@@ -126,6 +136,17 @@ export function NewSurveyForm({ id, players }: { id: string; players: number }) 
     })
   }
 
+  /** Reworded, only its writer knows if a question still uses the tool it credits. */
+  const asKithWroteIt = (q: DraftQuestion) =>
+    builtIn.some(t =>
+      draftOf(t).questions.some(
+        o =>
+          o.prompt === q.prompt.trim() &&
+          o.kind === q.kind &&
+          (q.kind === 'text' || o.choices === q.choices.trim())
+      )
+    )
+
   const ready = draft.title.trim() !== '' && draft.questions.every(q => q.prompt.trim() !== '')
   const builtIn = templates.data?.templates.filter(t => t.builtIn) ?? []
   const yours = templates.data?.templates.filter(t => !t.builtIn) ?? []
@@ -175,6 +196,7 @@ export function NewSurveyForm({ id, players }: { id: string; players: number }) 
         {from ? (
           <div className="stack" style={{ gap: 8 }}>
             <p className="muted" style={{ margin: 0 }}>
+              {from.about ? `${from.about} ` : ''}
               {from.builtIn
                 ? 'Change anything before you send it. To keep your version for next time, make a copy.'
                 : 'Change anything before you send it. The template stays as it is until you save it.'}
@@ -231,6 +253,16 @@ export function NewSurveyForm({ id, players }: { id: string; players: number }) 
                 </Button>
               ) : null}
             </div>
+            {q.credits && (q.uncredited || !asKithWroteIt(q)) ? (
+              <label className="row">
+                <input
+                  type="checkbox"
+                  checked={!q.uncredited}
+                  onChange={e => set(i, { uncredited: !e.currentTarget.checked })}
+                />
+                Credit {q.credits.map(c => SAFETY_CREDITS[c]?.name ?? c).join(', ')}
+              </label>
+            ) : null}
             {q.kind === 'choice' ? (
               <textarea
                 rows={Math.max(3, q.choices.split('\n').length)}
@@ -270,6 +302,7 @@ export function NewSurveyForm({ id, players }: { id: string; players: number }) 
         </div>
         {players === 0 ? <p className="muted">The campaign has no players to ask yet.</p> : null}
         {at === 'foot' ? outcome : null}
+        <SafetyCredits questions={surveyOf(draft).questions} />
       </form>
       <Confirm
         open={swap !== null}
