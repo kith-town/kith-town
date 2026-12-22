@@ -1,8 +1,11 @@
 import { eq, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
+import { enqueueUnprojection } from '../projection/outbox.ts'
 import {
   googleFingerprint,
+  isResting,
+  loadProjectionTarget,
   locationOf,
   sessionTitle,
   type ProjectionTarget
@@ -145,6 +148,13 @@ async function upsert(env: Env, target: ProjectionTarget, eventId: string): Prom
       target: schema.calendarLinks.sessionId,
       set: { gcalEventId: eventId, fingerprint, syncedAt: sql`(unixepoch())`, lastError: null }
     })
+
+  // Called off, or its campaign stopped, while Google was answering: the delete
+  // that asked for may have run before the write above put the event back.
+  const now = await loadProjectionTarget(env, session.id)
+  // Asked for as a delete of its own, which is retried as one if Google fails.
+  if (!now || now.session.state === 'CANCELLED' || isResting(now))
+    await enqueueUnprojection(env, session.id, ['google'])
 }
 
 async function unproject(env: Env, target: ProjectionTarget, eventId: string): Promise<void> {
@@ -186,6 +196,8 @@ export function eventBody(
   const location = locationOf(target)
   return {
     id: eventId,
+    // A deleted event keeps its id, so writing to it again has to bring it back.
+    status: 'confirmed',
     summary: sessionTitle(target),
     ...(location ? { location } : {}),
     start: { dateTime: isoOf(session.startsAt), timeZone: 'UTC' },

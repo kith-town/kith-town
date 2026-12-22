@@ -3,9 +3,8 @@ import { type db, schema } from '../db/index.ts'
 
 /**
  * Closes any date poll still open to move this session, for the batch that
- * calls it off or moves it by hand: there is nothing left for it to decide, and
- * while one is open nobody is asked about a new "can't make it". Its dates
- * first, as the poll says which they are.
+ * calls it off: there is nothing left for it to decide. Its dates first, as the
+ * poll says which they are.
  */
 export function closePollsFor(d: ReturnType<typeof db>, sessionId: string) {
   const { datePolls, pollDates } = schema

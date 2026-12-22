@@ -1,12 +1,13 @@
 import { env } from 'cloudflare:test'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { Env } from '../src/env.ts'
+import type { Env, OutboxMessage } from '../src/env.ts'
 import { db, schema } from '../src/db/index.ts'
 import { clearTokenCache } from '../src/google/calendar.ts'
 import { eventIdFor } from '../src/google/event-id.ts'
 import { project } from '../src/queue/consumer.ts'
 import { find } from '../src/projection/publications.ts'
 import { googleEnv, testKeyPem } from './google.ts'
+import { outboxInto } from './outbox.ts'
 import { SESSION_12, seedRun } from './rows.ts'
 
 /**
@@ -147,7 +148,26 @@ describe('projecting a session to Google', () => {
     const eventId = await eventIdFor(SESSION_ID)
     expect(apiCalls().map(c => c.method)).toEqual(['POST', 'PUT'])
     expect(apiCalls()[1]?.url).toContain(`/events/${eventId}`)
-    expect(apiCalls()[1]?.body).toMatchObject({ location: 'Somewhere else' })
+    expect(apiCalls()[1]?.body).toMatchObject({ location: 'Somewhere else', status: 'confirmed' })
+  })
+
+  it('takes the event back down when the session is called off while Google is answering', async () => {
+    await upsert()
+    await seed({ location: 'Somewhere else' })
+    calls = []
+    reply(409, { error: { message: 'The requested identifier already exists.' } })
+    const google = globalThis.fetch
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'PUT')
+        await env.DB.prepare("UPDATE sessions SET state = 'CANCELLED'").run()
+      return google(input, init)
+    }) as typeof fetch
+
+    const sent: OutboxMessage[] = []
+    await upsert(syncEnv({ OUTBOX: outboxInto(() => sent) }))
+
+    expect(apiCalls().map(c => c.method)).toEqual(['POST', 'PUT'])
+    expect(sent).toEqual([{ kind: 'gcal.delete', sessionId: SESSION_ID }])
   })
 
   it('skips the write entirely when nothing has changed', async () => {
