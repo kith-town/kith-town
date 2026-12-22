@@ -216,6 +216,8 @@ test('changing a campaign’s tab keeps the keyboard’s place and the page’s'
   const tabs = page.getByRole('navigation', { name: 'Campaign', exact: true })
   await expect(page.getByRole('heading', { name: 'The Lantern Road' })).toBeVisible()
   await expect(tabs).toHaveAttribute('data-more', /end/)
+  // The page's words settle first: a font that lands late moves the page too.
+  await page.evaluate('document.fonts.ready.then(() => true)')
   await page.evaluate('window.scrollTo(0, 60)')
   const record = tabs.getByRole('link', { name: 'Record' })
   await record.focus()
@@ -234,6 +236,8 @@ test('the open tab and the one the keyboard is on stay clear of the row’s fade
   release()
   await page.setViewportSize({ width: 390, height: 700 })
   await page.goto('/tables/lantern-road/reminders')
+  // Longer words than ours, so a tab ends inside the row but under its fade.
+  await page.addStyleTag({ content: '.table-tabs a { letter-spacing: 2px }' })
   const tabs = page.getByRole('navigation', { name: 'Campaign', exact: true })
   const open = tabs.getByRole('link', { name: 'Reminders' })
   await expect(open).toHaveAttribute('aria-current', 'page')
@@ -246,7 +250,22 @@ test('the open tab and the one the keyboard is on stay clear of the row’s fade
   await page.keyboard.press('Tab')
   await page.keyboard.press('Tab')
   await expect(tabs.getByRole('link', { name: 'Surveys' })).toBeFocused()
-  expect(await clear(tabs.getByRole('link', { name: 'Surveys' }))).toBe(true)
+  await expect.poll(() => clear(tabs.getByRole('link', { name: 'Surveys' }))).toBe(true)
+})
+
+test('a campaign’s data landing leaves the tab the keyboard is on in sight', async ({ page }) => {
+  const release = await answer(page, CAMPAIGN)
+  await page.setViewportSize({ width: 390, height: 700 })
+  await page.goto('/tables/lantern-road/reminders')
+  const tabs = page.getByRole('navigation', { name: 'Campaign', exact: true })
+  await tabs.getByRole('link', { name: 'Sessions' }).focus()
+  await page.keyboard.press('Tab')
+  const party = tabs.getByRole('link', { name: 'Party' })
+  await expect(party).toBeFocused()
+  release()
+  await expect(page.getByRole('heading', { name: 'The Lantern Road' })).toBeVisible()
+  await page.evaluate('document.fonts.ready.then(() => true)')
+  await expect(party).toBeInViewport({ ratio: 1 })
 })
 
 test('a player at their GM’s address goes to the campaign’s own page', async ({ page }) => {
