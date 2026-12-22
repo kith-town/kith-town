@@ -1,11 +1,15 @@
 # @kithtown/gates
 
-## 3.9.0
+## 3.10.0
+
+### Minor Changes
+
+- [#449](https://github.com/kith-town/kith-town/pull/449) [`9933910`](https://github.com/kith-town/kith-town/commit/9933910fefb48b67870fa91c40c42fd034e1b126) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `deployPreset({ cf: true })` builds, migrates and deploys a site and its bot with Cloudflare's `cf` from `cloudflare.config.ts`, and the `observability` gate reads that file as well as `wrangler.jsonc`.
 
 ### Patch Changes
 
-- Updated dependencies []:
-  - @kithtown/worker@3.9.0
+- Updated dependencies [[`c02fc7c`](https://github.com/kith-town/kith-town/commit/c02fc7cca100a1eb74d450720c4ca0e348331df3), [`1670bed`](https://github.com/kith-town/kith-town/commit/1670bed01f38b081e35c479fa336d5cd943523c9), [`9933910`](https://github.com/kith-town/kith-town/commit/9933910fefb48b67870fa91c40c42fd034e1b126)]:
+  - @kithtown/worker@3.10.0
 
 ## 3.8.0
 

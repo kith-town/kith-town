@@ -1,8 +1,10 @@
 # @kithtown/core
 
-## 3.9.0
+## 3.10.0
 
-No changes in this release.
+### Patch Changes
+
+- [#452](https://github.com/kith-town/kith-town/pull/452) [`dc3481d`](https://github.com/kith-town/kith-town/commit/dc3481d5bbbbc86d9abadc8f62849e8896f8f7a5) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A game site's Kith.town page (`kithTopic`) no longer says a campaign's invites live only on Kith.town: each site has its own.
 
 ## 3.7.0
 
