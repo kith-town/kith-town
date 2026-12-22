@@ -26,6 +26,10 @@ export interface RosterEntry {
   name: string
   /** What they said. Null is "not heard from", which is never the same as out. */
   intent: 'in' | 'out' | 'maybe' | null
+  /** Answered, and keeps a seat, but isn't down to play any more: shown apart, never counted. */
+  ghost: boolean
+  /** False for somebody who answered or left a note without being on it: they aren't counted. */
+  onRoster: boolean
   /**
    * Whether they came. Null until the register is written — which is most of the
    * time, because it is written when the session ends.
@@ -85,7 +89,7 @@ export async function sessionDetail(
   if (!target) return undefined
 
   const { session } = target
-  const rows = await attendanceRows(env, sessionId)
+  const rows = await attendanceRows(env, sessionId, { ghosts: true })
   const guildId = await getSetting<string>(env, SETTING_KEYS.guildId, targetCircle(target))
 
   const link = await db(env)
@@ -130,7 +134,7 @@ export async function rosterFor(
   sessionId: string,
   rows?: Awaited<ReturnType<typeof attendanceRows>>
 ): Promise<RosterEntry[]> {
-  const said = rows ?? (await attendanceRows(env, sessionId))
+  const said = rows ?? (await attendanceRows(env, sessionId, { ghosts: true }))
 
   const register = await db(env)
     .select({
@@ -151,6 +155,8 @@ export async function rosterFor(
       userId: row.userId,
       name: row.name,
       intent: row.intent,
+      ghost: row.ghost === true,
+      onRoster: row.onRoster,
       // Null, not false. "Did not come" and "nobody has written the register
       // yet" are different answers and the rail shows them differently.
       attended:

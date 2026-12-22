@@ -6,7 +6,7 @@ import type { z } from '@hono/zod-openapi'
 import type { Env } from '../../env.ts'
 import { db, schema } from '../../db/index.ts'
 import { circleOf } from '../../circles/index.ts'
-import { adminUser } from '../../discord/admin-dm.ts'
+import { adminUser, askedForCircle } from '../../discord/admin-dm.ts'
 import { RESCHEDULE_JOB } from '../../polls/reschedule.ts'
 import { gmOf } from '../../campaigns/roster.ts'
 import { attendanceRows } from '../../attendance/rows.ts'
@@ -129,12 +129,20 @@ async function onHold(env: Env, userId: PersonId, seconds: number): Promise<Item
       .from(schema.campaignMembers)
       .where(and(eq(schema.campaignMembers.userId, userId), eq(schema.campaignMembers.role, 'gm')))
       .all(),
-    d.select({ id: schema.circles.id }).from(schema.circles).all()
+    d
+      .select({ id: schema.circles.id, ownerUserId: schema.circles.ownerUserId })
+      .from(schema.circles)
+      .all()
   ])
   const gmOfIds = seats.map(r => r.campaignId)
   const adminOf = new Set<string>()
-  for (const { id } of circles) if ((await adminUser(env, id)) === userId) adminOf.add(id)
-  if (gmOfIds.length === 0 && adminOf.size === 0) return []
+  // Circles that name no admin, where whoever runs the circle is asked about a campaign with no GM.
+  const ownerOf = new Set<string>()
+  for (const { id, ownerUserId } of circles) {
+    if ((await adminUser(env, id)) === userId) adminOf.add(id)
+    else if (ownerUserId === userId && (await askedForCircle(env, id)) === userId) ownerOf.add(id)
+  }
+  if (gmOfIds.length === 0 && adminOf.size === 0 && ownerOf.size === 0) return []
 
   const rows = await d
     .select({ session: schema.sessions, campaign: schema.campaigns })
@@ -152,8 +160,12 @@ async function onHold(env: Env, userId: PersonId, seconds: number): Promise<Item
   for (const target of rows as ProjectionTarget[]) {
     const campaign = target.campaign!
     const admin = adminOf.has(circleOf(campaign))
-    if (!admin && !(gmOfIds.includes(campaign.id) && (await gmOf(env, campaign.id)) === userId))
-      continue
+    if (!admin) {
+      const owner = ownerOf.has(circleOf(campaign))
+      if (!owner && !gmOfIds.includes(campaign.id)) continue
+      const gm = await gmOf(env, campaign.id)
+      if (gm !== userId && !(owner && gm === undefined)) continue
+    }
 
     if (await answered(env, target.session.id)) continue
 

@@ -9,7 +9,7 @@ import { IllegalTransition, transition } from '../../campaigns/lifecycle.ts'
 import { InvalidCampaign, updateCampaign, type CampaignInput } from '../../campaigns/write.ts'
 import { campaignPage } from '../../console/campaign.ts'
 import { circleZone } from '../../campaigns/clock.ts'
-import { healDayOf } from '../../campaigns/materialise.ts'
+import { healDayOf, materialiseHorizon } from '../../campaigns/materialise.ts'
 import { db, schema } from '../../db/index.ts'
 import { SETTING_DEFAULTS, SETTING_KEYS, settingOr } from '../../db/settings.ts'
 import type { Env } from '../../env.ts'
@@ -478,6 +478,12 @@ export function campaignRoutes(v1: OpenAPIHono<V1Env>) {
       const keepAlive = keepAliveOf(c)
       if (keepAlive)
         for (const player of moved.joined) seatOnSites(c.env, campaign.id, player, keepAlive)
+      // Its sessions now, rather than on the hour: whoever pressed Start is looking for them.
+      if (moved.changed && moved.to === 'RUNNING')
+        // It has started whatever happens here: the hourly clock makes them if this can't.
+        await materialiseHorizon(c.env, new Date(), campaign.id).catch((error: unknown) =>
+          console.error('making the sessions of a campaign that started', campaign.id, error)
+        )
       const now = await planOf(c.env, campaign.id, userId)
       if (!now) return refuse(c, 'not_found', NOT_YOURS)
       return c.json({ changed: moved.changed, membersAdded: moved.membersAdded, plan: now }, 200)

@@ -197,6 +197,12 @@
               "null"
             ]
           },
+          "campaignName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "rosterSize": {
             "type": "integer"
           },
@@ -234,6 +240,10 @@
           },
           "canAnswer": {
             "type": "boolean"
+          },
+          "ghost": {
+            "type": "boolean",
+            "description": "You keep a seat here but aren’t down to play, so your answer isn’t taken."
           },
           "myIntent": {
             "type": [
@@ -274,12 +284,14 @@
           "state",
           "location",
           "campaignId",
+          "campaignName",
           "rosterSize",
           "tally",
           "quorum",
           "inJeopardy",
           "mine",
           "canAnswer",
+          "ghost",
           "myIntent",
           "circleId",
           "role"
@@ -304,6 +316,10 @@
           "saidIn": {
             "type": "integer"
           },
+          "saidOut": {
+            "type": "integer",
+            "description": "How many people on its roster can’t make it. Never who."
+          },
           "roster": {
             "type": "integer"
           },
@@ -324,6 +340,7 @@
           "rule",
           "required",
           "saidIn",
+          "saidOut",
           "roster",
           "met",
           "confirmed",
@@ -2133,10 +2150,52 @@
                 "bot"
               ]
             }
+          },
+          "asks": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Which of its GMs Kith.town asks when a player can’t make it: the first whose account is on. Null with none."
+          },
+          "signups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "person": {
+                  "$ref": "#/components/schemas/Person"
+                },
+                "characterName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "in",
+                    "waitlisted",
+                    "interested",
+                    "held"
+                  ],
+                  "description": "in: joins the roster when it starts; waitlisted: behind its full seats; interested: holds no seat; held: waiting to be let into its Discord server."
+                }
+              },
+              "required": [
+                "person",
+                "characterName",
+                "state"
+              ]
+            },
+            "description": "Who has signed up and isn’t on the roster yet, while it is forming. Empty once it starts."
           }
         },
         "required": [
-          "members"
+          "members",
+          "asks",
+          "signups"
         ]
       },
       "InviteLink": {
@@ -2179,11 +2238,71 @@
               "null"
             ],
             "description": "Its GM’s name, when it has one."
+          },
+          "game": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What it plays."
+          },
+          "when": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "startsAt": {
+                "type": "integer"
+              },
+              "intervalWeeks": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "startsAt",
+              "intervalWeeks"
+            ],
+            "description": "Its regular time, when it has one: a session, and every how many weeks."
+          },
+          "seatsLeft": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Null is no limit."
+          },
+          "joining": {
+            "type": "string",
+            "enum": [
+              "seat",
+              "waitlist",
+              "full"
+            ],
+            "description": "What following it would do now: take a seat, join a forming campaign’s waitlist, or nothing, because a running one is full."
+          },
+          "mine": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "in",
+              "held",
+              "waitlisted",
+              null
+            ],
+            "description": "Your own place, when you have one already; held until you’re let into its Discord server."
           }
         },
         "required": [
           "campaign",
-          "gm"
+          "gm",
+          "game",
+          "when",
+          "seatsLeft",
+          "joining",
+          "mine"
         ]
       },
       "InviteJoined": {
@@ -3296,6 +3415,14 @@
                   ],
                   "description": "Null is not heard from, never the same as out."
                 },
+                "ghost": {
+                  "type": "boolean",
+                  "description": "Keeps a seat, but isn’t counted."
+                },
+                "onRoster": {
+                  "type": "boolean",
+                  "description": "False for a passer-by who left a note."
+                },
                 "attended": {
                   "type": [
                     "boolean",
@@ -3316,6 +3443,8 @@
                 "userId",
                 "name",
                 "intent",
+                "ghost",
+                "onRoster",
                 "attended",
                 "corrected",
                 "note"
@@ -6846,7 +6975,7 @@
             }
           },
           "409": {
-            "description": "You’d stop being able to run it",
+            "description": "It would have no GM, or you’d stop being able to run it",
             "content": {
               "application/json": {
                 "schema": {
@@ -6943,7 +7072,7 @@
             }
           },
           "409": {
-            "description": "You’d stop being able to run it",
+            "description": "It would have no GM, or you’d stop being able to run it",
             "content": {
               "application/json": {
                 "schema": {

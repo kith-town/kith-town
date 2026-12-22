@@ -239,5 +239,5 @@ function noteFor(
   if (remaining === 0) {
     return 'This campaign has materialised every session it was going to. Raise the maximum, or conclude it.'
   }
-  return 'Nothing inside the horizon yet. The clock fills this in — it does not need asking.'
+  return 'Its sessions show up here within the hour.'
 }

@@ -7,6 +7,7 @@ import { InboxItem as Item } from '@kithtown/ui/react/inbox-item'
 import { Status, type StatusTone } from '@kithtown/ui/react/status'
 import {
   api,
+  useAgenda,
   useCircles,
   useDoor,
   useGmCall,
@@ -17,6 +18,7 @@ import {
   type InboxItem
 } from '../api.ts'
 import { ago, isoDay, onDay, stamp } from '../format.ts'
+import { needsAnswer } from '../components/AgendaRow.tsx'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { ToTable } from '../components/To.tsx'
 
@@ -43,6 +45,9 @@ export function Inbox() {
     return () => clearInterval(timer)
   }, [])
   const items = inbox.data?.items ?? []
+  // Only the day itself brings a session here, so one still short of yeses is said to be on the Agenda.
+  const agenda = useAgenda('mine')
+  const unanswered = (agenda.data?.rows ?? []).some(needsAnswer)
   const circleName = (id: string) =>
     circles.length > 1 ? (circles.find(c => c.id === id)?.name ?? null) : null
 
@@ -62,9 +67,22 @@ export function Inbox() {
           <GetJarvis />
         </div>
       ) : null}
-      {inbox.isSuccess && items.length === 0 ? (
+      {inbox.isSuccess && items.length === 0 && !agenda.isPending ? (
         <p className="empty">
-          Nothing’s waiting on you. Nice. <Link to="/agenda">See what’s coming</Link>
+          {agenda.isError ? (
+            // Not knowing what the Agenda holds, it says nothing about it.
+            <>
+              Nothing in your Inbox. <Link to="/agenda">Open your Agenda</Link>
+            </>
+          ) : unanswered ? (
+            <>
+              Nothing in your Inbox. <Link to="/agenda">See what needs your answer</Link>
+            </>
+          ) : (
+            <>
+              Nothing’s waiting on you. Nice. <Link to="/agenda">See what’s coming</Link>
+            </>
+          )}
         </p>
       ) : null}
       {items.length > 0 ? (
@@ -206,11 +224,8 @@ function OnHold({ item, shell, onDone }: EntryProps<'on-hold'>) {
   return shell(
     `${who} can’t make ${item.session.title}`,
     <>
-      {stamp(item.session.startsAt)}.{' '}
-      <span className="num">
-        {item.saidIn} of {item.roster}
-      </span>{' '}
-      in. Nothing reaches the table until you pick.
+      {stamp(item.session.startsAt)}. Everyone else counts as coming. Nothing reaches the table
+      until you pick.
     </>,
     <>
       <Button

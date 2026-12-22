@@ -3,6 +3,7 @@ import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
 import {
   INVITE_CODE,
   INVITE_REFUSALS,
+  inviteFacts,
   inviteOf,
   inviteTarget,
   joinAsPlayer,
@@ -40,7 +41,20 @@ const InviteLink = z
 const InvitePreview = z
   .object({
     campaign: z.object({ id: z.string(), name: z.string() }),
-    gm: z.string().nullable().openapi({ description: 'Its GM’s name, when it has one.' })
+    gm: z.string().nullable().openapi({ description: 'Its GM’s name, when it has one.' }),
+    game: z.string().nullable().openapi({ description: 'What it plays.' }),
+    when: z.object({ startsAt: z.number().int(), intervalWeeks: z.number() }).nullable().openapi({
+      description: 'Its regular time, when it has one: a session, and every how many weeks.'
+    }),
+    seatsLeft: z.number().int().nullable().openapi({ description: 'Null is no limit.' }),
+    joining: z.enum(['seat', 'waitlist', 'full']).openapi({
+      description:
+        'What following it would do now: take a seat, join a forming campaign’s waitlist, or nothing, because a running one is full.'
+    }),
+    mine: z.enum(['in', 'held', 'waitlisted']).nullable().openapi({
+      description:
+        'Your own place, when you have one already; held until you’re let into its Discord server.'
+    })
   })
   .openapi('InvitePreview')
 
@@ -180,7 +194,9 @@ export function inviteRoutes(v1: OpenAPIHono<V1Env>) {
   v1.openapi(previewRoute, async c => {
     const target = await inviteTarget(c.env, c.req.valid('param').code)
     if (!target.ok) return refuseInvite(c, target.why)
-    return c.json({ campaign: target.campaign, gm: target.gm }, 200)
+    const facts = await inviteFacts(c.env, target.campaign.id, c.get('userId') ?? undefined)
+    if (!facts) return refuseInvite(c, 'unknown')
+    return c.json({ campaign: target.campaign, gm: target.gm, ...facts }, 200)
   })
 
   v1.openapi(joinRoute, async c => {

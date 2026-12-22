@@ -6,10 +6,8 @@ import {
   useCampaignEdit,
   useCampaignMove,
   useCampaignPlan,
-  useCampaignTransition,
   type CampaignEdit,
-  type CampaignPlan,
-  type CampaignState
+  type CampaignPlan
 } from '../api.ts'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { useServerParts } from '../places.ts'
@@ -20,30 +18,6 @@ import { ZoneSelect } from '../components/ZoneSelect.tsx'
 import { dayHeading, dayOf } from '../format.ts'
 import { zoneName } from '../zone.ts'
 import { useCirclesIRun } from './CirclePage.tsx'
-
-const STATE: Record<CampaignState, string> = {
-  FORMING: 'Forming',
-  RUNNING: 'Running',
-  HIATUS: 'On hiatus',
-  CONCLUDED: 'Concluded'
-}
-
-/** What each move is called from where the table is, and what to say before it happens. */
-function move(from: CampaignState, to: CampaignState): { label: string; confirm?: string } {
-  if (to === 'RUNNING') {
-    return from === 'FORMING'
-      ? {
-          label: 'Start it',
-          confirm: 'Everybody signed up to it joins its roster, and it stops taking sign-ups.'
-        }
-      : { label: 'Bring it back' }
-  }
-  if (to === 'HIATUS') return { label: 'Rest it' }
-  return {
-    label: 'Conclude it',
-    confirm: 'A concluded campaign stays concluded: it can’t be started again.'
-  }
-}
 
 /**
  * A table's Settings tab: how it runs. Its GMs and whoever runs its circle
@@ -139,75 +113,6 @@ function MoveCircle({ plan }: { plan: CampaignPlan }) {
           })
         }}
         onStCancel={() => setAsking(false)}
-      />
-    </section>
-  )
-}
-
-export function Lifecycle({ plan }: { plan: CampaignPlan }) {
-  const transition = useCampaignTransition(plan.id)
-  const [asking, setAsking] = useState<CampaignState | null>(null)
-  const [said, setSaid] = useState<string | null>(null)
-  const go = (to: CampaignState) => {
-    setSaid(null)
-    transition.mutate(to, {
-      onSuccess: ({ membersAdded, plan: now }) =>
-        setSaid(
-          `It is ${STATE[now.state].toLowerCase()} now.${membersAdded ? ` ${membersAdded} joined its roster.` : ''}`
-        )
-    })
-  }
-  const pending = asking ? move(plan.state, asking) : null
-  return (
-    <section className="panel">
-      <div className="panel-head label">
-        <span>Where it is</span>
-        <span role="status">{said ?? ''}</span>
-      </div>
-      <div className="panel-body stack" style={{ gap: 12 }}>
-        <p>
-          <span className="pill">{STATE[plan.state]}</span>
-          {plan.remaining !== null ? (
-            <span className="muted"> · {plan.remaining} sessions left</span>
-          ) : null}
-          {plan.staging ? (
-            <span className="muted"> · A test campaign: it posts only to the Staging channels</span>
-          ) : null}
-        </p>
-        {transition.error ? <p className="notice error">{transition.error.message}</p> : null}
-        {plan.nextStates.length ? (
-          <div className="row">
-            {plan.nextStates.map(to => {
-              const m = move(plan.state, to)
-              return (
-                <Button
-                  key={to}
-                  variant={to === 'CONCLUDED' ? 'danger' : to === 'RUNNING' ? 'primary' : undefined}
-                  disabled={transition.isPending}
-                  onClick={() => (m.confirm ? setAsking(to) : go(to))}
-                >
-                  {m.label}
-                </Button>
-              )
-            })}
-          </div>
-        ) : (
-          <p className="muted">It has concluded.</p>
-        )}
-      </div>
-      <Confirm
-        open={pending !== null}
-        heading={pending ? `${pending.label}?` : ''}
-        message={pending?.confirm ?? ''}
-        confirmLabel={pending?.label ?? ''}
-        cancelLabel="Not yet"
-        {...(asking === 'CONCLUDED' ? { danger: true } : {})}
-        onStConfirm={() => {
-          const to = asking
-          setAsking(null)
-          if (to) go(to)
-        }}
-        onStCancel={() => setAsking(null)}
       />
     </section>
   )

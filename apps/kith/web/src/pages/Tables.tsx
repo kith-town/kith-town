@@ -47,7 +47,15 @@ export function Tables() {
       ) : null}
       {tables.isSuccess && rows.length === 0 ? (
         <p className="empty">
-          You don’t run a campaign yet. <Link to="/games">See the games</Link>
+          You don’t run a campaign yet.{' '}
+          {circles.length ? (
+            'Make your first one here.'
+          ) : (
+            <>
+              <Link to="/circles">Start a circle</Link> to make one, or{' '}
+              <Link to="/games">find one to play in</Link>.
+            </>
+          )}
         </p>
       ) : null}
       {rows.length ? (
@@ -77,7 +85,9 @@ export function Tables() {
  * opens on its Sessions tab, where it is started; its Settings tab sets how it runs.
  */
 function MakeTable({ circles }: { circles: Circle[] }) {
-  const [picked, setCircleId] = useState(circles[0]!.id)
+  const [picked, setCircleId] = useState(
+    () => new URLSearchParams(window.location.search).get('circle') ?? circles[0]!.id
+  )
   // The list can change under the form (a refetch, a circle no longer yours):
   // a pick that has gone falls back to the first circle still on it.
   const circleId = circles.some(c => c.id === picked) ? picked : circles[0]!.id

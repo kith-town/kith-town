@@ -3,7 +3,8 @@ import { Link } from '@tanstack/react-router'
 import { DataTable } from '@kithtown/ui/react/data-table'
 import { Status } from '@kithtown/ui/react/status'
 import { Button } from '@kithtown/ui/react/button'
-import { useGhostEdit, usePeople, type PersonAtYourTables } from '../api.ts'
+import { usePeople, type PersonAtYourTables } from '../api.ts'
+import { useGhostEdit } from '../roster.ts'
 import { initials, onDay } from '../format.ts'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 
@@ -110,6 +111,7 @@ export function People() {
       {ghostSeats.length ? (
         <section className="stack" style={{ gap: 12 }}>
           <h2>Ghosts</h2>
+          <p className="muted">They keep their seat, but aren’t counted, asked or reminded.</p>
           <DataTable>
             <table style={{ tableLayout: 'fixed' }}>
               <thead>

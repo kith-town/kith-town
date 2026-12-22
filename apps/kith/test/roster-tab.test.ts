@@ -107,6 +107,60 @@ describe("a campaign's Party tab", () => {
     }
   })
 
+  it('says which GM is asked: the first whose account is on', async () => {
+    const asks = async () => {
+      const res = await api('GET', '/campaigns/hollowmere/members', await as('gm-1'))
+      return ((await res.json()) as { asks: string | null }).asks
+    }
+    await db(env)
+      .insert(schema.campaignMembers)
+      .values({ campaignId: 'hollowmere', userId: 'owner-2', role: 'gm', joinedAt: 1 })
+    expect(await asks()).toBe('owner-2')
+    await env.DB.prepare("UPDATE users SET off_at = 1 WHERE discord_id = 'owner-2'").run()
+    expect(await asks()).toBe('gm-1')
+  })
+
+  it('lists who has signed up while it forms, but nobody already on it, withdrawn, or once it starts', async () => {
+    const signedUp = async () => {
+      const res = await api('GET', '/campaigns/hollowmere/members', await as('gm-1'))
+      const { signups } = (await res.json()) as {
+        signups: { person: { id: string }; state: string }[]
+      }
+      return signups.map(s => `${s.person.id}:${s.state}`)
+    }
+    expect(await signedUp()).toEqual([])
+    await db(env)
+      .insert(schema.users)
+      .values({ ...bothIds('gone-1'), username: 'gone', feedToken: 'gone' })
+    const claim = (userId: string, state: 'in' | 'waitlisted' | 'interested' | 'out') => ({
+      targetType: 'campaign_forming' as const,
+      targetId: 'hollowmere',
+      userId,
+      state
+    })
+    await db(env)
+      .insert(schema.signups)
+      .values([
+        claim('owner-1', 'interested'),
+        claim('owner-2', 'in'),
+        claim('p-1', 'in'),
+        claim('gone-1', 'out')
+      ])
+    expect(await signedUp()).toEqual(['owner-2:in', 'owner-1:interested'])
+    // Told "Not this time" at the server's door since: nobody to wait for.
+    const later = Math.floor(Date.now() / 1000) + 60
+    await db(env).insert(schema.serverRequests).values({
+      userId: 'owner-2',
+      circleId: FIRST_CIRCLE_ID,
+      state: 'declined',
+      decidedAt: later
+    })
+    expect(await signedUp()).toEqual(['owner-1:interested'])
+    await db(env).delete(schema.serverRequests)
+    await api('POST', '/campaigns/hollowmere/transition', await as('gm-1'), { to: 'RUNNING' })
+    expect(await signedUp()).toEqual([])
+  })
+
   it('adds anybody by Discord id, changes a role and a character, and logs each under who did it', async () => {
     const cookie = await as('gm-1')
     let res = await api('PUT', '/campaigns/hollowmere/members/123456789012345678', cookie, {
@@ -146,6 +200,44 @@ describe("a campaign's Party tab", () => {
     const res = await api('DELETE', '/campaigns/hollowmere/members/p-1', await as('gm-1'), {})
     expect(res.status).toBe(200)
     expect(ids((await res.json()) as Roster)).toEqual(['gm-1:gm'])
+  })
+
+  it('keeps its last GM until somebody else is one, whoever asks', async () => {
+    const owner = await as('owner-1')
+    const gm = '/campaigns/hollowmere/members/gm-1'
+    for (const res of [
+      await api('PUT', gm, owner, { role: 'player' }),
+      await api('DELETE', gm, owner, {})
+    ]) {
+      expect(res.status).toBe(409)
+      expect(await res.json()).toMatchObject({
+        error: { message: 'Hollowmere needs a GM. Make somebody else GM first.' }
+      })
+    }
+    await api('PUT', '/campaigns/hollowmere/members/p-1', owner, { role: 'gm' })
+    // A GM whose account is off can't be asked, so they aren't somebody else.
+    await env.DB.prepare("UPDATE users SET off_at = 1 WHERE discord_id = 'p-1'").run()
+    expect((await api('PUT', gm, owner, { role: 'player' })).status).toBe(409)
+    await env.DB.prepare("UPDATE users SET off_at = NULL WHERE discord_id = 'p-1'").run()
+    const res = await api('PUT', gm, owner, { role: 'player' })
+    expect(res.status).toBe(200)
+    expect(ids((await res.json()) as Roster)).toEqual(['gm-1:player', 'p-1:gm'])
+  })
+
+  it('keeps one GM when two are made players at the same moment', async () => {
+    const owner = await as('owner-1')
+    await api('PUT', '/campaigns/hollowmere/members/p-1', owner, { role: 'gm' })
+    const both = await Promise.all(
+      ['gm-1', 'p-1'].map(who =>
+        api('PUT', `/campaigns/hollowmere/members/${who}`, owner, { role: 'player' })
+      )
+    )
+    expect(both.map(res => res.status).sort()).toEqual([200, 409])
+    const { results } = await env.DB.prepare(
+      `SELECT json_extract(detail, '$.before.role') AS had FROM audit_log
+       WHERE action = 'member.update' AND json_extract(detail, '$.after.role') = 'player'`
+    ).all()
+    expect(results).toEqual([{ had: 'gm' }])
   })
 
   it('never lets a GM take away their own say, unless their circle gives it to them anyway', async () => {

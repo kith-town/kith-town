@@ -41,6 +41,7 @@ const next = {
     rule: 'quorum',
     required: 3,
     saidIn: 2,
+    saidOut: 0,
     roster: 4,
     met: false,
     confirmed: false,
@@ -375,6 +376,7 @@ describe('answerKithSession', () => {
     expect(after.next?.tally.out).toBe(next.tally.out + 1)
     expect(after.next?.tally.noReply).toBe(next.tally.noReply - 1)
     expect(after.next?.quorum.saidIn).toBe(after.next?.tally.in ?? -1)
+    expect(after.next?.quorum.saidOut).toBe(1)
   })
 
   it('says it confirmed when the answer reached the count and can’t be read back', async () => {

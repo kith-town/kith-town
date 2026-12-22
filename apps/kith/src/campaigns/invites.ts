@@ -2,6 +2,9 @@ import { discordOf } from '../db/users.ts'
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
+import { placesAt, turnedAway } from './claims.ts'
+import { campaignZone } from './clock.ts'
+import { nextEvening } from './recurrence.ts'
 import { joinForming, leaveForming } from './forming-signup.ts'
 import { SETTING_KEYS, getSetting } from '../db/settings.ts'
 import { atTheDoor, checkLater, inServer, isProvisional, requestOf } from '../hub/server-door.ts'
@@ -10,11 +13,13 @@ import { rearm } from '../jobs/arm.ts'
 import { campaignTarget, track } from '../obs/funnel.ts'
 import { circleIsStaging } from '../projection/staging.ts'
 import { circleOf } from '../circles/index.ts'
+import { cmsGame } from '../cms/content.ts'
+import { campaignWordsOf } from '../cms/game-words.ts'
 import type { PersonId } from '../people.ts'
 
 /**
  * A table's invite link: `kith.town/invite/<code>`. Whoever runs the table
- * copies it from its Party tab; whoever opens it, signed in with Discord,
+ * copies it from its Party tab; whoever opens it, signed in,
  * takes a player's seat, with no one to approve them, as a link shared by
  * hand is that approval (on a forming table, a seat among its signups). One live code per table (`campaign_invites_live`),
  * minted on the first ask; a new one revokes the old, and nobody seated is
@@ -172,6 +177,106 @@ export async function inviteTarget(env: Env, code: string): Promise<InviteTarget
   }
 }
 
+/** What an invite's page says before anybody joins: never who plays, or where. */
+export interface InviteFacts {
+  /** What it plays, as its page or its circle's games name it. */
+  game: string | null
+  /** Its regular time, when it has one. */
+  when: { startsAt: number; intervalWeeks: number } | null
+  /** Null is no limit. */
+  seatsLeft: number | null
+  /** What pressing Join would do now. */
+  joining: 'seat' | 'waitlist' | 'full'
+  /** The reader's own place, when they have one. */
+  mine: 'in' | 'held' | 'waitlisted' | null
+}
+
+export async function inviteFacts(
+  env: Env,
+  campaignId: string,
+  userId: PersonId | undefined
+): Promise<InviteFacts | undefined> {
+  const { campaigns, campaignMembers, games, signups } = schema
+  const d = db(env)
+  const row = await d
+    .select({ campaign: campaigns, gameName: games.name })
+    .from(campaigns)
+    .leftJoin(games, eq(games.id, campaigns.gameId))
+    .where(eq(campaigns.id, campaignId))
+    .get()
+  if (!row) return undefined
+  const { campaign } = row
+  const forming = campaign.state === 'FORMING'
+  const [seats, claims] = await Promise.all([
+    d
+      .select({
+        userId: campaignMembers.userId,
+        role: campaignMembers.role,
+        ghost: campaignMembers.ghost
+      })
+      .from(campaignMembers)
+      .where(eq(campaignMembers.campaignId, campaignId))
+      .all(),
+    forming
+      ? d
+          .select({ userId: signups.userId, state: signups.state })
+          .from(signups)
+          .where(
+            and(
+              eq(signups.targetType, 'campaign_forming'),
+              eq(signups.targetId, campaignId),
+              inArray(signups.state, ['in', 'waitlisted'])
+            )
+          )
+          .all()
+      : []
+  ])
+  // While it forms the seats are its signups, as `joinForming` counts them; then its players.
+  const taken = forming
+    ? claims.filter(claim => claim.state === 'in').length
+    : seats.filter(seat => seat.role === 'player' && seat.ghost === 0).length
+  const seatsLeft = campaign.capacity === null ? null : Math.max(0, campaign.capacity - taken)
+  const claim = claims.find(one => one.userId === userId)
+  // Turned away at the server's door: Join tells them so, as if they had no place.
+  const declined =
+    claim !== undefined &&
+    (await d
+      .select({ userId: signups.userId })
+      .from(signups)
+      .where(
+        and(
+          eq(signups.targetType, 'campaign_forming'),
+          eq(signups.targetId, campaignId),
+          eq(signups.userId, claim.userId),
+          turnedAway()
+        )
+      )
+      .get()) !== undefined
+  const seated = userId !== undefined && seats.some(seat => seat.userId === userId)
+  // Signed up In without a place is somebody still at the server's door, as the Party tab says.
+  const placed =
+    claim?.state === 'in' &&
+    (await placesAt(env, [campaignId])).some(place => place.userId === userId)
+  const words = await campaignWordsOf(env, await cmsGame(env, campaignId), campaign)
+  // The next one, not the first: a reader's clocks may change on other days than the campaign's.
+  const startsAt = nextEvening(campaign, await campaignZone(env, campaign))?.startsAt
+  const { intervalWeeks } = campaign
+  return {
+    game: words.system ?? row.gameName,
+    when: startsAt !== undefined && intervalWeeks ? { startsAt, intervalWeeks } : null,
+    seatsLeft,
+    joining: seatsLeft !== 0 ? 'seat' : forming ? 'waitlist' : 'full',
+    mine:
+      seated || placed
+        ? 'in'
+        : !claim || declined
+          ? null
+          : claim.state === 'in'
+            ? 'held'
+            : 'waitlisted'
+  }
+}
+
 /**
  * What following an invite did: `seated` now (on a forming table, a seat
  * among its signups, taken onto the roster when it starts), `waitlisted`
@@ -297,8 +402,12 @@ export async function joinAsPlayer(
     // Interested holds no place: following an invite is asking for one.
     if (claim?.state === 'interested') await leaveForming(env, campaignId, userId)
     const outcome = await joinForming(env, campaignId, userId, 'seat')
-    if (outcome === 'unchanged')
-      return { ok: true, campaignId, outcome: 'already', onRoster: false }
+    if (outcome === 'unchanged') {
+      if (claim?.state === 'waitlisted')
+        return { ok: true, campaignId, outcome: 'waitlisted', onRoster: false }
+      const held = claim?.state === 'in' && (await isProvisional(env, userId, target.circleId))
+      return { ok: true, campaignId, outcome: held ? 'held' : 'already', onRoster: false }
+    }
     // Started a moment ago: it seats people on its roster now, below.
     if (outcome === 'not-forming') {
       // It moved on a moment ago: read where to, and seat as that table does now.
@@ -320,9 +429,14 @@ export async function joinAsPlayer(
       target: campaignTarget(campaignId),
       detail: outcome
     })
-    // Still waiting at the server's door: the place is held, and seated once let in.
+    // Still waiting at the server's door: a seat is held, and theirs once let in; a waitlist is a waitlist.
     if (await isProvisional(env, userId, target.circleId))
-      return { ok: true, campaignId, outcome: 'held', onRoster: false }
+      return {
+        ok: true,
+        campaignId,
+        outcome: outcome === 'seated' ? 'held' : outcome,
+        onRoster: false
+      }
     await rearm(d, [roleJob(userId, campaignId)])
     return { ok: true, campaignId, outcome, onRoster: false }
   }
@@ -409,13 +523,13 @@ async function full(env: Env, campaignId: string): Promise<boolean> {
 
 /** Each refusal in a player's words. */
 export const INVITE_REFUSALS = {
-  unknown: 'That invite link isn’t one Kith knows. Ask whoever runs the campaign for theirs.',
+  unknown: 'That invite link isn’t one Kith.town knows. Ask whoever runs the campaign for theirs.',
   revoked: 'That invite link was replaced. Ask whoever runs the campaign for the new one.',
   ended: 'That campaign has ended, so it isn’t taking players.',
   full: 'That campaign is full. Ask whoever runs it whether a seat opens up.',
   removed: 'You were taken off that campaign. Ask whoever runs it if you’d like back on.',
-  door: 'Kith can’t sign you up there, because you haven’t been let into its Discord server.',
+  door: 'Kith.town can’t sign you up there, because you haven’t been let into its Discord server.',
   waiting:
     'That campaign plays in a Discord server you’re not in yet. Ask whoever runs it to let you in, then follow the link again.',
-  retry: 'Kith couldn’t reach Discord to check its server just now. Try again in a minute.'
+  retry: 'Kith.town couldn’t reach Discord to check its server just now. Try again in a minute.'
 } as const

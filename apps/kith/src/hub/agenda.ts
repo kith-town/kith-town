@@ -19,8 +19,10 @@ import { HOME_CIRCLE, circleOf } from '../circles/index.ts'
  */
 export interface HubAgendaRow extends AgendaRow {
   mine: boolean
-  /** Whether they can say In / Maybe / Out: on the roster, and the session still takes answers. */
+  /** Whether they can say In / Maybe / Out: down to play, and the session still takes answers. */
   canAnswer: boolean
+  /** They keep a seat but aren't down to play (`src/campaigns/ghosts.ts`): an answer would count for nothing. */
+  ghost: boolean
   /** Their answer, or null for "has not said" (which is not "out"). */
   myIntent: 'in' | 'out' | 'maybe' | null
   /** The circle the table belongs to. */
@@ -46,6 +48,7 @@ export async function agendaFor(
   const campaignIds = unique(agenda.rows.map(r => r.campaignId))
 
   const myCampaigns = new Map<string, 'gm' | 'player'>()
+  const ghostAt = new Set<string>()
   const intents = new Map<string, HubAgendaRow['myIntent']>()
 
   const visibility = new Map<string, string>()
@@ -68,13 +71,18 @@ export async function agendaFor(
   if (viewer.userId) {
     const userId = viewer.userId
     for (const row of await d
-      .select({ id: schema.campaignMembers.campaignId, role: schema.campaignMembers.role })
+      .select({
+        id: schema.campaignMembers.campaignId,
+        role: schema.campaignMembers.role,
+        ghost: schema.campaignMembers.ghost
+      })
       .from(schema.campaignMembers)
       .where(eq(schema.campaignMembers.userId, userId))
       .all()) {
       // A GM row wins over a player row for the same table.
       if (myCampaigns.get(row.id) !== 'gm')
         myCampaigns.set(row.id, row.role === 'gm' ? 'gm' : 'player')
+      if (row.ghost === 1) ghostAt.add(row.id)
     }
     // A place at a table still forming is a seat at its Session 0.
     for (const { campaignId } of await placesOf(env, userId)) {
@@ -95,6 +103,7 @@ export async function agendaFor(
   for (const row of agenda.rows) {
     if (!row.campaignId) continue
     const mine = myCampaigns.has(row.campaignId)
+    const ghost = ghostAt.has(row.campaignId)
     const vis = (visibility.get(row.campaignId) ?? 'members') as 'public' | 'members' | 'organisers'
     const wanted =
       scope === 'mine'
@@ -104,7 +113,8 @@ export async function agendaFor(
     rows.push({
       ...row,
       mine,
-      canAnswer: mine && takesIntent(row),
+      canAnswer: mine && !ghost && takesIntent(row),
+      ghost,
       myIntent: intents.get(row.sessionId) ?? null,
       circleId: circles.get(row.campaignId) ?? HOME_CIRCLE,
       role: myCampaigns.get(row.campaignId) ?? null

@@ -166,6 +166,8 @@ describe('the roster', () => {
 
   it('records a removal and the removal itself together', async () => {
     await member(STRANGER, { role: 'gm' })
+    // Another GM, or it would be the last one and stay.
+    await member('444444444444444444', { role: 'gm' })
     await env.DB.prepare('DELETE FROM audit_log').run()
 
     await send('DELETE', `/campaigns/${CAMPAIGN}/members/${await stranger()}`, {})

@@ -17,6 +17,29 @@ export function statusOf(row: Row): { label: string; tone: string } {
   return { label: 'Scheduled', tone: '' }
 }
 
+/** Silence counts as coming, so a session is on until somebody says they can't make it. */
+export const silenceIsYes = (row: Row) => row.quorum.rule === 'unanimous'
+
+/** The answers as the campaign counts them: where silence means yes, who has said nothing is coming. */
+export const countedTally = (row: Row): Row['tally'] =>
+  silenceIsYes(row) ? { ...row.tally, in: row.tally.in + row.tally.noReply, noReply: 0 } : row.tally
+
+/** A session that needs yeses it doesn't have, and you haven't said. */
+export const needsAnswer = (row: Row) =>
+  row.canAnswer && row.myIntent === null && !silenceIsYes(row) && !row.quorum.met
+
+/** Who is coming, in the words of the campaign's own rule; nothing once it is called off. */
+export function comingLine({ state, quorum }: Row): string | null {
+  if (state === 'CANCELLED') return null
+  if (quorum.rule === 'unanimous')
+    return quorum.saidOut === 0 ? 'Everyone’s counted as coming' : `${quorum.saidOut} out`
+  if (quorum.required !== null) return `${quorum.saidIn} in, needs ${quorum.required}`
+  return `${quorum.saidIn} in so far`
+}
+
+/** What a ghost reads where their answer would be. */
+export const NOT_PLAYING = 'You’re not down to play at the moment. Tell your GM if that’s wrong.'
+
 /** Whether an answer to it still changes anything. */
 export const takesAnswers = (row: Row): boolean =>
   row.state !== 'LOCKED' && row.state !== 'CANCELLED' && row.state !== 'PLAYED'
@@ -75,7 +98,7 @@ export function AgendaRow({
   row,
   answer = true,
   tally = true,
-  simple = false,
+  simple = silenceIsYes(row),
   circle = null,
   within = null
 }: {
@@ -87,8 +110,8 @@ export function AgendaRow({
   answer?: boolean
   tally?: boolean
   /**
-   * One button instead of three. On a roster silence is already "in", so the
-   * only thing a player needs to say is that they cannot make it, and take it back.
+   * One button instead of three: where silence is already "in", the only thing
+   * a player needs to say is that they cannot make it, and take it back.
    */
   simple?: boolean
 }) {
@@ -97,7 +120,13 @@ export function AgendaRow({
   const title = (within ? sessionOf(row.title, within) : null) ?? row.title
   const taking = takesAnswers(row)
   const cantMakeIt = answer && row.canAnswer && taking && simple && row.myIntent === 'out'
-  const under = [circle, row.location, cantMakeIt ? 'You can’t make it' : null].filter(Boolean)
+  const under = [
+    circle,
+    row.location,
+    cantMakeIt ? 'You can’t make it' : null,
+    answer && row.ghost && row.state !== 'CANCELLED' ? NOT_PLAYING : null
+  ].filter(Boolean)
+  const coming = tally ? comingLine(row) : null
 
   return (
     <article className={`panel-row${row.inJeopardy ? ' jeopardy' : ''}`}>
@@ -123,12 +152,10 @@ export function AgendaRow({
           </span>
         ) : null}
       </div>
-      {tally ? (
+      {coming ? (
         <div className="row" style={{ gap: 10 }}>
-          <TallySquares tally={row.tally} />
-          <span className="num" style={{ fontSize: 13 }}>
-            {row.tally.in} / {row.rosterSize}
-          </span>
+          <TallySquares tally={countedTally(row)} />
+          <span style={{ fontSize: 13 }}>{coming}</span>
         </div>
       ) : null}
       {row.role === 'gm' ? (

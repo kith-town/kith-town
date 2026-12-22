@@ -5,8 +5,14 @@ import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { drainJobs } from '../src/jobs/drain.ts'
 import { loadProjectionTarget } from '../src/projection/target.ts'
-import { armAssume, assumeAttendance, attendedFrom } from '../src/attendance/assume.ts'
+import {
+  armAssume,
+  assumeAttendance,
+  attendedFrom,
+  registerRows
+} from '../src/attendance/assume.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
+import { campaignHistory } from '../src/console/campaign-history.ts'
 import { resetSettings } from './reset-settings.ts'
 import { AGE_OF_UMBRA, addAnswer, addMember, seedRun, bothIds } from './rows.ts'
 
@@ -112,6 +118,21 @@ describe('what is assumed', () => {
     expect(await register('said-maybe')).toMatchObject({ attended: 1, attendedSource: 'auto' })
     expect(await register('silent')).toMatchObject({ attended: 1, attendedSource: 'auto' })
     expect(await stateOf()).toBe('PLAYED')
+  })
+
+  it('leaves a ghost out of the register, whatever they once answered', async () => {
+    await member('said-in', 'in')
+    await member('haunt', 'out')
+    await db(env)
+      .update(schema.campaignMembers)
+      .set({ ghost: 1 })
+      .where(eq(schema.campaignMembers.userId, 'haunt'))
+    await assumeAttendance(env, await target())
+    expect((await registerRows(env, SESSION_ID)).map(row => row.userId)).toEqual(['said-in'])
+    expect((await campaignHistory(env, 'age-of-umbra')).sessions[0]).toMatchObject({
+      came: 1,
+      unrecorded: 0
+    })
   })
 
   it('takes only the `in` rows where the campaign asked for a count', async () => {

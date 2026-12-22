@@ -261,7 +261,7 @@ describe('attaching Discord to an account born by email', () => {
     const table = ((await made.json()) as { id: string }).id
     await env.DB.batch([
       env.DB.prepare(
-        "INSERT INTO campaign_members (campaign_id, user_id, role, character_name) VALUES (?, ?, 'gm', 'Wren')"
+        "UPDATE campaign_members SET character_name = 'Wren' WHERE campaign_id = ? AND user_id = ?"
       ).bind(table, bea.person),
       // Long ago, as Discord: a seat gone ghost, with an old character.
       env.DB.prepare(
@@ -313,7 +313,7 @@ describe('attaching Discord to an account born by email', () => {
     const table = ((await made.json()) as { id: string }).id
     await env.DB.batch([
       env.DB.prepare(
-        "INSERT INTO campaign_members (campaign_id, user_id, role) VALUES (?, ?, 'player')"
+        "UPDATE campaign_members SET role = 'player' WHERE campaign_id = ? AND user_id = ?"
       ).bind(table, bea.person),
       env.DB.prepare(
         "INSERT INTO campaign_members (campaign_id, user_id, role, ghost, character_name) VALUES (?, ?, 'player', 1, 'Old')"

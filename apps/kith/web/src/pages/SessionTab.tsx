@@ -73,6 +73,11 @@ export function SessionBody({ plan }: { plan: SessionPlan }) {
   const ask = asking ? ASK[asking] : null
   const run = (action: SessionAct) => act.mutate(action)
   const q = plan.quorum
+  // Somebody who no longer plays keeps their old answer, which counts for nothing: last, and without it.
+  const roster = [...plan.roster.filter(r => !r.ghost), ...plan.roster.filter(r => r.ghost)]
+  // Once it's over, silence is no answer: they may have joined since.
+  const over = plan.state === 'CANCELLED' || plan.state === 'PLAYED'
+  const silent = q.rule === 'unanimous' && !over ? 'Counted as coming' : 'Not heard from'
   // A refused poll says so under its own button; anything else, or a poll it can no longer open, above the buttons.
   const pollRefused = plan.can.poll && act.isError && act.variables.act === 'poll'
   return (
@@ -164,22 +169,28 @@ export function SessionBody({ plan }: { plan: SessionPlan }) {
           <span>Who’s coming</span>
         </div>
         <div className="panel-body">
-          {plan.roster.length ? (
+          {roster.length ? (
             <ul className="people-list">
-              {plan.roster.map(r => (
+              {roster.map(r => (
                 <li key={r.userId}>
                   <span>{r.name}</span>
                   <span
-                    className={r.attended === null && r.intent ? `answer ${r.intent}` : 'muted'}
+                    className={
+                      r.attended === null && r.intent && !r.ghost ? `answer ${r.intent}` : 'muted'
+                    }
                   >
-                    {r.attended === null
-                      ? r.intent
-                        ? INTENT[r.intent]
-                        : 'Not heard from'
-                      : r.attended
+                    {r.attended !== null
+                      ? r.attended
                         ? 'Came'
-                        : 'Didn’t come'}
-                    {r.note ? ` · ${r.note}` : ''}
+                        : 'Didn’t come'
+                      : r.ghost
+                        ? 'Ghost'
+                        : r.intent
+                          ? INTENT[r.intent]
+                          : r.onRoster
+                            ? silent
+                            : 'Not heard from'}
+                    {r.note && !r.ghost ? ` · ${r.note}` : ''}
                   </span>
                 </li>
               ))}

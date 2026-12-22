@@ -227,6 +227,24 @@ describe('asking the GM', () => {
     expect((await tap('move', 'p-2')).data.content).toContain('finding another date')
   })
 
+  it('asks whoever runs the circle when it has no GM and names no admin, and only then', async () => {
+    await env.DB.prepare("UPDATE circles SET owner_user_id = 'p-2' WHERE id = ?")
+      .bind(FIRST_CIRCLE_ID)
+      .run()
+    try {
+      expect((await tap('move', 'p-2')).data.content).not.toContain('finding another date')
+      await db(env).delete(schema.campaignMembers).where(eq(schema.campaignMembers.userId, 'gm-1'))
+      await vetoAndAsk()
+
+      expect(posted[0]?.body).toEqual({ recipient_id: 'p-2' })
+      expect((await tap('move', 'p-2')).data.content).toContain('finding another date')
+    } finally {
+      await env.DB.prepare('UPDATE circles SET owner_user_id = NULL WHERE id = ?')
+        .bind(FIRST_CIRCLE_ID)
+        .run()
+    }
+  })
+
   it('leaves a GM without Discord to decide in their Inbox, asking Discord nothing', async () => {
     const standIn = 'account:6c0ffee0-0000-4000-8000-000000000000'
     await db(env)

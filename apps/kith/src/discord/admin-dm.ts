@@ -7,6 +7,7 @@ import { openDmTo } from './to-person.ts'
 import { claim, record, release } from '../projection/publications.ts'
 import { gmOf } from '../campaigns/roster.ts'
 import type { MessagePayload } from '../attendance/render.ts'
+import { circleById } from '../circles/index.ts'
 import { isOff } from '../privacy/switch-off.ts'
 
 /**
@@ -27,6 +28,17 @@ export async function runnerOf(
 export async function adminUser(env: Env, circleId: string): Promise<PersonId | undefined> {
   const admin = await getSetting<PersonId>(env, SETTING_KEYS.adminUserId, circleId)
   return admin && !(await isOff(env, admin)) ? admin : undefined
+}
+
+/**
+ * Who is asked about a campaign with no GM: the admin its circle's Settings
+ * name, or whoever runs the circle when they name nobody.
+ */
+export async function askedForCircle(env: Env, circleId: string): Promise<PersonId | undefined> {
+  const admin = await adminUser(env, circleId)
+  if (admin) return admin
+  const owner = (await circleById(env, circleId))?.ownerUserId
+  return owner && !(await isOff(env, owner)) ? owner : undefined
 }
 
 export type DmOnce =

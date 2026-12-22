@@ -92,13 +92,20 @@ export function dropLostAnswers(env: Env, campaignId: string, person?: PersonId)
  * puts the session on hold, and its GM is asked (`SessionLock.settle`). One
  * already under way is on, whatever anybody answered before it, so it locks.
  *
- * The table has started whatever happens here, so a failure is only logged:
- * the next answer or Refresh settles the session again.
+ * Somebody made a ghost, brought back or taken off changes whose answers count,
+ * so that reads the ones ahead again too (`underWay: 'leave'`: a session its GM
+ * never answered for doesn't go on because of it). What was asked for is done whatever happens
+ * here, so a failure is only logged: the next answer or Refresh settles the
+ * session again.
  */
-export async function settleUpcoming(env: Env, campaignId: string): Promise<void> {
+export async function settleUpcoming(
+  env: Env,
+  campaignId: string,
+  underWay: 'lock' | 'leave' = 'lock'
+): Promise<void> {
   const { sessions } = schema
   const failed = (error: unknown) =>
-    console.error('settling the sessions of a table that started', campaignId, error)
+    console.error('settling a table’s sessions again', campaignId, error)
   const ahead = await db(env)
     .select({ id: sessions.id, startsAt: sessions.startsAt })
     .from(sessions)
@@ -118,8 +125,9 @@ export async function settleUpcoming(env: Env, campaignId: string): Promise<void
     try {
       // On its way to another date, where neither a veto of this one nor a lock should follow.
       if (await isMoving(env, id)) continue
-      if (startsAt * 1000 <= Date.now()) await lockSession(env, id)
-      else await env.SESSION_LOCK.get(env.SESSION_LOCK.idFromName(id)).readIntents(id)
+      if (startsAt * 1000 <= Date.now()) {
+        if (underWay === 'lock') await lockSession(env, id)
+      } else await env.SESSION_LOCK.get(env.SESSION_LOCK.idFromName(id)).readIntents(id)
     } catch (error) {
       failed(error)
     }

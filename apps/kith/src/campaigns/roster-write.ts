@@ -1,5 +1,5 @@
 import type { PersonId } from '../people.ts'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, isNull, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { ensureUser } from '../db/users.ts'
@@ -26,11 +26,49 @@ export interface MemberInput {
 
 const ROLES = ['gm', 'player'] as const
 
+/** A write that would leave a campaign with nobody to ask when a player can't make it. */
+export class LastGm extends Error {}
+
+/**
+ * The end of a write that takes a GM away: fails it, and so undoes all of it,
+ * where no GM with an account that's on is left. Asked inside the write, so two
+ * GMs standing down together can't both go. SQLite has no way to refuse a batch
+ * by name, so it is handed JSON that can't be read. A GM whose own account is
+ * off wasn't being asked (`gmOf`), so they may go.
+ */
+function stillHasGm(env: Env, campaignId: string, userId: PersonId) {
+  const { campaigns, users } = schema
+  return db(env)
+    .select({ none: sql`json('{' || ${campaigns.id})` })
+    .from(campaigns)
+    .innerJoin(users, eq(users.id, userId))
+    .where(
+      and(
+        eq(campaigns.id, campaignId),
+        isNull(users.offAt),
+        sql`NOT EXISTS (SELECT 1 FROM campaign_members m JOIN users u ON u.discord_id = m.user_id
+          WHERE m.campaign_id = ${campaignId} AND m.role = 'gm' AND u.off_at IS NULL)`
+      )
+    )
+}
+
+async function orLastGm(write: Promise<unknown>): Promise<void> {
+  const said = (error: unknown): boolean =>
+    error instanceof Error && (error.message.includes('malformed JSON') || said(error.cause))
+  try {
+    await write
+  } catch (error) {
+    throw said(error) ? new LastGm() : error
+  }
+}
+
 export async function putMember(
   env: Env,
   campaignId: string,
   asked: MemberInput,
-  actor: PersonId
+  actor: PersonId,
+  /** Refuse (`LastGm`) to leave the campaign with no GM to ask. */
+  keepGm = false
 ): Promise<void> {
   let input = asked
   if (!input.userId?.trim()) throw new InvalidCampaign('a roster row needs a person')
@@ -92,7 +130,7 @@ export async function putMember(
   }
 
   const d = db(env)
-  await d.batch([
+  const write = d.batch([
     d
       .insert(schema.campaignMembers)
       .values({ campaignId, userId: input.userId, ...row })
@@ -115,15 +153,21 @@ export async function putMember(
           : null,
         after: row
       }
-    })
+    }),
+    ...(keepGm && before?.role === 'gm' && role !== 'gm'
+      ? [stillHasGm(env, campaignId, input.userId)]
+      : [])
   ])
+  await orLastGm(write)
 }
 
 export async function removeMember(
   env: Env,
   campaignId: string,
   userId: PersonId,
-  actor: PersonId
+  actor: PersonId,
+  /** As in `putMember`. */
+  keepGm = false
 ): Promise<void> {
   const d = db(env)
   const where = and(
@@ -140,7 +184,7 @@ export async function removeMember(
   // The delete and its audit row go together, like every other write in this
   // phase. Removing somebody and then failing to record it is the one outcome
   // the log cannot be read around afterwards.
-  await d.batch([
+  const write = d.batch([
     d.delete(schema.campaignMembers).where(where),
     d.insert(schema.auditLog).values({
       id: crypto.randomUUID(),
@@ -148,9 +192,14 @@ export async function removeMember(
       action: 'member.remove',
       targetType: 'campaign',
       targetId: campaignId,
-      detail: { userId, before: { role: existing.role, characterName: existing.characterName } }
-    })
+      detail: {
+        userId,
+        before: { role: existing.role, characterName: existing.characterName }
+      }
+    }),
+    ...(keepGm && existing.role === 'gm' ? [stillHasGm(env, campaignId, userId)] : [])
   ])
+  await orLastGm(write)
 
   // Signed up too, they are still at a forming table; if not, their answers go.
   const campaign = await d

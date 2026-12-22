@@ -8,7 +8,6 @@ import { quorumOf, type Quorum } from '../attendance/quorum.ts'
 import type { AttendanceRow } from '../attendance/render.ts'
 import { isProjectable, sessionTitle, type ProjectionTarget } from '../projection/target.ts'
 import { placesAt } from '../campaigns/claims.ts'
-import { notGhost } from '../campaigns/ghosts.ts'
 
 /**
  * One query behind two agendas.
@@ -51,6 +50,7 @@ export interface AgendaRow {
   state: string
   location: string | null
   campaignId: string | null
+  campaignName: string | null
   /** How many people the roster holds, so a tally reads against something. */
   rosterSize: number
   tally: AgendaTally
@@ -128,11 +128,12 @@ export async function agendaBetween(
   return {
     asOf: unix(asOf),
     rows: live.map(row => {
-      const said = answers.get(row.session.id) ?? []
-      const assigned = row.campaign ? (rosters.get(row.campaign.id) ?? []) : []
+      const { on: assigned, ghosts } = rosters.get(row.campaign?.id ?? '') ?? NOBODY
+      // A ghost's old answer brings nobody and holds nothing up.
+      const said = (answers.get(row.session.id) ?? []).filter(one => !ghosts.has(one.userId))
       const rosterSize = assigned.length
 
-      const tally = tallyOf(said, rosterSize)
+      const tally = tallyOf(said, assigned)
 
       return {
         sessionId: row.session.id,
@@ -144,6 +145,7 @@ export async function agendaBetween(
         state: row.session.state,
         location: row.session.location ?? null,
         campaignId: row.session.campaignId,
+        campaignName: row.campaign?.name ?? null,
         rosterSize,
         tally,
         // `quorumOf` is the same function the attendance post and `/upcoming`
@@ -210,18 +212,17 @@ function rowsFor(said: Said[], assigned: string[]): AttendanceRow[] {
   return [...answered, ...silent]
 }
 
-function tallyOf(said: Said[], rosterSize: number): AgendaTally {
+function tallyOf(said: Said[], assigned: string[]): AgendaTally {
+  const onRoster = new Set(assigned)
   const counted = (intent: Said['intent']) => said.filter(row => row.intent === intent).length
-  const heard = said.filter(row => row.intent !== null).length
+  const heard = said.filter(row => row.intent !== null && onRoster.has(row.userId)).length
 
   return {
     in: counted('in'),
-    out: counted('out'),
+    // Only its own people's: somebody who left is out of nothing, as `quorumOf` says.
+    out: said.filter(row => row.intent === 'out' && onRoster.has(row.userId)).length,
     maybe: counted('maybe'),
-    // Roster members Kith has not heard from, floored at zero: somebody who
-    // answered and then left the roster is still an answer, and would otherwise
-    // make this negative.
-    noReply: Math.max(0, rosterSize - heard)
+    noReply: assigned.length - heard
   }
 }
 
@@ -260,28 +261,39 @@ async function answersFor(env: Env, sessionIds: string[]): Promise<Map<string, S
  * `rosterSize` is `.length` of the same answer. One query cannot be wrong about
  * two things; two queries counting the same rows two ways eventually are.
  */
-async function rosterMembers(env: Env, campaignIds: string[]): Promise<Map<string, string[]>> {
-  const campaigns = new Map<string, string[]>()
+interface Seated {
+  on: string[]
+  /** Who keeps a seat but no longer plays. */
+  ghosts: Set<string>
+}
+
+const NOBODY: Seated = { on: [], ghosts: new Set() }
+
+async function rosterMembers(env: Env, campaignIds: string[]): Promise<Map<string, Seated>> {
+  const campaigns = new Map<string, Seated>()
+  const at = (campaignId: string) => {
+    const seated = campaigns.get(campaignId) ?? { on: [], ghosts: new Set<string>() }
+    campaigns.set(campaignId, seated)
+    return seated
+  }
   // A campaign is on the list once for each of its sessions.
   for (const ids of chunks([...new Set(campaignIds)])) {
     const rows = await db(env)
       .select({
         campaignId: schema.campaignMembers.campaignId,
-        userId: schema.campaignMembers.userId
+        userId: schema.campaignMembers.userId,
+        ghost: schema.campaignMembers.ghost
       })
       .from(schema.campaignMembers)
-      .where(and(inArray(schema.campaignMembers.campaignId, ids), notGhost))
+      .where(inArray(schema.campaignMembers.campaignId, ids))
       .all()
     for (const row of rows) {
-      const list = campaigns.get(row.campaignId) ?? []
-      list.push(row.userId)
-      campaigns.set(row.campaignId, list)
+      if (row.ghost === 1) at(row.campaignId).ghosts.add(row.userId)
+      else at(row.campaignId).on.push(row.userId)
     }
   }
   // Before a table starts, everybody with a place is on it too.
-  for (const place of await placesAt(env, campaignIds)) {
-    campaigns.set(place.campaignId, [...(campaigns.get(place.campaignId) ?? []), place.userId])
-  }
+  for (const place of await placesAt(env, campaignIds)) at(place.campaignId).on.push(place.userId)
   return campaigns
 }
 

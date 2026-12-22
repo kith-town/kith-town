@@ -71,7 +71,8 @@ export function ServerSelect({
 
 /**
  * Find somebody by the name they go by in the server, and pick them. A
- * Discord id pasted in still works, for anybody the search can't see.
+ * Discord id pasted in still works, for anybody the search can't see, but
+ * nobody is asked for one: `otherwise` says what to do instead.
  * `suggestions` are offered before anything is typed (the people at a
  * circle's tables, say). `onPick` calls `done` once the pick is saved, and only
  * then is the box cleared, so a refused id is still there to fix.
@@ -81,6 +82,7 @@ export function PersonPick({
   id,
   label,
   action,
+  otherwise,
   busy = false,
   suggestions = [],
   onPick
@@ -89,6 +91,8 @@ export function PersonPick({
   id: string
   label: string
   action: string
+  /** What to do about somebody the search doesn't find. */
+  otherwise: string
   busy?: boolean
   suggestions?: Person[]
   onPick: (userId: string, done: () => void) => void
@@ -102,6 +106,8 @@ export function PersonPick({
     return () => clearTimeout(timer)
   }, [typed])
   const people = useServerPeople(circleId, asked)
+  // With no server the search still finds people from the circle's other campaigns.
+  const server = useServerParts(circleId).data?.connected !== false
   const pick = (who: string) => onPick(who, () => setQ(''))
   const waiting = typed !== asked || people.isFetching
   // Never the last search's people under a name they don't match.
@@ -143,11 +149,11 @@ export function PersonPick({
         </ul>
       ) : typed.length < 2 || waiting ? null : people.isError || !circleId ? (
         <p className="muted" style={{ fontSize: 13 }}>
-          Kith.town can’t search this server for you. Paste their Discord id instead.
+          Kith.town can’t search for them just now. {otherwise}
         </p>
       ) : (
         <p className="muted" style={{ fontSize: 13 }}>
-          Nobody by that name in the server. Paste their Discord id instead.
+          Nobody by that name in {server ? 'the server' : 'your circle’s campaigns'}. {otherwise}
         </p>
       )}
     </div>

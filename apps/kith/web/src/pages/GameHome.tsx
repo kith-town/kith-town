@@ -216,12 +216,7 @@ function NextUp({ row, campaign }: { row: Row; campaign: string }) {
       <span className="label">Next up {inDays(row.startsAt)}</span>
       <span className="num next-stamp">{stamp(row.startsAt)}</span>
       <div className="panel" style={{ marginTop: 4 }}>
-        <AgendaRow
-          row={row}
-          within={campaign}
-          tally={false}
-          simple={row.quorum.rule === 'unanimous'}
-        />
+        <AgendaRow row={row} within={campaign} tally={false} />
       </div>
     </div>
   )
@@ -229,6 +224,11 @@ function NextUp({ row, campaign }: { row: Row; campaign: string }) {
 
 function CampaignBase({ home }: { home: CampaignHome }) {
   const { listing, roster, upcoming, links, pages, canEdit, member } = home
+  const viewer = useMe().data
+  const me = viewer?.signedIn ? viewer.user.id : undefined
+  // Its GM, or anybody already on the roster, has no seat to ask for. A seat's own mark is a player's only.
+  const seated = roster.some(seat => seat.mine || (seat.role === 'gm' && seat.person?.id === me))
+  const signsUp = listing.open && (listing.mine !== null || !seated)
   const kind = 'campaign'
   const id = listing.id
   const days = new Map<string, Row[]>()
@@ -254,7 +254,7 @@ function CampaignBase({ home }: { home: CampaignHome }) {
           listing.where === 'voice' ? 'Voice' : listing.where,
           groupChip(listing)
         ].filter((c): c is string => Boolean(c))}
-        actions={listing.open ? <SignupButtons listing={listing} big /> : null}
+        actions={signsUp ? <SignupButtons listing={listing} big /> : null}
       >
         {upcoming[0] ? <NextUp row={upcoming[0]} campaign={listing.name} /> : null}
       </BaseHero>
@@ -280,12 +280,7 @@ function CampaignBase({ home }: { home: CampaignHome }) {
                     </div>
                     {list.map(row => (
                       <div key={row.sessionId}>
-                        <AgendaRow
-                          row={row}
-                          within={listing.name}
-                          tally={false}
-                          simple={row.quorum.rule === 'unanimous'}
-                        />
+                        <AgendaRow row={row} within={listing.name} tally={false} />
                         {canEdit ? <CancelSession row={row} /> : null}
                       </div>
                     ))}

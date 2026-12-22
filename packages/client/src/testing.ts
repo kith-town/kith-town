@@ -184,6 +184,7 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
       state: standing(),
       location: null,
       campaignId,
+      campaignName: name,
       rosterSize: roster,
       tally: {
         in: said('in'),
@@ -195,6 +196,7 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
         rule: 'unanimous',
         required: null,
         saidIn: said('in'),
+        saidOut: said('out'),
         roster,
         met: said('out') === 0,
         confirmed: false,
@@ -204,6 +206,7 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
       inJeopardy: standing() === 'JEOPARDY',
       mine: sits(viewer),
       canAnswer: sits(viewer),
+      ghost: false,
       myIntent: (viewer !== null && state.intents.get(viewer)) || null,
       circleId: 'k1',
       role: viewer === gm ? 'gm' : sits(viewer) ? 'player' : null

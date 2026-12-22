@@ -145,6 +145,27 @@ describe('an evening on hold', () => {
     expect(await inbox('gm-2')).toEqual([])
   })
 
+  it('waits on whoever runs the circle only when it has no GM and names no admin', async () => {
+    await env.DB.prepare("UPDATE circles SET owner_user_id = 'stranger' WHERE id = ?")
+      .bind(FIRST_CIRCLE_ID)
+      .run()
+    try {
+      await putOnHold()
+      expect(await inbox('stranger')).toEqual([])
+      await db(env)
+        .update(schema.campaignMembers)
+        .set({ role: 'player' })
+        .where(eq(schema.campaignMembers.userId, 'gm-1'))
+      expect(await kinds('stranger')).toEqual([`on-hold:${SESSION_ID}`])
+      await setSetting(env, SETTING_KEYS.adminUserId, 'p-2', FIRST_CIRCLE_ID)
+      expect(await inbox('stranger')).toEqual([])
+    } finally {
+      await env.DB.prepare('UPDATE circles SET owner_user_id = NULL WHERE id = ?')
+        .bind(FIRST_CIRCLE_ID)
+        .run()
+    }
+  })
+
   it("waits on the circle's admin too", async () => {
     await setSetting(env, SETTING_KEYS.adminUserId, 'p-2', FIRST_CIRCLE_ID)
     await putOnHold()

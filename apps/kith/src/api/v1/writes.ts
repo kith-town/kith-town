@@ -10,7 +10,14 @@ import { takesIntent } from '../../sessions/lifecycle.ts'
 import { campaignTarget, track } from '../../obs/funnel.ts'
 import { joinForming, leaveForming, type FormingOutcome } from '../../campaigns/forming-signup.ts'
 import { rearm } from '../../jobs/arm.ts'
-import { isAtTable, NO_PLACE } from '../../campaigns/claims.ts'
+import {
+  isAtTable,
+  isGhostAt,
+  isOnRoster,
+  NO_PLACE,
+  NOT_PLAYING,
+  ON_ROSTER
+} from '../../campaigns/claims.ts'
 import { roleJob } from '../../hub/game-role.ts'
 import { answerPoll } from '../../polls/respond.ts'
 import { pollAccess } from './polls.ts'
@@ -62,6 +69,8 @@ export async function answerSession(
   if (!target.campaign || !(await isAtTable(env, target.campaign.id, actor.person))) {
     return { refused: 'not-yours', message: NO_PLACE }
   }
+  if (await isGhostAt(env, target.campaign.id, actor.person))
+    return { refused: 'closed', message: NOT_PLAYING }
   if (!takesIntent(target.session))
     return { refused: 'closed', message: 'That session has stopped taking answers.' }
 
@@ -101,6 +110,8 @@ export async function signUpForming(
   if (action !== 'out') {
     if (!listing.open)
       return { refused: 'closed', message: 'That campaign has stopped taking signups.' }
+    if (!listing.mine && (await isOnRoster(env, campaignId, actor.person)))
+      return { refused: 'closed', message: ON_ROSTER }
     const refused = await doorRefusal(env, actor.person, await circleOfCampaign(env, campaignId))
     if (refused) return refused
   }

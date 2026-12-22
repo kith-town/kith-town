@@ -80,12 +80,15 @@ export interface AgendaRow {
   state: string
   location: string | null
   campaignId: string | null
+  campaignName: string | null
   rosterSize: number
   tally: { in: number; out: number; maybe: number; noReply: number }
   quorum: {
     rule: string
     required: number | null
     saidIn: number
+    /** How many of its own people can't make it. */
+    saidOut: number
     roster: number
     met: boolean
     confirmed: boolean
@@ -93,6 +96,8 @@ export interface AgendaRow {
   inJeopardy: boolean
   mine: boolean
   canAnswer: boolean
+  /** You keep a seat but aren't down to play, so your answer isn't taken. */
+  ghost: boolean
   myIntent: Intent | null
   /** The circle the table belongs to. */
   circleId: string
@@ -890,6 +895,7 @@ function afterCampaignChange(
   client.setQueryData(['campaign-plan', id], plan)
   void client.invalidateQueries({ queryKey: ['campaign-record', id] })
   void client.invalidateQueries({ queryKey: ['session-places', id] })
+  void client.invalidateQueries({ queryKey: ['roster-members', id] })
   void client.invalidateQueries({ queryKey: ['my-tables'] })
   void client.invalidateQueries({ queryKey: ['listing', 'campaign', id] })
   void client.invalidateQueries({ queryKey: ['table', 'campaign', id] })
@@ -939,79 +945,6 @@ export function useCampaignTransition(id: string) {
         }
       ),
     onSuccess: ({ plan }) => afterCampaignChange(client, id, plan)
-  })
-}
-
-/** A table's roster, for its Party tab. Mirrors `RosterMembers` in src/api/v1/schemas.ts. */
-export interface RosterMember {
-  person: Person
-  role: 'gm' | 'player'
-  characterName: string | null
-  /** Holds the seat but no longer plays: left out of everything that reaches the table. */
-  ghost: boolean
-  /** Discord says this account is a bot. */
-  bot: boolean
-}
-
-export const useRosterMembers = (id: string) =>
-  useQuery({
-    queryKey: ['roster-members', id],
-    queryFn: () =>
-      api<{ members: RosterMember[] }>(`/api/v1/campaigns/${encodeURIComponent(id)}/members`),
-    select: data => data.members,
-    retry: false
-  })
-
-export function useRosterEdit(id: string) {
-  const client = useQueryClient()
-  return useMutation({
-    mutationFn: ({
-      userId,
-      remove,
-      ...edit
-    }: {
-      userId: string
-      remove?: boolean
-      role?: 'gm' | 'player'
-      characterName?: string | null
-      ghost?: boolean
-    }) =>
-      api<{ members: RosterMember[] }>(
-        `/api/v1/campaigns/${encodeURIComponent(id)}/members/${encodeURIComponent(userId)}`,
-        {
-          method: remove ? 'DELETE' : 'PUT',
-          body: remove ? {} : edit
-        }
-      ),
-    onSuccess: data => {
-      client.setQueryData(['roster-members', id], data)
-      void client.invalidateQueries({ queryKey: ['campaign-plan', id] })
-      void client.invalidateQueries({ queryKey: ['my-tables'] })
-      void client.invalidateQueries({ queryKey: ['table', 'campaign', id] })
-      void client.invalidateQueries({ queryKey: ['agenda'] })
-      void client.invalidateQueries({ queryKey: ['people'] })
-    }
-  })
-}
-
-/** Make somebody a ghost at one of your tables, or bring them back, from People. */
-export function useGhostEdit() {
-  const client = useQueryClient()
-  return useMutation({
-    mutationFn: ({ tableId, userId, ghost }: { tableId: string; userId: string; ghost: boolean }) =>
-      api<{ members: RosterMember[] }>(
-        `/api/v1/campaigns/${encodeURIComponent(tableId)}/members/${encodeURIComponent(userId)}`,
-        {
-          method: 'PUT',
-          body: { ghost }
-        }
-      ),
-    onSuccess: (data, { tableId }) => {
-      client.setQueryData(['roster-members', tableId], data)
-      void client.invalidateQueries({ queryKey: ['people'] })
-      void client.invalidateQueries({ queryKey: ['campaign-plan', tableId] })
-      void client.invalidateQueries({ queryKey: ['table', 'campaign', tableId] })
-    }
   })
 }
 
@@ -1324,6 +1257,7 @@ export interface SessionPlan {
     rule: 'quorum' | 'unanimous'
     required: number | null
     saidIn: number
+    saidOut: number
     roster: number
     met: boolean
     confirmed: boolean
@@ -1334,6 +1268,9 @@ export interface SessionPlan {
     userId: string
     name: string
     intent: Intent | null
+    /** Neither a ghost nor somebody off the roster is counted. */
+    ghost: boolean
+    onRoster: boolean
     attended: boolean | null
     corrected: boolean
     note: string | null
@@ -1519,63 +1456,3 @@ export const useCirclePublicPage = (slug: string) =>
     select: data => data.circle,
     retry: false
   })
-
-/** A table's invite link, for whoever runs it (Party tab). */
-export type InviteLink = { code: string; url: string }
-
-export const useInviteLink = (id: string) =>
-  useQuery({
-    queryKey: ['invite-link', id],
-    queryFn: () => api<InviteLink>(`/api/v1/campaigns/${encodeURIComponent(id)}/invite`),
-    retry: false
-  })
-
-/** Replace a table's invite link: the old one stops working. */
-export function useResetInvite(id: string) {
-  const client = useQueryClient()
-  return useMutation({
-    mutationFn: () =>
-      api<InviteLink>(`/api/v1/campaigns/${encodeURIComponent(id)}/invite`, {
-        method: 'POST',
-        body: {}
-      }),
-    onSuccess: data => client.setQueryData(['invite-link', id], data)
-  })
-}
-
-/** What an invite opens onto, read by anybody holding it. */
-export type InvitePreview = { campaign: { id: string; name: string }; gm: string | null }
-
-export const useInvite = (code: string) =>
-  useQuery({
-    queryKey: ['invite', code],
-    queryFn: () => api<InvitePreview>(`/api/v1/invites/${encodeURIComponent(code)}`),
-    retry: false
-  })
-
-/** Follow an invite: a player's seat at its table. */
-export function useJoinInvite(code: string) {
-  const client = useQueryClient()
-  return useMutation({
-    mutationFn: () =>
-      api<{ campaignId: string; outcome: 'seated' | 'waitlisted' | 'held' | 'already' }>(
-        `/api/v1/invites/${encodeURIComponent(code)}`,
-        {
-          method: 'POST',
-          body: {}
-        }
-      ),
-    onSuccess: data => {
-      // Everything a new seat changes: the table's page, its listing and your agenda.
-      for (const queryKey of [
-        ['home'],
-        ['homes'],
-        ['agenda'],
-        ['me'],
-        ['table', 'campaign', data.campaignId],
-        ['listing', 'campaign', data.campaignId]
-      ])
-        void client.invalidateQueries({ queryKey })
-    }
-  })
-}

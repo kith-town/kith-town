@@ -5,9 +5,9 @@ import { CANT_MAKE_IT, HELL_YEAH, dayOfWindow, renderAttendancePost } from '../a
 import { correctionPost } from '../attendance/register-post.ts'
 import { registerRows, toggledPerson } from '../attendance/assume.ts'
 import { isGm } from '../campaigns/roster.ts'
-import { lacksPlaceNow } from '../hub/place.ts'
+import { noAnswerFrom } from '../hub/place.ts'
 import { isAtTable, NO_PLACE } from '../campaigns/claims.ts'
-import { cancelPlayed, takesIntent } from '../sessions/lifecycle.ts'
+import { cancelPlayed, intentClosed, takesIntent } from '../sessions/lifecycle.ts'
 import { adminUser, runnerOf } from './admin-dm.ts'
 import { loadProjectionTarget, sessionTitle, targetCircle } from '../projection/target.ts'
 import { circleOfGuild } from '../circles/index.ts'
@@ -684,7 +684,8 @@ async function handleAttend(
   if (writing && !takesIntent(target.session)) {
     return ephemeral(intentClosed(target.session.state))
   }
-  if (writing && (await lacksPlaceNow(env, target.campaign, actor.id))) return ephemeral(NO_PLACE)
+  const barred = writing && (await noAnswerFrom(env, target.campaign, actor.id))
+  if (barred) return ephemeral(barred)
 
   // The morning reminder's buttons are one row shared by the whole channel, so
   // the answer somebody already gave cannot vanish for them alone. Tapping it
@@ -733,18 +734,6 @@ function alreadyAnswered(intent: 'in' | 'out'): string {
   return intent === 'in'
     ? `You’re already in. Tap **${CANT_MAKE_IT}** if that changes.`
     : `You’re already down as out. Tap **${HELL_YEAH}** if you can make it after all.`
-}
-
-/** Why the click did nothing, in the words that say what happened. */
-function intentClosed(state: string): string {
-  switch (state) {
-    case 'LOCKED':
-      return 'This session’s settled. Talk to whoever’s running it.'
-    case 'CANCELLED':
-      return 'This session was called off.'
-    default:
-      return 'This session has already been played.'
-  }
 }
 
 /**
@@ -1018,7 +1007,8 @@ async function handleModal(interaction: Interaction, env: Env): Promise<Json> {
 
   const target = await loadProjectionTarget(env, id.target)
   if (!target) return retiredPost()
-  if (await lacksPlaceNow(env, target.campaign, actor.id)) return ephemeral(NO_PLACE)
+  const barred = await noAnswerFrom(env, target.campaign, actor.id)
+  if (barred) return ephemeral(barred)
 
   const note =
     interaction.data?.components

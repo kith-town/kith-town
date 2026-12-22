@@ -5,9 +5,9 @@ import { LinkRow } from './LinkRow.tsx'
 
 /**
  * The signed-in frame: the dashboard's own pages side by side with what they
- * are. Inbox is what waits on you; Agenda is what is coming; Tables, shown
- * once you run one, is what you can change about the tables you run, and People who sits at them; Circle,
- * shown once you run one, is who runs it with you. The frame sits
+ * are. Inbox is what waits on you; Agenda is what is coming; Campaigns, shown
+ * once you run a circle or a campaign, is where you make one and change those you run;
+ * People, once you run one, is who sits at them; Circle is your circle, or where you start one. The frame sits
  * under the site header, so the rest of Kith is still one click away, and it
  * is only as tall as its page: a short page keeps the footer on screen.
  * On a phone, a campaign's own tabs take this list's place (styles.css); its
@@ -36,15 +36,16 @@ export function Dashboard() {
         <Link to="/agenda" activeProps={{ 'aria-current': 'page' }}>
           Agenda
         </Link>
+        {/* With a circle and no campaign yet, this is the way to make the first. */}
+        {runsATable || circlesRun ? (
+          <Link to="/tables" activeProps={{ 'aria-current': 'page' }}>
+            Campaigns
+          </Link>
+        ) : null}
         {runsATable ? (
-          <>
-            <Link to="/tables" activeProps={{ 'aria-current': 'page' }}>
-              Campaigns
-            </Link>
-            <Link to="/people" activeProps={{ 'aria-current': 'page' }}>
-              People
-            </Link>
-          </>
+          <Link to="/people" activeProps={{ 'aria-current': 'page' }}>
+            People
+          </Link>
         ) : null}
         {/* Anybody may start a circle (open sign-up), so the tab is always there. */}
         <Link to="/circles" activeProps={{ 'aria-current': 'page' }}>
