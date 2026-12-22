@@ -13,7 +13,11 @@ export const SiteSession = z
       }),
       organiser: z.boolean(),
       server: z.enum(['member', 'pending', 'approved', 'declined']),
-      invite: z.string().nullable()
+      invite: z.string().nullable(),
+      runsTable: z.boolean().openapi({
+        description: 'Whether they may run a table: one they GM, or any in a circle they run.'
+      }),
+      circlesRun: z.number().int().openapi({ description: 'How many circles they run.' })
     })
   ])
   .openapi('SiteSession')

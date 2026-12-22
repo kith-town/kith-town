@@ -3481,6 +3481,14 @@
                   "string",
                   "null"
                 ]
+              },
+              "runsTable": {
+                "type": "boolean",
+                "description": "Whether they may run a table: one they GM, or any in a circle they run."
+              },
+              "circlesRun": {
+                "type": "integer",
+                "description": "How many circles they run."
               }
             },
             "required": [
@@ -3489,7 +3497,9 @@
               "discord",
               "organiser",
               "server",
-              "invite"
+              "invite",
+              "runsTable",
+              "circlesRun"
             ]
           }
         ]
