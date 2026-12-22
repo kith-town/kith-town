@@ -1,5 +1,21 @@
 # @kithtown/client
 
+## 3.4.0
+
+### Minor Changes
+
+- [#406](https://github.com/kith-town/kith-town/pull/406) [`6d42ea9`](https://github.com/kith-town/kith-town/commit/6d42ea9eb99a2148fcd6901fb132226f5bf46351) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The Kith.town section on a game site says how the next session really stands: "On now", locked in, on hold, or called off, that silence counts as In where it does, and why there is nothing to show (`waiting`). `managedTable` never offers a called-off session as the next one, sends the campaign's GM (its new `gm`) to the page where they schedule, and reads Kith.town once instead of twice; `readManagedTable` and `readKithTable` also say whether Kith.town refused or is away. The read is now `GET /campaigns/{id}/table`: a site that watched for a 404 on `/campaigns/{id}` to learn that somebody has no seat asks `readKithTable` for `'refused'` instead.
+
+- [#405](https://github.com/kith-town/kith-town/pull/405) [`7742f90`](https://github.com/kith-town/kith-town/commit/7742f90a7b088177ead9493398ce4a6c32025a64) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `/v1`'s `Circle` says whether its time zone was chosen (`timezoneSet`), `POST /circles` takes a `timezone`, and `PUT /circles/{id}/settings/{key}` takes `onlyIfUnset`. A circle made without one keeps the default until its owner next uses Kith.town in a browser.
+
+- [#400](https://github.com/kith-town/kith-town/pull/400) [`b8554b0`](https://github.com/kith-town/kith-town/commit/b8554b02980c81463198b41944f988ce6fff993d) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A game site's `KithSite` entrypoint has one more call to answer, `shown`: Kith.town says a campaign it is linked to is hidden with its GM's switched off account, or shown again (`shownOf` checks what is sent). `siteCampaignGone` on the client tells Kith.town that a site's campaign was deleted, so the one that stood for it goes too, or its GM is asked.
+
+- [#404](https://github.com/kith-town/kith-town/pull/404) [`4ecc69a`](https://github.com/kith-town/kith-town/commit/4ecc69a0dde36bc6649f997ecb30208a9dedf9e6) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `SiteSession` says whether the person runs a table (`runsTable`) and how many circles they run (`circlesRun`).
+
+### Patch Changes
+
+- [#402](https://github.com/kith-town/kith-town/pull/402) [`3d3ffad`](https://github.com/kith-town/kith-town/commit/3d3ffade194e223473b37ec8f6eb9274a0459724) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `POST /v1/campaigns/{id}/sessions` also takes a named session, a Session 0, for a campaign that hasn't started yet.
+
 ## 3.3.0
 
 ### Patch Changes

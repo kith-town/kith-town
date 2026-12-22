@@ -1,5 +1,12 @@
 # @kithtown/gates
 
+## 3.4.0
+
+### Patch Changes
+
+- Updated dependencies [[`6d42ea9`](https://github.com/kith-town/kith-town/commit/6d42ea9eb99a2148fcd6901fb132226f5bf46351), [`b8554b0`](https://github.com/kith-town/kith-town/commit/b8554b02980c81463198b41944f988ce6fff993d), [`1f563f0`](https://github.com/kith-town/kith-town/commit/1f563f0ca86cdf1db1865d104a1bb8671ccbb223), [`3f59a8c`](https://github.com/kith-town/kith-town/commit/3f59a8c16e0fa1cdcacd2e2d2c364becd7790f6e), [`7742f90`](https://github.com/kith-town/kith-town/commit/7742f90a7b088177ead9493398ce4a6c32025a64)]:
+  - @kithtown/worker@3.4.0
+
 ## 3.3.0
 
 ### Patch Changes
