@@ -6,6 +6,7 @@ import {
   useQuery,
   useQueryClient
 } from '@tanstack/react-query'
+import { errorMessage, readAnswer } from './answer.ts'
 
 /**
  * The site's one door to the Worker. Same origin, so the session cookie rides
@@ -129,37 +130,34 @@ export class ApiError extends Error {
 
 export async function api<T>(
   path: string,
-  init: { method?: string; body?: unknown; cache?: RequestCache } = {}
+  init: { method?: string; body?: unknown; cache?: RequestCache; signal?: AbortSignal } = {}
 ): Promise<T> {
+  const { body, ...rest } = init
   const response = await fetch(path, {
-    method: init.method ?? 'GET',
-    ...(init.cache === undefined ? {} : { cache: init.cache }),
+    ...rest,
     credentials: 'same-origin',
-    headers: init.body === undefined ? {} : { 'content-type': 'application/json' },
-    ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) })
+    headers: body === undefined ? {} : { 'content-type': 'application/json' },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) })
   })
-  const text = await response.text()
-  const parsed = text ? (JSON.parse(text) as unknown) : {}
-  if (!response.ok) {
+  const parsed = readAnswer(await response.text())
+  if (!response.ok || parsed === undefined)
     throw new ApiError(
-      response.status,
-      errorMessage(parsed) ?? `Kith.town answered ${response.status}.`
+      parsed === undefined ? 502 : response.status, // a proxy's 404 page isn't Kith's
+      errorMessage(parsed) ?? 'Kith.town couldn’t answer that. Give it a sec and try again.'
     )
-  }
   return parsed as T
 }
 
-/** `/v1` says `{ error: { code, message } }`; the console's routes still say `{ error: "..." }`. */
-function errorMessage(parsed: unknown): string | undefined {
-  if (!parsed || typeof parsed !== 'object' || !('error' in parsed)) return undefined
-  const error = parsed.error
-  if (typeof error === 'string') return error
-  if (error && typeof error === 'object' && 'message' in error && typeof error.message === 'string')
-    return error.message
-  return undefined
-}
-
-export const useMe = () => useQuery({ queryKey: ['me'], queryFn: () => api<Me>('/api/v1/session') })
+/** Who is here. Until that is known it keeps asking, further apart each time (5 s up to a minute), however many pages mount. */
+export const useMe = () =>
+  useQuery({
+    queryKey: ['me'],
+    queryFn: () => api<Me>('/api/v1/session', { signal: AbortSignal.timeout(15_000) }),
+    networkMode: 'always',
+    retryOnMount: false,
+    refetchInterval: ({ state }) =>
+      state.data ? false : Math.min(60_000, 2_500 * 2 ** state.errorUpdateCount)
+  })
 
 export const useListing = (kind: string, id: string) =>
   useQuery({
@@ -790,7 +788,7 @@ export async function uploadMedia(id: string, file: File): Promise<string> {
   }
   if (!response.ok) {
     throw new ApiError(
-      response.status,
+      parsed === undefined ? 502 : response.status, // a proxy's 404 page isn't Kith's
       errorMessage(parsed) ??
         (response.status === 413
           ? 'That file is too big.'

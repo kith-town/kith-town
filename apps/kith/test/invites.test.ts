@@ -113,7 +113,17 @@ describe("a campaign's invite link", () => {
       gm: 'Name gm-1'
     })
     expect((await api('GET', '/invites/not-a-code-of-anybodys')).status).toBe(404)
-    expect((await api('GET', '/invites/x')).status).toBe(400)
+    const cut = await api('GET', '/invites/x')
+    expect(cut.status).toBe(400)
+    // In words, never the rule it broke.
+    expect(await cut.json()).toEqual({
+      error: { code: 'invalid', message: 'That link is cut off or mistyped.' }
+    })
+    const long = await api('GET', `/campaigns/${'x'.repeat(90)}`)
+    expect(long.status).toBe(400)
+    expect(await long.json()).toMatchObject({
+      error: { message: 'That link is cut off or mistyped.' }
+    })
   })
 
   it('seats whoever follows it as a player, once', async () => {

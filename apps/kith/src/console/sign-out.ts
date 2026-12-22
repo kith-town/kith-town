@@ -26,6 +26,12 @@ export async function closeEarlier(env: Env, cookie: string | undefined): Promis
   )
 }
 
+/**
+ * Takes away what the pages kept in this browser: writing not saved yet
+ * (`web/src/drafts.ts`), and the day or night choice with it. No page of Kith's runs here to do it, as its own Sign out does.
+ */
+const FORGET = '"storage"'
+
 /** The page on the site to go back to, or undefined for a site Kith does not list. */
 function backTo(site: string | undefined, to: string | undefined): URL | undefined {
   if (site === undefined || !Object.hasOwn(HAND_OFF_SITES, site)) return undefined
@@ -72,6 +78,7 @@ export function signOutRoutes(app: Hono<{ Bindings: Env; Variables: { userId: Pe
       )
     await closeEarlier(c.env, c.req.header('cookie'))
     c.header('set-cookie', clear(SESSION_COOKIE))
+    c.header('clear-site-data', FORGET)
     return c.redirect(back.href, 302)
   })
 
@@ -79,6 +86,7 @@ export function signOutRoutes(app: Hono<{ Bindings: Env; Variables: { userId: Pe
     if (c.req.header('origin') !== new URL(c.req.url).origin) return c.text('Forbidden', 403)
     await closeEarlier(c.env, c.req.header('cookie'))
     c.header('set-cookie', clear(SESSION_COOKIE))
+    c.header('clear-site-data', FORGET)
     return c.redirect(backTo(c.req.query('for'), c.req.query('to'))?.href ?? '/', 303)
   })
 }

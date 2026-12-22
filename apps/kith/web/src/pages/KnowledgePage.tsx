@@ -1,12 +1,21 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams, useSearch } from '@tanstack/react-router'
-import { ApiError, usePage, useTable, useTableEdits, type Visibility } from '../api.ts'
+import { ApiError, useMe, usePage, useTable, useTableEdits, type Visibility } from '../api.ts'
+import {
+  type PageDraft,
+  clearDraft,
+  draftKey,
+  keepDraft,
+  readDraft,
+  sameWriting
+} from '../drafts.ts'
 import { Markdown } from '../markdown.tsx'
 import { ToTable } from '../components/To.tsx'
 import { useGameApp } from '../pwa.ts'
 import { usePageTitle } from '../title.ts'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { Button } from '@kithtown/ui/react/button'
+import { Confirm } from '@kithtown/ui/react/confirm'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { Segmented } from '@kithtown/ui/react/segmented'
 
@@ -19,7 +28,15 @@ const MODES = [
 export function GameKnowledgePage() {
   const { slug, page } = useParams({ from: '/shell/games/$slug/$page' })
   const search = useSearch({ from: '/shell/games/$slug/$page' })
-  return <KnowledgePage kind="campaign" id={slug} slug={page} title={search.title} />
+  return (
+    <KnowledgePage
+      key={`${slug}/${page}`}
+      kind="campaign"
+      id={slug}
+      slug={page}
+      title={search.title}
+    />
+  )
 }
 
 /** A game day's page, under the day. */
@@ -28,7 +45,9 @@ export function TableKnowledgePage() {
   const search = useSearch({ from: '/shell/table/$kind/$id/$slug' })
   // Game days are retired: a day's old page link goes to the list of games.
   if (kind !== 'campaign') return <Navigate to="/games" replace />
-  return <KnowledgePage kind={kind} id={id} slug={slug} title={search.title} />
+  return (
+    <KnowledgePage key={`${id}/${slug}`} kind={kind} id={id} slug={slug} title={search.title} />
+  )
 }
 
 /** One knowledge page: read it, or, for organisers, write it. */
@@ -57,6 +76,11 @@ function KnowledgePage({
   // can't be edited here yet; a new page, and any written here, is Kith's own.
   const inCms = page.data ? page.data.page.source === 'cms' : false
   const [editing, setEditing] = useState(false)
+  const me = useMe().data
+  const draft = draftKey(me?.signedIn ? me.user.id : '', kind, id, slug)
+  // Writing left behind, or under way in another tab: offered, never opened unasked.
+  const left = readDraft(draft)
+  const unsaved = canEdit && !inCms && !!left && !!page.data && !sameWriting(left, page.data.page)
 
   useEffect(() => {
     if (missing && canEdit && !inCms) setEditing(true)
@@ -75,13 +99,17 @@ function KnowledgePage({
       <main className="page">
         {back}
         <PageEditor
+          // Another account signed in from another tab starts afresh, on its own draft.
+          key={draft}
           kind={kind}
           id={id}
           slug={slug}
+          draft={draft}
           initial={{
             title: page.data?.page.title ?? search.title ?? '',
             body: page.data?.page.body ?? '',
-            visibility: page.data?.page.visibility ?? 'members'
+            visibility: page.data?.page.visibility ?? 'members',
+            updatedAt: page.data?.page.updatedAt ?? null
           }}
           done={() => setEditing(false)}
           isNew={missing}
@@ -114,7 +142,11 @@ function KnowledgePage({
           </span>
         </div>
         {/* A page that came from EmDash is edited in the dashboard's Page tab, once it lands. */}
-        {canEdit && !inCms ? <Button onClick={() => setEditing(true)}>Edit</Button> : null}
+        {canEdit && !inCms ? (
+          <Button onClick={() => setEditing(true)}>
+            {unsaved ? 'Continue your draft' : 'Edit'}
+          </Button>
+        ) : null}
       </div>
       <article className="panel">
         <div className="panel-body">
@@ -129,6 +161,7 @@ function PageEditor({
   kind,
   id,
   slug,
+  draft,
   initial,
   done,
   isNew
@@ -136,25 +169,85 @@ function PageEditor({
   kind: string
   id: string
   slug: string
-  initial: { title: string; body: string; visibility: Visibility }
+  /** Where this browser keeps the unsaved page (`drafts.ts`). */
+  draft: string
+  initial: PageDraft
   done: () => void
   isNew: boolean
 }) {
   const edits = useTableEdits(kind, id)
   const navigate = useNavigate()
-  const [title, setTitle] = useState(initial.title)
-  const [body, setBody] = useState(initial.body)
-  const [visibility, setVisibility] = useState<Visibility>(initial.visibility)
+  // The saved page as it was when this opened; `initial` is what a refetch has brought since.
+  const [saved, setSaved] = useState(initial)
+  const [left, setLeft] = useState(() => readDraft(draft))
+  const from = left ?? saved
+  const [title, setTitle] = useState(from.title)
+  const [body, setBody] = useState(from.body)
+  const [visibility, setVisibility] = useState<Visibility>(from.visibility)
   const [preview, setPreview] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const { updatedAt } = from
+  // What this editor last kept: all it may clear, as another tab can keep its own.
+  const own = useRef<PageDraft | undefined>(left)
+  // A save still under way when its editor was left has landed: what was left is the saved page.
+  if (left && sameWriting(left, initial)) {
+    setLeft(undefined)
+    setSaved(initial)
+  }
+
+  useEffect(() => {
+    const now = { title, body, visibility, updatedAt }
+    if (sameWriting(now, saved)) clearDraft(draft, own.current)
+    else {
+      keepDraft(draft, now)
+      own.current = now
+    }
+  }, [draft, saved, title, body, visibility, updatedAt])
+
+  const cancel = () => {
+    clearDraft(draft, own.current)
+    done()
+  }
+  // The draft goes when the answer comes, even to an editor already left: a promise tells it
+  // then, where a callback handed to `mutate` is dropped. One written since is not what was saved.
+  const save = () => {
+    const page = { title, body, visibility }
+    edits.putPage.mutateAsync({ slug, ...page }, { onSuccess: done }).then(
+      () => clearDraft(draft, page),
+      () => {} // Said below.
+    )
+  }
+  const remove = () =>
+    edits.removePage
+      .mutateAsync(slug, {
+        onSuccess: () =>
+          void (kind === 'campaign'
+            ? navigate({ to: '/games/$slug', params: { slug: id } })
+            : navigate({ to: '/table/$kind/$id', params: { kind, id } }))
+      })
+      .then(
+        () => clearDraft(draft, own.current),
+        () => {} // Said below.
+      )
 
   return (
     <form
       className="stack"
       onSubmit={event => {
         event.preventDefault()
-        edits.putPage.mutate({ slug, title, body, visibility }, { onSuccess: done })
+        save()
       }}
     >
+      {left ? (
+        <p className="notice" role="status">
+          This is what you were writing before, not saved yet.
+        </p>
+      ) : null}
+      {updatedAt === initial.updatedAt ? null : (
+        <p className="notice" role="status">
+          The page has changed since you started writing, and saving this replaces it.
+        </p>
+      )}
       <div className="row" style={{ alignItems: 'flex-end' }}>
         <div className="field" style={{ flex: '3 1 320px' }}>
           <label htmlFor="pe-title">Title</label>
@@ -163,6 +256,7 @@ function PageEditor({
             required
             maxLength={120}
             value={title}
+            readOnly={edits.putPage.isPending}
             onChange={e => setTitle(e.target.value)}
           />
         </div>
@@ -171,6 +265,7 @@ function PageEditor({
           <select
             id="pe-vis"
             value={visibility}
+            disabled={edits.putPage.isPending}
             onChange={e => setVisibility(e.target.value as Visibility)}
           >
             <option value="members">The people on it</option>
@@ -202,35 +297,48 @@ function PageEditor({
             id="pe-body"
             style={{ minHeight: 360, fontFamily: 'var(--font-mono)' }}
             value={body}
+            readOnly={edits.putPage.isPending}
             onChange={e => setBody(e.target.value)}
           />
         </div>
       )}
       {edits.putPage.error ? <p className="notice error">{edits.putPage.error.message}</p> : null}
+      {edits.removePage.error ? (
+        <p className="notice error" role="alert">
+          The page wasn’t deleted. {edits.removePage.error.message}
+        </p>
+      ) : null}
       <div className="row">
         <SubmitButton variant="primary" disabled={edits.putPage.isPending}>
           Save the page
         </SubmitButton>
         {isNew ? null : (
           <>
-            <Button onClick={done}>Cancel</Button>
+            <Button onClick={cancel}>Cancel</Button>
             <Button
               variant="danger"
               style={{ marginLeft: 'auto' }}
-              onClick={() =>
-                edits.removePage.mutate(slug, {
-                  onSuccess: () =>
-                    void (kind === 'campaign'
-                      ? navigate({ to: '/games/$slug', params: { slug: id } })
-                      : navigate({ to: '/table/$kind/$id', params: { kind, id } }))
-                })
-              }
+              disabled={edits.removePage.isPending}
+              onClick={() => setDeleting(true)}
             >
               Delete the page
             </Button>
           </>
         )}
       </div>
+      <Confirm
+        open={deleting}
+        heading={`Delete ${saved.title}?`}
+        message="The page and everything written on it go for good."
+        confirmLabel="Delete"
+        cancelLabel="Keep it"
+        danger
+        onStConfirm={() => {
+          setDeleting(false)
+          remove()
+        }}
+        onStCancel={() => setDeleting(false)}
+      />
     </form>
   )
 }

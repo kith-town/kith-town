@@ -26,6 +26,7 @@ import { ListingEditor } from '../components/ListingEditor.tsx'
 import { GameMarks } from '../components/GameMarks.tsx'
 import { StillSlide } from './Landing.tsx'
 import { Header } from '../components/Header.tsx'
+import { Unreached, unreached } from '../components/Unreached.tsx'
 import { useGameApp } from '../pwa.ts'
 import { usePageTitle } from '../title.ts'
 import { StopSign, SuggestionBox } from '../components/Safety.tsx'
@@ -50,7 +51,7 @@ export function GameHome() {
   useGameApp(home.data ? slug : undefined)
   usePageTitle(home.data?.home.listing.name)
 
-  // Wait for both: which page this is depends on who is looking.
+  if (unreached(me)) return <Unreached me={me} />
   if (home.isPending || me.isPending)
     return (
       <div className={signedIn ? 'splash base' : 'show'} data-st-mode="dark" aria-busy="true" />

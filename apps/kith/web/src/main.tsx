@@ -13,7 +13,9 @@ const queryClient = new QueryClient({
   defaultOptions: {
     // The data is a reading of D1 and every page says "as of"; a stale tab is
     // refetched when it is looked at again rather than on a timer.
-    queries: { staleTime: 30_000, refetchOnWindowFocus: true, retry: 1 }
+    queries: { staleTime: 30_000, refetchOnWindowFocus: true, retry: 1 },
+    // Offline, a press fails and says so. By default it would wait in silence for the connection.
+    mutations: { networkMode: 'always' }
   }
 })
 

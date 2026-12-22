@@ -258,7 +258,11 @@ export function v1Routes(door: V1Door = SITE_DOOR) {
           {
             error: {
               code: 'invalid' as const,
-              message: result.error.issues[0]?.message ?? 'Bad request.'
+              // An address (an id, a code) is somebody's link, so a bad one gets words, not its rule.
+              message:
+                result.target === 'param'
+                  ? 'That link is cut off or mistyped.'
+                  : (result.error.issues[0]?.message ?? 'Bad request.')
             }
           },
           400

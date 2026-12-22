@@ -1,5 +1,7 @@
+import { useMutation } from '@tanstack/react-query'
 import { Link, useRouterState } from '@tanstack/react-router'
 import { useInbox, useMe } from '../api.ts'
+import { signOut } from '../sign-out.ts'
 import { signInHref, signUpHref } from '../signin.ts'
 import { AccountMenu } from '@kithtown/ui/react/account-menu'
 import { Button } from '@kithtown/ui/react/button'
@@ -25,6 +27,7 @@ export function Header({ over = false, coal = false }: { over?: boolean; coal?: 
   // around the dashboard. So the header has one Dashboard link, current on
   // every dashboard page, with the inbox count beside it.
   const inbox = useInbox(me?.signedIn === true)
+  const leave = useMutation({ mutationFn: () => signOut('/console/logout') })
   const waiting = inbox.data?.items.length ?? 0
   const inDashboard = useRouterState({
     select: state => state.matches.some(match => match.routeId.startsWith('/shell/dashboard'))
@@ -73,7 +76,10 @@ export function Header({ over = false, coal = false }: { over?: boolean; coal?: 
           className="account-menu"
           name={me.user.name}
           {...(me.user.avatarUrl ? { avatar: me.user.avatarUrl } : {})}
-          signOutHref="/console/logout"
+          onStSignOut={event => {
+            event.preventDefault()
+            leave.mutate()
+          }}
         >
           <Link to="/account">Your account</Link>
           <Link to="/feedback">Suggest or report</Link>
@@ -87,6 +93,11 @@ export function Header({ over = false, coal = false }: { over?: boolean; coal?: 
             Create account
           </Button>
         </span>
+      ) : null}
+      {leave.error ? (
+        <p className="notice error" role="alert" style={{ flexBasis: '100%' }}>
+          {leave.error.message}
+        </p>
       ) : null}
     </header>
   )

@@ -17,6 +17,12 @@ type Answer = object | ((route: Route) => unknown)
  * a signed-out visitor to the real Worker can't reach. A path not listed is a 404.
  */
 export async function standIn(page: Page, answers: Record<string, Answer>): Promise<void> {
+  // The Worker reads a game's name to serve its page, and the specs' own D1 is empty: the plain page.
+  await page.route('**/games/**', async route => {
+    if (!route.request().isNavigationRequest()) return route.continue()
+    const plain = await route.fetch({ url: new URL('/', route.request().url()).href })
+    return route.fulfill({ response: plain })
+  })
   await page.route('**/api/v1/**', route => {
     const request = route.request()
     const path = new URL(request.url()).pathname.replace('/api/v1', '')
