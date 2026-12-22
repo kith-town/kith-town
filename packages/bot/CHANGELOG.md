@@ -1,5 +1,11 @@
 # @kithtown/bot
 
+## 3.8.0
+
+### Minor Changes
+
+- [#442](https://github.com/kith-town/kith-town/pull/442) [`9c29921`](https://github.com/kith-town/kith-town/commit/9c29921ddfc143325c20c814146f2086d205971a) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A site can call its stop sign the X Card: `x-card` on `<st-stop-sign>` and `<st-stop-notice>`, and `{ xCard: true }` after the game in the bot's stop sign words. The question credits the X-Card by John Stavropoulos.
+
 ## 3.7.0
 
 ### Minor Changes
