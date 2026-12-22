@@ -10,6 +10,7 @@
  * the rest one at a time (`--jobs=1`), as the old `&&` chain did.
  */
 import { FILE_SIZE_DEFAULTS, fileSize } from './packages/gates/src/file-size'
+import { migrations } from './packages/gates/src/migrations'
 import { defineGates } from './packages/gates/src/registry'
 
 const FULL = ['full'] as const
@@ -75,6 +76,7 @@ export default defineGates({
       cmd: ['bun', 'run', 'kith:check'],
       profiles: FULL
     },
+    migrations({ dir: 'apps/kith/drizzle', profiles: ALL }),
     fileSize({
       // Files over 600 lines when the kit took on its own gate, each held at that size: lower an
       // entry when its file shrinks, delete it once within 600. Never raise one, never add one.
