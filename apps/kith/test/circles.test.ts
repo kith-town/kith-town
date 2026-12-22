@@ -104,7 +104,10 @@ describe('the first circle follows the settings it was made from', () => {
     await setSetting(env, SETTING_KEYS.adminUserId, 'user-a', FIRST_CIRCLE_ID)
     await db(env)
       .insert(schema.users)
-      .values({ ...bothIds('user-organiser'), feedToken: 'feed-organiser' })
+      .values([
+        { ...bothIds('user-organiser'), feedToken: 'feed-organiser' },
+        { ...bothIds('user-c'), feedToken: 'feed-c' }
+      ])
       .onConflictDoNothing()
     await putSetting(env, SETTING_KEYS.adminUserId, 'user-c', 'user-organiser')
     expect((await circleById(env, FIRST_CIRCLE_ID))?.ownerUserId).toBe('user-owner')

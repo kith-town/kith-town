@@ -1,8 +1,8 @@
-import { type PersonId, discordIdIn } from '../people.ts'
+import type { PersonId } from '../people.ts'
 import { and, eq, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
-import { mintFeedToken } from '../db/users.ts'
+import { ensureUser } from '../db/users.ts'
 import { InvalidCampaign } from './write.ts'
 import { circleIsStaging, stagingIsSettled } from '../projection/staging.ts'
 import { HOME_CIRCLE, circleOf } from '../circles/index.ts'
@@ -11,19 +11,9 @@ import { HOME_CIRCLE, circleOf } from '../circles/index.ts'
  * The roster, edited from the console. Same shape as every other write here: the
  * domain function does the work and puts its audit row in the same batch.
  *
- * A person new to Kith is added by the id their Discord gives them (`personIdFor`).
- * They may well not be in `users` yet — somebody can be put on a roster before
- * they have ever clicked anything — so the row is made if it is missing, with no
- * names in it. The names are a cache, and Kith learns them the first time that
- * person speaks to it.
+ * A person new to Kith is added by their Discord id: `ensureUser` makes the row
+ * they may well not have yet.
  */
-export async function ensureUser(env: Env, person: PersonId): Promise<void> {
-  await db(env)
-    .insert(schema.users)
-    .values({ id: person, discordId: discordIdIn(person), feedToken: mintFeedToken() })
-    .onConflictDoNothing()
-}
-
 export interface MemberInput {
   userId: PersonId
   role?: 'gm' | 'player'
@@ -37,9 +27,10 @@ const ROLES = ['gm', 'player'] as const
 export async function putMember(
   env: Env,
   campaignId: string,
-  input: MemberInput,
+  asked: MemberInput,
   actor: PersonId
 ): Promise<void> {
+  let input = asked
   if (!input.userId?.trim()) throw new InvalidCampaign('a roster row needs a person')
   // The column has no CHECK behind it — `campaign_members` could have kept one,
   // but the type is the only thing standing between JSON and the row, and a type
@@ -55,7 +46,7 @@ export async function putMember(
     .get()
   if (!campaign) throw new InvalidCampaign(`no campaign ${campaignId}`)
 
-  await ensureUser(env, input.userId)
+  input = { ...input, userId: await ensureUser(env, input.userId) }
 
   const before = await db(env)
     .select()

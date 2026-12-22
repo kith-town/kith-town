@@ -1,7 +1,7 @@
 import type { Env } from '../env.ts'
 import { failUnlessChanged, mergePeople, renamePerson } from '../people-move.ts'
 import { type DiscordId, type PersonId, personIdFor, STAND_IN } from '../people.ts'
-import { mintFeedToken, personOfDiscord } from '../db/users.ts'
+import { ensureUser, mintFeedToken, personOfDiscord } from '../db/users.ts'
 import { readCookie, SESSION_COOKIE, sign, verify } from './cookies.ts'
 import { personOfAccount, SIGN_IN_TABLES } from './session.ts'
 import { sha256Hex } from '@kithtown/worker/auth'
@@ -84,8 +84,10 @@ export async function attachDiscord(
   discordId: DiscordId
 ): Promise<Attached> {
   if (await takenElsewhere(env, accountId, discordId)) return 'taken'
-  if (await known(env, discordId)) return 'merge'
-  return join(env, accountId, discordId, false)
+  const who = await known(env, discordId)
+  if (who === 'met') return 'merge'
+  // Only named there (by a game site, as a table's GM): theirs, with nobody to ask about.
+  return join(env, accountId, discordId, who === 'named')
 }
 
 const takenElsewhere = async (env: Env, accountId: string, discordId: DiscordId) =>
@@ -95,14 +97,28 @@ const takenElsewhere = async (env: Env, accountId: string, discordId: DiscordId)
     .bind(discordId, accountId)
     .first()) !== null
 
-const known = async (env: Env, discordId: DiscordId) =>
-  (await env.DB.prepare('select 1 as n from users where discord_user_id = ?')
+/**
+ * Whom Kith keeps under that Discord: somebody it has met (they signed in with
+ * it, used the bot, so it knows their name, or have a place at a table),
+ * somebody only named to it (`ensureUser`), or nobody.
+ */
+const known = async (env: Env, discordId: DiscordId): Promise<'met' | 'named' | undefined> => {
+  const row = await env.DB.prepare(
+    `select username is not null or exists (select 1 from ${SIGN_IN_TABLES.accounts} a
+       where a.discord_id = users.discord_user_id)
+       or exists (select 1 from campaign_members m where m.user_id = users.discord_id)
+       or exists (select 1 from signups s where s.user_id = users.discord_id)
+       or exists (select 1 from server_requests r where r.user_id = users.discord_id) as met
+     from users where discord_user_id = ?`
+  )
     .bind(discordId)
-    .first()) !== null
+    .first<{ met: number }>()
+  return row ? (row.met ? 'met' : 'named') : undefined
+}
 
 /**
  * Attaches, in one batch: the person the account is now has that Discord too.
- * With `merge` (they said yes) whoever Kith knew that Discord as becomes them.
+ * With `merge` (they said yes, or were only named here) whoever Kith knew that Discord as becomes them.
  * Nothing changes when the account got a Discord meanwhile (another tab), when
  * another account attached that Discord first (`taken`), or when Kith came to
  * know that Discord as somebody on the way (`merge`: offered, never done
@@ -124,8 +140,15 @@ export async function join(
     failUnlessChanged(env)
   ]
   try {
+    // Their row may wait on a first visit, and a merge needs somebody to merge into.
     if (merge)
-      await mergePeople(env, await personOfDiscord(env, discordId), person, discordId, attach)
+      await mergePeople(
+        env,
+        await personOfDiscord(env, discordId),
+        await ensureUser(env, person),
+        discordId,
+        attach
+      )
     // Somebody to DM now: their row said nobody (`welcomeStandIn`).
     else
       await env.DB.batch([
@@ -135,8 +158,7 @@ export async function join(
            ON CONFLICT (discord_id) DO UPDATE
              SET discord_user_id = excluded.discord_user_id, dm_state = 'unknown', bot = NULL`
         ).bind(person, discordId, mintFeedToken()),
-        // Tables a game site made for that Discord are kept under it, with no
-        // row for the person (`src/backport.ts`): they are theirs.
+        // What is kept under the Discord id alone is theirs too (`newPerson`).
         ...renamePerson(env, personIdFor(discordId), person)
       ])
     return 'attached'

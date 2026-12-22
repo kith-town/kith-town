@@ -1,8 +1,48 @@
 import { eq, inArray, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
-import { type DiscordId, discordIdIn, type PersonId, personIdFor } from '../people.ts'
+import { renamePerson } from '../people-move.ts'
+import {
+  accountIdIn,
+  type DiscordId,
+  discordIdIn,
+  type PersonId,
+  personIdFor,
+  STAND_IN
+} from '../people.ts'
 import { db, schema } from './index.ts'
 import type { InteractionUser } from '../discord/types.ts'
+
+/**
+ * Somebody new with this Discord. Their id is for good: the sign-in account
+ * they were born with there, where they have one, or a new one, which their
+ * account takes when they sign in (`kithAccount`). Whatever is written down
+ * under the Discord id itself becomes theirs in the same batch: what outlived
+ * a Delete my data (`src/privacy/delete.ts`), or was named by it before Kith
+ * had anybody to name.
+ */
+async function newPerson(env: Env, discordId: DiscordId): Promise<PersonId> {
+  const account = await env.DB.prepare(
+    `SELECT account_id AS id FROM sign_in_accounts WHERE discord_id = ?
+       AND account_id NOT IN (SELECT discord_id FROM users)`
+  )
+    .bind(discordId)
+    .first<{ id: PersonId }>()
+  const id = account?.id ?? crypto.randomUUID()
+  try {
+    await env.DB.batch([
+      env.DB.prepare(
+        'INSERT INTO users (discord_id, discord_user_id, feed_token) VALUES (?, ?, ?)'
+      ).bind(id, discordId, mintFeedToken()),
+      ...renamePerson(env, personIdFor(discordId), id)
+    ])
+    return id
+  } catch (error) {
+    // Two at once: the other made them.
+    const made = (await peopleOfDiscord(env, [discordId])).get(discordId)
+    if (made === undefined) throw error
+    return made
+  }
+}
 
 /**
  * Somebody seen on Discord, kept: their row made or brought up to date, and
@@ -17,28 +57,23 @@ export async function rememberUser(env: Env, actor: InteractionUser): Promise<Pe
   // Only a sighting that carries the avatar may change it, so an interaction
   // that omits the field never blanks the one sign-in stored.
   const avatar = actor.avatar === undefined ? {} : { avatar: actor.avatar }
-  const row = await db(env)
-    .insert(schema.users)
-    .values({
-      id: personIdFor(actor.id),
-      discordId: actor.id,
-      username: actor.username,
-      globalName: actor.global_name ?? null,
-      feedToken: mintFeedToken(),
-      ...avatar
-    })
-    .onConflictDoUpdate({
-      target: schema.users.discordId,
-      set: {
-        username: actor.username,
-        globalName: actor.global_name ?? null,
-        ...avatar,
-        updatedAt: sql`(unixepoch())`
-      }
-    })
-    .returning({ id: schema.users.id })
-    .get()
-  return row.id
+  const seen = async () =>
+    (
+      await db(env)
+        .update(schema.users)
+        .set({
+          username: actor.username,
+          globalName: actor.global_name ?? null,
+          ...avatar,
+          updatedAt: sql`(unixepoch())`
+        })
+        .where(eq(schema.users.discordId, actor.id))
+        .returning({ id: schema.users.id })
+    )[0]?.id
+  const known = await seen()
+  if (known) return known
+  const person = await newPerson(env, actor.id)
+  return (await seen()) ?? person
 }
 
 /** Somebody acting: as Discord names them in a click, or a person Kith already has a row for. */
@@ -49,7 +84,43 @@ export async function actingPerson(env: Env, actor: Actor): Promise<PersonId> {
   return 'person' in actor ? actor.person : rememberUser(env, actor)
 }
 
-/** The person a Discord account is, or the id they will have once Kith keeps them. */
+/**
+ * The person an id names, with a row to hang things on: a Discord id nobody
+ * is kept under yet (put on a roster, or named by a game site, before they have
+ * ever clicked anything) gets somebody new, with no names. The names are a
+ * cache, and Kith learns them the first time that person speaks to it.
+ */
+export async function ensureUser(env: Env, named: PersonId): Promise<PersonId> {
+  const person = await currentPerson(env, named)
+  if (await getUser(env, person)) return person
+  const discordId = discordIdIn(person)
+  if (discordId !== null) return newPerson(env, discordId)
+  // Signed up by email or Google, and never on Kith's own pages: as their first visit makes them.
+  const account = accountIdIn(person)
+  await env.DB.batch([
+    env.DB.prepare(
+      `${WELCOME} SELECT account_id, null, name, ?, 'closed', 0 FROM sign_in_accounts
+       WHERE account_id = ? AND (password_email IS NULL OR email_verified_at IS NOT NULL)
+       ON CONFLICT DO NOTHING`
+    ).bind(mintFeedToken(), account),
+    ...namedAsStandIn(env, account)
+  ])
+  return account
+}
+
+/** What was written down under the name a game site has for somebody without Discord, made theirs. */
+export const namedAsStandIn = (env: Env, accountId: PersonId): D1PreparedStatement[] =>
+  renamePerson(env, `${STAND_IN}${accountId}`, accountId)
+
+/**
+ * The row of somebody without Discord, its values to follow: nobody to DM
+ * (dm_state closed: their Inbox is where Kith reaches them), and not a Discord
+ * bot (bot 0: Discord is never asked about them).
+ */
+export const WELCOME =
+  'INSERT INTO users (discord_id, username, global_name, feed_token, dm_state, bot)'
+
+/** The person a Discord account is, or that Discord id while Kith holds nobody for it. */
 export async function personOfDiscord(env: Env, discordId: DiscordId): Promise<PersonId> {
   const row = await db(env)
     .select({ id: schema.users.id })

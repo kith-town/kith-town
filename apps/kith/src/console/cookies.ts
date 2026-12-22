@@ -1,3 +1,4 @@
+import { currentPerson } from '../db/users.ts'
 import type { PersonId } from '../people.ts'
 import type { Env } from '../env.ts'
 
@@ -48,7 +49,7 @@ export async function issueLoginToken(env: Env, userId: PersonId, now: Date): Pr
   return `${payload}.${await sign(env, 'login', payload)}`
 }
 
-/** The id a sign-in link names, if it is ours and still good. */
+/** The person a sign-in link names, as who they are now, if it is ours and still good. */
 export async function readLoginToken(
   env: Env,
   token: string | undefined,
@@ -61,7 +62,7 @@ export async function readLoginToken(
   if (!/^[\w:-]+$/.test(userId) || !/^\d+$/.test(expiresAt)) return undefined
   if (!(await verify(env, 'login', `${userId}.${expiresAt}`, signature))) return undefined
   if (Number(expiresAt) <= Math.floor(now.getTime() / 1000)) return undefined
-  return userId
+  return currentPerson(env, userId)
 }
 
 export function stateCookie(value: string): string {

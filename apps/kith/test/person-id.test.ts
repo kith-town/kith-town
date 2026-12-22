@@ -215,28 +215,3 @@ describe('picking somebody from the server', () => {
     expect((await people()).length).toBe(3)
   })
 })
-
-describe('the release before, on this schema', () => {
-  const held = (key: string) =>
-    env.DB.prepare('SELECT discord_user_id AS discord FROM users WHERE discord_id = ?')
-      .bind(key)
-      .first<{ discord: string | null }>()
-
-  it('keeps who somebody it adds is on Discord', async () => {
-    await env.DB.prepare(
-      "INSERT INTO users (discord_id, username, feed_token) VALUES ('1001', 'cy', 'ft-cy'), ('account:x', null, 'ft-x')"
-    ).run()
-    expect(await held('1001')).toEqual({ discord: '1001' })
-    expect(await held('account:x')).toEqual({ discord: null })
-  })
-
-  it('and somebody it attaches a Discord to', async () => {
-    await env.DB.prepare(
-      "INSERT INTO users (discord_id, feed_token) VALUES ('account:x', 'ft-x')"
-    ).run()
-    await env.DB.prepare(
-      "UPDATE users SET discord_id = '1001' WHERE discord_id = 'account:x'"
-    ).run()
-    expect(await held('1001')).toEqual({ discord: '1001' })
-  })
-})

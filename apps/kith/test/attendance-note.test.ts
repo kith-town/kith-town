@@ -1,4 +1,6 @@
 import { env } from 'cloudflare:test'
+import type { DiscordId } from '../src/people.ts'
+import { personOfDiscord } from '../src/db/users.ts'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '../src/http/app.ts'
 import { db, schema } from '../src/db/index.ts'
@@ -187,6 +189,10 @@ describe('submitting the modal', () => {
       })
     }
 
+    // Ada answered first.
+    await env.DB.prepare('UPDATE attendance SET updated_at = updated_at - 60 WHERE user_id = ?')
+      .bind(await personOfDiscord(env, '1001' as DiscordId))
+      .run()
     const answer = await submitNote({ id: '1001', name: 'Ada' }, 'bringing snacks')
     expect(answer.data.content).toContain('**Hell yeah (2)** — Ada (bringing snacks), Bob')
   })

@@ -144,9 +144,10 @@ export function afterRow(sessionId: string): Record<string, unknown> {
 export const GAME_WAS_CANCELLED = 'Game was cancelled'
 
 /**
- * How a toggle names a person: their Discord-shaped id whole, any other by its
- * end. An `account:<id>` has the colon a custom id is split on, and with a
- * session's id could pass Discord's 100 characters.
+ * How a toggle names a person: by the end of their id, which with a session's
+ * could pass Discord's 100 characters whole. An id from before #360 is a
+ * Discord's, named whole, or `account:<id>`, with the colon a custom id is
+ * split on.
  */
 export const toggleKey = (person: PersonId): string =>
   /^\d+$/.test(person) ? person : person.replaceAll(':', '-').slice(-12)

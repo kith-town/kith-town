@@ -3,6 +3,7 @@ import { eq, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { circleOfGuild } from './index.ts'
+import { getUser } from '../db/users.ts'
 import { whoActs } from '../discord/who-acts.ts'
 import type { Interaction } from '../discord/types.ts'
 
@@ -45,8 +46,13 @@ export async function visitedCircles(env: Env, userId: PersonId): Promise<Set<st
   return new Set(rows.map(r => r.circleId))
 }
 
-/** Notes the server somebody acted in, by who they are on Kith. */
+/**
+ * Notes the server somebody acted in, by who they are on Kith. Not for anyone Kith
+ * keeps no row for: somebody who just deleted their data stays gone, and
+ * `/console` keeps whoever runs it first.
+ */
 export async function noteSeen(env: Env, interaction: Interaction, now: Date): Promise<void> {
   const actor = await whoActs(interaction, env)
-  if (actor) await noteVisit(env, actor.id, interaction.guild_id, now)
+  if (actor && (await getUser(env, actor.id)))
+    await noteVisit(env, actor.id, interaction.guild_id, now)
 }

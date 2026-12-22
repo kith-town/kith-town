@@ -10,9 +10,9 @@ export interface Acting {
 }
 
 /**
- * Who did this. Nothing is written: somebody Kith has never kept gets the id
- * they would have, which no row names yet. A handler that writes about them
- * keeps them first (`rememberUser`).
+ * Who did this. Nothing is written: somebody Kith has never kept goes by their
+ * Discord id, which no row names. A handler that writes about them keeps them
+ * first (`rememberUser`, `ensureUser`).
  */
 export async function whoActs(interaction: Interaction, env: Env): Promise<Acting | undefined> {
   const user = actorOf(interaction)

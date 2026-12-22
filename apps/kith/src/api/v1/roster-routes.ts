@@ -1,5 +1,5 @@
-import { personOfDiscord } from '../../db/users.ts'
-import type { PersonId, DiscordId } from '../../people.ts'
+import { currentPerson, ensureUser } from '../../db/users.ts'
+import type { PersonId } from '../../people.ts'
 import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
 import type { Context } from 'hono'
 import { circleOf } from '../../circles/index.ts'
@@ -186,7 +186,7 @@ export function rosterRoutes(v1: OpenAPIHono<V1Env>) {
         'invalid',
         "That isn't a Discord id: it's a long number, from Copy User ID in Discord."
       )
-    const userId = known?.id ?? (await personOfDiscord(c.env, named as DiscordId))
+    const userId = known?.id ?? (await ensureUser(c.env, named))
     const edit = c.req.valid('json')
     if (await locksOut(c.env, actor, campaign, userId, edit.role === 'player'))
       return refuse(c, 'conflict', LOCKED_OUT)
@@ -233,9 +233,11 @@ export function rosterRoutes(v1: OpenAPIHono<V1Env>) {
 
   v1.openapi(removeRoute, async c => {
     const actor = c.get('userId')!
-    const { id, userId } = c.req.valid('param')
+    const { id, userId: named } = c.req.valid('param')
     const campaign = await campaignToRun(c.env, id, actor)
     if (!campaign) return refuse(c, 'not_found', NOT_YOURS)
+    // A page open since before may name them by an id they had then.
+    const userId = await currentPerson(c.env, named)
     if (await locksOut(c.env, actor, campaign, userId, true))
       return refuse(c, 'conflict', LOCKED_OUT)
     await removeMember(c.env, campaign.id, userId, actor)

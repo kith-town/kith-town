@@ -12,8 +12,8 @@ import {
 } from '@kithtown/worker/auth'
 import { d1Sql } from '@kithtown/worker/d1'
 import { db, schema } from '../db/index.ts'
-import { discordOf, mintFeedToken } from '../db/users.ts'
-import { accountIdIn, type DiscordId, type PersonId, STAND_IN } from '../people.ts'
+import { discordOf, mintFeedToken, namedAsStandIn, WELCOME } from '../db/users.ts'
+import { ACCOUNT_ID, accountIdIn, type DiscordId, type PersonId, STAND_IN } from '../people.ts'
 import { SESSION_COOKIE, readCookie } from './cookies.ts'
 
 /**
@@ -72,15 +72,16 @@ const { accounts: ACCOUNTS } = SIGN_IN_TABLES
 const DISCORD_OF_SIGN_IN = `coalesce(${ACCOUNTS}.discord_id, ${ACCOUNTS}.linked_discord_id)`
 
 /**
- * The id a sign-in account with no Discord goes by, as SQL: its own where the
- * person is keyed by it (#360), else its stand-in's.
+ * The id a sign-in account with no Discord goes by, as SQL: its own, or the
+ * stand-in's a person made by the release before #360's conversion still has.
  */
-const OWN_PERSON = `coalesce((select users.discord_id from users where users.discord_id = ${ACCOUNTS}.account_id),
-    '${STAND_IN}' || ${ACCOUNTS}.account_id)`
+const OWN_PERSON = `coalesce((select users.discord_id from users
+    where users.discord_id in (${ACCOUNTS}.account_id, '${STAND_IN}' || ${ACCOUNTS}.account_id)
+    order by length(users.discord_id) limit 1), ${ACCOUNTS}.account_id)`
 
 /**
  * The person a sign-in account is, as SQL: whoever has its Discord, the id
- * they will have where Kith holds no row for them yet (`personIdFor`), or its
+ * that stands for them where Kith holds no row yet (`personIdFor`), or its
  * own. Written out in full, so no column is read off the wrong table.
  */
 export const personOfSignIn: SQL<PersonId> = sql.raw(
@@ -107,25 +108,30 @@ export async function personOfAccount(env: Env, accountId: string): Promise<Pers
  * visit with the name they signed up with, once their address is confirmed
  * (anyone can sign up with an address they do not own). One statement reads
  * the session and writes the row, so a Delete my data that runs meanwhile
- * cannot be undone by it: with the sign-in gone, no row comes back.
+ * cannot be undone by it: with the sign-in gone, no row comes back. What a game
+ * site made for them before is theirs with it (`namedAsStandIn`).
  */
 async function welcomeStandIn(env: Env, token: string, now: Date): Promise<void> {
   const { accounts, sessions } = SIGN_IN_TABLES
-  // Nobody to DM (dm_state closed: their Inbox is where Kith reaches them),
-  // and not a Discord bot (bot 0: Discord is never asked about them).
-  await sqlOf(env).run(
-    `insert into users (discord_id, username, global_name, feed_token, dm_state, bot)
-     select ${OWN_PERSON}, null, ${accounts}.name, ?, 'closed', 0
-     from ${sessions}
+  const id = await sha256Hex(token)
+  const theirs = `from ${sessions}
      join ${accounts} on ${accounts}.account_id = ${sessions}.account_id
      where ${sessions}.id = ? and ${sessions}.expires_at > ? and ${accounts}.discord_id is null
        and ${accounts}.linked_discord_id is null
-       and (${accounts}.password_email is null or ${accounts}.email_verified_at is not null)
-     on conflict do nothing`,
-    mintFeedToken(),
-    await sha256Hex(token),
+       and (${accounts}.password_email is null or ${accounts}.email_verified_at is not null)`
+  const account = await sqlOf(env).first<{ id: PersonId }>(
+    `select ${accounts}.account_id as id ${theirs}`,
+    id,
     now.getTime()
   )
+  if (!account) return
+  await env.DB.batch([
+    env.DB.prepare(
+      `${WELCOME} select ${OWN_PERSON}, null, ${accounts}.name, ?, 'closed', 0 ${theirs}
+       on conflict do nothing`
+    ).bind(mintFeedToken(), id, now.getTime()),
+    ...namedAsStandIn(env, account.id)
+  ])
 }
 
 /**
@@ -218,6 +224,15 @@ export async function openKithSession(env: Env, userId: PersonId, now: Date): Pr
   return openSession(sqlOf(env), await kithAccount(env, userId, now), now.getTime(), SIGN_IN_TABLES)
 }
 
+/** Whether a new sign-in account may have this person's id. */
+const freeAccountId = async (env: Env, userId: PersonId): Promise<boolean> =>
+  ACCOUNT_ID.test(userId) &&
+  !(await db(env)
+    .select({ id: schema.signInAccounts.accountId })
+    .from(schema.signInAccounts)
+    .where(eq(schema.signInAccounts.accountId, userId))
+    .get())
+
 /** The person's sign-in account, made or brought up to date from their users row. */
 async function kithAccount(env: Env, userId: PersonId, now: Date): Promise<string> {
   const sql = sqlOf(env)
@@ -257,7 +272,8 @@ async function kithAccount(env: Env, userId: PersonId, now: Date): Promise<strin
       SIGN_IN_TABLES
     )
   const known = await accountIdOf(sql, discordId, undefined, SIGN_IN_TABLES)
-  let accountId = known ?? crypto.randomUUID()
+  // Their own id, unless some other account has it (an email's they took this Discord off).
+  let accountId = known ?? ((await freeAccountId(env, userId)) ? userId : crypto.randomUUID())
   try {
     await save(accountId)
   } catch (error) {

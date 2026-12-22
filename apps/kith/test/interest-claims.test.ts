@@ -1,4 +1,6 @@
 import { env } from 'cloudflare:test'
+import type { DiscordId } from '../src/people.ts'
+import { personOfDiscord } from '../src/db/users.ts'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { and, eq } from 'drizzle-orm'
 import { db, schema } from '../src/db/index.ts'
@@ -260,18 +262,19 @@ describe('signing in later', () => {
       bindings()
     )
     expect(res.status).toBe(302)
+    const newcomer = await personOfDiscord(env, '3001' as DiscordId)
     // The sign-in doesn't wait: a job does the confirming.
-    expect(await signupOf('campaign_forming', 'colossus', '3001')).toBeUndefined()
+    expect(await signupOf('campaign_forming', 'colossus', newcomer)).toBeUndefined()
     expect(
       await db(env).select().from(schema.jobs).where(eq(schema.jobs.kind, CONFIRM_JOB)).all()
     ).toHaveLength(1)
-    expect(await confirmClaimsNow(env, '3001')).toBe(1)
-    expect((await signupOf('campaign_forming', 'colossus', '3001'))?.state).toBe('interested')
-    expect((await claims())[0]).toMatchObject({ confirmedBy: '3001' })
+    expect(await confirmClaimsNow(env, newcomer)).toBe(1)
+    expect((await signupOf('campaign_forming', 'colossus', newcomer))?.state).toBe('interested')
+    expect((await claims())[0]).toMatchObject({ confirmedBy: newcomer })
     const request = await db(env)
       .select()
       .from(schema.serverRequests)
-      .where(eq(schema.serverRequests.userId, '3001'))
+      .where(eq(schema.serverRequests.userId, newcomer))
       .get()
     expect(request).toMatchObject({ state: 'approved', inviteCode: 'inv1' })
   })

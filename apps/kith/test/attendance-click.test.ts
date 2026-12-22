@@ -1,10 +1,11 @@
 import { env } from 'cloudflare:test'
+import type { DiscordId } from '../src/people.ts'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '../src/http/app.ts'
 import { db, schema } from '../src/db/index.ts'
 import { encodeCustomId } from '../src/discord/custom-id.ts'
 import { InteractionResponseType } from '../src/discord/types.ts'
-import { getUser } from '../src/db/users.ts'
+import { getUser, personOfDiscord } from '../src/db/users.ts'
 import { fakeDiscord } from './discord.ts'
 import { seedRun } from './rows.ts'
 
@@ -64,7 +65,7 @@ describe('clicking In / Out / Maybe', () => {
     expect(rewrite.data.content).toContain('**Hell yeah (1)** — Ada')
     expect(await db(env).select().from(schema.attendance).get()).toMatchObject({
       sessionId: SESSION_ID,
-      userId: '1001',
+      userId: await personOfDiscord(env, '1001' as DiscordId),
       intent: 'in'
     })
   })
@@ -116,10 +117,14 @@ describe('clicking In / Out / Maybe', () => {
 
   it('remembers the clicker and keeps their name cache current', async () => {
     await click('in', { id: '1001', name: 'Ada' })
-    expect((await getUser(env, '1001'))?.globalName).toBe('Ada')
+    expect((await getUser(env, await personOfDiscord(env, '1001' as DiscordId)))?.globalName).toBe(
+      'Ada'
+    )
 
     await click('maybe', { id: '1001', name: 'Ada Lovelace' })
-    expect((await getUser(env, '1001'))?.globalName).toBe('Ada Lovelace')
+    expect((await getUser(env, await personOfDiscord(env, '1001' as DiscordId)))?.globalName).toBe(
+      'Ada Lovelace'
+    )
   })
 
   it('keeps its buttons, so the post stays clickable after every rewrite', async () => {
