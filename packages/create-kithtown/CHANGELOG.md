@@ -1,8 +1,10 @@
 # create-kithtown
 
-## 3.4.0
+## 3.5.0
 
-No changes in this release.
+### Patch Changes
+
+- [#409](https://github.com/kith-town/kith-town/pull/409) [`6c6e9fa`](https://github.com/kith-town/kith-town/commit/6c6e9faae1ac1667e6880380fe74c5e17e07c6b5) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The shared CI and about repos moved from `jrvs-works` to `alxjrvs`: new sites call `alxjrvs/ci`, and the "About the dev" text is read from its new address.
 
 ## 3.1.0
 
