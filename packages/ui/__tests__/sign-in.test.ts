@@ -278,6 +278,19 @@ describe('st-sign-in', () => {
     expect(part(verify, 'message')?.textContent).toContain('needs the link from your email')
   })
 
+  test('signing in to confirm an email keeps where the link was going', async () => {
+    answer = () => Response.json({ errorMessage: 'no' }, { status: 401 })
+    const el = await mount(
+      '<st-sign-in view="verify" sign-in-href="/sign-in/"></st-sign-in>',
+      '/verify-email/?token=t9&to=%2Finvite%2Fabc'
+    )
+    for (let i = 0; i < 5; i++) await new Promise(resolve => setTimeout(resolve, 0))
+    await el.updateComplete
+    expect(part(el, 'switch')?.getAttribute('href')).toBe(
+      `/sign-in/?${new URLSearchParams({ to: '/verify-email/?to=%2Finvite%2Fabc' })}`
+    )
+  })
+
   test('signing in from a signed-out verify comes back to finish it', async () => {
     answer = () => Response.json({ errorMessage: 'Sign in' }, { status: 401 })
     const el = await mount('<st-sign-in view="verify"></st-sign-in>', '/verify-email/?token=t4')

@@ -113,6 +113,23 @@ export async function passFor(c: AuthCtx, accountId: string, relayed: Relayed): 
   return json({ code })
 }
 
+/** The longest way back an emailed link carries. */
+const BACK_MAX = 512
+
+/**
+ * A path to come back to. The confirm page stands for where it was going: its
+ * token is that tab's alone, and either link confirms the address by itself.
+ */
+function pastVerify(c: AuthCtx, to: string): string {
+  const path = sitePath(to, '')
+  if (path === '') return ''
+  const { pathname, searchParams } = new URL(path, 'https://site.invalid')
+  const verify = c.config.password?.pages?.verify ?? '/verify-email/'
+  return pathname.replace(/\/?$/, '/') === verify
+    ? sitePath(searchParams.get('to') ?? '', '')
+    : path
+}
+
 /** Emails a link of this kind to the address; `false` where no mailer is set or it failed. Errors are reported, never thrown. */
 export async function sendLink(
   c: AuthCtx,
@@ -120,7 +137,9 @@ export async function sendLink(
   kind: LinkKind,
   accountId: string,
   email: string,
-  relayed?: Relayed
+  relayed?: Relayed,
+  /** Where the visitor was going (a path on the site the link opens), kept on the link. */
+  to?: unknown
 ): Promise<boolean> {
   const password = c.config.password
   if (!password?.mail) return false
@@ -133,8 +152,14 @@ export async function sendLink(
       : (password.pages?.verify ?? '/verify-email/')
   try {
     const token = await openLink(c.config.sql, accountId, kind, c.now())
-    const link = `${url.origin}${sitePath(page, '/')}?token=${token}`
-    await password.mail(linkMail(kind, email, password.site, link))
+    const asked = typeof to === 'string' && to.length <= BACK_MAX ? pastVerify(c, to) : ''
+    // Never into a hand-off half done: its cookie is this browser's, and gone within the half hour.
+    const { handOff } = c.paths
+    const back = handOff !== undefined && asked.startsWith(handOff) ? '' : asked
+    const query = new URLSearchParams({ token, ...(back === '' ? {} : { to: back }) })
+    const link = `${url.origin}${sitePath(page, '/')}?${query}`
+    const asking = relayed ? c.config.handOff?.siteNames?.[relayed.site] : undefined
+    await password.mail(linkMail(kind, email, asking ?? password.site, link, password.site))
     return true
   } catch (err) {
     reportError(err, { step: `password-${kind}-mail` })
@@ -190,7 +215,7 @@ export async function signUp(
   }
   // Counted with resends, so signing up again and again cannot flood the address.
   if (!(await overLimit(c.config.sql, `verify-address:${email}`, LIMITS.forgotAddress, at)))
-    await sendLink(c, url, 'verify', accountId, email, relayed)
+    await sendLink(c, url, 'verify', accountId, email, relayed, body.to)
   // Relayed, it signs in nowhere until its address is confirmed (`passable`).
   if (relayed)
     return json(
@@ -305,7 +330,8 @@ export async function forgotPassword(
     })
     return json({ errorMessage: 'Password reset isn’t working right now' }, 500)
   }
-  const email = normalEmail((await bodyOf(c, request)).email)
+  const body = await bodyOf(c, request)
+  const email = normalEmail(body.email)
   if (email === null) return json({ errorMessage: 'Enter a valid email address' }, 400)
   const over =
     (await limited(c, 'forgot-caller', LIMITS.forgotCaller, [callerOf(c, request)])) ??
@@ -317,7 +343,7 @@ export async function forgotPassword(
       // Past the address's own limit the mail stops, but the answer is the same.
       if (await overLimit(c.config.sql, `forgot-address:${email}`, LIMITS.forgotAddress, at)) return
       const found = await passwordAccount(c.config.sql, c.tables.accounts, email)
-      if (found !== null) await sendLink(c, url, 'reset', found.accountId, email, relayed)
+      if (found !== null) await sendLink(c, url, 'reset', found.accountId, email, relayed, body.to)
     })().catch(err => reportError(err, { step: 'password-forgot' }))
   )
   return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } })

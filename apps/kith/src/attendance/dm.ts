@@ -1,5 +1,5 @@
 import type { PersonId } from '../people.ts'
-import { eq, sql } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { requireGuildId } from '../db/settings.ts'
@@ -64,8 +64,5 @@ export async function rememberDmState(
   userId: PersonId,
   dmState: 'open' | 'closed'
 ): Promise<void> {
-  await db(env)
-    .update(schema.users)
-    .set({ dmState, updatedAt: sql`(unixepoch())` })
-    .where(eq(schema.users.id, userId))
+  await db(env).update(schema.users).set({ dmState }).where(eq(schema.users.id, userId))
 }

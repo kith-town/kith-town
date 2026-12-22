@@ -52,7 +52,7 @@ beforeEach(() => {
     sql: kithDb(),
     cookiePrefix: 'kith',
     frontDoor: '/',
-    handOff: { self: 'kith', sites: SITES },
+    handOff: { self: 'kith', sites: SITES, siteNames: { su: 'SalvageUnion.io' } },
     password: { site: 'Kith.town', mail: async mail => void sent.push(mail) },
     google: { clientId: 'g', clientSecret: 's' },
     now: () => clock
@@ -135,10 +135,36 @@ describe('signing up on a game site', () => {
     expect(link.origin).toBe(SU)
     expect(link.pathname).toBe('/sign-in/')
     expect(link.searchParams.get('token')).not.toBe('')
-    // The password and the visitor's address crossed; the page's `to` did not.
+    expect(link.searchParams.get('to')).toBeNull()
+    // The password and the visitor's address crossed.
     const crossed = (await relayed[0]?.json()) as Record<string, unknown>
     expect(crossed.email).toBe(WREN.email)
     expect(relayed[0]?.headers.get(RELAY_CALLER_HEADER)).toBe('203.0.113.9')
+  })
+
+  test('the emailed link remembers where they were going, and only on this site', async () => {
+    await onSu('sign-up', { ...WREN, to: '/build/#/join/abc' })
+    expect(linkIn(sent.at(-1)).searchParams.get('to')).toBe('/build/#/join/abc')
+    await onSu('forgot', { email: WREN.email, to: '/build/#/join/abc' })
+    expect(linkIn(sent.at(-1)).searchParams.get('to')).toBe('/build/#/join/abc')
+    // Asked for while confirming an email: past that page, whose token stays in its own tab.
+    await onSu('forgot', { email: WREN.email, to: '/verify-email/?to=%2Finvite%2Fabc' })
+    expect(linkIn(sent.at(-1)).searchParams.get('to')).toBe('/invite/abc')
+    // Nor into a hand-off half done, which another browser cannot finish.
+    for (const [email, to] of [
+      ['two@example.com', '//evil.example/'],
+      ['three@example.com', '/auth/hand-off/?for=x&state=y']
+    ]) {
+      await onSu('sign-up', { ...WREN, email, to })
+      expect(linkIn(sent.at(-1)).searchParams.get('to')).toBeNull()
+    }
+  })
+
+  test('the email names the game site, and says who keeps the account', async () => {
+    await onSu('sign-up', WREN)
+    expect(sent.at(-1)?.subject).toBe('Confirm your email for SalvageUnion.io')
+    expect(sent.at(-1)?.text).toContain('Kith.town keeps the sign-in for SalvageUnion.io')
+    expect(sent.at(-1)?.text).toContain('If you didn’t make an account on SalvageUnion.io')
   })
 
   test('an address already in use says so', async () => {

@@ -1,7 +1,7 @@
 import { AUTH_PATHS, type Auth, cloudflareMailer, createAuth } from '@kithtown/worker/auth'
 import { d1Sql } from '@kithtown/worker/d1'
 import type { Env } from '../env.ts'
-import { HAND_OFF_SITES } from '../hand-off-sites.ts'
+import { HAND_OFF_SITE_NAMES, HAND_OFF_SITES } from '../hand-off-sites.ts'
 import { deleteUserData } from '../privacy/delete.ts'
 import { exportUserData } from '../privacy/export.ts'
 import { personOfAccount, SIGN_IN_TABLES } from './session.ts'
@@ -61,6 +61,24 @@ export const EMAIL_PAGES = {
   signIn: SIGN_IN_PAGE
 } as const
 
+/** How long a username counts as Discord's word for whose it is: a sign-in made on the way here. */
+const USERNAME_FRESH_S = 2 * 60
+
+/**
+ * The username Discord gave for this id a moment ago (a sign-in, or
+ * something they pressed), or null: only `rememberUser` writes `updated_at`.
+ * A username can change hands, and a site gives away what waits under it, so
+ * an older one is not passed on: the site asks Discord itself.
+ */
+async function confirmedUsername(env: Env, discordId: string): Promise<string | null> {
+  const seen = await env.DB.prepare(
+    'SELECT username FROM users WHERE discord_user_id = ? AND updated_at > unixepoch() - ?'
+  )
+    .bind(discordId, USERNAME_FRESH_S)
+    .first<{ username: string | null }>()
+  return seen?.username ?? null
+}
+
 /** Whether the account has a Discord: Account's own Delete my data and Download are theirs. */
 async function bornByDiscord(env: Env, accountId: string): Promise<boolean> {
   // Attached later counts too: another account may sign in as the same person.
@@ -92,7 +110,10 @@ export function kithAuth(env: Env): Auth {
       sites: HAND_OFF_SITES,
       signInPage: SIGN_IN_PAGE,
       // A site's "Continue with Discord": Kith's own Discord sign-in, then back.
-      providers: { discord: '/console/login' }
+      providers: { discord: '/console/login' },
+      // The emails a site's player asks for name that site, not only Kith.town.
+      siteNames: HAND_OFF_SITE_NAMES,
+      usernameOf: discordId => confirmedUsername(env, discordId)
     },
     // A sign-in by email or Google with nowhere to go lands on its account's page.
     frontDoor: SIGNED_IN_PAGE,
