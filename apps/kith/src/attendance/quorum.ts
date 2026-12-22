@@ -58,6 +58,11 @@ export interface Quorum {
    * Always empty under `quorum`, where an `out` is simply not an `in`.
    */
   vetoes: string[]
+  /**
+   * How many people on the roster said `out`, under either rule. A count and no
+   * names, so it may be shown to anybody who can see the session.
+   */
+  saidOut: number
   /** Whether the rule says it runs, right now. */
   met: boolean
   /** Whether the session has been confirmed at some point. */
@@ -134,13 +139,16 @@ function isUnanimous(target: ProjectionTarget, roster: number): boolean {
 export function quorumOf(target: ProjectionTarget, rows: AttendanceRow[]): Quorum {
   const roster = rows.filter(row => row.onRoster).length
   // While it forms, somebody who lost their place has no way to take an answer
-  // back, so only a place counts. A running campaign's guests do count.
+  // back, so only a place counts. A running campaign's guests do count, and its ghosts never.
   const forming = target.campaign?.state === 'FORMING'
-  const saidIn = rows.filter(row => row.intent === 'in' && (row.onRoster || !forming)).length
+  const saidIn = rows.filter(
+    row => row.intent === 'in' && !row.ghost && (row.onRoster || !forming)
+  ).length
+  const out = rows.filter(row => row.onRoster && row.intent === 'out')
   const confirmed = target.session.state === 'CONFIRMED'
 
   if (isUnanimous(target, roster)) {
-    const vetoes = rows.filter(row => row.onRoster && row.intent === 'out').map(row => row.userId)
+    const vetoes = out.map(row => row.userId)
     // Locked in is its GM saying it's on, knowing who is out: a Session 0's `out`
     // stopped nothing while the table formed, and doesn't once it has started.
     const met = vetoes.length === 0 || target.session.state === 'LOCKED'
@@ -154,6 +162,7 @@ export function quorumOf(target: ProjectionTarget, rows: AttendanceRow[]): Quoru
       saidIn,
       roster,
       vetoes,
+      saidOut: out.length,
       met,
       confirmed,
       state: target.session.state,
@@ -170,6 +179,7 @@ export function quorumOf(target: ProjectionTarget, rows: AttendanceRow[]): Quoru
     saidIn,
     roster,
     vetoes: [],
+    saidOut: out.length,
     met,
     confirmed,
     state: target.session.state,

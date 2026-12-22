@@ -22,6 +22,20 @@ for (const [page, to, site] of CASES)
     expect(query.get('site')).toBe(site)
   })
 
+// Signing in to confirm an email, from a browser that wasn't signed in, goes back
+// to the confirm page: never to the page that asks for the address to be confirmed.
+test('signing in to confirm an email goes back to confirm it', async ({ page }) => {
+  await page.route('**/auth/methods/', route => route.fulfill({ json: { methods: 'email' } }))
+  await page.route('**/auth/email/verify/', route => route.fulfill({ status: 401, json: {} }))
+  await page.route('**/auth/password/sign-in/', route => route.fulfill({ json: { ok: true } }))
+  await page.goto('/verify-email/?token=not-a-real-one')
+  await page.locator('st-sign-in').getByRole('link', { name: 'Sign in' }).click()
+  await page.getByLabel('Email').fill('made-up@kith.invalid')
+  await page.getByLabel('Password', { exact: true }).fill('not-a-real-password')
+  await page.locator('st-sign-in').getByRole('button', { name: 'Sign in' }).click()
+  await expect(page).toHaveURL(/\/verify-email\/?$/)
+})
+
 test('the sign-in page has one way in, and its link to make an account goes on to the same place', async ({
   page
 }) => {

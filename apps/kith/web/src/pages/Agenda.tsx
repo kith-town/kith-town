@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useAgenda, useCircles, useMe, type AgendaRow as Row } from '../api.ts'
-import { AgendaRow, statusOf } from '../components/AgendaRow.tsx'
+import { AgendaRow, needsAnswer, silenceIsYes, statusOf } from '../components/AgendaRow.tsx'
 import { dayHeading, dayOf, inDays, isoDay, time } from '../format.ts'
 import { signInHref } from '../signin.ts'
 import { GetJarvis } from '../components/GetJarvis.tsx'
@@ -19,6 +19,21 @@ const VIEWS = [
   { value: 'list', label: 'List' },
   { value: 'month', label: 'Month' }
 ] as const
+
+const and = new Intl.ListFormat('en', { type: 'conjunction' })
+
+/**
+ * What saying nothing means, for the sessions you can answer. In some campaigns
+ * it counts as coming and in others it doesn't, so somebody in both is told which.
+ */
+export function silenceLine(rows: Row[]): string | null {
+  const yours = rows.filter(row => row.canAnswer)
+  const counted = yours.filter(row => silenceIsYes(row) && row.myIntent !== 'out')
+  if (counted.length === 0) return null
+  const names = [...new Set(counted.map(row => row.campaignName ?? row.title))]
+  const where = yours.some(row => !silenceIsYes(row)) ? `In ${and.format(names)} you’re` : 'You’re'
+  return `${where} down as coming unless you say you can’t.`
+}
 
 /**
  * How far ahead the agenda reads (src/hub/agenda.ts), so the month view does
@@ -40,6 +55,7 @@ export function Agenda() {
   const agenda = useAgenda(effective)
   const circles = useCircles().data ?? []
   const rows = agenda.data?.rows ?? []
+  const silence = silenceLine(rows)
   // A circle is named only once there is more than one to tell apart.
   const circleName = (id: string) =>
     circles.length > 1 ? (circles.find(c => c.id === id)?.name ?? null) : null
@@ -90,6 +106,7 @@ export function Agenda() {
           <Link to="/games">See every game</Link>
         </p>
       ) : null}
+      {silence ? <p className="muted">{silence}</p> : null}
       {view === 'month' ? (
         <MonthView
           rows={rows}
@@ -126,9 +143,7 @@ function ListView({
     const day = dayOf(row.startsAt)
     days.set(day, [...(days.get(day) ?? []), row])
   }
-  const waiting = rows.filter(
-    r => r.canAnswer && r.myIntent === null && r.state !== 'LOCKED' && r.state !== 'CANCELLED'
-  )
+  const waiting = rows.filter(needsAnswer)
   return (
     <div className="split">
       <div className="main">
@@ -147,14 +162,25 @@ function ListView({
         <aside>
           {signedIn && waiting.length > 0 ? (
             <section className="panel">
-              <h2 className="panel-head label">Waiting on you</h2>
+              <h2 className="panel-head label">Needs your answer</h2>
               {waiting.map(row => (
                 <div
                   key={row.sessionId}
                   className="panel-row"
                   style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}
                 >
-                  <span style={{ fontWeight: 600 }}>{row.title}: no reply yet</span>
+                  {row.campaignId ? (
+                    <ToTable
+                      kind="campaign"
+                      id={row.campaignId}
+                      className="title-link"
+                      style={{ fontWeight: 600 }}
+                    >
+                      {row.title}
+                    </ToTable>
+                  ) : (
+                    <span style={{ fontWeight: 600 }}>{row.title}</span>
+                  )}
                   <span className="num muted" style={{ fontSize: 12 }}>
                     {dayHeading(dayOf(row.startsAt))}
                   </span>
@@ -170,7 +196,7 @@ function ListView({
                   ['in', 'In'],
                   ['maybe', 'Maybe'],
                   ['out', 'Out'],
-                  ['', 'No reply. Not a no.']
+                  ['', 'No reply yet']
                 ] as const
               ).map(([kind, label]) => (
                 <span key={label} className="row" style={{ gap: 8 }}>

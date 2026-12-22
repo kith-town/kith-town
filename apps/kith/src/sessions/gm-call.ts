@@ -20,7 +20,7 @@ import {
 import { attendanceRows } from '../attendance/rows.ts'
 import { quorumOf } from '../attendance/quorum.ts'
 import { gmOf } from '../campaigns/roster.ts'
-import { adminUser } from '../discord/admin-dm.ts'
+import { adminUser, askedForCircle } from '../discord/admin-dm.ts'
 import { rearm } from '../jobs/arm.ts'
 import { RESCHEDULE_JOB, proposalsFor } from '../polls/reschedule.ts'
 import { cancelSession } from './lifecycle.ts'
@@ -123,8 +123,8 @@ export async function askTheGm(env: Env, sessionId: string, by?: string): Promis
   const guildId = await getSetting<string>(env, SETTING_KEYS.guildId, circleId)
   const { mine } = await claim(env, ref)
   if (!mine) return 'already-asked'
-  // The GM, or Kith's admin for a campaign with no GM on its roster.
-  const gm = (await gmOf(env, target.campaign.id)) ?? (await adminUser(env, circleId))
+  // The GM, or whoever answers for its circle when its roster has none.
+  const gm = (await gmOf(env, target.campaign.id)) ?? (await askedForCircle(env, circleId))
   if (!gm) return pollWithoutAsking(env, ref, sessionId, by ?? verdict.vetoes[0], 'no-gm')
   // No server to DM through: the evening on hold waits in the GM's Inbox.
   if (!guildId) {
@@ -304,7 +304,9 @@ export async function decide(
 ): Promise<DecisionResult> {
   const target = await loadProjectionTarget(env, sessionId)
   if (!target?.campaign) return { outcome: 'gone' }
-  const answers = [await gmOf(env, target.campaign.id), await adminUser(env, targetCircle(target))]
+  const circleId = targetCircle(target)
+  const gm = await gmOf(env, target.campaign.id)
+  const answers = gm ? [gm, await adminUser(env, circleId)] : [await askedForCircle(env, circleId)]
   if (!answers.includes(actorId)) return { outcome: 'not-gm' }
 
   const { session } = target

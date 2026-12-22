@@ -145,10 +145,7 @@ describe('a GM without Discord', () => {
         })
       ).json()) as { id: string }
     ).id
-    // Gale sits at it as its GM, as a roster can seat them.
-    await db(env)
-      .insert(schema.campaignMembers)
-      .values({ campaignId: tableId, userId: gm.person, role: 'gm', joinedAt: 1 })
+    // Gale made it, so Gale is its GM, with nothing more to do.
     const { code } = (await (
       await call(`/api/v1/campaigns/${tableId}/invite`, { cookie: gm.cookie })
     ).json()) as { code: string }

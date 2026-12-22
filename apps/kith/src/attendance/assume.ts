@@ -4,7 +4,7 @@ import { and, eq, gte, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { rearm, type ArmedJob } from '../jobs/arm.ts'
-import { attendanceRows } from './rows.ts'
+import { attendanceRows, inRegister } from './rows.ts'
 import { quorumOf, type RuleKind } from './quorum.ts'
 import type { ProjectionTarget } from '../projection/target.ts'
 import { type PersonId, unnamed } from '../people.ts'
@@ -209,7 +209,7 @@ export function registerOf(env: Env, sessionId: string) {
     })
     .from(schema.attendance)
     .leftJoin(schema.users, eq(schema.attendance.userId, schema.users.id))
-    .where(and(eq(schema.attendance.sessionId, sessionId)))
+    .where(and(eq(schema.attendance.sessionId, sessionId), inRegister()))
     .all()
 }
 

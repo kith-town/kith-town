@@ -475,6 +475,10 @@ function answered(next: AgendaEntry, intent: KithIntent): AgendaEntry {
   // Somebody else's Out may not count, and only Kith knows when a hold is over.
   const { rule, required } = next.quorum
   const saidIn = next.quorum.saidIn + (intent === 'in' ? 1 : 0) - (before === 'in' ? 1 : 0)
+  const saidOut = Math.max(
+    0,
+    next.quorum.saidOut + (intent === 'out' ? 1 : 0) - (before === 'out' ? 1 : 0)
+  )
   const vetoed = rule === 'unanimous' && intent === 'out'
   const met =
     rule === 'unanimous' ? next.quorum.met && !vetoed : required !== null && saidIn >= required
@@ -490,6 +494,7 @@ function answered(next: AgendaEntry, intent: KithIntent): AgendaEntry {
       ...next.quorum,
       state,
       saidIn,
+      saidOut,
       met,
       confirmed: confirms || next.quorum.confirmed
     },

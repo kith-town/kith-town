@@ -118,6 +118,15 @@ describe('entering a campaign', () => {
     ])
   })
 
+  it('seats whoever makes it as its GM, but only at one Kith.town runs', async () => {
+    const gms = async () =>
+      (await db(env).select().from(schema.campaignMembers).all()).filter(row => row.role === 'gm')
+    await create({ ...valid, name: 'Elsewhere', kind: 'tracked' })
+    expect(await gms()).toHaveLength(0)
+    await create(valid)
+    expect(await gms()).toMatchObject([{ campaignId: 'age-of-umbra' }])
+  })
+
   it('refuses a second campaign of the same name', async () => {
     await create(valid)
     expect(await refusal(create(valid))).toContain('name is taken')

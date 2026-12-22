@@ -7,7 +7,7 @@ import '@kithtown/ui/kith/sign-in.css'
 import { HAND_OFF_SITE_NAMES } from '../../../src/hand-off-sites.ts'
 
 /** The confirm-your-address page (`EMAIL_PAGES.verify` in src/console/hand-off.ts). */
-const VERIFY_PAGE = '/verify-email/'
+const VERIFY_PAGE = /^\/verify-email\/?(?:\?|$)/
 
 /**
  * Kith's sign-in pages: the kit's shared one (`<st-sign-in>`), the same on
@@ -57,7 +57,7 @@ export function SignInPage({ view }: { view: SignInView }) {
           // pass, until its address is confirmed: every sign-in goes by its
           // page, which waits for that, or goes straight on.
           // Confirming the address is where its page goes once signed in.
-          if (event.detail.to.startsWith(VERIFY_PAGE)) return
+          if (VERIFY_PAGE.test(event.detail.to)) return
           event.preventDefault()
           window.location.assign(`/signed-in/?${new URLSearchParams({ to: event.detail.to })}`)
         }}

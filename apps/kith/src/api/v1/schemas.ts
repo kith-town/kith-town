@@ -144,6 +144,9 @@ const Quorum = z
     rule: z.enum(['quorum', 'unanimous']),
     required: z.number().int().nullable(),
     saidIn: z.number().int(),
+    saidOut: z.number().int().openapi({
+      description: 'How many people on its roster can’t make it. Never who.'
+    }),
     roster: z.number().int(),
     met: z.boolean(),
     confirmed: z.boolean(),
@@ -164,12 +167,16 @@ export const AgendaEntry = z
     state: z.string(),
     location: z.string().nullable(),
     campaignId: z.string().nullable(),
+    campaignName: z.string().nullable(),
     rosterSize: z.number().int(),
     tally: Tally,
     quorum: Quorum,
     inJeopardy: z.boolean(),
     mine: z.boolean(),
     canAnswer: z.boolean(),
+    ghost: z.boolean().openapi({
+      description: 'You keep a seat here but aren’t down to play, so your answer isn’t taken.'
+    }),
     myIntent: z.enum(['in', 'out', 'maybe']).nullable(),
     circleId: z.string().openapi({ description: 'The circle the campaign belongs to.' }),
     role: z
@@ -651,25 +658,6 @@ export const CampaignPlan = z
   .openapi('CampaignPlan')
 export type CampaignPlan = z.infer<typeof CampaignPlan>
 
-/** A table's roster, for its Party tab. */
-export const RosterMembers = z
-  .object({
-    members: z.array(
-      z.object({
-        person: Person,
-        role: z.enum(['gm', 'player']),
-        characterName: z.string().nullable(),
-        ghost: z.boolean().openapi({
-          description:
-            'Holds the seat but no longer plays: left out of attendance, DMs, recaps, reminders, surveys and polls.'
-        }),
-        bot: z.boolean().openapi({ description: 'Whether Discord says this account is a bot.' })
-      })
-    )
-  })
-  .openapi('RosterMembers')
-export type RosterMembers = z.infer<typeof RosterMembers>
-
 /** A table's record, for its Record tab: what it has played, who keeps coming, its open polls. */
 export const CampaignRecord = z
   .object({
@@ -866,6 +854,8 @@ export const SessionPlan = z
           .enum(['in', 'out', 'maybe'])
           .nullable()
           .openapi({ description: 'Null is not heard from, never the same as out.' }),
+        ghost: z.boolean().openapi({ description: 'Keeps a seat, but isn’t counted.' }),
+        onRoster: z.boolean().openapi({ description: 'False for a passer-by who left a note.' }),
         attended: z.boolean().nullable(),
         corrected: z.boolean(),
         note: z.string().nullable()

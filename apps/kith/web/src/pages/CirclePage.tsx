@@ -6,6 +6,7 @@ import {
   useCircles,
   useMakeCircle,
   useMe,
+  useMyTables,
   type Circle,
   type Person
 } from '../api.ts'
@@ -15,6 +16,10 @@ import { SubmitButton } from '../components/SubmitButton.tsx'
 import { LinkRow } from '../components/LinkRow.tsx'
 import { usePageTitle } from '../title.ts'
 import { browserZone } from '../zone.ts'
+
+/** The Campaigns page, its form on this circle. */
+const makeCampaignHref = (circleId: string): string =>
+  `/tables?${new URLSearchParams({ circle: circleId })}`
 
 /** The circles you run: the ones you are the GM of, which are the ones you own. */
 export function useCirclesIRun(): { circles: Circle[]; loaded: boolean } {
@@ -69,7 +74,7 @@ export function Circles() {
 }
 
 /**
- * Start a circle: a name now, your Discord server next, from its Settings.
+ * Start a circle: a name now, then its first campaign; a Discord server whenever, from its Settings.
  * Anybody signed in may; a circle is one server's space, owned by whoever
  * started it.
  */
@@ -83,8 +88,7 @@ function StartCircle() {
     make.mutate(
       { name: name.trim(), timezone: browserZone() },
       {
-        onSuccess: circle =>
-          void navigate({ to: '/circles/$id/settings', params: { id: circle.id } })
+        onSuccess: circle => void navigate({ to: '/circles/$id', params: { id: circle.id } })
       }
     )
   }
@@ -95,8 +99,8 @@ function StartCircle() {
       </div>
       <form className="panel-body stack" style={{ gap: 8 }} onSubmit={submit}>
         <p className="muted">
-          A circle is your group’s corner of Kith.town: one Discord server, plus its campaigns and
-          games. Name it, then connect your server.
+          A circle is your group: its campaigns and the people in them. You can connect a Discord
+          server whenever you like.
         </p>
         <div className="row">
           <input
@@ -135,6 +139,7 @@ export function CircleFrame({ id, children }: { id: string; children: ReactNode 
   // The head keeps its lines while the circles load: the picker's place is held for whoever runs more than one.
   const me = useMe().data
   const several = loaded ? circles.length > 1 : me?.signedIn === true && me.circlesRun > 1
+  const hasCampaign = useMyTables().data?.some(table => table.circleId === id)
   const navigate = useNavigate()
   return (
     <main className="page dash-page">
@@ -163,6 +168,8 @@ export function CircleFrame({ id, children }: { id: string; children: ReactNode 
           {circle && !circle.staging ? (
             <Button href={`/c/${encodeURIComponent(circle.slug)}`}>Its public page</Button>
           ) : null}
+          {/* The first one has its own panel below. */}
+          {hasCampaign ? <Button href={makeCampaignHref(id)}>Make a campaign</Button> : null}
           {/* One circle per Discord server (MAX_OWNED_CIRCLES each): /circles?new is where another one starts. */}
           <Button href="/circles?new">Start a circle</Button>
         </div>
@@ -194,6 +201,10 @@ export function CircleFrame({ id, children }: { id: string; children: ReactNode 
 function CircleBody({ id }: { id: string }) {
   const people = useCirclePeople(id)
   const data = people.data
+  const tables = useMyTables().data
+  // Only a circle you run: the form makes a campaign in no other.
+  const circle = useCirclesIRun().circles.find(c => c.id === id)
+  const connected = circle?.connected
 
   return (
     <CircleFrame id={id}>
@@ -202,6 +213,34 @@ function CircleBody({ id }: { id: string }) {
           <p>{people.error.message}</p>
           <GetJarvis />
         </div>
+      ) : null}
+      {circle && tables && !tables.some(table => table.circleId === id) ? (
+        <section className="panel">
+          <h2 className="panel-head label">Make your first campaign</h2>
+          <div className="panel-body stack" style={{ gap: 12 }}>
+            <p className="muted">
+              {circle.staging
+                ? 'Give it a name. In a test circle only you see it.'
+                : 'Give it a name, and you’ll get a link to send your players.'}
+            </p>
+            <div className="row">
+              <Button variant="primary" href={makeCampaignHref(id)}>
+                Make a campaign
+              </Button>
+              {connected === false ? (
+                <Button href={`/circles/${encodeURIComponent(id)}/settings`}>
+                  Connect a Discord server
+                </Button>
+              ) : null}
+            </div>
+            {connected === false ? (
+              <p className="muted" style={{ fontSize: 13 }}>
+                With a server, Kith.town’s bot posts sessions and reminders there. You can do that
+                later.
+              </p>
+            ) : null}
+          </div>
+        </section>
       ) : null}
       {data ? (
         <section className="panel">
@@ -217,7 +256,7 @@ function CircleBody({ id }: { id: string }) {
               {data.owner ? (
                 <li>
                   <Face person={data.owner} />
-                  <span className="muted">GM</span>
+                  <span className="gm-word">GM</span>
                 </li>
               ) : null}
             </ul>

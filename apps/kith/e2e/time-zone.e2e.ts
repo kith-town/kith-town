@@ -79,6 +79,6 @@ test('a new circle is made on the clock of the browser it is made in', async ({ 
   await page.goto('/circles')
   await page.getByLabel('Circle name').fill('The Den')
   await page.getByRole('button', { name: 'Start it' }).click()
-  await expect(page).toHaveURL(/\/circles\/den\/settings$/)
+  await expect(page).toHaveURL(/\/circles\/den$/)
   expect(made).toEqual({ name: 'The Den', timezone: 'America/New_York' })
 })

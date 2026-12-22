@@ -2273,7 +2273,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description You’d stop being able to run it */
+                /** @description It would have no GM, or you’d stop being able to run it */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -2352,7 +2352,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description You’d stop being able to run it */
+                /** @description It would have no GM, or you’d stop being able to run it */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -7942,6 +7942,7 @@ export type components = {
             state: string;
             location: string | null;
             campaignId: string | null;
+            campaignName: string | null;
             rosterSize: number;
             tally: {
                 in: number;
@@ -7953,6 +7954,8 @@ export type components = {
             inJeopardy: boolean;
             mine: boolean;
             canAnswer: boolean;
+            /** @description You keep a seat here but aren’t down to play, so your answer isn’t taken. */
+            ghost: boolean;
             /** @enum {string|null} */
             myIntent: "in" | "out" | "maybe" | null;
             /** @description The circle the campaign belongs to. */
@@ -7968,6 +7971,8 @@ export type components = {
             rule: "quorum" | "unanimous";
             required: number | null;
             saidIn: number;
+            /** @description How many people on its roster can’t make it. Never who. */
+            saidOut: number;
             roster: number;
             met: boolean;
             confirmed: boolean;
@@ -8394,6 +8399,18 @@ export type components = {
                 /** @description Whether Discord says this account is a bot. */
                 bot: boolean;
             }[];
+            /** @description Which of its GMs Kith.town asks when a player can’t make it: the first whose account is on. Null with none. */
+            asks: string | null;
+            /** @description Who has signed up and isn’t on the roster yet, while it is forming. Empty once it starts. */
+            signups: {
+                person: components["schemas"]["Person"];
+                characterName: string | null;
+                /**
+                 * @description in: joins the roster when it starts; waitlisted: behind its full seats; interested: holds no seat; held: waiting to be let into its Discord server.
+                 * @enum {string}
+                 */
+                state: "in" | "waitlisted" | "interested" | "held";
+            }[];
         };
         InviteLink: {
             code: string;
@@ -8407,6 +8424,25 @@ export type components = {
             };
             /** @description Its GM’s name, when it has one. */
             gm: string | null;
+            /** @description What it plays. */
+            game: string | null;
+            /** @description Its regular time, when it has one: a session, and every how many weeks. */
+            when: {
+                startsAt: number;
+                intervalWeeks: number;
+            } | null;
+            /** @description Null is no limit. */
+            seatsLeft: number | null;
+            /**
+             * @description What following it would do now: take a seat, join a forming campaign’s waitlist, or nothing, because a running one is full.
+             * @enum {string}
+             */
+            joining: "seat" | "waitlist" | "full";
+            /**
+             * @description Your own place, when you have one already; held until you’re let into its Discord server.
+             * @enum {string|null}
+             */
+            mine: "in" | "held" | "waitlisted" | null;
         };
         InviteJoined: {
             campaignId: string;
@@ -8676,6 +8712,10 @@ export type components = {
                  * @enum {string|null}
                  */
                 intent: "in" | "out" | "maybe" | null;
+                /** @description Keeps a seat, but isn’t counted. */
+                ghost: boolean;
+                /** @description False for a passer-by who left a note. */
+                onRoster: boolean;
                 attended: boolean | null;
                 corrected: boolean;
                 note: string | null;

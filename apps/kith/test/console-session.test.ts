@@ -89,6 +89,44 @@ describe('the roster', () => {
     ])
   })
 
+  it('marks a ghost who answered before, so nobody counts them', async () => {
+    await seed()
+    await db(env)
+      .insert(schema.attendance)
+      .values([
+        { sessionId: 's', userId: 'a', intent: 'out' },
+        { sessionId: 's', userId: 'b', intent: 'in' }
+      ])
+    await db(env)
+      .update(schema.campaignMembers)
+      .set({ ghost: 1 })
+      .where(eq(schema.campaignMembers.userId, 'a'))
+
+    const { roster, quorum } = (await sessionDetail(env, 's'))!
+    expect(roster.map(row => [row.userId, row.ghost])).toEqual([
+      ['a', true],
+      ['b', false],
+      ['c', false]
+    ])
+    expect(quorum).toMatchObject({ saidIn: 1, saidOut: 0 })
+    await env.DB.prepare("UPDATE campaign_members SET ghost = 1 WHERE user_id = 'b'").run()
+    expect((await sessionDetail(env, 's'))!.quorum.saidIn).toBe(0)
+  })
+
+  it('tells a passer-by who only left a note from the people counted', async () => {
+    await seed()
+    await db(env)
+      .insert(schema.attendance)
+      .values({ sessionId: 's', userId: '1001', intent: null, note: 'Good luck!' })
+    const { roster } = (await sessionDetail(env, 's'))!
+    expect(roster.map(row => [row.userId, row.onRoster])).toEqual([
+      ['1001', false],
+      ['a', true],
+      ['b', true],
+      ['c', true]
+    ])
+  })
+
   it('shows attended as null until the register is written', async () => {
     await seed()
     await db(env).insert(schema.attendance).values({ sessionId: 's', userId: 'a', intent: 'in' })

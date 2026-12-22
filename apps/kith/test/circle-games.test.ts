@@ -118,6 +118,19 @@ describe('making things in a circle you run', () => {
     expect(made?.circleId).toBe('second')
   })
 
+  it('seats whoever makes it as its GM', async () => {
+    const res = await api('POST', `/circles/${FIRST_CIRCLE_ID}/campaigns`, await as('owner-1'), {
+      name: 'Saltmarsh Nights'
+    })
+    const { id } = (await res.json()) as { id: string }
+    const seats = await db(env)
+      .select({ who: schema.campaignMembers.userId, role: schema.campaignMembers.role })
+      .from(schema.campaignMembers)
+      .where(eq(schema.campaignMembers.campaignId, id))
+      .all()
+    expect(seats).toEqual([{ who: 'owner-1', role: 'gm' }])
+  })
+
   it('makes a test campaign of a test game', async () => {
     await env.DB.prepare("UPDATE games SET staging = 1 WHERE id = 'mothership'").run()
     const res = await api('POST', `/circles/${FIRST_CIRCLE_ID}/campaigns`, await as('owner-1'), {

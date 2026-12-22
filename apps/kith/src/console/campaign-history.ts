@@ -3,6 +3,7 @@ import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { logsForCampaign, type SessionLogs } from './logs.ts'
 import { ENOUGH, attendanceRate, flakeForRoster, hasHistory } from '../campaigns/flake.ts'
+import { inRegister } from '../attendance/rows.ts'
 import { type PersonId, unnamed } from '../people.ts'
 
 /**
@@ -136,7 +137,10 @@ async function playedSessions(env: Env, campaignId: string): Promise<PlayedSessi
       discordId: schema.users.discordId
     })
     .from(schema.sessions)
-    .leftJoin(schema.attendance, eq(schema.attendance.sessionId, schema.sessions.id))
+    .leftJoin(
+      schema.attendance,
+      and(eq(schema.attendance.sessionId, schema.sessions.id), inRegister())
+    )
     .leftJoin(schema.users, eq(schema.attendance.userId, schema.users.id))
     .where(and(eq(schema.sessions.campaignId, campaignId), eq(schema.sessions.state, 'PLAYED')))
     .orderBy(desc(schema.sessions.startsAt), asc(schema.attendance.userId))

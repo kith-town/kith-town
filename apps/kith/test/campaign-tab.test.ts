@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:test'
-import { eq } from 'drizzle-orm'
+import { eq, ne } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
@@ -234,6 +234,26 @@ describe("a campaign's Campaign tab", () => {
     expect(
       (await api('POST', '/campaigns/hollowmere/transition', cookie, { to: 'RUNNING' })).status
     ).toBe(200)
+  })
+
+  it('has its sessions as soon as it starts, and none before', async () => {
+    const cookie = await as('gm-1')
+    const week = 7 * 86_400
+    await api('PATCH', '/campaigns/hollowmere', cookie, {
+      recurrenceAnchor: Math.floor(Date.now() / 1000) + week,
+      intervalWeeks: 1
+    })
+    const before = await api('GET', '/campaigns/hollowmere/plan', cookie)
+    expect(((await before.json()) as { upcoming: unknown[] }).upcoming).toEqual([])
+    const res = await api('POST', '/campaigns/hollowmere/transition', cookie, { to: 'RUNNING' })
+    const { plan } = (await res.json()) as { plan: { upcoming: { startsAt: number }[] } }
+    expect(plan.upcoming.length).toBeGreaterThan(1)
+    const elsewhere = await db(env)
+      .select()
+      .from(schema.sessions)
+      .where(ne(schema.sessions.campaignId, 'hollowmere'))
+      .all()
+    expect(elsewhere).toEqual([])
   })
 
   it('is a write only from Kith itself', async () => {

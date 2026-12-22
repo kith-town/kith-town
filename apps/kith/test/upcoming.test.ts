@@ -26,6 +26,7 @@ const counted = (over: Partial<Quorum> = {}): Quorum => ({
   saidIn: 0,
   roster: 0,
   vetoes: [],
+  saidOut: 0,
   met: false,
   confirmed: false,
   state: 'SCHEDULED',

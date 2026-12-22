@@ -50,11 +50,16 @@ export interface MaterialisedSession {
   startsAt: number
 }
 
-export async function materialiseHorizon(env: Env, now: Date): Promise<MaterialisedSession[]> {
+export async function materialiseHorizon(
+  env: Env,
+  now: Date,
+  /** This campaign alone, as when it starts: its sessions are there at once, not within the hour. */
+  only?: string
+): Promise<MaterialisedSession[]> {
   const made: MaterialisedSession[] = []
   const settings = new Map<string, CircleSettings>()
 
-  for (const row of await published(env)) {
+  for (const row of await published(env, only)) {
     // One campaign's bad cadence must not stop the others' from being made.
     try {
       // Each campaign runs on its own circle's horizon and clock.
@@ -417,7 +422,7 @@ export function numberedSessions(env: Env, campaignId: string): Promise<number> 
 }
 
 /** Those whose sessions go out (`isProjectable`), with a cadence or without. */
-function published(env: Env): Promise<CampaignRow[]> {
+function published(env: Env, only?: string): Promise<CampaignRow[]> {
   return db(env)
     .select({
       campaign: schema.campaigns,
@@ -425,6 +430,12 @@ function published(env: Env): Promise<CampaignRow[]> {
     })
     .from(schema.campaigns)
     .leftJoin(schema.games, eq(schema.campaigns.gameId, schema.games.id))
-    .where(and(inArray(schema.campaigns.state, PUBLISHED), isNull(schema.campaigns.offAt)))
+    .where(
+      and(
+        inArray(schema.campaigns.state, PUBLISHED),
+        isNull(schema.campaigns.offAt),
+        only === undefined ? undefined : eq(schema.campaigns.id, only)
+      )
+    )
     .all()
 }

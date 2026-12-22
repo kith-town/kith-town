@@ -110,7 +110,12 @@ describe("a campaign's invite link", () => {
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({
       campaign: { id: 'hollowmere', name: 'Hollowmere' },
-      gm: 'Name gm-1'
+      gm: 'Name gm-1',
+      game: null,
+      when: null,
+      seatsLeft: null,
+      joining: 'seat',
+      mine: null
     })
     expect((await api('GET', '/invites/not-a-code-of-anybodys')).status).toBe(404)
     const cut = await api('GET', '/invites/x')
@@ -124,6 +129,73 @@ describe("a campaign's invite link", () => {
     expect(await long.json()).toMatchObject({
       error: { message: 'That link is cut off or mistyped.' }
     })
+  })
+
+  it('says what it plays, when, and what pressing Join would do, and never who or where', async () => {
+    const { code } = await linkFor('gm-1')
+    const facts = async (who?: string) =>
+      (await (await api('GET', `/invites/${code}`, who ? await as(who) : undefined)).json()) as {
+        joining: string
+        seatsLeft: number | null
+        mine: string | null
+        when: { startsAt: number } | null
+      }
+    const set = (values: Partial<typeof schema.campaigns.$inferInsert>) =>
+      db(env).update(schema.campaigns).set(values).where(eq(schema.campaigns.id, 'hollowmere'))
+    await db(env)
+      .insert(schema.games)
+      .values({ id: 'lamplighters', name: 'Lamplighters', circleId: FIRST_CIRCLE_ID })
+      .onConflictDoNothing()
+    // Half a regular time is none.
+    await set({ gameId: 'lamplighters', capacity: 2, recurrenceAnchor: 2_000_000_000 })
+    expect(await facts()).toMatchObject({ game: 'Lamplighters', when: null })
+    await set({ intervalWeeks: 1 })
+    const open = await facts()
+    // One player; a ghost and the GM take no seat.
+    expect(open).toMatchObject({
+      when: { startsAt: 2_000_000_000, intervalWeeks: 1 },
+      seatsLeft: 1,
+      joining: 'seat',
+      mine: null
+    })
+    expect(JSON.stringify(open)).not.toContain('p-1')
+    // Once it has begun, the next evening rather than the first.
+    const week = 7 * 86_400
+    const now = Math.floor(Date.now() / 1000)
+    await set({ recurrenceAnchor: now - 30 * week + 3600, timezone: 'UTC' })
+    expect((await facts())?.when?.startsAt).toBe(now + 3600)
+    await set({ recurrenceAnchor: 2_000_000_000 })
+    expect(await facts('p-1')).toMatchObject({ mine: 'in' })
+
+    await set({ capacity: 1 })
+    expect(await facts('new-1')).toMatchObject({ seatsLeft: 0, joining: 'full', mine: null })
+    // Forming, its seats are its signups, and a full one has a waitlist.
+    await set({ state: 'FORMING' })
+    expect(await facts('new-1')).toMatchObject({ seatsLeft: 1, joining: 'seat' })
+    await db(env)
+      .insert(schema.signups)
+      .values([
+        { targetType: 'campaign_forming', targetId: 'hollowmere', userId: 'owner-1', state: 'in' },
+        {
+          targetType: 'campaign_forming',
+          targetId: 'hollowmere',
+          userId: 'new-1',
+          state: 'waitlisted'
+        }
+      ])
+    expect(await facts()).toMatchObject({ seatsLeft: 0, joining: 'waitlist' })
+    expect(await facts('owner-1')).toMatchObject({ mine: 'in' })
+    expect(await facts('new-1')).toMatchObject({ mine: 'waitlisted' })
+    // Still at the server's door, their place is only held.
+    await db(env)
+      .insert(schema.serverRequests)
+      .values({ userId: 'owner-1', circleId: FIRST_CIRCLE_ID, state: 'pending' })
+    expect(await facts('owner-1')).toMatchObject({ mine: 'held' })
+    // Turned away, pressing Join is what tells them.
+    await env.DB.prepare(
+      "UPDATE server_requests SET state = 'declined', decided_at = 4000000000"
+    ).run()
+    expect(await facts('owner-1')).toMatchObject({ mine: null })
   })
 
   it('seats whoever follows it as a player, once', async () => {
@@ -258,6 +330,42 @@ describe("a campaign's invite link", () => {
       { userId: 'owner-1', state: 'waitlisted' }
     ])
     expect(await seat('new-1')).toBeUndefined()
+  })
+
+  it('says waitlist to somebody waiting for a seat, though they wait at the server’s door too', async () => {
+    await env.DB.prepare(
+      "UPDATE campaigns SET state = 'FORMING', capacity = 1 WHERE id = 'hollowmere'"
+    ).run()
+    await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
+    globalThis.fetch = (async () =>
+      Response.json({ code: 10007, message: 'Unknown Member' }, { status: 404 })) as typeof fetch
+    const { code } = await linkFor('gm-1')
+    const press = async (who: string) =>
+      (
+        (await (await api('POST', `/invites/${code}`, await as(who), {})).json()) as {
+          outcome: string
+        }
+      ).outcome
+    expect([await press('new-1'), await press('new-1')]).toEqual(['held', 'held'])
+    expect([await press('owner-1'), await press('owner-1')]).toEqual(['waitlisted', 'waitlisted'])
+    // Turned away before they queued, they are in the queue all the same; turned away since, they aren't.
+    const mine = async () =>
+      (
+        (await (await api('GET', `/invites/${code}`, await as('owner-1'))).json()) as {
+          mine: string | null
+        }
+      ).mine
+    const now = Math.floor(Date.now() / 1000)
+    const declined = (decidedAt: number) =>
+      db(env)
+        .update(schema.serverRequests)
+        .set({ state: 'declined', decidedAt })
+        .where(eq(schema.serverRequests.userId, 'owner-1'))
+    await env.DB.prepare('DELETE FROM jobs').run()
+    await declined(now - 3600)
+    expect(await mine()).toBe('waitlisted')
+    await declined(now + 60)
+    expect(await mine()).toBeNull()
   })
 
   it('seats nobody the circle’s server turned away', async () => {

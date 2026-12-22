@@ -4,16 +4,19 @@ import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
 import type { Context } from 'hono'
 import { circleOf } from '../../circles/index.ts'
 import { InvalidCampaign } from '../../campaigns/write.ts'
-import { putMember, removeMember } from '../../campaigns/roster-write.ts'
+import { LastGm, putMember, removeMember } from '../../campaigns/roster-write.ts'
+import { gmOf } from '../../campaigns/roster.ts'
 import { learnBots } from '../../campaigns/ghosts.ts'
+import { settleUpcoming } from '../../campaigns/starting.ts'
 import type { Env } from '../../env.ts'
 import { avatarUrl } from '../../hub/people.ts'
 import { canAct } from '../../hub/visibility.ts'
 import { db, schema } from '../../db/index.ts'
-import { and, eq } from 'drizzle-orm'
+import { and, asc, eq, inArray, not } from 'drizzle-orm'
+import { placesAt, turnedAway } from '../../campaigns/claims.ts'
 import { Id, body, json, keepAliveOf, refusal, refuse, writeGuard, type V1Env } from './http.ts'
 import { seatOnSites } from '../../sites.ts'
-import { RosterMembers } from './schemas.ts'
+import { RosterMembers } from './roster-schema.ts'
 import { campaignToRun } from './table-routes.ts'
 
 /**
@@ -72,7 +75,7 @@ const putRoute = createRoute({
     401: refusal('Not signed in'),
     403: refusal('Not sent from Kith.town'),
     404: refusal('Not a campaign you run'),
-    409: refusal('You’d stop being able to run it'),
+    409: refusal('It would have no GM, or you’d stop being able to run it'),
     415: refusal('Not JSON')
   }
 })
@@ -89,13 +92,15 @@ const removeRoute = createRoute({
     401: refusal('Not signed in'),
     403: refusal('Not sent from Kith.town'),
     404: refusal('Not a campaign you run'),
-    409: refusal('You’d stop being able to run it')
+    409: refusal('It would have no GM, or you’d stop being able to run it')
   }
 })
 
 const NOT_YOURS = 'Kith.town has no campaign here that you run.'
 const LOCKED_OUT =
   'That would take away your own say over this campaign. Ask whoever runs its circle, or make somebody else its GM first.'
+
+const needsGm = (name: string) => `${name} needs a GM. Make somebody else GM first.`
 
 /** The roster as `rosterRows` reads it (joined order), with each person's face. */
 async function rosterOf(env: Env, campaignId: string) {
@@ -126,6 +131,8 @@ async function rosterOf(env: Env, campaignId: string) {
     .orderBy(schema.campaignMembers.joinedAt)
     .all()
   return RosterMembers.parse({
+    asks: (await gmOf(env, campaignId)) ?? null,
+    signups: await signedUp(env, campaignId, new Set(seated.map(row => row.userId))),
     members: rows.map(r => ({
       person: {
         id: r.userId,
@@ -138,6 +145,54 @@ async function rosterOf(env: Env, campaignId: string) {
       bot: r.bot === 1
     }))
   })
+}
+
+/**
+ * Everybody signed up to a campaign still forming who isn't on its roster yet,
+ * those with a place first, then the queue in its own order, then the interested.
+ * Signed up In without a place (`hasPlace`) is somebody still at the server's door.
+ */
+async function signedUp(env: Env, campaignId: string, onRoster: Set<PersonId>) {
+  const { campaigns, signups, users } = schema
+  const rows = await db(env)
+    .select({
+      userId: signups.userId,
+      state: signups.state,
+      characterName: signups.characterName,
+      username: users.username,
+      globalName: users.globalName,
+      avatar: users.avatar,
+      discordId: users.discordId
+    })
+    .from(signups)
+    .innerJoin(campaigns, eq(campaigns.id, signups.targetId))
+    .leftJoin(users, eq(users.id, signups.userId))
+    .where(
+      and(
+        eq(signups.targetType, 'campaign_forming'),
+        eq(signups.targetId, campaignId),
+        eq(campaigns.state, 'FORMING'),
+        inArray(signups.state, ['in', 'waitlisted', 'interested']),
+        // Turned away at the server's door, they won't be seated.
+        not(turnedAway())
+      )
+    )
+    .orderBy(asc(signups.position), asc(signups.createdAt), asc(signups.userId))
+    .all()
+  const placed = new Set((await placesAt(env, [campaignId])).map(place => place.userId))
+  const order = ['in', 'held', 'waitlisted', 'interested']
+  return rows
+    .filter(row => !onRoster.has(row.userId))
+    .map(row => ({
+      person: {
+        id: row.userId,
+        name: row.globalName ?? row.username ?? 'Someone',
+        avatarUrl: avatarUrl(row.discordId, row.avatar ?? null)
+      },
+      characterName: row.characterName,
+      state: row.state === 'in' && !placed.has(row.userId) ? ('held' as const) : row.state
+    }))
+    .sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state))
 }
 
 /**
@@ -203,7 +258,10 @@ export function rosterRoutes(v1: OpenAPIHono<V1Env>) {
         .get()
     const playing = (row: Awaited<ReturnType<typeof seatOf>>) =>
       row?.role === 'player' && row.ghost !== 1
-    const wasPlaying = playing(await seatOf())
+    /** Whose answers a session counts: anybody on it but a ghost. */
+    const counted = (row: Awaited<ReturnType<typeof seatOf>>) =>
+      row !== undefined && row.ghost !== 1
+    const before = await seatOf()
     try {
       await putMember(
         c.env,
@@ -216,9 +274,12 @@ export function rosterRoutes(v1: OpenAPIHono<V1Env>) {
             : { characterName: edit.characterName ? edit.characterName : null }),
           ...(edit.ghost === undefined ? {} : { ghost: edit.ghost })
         },
-        actor
+        actor,
+        // Somebody else runs a tracked one, and Kith.town asks nobody about it.
+        campaign.kind === 'run'
       )
     } catch (error) {
+      if (error instanceof LastGm) return refuse(c, 'conflict', needsGm(campaign.name))
       if (error instanceof InvalidCampaign) return refuse(c, 'invalid', error.message)
       throw error
     }
@@ -226,7 +287,10 @@ export function rosterRoutes(v1: OpenAPIHono<V1Env>) {
     // back): playing on its linked game sites' campaigns too. As written, so a
     // bot Kith made a ghost isn't.
     const keepAlive = keepAliveOf(c)
-    if (keepAlive && !wasPlaying && playing(await seatOf()))
+    const after = await seatOf()
+    // Whose answers count has changed: an "I can't make it" from a new ghost holds nothing up.
+    if (counted(before) !== counted(after)) await settleUpcoming(c.env, campaign.id, 'leave')
+    if (keepAlive && !playing(before) && playing(after))
       seatOnSites(c.env, campaign.id, userId, keepAlive)
     return roster(c, await rosterOf(c.env, campaign.id))
   })
@@ -240,7 +304,13 @@ export function rosterRoutes(v1: OpenAPIHono<V1Env>) {
     const userId = await currentPerson(c.env, named)
     if (await locksOut(c.env, actor, campaign, userId, true))
       return refuse(c, 'conflict', LOCKED_OUT)
-    await removeMember(c.env, campaign.id, userId, actor)
+    try {
+      await removeMember(c.env, campaign.id, userId, actor, campaign.kind === 'run')
+    } catch (error) {
+      if (error instanceof LastGm) return refuse(c, 'conflict', needsGm(campaign.name))
+      throw error
+    }
+    await settleUpcoming(c.env, campaign.id, 'leave')
     return roster(c, await rosterOf(c.env, campaign.id))
   })
 }

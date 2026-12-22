@@ -2,7 +2,8 @@ import { useParams } from '@tanstack/react-router'
 import { useCampaignPlan, useSessionPlan } from '../api.ts'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { AddSession } from '../components/AddSession.tsx'
-import { ComingUp, Lifecycle } from './CampaignTab.tsx'
+import { Lifecycle } from '../components/Lifecycle.tsx'
+import { ComingUp } from './CampaignTab.tsx'
 import { SessionBody } from './SessionTab.tsx'
 
 /**

@@ -2,7 +2,7 @@ import { env } from 'cloudflare:test'
 import { asc, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Env, OutboxMessage } from '../src/env.ts'
-import { answerSession } from '../src/api/v1/writes.ts'
+import { answerSession, signUpForming } from '../src/api/v1/writes.ts'
 import { viewerIn } from '../src/api/v1/viewer.ts'
 import { assumeAttendance } from '../src/attendance/assume.ts'
 import { HELL_YEAH, renderDayOfPost } from '../src/attendance/render.ts'
@@ -565,6 +565,14 @@ describe('a Session 0 before the table starts', () => {
     expect((await attendanceRows(env, id)).map(row => [row.userId, row.intent])).toEqual([
       ['gm', 'in']
     ])
+  })
+
+  it('takes no signup from its own GM, who would use up a seat', async () => {
+    const viewer = { userId: 'gm', organiser: true }
+    expect(await signUpForming(env, 'umbra', { person: 'gm' }, 'seat', viewer)).toMatchObject({
+      refused: 'closed',
+      message: 'You’re already on this campaign’s roster, so there’s nothing to sign up for.'
+    })
   })
 
   it('leaves out a ghost who signed up, and still shows its GM a test table', async () => {

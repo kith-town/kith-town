@@ -70,6 +70,22 @@ describe('clicking In / Out / Maybe', () => {
     })
   })
 
+  it('takes no answer from a ghost, and says why', async () => {
+    await click('in', { id: '1001', name: 'Ada' })
+    const ada = await personOfDiscord(env, '1001' as DiscordId)
+    await db(env)
+      .insert(schema.campaignMembers)
+      .values({ campaignId: 'age-of-umbra', userId: ada, role: 'player', ghost: 1 })
+      .onConflictDoUpdate({
+        target: [schema.campaignMembers.campaignId, schema.campaignMembers.userId],
+        set: { ghost: 1 }
+      })
+    const rewrite = await click('out', { id: '1001', name: 'Ada' })
+    expect(rewrite.type).toBe(InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE)
+    expect(rewrite.data.content).toContain('You’re not down to play at the moment.')
+    expect(await db(env).select().from(schema.attendance).all()).toMatchObject([{ intent: 'in' }])
+  })
+
   it('renders from D1, never from the message the click came from', async () => {
     const rewrite = await click('in', { id: '1001', name: 'Ada' })
     // The incoming message claimed 99. The database said one.

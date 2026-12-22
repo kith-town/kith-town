@@ -43,6 +43,11 @@ export interface AttendanceRow {
    * an answer is still true of the person who gave it.
    */
   onRoster: boolean
+  /**
+   * They answered, and are a ghost now: they keep a seat but don't play
+   * (`campaigns/ghosts.ts`), so unlike a guest's, their `in` brings nobody.
+   */
+  ghost?: boolean
 }
 
 export interface AttendanceView {

@@ -266,6 +266,36 @@ describe('grouping by day', () => {
     expect(body.rows[0]?.day).toBe('2037-11-08')
   })
 
+  it('counts neither a ghost’s old answer nor an out from somebody who left', async () => {
+    await campaign('umbra', { quorum: 3 })
+    for (const who of ['a', 'b', 'c']) await member('umbra', who)
+    await session('s', 'umbra', START + DAY)
+    for (const who of ['a', 'b', 'guest']) await said('s', who, 'in')
+    await said('s', 'gone', 'out')
+    // Somebody not on the roster who said in is a guest, and is coming.
+    expect((await agenda()).rows[0]).toMatchObject({
+      tally: { in: 3, out: 0, noReply: 1 },
+      quorum: { saidIn: 3, saidOut: 0, met: true }
+    })
+    await env.DB.prepare("UPDATE campaign_members SET ghost = 1 WHERE user_id = 'a'").run()
+    expect((await agenda()).rows[0]).toMatchObject({
+      rosterSize: 2,
+      tally: { in: 2, noReply: 1 },
+      quorum: { saidIn: 2, met: false }
+    })
+  })
+
+  it('offers a ghost no answer, since it would count for nothing', async () => {
+    await campaign('umbra', { quorum: null })
+    await member('umbra', '1001')
+    await member('umbra', '1002')
+    await session('s', 'umbra', START + DAY)
+    const mine = async () => (await agendaFor(env, ORGANISER, 'mine', NOW, 30)).rows[0]
+    expect(await mine()).toMatchObject({ campaignName: 'umbra', canAnswer: true, ghost: false })
+    await env.DB.prepare("UPDATE campaign_members SET ghost = 1 WHERE user_id = '1001'").run()
+    expect(await mine()).toMatchObject({ mine: true, canAnswer: false, ghost: true })
+  })
+
   it('falls back to the stated default rather than silently to UTC', async () => {
     await campaign('umbra')
     await session('s', 'umbra', Date.parse('2037-11-07T23:30:00Z') / 1000)

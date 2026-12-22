@@ -2,7 +2,14 @@ import { Link } from '@tanstack/react-router'
 import { type AgendaRow as Row, useAgenda, useHomes, useIntent } from '../api.ts'
 import { SITE_COPY } from '../../../src/site-copy.ts'
 import { GameCard } from './Games.tsx'
-import { Answers, statusOf, takesAnswers } from '../components/AgendaRow.tsx'
+import {
+  Answers,
+  NOT_PLAYING,
+  countedTally,
+  silenceIsYes,
+  statusOf,
+  takesAnswers
+} from '../components/AgendaRow.tsx'
 import { ModeArt } from '../components/ModeArt.tsx'
 import { TallySquares } from '../components/Squares.tsx'
 import { ToTable } from '../components/To.tsx'
@@ -100,11 +107,8 @@ function NextSession({
   const status = statusOf(row)
   const session = campaign ? sessionOf(row.title, campaign) : null
   const where = [session, row.location].filter(Boolean).join(', ')
-  // Where silence means yes, everybody who has said nothing is coming.
-  const silenceIsIn = row.quorum.rule === 'unanimous'
-  const tally = silenceIsIn
-    ? { ...row.tally, in: row.tally.in + row.tally.noReply, noReply: 0 }
-    : row.tally
+  const silenceIsIn = silenceIsYes(row)
+  const tally = countedTally(row)
   const count = [
     `${tally.in} in`,
     tally.maybe ? `${tally.maybe} maybe` : null,
@@ -143,6 +147,7 @@ function NextSession({
         {row.canAnswer && takesAnswers(row) ? (
           <Answers row={row} intent={intent} simple={silenceIsIn} size="md" />
         ) : null}
+        {row.ghost && row.state !== 'CANCELLED' ? <p className="muted">{NOT_PLAYING}</p> : null}
         {intent.error ? <p className="notice error">{intent.error.message}</p> : null}
       </div>
       <div className="next-session-art" aria-hidden="true">

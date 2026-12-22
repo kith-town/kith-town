@@ -176,6 +176,16 @@ export async function createCampaign(
       kind: input.kind,
       ...columns(input)
     }),
+    // Whoever makes it is its GM, until they hand it over on Party: with none,
+    // a player who can't make it puts a session on hold and nobody is asked.
+    // One Kith.town doesn't run has a GM of its own.
+    ...(input.kind === 'run'
+      ? [
+          d
+            .insert(schema.campaignMembers)
+            .values({ campaignId: id, userId: actor, role: 'gm' as const })
+        ]
+      : []),
     d.insert(schema.auditLog).values({
       id: crypto.randomUUID(),
       actorUserId: actor,

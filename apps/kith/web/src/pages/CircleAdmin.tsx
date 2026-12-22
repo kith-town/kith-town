@@ -225,6 +225,7 @@ function PersonSettingRow({
         id={`setting-${field.key}`}
         label={now ? 'Change to' : 'Pick somebody'}
         action="Make admin"
+        otherwise="You can pick them once they’re in one of its campaigns."
         busy={busy}
         onPick={save}
       />

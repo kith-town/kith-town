@@ -1,10 +1,12 @@
 import { env } from 'cloudflare:test'
+import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { dmPlayers } from '../src/attendance/player-dm.ts'
+import { attendanceRows } from '../src/attendance/rows.ts'
 import { rosterOf } from '../src/campaigns/roster.ts'
 import { flakeForRoster } from '../src/campaigns/flake.ts'
 import { playersOf } from '../src/surveys/index.ts'
@@ -122,6 +124,35 @@ describe('a ghost', () => {
     expect(dms).not.toContain(OLD)
   })
 
+  it('is left out of who said what, though they said In before', async () => {
+    const day = Math.floor(Date.now() / 1000) + 86_400
+    await db(env)
+      .insert(schema.sessions)
+      .values({
+        id: 'umbra-next',
+        kind: 'campaign_session',
+        campaignId: 'umbra',
+        startsAt: day,
+        endsAt: day + 3600
+      })
+    await db(env)
+      .insert(schema.attendance)
+      .values([
+        { sessionId: 'umbra-next', userId: OLD, intent: 'in' },
+        { sessionId: 'umbra-next', userId: ADA, intent: 'in' }
+      ])
+    const who = async (asked?: { ghosts: boolean }) =>
+      (await attendanceRows(testEnv(), 'umbra-next', asked))
+        .filter(row => row.intent)
+        .map(row => [row.userId, row.ghost === true])
+    expect(await who()).toEqual([[ADA, false]])
+    expect(await who({ ghosts: true })).toHaveLength(2)
+    // And another answer is refused, in words, rather than kept and ignored.
+    const res = await call('PUT', '/sessions/umbra-next/rsvp', OLD, { intent: 'out' })
+    expect(res.status).toBe(409)
+    expect(await res.text()).toContain('You’re not down to play at the moment.')
+  })
+
   it("is still on the GM's roster, marked, and a bot is found and made one", async () => {
     const roster = (await (await call('GET', '/campaigns/umbra/members', GM)).json()) as Roster
     expect(ghosts(roster).sort()).toEqual([OLD, BOT])
@@ -131,6 +162,46 @@ describe('a ghost', () => {
     await call('GET', '/campaigns/umbra/members', GM)
     expect(asked.filter(id => id === BOT)).toHaveLength(1)
     expect(await playersOf(testEnv(), 'umbra')).toEqual([ADA])
+  })
+
+  it('holds no session up with an answer that no longer counts', async () => {
+    const day = Math.floor(Date.now() / 1000) + 86_400
+    await db(env)
+      .insert(schema.sessions)
+      .values({
+        id: 'umbra-next',
+        kind: 'campaign_session',
+        campaignId: 'umbra',
+        startsAt: day,
+        endsAt: day + 3600
+      })
+    const state = async () =>
+      (
+        await db(env)
+          .select()
+          .from(schema.sessions)
+          .where(eq(schema.sessions.id, 'umbra-next'))
+          .get()
+      )?.state
+    const out = () => call('PUT', '/sessions/umbra-next/rsvp', ADA, { intent: 'out' })
+    const ada = '/campaigns/umbra/members/' + ADA
+    expect((await out()).status).toBe(200)
+    expect(await state()).toBe('JEOPARDY')
+    await call('PUT', ada, GM, { ghost: true })
+    expect(await state()).not.toBe('JEOPARDY')
+    // Back, as a GM even, their answer counts again; taken off, it doesn't.
+    await call('PUT', ada, GM, { role: 'gm' })
+    expect(await state()).toBe('JEOPARDY')
+    await call('PUT', ada, GM, { role: 'player' })
+    await db(env)
+      .update(schema.sessions)
+      .set({ startsAt: day - 90_000 })
+    await call('DELETE', ada, GM, {})
+    // Its start has passed with nobody deciding: a change of roster doesn't say it went ahead.
+    expect(await state()).toBe('JEOPARDY')
+    await db(env).update(schema.sessions).set({ startsAt: day })
+    await call('PUT', '/campaigns/umbra/members/' + OLD, GM, { ghost: false })
+    expect(await state()).not.toBe('JEOPARDY')
   })
 
   it('can be brought back, and a bot brought back stays back', async () => {

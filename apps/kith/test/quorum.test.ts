@@ -299,7 +299,7 @@ describe('the veto rule', () => {
   it('is not met the moment one person on the roster says out', async () => {
     const quorum = quorumOf(await target(), [row('1', 'in'), row('2', 'out'), row('3', null)])
 
-    expect(quorum).toMatchObject({ rule: 'unanimous', vetoes: ['2'], met: false })
+    expect(quorum).toMatchObject({ rule: 'unanimous', vetoes: ['2'], saidOut: 1, met: false })
   })
 
   it('does not count maybe as a veto', async () => {
@@ -317,7 +317,7 @@ describe('the veto rule', () => {
     // A veto is a seat saying it cannot make the date. Somebody who answered and
     // has since left the roster would otherwise hold an evening that is no
     // longer theirs — for ever, with nothing anyone could click to put it back.
-    expect(quorum).toMatchObject({ roster: 1, vetoes: [], met: true })
+    expect(quorum).toMatchObject({ roster: 1, vetoes: [], saidOut: 0, met: true })
   })
 
   it('hands back to quorum when the organiser sets one', async () => {
