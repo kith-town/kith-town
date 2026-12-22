@@ -50,8 +50,8 @@ describe('workers', () => {
 
   test('every Worker is listed, and every listed one exists', () => {
     expect(problems({ ...app('web'), ...app('new') })).toEqual([
-      "apps/new: has a wrangler.jsonc but is not one of the gate's workers",
-      "apps/bot: is one of the gate's workers but has no wrangler.jsonc"
+      "apps/new: has a Worker's config but is not one of the gate's workers",
+      "apps/bot: is one of the gate's workers but has no cloudflare.config.ts or wrangler.jsonc"
     ])
   })
 
@@ -78,7 +78,7 @@ describe('workers', () => {
       })
     })
     expect(found).toEqual([
-      'wrangler.jsonc "compatibility_date" differs:\n      apps/bot: "2026-01-01"\n      apps/web: "2026-12-01"',
+      'config "compatibility_date" differs:\n      apps/bot: "2026-01-01"\n      apps/web: "2026-12-01"',
       'script "deploy" differs:\n      apps/bot: "wrangler deploy --minify"\n      apps/web: "wrangler deploy"'
     ])
   })
@@ -94,6 +94,60 @@ describe('workers', () => {
       'apps/web: wrangler.jsonc does not turn on "observability.issues", so its errors are grouped by nothing'
     ])
     expect(problems(files, { ...options, observability: false } as typeof options)).toEqual([])
+  })
+
+  test('reads a cloudflare.config.ts, for its production mode, over a wrangler.jsonc', () => {
+    const cf = (worker: string): Record<string, string> => ({
+      'vite.config.ts': '',
+      'cloudflare.config.ts': `export default ({ mode }: { mode: string }) => ({ worker: {
+        entrypoint: 'src/worker/index.ts',
+        workersDev: mode === 'production',
+        compatibilityDate: '2026-12-01',
+        observability: { enabled: true, issues: { enabled: true } },
+        ${worker}
+      } })`
+    })
+    // One Worker built by Vite, one bundled by wrangler, and one still on wrangler.jsonc.
+    const bot = {
+      ...app('bot', {
+        ...cf(''),
+        'wrangler.config.ts': 'export default { uploadSourceMaps: true }'
+      })
+    }
+    delete bot['apps/bot/wrangler.jsonc']
+    delete bot['apps/bot/worker-configuration.d.ts'] // cf writes none to commit
+    expect(problems({ ...app('web', { ...cf(''), 'wrangler.jsonc': '{}' }), ...bot })).toEqual([])
+    expect(problems({ ...app('web'), ...bot })).toEqual([])
+
+    const wrong = cf(
+      "entrypoint: 'src/worker.ts', workersDev: undefined, compatibilityDate: '2026-01-01', observability: { enabled: true },"
+    )
+    const found = problems({ ...app('web', wrong), ...bot })
+    expect(found).toEqual([
+      'apps/web: entrypoint is "src/worker.ts", not "src/worker/index.ts"',
+      'apps/web: workersDev is unset; set it to true or false',
+      'apps/web: cloudflare.config.ts does not turn on "observability.issues", so its errors are grouped by nothing',
+      'config "compatibility_date" differs:\n      apps/bot: "2026-12-01"\n      apps/web: "2026-01-01"',
+      'config "observability" differs:\n      apps/bot: {"enabled":true,"issues":{"enabled":true}}\n      apps/web: {"enabled":true}'
+    ])
+  })
+
+  test('a cloudflare.config.ts setting compares under its wrangler.jsonc name', () => {
+    const cf = `export default { worker: { entrypoint: 'src/worker/index.ts', workersDev: false,
+      compatibilityDate: '2026-12-01', logpush: true, limits: { cpuMs: 50 },
+      observability: { enabled: true, headSamplingRate: 0.5, issues: { enabled: true } } } }`
+    const jsonc = WRANGLER.replace(
+      '"observability": { "enabled": true,',
+      '"limits": { "cpu_ms": 50 }, "observability": { "enabled": true, "head_sampling_rate": 0.5,'
+    )
+    const files = {
+      ...app('web', { 'cloudflare.config.ts': cf, 'vite.config.ts': '' }),
+      ...app('bot', { 'wrangler.jsonc': jsonc })
+    }
+    expect(problems(files)).toEqual([])
+    expect(
+      problems(files, { ...OPTIONS, sharedKeys: ['logpush', 'limits'] } as typeof OPTIONS)
+    ).toEqual(['config "logpush" differs:\n      apps/bot: unset\n      apps/web: true'])
   })
 
   test('the types file can be named or left out', () => {

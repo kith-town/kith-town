@@ -69,13 +69,18 @@ describe('observability', () => {
     const config = (traces: boolean) =>
       `export default (ctx: { mode: string }) => ({ worker: { name: ctx.mode, observability: { enabled: true, issues: { enabled: true }, traces: { enabled: ${traces} } } } })\n`
     const options = { ...OPTIONS, wranglers: { web: 'cloudflare.config.ts' } }
-    // Alone it is Vite's, which always writes source maps.
-    const vite = tree({ ...WIRED, 'cloudflare.config.ts': config(true) })
+    // Vite, which Astro builds with, writes source maps; wrangler, the bundler otherwise, doesn't.
+    const astro = { 'astro.config.ts': '' }
+    const vite = tree({ ...WIRED, ...astro, 'cloudflare.config.ts': config(true) })
     expect(observabilityProblems(vite, options)).toEqual([])
     // `worker` may be a function of its own (`defineWorker`).
     const nested = `const { worker } = (${config(true).replace('export default ', '').trim()})({ mode: '' })\nexport default { worker: () => worker }\n`
-    const defined = tree({ ...WIRED, 'cloudflare.config.ts': nested })
+    const defined = tree({ ...WIRED, ...astro, 'cloudflare.config.ts': nested })
     expect(observabilityProblems(defined, options)).toEqual([])
+    const bare = tree({ ...WIRED, 'cloudflare.config.ts': config(true) })
+    expect(observabilityProblems(bare, options)).toEqual([
+      'web: cloudflare.config.ts does not set "upload_source_maps", so its issues point at the bundle'
+    ])
     const blind = tree({
       ...WIRED,
       'cloudflare.config.ts': config(false),
