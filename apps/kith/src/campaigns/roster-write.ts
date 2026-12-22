@@ -212,8 +212,8 @@ export async function putMember(
     ...(keepGm && before?.role === 'gm' && role !== 'gm'
       ? [stillHasGm(env, campaignId, input.userId)]
       : []),
-    // A player's seat came free: they run it now, or no longer play.
-    ...(campaign.state === 'FORMING' && played && (role === 'gm' || ghost)
+    // The seat they had, as a player or by a signup, may be free: they run it, or don't play.
+    ...(campaign.state === 'FORMING' && (role === 'gm' || ghost || bornGhost)
       ? nextInQueue(d, campaignId)
       : []),
     // Playing here now, and not before (new, a GM made a player, a ghost brought back):

@@ -2,6 +2,7 @@ import type { PersonId } from '../people.ts'
 import { and, eq, inArray, isNull } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
+import { nextInQueue } from './forming-signup.ts'
 import { type DiscordUser, getUser } from '../discord/rest.ts'
 
 /**
@@ -54,9 +55,18 @@ export async function learnBots(env: Env, userIds: PersonId[]): Promise<void> {
       .set({ ghost: 1 })
       // A GM is never a ghost (`putMember`): a bot seated as GM stays one.
       .where(and(eq(schema.campaignMembers.userId, id), eq(schema.campaignMembers.role, 'player')))
+    // A bot's seat at a table still forming goes to the first in its queue.
+    const held = bot
+      ? await d
+          .select({ campaignId: schema.campaignMembers.campaignId })
+          .from(schema.campaignMembers)
+          .where(eq(schema.campaignMembers.userId, id))
+          .all()
+      : []
     await d.batch([
       d.update(schema.users).set({ bot }).where(eq(schema.users.id, id)),
-      ...(bot ? [seats] : [])
+      ...(bot ? [seats] : []),
+      ...held.flatMap(({ campaignId }) => nextInQueue(d, campaignId))
     ])
   }
 }

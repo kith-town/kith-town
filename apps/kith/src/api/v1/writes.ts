@@ -9,6 +9,7 @@ import { loadProjectionTarget } from '../../projection/target.ts'
 import { takesIntent } from '../../sessions/takes-intent.ts'
 import { campaignTarget, track } from '../../obs/funnel.ts'
 import { INVITE_REFUSALS } from '../../campaigns/invites.ts'
+import { leaveTable } from '../../campaigns/leave.ts'
 import { keptOff } from '../../campaigns/seat-record.ts'
 import { joinForming, leaveForming, type FormingOutcome } from '../../campaigns/forming-signup.ts'
 import { rearm } from '../../jobs/arm.ts'
@@ -123,7 +124,7 @@ export async function signUpForming(
   }
   const outcome =
     action === 'out'
-      ? await leaveForming(env, campaignId, actor.person)
+      ? await unSignUp(env, campaignId, actor.person)
       : await joinForming(env, campaignId, actor.person, action)
   if (outcome === 'not-forming')
     return { refused: 'closed', message: 'That campaign has stopped taking signups.' }
@@ -140,6 +141,21 @@ export async function signUpForming(
       await rearm(db(env), [roleJob(actor.person, campaignId)])
   }
   return { ok: true, outcome, listing: await listingFor(env, 'campaign', campaignId, viewer) }
+}
+
+/** Out again: off its roster too, for a player on it, since that is being signed up as well. */
+async function unSignUp(env: Env, campaignId: string, person: PersonId): Promise<FormingOutcome> {
+  const campaign = await db(env)
+    .select({ state: schema.campaigns.state })
+    .from(schema.campaigns)
+    .where(eq(schema.campaigns.id, campaignId))
+    .get()
+  if (campaign?.state === 'FORMING' && (await isOnRoster(env, campaignId, person))) {
+    const left = await leaveTable(env, campaignId, person, { actor: person })
+    // Whoever runs it stays on it, and gives up only a signup from when they played.
+    if (left !== 'runs') return 'withdrawn'
+  }
+  return leaveForming(env, campaignId, person)
 }
 
 /**
