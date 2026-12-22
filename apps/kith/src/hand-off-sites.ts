@@ -4,10 +4,12 @@
  * Worker imports: the web app shares it.
  */
 
+import { SITE_ORIGINS } from './origins.ts'
+
 /** Each vassal site's hand-off address, by the name Kith knows it by (`SITES`). */
 export const HAND_OFF_SITES: Readonly<Record<string, string>> = {
-  salvageunion: 'https://salvageunion.io/auth/hand-off/',
-  'duality-town': 'https://duality.town/auth/hand-off/'
+  salvageunion: `${SITE_ORIGINS.salvageunion}/auth/hand-off/`,
+  'duality-town': `${SITE_ORIGINS['duality-town']}/auth/hand-off/`
 }
 
 /** Each vassal site's name as its players know it, by the same key. */

@@ -1,5 +1,6 @@
 import { discordOf } from '../db/users.ts'
 import type { PersonId } from '../people.ts'
+import { ORIGIN } from '../origins.ts'
 import { and, eq, isNotNull, like, or } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -14,7 +15,7 @@ import { attendanceRows } from '../attendance/rows.ts'
 import { SETTING_DEFAULTS, SETTING_KEYS, settingOr } from '../db/settings.ts'
 import { sessionTitle, targetCircle, type ProjectionTarget } from '../projection/target.ts'
 
-const SITE = 'https://kith.town'
+const SITE = ORIGIN
 const DEFAULT_FROM = 'kith@kith.town'
 
 /** The start, in the circle's own zone: the one its day-of reminder keeps. */

@@ -252,6 +252,115 @@ describe('deployPreset', () => {
     expect(() => commands.preview?.({ WORKERS_CI_BRANCH: 'main' }, sh)).toThrow('never on main')
   })
 
+  test('TARGET=staging builds and deploys env.staging, on its own database', () => {
+    const staged = {
+      ...options,
+      site: {
+        ...options.site,
+        database: { production: 'shared', staging: 'shared-staging' },
+        staging: {
+          vars: { PUBLIC_ORIGIN: 'https://staging.lantern.town' },
+          worker: 'lantern-staging',
+          sql: 'apps/web/staging.sql'
+        }
+      }
+    }
+    const env = { WORKERS_CI_BRANCH: 'main', WORKERS_CI_COMMIT_SHA: sha, TARGET: 'staging' }
+    const { sh, ran } = fakeShell()
+    const commands = deployPreset(staged)
+    commands.build?.(env, sh)
+    expect(ran[0]?.env).toEqual({
+      PUBLIC_COMMIT_REF: 'abcdef012345',
+      PUBLIC_ORIGIN: 'https://staging.lantern.town',
+      CLOUDFLARE_ENV: 'staging'
+    })
+    commands.deploy?.(env, {
+      ...sh,
+      file: () => 'CREATE TRIGGER IF NOT EXISTS one AFTER INSERT ON a BEGIN END;'
+    })
+    commands['deploy-bot']?.(env, sh)
+    expect(ran.slice(1).map(r => r.cmd)).toEqual([
+      'bunx wrangler d1 execute shared-staging --remote --yes --env staging --command DROP TRIGGER IF EXISTS one;',
+      'bunx wrangler d1 migrations apply shared-staging --remote --env staging',
+      `bunx wrangler d1 execute shared-staging --remote --yes --env staging --file ${options.root}/apps/web/staging.sql`,
+      'bunx wrangler deploy --env staging',
+      'bunx wrangler deploy --env staging'
+    ])
+    expect(() => commands.deploy?.({ ...env, WORKERS_CI_BRANCH: 'feat' }, sh)).toThrow(
+      'only on main'
+    )
+  })
+
+  test('a staging deploy refuses the live Worker’s own Workers Builds build', () => {
+    const { sh, ran } = fakeShell()
+    const commands = deployPreset({
+      ...options,
+      site: {
+        ...options.site,
+        worker: 'lantern',
+        database: { production: 'shared', staging: 'shared-staging' },
+        staging: { vars: {}, worker: 'lantern-staging' }
+      }
+    })
+    const env = {
+      WORKERS_CI_BRANCH: 'main',
+      TARGET: 'staging',
+      WRANGLER_CI_OVERRIDE_NAME: 'lantern'
+    }
+    expect(() => commands.deploy?.(env, sh)).toThrow('lantern-staging')
+    expect(() => commands['deploy-bot']?.(env, sh)).toThrow('stagingWorker')
+    expect(ran).toEqual([])
+    commands.deploy?.({ ...env, WRANGLER_CI_OVERRIDE_NAME: 'lantern-staging' }, sh)
+    expect(ran.length).toBeGreaterThan(0)
+  })
+
+  test('a staging deploy never falls back to production', () => {
+    const env = { WORKERS_CI_BRANCH: 'main', TARGET: 'staging' }
+    const { sh, ran } = fakeShell()
+    // No staging at all, then staging with no database of its own, then a misspelt target.
+    const none = deployPreset(options)
+    for (const command of ['build', 'deploy', 'deploy-bot'])
+      expect(() => none[command]?.(env, sh)).toThrow('no staging')
+    const noDatabase = deployPreset({
+      ...options,
+      site: { ...options.site, staging: { vars: {}, worker: 'lantern-staging' } }
+    })
+    expect(() => noDatabase.deploy?.(env, sh)).toThrow('no staging database')
+    expect(() => none.deploy?.({ ...env, TARGET: 'stagign' }, sh)).toThrow("TARGET is 'stagign'")
+    expect(ran).toEqual([])
+  })
+
+  test('a deploy ships only the Worker the build is for', () => {
+    const built = (name: string) => {
+      const { sh, ran } = fakeShell()
+      const commands = deployPreset({
+        ...options,
+        site: {
+          ...options.site,
+          worker: 'lantern',
+          builtConfig: 'apps/web/dist/server/wrangler.json',
+          database: { production: 'shared', staging: 'shared-staging' },
+          staging: { vars: {}, worker: 'lantern-staging' }
+        }
+      })
+      const files = { ...sh, file: () => JSON.stringify({ name }) }
+      return { ran, deploy: (env: BuildEnv) => commands.deploy?.(env, files) }
+    }
+    const main = { WORKERS_CI_BRANCH: 'main' }
+    const live = built('lantern')
+    expect(() => live.deploy({ ...main, TARGET: 'staging' })).toThrow(
+      'the build is for lantern, not lantern-staging'
+    )
+    expect(live.ran).toEqual([])
+    live.deploy(main)
+    expect(live.ran.length).toBeGreaterThan(0)
+    const staging = built('lantern-staging')
+    expect(() => staging.deploy(main)).toThrow('the build is for lantern-staging, not lantern')
+    expect(staging.ran).toEqual([])
+    staging.deploy({ ...main, TARGET: 'staging' })
+    expect(staging.ran.length).toBeGreaterThan(0)
+  })
+
   test('deploy-bot deploys the bot from its own build only', () => {
     const { sh, ran } = fakeShell()
     const registered: string[] = []

@@ -10,6 +10,7 @@ import { transition } from './campaigns/lifecycle.ts'
 import { FIRST_CIRCLE_ID } from './db/schema.ts'
 import type { Env } from './env.ts'
 import { canAct } from './hub/visibility.ts'
+import { SITE_ORIGINS } from './origins.ts'
 import type { PersonId } from './people.ts'
 import { enqueueUnprojection } from './projection/outbox.ts'
 import { SITE_IDS, SITES, type Site, TAKES_WITHOUT_DISCORD, withTimeout } from './sites.ts'
@@ -80,7 +81,7 @@ const EMPTY = `NOT EXISTS (SELECT 1 FROM sessions WHERE campaign_id = ?1 AND sta
   AND NOT EXISTS (SELECT 1 FROM suggestions WHERE game_kind = 'campaign' AND game_id = ?1)
   AND NOT EXISTS (SELECT 1 FROM stop_signs WHERE game_kind = 'campaign' AND game_id = ?1)
   AND NOT EXISTS (SELECT 1 FROM links WHERE target_type = 'campaign' AND target_id = ?1
-    AND url NOT LIKE 'https://salvageunion.io/%' AND url NOT LIKE 'https://duality.town/%')
+    AND url NOT LIKE '${SITE_ORIGINS.salvageunion}/%' AND url NOT LIKE '${SITE_ORIGINS['duality-town']}/%')
   AND NOT EXISTS (SELECT 1 FROM audit_log a JOIN campaign_members m
     ON m.campaign_id = ?1 AND m.role = 'player' AND m.user_id = json_extract(a.detail, '$.userId')
     WHERE a.target_type = 'campaign' AND a.target_id = ?1 AND a.action = 'member.add'

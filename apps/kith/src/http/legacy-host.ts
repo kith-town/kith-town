@@ -1,3 +1,5 @@
+import { ORIGIN } from '../origins.ts'
+
 /**
  * Kith has had three homes: orrey.alxjrvs.com (the product's old name), then
  * kith.alxjrvs.com, and now kith.town. The old hostnames still point at this
@@ -10,7 +12,7 @@
  * health check the deploy verifies, and the JSON API.
  */
 export const LEGACY_HOSTS: readonly string[] = ['orrey.alxjrvs.com', 'kith.alxjrvs.com']
-export const CURRENT_ORIGIN = 'https://kith.town'
+export const CURRENT_ORIGIN: string = ORIGIN
 
 const STAYS = [
   '/interactions',

@@ -129,7 +129,7 @@ function ownPages(): Plugin {
           html = swap(html, new RegExp(`("${name}" content=")[^"]*(")`), page.title)
         for (const name of ['description', 'og:description', 'twitter:description'])
           html = swap(html, new RegExp(`("${name}" content=")[^"]*(")`), page.description)
-        html = swap(html, /("og:url" content=")[^"]*(")/, `https://kith.town/${path}`)
+        html = swap(html, /("og:url" content=")[^"]*(")/, `${ORIGIN}/${path}`)
         html = swap(html, /(<div id="root">)(<\/div>)/, page.body)
         writeFileSync(join(dir, page.file), html)
       }
@@ -149,8 +149,23 @@ function ownPages(): Plugin {
  */
 const worker = 'http://127.0.0.1:8787'
 
+/** The Kith this build is for: kith.town, or staging's (bin/deploy sets it, src/origins.ts reads it). */
+const ORIGIN = process.env.KITH_ORIGIN || 'https://kith.town'
+
+/** On a staging build, index.html's own links to kith.town name staging instead. */
+function ownOrigin(): Plugin {
+  return {
+    name: 'kith-origin',
+    transformIndexHtml: {
+      order: 'pre',
+      handler: html => html.replaceAll('https://kith.town', ORIGIN)
+    }
+  }
+}
+
 export default defineConfig({
-  plugins: [react(), changelog(), about(), modeHead(), ownPages()],
+  define: { KITH_ORIGIN: JSON.stringify(ORIGIN) },
+  plugins: [react(), changelog(), about(), modeHead(), ownOrigin(), ownPages()],
   publicDir: '../public',
   build: {
     outDir: '../dist',

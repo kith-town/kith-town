@@ -1,27 +1,47 @@
 #!/usr/bin/env bash
-# Deploys Kith to production: the deploy step of the repo root's .github/workflows/deploy-kith.yml.
+# Deploys Kith to production or staging (`bin/deploy staging`): the deploy step of the repo root's .github/workflows/deploy-kith.yml.
 # Build the site into dist/, apply D1 migrations, deploy the Worker with the
 # site as its assets, then register its Discord slash commands. Reads
 # CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID, and for the commands
 # KITH_DISCORD_APPLICATION_ID, KITH_DISCORD_BOT_TOKEN and KITH_DISCORD_GUILD_ID
-# (the same keys the Worker gets as secrets). Migrations
+# (the same keys the Worker gets as secrets). Staging registers none. Migrations
 # expand before code that needs them, and contract only once no deployed
 # release reads the old shape, so rolling the Worker back never needs a schema
 # rollback.
 set -euo pipefail
 
 target="${1:-production}"
-[ "$target" = "production" ] || { echo "bin/deploy: Kith has only production, not '$target'" >&2; exit 2; }
+case "$target" in
+  production) database=orrey; flags=() ;;
+  staging) database=kith-staging; flags=(--env staging); export KITH_ORIGIN=https://staging.kith.town ;;
+  *) echo "bin/deploy: production or staging, not '$target'" >&2; exit 2 ;;
+esac
 : "${CLOUDFLARE_API_TOKEN:?set CLOUDFLARE_API_TOKEN (a key in the kith-town-ci 1Password Environment, loaded by the shared Deploy)}"
 : "${CLOUDFLARE_ACCOUNT_ID:?set CLOUDFLARE_ACCOUNT_ID (a key in the kith-town-ci 1Password Environment, loaded by the shared Deploy)}"
 
 bun run build
-bunx wrangler d1 migrations apply orrey --remote
-bunx wrangler deploy
+if [ "$target" = staging ]; then
+  # Search engines never list staging.
+  printf '/*\n  X-Robots-Tag: noindex\n' > dist/_headers
+fi
+if [ "$target" = staging ]; then
+  # staging.sql makes these again after the migrations: SQLite refuses to rebuild a table a trigger names.
+  drops=$(sed -n 's/^CREATE TRIGGER IF NOT EXISTS \([a-z_]*\) .*/DROP TRIGGER IF EXISTS \1;/p' staging.sql | tr '\n' ' ')
+  bunx wrangler d1 execute "$database" --remote --yes "${flags[@]}" --command "$drops"
+fi
+bunx wrangler d1 migrations apply "$database" --remote ${flags[@]+"${flags[@]}"}
+if [ "$target" = staging ]; then
+  bunx wrangler d1 execute "$database" --remote --yes "${flags[@]}" --file staging.sql
+fi
+bunx wrangler deploy ${flags[@]+"${flags[@]}"}
 
 # The commands go after the Worker, so Discord never lists a command the live
 # Worker can't answer. A PUT of the whole set: re-registering an unchanged set
 # changes nothing, and a removed command disappears.
+if [ "$target" = staging ]; then
+  echo "Staging shares the live Discord app, whose commands are production's: none registered."
+  exit 0
+fi
 : "${KITH_DISCORD_APPLICATION_ID:?set KITH_DISCORD_APPLICATION_ID (a key in the kith-town-ci 1Password Environment, loaded by the shared Deploy)}"
 : "${KITH_DISCORD_BOT_TOKEN:?set KITH_DISCORD_BOT_TOKEN (a key in the kith-town-ci 1Password Environment, loaded by the shared Deploy)}"
 : "${KITH_DISCORD_GUILD_ID:?set KITH_DISCORD_GUILD_ID (a key in the kith-town-ci 1Password Environment, loaded by the shared Deploy)}"

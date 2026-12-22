@@ -7,6 +7,7 @@
 //   <st-managed-by href="https://kith.town/circles?new"></st-managed-by>
 //
 // It is a plain link, so a site with Kith switched off simply leaves it out.
+import { KITH_SITE } from '@kithtown/core/kith'
 import { css, html, nothing } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
 import { StElement, define } from '../internal/element'
@@ -14,7 +15,7 @@ import { relFor } from '../internal/rel'
 import { tokens } from '../internal/styles'
 
 /** Kith's front door, where an unmanaged table is invited to go. */
-export const KITH_HOME = 'https://kith.town/'
+export const KITH_HOME: string = `${KITH_SITE}/`
 
 export class StManagedBy extends StElement {
   static override styles: CSSResultGroup = [

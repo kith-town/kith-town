@@ -4,6 +4,7 @@ import type { Env } from '../env.ts'
 import { drainJobs } from '../jobs/drain.ts'
 import { materialiseHorizon } from '../campaigns/materialise.ts'
 import { reconcileDiscordEvents } from '../discord/reconcile.ts'
+import { noGoogle } from '../google/calendar.ts'
 import { renewWatchIfDue } from '../google/watch.ts'
 import { reconcile } from '../google/sync.ts'
 import { sweepBackports } from '../backport.ts'
@@ -62,7 +63,9 @@ export async function handleScheduled(event: ScheduledController, env: Env): Pro
         // and every event that should not be there comes down. Hourly, so
         // anything missed, lost or deleted by hand is back within the hour.
         try {
-          await reconcileDiscordEvents(env, new Date(event.scheduledTime))
+          // Staging has no events to look for: its channel only says one would have been made.
+          if (env.ENVIRONMENT !== 'staging')
+            await reconcileDiscordEvents(env, new Date(event.scheduledTime))
         } catch (error) {
           console.error('discord: event reconcile failed', error)
         }
@@ -73,7 +76,7 @@ export async function handleScheduled(event: ScheduledController, env: Env): Pro
         // so this opens one when there is none and replaces one before it
         // lapses. Daily against a weekly TTL and a two-day window, so a tick
         // that fails has two more before anything is missed.
-        await renewWatchIfDue(env, Math.floor(event.scheduledTime / 1000))
+        if (!noGoogle(env)) await renewWatchIfDue(env, Math.floor(event.scheduledTime / 1000))
         // The way-in log keeps 90 days (src/obs/funnel.ts). Daily is plenty.
         try {
           await pruneFunnel(env, Math.floor(event.scheduledTime / 1000))
@@ -93,7 +96,7 @@ export async function handleScheduled(event: ScheduledController, env: Env): Pro
         // reliable, and a nightly pass is what makes an unreliable channel
         // merely slow. Never messages — a change it finds goes through the same
         // handlers, and those decide what is worth saying.
-        await reconcile(env)
+        if (!noGoogle(env)) await reconcile(env)
         break
 
       case 'backports':

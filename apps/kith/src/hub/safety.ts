@@ -1,4 +1,5 @@
 import type { PersonId } from '../people.ts'
+import { ORIGIN } from '../origins.ts'
 import { and, desc, eq, gt, isNull } from 'drizzle-orm'
 import { stopSignContent } from '@kithtown/bot/stop-sign'
 import type { Env } from '../env.ts'
@@ -95,7 +96,7 @@ const DEFAULT_FROM = 'kith@kith.town'
  * Links in the email point at the site people use. Not PUBLIC_ORIGIN, which is
  * where Google pushes to and is still the workers.dev hostname.
  */
-const SITE = 'https://kith.town'
+const SITE = ORIGIN
 /**
  * How long a press is still worth delivering. An alert that turns up in the
  * channel after the evening is over helps nobody and alarms everybody, so the
