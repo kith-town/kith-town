@@ -1,7 +1,7 @@
 {
   "name": "@kithtown/ui",
   "description": "The SRD sites' shared UI as Lit web components, themed per site through --st-* role tokens, with React, Vue, Svelte and Astro wrappers",
-  "version": "3.10.0",
+  "version": "3.11.0",
   "type": "module",
   "license": "MIT",
   "repository": {

@@ -1,5 +1,13 @@
 # @kithtown/worker
 
+## 3.11.0
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @kithtown/client@3.11.0
+  - @kithtown/core@3.11.0
+
 ## 3.10.0
 
 ### Minor Changes
