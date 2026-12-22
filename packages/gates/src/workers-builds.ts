@@ -243,6 +243,12 @@ export function targetOf(env: BuildEnv): DeployTarget {
   return target
 }
 
+/** A preview goes up with `preview`, never with a command that would read it as production. */
+function refusePreview(env: BuildEnv, command: string): void {
+  if (env.TARGET === 'preview')
+    throw new Error(`TARGET is 'preview': ${command} is for production or staging`)
+}
+
 /** One Workers Builds command. */
 export type BuildCommand = (env: BuildEnv, sh: Shell) => void
 
@@ -465,10 +471,13 @@ export function deployPreset(options: DeployPresetOptions): Record<string, Build
     },
     deploy(env, sh) {
       onlyOn(branchOf(env, sh), production, true, 'deploy')
+      refusePreview(env, 'deploy')
       const staging = toStaging(env)
       const wanted = staging ? site.staging?.worker : (site.worker ?? site.preview?.worker)
       if (wanted) refuseOtherBuild(env, wanted, 'deploy')
-      if (site.builtConfig && wanted) {
+      if (site.builtConfig) {
+        if (!wanted)
+          throw new Error('this site names no Worker to check its build for (site.worker)')
         const { name } = JSON.parse(sh.file(join(options.root, site.builtConfig))) as {
           name?: string
         }
@@ -526,10 +535,11 @@ export function deployPreset(options: DeployPresetOptions): Record<string, Build
   if (bot) {
     commands['deploy-bot'] = (env, sh) => {
       onlyOn(branchOf(env, sh), production, true, 'deploy-bot')
+      refusePreview(env, 'deploy-bot')
       const staging = toStaging(env)
       const wanted = staging ? bot.stagingWorker : bot.worker
-      // Unnamed on staging: any Workers Builds build would rename it to its own Worker, maybe the live one.
-      if (staging && !wanted && env.WRANGLER_CI_OVERRIDE_NAME)
+      // Unnamed on staging: with no `env.staging` in its config, wrangler only warns and deploys the live bot.
+      if (staging && !wanted)
         throw new Error('this site names no staging bot Worker (bot.stagingWorker)')
       if (wanted) refuseOtherBuild(env, wanted, 'deploy-bot')
       sh.run(['bunx', 'wrangler', 'deploy', ...envFlags(staging)], {
