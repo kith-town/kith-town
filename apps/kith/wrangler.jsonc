@@ -137,7 +137,11 @@
         "queue": "kith-outbox",
         "max_batch_size": 10,
         "max_batch_timeout": 10,
+        // MAX_RETRIES in src/queue/consumer.ts says the same.
         "max_retries": 5,
+        // Seconds between tries, so five retries outlast a short D1, Discord or
+        // Google failure instead of all landing inside it.
+        "retry_delay": 60,
         "dead_letter_queue": "kith-outbox-dlq"
       }
     ]

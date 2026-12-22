@@ -86,6 +86,11 @@ function refFor(sessionId: string): PublicationRef {
 
 async function upsert(env: Env, target: ProjectionTarget, eventId: string): Promise<void> {
   const { session } = target
+
+  // Called off since this was asked for: a retry waits a minute, long enough
+  // for the cancel's own delete to finish first, and must not put the event back
+  // up. The Discord projector does the same.
+  if (session.state === 'CANCELLED') return unproject(env, target, eventId)
   const fingerprint = await googleFingerprint(target)
 
   const link = await db(env)
