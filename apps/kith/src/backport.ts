@@ -27,7 +27,7 @@ import { db, schema } from './db/index.ts'
 import { httpsUrl } from './hub/knowledge.ts'
 import type { Env } from './env.ts'
 import { personOfSignIn, signInAccountOf } from './console/session.ts'
-import { siteNamesOf } from './site-names.ts'
+import { type SiteNames, siteNamesOf } from './site-names.ts'
 import {
   type AdoptInput,
   isHttps,
@@ -58,13 +58,13 @@ export const SIGN_IN_BUDGET_MS = 10_000
 /** The site's own name for its campaign, as `KithSite.adopt` takes it. */
 function adoptInput(
   site: Site,
-  { discordId, aliases }: { discordId: string; aliases: string[] },
+  names: SiteNames,
   siteCampaignId: string,
   kithCampaignId: string
 ): AdoptInput {
   return site === 'salvageunion'
-    ? { discordId, aliases, gameId: siteCampaignId, kithCampaignId }
-    : { discordId, aliases, campaignId: siteCampaignId, kithCampaignId }
+    ? { ...names, gameId: siteCampaignId, kithCampaignId }
+    : { ...names, campaignId: siteCampaignId, kithCampaignId }
 }
 
 /** The site's page as a table link holds it (`addLink`'s rule), or none. */
