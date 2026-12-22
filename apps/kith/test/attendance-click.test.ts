@@ -166,6 +166,16 @@ describe('clicks that cannot be honoured', () => {
     expect(answer.data.content).toMatch(/retired/)
   })
 
+  it('keeps a Session 0 to the people with a place, before the table starts', async () => {
+    await db(env).update(schema.campaigns).set({ state: 'FORMING' })
+    for (const arg of ['in', 'out', 'maybe', 'note']) {
+      const answer = await click(arg, { id: '1001', name: 'Ada' })
+      expect(answer.type).toBe(InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE)
+      expect(answer.data.content).toBe('That is for the people in that campaign.')
+    }
+    expect(await db(env).select().from(schema.attendance).all()).toEqual([])
+  })
+
   it('retires an id Kith minted but no longer understands', async () => {
     const answer = await click('sideways', { id: '1001', name: 'Ada' })
     expect(answer.data.content).toMatch(/retired/)

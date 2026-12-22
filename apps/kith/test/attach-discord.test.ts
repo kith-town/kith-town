@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '../src/http/app.ts'
 import { STATE_COOKIE } from '../src/console/cookies.ts'
 import { ATTACH_COOKIE, MERGE_COOKIE } from '../src/console/attach.ts'
+import { CHECK_JOB } from '../src/campaigns/claims.ts'
 import { currentPerson, ensureUser, personOfDiscord } from '../src/db/users.ts'
 import { startWatch, WATCH_JOB, watchJob } from '../src/hub/server-door.ts'
 import { PERSON_COLUMNS } from '../src/people-move.ts'
@@ -279,6 +280,25 @@ describe('attaching Discord to an account born by email', () => {
     expect(seats.results).toEqual([
       { who: bea.person, role: 'gm', ghost: 0, character: 'Wren', joined: 1700000000 }
     ])
+  })
+
+  it('asks about the server again where the Discord merged was turned away', async () => {
+    await callback('', false)
+    const bea = await signUp()
+    const circle = await circleOf(bea.cookie)
+    await env.DB.prepare(
+      "INSERT INTO server_requests (user_id, circle_id, state, decided_at) VALUES (?, ?, 'declined', 1)"
+    )
+      .bind(await adaIs(), circle)
+      .run()
+    const response = await callback(bea.cookie)
+    const both = `${bea.cookie}; ${pairOf(response, MERGE_COOKIE)}`
+    await call('/console/me/merge', { method: 'POST', cookie: both, body: { merge: true } })
+    const job = await env.DB.prepare('SELECT payload, state FROM jobs WHERE kind = ?')
+      .bind(CHECK_JOB)
+      .first<{ payload: string; state: string }>()
+    expect(job?.state).toBe('pending')
+    expect(JSON.parse(job!.payload)).toEqual({ userId: bea.person, circleId: circle })
   })
 
   it('keeps the only character either had, merged', async () => {

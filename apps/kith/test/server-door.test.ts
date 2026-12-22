@@ -7,7 +7,11 @@ import { createApp } from '../src/http/app.ts'
 import { ASK_JOB, postAsk } from '../src/hub/server-door.ts'
 import { isMemberOf } from '../src/hub/membership.ts'
 import { transition } from '../src/campaigns/lifecycle.ts'
-import { CHECK_JOB, WATCH_JOB, watchForJoin } from '../src/hub/server-door.ts'
+import { WATCH_JOB, checkLater, watchForJoin } from '../src/hub/server-door.ts'
+import { CHECK_JOB, isWithoutPlace, placesOf } from '../src/campaigns/claims.ts'
+import { lacksPlaceNow } from '../src/hub/place.ts'
+import { joinForming } from '../src/campaigns/forming-signup.ts'
+import { drainJobs } from '../src/jobs/drain.ts'
 import { ROLE_JOB, giveGameRole } from '../src/hub/game-role.ts'
 import { InteractionResponseType, InteractionType, MessageFlags } from '../src/discord/types.ts'
 import { fakeDiscord } from './discord.ts'
@@ -382,6 +386,44 @@ describe('what the review caught', () => {
     expect(jobs).toHaveLength(1)
   })
 
+  it('gives the seat back when the later check finds somebody turned away before', async () => {
+    const decidedAt = Math.floor(Date.now() / 1000) - 3600
+    await db(env)
+      .insert(schema.serverRequests)
+      .values({ userId: '2001', circleId: FIRST_CIRCLE_ID, state: 'declined', decidedAt })
+    // Seated while Discord couldn't say whether they were in.
+    await addPerson('2001')
+    await joinForming(env, 'colossus', '2001')
+    await checkLater(env, '2001', FIRST_CIRCLE_ID)
+    expect(await placesOf(env, '2001')).toEqual([])
+    await env.DB.prepare('UPDATE jobs SET run_at = 0').run()
+    await drainJobs(env)
+    expect((await signupOf('campaign_forming', 'colossus', '2001'))?.state).toBe('out')
+  })
+
+  it('counts a seat from before they were turned away once the check finds them in', async () => {
+    const decidedAt = Math.floor(Date.now() / 1000)
+    await addPerson('2001')
+    await joinForming(env, 'colossus', '2001')
+    await db(env)
+      .update(schema.signups)
+      .set({ updatedAt: decidedAt - 60 })
+    await db(env)
+      .insert(schema.serverRequests)
+      .values({
+        userId: '2001',
+        circleId: FIRST_CIRCLE_ID,
+        state: 'declined',
+        decidedAt: decidedAt - 30
+      })
+    outsiders.delete('2001')
+    expect(await placesOf(env, '2001')).toEqual([])
+    await checkLater(env, '2001', FIRST_CIRCLE_ID)
+    await env.DB.prepare('UPDATE jobs SET run_at = 0').run()
+    await drainJobs(env)
+    expect(await placesOf(env, '2001')).toHaveLength(1)
+  })
+
   it('notices somebody waiting who joined the server another way', async () => {
     const cookie = await as('2001')
     await call('PUT', '/api/v1/campaigns/colossus/signup', cookie, { action: 'seat' })
@@ -389,6 +431,15 @@ describe('what the review caught', () => {
     const me = (await (await call('GET', '/api/v1/session', cookie)).json()) as { server: string }
     expect(me.server).toBe('member')
     expect(await isMemberOf(env, 'campaign', 'colossus', '2001')).toBe(true)
+  })
+
+  it('takes a press on its post from somebody waiting who is in by now', async () => {
+    await call('PUT', '/api/v1/campaigns/colossus/signup', await as('2001'), { action: 'seat' })
+    const colossus = { id: 'colossus', state: 'FORMING' }
+    await db(env).update(schema.serverRequests).set({ state: 'pending' })
+    outsiders.delete('2001')
+    expect(await isWithoutPlace(env, colossus, '2001')).toBe(true)
+    expect(await lacksPlaceNow(env, colossus, '2001')).toBe(false)
   })
 
   it('says which places a campaign that stopped moving kept', async () => {

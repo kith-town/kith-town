@@ -1,6 +1,7 @@
 import type { PersonId } from '../people.ts'
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray, ne } from 'drizzle-orm'
 import type { Env } from '../env.ts'
+import { isAtTable } from '../campaigns/claims.ts'
 import { db, schema } from '../db/index.ts'
 import { isProvisional } from './server-door.ts'
 import { circleOfCampaign } from '../circles/index.ts'
@@ -43,7 +44,8 @@ export function targetType(_kind: 'campaign'): 'campaign' {
 
 /**
  * Who a game's calendar is for: the players actually in it. A campaign's
- * roster, or an In signup while it is still forming. Interested and
+ * roster, or a place while it is still forming (`isAtTable`), or a signup still
+ * In once it started, from somebody let into the server since. Interested and
  * waitlisted are not in yet, so they get no feed link.
  */
 export async function isPlayingIn(
@@ -53,20 +55,22 @@ export async function isPlayingIn(
   userId: PersonId | undefined
 ): Promise<boolean> {
   if (!userId) return false
+  if (await isAtTable(env, id, userId)) return true
   const seat = await db(env)
     .select({ userId: schema.signups.userId })
     .from(schema.signups)
+    .innerJoin(schema.campaigns, eq(schema.campaigns.id, schema.signups.targetId))
     .where(
       and(
         eq(schema.signups.targetType, 'campaign_forming'),
         eq(schema.signups.targetId, id),
         eq(schema.signups.userId, userId),
-        eq(schema.signups.state, 'in')
+        eq(schema.signups.state, 'in'),
+        ne(schema.campaigns.state, 'FORMING')
       )
     )
     .get()
-  if (seat && !(await isProvisional(env, userId, await circleOfCampaign(env, id)))) return true
-  return onRoster(env, id, userId)
+  return seat !== undefined && !(await isProvisional(env, userId, await circleOfCampaign(env, id)))
 }
 
 async function onRoster(env: Env, campaignId: string, userId: PersonId): Promise<boolean> {

@@ -113,6 +113,7 @@ export async function dmRecap(env: Env, logId: number): Promise<void> {
       ? `${escaped.slice(0, room - 1).replace(/\\+$/, s => (s.length % 2 ? s.slice(1) : s))}…`
       : escaped
   await dmPlayers(env, {
+    signedUp: true,
     campaignId: target.campaign.id,
     targetId: target.session.id,
     label: `recap-dm:${log.id}`,

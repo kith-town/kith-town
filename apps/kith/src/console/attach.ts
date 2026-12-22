@@ -1,4 +1,7 @@
+import { and, eq } from 'drizzle-orm'
 import type { Env } from '../env.ts'
+import { db, schema } from '../db/index.ts'
+import { checkLater } from '../hub/server-door.ts'
 import { failUnlessChanged, mergePeople, renamePerson } from '../people-move.ts'
 import { type DiscordId, type PersonId, personIdFor, STAND_IN } from '../people.ts'
 import { ensureUser, mintFeedToken, personOfDiscord } from '../db/users.ts'
@@ -141,7 +144,7 @@ export async function join(
   ]
   try {
     // Their row may wait on a first visit, and a merge needs somebody to merge into.
-    if (merge)
+    if (merge) {
       await mergePeople(
         env,
         await personOfDiscord(env, discordId),
@@ -149,6 +152,11 @@ export async function join(
         discordId,
         attach
       )
+      // They are merged whatever happens here.
+      await recheckDoors(env, person).catch((error: unknown) =>
+        console.error('asking about the server after a merge', person, error)
+      )
+    }
     // Somebody to DM now: their row said nobody (`welcomeStandIn`).
     else
       await env.DB.batch([
@@ -167,6 +175,17 @@ export async function join(
     if (!merge && (await known(env, discordId))) return 'merge'
     throw error
   }
+}
+
+/** What they signed up for with no Discord to ask about is asked about now, where it was turned away. */
+async function recheckDoors(env: Env, person: PersonId): Promise<void> {
+  const { serverRequests } = schema
+  const turnedAway = await db(env)
+    .select({ circleId: serverRequests.circleId })
+    .from(serverRequests)
+    .where(and(eq(serverRequests.userId, person), eq(serverRequests.state, 'declined')))
+    .all()
+  for (const { circleId } of turnedAway) await checkLater(env, person, circleId)
 }
 
 export type Method = 'discord' | 'google'

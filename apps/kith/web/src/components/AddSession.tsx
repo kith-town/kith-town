@@ -49,6 +49,8 @@ export function AddSession({ plan }: { plan: CampaignPlan }) {
   const [draft, setDraft] = useState(EMPTY)
   const [said, setSaid] = useState<string | null>(null)
   if (plan.state === 'CONCLUDED') return null
+  // Kith.town numbers the sessions of a slot, and none before the campaign starts.
+  const named = plan.cadence.stated || plan.state === 'FORMING'
   const set = (key: keyof typeof EMPTY, value: string) => {
     setSaid(null)
     setDraft(d => ({ ...d, [key]: value }))
@@ -77,24 +79,24 @@ export function AddSession({ plan }: { plan: CampaignPlan }) {
         <span>Add a session</span>
         <span role="status">{said ?? ''}</span>
       </div>
-      {plan.state === 'RUNNING' ? (
+      {plan.state === 'RUNNING' || plan.state === 'FORMING' ? (
         <form className="panel-body stack" style={{ gap: 12 }} onSubmit={submit}>
           <p className="muted">
-            {plan.cadence.stated
-              ? 'A Session 0, a special or an extra evening. To replace a regular session, call it off first.'
-              : 'A Session 0, or whenever you next play. Leave the name empty to number it.'}
+            {plan.state === 'FORMING'
+              ? 'A Session 0, before the campaign starts. Everybody signed up is asked to it.'
+              : plan.cadence.stated
+                ? 'A Session 0, a special or an extra evening. To replace a regular session, call it off first.'
+                : 'A Session 0, or whenever you next play. Leave the name empty to number it.'}
           </p>
           <div className="row">
             <div className="field" style={{ flex: '1 1 200px' }}>
-              <label htmlFor="as-title">
-                {plan.cadence.stated ? 'Name' : 'Name (empty: the next number)'}
-              </label>
+              <label htmlFor="as-title">{named ? 'Name' : 'Name (empty: the next number)'}</label>
               <input
                 id="as-title"
                 value={draft.title}
                 maxLength={60}
                 placeholder="Session 0"
-                required={plan.cadence.stated}
+                required={named}
                 onChange={e => set('title', e.target.value)}
               />
             </div>
@@ -143,11 +145,7 @@ export function AddSession({ plan }: { plan: CampaignPlan }) {
           </div>
         </form>
       ) : (
-        <p className="panel-body muted">
-          {plan.state === 'FORMING'
-            ? 'Start the campaign to add a Session 0 or any other session.'
-            : 'Bring the campaign back to add a session.'}
-        </p>
+        <p className="panel-body muted">Bring the campaign back to add a session.</p>
       )}
     </section>
   )

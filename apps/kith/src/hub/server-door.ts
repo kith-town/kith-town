@@ -20,6 +20,7 @@ import {
 import { gmOf } from '../campaigns/roster.ts'
 import { adminUser } from '../discord/admin-dm.ts'
 import { claim, record, recordFailure, release } from '../projection/publications.ts'
+import { CHECK_JOB } from '../campaigns/claims.ts'
 import { leaveForming } from '../campaigns/forming-signup.ts'
 import { schedulingChannel } from '../projection/staging.ts'
 import { FIRST_CIRCLE_ID, circleOf } from '../circles/index.ts'
@@ -156,8 +157,6 @@ function armAsk(env: Env, userId: PersonId, circleId: string) {
  * ahead without asking. This job asks again later, and opens a request if
  * they turn out not to be.
  */
-export const CHECK_JOB = 'server-request.check'
-
 export async function checkLater(env: Env, userId: PersonId, circleId: string): Promise<void> {
   await rearm(db(env), [
     {
@@ -394,7 +393,7 @@ export async function turnAway(
  * The same withdrawals they could have made themselves, so a freed seat lets
  * the waitlist in exactly as it would have.
  */
-async function giveBackPlaces(env: Env, userId: PersonId, circleId: string): Promise<HeldSignup[]> {
+export async function giveBackPlaces(env: Env, userId: PersonId, circleId: string) {
   const held = await signupsOf(env, userId, circleId)
   if (held.length === 0) return []
   for (const signup of held) await leaveForming(env, signup.id, userId)

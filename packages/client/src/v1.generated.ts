@@ -469,7 +469,7 @@ export type paths = {
         };
         put?: never;
         /**
-         * Add one session to a running campaign you run: a Session 0, a special, an irregular evening
+         * Add one session to a campaign you run: a Session 0 (before it starts too), a special, an irregular evening
          * @description Beside its regular ones, or instead of them. A named session takes no number; an unnamed one is the next number, in a campaign with no cadence only.
          */
         post: {
