@@ -10,6 +10,7 @@
  */
 
 import type { D1Like } from '../d1/sql'
+import { reportError } from '../errors/server'
 
 /** What a note is: an idea, or something broken. */
 export type FeedbackKind = 'suggestion' | 'report'
@@ -172,7 +173,7 @@ export function feedbackDesk(options: FeedbackDeskOptions): FeedbackDesk {
   const dailyLimit = options.dailyLimit ?? FEEDBACK_DEFAULTS.dailyLimit
   const issueFor: FeedbackDesk['issueFor'] = note => feedbackIssue(note, options.sources)
 
-  async function fileOne(note: Waiting, token: string, fetchImpl: Fetch): Promise<number | null> {
+  async function fileOne(note: Waiting, token: string, fetchImpl: Fetch): Promise<number> {
     const response = await fetchImpl(`https://api.github.com/repos/${options.repo}/issues`, {
       method: 'POST',
       headers: {
@@ -185,7 +186,7 @@ export function feedbackDesk(options: FeedbackDeskOptions): FeedbackDesk {
       body: JSON.stringify(issueFor(note)),
       signal: AbortSignal.timeout(POST_TIMEOUT)
     })
-    if (!response.ok) return null
+    if (!response.ok) throw new Error(`GitHub answered ${response.status}`)
     // Filed is filed: an unreadable answer still marks it, so it is never posted twice.
     const body = (await response.json().catch(() => null)) as { number?: unknown } | null
     return typeof body?.number === 'number' ? body.number : 0
@@ -233,6 +234,14 @@ export function feedbackDesk(options: FeedbackDeskOptions): FeedbackDesk {
           .prepare('delete from feedback where issue is null and created_at < ?1')
           .bind(now - GIVE_UP_AFTER)
       ])
+      if (changes(stale) > 0)
+        reportError(
+          new Error('Feedback notes were deleted: a week went by and none could be filed'),
+          {
+            step: 'feedback-dropped',
+            notes: changes(stale)
+          }
+        )
       const result = { filed: 0, failed: 0, dropped: changes(filedOld) + changes(stale) }
       if (!token) return result
 
@@ -247,10 +256,14 @@ export function feedbackDesk(options: FeedbackDeskOptions): FeedbackDesk {
         .bind(now, now - CLAIM_FOR)
         .all<Waiting & { attempts: number; created_at: number }>()
       const unmarked: number[] = []
+      let refusal: unknown
       // `returning` keeps no order: the least-tried, oldest note goes first.
       results.sort((a, b) => a.attempts - b.attempts || a.created_at - b.created_at)
       for (const note of results) {
-        const issue = await fileOne(note, token, fetchImpl).catch(() => null)
+        const issue = await fileOne(note, token, fetchImpl).catch(err => {
+          refusal ??= err
+          return null
+        })
         if (issue === null) {
           result.failed += 1
           // Not filed: if this write fails too, the claim lapses and the note waits anyway.
@@ -280,6 +293,9 @@ export function feedbackDesk(options: FeedbackDeskOptions): FeedbackDesk {
             .catch(() => unmarked.push(note.id))
         }
       }
+      // Once a sweep, however many notes GitHub refused: why, before a week drops them.
+      if (refusal !== undefined)
+        reportError(refusal, { step: 'feedback-file', notes: result.failed })
       // Filed but not marked: the database said no twice. Said loudly, after
       // the rest of the batch went, since a later sweep could post them again.
       if (unmarked.length > 0)

@@ -22,7 +22,7 @@ import { attachTo, failed, freshSet, isFresh, linked, openWhileHeld } from './co
 import { bodyOf } from './password-routes'
 import { dropPasses } from './hand-off'
 import { AUTH_PATHS, GOOGLE_ISSUERS, audienceIs } from './auth-config'
-import { OAUTH_TTL_S, type OAuthCookie, httpsUrl, isGooglePicture } from './auth-shared'
+import { OAUTH_TTL_S, type OAuthCookie, httpsUrl, inTime, isGooglePicture } from './auth-shared'
 import type { AuthCtx } from './context'
 
 export const googleClient = (c: AuthCtx, url: URL): Google | null =>
@@ -93,7 +93,7 @@ export async function googleCallback(c: AuthCtx, request: Request, url: URL): Pr
   )
     return fail()
   try {
-    const tokens = await google.validateAuthorizationCode(code, value.verifier)
+    const tokens = await inTime(google.validateAuthorizationCode(code, value.verifier), 'Google')
     const claims = decodeIdToken(tokens.idToken()) as GoogleClaims
     // Unsigned is allowed over TLS from the token endpoint; a wrong issuer or audience never is.
     if (

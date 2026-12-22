@@ -29,7 +29,7 @@ import {
   signInAs
 } from './core'
 import type { AccountExport, SessionAnswer } from './auth-config'
-import { type DiscordUser, activityCookie } from './auth-shared'
+import { type DiscordUser, SIGN_IN_TIMEOUT_MS, activityCookie, inTime } from './auth-shared'
 import type { AuthCtx } from './context'
 
 export async function callback(c: AuthCtx, request: Request, url: URL): Promise<Response> {
@@ -47,9 +47,10 @@ export async function callback(c: AuthCtx, request: Request, url: URL): Promise<
       ...(saved?.link ? [linked(c, url, 'failed')] : failed(c, url, true))
     ])
   try {
-    const tokens = await discord.validateAuthorizationCode(code, saved.verifier)
+    const tokens = await inTime(discord.validateAuthorizationCode(code, saved.verifier), 'Discord')
     const res = await fetch('https://discord.com/api/v10/users/@me', {
-      headers: { authorization: `Bearer ${tokens.accessToken()}` }
+      headers: { authorization: `Bearer ${tokens.accessToken()}` },
+      signal: AbortSignal.timeout(SIGN_IN_TIMEOUT_MS)
     })
     if (!res.ok) throw new Error(`Discord /users/@me answered ${res.status}`)
     const user = (await res.json()) as DiscordUser
@@ -215,7 +216,8 @@ export async function activityToken(c: AuthCtx, request: Request): Promise<Respo
         client_secret: clientSecret,
         grant_type: 'authorization_code',
         code
-      })
+      }),
+      signal: AbortSignal.timeout(SIGN_IN_TIMEOUT_MS)
     })
     if (!traded.ok) throw new Error(`Discord refused the Activity's code: ${traded.status}`)
     const given = ((await traded.json()) as { access_token?: unknown }).access_token
@@ -223,7 +225,8 @@ export async function activityToken(c: AuthCtx, request: Request): Promise<Respo
       throw new Error('Discord gave the Activity no access token')
     accessToken = given
     const res = await fetch('https://discord.com/api/v10/users/@me', {
-      headers: { authorization: `Bearer ${accessToken}` }
+      headers: { authorization: `Bearer ${accessToken}` },
+      signal: AbortSignal.timeout(SIGN_IN_TIMEOUT_MS)
     })
     if (!res.ok) throw new Error(`Discord /users/@me answered ${res.status}`)
     user = (await res.json()) as DiscordUser

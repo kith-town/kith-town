@@ -50,6 +50,34 @@ export const LABEL: RegExp = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
 /** How long a site waits on a sibling's Worker. */
 export const SIBLING_TIMEOUT_MS = 5000
 
+/** How long Discord, Google or the central site's relay may take to answer a sign-in. */
+export const SIGN_IN_TIMEOUT_MS = 8000
+
+/**
+ * How long an answer waits on its email being sent, a second try included: well inside the
+ * {@link SIGN_IN_TIMEOUT_MS} a relaying site waits. The sending itself goes on.
+ */
+export const MAIL_TIMEOUT_MS = 4000
+
+/** `who` took longer than it was given: what it was asked may still happen. */
+export class TookTooLong extends Error {
+  constructor(who: string) {
+    super(`${who} did not answer in time`)
+  }
+}
+
+/** `work`'s answer, or an error once `ms` is out: for a call that takes no signal. */
+export function inTime<T>(
+  work: Promise<T>,
+  who: string,
+  ms: number = SIGN_IN_TIMEOUT_MS
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new TookTooLong(who)), ms)
+    work.then(resolve, reject).finally(() => clearTimeout(timer))
+  })
+}
+
 export { activityOrigin }
 
 /**

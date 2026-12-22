@@ -23,6 +23,9 @@ const DISCORD_ME = 'https://discord.com/api/v10/users/@me'
 
 export const SCOPE = 'identify'
 
+/** How long Discord may take, so a sign-in it never answers ends in words, not a blank page. */
+const DISCORD_TIMEOUT_MS = 8_000
+
 /** Where Discord sends the browser back. One value, derived, never configured twice. */
 export function redirectUri(origin: string): string {
   return `${origin}/console/callback`
@@ -78,7 +81,8 @@ async function tokenRequest(env: Env, fields: Record<string, string>): Promise<T
       client_id: env.DISCORD_APPLICATION_ID,
       client_secret: env.DISCORD_CLIENT_SECRET,
       ...fields
-    })
+    }),
+    signal: AbortSignal.timeout(DISCORD_TIMEOUT_MS)
   })
 
   if (!response.ok) {
@@ -97,7 +101,8 @@ async function tokenRequest(env: Env, fields: Record<string, string>): Promise<T
 /** Who the token belongs to. The only thing `identify` is for. */
 export async function identify(accessToken: string): Promise<InteractionUser> {
   const response = await fetch(DISCORD_ME, {
-    headers: { authorization: `Bearer ${accessToken}` }
+    headers: { authorization: `Bearer ${accessToken}` },
+    signal: AbortSignal.timeout(DISCORD_TIMEOUT_MS)
   })
   if (!response.ok) throw new OAuthError(response.status, `/users/@me said ${response.status}`)
 

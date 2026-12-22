@@ -23,8 +23,9 @@ import { accountById, issuePass, openSession, readSession, SESSION_MS } from './
 import { freshSet, missingColumn, openFresh, openWhileHeld, sessionSet } from './core'
 import { dropPasses, passable } from './hand-off'
 import type { WaitUntil } from './auth-config'
-import { NoLongerHeld } from './auth-shared'
+import { MAIL_TIMEOUT_MS, NoLongerHeld, TookTooLong, inTime } from './auth-shared'
 import type { AuthCtx } from './context'
+import { forgetUnconfirmed } from './unconfirmed'
 
 /**
  * The caller, for the rate limits: its address as Cloudflare saw it, or for
@@ -130,7 +131,11 @@ function pastVerify(c: AuthCtx, to: string): string {
     : path
 }
 
-/** Emails a link of this kind to the address; `false` where no mailer is set or it failed. Errors are reported, never thrown. */
+/**
+ * Emails a link of this kind to the address; `false` where no mailer is set or it refused twice.
+ * A mailer still at it when the time is up may yet send: that counts as sent, is never sent
+ * again, and goes on in `ctx`. Errors are reported, never thrown.
+ */
 export async function sendLink(
   c: AuthCtx,
   url: URL,
@@ -139,7 +144,8 @@ export async function sendLink(
   email: string,
   relayed?: Relayed,
   /** Where the visitor was going (a path on the site the link opens), kept on the link. */
-  to?: unknown
+  to?: unknown,
+  ctx?: WaitUntil
 ): Promise<boolean> {
   const password = c.config.password
   if (!password?.mail) return false
@@ -150,6 +156,10 @@ export async function sendLink(
     : kind === 'reset'
       ? (password.pages?.reset ?? '/reset-password/')
       : (password.pages?.verify ?? '/verify-email/')
+  const failed = (err: unknown): false => {
+    reportError(err, { step: `password-${kind}-mail` })
+    return false
+  }
   try {
     const token = await openLink(c.config.sql, accountId, kind, c.now())
     const asked = typeof to === 'string' && to.length <= BACK_MAX ? pastVerify(c, to) : ''
@@ -159,11 +169,22 @@ export async function sendLink(
     const query = new URLSearchParams({ token, ...(back === '' ? {} : { to: back }) })
     const link = `${url.origin}${sitePath(page, '/')}?${query}`
     const asking = relayed ? c.config.handOff?.siteNames?.[relayed.site] : undefined
-    await password.mail(linkMail(kind, email, asking ?? password.site, link, password.site))
+    const mail = linkMail(kind, email, asking ?? password.site, link, password.site)
+    // Once more before giving up: whoever asked is waiting for this email.
+    const send = password.mail
+    const once = async (): Promise<void> => send(mail)
+    const sending = once().catch(once)
+    try {
+      await inTime(sending, 'The mailer', MAIL_TIMEOUT_MS)
+    } catch (err) {
+      if (!(err instanceof TookTooLong)) throw err
+      reportError(err, { step: `password-${kind}-mail` })
+      const rest = sending.catch(failed)
+      ctx?.waitUntil(rest)
+    }
     return true
   } catch (err) {
-    reportError(err, { step: `password-${kind}-mail` })
-    return false
+    return failed(err)
   }
 }
 
@@ -172,12 +193,13 @@ export async function sendLink(
  * email, signed in at once, and a confirm link sent. An address already
  * taken is a 409, so the page can offer to sign in or reset instead: this
  * route alone says an address has an account, a trade made for a clear
- * sign-up, and it is held to a few tries an hour per caller.
+ * sign-up, and it is held to {@link LIMITS} an hour per caller.
  */
 export async function signUp(
   c: AuthCtx,
   request: Request,
   url: URL,
+  ctx?: WaitUntil,
   relayed?: Relayed
 ): Promise<Response> {
   const body = await bodyOf(c, request)
@@ -214,9 +236,27 @@ export async function signUp(
     throw error
   }
   // Counted with resends, so signing up again and again cannot flood the address.
-  if (!(await overLimit(c.config.sql, `verify-address:${email}`, LIMITS.forgotAddress, at)))
-    await sendLink(c, url, 'verify', accountId, email, relayed, body.to)
+  const mailed =
+    !(await overLimit(c.config.sql, `verify-address:${email}`, LIMITS.forgotAddress, at)) &&
+    (await sendLink(c, url, 'verify', accountId, email, relayed, body.to, ctx))
   // Relayed, it signs in nowhere until its address is confirmed (`passable`).
+  // With no email to confirm it by, the account just made goes again, so
+  // signing up once more works instead of saying the address is taken.
+  if (relayed && !mailed) {
+    const left = await forgetUnconfirmed(c.config.sql, accountId, c.tables)
+    // It arrived after all, and its link was opened.
+    if (left === 'confirmed')
+      return json({ message: 'Your email is confirmed. Sign in with your new password.' }, 202)
+    return json(
+      {
+        errorMessage:
+          left === 'gone'
+            ? 'We couldn’t send the email to confirm your address, so your account isn’t made yet. Try again in a while.'
+            : 'We couldn’t send the email to confirm your address. Your account may be made: in a while, reset your password, which confirms your address too. If no email comes, create your account again.'
+      },
+      503
+    )
+  }
   if (relayed)
     return json(
       { message: 'Check your email: open the link there to confirm your address and sign in.' },
@@ -343,7 +383,8 @@ export async function forgotPassword(
       // Past the address's own limit the mail stops, but the answer is the same.
       if (await overLimit(c.config.sql, `forgot-address:${email}`, LIMITS.forgotAddress, at)) return
       const found = await passwordAccount(c.config.sql, c.tables.accounts, email)
-      if (found !== null) await sendLink(c, url, 'reset', found.accountId, email, relayed, body.to)
+      if (found !== null)
+        await sendLink(c, url, 'reset', found.accountId, email, relayed, body.to, ctx)
     })().catch(err => reportError(err, { step: 'password-forgot' }))
   )
   return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } })
@@ -454,7 +495,12 @@ export async function verifyEmail(c: AuthCtx, request: Request): Promise<Respons
  * new one). Attached Google and Discord stay.
  * `POST {resend: true}` instead sends the confirm link again.
  */
-export async function changePassword(c: AuthCtx, request: Request, url: URL): Promise<Response> {
+export async function changePassword(
+  c: AuthCtx,
+  request: Request,
+  url: URL,
+  ctx?: WaitUntil
+): Promise<Response> {
   const raw = readCookie(request, c.sessionCookie)
   const found = raw ? await readSession(c.config.sql, raw, c.now(), false, c.tables) : null
   if (raw === null || found === null) return json({ errorMessage: 'Not signed in' }, 401)
@@ -470,7 +516,7 @@ export async function changePassword(c: AuthCtx, request: Request, url: URL): Pr
     // As many confirm mails to one address as forgot sends it resets, no more.
     if (await overLimit(c.config.sql, `verify-address:${email}`, LIMITS.forgotAddress, c.now()))
       return json({ errorMessage: 'Too many tries. Wait a while and try again.' }, 429)
-    return (await sendLink(c, url, 'verify', accountId, email))
+    return (await sendLink(c, url, 'verify', accountId, email, undefined, undefined, ctx))
       ? new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } })
       : json({ errorMessage: 'Email isn’t set up on this site yet' }, 503)
   }

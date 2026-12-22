@@ -21,7 +21,7 @@ import {
   type RelayRoute,
   type WaitUntil
 } from './auth-config'
-import { TOKEN, relayRouteOf, siblingAt } from './auth-shared'
+import { TOKEN, inTime, relayRouteOf, siblingAt } from './auth-shared'
 import type { AuthCtx } from './context'
 
 /**
@@ -51,7 +51,7 @@ export async function relayHere(
     forwarded.to = body.to
   let res: Response
   try {
-    res = await handOff.relay.fetch(
+    const asked = handOff.relay.fetch(
       new Request(`https://${from}.relay${AUTH_PATHS.relay ?? '/auth/relay/'}${route}/`, {
         method: 'POST',
         headers: {
@@ -61,8 +61,33 @@ export async function relayHere(
         body: JSON.stringify(forwarded)
       })
     )
+    // Read whole inside the limit, so a body that stalls after its headers fails too.
+    res = await inTime(
+      asked.then(async answer => {
+        const read = await answer.arrayBuffer()
+        return new Response(read.byteLength === 0 ? null : read, answer)
+      }),
+      from
+    )
   } catch (err) {
     reportError(err, { step: 'relay', message: `Sign-in relay to ${from} failed` })
+    // The new password may be set all the same: the answer is what was lost.
+    if (route === 'reset')
+      return json(
+        {
+          errorMessage:
+            'Something went wrong. Try signing in with your new password first. If it doesn’t work, set it again here. If this link no longer works, ask for a new one.'
+        },
+        502
+      )
+    if (route === 'sign-up')
+      return json(
+        {
+          errorMessage:
+            'Something went wrong, but your account may be made. Check your email for a link to confirm your address. If none comes, try again.'
+        },
+        502
+      )
     return json({ errorMessage: 'Sign-in isn’t working right now. Try again soon.' }, 502)
   }
   if (!(route === 'sign-in' || route === 'reset') || !res.ok) {
@@ -101,6 +126,9 @@ export async function relayHere(
     )
   } catch (err) {
     reportError(err, { step: 'relay', message: 'Relayed sign-in could not be finished' })
+    // The password is changed and the link spent, so trying again could only fail.
+    if (route === 'reset')
+      return json({ message: 'Your password is changed. Sign in with it.' }, 202)
     return json({ errorMessage: 'Sign-in isn’t working right now. Try again soon.' }, 502)
   }
 }
@@ -144,13 +172,30 @@ export async function relayFor(
     headers: { 'content-type': 'application/json', 'cf-connecting-ip': caller.slice(0, 64) },
     body: JSON.stringify(body)
   })
+  const work = answerRelayed(c, route, own, there, relayed, ask.ctx)
+  // Seen through even if the sibling stops waiting: cut off part way, a reset
+  // would have spent its link for nothing, as would a sign-in that confirms an address, and a
+  // sign-up left an account nobody can confirm.
+  if (route !== 'forgot') ask.ctx?.waitUntil(work)
+  return work
+}
+
+/** The relayed route's own answer. */
+function answerRelayed(
+  c: AuthCtx,
+  route: RelayRoute,
+  own: Request,
+  there: URL,
+  relayed: Relayed,
+  ctx: WaitUntil | undefined
+): Promise<Response> {
   switch (route) {
     case 'sign-in':
       return passwordSignIn(c, own, there, relayed)
     case 'sign-up':
-      return signUp(c, own, there, relayed)
+      return signUp(c, own, there, ctx, relayed)
     case 'forgot':
-      return forgotPassword(c, own, there, ask.ctx, relayed)
+      return forgotPassword(c, own, there, ctx, relayed)
     case 'reset':
       return resetPassword(c, own, there, relayed)
   }
