@@ -65,6 +65,28 @@ describe('observability', () => {
     ])
   })
 
+  test('reads a cloudflare.config.ts, and the wrangler.config.ts that bundles it', () => {
+    const config = (traces: boolean) =>
+      `export default (ctx: { mode: string }) => ({ worker: { name: ctx.mode, observability: { enabled: true, issues: { enabled: true }, traces: { enabled: ${traces} } } } })\n`
+    const options = { ...OPTIONS, wranglers: { web: 'cloudflare.config.ts' } }
+    // Alone it is Vite's, which always writes source maps.
+    const vite = tree({ ...WIRED, 'cloudflare.config.ts': config(true) })
+    expect(observabilityProblems(vite, options)).toEqual([])
+    // `worker` may be a function of its own (`defineWorker`).
+    const nested = `const { worker } = (${config(true).replace('export default ', '').trim()})({ mode: '' })\nexport default { worker: () => worker }\n`
+    const defined = tree({ ...WIRED, 'cloudflare.config.ts': nested })
+    expect(observabilityProblems(defined, options)).toEqual([])
+    const blind = tree({
+      ...WIRED,
+      'cloudflare.config.ts': config(false),
+      'wrangler.config.ts': 'export default { uploadSourceMaps: false }\n'
+    })
+    expect(observabilityProblems(blind, options)).toEqual([
+      'web: cloudflare.config.ts does not set "upload_source_maps", so its issues point at the bundle',
+      'web: cloudflare.config.ts does not turn on "observability.traces", so a slow request can\'t be followed'
+    ])
+  })
+
   test('names a missing route, CSP, wrangler setting and file', () => {
     const root = tree({
       ...WIRED,

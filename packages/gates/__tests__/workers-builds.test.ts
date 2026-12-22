@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -46,6 +46,11 @@ describe('branch and refusals', () => {
     )
     expect(() => onlyOn('main', 'main', false, 'preview')).toThrow('preview runs never on main')
     expect(() => onlyOn('main', 'main', true, 'deploy')).not.toThrow()
+  })
+
+  test("refuseOtherBuild reads cf's name for the build too", () => {
+    const env = { CLOUDFLARE_CI_OVERRIDE_WORKER_NAME: 'site' }
+    expect(() => refuseOtherBuild(env, 'bot', 'deploy-bot')).toThrow("not site's")
   })
 
   test("refuseOtherBuild refuses another Worker's build, and allows none named", () => {
@@ -290,6 +295,85 @@ describe('deployPreset', () => {
     expect(() => commands.deploy?.({ ...env, WORKERS_CI_BRANCH: 'feat' }, sh)).toThrow(
       'only on main'
     )
+  })
+
+  test('with cf, each step runs on cf, for the target alone', () => {
+    const root = mkdtempSync(join(tmpdir(), 'cf-'))
+    const output = '.cloudflare/output/v1/workers/default'
+    const assets = join(root, 'apps/web', output, 'assets')
+    mkdirSync(assets, { recursive: true })
+    const sql = '-- Staging.\nCREATE TRIGGER IF NOT EXISTS one AFTER INSERT ON a BEGIN END;'
+    const commands = deployPreset({
+      root,
+      cf: true,
+      site: {
+        dir: 'apps/web',
+        worker: 'lantern',
+        commitVar: 'PUBLIC_COMMIT_REF',
+        database: { production: 'live-id', staging: 'staging-id' },
+        staging: {
+          vars: { PUBLIC_ORIGIN: 'https://staging.lantern.town' },
+          worker: 'lantern-staging',
+          sql: 'apps/web/staging.sql'
+        }
+      },
+      bot: { dir: 'apps/bot', worker: 'lantern-bot', stagingWorker: 'lantern-bot-staging' }
+    })
+    const run = (
+      target: string,
+      web: string,
+      bot: string,
+      names = ['build', 'deploy', 'deploy-bot']
+    ) => {
+      const { sh, ran } = fakeShell()
+      const built: Record<string, string> = {
+        [join(root, 'apps/web/staging.sql')]: sql,
+        [join(root, 'apps/web', output, 'worker.config.json')]: JSON.stringify({ name: web }),
+        [join(root, 'apps/bot', output, 'worker.config.json')]: JSON.stringify({ name: bot })
+      }
+      const env = { WORKERS_CI_BRANCH: 'main', WORKERS_CI_COMMIT_SHA: sha, TARGET: target }
+      const go = () => {
+        for (const name of names) commands[name]?.(env, { ...sh, file: path => built[path] ?? '' })
+      }
+      return { ran, go }
+    }
+    const live = run('production', 'lantern', 'lantern-bot')
+    live.go()
+    expect(live.ran.map(r => r.cmd)).toEqual([
+      'bun --filter web build',
+      'bunx cf d1 migrations apply live-id --dir migrations',
+      'bunx cf deploy --prebuilt --force',
+      'bunx cf build --mode production',
+      'bunx cf deploy --prebuilt --force'
+    ])
+    expect(existsSync(join(assets, '_headers'))).toBe(false)
+
+    const staging = run('staging', 'lantern-staging', 'lantern-bot-staging')
+    staging.go()
+    expect(staging.ran[0]?.env).toEqual({
+      PUBLIC_COMMIT_REF: sha,
+      PUBLIC_ORIGIN: 'https://staging.lantern.town'
+    })
+    expect(staging.ran.map(r => r.cmd)).toEqual([
+      'bun --filter web build --mode staging',
+      'bunx cf d1 query staging-id --sql=DROP TRIGGER IF EXISTS one;',
+      'bunx cf d1 migrations apply staging-id --dir migrations',
+      `bunx cf d1 query staging-id --sql=${sql}`,
+      'bunx cf deploy --prebuilt --force',
+      'bunx cf build --mode staging',
+      'bunx cf deploy --prebuilt --force'
+    ])
+    expect(staging.ran.at(-1)?.cwd).toBe(join(root, 'apps/bot'))
+    expect(readFileSync(join(assets, '_headers'), 'utf8')).toContain('noindex')
+
+    // A config that ignores the mode builds the live Worker: refused, nothing migrated or shipped.
+    const site = run('staging', 'lantern', 'lantern-bot', ['deploy'])
+    expect(site.go).toThrow('the build is for lantern, not lantern-staging')
+    expect(site.ran).toEqual([])
+    const bot = run('staging', 'lantern', 'lantern-bot', ['deploy-bot'])
+    expect(bot.go).toThrow('the build is for lantern-bot, not lantern-bot-staging')
+    expect(bot.ran.map(r => r.cmd)).toEqual(['bunx cf build --mode staging'])
+    expect(() => deployPreset({ ...options, cf: true })).toThrow('site.preview')
   })
 
   test('a staging deploy refuses the live Worker’s own Workers Builds build', () => {
