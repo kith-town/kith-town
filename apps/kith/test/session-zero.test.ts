@@ -10,7 +10,7 @@ import type { DiscordId } from '../src/people.ts'
 import { attendanceRows } from '../src/attendance/rows.ts'
 import { dmPlayers } from '../src/attendance/player-dm.ts'
 import { joinForming, leaveForming } from '../src/campaigns/forming-signup.ts'
-import { removeMember } from '../src/campaigns/roster-write.ts'
+import { putMember, removeMember } from '../src/campaigns/roster-write.ts'
 import { isPlayingIn } from '../src/hub/membership.ts'
 import { transition } from '../src/campaigns/lifecycle.ts'
 import { materialiseHorizon } from '../src/campaigns/materialise.ts'
@@ -593,6 +593,62 @@ describe('a Session 0 before the table starts', () => {
     await joinForming(env, 'umbra', 'gm')
     await db(env).update(schema.campaigns).set({ staging: 1 })
     expect((await feedFor(env, 't-gm', 'umbra'))?.events.length).toBe(1)
+  })
+
+  it('DMs whoever signed up about a first day with no channel to ask in, until they are a ghost', async () => {
+    const startsAt = now() + 4 * DAY
+    const poll = await openPoll(env, {
+      actor: { person: 'gm' },
+      campaignId: 'umbra',
+      channelId: undefined,
+      dates: [{ startsAt, endsAt: startsAt + 3600, source: '' }],
+      now: new Date()
+    })
+    if (!poll.ok) throw new Error(poll.reason)
+    const told = dmsInto()
+    const inner = globalThis.fetch
+    const words: string[] = []
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith('/messages')) words.push(String(init?.body))
+      return inner(input, init)
+    }) as typeof fetch
+    await dmPoll(env, poll.pollId, undefined)
+    expect(told).toEqual(['ada'])
+    expect(words.join()).toContain('is looking for its first day')
+
+    const [date] = await db(env).select().from(schema.pollDates).all()
+    await putMember(env, 'umbra', { userId: 'ada', role: 'player' }, 'gm')
+    expect(await answerPoll(env, poll.pollId, { person: 'ada' }, [date!.id])).toMatchObject({
+      ok: true
+    })
+    await putMember(env, 'umbra', { userId: 'ada', characterName: 'Vex' }, 'gm')
+    expect(await db(env).select().from(schema.pollResponses).all()).toHaveLength(1)
+    await putMember(env, 'umbra', { userId: 'ada', ghost: true }, 'gm')
+    expect(await db(env).select().from(schema.pollResponses).all()).toEqual([])
+
+    // Added to the roster as one from the start, too.
+    await db(env).delete(schema.campaignMembers).where(eq(schema.campaignMembers.userId, 'ada'))
+    await db(env).insert(schema.pollResponses).values({ pollDateId: date!.id, userId: 'ada' })
+    await putMember(env, 'umbra', { userId: 'ada', ghost: true }, 'gm')
+    expect(await db(env).select().from(schema.pollResponses).all()).toEqual([])
+  })
+
+  it('stops counting the days of somebody who leaves before the first one is found', async () => {
+    const startsAt = now() + 4 * DAY
+    const poll = await openPoll(env, {
+      actor: { person: 'gm' },
+      campaignId: 'umbra',
+      channelId: undefined,
+      dates: [{ startsAt, endsAt: startsAt + 3600, source: '' }],
+      now: new Date()
+    })
+    if (!poll.ok) throw new Error(poll.reason)
+    const [date] = await db(env).select().from(schema.pollDates).all()
+    expect(await answerPoll(env, poll.pollId, { person: 'ada' }, [date!.id])).toMatchObject({
+      ok: true
+    })
+    await leaveForming(env, 'umbra', 'ada')
+    expect(await db(env).select().from(schema.pollResponses).all()).toEqual([])
   })
 
   it('counts everybody it is for in a poll to move it, and DMs them', async () => {

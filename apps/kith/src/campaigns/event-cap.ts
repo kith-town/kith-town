@@ -1,6 +1,8 @@
 import { and, asc, eq, gte, isNotNull, ne } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
+import { SETTING_KEYS, getSetting } from '../db/settings.ts'
+import { circleOfCampaign } from '../circles/index.ts'
 import {
   enqueueProjection,
   enqueueUnprojection,
@@ -58,6 +60,10 @@ export async function surfacesFor(
  * to write what is already written.
  */
 export async function enforceEventCap(env: Env, campaignId: string, now: Date): Promise<void> {
+  // No Discord server, no events: nothing to roll forward every hour.
+  const circleId = await circleOfCampaign(env, campaignId)
+  if (!(await getSetting<string>(env, SETTING_KEYS.guildId, circleId))) return
+
   const nearest = await upcoming(env, campaignId, now, DISCORD_EVENT_HORIZON)
   const inside = new Set(nearest.map(row => row.id))
 

@@ -32,6 +32,7 @@ import {
 import { circleFor, meFor } from './me.ts'
 import { siteRoutes } from './site.ts'
 import { inboxRoutes } from './inbox-routes.ts'
+import { pollSettleRoutes } from './poll-settle-routes.ts'
 import { circleRoutes } from './circle-routes.ts'
 import { discordPickRoutes } from './discord-pick-routes.ts'
 import { tokenRoutes } from './token-routes.ts'
@@ -414,6 +415,7 @@ export function v1Routes(door: V1Door = SITE_DOOR) {
   })
 
   inboxRoutes(v1)
+  pollSettleRoutes(v1)
   tableRoutes(v1)
   campaignRoutes(v1)
   rosterRoutes(v1)

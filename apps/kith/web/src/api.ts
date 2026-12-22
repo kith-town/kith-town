@@ -9,6 +9,7 @@ import {
   useQueryClient
 } from '@tanstack/react-query'
 import { errorMessage, readAnswer } from './answer.ts'
+import type { DoorAnswer } from './inbox.ts'
 import type { NewSurvey, SurveyQuestion } from './survey-question.ts'
 
 /**
@@ -489,159 +490,6 @@ export const useCircles = () =>
     select: data => data.circles
   })
 
-interface InboxSession {
-  id: string
-  title: string
-  startsAt: number
-}
-
-interface InboxBase {
-  /** Stable for as long as the item waits. */
-  id: string
-  /** When it started waiting, unix seconds. */
-  at: number
-  circleId: string
-  table: { id: string; name: string } | null
-}
-
-/** One thing waiting on you. Mirrors `InboxItem` in src/api/v1/schemas.ts. */
-export type InboxItem =
-  | (InboxBase & {
-      kind: 'on-hold'
-      session: InboxSession
-      out: string[]
-      outKey: string
-      saidIn: number
-      roster: number
-    })
-  | (InboxBase & { kind: 'door'; person: Person; tables: string[] })
-  | (InboxBase & { kind: 'recap'; session: InboxSession })
-  | (InboxBase & {
-      kind: 'answer'
-      session: InboxSession
-      intent: 'in' | 'maybe' | null
-      countedIn: boolean
-    })
-  | (InboxBase & { kind: 'survey'; surveyId: string; title: string })
-  | (InboxBase & { kind: 'site-gone'; site: string })
-  | (InboxBase & {
-      kind: 'stop-sign'
-      game: string
-      person: Person | null
-      delivery: {
-        posted: boolean
-        unconfirmed: boolean
-        emailed: boolean
-        lastError: string | null
-      }
-    })
-  | (InboxBase & {
-      kind: 'suggestion'
-      game: string
-      suggestionId: string
-      body: string
-      author: Person | null
-      dayOnly: boolean
-    })
-
-export const useInbox = (enabled = true) =>
-  useQuery({
-    queryKey: ['inbox'],
-    queryFn: () => api<{ asOf: number; items: InboxItem[] }>('/api/v1/me/inbox'),
-    enabled
-  })
-
-function useInboxRefresh() {
-  const client = useQueryClient()
-  return () => {
-    void client.invalidateQueries({ queryKey: ['inbox'] })
-    void client.invalidateQueries({ queryKey: ['agenda'] })
-    void client.invalidateQueries({ queryKey: ['home'] })
-  }
-}
-
-/** An evening on hold: call it off, or find another date. The DM's own buttons. */
-export function useGmCall() {
-  const refresh = useInboxRefresh()
-  return useMutation({
-    mutationFn: ({
-      sessionId,
-      choice,
-      startsAt,
-      out
-    }: {
-      sessionId: string
-      choice: 'cancel' | 'move' | 'play'
-      startsAt: number
-      /** Who you were told is out, to play without them. */
-      out: string
-    }) =>
-      api<{ outcome: 'cancelled' | 'moving' | 'playing'; message: string }>(
-        `/api/v1/sessions/${encodeURIComponent(sessionId)}/gm-call`,
-        {
-          method: 'POST',
-          body: { choice, startsAt, out }
-        }
-      ),
-    onSettled: refresh
-  })
-}
-
-/** What answering at the door did. `kept` names the tables that had stopped taking changes, so keep a turned-away place. */
-export interface DoorAnswer {
-  outcome: 'let-in' | 'turned-away' | 'unchanged'
-  inviteUrl: string | null
-  kept: string[]
-}
-
-/** Somebody at the door: let them into the server, or turn them away. */
-export function useDoor() {
-  const refresh = useInboxRefresh()
-  return useMutation({
-    mutationFn: ({
-      userId,
-      circleId,
-      answer
-    }: {
-      userId: string
-      circleId: string
-      answer: 'let-in' | 'turn-away'
-    }) =>
-      api<DoorAnswer>(`/api/v1/door/${encodeURIComponent(userId)}`, {
-        method: 'PUT',
-        body: { answer, circleId }
-      }),
-    onSettled: refresh
-  })
-}
-
-/** The recap of a session you ran, posted in its thread. */
-export function useRecap() {
-  const refresh = useInboxRefresh()
-  return useMutation({
-    mutationFn: ({ sessionId, body }: { sessionId: string; body: string }) =>
-      api<{ body: string }>(`/api/v1/sessions/${encodeURIComponent(sessionId)}/recap`, {
-        method: 'POST',
-        body: { body }
-      }),
-    // Refused too: written already, or no longer theirs, it may have left the inbox.
-    onSettled: refresh
-  })
-}
-
-/** Mark a suggestion read: it leaves the inbox. */
-export function useSuggestionRead() {
-  const refresh = useInboxRefresh()
-  return useMutation({
-    mutationFn: ({ suggestionId, read }: { suggestionId: string; read: boolean }) =>
-      api<{ read: boolean }>(`/api/v1/suggestions/${encodeURIComponent(suggestionId)}`, {
-        method: 'PUT',
-        body: { read }
-      }),
-    onSettled: refresh
-  })
-}
-
 /** A table you may run (`/me/tables`): you GM it, or you run its circle. */
 export interface TableToRun {
   id: string
@@ -938,7 +786,16 @@ export interface CampaignRecord {
     postUrl: string | null
     rosterSize: number
     waitingOn: 'responses' | 'gm' | 'organiser'
-    dates: { startsAt: number; yes: number; gmAvailable: boolean | null; proposed: boolean }[]
+    /** The session it would move; null when it finds the campaign its first day. */
+    targetSessionId: string | null
+    closeOnly: boolean
+    dates: {
+      pollDateId: string
+      startsAt: number
+      yes: number
+      gmAvailable: boolean | null
+      proposed: boolean
+    }[]
   }[]
   autoResolvePolls: boolean
   schedule: {

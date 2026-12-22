@@ -85,7 +85,10 @@ export async function autoResolve(
     rule: poll.winRule,
     threshold: poll.winThreshold,
     rosterSize: (await pollRosterSize(env, poll)) ?? 0,
-    tallies: view.dates.map(date => ({ pollDateId: date.id, yes: date.yes }))
+    // A session can't move to an evening that has gone (`settlePoll`).
+    tallies: view.dates
+      .filter(date => !poll.targetSessionId || date.startsAt * 1000 > Date.now())
+      .map(date => ({ pollDateId: date.id, yes: date.yes }))
   }).won
 
   // Nothing won, or the rule proposed several and a single click cannot be said

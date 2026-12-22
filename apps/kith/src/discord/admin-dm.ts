@@ -1,13 +1,13 @@
 import type { Env } from '../env.ts'
+import { circleById } from '../circles/index.ts'
 import { SETTING_KEYS, getSetting } from '../db/settings.ts'
 import { throughGovernor } from './governor.ts'
 import type { PersonId } from '../people.ts'
 import { isClosedDm, postMessage, sharesNoServer } from './rest.ts'
 import { openDmTo } from './to-person.ts'
-import { claim, record, release } from '../projection/publications.ts'
+import { claim, onceNonce, record, release, retakeUnfinished } from '../projection/publications.ts'
 import { gmOf } from '../campaigns/roster.ts'
 import type { MessagePayload } from '../attendance/render.ts'
-import { circleById } from '../circles/index.ts'
 import { isOff } from '../privacy/switch-off.ts'
 
 /**
@@ -35,15 +35,19 @@ export async function adminUser(env: Env, circleId: string): Promise<PersonId | 
  * name, or whoever runs the circle when they name nobody.
  */
 export async function askedForCircle(env: Env, circleId: string): Promise<PersonId | undefined> {
-  const admin = await adminUser(env, circleId)
-  if (admin) return admin
+  return (await adminUser(env, circleId)) ?? (await ownerOf(env, circleId))
+}
+
+/** Whoever made a circle: nobody while their account is switched off. */
+export async function ownerOf(env: Env, circleId: string): Promise<PersonId | undefined> {
   const owner = (await circleById(env, circleId))?.ownerUserId
   return owner && !(await isOff(env, owner)) ? owner : undefined
 }
 
 export type DmOnce =
   | { outcome: 'sent'; messageId: string }
-  | { outcome: 'already' }
+  /** `sent` when it is known to have gone: not while another run is still at it, or has just died at it. */
+  | { outcome: 'already'; sent: boolean }
   /** `forNow` when no server joins them to the bot, theirs or the circle's, which can change. */
   | { outcome: 'closed'; forNow: boolean }
 
@@ -76,12 +80,14 @@ export async function dmOnce(
   const guildId = await getSetting<string>(env, SETTING_KEYS.guildId, circleId)
   if (!guildId) return { outcome: 'closed', forNow: true }
   const ref = { surface: 'discord', kind: 'message', targetId, label } as const
-  const { mine } = await claim(env, ref)
-  if (!mine) return { outcome: 'already' }
+  const { mine, publication } = await claim(env, ref)
+  if (!mine && publication.remoteId !== null) return { outcome: 'already', sent: true }
+  // One whose run died part way is taken over once that run can't still be at it.
+  if (!mine && !(await retakeUnfinished(env, ref))) return { outcome: 'already', sent: false }
   try {
     const messageId = await throughGovernor(env, guildId, async () => {
       const dm = await openDmTo(env, to)
-      return (await postMessage(env, dm.id, payload)).id
+      return (await postMessage(env, dm.id, { ...payload, ...(await onceNonce(ref)) })).id
     })
     await record(env, ref, messageId)
     return { outcome: 'sent', messageId }

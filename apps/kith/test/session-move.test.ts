@@ -218,6 +218,8 @@ describe('the move', () => {
     expect(await jobs()).toEqual(
       [
         'attendance.assume',
+        // Word of it, for whoever turned email on.
+        'campaign.news-email',
         'poll.apply',
         // A running campaign's session is reminded on the day of the new date,
         // not nudged by the ladder or checked a day out.

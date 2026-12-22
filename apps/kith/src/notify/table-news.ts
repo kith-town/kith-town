@@ -1,0 +1,348 @@
+import { and, eq, sql } from 'drizzle-orm'
+import { pollAccess } from '../api/v1/polls.ts'
+import { quorumOf } from '../attendance/quorum.ts'
+import { attendanceRows } from '../attendance/rows.ts'
+import { gmOf, sessionRosterOf } from '../campaigns/roster.ts'
+import { circleOf } from '../circles/index.ts'
+import { db, schema } from '../db/index.ts'
+import { askedForCircle } from '../discord/admin-dm.ts'
+import type { Env } from '../env.ts'
+import type { PersonId } from '../people.ts'
+import { isClosedToAnswers } from '../polls/respond.ts'
+import { pickRefused } from '../polls/settle.ts'
+import { gmAnswered } from '../sessions/gm-answered.ts'
+import { gmAsked } from '../sessions/gm-call.ts'
+import { NotYet } from '../jobs/not-yet.ts'
+import { publicationId } from '../projection/publications.ts'
+import { isStaging } from '../projection/staging.ts'
+import {
+  isResting,
+  loadProjectionTarget,
+  sessionTitle,
+  targetCircle,
+  type ProjectionTarget
+} from '../projection/target.ts'
+import {
+  type EmailAbout,
+  SITE,
+  clockOf,
+  emailClaimed,
+  onHoldLabel,
+  timesFor
+} from './email-reminders.ts'
+import type { ClockOf } from '../campaigns/clock.ts'
+import { type News, newsJobId } from './news-job.ts'
+
+/**
+ * A campaign's news by email: a date poll is open, a session moved, one is off,
+ * one is on hold for its GM. Discord says all of it in the campaign's channel,
+ * which a campaign needs no more than it needs a Discord (Jrvs, Dec 22), so
+ * whoever turned email on hears it there. The same switch, address and ledger
+ * as the reminders (`emailClaimed`), so each goes once and only to them.
+ *
+ * Each has a job to itself and throws what that job should try again: the
+ * ledger keeps whoever was told from being told twice.
+ */
+const about = (target: ProjectionTarget): EmailAbout => ({
+  targetId: target.session.id,
+  circleId: targetCircle(target),
+  staging: isStaging(target)
+})
+
+/**
+ * Who a session's news is for: its roster, and a guest who said they're coming.
+ * A poll that moved it cleared what they had said (`carryOver`), so of a move
+ * every guest who had answered hears. Not a ghost, nor
+ * somebody taken off the roster, unless they have said since that they're
+ * coming (of a move: answered since).
+ */
+async function heard(env: Env, { session }: ProjectionTarget, moved = false): Promise<PersonId[]> {
+  const rows = (await attendanceRows(env, session.id)).filter(
+    row => row.onRoster || moved || row.intent === 'in'
+  )
+  if (!session.campaignId || rows.every(row => row.onRoster)) return rows.map(row => row.userId)
+  const { attendance, auditLog, campaignMembers } = schema
+  const ghosts = await db(env)
+    .select({ who: campaignMembers.userId })
+    .from(campaignMembers)
+    .where(and(eq(campaignMembers.campaignId, session.campaignId), eq(campaignMembers.ghost, 1)))
+    .all()
+  const removed = await db(env)
+    .select({ who: sql<string>`json_extract(${auditLog.detail}, '$.userId')` })
+    .from(auditLog)
+    .where(
+      and(
+        eq(auditLog.targetType, 'campaign'),
+        eq(auditLog.targetId, session.campaignId),
+        eq(auditLog.action, 'member.remove'),
+        sql`NOT EXISTS (SELECT 1 FROM ${attendance}
+          WHERE ${attendance.sessionId} = ${session.id} ${moved ? sql`` : sql`AND ${attendance.intent} = 'in'`}
+            AND ${attendance.userId} = json_extract(${auditLog.detail}, '$.userId')
+            AND ${attendance.updatedAt} > ${auditLog.createdAt})`
+      )
+    )
+    .all()
+  const left = new Set<string>([...ghosts, ...removed].map(row => row.who))
+  return rows.filter(row => row.onRoster || !left.has(row.userId)).map(row => row.userId)
+}
+
+/** Whether any of it is still to come: news of an evening that has gone is noise. */
+const ahead = (seconds: number) => seconds * 1000 > Date.now()
+
+/** The same news to each of them, and an error if anybody has yet to be tried. */
+async function tellAll(
+  env: Env,
+  again: boolean,
+  subject: EmailAbout,
+  people: readonly PersonId[],
+  label: string,
+  title: string,
+  clock: ClockOf,
+  /** Its words, given how to say a time as that reader's own clock has it. */
+  words: (at: (seconds: number) => string) => readonly string[]
+): Promise<void> {
+  let missed = 0
+  for (const person of people) {
+    const at = await timesFor(env, person, clock)
+    if ((await emailClaimed(env, subject, person, label, title, words(at), again)) === 'missed')
+      missed++
+  }
+  if (missed > 0) throw new Error(`${label}: ${missed} not told about ${subject.targetId} yet`)
+}
+
+/** How often a send that errored is tried: an address that always refuses must not keep a job failing. */
+const SEND_TRIES = 4
+
+/** `tried` is how often its job has failed already. */
+export function emailNews(env: Env, news: News, tried = 0): Promise<void> {
+  const again = tried + 1 < SEND_TRIES
+  switch (news.what) {
+    case 'called-off':
+      return emailCalledOff(env, news, again)
+    case 'on-hold':
+      return emailOnHold(env, news.sessionId, again)
+    case 'goes-ahead':
+    case 'back-on':
+      return emailIsOn(env, news, again)
+    case 'poll':
+      return emailPollOpen(env, news.pollId, again)
+    case 'moved':
+      return emailMoved(env, news, again)
+  }
+}
+
+/**
+ * A session is on another date. To everybody it is for, whatever they had said
+ * about the old one, once per `move` and date. It has a job to itself, so unlike the
+ * rest it throws what the job should try again.
+ */
+async function emailMoved(
+  env: Env,
+  { sessionId, from, move, told }: { sessionId: string; from: number; move: string; told?: number },
+  again: boolean
+): Promise<void> {
+  const target = await loadProjectionTarget(env, sessionId)
+  // On a break or over, no evening of it goes ahead, whatever its date.
+  if (!target || target.session.state === 'CANCELLED' || isResting(target)) return
+  const { startsAt } = target.session
+  // Back where it was before anybody heard: nothing to say.
+  const back = from === startsAt
+  if (!env.EMAIL || (back && !told) || !ahead(startsAt)) return
+  const title = sessionTitle(target)
+  const label = `moved:${move}:${startsAt}`
+  await tellAll(
+    env,
+    again,
+    about(target),
+    await heard(env, target, true),
+    label,
+    `${title} has moved`,
+    clockOf(target),
+    at => [
+      back
+        ? `${title} is on ${at(startsAt)} after all, whatever you heard since.`
+        : `${title} has moved to ${at(startsAt)}. It was ${at(from)}.`,
+      '',
+      `Can’t make the new date? Say so on your Kith.town agenda: ${SITE}/agenda`
+    ]
+  )
+}
+
+/** A session is off. Nothing about one that isn't, or that somebody put back. */
+async function emailCalledOff(
+  env: Env,
+  { sessionId, label }: Extract<News, { what: 'called-off' }>,
+  again: boolean
+): Promise<void> {
+  const target = await loadProjectionTarget(env, sessionId, { evenOff: true })
+  if (!env.EMAIL || target?.session.state !== 'CANCELLED') return
+  const { startsAt } = target.session
+  if (!ahead(startsAt)) return
+  const title = sessionTitle(target)
+  await tellAll(
+    env,
+    again,
+    about(target),
+    await heard(env, target),
+    label,
+    `${title} is off`,
+    clockOf(target),
+    at => [`${title}, ${at(startsAt)}, has been called off.`, '', `What’s next: ${SITE}/agenda`]
+  )
+}
+
+/**
+ * It is on after all: its GM plays without whoever is out, to everybody it is
+ * for; or it was put back on, to whoever an email told it was off.
+ */
+async function emailIsOn(
+  env: Env,
+  {
+    what,
+    sessionId,
+    startsAt: was,
+    at: decided
+  }: Extract<News, { what: 'goes-ahead' | 'back-on' }>,
+  again: boolean
+): Promise<void> {
+  const target = await loadProjectionTarget(env, sessionId)
+  if (!env.EMAIL || !target || isResting(target)) return
+  const { state, startsAt } = target.session
+  if (state === 'CANCELLED' || state === 'PLAYED' || !ahead(startsAt)) return
+  const back = what === 'back-on'
+  // Moved since, which has an email of its own. Whoever heard it was off still needs this one.
+  const moved = startsAt !== was
+  if (moved && !back) return
+  // On hold again since: said once that clears.
+  if (state === 'JEOPARDY') throw new NotYet(120, `${sessionId} is on hold`)
+  // Still being told it's off: those have to hear this too.
+  if (back && (await tellingOff(env, sessionId))) throw new NotYet(60, `${sessionId} is being told`)
+  const title = sessionTitle(target)
+  await tellAll(
+    env,
+    again,
+    about(target),
+    back ? await toldOff(env, sessionId) : await heard(env, target),
+    `${what}:${decided}`,
+    back ? `${title} is back on` : `${title} is on`,
+    clockOf(target),
+    at => [
+      back
+        ? `${title} is happening after all: ${at(startsAt)}.${moved ? '' : ' What you said about it still stands.'}`
+        : `${title} goes ahead as planned: ${at(startsAt)}.`,
+      '',
+      `Your Kith.town agenda: ${SITE}/agenda`
+    ]
+  )
+}
+
+/** Whether the emails saying it is off are going out right now. */
+async function tellingOff(env: Env, sessionId: string): Promise<boolean> {
+  const { jobs } = schema
+  const off = await db(env)
+    .select({ id: jobs.id })
+    .from(jobs)
+    .where(and(eq(jobs.id, newsJobId('called-off', sessionId)), eq(jobs.state, 'claimed')))
+    .get()
+  return off !== undefined
+}
+
+/** Whom an email told this session is off, and none has told since that it is back on. */
+async function toldOff(env: Env, sessionId: string): Promise<PersonId[]> {
+  const { publications } = schema
+  const rows = await db(env)
+    .select({
+      id: publications.id,
+      at: publications.claimedAt,
+      // Claimed by a run that died before it sent anything, it told nobody.
+      tried: sql<number>`${publications.remoteId} IS NOT NULL OR ${publications.lastError} IS NOT NULL`
+    })
+    .from(publications)
+    .where(and(eq(publications.surface, 'email'), eq(publications.targetId, sessionId)))
+    .all()
+  const start = `${publicationId({ surface: 'email', kind: 'message', targetId: sessionId })}:`
+  const last = { off: new Map<string, number>(), on: new Map<string, number>() }
+  for (const { id, at, tried } of rows) {
+    // `cancelled:<person>`, `cancelled:<n>:<person>` or `back-on:<at>:<person>`.
+    const label = id.slice(start.length)
+    const said = label.startsWith('cancelled:') ? 'off' : label.startsWith('back-on:') ? 'on' : null
+    if (!said || (said === 'on' && !tried)) continue
+    const person = label.replace(/^(cancelled(:\d{1,4}(?=:))?|back-on:\d+):/, '')
+    last[said].set(person, Math.max(at, last[said].get(person) ?? 0))
+  }
+  return [...last.off]
+    .filter(([who, at]) => at > (last.on.get(who) ?? 0))
+    .map(([who]) => who as PersonId)
+}
+
+/** Somebody can't make a session, and its GM has to say what happens. Not once they have, or needn't. */
+async function emailOnHold(env: Env, sessionId: string, again: boolean): Promise<void> {
+  const target = await loadProjectionTarget(env, sessionId)
+  if (!env.EMAIL || !target?.campaign) return
+  const { startsAt } = target.session
+  if (!ahead(startsAt) || !(await gmAsked(env, sessionId, startsAt))) return
+  // The objection may have been taken back since it was asked.
+  if (quorumOf(target, await attendanceRows(env, sessionId)).vetoes.length === 0) return
+  if (await gmAnswered(env, sessionId)) return
+  // Whoever `askTheGm` asked: its GM, or who runs its circle.
+  const gm =
+    (await gmOf(env, target.campaign.id)) ?? (await askedForCircle(env, targetCircle(target)))
+  if (!gm) return
+  const title = sessionTitle(target)
+  await tellAll(
+    env,
+    again,
+    about(target),
+    [gm],
+    onHoldLabel(startsAt),
+    `${title} is on hold`,
+    clockOf(target),
+    at => [
+      `Somebody can’t make ${title}, ${at(startsAt)}. Play without them, find another date, or call it off?`,
+      'Your players can see it’s on hold. No message goes out until you pick.',
+      '',
+      `${SITE}/inbox`
+    ]
+  )
+}
+
+/** A date poll is open: to everybody it asks. */
+async function emailPollOpen(env: Env, pollId: string, again: boolean): Promise<void> {
+  if (!env.EMAIL) return
+  const row = await db(env)
+    .select({ poll: schema.datePolls, campaign: schema.campaigns })
+    .from(schema.datePolls)
+    .innerJoin(schema.campaigns, eq(schema.campaigns.id, schema.datePolls.campaignId))
+    .where(eq(schema.datePolls.id, pollId))
+    .get()
+  // It can wait past the deadline, as for a campaign that was switched off.
+  if (!row || isClosedToAnswers(row.poll, new Date())) return
+  const { poll, campaign } = row
+  // Nor one no date can win any more, which their Inbox doesn't ask of them.
+  if (await pickRefused(env, poll)) return
+  const session = poll.targetSessionId
+    ? await loadProjectionTarget(env, poll.targetSessionId)
+    : undefined
+  const circleId = circleOf(campaign)
+  const ask = session
+    ? `${sessionTitle(session)} needs a new date.`
+    : `${campaign.name} is looking for its first day.`
+  // Whoever the Inbox asks: not somebody still at the server door, whose Inbox has no poll.
+  const people: PersonId[] = []
+  for (const { userId } of await sessionRosterOf(env, campaign.id))
+    if ((await pollAccess(env, pollId, userId))?.answers) people.push(userId)
+  await tellAll(
+    env,
+    again,
+    { targetId: pollId, circleId, staging: campaign.staging === 1 },
+    people,
+    'poll-open',
+    `When can you play ${campaign.name}?`,
+    campaign,
+    at => [
+      ask,
+      `Tick every date you can make${poll.closesAt ? ` by ${at(poll.closesAt)}` : ''}, in your Kith.town inbox:`,
+      `${SITE}/inbox`
+    ]
+  )
+}

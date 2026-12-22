@@ -24,9 +24,11 @@ once ("Press the stop sign?"), then:
    scheduling channel. A test game's goes to the Staging channel, by the usual
    rule in `src/projection/staging.ts`. Somebody else pressing within two minutes
    posts no second alert;
-3. emails Kith.town's own address which game, without who;
-4. tells the campaign's GM who it was, by DM and in their Inbox;
-5. tells each game site (`KithSite.stopped`): every press that is up, whole, with
+3. tells the campaign's GM who it was: in their Inbox always, by DM when the bot
+   can reach them, and by email at the confirmed address they sign in with, if
+   they have one, email reminders on or off. When neither reaches them, somebody
+   else who runs the circle is emailed, without the name;
+4. tells each game site (`KithSite.stopped`): every press that is up, whole, with
    a rising `rev`, so a late or repeated call does no harm. A site is asked first whether
    the campaign is linked there (`KithSite.linked`): one it isn't hears nothing of who. A site that doesn't
    answer is asked again every minute from `site_stops`. It answers with any
@@ -38,11 +40,11 @@ that heard the alert hears once that it is over. Only the GM's own answer names
 who pressed, and their page shows the name only when they ask.
 
 **Only the campaign's GM learns who pressed it** (Jrvs, 2026-12-22). A circle's
-GM or admin who isn't that campaign's GM sees the press in their Inbox, and gets
-the DM where the game has no GM, always without a name. Where a campaign has
+GM or admin who isn't that campaign's GM sees the press in their Inbox, and is
+told where the game has no GM, always without a name. Where a campaign has
 several GMs, the first is the one told, or the next if the first pressed it. The
 row keeps who that was (`gm_user_id`), so somebody made GM later sees earlier
-presses without a name too. A board game has no GM, so nobody is told. Who
+presses without a name too. Who
 pressed it stays on the row, for the GM's Inbox and that person's own data export.
 
 Two taps by the same person on the same game within 30 seconds are one
@@ -51,28 +53,14 @@ press. Whatever doesn't go out straight away is retried by the
 evening has moved on, and a late alert alarms more than it helps), the email
 for a day. An alert Discord never confirmed (a timeout, a 5xx) is
 not sent again, because a second alert is worse than a missing confirmation.
-The Inbox shows each press for a fortnight, with whether the alert and the email
-went.
+The GM's Inbox lists every press for two weeks, with whether the alert and the
+email went.
 
 ### Setting up the email
 
-The email goes through Cloudflare Email (the `send_email` binding). It is set up
-(2026-11-23): Email Routing is on for kith.town, Kith.town's own address is a
-verified destination and the `STOP_SIGN_EMAIL_TO` secret, and the binding is in
-`cloudflare.config.ts`. To set it up again from nothing:
-
-1. In the Cloudflare dashboard, open the kith.town zone, then **Email > Email
-   Routing**, and turn it on. It adds the DNS records it needs.
-2. Under **Destination addresses**, add the address the alerts should go to and
-   click the link in the verification email.
-3. Set that address as a secret: sign in with
-   `bunx cf auth login`, then pipe it, with no line end, to
-   `bunx cf workers secrets update STOP_SIGN_EMAIL_TO --worker kith --type secret_text`.
-4. Keep the binding in `cloudflare.config.ts` and deploy:
-
-   ```ts
-   EMAIL: bindings.sendEmail({})
-   ```
+The email goes through Cloudflare Email (the `send_email` binding in
+`cloudflare.config.ts`), for which kith.town is set up. No address is configured: it
+goes to the GM's own.
 
 The mail comes from `kith@kith.town` (override with the `EMAIL_FROM` var).
 

@@ -17,7 +17,7 @@ export const GAME_KINDS = ['campaign', 'board'] as const
  * Somebody pressed the stop sign on a game's home base.
  *
  * A safety tool, like the X-card: pressing it says "stop and check in", and never
- * why. Discord and Kith.town's own address hear of it without a name; the GM
+ * why. Discord hears of it without a name; the GM
  * alone hears who. Written before anything goes out, and each delivery recorded
  * as it lands, so a retry sends only what is missing.
  */

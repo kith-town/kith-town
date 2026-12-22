@@ -1,7 +1,7 @@
 import { eq, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
-import { requireGuildId } from '../db/settings.ts'
+import { SETTING_KEYS, getSetting } from '../db/settings.ts'
 import { throughGovernor } from '../discord/governor.ts'
 import { asDiscordFailure, postMessage } from '../discord/rest.ts'
 import { loadProjectionTarget, targetCircle } from '../projection/target.ts'
@@ -32,14 +32,14 @@ export async function postAttendancePost(env: Env, sessionId: string): Promise<s
   if (!target) return undefined
   if (target.session.discordMessageId) return target.session.discordMessageId
 
+  // No Discord server, or no channel of its campaign's own: there is nothing to post in, and the session is answered on Kith.town.
+  const guildId = await getSetting<string>(env, SETTING_KEYS.guildId, targetCircle(target))
+  if (!guildId) return undefined
+
   // A campaign session's post is the message its thread hangs off, so it goes
   // in the channel — never into a thread, its own least of all.
   const channelId = await channelOf(env, target)
-  if (!channelId) {
-    throw new Error(
-      `no channel to post ${sessionId} in — its parent has none and neither does settings`
-    )
-  }
+  if (!channelId) return undefined
 
   const ref = { surface: 'discord', kind: 'message', targetId: sessionId } as const
 
@@ -52,7 +52,6 @@ export async function postAttendancePost(env: Env, sessionId: string): Promise<s
     rows: await attendanceRows(env, sessionId),
     asOf: new Date()
   })
-  const guildId = await requireGuildId(env, targetCircle(target))
 
   const { mine, publication } = await claim(env, ref, channelId)
 

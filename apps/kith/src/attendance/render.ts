@@ -4,6 +4,7 @@ import { sessionTitle, type ProjectionTarget } from '../projection/target.ts'
 import { escapeMarkdown } from '../discord/markdown.ts'
 
 export { escapeMarkdown }
+import { ORIGIN } from '../origins.ts'
 import { suggestRow } from '../polls/buttons.ts'
 import { quorumLine, quorumOf, type Quorum, type RuleKind } from './quorum.ts'
 import { isDayOf } from './day-of.ts'
@@ -487,7 +488,11 @@ export function remindDm(
     content: [
       `**${escapeMarkdown(sessionTitle(target))}** — ${inWords(hours)}.`,
       `<t:${session.startsAt}:F>. ${nudge(rule)}`,
-      ...(where ? [where] : ['Answer on the attendance post.'])
+      // No post to answer on: a campaign needs no Discord channel, and its page takes the answer.
+      where ??
+        (campaign
+          ? `Answer on Kith.town: ${ORIGIN}/games/${encodeURIComponent(campaign.id)}`
+          : 'Answer on the attendance post.')
     ].join('\n'),
     components: [],
     allowed_mentions: { parse: [], roles: [] }

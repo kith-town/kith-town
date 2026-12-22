@@ -52,14 +52,13 @@ export async function sessionRosterOf(env: Env, campaignId: string): Promise<Ros
   return [...seated, ...claimed.filter(row => places.has(row.userId))]
 }
 
-/** Who a date poll is put to: its session's people, or its campaign's when it looks for the slot. */
+/** How many a date poll is put to. A first day asks the seated GM as well as everybody with a place. */
 export async function pollRosterSize(
   env: Env,
-  poll: { campaignId: string | null; targetSessionId: string | null }
+  poll: { campaignId: string | null }
 ): Promise<number | null> {
   if (!poll.campaignId) return null
-  const whose = poll.targetSessionId ? sessionRosterOf : rosterOf
-  return (await whose(env, poll.campaignId)).length
+  return (await sessionRosterOf(env, poll.campaignId)).length
 }
 
 async function members(env: Env, campaignId: string): Promise<RosterMember[]> {

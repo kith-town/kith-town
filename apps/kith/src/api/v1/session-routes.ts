@@ -244,7 +244,6 @@ export function sessionRoutes(v1: OpenAPIHono<V1Env>) {
     )
     if (result.ok) return c.json({ id: result.pollId }, 201)
     if (result.status === 409) return refuse(c, 'conflict', result.error)
-    if (result.status === 503) return refuse(c, 'internal', result.error)
     return refuse(c, 'invalid', result.error)
   })
 

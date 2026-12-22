@@ -224,6 +224,11 @@ export function SessionBody({
               </Button>
             ) : null}
           </div>
+          {plan.openPollIds.length ? (
+            <p className="muted">
+              Everybody answers the date poll in their Inbox, and you settle it on the Record tab.
+            </p>
+          ) : null}
           {plan.can.poll ? (
             <PollForm
               busy={act.isPending}

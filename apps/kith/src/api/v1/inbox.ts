@@ -12,10 +12,12 @@ import { gmOf } from '../../campaigns/roster.ts'
 import { attendanceRows } from '../../attendance/rows.ts'
 import { outKey } from '../../attendance/out-key.ts'
 import { quorumOf } from '../../attendance/quorum.ts'
-import { sessionTitle, type ProjectionTarget } from '../../projection/target.ts'
+import { gmAnswered } from '../../sessions/gm-answered.ts'
+import { isResting, sessionTitle, type ProjectionTarget } from '../../projection/target.ts'
 import { doorKey } from '../../hub/door-key.ts'
 import { signupsOf } from '../../hub/held-signups.ts'
 import { decidersFor, namedFor } from '../../hub/server-door.ts'
+import { alertPlace } from '../../hub/alert-place.ts'
 import type { GameKind } from '../../hub/safety.ts'
 import { gmsOf } from '../../hub/stop-now.ts'
 import { markSuggestion } from '../../hub/suggestions.ts'
@@ -23,7 +25,8 @@ import { canAct } from '../../hub/visibility.ts'
 import { personFrom } from '../../hub/people.ts'
 import { goneFromSites } from '../../site-gone.ts'
 import { surveysWaitingOn } from '../../surveys/index.ts'
-import type { Inbox, InboxItem } from './schemas.ts'
+import type { Inbox, InboxItem } from './inbox-schemas.ts'
+import { pollsWaiting } from './inbox-polls.ts'
 
 type Item = z.infer<typeof InboxItem>
 
@@ -45,6 +48,9 @@ export const STOP_SIGN_DAYS = 14
  *   about it, for its GM (`mayRecap`).
  * - **Survey**: an open survey of a table somebody plays at, until they answer
  *   it (`src/surveys/`). The DM about it went to them too.
+ * - **Date poll**: an open one, for the people it asks until it stops taking
+ *   answers, and for whoever runs its campaign once there is a date to pick
+ *   (`./inbox-polls.ts`). A campaign with no Discord has it only here.
  * - **Site gone**: a campaign deleted on its game site, for whoever runs it
  *   (`src/site-gone.ts`), until they conclude or keep it.
  * - **Stop sign** and **suggestion**: for whoever may act on that game
@@ -68,7 +74,8 @@ export async function inboxOf(
       unanswered(env, userId, seconds),
       safety(env, userId, seconds, acts),
       surveys(env, userId),
-      goneFromSites(env, userId)
+      goneFromSites(env, userId),
+      pollsWaiting(env, userId, now, acts)
     ])
   ).flat()
   items.sort((a, b) => b.at - a.at || a.id.localeCompare(b.id))
@@ -119,13 +126,13 @@ async function hearsAbout(
   // `canAct` reads only Kith's own rows (the circle's GM, the table's GMs); a failure stands.
   if (await acts(game.circleId, game.campaignId)) return true
   const gms = game.campaignId ? await gmsOf(env, { kind: 'campaign', id: game.campaignId }) : []
-  return gms.length === 0 && (await adminUser(env, game.circleId)) === userId
+  return gms.length === 0 && (await askedForCircle(env, game.circleId)) === userId
 }
 
 async function onHold(env: Env, userId: PersonId, seconds: number): Promise<Item[]> {
   const d = db(env)
   // Only the tables this person could answer for: ones they GM, and every
-  // table in a circle whose Settings name them admin. `decide` narrows the GMs
+  // table in a circle they answer for (`askedForCircle`). `decide` narrows the GMs
   // to the first (`gmOf`) below, as it does for the DM.
   const [seats, circles] = await Promise.all([
     d
@@ -171,12 +178,35 @@ async function onHold(env: Env, userId: PersonId, seconds: number): Promise<Item
       if (gm !== userId && !(owner && gm === undefined)) continue
     }
 
-    if (await answered(env, target.session.id)) continue
+    if (await gmAnswered(env, target.session.id)) continue
 
     const attendance = await attendanceRows(env, target.session.id)
     const verdict = quorumOf(target, attendance)
-    // On hold under the unanimous rule only. A forming table short of its
-    // quorum is in jeopardy too, but nobody has been asked to decide it.
+    const session = {
+      id: target.session.id,
+      title: sessionTitle(target),
+      startsAt: target.session.startsAt
+    }
+    // Short of its number: shown exactly when `jeopardyNotice` goes to the channel
+    // of a campaign that has one. Most sessions under this rule are never checked
+    // (`materialise.ts`: a day out, nobody has been asked), in Discord or here.
+    // Nobody is asked to decide it, only to know.
+    // Nor of a campaign on a break or over, whose evenings don't go ahead.
+    const short = verdict.rule === 'quorum' && !verdict.met && !isResting(target)
+    if (short && verdict.required !== null) {
+      out.push({
+        kind: 'short',
+        id: `short:${session.id}`,
+        at: target.session.updatedAt,
+        circleId: circleOf(campaign),
+        table: { id: campaign.id, name: campaign.name },
+        session,
+        silent: attendance.filter(row => row.intent === null).map(row => row.name),
+        saidIn: verdict.saidIn,
+        required: verdict.required
+      })
+    }
+    // On hold under the unanimous rule only.
     if (verdict.rule !== 'unanimous' || verdict.vetoes.length === 0) continue
     const names = attendance.filter(row => verdict.vetoes.includes(row.userId)).map(row => row.name)
     // When it started waiting: the latest "out" that holds it, not the
@@ -197,11 +227,7 @@ async function onHold(env: Env, userId: PersonId, seconds: number): Promise<Item
       at: since?.at ?? target.session.updatedAt,
       circleId: circleOf(campaign),
       table: { id: campaign.id, name: campaign.name },
-      session: {
-        id: target.session.id,
-        title: sessionTitle(target),
-        startsAt: target.session.startsAt
-      },
+      session,
       out: names,
       outKey: outKey(verdict.vetoes),
       saidIn: verdict.saidIn,
@@ -209,35 +235,6 @@ async function onHold(env: Env, userId: PersonId, seconds: number): Promise<Item
     })
   }
   return out
-}
-
-/**
- * The GM has already chosen to find another date: the reschedule job is
- * waiting to run, or its poll is open. The evening stays on hold until the
- * poll settles it, but nothing more is asked of anybody.
- */
-async function answered(env: Env, sessionId: string): Promise<boolean> {
-  const d = db(env)
-  const [poll, job] = await Promise.all([
-    d
-      .select({ id: schema.datePolls.id })
-      .from(schema.datePolls)
-      .where(
-        and(eq(schema.datePolls.targetSessionId, sessionId), eq(schema.datePolls.status, 'open'))
-      )
-      .get(),
-    d
-      .select({ id: schema.jobs.id })
-      .from(schema.jobs)
-      .where(
-        and(
-          eq(schema.jobs.id, `${RESCHEDULE_JOB}:${sessionId}`),
-          inArray(schema.jobs.state, ['pending', 'claimed'])
-        )
-      )
-      .get()
-  ])
-  return poll !== undefined || job !== undefined
 }
 
 async function atTheDoor(
@@ -426,7 +423,16 @@ async function recapsDue(env: Env, userId: PersonId, seconds: number): Promise<I
 /** Which circle and table a stop sign or suggestion belongs to, by its game. */
 async function gamesOf(env: Env, refs: { gameKind: GameKind; gameId: string }[]) {
   const d = db(env)
-  const out = new Map<string, { circleId: string; campaignId: string | null; name: string }>()
+  const out = new Map<
+    string,
+    {
+      circleId: string
+      campaignId: string | null
+      name: string
+      channelId: string | null
+      staging: boolean
+    }
+  >()
   const campaignIds = [...new Set(refs.filter(r => r.gameKind === 'campaign').map(r => r.gameId))]
   const gameIds = [...new Set(refs.filter(r => r.gameKind === 'board').map(r => r.gameId))]
   if (campaignIds.length) {
@@ -434,21 +440,40 @@ async function gamesOf(env: Env, refs: { gameKind: GameKind; gameId: string }[])
       .select({
         id: schema.campaigns.id,
         name: schema.campaigns.name,
-        circleId: schema.campaigns.circleId
+        circleId: schema.campaigns.circleId,
+        channelId: schema.campaigns.discordChannelId,
+        staging: schema.campaigns.staging
       })
       .from(schema.campaigns)
       .where(inArray(schema.campaigns.id, campaignIds))
       .all()) {
-      out.set(`campaign:${row.id}`, { circleId: circleOf(row), campaignId: row.id, name: row.name })
+      out.set(`campaign:${row.id}`, {
+        circleId: circleOf(row),
+        campaignId: row.id,
+        name: row.name,
+        channelId: row.channelId,
+        staging: row.staging === 1
+      })
     }
   }
   if (gameIds.length) {
     for (const row of await d
-      .select({ id: schema.games.id, name: schema.games.name, circleId: schema.games.circleId })
+      .select({
+        id: schema.games.id,
+        name: schema.games.name,
+        circleId: schema.games.circleId,
+        staging: schema.games.staging
+      })
       .from(schema.games)
       .where(inArray(schema.games.id, gameIds))
       .all()) {
-      out.set(`board:${row.id}`, { circleId: circleOf(row), campaignId: null, name: row.name })
+      out.set(`board:${row.id}`, {
+        circleId: circleOf(row),
+        campaignId: null,
+        name: row.name,
+        channelId: null,
+        staging: row.staging === 1
+      })
     }
   }
   return out
@@ -500,6 +525,7 @@ async function safety(
       person:
         user && sign.gmUserId === userId && gmOfIds.has(sign.gameId) ? personFrom(user) : null,
       delivery: {
+        channel: (await alertPlace(env, { ...game, kind: sign.gameKind })) !== undefined,
         posted: sign.discordMessageId !== null,
         unconfirmed: sign.discordMessageId === null && sign.channelId !== null,
         emailed: sign.emailedAt !== null,

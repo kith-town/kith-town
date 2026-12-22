@@ -1182,6 +1182,94 @@
               "kind": {
                 "type": "string",
                 "enum": [
+                  "short"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "description": "Stable for as long as the item waits: kind and what it is about."
+              },
+              "at": {
+                "type": "integer",
+                "description": "When it started waiting, unix seconds."
+              },
+              "circleId": {
+                "type": "string"
+              },
+              "table": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "session": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "startsAt": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id",
+                  "title",
+                  "startsAt"
+                ]
+              },
+              "silent": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Who hasn’t answered."
+              },
+              "saidIn": {
+                "type": "integer"
+              },
+              "required": {
+                "type": "integer",
+                "description": "How many it needs to run."
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "at",
+              "circleId",
+              "table",
+              "session",
+              "silent",
+              "saidIn",
+              "required"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
                   "door"
                 ]
               },
@@ -1238,6 +1326,160 @@
               "person",
               "tables"
             ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "poll"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "description": "Stable for as long as the item waits: kind and what it is about."
+              },
+              "at": {
+                "type": "integer",
+                "description": "When it started waiting, unix seconds."
+              },
+              "circleId": {
+                "type": "string"
+              },
+              "table": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "pollId": {
+                "type": "string"
+              },
+              "session": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "startsAt": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "title",
+                      "startsAt"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The session it would move; null when it finds the campaign its first day."
+              },
+              "closesAt": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "roster": {
+                "type": "integer",
+                "description": "How many people it asks."
+              },
+              "dates": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "startsAt": {
+                      "type": "integer"
+                    },
+                    "yes": {
+                      "type": "integer"
+                    },
+                    "mine": {
+                      "type": "boolean",
+                      "description": "You said you can make it."
+                    },
+                    "proposed": {
+                      "type": "boolean",
+                      "description": "The poll’s own rule picks it so far."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "startsAt",
+                    "yes",
+                    "mine",
+                    "proposed"
+                  ]
+                }
+              },
+              "answered": {
+                "type": "boolean",
+                "description": "You have answered, with dates or with none of them."
+              },
+              "over": {
+                "type": "boolean",
+                "description": "It has stopped taking answers, from anybody."
+              },
+              "asks": {
+                "type": "boolean",
+                "description": "It still takes your dates."
+              },
+              "settles": {
+                "type": "boolean",
+                "description": "It is yours to settle, and a date leads or it has stopped taking answers."
+              },
+              "closeOnly": {
+                "type": "boolean",
+                "description": "No date can win any more (its session was played, called off or locked, or its campaign has started), so settling it only closes it."
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "at",
+              "circleId",
+              "table",
+              "pollId",
+              "session",
+              "closesAt",
+              "roster",
+              "dates",
+              "answered",
+              "over",
+              "asks",
+              "settles",
+              "closeOnly"
+            ],
+            "description": "An open date poll of a campaign you play at or run."
           },
           {
             "type": "object",
@@ -1568,12 +1810,15 @@
                   {
                     "type": "null"
                   }
-                ],
-                "description": "Null to all but the campaign’s GM."
+                ]
               },
               "delivery": {
                 "type": "object",
                 "properties": {
+                  "channel": {
+                    "type": "boolean",
+                    "description": "The game has a Discord channel for the alert. It doesn’t need one."
+                  },
                   "posted": {
                     "type": "boolean",
                     "description": "The alert is up in the game’s Discord channel."
@@ -1584,7 +1829,7 @@
                   },
                   "emailed": {
                     "type": "boolean",
-                    "description": "The email to Kith.town itself went."
+                    "description": "The GM was emailed."
                   },
                   "lastError": {
                     "anyOf": [
@@ -1599,6 +1844,7 @@
                   }
                 },
                 "required": [
+                  "channel",
                   "posted",
                   "unconfirmed",
                   "emailed",
@@ -2492,11 +2738,29 @@
                     "organiser"
                   ]
                 },
+                "targetSessionId": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The session it would move; null when it finds the campaign its first day."
+                },
+                "closeOnly": {
+                  "type": "boolean",
+                  "description": "No date can win any more: only close it."
+                },
                 "dates": {
                   "type": "array",
                   "items": {
                     "type": "object",
                     "properties": {
+                      "pollDateId": {
+                        "type": "string"
+                      },
                       "startsAt": {
                         "type": "integer"
                       },
@@ -2514,6 +2778,7 @@
                       }
                     },
                     "required": [
+                      "pollDateId",
                       "startsAt",
                       "yes",
                       "gmAvailable",
@@ -2528,6 +2793,8 @@
                 "postUrl",
                 "rosterSize",
                 "waitingOn",
+                "targetSessionId",
+                "closeOnly",
                 "dates"
               ]
             }
@@ -6153,6 +6420,131 @@
           },
           "404": {
             "description": "Not a suggestion you may read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Not JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/polls/{id}/settle": {
+      "post": {
+        "summary": "Settle a date poll of a campaign you run: pick its date, or none of them",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "dateId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "description": "The date that wins. Null closes the poll and moves nothing."
+                  }
+                },
+                "required": [
+                  "dateId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Settled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "outcome": {
+                      "type": "string",
+                      "enum": [
+                        "picked",
+                        "kept"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "outcome"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not one of its dates",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not sent from Kith.town",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a poll of a campaign you run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It is settled already, or that date can’t win any more",
             "content": {
               "application/json": {
                 "schema": {
@@ -13868,7 +14260,12 @@
                       "type": "boolean"
                     },
                     "emailed": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "The GM was emailed."
+                    },
+                    "gmReached": {
+                      "type": "boolean",
+                      "description": "The GM was emailed or DMed. It is in their Inbox whatever this says."
                     },
                     "toldGm": {
                       "type": "boolean",
@@ -13887,6 +14284,7 @@
                     "posted",
                     "unconfirmed",
                     "emailed",
+                    "gmReached",
                     "toldGm",
                     "postGaveUp",
                     "emailGaveUp"

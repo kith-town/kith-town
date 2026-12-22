@@ -173,10 +173,9 @@ export default defineConfig((ctx: ConfigContext) => {
         // Outbound projection only: Google Calendar and Discord *scheduled events*.
         // Discord messages are send-only and never queued for reconciliation.
         OUTBOX: bindings.queue({ name: target.queue }),
-        // Cloudflare Email Sending (kith.town is onboarded, so any recipient): the
-        // stop sign's nameless email to Kith.town (src/hub/safety.ts; the address is the
-        // STOP_SIGN_EMAIL_TO secret, not written here), and the sign-in's reset and
-        // confirm links (src/console/hand-off.ts).
+        // Cloudflare Email Sending (kith.town is onboarded, so any recipient): the stop sign's
+        // email to the game's GM (src/hub/safety.ts), the emails people turn on (src/notify/),
+        // and the sign-in's reset and confirm links (src/console/hand-off.ts).
         EMAIL: bindings.sendEmail({}),
         // Cuts each game's art into a square icon for its installable app
         // (src/http/game-apps.ts). Cached per upload, so a handful of cuts a month.

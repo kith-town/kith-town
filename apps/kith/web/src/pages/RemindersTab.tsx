@@ -102,11 +102,13 @@ function RemindersForm({ plan }: { plan: CampaignPlan }) {
             checked={draft.playerDms}
             onChange={e => set({ playerDms: e.target.checked })}
           />{' '}
-          DM its players the day-of reminder, a date poll and each recap, as well as posting them
+          Have the Discord bot DM its players the day-of reminder, a date poll and each recap, as
+          well as posting them
         </label>
         <p className="muted" style={{ fontSize: 13 }}>
-          A player who turned bot DMs off on their Account gets none of these. A test campaign never
-          DMs anyone.
+          Only for a campaign on Discord. Reminders and date polls are in everybody’s Inbox either
+          way, and in an email if they turned that on. A player who turned bot DMs off gets none,
+          and a test campaign never DMs anyone.
         </p>
         {edit.error ? <p className="notice error">{edit.error.message}</p> : null}
         <div className="row">

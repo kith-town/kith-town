@@ -132,99 +132,6 @@ export const Agenda = z
   .object({ asOf: z.number().int(), rows: z.array(AgendaEntry) })
   .openapi('Agenda')
 
-const InboxTable = orNull(z.object({ id: z.string(), name: z.string() }))
-const InboxSession = z.object({ id: z.string(), title: z.string(), startsAt: z.number().int() })
-const inboxBase = {
-  id: z
-    .string()
-    .openapi({ description: 'Stable for as long as the item waits: kind and what it is about.' }),
-  at: z.number().int().openapi({ description: 'When it started waiting, unix seconds.' }),
-  circleId: z.string(),
-  table: InboxTable
-}
-
-/**
- * One thing waiting on you. Each kind is asked of the people the bot DMs about
- * it, and leaves the inbox once it is dealt with, wherever that happened.
- */
-export const InboxItem = z
-  .discriminatedUnion('kind', [
-    z.object({
-      kind: z.literal('on-hold'),
-      ...inboxBase,
-      session: InboxSession,
-      out: z.array(z.string()).openapi({ description: 'Who can’t make it.' }),
-      outKey: z.string().openapi({ description: 'Marks exactly those people.' }),
-      saidIn: z.number().int(),
-      roster: z.number().int()
-    }),
-    z.object({
-      kind: z.literal('door'),
-      ...inboxBase,
-      person: Person,
-      tables: z.array(z.string()).openapi({ description: 'The campaigns they signed up to.' })
-    }),
-    z.object({ kind: z.literal('recap'), ...inboxBase, session: InboxSession }),
-    z.object({ kind: z.literal('site-gone'), ...inboxBase, site: z.string() }),
-    z
-      .object({
-        kind: z.literal('answer'),
-        ...inboxBase,
-        session: InboxSession,
-        intent: z.enum(['in', 'maybe']).nullable().openapi({ description: 'Your answer so far.' }),
-        countedIn: z.boolean().openapi({
-          description:
-            'You are counted in (you said so, or the campaign’s veto rule counts silence as in): only Can’t make it is offered.'
-        })
-      })
-      .openapi({
-        description:
-          'A running campaign’s session today, from its day-of reminder on, that you haven’t said you can’t make: the reminder, here.'
-      }),
-    z
-      .object({
-        kind: z.literal('survey'),
-        ...inboxBase,
-        surveyId: z.string(),
-        title: z.string()
-      })
-      .openapi({ description: 'A survey of a campaign you play at. Only its GMs read answers.' }),
-    z.object({
-      kind: z.literal('stop-sign'),
-      ...inboxBase,
-      game: z.string(),
-      person: orNull(Person).openapi({ description: 'Null to all but the campaign’s GM.' }),
-      delivery: z
-        .object({
-          posted: z
-            .boolean()
-            .openapi({ description: 'The alert is up in the game’s Discord channel.' }),
-          unconfirmed: z
-            .boolean()
-            .openapi({ description: 'Kith.town asked Discord to post it and never heard back.' }),
-          emailed: z.boolean().openapi({ description: 'The email to Kith.town itself went.' }),
-          lastError: orNull(z.string()).openapi({
-            description: 'The last thing that went wrong delivering it.'
-          })
-        })
-        .openapi({ description: 'Whether the alert reached anybody.' })
-    }),
-    z.object({
-      kind: z.literal('suggestion'),
-      ...inboxBase,
-      game: z.string(),
-      suggestionId: z.string(),
-      body: z.string(),
-      author: orNull(Person).openapi({ description: 'Null when it was left anonymously.' }),
-      dayOnly: z.boolean().openapi({ description: 'Only the day is known: an anonymous one.' })
-    })
-  ])
-  .openapi('InboxItem')
-
-export const Inbox = z
-  .object({ asOf: z.number().int(), items: z.array(InboxItem) })
-  .openapi('Inbox')
-
 export const TableLink = z
   .object({
     id: z.string(),
@@ -644,8 +551,13 @@ export const CampaignRecord = z
         postUrl: z.string().nullable(),
         rosterSize: z.number().int(),
         waitingOn: z.enum(['responses', 'gm', 'organiser']),
+        targetSessionId: orNull(z.string()).openapi({
+          description: 'The session it would move; null when it finds the campaign its first day.'
+        }),
+        closeOnly: z.boolean().openapi({ description: 'No date can win any more: only close it.' }),
         dates: z.array(
           z.object({
+            pollDateId: z.string(),
             startsAt: z.number().int(),
             yes: z.number().int(),
             gmAvailable: z.boolean().nullable(),

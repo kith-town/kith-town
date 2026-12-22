@@ -92,6 +92,14 @@ function GameStop({ slug }: { slug: string }) {
 
 /** Where a press got to, for whoever pressed. */
 function told(sent: NonNullable<ReturnType<typeof useStopSign>['data']>): string {
+  const gm =
+    sent.toldGm && !sent.gmReached
+      ? ' It’s in the GM’s Kith.town inbox too, but they may not look right away, so please tell them yourself.'
+      : ''
+  return `${toldTheRest(sent)}${gm}`
+}
+
+function toldTheRest(sent: NonNullable<ReturnType<typeof useStopSign>['data']>): string {
   if (sent.posted) return 'Its Discord channel has been told too.'
   if (sent.unconfirmed)
     return 'Kith.town sent the alert to Discord but couldn’t confirm it went up.'

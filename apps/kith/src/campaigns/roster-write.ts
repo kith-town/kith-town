@@ -1,5 +1,5 @@
 import type { PersonId } from '../people.ts'
-import { and, eq, isNull, ne, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { type Db, db, schema } from '../db/index.ts'
 import { ensureUser } from '../db/users.ts'
@@ -159,6 +159,8 @@ export async function putMember(
         after: row
       }
     }),
+    // A ghost isn't counted (`isCounted`), so nor is a date they ticked before.
+    ...((ghost || bornGhost) && !before?.ghost ? leavePolls(env, campaignId, input.userId) : []),
     ...(keepGm && before?.role === 'gm' && role !== 'gm'
       ? [stillHasGm(env, campaignId, input.userId)]
       : []),
@@ -256,6 +258,31 @@ export async function removeMember(
   if (await isWithoutPlace(env, campaign ?? null, userId))
     await d.batch(dropLostAnswers(env, campaignId, userId))
   await settleUpcoming(env, campaignId, 'leave')
+}
+
+/**
+ * Made a ghost, their days no longer count towards the date an open poll picks, nor put them
+ * down as coming on it (`carryOver`), and a poll they opened isn't theirs to decide. What they
+ * answered of sessions stays.
+ */
+function leavePolls(env: Env, campaignId: string, userId: PersonId) {
+  const d = db(env)
+  const { datePolls, pollDates, pollResponses } = schema
+  const open = and(eq(datePolls.campaignId, campaignId), eq(datePolls.status, 'open'))
+  const dates = d
+    .select({ id: pollDates.id })
+    .from(pollDates)
+    .innerJoin(datePolls, eq(datePolls.id, pollDates.pollId))
+    .where(open)
+  return [
+    d
+      .delete(pollResponses)
+      .where(and(eq(pollResponses.userId, userId), inArray(pollResponses.pollDateId, dates))),
+    d
+      .update(datePolls)
+      .set({ openedBy: null })
+      .where(and(open, eq(datePolls.openedBy, userId)))
+  ] as const
 }
 
 /**

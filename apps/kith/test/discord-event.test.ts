@@ -241,11 +241,11 @@ describe('projecting a session to Discord', () => {
     expect((await storedSession())?.discordEventId).toBeNull()
   })
 
-  it('says plainly when cutover has not seeded the guild id', async () => {
+  it('has nothing to do for a circle with no Discord server', async () => {
     await seed()
     await resetSettings()
 
-    await expect(upsert()).rejects.toThrow(/discord.guild_id/)
+    await expect(upsert()).resolves.toBeUndefined()
     expect(calls).toEqual([])
   })
 })

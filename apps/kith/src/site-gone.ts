@@ -5,7 +5,7 @@
  * goes too if it is empty (`EMPTY`) and no other site has one linked to it; otherwise its GM finds it in their Inbox, to conclude or keep.
  */
 import type { z } from '@hono/zod-openapi'
-import type { InboxItem } from './api/v1/schemas.ts'
+import type { InboxItem } from './api/v1/inbox-schemas.ts'
 import { transition } from './campaigns/lifecycle.ts'
 import { db } from './db/index.ts'
 import { FIRST_CIRCLE_ID } from './db/schema.ts'

@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { renderOverride, renderPollPost } from './render.ts'
@@ -50,6 +50,7 @@ export async function answerPoll(
   const lock = env.POLL_LOCK.get(env.POLL_LOCK.idFromName(pollId))
   const view = await lock.select({ pollId, actor, pollDateIds })
   if (!view) return { ok: false, reason: 'unknown' }
+  if (pollDateIds.length === 0) await noteNone(env, pollId, await actingPerson(env, actor))
 
   /**
    * The click that crosses the line is the click that renders the closed state.
@@ -65,6 +66,41 @@ export async function answerPoll(
     ok: true,
     payload: renderPollPost(resolved.outcome === 'resolved' && resolved.view ? resolved.view : view)
   }
+}
+
+/**
+ * "None of these work" leaves no response rows, so it reads like silence. The
+ * trail keeps that they said it, which is what stops the Inbox asking again.
+ */
+const SAID_NONE = 'poll.none'
+
+async function noteNone(env: Env, pollId: string, person: PersonId): Promise<void> {
+  if (await saidNone(env, pollId, person)) return
+  await db(env).insert(schema.auditLog).values({
+    id: crypto.randomUUID(),
+    actorUserId: person,
+    action: SAID_NONE,
+    targetType: 'poll',
+    targetId: pollId
+  })
+}
+
+/** Whether they have ever answered this poll with none of its dates. */
+export async function saidNone(env: Env, pollId: string, person: PersonId): Promise<boolean> {
+  const { auditLog } = schema
+  const row = await db(env)
+    .select({ id: auditLog.id })
+    .from(auditLog)
+    .where(
+      and(
+        eq(auditLog.targetType, 'poll'),
+        eq(auditLog.targetId, pollId),
+        eq(auditLog.action, SAID_NONE),
+        eq(auditLog.actorUserId, person)
+      )
+    )
+    .get()
+  return row !== undefined
 }
 
 export async function refreshPoll(env: Env, pollId: string, person: PersonId): Promise<PollAnswer> {

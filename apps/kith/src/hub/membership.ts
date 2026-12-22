@@ -73,6 +73,32 @@ export async function isPlayingIn(
   return seat !== undefined && !(await isProvisional(env, userId, await circleOfCampaign(env, id)))
 }
 
+/**
+ * Whose days decide a campaign's dates: its roster, without its ghosts, or the
+ * people with a place while it forms. Narrower than `isPlayingIn`, whose signup
+ * still In outlasts being taken off the roster.
+ */
+export async function isCounted(
+  env: Env,
+  campaignId: string,
+  userId: PersonId | undefined
+): Promise<boolean> {
+  if (!userId || !(await isAtTable(env, campaignId, userId))) return false
+  const { campaignMembers } = schema
+  const ghost = await db(env)
+    .select({ userId: campaignMembers.userId })
+    .from(campaignMembers)
+    .where(
+      and(
+        eq(campaignMembers.campaignId, campaignId),
+        eq(campaignMembers.userId, userId),
+        eq(campaignMembers.ghost, 1)
+      )
+    )
+    .get()
+  return ghost === undefined
+}
+
 async function onRoster(env: Env, campaignId: string, userId: PersonId): Promise<boolean> {
   const member = await db(env)
     .select({ userId: schema.campaignMembers.userId })

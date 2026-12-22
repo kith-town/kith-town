@@ -1,6 +1,7 @@
 import { and, eq } from 'drizzle-orm'
 import { db, schema } from '../db/index.ts'
 import type { Env } from '../env.ts'
+import { NEWS_JOB, type News } from '../notify/news-job.ts'
 import { enqueueHiding } from '../projection/outbox.ts'
 import { CANCELLED_NOTICE_JOB } from '../sessions/lifecycle.ts'
 
@@ -34,6 +35,7 @@ export async function heldBack(
   now: number
 ): Promise<boolean> {
   if (job.kind === CANCELLED_NOTICE_JOB) return false
+  if (job.kind === NEWS_JOB && (job.payload as News).what === 'called-off') return false
   const ids = (job.payload ?? {}) as Ids
   const about = [
     ids.sessionId,

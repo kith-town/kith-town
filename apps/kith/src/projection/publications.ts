@@ -131,6 +131,25 @@ export async function claimOrRetry(
   return { mine: true }
 }
 
+/** Take over a claim whose run died with nothing sent and nothing said. False: it is still at it. */
+export async function retakeUnfinished(env: Env, ref: PublicationRef): Promise<boolean> {
+  const { publications } = schema
+  const taken = await db(env)
+    .update(publications)
+    .set({ claimedAt: sql`(unixepoch())` })
+    .where(
+      and(
+        eq(publications.id, publicationId(ref)),
+        eq(publications.state, 'claimed'),
+        isNull(publications.remoteId),
+        isNull(publications.lastError),
+        lte(publications.claimedAt, sql`unixepoch() - ${UNFINISHED_SECONDS}`)
+      )
+    )
+    .returning({ id: publications.id })
+  return taken.length > 0
+}
+
 /**
  * The same for every attempt at one publication, so Discord answers a retry
  * with the message it already made rather than making another. It remembers for

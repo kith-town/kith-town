@@ -4,7 +4,11 @@ import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
+import { postDayOfOnce } from '../src/attendance/day-of-post.ts'
 import { dmPlayers } from '../src/attendance/player-dm.ts'
+import { openPoll } from '../src/polls/open.ts'
+import { dmPoll, postPollPost } from '../src/polls/post.ts'
+import { loadProjectionTarget } from '../src/projection/target.ts'
 import { resetSettings } from './reset-settings.ts'
 import { as, call as ask, testEnv } from './helpers.ts'
 import { addCampaign, bothIds } from './rows.ts'
@@ -46,6 +50,8 @@ beforeEach(async () => {
     return new Response('unexpected', { status: 500 })
   }) as typeof fetch
   for (const table of [
+    'poll_dates',
+    'date_polls',
     'sessions',
     'jobs',
     'publications',
@@ -91,6 +97,48 @@ describe('player DMs', () => {
     expect((await remind()).sort()).toEqual([ADA, BEA])
     await remind()
     expect(dms.map(d => d.to).sort()).toEqual([ADA, BEA])
+  })
+
+  it('point at Kith.town when the campaign has no channel, whatever its circle has', async () => {
+    await setSetting(env, SETTING_KEYS.schedulingChannelId, 'everybody', FIRST_CIRCLE_ID)
+    await env.DB.prepare("UPDATE campaigns SET player_dms = 1 WHERE id = 'umbra'").run()
+    const startsAt = Math.floor(Date.now() / 1000) + 3600
+    await db(env)
+      .insert(schema.sessions)
+      .values({
+        id: 's1',
+        kind: 'campaign_session',
+        campaignId: 'umbra',
+        startsAt,
+        endsAt: startsAt + 3600
+      })
+    const today = (await loadProjectionTarget(env, 's1'))!
+    // Not while it is on hold: its GM may yet call it off.
+    const held = { ...today, session: { ...today.session, state: 'JEOPARDY' as const } }
+    await expect(postDayOfOnce(testEnv(), held)).rejects.toThrow(/nowhere to remind/)
+    expect(dms).toEqual([])
+    // Still looked at again until it starts, in case a channel is picked today; the DM goes once.
+    for (let run = 0; run < 2; run++)
+      await expect(postDayOfOnce(testEnv(), today)).rejects.toThrow(/nowhere to remind/)
+    expect(dms.map(d => d.to).sort()).toEqual([ADA, BEA])
+    for (const { content } of dms) expect(content).toContain('/inbox')
+
+    dms = []
+    const opened = await openPoll(env, {
+      actor: { person: GM as never },
+      targetSessionId: 's1',
+      campaignId: 'umbra',
+      winRule: 'quorum_of_roster',
+      winThreshold: 100,
+      channelId: undefined,
+      dates: [{ startsAt: startsAt + 86_400, endsAt: startsAt + 90_000, source: 'x' }],
+      now: new Date()
+    })
+    if (!opened.ok) throw new Error(opened.reason)
+    expect(await postPollPost(testEnv(), opened.pollId)).toBeUndefined()
+    await dmPoll(testEnv(), opened.pollId, undefined)
+    expect(dms.map(d => d.to).sort()).toEqual([ADA, BEA])
+    for (const { content } of dms) expect(content).toContain('/inbox')
   })
 
   it('skip a player who said no on Account, and every player of a test campaign', async () => {

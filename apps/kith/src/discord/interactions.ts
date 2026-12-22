@@ -7,8 +7,10 @@ import { registerRows, toggledPerson } from '../attendance/assume.ts'
 import { isGm } from '../campaigns/roster.ts'
 import { noAnswerFrom } from '../hub/place.ts'
 import { isAtTable, NO_PLACE } from '../campaigns/claims.ts'
-import { cancelPlayed, intentClosed, takesIntent } from '../sessions/lifecycle.ts'
+import { cancelPlayed } from '../sessions/lifecycle.ts'
+import { intentClosed, takesIntent } from '../sessions/takes-intent.ts'
 import { adminUser, runnerOf } from './admin-dm.ts'
+import { channelOf } from '../attendance/thread.ts'
 import { loadProjectionTarget, sessionTitle, targetCircle } from '../projection/target.ts'
 import { circleOfGuild } from '../circles/index.ts'
 import { canAct } from '../hub/visibility.ts'
@@ -38,7 +40,6 @@ import {
   TextInputStyle,
   type Interaction
 } from './types.ts'
-import { isStaging, schedulingChannel } from '../projection/staging.ts'
 import { askPayload, decidersFor, letIn, requestOf, turnAway } from '../hub/server-door.ts'
 import { rememberUser } from '../db/users.ts'
 import { whoActs } from './who-acts.ts'
@@ -294,14 +295,12 @@ async function openDatePoll(interaction: Interaction, env: Env, sessionId: strin
     )
   }
 
+  const channelId = await channelOf(env, target)
   const opened = await openPoll(env, {
     actor: actor.user,
     targetSessionId: sessionId,
     ...(target.session.campaignId ? { campaignId: target.session.campaignId } : {}),
-    channelId:
-      target.campaign?.discordChannelId ??
-      (await schedulingChannel(env, isStaging(target), targetCircle(target))) ??
-      undefined,
+    channelId,
     dates: parsed.dates,
     now: new Date()
   })
@@ -310,13 +309,12 @@ async function openDatePoll(interaction: Interaction, env: Env, sessionId: strin
     return ephemeral(
       opened.reason === 'already-open'
         ? 'There’s already a poll open for that session. Settle that one first.'
-        : 'Kith.town has nowhere to post that: the campaign has no channel, and neither do the circle’s settings.'
+        : 'Kith.town couldn’t open that poll, so nothing changed.'
     )
   }
-
-  return ephemeral(
-    `On it. ${parsed.dates.length} ${parsed.dates.length === 1 ? 'day is' : 'days are'} going up in the channel now.`
-  )
+  const days = parsed.dates.length === 1 ? '1 day' : `${parsed.dates.length} days`
+  const to = channelId ? 'up in the channel' : 'to everybody’s Kith.town inbox'
+  return ephemeral(`On it. ${days} going ${to} now.`)
 }
 
 /**

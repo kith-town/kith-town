@@ -1490,6 +1490,108 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/polls/{id}/settle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Settle a date poll of a campaign you run: pick its date, or none of them */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description The date that wins. Null closes the poll and moves nothing. */
+                        dateId: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Settled */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {string} */
+                            outcome: "picked" | "kept";
+                        };
+                    };
+                };
+                /** @description Not one of its dates */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not sent from Kith.town */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not a poll of a campaign you run */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description It is settled already, or that date can’t win any more */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not JSON */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/tables": {
         parameters: {
             query?: never;
@@ -8139,7 +8241,10 @@ export type paths = {
                             channel: boolean;
                             posted: boolean;
                             unconfirmed: boolean;
+                            /** @description The GM was emailed. */
                             emailed: boolean;
+                            /** @description The GM was emailed or DMed. It is in their Inbox whatever this says. */
+                            gmReached: boolean;
                             /** @description The campaign had a GM to tell who pressed it */
                             toldGm: boolean;
                             postGaveUp: boolean;
@@ -8881,6 +8986,28 @@ export type components = {
             roster: number;
         } | {
             /** @enum {string} */
+            kind: "short";
+            /** @description Stable for as long as the item waits: kind and what it is about. */
+            id: string;
+            /** @description When it started waiting, unix seconds. */
+            at: number;
+            circleId: string;
+            table: {
+                id: string;
+                name: string;
+            } | null;
+            session: {
+                id: string;
+                title: string;
+                startsAt: number;
+            };
+            /** @description Who hasn’t answered. */
+            silent: string[];
+            saidIn: number;
+            /** @description How many it needs to run. */
+            required: number;
+        } | {
+            /** @enum {string} */
             kind: "door";
             /** @description Stable for as long as the item waits: kind and what it is about. */
             id: string;
@@ -8894,6 +9021,47 @@ export type components = {
             person: components["schemas"]["Person"];
             /** @description The campaigns they signed up to. */
             tables: string[];
+        } | {
+            /** @enum {string} */
+            kind: "poll";
+            /** @description Stable for as long as the item waits: kind and what it is about. */
+            id: string;
+            /** @description When it started waiting, unix seconds. */
+            at: number;
+            circleId: string;
+            table: {
+                id: string;
+                name: string;
+            } | null;
+            pollId: string;
+            /** @description The session it would move; null when it finds the campaign its first day. */
+            session: {
+                id: string;
+                title: string;
+                startsAt: number;
+            } | null;
+            closesAt: number | null;
+            /** @description How many people it asks. */
+            roster: number;
+            dates: {
+                id: string;
+                startsAt: number;
+                yes: number;
+                /** @description You said you can make it. */
+                mine: boolean;
+                /** @description The poll’s own rule picks it so far. */
+                proposed: boolean;
+            }[];
+            /** @description You have answered, with dates or with none of them. */
+            answered: boolean;
+            /** @description It has stopped taking answers, from anybody. */
+            over: boolean;
+            /** @description It still takes your dates. */
+            asks: boolean;
+            /** @description It is yours to settle, and a date leads or it has stopped taking answers. */
+            settles: boolean;
+            /** @description No date can win any more (its session was played, called off or locked, or its campaign has started), so settling it only closes it. */
+            closeOnly: boolean;
         } | {
             /** @enum {string} */
             kind: "recap";
@@ -8975,15 +9143,16 @@ export type components = {
                 name: string;
             } | null;
             game: string;
-            /** @description Null to all but the campaign’s GM. */
             person: components["schemas"]["Person"] | null;
             /** @description Whether the alert reached anybody. */
             delivery: {
+                /** @description The game has a Discord channel for the alert. It doesn’t need one. */
+                channel: boolean;
                 /** @description The alert is up in the game’s Discord channel. */
                 posted: boolean;
                 /** @description Kith.town asked Discord to post it and never heard back. */
                 unconfirmed: boolean;
-                /** @description The email to Kith.town itself went. */
+                /** @description The GM was emailed. */
                 emailed: boolean;
                 /** @description The last thing that went wrong delivering it. */
                 lastError: string | null;
@@ -9210,7 +9379,12 @@ export type components = {
                 rosterSize: number;
                 /** @enum {string} */
                 waitingOn: "responses" | "gm" | "organiser";
+                /** @description The session it would move; null when it finds the campaign its first day. */
+                targetSessionId: string | null;
+                /** @description No date can win any more: only close it. */
+                closeOnly: boolean;
                 dates: {
+                    pollDateId: string;
                     startsAt: number;
                     yes: number;
                     gmAvailable: boolean | null;

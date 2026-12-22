@@ -379,6 +379,7 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
           posted: state.channel,
           unconfirmed: false,
           emailed: true,
+          gmReached: true,
           toldGm: true,
           postGaveUp: !state.channel,
           emailGaveUp: false

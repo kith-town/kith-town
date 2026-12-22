@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm'
+import { and, eq, notInArray, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { forget } from '../projection/publications.ts'
@@ -24,10 +24,20 @@ export async function carryOver(
   sessionId: string,
   winningPollDateId: string
 ): Promise<string[]> {
+  // Not a ghost, even one made so since the poll was settled: they aren't counted. Somebody
+  // who left took their answers with them (`dropLostAnswers`), and a guest's stand.
+  const { campaignMembers, pollResponses, sessions } = schema
+  const ghosts = db(env)
+    .select({ userId: campaignMembers.userId })
+    .from(campaignMembers)
+    .innerJoin(sessions, eq(sessions.campaignId, campaignMembers.campaignId))
+    .where(and(eq(sessions.id, sessionId), eq(campaignMembers.ghost, 1)))
   const available = await db(env)
-    .select({ userId: schema.pollResponses.userId })
-    .from(schema.pollResponses)
-    .where(eq(schema.pollResponses.pollDateId, winningPollDateId))
+    .select({ userId: pollResponses.userId })
+    .from(pollResponses)
+    .where(
+      and(eq(pollResponses.pollDateId, winningPollDateId), notInArray(pollResponses.userId, ghosts))
+    )
     .all()
 
   const d = db(env)

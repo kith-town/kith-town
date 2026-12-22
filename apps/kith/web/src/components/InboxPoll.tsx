@@ -1,0 +1,160 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import { Button } from '@kithtown/ui/react/button'
+import { type InboxItem, usePollAnswer } from '../inbox.ts'
+import { stamp } from '../format.ts'
+import { PollSettle } from './PollSettle.tsx'
+import { SubmitButton } from './SubmitButton.tsx'
+
+type PollItem = Extract<InboxItem, { kind: 'poll' }>
+
+/**
+ * An open date poll in the inbox: tick the dates you can make, and settle it if
+ * you run the campaign. It stays until it stops taking answers, so anybody can
+ * change their mind.
+ */
+export function InboxPoll({
+  item,
+  shell,
+  onDone,
+  onRefused
+}: {
+  item: PollItem
+  shell: (heading: string, detail: ReactNode, actions?: ReactNode, below?: ReactNode) => ReactNode
+  onDone: (words: ReactNode) => void
+  onRefused: (error: Error) => void
+}) {
+  const [open, setOpen] = useState<'answer' | 'settle' | null>(null)
+  const mine = item.dates.filter(date => date.mine).length
+  const name = item.table?.name ?? 'the campaign'
+  const close = () => setOpen(null)
+  return shell(
+    item.session
+      ? `${item.session.title} needs a new date`
+      : `When can ${name} play its first session?`,
+    <>
+      {item.session ? `It was ${stamp(item.session.startsAt)}. ` : null}
+      {item.asks
+        ? mine > 0
+          ? `You can make ${mine} of ${item.dates.length} dates. `
+          : item.answered
+            ? 'You said none of the dates work. '
+            : 'Tick every date you can make. '
+        : item.over
+          ? 'It has stopped taking answers. '
+          : null}
+      {!item.over && item.closesAt
+        ? `${item.asks ? 'Answer' : 'Its players can answer'} by ${stamp(item.closesAt)}. `
+        : null}
+      {item.settles ? 'It’s yours to settle.' : null}
+    </>,
+    open ? null : (
+      <span slot="actions">
+        {item.settles ? (
+          <>
+            <Button variant="primary" onClick={() => setOpen('settle')}>
+              {item.closeOnly ? 'Close the poll' : 'Pick the date'}
+            </Button>{' '}
+          </>
+        ) : null}
+        {item.asks ? (
+          <Button
+            variant={item.settles || item.answered ? undefined : 'primary'}
+            onClick={() => setOpen('answer')}
+          >
+            {item.answered ? 'Change my dates' : 'Say which dates'}
+          </Button>
+        ) : null}
+      </span>
+    ),
+    open === 'answer' ? (
+      <Dates item={item} close={close} onDone={onDone} onRefused={onRefused} />
+    ) : open === 'settle' ? (
+      <div className="panel inbox-form">
+        <PollSettle
+          pollId={item.pollId}
+          movesSession={item.session !== null}
+          closeOnly={item.closeOnly}
+          dates={item.dates}
+          roster={item.roster}
+          onDone={onDone}
+          onRefused={onRefused}
+          onCancel={close}
+        />
+      </div>
+    ) : null
+  )
+}
+
+/** Its dates to tick, starting from what you said before. */
+function Dates({
+  item,
+  close,
+  onDone,
+  onRefused
+}: {
+  item: PollItem
+  close: () => void
+  onDone: (words: ReactNode) => void
+  onRefused: (error: Error) => void
+}) {
+  const answer = usePollAnswer()
+  const said = item.dates.filter(date => date.mine).map(date => date.id)
+  const [ticked, setTicked] = useState<readonly string[]>(said)
+  // Answered somewhere else while this was open: start from that.
+  const key = said.join()
+  useEffect(() => setTicked(key ? key.split(',') : []), [key])
+  return (
+    <form
+      className="panel inbox-form"
+      onSubmit={event => {
+        event.preventDefault()
+        onDone(null)
+        answer.mutate(
+          { pollId: item.pollId, dates: [...ticked] },
+          {
+            onSuccess: () => {
+              onDone(
+                ticked.length > 0
+                  ? `Saved: you can make ${ticked.length} of ${item.dates.length} dates.`
+                  : 'Saved: none of them work for you.'
+              )
+              close()
+            },
+            onError: onRefused
+          }
+        )
+      }}
+    >
+      <fieldset className="poll-dates">
+        <legend>Which can you make?</legend>
+        {item.dates.map(date => (
+          <label key={date.id} className="check">
+            <input
+              type="checkbox"
+              checked={ticked.includes(date.id)}
+              onChange={event =>
+                setTicked(
+                  event.target.checked
+                    ? [...ticked, date.id]
+                    : ticked.filter(other => other !== date.id)
+                )
+              }
+            />
+            <span>{stamp(date.startsAt)}</span>
+            <span className="muted num">
+              {date.yes} of {item.roster} can
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <div className="row">
+        <SubmitButton variant="primary" disabled={answer.isPending}>
+          {ticked.length > 0 ? 'Save my dates' : 'None of these work'}
+        </SubmitButton>
+        <Button disabled={answer.isPending} onClick={close}>
+          Not now
+        </Button>
+      </div>
+    </form>
+  )
+}

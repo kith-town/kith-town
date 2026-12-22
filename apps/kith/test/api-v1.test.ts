@@ -265,6 +265,7 @@ describe('GET /api/v1/openapi.json', () => {
       '/me/tokens/{id}',
       '/polls/{id}',
       '/polls/{id}/response',
+      '/polls/{id}/settle',
       '/session',
       '/sessions/{id}',
       '/sessions/{id}/cancel',

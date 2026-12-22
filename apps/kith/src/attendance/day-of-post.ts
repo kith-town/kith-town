@@ -12,6 +12,7 @@ import {
 } from '../projection/publications.ts'
 import { targetCircle, type ProjectionTarget } from '../projection/target.ts'
 import { attendanceRows } from './rows.ts'
+import { ORIGIN } from '../origins.ts'
 import { renderDayOfPost } from './render.ts'
 import { channelOf } from './thread.ts'
 import { NotYet } from '../jobs/not-yet.ts'
@@ -46,7 +47,12 @@ export async function postDayOfOnce(env: Env, target: ProjectionTarget): Promise
   const guildId = await getSetting<string>(env, SETTING_KEYS.guildId, targetCircle(target))
   // Nowhere to post: a campaign with no channel, or whose circle has no server.
   // That is how it is set up, not a failure; one picked later today still counts.
-  if (!channelId || !guildId) throw new NotYet(NO_CHANNEL_WAIT, `nowhere to remind ${session.id}`)
+  if (!channelId || !guildId) {
+    // The players its GM has DMed still are, pointed at Kith.town. On hold, not
+    // until its GM has picked: this comes round again.
+    if (guildId && session.state !== 'JEOPARDY') await dmDayOf(env, target, undefined)
+    throw new NotYet(NO_CHANNEL_WAIT, `nowhere to remind ${session.id}`)
+  }
 
   // Everything that can fail locally, before the claim — see `postAttendancePost`.
   const payload = renderDayOfPost({
@@ -108,14 +114,15 @@ async function adopt(env: Env, target: ProjectionTarget, messageId: string): Pro
 export async function dmDayOf(
   env: Env,
   target: ProjectionTarget,
-  messageId: string
+  /** The post to point at; without one, their Kith.town inbox. */
+  messageId: string | undefined
 ): Promise<void> {
   if (!target.campaign) return
   const [channelId, guildId] = await Promise.all([
     channelOf(env, target),
     getSetting<string>(env, SETTING_KEYS.guildId, targetCircle(target))
   ])
-  const where = channelId && guildId ? messageUrl(guildId, channelId, messageId) : null
+  const where = channelId && guildId && messageId ? messageUrl(guildId, channelId, messageId) : null
   // A Session 0 before the table starts goes by who said yes (`quorumOf`), so it asks for that.
   const ask =
     target.campaign.state === 'FORMING'
@@ -128,7 +135,7 @@ export async function dmDayOf(
     label: `day-of-dm:${target.session.startsAt}`,
     content: [
       `**${escapeMarkdown(sessionTitle(target))}** is today, <t:${target.session.startsAt}:t>.`,
-      where ? `${ask} on its post: ${where}` : `${ask} on its post in the campaign’s channel.`
+      where ? `${ask} on its post: ${where}` : `${ask} in your Kith.town inbox: ${ORIGIN}/inbox`
     ].join('\n')
   })
 }

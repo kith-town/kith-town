@@ -9,6 +9,7 @@ import { closePollsFor } from '../polls/close-for.ts'
 import { postNoticeOnce } from '../attendance/notice.ts'
 import { cancelledSessionNotice } from '../attendance/standing-notices.ts'
 import { rearmStatement } from '../jobs/arm.ts'
+import { armNews } from '../notify/news-job.ts'
 
 /**
  * Locking a session, and calling one off.
@@ -203,23 +204,6 @@ export async function cancelPlayed(
   return 'cancelled'
 }
 
-/** Whether a click may still change what somebody said. */
-export function takesIntent(session: { state: string }): boolean {
-  return session.state !== 'LOCKED' && session.state !== 'CANCELLED' && session.state !== 'PLAYED'
-}
-
-/** Why the click did nothing, in the words that say what happened. */
-export function intentClosed(state: string): string {
-  switch (state) {
-    case 'LOCKED':
-      return 'This session’s settled. Talk to whoever’s running it.'
-    case 'CANCELLED':
-      return 'This session was called off.'
-    default:
-      return 'This session has already been played.'
-  }
-}
-
 function audit(
   d: ReturnType<typeof db>,
   actorUserId: PersonId | null,
@@ -240,11 +224,15 @@ function audit(
 /** The drain's half of a call-off that left its note for later. */
 export async function postCancelledLater(
   env: Env,
-  { sessionId }: { sessionId?: string }
+  { sessionId }: { sessionId?: string },
+  /** Its post is being tried again (`armNews`). */
+  retried: boolean
 ): Promise<void> {
   if (!sessionId) throw new Error(`${CANCELLED_NOTICE_JOB} has no sessionId`)
   const target = await loadProjectionTarget(env, sessionId, { evenOff: true })
   // Refused until the evening was over: "It's off" for last night only confuses.
   if (!target || target.session.endsAt <= Math.floor(Date.now() / 1000)) return
+  const { label } = await cancelledNoticeRef(env, sessionId)
+  await armNews(env, { what: 'called-off', sessionId, label }, retried)
   await postCancelledNotice(env, sessionId)
 }

@@ -7,9 +7,11 @@ import { dmPlayers, messageUrl } from '../attendance/player-dm.ts'
 import { circleOf } from '../circles/index.ts'
 import { throughGovernor } from '../discord/governor.ts'
 import { asDiscordFailure, postMessage } from '../discord/rest.ts'
+import { ORIGIN } from '../origins.ts'
 import { claim, record, recordFailure, release } from '../projection/publications.ts'
 import { pollClosedNotice, renderPollPost } from './render.ts'
 import { pollView } from './rows.ts'
+import { pickRefused } from './settle.ts'
 
 /**
  * Posting the poll post — once, and from a job.
@@ -161,27 +163,35 @@ export async function postCloseNotice(env: Env, pollId: string): Promise<string 
  * (`dmPlayers`): it is open, and where to answer. The poll's post is where the
  * answer goes; the DM points there.
  */
-export async function dmPoll(env: Env, pollId: string, messageId: string): Promise<void> {
+export async function dmPoll(
+  env: Env,
+  pollId: string,
+  messageId: string | undefined
+): Promise<void> {
   const poll = await db(env)
     .select({ poll: schema.datePolls, table: schema.campaigns.name })
     .from(schema.datePolls)
     .innerJoin(schema.campaigns, eq(schema.campaigns.id, schema.datePolls.campaignId))
     .where(eq(schema.datePolls.id, pollId))
     .get()
-  if (!poll?.poll.campaignId || !poll.poll.discordChannelId) return
+  if (!poll?.poll.campaignId) return
+  const { discordChannelId, status } = poll.poll
   const guildId = await getSetting<string>(env, SETTING_KEYS.guildId, circleOf(poll.poll))
-  const where = guildId ? messageUrl(guildId, poll.poll.discordChannelId, messageId) : null
+  // Its post didn't go up, or there is nothing left to answer.
+  if (!guildId || (!messageId && (discordChannelId || status !== 'open'))) return
+  if (await pickRefused(env, poll.poll)) return
+  const where = discordChannelId && messageId && messageUrl(guildId, discordChannelId, messageId)
   await dmPlayers(env, {
     campaignId: poll.poll.campaignId,
     targetId: pollId,
     label: 'poll-dm',
-    // One moving a session is for everybody the session is for; one looking for the slot is the channel's.
-    signedUp: poll.poll.targetSessionId !== null,
+    // Everybody it asks: a campaign still forming has sign-ups its channel may not show it to.
+    signedUp: true,
     content: [
-      `**${escapeMarkdown(poll.table)}** needs a new date.`,
+      `**${escapeMarkdown(poll.table)}** ${poll.poll.targetSessionId ? 'needs a new date' : 'is looking for its first day'}.`,
       where
         ? `Tick every one you can make: ${where}`
-        : 'Tick every one you can make on its post in the campaign’s channel.'
+        : `Tick every one you can make in your Kith.town inbox: ${ORIGIN}/inbox`
     ].join('\n')
   })
 }

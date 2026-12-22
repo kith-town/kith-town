@@ -178,17 +178,11 @@ describe('posting it', () => {
     expect(posts).toEqual([])
   })
 
-  it('falls back to the scheduling channel when the campaign has none', async () => {
+  it('posts nothing, and never in the scheduling channel, when the campaign has none', async () => {
     await env.DB.prepare('UPDATE campaigns SET discord_channel_id = NULL').run()
     await setSetting(env, SETTING_KEYS.schedulingChannelId, 'chan-fallback', FIRST_CIRCLE_ID)
 
-    await postAttendancePost(env, SESSION_ID)
-    expect(posts[0]?.path).toBe('/channels/chan-fallback/messages')
-  })
-
-  it('refuses to guess a channel when there is none', async () => {
-    await env.DB.prepare('UPDATE campaigns SET discord_channel_id = NULL').run()
-    await expect(postAttendancePost(env, SESSION_ID)).rejects.toThrow(/no channel/)
+    expect(await postAttendancePost(env, SESSION_ID)).toBeUndefined()
     expect(posts).toEqual([])
   })
 
