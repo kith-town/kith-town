@@ -6,6 +6,7 @@ import type { CampaignCardData } from '@kithtown/ui/kith/campaign-card'
 import { FRONT_HIGHLIGHT, SITE_COPY } from '../../../src/site-copy.ts'
 import { useDirectory } from '../api.ts'
 import { signInHref } from '../signin.ts'
+import { ModeArt } from '../components/ModeArt.tsx'
 import { Header } from '../components/Header.tsx'
 import { clearFarewell, farewell } from '../farewell.ts'
 
@@ -32,7 +33,7 @@ export function Front() {
         {campaigns.length > 0 ? (
           <Drift campaigns={campaigns} />
         ) : (
-          <img className="lit-seat" src="/brand/kith-mark-auto.svg" alt="" aria-hidden="true" />
+          <ModeArt name="kith-mark" className="lit-seat" />
         )}
         <main className="page front">
           <div className="front-words">

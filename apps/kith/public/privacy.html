@@ -7,39 +7,49 @@
       // Kith moved from orrey.alxjrvs.com and kith.alxjrvs.com. Static pages never reach the Worker, so they hop here.
       if (location.hostname === "orrey.alxjrvs.com" || location.hostname === "kith.alxjrvs.com") location.replace("https://kith.town" + location.pathname + location.search + location.hash);
     </script>
+    <script>
+      // Light, Dark or System, as picked in the site's header (web/src/mode-options.ts); System until then.
+      (() => {
+        let c = null;
+        try { c = localStorage.getItem("kith.theme"); } catch (e) {}
+        document.documentElement.dataset.theme = c === "dark" || (c !== "light" && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
+      })();
+    </script>
     <title>Kith.town — privacy</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <style>
-      :root { color-scheme: dark; }
+      :root { color-scheme: dark; --page: #160f0b; --text: #fff6ec; --muted: #cdbcad; --faint: #8f7b6b; --panel: #261b15; --line: #4a382c; --link: #ff6a2b; }
+      :root[data-theme="light"] { color-scheme: light; --page: #fbf4ea; --text: #22160f; --muted: #6b5547; --faint: #6b5547; --panel: #f2e6d6; --line: #ddc8b1; --link: #b83e0e; }
+      :root[data-theme="light"] .art-coal, :root:not([data-theme="light"]) .art-paper { display: none; }
       body {
         margin: 0; min-height: 100vh; display: grid; place-items: start center;
         font: 16px/1.6 "Hanken Grotesk", ui-sans-serif, system-ui, -apple-system, sans-serif;
-        background: #160f0b; color: #fff6ec;
+        background: var(--page); color: var(--text);
       }
       main { max-width: 44rem; padding: 2rem 1.5rem 4rem; }
       header { display: flex; align-items: center; gap: .6rem; margin: 0 0 2rem; }
       header img { height: 1.75rem; width: auto; display: block; }
       h1 { font: 700 1.75rem/1.2 "Schibsted Grotesk", "Hanken Grotesk", system-ui, sans-serif; margin: 0 0 .25rem; letter-spacing: -0.01em; }
-      h2 { font: 700 1.05rem/1.3 "Schibsted Grotesk", "Hanken Grotesk", system-ui, sans-serif; margin: 2.25rem 0 .5rem; color: #fff6ec; scroll-margin-top: 1rem; }
-      p, li { color: #cdbcad; }
+      h2 { font: 700 1.05rem/1.3 "Schibsted Grotesk", "Hanken Grotesk", system-ui, sans-serif; margin: 2.25rem 0 .5rem; color: var(--text); scroll-margin-top: 1rem; }
+      p, li { color: var(--muted); }
       p { margin: 0 0 1rem; }
       ul { margin: 0 0 1rem; padding-left: 1.2rem; }
       li { margin: 0 0 .4rem; }
-      strong { color: #fff6ec; font-weight: 600; }
-      code { font-family: "Spline Sans Mono", ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; color: #fff6ec; }
-      .as-of { color: #8f7b6b; font-size: .9rem; margin: 0 0 1.5rem; }
-      .short { background: #261b15; border: 1px solid #4a382c; border-radius: 10px; padding: 1rem 1.25rem; }
+      strong { color: var(--text); font-weight: 600; }
+      code { font-family: "Spline Sans Mono", ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; color: var(--text); }
+      .as-of { color: var(--faint); font-size: .9rem; margin: 0 0 1.5rem; }
+      .short { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.25rem; }
       .short p:last-child { margin: 0; }
       nav ol { columns: 2 14rem; margin: 1.5rem 0 0; padding-left: 1.2rem; font-size: .95rem; }
       nav li { margin: 0 0 .2rem; }
-      a { color: #ff6a2b; text-underline-offset: .15em; }
-      a:focus-visible { outline: 2px solid #ff6a2b; outline-offset: 2px; }
+      a { color: var(--link); text-underline-offset: .15em; }
+      a:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
     </style>
   </head>
   <body>
     <main>
       <header>
-        <a href="/" aria-label="Kith.town home"><img src="/brand/kith-wordmark-small-line-coal.svg" alt="Kith.town" /></a>
+        <a href="/" aria-label="Kith.town home"><img class="art-coal" src="/brand/kith-wordmark-small-line-coal.svg" alt="Kith.town" /><img class="art-paper" src="/brand/kith-wordmark-small-line-paper.svg" alt="Kith.town" /></a>
       </header>
       <h1>Privacy at Kith.town</h1>
       <p class="as-of">Last updated 16 December 2026.</p>

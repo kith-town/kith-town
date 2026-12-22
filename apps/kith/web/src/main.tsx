@@ -1,5 +1,6 @@
 // First, so an error while the pages load is reported too.
 import './start-observability.ts'
+import './mode.ts'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'

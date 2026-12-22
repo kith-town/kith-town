@@ -3,7 +3,10 @@ import { useInbox, useMe } from '../api.ts'
 import { initials } from '../format.ts'
 import { signInHref, signUpHref } from '../signin.ts'
 import { Button } from '@kithtown/ui/react/button'
+import { ThemeToggle } from '@kithtown/ui/react/theme-toggle'
+import { MODE } from '../mode-options.ts'
 import { InboxCount } from './Dashboard.tsx'
+import { ModeArt } from './ModeArt.tsx'
 
 /**
  * The one site header. Every signed-in page wears this same header, with the
@@ -16,8 +19,6 @@ import { InboxCount } from './Dashboard.tsx'
  * header on a surface that stays coal in light mode too (a game's splash).
  */
 export function Header({ over = false, coal = false }: { over?: boolean; coal?: boolean }) {
-  // Over a picture, or on a surface that stays coal (a game's splash), the art keeps its coal colours.
-  const art = over || coal ? 'coal' : 'auto'
   const me = useMe().data
   // The header goes between Kith's parts; the dashboard's own side list goes
   // around the dashboard. So the header has one Dashboard link, current on
@@ -33,7 +34,12 @@ export function Header({ over = false, coal = false }: { over?: boolean; coal?: 
       data-st-mode={over ? 'dark' : undefined}
     >
       <Link to="/" className={over ? 'wordmark words-card' : 'wordmark'} aria-label="Kith.town">
-        <img src={`/brand/kith-wordmark-small-line-${art}.svg`} alt="" height="30" />
+        {/* Over a picture, or on a surface that stays coal (a game's splash), the art keeps its coal colours. */}
+        {over || coal ? (
+          <img src="/brand/kith-wordmark-small-line-coal.svg" alt="" height="30" />
+        ) : (
+          <ModeArt name="kith-wordmark-small-line" height="30" />
+        )}
       </Link>
       {/* Signed out, there is no app to get around: only the front page and the game pages. */}
       {me?.signedIn ? (
@@ -54,8 +60,9 @@ export function Header({ over = false, coal = false }: { over?: boolean; coal?: 
         </nav>
       ) : (
         // Holds the room the links would, so sign-in sits at the far end.
-        <span style={{ flexGrow: 1 }} />
+        <span className="header-room" style={{ flexGrow: 1 }} />
       )}
+      <ThemeToggle className="mode-toggle" {...MODE} />
       {me?.signedIn ? (
         <Link to="/account" className="avatar" aria-label={`Your account, ${me.user.name}`}>
           {me.user.avatarUrl ? <img src={me.user.avatarUrl} alt="" /> : initials(me.user.name)}

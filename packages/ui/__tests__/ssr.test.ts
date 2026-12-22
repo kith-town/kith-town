@@ -26,10 +26,10 @@ describe('server rendering', () => {
   test('renders nested elements: the footer’s stamps', async () => {
     const out = await renderToString('<st-footer><a href="/about/">About</a></st-footer>')
     expect(out).toContain('st-kithtown-stamp')
-    expect(out).toContain('https://dev.kith.town')
+    expect(out).toContain('https://kith.town')
     expect(out).toContain('st-jrvs-works-stamp')
     expect(out).toContain('https://jrvs.works')
-    expect(out.indexOf('https://dev.kith.town')).toBeLessThan(out.indexOf('https://jrvs.works'))
+    expect(out.indexOf('https://kith.town')).toBeLessThan(out.indexOf('https://jrvs.works'))
   })
 
   test('elementMarkup writes properties as attributes: kebab names, JSON for data, bare true, no false', () => {

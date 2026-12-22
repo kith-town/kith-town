@@ -2,7 +2,8 @@
  * Lantern: Console's layout and density, in Hearth's warm dark. Type is Plainspoken:
  * Schibsted Grotesk headings over Hanken Grotesk, small text in Bricolage Grotesque, in plain sentence case.
  * The colours are the kit's Lantern theme (@kithtown/ui/themes/lantern.css, loaded first in
- * main.tsx), dark by default and light when the system asks. Below are Kith's names for its
+ * main.tsx), dark or light by the data-st-mode that mode.ts keeps on <html>: what the reader picked
+ * with the header's toggle, or the device's setting. Below are Kith's names for its
  * roles and the few colours only Kith uses. A page that needs a new colour adds a token, not a hex.
  * A surface that stays coal in either mode (the slideshow, a game's splash, the header over a
  * picture) carries data-st-mode="dark", which gives it Lantern's dark roles and these with them.
@@ -40,17 +41,20 @@
   --primary: #c4420f;
 }
 
-/* The same on paper, when the system asks. Dark stays the default. */
-@media (prefers-color-scheme: light) {
-  :root:not([data-st-mode='dark']) {
-    --raised: #e9d9c4;
-    --rule: #e6d4bf;
-    --link: #b3440f;
-    --lead-wash: #f6e8c6;
-    --lead-edge: #c9a24f;
-    --seats: #e3d1bc;
-    --primary: #c4420f;
-  }
+/* The same on paper. */
+[data-st-mode='light'] {
+  --raised: #e9d9c4;
+  --rule: #e6d4bf;
+  --link: #b3440f;
+  --lead-wash: #f6e8c6;
+  --lead-edge: #c9a24f;
+  --seats: #e3d1bc;
+  --primary: #c4420f;
+}
+/* Brand art comes in coal and paper: each mode shows its own (ModeArt.tsx). */
+:root[data-st-mode='light'] .art-coal,
+:root:not([data-st-mode='light']) .art-paper {
+  display: none;
 }
 
 /* A coal surface on a paper page takes the dark ink with the dark ground. */
@@ -160,6 +164,18 @@ img {
   gap: 8px;
   align-items: center;
 }
+/* The light, dark or system button, quiet beside the way in or the avatar. */
+.mode-toggle {
+  margin-right: -16px;
+}
+.mode-toggle::part(control) {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+.mode-toggle::part(control):hover {
+  color: var(--text);
+}
 
 .site-header {
   display: flex;
@@ -259,9 +275,16 @@ img {
   .site-header {
     column-gap: 12px;
   }
-  .site-header > .avatar,
-  .site-header > :is(.btn, st-button) {
+  /* One row: the logo, the mode and Sign in, whose page offers Create account. */
+  .site-header > .mode-toggle {
     margin-left: auto;
+    margin-right: -8px;
+  }
+  .header-room {
+    display: none;
+  }
+  .header-sign-in > :last-child {
+    display: none;
   }
   .site-nav {
     order: 3;
@@ -1846,6 +1869,11 @@ st-jrvs-works-stamp.show-made {
   height: 24px;
   margin-right: 8px;
   color: var(--text);
+}
+.show-privacy {
+  margin-right: 8px;
+  font-size: 13px;
+  color: var(--muted);
 }
 st-kithtown-stamp.show-made-narrow {
   display: none;

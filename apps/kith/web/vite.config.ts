@@ -3,7 +3,9 @@ import react from '@vitejs/plugin-react'
 import { fileURLToPath } from 'node:url'
 import { readChangelog } from '@kithtown/astro/changelog'
 import { loadAbout } from '@kithtown/core'
+import { themeHeadScript } from '@kithtown/ui/theme-toggle'
 import type { Plugin } from 'vite'
+import { MODE } from './src/mode-options.ts'
 
 /**
  * What's new (`/changelog`): Kith's `feat`, `fix` and `perf` squash titles on
@@ -65,6 +67,29 @@ function about(): Plugin {
 }
 
 /**
+ * Light or dark before the first paint (src/mode.ts): the kit's own head script, then the
+ * mode it found on the attribute the Lantern theme reads. The embedded card stays dark.
+ */
+function modeHead(): Plugin {
+  return {
+    name: 'kith-mode',
+    transformIndexHtml: {
+      order: 'pre',
+      handler: (_html, { filename }) =>
+        filename.endsWith('embed.html')
+          ? []
+          : [
+              {
+                tag: 'script',
+                children: `${themeHeadScript(MODE)};(function(d){d.stMode=d.theme||'dark'})(document.documentElement.dataset)`,
+                injectTo: 'head'
+              }
+            ]
+    }
+  }
+}
+
+/**
  * The site is the Worker's static assets, so it builds into the folder
  * wrangler.jsonc points `assets.directory` at.
  *
@@ -78,7 +103,7 @@ function about(): Plugin {
 const worker = 'http://127.0.0.1:8787'
 
 export default defineConfig({
-  plugins: [react(), changelog(), about()],
+  plugins: [react(), changelog(), about(), modeHead()],
   publicDir: '../public',
   build: {
     outDir: '../dist',

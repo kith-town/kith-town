@@ -874,6 +874,12 @@ describe('kit additions', () => {
     expect(localStorage.getItem('t')).toBe('light')
     await toggle.updateComplete
     expect(button().getAttribute('title')).toBe('Theme: Light')
+    // Picked in another tab: this one's button and page follow.
+    localStorage.setItem('t', 'dark')
+    window.dispatchEvent(new StorageEvent('storage', { key: 't' }))
+    await toggle.updateComplete
+    expect(button().getAttribute('title')).toBe('Theme: Dark')
+    expect(document.documentElement.dataset.theme).toBe('dark')
     document.head.innerHTML = ''
   })
 
@@ -2236,7 +2242,7 @@ describe('account, app and footer', () => {
     const stamp = shadow(footer).querySelector('st-kithtown-stamp') as LitElement
     await stamp.updateComplete
     const link = shadow(stamp).querySelector('a')
-    expect(link?.getAttribute('href')).toBe('https://dev.kith.town')
+    expect(link?.getAttribute('href')).toBe('https://kith.town')
     expect(link?.getAttribute('aria-label')).toBe('Kith.town')
     expect(shadow(stamp).querySelector('svg')?.getAttribute('fill-rule')).toBe('evenodd')
     // One path: the sign, with the round table as its dot.

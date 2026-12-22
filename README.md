@@ -17,7 +17,7 @@ The Kith Framework holds code only: never game text, art or rules. Each site bri
 | [Vellum](https://vellumhud.com) | A character HUD for the table | `@kithtown/ui` |
 -->
 
-`@kithtown/ui`'s footer carries the Kith Framework and JRVS.works stamps; a site that rolls dice (SalvageUnion.io, Duality.town, dev.kith.town) adds Rolls by RANDSUM from `@randsum/ui` before them.
+`@kithtown/ui`'s footer carries the Kith.town (linking to kith.town) and JRVS.works stamps; a site that rolls dice (SalvageUnion.io, Duality.town, dev.kith.town) adds Rolls by RANDSUM from `@randsum/ui` before them.
 
 ## Packages
 
