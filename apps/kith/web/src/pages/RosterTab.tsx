@@ -117,7 +117,7 @@ export function RosterTab() {
       <Confirm
         open={leaving !== null}
         heading={leaving ? `Take ${leaving.person.name} off?` : ''}
-        message="What they answered and attended stays in its record."
+        message="They come off its campaign on any linked game site too. Their answers for sessions still to come go; what they attended stays in its record."
         confirmLabel="Take them off"
         cancelLabel="Keep them"
         danger

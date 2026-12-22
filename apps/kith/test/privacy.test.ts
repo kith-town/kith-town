@@ -222,6 +222,12 @@ describe('delete-my-data', () => {
       "INSERT INTO feedback (sender, source, kind, text, created_at) VALUES ('1001', 'site', 'suggestion', 'An idea.', 1)"
     ).run()
 
+    // A place they asked for, and the game site that has them there for it.
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO seat_asks VALUES ('age-of-umbra', '1001', 1)"),
+      env.DB.prepare("INSERT INTO site_seats VALUES ('age-of-umbra', '1001', 'salvageunion')")
+    ])
+
     const receipt = await deleteUserData(env, '1001')
     expect(Object.keys(receipt.removed).sort()).toEqual([
       'api_tokens',
@@ -232,11 +238,13 @@ describe('delete-my-data', () => {
       'feedback',
       'funnel_events',
       'interest_claims',
+      'seat_asks',
       'session_logs',
       'sign_in_accounts',
       'sign_in_sessions',
       'signups',
       'site_backports',
+      'site_seats',
       'stop_signs',
       'suggestions',
       'survey_answers',
@@ -248,6 +256,8 @@ describe('delete-my-data', () => {
       attendance: 1,
       campaign_members: 1,
       signups: 1,
+      seat_asks: 1,
+      site_seats: 1,
       sign_in_accounts: 1,
       sign_in_sessions: 1,
       session_logs: 1,
@@ -326,9 +336,19 @@ describe('delete-my-data', () => {
     await env.DB.prepare(
       "INSERT INTO site_backports (site, site_campaign_id, campaign_id, gm_user_id) VALUES ('salvageunion', 'g-7', 'hidden-one', '1001')"
     ).run()
+    await addPerson('1002')
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO seat_asks VALUES ('hidden-one', '1002', 1)"),
+      env.DB.prepare("INSERT INTO site_seats VALUES ('hidden-one', '1002', 'salvageunion')")
+    ])
 
     const receipt = await deleteUserData(env, '1001')
     expect(receipt.removed.empty_circles).toBe(1)
+    // Nor is anything left of who had a seat there, for another campaign of its name.
+    for (const table of ['seat_asks', 'site_seats'])
+      expect(
+        await env.DB.prepare(`SELECT * FROM ${table} WHERE campaign_id = 'hidden-one'`).first()
+      ).toBeNull()
     const circles = await env.DB.prepare(
       "SELECT id FROM circles WHERE id IN ('mine1', 'full1', 'own1') ORDER BY id"
     ).all<{ id: string }>()
@@ -480,11 +500,13 @@ describe('delete my data, from the console', () => {
       'feedback',
       'funnel_events',
       'interest_claims',
+      'seat_asks',
       'session_logs',
       'sign_in_accounts',
       'sign_in_sessions',
       'signups',
       'site_backports',
+      'site_seats',
       'stop_signs',
       'suggestions',
       'survey_answers',

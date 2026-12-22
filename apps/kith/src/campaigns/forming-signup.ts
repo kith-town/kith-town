@@ -2,6 +2,11 @@ import type { PersonId } from '../people.ts'
 import { and, eq, gt, inArray, isNotNull, notExists, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
+import { rearmStatement } from '../jobs/arm.ts'
+import { placeJob, placeJobsOf } from '../jobs/place.ts'
+import { toldOnSites } from './claims.ts'
+import { asksForSeat } from './seat-asks.ts'
+import { backOnIt, comesOff } from './seat-record.ts'
 
 /**
  * Taking a seat at a campaign that is still forming, from the site.
@@ -28,7 +33,9 @@ export async function joinForming(
   env: Env,
   campaignId: string,
   userId: PersonId,
-  prefer: 'seat' | 'waitlist' | 'interested' = 'seat'
+  prefer: 'seat' | 'waitlist' | 'interested' = 'seat',
+  /** Not when they only opened their page on a game site that seats them. */
+  asked = true
 ): Promise<FormingOutcome> {
   const campaign = await formingCampaign(env, campaignId)
   if (!campaign) return 'no-such-campaign'
@@ -46,7 +53,8 @@ export async function joinForming(
         ? sql`'waitlisted'`
         : seatOrQueue(campaignId, campaign.capacity)
 
-  await db(env)
+  const d = db(env)
+  const signedUp = d
     .insert(schema.signups)
     .values({
       targetType: TARGET,
@@ -64,6 +72,15 @@ export async function joinForming(
         updatedAt: sql`(unixepoch())`
       }
     })
+  // Its player from now on, if it is a seat: on its linked game sites too.
+  if (prefer === 'interested') await signedUp
+  else
+    await d.batch([
+      signedUp,
+      rearmStatement(d, [placeJob(userId, campaignId, 'counted')]),
+      ...(asked ? [asksForSeat(d, campaignId, userId)] : []),
+      ...(await backOnIt(env, d, campaignId, userId))
+    ])
 
   const row = await claimOf(env, campaignId, userId)
   return row?.state === 'in' ? 'seated' : row?.state === 'interested' ? 'interested' : 'waitlisted'
@@ -74,11 +91,15 @@ export async function joinForming(
  * behind everyone who has arrived since. The first in the queue moves up. What
  * they said about a session still to come (a Session 0), or about a day to move
  * it to, goes with the seat, or they would count toward it with no way to take it back.
+ *
+ * `by` is whose doing it is, for the record that keeps them off (`takenOff`): null
+ * when something else says so. Withdrawn Interest, theirs to change, leaves none.
  */
 export async function leaveForming(
   env: Env,
   campaignId: string,
-  userId: PersonId
+  userId: PersonId,
+  by: { actor: PersonId; via?: string | undefined } | null = { actor: userId }
 ): Promise<FormingOutcome> {
   const campaign = await formingCampaign(env, campaignId)
   if (!campaign) return 'no-such-campaign'
@@ -87,7 +108,14 @@ export async function leaveForming(
   const existing = await claimOf(env, campaignId, userId)
   if (!existing || existing.state === 'out') return 'not-claimed'
 
+  // Interest they withdraw is no leaving: a place they gave up before was told of then.
+  const comesOffIt = existing.state !== 'interested' || by?.actor !== userId
+  const told = comesOffIt && (await toldOnSites(env, campaignId, userId))
   const d = db(env)
+  const recorded =
+    by !== null && comesOffIt
+      ? await comesOff(env, d, campaignId, userId, by, { signup: existing.state })
+      : []
   const { attendance, campaignMembers, datePolls, pollDates, pollResponses, sessions } = schema
   // Its GM signed up too stays at the table, and so do their answers.
   const notSeated = notExists(
@@ -124,19 +152,27 @@ export async function leaveForming(
       .delete(pollResponses)
       .where(
         and(eq(pollResponses.userId, userId), inArray(pollResponses.pollDateId, moving), notSeated)
-      )
+      ),
+    ...recorded,
+    // Off its linked game sites too, for one who had a seat.
+    ...(told ? [rearmStatement(d, [placeJob(userId, campaignId, 'gaveUp')])] : []),
+    ...(existing.state === 'in' && campaign.capacity !== null
+      ? [
+          // One seat came free, so one person comes off the queue, in arrival order,
+          // and only if a seat is still free once this runs.
+          d
+            .update(schema.signups)
+            .set({ state: 'in', updatedAt: sql`(unixepoch())` })
+            .where(sql`${schema.signups.targetType} = ${TARGET}
+              AND ${schema.signups.targetId} = ${campaignId} AND ${schema.signups.userId} = (
+                SELECT s.user_id FROM ${schema.signups} s
+                 WHERE s.target_type = ${TARGET} AND s.target_id = ${campaignId} AND s.state = 'waitlisted'
+                 ORDER BY s.position ASC, s.created_at ASC LIMIT 1)
+              AND ${seatedCount(campaignId)} < ${campaign.capacity}`),
+          placeJobsOf(d, campaignId)
+        ]
+      : [])
   ])
-
-  if (existing.state === 'in' && campaign.capacity !== null) {
-    // One seat came free, so one person comes off the queue, in arrival order,
-    // and only if a seat is still free once this runs.
-    await d.run(sql`UPDATE ${schema.signups} SET state = 'in', updated_at = unixepoch()
-      WHERE target_type = ${TARGET} AND target_id = ${campaignId} AND user_id = (
-        SELECT user_id FROM ${schema.signups}
-         WHERE target_type = ${TARGET} AND target_id = ${campaignId} AND state = 'waitlisted'
-         ORDER BY position ASC, created_at ASC LIMIT 1)
-      AND ${seatedCount(campaignId)} < ${campaign.capacity}`)
-  }
   return 'withdrawn'
 }
 

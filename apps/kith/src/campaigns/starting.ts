@@ -52,9 +52,17 @@ export async function firstFreeEvening(
 /**
  * Drops the answers of whoever has no place here any more: once the roster is
  * written as a table starts, since a running one counts its guests' answers
- * too, or those of the one `person` taken off a forming one's roster.
+ * too, or those of the one `person` who came off its roster.
+ *
+ * `ahead` leaves alone a session already under way or played, and what moved it
+ * there: they came to it, or didn't.
  */
-export function dropLostAnswers(env: Env, campaignId: string, person?: PersonId) {
+export function dropLostAnswers(
+  env: Env,
+  campaignId: string,
+  person?: PersonId,
+  { ahead = false }: { ahead?: boolean } = {}
+) {
   const d = db(env)
   const { attendance, campaignMembers, datePolls, pollDates, pollResponses, sessions } = schema
   const roster = d
@@ -66,8 +74,25 @@ export function dropLostAnswers(env: Env, campaignId: string, person?: PersonId)
   const toCome = d
     .select({ id: sessions.id })
     .from(sessions)
-    .where(and(eq(sessions.campaignId, campaignId), gt(sessions.endsAt, sql`unixepoch()`)))
-  const moves = and(eq(datePolls.campaignId, campaignId), isNotNull(datePolls.targetSessionId))
+    .where(
+      and(
+        eq(sessions.campaignId, campaignId),
+        gt(ahead ? sessions.startsAt : sessions.endsAt, sql`unixepoch()`)
+      )
+    )
+  const moves = and(
+    eq(datePolls.campaignId, campaignId),
+    isNotNull(datePolls.targetSessionId),
+    ahead
+      ? or(
+          eq(datePolls.status, 'open'),
+          inArray(datePolls.targetSessionId, toCome),
+          // Decided, and about to move it (`isMoving`).
+          sql`EXISTS (SELECT 1 FROM jobs j WHERE j.id = ${`${APPLY_JOB}:`} || ${datePolls.id}
+            AND j.state IN ('pending', 'claimed'))`
+        )
+      : undefined
+  )
   const moving = d
     .select({ id: pollDates.id })
     .from(pollDates)
@@ -113,7 +138,9 @@ export async function settleUpcoming(
       and(
         eq(sessions.campaignId, campaignId),
         gt(sessions.endsAt, sql`unixepoch()`),
-        inArray(sessions.state, ['SCHEDULED', 'CONFIRMED', 'JEOPARDY'])
+        inArray(sessions.state, ['SCHEDULED', 'CONFIRMED', 'JEOPARDY']),
+        // Nothing goes ahead while a table is on a break: settled as it is taken up again.
+        sql`EXISTS (SELECT 1 FROM campaigns c WHERE c.id = ${campaignId} AND c.state <> 'HIATUS')`
       )
     )
     .all()

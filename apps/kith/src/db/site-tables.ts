@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+import { person, users } from './people-tables.ts'
 
 /** What passes between Kith and the game sites about a campaign. `schema.ts` hands these on with the rest. */
 export const GAME_SITES = ['salvageunion', 'duality-town'] as const
@@ -57,4 +58,39 @@ export const siteStops = sqliteTable(
     asks: integer('asks').notNull()
   },
   t => [primaryKey({ columns: [t.campaignId, t.site] })]
+)
+
+/**
+ * When somebody last asked for their place at a campaign, by its invite or its sign-up,
+ * or whoever runs it put them there: a game site they left since does not seat them
+ * again for it (`src/campaigns/seat-asks.ts`). None for a place nobody chose, or one
+ * from before this was kept. Its campaign is no foreign key: whatever deletes one
+ * deletes these too (`src/site-gone.ts`).
+ */
+export const seatAsks = sqliteTable(
+  'seat_asks',
+  {
+    campaignId: text('campaign_id').notNull(),
+    userId: person('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    askedAt: integer('asked_at').notNull()
+  },
+  t => [primaryKey({ columns: [t.campaignId, t.userId] })]
+)
+
+/**
+ * The game sites that seat somebody because Kith does: written before the site is
+ * asked, and gone once it has taken them off, or says it won't have them.
+ */
+export const siteSeats = sqliteTable(
+  'site_seats',
+  {
+    campaignId: text('campaign_id').notNull(),
+    userId: person('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    site: site()
+  },
+  t => [primaryKey({ columns: [t.campaignId, t.userId, t.site] })]
 )

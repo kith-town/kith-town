@@ -8,14 +8,18 @@ import { nextEvening } from './recurrence.ts'
 import { joinForming, leaveForming } from './forming-signup.ts'
 import { SETTING_KEYS, getSetting } from '../db/settings.ts'
 import { atTheDoor, checkLater, inServer, isProvisional, requestOf } from '../hub/server-door.ts'
+import { asksForSeat, seatedOnSites } from './seat-asks.ts'
+import { byThemselves, lastSeatChange } from './seat-record.ts'
+import { placeJob } from '../jobs/place.ts'
 import { roleJob } from '../hub/game-role.ts'
-import { rearm } from '../jobs/arm.ts'
+import { rearm, rearmStatement } from '../jobs/arm.ts'
 import { campaignTarget, track } from '../obs/funnel.ts'
 import { circleIsStaging } from '../projection/staging.ts'
 import { circleOf } from '../circles/index.ts'
 import { cmsGame } from '../cms/content.ts'
 import { campaignWordsOf } from '../cms/game-words.ts'
 import type { PersonId } from '../people.ts'
+import type { Site } from '../sites.ts'
 
 /**
  * A table's invite link: `kith.town/invite/<code>`. Whoever runs the table
@@ -133,6 +137,7 @@ export type Refusal =
   | 'ended'
   | 'full'
   | 'removed'
+  | 'left'
   | 'door'
   | 'waiting'
   | 'retry'
@@ -289,8 +294,6 @@ export type Redeemed =
       ok: true
       campaignId: string
       outcome: 'seated' | 'waitlisted' | 'held' | 'already'
-      /** Seated on its roster just now (a running table), not among a forming table's signups. */
-      onRoster: boolean
     }
   | { ok: false; why: Refusal }
 
@@ -339,8 +342,12 @@ export async function joinAsPlayer(
   userId: PersonId,
   /** Asked again before a retry: why the way in no longer opens, if it doesn't. */
   stillOpen: () => Promise<Refusal | undefined> = async () => undefined,
-  /** Whose invite it was, Kith's or the game site's: kept in the audit row (`src/site-gone.ts`). */
-  via: 'invite' | 'site' = 'invite'
+  /**
+   * The game site that seats them, and whether they followed its invite just
+   * now: a page opened there by somebody it still seats is no wish to be back.
+   * Unset by a site that can't say yet, it is one if Kith still has to take them off it.
+   */
+  from?: { site: Site; invited: boolean | undefined }
 ): Promise<Redeemed> {
   const target = table
   const campaignId = table.campaignId
@@ -355,23 +362,21 @@ export async function joinAsPlayer(
       )
     )
     .get()
-  if (seat) return { ok: true, campaignId, outcome: 'already', onRoster: false }
-  // The last thing done to their seat: taken off by somebody else stands.
-  const last = await d
-    .select({ action: schema.auditLog.action, actor: schema.auditLog.actorUserId })
-    .from(schema.auditLog)
-    .where(
-      and(
-        eq(schema.auditLog.targetType, 'campaign'),
-        eq(schema.auditLog.targetId, campaignId),
-        inArray(schema.auditLog.action, ['member.add', 'member.remove']),
-        sql`json_extract(${schema.auditLog.detail}, '$.userId') = ${userId}`
-      )
-    )
-    .orderBy(desc(schema.auditLog.createdAt), sql`rowid DESC`)
-    .get()
-  if (last?.action === 'member.remove' && last.actor !== userId)
+  const asked = !from || from.invited === true
+  // On it already, and asking again: a site they left since, unheard here, has them back.
+  const already = async (): Promise<Extract<Redeemed, { ok: true }>> => {
+    if (asked) await asksForSeat(d, campaignId, userId)
+    return { ok: true, campaignId, outcome: 'already' }
+  }
+  if (seat) return already()
+  // Taken off by somebody else stands, but for a site's own invite after its own GM did it.
+  const last = await lastSeatChange(env, campaignId, userId)
+  const takenOff = last?.action === 'member.remove'
+  if (takenOff && !byThemselves(last, userId) && !(from && last.via === from.site))
     return { ok: false, why: 'removed' }
+  const opened =
+    from && (from.invited ?? !(await seatedOnSites(env, campaignId, userId, from.site))) === false
+  if (takenOff && opened) return { ok: false, why: 'left' }
   const running = target.state !== 'FORMING'
   // A full running table seats nobody: don't knock on the server's door for them.
   if (running && (await full(env, campaignId))) return { ok: false, why: 'full' }
@@ -401,12 +406,12 @@ export async function joinAsPlayer(
       .get()
     // Interested holds no place: following an invite is asking for one.
     if (claim?.state === 'interested') await leaveForming(env, campaignId, userId)
-    const outcome = await joinForming(env, campaignId, userId, 'seat')
+    const outcome = await joinForming(env, campaignId, userId, 'seat', asked)
     if (outcome === 'unchanged') {
-      if (claim?.state === 'waitlisted')
-        return { ok: true, campaignId, outcome: 'waitlisted', onRoster: false }
+      const on = await already()
+      if (claim?.state === 'waitlisted') return { ...on, outcome: 'waitlisted' }
       const held = claim?.state === 'in' && (await isProvisional(env, userId, target.circleId))
-      return { ok: true, campaignId, outcome: held ? 'held' : 'already', onRoster: false }
+      return held ? { ...on, outcome: 'held' } : on
     }
     // Started a moment ago: it seats people on its roster now, below.
     if (outcome === 'not-forming') {
@@ -421,7 +426,7 @@ export async function joinAsPlayer(
       if (now.state === 'FORMING') return { ok: false, why: 'unknown' }
       const closed = await stillOpen()
       if (closed) return { ok: false, why: closed }
-      return joinAsPlayer(env, { ...table, state: now.state }, userId, stillOpen, via)
+      return joinAsPlayer(env, { ...table, state: now.state }, userId, stillOpen, from)
     }
     if (outcome !== 'seated' && outcome !== 'waitlisted') return { ok: false, why: 'unknown' }
     await track(env, 'signup.made', {
@@ -431,14 +436,9 @@ export async function joinAsPlayer(
     })
     // Still waiting at the server's door: a seat is held, and theirs once let in; a waitlist is a waitlist.
     if (await isProvisional(env, userId, target.circleId))
-      return {
-        ok: true,
-        campaignId,
-        outcome: outcome === 'seated' ? 'held' : outcome,
-        onRoster: false
-      }
+      return { ok: true, campaignId, outcome: outcome === 'seated' ? 'held' : outcome }
     await rearm(d, [roleJob(userId, campaignId)])
-    return { ok: true, campaignId, outcome, onRoster: false }
+    return { ok: true, campaignId, outcome }
   }
 
   // A running table seats them on its roster at once, so only somebody in the
@@ -464,25 +464,12 @@ export async function joinAsPlayer(
     if (!member) return { ok: false, why: (await declined()) ? 'door' : 'waiting' }
   }
 
-  // The seat, decided by SQLite: none past capacity, however many press at once.
-  // With its audit row in one write, the row only when the seat was taken.
-  const detail = JSON.stringify({ userId, before: null, after: { role: 'player' }, via })
-  const [inserted] = await env.DB.batch([
-    env.DB.prepare(
-      `INSERT INTO campaign_members (campaign_id, user_id, role)
-       SELECT ?1, ?2, 'player'
-       WHERE (SELECT capacity FROM campaigns WHERE id = ?1) IS NULL
-          OR (SELECT count(*) FROM campaign_members
-              WHERE campaign_id = ?1 AND role = 'player' AND ghost = 0)
-             < (SELECT capacity FROM campaigns WHERE id = ?1)
-       ON CONFLICT DO NOTHING`
-    ).bind(campaignId, userId),
-    env.DB.prepare(
-      `INSERT INTO audit_log (id, actor_user_id, action, target_type, target_id, detail)
-       SELECT ?1, ?2, 'member.add', 'campaign', ?3, ?4 WHERE changes() = 1`
-    ).bind(crypto.randomUUID(), userId, campaignId, detail)
+  // Armed first, so its other linked game sites hear of the seat whatever becomes of this request.
+  await d.batch([
+    rearmStatement(d, [placeJob(userId, campaignId, 'counted')]),
+    ...(asked ? [asksForSeat(d, campaignId, userId)] : [])
   ])
-  if (!inserted || inserted.meta.changes === 0) {
+  if (!(await takeRosterSeat(env, campaignId, userId, null, from ? 'site' : 'invite'))) {
     const raced = await d
       .select({ role: schema.campaignMembers.role })
       .from(schema.campaignMembers)
@@ -493,14 +480,48 @@ export async function joinAsPlayer(
         )
       )
       .get()
-    return raced
-      ? { ok: true, campaignId, outcome: 'already', onRoster: false }
-      : { ok: false, why: 'full' }
+    return raced ? { ok: true, campaignId, outcome: 'already' } : { ok: false, why: 'full' }
   }
   await track(env, 'signup.made', { userId, target: campaignTarget(campaignId), detail: 'roster' })
   // The game's Discord role, as a signup gets it, so its channel is theirs to see.
   await rearm(d, [roleJob(userId, campaignId)])
-  return { ok: true, campaignId, outcome: 'seated', onRoster: true }
+  return { ok: true, campaignId, outcome: 'seated' }
+}
+
+/**
+ * A player's seat on a running table's roster, decided by SQLite: none past
+ * capacity, however many press at once, and none for somebody already on it.
+ * With its audit row in one write, the row only when the seat was taken.
+ */
+export async function takeRosterSeat(
+  env: Env,
+  campaignId: string,
+  userId: PersonId,
+  characterName: string | null = null,
+  /** Whose invite it was, Kith's or the game site's: kept in the audit row (`src/site-gone.ts`). */
+  via: 'invite' | 'site' = 'invite',
+  /** Only while they are still signed up In: a place turned into a seat. */
+  fromSignup = false
+): Promise<boolean> {
+  const detail = JSON.stringify({ userId, before: null, after: { role: 'player' }, via })
+  const [inserted] = await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO campaign_members (campaign_id, user_id, role, character_name)
+       SELECT ?1, ?2, 'player', ?3
+       WHERE ((SELECT capacity FROM campaigns WHERE id = ?1) IS NULL
+          OR (SELECT count(*) FROM campaign_members
+              WHERE campaign_id = ?1 AND role = 'player' AND ghost = 0)
+             < (SELECT capacity FROM campaigns WHERE id = ?1))
+         AND (?4 = 0 OR EXISTS (SELECT 1 FROM signups WHERE target_type = 'campaign_forming'
+           AND target_id = ?1 AND user_id = ?2 AND state = 'in'))
+       ON CONFLICT DO NOTHING`
+    ).bind(campaignId, userId, characterName, fromSignup ? 1 : 0),
+    env.DB.prepare(
+      `INSERT INTO audit_log (id, actor_user_id, action, target_type, target_id, detail)
+       SELECT ?1, ?2, 'member.add', 'campaign', ?3, ?4 WHERE changes() = 1`
+    ).bind(crypto.randomUUID(), userId, campaignId, detail)
+  ])
+  return (inserted?.meta.changes ?? 0) > 0
 }
 
 const playersOf = (campaignId: string) => sql`(SELECT count(*) FROM ${schema.campaignMembers}
@@ -528,6 +549,7 @@ export const INVITE_REFUSALS = {
   ended: 'That campaign has ended, so it isn’t taking players.',
   full: 'That campaign is full. Ask whoever runs it whether a seat opens up.',
   removed: 'You were taken off that campaign. Ask whoever runs it if you’d like back on.',
+  left: 'You left that campaign. Follow an invite to play in it again.',
   door: 'Kith.town can’t sign you up there, because you haven’t been let into its Discord server.',
   waiting:
     'That campaign plays in a Discord server you’re not in yet. Ask whoever runs it to let you in, then follow the link again.',

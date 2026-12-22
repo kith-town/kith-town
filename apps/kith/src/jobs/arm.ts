@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm'
+import { chunks } from '../db/chunks.ts'
 import { schema, type Db } from '../db/index.ts'
 
 /**
@@ -20,6 +21,14 @@ export interface ArmedJob {
   runAt: number
 }
 
+/** What a job armed again becomes: due, and as if never tried. */
+export const AGAIN = {
+  runAt: sql`excluded.run_at`,
+  state: 'pending' as const,
+  attempts: 0,
+  lastError: null
+}
+
 /**
  * One statement, however many rows.
  *
@@ -35,17 +44,15 @@ export function rearmStatement(d: Db, jobs: ArmedJob[]) {
     .values(jobs.map(job => ({ ...job, idempotencyKey: job.id })))
     .onConflictDoUpdate({
       target: schema.jobs.id,
-      set: {
-        runAt: sql`excluded.run_at`,
-        state: 'pending',
-        attempts: 0,
-        lastError: null
-      }
+      set: AGAIN
     })
 }
 
+/** However many jobs, in as many statements as D1 takes: seven values a row, a hundred a statement. */
+export const rearmStatements = (d: Db, jobs: ArmedJob[]) =>
+  chunks(jobs, 12).map(some => rearmStatement(d, some))
+
 /** The same thing, written now, for the callers that are a round trip of their own. */
 export async function rearm(d: Db, jobs: ArmedJob[]): Promise<void> {
-  if (jobs.length === 0) return
-  await rearmStatement(d, jobs)
+  for (const statement of rearmStatements(d, jobs)) await statement
 }

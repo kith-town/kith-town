@@ -8,6 +8,7 @@ import { throughGovernor } from '../discord/governor.ts'
 import { searchGuildMembers } from '../discord/rest.ts'
 import { adminUser, dmOnce, runnerOf } from '../discord/admin-dm.ts'
 import { escapeMarkdown } from '../discord/markdown.ts'
+import { keptOff } from '../campaigns/seat-record.ts'
 import { joinForming } from '../campaigns/forming-signup.ts'
 import { rearm } from '../jobs/arm.ts'
 import type { InteractionUser } from '../discord/types.ts'
@@ -119,6 +120,8 @@ export type ConfirmOutcome = 'confirmed' | 'closed' | 'turned-away' | 'not-signe
  */
 async function confirm(env: Env, claim: Claim, person: PersonId): Promise<ConfirmOutcome> {
   if (!(await stillOpen(env, claim))) return 'closed'
+  // Taken off it by whoever runs it: no more theirs to rejoin here than by its button.
+  if (await keptOff(env, claim.targetId, person)) return 'turned-away'
   const circleId = await circleOfCampaign(env, claim.targetId)
   try {
     if ((await atTheDoor(env, person, circleId)) === 'declined') return 'turned-away'

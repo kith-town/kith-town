@@ -82,8 +82,21 @@ describe('a campaign deleted on its game site', () => {
     await env.DB.prepare(
       "INSERT INTO links (id, target_type, target_id, label, url) VALUES ('l', 'campaign', 'mine', 'SU', 'https://salvageunion.io/')"
     ).run()
+    for (const [kind, campaignId] of [
+      ['site.seat', 'mine'],
+      ['campaign.place', 'mine'],
+      ['site.seat', 'another']
+    ])
+      await env.DB.prepare(
+        'INSERT INTO jobs (id, kind, payload, run_at, idempotency_key) VALUES (?1, ?2, ?3, 9999999999, ?1)'
+      )
+        .bind(`${kind}:${campaignId}`, kind, JSON.stringify({ campaignId }))
+        .run()
     expect(await gone()).toBe('removed')
     expect((await env.DB.prepare('SELECT * FROM links').all()).results).toEqual([])
+    expect((await env.DB.prepare('SELECT id FROM jobs').all()).results).toEqual([
+      { id: 'site.seat:another' }
+    ])
   })
 
   it('asks when something was written for it here', async () => {
@@ -105,6 +118,15 @@ describe('a campaign deleted on its game site', () => {
       .bind(JSON.stringify({ userId: PLAYER, via }))
       .run()
     expect(await gone()).toBe(outcome)
+  })
+
+  it('is no less empty for two accounts of its player having become one', async () => {
+    await env.DB.prepare(
+      "INSERT INTO audit_log (id, action, target_type, target_id, detail) VALUES ('a', 'member.add', 'campaign', 'mine', ?)"
+    )
+      .bind(JSON.stringify({ userId: PLAYER, after: { merged: true } }))
+      .run()
+    expect(await gone()).toBe('removed')
   })
 
   it('asks when its GM put a link of their own on it', async () => {

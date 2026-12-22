@@ -17,7 +17,7 @@ import { organiserSeenIn } from '../../hub/organiser-seen.ts'
 import { canAct } from '../../hub/visibility.ts'
 import { CURRENT_ORIGIN } from '../../http/legacy-host.ts'
 import { Id, body, json, keepAliveOf, refusal, refuse, writeGuard, type V1Env } from './http.ts'
-import { seatOnSites } from '../../sites.ts'
+import { syncSitesAfter } from '../../site-seats.ts'
 import { CampaignPlan } from './schemas.ts'
 import { campaignToRun } from './table-routes.ts'
 import { circleToRun } from './circle-routes.ts'
@@ -477,7 +477,7 @@ export function campaignRoutes(v1: OpenAPIHono<V1Env>) {
       // Its signups are its players now: on its linked game sites' campaigns too.
       const keepAlive = keepAliveOf(c)
       if (keepAlive)
-        for (const player of moved.joined) seatOnSites(c.env, campaign.id, player, keepAlive)
+        for (const player of moved.joined) syncSitesAfter(c.env, campaign.id, player, keepAlive)
       // Its sessions now, rather than on the hour: whoever pressed Start is looking for them.
       if (moved.changed && moved.to === 'RUNNING')
         // It has started whatever happens here: the hourly clock makes them if this can't.

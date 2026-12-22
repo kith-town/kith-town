@@ -16,7 +16,8 @@ import type { Context } from 'hono'
 import { CURRENT_ORIGIN } from '../../http/legacy-host.ts'
 import { circleOf } from '../../circles/index.ts'
 import { Id, body, json, keepAliveOf, refusal, refuse, writeGuard, type V1Env } from './http.ts'
-import { SITE_IDS, type Site, seatOnSites, siteVouches } from '../../sites.ts'
+import { SITE_IDS, type Site, siteSays } from '../../sites.ts'
+import { syncSitesAfter } from '../../site-seats.ts'
 import { ensureUser, getUser } from '../../db/users.ts'
 import { db, schema } from '../../db/index.ts'
 import { eq } from 'drizzle-orm'
@@ -139,7 +140,19 @@ const seatRoute = createRoute({
   middleware: [writeGuard] as const,
   summary:
     'A linked game site’s invite, followed: take a player’s seat at its Kith campaign. Only through a site’s gateway',
-  request: { params: Id, ...body(z.object({}).strict()) },
+  request: {
+    params: Id,
+    ...body(
+      z
+        .object({
+          invited: z.boolean().optional().openapi({
+            description:
+              'True when they followed the site’s invite just now; false when only their page there opened, on a site that still seats them: somebody who has left the campaign stays gone. Unset, from a site that can’t say yet, is false while Kith has them to take off that site, and true otherwise.'
+          })
+        })
+        .strict()
+    )
+  },
   responses: {
     200: json(InviteJoined, 'In the campaign'),
     400: refusal('A malformed id'),
@@ -154,13 +167,16 @@ const seatRoute = createRoute({
 })
 
 /**
- * Seat a player who took a roster seat on the table's linked sites too, after
- * the answer (the request's `waitUntil`). A request with none (a test calling
- * the app directly) asks no site.
+ * Seat whoever an invite gave a player's place on the table's linked sites
+ * too, after the answer (the request's `waitUntil`): on a forming table as on
+ * a running one, and again when they follow it again, so a site that missed
+ * them the first time has them now. Not somebody waitlisted, or held at the
+ * server's door. A request with no `waitUntil` (a test calling the app
+ * directly) asks no site.
  */
 function alsoOnSites(c: Context<V1Env>, campaignId: string, userId: PersonId, except?: Site) {
   const keepAlive = keepAliveOf(c)
-  if (keepAlive) seatOnSites(c.env, campaignId, userId, keepAlive, except)
+  if (keepAlive) syncSitesAfter(c.env, campaignId, userId, keepAlive, { except })
 }
 
 const NOT_YOURS = 'Kith has no campaign here that you run.'
@@ -203,7 +219,7 @@ export function inviteRoutes(v1: OpenAPIHono<V1Env>) {
     const userId = c.get('userId')!
     const joined = await redeemInvite(c.env, c.req.valid('param').code, userId)
     if (!joined.ok) return refuseInvite(c, joined.why)
-    if (joined.onRoster) alsoOnSites(c, joined.campaignId, userId)
+    alsoOnSites(c, joined.campaignId, userId)
     return c.json({ campaignId: joined.campaignId, outcome: joined.outcome }, 200)
   })
 
@@ -224,21 +240,24 @@ export function inviteRoutes(v1: OpenAPIHono<V1Env>) {
     // linked there and they are seated on it, Kith asks the site itself. The
     // site's own invite is its GM's say-so, as Kith's link is Kith's: replacing
     // Kith's link doesn't stop the site's, which is replaced on the site.
-    if (!(await siteVouches(c.env, site, campaign.id, asked)))
-      return refuse(c, 'not_found', INVITE_REFUSALS.unknown)
+    const says = await siteSays(c.env, site, campaign.id, asked)
+    if (says === 'away' || !says?.seated) return refuse(c, 'not_found', INVITE_REFUSALS.unknown)
     // Somebody a site seats may never have used Kith: their row, with no names yet.
     const userId = await ensureUser(c.env, asked)
     // An account whose address nobody confirmed, or deleted on the way: nobody to seat.
     if (!(await getUser(c.env, userId))) return refuse(c, 'not_found', INVITE_REFUSALS.unknown)
+    const { invited } = c.req.valid('json')
     const joined = await joinAsPlayer(
       c.env,
       { campaignId: campaign.id, state: campaign.state, circleId: circleOf(campaign) },
       userId,
       undefined,
-      'site'
+      { site, invited }
     )
     if (!joined.ok) return refuseInvite(c, joined.why)
-    if (joined.onRoster) alsoOnSites(c, joined.campaignId, userId, site)
+    // Seated already is no news to the other sites, and one of them may have been left since:
+    // only an invite followed has them back there.
+    if (joined.outcome !== 'already' || invited) alsoOnSites(c, joined.campaignId, userId, site)
     return c.json({ campaignId: joined.campaignId, outcome: joined.outcome }, 200)
   })
 }

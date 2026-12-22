@@ -4,6 +4,9 @@ import type { Env } from '../env.ts'
 import { chunks } from '../db/chunks.ts'
 import { db, schema } from '../db/index.ts'
 import { FIRST_CIRCLE_ID } from '../db/schema.ts'
+import { rearm } from '../jobs/arm.ts'
+import { placeJob } from '../jobs/place.ts'
+import { seatedOnSites } from './seat-asks.ts'
 
 /** Asks Discord again about a signup it couldn't vouch for at the time. */
 export const CHECK_JOB = 'server-request.check'
@@ -115,6 +118,15 @@ export async function isAtTable(env: Env, campaignId: string, userId: PersonId):
 }
 
 /**
+ * Whether its linked game sites may seat them because of their place here: they are at
+ * the table, or were asked to while they were (somebody signed up while Discord couldn't
+ * say whether they are in the server counts until it can). One held at its door from the
+ * start never counted: whatever seat they have on a site is that site's own.
+ */
+export const toldOnSites = async (env: Env, campaignId: string, userId: PersonId) =>
+  (await isAtTable(env, campaignId, userId)) || (await seatedOnSites(env, campaignId, userId))
+
+/**
  * Whether the table is still forming and they have no place at it. Its posts
  * reach the waitlist too, but only a place answers for its Session 0.
  */
@@ -153,16 +165,36 @@ export async function isGhostAt(env: Env, campaignId: string, userId: PersonId):
  */
 export async function vouchFor(env: Env, userId: PersonId, circleId: string): Promise<void> {
   const { signups, campaigns } = schema
-  await db(env)
+  const d = db(env)
+  const held = await d
+    .select({ campaignId: signups.targetId })
+    .from(signups)
+    .where(
+      and(
+        eq(signups.userId, userId),
+        eq(signups.targetType, 'campaign_forming'),
+        eq(signups.state, 'in'),
+        // Only what did not count before: a place that did is no news to a linked game site.
+        not(hasPlace()!),
+        sql`${signups.targetId} IN (SELECT id FROM ${campaigns}
+          WHERE coalesce(${campaigns.circleId}, ${FIRST_CIRCLE_ID}) = ${circleId})`
+      )
+    )
+    .all()
+  if (held.length === 0) return
+  const ids = held.map(({ campaignId }) => campaignId)
+  await d
     .update(signups)
     .set({ updatedAt: sql`(unixepoch())` })
     .where(
       and(
         eq(signups.userId, userId),
         eq(signups.targetType, 'campaign_forming'),
-        eq(signups.state, 'in'),
-        sql`${signups.targetId} IN (SELECT id FROM ${campaigns}
-          WHERE coalesce(${campaigns.circleId}, ${FIRST_CIRCLE_ID}) = ${circleId})`
+        inArray(signups.targetId, ids)
       )
     )
+  await rearm(
+    d,
+    ids.map(id => placeJob(userId, id, 'counted'))
+  )
 }

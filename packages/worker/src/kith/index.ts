@@ -38,6 +38,7 @@ import type { KithPersonInput } from './names'
 import { DISCORD_ID, isDiscord, isKithPerson, kithNames } from './names'
 import { KithRefusal, passOn, refuse } from './refusal'
 import type { StoppedAnswer, StoppedInput } from './stop'
+import type { SeatInput, UnseatInput } from './seats'
 import type { RenamedInput, ShownInput } from './told'
 import { KITH_CAMPAIGN_ID } from './told'
 
@@ -67,6 +68,7 @@ export {
 } from './stop'
 export type { KithRefusalCode } from './refusal'
 export { KithRefusal } from './refusal'
+export type { SeatInput, UnseatInput } from './seats'
 export type { RenamedInput, ShownInput } from './told'
 export { KITH_CAMPAIGN_ID, renamedOf, shownOf } from './told'
 
@@ -228,19 +230,6 @@ export function adoptInput(
   }
 }
 
-/**
- * A player who took a seat at a Kith table, for `KithSite.seat`: the site seats
- * them on its own game linked to that table, as its own invite would.
- */
-export interface SeatInput extends KithPersonInput {
-  username?: string
-  name: string
-  avatarUrl: string | null
-  kithCampaignId: string
-  /** The site game's GM, as `seated` named them and Kith checked they run the Kith table. */
-  gm: string
-}
-
 /** What Kith sends `KithSite.provision`; a site reads it with {@link provisionInput}. */
 export interface ProvisionCall extends KithPersonInput {
   username?: string
@@ -286,6 +275,13 @@ export interface KithSite<Made extends { url: string } = { url: string }> {
   provision(input: ProvisionCall): Promise<KithSiteAnswer<Made>>
   adopt(input: AdoptCall): Promise<KithSiteAnswer<Made>>
   seat(input: SeatInput): Promise<KithSiteAnswer<Made>>
+  /**
+   * Take a player off the game linked to the Kith table, as their own leaving
+   * there would. Somebody not seated there is `ok` already. Keeps no removal:
+   * they may be seated again, by either site's invite. Without it, Kith asks a
+   * few times over the weeks after, and the player stays seated on the site.
+   */
+  unseat?(input: UnseatInput): Promise<KithSiteAnswer<object>>
   seated(input: SeatedInput): Promise<Seated>
   account(input: KithPersonInput): Promise<SiteAccount>
   shown(input: ShownInput): Promise<{ ok: true }>

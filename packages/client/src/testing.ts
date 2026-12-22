@@ -62,6 +62,8 @@ export interface FakeKithState {
   viewers: (string | null)[]
   /** Who was seated from a site's own invite. */
   seats: (string | null)[]
+  /** Who gave a seat up, and whether the site said its GM took them off (`{ removed: true }`). */
+  left: { viewer: string; body: unknown }[]
   /** Who pressed the stop sign. */
   stops: (string | null)[]
   /** The sign's presses that are up, by id, and who made each. */
@@ -100,6 +102,7 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
     asks: [],
     viewers: [],
     seats: [],
+    left: [],
     stops: [],
     stopsUp: new Map(),
     characters: [],
@@ -285,10 +288,19 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
       return json<SiteCampaignChangedAnswer>({ outcome: viewer === gm ? 'changed' : 'none' })
     }
     if (viewer !== null && route === `PUT /campaigns/${campaignId}/seat`) {
+      const { invited } = (sent ?? {}) as { invited?: unknown }
+      if (!sits(viewer) && invited === false && state.left.some(one => one.viewer === viewer))
+        return refuse(409, 'conflict')
       const outcome = sits(viewer) ? 'already' : 'seated'
       state.seats.push(viewer)
       if (viewer !== gm) state.seated.add(viewer)
       return json<Answer<'/campaigns/{id}/seat', 'put'>>({ campaignId, outcome })
+    }
+    if (viewer !== null && route === `POST /campaigns/${campaignId}/leave`) {
+      if (viewer === gm) return refuse(409, 'conflict')
+      if (!state.seated.delete(viewer)) return refuse(404, 'not_found')
+      state.left.push({ viewer, body: sent })
+      return json<Answer<'/campaigns/{id}/leave', 'post'>>({ ok: true })
     }
     if (state.membersOnly && !sits(viewer)) return refuse(404, 'not_found')
     switch (route) {

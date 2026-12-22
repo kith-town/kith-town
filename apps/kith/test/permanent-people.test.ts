@@ -196,7 +196,12 @@ describe('the conversion', () => {
 })
 
 /** Made since the conversion, so never held an old id. */
-const SINCE = ['survey_templates.user_id', 'stop_signs.gm_user_id']
+const SINCE = [
+  'survey_templates.user_id',
+  'stop_signs.gm_user_id',
+  'seat_asks.user_id',
+  'site_seats.user_id'
+]
 
 it('converts every column that names a person', () => {
   const sql = queries('0057_').join('\n')

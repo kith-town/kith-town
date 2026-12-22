@@ -1,3 +1,4 @@
+import { leaveTable } from '../../campaigns/leave.ts'
 import { currentPerson, ensureUser } from '../../db/users.ts'
 import type { PersonId } from '../../people.ts'
 import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
@@ -15,7 +16,7 @@ import { db, schema } from '../../db/index.ts'
 import { and, asc, eq, inArray, not } from 'drizzle-orm'
 import { placesAt, turnedAway } from '../../campaigns/claims.ts'
 import { Id, body, json, keepAliveOf, refusal, refuse, writeGuard, type V1Env } from './http.ts'
-import { seatOnSites } from '../../sites.ts'
+import { syncSitesAfter } from '../../site-seats.ts'
 import { RosterMembers } from './roster-schema.ts'
 import { campaignToRun } from './table-routes.ts'
 
@@ -291,7 +292,7 @@ export function rosterRoutes(v1: OpenAPIHono<V1Env>) {
     // Whose answers count has changed: an "I can't make it" from a new ghost holds nothing up.
     if (counted(before) !== counted(after)) await settleUpcoming(c.env, campaign.id, 'leave')
     if (keepAlive && !playing(before) && playing(after))
-      seatOnSites(c.env, campaign.id, userId, keepAlive)
+      syncSitesAfter(c.env, campaign.id, userId, keepAlive)
     return roster(c, await rosterOf(c.env, campaign.id))
   })
 
@@ -304,13 +305,21 @@ export function rosterRoutes(v1: OpenAPIHono<V1Env>) {
     const userId = await currentPerson(c.env, named)
     if (await locksOut(c.env, actor, campaign, userId, true))
       return refuse(c, 'conflict', LOCKED_OUT)
-    try {
-      await removeMember(c.env, campaign.id, userId, actor, campaign.kind === 'run')
-    } catch (error) {
-      if (error instanceof LastGm) return refuse(c, 'conflict', needsGm(campaign.name))
-      throw error
-    }
-    await settleUpcoming(c.env, campaign.id, 'leave')
+    // A player's signup goes with their seat, or the table would start with them on it again.
+    const left = await leaveTable(c.env, campaign.id, userId, { actor })
+    if (left === 'runs' || left === 'ended')
+      try {
+        await removeMember(c.env, campaign.id, userId, actor, { keepGm: campaign.kind === 'run' })
+      } catch (error) {
+        if (error instanceof LastGm) return refuse(c, 'conflict', needsGm(campaign.name))
+        throw error
+      }
+    // So does that of one who ran it, once they may go, and any seat a start gave them for it.
+    if (left === 'runs') await leaveTable(c.env, campaign.id, userId, { actor })
+    // Off its linked game sites' campaigns too.
+    const keepAlive = keepAliveOf(c)
+    if (keepAlive && left !== 'unqueued' && left !== 'not-there')
+      syncSitesAfter(c.env, campaign.id, userId, keepAlive, { change: 'gaveUp' })
     return roster(c, await rosterOf(c.env, campaign.id))
   })
 }
