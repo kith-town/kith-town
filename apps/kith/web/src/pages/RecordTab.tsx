@@ -2,7 +2,6 @@ import { Link, useParams } from '@tanstack/react-router'
 import { useCampaignEdit, useCampaignRecord, type CampaignRecord } from '../api.ts'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { onDay, span, stamp } from '../format.ts'
-import { TableFrame } from './TablePage.tsx'
 
 const WAITING: Record<CampaignRecord['polls'][number]['waitingOn'], string> = {
   responses: 'Waiting for answers',
@@ -16,12 +15,12 @@ const WAITING: Record<CampaignRecord['polls'][number]['waitingOn'], string> = {
  * polls with the switch that lets them settle on their own.
  */
 export function RecordTab() {
-  const { id } = useParams({ from: '/shell/dashboard/tables/$id/record' })
+  const { id } = useParams({ from: '/shell/dashboard/campaign/tables/$id/record' })
   const record = useCampaignRecord(id)
   const edit = useCampaignEdit(id)
   const data = record.data
   return (
-    <TableFrame id={id}>
+    <>
       {record.isError ? (
         <div className="notice error">
           <p>{record.error.message}</p>
@@ -139,7 +138,7 @@ export function RecordTab() {
           </section>
         </>
       ) : null}
-    </TableFrame>
+    </>
   )
 }
 

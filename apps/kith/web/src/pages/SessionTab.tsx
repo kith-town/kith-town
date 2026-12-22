@@ -7,7 +7,6 @@ import { GetJarvis } from '../components/GetJarvis.tsx'
 import { HoursFields, hoursAt, spanOf, type Hours } from '../components/HoursFields.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { onDay, stamp, time } from '../format.ts'
-import { TableFrame } from './TablePage.tsx'
 
 const STATE: Record<string, string> = {
   SCHEDULED: 'Scheduled',
@@ -51,10 +50,12 @@ const ASK: Record<
  * happened).
  */
 export function SessionTab() {
-  const { id, sessionId } = useParams({ from: '/shell/dashboard/tables/$id/sessions/$sessionId' })
+  const { id, sessionId } = useParams({
+    from: '/shell/dashboard/campaign/tables/$id/sessions/$sessionId'
+  })
   const plan = useSessionPlan(sessionId)
   return (
-    <TableFrame id={id}>
+    <>
       {plan.isError ? (
         <div className="notice error">
           <p>{plan.error.message}</p>
@@ -62,7 +63,7 @@ export function SessionTab() {
         </div>
       ) : null}
       {plan.data ? <SessionBody plan={plan.data} /> : null}
-    </TableFrame>
+    </>
   )
 }
 

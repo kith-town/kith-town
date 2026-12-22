@@ -2170,9 +2170,33 @@ body:has(.show) st-footer.site-footer {
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scrollbar-width: none;
+    /* A link the keyboard reaches stops clear of the fade. */
+    scroll-padding-inline: 48px;
     /* The row runs to the window's edges, so a cut-off link says there is more. */
     margin-inline: calc(-1 * var(--gutter));
     padding-inline: var(--gutter);
+  }
+  /* It fades out where there are more links (LinkRow.tsx says where). */
+  nav:is(.dash-nav, .table-tabs)[data-more] {
+    --fade-start: 0px;
+    --fade-end: 0px;
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--fade-start),
+      #000 calc(100% - var(--fade-end)),
+      transparent
+    );
+  }
+  nav:is(.dash-nav, .table-tabs)[data-more~='start'] {
+    --fade-start: 48px;
+  }
+  nav:is(.dash-nav, .table-tabs)[data-more~='end'] {
+    --fade-end: 48px;
+  }
+  /* In a campaign its own tabs are the one row; "Campaigns" over its name leads back. */
+  .dash.in-campaign > .dash-nav {
+    display: none;
   }
   :is(.dash-nav, .table-tabs) a {
     flex: none;
@@ -2458,10 +2482,6 @@ st-campaign.kith-campaign {
   width: 100%;
   font: inherit;
   color: inherit;
-}
-st-campaign.kith-campaign::part(head),
-st-campaign.kith-campaign::part(tabs) {
-  flex: 1 0 100%;
 }
 .kith-campaign-head {
   display: flex;

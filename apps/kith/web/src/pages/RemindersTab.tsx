@@ -6,7 +6,6 @@ import { GetJarvis } from '../components/GetJarvis.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { hourLabel } from '../format.ts'
 import { zoneName } from '../zone.ts'
-import { TableFrame } from './TablePage.tsx'
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour)
 
@@ -15,10 +14,10 @@ const HOURS = Array.from({ length: 24 }, (_, hour) => hour)
  * are DMed too, and its public calendar feed.
  */
 export function RemindersTab() {
-  const { id } = useParams({ from: '/shell/dashboard/tables/$id/reminders' })
+  const { id } = useParams({ from: '/shell/dashboard/campaign/tables/$id/reminders' })
   const plan = useCampaignPlan(id)
   return (
-    <TableFrame id={id}>
+    <>
       {plan.isError ? (
         <div className="notice error">
           <p>{plan.error.message}</p>
@@ -31,7 +30,7 @@ export function RemindersTab() {
           <Feed plan={plan.data} />
         </>
       ) : null}
-    </TableFrame>
+    </>
   )
 }
 

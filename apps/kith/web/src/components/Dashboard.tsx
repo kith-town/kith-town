@@ -1,4 +1,4 @@
-import { Link, Outlet } from '@tanstack/react-router'
+import { Link, Outlet, useRouterState } from '@tanstack/react-router'
 import { useInbox, useMe, useMyTables } from '../api.ts'
 import { useCirclesIRun } from '../pages/CirclePage.tsx'
 import { LinkRow } from './LinkRow.tsx'
@@ -10,6 +10,8 @@ import { LinkRow } from './LinkRow.tsx'
  * shown once you run one, is who runs it with you. The frame sits
  * under the site header, so the rest of Kith is still one click away, and it
  * is only as tall as its page: a short page keeps the footer on screen.
+ * On a phone, a campaign's own tabs take this list's place (styles.css); its
+ * head links back to Campaigns.
  */
 export function Dashboard() {
   const inbox = useInbox()
@@ -21,8 +23,11 @@ export function Dashboard() {
   const runsATable = tables ? tables.length > 0 : session?.runsTable === true
   const { circles, loaded } = useCirclesIRun()
   const circlesRun = loaded ? circles.length : (session?.circlesRun ?? 0)
+  const inCampaign = useRouterState({
+    select: state => state.matches.some(m => m.routeId === '/shell/dashboard/campaign')
+  })
   return (
-    <div className="dash">
+    <div className={inCampaign ? 'dash in-campaign' : 'dash'}>
       <LinkRow aria-label="Dashboard" className="dash-nav">
         <Link to="/inbox" activeProps={{ 'aria-current': 'page' }}>
           Inbox

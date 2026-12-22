@@ -1,12 +1,13 @@
 import { shownZone } from '../zone.ts'
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useParams, useRouterState } from '@tanstack/react-router'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Link, Navigate, Outlet, useParams, useRouterState } from '@tanstack/react-router'
 import { Button } from '@kithtown/ui/react/button'
 import { Campaign } from '@kithtown/ui/kith/react/campaign'
 import { CampaignCard } from '@kithtown/ui/kith/react/campaign-card'
 import {
   ApiError,
   uploadMedia,
+  useCampaignPlan,
   useDirectoryCampaign,
   useGameWords,
   useGameWordsEdit,
@@ -26,11 +27,11 @@ import { usePageTitle } from '../title.ts'
  * site's: whoever runs it writes them here.
  */
 export function TablePage() {
-  const { id } = useParams({ from: '/shell/dashboard/tables/$id/page' })
+  const { id } = useParams({ from: '/shell/dashboard/campaign/tables/$id/page' })
   const words = useGameWords(id)
 
   return (
-    <TableFrame id={id}>
+    <>
       {words.isError ? (
         <div className="notice error">
           <p>{words.error.message}</p>
@@ -40,7 +41,7 @@ export function TablePage() {
       {/* Keyed by the table, so moving to another one starts its form afresh. */}
       {words.data ? <WordsForm key={id} id={id} words={words.data} /> : null}
       <Embed id={id} />
-    </TableFrame>
+    </>
   )
 }
 
@@ -49,22 +50,31 @@ export function TablePage() {
  * campaign page in the Kith Framework family shares (`<st-campaign>`), in the
  * dashboard's own look. The tabs have a line of their own under the table's
  * name, so a name of any length never moves them; the table opens on Sessions, which Kith.town keeps for every site.
+ * It is the route its tabs share, so changing tab changes only what is under
+ * them: the keyboard's place, the tab row's and the page's all hold.
  */
-export function TableFrame({ id, children }: { id: string; children: ReactNode }) {
+export function TableFrame() {
+  const { id = '' } = useParams({ strict: false })
   const tables = useMyTables()
   const table = tables.data?.find(t => t.id === id)
   usePageTitle(table?.name)
+  // Whoever has had it here runs it: a list that later comes back without it never takes their page, or what they typed, away.
+  const ran = useRef<string>(undefined)
+  useEffect(() => {
+    if (table) ran.current = table.id
+  }, [table])
   // The router's own matches, not the path: Sessions is current on the table's front and on any session's page.
   const onSessions = useRouterState({
     select: state =>
       state.matches.some(
         m =>
-          m.routeId === '/shell/dashboard/tables/$id' ||
-          m.routeId === '/shell/dashboard/tables/$id/sessions/$sessionId'
+          m.routeId === '/shell/dashboard/campaign/tables/$id' ||
+          m.routeId === '/shell/dashboard/campaign/tables/$id/sessions/$sessionId'
       )
   })
   return (
     <main className="page dash-page">
+      {tables.isSuccess && !table && ran.current !== id ? <ToItsPage id={id} /> : null}
       <Campaign className="kith-campaign" railLabel="The table">
         <div slot="head" className="kith-campaign-head">
           <div className="stack" style={{ gap: 4 }}>
@@ -84,35 +94,79 @@ export function TableFrame({ id, children }: { id: string; children: ReactNode }
           <Link
             to="/tables/$id"
             params={{ id }}
+            resetScroll={false}
             activeOptions={{ exact: true }}
             {...(onSessions ? { 'aria-current': 'page' as const } : {})}
           >
             Sessions
           </Link>
           {/* Party, as every campaign page in the family names its people: who is seated, as GM or player. */}
-          <Link to="/tables/$id/roster" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
+          <Link
+            to="/tables/$id/roster"
+            params={{ id }}
+            resetScroll={false}
+            activeProps={{ 'aria-current': 'page' }}
+          >
             Party
           </Link>
-          <Link to="/tables/$id/record" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
+          <Link
+            to="/tables/$id/record"
+            params={{ id }}
+            resetScroll={false}
+            activeProps={{ 'aria-current': 'page' }}
+          >
             Record
           </Link>
-          <Link to="/tables/$id/surveys" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
+          <Link
+            to="/tables/$id/surveys"
+            params={{ id }}
+            resetScroll={false}
+            activeProps={{ 'aria-current': 'page' }}
+          >
             Surveys
           </Link>
-          <Link to="/tables/$id/reminders" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
+          <Link
+            to="/tables/$id/reminders"
+            params={{ id }}
+            resetScroll={false}
+            activeProps={{ 'aria-current': 'page' }}
+          >
             Reminders
           </Link>
-          <Link to="/tables/$id/page" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
+          <Link
+            to="/tables/$id/page"
+            params={{ id }}
+            resetScroll={false}
+            activeProps={{ 'aria-current': 'page' }}
+          >
             Page
           </Link>
-          <Link to="/tables/$id/campaign" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
+          <Link
+            to="/tables/$id/campaign"
+            params={{ id }}
+            resetScroll={false}
+            activeProps={{ 'aria-current': 'page' }}
+          >
             Settings
           </Link>
         </LinkRow>
-        <div className="stack kith-campaign-main">{children}</div>
+        <div className="stack kith-campaign-main">
+          <Outlet />
+        </div>
       </Campaign>
     </main>
   )
+}
+
+/**
+ * A player given their GM's address goes to the campaign's own page. The list
+ * of tables may be minutes old, so the table is asked for itself first.
+ */
+function ToItsPage({ id }: { id: string }) {
+  const { error } = useCampaignPlan(id)
+  return error instanceof ApiError && error.status === 404 ? (
+    <Navigate to="/games/$slug" params={{ slug: id }} replace />
+  ) : null
 }
 
 type Draft = Record<keyof GameWords, string>

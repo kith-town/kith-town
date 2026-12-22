@@ -45,7 +45,7 @@ import { Tables } from './pages/Tables.tsx'
 import { CirclePage, Circles } from './pages/CirclePage.tsx'
 import { SessionTab } from './pages/SessionTab.tsx'
 import { CircleChangesTab, CircleSettingsTab, CircleSignupsTab } from './pages/CircleAdmin.tsx'
-import { TablePage } from './pages/TablePage.tsx'
+import { TableFrame, TablePage } from './pages/TablePage.tsx'
 import { TableSessions } from './pages/TableSessions.tsx'
 import { CampaignTab } from './pages/CampaignTab.tsx'
 import { RosterTab } from './pages/RosterTab.tsx'
@@ -219,44 +219,50 @@ const people = createRoute({
   component: People,
   staticData: { title: 'People' }
 })
-const tableSessions = createRoute({
+/** A campaign you run: its head and tabs stay on the page while its tabs change under them. */
+const campaign = createRoute({
   getParentRoute: () => dashboard,
+  id: 'campaign',
+  component: TableFrame
+})
+const tableSessions = createRoute({
+  getParentRoute: () => campaign,
   path: '/tables/$id',
   component: TableSessions,
   staticData: { title: 'Campaign' }
 })
 const tablePage = createRoute({
-  getParentRoute: () => dashboard,
+  getParentRoute: () => campaign,
   path: '/tables/$id/page',
   component: TablePage,
   staticData: { title: 'Campaign' }
 })
 const campaignTab = createRoute({
-  getParentRoute: () => dashboard,
+  getParentRoute: () => campaign,
   path: '/tables/$id/campaign',
   component: CampaignTab,
   staticData: { title: 'Campaign' }
 })
 const rosterTab = createRoute({
-  getParentRoute: () => dashboard,
+  getParentRoute: () => campaign,
   path: '/tables/$id/roster',
   component: RosterTab,
   staticData: { title: 'Campaign' }
 })
 const recordTab = createRoute({
-  getParentRoute: () => dashboard,
+  getParentRoute: () => campaign,
   path: '/tables/$id/record',
   component: RecordTab,
   staticData: { title: 'Campaign' }
 })
 const remindersTab = createRoute({
-  getParentRoute: () => dashboard,
+  getParentRoute: () => campaign,
   path: '/tables/$id/reminders',
   component: RemindersTab,
   staticData: { title: 'Campaign' }
 })
 const surveysTab = createRoute({
-  getParentRoute: () => dashboard,
+  getParentRoute: () => campaign,
   path: '/tables/$id/surveys',
   component: SurveysTab,
   staticData: { title: 'Campaign' }
@@ -269,7 +275,7 @@ const survey = createRoute({
   staticData: { title: 'Survey' }
 })
 const sessionTab = createRoute({
-  getParentRoute: () => dashboard,
+  getParentRoute: () => campaign,
   path: '/tables/$id/sessions/$sessionId',
   component: SessionTab,
   staticData: { title: 'Campaign' }
@@ -467,15 +473,17 @@ const routeTree = rootRoute.addChildren([
       agenda,
       tables,
       people,
-      tableSessions,
-      tablePage,
-      campaignTab,
-      rosterTab,
-      recordTab,
-      remindersTab,
-      surveysTab,
+      campaign.addChildren([
+        tableSessions,
+        tablePage,
+        campaignTab,
+        rosterTab,
+        recordTab,
+        remindersTab,
+        surveysTab,
+        sessionTab
+      ]),
       survey,
-      sessionTab,
       circles,
       circlePage,
       circleSettings,
