@@ -73,9 +73,11 @@ Dark is the default; light mode is required wherever a person can pick it.
 | Role | Dark | Light |
 | --- | --- | --- |
 | Ground | `#160f0b` | `#fbf4ea` |
-| Raised | `#261b15` | `#f2e6d6` |
-| Panel | `#31241c` | `#e9d9c4` |
+| Raised (panels, cards) | `#261b15` | `#fffdf9` |
+| Bar (Kith.town's header and footer) | `#261b15` | `#f2e6d6` |
+| Panel (raised again: picked, hovered) | `#31241c` | `#e9d9c4` |
 | Line | `#4a382c` | `#ddc8b1` |
+| Line round a field or a button | `#8f7b6b` | `#8b7462` |
 | Ink | `#fff6ec` | `#22160f` |
 | Muted ink | `#cdbcad` | `#6b5547` |
 | Ember (brand) | `#ff6a2b` | `#d9541a` |

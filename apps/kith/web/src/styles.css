@@ -31,6 +31,8 @@
 :root,
 [data-st-mode='dark'] {
   --raised: #31241c;
+  /* The header and the footer: the panels' colour in the dark, a shade under the page on paper. */
+  --bar: #261b15;
   --rule: #3a2b21;
   --link: #ff9a66;
   --lead-wash: #3a2c14;
@@ -49,6 +51,7 @@
 /* The same on paper. */
 [data-st-mode='light'] {
   --raised: #e9d9c4;
+  --bar: #f2e6d6;
   --rule: #e6d4bf;
   --link: #b3440f;
   --lead-wash: #f6e8c6;
@@ -218,7 +221,7 @@ img {
   /* Full bleed, its content in the frame: the footer's and the page's edges. */
   padding: 0 max(var(--gutter), (100% - var(--frame)) / 2);
   min-height: 52px;
-  background: var(--panel);
+  background: var(--bar);
   border-bottom: 1px solid var(--deep);
 }
 .wordmark {
@@ -1991,7 +1994,7 @@ body:has(.stop-sign) st-footer.site-footer::part(footer) {
   margin-top: auto;
 }
 st-footer.site-footer {
-  --st-sunken: var(--panel);
+  --st-sunken: var(--bar);
   --st-line: var(--deep);
   --st-tap: 52px;
 }
