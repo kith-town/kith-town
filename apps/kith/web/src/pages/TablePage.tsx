@@ -46,11 +46,12 @@ export function TablePage() {
 /**
  * A table's head and its tabs, around whichever tab is open: the layout every
  * campaign page in the Kith Framework family shares (`<st-campaign>`), in the
- * dashboard's own look. The tabs sit to the right of the table's name; the
- * table opens on Sessions, which Kith.town keeps for every site.
+ * dashboard's own look. The tabs have a line of their own under the table's
+ * name, so a name of any length never moves them; the table opens on Sessions, which Kith.town keeps for every site.
  */
 export function TableFrame({ id, children }: { id: string; children: ReactNode }) {
-  const table = (useMyTables().data ?? []).find(t => t.id === id)
+  const tables = useMyTables()
+  const table = tables.data?.find(t => t.id === id)
   usePageTitle(table?.name)
   // The router's own matches, not the path: Sessions is current on the table's front and on any session's page.
   const onSessions = useRouterState({
@@ -69,7 +70,8 @@ export function TableFrame({ id, children }: { id: string; children: ReactNode }
             <Link to="/tables" className="muted" style={{ fontSize: 13 }}>
               Campaigns
             </Link>
-            <h1>{table?.name ?? 'A campaign'}</h1>
+            {/* Blank until its name arrives: another name first would be redrawn. */}
+            <h1>{table?.name ?? (tables.isPending ? '\u00a0' : 'A campaign')}</h1>
           </div>
           <Link to="/games/$slug" params={{ slug: id }} className="btn">
             Open its page
@@ -164,13 +166,7 @@ function WordsForm({ id, words }: { id: string; words: GameWords }) {
     <form className="panel" onSubmit={save}>
       <div className="panel-head label">
         <span>What its page says</span>
-        <span role="status">
-          {saved
-            ? 'Saved. Its page shows it within half a minute.'
-            : changed.length
-              ? 'Not saved yet'
-              : ''}
-        </span>
+        <span role="status">{saved ? 'Saved.' : changed.length ? 'Not saved yet' : ''}</span>
       </div>
       <div className="panel-body stack" style={{ gap: 16 }}>
         <div className="row">
@@ -193,8 +189,8 @@ function WordsForm({ id, words }: { id: string; words: GameWords }) {
             />
           </div>
         </div>
-        <div className="row" style={{ alignItems: 'stretch' }}>
-          <div className="field" style={{ flex: '1 1 320px' }}>
+        <div className="pitch-row">
+          <div className="field">
             <label htmlFor="tw-pitch">The pitch (Markdown)</label>
             <textarea
               id="tw-pitch"
@@ -204,14 +200,16 @@ function WordsForm({ id, words }: { id: string; words: GameWords }) {
               onChange={e => set('pitch')(e.target.value)}
             />
           </div>
-          {draft.pitch.trim() ? (
-            <div className="field" style={{ flex: '1 1 320px' }}>
-              <span className="label">As its page shows it</span>
-              <div className="pitch-preview">
+          <div className="field pitch-shown">
+            <span className="label">As its page shows it</span>
+            <div className="pitch-preview">
+              {draft.pitch.trim() ? (
                 <Markdown source={draft.pitch} />
-              </div>
+              ) : (
+                <p className="muted">Your pitch shows here.</p>
+              )}
             </div>
-          ) : null}
+          </div>
         </div>
         <MediaField
           id={id}
@@ -306,7 +304,9 @@ function MediaField({
             }}
           />
         </label>
-        {value ? <Button onClick={() => onChange('')}>Remove</Button> : null}
+        <Button disabled={!value} onClick={() => onChange('')}>
+          Remove
+        </Button>
       </div>
       {image ? <img className="media-preview" src={value} alt="" /> : null}
       {error ? <p className="notice error">{error}</p> : null}
@@ -336,7 +336,10 @@ function Embed({ id }: { id: string }) {
               Paste this anywhere that takes HTML and the card shows up there, linking back here.
             </p>
             <div className="row" style={{ alignItems: 'flex-start', gap: 20 }}>
-              <CampaignCard campaign={campaign} style={{ width: 300, flex: 'none' }} />
+              <CampaignCard
+                campaign={campaign}
+                style={{ width: 'min(300px, 100%)', flex: 'none' }}
+              />
               <div className="stack" style={{ flex: '1 1 260px', gap: 10 }}>
                 <textarea
                   readOnly

@@ -98,7 +98,12 @@ export function Agenda() {
           onMonth={month => void navigate({ search: prev => ({ ...prev, month }), replace: true })}
         />
       ) : (
-        <ListView rows={rows} signedIn={signedIn} circleName={circleName} />
+        <ListView
+          rows={rows}
+          signedIn={signedIn}
+          circleName={circleName}
+          loaded={agenda.isSuccess}
+        />
       )}
     </main>
   )
@@ -107,11 +112,14 @@ export function Agenda() {
 function ListView({
   rows,
   signedIn,
-  circleName
+  circleName,
+  loaded
 }: {
   rows: Row[]
   signedIn: boolean
   circleName: (id: string) => string | null
+  /** The side column waits for the sessions, or they would push it away as they land. */
+  loaded: boolean
 }) {
   const days = new Map<string, Row[]>()
   for (const row of rows) days.set(row.day, [...(days.get(row.day) ?? []), row])
@@ -132,45 +140,47 @@ function ListView({
           </section>
         ))}
       </div>
-      <aside>
-        {signedIn && waiting.length > 0 ? (
+      {loaded ? (
+        <aside>
+          {signedIn && waiting.length > 0 ? (
+            <section className="panel">
+              <h2 className="panel-head label">Waiting on you</h2>
+              {waiting.map(row => (
+                <div
+                  key={row.sessionId}
+                  className="panel-row"
+                  style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}
+                >
+                  <span style={{ fontWeight: 600 }}>{row.title}: no reply yet</span>
+                  <span className="num muted" style={{ fontSize: 12 }}>
+                    {dayHeading(row.day)}
+                  </span>
+                </div>
+              ))}
+            </section>
+          ) : null}
           <section className="panel">
-            <h2 className="panel-head label">Waiting on you</h2>
-            {waiting.map(row => (
-              <div
-                key={row.sessionId}
-                className="panel-row"
-                style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}
-              >
-                <span style={{ fontWeight: 600 }}>{row.title}: no reply yet</span>
-                <span className="num muted" style={{ fontSize: 12 }}>
-                  {dayHeading(row.day)}
+            <h2 className="panel-head label">Reading the squares</h2>
+            <div className="panel-body" style={{ gap: 8, fontSize: 13 }}>
+              {(
+                [
+                  ['in', 'In'],
+                  ['maybe', 'Maybe'],
+                  ['out', 'Out'],
+                  ['', 'No reply. Not a no.']
+                ] as const
+              ).map(([kind, label]) => (
+                <span key={label} className="row" style={{ gap: 8 }}>
+                  <span className="squares" aria-hidden="true">
+                    <span className={kind} />
+                  </span>
+                  {label}
                 </span>
-              </div>
-            ))}
+              ))}
+            </div>
           </section>
-        ) : null}
-        <section className="panel">
-          <h2 className="panel-head label">Reading the squares</h2>
-          <div className="panel-body" style={{ gap: 8, fontSize: 13 }}>
-            {(
-              [
-                ['in', 'In'],
-                ['maybe', 'Maybe'],
-                ['out', 'Out'],
-                ['', 'No reply. Not a no.']
-              ] as const
-            ).map(([kind, label]) => (
-              <span key={label} className="row" style={{ gap: 8 }}>
-                <span className="squares" aria-hidden="true">
-                  <span className={kind} />
-                </span>
-                {label}
-              </span>
-            ))}
-          </div>
-        </section>
-      </aside>
+        </aside>
+      ) : null}
     </div>
   )
 }

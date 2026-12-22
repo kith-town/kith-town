@@ -14,8 +14,11 @@ export function Home() {
   const games = (homes.data?.games ?? []).filter(g => g.state !== 'CONCLUDED')
   // Yours first, then the rest in the hub's order.
   const shown = [...games.filter(g => g.mine), ...games.filter(g => !g.mine)].slice(0, 6)
-  const agenda = useAgenda(signedIn ? 'mine' : 'public').data?.rows ?? []
+  const coming = useAgenda(signedIn ? 'mine' : 'public')
+  const agenda = coming.data?.rows ?? []
   const next = signedIn ? agenda[0] : undefined
+  // Its panel is drawn empty while the agenda loads, so the headline beside it never rewraps.
+  const awaiting = signedIn && coming.isPending
 
   return (
     <main className="page" style={{ gap: 36 }}>
@@ -35,20 +38,24 @@ export function Home() {
             </Link>
           </div>
         </div>
-        {next ? (
-          <div className="panel" style={{ flex: '1 1 340px' }}>
-            <div className="panel-head label">Next up {inDays(next.startsAt)}</div>
+        {next || awaiting ? (
+          <div className="panel" style={{ flex: '1 1 340px' }} aria-busy={awaiting}>
+            <div className="panel-head label">Next up {next ? inDays(next.startsAt) : null}</div>
             <div className="panel-body">
               <span className="num" style={{ fontSize: 26 }}>
-                {stamp(next.startsAt)}
+                {next ? stamp(next.startsAt) : '\u00a0'}
               </span>
-              <span style={{ fontSize: 17, fontWeight: 600 }}>{next.title}</span>
-              <div className="row" style={{ gap: 10 }}>
-                <TallySquares tally={next.tally} />
-                <span className="num" style={{ fontSize: 13 }}>
-                  {next.tally.in} / {next.rosterSize}
-                </span>
-                <span className={`pill ${statusOf(next).tone}`}>{statusOf(next).label}</span>
+              <span style={{ fontSize: 17, fontWeight: 600 }}>{next?.title ?? '\u00a0'}</span>
+              <div className="row" style={{ gap: 10, minHeight: 22 }}>
+                {next ? (
+                  <>
+                    <TallySquares tally={next.tally} />
+                    <span className="num" style={{ fontSize: 13 }}>
+                      {next.tally.in} / {next.rosterSize}
+                    </span>
+                    <span className={`pill ${statusOf(next).tone}`}>{statusOf(next).label}</span>
+                  </>
+                ) : null}
               </div>
             </div>
           </div>
@@ -58,7 +65,11 @@ export function Home() {
       <section className="stack">
         <div className="section-head">
           <h2 className="label">
-            {signedIn && shown.some(g => g.mine) ? 'Your games and the rest' : 'The games'}
+            {homes.isPending
+              ? '\u00a0'
+              : signedIn && shown.some(g => g.mine)
+                ? 'Your games and the rest'
+                : 'The games'}
           </h2>
           <Link to="/games" style={{ fontSize: 13 }}>
             See every game

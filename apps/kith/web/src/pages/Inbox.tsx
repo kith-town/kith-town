@@ -50,11 +50,10 @@ export function Inbox() {
         <h1>Inbox</h1>
       </div>
 
-      {done ? (
-        <div className="notice" role="status">
-          {done}
-        </div>
-      ) : null}
+      {/* At the foot of the screen, out of the flow: the list never moves as it comes and goes. */}
+      <div className="inbox-said" role="status">
+        {done ? <div className="notice">{done}</div> : null}
+      </div>
       {inbox.isError ? (
         <div className="notice error">
           <p>{inbox.error.message}</p>
@@ -170,7 +169,7 @@ function InboxEntry({
 }
 
 /**
- * A refusal, shown at the top: the inbox is read again after it (it may have
+ * A refusal, shown at the foot of the screen: the inbox is read again after it (it may have
  * been answered elsewhere), and the item may leave with any words beside it.
  */
 const refused = (error: Error): ReactNode => <span className="inbox-error">{error.message}</span>

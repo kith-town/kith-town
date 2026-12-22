@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@kithtown/ui/react/button'
 import { Confirm } from '@kithtown/ui/react/confirm'
+import { type SignInMethod as Method, useSignIns } from '../account.ts'
 import { ApiError, api } from '../api.ts'
 
 /**
@@ -87,7 +88,6 @@ export function AttachDiscord() {
   )
 }
 
-type Method = 'discord' | 'google'
 const NAMES: Record<Method, string> = { discord: 'Discord', google: 'Google' }
 
 /**
@@ -97,11 +97,7 @@ const NAMES: Record<Method, string> = { discord: 'Discord', google: 'Google' }
  */
 export function AttachedSignIns() {
   const client = useQueryClient()
-  const signIns = useQuery({
-    queryKey: ['sign-ins'],
-    queryFn: () => api<{ attached: Method[]; elsewhere: boolean }>('/console/me/sign-ins'),
-    retry: false
-  })
+  const signIns = useSignIns()
   const [asking, setAsking] = useState<Method | null>(null)
   const detach = useMutation({
     mutationFn: (method: Method) =>

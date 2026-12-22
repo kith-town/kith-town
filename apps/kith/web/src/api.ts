@@ -1,5 +1,11 @@
 import type { CampaignCardData } from '@kithtown/ui/kith/campaign-card'
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient
+} from '@tanstack/react-query'
 
 /**
  * The site's one door to the Worker. Same origin, so the session cookie rides
@@ -28,6 +34,9 @@ export type Me =
       organiser: boolean
       server: 'member' | 'pending' | 'approved' | 'declined'
       invite: string | null
+      /** What the dashboard's menu is drawn from before the lists themselves arrive. */
+      runsTable: boolean
+      circlesRun: number
     }
 
 export type Visibility = 'public' | 'members' | 'organisers'
@@ -166,7 +175,9 @@ export const useGames = () =>
 export const useAgenda = (scope: 'mine' | 'public') =>
   useQuery({
     queryKey: ['agenda', scope],
-    queryFn: () => api<{ asOf: number; rows: AgendaRow[] }>(`/api/v1/agenda?scope=${scope}`)
+    queryFn: () => api<{ asOf: number; rows: AgendaRow[] }>(`/api/v1/agenda?scope=${scope}`),
+    // The other scope's rows stay up until this one's arrive, so switching never empties the page.
+    placeholderData: keepPreviousData
   })
 
 /** Sign up In or Interested, or un-sign up. In on a full table is the waitlist. */
@@ -909,44 +920,6 @@ export function useCampaignEdit(id: string) {
         body: edit
       }),
     onSuccess: plan => afterCampaignChange(client, id, plan)
-  })
-}
-
-/** Whether the bot may DM you about the tables you play at (`/me/dms`). */
-export const useBotDms = () =>
-  useQuery({
-    queryKey: ['bot-dms'],
-    queryFn: () => api<{ botDms: boolean }>('/api/v1/me/dms'),
-    retry: false
-  })
-
-/** Email reminders: on or off (off unless turned on), and the address they go to. */
-export const useEmailReminders = () =>
-  useQuery({
-    queryKey: ['email-reminders'],
-    queryFn: () =>
-      api<{ emailReminders: boolean; address: string | null }>('/api/v1/me/email-reminders'),
-    retry: false
-  })
-
-export function useSetEmailReminders() {
-  const client = useQueryClient()
-  return useMutation({
-    mutationFn: (emailReminders: boolean) =>
-      api<{ emailReminders: boolean; address: string | null }>('/api/v1/me/email-reminders', {
-        method: 'PUT',
-        body: { emailReminders }
-      }),
-    onSuccess: now => client.setQueryData(['email-reminders'], now)
-  })
-}
-
-export function useSetBotDms() {
-  const client = useQueryClient()
-  return useMutation({
-    mutationFn: (botDms: boolean) =>
-      api<{ botDms: boolean }>('/api/v1/me/dms', { method: 'PUT', body: { botDms } }),
-    onSuccess: now => client.setQueryData(['bot-dms'], now)
   })
 }
 

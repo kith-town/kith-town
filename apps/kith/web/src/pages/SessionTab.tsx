@@ -71,6 +71,8 @@ export function SessionBody({ plan }: { plan: SessionPlan }) {
   const ask = asking ? ASK[asking] : null
   const run = (action: SessionAct) => act.mutate(action)
   const q = plan.quorum
+  // A refused poll says so under its own button; anything else, above the buttons that did it.
+  const pollRefused = act.isError && act.variables.act === 'poll'
   return (
     <>
       <section className="panel">
@@ -107,7 +109,7 @@ export function SessionBody({ plan }: { plan: SessionPlan }) {
               ? ` · Calendar sync failing: ${plan.sync.lastError ?? 'no reason given'}`
               : ''}
           </p>
-          {act.isError ? (
+          {act.isError && !pollRefused ? (
             <p className="notice error" role="alert">
               {act.error.message}
             </p>
@@ -145,6 +147,7 @@ export function SessionBody({ plan }: { plan: SessionPlan }) {
           {plan.can.poll ? (
             <PollForm
               busy={act.isPending}
+              refused={pollRefused ? act.error.message : null}
               open={(dates, done) => act.mutate({ act: 'poll', dates }, { onSuccess: done })}
             />
           ) : null}
@@ -218,9 +221,11 @@ export function SessionBody({ plan }: { plan: SessionPlan }) {
 /** Another date: the days that might work, one per line, as Discord's modal takes them. */
 function PollForm({
   busy,
+  refused,
   open
 }: {
   busy: boolean
+  refused: string | null
   open: (dates: string, done: () => void) => void
 }) {
   const [dates, setDates] = useState('')
@@ -245,6 +250,11 @@ function PollForm({
       <div className="row">
         <SubmitButton disabled={busy || !dates.trim()}>Open a date poll</SubmitButton>
       </div>
+      {refused ? (
+        <p className="notice error" role="alert">
+          {refused}
+        </p>
+      ) : null}
     </form>
   )
 }

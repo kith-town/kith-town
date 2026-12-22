@@ -135,7 +135,7 @@ function Row({
         <span>{member.person.name}</span>
       </span>
       <form
-        className="row"
+        className="roster-edit"
         onSubmit={(event: FormEvent) => {
           event.preventDefault()
           if (changed) save({ characterName: character.trim() || null })
@@ -157,15 +157,21 @@ function Row({
           value={character}
           onChange={e => setCharacter(e.target.value)}
         />
-        {changed ? <SubmitButton disabled={busy}>Save</SubmitButton> : null}
-        {member.role === 'player' ? (
-          <Button type="button" disabled={busy} onClick={() => save({ ghost: true })}>
+        {/* Every row keeps all three places, so typing or a change of role moves nothing. */}
+        <span className="roster-acts">
+          <SubmitButton disabled={busy || !changed}>Save</SubmitButton>
+          <Button
+            type="button"
+            disabled={busy}
+            style={member.role === 'player' ? undefined : { visibility: 'hidden' }}
+            onClick={() => save({ ghost: true })}
+          >
             Ghost
           </Button>
-        ) : null}
-        <Button type="button" disabled={busy} onClick={remove}>
-          Take off
-        </Button>
+          <Button type="button" disabled={busy} onClick={remove}>
+            Take off
+          </Button>
+        </span>
       </form>
     </li>
   )
@@ -272,7 +278,9 @@ function InvitePanel({ id }: { id: string }) {
                 aria-label="Its invite link"
                 onFocus={e => e.currentTarget.select()}
               />
-              <Button onClick={() => void copy(link.data.url)}>{copied ? 'Copied' : 'Copy'}</Button>
+              <Button className="copy" onClick={() => void copy(link.data.url)}>
+                {copied ? 'Copied' : 'Copy'}
+              </Button>
               <Button disabled={reset.isPending} onClick={() => setReplacing(true)}>
                 New link
               </Button>

@@ -1,13 +1,18 @@
 import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
-  api,
+  type ApiToken,
+  type FeedsPanel,
+  useAccountSettled,
   useBotDms,
   useEmailReminders,
-  useMe,
+  useFeeds,
   useSetBotDms,
-  useSetEmailReminders
-} from '../api.ts'
+  useSetEmailReminders,
+  useSiteAccounts,
+  useTokens
+} from '../account.ts'
+import { api, useMe } from '../api.ts'
 import { initials } from '../format.ts'
 import { signInHref } from '../signin.ts'
 import { Button } from '@kithtown/ui/react/button'
@@ -26,6 +31,7 @@ import { leaveFarewell } from '../farewell.ts'
  */
 export function Account() {
   const me = useMe()
+  const settled = useAccountSettled(me.data?.signedIn ? me.data.discord : undefined)
   const client = useQueryClient()
   const [confirming, setConfirming] = useState(false)
   const remove = useMutation({
@@ -56,7 +62,7 @@ export function Account() {
   const user = me.data.user
   const { discord } = me.data
   return (
-    <main className="page dash-page">
+    <main className="page dash-page" aria-busy={!settled}>
       <div className="page-head">
         <h1>Your account</h1>
       </div>
@@ -75,59 +81,57 @@ export function Account() {
         <a href="/inbox">Inbox</a> always shows what is waiting for you, whatever you choose here.
       </p>
 
-      {discord ? null : <AttachDiscord />}
-      <EmailSignIn />
-      <AttachedSignIns />
+      {settled ? (
+        <>
+          {discord ? null : <AttachDiscord />}
+          <EmailSignIn />
+          <AttachedSignIns />
 
-      <EmailReminders />
+          <EmailReminders />
 
-      {discord ? <BotDms /> : null}
+          {discord ? <BotDms /> : null}
 
-      <Feeds />
+          <Feeds />
 
-      <Tokens />
+          <Tokens />
 
-      <SiteAccounts />
+          <SiteAccounts />
 
-      <section className="panel">
-        <h2 className="panel-head label">You and Kith.town</h2>
-        <div className="panel-body">
-          <p className="muted">
-            Kith.town keeps your sign-ins, name and picture, your campaigns, answers and seats,
-            these settings, your feed token and the hashes of your API tokens. It never sells or
-            shares them. <a href="/privacy">Privacy at Kith.town</a>
-          </p>
-          <div className="row">
-            <Button href="/api/v1/me/data">Download my data</Button>
-            <form method="post" action="/console/logout">
-              <SubmitButton>Sign out</SubmitButton>
-            </form>
-            {confirming ? (
-              <>
-                <Button
-                  variant="danger"
-                  disabled={remove.isPending}
-                  onClick={() => remove.mutate()}
-                >
-                  Yes, delete everything Kith.town holds about me
-                </Button>
-                <Button onClick={() => setConfirming(false)}>Keep it</Button>
-              </>
-            ) : (
-              <Button onClick={() => setConfirming(true)}>Delete my data</Button>
-            )}
-          </div>
-          {remove.error ? <p className="notice error">{remove.error.message}</p> : null}
-        </div>
-      </section>
+          <section className="panel">
+            <h2 className="panel-head label">You and Kith.town</h2>
+            <div className="panel-body">
+              <p className="muted">
+                Kith.town keeps your sign-ins, name and picture, your campaigns, answers and seats,
+                these settings, your feed token and the hashes of your API tokens. It never sells or
+                shares them. <a href="/privacy">Privacy at Kith.town</a>
+              </p>
+              <div className="row">
+                <Button href="/api/v1/me/data">Download my data</Button>
+                <form method="post" action="/console/logout">
+                  <SubmitButton>Sign out</SubmitButton>
+                </form>
+                {confirming ? (
+                  <>
+                    <Button
+                      variant="danger"
+                      disabled={remove.isPending}
+                      onClick={() => remove.mutate()}
+                    >
+                      Yes, delete everything Kith.town holds about me
+                    </Button>
+                    <Button onClick={() => setConfirming(false)}>Keep it</Button>
+                  </>
+                ) : (
+                  <Button onClick={() => setConfirming(true)}>Delete my data</Button>
+                )}
+              </div>
+              {remove.error ? <p className="notice error">{remove.error.message}</p> : null}
+            </div>
+          </section>
+        </>
+      ) : null}
     </main>
   )
-}
-
-/** Your calendar feeds, from `/console/me/feeds`: one for everything, one per table. */
-interface FeedsPanel {
-  links: { label: string; url: string }[]
-  lag: string
 }
 
 /**
@@ -137,11 +141,7 @@ interface FeedsPanel {
  */
 function Feeds() {
   const client = useQueryClient()
-  const feeds = useQuery({
-    queryKey: ['feeds'],
-    queryFn: () => api<FeedsPanel>('/console/me/feeds'),
-    retry: false
-  })
+  const feeds = useFeeds()
   const rotate = useMutation({
     mutationFn: () => api<FeedsPanel>('/console/me/feeds/rotate', { method: 'POST', body: {} }),
     onSuccess: panel => client.setQueryData(['feeds'], panel)
@@ -178,7 +178,7 @@ function Feeds() {
                   aria-label={`${link.label} feed address`}
                   onFocus={e => e.currentTarget.select()}
                 />
-                <Button onClick={() => void copy(link.url)}>
+                <Button className="copy" onClick={() => void copy(link.url)}>
                   {copied === link.url ? 'Copied' : 'Copy'}
                 </Button>
               </span>
@@ -240,13 +240,6 @@ function BotDms() {
   )
 }
 
-interface ApiToken {
-  id: string
-  name: string
-  createdAt: number
-  lastUsedAt: number | null
-}
-
 const day = (seconds: number) =>
   new Date(seconds * 1000).toLocaleDateString(undefined, { dateStyle: 'medium' })
 
@@ -257,11 +250,7 @@ const day = (seconds: number) =>
  */
 function Tokens() {
   const client = useQueryClient()
-  const tokens = useQuery({
-    queryKey: ['tokens'],
-    queryFn: () => api<{ tokens: ApiToken[] }>('/api/v1/me/tokens'),
-    retry: false
-  })
+  const tokens = useTokens()
   const [name, setName] = useState('')
   const [made, setMade] = useState<string | null>(null)
   const [revoking, setRevoking] = useState<ApiToken | null>(null)
@@ -373,11 +362,6 @@ function Tokens() {
   )
 }
 
-/** One game site, as `/console/me/sites` answers it (`src/sites.ts`, `SiteAccount`). */
-type SiteRow =
-  | { site: string; name: string; held: boolean; url: string }
-  | { site: string; name: string; unreachable: true }
-
 /**
  * Your accounts on the game sites. Each site keeps its own account, signed in
  * with the same Discord; Kith only asks each whether it holds one, and links
@@ -385,11 +369,7 @@ type SiteRow =
  * leaves them, and the reverse.
  */
 function SiteAccounts() {
-  const sites = useQuery({
-    queryKey: ['site-accounts'],
-    queryFn: () => api<{ sites: SiteRow[] }>('/console/me/sites'),
-    retry: false
-  })
+  const sites = useSiteAccounts()
   if (!sites.data)
     return sites.isError ? <p className="notice error">{sites.error.message}</p> : null
   return (
