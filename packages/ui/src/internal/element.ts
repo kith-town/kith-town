@@ -47,6 +47,23 @@ export class StElement extends LitElement {
   }
 }
 
+/**
+ * What a form control's `formDisabledCallback` does. The browser calls it for
+ * the control's own `disabled` attribute as well as for a fieldset's, and Lit
+ * writes that attribute in the middle of an update, after drawing: a change
+ * made then is dropped, which left a control that was enabled again drawn
+ * disabled. So it asks for an update once the one under way is done.
+ */
+export function setFormDisabled(
+  host: LitElement & { formDisabled: boolean },
+  disabled: boolean
+): void {
+  const was = host.formDisabled
+  if (was === disabled) return
+  host.formDisabled = disabled
+  void host.updateComplete.then(() => host.requestUpdate('formDisabled', was))
+}
+
 /** A gap or padding step, 0 to 6, as the `gap` and `pad` attributes take it. */
 export type Space = 0 | 1 | 2 | 3 | 4 | 5 | 6
 

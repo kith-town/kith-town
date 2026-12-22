@@ -18,7 +18,7 @@
 // `value` then do nothing: the site's buttons carry their own state.
 import { css, html } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, PropertyValues, TemplateResult } from 'lit'
-import { StElement, define } from './internal/element'
+import { StElement, define, setFormDisabled } from './internal/element'
 import { tokens } from './internal/styles'
 
 /** One choice: what it submits and what it says. */
@@ -200,7 +200,7 @@ export class StSegmented extends StElement {
 
   /** Called when a fieldset around it is disabled or enabled; the element's own `disabled` is left alone. */
   formDisabledCallback(disabled: boolean): void {
-    this.formDisabled = disabled
+    setFormDisabled(this, disabled)
   }
 
   /** Disabled by its own attribute or by a disabled fieldset around it. */

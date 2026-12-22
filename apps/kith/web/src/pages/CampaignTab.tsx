@@ -432,7 +432,8 @@ function SettingsForm({ plan }: { plan: CampaignPlan }) {
           {field('intervalWeeks', 'Every how many weeks', count('intervalWeeks', 1))}
         </div>
         <p className="muted" style={{ fontSize: 13 }}>
-          Set both for Kith.town to make its sessions, or clear both to schedule by hand.
+          Set both for Kith.town to make its sessions, or clear both and add each one on its
+          Sessions tab. A Session 0 or a one-off is added there too.
         </p>
         <div className="row">
           {field('quorum', 'Players it needs (empty: the whole roster)', count('quorum'))}

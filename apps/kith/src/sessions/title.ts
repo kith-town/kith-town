@@ -15,8 +15,9 @@ export type NameOutcome = 'named' | 'not-found' | 'not-yours' | 'not-yet' | 'not
  *
  * Only a campaign session that has started and was not called off takes a
  * name, because a name is a record of what happened that evening. An empty
- * title clears it. The title is words for the site and nothing else: no
- * projection reads it, so naming never touches Discord or Google.
+ * title clears it. Naming never touches Discord or Google: a numbered session
+ * is known there by its number, and an unnumbered one (`src/sessions/add.ts`)
+ * is over by the time it can be renamed.
  */
 export async function nameSession(
   env: Env,

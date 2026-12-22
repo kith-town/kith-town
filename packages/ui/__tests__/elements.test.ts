@@ -531,6 +531,34 @@ describe('controls', () => {
     expect(shadow(button).querySelector('button')?.disabled).toBe(true)
   })
 
+  // A browser calls formDisabledCallback for the element's own attribute too, as Lit removes it mid-update.
+  test.each([
+    'st-button',
+    'st-checkbox',
+    'st-field',
+    'st-select',
+    'st-switch',
+    'st-segmented options=\'[{"value":"a","label":"A"}]\''
+  ])('a disabled <%s> that is enabled again is drawn enabled', async tag => {
+    const control = await mount<
+      LitElement & { disabled: boolean; formDisabledCallback(d: boolean): void }
+    >(`<${tag} disabled>Save</${tag.split(' ')[0]}>`)
+    control.formDisabledCallback(true)
+    await control.updateComplete
+    const remove = control.removeAttribute.bind(control)
+    control.removeAttribute = name => {
+      remove(name)
+      if (name === 'disabled') control.formDisabledCallback(false)
+    }
+    const drawnOff = (): boolean => shadow(control).querySelector('[disabled]') !== null
+    expect(drawnOff()).toBe(true)
+    control.disabled = false
+    await control.updateComplete
+    // One more turn: the update asked for once that one was done.
+    await new Promise(resolve => setTimeout(resolve))
+    expect(drawnOff()).toBe(false)
+  })
+
   test('a busy link-style st-button is a button, so a press does not navigate', async () => {
     const button = await mount('<st-button href="/save/" busy>Save</st-button>')
     expect(shadow(button).querySelector('a')).toBeNull()

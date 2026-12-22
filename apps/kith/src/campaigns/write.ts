@@ -1,9 +1,13 @@
 import type { PersonId } from '../people.ts'
-import { eq, sql } from 'drizzle-orm'
+import { eq, max, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { slugify } from '../db/seed-sql.ts'
 import { circleIsStaging, stagingIsSettled } from '../projection/staging.ts'
+import { SETTING_DEFAULTS, SETTING_KEYS, settingOr } from '../db/settings.ts'
+import { usualMinutes } from '../sessions/add.ts'
+import { heldTimes, isHeld } from './materialise.ts'
+import { occurrencesFrom } from './recurrence.ts'
 import { HOME_CIRCLE, circleOf } from '../circles/index.ts'
 
 /**
@@ -177,6 +181,18 @@ export async function updateCampaign(
   validate(input, { ...(before as unknown as Partial<CampaignInput>), ...input })
 
   const changes = columns(input)
+  // A cadence where there was none: carry on from the numbers already used.
+  const anchor = changes.recurrenceAnchor ?? before.recurrenceAnchor
+  const interval = changes.intervalWeeks ?? before.intervalWeeks
+  if (
+    (before.recurrenceAnchor === null || before.intervalWeeks === null) &&
+    anchor != null &&
+    interval != null &&
+    input.firstSessionNumber === undefined
+  ) {
+    const first = await numberCarriedOn(env, before, anchor, interval)
+    if (first !== undefined) changes.firstSessionNumber = first
+  }
   if (Object.keys(changes).length === 0) return
   if (changes.staging === 0 && (await circleIsStaging(env, circleOf(before)))) {
     throw new InvalidCampaign('its circle is a test circle, so it stays a test')
@@ -208,6 +224,48 @@ export async function updateCampaign(
       detail: { before: pick(before, Object.keys(changes)), after: changes }
     })
   ])
+}
+
+/**
+ * The number a new cadence's anchor needs for the first evening still to come
+ * that no regular session holds (`heldTimes`) to be one past every number used: a
+ * special there may yet be called off, and its evening made after all; or nothing when none has been. Called-off sessions count: a
+ * number the cadence once made is an id already used (`materialiseHorizon`).
+ * Nothing too when its own first number has already counted past them all, as
+ * from an anchor long ago.
+ */
+async function numberCarriedOn(
+  env: Env,
+  campaign: typeof schema.campaigns.$inferSelect,
+  anchor: number,
+  intervalWeeks: number
+): Promise<number | undefined> {
+  const used = await db(env)
+    .select({ highest: max(schema.sessions.number) })
+    .from(schema.sessions)
+    .where(eq(schema.sessions.campaignId, campaign.id))
+    .get()
+  const highest = used?.highest ?? null
+  if (highest === null) return undefined
+  const now = new Date()
+  const held = (await heldTimes(env, campaign.id, now)).filter(one => one.regular)
+  const next = occurrencesFrom({
+    anchor,
+    intervalWeeks,
+    // Zero, so an evening's number is how many intervals it is past the anchor.
+    firstSessionNumber: 0,
+    from: Math.floor(now.getTime() / 1000),
+    count: held.length + 1,
+    timezone: await settingOr(
+      env,
+      SETTING_KEYS.timezone,
+      SETTING_DEFAULTS.timezone,
+      circleOf(campaign)
+    ),
+    durationMinutes: await usualMinutes(env, campaign)
+  }).find(evening => !isHeld(held, evening))
+  if (!next || campaign.firstSessionNumber + next.number > highest) return undefined
+  return highest + 1 - next.number
 }
 
 /**

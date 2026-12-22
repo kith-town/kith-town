@@ -14,7 +14,7 @@
 // (the input).
 import { css, html, nothing } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, PropertyValues, TemplateResult } from 'lit'
-import { StElement, define } from './internal/element'
+import { StElement, define, setFormDisabled } from './internal/element'
 import { tokens } from './internal/styles'
 import { choice } from './internal/choice'
 
@@ -131,7 +131,7 @@ export class StCheckbox extends StElement {
 
   /** Called when a fieldset around it is disabled or enabled; the element's own `disabled` is left alone. */
   formDisabledCallback(disabled: boolean): void {
-    this.formDisabled = disabled
+    setFormDisabled(this, disabled)
   }
 
   /** Disabled by its own attribute or by a disabled fieldset around it. */

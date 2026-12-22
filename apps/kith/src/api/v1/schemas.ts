@@ -706,6 +706,7 @@ export const CampaignRecord = z
       z.object({
         sessionId: z.string(),
         number: z.number().int().nullable(),
+        title: z.string().nullable().openapi({ description: 'Its name, if it has one.' }),
         startsAt: z.number().int(),
         came: z.number().int(),
         missed: z.number().int(),
@@ -721,9 +722,7 @@ export const CampaignRecord = z
         name: z.string(),
         played: z.number().int(),
         attended: z.number().int(),
-        rate: z.number().nullable().openapi({
-          description: 'Null until enough sessions are played for a rate to mean anything.'
-        }),
+        rate: z.number().nullable().openapi({ description: 'Null until enough are played.' }),
         noShowStreak: z
           .number()
           .int()

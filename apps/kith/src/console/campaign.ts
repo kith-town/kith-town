@@ -1,7 +1,8 @@
-import { count, eq } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { SETTING_DEFAULTS, SETTING_KEYS, getSetting, settingOr } from '../db/settings.ts'
+import { numberedSessions } from '../campaigns/materialise.ts'
 import { remainingSessions, rosterOf, type RosterMember } from '../campaigns/roster.ts'
 import type { CampaignState } from '../campaigns/lifecycle.ts'
 import { agendaBetween, windowAround, type AgendaRow } from './agenda.ts'
@@ -122,9 +123,11 @@ export async function campaignPage(
       campaign.intervalWeeks > 0
   }
 
-  const materialised = await sessionCount(env, campaignId)
+  const materialised = await numberedSessions(env, campaignId)
   const remaining = remainingSessions(campaign, materialised)
-  const upcoming = await upcomingFor(env, campaignId, asOf, timeZone)
+  const ahead = await upcomingFor(env, campaignId, asOf, timeZone)
+  // One called off is on the agenda, marked; here its number may be the next one's too.
+  const upcoming = ahead.filter(row => row.state !== 'CANCELLED')
 
   return {
     id: campaign.id,
@@ -152,7 +155,7 @@ export async function campaignPage(
     // attendance post about who is on a campaign.
     roster: await rosterOf(env, campaignId),
     upcoming,
-    upcomingNote: noteFor(campaign.state, cadence, remaining, upcoming.length)
+    upcomingNote: noteFor(campaign.state, cadence, remaining, upcoming.length, ahead.length)
   }
 }
 
@@ -193,16 +196,6 @@ async function upcomingFor(
   }))
 }
 
-/** How many sessions this campaign has, ever — the denominator `remaining` counts down from. */
-async function sessionCount(env: Env, campaignId: string): Promise<number> {
-  const row = await db(env)
-    .select({ n: count() })
-    .from(schema.sessions)
-    .where(eq(schema.sessions.campaignId, campaignId))
-    .get()
-  return row?.n ?? 0
-}
-
 /**
  * The edges, from `src/campaigns/lifecycle.ts`.
  *
@@ -228,7 +221,8 @@ function noteFor(
   state: CampaignState,
   cadence: Cadence,
   remaining: number | null,
-  upcoming: number
+  upcoming: number,
+  ahead: number
 ): string | null {
   if (upcoming > 0) return null
   if (state === 'CONCLUDED') {
@@ -240,8 +234,11 @@ function noteFor(
   if (state === 'HIATUS') {
     return 'On hiatus, so nothing is being materialised. Bring it back to running to fill the horizon again.'
   }
+  if (ahead > 0) {
+    return 'Every session ahead is called off. They are on the Agenda; add another here to play.'
+  }
   if (!cadence.stated) {
-    return 'No cadence set, so nothing is materialised. An anchor and an interval in weeks are what the horizon counts from.'
+    return 'No regular slot set, so Kith.town makes no sessions by itself. Add each one here, or set a slot in Settings.'
   }
   if (remaining === 0) {
     return 'This campaign has materialised every session it was going to. Raise the maximum, or conclude it.'

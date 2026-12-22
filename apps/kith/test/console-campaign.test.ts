@@ -372,7 +372,7 @@ describe('an empty horizon, in words', () => {
 
     expect(plan.upcoming).toEqual([])
     expect(plan.cadence.stated).toBe(false)
-    expect(plan.upcomingNote).toContain('No cadence set')
+    expect(plan.upcomingNote).toContain('No regular slot set')
   })
 
   it('counts an interval of zero as no cadence at all', async () => {
@@ -405,6 +405,17 @@ describe('an empty horizon, in words', () => {
 
     expect(plan.remaining).toBe(0)
     expect(plan.upcomingNote).toContain('every session it was going to')
+  })
+
+  it('says when everything ahead is called off, and lists none of it', async () => {
+    await planned()
+    await played(1, 1)
+    await db(env).update(schema.sessions).set({ state: 'CANCELLED' })
+
+    const plan = (await page())!
+
+    expect(plan.upcoming).toEqual([])
+    expect(plan.upcomingNote).toContain('called off')
   })
 
   it('says nothing at all when there is something to show', async () => {

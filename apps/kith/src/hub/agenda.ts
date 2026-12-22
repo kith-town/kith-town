@@ -1,5 +1,6 @@
 import { and, eq, inArray } from 'drizzle-orm'
 import type { Env } from '../env.ts'
+import { chunks } from '../db/chunks.ts'
 import { db, schema } from '../db/index.ts'
 import { SETTING_DEFAULTS, SETTING_KEYS, settingOr } from '../db/settings.ts'
 import { agendaBetween, windowAround, type AgendaRow } from '../console/agenda.ts'
@@ -108,13 +109,6 @@ export async function agendaFor(
     })
   }
   return { asOf: agenda.asOf, rows }
-}
-
-/** D1 refuses a statement with more than 100 bound parameters; 90 leaves room for the rest. */
-function chunks<T>(items: T[], size = 90): T[][] {
-  const out: T[][] = []
-  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size))
-  return out
 }
 
 function unique(ids: (string | null)[]): string[] {
