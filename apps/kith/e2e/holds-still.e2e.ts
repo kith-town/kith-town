@@ -62,7 +62,8 @@ async function answer(page: Page, answers: Record<string, unknown>): Promise<() 
 const places = (...parts: Locator[]) =>
   Promise.all(
     parts.map(async part => {
-      await part.evaluate(() => document.fonts.ready)
+      // In words: this workspace's types have no DOM.
+      await part.page().evaluate('document.fonts.ready.then(() => true)')
       const box = await part.boundingBox()
       return box && [box.x, box.y, box.width].map(Math.round)
     })
