@@ -10,6 +10,7 @@ import { transition } from './campaigns/lifecycle.ts'
 import { FIRST_CIRCLE_ID } from './db/schema.ts'
 import type { Env } from './env.ts'
 import { canAct } from './hub/visibility.ts'
+import { SEAT_JOBS } from './site-seats.ts'
 import { SITE_ORIGINS } from './origins.ts'
 import type { PersonId } from './people.ts'
 import { enqueueUnprojection } from './projection/outbox.ts'
@@ -55,6 +56,9 @@ export async function siteCampaignGone(
       run('DELETE FROM site_gone WHERE campaign_id = ?1'),
       run('DELETE FROM site_renames WHERE campaign_id = ?1'),
       run('DELETE FROM site_stops WHERE campaign_id = ?1'),
+      run('DELETE FROM seat_asks WHERE campaign_id = ?1'),
+      run('DELETE FROM site_seats WHERE campaign_id = ?1'),
+      run(`DELETE FROM jobs WHERE ${SEAT_JOBS} AND json_extract(payload, '$.campaignId') = ?1`),
       run('DELETE FROM campaigns WHERE id = ?1')
     ])
     if (gone.at(-1)?.meta.changes) return { outcome: 'removed' }
@@ -87,7 +91,8 @@ const EMPTY = `NOT EXISTS (SELECT 1 FROM sessions WHERE campaign_id = ?1 AND sta
   AND NOT EXISTS (SELECT 1 FROM audit_log a JOIN campaign_members m
     ON m.campaign_id = ?1 AND m.role = 'player' AND m.user_id = json_extract(a.detail, '$.userId')
     WHERE a.target_type = 'campaign' AND a.target_id = ?1 AND a.action = 'member.add'
-      AND coalesce(json_extract(a.detail, '$.via'), '') != 'site')`
+      AND coalesce(json_extract(a.detail, '$.via'), '') != 'site'
+      AND json_extract(a.detail, '$.after.merged') IS NULL)`
 
 /** The site that asks waits eight seconds for its answer (`KITH_TIMEOUT_MS`): well inside that. */
 const ELSEWHERE_MS = 4_000

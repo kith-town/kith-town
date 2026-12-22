@@ -120,9 +120,27 @@ export interface KithClient {
    * A game site's own invite, followed there: seat its player (the viewer) at
    * the Kith table (by its id) its campaign is linked to. Only through the
    * site's gateway (`kithGateway`); Kith asks the site's `KithSite.seated`
-   * first. Seating somebody already seated changes nothing.
+   * first. Seating somebody already seated changes nothing. `invited: true`
+   * when they followed that invite just now. `false` when only their page there
+   * opened: somebody who has left the campaign on Kith is then a `conflict`,
+   * not seated again. Unset, Kith guesses which.
    */
-  seat(campaignId: string): Promise<Answer<'/campaigns/{id}/seat', 'put'>>
+  seat(
+    campaignId: string,
+    body?: { invited?: boolean }
+  ): Promise<Answer<'/campaigns/{id}/seat', 'put'>>
+  /**
+   * Give up your player's seat at a campaign (by its id), or your place among
+   * its signups; it goes from every game site linked to it too. Through a
+   * site's gateway, call it once they are off your own game. `removed: true`
+   * there says your game's GM took them off: Kith asks your `KithSite.seated`
+   * who that is, and its own invite no longer seats them. `not_found` when they
+   * weren't on it, `conflict` for whoever runs it or one that has ended.
+   */
+  leave(
+    campaignId: string,
+    body?: Body<'/campaigns/{id}/leave', 'post'>
+  ): Promise<Answer<'/campaigns/{id}/leave', 'post'>>
   /**
    * Gateway only, as the GM who made it: a campaign made on your site gets its
    * Kith side, a table in the GM's own circle that Kith links to the
@@ -300,7 +318,8 @@ export function kithClient(options: KithClientOptions = {}): KithClient {
     forgetCharacters: names => call('POST', '/forget-characters', { names }),
     siteCampaignGone: campaignId => call('POST', '/site-campaign-gone', { campaignId }),
     siteCampaignChanged: change => call('POST', '/site-campaign-changed', change),
-    seat: campaignId => call('PUT', `/campaigns/${id(campaignId)}/seat`, {})
+    seat: (campaignId, body = {}) => call('PUT', `/campaigns/${id(campaignId)}/seat`, body),
+    leave: (campaignId, body = {}) => call('POST', `/campaigns/${id(campaignId)}/leave`, body)
   }
 }
 

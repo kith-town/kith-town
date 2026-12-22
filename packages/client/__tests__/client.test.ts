@@ -100,15 +100,25 @@ describe('kithClient', () => {
     expect(JSON.parse(sent?.body ?? '')).toEqual({ siteCampaignId: 'g-9', name: 'The Salt Road' })
   })
 
-  test("takes a site's invitee's seat with an empty JSON body", async () => {
+  test('still takes a seat as sites asked for one before they could say', async () => {
+    const f = fake(200, { campaignId: 'c1', outcome: 'seated' })
+    await kithClient({ baseUrl: 'https://kith.test/api/v1', fetch: f.fetch }).seat('c1')
+    expect(f.seen[0]?.body).toBe('{}')
+    expect(f.seen[0]?.headers.get('content-type')).toBe('application/json')
+  })
+
+  test("takes a site's invitee's seat, saying they were invited", async () => {
     const f = fake(200, { campaignId: 'c/1', outcome: 'seated' })
     const client = kithClient({ baseUrl: 'https://kith.test/api/v1', fetch: f.fetch })
-    expect(await client.seat('c/1')).toEqual({ campaignId: 'c/1', outcome: 'seated' })
+    expect(await client.seat('c/1', { invited: true })).toEqual({
+      campaignId: 'c/1',
+      outcome: 'seated'
+    })
     const [sent] = f.seen
     expect(sent).toMatchObject({
       method: 'PUT',
       url: 'https://kith.test/api/v1/campaigns/c%2F1/seat',
-      body: '{}'
+      body: '{"invited":true}'
     })
     expect(sent?.headers.get('content-type')).toBe('application/json')
   })
@@ -162,7 +172,8 @@ describe('the contract', () => {
       client.answerPoll('x', { dates: [] }),
       client.directory(),
       client.stop('x'),
-      client.seat('x')
+      client.seat('x', { invited: true }),
+      client.leave('x', { removed: true })
     ])
     const routes = doc.paths as Record<string, Record<string, unknown>>
     for (const sent of f.seen) {

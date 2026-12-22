@@ -113,9 +113,24 @@ describe('fakeKith', () => {
 
   test('seats somebody once', async () => {
     const kith = kithGateway(fakeKith().binding, '9')
-    expect((await kith.seat('c1')).outcome).toBe('seated')
+    expect((await kith.seat('c1', { invited: true })).outcome).toBe('seated')
     expect((await kith.campaign('c1')).member).toBe(true)
-    expect((await kith.seat('c1')).outcome).toBe('already')
+    expect((await kith.seat('c1', { invited: true })).outcome).toBe('already')
+  })
+
+  test('gives a seat up once, and never its GM’s', async () => {
+    const { binding, state } = fakeKith()
+    const kith = kithGateway(binding, '9')
+    const code = async (asked: Promise<unknown>) => ((await refusal(asked)) as KithError).code
+    await kith.seat('c1', { invited: true })
+    expect(await kith.leave('c1', { removed: true })).toEqual({ ok: true })
+    expect(state.left).toEqual([{ viewer: '9', body: { removed: true } }])
+    expect((await kith.campaign('c1')).member).toBe(false)
+    expect(await code(kith.leave('c1'))).toBe('not_found')
+    // Their page there opening is no wish to be back; its invite is.
+    expect(await code(kith.seat('c1', { invited: false }))).toBe('conflict')
+    expect((await kith.seat('c1', { invited: true })).outcome).toBe('seated')
+    expect(await code(kithGateway(binding, '1').leave('c1'))).toBe('conflict')
   })
 
   test('refuses what Kith refuses, and keeps none of it', async () => {
@@ -124,8 +139,8 @@ describe('fakeKith', () => {
     const code = async (asked: Promise<unknown>) => ((await refusal(asked)) as KithError).code
     const rook = { name: 'Rook' }
     expect(await code(as().rsvp('s1', { intent: 'in' }))).toBe('unauthenticated')
-    expect(await code(as().seat('c1'))).toBe('unauthenticated')
-    expect(await code(as('').seat('c1'))).toBe('invalid')
+    expect(await code(as().seat('c1', { invited: true }))).toBe('unauthenticated')
+    expect(await code(as('').seat('c1', { invited: true }))).toBe('invalid')
     expect(await code(as().stop('c1'))).toBe('unauthenticated')
     expect(await code(as().session('s1'))).toBe('unauthenticated')
     expect(await code(as('9').session('s1'))).toBe('not_found')
@@ -151,7 +166,7 @@ describe('fakeKith', () => {
     expect((await kithGateway(binding, '2').campaign('c1')).member).toBe(true)
     const kith = kithGateway(binding, '9')
     expect(await managedTable(kith, 'c1')).toBeNull()
-    await kith.seat('c1')
+    await kith.seat('c1', { invited: true })
     expect(await managedTable(kith, 'c1')).toMatchObject({ member: true })
     expect((await kith.roster('c1')).roster.map(s => s.person?.id)).toEqual(['1', '2', '9'])
   })

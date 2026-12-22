@@ -541,6 +541,17 @@ describe('a Session 0 before the table starts', () => {
     ])
   })
 
+  it('is back on after a break in which whoever could not make it left', async () => {
+    const id = await sessionZero()
+    await answerSession(env, id, { person: 'ada' }, 'out')
+    await transition(env, 'umbra', 'RUNNING', 'gm')
+    await transition(env, 'umbra', 'HIATUS', 'gm')
+    await removeMember(env, 'umbra', 'ada', 'gm')
+    expect((await sessions())[0]?.state).toBe('JEOPARDY')
+    await transition(env, 'umbra', 'RUNNING', 'gm')
+    expect((await sessions())[0]?.state).toBe('SCHEDULED')
+  })
+
   it('goes on hold when the table starts, if somebody has said they cannot make it', async () => {
     const id = await sessionZero()
     await answerSession(env, id, { person: 'ada' }, 'out')

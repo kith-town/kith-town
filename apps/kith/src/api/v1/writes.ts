@@ -8,6 +8,8 @@ import { atTheDoor, checkLater, isProvisional } from '../../hub/server-door.ts'
 import { loadProjectionTarget } from '../../projection/target.ts'
 import { takesIntent } from '../../sessions/lifecycle.ts'
 import { campaignTarget, track } from '../../obs/funnel.ts'
+import { INVITE_REFUSALS } from '../../campaigns/invites.ts'
+import { keptOff } from '../../campaigns/seat-record.ts'
 import { joinForming, leaveForming, type FormingOutcome } from '../../campaigns/forming-signup.ts'
 import { rearm } from '../../jobs/arm.ts'
 import {
@@ -112,6 +114,10 @@ export async function signUpForming(
       return { refused: 'closed', message: 'That campaign has stopped taking signups.' }
     if (!listing.mine && (await isOnRoster(env, campaignId, actor.person)))
       return { refused: 'closed', message: ON_ROSTER }
+    // Somebody whoever runs it took off doesn't put themselves back, here as by an invite:
+    // nor is the server's door asked for them.
+    if (await keptOff(env, campaignId, actor.person))
+      return { refused: 'closed', message: INVITE_REFUSALS.removed }
     const refused = await doorRefusal(env, actor.person, await circleOfCampaign(env, campaignId))
     if (refused) return refused
   }

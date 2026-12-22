@@ -13,7 +13,7 @@ import type { SurveyQuestion } from './survey-tables.ts'
 
 export { feedAliases, personIds, users } from './people-tables.ts'
 export { GAME_KINDS, stopSigns, suggestions } from './safety-tables.ts'
-export { siteGone, siteRenames, siteShown, siteStops } from './site-tables.ts'
+export * from './site-tables.ts'
 export { pageViews } from './visit-tables.ts'
 export { surveyTemplates, type SurveyQuestion } from './survey-tables.ts'
 

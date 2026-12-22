@@ -1,10 +1,14 @@
 import type { PersonId } from '../people.ts'
-import { and, eq, isNull, sql } from 'drizzle-orm'
+import { and, eq, isNull, ne, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
-import { db, schema } from '../db/index.ts'
+import { type Db, db, schema } from '../db/index.ts'
 import { ensureUser } from '../db/users.ts'
 import { isWithoutPlace } from './claims.ts'
-import { dropLostAnswers } from './starting.ts'
+import { rearmStatement } from '../jobs/arm.ts'
+import { placeJob } from '../jobs/place.ts'
+import { asksForSeat } from './seat-asks.ts'
+import { takenOff } from './seat-record.ts'
+import { dropLostAnswers, settleUpcoming } from './starting.ts'
 import { InvalidCampaign } from './write.ts'
 import { circleIsStaging, stagingIsSettled } from '../projection/staging.ts'
 import { HOME_CIRCLE, circleOf } from '../circles/index.ts'
@@ -129,6 +133,7 @@ export async function putMember(
     ...(ghost === undefined ? (bornGhost ? { ghost: 1 } : {}) : { ghost: ghost ? 1 : 0 })
   }
 
+  const played = before?.role === 'player' && before.ghost !== 1
   const d = db(env)
   const write = d.batch([
     d
@@ -156,18 +161,52 @@ export async function putMember(
     }),
     ...(keepGm && before?.role === 'gm' && role !== 'gm'
       ? [stillHasGm(env, campaignId, input.userId)]
+      : []),
+    // Playing here now, and not before (new, a GM made a player, a ghost brought back):
+    // playing on its linked game sites' campaigns too.
+    ...(role === 'player' && !(ghost ?? (before ? before.ghost === 1 : bornGhost)) && !played
+      ? [
+          rearmStatement(d, [placeJob(input.userId, campaignId, 'counted')]),
+          asksForSeat(d, campaignId, input.userId)
+        ]
       : [])
   ])
   await orLastGm(write)
 }
+
+/**
+ * The signup somebody came to a table by, given up with their seat: one still
+ * standing would have them a member, and one `in` seat them again. `placeless`
+ * leaves a seat among a forming table's signups, which is theirs apart from
+ * the roster.
+ */
+export const giveUpSignup = (d: Db, campaignId: string, userId: PersonId, placeless = false) =>
+  d
+    .update(schema.signups)
+    .set({ state: 'out', updatedAt: sql`(unixepoch())` })
+    .where(
+      and(
+        eq(schema.signups.targetType, 'campaign_forming'),
+        eq(schema.signups.targetId, campaignId),
+        eq(schema.signups.userId, userId),
+        placeless ? ne(schema.signups.state, 'in') : undefined
+      )
+    )
 
 export async function removeMember(
   env: Env,
   campaignId: string,
   userId: PersonId,
   actor: PersonId,
-  /** As in `putMember`. */
-  keepGm = false
+  {
+    via,
+    keepGm = false
+  }: {
+    /** The game site its GM took them off on, if not here. */
+    via?: string | undefined
+    /** As in `putMember`. */
+    keepGm?: boolean
+  } = {}
 ): Promise<void> {
   const d = db(env)
   const where = and(
@@ -181,39 +220,47 @@ export async function removeMember(
   // the outcome — but not history either.
   if (!existing) return
 
-  // The delete and its audit row go together, like every other write in this
-  // phase. Removing somebody and then failing to record it is the one outcome
-  // the log cannot be read around afterwards.
-  const write = d.batch([
-    d.delete(schema.campaignMembers).where(where),
-    d.insert(schema.auditLog).values({
-      id: crypto.randomUUID(),
-      actorUserId: actor,
-      action: 'member.remove',
-      targetType: 'campaign',
-      targetId: campaignId,
-      detail: {
-        userId,
-        before: { role: existing.role, characterName: existing.characterName }
-      }
-    }),
-    ...(keepGm && existing.role === 'gm' ? [stillHasGm(env, campaignId, userId)] : [])
-  ])
-  await orLastGm(write)
-
-  // Signed up too, they are still at a forming table; if not, their answers go.
   const campaign = await d
     .select({ id: schema.campaigns.id, state: schema.campaigns.state })
     .from(schema.campaigns)
     .where(eq(schema.campaigns.id, campaignId))
     .get()
+
+  const running = campaign?.state === 'RUNNING' || campaign?.state === 'HIATUS'
+
+  // The delete and its audit row go together, like every other write in this
+  // phase. Removing somebody and then failing to record it is the one outcome
+  // the log cannot be read around afterwards.
+  const write = d.batch([
+    d.delete(schema.campaignMembers).where(where),
+    takenOff(
+      d,
+      campaignId,
+      userId,
+      { actor, via },
+      {
+        role: existing.role,
+        characterName: existing.characterName
+      }
+    ),
+    giveUpSignup(d, campaignId, userId, campaign?.state === 'FORMING'),
+    // A running table counts a guest's answer, so theirs would still say they are coming.
+    ...(running ? dropLostAnswers(env, campaignId, userId, { ahead: true }) : []),
+    // Off its linked game sites too, whatever becomes of the rest of this.
+    rearmStatement(d, [placeJob(userId, campaignId, 'gaveUp')]),
+    ...(keepGm && existing.role === 'gm' ? [stillHasGm(env, campaignId, userId)] : [])
+  ])
+  await orLastGm(write)
+
+  // Signed up too, they are still at a forming table; if not, their answers go.
   if (await isWithoutPlace(env, campaign ?? null, userId))
     await d.batch(dropLostAnswers(env, campaignId, userId))
+  await settleUpcoming(env, campaignId, 'leave')
 }
 
 /**
  * Leaving the roster is not the same as never having been on it. Their
- * attendance rows stay — they answered, and that answer is still true of them —
+ * attendance rows for what was played stay — they answered, and that answer is still true of them —
  * which is the same reasoning `attendanceRows` uses when it keeps somebody who
  * answered and then left.
  */

@@ -196,6 +196,7 @@ describe('GET /api/v1/openapi.json', () => {
       '/campaigns/{id}/circle',
       '/campaigns/{id}/interest',
       '/campaigns/{id}/invite',
+      '/campaigns/{id}/leave',
       '/campaigns/{id}/media',
       '/campaigns/{id}/members',
       '/campaigns/{id}/members/{userId}',

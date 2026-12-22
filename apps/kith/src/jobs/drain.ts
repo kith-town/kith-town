@@ -6,7 +6,7 @@ import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { enqueueProjection, enqueueUnprojection } from '../projection/outbox.ts'
 import { surfacesFor } from '../campaigns/event-cap.ts'
-import { postAttendancePost } from '../attendance/post.ts'
+import { postAndThread } from '../attendance/post-and-thread.ts'
 import { startSessionThread } from '../attendance/thread.ts'
 import { DAY_OF_JOB, armDayOf, isDayOf } from '../attendance/day-of.ts'
 import { dmDayOf, postDayOfOnce } from '../attendance/day-of-post.ts'
@@ -46,6 +46,9 @@ import { HOME_CIRCLE } from '../circles/index.ts'
 import { STOP_SIGN_JOB, retryStopSign } from '../hub/safety.ts'
 import { SUGGESTION_JOB, notifySuggestion } from '../hub/suggestions.ts'
 import { STOP_RESUMED_JOB, sayResumed } from '../hub/stop-now.ts'
+import { settlePlace } from '../campaigns/place.ts'
+import { PLACE_JOB } from './place.ts'
+import { SITE_SEAT_JOB, askSiteAgain } from '../site-seats.ts'
 import { SURVEY_DM_JOB, dmSurvey } from '../surveys/index.ts'
 import {
   RECAP_DM_JOB,
@@ -56,6 +59,8 @@ import {
 } from '../logs/recap.ts'
 
 const BATCH = 25
+/** The jobs that ask the game sites, each with a payload it reads itself. */
+const ASKS_SITES = new Map([[PLACE_JOB, settlePlace]]).set(SITE_SEAT_JOB, askSiteAgain)
 
 /**
  * Runs every minute. Claims due jobs with a lease so a slow run and the next
@@ -72,11 +77,11 @@ export async function drainJobs(env: Env): Promise<number> {
     .limit(BATCH)
 
   let ran = 0
-  for (const job of due) {
+  const drainOne = async (job: (typeof due)[number]) => {
     const held = await hold(env, job, now)
-    if (!held) continue
+    if (!held) return
     try {
-      if (await heldBack(env, job, now)) continue
+      if (await heldBack(env, job, now)) return
       await runJob(job, env)
       await held.done()
       ran++
@@ -84,10 +89,16 @@ export async function drainJobs(env: Env): Promise<number> {
       await held.stopped(error)
     }
   }
+  // Those that ask a game site, which may be slow, beside the rest.
+  const asking = Promise.all(due.filter(job => ASKS_SITES.has(job.kind)).map(drainOne))
+  for (const job of due.filter(one => !ASKS_SITES.has(one.kind))) await drainOne(job)
+  await asking
   return ran
 }
 
 async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<void> {
+  const asks = ASKS_SITES.get(job.kind)
+  if (asks) return asks(env, job.payload as Record<string, unknown>)
   switch (job.kind) {
     /**
      * The bridge from D1 to the outbox. A session is created or changed in the
@@ -573,24 +584,6 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
     default:
       throw new Error(`unknown job kind: ${job.kind}`)
   }
-}
-
-/**
- * The attendance post, sent once, and the thread that hangs off it. Send-only:
- * a re-run finds the recorded id and does nothing rather than posting again.
- */
-async function postAndThread(env: Env, sessionId: string): Promise<void> {
-  const messageId = await postAttendancePost(env, sessionId)
-  // No post, no thread to hang off it. The job re-runs, and a post that went up
-  // but was not recorded heals on the next drain — at which point this runs too,
-  // because the thread is started from the *recorded* id rather than from the
-  // one this call returned.
-  if (!messageId) return
-
-  // Re-read: `postAttendancePost` has just written the message id, and the
-  // thread hangs off it.
-  const target = await loadProjectionTarget(env, sessionId)
-  if (target) await startSessionThread(env, target)
 }
 
 /** A campaign's GM, and who they are on Discord, for a post that names them. */

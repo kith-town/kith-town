@@ -1,6 +1,7 @@
 import type { PersonId } from '../../people.ts'
 import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
-import { type HeldSignup, letIn, namedFor, requestOf, turnAway } from '../../hub/server-door.ts'
+import type { HeldSignup } from '../../hub/held-signups.ts'
+import { letIn, namedFor, requestOf, turnAway } from '../../hub/server-door.ts'
 import { HOME_CIRCLE } from '../../circles/index.ts'
 import { writeRecap } from '../../logs/recap.ts'
 import { answerGone } from '../../site-gone.ts'

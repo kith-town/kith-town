@@ -12,12 +12,11 @@
  * made on Kith, and the GM is told why.
  */
 import type { PersonId } from './people.ts'
-import { and, eq, isNull } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { db, schema } from './db/index.ts'
 import type { Env } from './env.ts'
 import { addLink } from './hub/knowledge.ts'
 import { avatarUrl } from './hub/people.ts'
-import { takesInvites } from './campaigns/invites.ts'
 import { canAct } from './hub/visibility.ts'
 import { circleOf } from './circles/index.ts'
 import { kithPersonOf, siteNamesOf } from './site-names.ts'
@@ -31,7 +30,8 @@ export type {
   AdoptCall as AdoptInput,
   KithSite as KithSiteBinding,
   ProvisionInput,
-  SeatInput
+  SeatInput,
+  UnseatInput
 } from '@kithtown/worker/kith'
 
 export const SITES = {
@@ -154,87 +154,6 @@ export async function alsoMakeOn(
   }
 }
 
-/**
- * A player took a seat on the Kith table `campaignId`: seat them on every game
- * site campaign linked to it too, so one invite, wherever it was followed,
- * seats them everywhere. `except` is the site the seat came from, which
- * already has it. Never throws and never waits on a site: each one away,
- * slow or refusing (nothing linked there) is logged and left, and the seat
- * on Kith stands.
- */
-export function seatOnSites(
-  env: Env,
-  campaignId: string,
-  userId: PersonId,
-  waitUntil: (work: Promise<unknown>) => void,
-  except?: Site
-): void {
-  if (!KITH_ID.test(campaignId)) return
-  const bound = SITE_IDS.filter(site => site !== except && SITES[site].binding(env) !== undefined)
-  if (bound.length === 0) return
-  waitUntil(
-    (async () => {
-      // A test table stays off the sites, as it stays off everything live.
-      const campaign = await db(env)
-        .select({
-          kind: schema.campaigns.kind,
-          staging: schema.campaigns.staging,
-          circleId: schema.campaigns.circleId
-        })
-        .from(schema.campaigns)
-        .where(and(eq(schema.campaigns.id, campaignId), isNull(schema.campaigns.offAt)))
-        .get()
-      if (!campaign || !(await takesInvites(env, campaign))) return
-      const user = await db(env)
-        .select({
-          username: schema.users.username,
-          globalName: schema.users.globalName,
-          avatar: schema.users.avatar,
-          discordId: schema.users.discordId
-        })
-        .from(schema.users)
-        .where(eq(schema.users.id, userId))
-        .get()
-      const profile = {
-        ...(user?.username ? { username: user.username } : {}),
-        name: user?.globalName ?? user?.username ?? '',
-        avatarUrl: avatarUrl(user?.discordId ?? null, user?.avatar ?? null),
-        kithCampaignId: campaignId
-      }
-      const scope = { circleId: circleOf(campaign), campaignId }
-      await Promise.all(
-        bound.map(async site => {
-          try {
-            const binding = SITES[site].binding(env)!
-            // Named as each site takes them; the avatar stays under the Discord id
-            // among their aliases (`provisionInput`).
-            const names = await siteNamesOf(env, userId, TAKES_WITHOUT_DISCORD.has(site))
-            const input = { ...names, ...profile }
-            // Only into a campaign whose GM there still runs this table here.
-            const there = await withTimeout(
-              binding.seated({ ...names, kithCampaignId: campaignId })
-            )
-            if (there.seated) return
-            // The GM as the site names them, read as whoever that is here now.
-            const theirs = there.gm
-            const gm = typeof theirs === 'string' ? await kithPersonOf(env, theirs) : null
-            if (theirs === null || gm === null || !(await canAct(env, gm, scope))) {
-              console.log(`${site} has no campaign of these GMs for ${campaignId}`)
-              return
-            }
-            // The site's own name for its GM: what it checks the seat against.
-            const answer = await withTimeout(binding.seat({ ...input, gm: theirs }))
-            if (!answer.ok)
-              console.log(`${site} seated nobody for ${campaignId}: ${answer.refusal}`)
-          } catch (error) {
-            console.error(`${site} seat failed`, campaignId, error)
-          }
-        })
-      )
-    })().catch(error => console.error('seatOnSites failed', campaignId, error))
-  )
-}
-
 export class SiteTimeout extends Error {}
 
 export function isHttps(url: unknown): url is string {
@@ -250,20 +169,21 @@ export function isHttps(url: unknown): url is string {
 const SITE_TIMEOUT_MS = 15_000
 
 /**
- * Whether `site` vouches that `person` is seated on its campaign linked to
- * the Kith table `campaignId`, and that campaign's GM there still runs the
- * table here (`canAct`): a site's invite is its GM's say-so only while they
- * run the Kith table too. Asked of the site Kith binds, so only that site's
- * own Worker answers; away, slow or failing is a no.
+ * What `site` says of `person` on its campaign linked to the Kith table
+ * `campaignId`: whether they are seated there, and that campaign's GM, who
+ * must still run the table here (`canAct`): a site's invite, or its GM taking
+ * somebody off, is its GM's say-so only while they run the Kith table too.
+ * Asked of the site Kith binds, so only that site's own Worker answers: null
+ * for a campaign of other GMs', or none, and `away` when it could not say.
  */
-export async function siteVouches(
+export async function siteSays(
   env: Env,
   site: Site,
   campaignId: string,
   person: PersonId
-): Promise<boolean> {
+): Promise<{ seated: boolean; gm: PersonId } | null | 'away'> {
   const bound = SITES[site].binding(env)
-  if (bound === undefined || !KITH_ID.test(campaignId)) return false
+  if (bound === undefined || !KITH_ID.test(campaignId)) return null
   try {
     const answer = await withTimeout(
       bound.seated({
@@ -271,19 +191,20 @@ export async function siteVouches(
         kithCampaignId: campaignId
       })
     )
-    if (answer?.seated !== true || typeof answer.gm !== 'string') return false
+    if (typeof answer?.gm !== 'string') return null
     const gm = await kithPersonOf(env, answer.gm)
-    if (gm === null) return false
+    if (gm === null) return null
     const campaign = await db(env)
       .select({ circleId: schema.campaigns.circleId })
       .from(schema.campaigns)
       .where(eq(schema.campaigns.id, campaignId))
       .get()
-    if (!campaign) return false
-    return await canAct(env, gm, { circleId: circleOf(campaign), campaignId })
+    if (!campaign) return null
+    if (!(await canAct(env, gm, { circleId: circleOf(campaign), campaignId }))) return null
+    return { seated: answer.seated === true, gm }
   } catch (error) {
     console.error(`${site} could not vouch for a seat`, campaignId, error)
-    return false
+    return 'away'
   }
 }
 

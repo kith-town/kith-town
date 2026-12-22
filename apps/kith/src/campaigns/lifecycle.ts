@@ -1,5 +1,6 @@
 import type { PersonId } from '../people.ts'
 import { and, eq, gt, notInArray, sql } from 'drizzle-orm'
+import { placeJob } from '../jobs/place.ts'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { hasPlace } from './claims.ts'
@@ -127,7 +128,12 @@ export async function transition(
   const cleared = starting ? dropLostAnswers(env, campaignId) : []
 
   // In the same batch, so a table can't stop with its sessions still announced.
-  const rearmed = await upcomingJobs(env, campaign, to)
+  const newcomers = joining.map(signup => signup.userId).filter(userId => !onRoster.has(userId))
+  const rearmed = [
+    ...(await upcomingJobs(env, campaign, to)),
+    // Its signups are its players now: on its linked game sites' campaigns too.
+    ...newcomers.map(userId => placeJob(userId, campaignId, 'counted'))
+  ]
   const jobs = []
   // Ten at a time: D1 binds a hundred values a statement, and a row is seven.
   for (let from = 0; from < rearmed.length; from += 10)
@@ -153,13 +159,15 @@ export async function transition(
     await d.batch([moved, enrolled, logged, ...cleared, ...jobs])
   }
   if (starting) await settleUpcoming(env, campaignId)
+  // Who may veto changed on its break, where nobody can: somebody left, or was let in.
+  else if (to === 'RUNNING') await settleUpcoming(env, campaignId, 'leave')
 
   return {
     from,
     to,
     changed: true,
     membersAdded: joining.length,
-    joined: joining.map(signup => signup.userId).filter(userId => !onRoster.has(userId))
+    joined: newcomers
   }
 }
 

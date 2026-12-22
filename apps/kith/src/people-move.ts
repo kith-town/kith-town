@@ -1,5 +1,6 @@
 import type { Env } from './env.ts'
 import type { DiscordId, PersonId } from './people.ts'
+import { mergedSeats } from './campaigns/merged-seats.ts'
 import { SETTING_KEYS } from './db/settings.ts'
 
 /**
@@ -13,6 +14,8 @@ export const PERSON_COLUMNS: readonly (readonly [table: string, column: string])
   ['attendance', 'user_id'],
   ['campaign_members', 'user_id'],
   ['signups', 'user_id'],
+  ['seat_asks', 'user_id'],
+  ['site_seats', 'user_id'],
   ['session_logs', 'author'],
   ['server_requests', 'user_id'],
   ['server_requests', 'decided_by'],
@@ -159,7 +162,7 @@ export const failUnlessChanged = (env: Env): D1PreparedStatement =>
  * the livelier of the two. Whoever of them ran the table still does; a live
  * seat beats a ghost one and brings its character where the other had none;
  * the seat counts from when the first of them joined; an "in" beats any other
- * answer. What is left of `from` then goes.
+ * answer, and a place in the queue beats none. What is left of `from` then goes.
  */
 function reconcile(env: Env, from: PersonId, to: PersonId): D1PreparedStatement[] {
   const fromSeat = (column: string) =>
@@ -204,10 +207,27 @@ function reconcile(env: Env, from: PersonId, to: PersonId): D1PreparedStatement[
          ${character.map(column => `${column} = CASE WHEN ${takeTheirs} THEN ${fromSeat(column)} ELSE ${column} END`).join(',\n         ')}
        WHERE user_id = ?1 AND campaign_id IN (SELECT campaign_id FROM campaign_members WHERE user_id = ?2)`
     ).bind(to, from),
+    // Each read by their own signup, so before those become one.
+    ...mergedSeats(env, from, to),
     env.DB.prepare(
       `UPDATE signups SET state = 'in' WHERE user_id = ?1 AND state <> 'in'
        AND EXISTS (SELECT 1 FROM signups f WHERE f.user_id = ?2 AND f.state = 'in'
          AND f.target_type = signups.target_type AND f.target_id = signups.target_id)`
+    ).bind(to, from),
+    // Else a place in a queue, while there still is one, stands over no place at all.
+    env.DB.prepare(
+      `UPDATE signups SET (state, position) = (SELECT f.state, f.position FROM signups f
+         WHERE f.user_id = ?2 AND f.target_type = signups.target_type AND f.target_id = signups.target_id)
+       WHERE user_id = ?1 AND state NOT IN ('in', 'waitlisted')
+         AND EXISTS (SELECT 1 FROM signups f WHERE f.user_id = ?2 AND f.state = 'waitlisted'
+           AND f.target_type = signups.target_type AND f.target_id = signups.target_id)
+         AND EXISTS (SELECT 1 FROM campaigns c WHERE c.id = signups.target_id AND c.state = 'FORMING')`
+    ).bind(to, from),
+    // Asked for by either: the later of the two.
+    env.DB.prepare(
+      `UPDATE seat_asks SET asked_at = max(asked_at, (SELECT asked_at FROM seat_asks f
+         WHERE f.campaign_id = seat_asks.campaign_id AND f.user_id = ?2))
+       WHERE user_id = ?1 AND campaign_id IN (SELECT campaign_id FROM seat_asks WHERE user_id = ?2)`
     ).bind(to, from),
     // The merged answer, and whatever was recorded on the other's row.
     env.DB.prepare(

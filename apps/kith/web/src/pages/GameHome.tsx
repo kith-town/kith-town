@@ -15,6 +15,7 @@ import {
   type Seat
 } from '../api.ts'
 import { AgendaRow } from '../components/AgendaRow.tsx'
+import { CalendarLink } from '../components/CalendarLink.tsx'
 import { CancelSession } from '../components/CancelSession.tsx'
 import { SignupButtons } from '../components/SignupButtons.tsx'
 import { ToPage } from '../components/To.tsx'
@@ -32,6 +33,7 @@ import { usePageTitle } from '../title.ts'
 import { SuggestionBox } from '../components/Safety.tsx'
 import { PastSessions } from '../components/PastSessions.tsx'
 import { Button } from '@kithtown/ui/react/button'
+import { LeaveCampaign } from '../components/LeaveCampaign.tsx'
 import { MembersOnly } from '../components/MembersOnly.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 
@@ -333,7 +335,9 @@ function CampaignBase({ home }: { home: CampaignHome }) {
                   ? 'Nobody’s signed up yet. Be the first.'
                   : 'No roster yet.'
               }
-            />
+            >
+              <LeaveCampaign home={home} />
+            </Roster>
             <section className="panel">
               <h2 className="panel-head label">Links</h2>
               {links.length === 0 ? <p className="panel-body muted">No links yet.</p> : null}
@@ -363,12 +367,14 @@ function Roster({
   slug,
   seats,
   title,
-  empty
+  empty,
+  children
 }: {
   slug: string
   seats: Seat[]
   title: string
   empty: string
+  children?: ReactNode
 }) {
   const mine = seats.find(seat => seat.mine)
   return (
@@ -376,6 +382,7 @@ function Roster({
       <h2 className="panel-head label">{title}</h2>
       <RosterRows seats={seats} empty={empty} />
       {mine ? <YourCharacter slug={slug} seat={mine} /> : null}
+      {children}
     </section>
   )
 }
@@ -534,36 +541,6 @@ function RosterRows({
         ))}
       </tbody>
     </table>
-  )
-}
-
-/**
- * Subscribe to this one game, as one calendar icon. `webcal:` hands the feed to
- * the calendar app; for Google, copy the link address and paste it in.
- */
-function CalendarLink({ url }: { url: string }) {
-  return (
-    <a
-      className="btn calendar"
-      href={url.replace(/^https?:/, 'webcal:')}
-      title="Subscribe in your calendar"
-    >
-      <span className="visually-hidden">Subscribe in your calendar</span>
-      <svg
-        width="20"
-        height="20"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        <rect x="3" y="5" width="18" height="16" rx="2" />
-        <path d="M3 10h18M8 3v4M16 3v4M12 13v5M9.5 15.5h5" />
-      </svg>
-    </a>
   )
 }
 

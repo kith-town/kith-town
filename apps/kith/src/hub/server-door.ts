@@ -24,10 +24,11 @@ import { CHECK_JOB } from '../campaigns/claims.ts'
 import { leaveForming } from '../campaigns/forming-signup.ts'
 import { schedulingChannel } from '../projection/staging.ts'
 import { FIRST_CIRCLE_ID, circleOf } from '../circles/index.ts'
-import { rearm, rearmStatement, type ArmedJob } from '../jobs/arm.ts'
+import { rearm, rearmStatement, rearmStatements, type ArmedJob } from '../jobs/arm.ts'
 import type { MessagePayload } from '../attendance/render.ts'
 import { personFrom, type Person } from './people.ts'
 import { roleJob } from './game-role.ts'
+import { type HeldSignup, placesHeld, signupsOf } from './held-signups.ts'
 import { circleTarget, track } from '../obs/funnel.ts'
 import { canAct } from './visibility.ts'
 import { doorKey } from './door-key.ts'
@@ -181,15 +182,15 @@ export async function isProvisional(
 
 async function markJoined(env: Env, request: Request): Promise<void> {
   const now = Math.floor(Date.now() / 1000)
-  // In the server at last: each game they signed up for gives them its role.
-  const campaigns = (await signupsOf(env, request.userId, request.circleId)).filter(
-    signup => signup.kind === 'campaign'
-  )
-  await rearm(
-    db(env),
-    campaigns.map(signup => roleJob(request.userId, signup.id))
-  )
-  await db(env)
+  // In the server at last: each game they signed up for gives them its role, and their seat.
+  const held = await signupsOf(env, request.userId, request.circleId)
+  const { userId } = request
+  const jobs = [
+    ...held.map(signup => roleJob(userId, signup.id)),
+    ...(await placesHeld(env, userId, request.circleId))
+  ]
+  const d = db(env)
+  const joined = d
     .update(schema.serverRequests)
     .set({
       // Being in the server is the answer, however they got there.
@@ -199,6 +200,7 @@ async function markJoined(env: Env, request: Request): Promise<void> {
       updatedAt: sql`(unixepoch())`
     })
     .where(thisRequest(request.userId, request.circleId))
+  await d.batch([joined, ...rearmStatements(d, jobs)])
   await track(env, 'door.joined', {
     userId: request.userId,
     target: circleTarget(request.circleId)
@@ -301,6 +303,7 @@ export async function letIn(
   if ('reason' in invite) return { outcome: 'no-invite', reason: invite.reason }
 
   const d = db(env)
+  const places = await placesHeld(env, userId, circleId)
   await d.batch([
     d
       .update(schema.serverRequests)
@@ -320,7 +323,8 @@ export async function letIn(
       targetType: 'user',
       targetId: userId,
       detail: { before: request.state, after: 'approved', circleId }
-    })
+    }),
+    ...rearmStatements(d, places)
   ])
   await startWatch(env, userId, circleId)
   await track(env, 'door.let-in', {
@@ -396,7 +400,7 @@ export async function turnAway(
 export async function giveBackPlaces(env: Env, userId: PersonId, circleId: string) {
   const held = await signupsOf(env, userId, circleId)
   if (held.length === 0) return []
-  for (const signup of held) await leaveForming(env, signup.id, userId)
+  for (const signup of held) await leaveForming(env, signup.id, userId, null)
   // A started campaign refuses a withdrawal, as it would refuse theirs. Say
   // which, rather than claim they were all given back. Named for whoever
   // answered by `namedFor`, where an answer shows them (the dashboard): the
@@ -554,53 +558,6 @@ export async function serverStatusFor(
   }
 }
 
-export interface HeldSignup {
-  kind: 'campaign'
-  id: string
-  name: string
-  state: 'in' | 'waitlisted' | 'interested'
-}
-
-/** What somebody has signed up for in a circle, live, named the way the site names it. */
-export async function signupsOf(
-  env: Env,
-  userId: PersonId,
-  circleId: string
-): Promise<HeldSignup[]> {
-  const d = db(env)
-  const rows = await d
-    .select({
-      targetType: schema.signups.targetType,
-      targetId: schema.signups.targetId,
-      state: schema.signups.state,
-      campaignName: schema.campaigns.name
-    })
-    .from(schema.signups)
-    .innerJoin(
-      schema.campaigns,
-      and(
-        eq(schema.signups.targetType, 'campaign_forming'),
-        eq(schema.signups.targetId, schema.campaigns.id)
-      )
-    )
-    .where(
-      and(
-        eq(schema.signups.userId, userId),
-        ne(schema.signups.state, 'out'),
-        // A campaign with no circle is the first circle's (`circleOf`).
-        sql`coalesce(${schema.campaigns.circleId}, ${FIRST_CIRCLE_ID}) = ${circleId}`
-      )
-    )
-    .orderBy(schema.signups.createdAt)
-    .all()
-  return rows.map(row => ({
-    kind: 'campaign',
-    id: row.targetId,
-    name: row.campaignName,
-    state: row.state as HeldSignup['state']
-  }))
-}
-
 export interface DoorRow {
   person: Person
   state: Exclude<Standing, 'member'>
@@ -693,7 +650,7 @@ export async function askPayload(
   const name = escapeMarkdown(user.globalName ?? user.username ?? userId)
   const handle = user.username ? ` (@${escapeMarkdown(user.username)})` : ''
   const signups = await signupsOf(env, userId, circleId)
-  const lines = [`**${name}**${handle} signed up on Kith.town and isn’t in the server yet.`]
+  const lines = [`**${name}**${handle} signed up and isn’t in the server yet.`]
   if (signups.length > 0) {
     lines.push('', ...signups.map(s => `- ${escapeMarkdown(s.name)}: ${STATE_WORDS[s.state]}`))
   }

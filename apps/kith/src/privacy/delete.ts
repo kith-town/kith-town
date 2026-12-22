@@ -1,5 +1,5 @@
 import { renamePerson } from '../people-move.ts'
-import { and, eq, inArray, isNull, or } from 'drizzle-orm'
+import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { ALERTED, oweSites, resumedLater } from '../hub/stop-now.ts'
 import { db, schema } from '../db/index.ts'
@@ -7,6 +7,7 @@ import { discordOf } from '../db/users.ts'
 import { accountIdIn, type DiscordId, type PersonId, personIdFor, STAND_IN } from '../people.ts'
 import { FIRST_CIRCLE_ID } from '../db/schema.ts'
 import { signInAccountOf } from '../console/session.ts'
+import { SEAT_JOBS } from '../site-seats.ts'
 import { settleCampaigns } from './switch-off.ts'
 import { emailedTo } from '../notify/email-reminders.ts'
 
@@ -49,6 +50,14 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
     .delete(schema.signups)
     .where(eq(schema.signups.userId, person))
     .returning({ targetId: schema.signups.targetId })
+  const seatAsks = await d
+    .delete(schema.seatAsks)
+    .where(eq(schema.seatAsks.userId, person))
+    .returning({ campaignId: schema.seatAsks.campaignId })
+  const siteSeats = await d
+    .delete(schema.siteSeats)
+    .where(eq(schema.siteSeats.userId, person))
+    .returning({ campaignId: schema.siteSeats.campaignId })
 
   // A recap is somebody's own words about an evening, not a fact about the
   // campaign the way an `audit_log` row is — so forgetting the person removes
@@ -192,18 +201,23 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
     .from(schema.siteBackports)
     .where(eq(schema.siteBackports.gmUserId, person))
     .all()
+  const unseen = d
+    .select({ id: schema.siteBackports.campaignId })
+    .from(schema.siteBackports)
+    .where(and(eq(schema.siteBackports.gmUserId, person), isNull(schema.siteBackports.uncoveredAt)))
   await d.batch([
-    d.delete(schema.campaigns).where(
-      inArray(
-        schema.campaigns.id,
-        d
-          .select({ id: schema.siteBackports.campaignId })
-          .from(schema.siteBackports)
-          .where(
-            and(eq(schema.siteBackports.gmUserId, person), isNull(schema.siteBackports.uncoveredAt))
-          )
-      )
-    ),
+    // Kept by its id alone, which the next campaign of that name may take.
+    d.delete(schema.seatAsks).where(inArray(schema.seatAsks.campaignId, unseen)),
+    d.delete(schema.siteSeats).where(inArray(schema.siteSeats.campaignId, unseen)),
+    d
+      .delete(schema.jobs)
+      .where(
+        and(
+          sql.raw(SEAT_JOBS),
+          inArray(sql`json_extract(${schema.jobs.payload}, '$.campaignId')`, unseen)
+        )
+      ),
+    d.delete(schema.campaigns).where(inArray(schema.campaigns.id, unseen)),
     d.delete(schema.siteBackports).where(eq(schema.siteBackports.gmUserId, person))
   ])
 
@@ -280,6 +294,8 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
       attendance: attendance.length,
       campaign_members: campaignMembers.length,
       signups: signups.length,
+      seat_asks: seatAsks.length,
+      site_seats: siteSeats.length,
       session_logs: logs.length,
       stop_signs: stopSigns.length,
       suggestions: suggestions.length,
