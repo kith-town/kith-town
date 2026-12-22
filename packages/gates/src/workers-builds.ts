@@ -31,7 +31,7 @@
  */
 
 import { spawnSync } from 'node:child_process'
-import { appendFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -113,12 +113,12 @@ export function onlyOn(branch: string, production: string, want: boolean, what: 
 
 /**
  * Refuse to deploy one Worker from another Worker's build. Workers Builds
- * renames every `wrangler deploy` in a build to that build's Worker
- * (`WRANGLER_CI_OVERRIDE_NAME`), so a bot deployed from the site's build
+ * renames every deploy in a build to that build's Worker
+ * (`WRANGLER_CI_OVERRIDE_NAME`, or `CLOUDFLARE_CI_OVERRIDE_WORKER_NAME` for cf), so a bot deployed from the site's build
  * would replace the site.
  */
 export function refuseOtherBuild(env: BuildEnv, worker: string, what: string): void {
-  const building = env.WRANGLER_CI_OVERRIDE_NAME
+  const building = env.WRANGLER_CI_OVERRIDE_NAME || env.CLOUDFLARE_CI_OVERRIDE_WORKER_NAME
   if (building && building !== worker) {
     throw new Error(`${what} belongs to the ${worker} build, not ${building}'s`)
   }
@@ -279,9 +279,9 @@ export function workersBuilds(
 
 /** A site's D1 database, migrated before the Worker that reads it deploys. */
 export interface DeployDatabase {
-  /** The production database's name. */
+  /** The production database's name; with `cf` its id, since cf takes no names. */
   readonly production: string
-  /** Staging's database, as `env.staging` in the wrangler config names it. */
+  /** Staging's database: its name as `env.staging` in the wrangler config has it, or with `cf` its id. */
   readonly staging?: string
   /**
    * The Previews' database, migrated before a Preview uploads: a database of its own, named in
@@ -290,7 +290,8 @@ export interface DeployDatabase {
   readonly preview?: string
   /**
    * Migrates one database. Default: `wrangler d1 migrations apply <name> --remote` in the
-   * site's folder, with `--env staging` for staging's.
+   * site's folder, with `--env staging` for staging's; with `cf`,
+   * `cf d1 migrations apply <id> --dir migrations` there.
    */
   readonly migrate?: (name: string, sh: Shell) => void
 }
@@ -306,23 +307,25 @@ export interface DeployPreview {
 }
 
 /**
- * Staging: the site's `env.staging` in its wrangler config, a Worker, database and address of
- * its own. Every build and deploy with `TARGET=staging` is for it.
+ * Staging: the site's `env.staging` in its wrangler config (with `cf`, what its
+ * `cloudflare.config.ts` gives for `--mode staging`), a Worker, database and address of its own.
+ * Every build and deploy with `TARGET=staging` is for it.
  */
 export interface DeployStaging {
   /** Variables the staging build gets besides the commit: its own origin, the Kith.town it talks to. */
   readonly vars: Readonly<Record<string, string>>
-  /** Staging's Worker, as `env.staging` names it: what `builtConfig` must name before it ships. */
+  /** Staging's Worker, as the config names it: what `builtConfig` must name before it ships. */
   readonly worker: string
   /**
-   * SQL run on staging's database after its migrations, relative to the root and safe to run
-   * again on every deploy: what staging alone has, such as every campaign bound to one channel.
+   * SQL run on staging's database after its migrations, relative to the root (with `cf`, under
+   * 128 KB) and safe to run again on every deploy: what staging alone has, such as every campaign bound to one channel.
    * Triggers it creates are dropped before the migrations, which may rebuild their tables.
    */
   readonly sql?: string
   /**
    * The built `_headers` file, relative to the root: a staging build adds `X-Robots-Tag: noindex`
-   * to every path in it, so no search engine lists staging.
+   * to every path in it, so no search engine lists staging. Not needed with `cf`, whose build
+   * always leaves it in one place.
    */
   readonly headers?: string
 }
@@ -339,10 +342,14 @@ export interface DeploySite {
   /**
    * The Worker's config as the build writes it, relative to the root
    * (`apps/web/dist/server/wrangler.json`, from the Astro adapter). With it, a deploy reads which
-   * Worker was built and refuses any but its target's, before it migrates anything.
+   * Worker was built and refuses any but its target's, before it migrates anything. Not
+   * needed with `cf`, which always reads the one it ships (`CF_BUILT_CONFIG` in `dir`).
    */
   readonly builtConfig?: string
-  /** The build. Default `bun --filter web build`. */
+  /**
+   * The build. Default `bun --filter web build`. With `cf`, a staging one ends in
+   * `--mode staging`, so a script it runs must pass its last arguments to the builder.
+   */
   readonly build?: readonly string[]
   /** The variable the build reads the commit from: the release every error report names. */
   readonly commitVar: string
@@ -370,7 +377,7 @@ export interface DeployBot {
    * since Workers Builds would rename the deploy to that Worker's.
    */
   readonly worker?: string
-  /** Its staging Worker's name, as `env.staging` in its config has it. */
+  /** Its staging Worker's name, as its config has it. */
   readonly stagingWorker?: string
   /** Runs after its `wrangler deploy`: registering its slash commands, say. `targetOf(env)` says where it went. */
   readonly afterDeploy?: BuildCommand
@@ -382,10 +389,20 @@ export interface DeployPresetOptions {
   readonly root: string
   /** The branch that deploys to production. Default `main`. */
   readonly production?: string
+  /**
+   * The Workers are `cloudflare.config.ts`, and Cloudflare's `cf` does every step in wrangler's
+   * place: the site and the bot both. No Previews (`site.preview`). Default `false`.
+   */
+  readonly cf?: boolean
   readonly site: DeploySite
   /** The bot (the `deploy-bot` command). Absent: none. With `site.staging`, its config has an `env.staging` too. */
   readonly bot?: DeployBot
 }
+
+/** Where a cf build writes the Worker it built, in the Worker's folder. */
+const CF_OUTPUT = '.cloudflare/output/v1/workers/default'
+/** The Worker's config in a cf build. */
+export const CF_BUILT_CONFIG: string = `${CF_OUTPUT}/worker.config.json`
 
 /** The variables the site's build reads: its commit and, off production with Previews, its origin. */
 export function deployBuildEnv(
@@ -421,13 +438,24 @@ export function deployBuildEnv(
  * With `site.staging`, `TARGET=staging` sends `build`, `deploy` and `deploy-bot` to staging
  * instead (still from the production branch): the staging build's variables, staging's database,
  * and `wrangler deploy --env staging`. A site without it refuses that target.
+ *
+ * With `cf`, the same steps run on Cloudflare's `cf`: the build takes `--mode staging` for
+ * staging, and each Worker ships as built (`cf deploy --prebuilt`) once its name is checked: a
+ * config that ignores the mode would build the live one. `--force` lets the config win over a dashboard edit: without it `cf` stops
+ * there, the database already migrated.
  */
 export function deployPreset(options: DeployPresetOptions): Record<string, BuildCommand> {
   const production = options.production ?? 'main'
-  const { site, bot } = options
+  const { site, bot, cf = false } = options
+  if (cf && site.preview) throw new Error('site.preview is on wrangler alone: leave it out with cf')
   const siteDir = join(options.root, site.dir)
+  const builtConfig = cf ? `${site.dir}/${CF_BUILT_CONFIG}` : site.builtConfig
   const migrate = (name: string, sh: Shell, flags: readonly string[] = []): void => {
     if (site.database?.migrate) site.database.migrate(name, sh)
+    else if (cf)
+      sh.run(['bunx', 'cf', 'd1', 'migrations', 'apply', name, '--dir', 'migrations'], {
+        cwd: siteDir
+      })
     else
       sh.run(['bunx', 'wrangler', 'd1', 'migrations', 'apply', name, '--remote', ...flags], {
         cwd: siteDir
@@ -438,6 +466,11 @@ export function deployPreset(options: DeployPresetOptions): Record<string, Build
     const staging = targetOf(env) === 'staging'
     if (staging && !site.staging) throw new Error('this site has no staging (site.staging)')
     return staging
+  }
+  /** Refuses a build of any Worker but `wanted`, before anything ships. */
+  const checkBuilt = (config: string, wanted: string, sh: Shell): void => {
+    const { name } = JSON.parse(sh.file(join(options.root, config))) as { name?: string }
+    if (name !== wanted) throw new Error(`the build is for ${name}, not ${wanted}`)
   }
   const envFlags = (staging: boolean): string[] => (staging ? ['--env', 'staging'] : [])
   const commands: Record<string, BuildCommand> = {
@@ -456,16 +489,22 @@ export function deployPreset(options: DeployPresetOptions): Record<string, Build
       const vars: Record<string, string> = {
         ...deployBuildEnv(options, branch, commit),
         // CLOUDFLARE_ENV: the environment a Vite or Astro build writes its Worker's config for.
-        ...(staging ? { CLOUDFLARE_ENV: 'staging', ...site.staging?.vars } : {})
+        // cf ignores it and reads the build's mode.
+        ...(staging ? { ...(cf ? {} : { CLOUDFLARE_ENV: 'staging' }), ...site.staging?.vars } : {})
       }
       const origin = site.preview ? vars[site.preview.originVar] : ''
       const where = staging ? 'staging' : origin || 'production'
       process.stdout.write(`Building ${branch} at ${commit} for ${where}\n`)
       if (site.beforeBuild && (env.CI || env.WORKERS_CI)) site.beforeBuild(env, sh)
-      sh.run(site.build ?? ['bun', '--filter', 'web', 'build'], { env: vars })
-      if (staging && site.staging?.headers)
+      const build = site.build ?? ['bun', '--filter', 'web', 'build']
+      sh.run(cf && staging ? [...build, '--mode', 'staging'] : build, { env: vars })
+      // A cf build with no static files has no assets folder, and nothing to add a header to.
+      const assets = `${site.dir}/${CF_OUTPUT}/assets`
+      const cfHeaders = existsSync(join(options.root, assets)) ? `${assets}/_headers` : undefined
+      const headers = cf ? cfHeaders : site.staging?.headers
+      if (staging && headers)
         appendFileSync(
-          join(options.root, site.staging.headers),
+          join(options.root, headers),
           '\n# Staging is never listed by a search engine.\n/*\n  X-Robots-Tag: noindex\n'
         )
     },
@@ -475,44 +514,42 @@ export function deployPreset(options: DeployPresetOptions): Record<string, Build
       const staging = toStaging(env)
       const wanted = staging ? site.staging?.worker : (site.worker ?? site.preview?.worker)
       if (wanted) refuseOtherBuild(env, wanted, 'deploy')
-      if (site.builtConfig) {
+      if (builtConfig) {
         if (!wanted)
           throw new Error('this site names no Worker to check its build for (site.worker)')
-        const { name } = JSON.parse(sh.file(join(options.root, site.builtConfig))) as {
-          name?: string
-        }
-        if (name !== wanted) throw new Error(`the build is for ${name}, not ${wanted}`)
+        checkBuilt(builtConfig, wanted, sh)
       }
       if (site.database) {
         const name = staging ? site.database.staging : site.database.production
         // Never fall back to production's: a staging deploy without a database of its own stops here.
         if (!name) throw new Error('this site names no staging database (site.database.staging)')
         const sql = staging && site.staging?.sql && join(options.root, site.staging.sql)
-        const execute = (...what: string[]): void =>
-          sh.run(
-            [
-              'bunx',
-              'wrangler',
-              'd1',
-              'execute',
-              name,
-              '--remote',
-              '--yes',
-              '--env',
-              'staging'
-            ].concat(what),
-            { cwd: siteDir }
-          )
+        const execute = (what: { readonly command: string } | { readonly file: string }): void => {
+          if (cf) {
+            // `--sql=…` in one piece: SQL that starts with a `--` comment would read as a flag.
+            const text = 'file' in what ? sh.file(what.file) : what.command
+            sh.run(['bunx', 'cf', 'd1', 'query', name, `--sql=${text}`], { cwd: siteDir })
+            return
+          }
+          const source = 'file' in what ? ['--file', what.file] : ['--command', what.command]
+          const wrangler = ['bunx', 'wrangler', 'd1', 'execute', name, '--remote', '--yes']
+          sh.run([...wrangler, '--env', 'staging', ...source], { cwd: siteDir })
+        }
         // Its triggers go before the migrations: SQLite refuses to rebuild a table one names.
         const triggers = sql
           ? [...sh.file(sql).matchAll(/create trigger (?:if not exists )?(\w+)/gi)].map(m => m[1])
           : []
         if (triggers.length > 0)
-          execute('--command', triggers.map(t => `DROP TRIGGER IF EXISTS ${t};`).join(' '))
+          execute({ command: triggers.map(t => `DROP TRIGGER IF EXISTS ${t};`).join(' ') })
         migrate(name, sh, envFlags(staging))
-        if (sql) execute('--file', sql)
+        if (sql) execute({ file: sql })
       }
-      sh.run(['bunx', 'wrangler', 'deploy', ...envFlags(staging)], { cwd: siteDir })
+      sh.run(
+        cf
+          ? ['bunx', 'cf', 'deploy', '--prebuilt', '--force']
+          : ['bunx', 'wrangler', 'deploy', ...envFlags(staging)],
+        { cwd: siteDir }
+      )
       site.afterDeploy?.(env, sh)
     }
   }
@@ -538,13 +575,18 @@ export function deployPreset(options: DeployPresetOptions): Record<string, Build
       refusePreview(env, 'deploy-bot')
       const staging = toStaging(env)
       const wanted = staging ? bot.stagingWorker : bot.worker
-      // Unnamed on staging: with no `env.staging` in its config, wrangler only warns and deploys the live bot.
+      // Unnamed on staging: with no staging in its config, the tool could deploy the live bot.
       if (staging && !wanted)
         throw new Error('this site names no staging bot Worker (bot.stagingWorker)')
       if (wanted) refuseOtherBuild(env, wanted, 'deploy-bot')
-      sh.run(['bunx', 'wrangler', 'deploy', ...envFlags(staging)], {
-        cwd: join(options.root, bot.dir)
-      })
+      const cwd = join(options.root, bot.dir)
+      if (cf) {
+        if (!wanted)
+          throw new Error('this site names no bot Worker to check its build for (bot.worker)')
+        sh.run(['bunx', 'cf', 'build', '--mode', staging ? 'staging' : 'production'], { cwd })
+        checkBuilt(`${bot.dir}/${CF_BUILT_CONFIG}`, wanted, sh)
+        sh.run(['bunx', 'cf', 'deploy', '--prebuilt', '--force'], { cwd })
+      } else sh.run(['bunx', 'wrangler', 'deploy', ...envFlags(staging)], { cwd })
       bot.afterDeploy?.(env, sh)
     }
   }

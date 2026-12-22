@@ -26,6 +26,8 @@ export interface WranglerObservability {
 export interface WranglerOptions {
   /** Also require traces (request timings across bindings), as every JRVS.works Worker does. Default `false`. */
   traces?: boolean | undefined
+  /** The file each problem names. Default `wrangler.jsonc`. */
+  file?: string | undefined
 }
 
 /**
@@ -37,20 +39,21 @@ export function wranglerProblems(
   config: WranglerObservability,
   options: WranglerOptions = {}
 ): string[] {
+  const file = options.file ?? 'wrangler.jsonc'
   const problems: string[] = []
   if (config.observability?.enabled !== true)
-    problems.push(`${app}: wrangler.jsonc does not turn on "observability" (Workers Logs)`)
+    problems.push(`${app}: ${file} does not turn on "observability" (Workers Logs)`)
   if (config.observability?.issues?.enabled !== true)
     problems.push(
-      `${app}: wrangler.jsonc does not turn on "observability.issues", so its errors are grouped by nothing`
+      `${app}: ${file} does not turn on "observability.issues", so its errors are grouped by nothing`
     )
   if (config.upload_source_maps !== true)
     problems.push(
-      `${app}: wrangler.jsonc does not set "upload_source_maps", so its issues point at the bundle`
+      `${app}: ${file} does not set "upload_source_maps", so its issues point at the bundle`
     )
   if (options.traces === true && config.observability?.traces?.enabled !== true)
     problems.push(
-      `${app}: wrangler.jsonc does not turn on "observability.traces", so a slow request can't be followed`
+      `${app}: ${file} does not turn on "observability.traces", so a slow request can't be followed`
     )
   return problems
 }

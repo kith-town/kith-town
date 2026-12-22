@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
 import type { WranglerObservability } from '@kithtown/worker/errors/check'
 import { cspProblems, wiringProblems, wranglerProblems } from '@kithtown/worker/errors/check'
 import type { CheckContext, CheckSpec } from './registry'
@@ -20,7 +21,12 @@ export interface ObservabilityOptions extends GateEntry {
   readonly routesReportPath?: boolean
   /** The `_headers` file whose CSP must let the report and Web Analytics through. Absent: no CSP check. */
   readonly headers?: string
-  /** Each Worker's `wrangler.jsonc` (name to path): Logs, Issues and source maps on. */
+  /**
+   * Each Worker's `wrangler.jsonc` or `cloudflare.config.ts` (name to path): Logs, Issues and
+   * source maps on. A `cloudflare.config.ts` is run, for its production mode, so it names its
+   * entrypoint by path (importing the Worker would load it here). Without a `wrangler.config.ts`
+   * beside it, it is Vite's, which writes source maps unless `build.sourcemap` is turned off.
+   */
   readonly wranglers?: Readonly<Record<string, string>>
   /** With `wranglers`: also require traces. */
   readonly traces?: boolean
@@ -61,6 +67,36 @@ export function codeOf(root: string, path: string): string | null {
   return new Transpiler({ loader: path.endsWith('.tsx') ? 'tsx' : 'ts' }).transformSync(text)
 }
 
+/** A config, or the function that makes it, called with production's context. */
+function resolveConfig(path: string, input: unknown): unknown {
+  const config: unknown =
+    typeof input === 'function' ? input({ mode: 'production', isPreview: false }) : input
+  if (config instanceof Promise) throw new Error(`observability: ${path} is async; make it sync`)
+  return config
+}
+
+/** A config module's default export, resolved. */
+function runConfig(path: string): unknown {
+  return resolveConfig(path, (createRequire(path)(path) as { default?: unknown }).default)
+}
+
+/**
+ * A `cloudflare.config.ts` as the `wrangler.jsonc` it stands for. Source maps are the bundler's:
+ * a `wrangler.config.ts` beside it sets them, and Cloudflare's Vite plugin writes them by default.
+ */
+function readCloudflareConfig(path: string): WranglerObservability {
+  const input = (runConfig(path) as { worker?: unknown }).worker
+  const worker = resolveConfig(path, input) as WranglerObservability | undefined
+  const bundler = join(dirname(path), 'wrangler.config.ts')
+  const maps =
+    !existsSync(bundler) ||
+    (runConfig(bundler) as { uploadSourceMaps?: boolean }).uploadSourceMaps === true
+  return {
+    ...(worker?.observability ? { observability: worker.observability } : {}),
+    upload_source_maps: maps
+  }
+}
+
 /** Every way the site could go blind to its own errors, one per line. */
 export function observabilityProblems(root: string, options: ObservabilityOptions): string[] {
   const read = (path: string): string | null => {
@@ -74,8 +110,16 @@ export function observabilityProblems(root: string, options: ObservabilityOption
       problems.push(`${path} is missing`)
       continue
     }
-    const config = bun().JSONC.parse(text) as WranglerObservability
-    problems.push(...wranglerProblems(app, config, { traces: options.traces === true }))
+    const isCf = path.endsWith('.ts')
+    const config = isCf
+      ? readCloudflareConfig(join(root, path))
+      : (bun().JSONC.parse(text) as WranglerObservability)
+    problems.push(
+      ...wranglerProblems(app, config, {
+        traces: options.traces === true,
+        ...(isCf ? { file: 'cloudflare.config.ts' } : {})
+      })
+    )
   }
   const worker = codeOf(root, options.worker)
   problems.push(
