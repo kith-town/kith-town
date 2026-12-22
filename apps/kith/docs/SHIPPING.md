@@ -76,7 +76,7 @@ production deploy pushes `KITH_` keys to the live Worker.
 | A commit without its stamp | review it and `bun review-stamp stamp pass` (on a branch), or `bun review-stamp vouch <sha>` (on main) |
 | A bad commit on main | `git revert <sha>` in a PR; a pure revert needs no stamp |
 | An advisory you accept | its ID and a `# reason` in `.github/audit-allow.txt` |
-| A deploy that went out bad | `bunx wrangler rollback` to the last good version (the release before it), then revert the commit |
+| A deploy that went out bad | `bunx wrangler rollback` to the last good version (the release before it), then revert the commit and, once staging runs the revert, run Deploy Kith by hand |
 
 Migrations expand, then contract, so the release before runs on the new
 schema and a Worker rollback never needs a schema rollback. The `migrations` gate

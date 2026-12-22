@@ -255,6 +255,7 @@ describe('deployPreset', () => {
   test('TARGET=staging builds and deploys env.staging, on its own database', () => {
     const staged = {
       ...options,
+      bot: { dir: 'apps/discord-bot', stagingWorker: 'lantern-bot-staging' },
       site: {
         ...options.site,
         database: { production: 'shared', staging: 'shared-staging' },
@@ -327,6 +328,27 @@ describe('deployPreset', () => {
     })
     expect(() => noDatabase.deploy?.(env, sh)).toThrow('no staging database')
     expect(() => none.deploy?.({ ...env, TARGET: 'stagign' }, sh)).toThrow("TARGET is 'stagign'")
+    expect(ran).toEqual([])
+  })
+
+  test('a deploy that could reach production by mistake is refused before anything runs', () => {
+    const { sh, ran } = fakeShell()
+    const main = { WORKERS_CI_BRANCH: 'main' }
+    const commands = deployPreset(options)
+    for (const command of ['deploy', 'deploy-bot'])
+      expect(() => commands[command]?.({ ...main, TARGET: 'preview' }, sh)).toThrow('preview')
+    // A build check with no Worker to check for.
+    const unnamed = deployPreset({
+      root: '/repo',
+      site: { dir: 'apps/web', commitVar: 'PUBLIC_COMMIT_REF', builtConfig: 'built.json' }
+    })
+    expect(() => unnamed.deploy?.(main, sh)).toThrow('site.worker')
+    // A staging bot with no name of its own.
+    const bot = deployPreset({
+      ...options,
+      site: { ...options.site, staging: { vars: {}, worker: 'lantern-staging' } }
+    })
+    expect(() => bot['deploy-bot']?.({ ...main, TARGET: 'staging' }, sh)).toThrow('stagingWorker')
     expect(ran).toEqual([])
   })
 
