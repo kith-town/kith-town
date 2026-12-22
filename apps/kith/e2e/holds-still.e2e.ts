@@ -160,21 +160,25 @@ test('home with nothing on is called Home', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Home')
 })
 
-test('the dashboard’s menu and a table’s tabs are drawn once', async ({ page }) => {
+const CAMPAIGN = {
+  '/api/v1/session': SIGNED_IN,
+  '/api/v1/me': { user: ASH, circles: [circle('a'), circle('b')] },
+  '/api/v1/me/tables': {
+    tables: [
+      {
+        id: 'lantern-road',
+        circleId: 'a',
+        name: 'The Lantern Road',
+        state: 'RUNNING',
+        role: 'gm'
+      }
+    ]
+  }
+}
+
+test('the dashboard’s menu and a table’s tabs are drawn once', async ({ page, isMobile }) => {
   const release = await answer(page, {
-    '/api/v1/session': SIGNED_IN,
-    '/api/v1/me': { user: ASH, circles: [circle('a'), circle('b')] },
-    '/api/v1/me/tables': {
-      tables: [
-        {
-          id: 'lantern-road',
-          circleId: 'a',
-          name: 'The Lantern Road',
-          state: 'RUNNING',
-          role: 'gm'
-        }
-      ]
-    },
+    ...CAMPAIGN,
     '/api/v1/me/inbox': {
       asOf: 0,
       items: [
@@ -184,20 +188,73 @@ test('the dashboard’s menu and a table’s tabs are drawn once', async ({ page
   })
   await page.goto('/tables/lantern-road/roster')
   const menu = page.getByRole('navigation', { name: 'Dashboard' }).getByRole('link')
+  const last = page
+    .getByRole('navigation', { name: 'Campaign', exact: true })
+    .getByRole('link')
+    .last()
+  // On a phone the campaign's own tabs are the one row.
   const parts = [
-    menu.last(),
-    menu.nth(1),
+    ...(isMobile ? [] : [menu.last(), menu.nth(1)]),
     page.getByRole('navigation', { name: 'Main' }).getByRole('link').last(),
     page.getByRole('link', { name: 'Open its page' }),
-    page.getByRole('navigation', { name: 'Campaign', exact: true }).getByRole('link').last()
+    last
   ]
-  await parts[4]?.waitFor()
-  await expect(menu).toHaveCount(6)
+  await last.waitFor()
+  await expect(menu).toHaveCount(isMobile ? 0 : 6)
   const before = await places(...parts)
   release()
   await expect(page.getByRole('heading', { name: 'The Lantern Road' })).toBeVisible()
-  await expect(page.locator('.dash-nav .dash-count')).toBeVisible()
+  if (!isMobile) await expect(page.locator('.dash-nav .dash-count')).toBeVisible()
   expect(await places(...parts)).toEqual(before)
+})
+
+test('changing a campaign’s tab keeps the keyboard’s place and the page’s', async ({ page }) => {
+  const release = await answer(page, CAMPAIGN)
+  release()
+  await page.setViewportSize({ width: 390, height: 260 })
+  await page.goto('/tables/lantern-road/roster')
+  const tabs = page.getByRole('navigation', { name: 'Campaign', exact: true })
+  await expect(page.getByRole('heading', { name: 'The Lantern Road' })).toBeVisible()
+  await expect(tabs).toHaveAttribute('data-more', /end/)
+  await page.evaluate('window.scrollTo(0, 60)')
+  const record = tabs.getByRole('link', { name: 'Record' })
+  await record.focus()
+  const before = await page.evaluate('window.scrollY')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/record$/)
+  await expect(record).toHaveAttribute('aria-current', 'page')
+  await expect(record).toBeFocused()
+  expect(await page.evaluate('window.scrollY')).toBe(before)
+})
+
+test('the open tab and the one the keyboard is on stay clear of the row’s faded edge', async ({
+  page
+}) => {
+  const release = await answer(page, CAMPAIGN)
+  release()
+  await page.setViewportSize({ width: 390, height: 700 })
+  await page.goto('/tables/lantern-road/reminders')
+  const tabs = page.getByRole('navigation', { name: 'Campaign', exact: true })
+  const open = tabs.getByRole('link', { name: 'Reminders' })
+  await expect(open).toHaveAttribute('aria-current', 'page')
+  const clear = async (link: Locator) => {
+    const box = await link.boundingBox()
+    return box !== null && box.x >= 48 && box.x + box.width <= 390 - 48
+  }
+  await expect.poll(() => clear(open)).toBe(true)
+  await tabs.getByRole('link', { name: 'Party' }).focus()
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Tab')
+  await expect(tabs.getByRole('link', { name: 'Surveys' })).toBeFocused()
+  expect(await clear(tabs.getByRole('link', { name: 'Surveys' }))).toBe(true)
+})
+
+test('a player at their GM’s address goes to the campaign’s own page', async ({ page }) => {
+  const release = await answer(page, { ...CAMPAIGN, '/api/v1/me/tables': { tables: [] } })
+  release()
+  await page.goto('/tables/lantern-road/roster')
+  // The invented answers have no such page, so it goes on to the list of games.
+  await expect(page).toHaveURL(/\/games(\/lantern-road)?\/?$/)
 })
 
 test('Account draws its panels together', async ({ page }) => {

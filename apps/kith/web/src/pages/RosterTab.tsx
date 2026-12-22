@@ -16,7 +16,6 @@ import {
 import { PersonPick } from '../components/ServerPick.tsx'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
-import { TableFrame } from './TablePage.tsx'
 
 /**
  * A table's Party tab: who is on it, as GM or player, and the character each
@@ -25,7 +24,7 @@ import { TableFrame } from './TablePage.tsx'
  * keep their seat under Ghosts, where nothing that reaches the table finds them.
  */
 export function RosterTab() {
-  const { id } = useParams({ from: '/shell/dashboard/tables/$id/roster' })
+  const { id } = useParams({ from: '/shell/dashboard/campaign/tables/$id/roster' })
   const members = useRosterMembers(id)
   const edit = useRosterEdit(id)
   const circleId = (useMyTables().data ?? []).find(t => t.id === id)?.circleId
@@ -37,7 +36,7 @@ export function RosterTab() {
   const ghosts = (members.data ?? []).filter(m => m.ghost)
 
   return (
-    <TableFrame id={id}>
+    <>
       {members.isError ? (
         <div className="notice error">
           <p>{members.error.message}</p>
@@ -109,7 +108,7 @@ export function RosterTab() {
         }}
         onStCancel={() => setLeaving(null)}
       />
-    </TableFrame>
+    </>
   )
 }
 

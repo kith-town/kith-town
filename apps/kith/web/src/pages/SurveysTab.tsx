@@ -4,7 +4,6 @@ import { useCloseSurvey, useTableSurveys, type TableSurveys } from '../api.ts'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { NewSurveyForm } from '../components/NewSurveyForm.tsx'
 import { onDay } from '../format.ts'
-import { TableFrame } from './TablePage.tsx'
 
 /**
  * A table's Surveys tab: private questions for its players, like a session
@@ -12,10 +11,10 @@ import { TableFrame } from './TablePage.tsx'
  * privately; the answers are read here, by whoever runs the table, and nowhere else.
  */
 export function SurveysTab() {
-  const { id } = useParams({ from: '/shell/dashboard/tables/$id/surveys' })
+  const { id } = useParams({ from: '/shell/dashboard/campaign/tables/$id/surveys' })
   const surveys = useTableSurveys(id)
   return (
-    <TableFrame id={id}>
+    <>
       {surveys.isError ? (
         <div className="notice error">
           <p>{surveys.error.message}</p>
@@ -30,7 +29,7 @@ export function SurveysTab() {
           ))}
         </>
       ) : null}
-    </TableFrame>
+    </>
   )
 }
 

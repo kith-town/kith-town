@@ -1,5 +1,5 @@
 // <st-campaign>: the one layout every campaign page shares, on every site and
-// for every role: its head with the tabs to the right of the title, the main
+// for every role: its head, the tabs on their own line under it, the main
 // column and a side rail.
 // What differs by role is what the site puts in each slot, never the layout.
 // The first tab (Overview) is the campaign's home, and its main column opens
@@ -55,22 +55,12 @@ export class StCampaign extends StElement {
         grid-template-columns: minmax(0, 1fr);
         gap: var(--_space-4);
       }
-      /* The tabs sit to the right of the title, on its line; they wrap under
-         it only when the row has no room for both. */
+      /* The tabs have the line under the head to themselves, over the section
+         they change, so a name of any length never moves them. */
       .top {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: flex-end;
-        gap: var(--_space-3) var(--_space-5);
-      }
-      .top > [part='head'] {
-        flex: 1 1 18rem;
-        min-inline-size: 0;
-      }
-      .top > [part='tabs'] {
-        flex: 0 1 auto;
-        min-inline-size: 0;
-        margin-inline-start: auto;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--_space-3);
       }
       .body {
         display: flex;

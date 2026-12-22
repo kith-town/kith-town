@@ -19,7 +19,6 @@ import { ServerSelect } from '../components/ServerPick.tsx'
 import { ZoneSelect } from '../components/ZoneSelect.tsx'
 import { dayHeading, dayOf } from '../format.ts'
 import { zoneName } from '../zone.ts'
-import { TableFrame } from './TablePage.tsx'
 import { useCirclesIRun } from './CirclePage.tsx'
 
 const STATE: Record<CampaignState, string> = {
@@ -52,10 +51,10 @@ function move(from: CampaignState, to: CampaignState): { label: string; confirm?
  * Where it is in its life and what is coming up are on its Sessions tab.
  */
 export function CampaignTab() {
-  const { id } = useParams({ from: '/shell/dashboard/tables/$id/campaign' })
+  const { id } = useParams({ from: '/shell/dashboard/campaign/tables/$id/campaign' })
   const plan = useCampaignPlan(id)
   return (
-    <TableFrame id={id}>
+    <>
       {plan.isError ? (
         <div className="notice error">
           <p>{plan.error.message}</p>
@@ -69,7 +68,7 @@ export function CampaignTab() {
           {plan.data.runsCircle ? <MoveCircle plan={plan.data} /> : null}
         </>
       ) : null}
-    </TableFrame>
+    </>
   )
 }
 
