@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { stopSignContent, stopSignWords } from '../src/index'
+import { stopResumedContent, stopSignContent, stopSignWords } from '../src/index'
 
 describe('stopSignWords', () => {
   test('names the game, never who pressed it, and asks no reason', () => {
@@ -13,6 +13,14 @@ describe('stopSignWords', () => {
   test('says "the table" with no game, or a blank one', () => {
     expect(stopSignWords().body).toContain('Someone at the table pressed')
     expect(stopSignWords('  ').body).toContain('Someone at the table pressed')
+  })
+
+  test('is the X Card where the game calls it that, up and down', () => {
+    const words = stopSignWords('Umbra', { xCard: true })
+    expect(words.title).toBe('X Card: the game is paused')
+    expect(words.body).toContain('Someone at Umbra pressed the X Card.')
+    expect(stopResumedContent('Umbra', { xCard: true })).toContain('The X Card is down.')
+    expect(stopResumedContent('Umbra')).toContain('The stop sign is down.')
   })
 
   test("escapes a game's name so it can't format the alert", () => {

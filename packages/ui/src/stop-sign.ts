@@ -6,6 +6,8 @@
 //
 //   <st-stop-sign game="The Hollow Crown"></st-stop-sign>
 //
+// With `x-card` it is drawn and named as the X Card, for a site that calls it that.
+//
 // It floats in the lower left, clear of a sheet's own buttons in the lower
 // right. `--st-stop-sign-lift` raises it over a bar at the page's foot.
 import { css, html, nothing } from 'lit'
@@ -23,6 +25,31 @@ export interface StopSignGame {
 
 /** `st-stop`: pressed and confirmed, for this campaign (`null` when the sign was given no `games`). */
 export type StStopEvent = CustomEvent<{ readonly id: string | null }>
+
+const OCTAGON = html`<svg viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+    <path
+      d="M12.7 2.5h14.6l10.2 10.2v14.6L27.3 37.5H12.7L2.5 27.3V12.7z"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+    ></path>
+    <text
+      x="20"
+      y="24"
+      text-anchor="middle"
+      font-family="system-ui, sans-serif"
+      font-size="11"
+      font-weight="800"
+      fill="currentColor"
+    >
+      STOP
+    </text>
+  </svg>`
+
+const CARD = html`<svg viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+  <rect x="8.5" y="3.5" width="23" height="33" rx="3" fill="none" stroke="currentColor" stroke-width="2"></rect>
+  <path d="M14 13l12 14M26 13L14 27" stroke="currentColor" stroke-width="4" stroke-linecap="round"></path>
+</svg>`
 
 export class StStopSign extends StElement {
   static override styles: CSSResultGroup = [
@@ -86,6 +113,14 @@ export class StStopSign extends StElement {
       p {
         margin: 0;
       }
+      .credit {
+        margin-block-start: var(--_space-3);
+        color: var(--_ink-muted);
+        font-size: var(--_text-sm);
+      }
+      .credit a {
+        color: inherit;
+      }
       @media print {
         :host {
           display: none;
@@ -96,6 +131,7 @@ export class StStopSign extends StElement {
 
   static override properties: PropertyDeclarations = {
     game: { type: String },
+    xCard: { type: Boolean, attribute: 'x-card' },
     games: { attribute: false },
     runs: { type: Boolean },
     runner: { type: String },
@@ -107,6 +143,8 @@ export class StStopSign extends StElement {
 
   /** The campaign's name, said in the question. */
   declare game: string | undefined
+  /** The site calls it the X Card, and draws a card with an X. */
+  declare xCard: boolean
   /** For a page about somebody in more than one campaign: which to stop is part of the question. */
   declare games: readonly StopSignGame[] | undefined
   /** Whoever is looking runs the campaign themselves: there is no GM to be told. */
@@ -123,6 +161,7 @@ export class StStopSign extends StElement {
 
   constructor() {
     super()
+    this.xCard = false
     this.runs = false
     this.runner = 'GM'
     this.busy = false
@@ -154,38 +193,22 @@ export class StStopSign extends StElement {
     const told = this.runs
       ? 'Nobody is told it was you.'
       : `Nobody is told it was you, except your ${this.runner}.`
+    const name = this.xCard ? 'X Card' : 'Stop sign'
+    const the = this.xCard ? 'X Card' : 'stop sign'
     return html`<button
         part="button"
         type="button"
         aria-haspopup="dialog"
-        aria-label="Stop sign"
-        title="Stop sign"
+        aria-label=${name}
+        title=${name}
         aria-disabled=${this.busy ? 'true' : nothing}
         @click=${() => this.ask()}
       >
-        <svg viewBox="0 0 40 40" aria-hidden="true" focusable="false">
-          <path
-            d="M12.7 2.5h14.6l10.2 10.2v14.6L27.3 37.5H12.7L2.5 27.3V12.7z"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-          ></path>
-          <text
-            x="20"
-            y="24"
-            text-anchor="middle"
-            font-family="system-ui, sans-serif"
-            font-size="11"
-            font-weight="800"
-            fill="currentColor"
-          >
-            STOP
-          </text>
-        </svg>
+        ${this.xCard ? CARD : OCTAGON}
       </button>
       <st-confirm
         .open=${this.asking}
-        heading=${this.unavailable ? 'The stop sign can’t be sent' : 'Press the stop sign?'}
+        heading=${this.unavailable ? `The ${the} can’t be sent` : `Press the ${the}?`}
         confirm-label=${this.unavailable ? 'OK' : 'Yes, stop the game'}
         cancel-label="Not now"
         .danger=${!this.unavailable}
@@ -225,6 +248,11 @@ export class StStopSign extends StElement {
               </fieldset>`
             : nothing
         }
+        <p class="credit">
+          Based on the
+          <a href="https://tinyurl.com/x-card-rpg" target="_blank" rel="noopener">X-Card</a> by John
+          Stavropoulos.
+        </p>
       </st-confirm>`
   }
 }

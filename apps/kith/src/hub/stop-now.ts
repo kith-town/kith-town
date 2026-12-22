@@ -166,11 +166,14 @@ async function takeDown(env: Env, game: Game, ids: readonly string[]): Promise<v
 /** What of a press the channel that heard its alert is told by once it is over. */
 export const ALERTED = {
   channelId: schema.stopSigns.channelId,
-  messageId: schema.stopSigns.discordMessageId
+  messageId: schema.stopSigns.discordMessageId,
+  xCard: schema.stopSigns.xCard
 }
 interface Alerted {
   channelId: string | null
   messageId: string | null
+  /** The name the alert went up under, so its end is said of the same thing. */
+  xCard: boolean | null
 }
 
 /**
@@ -197,9 +200,25 @@ export function resumedLater(env: Env, game: Game, down: readonly Alerted[]) {
   ]
 }
 
+/** How long an alert waits to hear what the campaign's site calls it. */
+const NAMING_MS = 2_000
+
+/**
+ * What the campaign's Discord calls the sign: on Duality.town it is the X Card
+ * (Jrvs, 2026-12-22), so a campaign played there reads that name in its channel.
+ */
+export async function namingOf(env: Env, { kind, id }: Game): Promise<{ xCard: boolean }> {
+  const binding = SITES['duality-town'].binding(env)
+  if (kind !== 'campaign' || binding === undefined || !KITH_ID.test(id)) return { xCard: false }
+  const xCard = await withTimeout(binding.linked({ kithCampaignId: id }), NAMING_MS).catch(
+    () => false
+  )
+  return { xCard: xCard === true }
+}
+
 /** The job: say in the channel that heard the alert that play is on again, once, and only while it is. */
 export async function sayResumed(env: Env, payload: unknown): Promise<void> {
-  const { channelId, messageId, kind, id, at } = payload as Alerted & Game & { at: number }
+  const { channelId, messageId, xCard, kind, id, at } = payload as Alerted & Game & { at: number }
   if (!channelId || !messageId) throw new Error(`${STOP_RESUMED_JOB} job has no alert`)
   const game: Game = { kind, id }
   if (Date.now() / 1000 - at > SAY_WITHIN_SECONDS) return
@@ -217,7 +236,7 @@ export async function sayResumed(env: Env, payload: unknown): Promise<void> {
   try {
     const message = await throughGovernor(env, guildId, () =>
       postMessage(env, channelId, {
-        content: stopResumedContent(name),
+        content: stopResumedContent(name, { xCard: xCard === true }),
         allowed_mentions: { parse: [], roles: [] },
         ...once
       })

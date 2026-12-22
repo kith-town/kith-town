@@ -9,6 +9,8 @@ export type { StopSignGame, StStopEvent } from '../stop-sign'
 
 export interface StopSignProps {
   readonly game?: string | undefined
+  /** The site calls it the X Card, and it is drawn as one. */
+  readonly xCard?: boolean | undefined
   /** For a page about somebody in more than one campaign: the question asks which. */
   readonly games?: readonly StopSignGame[] | undefined
   /** The reader runs the campaign: there is no GM to be told. */

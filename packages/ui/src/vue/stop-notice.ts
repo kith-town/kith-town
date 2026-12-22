@@ -7,6 +7,8 @@ import '../stop-notice'
 export type StopNoticeProps = {
   /** The campaign's name, on a page about more than one. */
   readonly game?: string | undefined
+  /** The site calls it the X Card. */
+  readonly xCard?: boolean | undefined
   /** Who pressed it: only ever on the page of the campaign's GM. */
   readonly by?: string | undefined
   readonly mayLift?: boolean | undefined
@@ -17,5 +19,5 @@ export type StopNoticeProps = {
 export const StopNotice: VueWrapper<StopNoticeProps> = wrapVue<StopNoticeProps>(
   'StStopNotice',
   'st-stop-notice',
-  ['game', 'by', 'mayLift', 'busy', 'error']
+  ['game', 'xCard', 'by', 'mayLift', 'busy', 'error']
 )

@@ -339,6 +339,8 @@ declare module 'svelte/elements' {
     'st-stop-notice': Base & {
       /** The campaign's name, on a page about more than one. */
       readonly game?: string | undefined
+      /** The site calls it the X Card. */
+      readonly 'x-card'?: boolean | undefined
       /** Who pressed it: only ever on the page of the campaign's GM. */
       readonly by?: string | undefined
       readonly 'may-lift'?: boolean | undefined
@@ -348,6 +350,8 @@ declare module 'svelte/elements' {
     }
     'st-stop-sign': Base & {
       readonly game?: string | undefined
+      /** The site calls it the X Card, and it is drawn as one. */
+      readonly 'x-card'?: boolean | undefined
       /** For a page about somebody in more than one campaign: the question asks which. */
       readonly games?: readonly StopSignGame[] | undefined
       /** The reader runs the campaign: there is no GM to be told. */

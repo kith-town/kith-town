@@ -49,6 +49,7 @@ export class StStopNotice extends StElement {
 
   static override properties: PropertyDeclarations = {
     game: { type: String },
+    xCard: { type: Boolean, attribute: 'x-card' },
     by: { type: String },
     mayLift: { type: Boolean, attribute: 'may-lift' },
     busy: { type: Boolean },
@@ -58,6 +59,8 @@ export class StStopNotice extends StElement {
 
   /** The campaign's name, on a page about more than one. */
   declare game: string | undefined
+  /** The site calls it the X Card. */
+  declare xCard: boolean
   /** Who pressed it. Set it on the page of the campaign's GM, and nobody else's. */
   declare by: string | undefined
   /** The reader may take it down: the GM, or the one person who pressed it. */
@@ -70,6 +73,7 @@ export class StStopNotice extends StElement {
 
   constructor() {
     super()
+    this.xCard = false
     this.mayLift = false
     this.busy = false
   }
@@ -80,15 +84,17 @@ export class StStopNotice extends StElement {
 
   protected override render(): TemplateResult {
     const shown = Boolean(this.by) && this.shown === this.by
-    return html`<section part="notice" role="alert" aria-label="Stop sign">
+    const name = this.xCard ? 'X Card' : 'Stop sign'
+    return html`<section part="notice" role="alert" aria-label=${name}>
       <p>
-        <b>Stop sign: ${this.game || 'the game'} is paused.</b> Step out of character and check in
+        <b>${name}: ${this.game || 'the game'} is paused.</b> Step out of character and check in
         with each other. Nobody needs to say why.
       </p>
       ${
         shown
           ? html`<p part="by">
-              ${this.by} pressed it. Only you can see this: check in with them privately.
+              ${this.by} pressed it. Only you can see this. Don’t ask why: if you’re not sure what to
+              change, call a break and check in with them in private.
             </p>`
           : nothing
       }

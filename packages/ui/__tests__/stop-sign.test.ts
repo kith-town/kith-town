@@ -48,6 +48,17 @@ describe('st-stop-sign', () => {
     expect(words(sign)).not.toContain('Mediator')
   })
 
+  test('is the X Card where the site calls it that, and credits it either way', async () => {
+    const sign = await mount<StStopSign>('st-stop-sign')
+    expect(sign.shadowRoot?.querySelector('button')?.getAttribute('aria-label')).toBe('Stop sign')
+    expect(words(sign)).toContain('X-Card by John Stavropoulos')
+    sign.xCard = true
+    await sign.updateComplete
+    expect(sign.shadowRoot?.querySelector('button')?.getAttribute('aria-label')).toBe('X Card')
+    expect(question(sign).heading).toBe('Press the X Card?')
+    expect(words(sign)).toContain('X-Card by John Stavropoulos')
+  })
+
   test('asks which campaign, and never sends one that has left the list', async () => {
     const games = [
       { id: 'a', name: 'Umbra' },
@@ -83,6 +94,12 @@ describe('st-stop-notice', () => {
     notice.by = 'Wren and Ada'
     await notice.updateComplete
     expect(words(notice)).not.toContain('Ada')
+  })
+
+  test('is the X Card’s where the site calls it that', async () => {
+    const notice = await mount<StStopNotice>('st-stop-notice', { game: 'Umbra', xCard: true })
+    expect(words(notice)).toContain('X Card: Umbra')
+    expect(words(notice)).not.toContain('Stop sign')
   })
 
   test('offers Resume play only to who may take it down', async () => {

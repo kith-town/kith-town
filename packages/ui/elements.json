@@ -1788,6 +1788,12 @@
         "doc": "The campaign's name, on a page about more than one."
       },
       {
+        "name": "xCard",
+        "type": "boolean",
+        "attribute": "x-card",
+        "doc": "The site calls it the X Card."
+      },
+      {
         "name": "by",
         "type": "string",
         "doc": "Who pressed it: only ever on the page of the campaign's GM."
@@ -1826,6 +1832,12 @@
       {
         "name": "game",
         "type": "string"
+      },
+      {
+        "name": "xCard",
+        "type": "boolean",
+        "attribute": "x-card",
+        "doc": "The site calls it the X Card, and it is drawn as one."
       },
       {
         "name": "games",

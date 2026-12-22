@@ -95,9 +95,9 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
     ...up.flatMap(({ kind, id, ...alerted }) => endOf({ kind, id }, alerted))
   ])
   // Pressed, or its alert gone up, between the two.
-  for (const { kind, game, liftedAt, channelId, messageId } of stopSigns)
+  for (const { kind, game, liftedAt, channelId, messageId, xCard } of stopSigns)
     if (liftedAt === null && !up.some(one => one.id === game && one.messageId === messageId))
-      await Promise.all(endOf({ kind, id: game }, { channelId, messageId }))
+      await Promise.all(endOf({ kind, id: game }, { channelId, messageId, xCard }))
   const suggestions = await d
     .delete(schema.suggestions)
     .where(eq(schema.suggestions.authorUserId, person))
