@@ -82,7 +82,7 @@
     "discord-api-types": "0.38.62"
   },
   "scripts": {
-    "build": "bunup",
+    "build": "bun -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && bunup",
     "test": "bun test",
     "typecheck": "tsc --noEmit -p ."
   },

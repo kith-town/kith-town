@@ -21,7 +21,7 @@ Secrets never appear on stdout. Every command that needs one runs under
 ## 0. Preconditions
 
 - The whole phase-0 PR stack is merged to `main`; `bun run test` is green.
-- `wrangler login` done in an interactive terminal (or `CLOUDFLARE_API_TOKEN` set).
+- `wrangler login` and `cf auth login` both done in an interactive terminal (or `CLOUDFLARE_API_TOKEN` set).
 - `.env.op` exists and `op run --env-file=.env.op -- env | grep -c DISCORD_` prints `5`.
 - The D1 `orrey` exists (`6d2002e5-…` in `wrangler.jsonc`).
 
@@ -55,10 +55,10 @@ not start until a fallback is chosen.
 
 ```bash
 bun run db:migrate:remote                       # users, settings, jobs
-bunx wrangler queues create kith-outbox
-bunx wrangler queues create kith-outbox-dlq
+bunx cf queues create --queue-name kith-outbox
+bunx cf queues create --queue-name kith-outbox-dlq
 for s in DISCORD_APPLICATION_ID DISCORD_PUBLIC_KEY DISCORD_BOT_TOKEN DISCORD_CLIENT_SECRET; do
-  op run --env-file=.env.op -- sh -c "printenv $s | bunx wrangler secret put $s"
+  op run --env-file=.env.op -- sh -c "printenv $s | bunx wrangler secret put $s"   # not cf: the Worker does not exist yet
 done
 bun run deploy
 ```
@@ -122,7 +122,7 @@ OAuth2 → Reset Secret. Store both in 1Password, then:
 
 ```bash
 for s in DISCORD_BOT_TOKEN DISCORD_CLIENT_SECRET; do
-  op run --env-file=.env.op -- sh -c "printenv $s | bunx wrangler secret put $s"
+  op run --env-file=.env.op -- sh -c "printenv $s | tr -d '[:space:]' | bunx cf workers secrets update $s --worker kith --type secret_text"
 done
 ```
 
@@ -148,7 +148,7 @@ op run --env-file=.env.op -- node --experimental-strip-types scripts/smoke-post.
 
 1. Click **Ping**. The message rewrites itself with `1 click, last by <you>` and
    an as-of line. That is a verified interaction → `SessionLock` → D1 → `UPDATE_MESSAGE`.
-2. Confirm the row: `bunx wrangler d1 execute orrey --remote --command "select * from settings where key like 'smoke:%'"`
+2. Confirm the row: `bunx cf d1 query 6d2002e5-7c34-48ee-8177-7d29422160ce --sql "select * from settings where key like 'smoke:%'"`
    and `… "select discord_id, username from users"`.
 3. Wait 15+ minutes. Click again. It must rewrite again — the token lifetime is moot.
 4. Click a Hermuz-era button if any survived step 4e: "this post is retired".

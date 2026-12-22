@@ -18,5 +18,6 @@ export default defineConfig({
   minify: false,
   sourcemap: 'external',
   target: 'node',
-  clean: true
+  // bunup's own clean isn't awaited, so it can delete what the build just wrote; the build script cleans.
+  clean: false
 })

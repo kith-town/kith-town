@@ -96,7 +96,7 @@ stays: it is Kith's `MEDIA`.
 
 ## Recovery
 
-`bunx wrangler d1 time-travel restore orrey --timestamp <ISO time>` rewinds
-D1, words included, to any minute in the last 30 days. R2 is not covered by
+`bunx cf d1 time-travel restore 6d2002e5-7c34-48ee-8177-7d29422160ce --timestamp <ISO time>`
+(the id is `orrey`'s) rewinds D1, words included, to any minute in the last 30 days. R2 is not covered by
 that: files in `kith-emdash-media` are never overwritten (each upload had a
 fresh key), so keep the bucket.
