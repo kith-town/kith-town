@@ -104,6 +104,7 @@ function useInboxRefresh() {
     void client.invalidateQueries({ queryKey: ['inbox'] })
     void client.invalidateQueries({ queryKey: ['agenda'] })
     void client.invalidateQueries({ queryKey: ['home'] })
+    void client.invalidateQueries({ queryKey: ['people'] })
   }
 }
 

@@ -200,7 +200,7 @@ test('the dashboard’s menu and a table’s tabs are drawn once', async ({ page
     last
   ]
   await last.waitFor()
-  await expect(menu).toHaveCount(isMobile ? 0 : 6)
+  await expect(menu).toHaveCount(isMobile ? 0 : 5)
   const before = await places(...parts)
   release()
   await expect(page.getByRole('heading', { name: 'The Lantern Road' })).toBeVisible()

@@ -3260,13 +3260,18 @@
                 "ghost": {
                   "type": "boolean",
                   "description": "Holds the seat but no longer plays there: left out of everything that reaches the table."
+                },
+                "signedUp": {
+                  "type": "boolean",
+                  "description": "Signed up to a campaign still forming: no seat yet, and a player once it starts."
                 }
               },
               "required": [
                 "id",
                 "name",
                 "role",
-                "ghost"
+                "ghost",
+                "signedUp"
               ]
             }
           },

@@ -9633,6 +9633,8 @@ export type components = {
                 role: "gm" | "player";
                 /** @description Holds the seat but no longer plays there: left out of everything that reaches the table. */
                 ghost: boolean;
+                /** @description Signed up to a campaign still forming: no seat yet, and a player once it starts. */
+                signedUp: boolean;
             }[];
             /** @description Played sessions in your campaigns, since they joined each, with a register. */
             played: number;

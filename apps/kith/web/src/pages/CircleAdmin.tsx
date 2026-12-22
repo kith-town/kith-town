@@ -27,6 +27,11 @@ import { CircleFrame } from './CirclePage.tsx'
 /** A circle's Settings tab: every key Kith reads for it, with what changing it costs. */
 export function CircleSettingsTab() {
   const { id } = useParams({ from: '/shell/dashboard/circles/$id/settings' })
+  // Keyed by the circle, so moving to another one starts afresh: no save or error carried over.
+  return <SettingsBody key={id} id={id} />
+}
+
+function SettingsBody({ id }: { id: string }) {
   const settings = useCircleSettings(id)
   const edit = useCircleSettingEdit(id)
   return (

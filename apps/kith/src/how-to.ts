@@ -119,7 +119,7 @@ export const HOW_TO: HowTo = {
           text: 'The time is in Settings, and the button is on the Sessions tab. From then on, Kith.town adds each session and asks who can’t make it.'
         }
       ],
-      action: { label: 'Go to your circles', href: '/circles' }
+      action: { label: 'Open Campaigns', href: '/tables' }
     },
     {
       slug: 'when-somebody-cant-make-it',
@@ -172,9 +172,9 @@ export const HOW_TO: HowTo = {
         }
       ],
       notes: [
-        '**To connect:** open your circle, then Settings, and press “Connect a Discord server”. You need permission to add a bot to that server.'
+        '**To connect:** open Campaigns, then Circle settings, and press “Connect a Discord server”. You need permission to add a bot to that server.'
       ],
-      action: { label: 'Go to your circles', href: '/circles' }
+      action: { label: 'Open Campaigns', href: '/tables' }
     },
     {
       slug: 'circle-campaign-session',
@@ -200,7 +200,7 @@ export const HOW_TO: HowTo = {
           ]
         }
       ],
-      action: { label: 'Go to your circles', href: '/circles' }
+      action: { label: 'Open Campaigns', href: '/tables' }
     },
     {
       slug: 'playing-on-a-game-site',

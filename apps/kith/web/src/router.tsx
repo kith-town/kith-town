@@ -43,7 +43,7 @@ import { Rules } from './pages/Rules.tsx'
 import { Dashboard } from './components/Dashboard.tsx'
 import { Inbox } from './pages/Inbox.tsx'
 import { Tables } from './pages/Tables.tsx'
-import { CirclePage, Circles } from './pages/CirclePage.tsx'
+import { CircleGamesTab } from './pages/CirclePage.tsx'
 import { SessionTab } from './pages/SessionTab.tsx'
 import { CircleChangesTab, CircleSettingsTab, CircleSignupsTab } from './pages/CircleAdmin.tsx'
 import { TableFrame, TablePage } from './pages/TablePage.tsx'
@@ -207,12 +207,26 @@ const agenda = createRoute({
   staticData: { title: 'Agenda' },
   validateSearch: agendaSearch
 })
+/** The circle a new campaign goes in; `new`, a new circle first; `connect`, a server link that ran out. */
+export interface TablesSearch {
+  circle?: string
+  new?: true
+  connect?: 'expired'
+}
+const tablesSearch = (search: Record<string, unknown>): TablesSearch => ({
+  ...(typeof search.circle === 'string' || typeof search.circle === 'number'
+    ? { circle: String(search.circle) }
+    : {}),
+  ...('new' in search ? { new: true as const } : {}),
+  ...(search.connect === 'expired' ? { connect: 'expired' as const } : {})
+})
 /** The tables you run, and each one's tabs: what its page says first. */
 const tables = createRoute({
   getParentRoute: () => dashboard,
   path: '/tables',
   component: Tables,
-  staticData: { title: 'Campaigns' }
+  staticData: { title: 'Campaigns' },
+  validateSearch: tablesSearch
 })
 /** Everybody at the tables you run. */
 const people = createRoute({
@@ -282,17 +296,26 @@ const sessionTab = createRoute({
   component: SessionTab,
   staticData: { title: 'Campaign' }
 })
-/** The circles you run, and each one's organisers. */
+/** Circles had a tab of their own: its old addresses open Campaigns, and a circle's its settings. */
 const circles = createRoute({
   getParentRoute: () => dashboard,
   path: '/circles',
-  component: Circles,
-  staticData: { title: 'Circles' }
+  validateSearch: tablesSearch,
+  beforeLoad: ({ search }) => {
+    throw redirect({ to: '/tables', search, replace: true })
+  }
 })
 const circlePage = createRoute({
   getParentRoute: () => dashboard,
   path: '/circles/$id',
-  component: CirclePage,
+  beforeLoad: ({ params }) => {
+    throw redirect({ to: '/circles/$id/settings', params, replace: true })
+  }
+})
+const circleGames = createRoute({
+  getParentRoute: () => dashboard,
+  path: '/circles/$id/games',
+  component: CircleGamesTab,
   staticData: { title: 'Circle' }
 })
 const circleSettings = createRoute({
@@ -489,6 +512,7 @@ const routeTree = rootRoute.addChildren([
       circles,
       circlePage,
       circleSettings,
+      circleGames,
       circleChanges,
       circleSignups,
       account
