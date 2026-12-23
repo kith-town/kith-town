@@ -14,6 +14,7 @@ import {
   useSuggestionRead,
   type InboxItem
 } from '../inbox.ts'
+import { AskDays } from '../components/AskDays.tsx'
 import { NewsWords, newsTitle } from '../components/NewsWords.tsx'
 import { ago, isoDay, listed, onDay, stamp } from '../format.ts'
 import { needsAnswer } from '../components/AgendaRow.tsx'
@@ -235,13 +236,17 @@ function InboxEntry({
   }
 }
 
+type Slots = { startsAt: number; endsAt: number }[]
+
 function OnHold({ item, shell, onDone }: EntryProps<'on-hold'>) {
   const call = useGmCall()
   const [confirming, setConfirming] = useState<'cancel' | 'play' | null>(null)
-  const choose = (choice: 'cancel' | 'move' | 'play') => {
+  const [picking, setPicking] = useState(false)
+  const choose = (choice: 'cancel' | 'move' | 'play', more: { slots?: Slots } = {}) => {
     onDone(null)
+    const { id: sessionId, startsAt } = item.session
     call.mutate(
-      { sessionId: item.session.id, choice, startsAt: item.session.startsAt, out: item.outKey },
+      { sessionId, choice, startsAt, out: item.outKey, ...more },
       { onSuccess: result => onDone(result.message), onError: error => onDone(refused(error)) }
     )
   }
@@ -262,7 +267,7 @@ function OnHold({ item, shell, onDone }: EntryProps<'on-hold'>) {
       >
         Play without them
       </Button>
-      <Button slot="actions" disabled={call.isPending} onClick={() => choose('move')}>
+      <Button slot="actions" disabled={call.isPending} onClick={() => setPicking(true)}>
         Find another date
       </Button>
       <Button
@@ -274,25 +279,36 @@ function OnHold({ item, shell, onDone }: EntryProps<'on-hold'>) {
         Call it off
       </Button>
     </>,
-    <Confirm
-      open={confirming !== null}
-      heading={confirming === 'play' ? `Play without ${who}?` : `Call off ${title}?`}
-      message={
-        confirming === 'play'
-          ? item.session.startsAt * 1000 > Date.now()
-            ? `The table is told ${title} is on.`
-            : `${title} shows as on for the whole table.`
-          : `${stamp(item.session.startsAt)} is called off for the whole table, and comes off everyone’s calendar.`
-      }
-      confirmLabel={confirming === 'play' ? 'Play without them' : 'Call it off'}
-      cancelLabel="Keep it on hold"
-      {...(confirming === 'cancel' ? { danger: true } : {})}
-      onStConfirm={() => {
-        if (confirming) choose(confirming)
-        setConfirming(null)
-      }}
-      onStCancel={() => setConfirming(null)}
-    />
+    <>
+      {picking ? (
+        <AskDays
+          key={item.session.startsAt}
+          session={item.session}
+          busy={call.isPending}
+          onAsk={slots => choose('move', { slots })}
+          onClose={() => setPicking(false)}
+        />
+      ) : null}
+      <Confirm
+        open={confirming !== null}
+        heading={confirming === 'play' ? `Play without ${who}?` : `Call off ${title}?`}
+        message={
+          confirming === 'play'
+            ? item.session.startsAt * 1000 > Date.now()
+              ? `The table is told ${title} is on.`
+              : `${title} shows as on for the whole table.`
+            : `${stamp(item.session.startsAt)} is called off for the whole table, and comes off everyone’s calendar.`
+        }
+        confirmLabel={confirming === 'play' ? 'Play without them' : 'Call it off'}
+        cancelLabel="Keep it on hold"
+        {...(confirming === 'cancel' ? { danger: true } : {})}
+        onStConfirm={() => {
+          if (confirming) choose(confirming)
+          setConfirming(null)
+        }}
+        onStCancel={() => setConfirming(null)}
+      />
+    </>
   )
 }
 

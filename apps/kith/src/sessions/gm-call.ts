@@ -27,8 +27,11 @@ import { gmOf } from '../campaigns/roster.ts'
 import { adminUser, askedForCircle } from '../discord/admin-dm.ts'
 import { rearm, rearmStatement } from '../jobs/arm.ts'
 import { NotYet } from '../jobs/not-yet.ts'
+import type { ParsedDate } from '../polls/parse-dates.ts'
 import { RESCHEDULE_JOB, proposalsFor } from '../polls/reschedule.ts'
 import { gmAnswered } from './gm-answered.ts'
+import { askAbout } from './gm-days.ts'
+import { decisionWords } from './gm-words.ts'
 import { cancelSession } from './lifecycle.ts'
 import type { MessagePayload } from '../attendance/render.ts'
 import { type PersonId, mention } from '../people.ts'
@@ -47,8 +50,8 @@ import { type PersonId, mention } from '../people.ts'
  * - **Call it off**: `cancelSession`, which takes the Discord event and the Kith
  *   calendar entry down and posts the "It's off" note in the campaign's own
  *   scheduling channel.
- * - **Find another date**: arms the reschedule job that used to run straight off
- *   the click, which opens the whole-roster date poll on the next few evenings.
+ * - **Find another date**: the GM says which days, starting from the next few
+ *   evenings, and the whole roster is asked about those (`askAbout`).
  *
  * Nothing goes into the channel until the GM answers. A GM is the only person
  * the bot DMs about a game.
@@ -363,6 +366,10 @@ export function parseGmArg(
 }
 
 export type DecisionResult =
+  /** The table is asked about that many days. */
+  | { outcome: 'asking'; days: number }
+  /** Which days is theirs to say first. */
+  | { outcome: 'pick-days' }
   | { outcome: 'out-changed'; names: string[]; out: string }
   | { outcome: 'cancelled' | 'moving' }
   /** `without`: somebody is still out. */
@@ -384,6 +391,13 @@ export type DecisionResult =
         | 'no-dates'
     }
 
+/** Its GM, or whoever answers for the circle. */
+async function mayDecide(env: Env, campaignId: string, circleId: string, person: PersonId) {
+  const gm = await gmOf(env, campaignId)
+  const answers = gm ? [gm, await adminUser(env, circleId)] : [await askedForCircle(env, circleId)]
+  return answers.includes(person)
+}
+
 /**
  * The GM's answer. Re-reads everything, because the DM is a snapshot of when it
  * was sent and a lot can happen before somebody opens it.
@@ -395,6 +409,7 @@ export async function decide(
     choice,
     startsAt,
     out,
+    days,
     actorId
   }: {
     sessionId: string
@@ -402,15 +417,15 @@ export async function decide(
     startsAt: number
     /** Who they were told is out (`outKey`), for `play`. */
     out?: string | undefined
+    /** For `move`: the days to ask about, or `ask` for whether they may be picked. Without, the next few evenings. */
+    days?: ParsedDate[] | 'ask' | undefined
     actorId: PersonId
   }
 ): Promise<DecisionResult> {
   const target = await loadProjectionTarget(env, sessionId)
   if (!target?.campaign) return { outcome: 'gone' }
   const circleId = targetCircle(target)
-  const gm = await gmOf(env, target.campaign.id)
-  const answers = gm ? [gm, await adminUser(env, circleId)] : [await askedForCircle(env, circleId)]
-  if (!answers.includes(actorId)) return { outcome: 'not-gm' }
+  if (!(await mayDecide(env, target.campaign.id, circleId, actorId))) return { outcome: 'not-gm' }
 
   const { session } = target
   if (session.state === 'CANCELLED') return { outcome: 'already-off' }
@@ -455,13 +470,14 @@ export async function decide(
   // The same refusals `openRescheduleFor` would give, asked now so the GM is
   // told the truth rather than promised a poll that never comes.
   if (session.state === 'LOCKED') return { outcome: 'locked' }
-  const timezone = await targetZone(env, target)
-  if (proposalsFor(session, { timezone, now: new Date() }).length === 0)
-    return { outcome: 'no-dates' }
-
   const underWay = await gmAnswered(env, sessionId)
   if (underWay === 'polling') return { outcome: 'poll-open' }
   if (underWay === 'moving') return { outcome: 'moved' }
+  if (days === 'ask') return { outcome: 'pick-days' }
+  if (days) return askAbout(env, { sessionId, startsAt, days, actorId, by: verdict.vetoes[0] })
+  const timezone = await targetZone(env, target)
+  if (proposalsFor(session, { timezone, now: new Date() }).length === 0)
+    return { outcome: 'no-dates' }
 
   // Together: whoever chose this may settle the poll it opens (`wasAsked`).
   const d = db(env)
@@ -514,72 +530,5 @@ export function decisionPayload(
     content: decisionWords(target, result),
     components: buttons,
     allowed_mentions: { parse: [], roles: [] }
-  }
-}
-
-/**
- * The same answer on Kith.town, where a campaign may have no channel for a poll
- * to go up in or slash command to add dates with.
- */
-export function siteDecisionWords(
-  target: ProjectionTarget | undefined,
-  result: DecisionResult
-): string {
-  const title = target ? `**${escapeMarkdown(sessionTitle(target))}**` : 'That session'
-  switch (result.outcome) {
-    case 'cancelled':
-      return `${title} is off, and it’s coming off everybody’s calendar.`
-    case 'moving':
-      return `On it: finding another date for ${title}. A poll with the next few evenings reaches everybody’s inbox within the minute.`
-    case 'poll-open':
-      return `A date poll for ${title} is already open. Settle it on the campaign’s Record tab, or in your inbox once the answers are in.`
-    case 'no-dates':
-      return `Kith.town’s out of evenings to offer for ${title}. Open a date poll with your own on its Sessions tab, or call it off.`
-    default:
-      return decisionWords(target, result)
-  }
-}
-
-/** What the DM is rewritten to once the GM has tapped a button. */
-export function decisionWords(
-  target: ProjectionTarget | undefined,
-  result: DecisionResult
-): string {
-  const title = target ? `**${escapeMarkdown(sessionTitle(target))}**` : 'That session'
-  switch (result.outcome) {
-    case 'cancelled':
-      return `${title} is off. The Discord event’s coming down, and Kith.town tells everybody within the minute.`
-    case 'moving':
-      return `On it: finding another date for ${title}. A poll with the next few evenings goes out to everybody within the minute. Got other dates in mind? \`/reschedule\` adds them.`
-    case 'playing':
-      return `${title} is on, ${result.without ? 'without them' : 'as planned'}.${target?.campaign?.discordChannelId && target.session.startsAt > Date.now() / 1000 ? ' The table’s told in the campaign’s channel within the minute.' : ''}`
-    case 'already-off':
-      return `${title} was already called off.`
-    case 'played':
-      return `${title} has already been played.`
-    case 'moved':
-      return `${title} has moved since this was sent, so this question’s stale. Nothing changed.`
-    case 'nothing-to-decide':
-      return `Everybody’s back in for ${title}, so there’s nothing to decide. It’s on.`
-    case 'busy':
-      return 'A date poll is just being opened or settled for it. Give it a minute, then look again.'
-    case 'out-changed':
-      return `Who can’t make it has changed: it’s ${result.names.map(escapeMarkdown).join(', ')} now. Have another look at ${title}.`
-    case 'on-without':
-      return `${title} is on already, without whoever can’t make it.`
-    case 'paused':
-      return `${escapeMarkdown(target?.campaign?.name ?? 'The campaign')} is on a break, so there’s nothing to decide about ${title} unless it’s running again by then. You can still call it off.`
-    case 'counting':
-      return `${title} needs enough people to say yes now, so one person out doesn’t decide it. Nothing changed.`
-    case 'poll-open':
-      return `A date poll for ${title} is already open. Settle it on the campaign’s Record tab on Kith.town, or in your inbox there.`
-    case 'locked':
-      return `${title} is locked, so there’s no moving it now. You can still call it off.`
-    case 'no-dates':
-      return `Kith.town’s out of evenings to offer for ${title}. Use \`/reschedule\` to suggest dates, or call it off.`
-    case 'gone':
-      return 'That session’s gone.'
-    case 'not-gm':
-      return 'Only the GM can answer this.'
   }
 }

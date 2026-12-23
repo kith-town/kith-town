@@ -1,3 +1,5 @@
+import { sql } from 'drizzle-orm'
+import { schema } from '../db/index.ts'
 import { getUser } from '../db/users.ts'
 import type { PersonId } from '../people.ts'
 import type { Env } from '../env.ts'
@@ -27,6 +29,21 @@ import type { ParsedDate } from './parse-dates.ts'
 export const RESCHEDULE_JOB = 'session.reschedule'
 
 /**
+ * One of those that hasn't opened its poll, for calling it off with what it was
+ * about: still waiting, or held by a GM's press, which cut off would leave it to
+ * the drain to ask about its days (`askAbout`).
+ */
+export const STILL_TO_OPEN = sql`(${schema.jobs.state} = 'pending' OR json_extract(${schema.jobs.payload}, '$.days') IS NOT NULL)`
+
+/** What that job carries. */
+export interface RescheduleAsk {
+  sessionId?: string
+  by?: string | undefined
+  /** The days its GM picked, where the press that asked about them didn't get to open the poll. */
+  days?: ParsedDate[] | undefined
+}
+
+/**
  * How many days get proposed, and why it is a handful rather than the next
  * fortnight.
  *
@@ -36,8 +53,8 @@ export const RESCHEDULE_JOB = 'session.reschedule'
  * that fell through, at the same time, which for a Monday game is Tuesday to
  * Friday.
  *
- * It is a *proposal*. Nothing here decides anything: the organiser can add dates
- * with `/reschedule`, pick a date the rule did not, or close the poll and leave
+ * It is a *proposal*. Nothing here decides anything: the GM changes the days before
+ * the table is asked, picks a date the rule did not, or closes the poll and leaves
  * the session where it is.
  */
 export const PROPOSED_DAYS = 4
@@ -81,7 +98,16 @@ type OpenFailure = Extract<OpenResult, { ok: false }>['reason']
 export async function openRescheduleFor(
   env: Env,
   sessionId: string,
-  { by, now }: { by?: string | undefined; now: Date }
+  {
+    by,
+    now,
+    dates: picked
+  }: {
+    by?: string | undefined
+    now: Date
+    /** The days its GM picked, rather than those after the one that fell through. */
+    dates?: ParsedDate[] | undefined
+  }
 ): Promise<RescheduleResult> {
   const target = await loadProjectionTarget(env, sessionId)
   if (!target) return { ok: false, reason: 'no-session' }
@@ -116,8 +142,10 @@ export async function openRescheduleFor(
     return { ok: false, reason: 'no-veto' }
   }
 
-  const timezone = await targetZone(env, target)
-  const dates = proposalsFor(session, { timezone, now })
+  // Picked days too: a drain that finishes a press cut off can come to them late.
+  const dates =
+    picked?.filter(day => day.startsAt * 1000 > now.getTime()) ??
+    proposalsFor(session, { timezone: await targetZone(env, target), now })
   if (dates.length === 0) return { ok: false, reason: 'no-dates' }
 
   const actor = await actorFor(env, by, roster[0]!.userId)

@@ -27,9 +27,7 @@ import {
 import { renderUpcoming, upcomingWithTotal } from '../commands/upcoming.ts'
 import { MAX_CHOICES, renderWhosIn, sessionChoices, whosIn } from '../commands/whos-in.ts'
 import { campaignCard, campaignChoices, renderCampaignCard } from '../commands/campaign-card.ts'
-import { parseDates } from '../polls/parse-dates.ts'
 import { openPoll } from '../polls/open.ts'
-import { targetZone } from '../campaigns/clock.ts'
 import type { SmokeTally } from '../do/session-lock.ts'
 import {
   ButtonStyle,
@@ -44,25 +42,13 @@ import { answerAsk, askById } from '../campaigns/join-requests.ts'
 import { answerWords, askPayload } from '../notify/join-news.ts'
 import { rememberUser } from '../db/users.ts'
 import { whoActs } from './who-acts.ts'
-import { decide, decisionPayload, decisionWords, parseGmArg } from '../sessions/gm-call.ts'
-
-type Json = Record<string, unknown>
+import { datesModal, submittedDates } from './dates-modal.ts'
+import { handleGmCall, submitGmDays } from './gm-buttons.ts'
+import { ephemeral, type Json, retiredPost, rewrite } from './replies.ts'
 
 /** Where this Worker is answering from, so responses can link to its own pages. */
 export interface InteractionContext {
   origin: string
-}
-
-function ephemeral(content: string, components: Json[] = []): Json {
-  return {
-    type: InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE,
-    data: { content, flags: MessageFlags.EPHEMERAL, components }
-  }
-}
-
-/** The one write to an existing message Kith makes: this interaction's own response. */
-function rewrite(content: string, components: Json[] = []): Json {
-  return { type: InteractionResponseType.UPDATE_MESSAGE, data: { content, components } }
 }
 
 function row(...buttons: Json[]): Json {
@@ -180,7 +166,10 @@ async function reschedule(interaction: Interaction, env: Env): Promise<Json> {
     return ephemeral('That session isn’t on a campaign you’re in.')
   }
 
-  return datesModal(sessionId, sessionTitle(target))
+  return datesModal(
+    encodeCustomId({ action: 'poll-open', target: sessionId }),
+    sessionTitle(target)
+  )
 }
 
 /**
@@ -214,46 +203,12 @@ async function handleSuggest(
     return ephemeral('That session isn’t on a campaign you’re in.')
   }
 
-  return datesModal(sessionId, sessionTitle(target))
+  return datesModal(
+    encodeCustomId({ action: 'poll-open', target: sessionId }),
+    sessionTitle(target)
+  )
 }
 
-const DATES_INPUT = 'dates'
-
-/**
- * One paragraph, one date per line. A modal takes five text inputs and a poll
- * takes ten dates, so five boxes would be both too few and too fiddly.
- */
-function datesModal(sessionId: string, title: string): Json {
-  return {
-    type: InteractionResponseType.MODAL,
-    data: {
-      custom_id: encodeCustomId({ action: 'poll-open', target: sessionId }),
-      title: `Another day for ${title}`.slice(0, 45),
-      components: [
-        {
-          type: ComponentType.ACTION_ROW,
-          components: [
-            {
-              type: ComponentType.TEXT_INPUT,
-              custom_id: DATES_INPUT,
-              style: TextInputStyle.PARAGRAPH,
-              label: 'Which days might work? One per line.',
-              placeholder: '2026-10-01 19:00\nThu 8 Oct 7pm\n15 Oct 19:00',
-              max_length: 500,
-              required: true
-            }
-          ]
-        }
-      ]
-    }
-  }
-}
-
-/**
- * The submission. On a clean parse the poll is written and posted; on a dirty
- * one **nothing is written** and the lines come back, so nobody retypes nine
- * good dates because of one bad one.
- */
 async function openDatePoll(interaction: Interaction, env: Env, sessionId: string): Promise<Json> {
   const actor = await whoActs(interaction, env)
   if (!actor) return ephemeral('Kith.town couldn’t tell who submitted that.')
@@ -269,31 +224,9 @@ async function openDatePoll(interaction: Interaction, env: Env, sessionId: strin
     return ephemeral('That session isn’t on a campaign you’re in.')
   }
 
-  const text =
-    interaction.data?.components
-      ?.flatMap(row => row.components)
-      .find(input => input.custom_id === DATES_INPUT)?.value ?? ''
-
-  const timeZone = await targetZone(env, target)
-  const parsed = parseDates({
-    text,
-    timeZone,
-    durationSeconds: target.session.endsAt - target.session.startsAt,
-    now: new Date()
-  })
-
-  if (!parsed.ok) {
-    return ephemeral(
-      parsed.tooMany
-        ? `That’s ${parsed.tooMany} dates, and a poll takes ten. Trim it and try again.`
-        : [
-            'Kith.town couldn’t make sense of these lines, so nothing changed:',
-            ...parsed.unreadable.map(line => `- \`${line}\``),
-            '',
-            'Try `2026-10-01 19:00`, `Thu 8 Oct 7pm`, or `15 Oct 19:00`.'
-          ].join('\n')
-    )
-  }
+  const typed = await submittedDates(env, interaction, target)
+  if ('refused' in typed) return typed.refused
+  const { dates } = typed
 
   const channelId = await channelOf(env, target)
   const opened = await openPoll(env, {
@@ -301,7 +234,7 @@ async function openDatePoll(interaction: Interaction, env: Env, sessionId: strin
     targetSessionId: sessionId,
     ...(target.session.campaignId ? { campaignId: target.session.campaignId } : {}),
     channelId,
-    dates: parsed.dates,
+    dates,
     now: new Date()
   })
 
@@ -312,7 +245,7 @@ async function openDatePoll(interaction: Interaction, env: Env, sessionId: strin
         : 'Kith.town couldn’t open that poll, so nothing changed.'
     )
   }
-  const days = parsed.dates.length === 1 ? '1 day' : `${parsed.dates.length} days`
+  const days = dates.length === 1 ? '1 day' : `${dates.length} days`
   const to = channelId ? 'up in the channel' : 'to everybody’s Kith.town inbox'
   return ephemeral(`On it. ${days} going ${to} now.`)
 }
@@ -570,32 +503,6 @@ async function handleNoGame(
     case 'no-session':
       return retiredPost()
   }
-}
-
-/**
- * Call it off / Find another date, on the DM the GM gets when somebody on the
- * roster can't make it (src/sessions/gm-call.ts). The GM alone answers it. The
- * click rewrites the DM into what was decided, and the buttons go with it.
- */
-async function handleGmCall(
-  interaction: Interaction,
-  env: Env,
-  arg: string | undefined,
-  sessionId: string | undefined
-): Promise<Json> {
-  const parsed = parseGmArg(arg)
-  if (!sessionId || !parsed) return retiredPost()
-  const actor = await whoActs(interaction, env)
-  if (!actor) return ephemeral('Kith.town couldn’t tell who clicked that.')
-
-  // The cancel's audit row names them, and `audit_log` references `users`.
-  const actorId = await rememberUser(env, actor.user)
-  const result = await decide(env, { sessionId, ...parsed, actorId })
-  // Somebody else tapping a GM's buttons (the channel fallback) leaves them be.
-  if (result.outcome === 'not-gm') return ephemeral(decisionWords(undefined, result))
-  const target = await loadProjectionTarget(env, sessionId)
-  const payload = decisionPayload(target, result)
-  return rewrite(payload.content, payload.components)
 }
 
 /**
@@ -971,6 +878,7 @@ async function handleModal(interaction: Interaction, env: Env): Promise<Json> {
   if (!id || !id.target) return retiredPost()
 
   if (id.action === 'poll-open') return openDatePoll(interaction, env, id.target)
+  if (id.action === 'gm') return submitGmDays(interaction, env, id.arg, id.target)
   if (id.action === 'recap-body') return submitRecap(interaction, env, id.target)
   if (id.action !== 'attend-note') return retiredPost()
 
@@ -1071,8 +979,4 @@ async function handlePrivacy(
     default:
       return retiredPost()
   }
-}
-
-function retiredPost(): Json {
-  return ephemeral('This post is retired, so its buttons don’t do anything now. Try `/upcoming`.')
 }

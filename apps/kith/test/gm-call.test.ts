@@ -12,7 +12,7 @@ import { restoreSession } from '../src/sessions/restore.ts'
 import { cancelSession, lockSession } from '../src/sessions/lifecycle.ts'
 import { applyOutcomes } from '../src/polls/canonise.ts'
 import { RESCHEDULE_JOB } from '../src/polls/reschedule.ts'
-import { GM_ASK_JOB, gmCallId, parseGmArg } from '../src/sessions/gm-call.ts'
+import { decide, GM_ASK_JOB, gmCallId, parseGmArg } from '../src/sessions/gm-call.ts'
 import type { OutboxMessage } from '../src/env.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
@@ -73,6 +73,38 @@ async function tap(
         component_type: 2
       },
       // A DM: no member, no guild.
+      user: actor(by),
+      message: { id: 'dm-msg', channel_id: 'dm-chan' }
+    } as never,
+    bindings,
+    { origin: 'https://kith.test' }
+  )
+  return res as { type: number; data: { content: string; components?: unknown[]; flags?: number } }
+}
+
+/** Presses "Find another date": the days it offers come back in a modal. */
+async function offered(by = 'gm-1') {
+  const res = (await tap('move', by)) as unknown as {
+    type: number
+    data: {
+      custom_id: string
+      components: { components: { custom_id: string; value: string }[] }[]
+    }
+  }
+  expect(res.type).toBe(InteractionResponseType.MODAL)
+  return { customId: res.data.custom_id, days: res.data.components[0]!.components[0]!.value }
+}
+
+/** Sends that modal in, with the days it offered or others. */
+async function askAbout(by = 'gm-1', typed?: string) {
+  const { customId, days } = await offered(by)
+  const res = await handleInteraction(
+    {
+      type: InteractionType.MODAL_SUBMIT,
+      data: {
+        custom_id: customId,
+        components: [{ type: 1, components: [{ custom_id: 'dates', value: typed ?? days }] }]
+      },
       user: actor(by),
       message: { id: 'dm-msg', channel_id: 'dm-chan' }
     } as never,
@@ -248,7 +280,7 @@ describe('asking the GM', () => {
     await vetoAndAsk()
 
     expect(posted[0]?.body).toEqual({ recipient_id: 'p-2' })
-    expect((await tap('move', 'p-2')).data.content).toContain('finding another date')
+    expect((await askAbout('p-2')).data.content).toContain('asked')
   })
 
   it('asks whoever runs the circle when it has no GM and names no admin, and only then', async () => {
@@ -261,7 +293,7 @@ describe('asking the GM', () => {
       await vetoAndAsk()
 
       expect(posted[0]?.body).toEqual({ recipient_id: 'p-2' })
-      expect((await tap('move', 'p-2')).data.content).toContain('finding another date')
+      expect((await askAbout('p-2')).data.content).toContain('asked')
     } finally {
       await env.DB.prepare('UPDATE circles SET owner_user_id = NULL WHERE id = ?')
         .bind(FIRST_CIRCLE_ID)
@@ -451,7 +483,7 @@ describe('the GM plays without them', () => {
 describe('playing as planned after all', () => {
   it('ends the date poll when whoever was out is back in', async () => {
     await vetoAndAsk()
-    await tap('move')
+    await askAbout()
     await drainJobs(bindings)
     await lock().setIntent({ sessionId: SESSION_ID, actor: actor('p-1'), intent: 'in' })
     expect(await stateOf()).toBe('JEOPARDY')
@@ -464,7 +496,7 @@ describe('playing as planned after all', () => {
 
   it('is on again once that poll closes with no new date', async () => {
     await vetoAndAsk()
-    await tap('move')
+    await askAbout()
     await drainJobs(bindings)
     await lock().setIntent({ sessionId: SESSION_ID, actor: actor('p-1'), intent: 'in' })
     const poll = await db(env).select().from(schema.datePolls).get()
@@ -501,7 +533,12 @@ describe('two things at once', () => {
 
   it('changes nothing when a date poll starts opening while the GM is deciding', async () => {
     await vetoAndAsk()
-    await tap('move')
+    await decide(bindings, {
+      sessionId: SESSION_ID,
+      choice: 'move',
+      startsAt: STARTS_AT,
+      actorId: 'gm-1' as never
+    })
     await env.DB.prepare(
       `CREATE TRIGGER lands_first AFTER UPDATE OF excused ON attendance BEGIN
          UPDATE jobs SET state = 'claimed' WHERE id = '${RESCHEDULE_JOB}:${SESSION_ID}'; END`
@@ -546,7 +583,7 @@ describe('on hold a second time on the same date', () => {
   it('says again that it has to move', async () => {
     const moves = () => posted.filter(call => String(call.body?.content).includes('has to move'))
     await vetoAndAsk()
-    await tap('move')
+    await askAbout()
     await drainJobs(bindings)
     expect(moves()).toHaveLength(1)
     await tap('play')
@@ -554,7 +591,7 @@ describe('on hold a second time on the same date', () => {
 
     await lock().setIntent({ sessionId: SESSION_ID, actor: actor('p-2'), intent: 'out' })
     await drainJobs(bindings)
-    await tap('move')
+    await askAbout()
     await drainJobs(bindings)
     expect(moves()).toHaveLength(2)
   })
@@ -819,11 +856,21 @@ describe('putting it back on', () => {
 })
 
 describe('the GM looks for another date', () => {
+  it('asks nobody until they say which days', async () => {
+    await vetoAndAsk()
+    expect((await offered()).days.split('\n').length).toBeGreaterThan(0)
+    await drainJobs(bindings)
+    expect(await db(env).select().from(schema.datePolls).all()).toEqual([])
+    expect((await askAbout('gm-1', 'whenever')).data.content).toContain('couldn’t make sense')
+    expect((await askAbout('gm-1', '2020-01-01 19:00')).data.content).toContain('gone by')
+    expect(await db(env).select().from(schema.datePolls).all()).toEqual([])
+  })
+
   it('opens the date poll, and the notice follows', async () => {
     await vetoAndAsk()
 
-    const res = await tap('move')
-    expect(res.data.content).toContain('finding another date')
+    const res = await askAbout()
+    expect(res.data.content).toContain('asked')
     // The DM stays the GM's control for this date.
     expect(res.data.components).toHaveLength(1)
     await drainJobs(bindings)

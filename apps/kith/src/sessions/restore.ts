@@ -14,7 +14,7 @@ import { rearmStatement } from '../jobs/arm.ts'
 import { NotYet } from '../jobs/not-yet.ts'
 import { newDayUnsent, newsStatement } from '../notify/news-job.ts'
 import type { PersonId } from '../people.ts'
-import { RESCHEDULE_JOB } from '../polls/reschedule.ts'
+import { RESCHEDULE_JOB, STILL_TO_OPEN } from '../polls/reschedule.ts'
 import { find } from '../projection/publications.ts'
 import { isProjectable, isResting, loadProjectionTarget } from '../projection/target.ts'
 import { isTaken, nextNumber, unlessOverlapping } from './add.ts'
@@ -173,7 +173,7 @@ export async function restoreSession(
       d
         .update(jobs)
         .set({ state: 'cancelled', claimedUntil: null, lastError: null })
-        .where(and(eq(jobs.id, `${RESCHEDULE_JOB}:${sessionId}`), eq(jobs.state, 'pending'))),
+        .where(and(eq(jobs.id, `${RESCHEDULE_JOB}:${sessionId}`), STILL_TO_OPEN)),
       // Not told it was off yet: then it never was, as far as the table knows.
       d
         .update(jobs)

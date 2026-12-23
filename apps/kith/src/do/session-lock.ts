@@ -10,7 +10,7 @@ import { attendanceRows } from '../attendance/rows.ts'
 import { crossesThreshold, quorumOf, vetoed } from '../attendance/quorum.ts'
 import { loadProjectionTarget } from '../projection/target.ts'
 import { moveSession } from '../polls/move.ts'
-import { RESCHEDULE_JOB } from '../polls/reschedule.ts'
+import { RESCHEDULE_JOB, STILL_TO_OPEN } from '../polls/reschedule.ts'
 import { GM_ASK_JOB, gmAskJob, gmAsked, withdrawGmAsk } from '../sessions/gm-call.ts'
 import { changeSession, type ChangeOutcome, type SessionChange } from '../sessions/change.ts'
 import { readByAnswering } from '../sessions/unread-news.ts'
@@ -366,12 +366,7 @@ export class SessionLock extends DurableObject<Env> {
         d
           .update(schema.jobs)
           .set({ state: 'cancelled', claimedUntil: null, lastError: null })
-          .where(
-            and(
-              eq(schema.jobs.id, `${RESCHEDULE_JOB}:${sessionId}`),
-              eq(schema.jobs.state, 'pending')
-            )
-          )
+          .where(and(eq(schema.jobs.id, `${RESCHEDULE_JOB}:${sessionId}`), STILL_TO_OPEN))
       ])
       // And the GM's question with it: still waiting to go, it is called off;
       // already sent, it is forgotten so that a fresh `out` asks again.

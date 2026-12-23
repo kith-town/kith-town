@@ -26,7 +26,9 @@ export const AGAIN = {
   runAt: sql`excluded.run_at`,
   state: 'pending' as const,
   attempts: 0,
-  lastError: null
+  lastError: null,
+  // Days picked for one date poll (`RescheduleAsk`) are never the next one's.
+  payload: sql`json_remove(${schema.jobs.payload}, '$.days')`
 }
 
 /**

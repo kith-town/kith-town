@@ -129,6 +129,25 @@ function useInboxRefresh() {
   }
 }
 
+/** The days to ask the table about, and what else you have on. Mirrors `DaysToOffer` in src/api/v1/inbox-routes.ts. */
+export interface DaysToOffer {
+  suggested: { startsAt: number; endsAt: number }[]
+  /** How long the session runs. */
+  minutes: number
+  busy: { name: string; startsAt: number; endsAt: number; runs: boolean }[]
+}
+
+export const useDaysToOffer = (sessionId: string, startsAt: number) =>
+  useQuery({
+    queryKey: ['days-to-offer', sessionId, startsAt],
+    queryFn: () => api<DaysToOffer>(`/api/v1/sessions/${encodeURIComponent(sessionId)}/days`),
+    retry: false,
+    // Picked from while it is open, so it doesn't change under them.
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnWindowFocus: false
+  })
+
 /** An evening on hold: play without them, find another date, or call it off. The DM's own buttons. */
 export function useGmCall() {
   const refresh = useInboxRefresh()
@@ -137,19 +156,22 @@ export function useGmCall() {
       sessionId,
       choice,
       startsAt,
-      out
+      out,
+      slots
     }: {
       sessionId: string
       choice: 'cancel' | 'move' | 'play'
       startsAt: number
       /** Who you were told is out, to play without them. */
       out: string
+      /** The days to ask the table about, to find another date. */
+      slots?: { startsAt: number; endsAt: number }[]
     }) =>
-      api<{ outcome: 'cancelled' | 'moving' | 'playing'; message: string }>(
+      api<{ outcome: 'cancelled' | 'moving' | 'asking' | 'playing'; message: string }>(
         `/api/v1/sessions/${encodeURIComponent(sessionId)}/gm-call`,
         {
           method: 'POST',
-          body: { choice, startsAt, out }
+          body: { choice, startsAt, out, slots }
         }
       ),
     onSettled: refresh

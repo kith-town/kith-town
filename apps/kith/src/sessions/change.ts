@@ -16,7 +16,7 @@ import { newDayUnsent } from '../notify/news-job.ts'
 import type { PersonId } from '../people.ts'
 import { closePollsFor } from '../polls/close-for.ts'
 import { changesOf, owesEmail, whereNow } from '../polls/move.ts'
-import { RESCHEDULE_JOB } from '../polls/reschedule.ts'
+import { RESCHEDULE_JOB, STILL_TO_OPEN } from '../polls/reschedule.ts'
 import {
   isResting,
   loadProjectionTarget,
@@ -211,7 +211,7 @@ export async function changeSession(
                     `${RESCHEDULE_JOB}:${sessionId}`,
                     `${GM_ASK_JOB}:${sessionId}`
                   ]),
-                  eq(jobs.state, 'pending')
+                  STILL_TO_OPEN
                 )
               )
           ]
