@@ -1,3 +1,4 @@
+import { useIsMutating } from '@tanstack/react-query'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useParams } from '@tanstack/react-router'
 import { Button } from '@kithtown/ui/react/button'
@@ -16,9 +17,11 @@ import { HoursFields, lengthOf, regularHours, spanOf } from '../components/Hours
 import { dayChange, NewDay, regularLine, type DayChange } from '../components/NewDay.tsx'
 import { MakeOn } from '../components/MakeOn.tsx'
 import { OnDiscord } from '../components/OnDiscord.tsx'
+import { StillHere } from '../components/StillHere.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { WhoCanSee } from '../components/WhoCanSee.tsx'
 import { ZoneSelect } from '../components/ZoneSelect.tsx'
+import { useDraftKey, useKeptEdit } from '../kept-edit.ts'
 import { dayHeading, dayOf, time } from '../format.ts'
 import { zoneName } from '../zone.ts'
 import { useCirclesIRun } from './CirclePage.tsx'
@@ -31,6 +34,8 @@ import { useCirclesIRun } from './CirclePage.tsx'
 export function CampaignTab() {
   const { id } = useParams({ from: '/shell/dashboard/campaign/tables/$id/campaign' })
   const plan = useCampaignPlan(id)
+  // Its channels and games are its circle's: what was left unsaved stays with the circle it was of.
+  const kept = useDraftKey('settings', id, plan.data?.circleId ?? '')
   return (
     <>
       {plan.isError ? (
@@ -42,7 +47,7 @@ export function CampaignTab() {
       {plan.data ? (
         <>
           {/* Keyed by the table and its circle, so moving to another of either starts its form afresh. */}
-          <SettingsForm key={`${id}:${plan.data.circleId}`} plan={plan.data} />
+          <SettingsForm key={kept} kept={kept} plan={plan.data} />
           <WhoCanSee key={`seen-${id}`} plan={plan.data} />
           <MakeOn key={`${id}:on`} plan={plan.data} />
           {plan.data.runsCircle ? <MoveCircle plan={plan.data} /> : null}
@@ -201,6 +206,8 @@ interface Draft {
   staging: boolean
 }
 
+const HOURS = ['day', 'starts', 'ends', 'zone'] as const
+
 const num = (n: number | null) => (n === null ? '' : String(n))
 
 const draftOf = (p: CampaignPlan): Draft => ({
@@ -260,7 +267,7 @@ function editOf(draft: Draft, base: Draft, usualMinutes: number): CampaignEdit {
   return edit
 }
 
-function SettingsForm({ plan }: { plan: CampaignPlan }) {
+function SettingsForm({ kept, plan }: { kept: string; plan: CampaignPlan }) {
   const edit = useCampaignEdit(plan.id)
   const latest = useCampaignPlan(plan.id)
   // Its circle's Discord server, if it has one. A campaign needs none.
@@ -270,9 +277,10 @@ function SettingsForm({ plan }: { plan: CampaignPlan }) {
     ? circles.data.some(c => c.id === plan.circleId && c.connected)
     : circles.isError
   const server = useServerParts(plan.runsCircle && connected ? plan.circleId : undefined)
-  const [draft, setDraft] = useState<Draft>(() => draftOf(plan))
-  // What the draft was made from, so a refetch never reads as this person's edit.
-  const [base, setBase] = useState<Draft>(() => draftOf(plan))
+  // Saved from this form or from one left since: nothing is undone or saved over meanwhile.
+  const busy = useIsMutating({ mutationKey: ['campaign-edit', plan.id] }) > 0
+  const form = useKeptEdit<Draft>(kept, draftOf(plan), HOURS)
+  const { draft, setDraft, base } = form
   const [saved, setSaved] = useState(false)
   const [asking, setAsking] = useState<DayChange | null>(null)
   /** Why its sessions couldn't be looked at before a new day was saved. */
@@ -291,28 +299,23 @@ function SettingsForm({ plan }: { plan: CampaignPlan }) {
   }, [saved])
 
   const send = (more: CampaignEdit = {}) =>
-    edit.mutate(
-      { ...patch, ...more },
-      {
-        onSuccess: now => {
-          setAsking(null)
-          const fresh = draftOf(now)
-          // What they typed while it was being saved is still theirs to save.
-          setDraft(current => ({
-            ...fresh,
-            ...Object.fromEntries(
-              Object.entries(current).filter(([key, value]) => value !== draft[key as keyof Draft])
-            )
-          }))
-          setBase(fresh)
-          setSaved(true)
-        },
-        // Its sessions may have changed under it: what is asked goes by how they are now.
-        onError: async () => {
-          const { data } = await latest.refetch()
-          if (data) setAsking(open => open && dayChange(data, patch))
-        }
-      }
+    form.sent(
+      edit
+        .mutateAsync(
+          { ...patch, ...more },
+          {
+            onSuccess: () => {
+              setAsking(null)
+              setSaved(true)
+            },
+            // Its sessions may have changed under it: what is asked goes by how they are now.
+            onError: async () => {
+              const { data } = await latest.refetch()
+              if (data) setAsking(open => open && dayChange(data, patch))
+            }
+          }
+        )
+        .then(draftOf)
     )
   const save = async (event: FormEvent) => {
     event.preventDefault()
@@ -408,6 +411,7 @@ function SettingsForm({ plan }: { plan: CampaignPlan }) {
         <span role="status">{saved ? 'Saved.' : dirty ? 'Not saved yet' : ''}</span>
       </div>
       <div className="panel-body stack" style={{ gap: 16 }}>
+        <StillHere left={form.left} busy={busy || checking} />
         <div className="row">
           {field('name', 'Name', text('name', { maxLength: 100, required: true }), '1 1 260px')}
           {field(
@@ -440,6 +444,9 @@ function SettingsForm({ plan }: { plan: CampaignPlan }) {
             </select>
           )}
         </div>
+        <p className="muted" style={{ fontSize: 13 }}>
+          Only a campaign Kith.town schedules can have an invite link.
+        </p>
         <div className="row">
           {field('intervalWeeks', 'Plays every how many weeks', count('intervalWeeks', 1))}
           <HoursFields
@@ -553,21 +560,21 @@ function SettingsForm({ plan }: { plan: CampaignPlan }) {
         {unread ? <p className="notice error">{unread}</p> : null}
         <NewDay
           change={asking}
-          busy={edit.isPending}
+          busy={busy}
           refused={edit.error?.message ?? null}
           onPick={sessionsMade => send({ sessionsMade })}
           onClose={() => {
             // Being saved, it goes on: forgotten here, the form would never show that it was.
-            if (!edit.isPending) edit.reset()
+            if (!busy) edit.reset()
             setAsking(null)
           }}
         />
         <div className="row">
-          <SubmitButton variant="primary" disabled={edit.isPending || checking || !dirty}>
+          <SubmitButton variant="primary" disabled={busy || checking || !dirty}>
             Save
           </SubmitButton>
           {dirty ? (
-            <Button onClick={() => setDraft(base)} disabled={edit.isPending || checking}>
+            <Button onClick={() => setDraft(base)} disabled={busy || checking}>
               Undo changes
             </Button>
           ) : null}

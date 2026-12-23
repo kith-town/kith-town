@@ -1,5 +1,5 @@
 import { shownZone } from '../zone.ts'
-import { useQueryClient } from '@tanstack/react-query'
+import { useIsMutating, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, Navigate, Outlet, useParams, useRouterState } from '@tanstack/react-router'
 import { Button } from '@kithtown/ui/react/button'
@@ -16,11 +16,13 @@ import {
 } from '../api.ts'
 import { CampaignConductForm } from '../components/ConductForm.tsx'
 import { GetJarvis } from '../components/GetJarvis.tsx'
+import { StillHere } from '../components/StillHere.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { Markdown } from '../markdown.tsx'
 import { LinkRow } from '../components/LinkRow.tsx'
 import { useDirectoryCampaign } from '../directory.ts'
 import { WhoCanSee } from '../components/WhoCanSee.tsx'
+import { useDraftKey, useKeptEdit } from '../kept-edit.ts'
 import { usePageTitle } from '../title.ts'
 
 /**
@@ -33,6 +35,7 @@ export function TablePage() {
   const { id } = useParams({ from: '/shell/dashboard/campaign/tables/$id/page' })
   const words = useGameWords(id)
   const plan = useCampaignPlan(id)
+  const kept = useDraftKey('words', id)
 
   return (
     <>
@@ -43,7 +46,7 @@ export function TablePage() {
         </div>
       ) : null}
       {/* Keyed by the table, so moving to another one starts its form afresh. */}
-      {words.data ? <WordsForm key={id} id={id} words={words.data} /> : null}
+      {words.data ? <WordsForm key={kept} id={id} kept={kept} words={words.data} /> : null}
       {plan.data ? <WhoCanSee key={`seen-${id}`} plan={plan.data} /> : null}
       <CampaignConductForm key={`conduct-${id}`} id={id} />
       <Embed id={id} />
@@ -201,12 +204,12 @@ const draftOf = (w: GameWords): Draft => ({
   soundUrl: w.soundUrl ?? ''
 })
 
-function WordsForm({ id, words }: { id: string; words: GameWords }) {
+function WordsForm({ id, kept, words }: { id: string; kept: string; words: GameWords }) {
   const edit = useGameWordsEdit(id)
-  const [draft, setDraft] = useState<Draft>(() => draftOf(words))
-  // What the draft was made from: a refetch of the words while it is open must
-  // not make somebody else's save read as this person's edit.
-  const [saved0, setSaved0] = useState<Draft>(() => draftOf(words))
+  // Saved from this form or from one left since: nothing is undone or saved over meanwhile.
+  const busy = useIsMutating({ mutationKey: ['game-words', id] }) > 0
+  const form = useKeptEdit<Draft>(kept, draftOf(words))
+  const { draft, setDraft, base: saved0 } = form
   const [saved, setSaved] = useState(false)
   const changed = (Object.keys(draft) as (keyof Draft)[]).filter(k => draft[k] !== saved0[k])
   const set = (key: keyof Draft) => (value: string) => {
@@ -223,20 +226,7 @@ function WordsForm({ id, words }: { id: string; words: GameWords }) {
     event.preventDefault()
     // Only what changed, so a field somebody else just saved isn't written back.
     const patch = Object.fromEntries(changed.map(k => [k, draft[k]])) as Partial<GameWords>
-    edit.mutate(patch, {
-      onSuccess: now => {
-        const fresh = draftOf(now)
-        // Only the fields this save sent, and only where they still read as sent:
-        // anything typed while it was on its way stays.
-        const sent = Object.keys(patch) as (keyof Draft)[]
-        setDraft(d => ({
-          ...d,
-          ...Object.fromEntries(sent.filter(k => d[k] === patch[k]).map(k => [k, fresh[k]]))
-        }))
-        setSaved0(b => ({ ...b, ...Object.fromEntries(sent.map(k => [k, fresh[k]])) }))
-        setSaved(true)
-      }
-    })
+    form.sent(edit.mutateAsync(patch, { onSuccess: () => setSaved(true) }).then(draftOf))
   }
 
   return (
@@ -246,6 +236,7 @@ function WordsForm({ id, words }: { id: string; words: GameWords }) {
         <span role="status">{saved ? 'Saved.' : changed.length ? 'Not saved yet' : ''}</span>
       </div>
       <div className="panel-body stack" style={{ gap: 16 }}>
+        <StillHere left={form.left} busy={busy} />
         <div className="row">
           <div className="field">
             <label htmlFor="tw-tagline">Tagline</label>
@@ -314,11 +305,11 @@ function WordsForm({ id, words }: { id: string; words: GameWords }) {
         />
         {edit.error ? <p className="notice error">{edit.error.message}</p> : null}
         <div className="row">
-          <SubmitButton variant="primary" disabled={edit.isPending || changed.length === 0}>
+          <SubmitButton variant="primary" disabled={busy || changed.length === 0}>
             Save
           </SubmitButton>
           {changed.length ? (
-            <Button onClick={() => setDraft(saved0)} disabled={edit.isPending}>
+            <Button onClick={() => setDraft(saved0)} disabled={busy}>
               Undo changes
             </Button>
           ) : null}

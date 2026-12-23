@@ -118,6 +118,7 @@ const KIND: Record<Exclude<InboxItem['kind'], 'place'>, { label: string; tone: S
   news: { label: 'News', tone: 'warning' },
   survey: { label: 'Survey', tone: 'brand' },
   'site-gone': { label: 'Deleted', tone: 'warning' },
+  'account-off': { label: 'Account deleted', tone: 'neutral' },
   'stop-sign': { label: 'Stop sign', tone: 'danger' },
   suggestion: { label: 'Suggestion', tone: 'neutral' }
 }
@@ -225,6 +226,20 @@ function InboxEntry({
       )
     case 'site-gone':
       return <SiteGone item={item} shell={shell} onDone={onDone} />
+    case 'account-off':
+      return shell(
+        `${item.who} has deleted their Kith.town account`,
+        <>
+          They’re still {item.signedUp ? 'signed up to' : 'on the roster of'}{' '}
+          {item.table?.name ?? 'the campaign'}, and still counted{item.signedUp ? '' : ' as coming'}
+          . Take them off if they’ve left it.
+        </>,
+        item.table ? (
+          <Button slot="actions" href={`/tables/${encodeURIComponent(item.table.id)}/roster`}>
+            Open Party
+          </Button>
+        ) : null
+      )
     case 'suggestion':
       return <Suggestion item={item} shell={shell} onDone={onDone} />
     case 'survey':

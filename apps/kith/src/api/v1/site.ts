@@ -1,3 +1,4 @@
+import { campaignToRun } from './table-routes.ts'
 import { isPlaced } from './placed.ts'
 import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
 import { FIRST_CIRCLE_ID, HOME_CIRCLE, circleOf } from '../../circles/index.ts'
@@ -255,7 +256,8 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
       TableView.parse({
         listing,
         member,
-        canEdit: runsCircle(v, listing.circle.id),
+        // Its GMs write its pages and links too, as the writes let them.
+        canEdit: Boolean(await campaignToRun(c.env, id, v.userId)),
         links: await linksFor(c.env, kind, id, v, member, listing.circle.id),
         pages: await pagesFor(c.env, kind, id, v, member, listing.circle.id)
       }),

@@ -1,12 +1,30 @@
 import { useState } from 'react'
-import { useSuggestion } from '../api.ts'
+import { useIsMutating } from '@tanstack/react-query'
+import { suggestionSend, useSuggestion } from '../sending.ts'
+import { readText } from '../drafts.ts'
+import { land, useDraftKey, useKeeping, useLanding } from '../kept-edit.ts'
 import { SafetyCreditLine } from './SafetyCreditLine.tsx'
+import { StillHere } from './StillHere.tsx'
 import { SubmitButton } from './SubmitButton.tsx'
 
 /** The suggestion box: words for the organiser, with your name or without it. Nothing goes to Discord. */
 export function SuggestionBox({ slug }: { slug: string }) {
+  const kept = useDraftKey('suggestion', slug)
+  return <Box key={kept} slug={slug} kept={kept} />
+}
+
+/** Words not left in the box yet are kept in this tab alone: they go with it, and with signing out. */
+function Box({ slug, kept }: { slug: string; kept: string }) {
   const suggest = useSuggestion(slug)
-  const [text, setText] = useState('')
+  const [text, setText] = useState(() => readText(kept, 'session') ?? '')
+  const [here, setHere] = useState(text !== '')
+  useKeeping(kept, text || undefined, 'session')
+  useLanding(kept, ({ text: sent }) => {
+    if (text === sent) setText('')
+  })
+  // Left in from this box or from one closed since: not to go in twice.
+  const busy = useIsMutating({ mutationKey: suggestionSend(slug) }) > 0
+  if (here && !text) setHere(false)
   const [anonymous, setAnonymous] = useState(true)
   const [left, setLeft] = useState<'named' | 'anonymous' | null>(null)
 
@@ -19,25 +37,27 @@ export function SuggestionBox({ slug }: { slug: string }) {
           e.preventDefault()
           const body = text.trim()
           if (!body) return
-          suggest.mutate(
-            { body, anonymous },
-            {
-              onSuccess: () => {
-                setText('')
-                setLeft(anonymous ? 'anonymous' : 'named')
-              }
-            }
-          )
+          suggest
+            .mutateAsync(
+              { body, anonymous },
+              { onSuccess: () => setLeft(anonymous ? 'anonymous' : 'named') }
+            )
+            .then(
+              () => land(kept, { text }, 'session'),
+              () => {} // Refused: said below.
+            )
         }}
       >
         <p className="muted" style={{ margin: 0 }}>
           Something you loved, or something you’d like to see next? Only the GM reads these.
         </p>
+        <StillHere left={here ? { discard: () => setText('') } : null} busy={busy} />
         <label className="field" style={{ flex: 'none' }}>
           <span className="visually-hidden">Your suggestion</span>
           <textarea
             value={text}
             maxLength={2000}
+            readOnly={busy}
             onChange={e => {
               setText(e.target.value)
               setLeft(null)
@@ -67,8 +87,8 @@ export function SuggestionBox({ slug }: { slug: string }) {
           </p>
         ) : null}
         <div className="row">
-          <SubmitButton variant="primary" disabled={suggest.isPending || !text.trim()}>
-            {suggest.isPending ? 'Leaving it…' : 'Leave a suggestion'}
+          <SubmitButton variant="primary" disabled={busy || !text.trim()}>
+            {busy ? 'Leaving it…' : 'Leave a suggestion'}
           </SubmitButton>
         </div>
       </form>

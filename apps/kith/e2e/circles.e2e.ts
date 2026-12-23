@@ -51,12 +51,21 @@ const DOV = person('Dov', [seat(ROAD, { ghost: true })])
 const SETTINGS = {
   settings: [
     {
-      key: 'ahead',
+      key: 'horizon.sessions',
       label: 'Sessions ahead',
       kind: 'number',
       help: 'How many.',
       value: 4,
       fallback: 4,
+      writable: true
+    },
+    {
+      key: 'testing',
+      label: 'Test channel',
+      kind: 'text',
+      help: 'Where tests post.',
+      value: null,
+      fallback: null,
       writable: true
     }
   ]
@@ -118,12 +127,30 @@ test('several circles are picked from by name', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('The Cellar')
   // A save refused in one circle isn't said in the next.
   await page.getByLabel('Sessions ahead').fill('9')
-  await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByRole('alert')).toHaveText('No such route.')
+  await page.getByRole('button', { name: 'Save sessions ahead' }).click()
+  await expect(page.getByLabel('Sessions ahead')).toHaveAccessibleDescription('No such route.')
   await page.getByRole('combobox', { name: 'Circle', exact: true }).selectOption('attic')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('The Attic')
   await expect(page.getByLabel('Sessions ahead')).toBeVisible()
-  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(page.getByText('No such route.')).toHaveCount(0)
+})
+
+test('a circle’s setting says it is saved beside itself, and the testing ones wait below', async ({
+  page
+}) => {
+  await run(page, [ATTIC], [ROAD], [ADA])
+  await page.route('**/api/v1/circles/attic/settings/*', route =>
+    route.fulfill({
+      json: { settings: SETTINGS.settings.map((one, i) => (i ? one : { ...one, value: 6 })) }
+    })
+  )
+  await page.goto('/circles/attic/settings')
+  await page.getByLabel('Sessions ahead').fill('6')
+  await page.getByRole('button', { name: 'Save sessions ahead' }).click()
+  await expect(page.getByLabel('Sessions ahead')).toHaveAccessibleDescription('Saved.')
+  await expect(page.getByLabel('Test channel')).toBeHidden()
+  await page.getByText('Testing and advanced').click()
+  await expect(page.getByLabel('Test channel')).toBeVisible()
 })
 
 for (const [from, to] of [

@@ -1076,3 +1076,40 @@ describe('the agenda', () => {
     expect(player.rows[0]?.role).toBe('player')
   })
 })
+
+describe('a player whose account was deleted', () => {
+  const off = (userId: string, at: number | null) =>
+    env.DB.prepare('UPDATE users SET off_at = ? WHERE discord_id = ?').bind(at, userId).run()
+
+  it('is said to the GM while they still have their seat, and to nobody else', async () => {
+    const gm = await db(env)
+      .select()
+      .from(schema.campaignMembers)
+      .where(eq(schema.campaignMembers.campaignId, CAMPAIGN))
+      .all()
+    const runs = gm.find(row => row.role === 'gm')!.userId
+    const [gone, other] = gm.filter(row => row.role === 'player').map(row => row.userId)
+    const id = `account-off:${CAMPAIGN}:${gone}`
+
+    await off(gone!, NOW - 60)
+    expect(await kinds(runs)).toContain(id)
+    expect(await kinds(other!)).not.toContain(id)
+
+    await off(gone!, NOW - 15 * 86_400)
+    expect(await kinds(runs)).not.toContain(id)
+
+    await off(gone!, null)
+    expect(await kinds(runs)).not.toContain(id)
+  })
+  it('is said for somebody signed up to one still forming', async () => {
+    await db(env).update(schema.campaigns).set({ state: 'FORMING' })
+    await env.DB.prepare("DELETE FROM campaign_members WHERE role = 'player'").run()
+    await db(env)
+      .insert(schema.signups)
+      .values({ targetType: 'campaign_forming', targetId: CAMPAIGN, userId: 'p-1', state: 'in' })
+    await off('p-1', NOW - 60)
+    expect(await inbox('gm-1')).toContainEqual(
+      expect.objectContaining({ id: `account-off:${CAMPAIGN}:p-1`, signedUp: true })
+    )
+  })
+})

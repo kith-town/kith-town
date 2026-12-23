@@ -5,10 +5,13 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { RouterProvider } from '@tanstack/react-router'
+import { clearWithOtherTabs } from './drafts.ts'
 import { router } from './router.tsx'
 import '@kithtown/ui/themes/lantern.css'
 import '@kithtown/ui/how-to.css'
 import './styles.css'
+
+clearWithOtherTabs()
 
 const queryClient = new QueryClient({
   defaultOptions: {

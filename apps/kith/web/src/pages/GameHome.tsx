@@ -21,7 +21,7 @@ import { CancelSession } from '../components/CancelSession.tsx'
 import { SignupButtons } from '../components/SignupButtons.tsx'
 import { ToPage } from '../components/To.tsx'
 import { cadence, zoneShort, dayHeading, dayOf, inDays, stamp } from '../format.ts'
-import { LinkRow, VIS_LABEL } from './Table.tsx'
+import { LinkRow, NewLink, NewPage, VIS_LABEL } from './Table.tsx'
 import { Markdown } from '../markdown.tsx'
 import { TableMotif } from '../components/TableMotif.tsx'
 import { GameMarks } from '../components/GameMarks.tsx'
@@ -272,6 +272,8 @@ function CampaignBase({ home }: { home: CampaignHome }) {
   const me = viewer?.signedIn ? viewer.user.id : undefined
   // Its GM has no seat to ask for: theirs is the way to run it. A seat's own mark is a player's only.
   const runs = roster.some(seat => seat.role === 'gm' && seat.person?.id === me)
+  // Its GM, or whoever runs its circle, as the server lets them.
+  const writes = canEdit || runs
   const forming = listing.state === 'FORMING'
   // In the game, a place in one still forming too: whose lines and veils they are (`isPlayingIn`).
   const plays = runs || roster.some(seat => seat.mine && !seat.signup) || listing.mine === 'in'
@@ -361,27 +363,27 @@ function CampaignBase({ home }: { home: CampaignHome }) {
               </section>
             ) : null}
 
-            <section className="panel">
-              <h2 className="panel-head label">
-                <span>Knowledge</span>
-              </h2>
-              {pages.length === 0 ? (
-                <p className="panel-body muted">
-                  {member || canEdit
-                    ? 'No pages yet.'
-                    : 'Nothing public yet. Pull up a chair and you’ll see more.'}
-                </p>
-              ) : (
-                pages.map(page => (
+            {pages.length > 0 || writes ? (
+              <section className="panel">
+                <h2 className="panel-head label">
+                  <span>Pages</span>
+                </h2>
+                {pages.length === 0 ? (
+                  <p className="panel-body muted">
+                    House rules, a recap of the world, anything your players should find again.
+                  </p>
+                ) : null}
+                {pages.map(page => (
                   <div key={page.slug} className="link-row">
                     <ToPage kind={kind} id={id} slug={page.slug}>
                       {page.title}
                     </ToPage>
-                    <span className="pill">{VIS_LABEL[page.visibility]}</span>
+                    {writes ? <span className="pill">{VIS_LABEL[page.visibility]}</span> : null}
                   </div>
-                ))
-              )}
-            </section>
+                ))}
+                {writes ? <NewPage kind={kind} id={id} /> : null}
+              </section>
+            ) : null}
 
             {/* Last, so nothing above it moves when it arrives. */}
             <CampaignConduct slug={home.slug} />
@@ -403,20 +405,25 @@ function CampaignBase({ home }: { home: CampaignHome }) {
             >
               <LeaveCampaign home={home} />
             </Roster>
-            <section className="panel">
-              <h2 className="panel-head label">Links</h2>
-              {links.length === 0 ? <p className="panel-body muted">No links yet.</p> : null}
-              {links.map(link => (
-                <LinkRow
-                  key={link.id}
-                  link={link}
-                  canEdit={canEdit}
-                  removable={!link.id.startsWith('cms:')}
-                  kind={kind}
-                  id={id}
-                />
-              ))}
-            </section>
+            {links.length > 0 || writes ? (
+              <section className="panel">
+                <h2 className="panel-head label">Links</h2>
+                {links.length === 0 ? (
+                  <p className="panel-body muted">Your map, your rules, wherever you play.</p>
+                ) : null}
+                {links.map(link => (
+                  <LinkRow
+                    key={link.id}
+                    link={link}
+                    canEdit={writes}
+                    removable={!link.id.startsWith('cms:')}
+                    kind={kind}
+                    id={id}
+                  />
+                ))}
+                {writes ? <NewLink kind={kind} id={id} runsCircle={canEdit} /> : null}
+              </section>
+            ) : null}
             {plays ? <LinesAndVeils slug={home.slug} /> : null}
             <SuggestionBox slug={home.slug} />
           </aside>

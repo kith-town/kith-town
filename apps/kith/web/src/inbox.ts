@@ -84,6 +84,8 @@ export type InboxItem =
     })
   | (InboxBase & { kind: 'survey'; surveyId: string; title: string })
   | (InboxBase & { kind: 'site-gone'; site: string })
+  /** A player's account was deleted lately, and their seat stays. */
+  | (InboxBase & { kind: 'account-off'; who: string; signedUp: boolean })
   | (InboxBase & {
       kind: 'stop-sign'
       game: string
@@ -114,10 +116,13 @@ export const useInbox = (enabled = true) =>
 
 /**
  * How many still wait on you, for the count in the menu: a poll you have
- * answered stays in the list to change, but asks nothing more.
+ * answered stays in the list to change, but asks nothing more, and a deleted
+ * account is only something to know.
  */
 export const waitingIn = (items: readonly InboxItem[]): number =>
-  items.filter(item => item.kind !== 'poll' || item.settles || !item.answered).length
+  items.filter(
+    item => item.kind !== 'account-off' && (item.kind !== 'poll' || item.settles || !item.answered)
+  ).length
 
 function useInboxRefresh() {
   const client = useQueryClient()

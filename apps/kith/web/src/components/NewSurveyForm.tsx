@@ -1,9 +1,13 @@
 import { useState } from 'react'
+import { useIsMutating } from '@tanstack/react-query'
 import { Button } from '@kithtown/ui/react/button'
 import { Confirm } from '@kithtown/ui/react/confirm'
 import { SafetyCredits } from './SafetyCredits.tsx'
+import { StillHere } from './StillHere.tsx'
+import { readText } from '../drafts.ts'
+import { land, useKeeping, useLanding } from '../kept-edit.ts'
 import { SAFETY_CREDITS } from '../../../src/safety-credits.ts'
-import { useSendSurvey } from '../api.ts'
+import { surveySend, useSendSurvey } from '../sending.ts'
 import type { NewQuestion, NewSurvey } from '../survey-question.ts'
 import {
   useDeleteTemplate,
@@ -51,19 +55,43 @@ const surveyOf = (draft: Draft): NewSurvey => ({
 
 const same = (a: Draft, b: Draft) => JSON.stringify(surveyOf(a)) === JSON.stringify(surveyOf(b))
 
+/** A survey left unsent, and the template it was filled from. */
+interface Unsent {
+  draft: Draft
+  from: SurveyTemplate | null
+}
+const unsentAt = (key: string): Unsent | undefined => {
+  try {
+    const kept = JSON.parse(readText(key) ?? 'null') as Unsent | null
+    return kept?.draft?.questions?.length ? kept : undefined
+  } catch {
+    return undefined
+  }
+}
+
 /**
  * Write a survey and send it: from nothing, from one of Kith.town's templates,
  * or from one of your own. What is sent is whatever the form holds, so changing
  * it for one campaign leaves the template alone until you save it.
  */
-export function NewSurveyForm({ id, players }: { id: string; players: number }) {
+export function NewSurveyForm({
+  id,
+  kept,
+  players
+}: {
+  id: string
+  /** Where this browser keeps one not sent yet. */
+  kept: string
+  players: number
+}) {
   const send = useSendSurvey(id)
   const templates = useSurveyTemplates()
   const save = useSaveTemplate()
   const remove = useDeleteTemplate()
-  const [draft, setDraft] = useState<Draft>(blank)
+  const [unsent] = useState(() => unsentAt(kept))
+  const [draft, setDraft] = useState<Draft>(() => unsent?.draft ?? blank())
   /** The template the form was filled from, as it was then. */
-  const [from, setFrom] = useState<SurveyTemplate | null>(null)
+  const [from, setFrom] = useState<SurveyTemplate | null>(unsent?.from ?? null)
   /** What to start from instead, waiting for a yes to losing the changes made. */
   const [swap, setSwap] = useState<{ to: SurveyTemplate | null } | null>(null)
   const [deleting, setDeleting] = useState(false)
@@ -71,7 +99,16 @@ export function NewSurveyForm({ id, players }: { id: string; players: number }) 
   /** Which buttons were pressed last, the template's or the form's: what came of it shows beside them. */
   const [at, setAt] = useState<'template' | 'foot'>('foot')
 
-  const busy = send.isPending || save.isPending || remove.isPending
+  // Sent from this form or from one left since: not to be sent twice.
+  const sending = useIsMutating({ mutationKey: surveySend(id) }) > 0
+  const busy = sending || save.isPending || remove.isPending
+  // Its template was rewritten or deleted since: this is a survey of its own then, and saves over nothing.
+  const [checked, setChecked] = useState(!unsent?.from)
+  if (!checked && !busy && templates.isSuccess && !templates.isFetching) {
+    setChecked(true)
+    const now = templates.data.templates.find(t => t.id === from?.id)
+    if (from && !(now && same(draftOf(now), draftOf(from)))) setFrom(null)
+  }
   const quiet = () => {
     setSaid('')
     send.reset()
@@ -93,6 +130,15 @@ export function NewSurveyForm({ id, players }: { id: string; players: number }) 
   }
 
   const changed = !same(draft, from ? draftOf(from) : blank())
+  const text = JSON.stringify({ draft, from } satisfies Unsent)
+  useKeeping(kept, changed ? text : undefined)
+  useLanding(kept, ({ text: sent }) => {
+    if (text !== sent) return
+    setFrom(null)
+    setDraft(blank())
+  })
+  const [here, setHere] = useState(unsent !== undefined)
+  if (here && !changed) setHere(false)
   const pick = (templateId: string) => {
     const to = templates.data?.templates.find(t => t.id === templateId) ?? null
     if (changed) setSwap({ to })
@@ -127,13 +173,14 @@ export function NewSurveyForm({ id, players }: { id: string; players: number }) 
   const sendIt = () => {
     quiet()
     setAt('foot')
-    send.mutate(surveyOf(draft), {
-      onSuccess: () => {
-        setFrom(null)
-        setDraft(blank())
-        setSaid('Sent. Each player has it in their Inbox and by DM.')
-      }
-    })
+    send
+      .mutateAsync(surveyOf(draft), {
+        onSuccess: () => setSaid('Sent. Each player has it in their Inbox and by DM.')
+      })
+      .then(
+        () => land(kept, { text }),
+        () => {} // Refused: said below.
+      )
   }
 
   /** Reworded, only its writer knows if a question still uses the tool it credits. */
@@ -167,6 +214,7 @@ export function NewSurveyForm({ id, players }: { id: string; players: number }) 
         style={{ gap: 12 }}
         onSubmit={e => e.preventDefault()}
       >
+        <StillHere left={here ? { discard: () => start(from) } : null} busy={busy} />
         <label className="stack" style={{ gap: 4 }}>
           Start from
           <select

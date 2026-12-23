@@ -351,17 +351,6 @@ export function useCancelSession() {
   })
 }
 
-/** The suggestion box. Anonymous keeps no name at all. */
-export function useSuggestion(slug: string) {
-  return useMutation({
-    mutationFn: (input: { body: string; anonymous: boolean }) =>
-      api<{ ok: true }>(`/api/v1/homes/${encodeURIComponent(slug)}/suggestions`, {
-        method: 'POST',
-        body: input
-      })
-  })
-}
-
 /** Suggest or report: a public GitHub issue within the hour, with no name on it. */
 export function useFeedback() {
   return useMutation({
@@ -449,6 +438,7 @@ export const useGameWords = (id: string) =>
 export function useGameWordsEdit(id: string) {
   const client = useQueryClient()
   return useMutation({
+    mutationKey: ['game-words', id],
     mutationFn: (patch: Partial<GameWords>) =>
       api<GameWords>(`/api/v1/campaigns/${encodeURIComponent(id)}/words`, {
         method: 'PUT',
@@ -557,6 +547,7 @@ function afterCampaignChange(
 export function useCampaignEdit(id: string) {
   const client = useQueryClient()
   return useMutation({
+    mutationKey: ['campaign-edit', id],
     mutationFn: (edit: CampaignEdit) =>
       api<CampaignPlan>(`/api/v1/campaigns/${encodeURIComponent(id)}`, {
         method: 'PATCH',
@@ -702,7 +693,7 @@ export function useCircleGameEdit(id: string) {
 export interface CircleSetting {
   key: string
   label: string
-  kind: 'text' | 'number' | 'list' | 'zone' | 'channel' | 'role' | 'person'
+  kind: 'text' | 'number' | 'zone' | 'channel' | 'role' | 'person'
   help: string
   caveat?: string
   value: unknown
@@ -871,18 +862,6 @@ export const useTableSurveys = (id: string) =>
     queryFn: () => api<TableSurveys>(`/api/v1/campaigns/${encodeURIComponent(id)}/surveys`),
     retry: false
   })
-
-export function useSendSurvey(id: string) {
-  const client = useQueryClient()
-  return useMutation({
-    mutationFn: (survey: NewSurvey) =>
-      api<TableSurveys>(`/api/v1/campaigns/${encodeURIComponent(id)}/surveys`, {
-        method: 'POST',
-        body: survey
-      }),
-    onSuccess: surveys => client.setQueryData(['table-surveys', id], surveys)
-  })
-}
 
 export function useCloseSurvey(id: string) {
   const client = useQueryClient()

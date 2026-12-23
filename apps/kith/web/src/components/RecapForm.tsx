@@ -1,12 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Button } from '@kithtown/ui/react/button'
 import { useMe } from '../api.ts'
-import { clearText, draftKey, keepText, readText } from '../drafts.ts'
+import { clearText, draftKey, hashOf, keepText, readText } from '../drafts.ts'
 import { useRecap } from '../inbox.ts'
 import { SubmitButton } from './SubmitButton.tsx'
-
-const hashOf = (text: string) =>
-  [...text].reduce((hash, char) => (hash * 31 + (char.codePointAt(0) ?? 0)) | 0, 7)
 
 /** Where this browser keeps a recap not saved yet: a new one of a session, or a change to one. */
 export function useRecapDraft(sessionId: string, written?: { id: number; body: string }): string {

@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { REST_NOTICE_JOB } from '../src/campaigns/rest-notice.ts'
 import { transition } from '../src/campaigns/lifecycle.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { db, schema } from '../src/db/index.ts'
@@ -493,6 +494,57 @@ describe('a campaign that stops', () => {
     ])
     await again(DAY_OF)
     expect(inChannel()).toHaveLength(1)
+  })
+
+  const waiting = () =>
+    db(env).select().from(schema.jobs).where(eq(schema.jobs.kind, REST_NOTICE_JOB)).all()
+
+  // Its evening's own reminder may go up too, as the hour has it.
+  const told = () =>
+    inChannel()
+      .map(p => p.content)
+      .filter(said => / is (on a break|back on)\./.test(said))
+
+  it('says it is on a break, and back on, once a couple of minutes have passed', async () => {
+    await transition(env, 'umbra', 'HIATUS')
+    await drain()
+    expect(told()).toEqual([])
+    await again((await waiting())[0]!.id)
+    expect(told()).toEqual([expect.stringContaining('is on a break.')])
+
+    await transition(env, 'umbra', 'RUNNING')
+    const back = (await waiting()).find(row => row.state === 'pending')
+    await again(back!.id)
+    expect(told()).toHaveLength(2)
+    expect(told()[1]).toContain('is back on.')
+  })
+
+  it('says nothing of a break taken back at once', async () => {
+    await transition(env, 'umbra', 'HIATUS')
+    await transition(env, 'umbra', 'RUNNING')
+    expect(await waiting()).toEqual([])
+  })
+
+  it('says it is back on when word of the break may have gone up', async () => {
+    refuse = down
+    await transition(env, 'umbra', 'HIATUS')
+    await again((await waiting())[0]!.id)
+    refuse = undefined
+    await transition(env, 'umbra', 'RUNNING')
+    const back = (await waiting()).find(row => row.attempts === 0)
+    await again(back!.id)
+    expect(told().at(-1)).toContain('is back on.')
+  })
+
+  it('says it once when two press at the same moment', async () => {
+    await Promise.all([transition(env, 'umbra', 'HIATUS'), transition(env, 'umbra', 'HIATUS')])
+    expect(await waiting()).toHaveLength(1)
+  })
+
+  it('says nothing of a break where there is no channel', async () => {
+    await db(env).update(schema.campaigns).set({ discordChannelId: null })
+    await transition(env, 'umbra', 'HIATUS')
+    expect(await waiting()).toEqual([])
   })
 
   it.each(['discord.event.delete', 'gcal.delete'] as const)(

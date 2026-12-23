@@ -49,8 +49,9 @@ export function LeaveKith({
             <strong>Delete your Kith.town account?</strong> You are signed out everywhere on
             Kith.town, its emails and DMs stop, and the campaigns only you run disappear for
             everybody, there and on SalvageUnion.io and Duality.town. Your accounts and characters
-            on those sites stay as they are. Nothing is erased: sign in to Kith.town again and it
-            all comes back.
+            on those sites stay as they are. You stay on the roster of the campaigns you play in
+            until their GM takes you off, and their GMs are told. Nothing is erased: sign in to
+            Kith.town again and it all comes back.
           </p>
           <div className="row">
             <Button variant="danger" disabled={leave.isPending} onClick={() => leave.mutate('off')}>

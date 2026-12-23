@@ -36,7 +36,7 @@ export class InvalidSetting extends Error {
 }
 
 /** `channel`, `role` and `person` are Discord ids, picked from the circle's server on the page. */
-export type SettingKind = 'text' | 'number' | 'list' | 'zone' | 'channel' | 'role' | 'person'
+export type SettingKind = 'text' | 'number' | 'zone' | 'channel' | 'role' | 'person'
 
 export interface SettingField {
   key: string
@@ -135,21 +135,6 @@ const FIELDS: Omit<SettingField, 'value' | 'fallback'>[] = [
     help: 'The hour (1 to 23, in the campaign’s time zone) a campaign’s reminder goes up in its channel on the day. A campaign can set its own on its Reminders tab.',
     max: 23,
     caveat: 'Reminders not yet sent move to the new hour.',
-    writable: true
-  },
-  {
-    key: SETTING_KEYS.jeopardyLeadHours,
-    label: 'Still on? check',
-    kind: 'number',
-    help: 'How many hours before a session Kith.town asks whether it still runs.',
-    writable: true
-  },
-  {
-    key: SETTING_KEYS.reminderStepsHours,
-    label: 'Reminders before a session',
-    kind: 'list',
-    help: 'How many hours before a session each reminder goes out, largest first.',
-    caveat: 'Reminders already set keep their times.',
     writable: true
   },
   {
@@ -294,30 +279,12 @@ function parse(field: Omit<SettingField, 'value' | 'fallback'>, value: unknown):
     case 'zone': {
       const zone = typeof value === 'string' ? value.trim() : ''
       if (!isTimeZone(zone))
-        throw new InvalidSetting(`${zone || 'that'} is not a timezone this runtime knows`)
+        throw new InvalidSetting(
+          zone
+            ? `Kith.town doesn’t know the time zone “${zone}”. Try America/New_York.`
+            : 'Pick a time zone.'
+        )
       return zone
-    }
-    case 'list': {
-      const steps = Array.isArray(value)
-        ? value.map(Number)
-        : String(value)
-            .split(/[,\s]+/)
-            .filter(Boolean)
-            .map(Number)
-      if (steps.length === 0 || steps.some(step => !Number.isInteger(step) || step <= 0)) {
-        throw new InvalidSetting(`${field.label} is a list of whole hours, each one or more`)
-      }
-      // Strictly descending, which is what "hours before the session" means:
-      // 72, 24, 2. A ladder that is not ordered is one where the reminder
-      // scheduler's "next step" is whichever row it happened to read first.
-      for (let i = 1; i < steps.length; i++) {
-        if ((steps[i] as number) >= (steps[i - 1] as number)) {
-          throw new InvalidSetting(
-            `${field.label} counts down to the session, so each step is fewer hours than the one before it`
-          )
-        }
-      }
-      return steps
     }
   }
 }

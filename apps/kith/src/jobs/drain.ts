@@ -50,6 +50,7 @@ import { HOME_CIRCLE } from '../circles/index.ts'
 import { STOP_SIGN_JOB, retryStopSign } from '../hub/safety.ts'
 import { SUGGESTION_JOB, notifySuggestion } from '../hub/suggestions.ts'
 import { STOP_RESUMED_JOB, sayResumed } from '../hub/stop-now.ts'
+import { REST_NOTICE_JOB, postRestNotice } from '../campaigns/rest-notice.ts'
 import { settlePlace } from '../campaigns/place.ts'
 import { PLACE_JOB } from './place.ts'
 import { LET_GO_JOB, letGoAgain } from '../site-gone.ts'
@@ -509,6 +510,8 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
       return retryStopSign(env, stopSignId)
     }
 
+    case REST_NOTICE_JOB:
+      return postRestNotice(env, job.id, job.payload)
     case STOP_RESUMED_JOB:
       return sayResumed(env, job.payload)
 

@@ -2,6 +2,9 @@ import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
 import { and, eq } from 'drizzle-orm'
 import type { Context } from 'hono'
 import { circleOf } from '../../circles/index.ts'
+import type { Env } from '../../env.ts'
+import type { PersonId } from '../../people.ts'
+import { pagesForGame } from '../../cms/content.ts'
 import { openPollFromConsole } from '../../console/polls.ts'
 import { db, schema } from '../../db/index.ts'
 import { InvalidKnowledge, addLink, putPage, removeLink, removePage } from '../../hub/knowledge.ts'
@@ -168,6 +171,26 @@ function invalid(c: Context<V1Env>, error: unknown) {
   throw error
 }
 
+/** A page kept to whoever runs the circle: a campaign's GM who doesn't can't see it, so may not write over it. */
+async function isCirclesOwn(env: Env, id: string, slug: string): Promise<boolean> {
+  const { pages } = schema
+  const page = await db(env)
+    .select({ visibility: pages.visibility })
+    .from(pages)
+    .where(and(eq(pages.targetType, 'campaign'), eq(pages.targetId, id), eq(pages.slug, slug)))
+    .get()
+  return page?.visibility === 'organisers'
+}
+
+const TAKEN =
+  'This campaign has a page at that address already, which you can’t write over. Copy your words, then write a new page from the campaign’s page, under another title.'
+
+const runsItsCircle = async (
+  env: Env,
+  campaign: typeof schema.campaigns.$inferSelect,
+  userId: PersonId
+): Promise<boolean> => Boolean(await circleToRun(env, circleOf(campaign), userId))
+
 export function tableWritesRoutes(v1: OpenAPIHono<V1Env>) {
   v1.openapi(listingRoute, async c => {
     const userId = c.get('userId')!
@@ -184,7 +207,15 @@ export function tableWritesRoutes(v1: OpenAPIHono<V1Env>) {
   v1.openapi(addLinkRoute, async c => {
     const userId = c.get('userId')!
     const { kind, id } = c.req.valid('param')
-    if (!(await campaignToRun(c.env, id, userId))) return refuse(c, 'not_found', NOT_YOURS)
+    const campaign = await campaignToRun(c.env, id, userId)
+    if (!campaign) return refuse(c, 'not_found', NOT_YOURS)
+    const own = c.req.valid('json').visibility === 'organisers'
+    if (own && !(await runsItsCircle(c.env, campaign, userId)))
+      return refuse(
+        c,
+        'invalid',
+        'Only whoever runs its circle can keep a link to themselves. Pick who else sees it.'
+      )
     try {
       return c.json({ id: await addLink(c.env, kind, id, c.req.valid('json'), userId) }, 201)
     } catch (error) {
@@ -195,10 +226,11 @@ export function tableWritesRoutes(v1: OpenAPIHono<V1Env>) {
   v1.openapi(removeLinkRoute, async c => {
     const userId = c.get('userId')!
     const { id, linkId } = c.req.valid('param')
-    if (!(await campaignToRun(c.env, id, userId))) return refuse(c, 'not_found', NOT_YOURS)
+    const campaign = await campaignToRun(c.env, id, userId)
+    if (!campaign) return refuse(c, 'not_found', NOT_YOURS)
     // Only one of this table's own links: an id from another table is not found.
     const link = await db(c.env)
-      .select({ id: schema.links.id })
+      .select({ visibility: schema.links.visibility })
       .from(schema.links)
       .where(
         and(
@@ -208,7 +240,10 @@ export function tableWritesRoutes(v1: OpenAPIHono<V1Env>) {
         )
       )
       .get()
-    if (!link) return refuse(c, 'not_found', 'That campaign has no such link.')
+    // One kept to whoever runs its circle isn't there, for a GM who doesn't.
+    const hidden =
+      link?.visibility === 'organisers' && !(await runsItsCircle(c.env, campaign, userId))
+    if (!link || hidden) return refuse(c, 'not_found', 'That campaign has no such link.')
     try {
       await removeLink(c.env, linkId, userId)
     } catch (error) {
@@ -220,7 +255,23 @@ export function tableWritesRoutes(v1: OpenAPIHono<V1Env>) {
   v1.openapi(putPageRoute, async c => {
     const userId = c.get('userId')!
     const { kind, id, slug } = c.req.valid('param')
-    if (!(await campaignToRun(c.env, id, userId))) return refuse(c, 'not_found', NOT_YOURS)
+    const campaign = await campaignToRun(c.env, id, userId)
+    if (!campaign) return refuse(c, 'not_found', NOT_YOURS)
+    // An imported page of that address is the one shown: written over, this one could never be read.
+    if ((await pagesForGame(c.env, id)).some(page => page.slug === slug))
+      return refuse(c, 'invalid', TAKEN)
+    const wanted = c.req.valid('json').visibility === 'organisers'
+    if (
+      (wanted || (await isCirclesOwn(c.env, id, slug))) &&
+      !(await runsItsCircle(c.env, campaign, userId))
+    )
+      return refuse(
+        c,
+        'invalid',
+        wanted
+          ? 'Only whoever runs its circle can keep a page to themselves. Pick who else can read it.'
+          : TAKEN
+      )
     try {
       await putPage(c.env, kind, id, slug, c.req.valid('json'), userId)
     } catch (error) {
@@ -232,8 +283,11 @@ export function tableWritesRoutes(v1: OpenAPIHono<V1Env>) {
   v1.openapi(removePageRoute, async c => {
     const userId = c.get('userId')!
     const { kind, id, slug } = c.req.valid('param')
-    if (!(await campaignToRun(c.env, id, userId))) return refuse(c, 'not_found', NOT_YOURS)
-    if (!(await removePage(c.env, kind, id, slug, userId)))
+    const campaign = await campaignToRun(c.env, id, userId)
+    if (!campaign) return refuse(c, 'not_found', NOT_YOURS)
+    const hidden =
+      (await isCirclesOwn(c.env, id, slug)) && !(await runsItsCircle(c.env, campaign, userId))
+    if (hidden || !(await removePage(c.env, kind, id, slug, userId)))
       return refuse(c, 'not_found', 'That campaign has no such page.')
     return c.json({ ok: true as const }, 200)
   })

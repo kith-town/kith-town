@@ -46,35 +46,64 @@ export function clearDraft(key: string, writing: Writing | undefined): void {
   if (kept && writing && sameWriting(kept, writing)) localStorage.removeItem(key)
 }
 
-/** Words not saved yet, kept the same way: a recap. */
-export function readText(key: string): string | undefined {
+/** Only ever read inside a `try`: a browser that blocks storage throws at its very name. */
+export type Where = 'local' | 'session'
+const storage = (where: Where): Storage => (where === 'session' ? sessionStorage : localStorage)
+
+/** Words not saved yet, kept the same way: a recap, a form's changes. In the `session` they go with the tab. */
+export function readText(key: string, store: Where = 'local'): string | undefined {
   try {
-    return localStorage.getItem(key) ?? undefined
+    return storage(store).getItem(key) ?? undefined
   } catch {
     return undefined
   }
 }
 
-export function keepText(key: string, text: string): void {
+export function keepText(key: string, text: string, store: Where = 'local'): void {
   try {
-    localStorage.setItem(key, text)
+    storage(store).setItem(key, text)
   } catch {
     // As for a page.
   }
 }
 
-export function clearText(key: string): void {
+export function clearText(key: string, store: Where = 'local'): void {
   try {
-    localStorage.removeItem(key)
+    storage(store).removeItem(key)
   } catch {
     // Nothing kept.
   }
 }
 
+export const hashOf = (text: string) =>
+  [...text].reduce((hash, char) => (hash * 31 + (char.codePointAt(0) ?? 0)) | 0, 7)
+
+/** Written as drafts are cleared, so this browser's other tabs hear of it: each holds its own `sessionStorage`. */
+const CLEARED = 'kith.drafts-cleared'
+
+/** In another tab somebody signed out: this one's words go too, on the page and kept. */
+export function clearWithOtherTabs(): void {
+  window.addEventListener('storage', event => {
+    if (event.key !== CLEARED || !event.newValue) return
+    clearOwn()
+    window.location.reload()
+  })
+}
+
 export function clearDrafts(): void {
+  clearOwn()
   try {
-    for (const key of Object.keys(localStorage))
-      if (key.startsWith(PREFIX)) localStorage.removeItem(key)
+    localStorage.setItem(CLEARED, String(Date.now()))
+    localStorage.removeItem(CLEARED)
+  } catch {
+    // Storage is off, so nothing is kept in the others either.
+  }
+}
+
+function clearOwn(): void {
+  try {
+    for (const store of [localStorage, sessionStorage])
+      for (const key of Object.keys(store)) if (key.startsWith(PREFIX)) store.removeItem(key)
   } catch {
     // Nothing kept.
   }

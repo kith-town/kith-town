@@ -21,6 +21,26 @@ import { onDay, stamp } from '../format.ts'
 import { zoneName } from '../zone.ts'
 import { CircleFrame } from './CirclePage.tsx'
 
+/** What a GM sets up a circle with; the rest are folded away under them. */
+const EVERYDAY = new Set([
+  'discord.scheduling_channel_id',
+  'discord.admin_user_id',
+  'timezone',
+  'attendance.day_of_hour',
+  'horizon.sessions'
+])
+
+type Outcome = 'saved' | { refused: string } | null
+
+/** What came of saving a setting, beside it. */
+function Said({ id, outcome }: { id: string; outcome: Outcome }) {
+  return (
+    <p id={id} role="status" className={outcome && outcome !== 'saved' ? 'notice error' : 'muted'}>
+      {outcome === 'saved' ? 'Saved.' : outcome?.refused}
+    </p>
+  )
+}
+
 /** A circle's Settings tab: every key Kith reads for it, with what changing it costs. */
 export function CircleSettingsTab() {
   const { id } = useParams({ from: '/shell/dashboard/circles/$id/settings' })
@@ -31,6 +51,29 @@ export function CircleSettingsTab() {
 function SettingsBody({ id }: { id: string }) {
   const settings = useCircleSettings(id)
   const edit = useCircleSettingEdit(id)
+  // What came of the last save, for the field it was of alone.
+  const outcome = (key: string): Outcome =>
+    edit.variables?.key !== key
+      ? null
+      : edit.isError
+        ? { refused: edit.error.message }
+        : edit.isSuccess
+          ? 'saved'
+          : null
+  const rows = (which: (field: CircleSetting) => boolean) =>
+    settings.data?.filter(which).map(field => (
+      <SettingRow
+        // The zone may be filled in from this browser while the page is open (FillZones).
+        key={`${id}:${field.key}${field.kind === 'zone' ? `:${shown(field.value)}` : ''}`}
+        circleId={id}
+        field={field}
+        busy={edit.isPending}
+        outcome={outcome(field.key)}
+        save={(value, done) =>
+          edit.mutate({ key: field.key, value }, done ? { onSuccess: done } : {})
+        }
+      />
+    ))
   return (
     <CircleFrame id={id}>
       <ConnectServer id={id} />
@@ -40,33 +83,25 @@ function SettingsBody({ id }: { id: string }) {
           <GetJarvis />
         </div>
       ) : null}
-      {edit.isError ? (
-        <p className="notice error" role="alert">
-          {edit.error.message}
-        </p>
-      ) : null}
       {settings.data ? (
         <section className="panel">
           <div className="panel-head label">
             <span>Settings</span>
           </div>
           <div className="panel-body stack" style={{ gap: 20 }}>
-            {settings.data.map(field => (
-              <SettingRow
-                // The zone may be filled in from this browser while the page is open (FillZones).
-                key={`${id}:${field.key}${field.kind === 'zone' ? `:${shown(field.value)}` : ''}`}
-                circleId={id}
-                field={field}
-                busy={edit.isPending}
-                save={(value, done) =>
-                  edit.mutate({ key: field.key, value }, done ? { onSuccess: done } : {})
-                }
-              />
-            ))}
+            {rows(field => EVERYDAY.has(field.key))}
           </div>
         </section>
       ) : null}
-      {settings.data && id !== FIRST_CIRCLE_ID ? <TestCircle id={id} /> : null}
+      {settings.data ? (
+        <details className="panel more-settings">
+          <summary className="panel-head label">Testing and advanced</summary>
+          <div className="panel-body stack" style={{ gap: 20 }}>
+            {rows(field => !EVERYDAY.has(field.key))}
+          </div>
+          {id === FIRST_CIRCLE_ID ? null : <TestCircle id={id} />}
+        </details>
+      ) : null}
     </CircleFrame>
   )
 }
@@ -193,6 +228,7 @@ function SettingRow(props: {
   circleId: string
   field: CircleSetting
   busy: boolean
+  outcome: Outcome
   save: (value: string, done?: () => void) => void
 }) {
   return props.field.kind === 'person' && props.field.writable ? (
@@ -207,11 +243,13 @@ function PersonSettingRow({
   circleId,
   field,
   busy,
+  outcome,
   save
 }: {
   circleId: string
   field: CircleSetting
   busy: boolean
+  outcome: Outcome
   save: (value: string, done?: () => void) => void
 }) {
   const now = shown(field.value)
@@ -232,6 +270,7 @@ function PersonSettingRow({
         busy={busy}
         onPick={save}
       />
+      <Said id={`said-${field.key}`} outcome={outcome} />
       <p className="muted" style={{ fontSize: 13 }}>
         {field.help}
         {field.caveat ? ` ${field.caveat}` : ''}
@@ -244,16 +283,20 @@ function FieldSettingRow({
   circleId,
   field,
   busy,
+  outcome,
   save
 }: {
   circleId: string
   field: CircleSetting
   busy: boolean
+  outcome: Outcome
   save: (value: string, done?: () => void) => void
 }) {
   const [draft, setDraft] = useState(shown(field.value))
   const changed = draft.trim() !== shown(field.value)
   const inputId = `setting-${field.key}`
+  const saidId = `said-${field.key}`
+  const wrong = outcome !== null && outcome !== 'saved'
   const submit = (event: FormEvent) => {
     event.preventDefault()
     if (changed && draft.trim()) save(draft.trim())
@@ -284,6 +327,8 @@ function FieldSettingRow({
               id={inputId}
               value={draft}
               disabled={!field.writable}
+              aria-invalid={wrong}
+              aria-describedby={saidId}
               placeholder={shown(field.fallback) ? `Default: ${shown(field.fallback)}` : 'Not set'}
               {...(field.kind === 'number'
                 ? { type: 'number', min: 1, ...(field.max ? { max: field.max } : {}) }
@@ -293,9 +338,14 @@ function FieldSettingRow({
           )}
         </div>
         {field.writable ? (
-          <SubmitButton disabled={busy || !changed || !draft.trim()}>Save</SubmitButton>
+          <SubmitButton disabled={busy || !changed || !draft.trim()}>
+            Save
+            {/* Ten buttons say Save: read out, each says what. */}
+            <span className="visually-hidden"> {field.label.toLowerCase()}</span>
+          </SubmitButton>
         ) : null}
       </div>
+      <Said id={saidId} outcome={outcome === 'saved' && changed ? null : outcome} />
       <p className="muted" style={{ fontSize: 13 }}>
         {field.help}
         {field.caveat ? ` ${field.caveat}` : ''}

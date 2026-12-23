@@ -12,7 +12,7 @@ import { StartCircle, useCirclesIRun } from './CirclePage.tsx'
 const STATE: Record<TableToRun['state'], string> = {
   RUNNING: 'Running',
   FORMING: 'Forming',
-  HIATUS: 'On hiatus',
+  HIATUS: 'On a break',
   CONCLUDED: 'Concluded'
 }
 
