@@ -159,11 +159,14 @@ test('on a phone an answer is a finger’s size, clear of the stop sign', async 
   await standIn(page, {
     'GET /session': SIGNED_IN,
     'GET /me': me,
-    'GET /agenda': { asOf: 0, rows: [row(4, WEEK, { role: 'player', quorum })] }
+    'GET /agenda': {
+      asOf: 0,
+      rows: [row(4, WEEK, { role: 'player', quorum }), row(5, 2 * WEEK, { role: 'player' })]
+    }
   })
   await page.goto('/agenda')
-  await expect(page.locator('article')).toContainText('1 in, 1 out, needs 3')
-  for (const name of ['In', 'Maybe', 'Out']) {
+  await expect(page.locator('article').first()).toContainText('1 in, 1 out, needs 3')
+  for (const name of ['In', 'Maybe', 'Out', 'I can’t make it']) {
     const box = await page.getByRole('button', { name, exact: true }).boundingBox()
     expect(box?.height).toBeGreaterThanOrEqual(44)
     expect(box?.width).toBeGreaterThanOrEqual(44)

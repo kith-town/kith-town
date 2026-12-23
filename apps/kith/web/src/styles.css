@@ -733,12 +733,12 @@ st-segmented::part(option) {
   .panel-row > .segmented {
     margin-left: auto;
   }
-  :is(.row-answer, .segmented > st-button)::part(control) {
+  .segmented > st-button::part(control) {
     min-width: 44px;
     min-height: 44px;
   }
-  .row-answer::part(control) {
-    min-width: 105px;
+  st-button.row-answer::part(control) {
+    min-height: 44px;
   }
 }
 .panel-row.jeopardy {
