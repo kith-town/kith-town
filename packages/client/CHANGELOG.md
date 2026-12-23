@@ -1,5 +1,11 @@
 # @kithtown/client
 
+## 3.14.0
+
+### Patch Changes
+
+- [#485](https://github.com/kith-town/kith-town/pull/485) [`6737632`](https://github.com/kith-town/kith-town/commit/6737632e31493b0bd12ac0655cd41de33b51335a) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The stop sign's calls can answer 429: Discord didn't say whether somebody has the campaign's role.
+
 ## 3.13.0
 
 ### Minor Changes
