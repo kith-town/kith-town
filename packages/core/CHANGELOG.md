@@ -1,5 +1,9 @@
 # @kithtown/core
 
+## 3.13.0
+
+No changes in this release.
+
 ## 3.12.0
 
 ### Minor Changes

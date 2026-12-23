@@ -1,5 +1,31 @@
 # @kithtown/client
 
+## 3.13.0
+
+### Minor Changes
+
+- [#478](https://github.com/kith-town/kith-town/pull/478) [`4369275`](https://github.com/kith-town/kith-town/commit/436927575aa254a82f11a2505ced9d3d243765b2) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The Inbox has the kind `account-off`: a player on a campaign you run deleted their Kith.town account and still has a seat there, or a place in one still forming (`signedUp`). A circle's settings no longer hold the reminder ladder or "Still on?" hours, which nothing read, so no field is of the kind `list`.
+
+- [#469](https://github.com/kith-town/kith-town/pull/469) [`4e2c6ff`](https://github.com/kith-town/kith-town/commit/4e2c6ff80e9f084fea2c68c7ef4417e2d5378454) Thanks [@alxjrvs](https://github.com/alxjrvs)! - People ask to join a campaign and whoever runs it answers. `PUT /v1/campaigns/{id}/signup` answers `asked`, a listing's `mine` may be `asked` or `declined`, and `open` follows the campaign's own switch (`acceptingSignups` on its plan and roster). The Inbox has the kinds `ask`, `place` and `server-invite`, (whose `place` may be `declined` or `left-out`), answered with `PUT /v1/asks/{id}` and `POST /v1/asks/{id}/seen`. The server door (`/v1/door/{id}`, `/v1/circles/{id}/door`) is gone, and a listing's `held` is always false.
+
+- [#475](https://github.com/kith-town/kith-town/pull/475) [`f1eecc3`](https://github.com/kith-town/kith-town/commit/f1eecc306baa6bec95b2af1deadf2be5e5dd2266) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A concluded campaign says so. `managedTable` answers `concluded`, with nothing next, and `<st-campaign-card variant="member">` reads "This campaign has concluded." (`concluded-label`) instead of offering its GM a day to set. Its links also refuse a `javascript:` address with a tab or a control character hidden in it.
+
+- [#472](https://github.com/kith-town/kith-town/pull/472) [`0e66314`](https://github.com/kith-town/kith-town/commit/0e66314e1c06c63cc3dfd3874b633952bb01d5ba) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `leave` takes `leftAt`, when a player left on your site, for a leaving told late: Kith changes nothing for somebody who has taken a place at the campaign since.
+
+- [#470](https://github.com/kith-town/kith-town/pull/470) [`006e1ba`](https://github.com/kith-town/kith-town/commit/006e1ba8998099639a35cc85861c8240109c0bbd) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `PATCH /v1/campaigns/{id}` takes `sessionsMade` with a new regular day: whether the sessions already made move to it. A campaign's plan lists them under `regular`.
+
+- [#474](https://github.com/kith-town/kith-town/pull/474) [`6132995`](https://github.com/kith-town/kith-town/commit/6132995e37b8670a631350db1aa26e5e193bc5e4) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The session says whether you are in any campaign, signed up for one or waiting on one (`placed`), and a campaign you may run says whether you are its GM (`runs`).
+
+- [#471](https://github.com/kith-town/kith-town/pull/471) [`916dae4`](https://github.com/kith-town/kith-town/commit/916dae4fc911755fc3ed559be70e2811ee5219bd) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A GM's answer to an evening on hold can carry the days to ask the table about (`slots`), and `GET /sessions/{id}/days` offers the next few evenings with what else they have on.
+
+- [#473](https://github.com/kith-town/kith-town/pull/473) [`10d6aec`](https://github.com/kith-town/kith-town/commit/10d6aec80b2f7a8952adde836e16954e0a753f3c) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A session you run says whether you may write its recap and which recaps are yours, and Kith.town's own site can write down who came, change a recap and say there won't be one.
+
+- [#476](https://github.com/kith-town/kith-town/pull/476) [`09f6eff`](https://github.com/kith-town/kith-town/commit/09f6efff5fdbc22c5ad8add70da194050183e800) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A campaign's listing carries its circle's `slug`, for a link to the circle's page, or null where it has none.
+
+### Patch Changes
+
+- [#477](https://github.com/kith-town/kith-town/pull/477) [`94e2906`](https://github.com/kith-town/kith-town/commit/94e2906b6d06d72bac6ba3719cd213cdb67f1539) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Nobody is sent to a central site that is down. With `handOff.health` (`/healthz`), a "Sign in" button asks the trusted site first and, while it is away, keeps the visitor on your own page with `awayMark`. `readManagedTable` logs an error when Kith.town can't be asked, so it is counted.
+
 ## 3.12.0
 
 ### Minor Changes
