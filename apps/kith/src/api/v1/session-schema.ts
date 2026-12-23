@@ -26,7 +26,10 @@ export const SiteSession = z
       runsTable: z.boolean().openapi({
         description: 'Whether they may run a table: one they GM, or any in a circle they run.'
       }),
-      circlesRun: z.number().int().openapi({ description: 'How many circles they run.' })
+      circlesRun: z.number().int().openapi({ description: 'How many circles they run.' }),
+      placed: z.boolean().openapi({
+        description: 'Whether they are in any campaign, signed up for one or waiting on one.'
+      })
     })
   ])
   .openapi('SiteSession')

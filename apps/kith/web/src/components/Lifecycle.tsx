@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from '@tanstack/react-router'
 import { nextEvening } from '../../../src/campaigns/recurrence.ts'
 import { Button } from '@kithtown/ui/react/button'
 import { Confirm } from '@kithtown/ui/react/confirm'
@@ -115,6 +116,20 @@ export function Lifecycle({ plan }: { plan: CampaignPlan }) {
         ) : (
           <p className="muted">It has concluded.</p>
         )}
+        {forming ? (
+          <p className="muted">
+            {plan.cadence.stated ? (
+              plays
+            ) : (
+              <>
+                No regular time yet.{' '}
+                <Link to="/tables/$id/campaign" params={{ id: plan.id }}>
+                  Set one in Settings
+                </Link>
+              </>
+            )}
+          </p>
+        ) : null}
       </div>
       <Confirm
         open={pending !== null}

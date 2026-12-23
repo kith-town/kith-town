@@ -45,8 +45,8 @@ export function StartCircle() {
       </div>
       <form className="panel-body stack" style={{ gap: 8 }} onSubmit={submit}>
         <p className="muted">
-          A circle is your group: its campaigns and the people in them. You can connect a Discord
-          server whenever you like.
+          A circle is your group: its campaigns and the people in them. Name it, then make your
+          first campaign. You can connect a Discord server whenever you like.
         </p>
         <div className="row">
           <input

@@ -128,7 +128,9 @@ describe('reading the hub', () => {
       organiser: true,
       user: { id: '1003', name: 'Rowan' },
       runsTable: true,
-      circlesRun: 1
+      circlesRun: 1,
+      // They run the circle and are in none of its campaigns.
+      placed: false
     })
 
     // What the dashboard's menu is drawn from: somebody who runs nothing gets no table links.
@@ -142,7 +144,8 @@ describe('reading the hub', () => {
       .values({ campaignId: 'hollowmere', userId: '1001', role: 'gm' })
     expect(await (await call('GET', '/api/v1/session', await as('1001'))).json()).toMatchObject({
       runsTable: true,
-      circlesRun: 0
+      circlesRun: 0,
+      placed: true
     })
   })
 

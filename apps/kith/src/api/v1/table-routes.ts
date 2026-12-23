@@ -1,3 +1,4 @@
+import { TableToRun, type TableToRun as Table } from './table-schema.ts'
 import type { PersonId } from '../../people.ts'
 import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
 import { and, eq, isNull } from 'drizzle-orm'
@@ -17,7 +18,7 @@ import { db, schema } from '../../db/index.ts'
 import type { Env } from '../../env.ts'
 import { canAct } from '../../hub/visibility.ts'
 import { Id, body, json, refusal, refuse, uploadGuard, writeGuard, type V1Env } from './http.ts'
-import { GameWords, TableToRun, type TableToRun as Table } from './schemas.ts'
+import { GameWords } from './schemas.ts'
 
 /**
  * The dashboard's Tables: the tables you may run, and each one's Page
@@ -144,6 +145,7 @@ export async function tablesOf(env: Env, userId: PersonId): Promise<Table[]> {
     .from(schema.campaignMembers)
     .where(and(eq(schema.campaignMembers.userId, userId), eq(schema.campaignMembers.role, 'gm')))
     .all()
+  const seated = new Set(seats.map(seat => seat.campaignId))
   const gm = new Set<string>()
   for (const { campaignId } of seats) {
     const campaign = campaigns.find(c => c.id === campaignId)
@@ -161,7 +163,16 @@ export async function tablesOf(env: Env, userId: PersonId): Promise<Table[]> {
       const circleId = circleOf(c)
       const role = runs.has(circleId) ? 'organiser' : gm.has(c.id) ? 'gm' : null
       return role
-        ? [{ id: c.id, circleId, name: c.name, state: c.state as Table['state'], role }]
+        ? [
+            {
+              id: c.id,
+              circleId,
+              name: c.name,
+              state: c.state as Table['state'],
+              role,
+              runs: seated.has(c.id)
+            }
+          ]
         : []
     })
     .sort((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state] || a.name.localeCompare(b.name))

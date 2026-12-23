@@ -17,6 +17,7 @@ import {
 import { AskDays } from '../components/AskDays.tsx'
 import { RecapForm, useRecapDraft } from '../components/RecapForm.tsx'
 import { readText } from '../drafts.ts'
+import { NewHere, useNewHere } from '../components/NewHere.tsx'
 import { NewsWords, newsTitle } from '../components/NewsWords.tsx'
 import { ago, isoDay, listed, onDay, stamp } from '../format.ts'
 import { needsAnswer } from '../components/AgendaRow.tsx'
@@ -51,6 +52,7 @@ export function Inbox() {
   const items = inbox.data?.items ?? []
   // Only the day itself brings a session here, so one still short of yeses is said to be on the Agenda.
   const agenda = useAgenda('mine')
+  const newHere = useNewHere()
   const unanswered = (agenda.data?.rows ?? []).some(needsAnswer)
   const circleName = (id: string) =>
     circles.length > 1 ? (circles.find(c => c.id === id)?.name ?? null) : null
@@ -71,7 +73,9 @@ export function Inbox() {
           <GetJarvis />
         </div>
       ) : null}
-      {inbox.isSuccess && items.length === 0 && !agenda.isPending ? (
+      {inbox.isSuccess && items.length === 0 && newHere ? (
+        <NewHere who={newHere} />
+      ) : inbox.isSuccess && items.length === 0 && !agenda.isPending && newHere === null ? (
         <p className="empty">
           {agenda.isError ? (
             // Not knowing what the Agenda holds, it says nothing about it.

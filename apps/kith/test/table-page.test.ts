@@ -11,7 +11,7 @@ import { resetSettings } from './reset-settings.ts'
 import { setWords } from './words-fixture.ts'
 import { makeGm } from './gm.ts'
 import { api, as, testEnv } from './helpers.ts'
-import { bothIds } from './rows.ts'
+import { addMember, bothIds } from './rows.ts'
 
 /**
  * The dashboard's Tables and each one's Table Page tab: a table's own words,
@@ -82,7 +82,7 @@ describe('GET /api/v1/me/tables', () => {
     const tables = async (who: string) =>
       (
         (await (await api('GET', '/me/tables', await as(who))).json()) as {
-          tables: { id: string; role: string }[]
+          tables: { id: string; role: string; runs: boolean }[]
         }
       ).tables
     expect(await tables('gm-1')).toEqual([
@@ -92,6 +92,9 @@ describe('GET /api/v1/me/tables', () => {
       ['hollowmere', 'organiser'],
       ['ashfall', 'organiser']
     ])
+    // Running the circle doesn't hide that they are a campaign's GM as well.
+    await addMember('ashfall', 'owner-1', { role: 'gm' })
+    expect((await tables('owner-1')).map(t => t.runs)).toEqual([false, true])
     expect((await tables('org-2')).map(t => t.id)).toEqual(['elsewhere'])
     expect(await tables('p-1')).toEqual([])
   })

@@ -80,7 +80,7 @@ export function Tables() {
                 <span className="table-list-words">
                   <span className="table-list-name">{table.name}</span>
                   <span className="muted">
-                    {STATE[table.state]} · {table.role === 'gm' ? 'You run it' : 'Your circle’s'}
+                    {STATE[table.state]} · {table.runs ? 'You run it' : 'In your circle'}
                   </span>
                 </span>
               </Link>

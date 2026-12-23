@@ -21,4 +21,6 @@ export type Me =
       /** What the dashboard's menu is drawn from before the lists themselves arrive. */
       runsTable: boolean
       circlesRun: number
+      /** In any campaign, signed up for one or waiting on one. */
+      placed: boolean
     }

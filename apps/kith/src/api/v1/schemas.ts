@@ -378,19 +378,6 @@ export const PublicCampaign = z
   })
   .openapi('PublicCampaign')
 
-/** A table you may run: you GM it, or you run its circle. */
-export const TableToRun = z
-  .object({
-    id: z.string(),
-    circleId: z.string(),
-    name: z.string(),
-    state: z.enum(['FORMING', 'RUNNING', 'HIATUS', 'CONCLUDED']),
-    role: z
-      .enum(['gm', 'organiser'])
-      .openapi({ description: 'Why you may: you GM it, or you run its circle.' })
-  })
-  .openapi('TableToRun')
-
 const wordLink = z.string().nullable()
 
 /**
@@ -415,7 +402,6 @@ export const GameWords = z
   })
   .openapi('GameWords')
 export type GameWords = z.infer<typeof GameWords>
-export type TableToRun = z.infer<typeof TableToRun>
 
 /** Who runs a circle beside its owner, for its Circle page. */
 export const CirclePeople = z

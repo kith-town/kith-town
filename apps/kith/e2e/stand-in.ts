@@ -7,7 +7,10 @@ export const SIGNED_IN = {
   discord: false,
   organiser: false,
   server: 'member',
-  invite: null
+  invite: null,
+  runsTable: false,
+  circlesRun: 0,
+  placed: true
 }
 
 type Answer = object | ((route: Route) => unknown)

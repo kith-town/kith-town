@@ -10098,6 +10098,8 @@ export type components = {
              * @enum {string}
              */
             role: "gm" | "organiser";
+            /** @description You are its GM, whatever else lets you. */
+            runs: boolean;
         };
         GameWords: {
             tagline: string | null;
@@ -10704,6 +10706,8 @@ export type components = {
             runsTable: boolean;
             /** @description How many circles they run. */
             circlesRun: number;
+            /** @description Whether they are in any campaign, signed up for one or waiting on one. */
+            placed: boolean;
         };
         TableView: {
             listing: components["schemas"]["Listing"];

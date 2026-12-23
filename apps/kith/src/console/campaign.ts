@@ -224,22 +224,22 @@ function noteFor(
 ): string | null {
   if (upcoming > 0) return null
   if (state === 'CONCLUDED') {
-    return 'This campaign has concluded. Nothing further is materialised, and nothing will be.'
+    return 'This campaign has concluded, so nothing more is coming.'
   }
   if (state === 'FORMING') {
     return 'No regular sessions until the campaign starts. A Session 0 can go on now: add it here.'
   }
   if (state === 'HIATUS') {
-    return 'On hiatus, so nothing is being materialised. Bring it back to running to fill the horizon again.'
+    return 'It’s on hiatus, so Kith.town makes no sessions. Bring it back and they start again.'
   }
   if (ahead > 0) {
     return 'Every session ahead is called off. Put one back on, or add another.'
   }
   if (!cadence.stated) {
-    return 'No regular slot set, so Kith.town makes no sessions by itself. Add each one here, or set a slot in Settings.'
+    return 'No regular time yet, so Kith.town makes no sessions by itself. Add each one here, or set a time in Settings.'
   }
   if (remaining === 0) {
-    return 'This campaign has materialised every session it was going to. Raise the maximum, or conclude it.'
+    return 'Every session it was going to have is made. Raise how many there are in Settings, or conclude it.'
   }
   return 'Its sessions show up here within the hour.'
 }

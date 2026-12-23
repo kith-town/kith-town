@@ -55,6 +55,19 @@ function SignedInBody() {
   const [note, setNote] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
 
+  const [checking, setChecking] = useState(false)
+  /** Confirmed since, the page goes on by itself; if not, that is said. */
+  const check = async () => {
+    setNote(null)
+    setChecking(true)
+    const { data, error } = await session.refetch()
+    setChecking(false)
+    if (error) setNote(error.message)
+    else if (data && data.emailVerified !== true)
+      setNote('Not confirmed yet. Look for our email, and check your spam folder.')
+    else void client.invalidateQueries()
+  }
+
   const say = async (response: Response, ok: string) => {
     if (response.ok) return setNote(ok)
     const answer = (await response.json().catch(() => null)) as { errorMessage?: string } | null
@@ -62,7 +75,8 @@ function SignedInBody() {
   }
 
   if (session.isPending) return <main className="page" aria-busy="true" />
-  if (session.error)
+  // One read before stands while a later read fails.
+  if (session.isLoadingError)
     return (
       <main className="page">
         <p className="notice error">{session.error.message}</p>
@@ -98,14 +112,18 @@ function SignedInBody() {
   }
   return (
     <main className="page">
-      <h1>Signed in{who.name ? ` as ${who.name}` : ''}</h1>
+      <h1>{waiting ? 'Check your email' : `Signed in${who.name ? ` as ${who.name}` : ''}`}</h1>
       {waiting ? (
-        <p className="notice" role="status">
-          Confirm your email to carry on: open the link we sent to {who.email}, then come back here.{' '}
-          <Button variant="primary" onClick={() => void client.invalidateQueries()}>
-            I’ve confirmed it
-          </Button>
-        </p>
+        <>
+          <p>
+            Open the link we sent to {who.email}. Then come back here and you’ll go straight on.
+          </p>
+          <p>
+            <Button variant="primary" disabled={checking} onClick={() => void check()}>
+              I’ve confirmed it
+            </Button>
+          </p>
+        </>
       ) : null}
       {off ? (
         <p className="notice" role="status">
@@ -113,18 +131,22 @@ function SignedInBody() {
           then sign in to Kith.town.
         </p>
       ) : null}
-      <p>
-        This Kith.town account signs you in to SalvageUnion.io and Duality.town: press Sign in
-        there.
-      </p>
-      {who.email ? (
-        <p>
-          {who.email}
-          {who.emailVerified
-            ? ' (confirmed)'
-            : ' is not confirmed yet: open the link we emailed you.'}
-        </p>
-      ) : null}
+      {waiting ? null : (
+        <>
+          <p>
+            This Kith.town account signs you in to SalvageUnion.io and Duality.town: press Sign in
+            there.
+          </p>
+          {who.email ? (
+            <p>
+              {who.email}
+              {who.emailVerified
+                ? ' (confirmed)'
+                : ' is not confirmed yet: open the link we emailed you.'}
+            </p>
+          ) : null}
+        </>
+      )}
       {who.email && !who.emailVerified ? (
         <Button
           variant="secondary"
@@ -145,11 +167,13 @@ function SignedInBody() {
           {leave.error.message}
         </p>
       ) : null}
-      <p>
-        <Button variant="secondary" href="/auth/export-account/">
-          Download my data
-        </Button>
-      </p>
+      {waiting ? null : (
+        <p>
+          <Button variant="secondary" href="/auth/export-account/">
+            Download my data
+          </Button>
+        </p>
+      )}
       {confirmed ? (
         <LeaveKith discord={!who.person.startsWith('account:')} off={off} />
       ) : deleting ? (
