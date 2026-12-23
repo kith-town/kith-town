@@ -207,3 +207,16 @@ function offsetMs(instant: number, timeZone: string): number {
   const asIfUtc = Date.UTC(wall.year, wall.month - 1, wall.day, wall.hour, wall.minute, wall.second)
   return asIfUtc - instant
 }
+
+/** A campaign's regular start, on the clock of the zone it was kept in. */
+export interface Start {
+  anchor: number
+  zone: string
+}
+
+/** Whether something starts at that hour and minute by that zone's clock, or as soon after as a night whose clocks skip it allows. */
+export function startsLike({ anchor, zone }: Start, startsAt: number): boolean {
+  if (sameClock(anchor, startsAt, zone)) return true
+  const { hour, minute, second } = wallClockOf(anchor, zone)
+  return instantOf({ ...wallClockOf(startsAt, zone), hour, minute, second }, zone) === startsAt
+}

@@ -2430,6 +2430,91 @@
             ],
             "description": "Where its sessions meet unless one says otherwise, in words. Null when nobody has said; not used by a voice campaign."
           },
+          "regular": {
+            "type": "object",
+            "properties": {
+              "made": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "sessionId": {
+                      "type": "string"
+                    },
+                    "number": {
+                      "type": "integer"
+                    },
+                    "startsAt": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "sessionId",
+                    "number",
+                    "startsAt"
+                  ]
+                },
+                "description": "Made for its regular day and still to come: a new one can move them."
+              },
+              "others": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "number": {
+                      "type": "integer"
+                    },
+                    "startsAt": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "number",
+                    "startsAt"
+                  ]
+                },
+                "description": "The last one played, and any on a day of its own: put off for long, by the day it was due."
+              },
+              "off": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "number": {
+                      "type": "integer"
+                    },
+                    "startsAt": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "number",
+                    "startsAt"
+                  ]
+                },
+                "description": "Called off, and still to come."
+              },
+              "highest": {
+                "type": "integer",
+                "description": "The highest number used."
+              },
+              "byHand": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                },
+                "description": "The numbers its GM’s own sessions have, added by hand."
+              }
+            },
+            "required": [
+              "made",
+              "others",
+              "off",
+              "highest",
+              "byHand"
+            ],
+            "description": "Its regular sessions, to say what a new regular day would do to them."
+          },
           "autoResolvePolls": {
             "type": "boolean"
           },
@@ -2615,6 +2700,7 @@
           "timezone",
           "circleTimezone",
           "usualPlace",
+          "regular",
           "autoResolvePolls",
           "dayOfHour",
           "circleDayOfHour",
@@ -5339,6 +5425,15 @@
                     ],
                     "minimum": 1,
                     "maximum": 52
+                  },
+                  "sessionsMade": {
+                    "type": "string",
+                    "enum": [
+                      "move",
+                      "move-after-next",
+                      "leave"
+                    ],
+                    "description": "With a new regular day: whether the regular sessions still to come move to it, all but the next one do, or none does. Left out, they stay, and the new day starts after the last of them."
                   },
                   "durationMinutes": {
                     "type": [

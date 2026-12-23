@@ -11,7 +11,9 @@ import {
   sql
 } from 'drizzle-orm'
 import type { Env } from '../env.ts'
-import { SESSION_MOVED } from '../db/audit.ts'
+import { SESSION_CANCELLED, SESSION_MOVED } from '../db/audit.ts'
+import { refusedOn } from '../db/refused.ts'
+import { daysMoved } from './days-moved.ts'
 import { db, schema } from '../db/index.ts'
 import { SETTING_DEFAULTS, SETTING_KEYS, settingOr } from '../db/settings.ts'
 import { circleOf } from '../circles/index.ts'
@@ -168,6 +170,7 @@ async function materialiseOne(
     if (numbers.has(occurrence.number)) continue
     const sessionId = freeSlotId(campaign.id, occurrence.number, specials)
 
+    const { campaigns } = schema
     const inserted = await db(env)
       .insert(schema.sessions)
       .values({
@@ -176,7 +179,10 @@ async function materialiseOne(
         campaignId: campaign.id,
         number: occurrence.number,
         startsAt: occurrence.startsAt,
-        endsAt: occurrence.endsAt,
+        // Its regular day changed since this run read it: the null refuses an evening of the old one.
+        endsAt: sql`(SELECT CASE WHEN ${campaigns.recurrenceAnchor} = ${campaign.recurrenceAnchor}
+          AND ${campaigns.intervalWeeks} = ${campaign.intervalWeeks} THEN ${occurrence.endsAt} END
+          FROM ${campaigns} WHERE ${campaigns.id} = ${campaign.id})`,
         // As it is now, not as this run read it: a new usual place moves only the sessions already there.
         location: sql`(SELECT CASE WHEN ${schema.campaigns.locationType} = 'voice' THEN NULL
           ELSE coalesce(${schema.campaigns.usualPlace}, ${PLACEHOLDER_LOCATION}) END
@@ -186,6 +192,12 @@ async function materialiseOne(
       // moved by somebody, and this runs every hour.
       .onConflictDoNothing()
       .returning({ id: schema.sessions.id })
+      .catch((error: unknown) => {
+        if (refusedOn(error, 'sessions.ends_at')) return undefined
+        throw error
+      })
+    // The next run makes the new one's.
+    if (!inserted) break
 
     if (inserted.length === 0) continue
 
@@ -324,6 +336,8 @@ interface Held {
   startsAt: number
   endsAt: number
   regular: boolean
+  /** How near it another start is the same evening, where that isn't `SAME_EVENING_SECONDS`. */
+  near?: number
 }
 
 /**
@@ -331,6 +345,7 @@ interface Held {
  * 19:00 doesn't make a second session on a day that has its own.
  */
 const SAME_EVENING_SECONDS = 8 * 60 * 60
+export const HALF_WEEK_SECONDS = 3.5 * 86_400
 
 /**
  * The times a campaign's sessions hold against the regular evenings still to be
@@ -339,6 +354,9 @@ const SAME_EVENING_SECONDS = 8 * 60 * 60
  * an evening it would run into, and only while it stands there. A regular one
  * moved also holds the time it was made for, or the evening the table just left would come back;
  * a time it only passed through on the way is free again.
+ *
+ * Since a new regular day took the sessions along, one that stayed behind holds its week
+ * of the new one instead of its evening of the old.
  */
 export async function heldTimes(env: Env, campaignId: string, now: Date): Promise<Held[]> {
   const { sessions, auditLog } = schema
@@ -354,48 +372,74 @@ export async function heldTimes(env: Env, campaignId: string, now: Date): Promis
     .where(eq(sessions.campaignId, campaignId))
     .all()
   const moves = await db(env)
-    .select({ sessionId: sessions.id, detail: auditLog.detail })
+    .select({
+      sessionId: sessions.id,
+      action: auditLog.action,
+      detail: auditLog.detail,
+      row: sql<number>`${auditLog}.rowid`
+    })
     .from(sessions)
     .innerJoin(
       auditLog,
       and(
         eq(auditLog.targetType, 'session'),
         eq(auditLog.targetId, sessions.id),
-        eq(auditLog.action, SESSION_MOVED)
+        inArray(auditLog.action, [SESSION_MOVED, SESSION_CANCELLED])
       )
     )
     .where(eq(sessions.campaignId, campaignId))
     // Newest first, so the first move made is the last one kept below.
     .orderBy(desc(auditLog.createdAt), desc(sql`${auditLog}.rowid`))
     .all()
-  const madeFor = new Map(
-    moves.map(({ sessionId, detail }) => [
-      sessionId,
-      (detail as { before?: { startsAt?: number } } | null)?.before?.startsAt
-    ])
+  const { last, kept } = await daysMoved(env, campaignId)
+  const since = moves.filter(({ row }) => row > last)
+  const firstDays = (some: typeof moves) =>
+    new Map(
+      some
+        .filter(({ action }) => action === SESSION_MOVED)
+        .map(({ sessionId, detail }) => [
+          sessionId,
+          (detail as { before?: { startsAt?: number } } | null)?.before?.startsAt
+        ])
+    )
+  const madeFor = firstDays(since)
+  const everMadeFor = firstDays(moves)
+  const calledOff = new Set(
+    since.filter(({ action }) => action === SESSION_CANCELLED).map(({ sessionId }) => sessionId)
   )
   return rows
     .flatMap(row => {
       const regular = row.number !== null || row.id.startsWith(slotId(campaignId, ''))
-      if (!regular && row.state === 'CANCELLED') return []
       const length = row.endsAt - row.startsAt
-      const first = regular ? madeFor.get(row.id) : undefined
-      return [row.startsAt, first ?? row.startsAt].map(startsAt => ({
+      // A special in an evening's place has no number to keep: while it stands, that week is its own on any day.
+      if (regular && row.number === null) {
+        const startsAt = everMadeFor.get(row.id) ?? row.startsAt
+        const near = row.state === 'CANCELLED' ? SAME_EVENING_SECONDS : HALF_WEEK_SECONDS
+        const week = { startsAt, endsAt: startsAt + length, regular, near }
+        return [week, { startsAt: row.startsAt, endsAt: row.endsAt, regular }]
+      }
+      if (row.state === 'CANCELLED' && !regular) return []
+      const made = row.number !== null && row.id.startsWith(slotId(campaignId, ''))
+      // Its week of the new day, over one picked by hand before that.
+      const first = (made ? kept.get(row.number as number) : undefined) ?? madeFor.get(row.id)
+      const gone = row.state === 'CANCELLED' && last > 0 && !calledOff.has(row.id)
+      const times = [...(gone ? [] : [row.startsAt]), ...(regular && first ? [first] : [])]
+      return times.map(startsAt => ({
         startsAt,
         endsAt: startsAt + length,
         regular
       }))
     })
     .filter(
-      ({ startsAt, endsAt }) =>
-        Math.max(startsAt + SAME_EVENING_SECONDS, endsAt) >= now.getTime() / 1000
+      ({ startsAt, endsAt, near = SAME_EVENING_SECONDS }: Held) =>
+        Math.max(startsAt + near, endsAt) >= now.getTime() / 1000
     )
 }
 
 export function isHeld(held: Held[], evening: { startsAt: number; endsAt: number }): boolean {
-  return held.some(({ startsAt, endsAt, regular }) =>
+  return held.some(({ startsAt, endsAt, regular, near = SAME_EVENING_SECONDS }) =>
     regular
-      ? Math.abs(startsAt - evening.startsAt) < SAME_EVENING_SECONDS
+      ? Math.abs(startsAt - evening.startsAt) < near
       : startsAt < evening.endsAt && evening.startsAt < endsAt
   )
 }

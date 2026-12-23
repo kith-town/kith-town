@@ -44,13 +44,16 @@ export class SessionLock extends DurableObject<Env> {
     sessionId,
     actor,
     intent,
-    startsAt
+    startsAt,
+    heldAt
   }: AttendanceIntent): Promise<AttendanceRow[]> {
     return this.serialise(async () => {
       // From Discord, the names are a cache this refreshes.
       const userId = await actingPerson(this.env, actor)
 
-      await db(this.env)
+      const { attendance, sessions } = schema
+      const d = db(this.env)
+      const said = d
         .insert(schema.attendance)
         .values({ sessionId, userId, intent, updatedAt: sql`(unixepoch())` })
         .onConflictDoUpdate({
@@ -62,6 +65,23 @@ export class SessionLock extends DurableObject<Env> {
             updatedAt: sql`(unixepoch())`
           }
         })
+      // An "out" goes with the day it was about, as when the move finds it there already.
+      const about = intent === 'out' ? heldAt : undefined
+      if (about === undefined) await said
+      else
+        await d.batch([
+          said,
+          d
+            .update(attendance)
+            .set({ intent: null, excused: 0 })
+            .where(
+              and(
+                eq(attendance.sessionId, sessionId),
+                eq(attendance.userId, userId),
+                sql`(SELECT ${sessions.startsAt} FROM ${sessions} WHERE ${sessions.id} = ${sessionId}) <> ${about}`
+              )
+            )
+        ])
 
       const rows = await this.settle(sessionId, userId)
       // Their Inbox only: the answer stands without it.
@@ -279,7 +299,9 @@ export class SessionLock extends DurableObject<Env> {
           .where(
             and(
               eq(schema.sessions.id, sessionId),
-              sql`${schema.sessions.state} IN ('SCHEDULED', 'CONFIRMED', 'JEOPARDY')`
+              sql`${schema.sessions.state} IN ('SCHEDULED', 'CONFIRMED', 'JEOPARDY')`,
+              // Nor one on another day by now: a new regular day moves it without this lock.
+              eq(schema.sessions.startsAt, target.session.startsAt)
             )
           ),
 
@@ -502,6 +524,8 @@ export interface AttendanceIntent {
   intent: 'in' | 'out' | 'maybe'
   /** The date they were shown, where whoever asked says so. */
   startsAt?: number | undefined
+  /** When it was to be as they answered, whatever they were shown. */
+  heldAt?: number
 }
 
 export interface AttendanceNote {

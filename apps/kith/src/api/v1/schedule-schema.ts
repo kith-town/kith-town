@@ -23,5 +23,33 @@ export const schedule = {
   usualPlace: z.string().nullable().openapi({
     description:
       'Where its sessions meet unless one says otherwise, in words. Null when nobody has said; not used by a voice campaign.'
-  })
+  }),
+  regular: z
+    .object({
+      made: z
+        .array(
+          z.object({
+            sessionId: z.string(),
+            number: z.number().int(),
+            startsAt: z.number().int()
+          })
+        )
+        .openapi({
+          description: 'Made for its regular day and still to come: a new one can move them.'
+        }),
+      others: z.array(z.object({ number: z.number().int(), startsAt: z.number().int() })).openapi({
+        description:
+          'The last one played, and any on a day of its own: put off for long, by the day it was due.'
+      }),
+      off: z
+        .array(z.object({ number: z.number().int(), startsAt: z.number().int() }))
+        .openapi({ description: 'Called off, and still to come.' }),
+      highest: z.number().int().openapi({ description: 'The highest number used.' }),
+      byHand: z.array(z.number().int()).openapi({
+        description: 'The numbers its GM’s own sessions have, added by hand.'
+      })
+    })
+    .openapi({
+      description: 'Its regular sessions, to say what a new regular day would do to them.'
+    })
 }

@@ -12,6 +12,7 @@ import type { Env } from '../env.ts'
 import { bumpIcsSequence } from '../ics/sequence.ts'
 import { rearmStatement } from '../jobs/arm.ts'
 import { NotYet } from '../jobs/not-yet.ts'
+import { newDayUnsent } from '../notify/news-job.ts'
 import type { PersonId } from '../people.ts'
 import { closePollsFor } from '../polls/close-for.ts'
 import { changesOf, owesEmail, whereNow } from '../polls/move.ts'
@@ -30,6 +31,7 @@ import {
   ownChannel,
   owed,
   owedSince,
+  regularMoveOwed,
   type News,
   type Was
 } from './changed-news.ts'
@@ -111,7 +113,14 @@ export async function changeSession(
   // A date poll that moved it is saying so this moment.
   if (retimed && (await followUps(d, sessionId, ['claimed']).get())) return 'moving'
   // Or still has to: ours says where it is instead, to a table that may not know where it was.
-  const untold = retimed && (await followUps(d, sessionId, ['pending']).get()) !== undefined
+  // Its start kept, that news says it all the same.
+  const regular = redated ? await regularMoveOwed(d, campaign.id, session) : undefined
+  const untold =
+    (retimed && (await followUps(d, sessionId, ['pending']).get()) !== undefined) ||
+    regular !== undefined
+  // Moved with its regular day and nobody told yet: by email it comes from where they know it.
+  const unmailed = redated ? await newDayUnsent(d, campaign.id, session) : undefined
+  const known = unmailed?.mailWas ?? unmailed?.was ?? session.startsAt
 
   const { attendance, auditLog, jobs, sessions } = schema
   const dayOf = (await dayOfClock(env, campaign))(startsAt)
@@ -124,6 +133,11 @@ export async function changeSession(
   const waiting = d.$count(jobs, owed(sessionId))
   const unheard = await waiting
   const prior = await owedSince(d, sessionId)
+  // Moved with its regular day, and they've still to hear: from the day they know.
+  const last = prior?.was ?? was
+  const heard: Was = regular
+    ? { ...last, startsAt: regular.was, endsAt: regular.was + last.endsAt - last.startsAt }
+    : last
   const cleared =
     redated &&
     (await d
@@ -134,10 +148,13 @@ export async function changeSession(
   const back = redated ? await onNoticesWaiting(d, sessionId).all() : []
   const news: News = {
     startsAt,
-    was: prior?.was ?? was,
+    was: heard,
     unsure: untold || (prior?.unsure ?? false),
-    cleared: cleared || (prior?.cleared ?? false),
-    back: back.some(job => job.kind === RESTORED_NOTICE_JOB) || (prior?.back ?? false)
+    cleared: cleared || (prior?.cleared ?? false) || (regular?.cleared ?? false),
+    back:
+      back.some(job => job.kind === RESTORED_NOTICE_JOB) ||
+      (prior?.back ?? false) ||
+      (regular?.back ?? false)
   }
   const unread = await unreadStatements(env, target, {
     actor: actorId,
@@ -172,7 +189,12 @@ export async function changeSession(
         })
         .where(eq(sessions.id, sessionId)),
       // By email too, for whoever turned it on, with Discord or without. Before the answers go.
-      owesEmail(d, session, redated),
+      owesEmail(
+        d,
+        { ...session, startsAt: known, endsAt: known + session.endsAt - session.startsAt },
+        redated,
+        unmailed
+      ),
       ...unread,
       ...(redated
         ? [

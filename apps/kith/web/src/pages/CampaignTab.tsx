@@ -13,6 +13,7 @@ import {
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { useServerParts } from '../places.ts'
 import { HoursFields, lengthOf, regularHours, spanOf } from '../components/HoursFields.tsx'
+import { dayChange, NewDay, regularLine, type DayChange } from '../components/NewDay.tsx'
 import { OnDiscord } from '../components/OnDiscord.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { WhoCanSee } from '../components/WhoCanSee.tsx'
@@ -180,6 +181,8 @@ interface Draft {
   day: string
   starts: string
   ends: string
+  /** The zone the three above are picked in (`Hours`). */
+  zone?: string
   intervalWeeks: string
   timezone: string
   quorum: string
@@ -256,6 +259,7 @@ function editOf(draft: Draft, base: Draft, usualMinutes: number): CampaignEdit {
 
 function SettingsForm({ plan }: { plan: CampaignPlan }) {
   const edit = useCampaignEdit(plan.id)
+  const latest = useCampaignPlan(plan.id)
   // Its circle's Discord server, if it has one. A campaign needs none.
   // Not known yet is neither; a list that won't load must not hide what is picked.
   const circles = useCircles()
@@ -267,6 +271,10 @@ function SettingsForm({ plan }: { plan: CampaignPlan }) {
   // What the draft was made from, so a refetch never reads as this person's edit.
   const [base, setBase] = useState<Draft>(() => draftOf(plan))
   const [saved, setSaved] = useState(false)
+  const [asking, setAsking] = useState<DayChange | null>(null)
+  /** Why its sessions couldn't be looked at before a new day was saved. */
+  const [checking, setChecking] = useState(false)
+  const [unread, setUnread] = useState<string | null>(null)
   const patch = editOf(draft, base, plan.usualMinutes)
   const dirty = Object.keys(patch).length > 0
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => {
@@ -279,17 +287,46 @@ function SettingsForm({ plan }: { plan: CampaignPlan }) {
     return () => clearTimeout(timer)
   }, [saved])
 
-  const save = (event: FormEvent) => {
-    event.preventDefault()
-    edit.mutate(patch, {
-      onSuccess: now => {
-        const fresh = draftOf(now)
-        setDraft(fresh)
-        setBase(fresh)
-        setSaved(true)
+  const send = (more: CampaignEdit = {}) =>
+    edit.mutate(
+      { ...patch, ...more },
+      {
+        onSuccess: now => {
+          setAsking(null)
+          const fresh = draftOf(now)
+          // What they typed while it was being saved is still theirs to save.
+          setDraft(current => ({
+            ...fresh,
+            ...Object.fromEntries(
+              Object.entries(current).filter(([key, value]) => value !== draft[key as keyof Draft])
+            )
+          }))
+          setBase(fresh)
+          setSaved(true)
+        },
+        // Its sessions may have changed under it: what is asked goes by how they are now.
+        onError: async () => {
+          const { data } = await latest.refetch()
+          if (data) setAsking(open => open && dayChange(data, patch))
+        }
       }
-    })
+    )
+  const save = async (event: FormEvent) => {
+    event.preventDefault()
+    edit.reset()
+    setUnread(null)
+    const now = dayChange(plan, patch)
+    // Nothing to ask about when this page was opened: some may have been made since.
+    setChecking(true)
+    const again = now || !patch.recurrenceAnchor ? undefined : await latest.refetch()
+    setChecking(false)
+    if (again?.error) return setUnread(again.error.message)
+    const change = now ?? (again?.data ? dayChange(again.data, patch) : null)
+    if (change) setAsking(change)
+    else send()
   }
+  const regular = spanOf(draft)
+  const weeks = Number(draft.intervalWeeks)
 
   /** The voice channel that goes with its role, until it has one of its own. */
   const roleVoice = (roleId: string) =>
@@ -401,9 +438,10 @@ function SettingsForm({ plan }: { plan: CampaignPlan }) {
           )}
         </div>
         <div className="row">
+          {field('intervalWeeks', 'Plays every how many weeks', count('intervalWeeks', 1))}
           <HoursFields
             id="cs"
-            dayLabel="A session it counts from"
+            dayLabel="Starting"
             value={draft}
             usualMinutes={plan.usualMinutes}
             required={Boolean(draft.day || draft.starts || draft.ends)}
@@ -412,7 +450,6 @@ function SettingsForm({ plan }: { plan: CampaignPlan }) {
               setDraft(d => ({ ...d, ...hours }))
             }}
           />
-          {field('intervalWeeks', 'Every how many weeks', count('intervalWeeks', 1))}
           {field(
             'timezone',
             'Its time zone',
@@ -425,10 +462,12 @@ function SettingsForm({ plan }: { plan: CampaignPlan }) {
             '0 1 280px'
           )}
         </div>
+        {regular && weeks >= 1 ? <p>{regularLine(regular.startsAt, weeks, draft.zone)}</p> : null}
         <p className="muted" style={{ fontSize: 13 }}>
           Set these for Kith.town to make its sessions, or clear them all and add each one on its
           Sessions tab. A Session 0 or a one-off is added there too. A new closing time also changes
-          the regular sessions still to come. A new day or start is only for those not made yet.
+          the regular sessions still to come. With a new day or start, you’re asked whether they
+          move too.
         </p>
         <p className="muted" style={{ fontSize: 13 }}>
           Its sessions repeat, and its reminders go out, in its time zone. Everybody still sees
@@ -507,13 +546,25 @@ function SettingsForm({ plan }: { plan: CampaignPlan }) {
             If its circle uses Discord, whoever runs the circle picks its channel and role.
           </p>
         )}
-        {edit.error ? <p className="notice error">{edit.error.message}</p> : null}
+        {edit.error && !asking ? <p className="notice error">{edit.error.message}</p> : null}
+        {unread ? <p className="notice error">{unread}</p> : null}
+        <NewDay
+          change={asking}
+          busy={edit.isPending}
+          refused={edit.error?.message ?? null}
+          onPick={sessionsMade => send({ sessionsMade })}
+          onClose={() => {
+            // Being saved, it goes on: forgotten here, the form would never show that it was.
+            if (!edit.isPending) edit.reset()
+            setAsking(null)
+          }}
+        />
         <div className="row">
-          <SubmitButton variant="primary" disabled={edit.isPending || !dirty}>
+          <SubmitButton variant="primary" disabled={edit.isPending || checking || !dirty}>
             Save
           </SubmitButton>
           {dirty ? (
-            <Button onClick={() => setDraft(base)} disabled={edit.isPending}>
+            <Button onClick={() => setDraft(base)} disabled={edit.isPending || checking}>
               Undo changes
             </Button>
           ) : null}

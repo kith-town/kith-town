@@ -76,7 +76,8 @@ export async function answerSession(
     return { refused: 'closed', message: 'That session has stopped taking answers.' }
 
   const lock = env.SESSION_LOCK.get(env.SESSION_LOCK.idFromName(sessionId))
-  await lock.setIntent({ sessionId, actor, intent, startsAt })
+  const { startsAt: heldAt } = target.session
+  await lock.setIntent({ sessionId, actor, intent, startsAt, heldAt })
   // Two writes, not one: the answer stands even if the note after it fails,
   // as it would if the two buttons were pressed one after the other.
   if (note !== undefined) await lock.setNote({ sessionId, actor, note })

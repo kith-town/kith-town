@@ -1,17 +1,17 @@
 import type { PersonId } from '../people.ts'
 import { and, eq, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
-import { SESSION_RESTORED } from '../db/audit.ts'
+import { SESSION_CANCELLED, SESSION_RESTORED } from '../db/audit.ts'
 import { db, schema } from '../db/index.ts'
 import { enqueueUnprojection } from '../projection/outbox.ts'
 import { loadProjectionTarget } from '../projection/target.ts'
 import { closePollsFor } from '../polls/close-for.ts'
 import { postNoticeOnce } from '../attendance/notice.ts'
 import { cancelledSessionNotice } from '../attendance/standing-notices.ts'
-import { owedSince } from './changed-news.ts'
+import { owedSince, regularMoveOwed } from './changed-news.ts'
 import { rearmStatement } from '../jobs/arm.ts'
+import { armNews, newDayUnsent } from '../notify/news-job.ts'
 import { unreadStatements } from './unread-news.ts'
-import { armNews } from '../notify/news-job.ts'
 
 /**
  * Locking a session, and calling one off.
@@ -101,13 +101,27 @@ export async function cancelSession(
   const before = target.session.state
   const d = db(env)
   const unread = await unreadStatements(env, target, { actor })
+  // Read now: that news leaves out a session that is off, and is gone by the time ours is said.
+  const regular = await regularMoveOwed(d, target.campaign?.id, target.session)
+  const told = regular?.was
+  const unsent = await newDayUnsent(d, target.campaign?.id, target.session)
+  const mailed = unsent?.mailWas ?? unsent?.was
+  const move = regular ?? unsent
+  const noticeId = `${CANCELLED_NOTICE_JOB}:${sessionId}`
 
   await d.batch([
     d
       .update(schema.sessions)
       .set({ state: 'CANCELLED', updatedAt: sql`(unixepoch())` })
       .where(eq(schema.sessions.id, sessionId)),
-    audit(d, actor, 'session.cancel', sessionId, { before, after: 'CANCELLED' }),
+    audit(d, actor, SESSION_CANCELLED, sessionId, {
+      before,
+      after: 'CANCELLED',
+      // Put back on, it still has this to say: to all, or to those on email.
+      ...(move
+        ? { move: { ...move, mailed: unsent === undefined }, posted: regular === undefined }
+        : {})
+    }),
     ...unread,
     ...closePollsFor(d, sessionId),
     // With the state, so a session can't be off with nobody owed the news.
@@ -115,19 +129,30 @@ export async function cancelSession(
       ? [
           rearmStatement(d, [
             {
-              id: `${CANCELLED_NOTICE_JOB}:${sessionId}`,
+              id: noticeId,
               kind: CANCELLED_NOTICE_JOB,
               payload: { sessionId },
               runAt: Math.floor(Date.now() / 1000)
             }
-          ])
+          ]),
+          // Arming it again keeps what an earlier call-off's said.
+          d
+            .update(schema.jobs)
+            .set({
+              payload: {
+                sessionId,
+                ...(told === undefined ? {} : { told }),
+                ...(mailed === undefined ? {} : { mailed })
+              }
+            })
+            .where(eq(schema.jobs.id, noticeId))
         ]
       : [])
   ])
 
   await enqueueUnprojection(env, sessionId)
 
-  if (!noticeLater) await postCancelledNotice(env, sessionId)
+  if (!noticeLater) await postCancelledNotice(env, sessionId, told)
   return 'cancelled'
 }
 
@@ -155,7 +180,12 @@ export async function cancelledNoticeRef(env: Env, sessionId: string) {
  * in the thread (never the server-wide one). A game day's lives in the day's
  * thread, where its signups are.
  */
-async function postCancelledNotice(env: Env, sessionId: string): Promise<void> {
+async function postCancelledNotice(
+  env: Env,
+  sessionId: string,
+  /** The start the table knew, where its regular day had just moved and nobody was told. */
+  told: number | undefined
+): Promise<void> {
   // Its label first: put back on in between, the next time it is off needs the next one.
   const { label } = await cancelledNoticeRef(env, sessionId)
   // Re-read: the notice says the session is off, and it should be rendering the
@@ -166,8 +196,8 @@ async function postCancelledNotice(env: Env, sessionId: string): Promise<void> {
   // A new message, claimed under its own label so a retry posts nothing.
   // Nothing in this path edits the attendance post — it renders from D1, so the
   // next click on it shows the new state on its own.
-  const untold = await owedSince(db(env), sessionId)
-  await postNoticeOnce(env, off, label, cancelledSessionNotice(off, untold?.was.startsAt), {
+  const heard = told ?? (await owedSince(db(env), sessionId))?.was.startsAt
+  await postNoticeOnce(env, off, label, cancelledSessionNotice(off, heard), {
     inChannel: off.campaign !== null
   })
 }
@@ -229,7 +259,16 @@ function audit(
 /** The drain's half of a call-off that left its note for later. */
 export async function postCancelledLater(
   env: Env,
-  { sessionId }: { sessionId?: string },
+  {
+    sessionId,
+    told: known,
+    mailed
+  }: {
+    sessionId?: string
+    /** The start the table knew, and the one those on email did. */
+    told?: number
+    mailed?: number
+  },
   /** Its post is being tried again (`armNews`). */
   retried: boolean
 ): Promise<void> {
@@ -238,11 +277,11 @@ export async function postCancelledLater(
   // Refused until the evening was over: "It's off" for last night only confuses.
   if (!target || target.session.endsAt <= Math.floor(Date.now() / 1000)) return
   const { label } = await cancelledNoticeRef(env, sessionId)
-  const told = (await owedSince(db(env), sessionId))?.was.startsAt
+  const told = mailed ?? (await owedSince(db(env), sessionId))?.was.startsAt
   await armNews(
     env,
     { what: 'called-off', sessionId, label, ...(told === undefined ? {} : { told }) },
     retried
   )
-  await postCancelledNotice(env, sessionId)
+  await postCancelledNotice(env, sessionId, known)
 }

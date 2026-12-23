@@ -1,20 +1,7 @@
 import { and, desc, eq, sql } from 'drizzle-orm'
 import { db, schema } from '../db/index.ts'
 import type { Env } from '../env.ts'
-import { instantOf, sameClock, wallClockOf } from './recurrence.ts'
-
-/** A campaign's regular start, on the clock of the zone it was kept in. */
-export interface Start {
-  anchor: number
-  zone: string
-}
-
-/** Whether something starts at that hour and minute by that zone's clock, or as soon after as a night whose clocks skip it allows. */
-export function startsLike({ anchor, zone }: Start, startsAt: number): boolean {
-  if (sameClock(anchor, startsAt, zone)) return true
-  const { hour, minute, second } = wallClockOf(anchor, zone)
-  return instantOf({ ...wallClockOf(startsAt, zone), hour, minute, second }, zone) === startsAt
-}
+import { startsLike, type Start } from './recurrence.ts'
 
 /** What an edit that changed a campaign's zone says of it, in its audit row. */
 export interface Rezoned {

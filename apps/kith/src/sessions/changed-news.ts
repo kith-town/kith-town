@@ -87,3 +87,76 @@ export async function newerThan(env: Env, sessionId: string, jobId: string): Pro
     .get()
   return newer !== undefined
 }
+
+/** What a table still has to hear about the regular day its GM moved (`src/campaigns/regular-move.ts`). */
+export const REGULAR_MOVED_JOB = 'campaign.regular-moved'
+
+/** One session of it: when the table last heard it was, and when it is now. */
+export interface RegularMove {
+  sessionId: string
+  was: number
+  startsAt: number
+  /** Somebody was out, and has to say so again. */
+  cleared: boolean
+  /** Told it was off, and not yet that it's on again. */
+  back?: boolean
+  /** One before it may or may not have gone out. */
+  unsure?: boolean
+  /** Its hours or place may be news too. */
+  whole?: boolean
+  /** When those on email last heard it was, where that is another day. */
+  mailWas?: number
+  /** Said already in Discord, or by email (or its email waits, which says it). */
+  posted?: boolean
+  mailed?: boolean
+}
+
+/** That news of a campaign, still to go out. */
+export const regularNews = (campaignId: string, states: ('pending' | 'claimed')[] = ['pending']) =>
+  and(
+    eq(schema.jobs.kind, REGULAR_MOVED_JOB),
+    sql`instr(${schema.jobs.id}, ${`${REGULAR_MOVED_JOB}:${campaignId}:`}) = 1`,
+    inArray(schema.jobs.state, states)
+  )
+
+/** What it still had to say, session by session. */
+export async function regularMovesOwed(
+  d: ReturnType<typeof db>,
+  campaignId: string,
+  states: ('pending' | 'claimed')[] = ['pending', 'claimed']
+): Promise<Map<string, RegularMove>> {
+  const jobs = await d
+    .select({
+      payload: schema.jobs.payload,
+      attempts: schema.jobs.attempts,
+      state: schema.jobs.state
+    })
+    .from(schema.jobs)
+    .where(regularNews(campaignId, states))
+    .orderBy(asc(schema.jobs.createdAt))
+    .all()
+  const owedMoves = new Map<string, RegularMove>()
+  for (const { payload, attempts, state } of jobs) {
+    const { moves, mailed } = payload as unknown as { moves: RegularMove[]; mailed?: number }
+    for (const one of moves) {
+      const move = mailed ? { ...one, mailed: true } : one
+      // The newest: one that took an earlier one's place has what that still had to say.
+      // Its email goes before its post: tried once, or being sent this moment, some may have it.
+      owedMoves.set(
+        move.sessionId,
+        attempts > 0 || state === 'claimed' ? { ...move, unsure: true } : move
+      )
+    }
+  }
+  return owedMoves
+}
+
+/** That for one session, where its regular day went and Discord hasn't said. Moved again since, it isn't that. */
+export const regularMoveOwed = async (
+  d: ReturnType<typeof db>,
+  campaignId: string | null | undefined,
+  { id, startsAt }: { id: string; startsAt: number }
+): Promise<RegularMove | undefined> => {
+  const move = campaignId ? (await regularMovesOwed(d, campaignId)).get(id) : undefined
+  return move?.startsAt === startsAt && !move.posted ? move : undefined
+}

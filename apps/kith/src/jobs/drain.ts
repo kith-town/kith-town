@@ -24,7 +24,8 @@ import { quorumOf } from '../attendance/quorum.ts'
 import { RESCHEDULE_JOB, openRescheduleFor } from '../polls/reschedule.ts'
 import { GM_ASK_JOB, askTheGm, gmAskJob, gmAsked } from '../sessions/gm-call.ts'
 import { postChanged } from '../sessions/change.ts'
-import { CHANGED_NOTICE_JOB } from '../sessions/changed-news.ts'
+import { CHANGED_NOTICE_JOB, REGULAR_MOVED_JOB } from '../sessions/changed-news.ts'
+import { postRegularMoved } from '../campaigns/regular-move.ts'
 import { GOES_AHEAD_JOB, RESTORED_NOTICE_JOB } from '../sessions/on-notices.ts'
 import { postGoesAhead } from '../sessions/play-without.ts'
 import { postRestored } from '../sessions/restore.ts'
@@ -106,6 +107,8 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
   const asks = ASKS_SITES.get(job.kind)
   if (asks) return asks(env, job.payload as Record<string, unknown>)
   const retried = job.attempts > 0
+  // Its handler says which fields it needs, and refuses a job without them.
+  const given = job.payload as never
   switch (job.kind) {
     /**
      * The bridge from D1 to the outbox. A session is created or changed in the
@@ -293,17 +296,15 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
 
     /** The GM plays without whoever is out, put one back on, changed it, or called it off: tell the table. */
     case GOES_AHEAD_JOB:
-      return postGoesAhead(env, job.payload as Parameters<typeof postGoesAhead>[1], retried)
+      return postGoesAhead(env, given, retried)
     case RESTORED_NOTICE_JOB:
-      return postRestored(env, job.payload as Parameters<typeof postRestored>[1])
+      return postRestored(env, given)
     case CHANGED_NOTICE_JOB:
-      return postChanged(env, job.id, job.payload as Parameters<typeof postChanged>[2])
+      return postChanged(env, job.id, given)
+    case REGULAR_MOVED_JOB:
+      return postRegularMoved(env, job.id, given)
     case CANCELLED_NOTICE_JOB:
-      return postCancelledLater(
-        env,
-        job.payload as Parameters<typeof postCancelledLater>[1],
-        retried
-      )
+      return postCancelledLater(env, given, retried)
 
     /**
      * The GM chose another date (or there was nobody to ask), so the table is

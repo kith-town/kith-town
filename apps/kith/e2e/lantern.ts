@@ -126,6 +126,7 @@ export const plan = (sessions: object[], calledOff: object[] = []) => ({
   staging: false,
   runsCircle: false,
   games: [],
+  regular: { made: [], others: [], off: [], highest: 0, byHand: [] },
   upcoming: sessions,
   calledOff,
   upcomingNote: null
