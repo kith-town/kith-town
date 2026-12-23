@@ -6,6 +6,7 @@ import '../campaign'
 
 export interface CampaignProps {
   readonly railLabel?: string | undefined
+  readonly halves?: boolean | undefined
 }
 
 export const Campaign: Wrapper<CampaignProps> = wrap<CampaignProps>('st-campaign')

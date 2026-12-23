@@ -6,6 +6,7 @@ import '../sheet'
 
 export interface SheetProps {
   readonly railLabel?: string | undefined
+  readonly halves?: boolean | undefined
 }
 
 export const Sheet: Wrapper<SheetProps> = wrap<SheetProps>('st-sheet')

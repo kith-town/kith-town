@@ -6,6 +6,7 @@ import { renderElement } from '../../dist/kith/ssr.js'
 
 interface Props {
   readonly railLabel?: string | undefined
+  readonly halves?: boolean | undefined
   readonly class?: string | undefined
   readonly id?: string | undefined
   readonly slot?: string | undefined
@@ -15,7 +16,7 @@ const { class: className, ...properties } = Astro.props
 // Each slot as HTML, kept only when it renders something, so the server-rendered
 // element hides exactly the parts it was given nothing for.
 const filled: Record<string, string> = {}
-for (const name of ['default', 'head', 'tabs', 'rail']) {
+for (const name of ['default', 'head', 'actions', 'tabs', 'rail']) {
   const rendered = Astro.slots.has(name) ? (await Astro.slots.render(name)).trim() : ''
   if (rendered !== '') filled[name] = rendered
 }

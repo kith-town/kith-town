@@ -28,9 +28,21 @@
 //   no Party on the player's own sheet. Set `--st-sheet-rail` to change its
 //   width (17rem) and `--st-sheet-bar-top` to stick the bar below a site's own
 //   sticky header.
+// - `halves` draws the split view instead: `stats` becomes the side half, with
+//   everything you mark in view the whole way down, `head` sits over it, and
+//   `pages` sit in the header over the page. Off unless a site turns it on. The
+//   side half is dark; a site sets its colours with `--st-side-ground`,
+//   `--st-side-ink`, `--st-side-raised`, `--st-side-line` and their like (a
+//   paper one with `--st-side-scheme: light` and its `--st-side-brand`), its width with `--st-side`
+//   (22rem) and, under a sticky header, `--st-side-top`; one
+//   taller than the window stops `--st-side-foot` (5.5rem, the stop sign's room)
+//   above its foot. Below 60rem, and in a
+//   place too narrow for two (a dialog), the halves stack, pages after the side
+//   half, and the `bar` folds in as usual.
 import { css, html } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
 import { StElement, define, hasSlotted, slotFilled, watchChildren } from './internal/element'
+import { SideHeight, halvesStyles } from './internal/halves'
 import { tokens } from './internal/styles'
 
 export class StSheet extends StElement {
@@ -122,8 +134,11 @@ export class StSheet extends StElement {
       aside {
         flex: 1 1 var(--st-sheet-rail, 17rem);
       }
+    `,
+    halvesStyles,
+    css`
       [hidden] {
-        display: none;
+        display: none !important;
       }
     `
   ]
@@ -131,6 +146,7 @@ export class StSheet extends StElement {
   static override properties: PropertyDeclarations = {
     slots: { type: String },
     railLabel: { type: String, attribute: 'rail-label' },
+    halves: { type: Boolean, reflect: true },
     compact: { type: Boolean, reflect: true },
     hasHead: { state: true },
     hasPages: { state: true },
@@ -142,6 +158,8 @@ export class StSheet extends StElement {
 
   /** What a screen reader calls the rail, in the site's words. */
   declare railLabel: string
+  /** The split view: `stats` as a side half that stays in view, `pages` in the header over the page. */
+  declare halves: boolean
   /** Set while the stat rows are scrolled out of view: the bar shows. */
   declare compact: boolean
   /** On a server-rendered page, the slots it fills (`default` for the unnamed one); the Astro component sets it. */
@@ -156,7 +174,9 @@ export class StSheet extends StElement {
   constructor() {
     super()
     this.railLabel = 'At the table'
+    this.halves = false
     this.compact = false
+    new SideHeight(this)
   }
 
   #stop: (() => void) | undefined
@@ -241,11 +261,16 @@ export class StSheet extends StElement {
     const box = stats.getBoundingClientRect()
     const line = holder.getBoundingClientRect().top
     const stuck = line - mark.getBoundingClientRect().top > 1
+    // In the split view the side half is in view beside the page, so the bar has nothing to stand
+    // in for; stacked, it folds in as ever.
+    const side = this.renderRoot.querySelector('.side')?.getBoundingClientRect()
+    const page = this.renderRoot.querySelector('.light')?.getBoundingClientRect()
+    const beside = side !== undefined && page !== undefined && Math.abs(side.top - page.top) < 1
     // At the sheet's end the holder stops with it: hide the bar before it hangs over
     // what comes after the sheet (a footer).
     const bar = this.renderRoot.querySelector('[part="bar"]')?.getBoundingClientRect().height ?? 0
     const room = this.getBoundingClientRect().bottom - line >= bar
-    const compact = (box.width > 0 || box.height > 0) && stuck && room
+    const compact = (box.width > 0 || box.height > 0) && stuck && room && !beside
     if (compact !== this.compact) this.compact = compact
   }
 
@@ -253,6 +278,21 @@ export class StSheet extends StElement {
     const filled = (seen: boolean | undefined, name: string) => slotFilled(seen, this.slots, name)
     const rail = filled(this.hasRail, 'rail')
     const bar = filled(this.hasBar, 'bar')
+    const stats = filled(this.hasStats, 'stats')
+    const page = html`<div class="bar-holder" ?hidden=${!bar}><div part="bar" aria-hidden=${this.compact ? 'false' : 'true'} ?inert=${!this.compact}><slot name="bar"></slot></div></div>
+      <div class="bar-mark" aria-hidden="true"></div>
+      <div class="body ${rail ? 'has-rail' : ''}" part="body">
+        <div class="page" part="page"><slot></slot></div>
+        <aside part="rail" aria-label=${this.railLabel} ?hidden=${!rail}><slot name="rail"></slot></aside>
+      </div>`
+    if (this.halves)
+      return html`<div class="halves ${stats ? 'has-side' : ''}" part="sheet">
+        <div part="head" ?hidden=${!filled(this.hasHead, 'head')}><slot name="head"></slot></div>
+        <div part="actions" ?hidden=${!filled(this.hasActions, 'actions')}><slot name="actions"></slot></div>
+        <div class="side" part="side" ?hidden=${!stats}><div class="stay" part="stats"><slot name="stats"></slot></div></div>
+        <div part="pages" ?hidden=${!filled(this.hasPages, 'pages')}><slot name="pages"></slot></div>
+        <div class="light" part="light">${page}</div>
+      </div>`
     return html`<div class="sheet" part="sheet">
       <div class="top" part="top">
         <div part="head" ?hidden=${!filled(this.hasHead, 'head')}><slot name="head"></slot></div>
@@ -260,12 +300,7 @@ export class StSheet extends StElement {
         <div part="actions" ?hidden=${!filled(this.hasActions, 'actions')}><slot name="actions"></slot></div>
       </div>
       <div part="stats" ?hidden=${!filled(this.hasStats, 'stats')}><slot name="stats"></slot></div>
-      <div class="bar-holder" ?hidden=${!bar}><div part="bar" aria-hidden=${this.compact ? 'false' : 'true'} ?inert=${!this.compact}><slot name="bar"></slot></div></div>
-      <div class="bar-mark" aria-hidden="true"></div>
-      <div class="body ${rail ? 'has-rail' : ''}" part="body">
-        <div class="page" part="page"><slot></slot></div>
-        <aside part="rail" aria-label=${this.railLabel} ?hidden=${!rail}><slot name="rail"></slot></aside>
-      </div>
+      ${page}
     </div>`
   }
 }

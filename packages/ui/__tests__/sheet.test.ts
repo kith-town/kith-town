@@ -50,6 +50,54 @@ describe('st-sheet', () => {
     expect(bar?.getAttribute('aria-hidden')).toBe('false')
   })
 
+  test('in halves, puts what you mark in a side half, before the pages and the page', async () => {
+    const sheet = await mount<StSheet>(
+      '<st-sheet halves><h1 slot="head">Wren</h1><nav slot="pages"><a href="/c/1/">Play</a></nav>' +
+        '<button slot="actions">Share</button><p slot="stats">Grit 3</p><p>Page</p></st-sheet>'
+    )
+    const parts = [...(shadow(sheet).querySelector('.halves')?.children ?? [])]
+    expect(parts.map(el => el.getAttribute('part'))).toEqual([
+      'head',
+      'actions',
+      'side',
+      'pages',
+      'light'
+    ])
+    expect(shadow(sheet).querySelector('[part="side"] slot[name="stats"]')).not.toBeNull()
+    expect(shadow(sheet).querySelectorAll('slot:not([name])')).toHaveLength(1)
+    sheet.halves = false
+    await sheet.updateComplete
+    expect(shadow(sheet).querySelector('.halves')).toBeNull()
+    expect(shadow(sheet).querySelector('[part="top"]')).not.toBeNull()
+  })
+
+  test('in halves, the bar shows only once the halves are stacked', async () => {
+    const sheet = await mount<StSheet>(
+      '<st-sheet halves><p slot="stats">Grit 3</p><div slot="bar">Grit 3</div><p>Page</p></st-sheet>'
+    )
+    const at = (selector: string, rect: Partial<DOMRect>) => {
+      const part = shadow(sheet).querySelector(selector) as HTMLElement
+      part.getBoundingClientRect = () => rect as DOMRect
+    }
+    at('[part="stats"]', { width: 300, height: 60 })
+    at('.bar-holder', { top: 0 })
+    at('.bar-mark', { top: -200 })
+    at('[part="bar"]', { height: 40 })
+    at('.side', { top: -200 })
+    at('.light', { top: -200 })
+    sheet.getBoundingClientRect = () => ({ bottom: 2000 }) as DOMRect
+    const scrolled = async () => {
+      window.dispatchEvent(new Event('scroll'))
+      await new Promise(resolve => setTimeout(resolve, 40))
+      await sheet.updateComplete
+    }
+    await scrolled()
+    expect(sheet.compact).toBe(false)
+    at('.side', { top: -900 })
+    await scrolled()
+    expect(sheet.compact).toBe(true)
+  })
+
   test('turns compact once its stat rows scroll above the bar line, also after a move', async () => {
     const sheet = await mount<StSheet>(
       '<st-sheet><st-stat-row slot="stats"><span>HP</span></st-stat-row><div slot="bar">HP</div><p>Page</p></st-sheet>'

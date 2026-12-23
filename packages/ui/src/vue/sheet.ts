@@ -6,8 +6,10 @@ import '../sheet'
 
 export type SheetProps = {
   readonly railLabel?: string | undefined
+  readonly halves?: boolean | undefined
 }
 
 export const Sheet: VueWrapper<SheetProps> = wrapVue<SheetProps>('StSheet', 'st-sheet', [
-  'railLabel'
+  'railLabel',
+  'halves'
 ])

@@ -84,6 +84,7 @@ declare module 'svelte/elements' {
     }
     'st-campaign': Base & {
       readonly 'rail-label'?: string | undefined
+      readonly halves?: boolean | undefined
     }
     'st-safety': Base & {
       /** Makes a change, or with none reads, and answers how it is now. */
