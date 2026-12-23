@@ -28,6 +28,7 @@ import { InboxPoll } from '../components/InboxPoll.tsx'
 import { ToTable } from '../components/To.tsx'
 import { SendButton } from '../components/SendButton.tsx'
 import { useOpening } from '../opening.ts'
+import { useTogether } from '../together.ts'
 
 /**
  * The dashboard's home: everything waiting on you, newest first. Each item is
@@ -55,12 +56,13 @@ export function Inbox() {
   // Only the day itself brings a session here, so one still short of yeses is said to be on the Agenda.
   const agenda = useAgenda('mine')
   const newHere = useNewHere()
+  const together = useTogether('', true)
   const unanswered = (agenda.data?.rows ?? []).some(needsAnswer)
   const circleName = (id: string) =>
     circles.length > 1 ? (circles.find(c => c.id === id)?.name ?? null) : null
 
   return (
-    <main className="page dash-page">
+    <main className="page dash-page" {...together}>
       <div className="page-head">
         <h1>Inbox</h1>
       </div>

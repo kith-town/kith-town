@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { longDay } from '@kithtown/core'
 import { inline } from '../markdown.tsx'
+import { useHeldWhile } from '../together.ts'
 
 /** One day of What's new: its date and what changed, as written in each change's title. */
 interface Day {
@@ -26,10 +27,10 @@ export function WhatsNew() {
     },
     staleTime: Number.POSITIVE_INFINITY
   })
+  const together = useHeldWhile(days.isPending)
   return (
-    <main className="page">
+    <main className="page" {...together}>
       <h1>What’s new</h1>
-      {days.isPending ? <p className="muted">Loading…</p> : null}
       {days.error ? <p className="notice error">{days.error.message}</p> : null}
       {days.data?.length === 0 ? <p className="muted">Nothing yet.</p> : null}
       {days.data?.map(day => (

@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { Link, useRouterState } from '@tanstack/react-router'
 import { useMe } from '../api.ts'
@@ -8,9 +9,23 @@ import { AccountMenu } from '@kithtown/ui/react/account-menu'
 import { Button } from '@kithtown/ui/react/button'
 import { ThemeToggle } from '@kithtown/ui/react/theme-toggle'
 import { MODE } from '../mode-options.ts'
+import { accountWidth, keepAccountWidth } from '../was-signed-in.ts'
 import { InboxCount } from './Dashboard.tsx'
 import { FillZones, TellZone } from './FillZones.tsx'
 import { ModeArt } from './ModeArt.tsx'
+
+let watching: ResizeObserver | undefined
+/** Keeps the account button's width as it changes: its picture and a longer name land late. */
+function watchWidth(menu: HTMLElement | null): void {
+  watching?.disconnect()
+  watching = undefined
+  if (!menu) return
+  watching = new ResizeObserver(() => {
+    // One taken off the page has no width, which says nothing of who is here.
+    if (menu.offsetWidth > 0) keepAccountWidth(menu.offsetWidth)
+  })
+  watching.observe(menu)
+}
 
 /**
  * The one site header. Every signed-in page wears this same header, with the
@@ -33,6 +48,9 @@ export function Header({
   wayIn?: boolean
 }) {
   const me = useMe().data
+  // Until Kith says who is here, the header is drawn for whoever was here last, their own part of it unseen.
+  const held = me ? null : accountWidth()
+  const signedIn = me ? me.signedIn : held !== null
   // The header goes between Kith's parts; the dashboard's own side list goes
   // around the dashboard. So the header has one Dashboard link, current on
   // every dashboard page, with the inbox count beside it.
@@ -43,6 +61,10 @@ export function Header({
     select: state => state.matches.some(match => match.routeId.startsWith('/shell/dashboard'))
   })
   const path = useRouterState({ select: state => state.resolvedLocation?.pathname })
+  const nobody = me?.signedIn === false
+  useEffect(() => {
+    if (nobody) keepAccountWidth(null)
+  }, [nobody])
   return (
     <header
       className={over ? 'site-header over' : 'site-header'}
@@ -61,7 +83,7 @@ export function Header({
         <TellZone known={me.emailTimezone} />
       ) : null}
       {/* Signed out, there is no app to get around: only the front page and the game pages. */}
-      {me?.signedIn ? (
+      {signedIn ? (
         <nav aria-label="Main" className="site-nav">
           <Link to="/games" activeProps={{ 'aria-current': 'page' }}>
             Campaigns
@@ -90,6 +112,7 @@ export function Header({
         // Keyed by the page, so choosing a link in it closes it.
         <AccountMenu
           key={path}
+          ref={watchWidth}
           className="account-menu"
           name={me.user.name}
           {...(me.user.avatarUrl ? { avatar: me.user.avatarUrl } : {})}
@@ -104,8 +127,10 @@ export function Header({
           </Link>
           <Link to="/feedback">Suggest or report</Link>
         </AccountMenu>
-      ) : me && wayIn ? (
-        <span className="header-sign-in">
+      ) : held !== null ? (
+        <span className="account-menu" style={{ width: held, minHeight: 44 }} />
+      ) : wayIn ? (
+        <span className="header-sign-in" style={me ? undefined : { visibility: 'hidden' }}>
           <Button variant="primary" size="sm" href={signInHref()}>
             Sign in
           </Button>

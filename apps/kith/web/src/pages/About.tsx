@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { SAFETY_CREDIT_IDS } from '../../../src/safety-credits.ts'
 import { Header } from '../components/Header.tsx'
 import { SafetyCreditLine } from '../components/SafetyCreditLine.tsx'
+import { useHeldWhile } from '../together.ts'
 
 /** One run of a paragraph, as `/about.json` ships it (`AboutRun` in @kithtown/core). */
 type Run = { kind: 'text'; text: string } | { kind: 'link'; text: string; href: string }
@@ -28,18 +29,18 @@ export function About() {
     },
     staleTime: Number.POSITIVE_INFINITY
   })
+  const together = useHeldWhile(about.isPending)
   return (
     <>
       <Header />
-      <main className="page about">
+      <main className="page about" {...together}>
         <div className="page-head">
           <h1>About Kith.town</h1>
         </div>
-        <p className="lede">
+        <p className="lede stands">
           Kith.town is a one-person project: built for my own table first, and free for any GM.
           Here’s the person.
         </p>
-        {about.isPending ? <p className="muted">Loading…</p> : null}
         {about.error ? <p className="notice error">{about.error.message}</p> : null}
         {about.data ? (
           <section>

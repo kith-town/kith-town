@@ -12,7 +12,7 @@ export function SiteFooter({
   waiting = false
 }: {
   signedIn: boolean
-  /** Who is looking isn't known yet: the bar and its stamps, with the links' room kept. */
+  /** Who is looking isn't known yet, so neither are its links: its room is kept, unseen. */
   waiting?: boolean
 }) {
   return (
