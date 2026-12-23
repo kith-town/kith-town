@@ -36,7 +36,15 @@ if [ "$target" = staging ]; then
   bunx cf d1 query "$database" --sql="$(cat staging.sql)"
 fi
 # --force: the config wins over a dashboard edit; without it cf stops here, the database already migrated.
-bunx cf deploy --mode "$target" --force
+# Cloudflare sometimes answers its queue settings with an unknown error (10013) that passes in seconds, the Worker
+# already up. Deploying again is safe, so that error alone gets two more tries; anything else stops here.
+log=$(mktemp)
+for try in 1 2 3; do
+  if bunx cf deploy --mode "$target" --force 2>&1 | tee "$log"; then break; fi
+  if [ "$try" = 3 ] || ! grep -q 'code: 10013' "$log"; then exit 1; fi
+  echo "Cloudflare failed for a moment (10013). Trying again in $((try * 20)) seconds."
+  sleep $((try * 20))
+done
 
 # The commands go after the Worker, so Discord never lists a command the live
 # Worker can't answer. A PUT of the whole set: re-registering an unchanged set
