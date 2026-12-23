@@ -101,24 +101,9 @@ describe('the allow-list', () => {
 })
 
 describe('what a value has to be', () => {
-  it('takes a reminder ladder that counts down to the session', async () => {
-    expect((await put(SETTING_KEYS.reminderStepsHours, [72, 24, 2])).status).toBe(200)
-    expect(await getSetting(env, SETTING_KEYS.reminderStepsHours, FIRST_CIRCLE_ID)).toEqual([
-      72, 24, 2
-    ])
-  })
-
-  it('refuses one that does not', async () => {
-    const res = await put(SETTING_KEYS.reminderStepsHours, [2, 24, 72])
-
-    // "Hours before the session" only means anything in order. A ladder that is
-    // not ordered is one where "the next step" is whichever row was read first.
-    expect(res.status).toBe(400)
-    expect(await getSetting(env, SETTING_KEYS.reminderStepsHours, FIRST_CIRCLE_ID)).toBeUndefined()
-  })
-
-  it('refuses a ladder with a repeated step', async () => {
-    expect((await put(SETTING_KEYS.reminderStepsHours, [24, 24])).status).toBe(400)
+  it('no longer keeps the two settings nothing read for a campaign’s sessions', async () => {
+    expect((await put(SETTING_KEYS.reminderStepsHours, [72, 24, 2])).status).toBe(400)
+    expect((await put(SETTING_KEYS.jeopardyLeadHours, 48)).status).toBe(400)
   })
 
   it('takes a timezone this runtime knows', async () => {

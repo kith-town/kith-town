@@ -40,10 +40,19 @@ const inScript = (value: string | boolean): string =>
 
 /** Runs in the page. Plain text rather than a function, which a build could rewrite. */
 const look = `(prefix, person, sent) => {
-  let keys = []
+  const kept = {}
   try {
-    keys = Object.keys(localStorage).filter(key => key.startsWith(prefix))
+    for (const store of [sessionStorage, localStorage])
+      for (const key of Object.keys(store)) if (key.startsWith(prefix)) kept[key] = store.getItem(key)
   } catch {}
+  const keys = Object.keys(kept)
+  // A page, a survey, or the fields changed in a form (web/src/kept-edit.ts).
+  const said = it =>
+    'body' in it
+      ? [it.title, it.body]
+      : it.draft
+        ? [it.draft.title, ...it.draft.questions.flatMap(q => [q.prompt, q.choices])]
+        : Object.values(it).filter(field => field.now !== field.was).map(field => field.now)
   if (keys.length === 0) {
     if (!sent) return
     document.querySelector('main').hidden = true
@@ -55,11 +64,10 @@ const look = `(prefix, person, sent) => {
   unsaved.hidden = own.length === 0
   document.getElementById('others').hidden = own.length === keys.length
   for (const key of own) {
-    let words = localStorage.getItem(key)
-    if (!key.includes('/recap/'))
+    let words = kept[key]
+    if (!/[/](recap|suggestion)[/]/.test(key))
       try {
-        const page = JSON.parse(words)
-        words = page.title + '\\n\\n' + page.body
+        words = said(JSON.parse(words)).filter(one => typeof one === 'string' && one).join('\\n\\n')
       } catch {}
     const box = document.createElement('textarea')
     box.readOnly = true

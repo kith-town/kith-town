@@ -4,6 +4,7 @@ import { useCloseSurvey, useTableSurveys, type TableSurveys } from '../api.ts'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { NewSurveyForm } from '../components/NewSurveyForm.tsx'
 import { onDay } from '../format.ts'
+import { useDraftKey } from '../kept-edit.ts'
 
 /**
  * A table's Surveys tab: private questions for its players, like a session
@@ -13,6 +14,7 @@ import { onDay } from '../format.ts'
 export function SurveysTab() {
   const { id } = useParams({ from: '/shell/dashboard/campaign/tables/$id/surveys' })
   const surveys = useTableSurveys(id)
+  const kept = useDraftKey('survey', id)
   return (
     <>
       {surveys.isError ? (
@@ -23,7 +25,7 @@ export function SurveysTab() {
       ) : null}
       {surveys.data ? (
         <>
-          <NewSurveyForm key={id} id={id} players={surveys.data.players} />
+          <NewSurveyForm key={kept} id={id} kept={kept} players={surveys.data.players} />
           {surveys.data.surveys.map(survey => (
             <Results key={survey.id} tableId={id} survey={survey} players={surveys.data.players} />
           ))}

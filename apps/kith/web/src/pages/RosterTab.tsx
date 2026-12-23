@@ -42,7 +42,7 @@ export function RosterTab() {
   const me = useMe().data
   const myId = me?.signedIn ? me.user.id : undefined
   const navigate = useNavigate()
-  const [leaving, setLeaving] = useState<RosterMember | null>(null)
+  const [leaving, setLeaving] = useState<Pick<RosterMember, 'person'> | null>(null)
   const seated = members.data?.members ?? []
   const playing = seated.filter(m => !m.ghost)
   const ghosts = seated.filter(m => m.ghost)
@@ -115,6 +115,8 @@ export function RosterTab() {
           players={playersOf(seated).length}
           signups={members.data.signups}
           link={!refusesLink(link.error)}
+          busy={edit.isPending}
+          remove={setLeaving}
         />
       ) : null}
       {members.data && settled ? <InvitePanel id={id} link={link} /> : null}

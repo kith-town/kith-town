@@ -1832,6 +1832,36 @@ body:has(st-stop-sign) st-footer.site-footer::part(footer) {
   padding-bottom: calc(96px + env(safe-area-inset-bottom));
 }
 
+/* Nothing said yet takes no room. */
+p[role='status']:empty {
+  display: none;
+}
+.more-settings > summary {
+  cursor: pointer;
+}
+.more-settings > summary::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin: 0 4px 3px auto;
+  border: solid currentcolor;
+  border-width: 0 1.5px 1.5px 0;
+  rotate: 45deg;
+}
+.more-settings[open] > summary::after {
+  margin-bottom: -3px;
+  rotate: 225deg;
+}
+.more-settings.panel > summary.panel-head {
+  align-items: center;
+}
+.more-settings:not([open]) > summary.panel-head {
+  border-bottom: 0;
+}
+.more-settings > .panel {
+  margin: 0 16px 16px;
+}
+
 /* A code of conduct on a campaign's page: shut until somebody opens it, so the page stays short. */
 .conduct summary {
   cursor: pointer;

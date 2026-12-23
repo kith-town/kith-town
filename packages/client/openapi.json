@@ -1882,6 +1882,67 @@
               "kind": {
                 "type": "string",
                 "enum": [
+                  "account-off"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "description": "Stable for as long as the item waits: kind and what it is about."
+              },
+              "at": {
+                "type": "integer",
+                "description": "When it started waiting, unix seconds."
+              },
+              "circleId": {
+                "type": "string"
+              },
+              "table": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "who": {
+                "type": "string"
+              },
+              "signedUp": {
+                "type": "boolean",
+                "description": "It is still forming, and they are signed up to it: not on its roster yet."
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "at",
+              "circleId",
+              "table",
+              "who",
+              "signedUp"
+            ],
+            "description": "A player of a campaign you run deleted their Kith.town account lately, and still has their seat."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
                   "answer"
                 ]
               },
@@ -3989,7 +4050,6 @@
             "enum": [
               "text",
               "number",
-              "list",
               "zone",
               "channel",
               "role",

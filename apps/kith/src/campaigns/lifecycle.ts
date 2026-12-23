@@ -5,6 +5,7 @@ import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { hasPlace } from './claims.ts'
 import { dropLostAnswers, firstFreeEvening, settleUpcoming } from './starting.ts'
+import { restNotice } from './rest-notice.ts'
 import { circleOf } from '../circles/index.ts'
 import { unusedInvites } from '../hub/server-invite.ts'
 import { dayOfClock, dayOfJob } from '../attendance/day-of.ts'
@@ -182,12 +183,13 @@ export async function transition(
     ...(starting || to === 'CONCLUDED' ? await unusedInvites(env, circleOf(campaign)) : [])
   ]
   const jobs = []
+  const word = restNotice(env, campaign, to)
   // Ten at a time: D1 binds a hundred values a statement, and a row is seven.
   for (let from = 0; from < rearmed.length; from += 10)
     jobs.push(rearmStatement(d, rearmed.slice(from, from + 10)))
 
   if (joining.length === 0) {
-    await d.batch([moved, logged, ...cleared, ...jobs])
+    await d.batch([moved, logged, ...cleared, ...jobs, ...word])
   } else {
     // Each with the character their signup has as this is written, however lately saved.
     // Somebody already on the roster stays as they are — including a GM put

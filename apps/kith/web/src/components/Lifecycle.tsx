@@ -11,25 +11,39 @@ import { playersOf, useRosterMembers, type RosterList } from '../roster.ts'
 const STATE: Record<CampaignState, string> = {
   FORMING: 'Forming',
   RUNNING: 'Running',
-  HIATUS: 'On hiatus',
+  HIATUS: 'On a break',
   CONCLUDED: 'Concluded'
 }
 
 /** What each move is called from where the table is, and what to say before it happens. */
-function move(from: CampaignState, to: CampaignState): { label: string; confirm?: string } {
+function move(
+  plan: CampaignPlan,
+  to: CampaignState,
+  planned: number
+): { label: string; heading: string; confirm?: string } {
+  const come =
+    planned === 0
+      ? 'Its sessions stop'
+      : `${planned === 1 ? 'One planned session comes' : `${planned} planned sessions come`} off everybody’s calendar`
   if (to === 'RUNNING') {
-    return from === 'FORMING'
+    return plan.state === 'FORMING'
       ? {
           label: 'Start it',
+          heading: 'Start it?',
           confirm: 'Everybody signed up to it joins its roster.'
         }
-      : { label: 'Bring it back' }
+      : { label: 'Bring it back', heading: 'Bring it back?' }
   }
-  if (to === 'HIATUS') return { label: 'Rest it' }
+  if (to === 'HIATUS')
+    return {
+      label: 'Take a break',
+      heading: 'Take a break?',
+      confirm: `${come} until you bring it back.${plan.discordChannelId && !plan.staging ? ' Its Discord channel is told in a couple of minutes.' : ''}`
+    }
   return {
     label: 'Conclude it',
-    confirm:
-      'A concluded campaign stays concluded: it can’t be started again. If it is on a game site too, it plays on there, but Kith.town schedules nothing more for it.'
+    heading: `End ${plan.name}?`,
+    confirm: `${plan.state === 'HIATUS' ? '' : `${come}. `}It can’t be started again. If it is on a game site too, it plays on there, but Kith.town schedules nothing more for it.`
   }
 }
 
@@ -60,11 +74,12 @@ export function Lifecycle({ plan }: { plan: CampaignPlan }) {
     transition.mutate(to, {
       onSuccess: ({ membersAdded, plan: now }) =>
         setSaid(
-          `It is ${STATE[now.state].toLowerCase()} now.${membersAdded ? ` ${membersAdded} joined its roster.` : ''}`
+          `It’s ${STATE[now.state].toLowerCase()} now.${membersAdded ? ` ${membersAdded} joined its roster.` : ''}`
         )
     })
   }
-  const pending = asking ? move(plan.state, asking) : null
+  const planned = plan.upcoming.length
+  const pending = asking ? move(plan, asking, planned) : null
   const forming = plan.state === 'FORMING'
   const people = useRosterMembers(plan.id, forming).data
   const signedUp = people && signupCount(people)
@@ -83,7 +98,7 @@ export function Lifecycle({ plan }: { plan: CampaignPlan }) {
   return (
     <section className="panel">
       <div className="panel-head label">
-        <span>Where it is</span>
+        <span>Running or on a break</span>
         <span role="status">{said ?? ''}</span>
       </div>
       <div className="panel-body stack" style={{ gap: 12 }}>
@@ -100,7 +115,7 @@ export function Lifecycle({ plan }: { plan: CampaignPlan }) {
         {plan.nextStates.length ? (
           <div className="row">
             {plan.nextStates.map(to => {
-              const m = move(plan.state, to)
+              const m = move(plan, to, planned)
               return (
                 <Button
                   key={to}
@@ -117,6 +132,9 @@ export function Lifecycle({ plan }: { plan: CampaignPlan }) {
         ) : (
           <p className="muted">It has concluded.</p>
         )}
+        {plan.state === 'HIATUS' ? (
+          <p className="muted">No sessions show until you bring it back.</p>
+        ) : null}
         {forming ? (
           <p className="muted">
             {plan.cadence.stated ? (
@@ -134,7 +152,7 @@ export function Lifecycle({ plan }: { plan: CampaignPlan }) {
       </div>
       <Confirm
         open={pending !== null}
-        heading={pending ? `${pending.label}?` : ''}
+        heading={pending?.heading ?? ''}
         message={[pending?.confirm, forming ? plays : ''].filter(Boolean).join(' ')}
         confirmLabel={pending?.label ?? ''}
         cancelLabel="Not yet"

@@ -27,6 +27,7 @@ import { personFrom } from '../../hub/people.ts'
 import { goneFromSites } from '../../site-gone.ts'
 import { surveysWaitingOn } from '../../surveys/index.ts'
 import type { Inbox, InboxItem } from './inbox-schemas.ts'
+import { accountsOff } from './inbox-account-off.ts'
 import { pollsWaiting } from './inbox-polls.ts'
 import { sessionNews } from './inbox-news.ts'
 
@@ -59,6 +60,7 @@ export const STOP_SIGN_DAYS = 14
  *   (`./inbox-news.ts`). A campaign with no Discord says it only here.
  * - **Site gone**: a campaign deleted on its game site, for whoever runs it
  *   (`src/site-gone.ts`), until they conclude or keep it.
+ * - **Account off**: a player of theirs deleted their account (`./inbox-account-off.ts`).
  * - **Stop sign** and **suggestion**: for whoever may act on that game
  *   (`canAct`). A suggestion leaves once it is marked read; a stop sign after
  *   a fortnight.
@@ -83,6 +85,7 @@ export async function inboxOf(
       safety(env, userId, seconds, acts),
       surveys(env, userId),
       goneFromSites(env, userId),
+      accountsOff(env, userId, seconds),
       pollsWaiting(env, userId, now, acts),
       sessionNews(env, userId, seconds)
     ])

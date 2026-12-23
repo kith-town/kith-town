@@ -115,7 +115,9 @@ export function SignUps({
   forming,
   players,
   signups,
-  link
+  link,
+  busy,
+  remove
 }: {
   id: string
   accepting: boolean
@@ -124,6 +126,9 @@ export function SignUps({
   signups: RosterSignup[]
   /** Whether it has an invite link: a test campaign has none. */
   link: boolean
+  busy: boolean
+  /** Takes somebody off, once whoever runs it says yes. */
+  remove: (signup: RosterSignup) => void
 }) {
   const change = useAccepting(id)
   const listing = useListing('campaign', id).data?.listing
@@ -177,6 +182,12 @@ export function SignUps({
                 {people.map(s => (
                   <li key={s.person.id}>
                     <Face person={s.person} as={s.characterName} />
+                    {state === 'interested' ? null : (
+                      <Button size="sm" disabled={busy} onClick={() => remove(s)}>
+                        Take off
+                        <span className="visually-hidden"> {s.person.name}</span>
+                      </Button>
+                    )}
                   </li>
                 ))}
               </ul>

@@ -1486,6 +1486,47 @@ describe("the hub, with every circle's campaigns (phase 14)", () => {
     await makeGm(env, '1003')
     expect(await table(await as('1003'))).toBe(false)
   })
+
+  it('lets its GM add a page and a link, as whoever runs its circle can', async () => {
+    const gm = await as('1003')
+    const at = '/api/v1/tables/campaign/den-open'
+    const canEdit = async () =>
+      ((await (await call('GET', at, gm)).json()) as { canEdit: boolean }).canEdit
+    expect(await canEdit()).toBe(false)
+    await db(env)
+      .insert(schema.campaignMembers)
+      .values({ campaignId: 'den-open', userId: '1003', role: 'gm' })
+    expect(await canEdit()).toBe(true)
+
+    const page = async (method: string, cookie: string, slug: string, visibility = 'members') =>
+      (
+        await call(
+          method,
+          `${at}/pages/${slug}`,
+          cookie,
+          method === 'PUT' ? { title: 'Secrets', body: 'x', visibility } : {}
+        )
+      ).status
+    expect(await page('PUT', gm, 'house-rules')).toBe(200)
+    // One kept to whoever runs the circle: its GM can't see it, so can't write over it, delete it or make one.
+    expect(await page('PUT', await as('1002'), 'secrets', 'organisers')).toBe(200)
+    expect(await page('PUT', gm, 'secrets')).toBe(400)
+    expect(await page('DELETE', gm, 'secrets')).toBe(404)
+    expect(await page('PUT', gm, 'mine', 'organisers')).toBe(400)
+    expect(await page('DELETE', await as('1002'), 'secrets')).toBe(200)
+
+    const link = (cookie: string, visibility: string) =>
+      call('POST', `${at}/links`, cookie, {
+        label: 'Map',
+        url: 'https://example.com/map',
+        kind: 'other',
+        visibility
+      })
+    expect((await link(gm, 'members')).status).toBe(201)
+    expect((await link(gm, 'organisers')).status).toBe(400)
+    const hidden = (await (await link(await as('1002'), 'organisers')).json()) as { id: string }
+    expect((await call('DELETE', `${at}/links/${hidden.id}`, gm, {})).status).toBe(404)
+  })
 })
 
 describe('being on the roster of a campaign still forming', () => {

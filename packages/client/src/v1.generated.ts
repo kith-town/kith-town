@@ -10109,6 +10109,21 @@ export type components = {
             site: string;
         } | {
             /** @enum {string} */
+            kind: "account-off";
+            /** @description Stable for as long as the item waits: kind and what it is about. */
+            id: string;
+            /** @description When it started waiting, unix seconds. */
+            at: number;
+            circleId: string;
+            table: {
+                id: string;
+                name: string;
+            } | null;
+            who: string;
+            /** @description It is still forming, and they are signed up to it: not on its roster yet. */
+            signedUp: boolean;
+        } | {
+            /** @enum {string} */
             kind: "answer";
             /** @description Stable for as long as the item waits: kind and what it is about. */
             id: string;
@@ -10638,7 +10653,7 @@ export type components = {
             key: string;
             label: string;
             /** @enum {string} */
-            kind: "text" | "number" | "list" | "zone" | "channel" | "role" | "person";
+            kind: "text" | "number" | "zone" | "channel" | "role" | "person";
             help: string;
             caveat?: string;
             value?: unknown;

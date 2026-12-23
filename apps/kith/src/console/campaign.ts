@@ -230,7 +230,7 @@ function noteFor(
     return 'No regular sessions until the campaign starts. A Session 0 can go on now: add it here.'
   }
   if (state === 'HIATUS') {
-    return 'It’s on hiatus, so Kith.town makes no sessions. Bring it back and they start again.'
+    return 'It’s on a break, so no sessions show until you bring it back.'
   }
   if (ahead > 0) {
     return 'Every session ahead is called off. Put one back on, or add another.'

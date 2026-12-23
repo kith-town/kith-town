@@ -129,6 +129,19 @@ export const InboxItem = z
     z.object({ kind: z.literal('site-gone'), ...inboxBase, site: z.string() }),
     z
       .object({
+        kind: z.literal('account-off'),
+        ...inboxBase,
+        who: z.string(),
+        signedUp: z.boolean().openapi({
+          description: 'It is still forming, and they are signed up to it: not on its roster yet.'
+        })
+      })
+      .openapi({
+        description:
+          'A player of a campaign you run deleted their Kith.town account lately, and still has their seat.'
+      }),
+    z
+      .object({
         kind: z.literal('answer'),
         ...inboxBase,
         session: InboxSession,

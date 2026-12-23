@@ -13,7 +13,7 @@ import { CampaignCard } from '@kithtown/ui/kith/react/campaign-card'
 const STATE_LABEL: Record<string, string> = {
   FORMING: 'Forming',
   RUNNING: 'Running',
-  HIATUS: 'On hiatus',
+  HIATUS: 'On a break',
   CONCLUDED: 'Concluded',
   SEATING: 'Taking seats',
   PROPOSED: 'Date set',

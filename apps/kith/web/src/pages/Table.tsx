@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate, useParams } from '@tanstack/react-router'
 import { useTableEdits, type Table as TableData, type Visibility } from '../api.ts'
+import { hashOf } from '../drafts.ts'
 import { ToPage } from '../components/To.tsx'
 import { Button } from '@kithtown/ui/react/button'
 import { SubmitButton } from '../components/SubmitButton.tsx'
@@ -65,7 +66,16 @@ export function LinkRow({
   )
 }
 
-export function NewLink({ kind, id }: { kind: string; id: string }) {
+export function NewLink({
+  kind,
+  id,
+  runsCircle
+}: {
+  kind: string
+  id: string
+  runsCircle: boolean
+}) {
+  const [open, setOpen] = useState(false)
   const edits = useTableEdits(kind, id)
   const [label, setLabel] = useState('')
   const [url, setUrl] = useState('')
@@ -79,10 +89,17 @@ export function NewLink({ kind, id }: { kind: string; id: string }) {
         onSuccess: () => {
           setLabel('')
           setUrl('')
+          setOpen(false)
         }
       }
     )
   }
+  if (!open)
+    return (
+      <div className="panel-body row">
+        <Button onClick={() => setOpen(true)}>Add a link</Button>
+      </div>
+    )
   return (
     <form className="panel-body" onSubmit={submit} style={{ borderTop: '1px solid var(--border)' }}>
       <span className="label">Add a link</span>
@@ -121,25 +138,50 @@ export function NewLink({ kind, id }: { kind: string; id: string }) {
           >
             <option value="members">The people on it</option>
             <option value="public">Anyone</option>
-            <option value="organisers">Only the circle’s GM</option>
+            {/* Only for whoever could read it back: a campaign's GM may not run its circle. */}
+            {runsCircle ? <option value="organisers">Only the circle’s GM</option> : null}
           </select>
         </div>
       </div>
       {edits.addLink.error ? <p className="notice error">{edits.addLink.error.message}</p> : null}
-      <SubmitButton variant="primary" disabled={edits.addLink.isPending}>
-        Add the link
-      </SubmitButton>
+      <div className="row">
+        <SubmitButton variant="primary" disabled={edits.addLink.isPending}>
+          Add the link
+        </SubmitButton>
+        <Button type="button" onClick={() => setOpen(false)}>
+          Not now
+        </Button>
+      </div>
     </form>
   )
 }
 
+/**
+ * A page's address, from its title. Letters it can't hold leave a mark of the whole title
+ * instead, so two titles never share one and the same title finds the same draft again.
+ */
+export function addressOf(title: string): string {
+  const plain = title.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
+  if (!plain) return ''
+  const words = (most: number) =>
+    plain
+      .replace(/[^a-z0-9]+/g, '-')
+      .slice(0, most)
+      .replace(/^-+|-+$/g, '')
+  if (words(60) && !/[^a-z\P{L}]/u.test(plain)) return words(60)
+  return `${words(48) || 'page'}-${(hashOf(title.trim().toLowerCase().normalize('NFC')) >>> 0).toString(36)}`
+}
+
 export function NewPage({ kind, id }: { kind: string; id: string }) {
+  const [open, setOpen] = useState(false)
   const [title, setTitle] = useState('')
-  const slug = title
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .slice(0, 60)
-    .replace(/^-+|-+$/g, '')
+  const slug = addressOf(title)
+  if (!open)
+    return (
+      <div className="panel-body row">
+        <Button onClick={() => setOpen(true)}>Write a page</Button>
+      </div>
+    )
   return (
     <div
       className="panel-body row"

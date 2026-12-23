@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Route } from '@playwright/test'
 import { CAMPAIGN_HOME } from './campaign-home.ts'
 import { SIGNED_IN, standIn } from './stand-in.ts'
 
@@ -139,4 +139,24 @@ test('one switch says whether the campaign accepts sign-ups', async ({ page }) =
   await expect(toggle).toHaveAccessibleName('Not accepting sign-ups')
   await expect(toggle).not.toBeChecked()
   await expect(page.getByText('Your invite link still works.')).toBeVisible()
+})
+
+test('somebody signed up can be taken off before it starts', async ({ page }) => {
+  let gone = false
+  await standIn(page, {
+    ...partyPage({ joining: [] }),
+    'DELETE /campaigns/lantern/members/p-2': (route: Route) => {
+      gone = true
+      return route.fulfill({ json: party({ joining: [], signups: [] }) })
+    }
+  })
+  await page.goto('/tables/lantern/roster')
+  const off = page.getByRole('button', { name: 'Take off Wren' })
+  // Somebody only interested holds no place to be taken off.
+  await expect(page.getByRole('button', { name: 'Take off Eli' })).toHaveCount(0)
+  await off.click()
+  expect(gone).toBe(false)
+  await page.locator('st-confirm[open]').getByRole('button', { name: 'Take them off' }).click()
+  await expect(off).toHaveCount(0)
+  expect(gone).toBe(true)
 })

@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams, useSearch } from '@tanstack/react-router'
-import { ApiError, useMe, usePage, useTable, useTableEdits, type Visibility } from '../api.ts'
+import {
+  ApiError,
+  useCampaignPlan,
+  useMe,
+  usePage,
+  useTable,
+  useTableEdits,
+  type Visibility
+} from '../api.ts'
 import {
   type PageDraft,
   clearDraft,
@@ -177,6 +185,7 @@ function PageEditor({
   isNew: boolean
 }) {
   const edits = useTableEdits(kind, id)
+  const runsCircle = useCampaignPlan(id).data?.runsCircle ?? false
   const navigate = useNavigate()
   // The saved page as it was when this opened; `initial` is what a refetch has brought since.
   const [saved, setSaved] = useState(initial)
@@ -271,7 +280,10 @@ function PageEditor({
           >
             <option value="members">The people on it</option>
             <option value="public">Anyone</option>
-            <option value="organisers">Only the circle’s GM</option>
+            {/* Only for whoever could read it back: a campaign's GM may not run its circle. */}
+            {runsCircle || visibility === 'organisers' ? (
+              <option value="organisers">Only the circle’s GM</option>
+            ) : null}
           </select>
         </div>
       </div>

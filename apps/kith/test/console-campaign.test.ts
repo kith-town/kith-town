@@ -402,7 +402,7 @@ describe('an empty horizon, in words', () => {
   it('says a hiatus is a hiatus', async () => {
     await planned({ state: 'HIATUS' })
 
-    expect((await page())!.upcomingNote).toContain('on hiatus')
+    expect((await page())!.upcomingNote).toContain('on a break')
   })
 
   it('says a campaign that has run out has run out', async () => {

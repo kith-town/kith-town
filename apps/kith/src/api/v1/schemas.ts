@@ -591,7 +591,7 @@ export const CircleSetting = z
   .object({
     key: z.string(),
     label: z.string(),
-    kind: z.enum(['text', 'number', 'list', 'zone', 'channel', 'role', 'person']),
+    kind: z.enum(['text', 'number', 'zone', 'channel', 'role', 'person']),
     help: z.string(),
     caveat: z.string().optional(),
     value: z.unknown(),
