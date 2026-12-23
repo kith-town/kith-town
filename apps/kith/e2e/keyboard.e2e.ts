@@ -53,8 +53,10 @@ test('an answer keeps the keyboard’s place and is read aloud', async ({ page }
   await page.goto('/agenda')
   const button = page.locator('article st-button')
   await expect(button).toHaveText('I can’t make it')
-  const wide = (await button.boundingBox())?.width
+  // Its own font is in before it's measured: it is another width in the fallback.
   await button.getByRole('button').focus()
+  await page.evaluate('document.fonts.ready.then(() => undefined)')
+  const wide = (await button.boundingBox())?.width
   await page.keyboard.press('Enter')
   await expect(button.getByRole('button')).toHaveAttribute('aria-busy', 'true')
   expect((await button.boundingBox())?.width).toBe(wide)

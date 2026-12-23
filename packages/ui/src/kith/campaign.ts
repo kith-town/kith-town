@@ -26,11 +26,18 @@
 // `<st-tab-list>` in the `tabs` slot, the panels in the main column. A site
 // whose tabs are its own routes puts links there instead.
 // The rail is an `<aside>` named by `rail-label`; it is left out when the slot
-// is empty. The main column is a plain block: the page's own `<main>` (st-page's)
-// holds the whole campaign. Set `--st-campaign-rail` to change its width (20rem).
+// is empty. `halves` draws the split view instead, off unless a site turns it
+// on: the rail becomes the side half, first and in view the whole way down,
+// with the head over it and the tabs in the header over the main column; an
+// `actions` slot holds the page's buttons at the header's far end. What a tab
+// says is not said again in the side half. It takes `st-sheet`'s side colours
+// and sizes (`--st-side…`), so a campaign and its sheets are one shape.
+// The main column is a plain block: the page's own `<main>` (st-page's) holds
+// the whole campaign. Set `--st-campaign-rail` to change its width (20rem).
 import { css, html } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
 import { StElement, define, slotFilled, hasSlotted, watchChildren } from '../internal/element'
+import { SideHeight, halvesStyles } from '../internal/halves'
 import { tokens } from '../internal/styles'
 
 export class StCampaign extends StElement {
@@ -84,8 +91,14 @@ export class StCampaign extends StElement {
       aside {
         flex: 1 1 var(--st-campaign-rail, 20rem);
       }
+    `,
+    halvesStyles,
+    css`
+      .light > .column {
+        margin-block-start: var(--_space-4);
+      }
       [hidden] {
-        display: none;
+        display: none !important;
       }
     `
   ]
@@ -93,20 +106,27 @@ export class StCampaign extends StElement {
   static override properties: PropertyDeclarations = {
     slots: { type: String },
     railLabel: { type: String, attribute: 'rail-label' },
+    halves: { type: Boolean, reflect: true },
     hasHead: { state: true },
+    hasActions: { state: true },
     hasTabs: { state: true },
     hasRail: { state: true }
   }
 
   /** What a screen reader calls the rail, in the site's words. */
   declare railLabel: string
+  /** The split view: the rail as a side half that stays in view, the tabs in the header over the main column. */
+  declare halves: boolean
   declare hasHead: boolean | undefined
+  declare hasActions: boolean | undefined
   declare hasTabs: boolean | undefined
   declare hasRail: boolean | undefined
 
   constructor() {
     super()
     this.railLabel = 'Campaign side'
+    this.halves = false
+    new SideHeight(this)
   }
 
   /** On a server-rendered page, the slots it fills (`default` for the unnamed one); the Astro component sets it. */
@@ -118,6 +138,7 @@ export class StCampaign extends StElement {
     super.connectedCallback()
     this.#stop = watchChildren(this, () => {
       this.hasHead = hasSlotted(this, 'head')
+      this.hasActions = hasSlotted(this, 'actions')
       this.hasTabs = hasSlotted(this, 'tabs')
       this.hasRail = hasSlotted(this, 'rail')
     })
@@ -129,14 +150,26 @@ export class StCampaign extends StElement {
   }
 
   protected override render(): TemplateResult {
+    const filled = (seen: boolean | undefined, name: string) => slotFilled(seen, this.slots, name)
+    const rail = filled(this.hasRail, 'rail')
+    const actions = html`<div part="actions" ?hidden=${!filled(this.hasActions, 'actions')}><slot name="actions"></slot></div>`
+    if (this.halves)
+      return html`<div class="halves ${rail ? 'has-side' : ''}" part="page">
+        <div part="head" ?hidden=${!filled(this.hasHead, 'head')}><slot name="head"></slot></div>
+        ${actions}
+        <aside class="side" part="rail" aria-label=${this.railLabel} ?hidden=${!rail}><div class="stay"><slot name="rail"></slot></div></aside>
+        <div part="tabs" ?hidden=${!filled(this.hasTabs, 'tabs')}><slot name="tabs"></slot></div>
+        <div class="light" part="body"><div class="column" part="main"><slot></slot></div></div>
+      </div>`
     return html`<div class="page" part="page">
       <div class="top" part="top">
-      <div part="head" ?hidden=${!slotFilled(this.hasHead, this.slots, 'head')}><slot name="head"></slot></div>
-      <div part="tabs" ?hidden=${!slotFilled(this.hasTabs, this.slots, 'tabs')}><slot name="tabs"></slot></div>
+      <div part="head" ?hidden=${!filled(this.hasHead, 'head')}><slot name="head"></slot></div>
+      ${actions}
+      <div part="tabs" ?hidden=${!filled(this.hasTabs, 'tabs')}><slot name="tabs"></slot></div>
       </div>
-      <div class="body ${slotFilled(this.hasRail, this.slots, 'rail') ? 'has-rail' : ''}" part="body">
+      <div class="body ${rail ? 'has-rail' : ''}" part="body">
         <div class="column" part="main"><slot></slot></div>
-        <aside part="rail" aria-label=${this.railLabel} ?hidden=${!slotFilled(this.hasRail, this.slots, 'rail')}><slot name="rail"></slot></aside>
+        <aside part="rail" aria-label=${this.railLabel} ?hidden=${!rail}><slot name="rail"></slot></aside>
       </div>
     </div>`
   }

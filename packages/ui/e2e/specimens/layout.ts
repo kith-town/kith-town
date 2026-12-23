@@ -80,6 +80,31 @@ export const LAYOUT: Specimens = {
         <st-sheet-columns><section><h3>Gear</h3><p>A long knife.</p></section></st-sheet-columns>
         <section slot="rail"><h3>Party</h3><p>Rook is here.</p></section>
       </st-sheet>`
+    },
+    {
+      state: 'in halves',
+      markup: html`<st-sheet halves>
+        <h2 slot="head">Wren Ashby</h2>
+        <nav slot="pages" aria-label="Sheet pages"><a href="#play">Play</a> <a href="#story">Story</a></nav>
+        <st-button slot="actions">Share</st-button>
+        <st-stat-row slot="stats" label="Traits"><span>Grit 3</span><span>Wick 2</span></st-stat-row>
+        <st-button slot="stats">Rest</st-button>
+        <st-button slot="stats" variant="primary">Mark a wound</st-button>
+        <st-button slot="stats" variant="danger">Clear the sheet</st-button>
+        <p slot="stats">Carrying <a href="#knife">a long knife</a></p>
+        <p>Rook owes Wren a light.</p>
+      </st-sheet>`
+    },
+    {
+      state: 'in halves, on paper',
+      markup: html`<st-sheet
+        halves
+        style="--st-side-ground: #fbfaf7; --st-side-ink: #282019; --st-side-ink-muted: #5b5145; --st-side-raised: #ffffff; --st-side-line: #d8d2c8; --st-side-brand: #2f5d46; --st-side-on-brand: #ffffff; --st-side-scheme: light"
+      >
+        <h2 slot="head">Wren Ashby</h2>
+        <st-button slot="stats" variant="primary">Rest</st-button>
+        <p>Rook owes Wren a light.</p>
+      </st-sheet>`
     }
   ],
   'st-sheet-columns': [
