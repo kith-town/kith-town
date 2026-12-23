@@ -42,7 +42,7 @@ src/
   discord/
     interactions.ts   PING / COMMAND / AUTOCOMPLETE / COMPONENT / MODAL
     custom-id.ts      Kit customIds under o1; unknown ids fall through as "retired post"
-    commands.ts       The whole command surface: five commands
+    commands.ts       The whole command surface: seven commands
     rest.ts           Bot-token REST client
   db/schema.ts        The footings (users, settings, jobs) and the phase-1 domain
   jobs/drain.ts       Leased claim-and-run over the jobs table

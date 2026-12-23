@@ -199,16 +199,16 @@ export function createApp() {
     if (!valid) return c.text('invalid request signature', 401)
 
     const interaction = JSON.parse(body) as Interaction
+    const execution = executionOf(c)
     const response = await handleInteraction(interaction, c.env, {
-      origin: new URL(c.req.url).origin
+      origin: new URL(c.req.url).origin,
+      waitUntil: execution && (work => execution.waitUntil(work))
     })
     // Where they were seen, so their dashboard knows which servers to ask about roles (src/circles/visits.ts).
     const seen = noteSeen(c.env, interaction, new Date()).catch((error: unknown) =>
       console.warn('noteVisit failed', error)
     )
-    const execution = executionOf(c)
-    if (execution) execution.waitUntil(seen)
-    else await seen
+    await (execution ? execution.waitUntil(seen) : seen)
     return c.json(response)
   })
 

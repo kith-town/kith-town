@@ -1,8 +1,9 @@
 /**
- * The whole command surface. Five commands, all read-or-initiate. Four are
+ * The whole command surface. Seven commands, all read-or-initiate. All but one are
  * ephemeral; `/campaign` puts a campaign's card in front of the channel, because
  * that is what it is for (Jrvs, Dec 16: the sites' Kith card, summonable as a
- * Discord message). Administration lives in the dashboard — that is what keeps
+ * Discord message). `/stop-sign` and `/x-card` are one safety tool under both its
+ * names (Jrvs, Dec 23), so nobody has to know which the table uses. Administration lives in the dashboard — that is what keeps
  * this list short.
  *
  * Registered globally (phase 14, `scripts/register-commands.ts`): every one of
@@ -19,6 +20,16 @@ const GUILD_INSTALL = 0
 const IN_SERVER = 0
 const IN_BOT_DM = 1
 const WHERE = { integration_types: [GUILD_INSTALL], contexts: [IN_SERVER, IN_BOT_DM] } as const
+
+const STOP_OPTIONS = [
+  {
+    name: 'campaign',
+    description: 'Which campaign? Defaults to this channel’s, or your only one.',
+    type: STRING,
+    required: false,
+    autocomplete: true
+  }
+] as const
 
 export const commands = [
   {
@@ -77,5 +88,19 @@ export const commands = [
     description: 'A sign-in link for Kith.town.',
     type: CHAT_INPUT,
     ...WHERE
+  },
+  {
+    name: 'stop-sign',
+    description: 'Pause the game, no reason needed. Only the GM learns it was you.',
+    type: CHAT_INPUT,
+    ...WHERE,
+    options: STOP_OPTIONS
+  },
+  {
+    name: 'x-card',
+    description: 'Pause the game, no reason needed. Only the GM learns it was you.',
+    type: CHAT_INPUT,
+    ...WHERE,
+    options: STOP_OPTIONS
   }
 ] as const
