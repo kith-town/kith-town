@@ -76,6 +76,15 @@ export function Markdown({ source }: { source: string }) {
 const TOKEN =
   /(`[^`]+`)|(\*\*[^*]+\*\*)|(\*[^*\s][^*]*\*|(?<![\w])_[^_\s][^_]*_(?![\w]))|(\[[^\]]+\]\([^)\s]+\))/g
 
+/** The schemes a link may have. */
+const SCHEMES = ['https:', 'http:', 'mailto:']
+
+/** A link's address, its scheme written from `SCHEMES` and never as typed; undefined for any other. */
+function linkTo(href: string): string | undefined {
+  const scheme = SCHEMES.find(one => href.toLowerCase().startsWith(one))
+  return scheme && `${scheme}${href.slice(scheme.length)}`
+}
+
 export function inline(text: string): ReactNode {
   const out: ReactNode[] = []
   let last = 0
@@ -89,9 +98,10 @@ export function inline(text: string): ReactNode {
     else if (match[3]) out.push(<em key={n++}>{token.slice(1, -1)}</em>)
     else {
       const [, label, href] = token.match(/^\[([^\]]+)\]\(([^)\s]+)\)$/) ?? []
+      const to = href && linkTo(href)
       out.push(
-        href && /^(https?:|mailto:)/i.test(href) ? (
-          <a key={n++} href={href} rel="noopener noreferrer" target="_blank">
+        to ? (
+          <a key={n++} href={to} rel="noopener noreferrer" target="_blank">
             {label}
           </a>
         ) : (

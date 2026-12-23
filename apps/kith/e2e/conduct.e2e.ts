@@ -39,7 +39,14 @@ test('you write yours, and read those of the campaigns you play in', async ({ pa
   await expect(page.getByRole('heading', { name: 'From Rowan' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'For The Lantern Road' })).toBeVisible()
   await page.getByRole('button', { name: 'Write yours' }).click()
-  await page.getByLabel('Your code of conduct').fill('Bring snacks.')
+  const words = page.getByLabel('Your code of conduct')
+  await words.fill('[Tools](HTTPS://example.com/a) and [not this](javascript:alert)')
+  await expect(page.getByRole('link', { name: 'Tools' })).toHaveAttribute(
+    'href',
+    'https://example.com/a'
+  )
+  await expect(page.getByRole('link', { name: 'not this' })).toHaveCount(0)
+  await words.fill('Bring snacks.')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('button', { name: 'Change it' })).toBeVisible()
   await expect(page.getByText('Bring snacks.')).toBeVisible()
