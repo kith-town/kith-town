@@ -2,11 +2,11 @@ import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { DataTable } from '@kithtown/ui/react/data-table'
 import { Status } from '@kithtown/ui/react/status'
-import { Button } from '@kithtown/ui/react/button'
 import { usePeople, type PersonAtYourTables } from '../people.ts'
 import { useGhostEdit } from '../roster.ts'
 import { initials, onDay } from '../format.ts'
 import { GetJarvis } from '../components/GetJarvis.tsx'
+import { SendButton } from '../components/SendButton.tsx'
 
 const DMS: Record<
   PersonAtYourTables['dms'],
@@ -136,14 +136,14 @@ export function People() {
                       </Link>
                     </td>
                     <td>
-                      <Button
+                      <SendButton
                         size="sm"
                         type="button"
-                        disabled={ghost.isPending}
+                        sending={ghost.isPending}
                         onClick={() => setGhost(person.person.id, table.id, false)}
                       >
                         Bring back
-                      </Button>
+                      </SendButton>
                     </td>
                   </tr>
                 ))}

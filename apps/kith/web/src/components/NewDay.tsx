@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Button } from '@kithtown/ui/react/button'
 import { Dialog } from '@kithtown/ui/react/dialog'
 import { anchorKept } from '../../../src/campaigns/anchor-kept.ts'
 import { newSlot, type Moving } from '../../../src/campaigns/new-slot.ts'
 import type { CampaignEdit, CampaignPlan } from '../api.ts'
 import { cadence, comingDay, onDay, time, weekday } from '../format.ts'
 import { knowsZone, shownZone, zoneName } from '../zone.ts'
+import { SendButton } from './SendButton.tsx'
 
 /** What saving a new regular day would do to the sessions already made: null when it leaves none behind. */
 export interface DayChange {
@@ -150,20 +150,20 @@ export function NewDay({
           ) : null}
         </div>
       ) : null}
-      <Button slot="actions" disabled={busy} onClick={onClose}>
+      <SendButton slot="actions" sending={busy} onClick={onClose}>
         Go back
-      </Button>
-      <Button slot="actions" disabled={busy} onClick={() => onPick('leave')}>
+      </SendButton>
+      <SendButton slot="actions" sending={busy} onClick={() => onPick('leave')}>
         Leave them
-      </Button>
-      <Button
+      </SendButton>
+      <SendButton
         slot="actions"
         variant="primary"
-        disabled={busy}
+        sending={busy}
         onClick={() => onPick(leaving ? 'move-after-next' : 'move')}
       >
         Move them
-      </Button>
+      </SendButton>
     </Dialog>
   )
 }

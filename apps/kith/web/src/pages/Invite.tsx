@@ -3,11 +3,13 @@ import { Button } from '@kithtown/ui/react/button'
 import { useMe } from '../api.ts'
 import { useInvite, useJoinInvite, type InvitePreview } from '../roster.ts'
 import { Header } from '../components/Header.tsx'
+import { EmailMe } from '../components/EmailMe.tsx'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { Unreached } from '../components/Unreached.tsx'
 import { cadence } from '../format.ts'
 import { signInHref } from '../signin.ts'
 import { usePageTitle } from '../title.ts'
+import { SendButton } from '../components/SendButton.tsx'
 
 /** What joining did, in words. */
 const JOINED = {
@@ -65,6 +67,7 @@ export function Invite() {
           <>
             <h1>{invite.data.campaign.name}</h1>
             <p>{JOINED[join.data.outcome]}</p>
+            {me.data.signedIn && !me.data.discord ? <EmailMe /> : null}
             <Link to="/games/$slug" params={{ slug: join.data.campaignId }}>
               Open the campaign
             </Link>
@@ -131,14 +134,14 @@ function Preview({
         </p>
       ) : null}
       {signedIn ? (
-        <Button
+        <SendButton
           variant="primary"
           style={{ alignSelf: 'flex-start' }}
-          disabled={join.isPending}
+          sending={join.isPending}
           onClick={() => join.mutate()}
         >
           {waitlist ? 'Join the waitlist' : 'Join as a player'}
-        </Button>
+        </SendButton>
       ) : (
         <Button variant="primary" style={{ alignSelf: 'flex-start' }} href={signInHref()}>
           Sign in to join

@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import type { UseMutationResult } from '@tanstack/react-query'
-import { Button } from '@kithtown/ui/react/button'
 import { CONDUCT_MAX, useCampaignConduct, useSaveCampaignConduct } from '../conduct.ts'
 import { Markdown } from '../markdown.tsx'
 import { SubmitButton } from './SubmitButton.tsx'
+import { SendButton } from './SendButton.tsx'
 
 /** Writes one code of conduct, in Markdown, beside how it will read. Saving it empty takes it away. */
 export function ConductForm({
@@ -74,17 +74,17 @@ export function ConductForm({
         </p>
       ) : null}
       <div className="row">
-        <SubmitButton variant="primary" disabled={save.isPending || !changed}>
+        <SubmitButton variant="primary" sending={save.isPending} disabled={!changed}>
           Save
         </SubmitButton>
         {onDone ? (
-          <Button onClick={onDone} disabled={save.isPending}>
+          <SendButton onClick={onDone} sending={save.isPending}>
             Cancel
-          </Button>
+          </SendButton>
         ) : changed ? (
-          <Button onClick={() => setTyped(null)} disabled={save.isPending}>
+          <SendButton onClick={() => setTyped(null)} sending={save.isPending}>
             Undo changes
-          </Button>
+          </SendButton>
         ) : null}
         <span role="status">{kept && !changed ? 'Saved.' : ''}</span>
       </div>

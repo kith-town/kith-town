@@ -7,6 +7,7 @@ import { LeaveKith } from '../components/LeaveKith.tsx'
 import { Header } from '../components/Header.tsx'
 import { clearDrafts } from '../drafts.ts'
 import { signOut } from '../sign-out.ts'
+import { SendButton } from '../components/SendButton.tsx'
 
 /** The kit's `GET /auth/session/` (`SessionAnswer` in @kithtown/worker/auth), the fields read. */
 interface Session {
@@ -158,9 +159,9 @@ function SignedInBody() {
         </Button>
       ) : null}
       <p>
-        <Button variant="secondary" disabled={leave.isPending} onClick={() => leave.mutate()}>
+        <SendButton variant="secondary" sending={leave.isPending} onClick={() => leave.mutate()}>
           Sign out
-        </Button>
+        </SendButton>
       </p>
       {leave.error ? (
         <p className="notice error" role="alert">

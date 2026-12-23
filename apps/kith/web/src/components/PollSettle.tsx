@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Button } from '@kithtown/ui/react/button'
 import { usePollSettle } from '../inbox.ts'
 import { stamp } from '../format.ts'
 import { SubmitButton } from './SubmitButton.tsx'
+import { SendButton } from './SendButton.tsx'
 
 /** A date of a poll, and how it is doing. */
 export interface PollSettleDate {
@@ -75,12 +75,12 @@ export function PollSettle({
         </p>
         {failed}
         <div className="row">
-          <Button variant="primary" disabled={settle.isPending} onClick={() => send(null)}>
+          <SendButton variant="primary" sending={settle.isPending} onClick={() => send(null)}>
             Close the poll
-          </Button>
-          <Button disabled={settle.isPending} onClick={onCancel}>
+          </SendButton>
+          <SendButton sending={settle.isPending} onClick={onCancel}>
             Not now
-          </Button>
+          </SendButton>
         </div>
       </div>
     )
@@ -112,15 +112,15 @@ export function PollSettle({
       </fieldset>
       {failed}
       <div className="row">
-        <SubmitButton variant="primary" disabled={settle.isPending || !picked}>
+        <SubmitButton variant="primary" sending={settle.isPending} disabled={!picked}>
           Pick this date
         </SubmitButton>
-        <Button disabled={settle.isPending} onClick={() => send(null)}>
+        <SendButton sending={settle.isPending} onClick={() => send(null)}>
           {movesSession ? 'Keep the date it has' : 'None of these'}
-        </Button>
-        <Button disabled={settle.isPending} onClick={onCancel}>
+        </SendButton>
+        <SendButton sending={settle.isPending} onClick={onCancel}>
           Not now
-        </Button>
+        </SendButton>
       </div>
     </form>
   )

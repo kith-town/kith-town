@@ -14,6 +14,7 @@ import { useRouteTitle } from './title.ts'
 import { showTimesIn } from './zone.ts'
 import { CampaignStop } from './components/CampaignStop.tsx'
 import { Header } from './components/Header.tsx'
+import { SkipLink } from './components/SkipLink.tsx'
 import { SiteFooter } from './components/SiteFooter.tsx'
 import { Unreached, unreached } from './components/Unreached.tsx'
 import { Home } from './pages/Home.tsx'
@@ -109,6 +110,7 @@ function Root() {
   )
   return (
     <>
+      <SkipLink />
       {me.data?.signedIn ? <CampaignStop /> : null}
       <Outlet />
       {me.data || unreached(me) ? (

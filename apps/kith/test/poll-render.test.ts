@@ -40,7 +40,9 @@ describe('the menu', () => {
       view({ dates: [{ id: 'd1', startsAt: late, endsAt: late + 7200, yes: 0, outcome: 'open' }] })
     )
     const select = rows({ components })[0]?.[0] as { options: { label: string }[] }
-    expect(select.options[0]?.label.replace(/\s/g, ' ')).toBe('Thu, Oct 1, 7:00 PM to 9:00 PM EDT')
+    expect(select.options[0]?.label.replace(/\s/g, ' ')).toBe(
+      '1. Thu, Oct 1, 7:00 PM to 9:00 PM EDT'
+    )
   })
 })
 
@@ -94,7 +96,7 @@ describe('the components', () => {
 
     expect(first).toHaveLength(1)
     expect(first?.[0]).toMatchObject({ type: ComponentType.STRING_SELECT })
-    expect(second?.map(c => (c as { label: string }).label)).toEqual(['Refresh', 'Canonise'])
+    expect(second?.map(c => (c as { label: string }).label)).toEqual(['Refresh', 'Settle the date'])
   })
 
   it('lets somebody answer with nothing', () => {
@@ -168,8 +170,8 @@ describe('a closed poll', () => {
       })
     )
 
-    expect(content).toContain(`**✓** <t:${START + DAY}:F>`)
-    expect(content).toContain(`-# <t:${START}:F>`)
+    expect(content).toContain(`**✓** 2. <t:${START + DAY}:F>`)
+    expect(content).toContain(`-# 1. <t:${START}:F>`)
   })
 })
 

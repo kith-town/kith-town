@@ -5,6 +5,7 @@ import { useCampaignEdit, useCampaignRecord, type CampaignRecord } from '../api.
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { PollSettle } from '../components/PollSettle.tsx'
 import { onDay, span, stamp } from '../format.ts'
+import { useOpening } from '../opening.ts'
 
 const WAITING: Record<CampaignRecord['polls'][number]['waitingOn'], string> = {
   responses: 'Waiting for answers',
@@ -23,6 +24,7 @@ export function RecordTab() {
   const edit = useCampaignEdit(id)
   const data = record.data
   const [settling, setSettling] = useState<string | null>(null)
+  const { opener, opened } = useOpening(settling)
   return (
     <>
       {record.isError ? (
@@ -35,7 +37,7 @@ export function RecordTab() {
         <>
           <section className="panel">
             <div className="panel-head label">
-              <span>Open date polls</span>
+              <h2>Open date polls</h2>
             </div>
             <div className="panel-body stack" style={{ gap: 12 }}>
               <label className="check">
@@ -82,22 +84,27 @@ export function RecordTab() {
                     ))}
                   </ul>
                   {settling === poll.pollId ? (
-                    <PollSettle
-                      pollId={poll.pollId}
-                      movesSession={poll.targetSessionId !== null}
-                      closeOnly={poll.closeOnly}
-                      // A session can't move to an evening that has gone; a first day may be past.
-                      dates={poll.dates
-                        .filter(
-                          date => poll.targetSessionId === null || date.startsAt * 1000 > Date.now()
-                        )
-                        .map(date => ({ ...date, id: date.pollDateId }))}
-                      roster={poll.rosterSize}
-                      onCancel={() => setSettling(null)}
-                    />
+                    <div ref={opened}>
+                      <PollSettle
+                        pollId={poll.pollId}
+                        movesSession={poll.targetSessionId !== null}
+                        closeOnly={poll.closeOnly}
+                        // A session can't move to an evening that has gone; a first day may be past.
+                        dates={poll.dates
+                          .filter(
+                            date =>
+                              poll.targetSessionId === null || date.startsAt * 1000 > Date.now()
+                          )
+                          .map(date => ({ ...date, id: date.pollDateId }))}
+                        roster={poll.rosterSize}
+                        onCancel={() => setSettling(null)}
+                      />
+                    </div>
                   ) : (
                     <div className="row">
-                      <Button onClick={() => setSettling(poll.pollId)}>Settle it</Button>
+                      <Button ref={opener(poll.pollId)} onClick={() => setSettling(poll.pollId)}>
+                        Settle it
+                      </Button>
                     </div>
                   )}
                 </div>
@@ -106,7 +113,7 @@ export function RecordTab() {
           </section>
           <section className="panel">
             <div className="panel-head label">
-              <span>Who comes</span>
+              <h2>Who comes</h2>
             </div>
             <div className="panel-body">
               {data.members.length ? (
@@ -131,7 +138,7 @@ export function RecordTab() {
           </section>
           <section className="panel">
             <div className="panel-head label">
-              <span>What it has played</span>
+              <h2>What it has played</h2>
             </div>
             <div className="panel-body">
               {data.sessions.length ? (

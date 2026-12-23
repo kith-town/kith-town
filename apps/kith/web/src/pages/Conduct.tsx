@@ -4,6 +4,7 @@ import { Button } from '@kithtown/ui/react/button'
 import { ConductForm } from '../components/ConductForm.tsx'
 import { type YourConduct, useSaveYourConduct, useYourConduct } from '../conduct.ts'
 import { Markdown } from '../markdown.tsx'
+import { useOpening } from '../opening.ts'
 
 /**
  * Codes of conduct, for everyone signed in: yours to write, shown on every
@@ -29,10 +30,11 @@ export function Conduct() {
 function Yours({ body }: { body: string | null }) {
   const save = useSaveYourConduct()
   const [writing, setWriting] = useState(false)
+  const { opener, opened } = useOpening(writing)
   return (
     <section className="panel">
       <h2 className="panel-head label">Yours</h2>
-      <div className="panel-body stack">
+      <div ref={opened} className="panel-body stack">
         <p className="muted">
           Every campaign you run shows it. For one campaign alone, write that campaign’s own on its
           Page tab.
@@ -56,6 +58,7 @@ function Yours({ body }: { body: string | null }) {
             )}
             <div className="row">
               <Button
+                ref={opener()}
                 onClick={() => {
                   save.reset()
                   setWriting(true)
@@ -106,12 +109,12 @@ function Playing({ playing }: { playing: YourConduct['playing'] }) {
       {playing.map(({ slug, name, campaign }) =>
         campaign === null ? null : (
           <section className="panel" key={slug}>
-            <h2 className="panel-head label">
-              <span>For {name}</span>
+            <div className="panel-head label">
+              <h2>For {name}</h2>
               <Link to="/games/$slug" params={{ slug }}>
                 Open its page
               </Link>
-            </h2>
+            </div>
             <div className="panel-body prose">
               <Markdown source={campaign} />
             </div>

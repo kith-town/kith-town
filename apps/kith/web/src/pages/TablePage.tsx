@@ -24,6 +24,7 @@ import { useDirectoryCampaign } from '../directory.ts'
 import { WhoCanSee } from '../components/WhoCanSee.tsx'
 import { useDraftKey, useKeptEdit } from '../kept-edit.ts'
 import { usePageTitle } from '../title.ts'
+import { SendButton } from '../components/SendButton.tsx'
 
 /**
  * One table you run, in the dashboard. Its tabs are what you can change about
@@ -232,7 +233,7 @@ function WordsForm({ id, kept, words }: { id: string; kept: string; words: GameW
   return (
     <form className="panel" onSubmit={save}>
       <div className="panel-head label">
-        <span>What its page says</span>
+        <h2>What its page says</h2>
         <span role="status">{saved ? 'Saved.' : changed.length ? 'Not saved yet' : ''}</span>
       </div>
       <div className="panel-body stack" style={{ gap: 16 }}>
@@ -305,13 +306,13 @@ function WordsForm({ id, kept, words }: { id: string; kept: string; words: GameW
         />
         {edit.error ? <p className="notice error">{edit.error.message}</p> : null}
         <div className="row">
-          <SubmitButton variant="primary" disabled={busy || changed.length === 0}>
+          <SubmitButton variant="primary" sending={busy} disabled={changed.length === 0}>
             Save
           </SubmitButton>
           {changed.length ? (
-            <Button onClick={() => setDraft(saved0)} disabled={busy}>
+            <SendButton onClick={() => setDraft(saved0)} sending={busy}>
               Undo changes
-            </Button>
+            </SendButton>
           ) : null}
         </div>
       </div>
@@ -398,7 +399,7 @@ function Embed({ id }: { id: string }) {
     : ''
   return (
     <section className="panel">
-      <div className="panel-head label">Its card</div>
+      <h2 className="panel-head label">Its card</h2>
       <div className="panel-body stack" style={{ gap: 14 }}>
         {campaign ? (
           <>

@@ -69,7 +69,20 @@ export class StButton extends StElement {
       :host([native]) {
         display: contents;
       }
+      /* The spinner takes the words' place, so the button stays the width it was. */
+      .control {
+        position: relative;
+      }
+      :host([busy]:not([native])) .control {
+        -webkit-text-fill-color: transparent;
+      }
+      :host([busy]:not([native])) ::slotted(*) {
+        opacity: 0;
+      }
       .spinner {
+        position: absolute;
+        inset: 0;
+        margin: auto;
         inline-size: 1em;
         block-size: 1em;
         border: 2px solid currentColor;
@@ -128,7 +141,7 @@ export class StButton extends StElement {
   declare disabled: boolean
   /** Set by a disabled fieldset around it. */
   declare formDisabled: boolean
-  /** Shows a spinner and blocks presses while work is under way. */
+  /** Shows a spinner in place of the words, at the same width, and blocks presses while work is under way. It keeps the focus. */
   declare busy: boolean
   /** The accessible name, for a button whose content is only an icon. */
   declare label: string | undefined

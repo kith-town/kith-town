@@ -17,6 +17,7 @@ import { Recaps, WhoCame } from '../components/PlayedSession.tsx'
 import { StopPoll } from '../components/StopPoll.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { comingDay, listed, onDay, stamp, time } from '../format.ts'
+import { SendButton } from '../components/SendButton.tsx'
 
 const STATE: Record<string, string> = {
   SCHEDULED: 'Scheduled',
@@ -186,7 +187,7 @@ export function SessionBody({
     <>
       <section className="panel">
         <div className="panel-head label">
-          <span>{plan.title}</span>
+          <h2>{plan.title}</h2>
           <span className="muted">{STATE[plan.state] ?? plan.state}</span>
         </div>
         <div className="panel-body stack" style={{ gap: 12 }}>
@@ -222,59 +223,59 @@ export function SessionBody({
           ) : null}
           <div className="row">
             {plan.can.playWithout ? (
-              <Button
+              <SendButton
                 type="button"
                 variant="primary"
-                disabled={act.isPending}
+                sending={act.isPending}
                 onClick={() => setAsking('play')}
               >
                 {playLabel(plan)}
-              </Button>
+              </SendButton>
             ) : null}
             {plan.can.restore ? (
-              <Button
+              <SendButton
                 type="button"
                 variant="primary"
-                disabled={act.isPending}
+                sending={act.isPending}
                 onClick={() => setAsking('restore')}
               >
                 Put it back on
-              </Button>
+              </SendButton>
             ) : null}
             {changes ? (
-              <Button
+              <SendButton
                 type="button"
                 aria-expanded={changing}
-                disabled={act.isPending}
+                sending={act.isPending}
                 onClick={() => setChanging(open => !open)}
               >
                 Change time or place
-              </Button>
+              </SendButton>
             ) : null}
             {plan.can.lock ? (
-              <Button type="button" disabled={act.isPending} onClick={() => setAsking('lock')}>
+              <SendButton type="button" sending={act.isPending} onClick={() => setAsking('lock')}>
                 Lock it
-              </Button>
+              </SendButton>
             ) : null}
             {plan.can.cancel ? (
-              <Button
+              <SendButton
                 type="button"
                 variant="danger"
-                disabled={act.isPending}
+                sending={act.isPending}
                 onClick={() => setAsking('cancel')}
               >
                 Call it off
-              </Button>
+              </SendButton>
             ) : null}
             {plan.can.neverHappened ? (
-              <Button
+              <SendButton
                 type="button"
                 variant="danger"
-                disabled={act.isPending}
+                sending={act.isPending}
                 onClick={() => setAsking('never')}
               >
                 It never happened
-              </Button>
+              </SendButton>
             ) : null}
           </div>
           {changes && changing ? (
@@ -319,7 +320,7 @@ export function SessionBody({
       ) : (
         <section className="panel">
           <div className="panel-head label">
-            <span>Who’s coming</span>
+            <h2>Who’s coming</h2>
           </div>
           <div className="panel-body">
             {roster.length ? (
@@ -403,7 +404,9 @@ function PollForm({
             Add another day
           </Button>
         ) : null}
-        <SubmitButton disabled={busy || slots.length < days.length}>Ask the table</SubmitButton>
+        <SubmitButton sending={busy} disabled={slots.length < days.length}>
+          Ask the table
+        </SubmitButton>
       </div>
       {refused ? (
         <p className="notice error" role="alert">

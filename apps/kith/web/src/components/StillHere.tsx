@@ -1,4 +1,4 @@
-import { Button } from '@kithtown/ui/react/button'
+import { SendButton } from './SendButton.tsx'
 
 /** Over a form that opened with what was left unsaved in it. */
 export function StillHere({
@@ -15,9 +15,9 @@ export function StillHere({
         Your unsaved changes are still here.
         {left.moved ? ' Something else was saved since, and saving yours replaces it.' : ''}
       </p>
-      <Button size="sm" disabled={busy} onClick={left.discard}>
+      <SendButton size="sm" sending={busy} onClick={left.discard}>
         Discard
-      </Button>
+      </SendButton>
     </div>
   )
 }

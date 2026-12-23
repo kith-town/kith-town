@@ -1,7 +1,6 @@
 import { useIsMutating } from '@tanstack/react-query'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useParams } from '@tanstack/react-router'
-import { Button } from '@kithtown/ui/react/button'
 import { Confirm } from '@kithtown/ui/react/confirm'
 import {
   useCampaignEdit,
@@ -25,6 +24,7 @@ import { useDraftKey, useKeptEdit } from '../kept-edit.ts'
 import { dayHeading, dayOf, time } from '../format.ts'
 import { zoneName } from '../zone.ts'
 import { useCirclesIRun } from './CirclePage.tsx'
+import { SendButton } from '../components/SendButton.tsx'
 
 /**
  * A table's Settings tab: how it runs. Its GMs and whoever runs its circle
@@ -76,7 +76,7 @@ function MoveCircle({ plan }: { plan: CampaignPlan }) {
   return (
     <section className="panel">
       <div className="panel-head label">
-        <span>Its circle</span>
+        <h2>Its circle</h2>
         <span role="status">{said ?? ''}</span>
       </div>
       <div className="panel-body stack" style={{ gap: 8 }}>
@@ -102,9 +102,9 @@ function MoveCircle({ plan }: { plan: CampaignPlan }) {
               </option>
             ))}
           </select>
-          <Button disabled={!picked || move.isPending} onClick={() => setAsking(true)}>
+          <SendButton sending={move.isPending} disabled={!picked} onClick={() => setAsking(true)}>
             Move it
-          </Button>
+          </SendButton>
         </div>
         {move.error ? <p className="notice error">{move.error.message}</p> : null}
       </div>
@@ -134,7 +134,7 @@ export function ComingUp({ plan, skip = 0 }: { plan: CampaignPlan; skip?: number
   return (
     <section className="panel">
       <div className="panel-head label">
-        <span>{skip ? 'After that' : 'Coming up'}</span>
+        <h2>{skip ? 'After that' : 'Coming up'}</h2>
       </div>
       <div className="panel-body">
         {plan.upcoming.length > skip ? (
@@ -407,7 +407,7 @@ function SettingsForm({ kept, plan }: { kept: string; plan: CampaignPlan }) {
   return (
     <form className="panel" onSubmit={save}>
       <div className="panel-head label">
-        <span>How it runs</span>
+        <h2>How it runs</h2>
         <span role="status">{saved ? 'Saved.' : dirty ? 'Not saved yet' : ''}</span>
       </div>
       <div className="panel-body stack" style={{ gap: 16 }}>
@@ -570,13 +570,13 @@ function SettingsForm({ kept, plan }: { kept: string; plan: CampaignPlan }) {
           }}
         />
         <div className="row">
-          <SubmitButton variant="primary" disabled={busy || checking || !dirty}>
+          <SubmitButton variant="primary" sending={busy} disabled={checking || !dirty}>
             Save
           </SubmitButton>
           {dirty ? (
-            <Button onClick={() => setDraft(base)} disabled={busy || checking}>
+            <SendButton onClick={() => setDraft(base)} sending={busy} disabled={checking}>
               Undo changes
-            </Button>
+            </SendButton>
           ) : null}
         </div>
       </div>

@@ -25,6 +25,7 @@ import { LeaveKith } from '../components/LeaveKith.tsx'
 import { ZoneSelect } from '../components/ZoneSelect.tsx'
 import { signOut } from '../sign-out.ts'
 import { browserZone, zoneName } from '../zone.ts'
+import { SendButton } from '../components/SendButton.tsx'
 
 /**
  * The dashboard's Account: who you are signed in as and your sign-ins, the
@@ -115,9 +116,9 @@ export function Account() {
               </p>
               <div className="row">
                 <Button href="/api/v1/me/data">Download my data</Button>
-                <Button disabled={leave.isPending} onClick={() => leave.mutate()}>
+                <SendButton sending={leave.isPending} onClick={() => leave.mutate()}>
                   Sign out
-                </Button>
+                </SendButton>
               </div>
               {leave.error ? (
                 <p className="notice error" role="alert">
@@ -186,9 +187,13 @@ function Feeds() {
         </ul>
         <p className="muted">{feeds.data.lag}</p>
         <div className="row">
-          <Button variant="danger" disabled={rotate.isPending} onClick={() => setConfirming(true)}>
+          <SendButton
+            variant="danger"
+            sending={rotate.isPending}
+            onClick={() => setConfirming(true)}
+          >
             Make new links
-          </Button>
+          </SendButton>
         </div>
         {rotate.error ? <p className="notice error">{rotate.error.message}</p> : null}
       </div>
@@ -307,13 +312,13 @@ function Tokens() {
                     Made {day(token.createdAt)}
                     {token.lastUsedAt ? `, last used ${day(token.lastUsedAt)}` : ', never used'}
                   </span>
-                  <Button
+                  <SendButton
                     variant="quiet"
-                    disabled={revoke.isPending}
+                    sending={revoke.isPending}
                     onClick={() => setRevoking(token)}
                   >
                     Revoke
-                  </Button>
+                  </SendButton>
                 </span>
               </li>
             ))}
@@ -334,7 +339,7 @@ function Tokens() {
             aria-label="Token name"
             onChange={e => setName(e.currentTarget.value)}
           />
-          <SubmitButton variant="secondary" disabled={make.isPending || !name.trim()}>
+          <SubmitButton variant="secondary" sending={make.isPending} disabled={!name.trim()}>
             Make a token
           </SubmitButton>
         </form>

@@ -3,6 +3,7 @@ import { Button } from '@kithtown/ui/react/button'
 import { stamp } from '../format.ts'
 import { type SessionPlan, useCame } from '../session.ts'
 import { RecapForm } from './RecapForm.tsx'
+import { useOpening } from '../opening.ts'
 
 /** Who came to a session that has been played: a tick for each person, saved as it is pressed. */
 export function WhoCame({ plan }: { plan: SessionPlan }) {
@@ -31,7 +32,7 @@ export function WhoCame({ plan }: { plan: SessionPlan }) {
   return (
     <section className="panel">
       <div className="panel-head label">
-        <span>Who came</span>
+        <h2>Who came</h2>
       </div>
       <div className="panel-body stack" style={{ gap: 12 }}>
         {guessed ? (
@@ -92,12 +93,13 @@ export function WhoCame({ plan }: { plan: SessionPlan }) {
 /** What was written about it, by whom, and the box to write it in. */
 export function Recaps({ plan }: { plan: SessionPlan }) {
   const [writing, setWriting] = useState<number | 'new' | null>(null)
+  const { opener, opened } = useOpening(writing)
   const close = () => setWriting(null)
   if (plan.logs.length === 0 && !plan.can.recap) return null
   return (
     <section className="panel">
       <div className="panel-head label">
-        <span>Recap</span>
+        <h2>Recap</h2>
       </div>
       <div className="panel-body stack" style={{ gap: 12 }}>
         {plan.logs.length === 0 && writing === null ? (
@@ -107,14 +109,15 @@ export function Recaps({ plan }: { plan: SessionPlan }) {
         ) : null}
         {plan.logs.map(log =>
           writing === log.id ? (
-            <RecapForm
-              key={log.id}
-              sessionId={plan.sessionId}
-              written={log}
-              tellsDiscord={plan.tellsDiscord}
-              onSaved={close}
-              onClose={close}
-            />
+            <div key={log.id} ref={opened}>
+              <RecapForm
+                sessionId={plan.sessionId}
+                written={log}
+                tellsDiscord={plan.tellsDiscord}
+                onSaved={close}
+                onClose={close}
+              />
+            </div>
           ) : (
             <div key={log.id} className="stack" style={{ gap: 2 }}>
               <span className="muted" style={{ fontSize: 13 }}>
@@ -123,7 +126,7 @@ export function Recaps({ plan }: { plan: SessionPlan }) {
               <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{log.body}</p>
               {plan.can.recap && log.mine ? (
                 <div className="row">
-                  <Button type="button" onClick={() => setWriting(log.id)}>
+                  <Button ref={opener(log.id)} type="button" onClick={() => setWriting(log.id)}>
                     Change it
                   </Button>
                 </div>
@@ -132,10 +135,13 @@ export function Recaps({ plan }: { plan: SessionPlan }) {
           )
         )}
         {writing === 'new' ? (
-          <RecapForm sessionId={plan.sessionId} onSaved={close} onClose={close} />
+          <div ref={opened}>
+            <RecapForm sessionId={plan.sessionId} onSaved={close} onClose={close} />
+          </div>
         ) : plan.can.recap ? (
           <div className="row">
             <Button
+              ref={opener('new')}
               type="button"
               {...(plan.logs.length === 0 ? { variant: 'primary' as const } : {})}
               onClick={() => setWriting('new')}

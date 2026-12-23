@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Button } from '@kithtown/ui/react/button'
 import { Confirm } from '@kithtown/ui/react/confirm'
 import { stamp } from '../format.ts'
 import { usePollSettle } from '../inbox.ts'
+import { SendButton } from './SendButton.tsx'
 
 /** Ends a date poll with no date picked: its session stays where it is. */
 export function StopPoll({
@@ -22,14 +22,14 @@ export function StopPoll({
   const [asking, setAsking] = useState(false)
   return (
     <>
-      <Button
+      <SendButton
         {...(slot ? { slot } : {})}
         type="button"
-        disabled={settle.isPending}
+        sending={settle.isPending}
         onClick={() => setAsking(true)}
       >
         Stop this poll
-      </Button>
+      </SendButton>
       <Confirm
         open={asking}
         heading="Stop this poll?"

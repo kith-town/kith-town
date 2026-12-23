@@ -50,7 +50,7 @@ export function StartCircle() {
   return (
     <section className="panel">
       <div className="panel-head label">
-        <span>Start a circle</span>
+        <h2>Start a circle</h2>
       </div>
       <form className="panel-body stack" style={{ gap: 8 }} onSubmit={submit}>
         <p className="muted">
@@ -65,7 +65,7 @@ export function StartCircle() {
             aria-label="Circle name"
             onChange={e => setName(e.currentTarget.value)}
           />
-          <SubmitButton variant="primary" disabled={make.isPending || !name.trim()}>
+          <SubmitButton variant="primary" sending={make.isPending} disabled={!name.trim()}>
             Start it
           </SubmitButton>
         </div>

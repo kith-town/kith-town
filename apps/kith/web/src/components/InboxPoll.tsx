@@ -5,6 +5,8 @@ import { stamp } from '../format.ts'
 import { PollSettle } from './PollSettle.tsx'
 import { StopPoll } from './StopPoll.tsx'
 import { SubmitButton } from './SubmitButton.tsx'
+import { SendButton } from './SendButton.tsx'
+import { useOpening } from '../opening.ts'
 
 type PollItem = Extract<InboxItem, { kind: 'poll' }>
 
@@ -25,6 +27,7 @@ export function InboxPoll({
   onRefused: (error: Error) => void
 }) {
   const [open, setOpen] = useState<'answer' | 'settle' | null>(null)
+  const { opener, opened } = useOpening(open)
   const mine = item.dates.filter(date => date.mine).length
   const name = item.table?.name ?? 'the campaign'
   const close = () => setOpen(null)
@@ -52,13 +55,14 @@ export function InboxPoll({
       <span slot="actions">
         {item.settles ? (
           <>
-            <Button variant="primary" onClick={() => setOpen('settle')}>
+            <Button ref={opener('settle')} variant="primary" onClick={() => setOpen('settle')}>
               {item.closeOnly ? 'Close the poll' : 'Pick the date'}
             </Button>{' '}
           </>
         ) : null}
         {item.asks ? (
           <Button
+            ref={opener('answer')}
             variant={item.settles || item.answered ? undefined : 'primary'}
             onClick={() => setOpen('answer')}
           >
@@ -79,9 +83,11 @@ export function InboxPoll({
       </span>
     ),
     open === 'answer' ? (
-      <Dates item={item} close={close} onDone={onDone} onRefused={onRefused} />
+      <div ref={opened}>
+        <Dates item={item} close={close} onDone={onDone} onRefused={onRefused} />
+      </div>
     ) : open === 'settle' ? (
-      <div className="panel inbox-form">
+      <div ref={opened} className="panel inbox-form">
         <PollSettle
           pollId={item.pollId}
           movesSession={item.session !== null}
@@ -160,12 +166,12 @@ function Dates({
         ))}
       </fieldset>
       <div className="row">
-        <SubmitButton variant="primary" disabled={answer.isPending}>
+        <SubmitButton variant="primary" sending={answer.isPending}>
           {ticked.length > 0 ? 'Save my dates' : 'None of these work'}
         </SubmitButton>
-        <Button disabled={answer.isPending} onClick={close}>
+        <SendButton sending={answer.isPending} onClick={close}>
           Not now
-        </Button>
+        </SendButton>
       </div>
     </form>
   )

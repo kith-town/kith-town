@@ -200,6 +200,15 @@ img {
   white-space: nowrap;
 }
 
+/* The first stop for a keyboard: seen only while it is on it. */
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 100;
+  width: auto;
+}
+
 /* Header */
 /* Signed out: Sign in and Create account side by side, as on every site. */
 .header-sign-in {
@@ -650,14 +659,16 @@ st-segmented::part(option) {
   border-bottom: 1px solid var(--border);
 }
 /* A heading over a list reads as a heading: words in the heading face, no counts, no strip. */
-:is(h2, h3).label {
+:is(h2, h3).label,
+.panel-head:has(> h2) {
   font-family: var(--font-head);
   font-size: 18px;
   font-weight: 700;
   letter-spacing: -0.01em;
   color: var(--text);
 }
-.panel > :is(h2, h3).panel-head {
+.panel > :is(h2, h3).panel-head,
+.panel > .panel-head:has(> h2) {
   padding: 14px 16px 4px;
   border-bottom: 0;
   align-items: baseline;
@@ -672,6 +683,11 @@ st-segmented::part(option) {
   font-weight: 700;
   letter-spacing: -0.01em;
   color: var(--text);
+}
+/* Its name is the heading, and what it says beside it isn't part of that. */
+.panel-head > h2 {
+  font: inherit;
+  letter-spacing: inherit;
 }
 /* What a panel's head says beside its name: its state, a count. */
 .dash .panel > .panel-head > .muted {
@@ -711,6 +727,19 @@ st-segmented::part(option) {
 /* Both of its labels in one width. */
 .row-answer::part(control) {
   min-width: 105px;
+}
+/* On a phone: a finger's size, and at the row's end, as the stop sign floats at the left. */
+@media (max-width: 640px) {
+  .panel-row > .segmented {
+    margin-left: auto;
+  }
+  .segmented > st-button::part(control) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  st-button.row-answer::part(control) {
+    min-height: 44px;
+  }
 }
 .panel-row.jeopardy {
   box-shadow: inset 2px 0 0 var(--maybe);
@@ -803,8 +832,11 @@ st-segmented::part(option) {
   background: var(--maybe);
   border-color: var(--maybe);
 }
+/* Crossed out, so it isn't told from an in by its colour alone. */
 .squares > .out {
-  background: var(--out);
+  background:
+    linear-gradient(45deg, transparent 43%, var(--panel) 43% 57%, transparent 57%),
+    linear-gradient(-45deg, var(--out) 43%, var(--panel) 43% 57%, var(--out) 57%);
   border-color: var(--out);
 }
 
@@ -1621,10 +1653,35 @@ html.no-scroll body {
   gap: 12px 20px;
   padding: 20px var(--show-edge) 28px;
 }
+.show-turns {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
 .show-dots {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+/* Pause and Play in one width, so the dots hold still. */
+.show-turns > .show-pause {
+  position: relative;
+  min-width: 64px;
+  /* No taller than the dots, so the bar over the words isn't either. */
+  height: 6px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: 600 13px / 6px var(--font-body);
+  text-align: left;
+  text-shadow: 0 1px 2px #0008;
+  cursor: pointer;
+}
+.show-pause::before {
+  content: '';
+  position: absolute;
+  inset: -19px 0;
 }
 /* A game's chips on the left and the way in on the right, along the bottom of the slideshow and a game's own page alike. */
 .show-bottom:has(.show-way-in > .game-marks) {
@@ -1730,6 +1787,7 @@ html.no-scroll body {
   .show-bottom .row {
     justify-content: space-between;
   }
+  .show-turns,
   .show-dots {
     justify-content: center;
   }
@@ -1973,7 +2031,7 @@ p[role='status']:empty {
   /* biome-ignore lint/suspicious/noDuplicateProperties: 100vh above is the fallback where dvh is unknown */
   min-height: 100dvh;
 }
-#root > :not(st-stop-sign, dialog) {
+#root > :not(st-stop-sign, dialog, .skip-link) {
   width: 100%;
   flex-shrink: 0;
 }

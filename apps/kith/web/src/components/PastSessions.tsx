@@ -3,6 +3,7 @@ import { onDay } from '../format.ts'
 import { useNameSession, type PastSession } from '../past.ts'
 import { Button } from '@kithtown/ui/react/button'
 import { SubmitButton } from './SubmitButton.tsx'
+import { useOpening } from '../opening.ts'
 
 /** How many evenings show before "Show all". */
 const FIRST = 8
@@ -17,10 +18,10 @@ export function PastSessions({ past, canName }: { past: PastSession[]; canName: 
   const shown = all ? past : past.slice(0, FIRST)
   return (
     <section className="panel" id="past">
-      <h2 className="panel-head label">
-        <span>Past sessions</span>
+      <div className="panel-head label">
+        <h2>Past sessions</h2>
         <span className="num">{past.length}</span>
-      </h2>
+      </div>
       <ol className="past-sessions">
         {shown.map(session => (
           <PastRow key={session.sessionId} session={session} canName={canName} />
@@ -39,6 +40,7 @@ export function PastSessions({ past, canName }: { past: PastSession[]; canName: 
 
 function PastRow({ session, canName }: { session: PastSession; canName: boolean }) {
   const [editing, setEditing] = useState(false)
+  const { opener, opened } = useOpening(editing)
   const [draft, setDraft] = useState(session.title ?? '')
   const [reading, setReading] = useState(false)
   const name = useNameSession()
@@ -48,6 +50,7 @@ function PastRow({ session, canName }: { session: PastSession; canName: boolean 
       <li className="past-session">
         <span className="num muted past-date">{onDay(session.startsAt)}</span>
         <form
+          ref={opened}
           className="row past-edit"
           onSubmit={e => {
             e.preventDefault()
@@ -63,13 +66,11 @@ function PastRow({ session, canName }: { session: PastSession; canName: boolean 
               id={`title-${session.sessionId}`}
               value={draft}
               maxLength={200}
-              // biome-ignore lint/a11y/noAutofocus: the field appears because the person asked to rename the session
-              autoFocus
               onChange={e => setDraft(e.target.value)}
             />
           </div>
           <div className="row" style={{ gap: 8 }}>
-            <SubmitButton variant="primary" disabled={name.isPending}>
+            <SubmitButton variant="primary" sending={name.isPending}>
               Save
             </SubmitButton>
             <Button
@@ -104,6 +105,7 @@ function PastRow({ session, canName }: { session: PastSession; canName: boolean 
       ) : null}
       {canName ? (
         <Button
+          ref={opener()}
           className="past-name"
           onClick={() => {
             name.reset()

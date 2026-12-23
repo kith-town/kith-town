@@ -92,7 +92,7 @@ export function AddSession({ plan }: { plan: CampaignPlan }) {
   return (
     <section className="panel">
       <div className="panel-head label">
-        <span>Add a session</span>
+        <h2>Add a session</h2>
         <span role="status">{said ?? ''}</span>
       </div>
       {plan.state === 'RUNNING' || plan.state === 'FORMING' ? (
@@ -130,7 +130,9 @@ export function AddSession({ plan }: { plan: CampaignPlan }) {
             </p>
           ) : null}
           <div className="row">
-            <SubmitButton disabled={add.isPending || !span}>Add it</SubmitButton>
+            <SubmitButton sending={add.isPending} disabled={!span}>
+              Add it
+            </SubmitButton>
           </div>
           <OverlapAsk
             plan={plan}

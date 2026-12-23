@@ -28,7 +28,7 @@ export function CatalogEditor({ game, done }: { game: CatalogEntry; done: () => 
       </div>
       {edit.error ? <p className="notice error">{edit.error.message}</p> : null}
       <div className="row">
-        <SubmitButton variant="primary" disabled={edit.isPending}>
+        <SubmitButton variant="primary" sending={edit.isPending}>
           Save
         </SubmitButton>
         <Button onClick={done}>Cancel</Button>

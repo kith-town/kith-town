@@ -6,6 +6,7 @@ import { GetJarvis } from '../components/GetJarvis.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { hourLabel } from '../format.ts'
 import { zoneName } from '../zone.ts'
+import { SendButton } from '../components/SendButton.tsx'
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour)
 
@@ -79,7 +80,7 @@ function RemindersForm({ plan }: { plan: CampaignPlan }) {
   return (
     <form className="panel" onSubmit={save}>
       <div className="panel-head label">
-        <span>Reminders</span>
+        <h2>Reminders</h2>
         <span role="status">{saved ? 'Saved.' : dirty ? 'Not saved yet' : ''}</span>
       </div>
       <div className="panel-body stack" style={{ gap: 16 }}>
@@ -112,13 +113,13 @@ function RemindersForm({ plan }: { plan: CampaignPlan }) {
         </p>
         {edit.error ? <p className="notice error">{edit.error.message}</p> : null}
         <div className="row">
-          <SubmitButton variant="primary" disabled={edit.isPending || !dirty}>
+          <SubmitButton variant="primary" sending={edit.isPending} disabled={!dirty}>
             Save
           </SubmitButton>
           {dirty ? (
-            <Button onClick={() => setDraft(base)} disabled={edit.isPending}>
+            <SendButton onClick={() => setDraft(base)} sending={edit.isPending}>
               Undo changes
-            </Button>
+            </SendButton>
           ) : null}
         </div>
       </div>

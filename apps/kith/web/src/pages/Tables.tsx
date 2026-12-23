@@ -156,7 +156,7 @@ function MakeTable({ circles, asked }: { circles: Circle[]; asked: string | unde
   return (
     <section className="panel">
       <div className="panel-head label">
-        <span>Make a campaign</span>
+        <h2>Make a campaign</h2>
       </div>
       <form className="panel-body stack" style={{ gap: 12 }} onSubmit={submit}>
         {make.isError ? (
@@ -227,7 +227,9 @@ function MakeTable({ circles, asked }: { circles: Circle[]; asked: string | unde
               ))}
             </select>
           </div>
-          <SubmitButton disabled={make.isPending || !name.trim()}>Make it</SubmitButton>
+          <SubmitButton sending={make.isPending} disabled={!name.trim()}>
+            Make it
+          </SubmitButton>
         </div>
         {games.data?.length === 0 ? (
           <p className="muted" style={{ fontSize: 13 }}>

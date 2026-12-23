@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from 'react'
-import { Button } from '@kithtown/ui/react/button'
 import { useCampaignPlan, type CampaignPlan } from '../api.ts'
 import { comingDay, listed, time } from '../format.ts'
 import { outOf, type SessionChange, type SessionPlan } from '../session.ts'
@@ -7,6 +6,7 @@ import { HoursFields, hoursAt, lengthOf, spanOf, type Hours } from './HoursField
 import { OverlapAsk, overlapping } from './Overlap.tsx'
 import { usePlaceFields } from './PlaceFields.tsx'
 import { SubmitButton } from './SubmitButton.tsx'
+import { SendButton } from './SendButton.tsx'
 
 interface Props {
   session: SessionPlan
@@ -124,12 +124,12 @@ function ChangeForm({ session, busy, refused, send, close, plan }: Props & { pla
         </p>
       ) : null}
       <div className="row">
-        <SubmitButton disabled={busy || !changed}>
+        <SubmitButton sending={busy} disabled={!changed}>
           {session.tellsDiscord ? 'Change it and tell the table' : 'Change it'}
         </SubmitButton>
-        <Button type="button" disabled={busy} onClick={close}>
+        <SendButton type="button" sending={busy} onClick={close}>
           Never mind
-        </Button>
+        </SendButton>
       </div>
       <OverlapAsk
         plan={plan}

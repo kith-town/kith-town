@@ -4,7 +4,7 @@ import { comingDay, sessionOf, time } from '../format.ts'
 import { Refused } from './Refused.tsx'
 import { TallySquares } from './Squares.tsx'
 import { ToTable } from './To.tsx'
-import { Button } from '@kithtown/ui/react/button'
+import { SendButton } from './SendButton.tsx'
 
 export function statusOf(row: Row): { label: string; tone: string } {
   if (row.state === 'CANCELLED') return { label: 'Called off', tone: 'out' }
@@ -35,8 +35,8 @@ export function comingLine({ state, quorum }: Row): string | null {
   if (state === 'CANCELLED') return null
   if (quorum.rule === 'unanimous')
     return quorum.saidOut === 0 ? 'Everyone’s counted as coming' : `${quorum.saidOut} out`
-  if (quorum.required !== null) return `${quorum.saidIn} in, needs ${quorum.required}`
-  return `${quorum.saidIn} in so far`
+  const said = `${quorum.saidIn} in${quorum.saidOut ? `, ${quorum.saidOut} out` : ''}`
+  return quorum.required !== null ? `${said}, needs ${quorum.required}` : `${said} so far`
 }
 
 /** Your own "out" is in the way: not one the GM already plays without, nor a ghost's. */
@@ -124,36 +124,52 @@ export function Answers({
   const choose = (value: Intent) =>
     intent.mutate({ sessionId: row.sessionId, intent: value, startsAt: row.startsAt })
   const out = row.myIntent === 'out'
-  if (simple)
-    return (
-      // One button that stays where it is: only its words change.
-      <Button
-        className="row-answer"
-        size={size}
-        disabled={intent.isPending}
-        onClick={() => choose(out ? 'in' : 'out')}
-      >
-        {out ? 'Actually, I can' : 'I can’t make it'}
-      </Button>
-    )
+  // Said once the answer is in and the row shows what came of it.
+  const said = intent.isSuccess && intent.variables.intent === row.myIntent ? answerSaid(row) : null
   return (
-    // biome-ignore lint/a11y/useSemanticElements: a row of buttons, styled as one segmented control; a fieldset would add a legend and its own box
-    <div className="segmented" role="group" aria-label={`Your answer for ${row.title}`}>
-      {(['in', 'maybe', 'out'] as const).map(value => (
-        <Button
-          key={value}
-          data-answer={value}
+    <>
+      <span className="visually-hidden" role="status">
+        {said}
+      </span>
+      {simple ? (
+        // One button that stays where it is: only its words change.
+        <SendButton
+          className="row-answer"
           size={size}
-          toggle
-          pressed={row.myIntent === value}
-          disabled={intent.isPending}
-          onClick={() => choose(value)}
+          sending={intent.isPending}
+          onClick={() => choose(out ? 'in' : 'out')}
         >
-          {value === 'in' ? 'In' : value === 'maybe' ? 'Maybe' : 'Out'}
-        </Button>
-      ))}
-    </div>
+          {out ? 'Actually, I can' : 'I can’t make it'}
+        </SendButton>
+      ) : (
+        // biome-ignore lint/a11y/useSemanticElements: a row of buttons, styled as one segmented control; a fieldset would add a legend and its own box
+        <div className="segmented" role="group" aria-label={`Your answer for ${row.title}`}>
+          {(['in', 'maybe', 'out'] as const).map(value => (
+            <SendButton
+              key={value}
+              data-answer={value}
+              size={size}
+              toggle
+              pressed={row.myIntent === value}
+              sending={intent.isPending}
+              onClick={() => choose(value)}
+            >
+              {value === 'in' ? 'In' : value === 'maybe' ? 'Maybe' : 'Out'}
+            </SendButton>
+          ))}
+        </div>
+      )}
+    </>
   )
+}
+
+/** What a screen reader hears of your answer: the rest of the page shows it. */
+function answerSaid(row: Row): string {
+  if (row.myIntent !== 'out')
+    return row.myIntent === 'in' ? `You’re in for ${row.title}.` : `You said maybe to ${row.title}.`
+  return silenceIsYes(row) && row.inJeopardy
+    ? `You can’t make ${row.title}. It’s on hold.`
+    : `You’re out for ${row.title}.`
 }
 
 /** One session on the agenda, with your own In / Maybe / Out when it is yours. */

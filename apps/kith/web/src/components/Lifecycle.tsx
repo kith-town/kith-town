@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { nextEvening } from '../../../src/campaigns/recurrence.ts'
-import { Button } from '@kithtown/ui/react/button'
 import { Confirm } from '@kithtown/ui/react/confirm'
 import { useCampaignTransition, type CampaignPlan, type CampaignState } from '../api.ts'
 import { cadence } from '../format.ts'
 import { knowsZone } from '../zone.ts'
 import { playersOf, useRosterMembers, type RosterList } from '../roster.ts'
+import { SendButton } from './SendButton.tsx'
 
 const STATE: Record<CampaignState, string> = {
   FORMING: 'Forming',
@@ -98,7 +98,7 @@ export function Lifecycle({ plan }: { plan: CampaignPlan }) {
   return (
     <section className="panel">
       <div className="panel-head label">
-        <span>Running or on a break</span>
+        <h2>Running or on a break</h2>
         <span role="status">{said ?? ''}</span>
       </div>
       <div className="panel-body stack" style={{ gap: 12 }}>
@@ -117,14 +117,14 @@ export function Lifecycle({ plan }: { plan: CampaignPlan }) {
             {plan.nextStates.map(to => {
               const m = move(plan, to, planned)
               return (
-                <Button
+                <SendButton
                   key={to}
                   variant={to === 'CONCLUDED' ? 'danger' : to === 'RUNNING' ? 'primary' : undefined}
-                  disabled={transition.isPending}
+                  sending={transition.isPending}
                   onClick={() => (m.confirm ? setAsking(to) : go(to))}
                 >
                   {m.label}
-                </Button>
+                </SendButton>
               )
             })}
             {forming && signedUp ? <span className="muted">{signedUp}</span> : null}

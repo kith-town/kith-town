@@ -108,8 +108,8 @@ function FeedbackForm() {
         {send.error ? <p className="notice error">{send.error.message}</p> : null}
         {sent ? <p className="notice">Thanks. It goes up within the hour.</p> : null}
         <div className="row">
-          <SubmitButton variant="primary" disabled={send.isPending || !text.trim()}>
-            {send.isPending ? 'Sending…' : 'Send'}
+          <SubmitButton variant="primary" sending={send.isPending} disabled={!text.trim()}>
+            Send
           </SubmitButton>
         </div>
       </form>

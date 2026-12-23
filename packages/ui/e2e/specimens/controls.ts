@@ -41,6 +41,7 @@ export const CONTROLS: Specimens = {
       markup: html`<st-button toggle pressed>In</st-button>
         <st-button toggle>Out</st-button>
         <st-button busy>Saving</st-button>
+        <st-button busy label="Close"><span aria-hidden="true">×</span></st-button>
         <st-button disabled>Save</st-button>`
     },
     {
