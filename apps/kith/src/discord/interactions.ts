@@ -2,7 +2,7 @@ import type { Env } from '../env.ts'
 import { decodeCustomId, encodeCustomId } from './custom-id.ts'
 import { deleteUserData, describeReceipt } from '../privacy/delete.ts'
 import { CANT_MAKE_IT, HELL_YEAH, dayOfWindow, renderAttendancePost } from '../attendance/render.ts'
-import { correctionPost } from '../attendance/register-post.ts'
+import { correctionPost, shownAsCame } from '../attendance/register-post.ts'
 import { registerRows, toggledPerson } from '../attendance/assume.ts'
 import { isGm } from '../campaigns/roster.ts'
 import { noAnswerFrom } from '../hub/place.ts'
@@ -645,7 +645,7 @@ async function handleAttended(
   }
 
   const lock = env.SESSION_LOCK.get(env.SESSION_LOCK.idFromName(sessionId))
-  await lock.toggleAttended({ sessionId, userId })
+  await lock.toggleAttended({ sessionId, userId, shown: shownAsCame(interaction) })
 
   // Rendered from what was just written, and returned as this click's own
   // response — the one rewrite send-only allows.

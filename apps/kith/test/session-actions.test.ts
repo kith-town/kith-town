@@ -136,6 +136,7 @@ describe("a session's own actions", () => {
     ).json()) as SessionPlan
     expect(played.can).toEqual({
       poll: false,
+      recap: true,
       lock: false,
       playWithout: false,
       change: false,

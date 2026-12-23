@@ -1849,6 +1849,13 @@ body:has(st-stop-sign) st-footer.site-footer::part(footer) {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.past-recap {
+  flex: 1 1 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  gap: 12px;
+  max-width: 70ch;
+}
 .past-name {
   flex: 0 0 auto;
 }

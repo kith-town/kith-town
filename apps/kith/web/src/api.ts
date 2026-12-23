@@ -12,6 +12,7 @@ import {
 import { errorMessage, readAnswer } from './answer.ts'
 import type { NewSurvey, SurveyQuestion } from './survey-question.ts'
 import type { Seat } from './seat.ts'
+import type { PastSession } from './past.ts'
 
 /**
  * The site's one door to the Worker. Same origin, so the session cookie rides
@@ -345,13 +346,6 @@ export interface CampaignHome {
   pages: PageSummary[]
 }
 
-export interface PastSession {
-  sessionId: string
-  number: number | null
-  startsAt: number
-  title: string | null
-}
-
 export type HomeBase = CampaignHome
 
 export const useHomes = () =>
@@ -403,21 +397,6 @@ export function useCancelSession() {
       void client.invalidateQueries({ queryKey: ['home'] })
       void client.invalidateQueries({ queryKey: ['homes'] })
       void client.invalidateQueries({ queryKey: ['agenda'] })
-    }
-  })
-}
-
-/** Name an episode after it was played, or clear its name with an empty one. */
-export function useNameSession() {
-  const client = useQueryClient()
-  return useMutation({
-    mutationFn: ({ sessionId, title }: { sessionId: string; title: string }) =>
-      api(`/api/v1/sessions/${encodeURIComponent(sessionId)}/title`, {
-        method: 'PUT',
-        body: { title }
-      }),
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: ['home'] })
     }
   })
 }

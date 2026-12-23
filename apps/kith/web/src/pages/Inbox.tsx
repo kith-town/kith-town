@@ -10,11 +10,13 @@ import {
   useGmCall,
   useInbox,
   useNewsRead,
-  useRecap,
+  useNoRecap,
   useSuggestionRead,
   type InboxItem
 } from '../inbox.ts'
 import { AskDays } from '../components/AskDays.tsx'
+import { RecapForm, useRecapDraft } from '../components/RecapForm.tsx'
+import { readText } from '../drafts.ts'
 import { NewsWords, newsTitle } from '../components/NewsWords.tsx'
 import { ago, isoDay, listed, onDay, stamp } from '../format.ts'
 import { needsAnswer } from '../components/AgendaRow.tsx'
@@ -313,56 +315,52 @@ function OnHold({ item, shell, onDone }: EntryProps<'on-hold'>) {
 }
 
 function Recap({ item, shell, onDone }: EntryProps<'recap'>) {
-  const recap = useRecap()
+  const none = useNoRecap()
   const [open, setOpen] = useState(false)
-  const [body, setBody] = useState('')
-  const field = `recap-${item.session.id}`
+  const { id, title, startsAt } = item.session
+  const begun = readText(useRecapDraft(id)) !== undefined
   return shell(
-    `Write up ${item.session.title}`,
-    <>Played {onDay(item.session.startsAt)}. The recap goes on the campaign’s page.</>,
+    `Write up ${title}`,
+    <>
+      Played {onDay(startsAt)}. The recap goes on the campaign’s page, for the people in it to read.
+    </>,
     open ? null : (
-      <Button slot="actions" variant="primary" onClick={() => setOpen(true)}>
-        Write the recap
-      </Button>
+      <>
+        <Button
+          slot="actions"
+          variant="primary"
+          disabled={none.isPending}
+          onClick={() => setOpen(true)}
+        >
+          {begun ? 'Go on with the recap' : 'Write the recap'}
+        </Button>
+        <Button
+          slot="actions"
+          disabled={none.isPending}
+          onClick={() => {
+            onDone(null)
+            none.mutate(id, {
+              onSuccess: () =>
+                onDone(`No recap for ${title}. You can still write one from the session’s page.`),
+              onError: error => onDone(refused(error))
+            })
+          }}
+        >
+          No recap for this one
+        </Button>
+      </>
     ),
     open ? (
-      <form
-        className="panel inbox-form"
-        onSubmit={event => {
-          event.preventDefault()
-          onDone(null)
-          recap.mutate(
-            { sessionId: item.session.id, body },
-            {
-              onSuccess: () =>
-                onDone(
-                  `The recap of ${item.session.title} is saved. If the campaign has a Discord channel, it’ll be there within a minute.`
-                ),
-              onError: error => onDone(refused(error))
-            }
+      <RecapForm
+        sessionId={id}
+        onSaved={() =>
+          onDone(
+            `The recap of ${title} is saved. If the campaign has a Discord channel, it’ll be there within a minute.`
           )
-        }}
-      >
-        <div className="field">
-          <label htmlFor={field}>What happened</label>
-          <textarea
-            id={field}
-            value={body}
-            maxLength={4000}
-            onChange={event => setBody(event.target.value)}
-            required
-          />
-        </div>
-        {recap.error ? <p className="notice error">{recap.error.message}</p> : null}
-        <div className="row">
-          <Button type="submit" variant="primary" disabled={recap.isPending || body.trim() === ''}>
-            Save the recap
-          </Button>
-          <Button disabled={recap.isPending} onClick={() => setOpen(false)}>
-            Not now
-          </Button>
-        </div>
-      </form>
+        }
+        onRefused={error => onDone(refused(error))}
+        onClose={() => setOpen(false)}
+      />
     ) : null
   )
 }

@@ -7,6 +7,7 @@ import { sessionDetail } from '../../console/session-detail.ts'
 import { db, schema } from '../../db/index.ts'
 import type { Env } from '../../env.ts'
 import { outKey } from '../../attendance/out-key.ts'
+import { mayRecap } from '../../logs/recap.ts'
 import { mayRestore } from '../../sessions/restore.ts'
 import { cancelPlayed, cancelSession, lockSession } from '../../sessions/lifecycle.ts'
 import { Id, body, json, refusal, refuse, writeGuard, type V1Env } from './http.ts'
@@ -174,7 +175,7 @@ export async function sessionToRun(
   return (await campaignToRun(env, row.campaignId, userId)) ? row.campaignId : undefined
 }
 
-async function planOf(env: Env, sessionId: string) {
+async function planOf(env: Env, sessionId: string, viewer: PersonId) {
   const detail = await sessionDetail(env, sessionId)
   if (!detail) return undefined
   const open = detail.state !== 'PLAYED' && detail.state !== 'CANCELLED'
@@ -190,6 +191,7 @@ async function planOf(env: Env, sessionId: string) {
     .all()
   return SessionPlan.parse({
     ...detail,
+    logs: detail.logs.map(log => ({ ...log, mine: log.author === viewer })),
     can: {
       poll: open && detail.state !== 'LOCKED' && polls.length === 0,
       lock: open && detail.state !== 'LOCKED' && !held,
@@ -197,7 +199,10 @@ async function planOf(env: Env, sessionId: string) {
       change: open && !detail.resting && detail.startsAt > Date.now() / 1000,
       cancel: open,
       restore: await mayRestore(env, sessionId),
-      neverHappened: detail.state === 'PLAYED'
+      neverHappened: detail.state === 'PLAYED',
+      recap:
+        detail.state === 'PLAYED' &&
+        (await mayRecap(env, detail.campaignId, sessionId, viewer)) === 'yes'
     },
     outKey: outKey(detail.quorum.vetoes),
     openPollIds: polls.map(p => p.id)
@@ -210,7 +215,7 @@ export function sessionRoutes(v1: OpenAPIHono<V1Env>) {
     if (!userId) return refuse(c, 'unauthenticated', 'Sign in first.')
     const { id } = c.req.valid('param')
     if (!(await sessionToRun(c.env, id, userId))) return refuse(c, 'not_found', NOT_YOURS)
-    const plan = await planOf(c.env, id)
+    const plan = await planOf(c.env, id, userId)
     return plan ? c.json(plan, 200) : refuse(c, 'not_found', NOT_YOURS)
   })
 

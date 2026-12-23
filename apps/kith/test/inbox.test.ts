@@ -472,12 +472,112 @@ describe('a recap that is due', () => {
     ).toBe(400)
   })
 
+  it('is not asked for again once its GM says there won’t be one', async () => {
+    await played()
+    const none = async (who: string) =>
+      (await api('PUT', `/sessions/${SESSION_ID}/no-recap`, await as(who), {})).status
+    expect(await none('p-1')).toBe(404)
+    await db(env).update(schema.sessions).set({ state: 'CONFIRMED' })
+    expect(await none('gm-1')).toBe(404)
+    await db(env).update(schema.sessions).set({ state: 'PLAYED' })
+    expect(await kinds('gm-1')).toEqual([`recap:${SESSION_ID}`])
+    expect(await none('gm-1')).toBe(200)
+    expect(await none('gm-1')).toBe(200)
+    expect(await inbox('gm-1')).toEqual([])
+    const said = await db(env).select().from(schema.auditLog).all()
+    expect(said.filter(row => row.action === 'session.no-recap')).toHaveLength(1)
+  })
+
+  it('can be put right by whoever wrote it, and by nobody else', async () => {
+    await played()
+    await api('POST', `/sessions/${SESSION_ID}/recap`, await as('gm-1'), { body: 'The mech fel.' })
+    const plan = async () =>
+      (await (await api('GET', `/sessions/${SESSION_ID}/plan`, await as('gm-1'))).json()) as {
+        logs: { id: number; body: string; mine: boolean }[]
+        can: { recap: boolean }
+      }
+    const [log] = (await plan()).logs
+    expect(log).toMatchObject({ body: 'The mech fel.', mine: true })
+    expect((await plan()).can.recap).toBe(true)
+    const change = async (who: string, body: string) =>
+      (await api('PUT', `/sessions/${SESSION_ID}/recap/${log!.id}`, await as(who), { body })).status
+    expect(await change('p-1', 'Mine now.')).toBe(404)
+    expect(await change('gm-1', '  ')).toBe(400)
+    expect(await change('gm-1', 'The mech fell.')).toBe(200)
+    // Not up in Discord yet, so sent again it is the same one.
+    await api('POST', `/sessions/${SESSION_ID}/recap`, await as('gm-1'), { body: 'The mech fell.' })
+    expect((await plan()).logs).toHaveLength(1)
+    // Half of it is up in Discord, and the rest is still trying.
+    const [job] = await db(env).select().from(schema.jobs).all()
+    await db(env)
+      .insert(schema.publications)
+      .values({
+        id: `discord:message:${SESSION_ID}:recap:${log!.id}:0`,
+        surface: 'discord',
+        kind: 'message',
+        targetId: SESSION_ID
+      })
+    expect(await change('gm-1', 'It got up again.')).toBe(409)
+    const sent = () =>
+      db(env).update(schema.jobs).set({ state: 'done' }).where(eq(schema.jobs.id, job!.id))
+    // Changed and changed back, Discord has these very words.
+    await sent()
+    expect(await change('gm-1', 'It got up again.')).toBe(200)
+    expect(await change('gm-1', 'The mech fell.')).toBe(200)
+    await api('POST', `/sessions/${SESSION_ID}/recap`, await as('gm-1'), { body: 'The mech fell.' })
+    expect((await plan()).logs).toHaveLength(1)
+    await sent()
+    expect(await change('gm-1', 'It got up again.')).toBe(200)
+    // Another GM of the same campaign didn't write it.
+    await db(env).update(schema.campaignMembers).set({ role: 'gm' })
+    expect(await change('p-2', 'Mine now.')).toBe(404)
+    expect((await plan()).logs.map(row => row.body)).toEqual(['It got up again.'])
+    // Sent as a new one so Discord has it too: a recap of its own.
+    await api('POST', `/sessions/${SESSION_ID}/recap`, await as('gm-1'), {
+      body: 'It got up again.'
+    })
+    expect((await plan()).logs).toHaveLength(2)
+  })
+
   it('stops asking after a fortnight', async () => {
     await db(env)
       .update(schema.sessions)
       .set({ state: 'PLAYED', startsAt: NOW - 30 * 86_400, endsAt: NOW - 30 * 86_400 + 3600 })
       .where(eq(schema.sessions.id, SESSION_ID))
     expect(await inbox('gm-1')).toEqual([])
+  })
+})
+
+describe('who came', () => {
+  const came = async (who: string, userId: string, yes: boolean | null) =>
+    (await api('POST', `/sessions/${SESSION_ID}/came`, await as(who), { userId, came: yes })).status
+
+  it('is written down by whoever runs it, once it has been played', async () => {
+    expect(await came('gm-1', 'p-1', true)).toBe(409)
+    await db(env)
+      .update(schema.sessions)
+      .set({ state: 'PLAYED' })
+      .where(eq(schema.sessions.id, SESSION_ID))
+    expect(await came('p-1', 'p-1', true)).toBe(404)
+    expect(await came('gm-1', 'stranger', true)).toBe(404)
+    expect(await came('gm-1', 'p-1', false)).toBe(200)
+    expect(await came('gm-1', 'p-1', true)).toBe(200)
+    expect(await came('gm-1', 'p-2', false)).toBe(200)
+    const rows = await db(env).select().from(schema.attendance).all()
+    expect(rows.map(r => [r.userId, r.attended, r.attendedSource]).sort()).toEqual([
+      ['p-1', 1, 'gm'],
+      ['p-2', 0, 'gm']
+    ])
+    // Ticked by mistake, with nothing written before: nothing is again.
+    expect(await came('gm-1', 'p-2', null)).toBe(200)
+    const left = async () =>
+      (await db(env).select().from(schema.attendance).all()).map(r => r.userId)
+    expect(await left()).toEqual(['p-1'])
+    // What they said beforehand stays.
+    await db(env).update(schema.attendance).set({ intent: 'in' })
+    expect(await came('gm-1', 'p-1', null)).toBe(200)
+    const [p1] = await db(env).select().from(schema.attendance).all()
+    expect(p1).toMatchObject({ intent: 'in', attended: null, attendedSource: null })
   })
 })
 

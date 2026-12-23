@@ -47,6 +47,31 @@ export function clearDraft(key: string, writing: Writing | undefined): void {
   if (kept && writing && sameWriting(kept, writing)) localStorage.removeItem(key)
 }
 
+/** Words not saved yet, kept the same way: a recap. */
+export function readText(key: string): string | undefined {
+  try {
+    return localStorage.getItem(key) ?? undefined
+  } catch {
+    return undefined
+  }
+}
+
+export function keepText(key: string, text: string): void {
+  try {
+    localStorage.setItem(key, text)
+  } catch {
+    // As for a page.
+  }
+}
+
+export function clearText(key: string): void {
+  try {
+    localStorage.removeItem(key)
+  } catch {
+    // Nothing kept.
+  }
+}
+
 export function clearDrafts(): void {
   try {
     for (const key of Object.keys(localStorage))

@@ -1,5 +1,5 @@
 import type { PersonId } from '../../people.ts'
-import { and, eq, gte, inArray, isNull, lte, max, or } from 'drizzle-orm'
+import { and, eq, gte, inArray, isNull, not, lte, max, or } from 'drizzle-orm'
 import { dayOfClock } from '../../attendance/day-of.ts'
 import { circleIsStaging } from '../../projection/staging.ts'
 import type { z } from '@hono/zod-openapi'
@@ -7,10 +7,11 @@ import type { Env } from '../../env.ts'
 import { db, schema } from '../../db/index.ts'
 import { circleOf } from '../../circles/index.ts'
 import { adminUser, askedForCircle } from '../../discord/admin-dm.ts'
+import { recapWaived } from '../../logs/no-recap.ts'
 import { RESCHEDULE_JOB } from '../../polls/reschedule.ts'
 import { isFull } from '../../campaigns/forming-signup.ts'
 import { mayAnswer, newPlaces, waitingAsks } from '../../campaigns/join-requests.ts'
-import { gmOf } from '../../campaigns/roster.ts'
+import { gmOf, isGm } from '../../campaigns/roster.ts'
 import { attendanceRows } from '../../attendance/rows.ts'
 import { outKey } from '../../attendance/out-key.ts'
 import { quorumOf } from '../../attendance/quorum.ts'
@@ -48,7 +49,7 @@ export const STOP_SIGN_DAYS = 14
  * - **Answered**: they were let in or told not this time, or a seat came up on a
  *   waitlist, until they say "Got it"; and the invite to its Discord server, until they use it.
  * - **Recap**: a session played in the last fortnight with nothing written
- *   about it, for its GM (`mayRecap`).
+ *   about it, for its GM (`mayRecap`), until they say there won't be one.
  * - **Survey**: an open survey of a table somebody plays at, until they answer
  *   it (`src/surveys/`). The DM about it went to them too.
  * - **Date poll**: an open one, for the people it asks until it stops taking
@@ -420,11 +421,16 @@ async function recapsDue(env: Env, userId: PersonId, seconds: number): Promise<I
         eq(schema.campaignMembers.role, 'gm'),
         gte(schema.sessions.endsAt, since),
         lte(schema.sessions.startsAt, seconds),
-        isNull(schema.sessionLogs.id)
+        isNull(schema.sessionLogs.id),
+        not(recapWaived())
       )
     )
     .all()
-  return rows.map(target => ({
+  // A campaign with two GMs has one who writes it up.
+  const ids = [...new Set(rows.map(row => row.campaign.id))]
+  const may = await Promise.all(ids.map(id => isGm(env, id, userId)))
+  const theirs = rows.filter(row => may[ids.indexOf(row.campaign.id)])
+  return theirs.map(target => ({
     kind: 'recap' as const,
     id: `recap:${target.session.id}`,
     at: target.session.endsAt,

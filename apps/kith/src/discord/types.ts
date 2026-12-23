@@ -50,6 +50,11 @@ export interface InteractionUser {
   avatar?: string | null
 }
 
+/** A row of buttons as the message a click came from still shows them. */
+export interface MessageRow {
+  components?: { custom_id?: string; style?: number }[]
+}
+
 export interface Interaction {
   id: string
   type: number
@@ -61,7 +66,7 @@ export interface Interaction {
   channel?: { id: string; parent_id?: string | null }
   member?: { user: InteractionUser; roles: string[]; nick?: string | null }
   user?: InteractionUser
-  message?: { id: string; channel_id: string }
+  message?: { id: string; channel_id: string; components?: MessageRow[] }
   data?: {
     id?: string
     name?: string
