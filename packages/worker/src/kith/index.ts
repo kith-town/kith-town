@@ -21,7 +21,8 @@
  *   - {@link siteGateway}, {@link kithTableOf}, {@link linkKithTable},
  *     {@link answerKithSession}, {@link syncKithSeat}, {@link pressKithStop} and
  *     {@link resumeKithStop}: Kith's gateway as a signed-in player, each refusal a {@link KithRefusal}
- *     with a code the site turns into its own words.
+ *     with a code the site turns into its own words;
+ *   - {@link kithSafety}: what a campaign's Safety tab reads and writes there.
  *
  * Unbound, away or refusing, Kith shows nothing and the site's game plays on.
  */
@@ -33,7 +34,8 @@ import type {
   ManagedTable,
   ManagedTableMissing
 } from '@kithtown/client'
-import { kithCampaignId, kithGateway, managedTable, readManagedTable } from '@kithtown/client'
+import { kithCampaignId, managedTable, readManagedTable } from '@kithtown/client'
+import { siteGateway } from './gateway'
 import type { KithPersonInput } from './names'
 import { DISCORD_ID, isDiscord, isKithPerson, kithNames } from './names'
 import { KithRefusal, passOn, refuse } from './refusal'
@@ -42,6 +44,7 @@ import type { SeatInput, UnseatInput } from './seats'
 import type { RenamedInput, ShownInput } from './told'
 import { KITH_CAMPAIGN_ID } from './told'
 
+export { KITH_TIMEOUT_MS, siteGateway } from './gateway'
 export type { KithPersonInput } from './names'
 export { DISCORD_ID, isKithPerson, KITH_PERSON, kithNames, kithNamesHere } from './names'
 export type {
@@ -68,6 +71,7 @@ export {
 } from './stop'
 export type { KithRefusalCode } from './refusal'
 export { KithRefusal } from './refusal'
+export { kithSafety, safetyChangeOf } from './safety'
 export type { SeatInput, UnseatInput } from './seats'
 export type { RenamedInput, ShownInput } from './told'
 export { KITH_CAMPAIGN_ID, renamedOf, shownOf } from './told'
@@ -301,42 +305,6 @@ export function seatedOf(raw: unknown): { names: string[]; kithCampaignId: strin
   const { kithCampaignId } = (raw ?? {}) as { kithCampaignId?: unknown }
   if (names.length === 0 || typeof kithCampaignId !== 'string') return null
   return KITH_CAMPAIGN_ID.test(kithCampaignId) ? { names, kithCampaignId } : null
-}
-
-/** How long a call to Kith may take before Kith counts as away. */
-export const KITH_TIMEOUT_MS = 8_000
-
-/**
- * Kith's gateway (`KITH`, a service binding) as `viewer` ({@link KITH_PERSON}): a
- * call that outlasts `timeoutMs` fails, so a slow Kith never holds a page.
- */
-export function siteGateway(
-  kith: KithBinding,
-  viewer: string,
-  timeoutMs: number = KITH_TIMEOUT_MS
-): KithClient {
-  return kithGateway(
-    {
-      fetch: request =>
-        new Promise<Response>((resolve, reject) => {
-          const timer = setTimeout(
-            () => reject(new Error('Kith.town did not answer in time')),
-            timeoutMs
-          )
-          // Read whole inside the deadline, so a body that stalls after its headers fails too.
-          kith
-            .fetch(request)
-            .then(async response => {
-              const body = await response.arrayBuffer()
-              // A 204 (and the like) may carry no body, not even an empty one.
-              return new Response(body.byteLength === 0 ? null : body, response)
-            })
-            .then(resolve, reject)
-            .finally(() => clearTimeout(timer))
-        })
-    },
-    viewer
-  )
 }
 
 /**

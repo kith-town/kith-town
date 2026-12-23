@@ -1264,6 +1264,25 @@
       }
     },
     "./ui/astro/stop-sign": "./files/ui/astro/StopSign.astro",
+    "./kith/ui/safety": {
+      "import": {
+        "types": "./dist/kith/ui/safety/index.d.ts",
+        "default": "./dist/kith/ui/safety/index.js"
+      }
+    },
+    "./kith/ui/react/safety": {
+      "import": {
+        "types": "./dist/kith/ui/react/safety/index.d.ts",
+        "default": "./dist/kith/ui/react/safety/index.js"
+      }
+    },
+    "./kith/ui/vue/safety": {
+      "import": {
+        "types": "./dist/kith/ui/vue/safety/index.d.ts",
+        "default": "./dist/kith/ui/vue/safety/index.js"
+      }
+    },
+    "./kith/ui/astro/safety": "./files/ui/astro/kith/Safety.astro",
     "./worker": {
       "import": {
         "types": "./dist/worker/index.d.ts",

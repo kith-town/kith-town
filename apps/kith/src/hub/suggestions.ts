@@ -9,7 +9,7 @@ import { ORIGIN } from '../origins.ts'
 import { type GameRef, gameNamed } from './safety.ts'
 
 /** The suggestion box on a game's home base: words for whoever runs it, with a name or without. */
-export const SUGGESTION_MAX = 2000
+export { SUGGESTION_MAX } from '@kithtown/core/kith'
 
 /**
  * Leave a suggestion. Anonymous means the row has no author and keeps only the

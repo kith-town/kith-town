@@ -16,7 +16,7 @@ import { suggestionStatements } from './suggestions.ts'
  * hears that there is one from an anonymous suggestion, which keeps the day. So nobody can take back their own
  * either: that is for whoever runs it.
  */
-export const LINE_MAX = 200
+export { LINE_MAX } from '@kithtown/core/kith'
 export const MAX_LINES = 60
 
 export type LineKind = 'line' | 'veil'

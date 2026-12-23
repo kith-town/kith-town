@@ -34,11 +34,29 @@ const SITE_ONLY_READS: ReadonlyArray<readonly [RegExp, string]> = [
     /^\/circles\/[^/]+\/server(\/|$)/,
     'A server’s channels, roles and people are picked on kith.town.'
   ],
-  [/^\/homes\/[^/]+\/lines$/, 'A campaign’s lines and veils are read on kith.town.'],
+  [
+    /^\/homes\/[^/]+\/lines$/,
+    'A campaign’s lines and veils are read on kith.town and its game’s own site.'
+  ],
   [/^\/me\/data$/, 'Download your data on kith.town.'],
   [/^\/me\/email-reminders$/, 'Email reminders are set on kith.town.'],
   [/^\/campaigns\/[^/]+\/invite$/, 'A campaign’s invite link is read and replaced on kith.town.']
 ]
+
+/**
+ * What a game site's gateway carries beside those, for the Safety tab of a
+ * campaign's page there: its lines and veils. Reading and adding are for anybody in the
+ * campaign, taking one off for its GM; the routes decide who that is, as on kith.town.
+ */
+const SITE_SAFETY: ReadonlyArray<readonly [string, RegExp]> = [
+  ['GET', /^\/homes\/[^/]+\/lines$/],
+  ['POST', /^\/homes\/[^/]+\/lines$/],
+  ['DELETE', /^\/homes\/[^/]+\/lines\/[^/]+$/]
+]
+
+export function siteSafetyAllows(method: string, path: string): boolean {
+  return SITE_SAFETY.some(([m, pattern]) => m === method && pattern.test(path))
+}
 
 /** May another door make this request at all, before `/v1` reads it. `path` is under `/v1`. */
 export function otherDoorAllows(method: string, path: string): boolean {

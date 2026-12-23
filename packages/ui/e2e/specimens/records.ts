@@ -1,4 +1,5 @@
 // What a campaign, a table and a reference page show. Lanternfall is an invented game.
+import type { CampaignSafety } from '../../src/kith/safety'
 import { html } from 'lit'
 import type { CampaignCardData } from '../../src/kith/campaign-card'
 import type { DiscordReplySample } from '../../src/discord-reply'
@@ -59,6 +60,20 @@ const STATS = [
   { label: 'Grit', value: 3 },
   { label: 'Ward', value: '+1' }
 ]
+
+const SAFETY: CampaignSafety = {
+  campaignId: 'salt-road-1',
+  runs: false,
+  lines: [
+    { id: 'l1', kind: 'line', body: 'Harm to animals' },
+    { id: 'l2', kind: 'veil', body: 'Surgery' }
+  ],
+  conduct: {
+    campaign:
+      '# At this table\n\n- **Phones** away\n- Ask first: [how](https://kith.town/how-to-use)',
+    gms: [{ name: 'Mira', body: 'Be kind.\n\n1. Listen\n2. Share the *spotlight*' }]
+  }
+}
 
 export const RECORDS: Specimens = {
   'st-account-menu': [
@@ -205,6 +220,28 @@ export const RECORDS: Specimens = {
     {
       state: 'not recorded',
       markup: html`<st-link-dialog open site="Lantern.example" keeps="Your account, your characters and everything that happens in play." returns="characters go back to their owners’ shelves" error="Kith.town couldn’t be reached. Try again in a moment."></st-link-dialog>`
+    }
+  ],
+  'st-safety': [
+    {
+      state: 'before it is read',
+      markup: html`<st-safety x-card></st-safety>`
+    },
+    {
+      state: 'a campaign not on Kith.town',
+      markup: html`<st-safety .send=${() => Promise.resolve(null)}></st-safety>`
+    },
+    {
+      state: 'Kith.town away',
+      markup: html`<st-safety .send=${() => Promise.reject(new Error('Kith.town can’t be reached just now. Try again soon.'))}></st-safety>`
+    },
+    {
+      state: 'a player’s',
+      markup: html`<st-safety x-card .send=${() => Promise.resolve(SAFETY)}></st-safety>`
+    },
+    {
+      state: 'the GM’s',
+      markup: html`<st-safety runs .send=${() => Promise.resolve({ ...SAFETY, runs: true })}></st-safety>`
     }
   ],
   'st-managed-by': [

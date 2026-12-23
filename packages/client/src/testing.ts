@@ -23,6 +23,7 @@ import {
   type TablesToLink
 } from './index'
 
+type Lines = Answer<'/homes/{slug}/lines', 'get'>
 type Intent = 'in' | 'out' | 'maybe'
 
 export interface FakeKithOptions {
@@ -71,6 +72,12 @@ export interface FakeKithState {
   stopsUp: Map<string, string | null>
   /** Characters put on a seat. */
   characters: FakeKithSent[]
+  /** The campaign's lines and veils. */
+  lines: Lines['lines']
+  /** The codes of conduct it goes by. */
+  conduct: Answer<'/homes/{slug}/conduct', 'get'>
+  /** What was left in its suggestion box. */
+  suggestions: FakeKithSent[]
   /** Whether its GM may still link the campaign to a site's (`tablesToLink`); picked, it no longer is. */
   free: boolean
   /** Campaigns a site asked a Kith side for. */
@@ -109,6 +116,9 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
     stops: [],
     stopsUp: new Map(),
     characters: [],
+    lines: [],
+    conduct: { campaign: null, gms: [] },
+    suggestions: [],
     free: true,
     asked: [],
     forgotten: [],
@@ -327,6 +337,13 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
       return json<Answer<'/campaigns/{id}/leave', 'post'>>({ ok: true })
     }
     if (state.membersOnly && !sits(viewer)) return refuse(404, 'not_found')
+    const line = route.match(/^DELETE \/homes\/([^/]+)\/lines\/([^/]+)$/)
+    if (line !== null && line[1] === campaignId) {
+      if (!sits(viewer)) return refuse(404, 'not_found')
+      if (viewer !== gm) return refuse(403, 'forbidden')
+      state.lines = state.lines.filter(({ id }) => id !== line[2])
+      return json<Lines>({ lines: state.lines, mayRemove: true })
+    }
     switch (route) {
       case `GET /campaigns/${campaignId}`:
         return json<Campaign>(campaign(viewer))
@@ -354,6 +371,27 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
         if (viewer === gm || !sits(viewer)) return refuse(403, 'forbidden')
         state.characters.push({ viewer, body: sent })
         return json<Answer<'/homes/{slug}/character', 'put'>>({ ok: true })
+      case `GET /homes/${campaignId}/lines`:
+        if (!sits(viewer)) return refuse(404, 'not_found')
+        return json<Lines>({ lines: state.lines, mayRemove: viewer === gm })
+      case `POST /homes/${campaignId}/lines`: {
+        if (!sits(viewer)) return refuse(404, 'not_found')
+        const { kind, body } = (sent ?? {}) as { kind?: unknown; body?: unknown }
+        if ((kind !== 'line' && kind !== 'veil') || !filled(body, 200))
+          return refuse(400, 'invalid')
+        state.lines = [...state.lines, { id: crypto.randomUUID(), kind, body: String(body).trim() }]
+        return json<Lines>({ lines: state.lines, mayRemove: viewer === gm })
+      }
+      case `GET /homes/${campaignId}/conduct`:
+        if (viewer === null) return refuse(401, 'unauthenticated')
+        return json<FakeKithState['conduct']>(state.conduct)
+      case `POST /homes/${campaignId}/suggestions`: {
+        const { body, anonymous } = (sent ?? {}) as { body?: unknown; anonymous?: unknown }
+        if (!filled(body, 2000)) return refuse(400, 'invalid')
+        // As Kith keeps it: no name with an anonymous one.
+        state.suggestions.push({ viewer: anonymous === true ? null : viewer, body })
+        return json<Answer<'/homes/{slug}/suggestions', 'post'>>({ ok: true })
+      }
       case `GET /homes/${campaignId}/stop`: {
         if (!sits(viewer)) return refuse(404, 'not_found')
         const pressers = [...state.stopsUp.values()]

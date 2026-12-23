@@ -3,7 +3,7 @@ import { WorkerEntrypoint } from 'cloudflare:workers'
 import { Hono } from 'hono'
 import type { Env } from '../env.ts'
 import { v1Routes } from '../api/v1/routes.ts'
-import { otherDoorRefusal } from '../api/doors.ts'
+import { otherDoorRefusal, siteSafetyAllows } from '../api/doors.ts'
 import { bringOnto, hasSignedIn, SIGN_IN_BUDGET_MS } from '../backport.ts'
 import {
   SiteCampaignClash,
@@ -77,7 +77,7 @@ const PLAYER_READS: ReadonlyArray<RegExp> = [
   /^\/copy$/,
   /^\/homes$/,
   /^\/homes\/[^/]+$/,
-  /^\/homes\/[^/]+\/stop$/,
+  /^\/homes\/[^/]+\/(stop|conduct)$/,
   /^\/circle-pages\/[^/]+$/,
   /^\/agenda$/,
   /^\/directory\/campaigns$/
@@ -103,7 +103,8 @@ export function siteOf(props: unknown): Site | undefined {
 
 /**
  * May a gateway caller make this request at all, before `/v1` reads it: what
- * any other door takes, and of the reads only what a player sees.
+ * any other door takes, and of the reads only what a player sees; and the
+ * campaign's lines and veils (`siteSafetyAllows`), which no other door has.
  */
 export function gatewayAllows(method: string, path: string): boolean {
   return gatewayRefusal(method, path) === undefined
@@ -111,6 +112,7 @@ export function gatewayAllows(method: string, path: string): boolean {
 
 /** Why the gateway won't carry this request, or nothing when it will. */
 function gatewayRefusal(method: string, path: string): string | undefined {
+  if (siteSafetyAllows(method, path)) return undefined
   if (
     (method === 'GET' || method === 'HEAD') &&
     !PLAYER_READS.some(pattern => pattern.test(path))
