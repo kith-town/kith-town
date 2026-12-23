@@ -5,6 +5,7 @@ import { cameFrom } from '../came-from.ts'
 import { Header } from '../components/Header.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { signInHref } from '../signin.ts'
+import { SplitPage } from '../components/SplitPage.tsx'
 
 /**
  * `/feedback`: Suggest or report, linked from every page's footer, as on the
@@ -15,24 +16,29 @@ export function Feedback() {
   const me = useMe()
   return (
     <>
-      <Header />
-      <main className="page" aria-busy={me.isPending}>
-        <h1>Suggest or report</h1>
-        {me.data?.signedIn ? <FeedbackForm /> : null}
-        {me.data && !me.data.signedIn ? (
-          <>
-            <p className="muted">
-              Got an idea for Kith.town, or found something broken? Sign in to send it: that keeps
-              it to five notes a day each. Your name is never on it.
-            </p>
-            <div className="row">
-              <Button variant="primary" href={signInHref()}>
-                Sign in
-              </Button>
-            </div>
-          </>
-        ) : null}
-      </main>
+      <Header coal />
+      <SplitPage
+        name="Suggest or report"
+        sideLabel="About it"
+        side={<p className="side-tagline">Got an idea for Kith.town, or found something broken?</p>}
+      >
+        <div className="stack halves-main" aria-busy={me.isPending}>
+          {me.data?.signedIn ? <FeedbackForm /> : null}
+          {me.data && !me.data.signedIn ? (
+            <>
+              <p className="muted">
+                Sign in to send it: that keeps it to five notes a day each. Your name is never on
+                it.
+              </p>
+              <div className="row">
+                <Button variant="primary" href={signInHref()}>
+                  Sign in
+                </Button>
+              </div>
+            </>
+          ) : null}
+        </div>
+      </SplitPage>
     </>
   )
 }
@@ -68,7 +74,7 @@ function FeedbackForm() {
         }}
       >
         <p className="muted" style={{ margin: 0 }}>
-          An idea for Kith.town, or something broken? It becomes a public issue on{' '}
+          It becomes a public issue on{' '}
           <a href="https://github.com/kith-town/kith-town/issues?q=label%3Afeedback">
             Kith.town’s GitHub
           </a>{' '}

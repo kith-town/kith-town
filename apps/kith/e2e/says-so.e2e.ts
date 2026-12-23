@@ -149,7 +149,10 @@ for (const [what, more] of [
   })
 
 test('a campaign you run that the list doesn’t have yet still opens', async ({ page }) => {
-  await standIn(page, signedIn({ 'GET /campaigns/road/plan': { id: 'road', name: 'Marshlight' } }))
+  await standIn(
+    page,
+    signedIn({ 'GET /campaigns/road/plan': { id: 'road', name: 'Marshlight', upcoming: [] } })
+  )
   await page.goto('/tables/road/surveys')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Marshlight')
   await expect(page.getByRole('link', { name: 'Surveys' })).toBeVisible()

@@ -62,10 +62,8 @@ export function Inbox() {
     circles.length > 1 ? (circles.find(c => c.id === id)?.name ?? null) : null
 
   return (
-    <main className="page dash-page" {...together}>
-      <div className="page-head">
-        <h1>Inbox</h1>
-      </div>
+    <div className="stack halves-main" {...together}>
+      <h1 className="visually-hidden">Inbox</h1>
 
       {/* At the foot of the screen, out of the flow: the list never moves as it comes and goes. */}
       <div className="inbox-said" role="status">
@@ -107,7 +105,7 @@ export function Inbox() {
           ))}
         </ul>
       ) : null}
-    </main>
+    </div>
   )
 }
 

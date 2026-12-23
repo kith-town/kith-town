@@ -71,7 +71,7 @@ function Shell() {
   if (!me.data.signedIn) return <PublicOnly />
   return (
     <>
-      <Header />
+      <Header coal />
       <Outlet />
     </>
   )
@@ -132,7 +132,7 @@ function Front() {
   if (!me.data.signedIn) return <PublicFront />
   return (
     <>
-      <Header />
+      <Header coal />
       <Home />
     </>
   )

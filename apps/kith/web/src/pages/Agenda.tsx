@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useAgenda, useCircles, useMe, type AgendaRow as Row } from '../api.ts'
-import { AgendaRow, needsAnswer, silenceIsYes, statusOf } from '../components/AgendaRow.tsx'
+import { AgendaRow, silenceIsYes, statusOf } from '../components/AgendaRow.tsx'
 import { dayHeading, dayOf, inDays, isoDay, listed, time } from '../format.ts'
 import { useTogether } from '../together.ts'
 import { signInHref } from '../signin.ts'
@@ -61,35 +61,33 @@ export function Agenda() {
     circles.length > 1 ? (circles.find(c => c.id === id)?.name ?? null) : null
 
   return (
-    <main className="page dash-page" style={{ gap: 20 }} {...together}>
-      <div className="page-head">
-        <h1>Agenda</h1>
-        <div className="row stands">
+    <div className="stack halves-main" {...together}>
+      <h1 className="visually-hidden">Agenda</h1>
+      <div className="row stands">
+        <Segmented
+          label="Show the agenda as"
+          options={VIEWS}
+          value={view}
+          onChange={event => {
+            const next = picked<'list' | 'month'>(event)
+            void navigate({
+              search: prev => (next === 'month' ? { ...prev, view: 'month' as const } : {}),
+              replace: true
+            })
+          }}
+        />
+        {signedIn ? (
           <Segmented
-            label="Show the agenda as"
-            options={VIEWS}
-            value={view}
-            onChange={event => {
-              const next = picked<'list' | 'month'>(event)
-              void navigate({
-                search: prev => (next === 'month' ? { ...prev, view: 'month' as const } : {}),
-                replace: true
-              })
-            }}
+            label="Which campaigns"
+            options={SCOPES}
+            value={scope}
+            onChange={event => setScope(picked<'mine' | 'public'>(event))}
           />
-          {signedIn ? (
-            <Segmented
-              label="Which campaigns"
-              options={SCOPES}
-              value={scope}
-              onChange={event => setScope(picked<'mine' | 'public'>(event))}
-            />
-          ) : me ? (
-            <Button variant="primary" href={signInHref()}>
-              Sign in to see your campaigns
-            </Button>
-          ) : null}
-        </div>
+        ) : me ? (
+          <Button variant="primary" href={signInHref()}>
+            Sign in to see your campaigns
+          </Button>
+        ) : null}
       </div>
 
       {agenda.isError ? (
@@ -115,102 +113,57 @@ export function Agenda() {
           onMonth={month => void navigate({ search: prev => ({ ...prev, month }), replace: true })}
         />
       ) : (
-        <ListView
-          rows={rows}
-          signedIn={signedIn}
-          circleName={circleName}
-          loaded={agenda.isSuccess}
-        />
+        <ListView rows={rows} circleName={circleName} />
       )}
-    </main>
+    </div>
   )
 }
 
 function ListView({
   rows,
-  signedIn,
-  circleName,
-  loaded
+  circleName
 }: {
   rows: Row[]
-  signedIn: boolean
   circleName: (id: string) => string | null
-  /** The side column waits for the sessions, or they would push it away as they land. */
-  loaded: boolean
 }) {
   const days = new Map<string, Row[]>()
   for (const row of rows) {
     const day = dayOf(row.startsAt)
     days.set(day, [...(days.get(day) ?? []), row])
   }
-  const waiting = rows.filter(needsAnswer)
   return (
-    <div className="split">
-      <div className="main">
-        {[...days.entries()].map(([day, list]) => (
-          <section key={day} className="panel">
-            <h2 className="panel-head label">
-              {dayHeading(day)}, {inDays(list[0]!.startsAt)}
-            </h2>
-            {list.map(row => (
-              <AgendaRow key={row.sessionId} row={row} circle={circleName(row.circleId)} />
-            ))}
-          </section>
-        ))}
-      </div>
-      {loaded ? (
-        <aside>
-          {signedIn && waiting.length > 0 ? (
-            <section className="panel">
-              <h2 className="panel-head label">Needs your answer</h2>
-              {waiting.map(row => (
-                <div
-                  key={row.sessionId}
-                  className="panel-row"
-                  style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}
-                >
-                  {row.campaignId ? (
-                    <ToTable
-                      kind="campaign"
-                      id={row.campaignId}
-                      className="title-link"
-                      style={{ fontWeight: 600 }}
-                    >
-                      {row.title}
-                    </ToTable>
-                  ) : (
-                    <span style={{ fontWeight: 600 }}>{row.title}</span>
-                  )}
-                  <span className="num muted" style={{ fontSize: 12 }}>
-                    {dayHeading(dayOf(row.startsAt))}
-                  </span>
-                </div>
-              ))}
-            </section>
-          ) : null}
-          <section className="panel">
-            <h2 className="panel-head label">Reading the squares</h2>
-            <div className="panel-body" style={{ gap: 8, fontSize: 13 }}>
-              {(
-                [
-                  ['in', 'In'],
-                  ['maybe', 'Maybe'],
-                  ['out', 'Out'],
-                  ['', 'No reply yet']
-                ] as const
-              ).map(([kind, label]) => (
-                <span key={label} className="row" style={{ gap: 8 }}>
-                  <span className="squares" aria-hidden="true">
-                    <span className={kind} />
-                  </span>
-                  {label}
-                </span>
-              ))}
-            </div>
-          </section>
-        </aside>
+    <>
+      {[...days.entries()].map(([day, list]) => (
+        <section key={day} className="panel">
+          <h2 className="panel-head label">
+            {dayHeading(day)}, {inDays(list[0]!.startsAt)}
+          </h2>
+          {list.map(row => (
+            <AgendaRow key={row.sessionId} row={row} circle={circleName(row.circleId)} />
+          ))}
+        </section>
+      ))}
+      {rows.length ? (
+        <p className="row muted" style={{ gap: '6px 18px', fontSize: 13 }}>
+          Reading the squares:
+          {(
+            [
+              ['in', 'In'],
+              ['maybe', 'Maybe'],
+              ['out', 'Out'],
+              ['', 'No reply yet']
+            ] as const
+          ).map(([kind, label]) => (
+            <span key={label} className="row" style={{ gap: 8 }}>
+              <span className="squares" aria-hidden="true">
+                <span className={kind} />
+              </span>
+              {label}
+            </span>
+          ))}
+        </p>
       ) : null}
-    </div>
+    </>
   )
 }
 

@@ -3,7 +3,6 @@ import { useIsMutating, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, Navigate, Outlet, useParams, useRouterState } from '@tanstack/react-router'
 import { Button } from '@kithtown/ui/react/button'
-import { Campaign } from '@kithtown/ui/kith/react/campaign'
 import { CampaignCard } from '@kithtown/ui/kith/react/campaign-card'
 import {
   ApiError,
@@ -19,11 +18,16 @@ import { GetJarvis } from '../components/GetJarvis.tsx'
 import { StillHere } from '../components/StillHere.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { Markdown } from '../markdown.tsx'
+import { STATE } from '../components/Lifecycle.tsx'
 import { LinkRow } from '../components/LinkRow.tsx'
+import { NextSession } from '../components/NextSession.tsx'
+import { SplitBlank, SplitPage } from '../components/SplitPage.tsx'
+import { useSessionPlan } from '../session.ts'
+import { dayAndTime } from '../format.ts'
 import { useDirectoryCampaign } from '../directory.ts'
 import { WhoCanSee } from '../components/WhoCanSee.tsx'
 import { useDraftKey, useKeptEdit } from '../kept-edit.ts'
-import { useTogetherInside } from '../together.ts'
+import { useHeldWhile, useTogetherInside } from '../together.ts'
 import { usePageTitle } from '../title.ts'
 import { SendButton } from '../components/SendButton.tsx'
 
@@ -58,9 +62,8 @@ export function TablePage() {
 
 /**
  * A table's head and its tabs, around whichever tab is open: the layout every
- * campaign page in the Kith Framework family shares (`<st-campaign>`), in the
- * dashboard's own look. The tabs have a line of their own under the table's
- * name, so a name of any length never moves them; the table opens on Sessions, which Kith.town keeps for every site.
+ * campaign page in the Kith Framework family shares (`SplitPage`), what is next
+ * and who is coming beside every tab. The table opens on Sessions, which Kith.town keeps for every site.
  * It is the route its tabs share, so changing tab changes only what is under
  * them: the keyboard's place, the tab row's and the page's all hold.
  */
@@ -98,37 +101,38 @@ export function TableFrame() {
   if (missing && plan.error instanceof ApiError && plan.error.status === 404)
     return <Navigate to="/games/$slug" params={{ slug: id }} replace />
   if (missing && !plan.data)
-    return (
-      <main className="page dash-page" aria-busy={plan.isPending}>
-        {plan.error ? (
-          <>
-            <h1>Kith.town couldn’t load this campaign</h1>
-            <p className="notice error">{plan.error.message}</p>
-            <div className="row">
-              <Button variant="primary" onClick={() => void plan.refetch()}>
-                Try again
-              </Button>
-            </div>
-          </>
-        ) : null}
-      </main>
+    return plan.error ? (
+      <SplitPage name="Kith.town couldn’t load this campaign">
+        <div className="stack halves-main">
+          <p className="notice error">{plan.error.message}</p>
+          <div className="row">
+            <Button variant="primary" onClick={() => void plan.refetch()}>
+              Try again
+            </Button>
+          </div>
+        </div>
+      </SplitPage>
+    ) : (
+      <SplitBlank />
     )
   return (
-    <main className="page dash-page">
-      <Campaign className="kith-campaign" railLabel="The table">
-        <div slot="head" className="kith-campaign-head">
-          <div className="stack" style={{ gap: 4 }}>
-            <Link to="/tables" className="muted" style={{ fontSize: 13 }}>
-              Campaigns you run
-            </Link>
-            {/* Blank until its name arrives: another name first would be redrawn. */}
-            <h1>{name ?? (tables.isPending ? '\u00a0' : 'A campaign')}</h1>
-          </div>
-          <Link to="/games/$slug" params={{ slug: id }} className="btn">
-            Open its page
-          </Link>
-        </div>
-        <LinkRow slot="tabs" aria-label="Campaign" className="table-tabs">
+    <SplitPage
+      over={
+        <Link to="/tables" className="halves-back">
+          Campaigns you run
+        </Link>
+      }
+      // Blank until its name arrives: another name first would be redrawn.
+      name={name ?? (tables.isPending ? '\u00a0' : 'A campaign')}
+      sideLabel="The campaign"
+      side={<TableSide id={id} />}
+      actions={
+        <Link to="/games/$slug" params={{ slug: id }} className="btn">
+          Open its page
+        </Link>
+      }
+      tabs={
+        <LinkRow aria-label="Campaign" className="table-tabs">
           {/* Sessions is the table's front: what is next and what you can do about it. A session's own page is under it. */}
           {/* Exact: the router counts this link as open on every tab below it otherwise. */}
           <Link
@@ -190,11 +194,43 @@ export function TableFrame() {
             Settings
           </Link>
         </LinkRow>
-        <div className="stack kith-campaign-main" {...together}>
-          <Outlet />
-        </div>
-      </Campaign>
-    </main>
+      }
+    >
+      <div className="stack halves-main" {...together}>
+        <Outlet />
+      </div>
+    </SplitPage>
+  )
+}
+
+/** What a campaign is and when it next plays, beside every one of its tabs. */
+function TableSide({ id }: { id: string }) {
+  const read = useCampaignPlan(id)
+  const plan = read.data
+  const first = plan?.upcoming[0]
+  const session = useSessionPlan(first?.sessionId)
+  const next = session.data
+  // Whole at once, since a phone has the tabs and the page under it.
+  const held = useHeldWhile(read.isLoading || session.isLoading)
+  if (held['data-waiting'] === 'held') return <div {...held} />
+  if (!plan) return null
+  return (
+    <>
+      <p className="side-line">{[STATE[plan.state], plan.gameName].filter(Boolean).join(', ')}</p>
+      {next ? (
+        <NextSession plan={next} />
+      ) : (
+        <section className="side-box">
+          <h2>Next session</h2>
+          {/* Its answers are slow, or didn't come: when it is still stands. */}
+          {first ? (
+            <p className="when">{dayAndTime(first.startsAt)}</p>
+          ) : (
+            <p className="muted">Nothing on the calendar.</p>
+          )}
+        </section>
+      )}
+    </>
   )
 }
 

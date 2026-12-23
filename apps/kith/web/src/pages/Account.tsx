@@ -41,10 +41,10 @@ export function Account() {
   const settled = useAccountSettled(me.data?.signedIn ? me.data.discord : undefined)
   const together = useHeldWhile(!settled)
   const leave = useMutation({ mutationFn: () => signOut('/console/logout') })
-  if (me.isPending) return <main className="page dash-page" aria-busy="true" />
+  if (me.isPending) return <div className="stack halves-main" aria-busy="true" />
   if (!me.data?.signedIn) {
     return (
-      <main className="page dash-page">
+      <div className="stack halves-main">
         <h1>Your account</h1>
         <p className="muted">Sign in to see your campaigns and what Kith.town keeps about you.</p>
         <div className="row">
@@ -52,17 +52,15 @@ export function Account() {
             Sign in
           </Button>
         </div>
-      </main>
+      </div>
     )
   }
 
   const user = me.data.user
   const { discord } = me.data
   return (
-    <main className="page dash-page" {...together}>
-      <div className="page-head">
-        <h1>Your account</h1>
-      </div>
+    <div className="stack halves-main" {...together}>
+      <h1 className="visually-hidden">Your account</h1>
       <div className="row stands" style={{ gap: 12 }}>
         <span className="avatar" style={{ width: 40, height: 40, fontSize: 14 }}>
           {user.avatarUrl ? <img src={user.avatarUrl} alt="" /> : initials(user.name)}
@@ -132,7 +130,7 @@ export function Account() {
           </section>
         </>
       ) : null}
-    </main>
+    </div>
   )
 }
 

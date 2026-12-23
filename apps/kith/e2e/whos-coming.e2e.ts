@@ -52,14 +52,14 @@ const ember = row('ember', 'The Ember Court', {
 })
 const agenda = (rows: object[]) => ({ asOf: NEXT - 3 * 86_400, rows })
 
-test('the agenda asks only where a yes is needed', async ({ page }) => {
+test('the agenda asks only where a yes is needed', async ({ page, isMobile }) => {
   await standIn(page, {
     'GET /session': SIGNED_IN,
     'GET /me': me,
     'GET /agenda': agenda([lantern, ember])
   })
   await page.goto('/agenda')
-  const rows = page.locator('article.panel-row')
+  const rows = page.locator('.halves-main article.panel-row')
   await expect(rows.nth(0)).toContainText('Everyone’s counted as coming')
   await expect(
     rows.nth(0).getByRole('img', { name: '5 in, 0 maybe, 0 out, 0 no reply' })
@@ -72,8 +72,9 @@ test('the agenda asks only where a yes is needed', async ({ page }) => {
   await expect(
     page.getByText('In The Lantern Road you’re down as coming unless you say you can’t.')
   ).toBeVisible()
-  const asked = page.locator('aside .panel').filter({ hasText: 'Needs your answer' })
-  await expect(asked.getByRole('link')).toHaveText(['The Ember Court, session 5'])
+  // A phone's Agenda has them in its list alone.
+  const asked = page.locator('.side-box').filter({ hasText: 'Needs your answer' })
+  await expect(asked.getByRole('link')).toHaveText(isMobile ? [] : ['The Ember Court, session 5'])
 })
 
 test('with every campaign counting silence as coming, nothing needs an answer', async ({
@@ -87,7 +88,7 @@ test('with every campaign counting silence as coming, nothing needs an answer', 
   })
   await page.goto('/agenda')
   await expect(page.getByText('You’re down as coming unless you say you can’t.')).toBeVisible()
-  await expect(page.locator('article.panel-row')).toContainText('1 out')
+  await expect(page.locator('.halves-main article.panel-row')).toContainText('1 out')
   await expect(page.getByText('Needs your answer')).toHaveCount(0)
   await page.goto('/inbox')
   await expect(page.getByText('Nothing’s waiting on you.')).toBeVisible()
@@ -112,7 +113,7 @@ test('a ghost is told they aren’t down to play, with nothing to press', async 
     'GET /agenda': agenda([row('lantern', 'The Lantern Road', { canAnswer: false, ghost: true })])
   })
   await page.goto('/agenda')
-  const only = page.locator('article.panel-row')
+  const only = page.locator('.halves-main article.panel-row')
   await expect(only).toContainText('You’re not down to play at the moment.')
   await expect(only.getByRole('button')).toHaveCount(0)
 })

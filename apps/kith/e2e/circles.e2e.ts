@@ -109,10 +109,9 @@ test('one circle’s settings are a button on Campaigns', async ({ page }) => {
   await page.goto('/tables')
   await page.getByRole('link', { name: 'Circle settings' }).click()
   await expect(page).toHaveURL(/\/circles\/attic\/settings$/)
-  await expect(nav(page).getByRole('link', { name: 'Campaigns' })).toHaveAttribute(
-    'aria-current',
-    'page'
-  )
+  // Its own tabs take the dashboard's place; its head has the way back.
+  await expect(nav(page)).toHaveCount(0)
+  await expect(page.locator('main').getByRole('link', { name: 'Campaigns you run' })).toBeVisible()
   await page.getByRole('link', { name: 'Games', exact: true }).last().click()
   await expect(page).toHaveURL(/\/circles\/attic\/games$/)
   await expect(page.getByText('Lanternfall')).toBeVisible()

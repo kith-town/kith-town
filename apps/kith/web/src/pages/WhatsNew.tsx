@@ -2,6 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 import { longDay } from '@kithtown/core'
 import { inline } from '../markdown.tsx'
 import { useHeldWhile } from '../together.ts'
+import { SplitPage } from '../components/SplitPage.tsx'
+import { SideNav } from '../components/SideNav.tsx'
 
 /** One day of What's new: its date and what changed, as written in each change's title. */
 interface Day {
@@ -29,22 +31,38 @@ export function WhatsNew() {
   })
   const together = useHeldWhile(days.isPending)
   return (
-    <main className="page" {...together}>
-      <h1>What’s new</h1>
-      {days.error ? <p className="notice error">{days.error.message}</p> : null}
-      {days.data?.length === 0 ? <p className="muted">Nothing yet.</p> : null}
-      {days.data?.map(day => (
-        <section key={day.date} id={day.date}>
-          <h2>
-            <time dateTime={day.date}>{longDay(day.date)}</time>
-          </h2>
-          <ul>
-            {day.items.map(item => (
-              <li key={item}>{inline(plain(item))}</li>
+    <SplitPage
+      name="What’s new"
+      sideLabel="Days"
+      side={
+        <>
+          <p className="side-line">What changed on Kith.town, newest first.</p>
+          <SideNav label="Latest days">
+            {days.data?.slice(0, 7).map(day => (
+              <a key={day.date} href={`#${day.date}`}>
+                {longDay(day.date)}
+              </a>
             ))}
-          </ul>
-        </section>
-      ))}
-    </main>
+          </SideNav>
+        </>
+      }
+    >
+      <div className="stack halves-main reading" {...together}>
+        {days.error ? <p className="notice error">{days.error.message}</p> : null}
+        {days.data?.length === 0 ? <p className="muted">Nothing yet.</p> : null}
+        {days.data?.map(day => (
+          <section key={day.date} id={day.date}>
+            <h2>
+              <time dateTime={day.date}>{longDay(day.date)}</time>
+            </h2>
+            <ul>
+              {day.items.map(item => (
+                <li key={item}>{inline(plain(item))}</li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+    </SplitPage>
   )
 }

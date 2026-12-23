@@ -24,7 +24,8 @@ test('the first Tab stop skips to the content', async ({ page }) => {
   await expect(skip).toBeFocused()
   await expect(skip).toBeInViewport()
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('main')).toBeFocused()
+  // Past the side and the tabs, to the page itself.
+  await expect(page.locator('.halves-main')).toBeFocused()
 })
 
 test('an answer keeps the keyboard’s place and is read aloud', async ({ page }) => {
@@ -51,7 +52,7 @@ test('an answer keeps the keyboard’s place and is read aloud', async ({ page }
     }
   })
   await page.goto('/agenda')
-  const button = page.locator('article st-button')
+  const button = page.locator('.halves-main article st-button')
   await expect(button).toHaveText('I can’t make it')
   // Its own font is in before it's measured: it is another width in the fallback.
   await button.getByRole('button').focus()
@@ -64,7 +65,7 @@ test('an answer keeps the keyboard’s place and is read aloud', async ({ page }
   answer()
   await expect(button).toHaveText('Actually, I can')
   expect(await focused(page)).toBe('Actually, I can')
-  await expect(page.locator('article').getByRole('status')).toHaveText(
+  await expect(page.locator('.halves-main article').getByRole('status')).toHaveText(
     `You can’t make ${row(4, WEEK).title}. It’s on hold.`
   )
 })
@@ -167,9 +168,12 @@ test('on a phone an answer is a finger’s size, clear of the stop sign', async 
     }
   })
   await page.goto('/agenda')
-  await expect(page.locator('article').first()).toContainText('1 in, 1 out, needs 3')
+  await expect(page.locator('.halves-main article').first()).toContainText('1 in, 1 out, needs 3')
   for (const name of ['In', 'Maybe', 'Out', 'I can’t make it']) {
-    const box = await page.getByRole('button', { name, exact: true }).boundingBox()
+    const box = await page
+      .locator('.halves-main')
+      .getByRole('button', { name, exact: true })
+      .boundingBox()
     expect(box?.height).toBeGreaterThanOrEqual(44)
     expect(box?.width).toBeGreaterThanOrEqual(44)
     // The sign is 56px wide, 16px in from the left.

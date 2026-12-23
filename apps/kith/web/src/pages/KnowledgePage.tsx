@@ -29,6 +29,7 @@ import { SubmitButton } from '../components/SubmitButton.tsx'
 import { Segmented } from '@kithtown/ui/react/segmented'
 import { SendButton } from '../components/SendButton.tsx'
 import { useOpening } from '../opening.ts'
+import { SplitBlank, SplitPage } from '../components/SplitPage.tsx'
 
 const MODES = [
   { value: 'write', label: 'Write' },
@@ -99,73 +100,78 @@ function KnowledgePage({
   }, [missing, canEdit, inCms])
 
   const back = (
-    <ToTable kind={kind} id={id} style={{ fontSize: 13 }}>
+    <ToTable kind={kind} id={id} className="halves-back">
       Back to {table.data?.listing.name ?? 'the table'}
     </ToTable>
   )
 
-  if (page.isPending || table.isPending) return <main className="page" aria-busy="true" />
+  if (page.isPending || table.isPending) return <SplitBlank />
 
   if (editing) {
     return (
-      <main ref={opened} className="page">
-        {back}
-        <PageEditor
-          // Another account signed in from another tab starts afresh, on its own draft.
-          key={draft}
-          kind={kind}
-          id={id}
-          slug={slug}
-          draft={draft}
-          initial={{
-            title: page.data?.page.title ?? search.title ?? '',
-            body: page.data?.page.body ?? '',
-            visibility: page.data?.page.visibility ?? 'members',
-            updatedAt: page.data?.page.updatedAt ?? null
-          }}
-          done={() => setEditing(false)}
-          isNew={missing}
-        />
-      </main>
+      <SplitPage over={back} name={missing ? 'A new page' : 'Edit this page'}>
+        <div ref={opened} className="stack halves-main">
+          <PageEditor
+            // Another account signed in from another tab starts afresh, on its own draft.
+            key={draft}
+            kind={kind}
+            id={id}
+            slug={slug}
+            draft={draft}
+            initial={{
+              title: page.data?.page.title ?? search.title ?? '',
+              body: page.data?.page.body ?? '',
+              visibility: page.data?.page.visibility ?? 'members',
+              updatedAt: page.data?.page.updatedAt ?? null
+            }}
+            done={() => setEditing(false)}
+            isNew={missing}
+          />
+        </div>
+      </SplitPage>
     )
   }
 
   if (page.isError) {
     return (
-      <main className="page">
-        {back}
-        <h1>Nothing here</h1>
-        <p className="muted">{page.error.message}</p>
-        <GetJarvis />
-      </main>
+      <SplitPage over={back} name="Nothing here">
+        <div className="stack halves-main">
+          <p className="muted">{page.error.message}</p>
+          <GetJarvis />
+        </div>
+      </SplitPage>
     )
   }
 
   const data = page.data.page
   return (
-    <main className="page">
-      {back}
-      <div className="page-head">
-        <div className="stack" style={{ gap: 4 }}>
-          <h1>{data.title}</h1>
-          <span className="muted" style={{ fontSize: 12 }}>
-            Updated {shortDate(data.updatedAt)}
-            {data.updatedBy ? ` by ${data.updatedBy.name}` : ''}
-          </span>
-        </div>
-        {/* A page that came from EmDash is edited in the dashboard's Page tab, once it lands. */}
-        {canEdit && !inCms ? (
+    <SplitPage
+      over={back}
+      name={data.title}
+      sideLabel="About this page"
+      side={
+        <p className="side-line">
+          Updated {shortDate(data.updatedAt)}
+          {data.updatedBy ? ` by ${data.updatedBy.name}` : ''}
+        </p>
+      }
+      // A page that came from EmDash is edited in the dashboard's Page tab, once it lands.
+      actions={
+        canEdit && !inCms ? (
           <Button ref={opener()} onClick={() => setEditing(true)}>
             {unsaved ? 'Continue your draft' : 'Edit'}
           </Button>
-        ) : null}
+        ) : null
+      }
+    >
+      <div className="stack halves-main">
+        <article className="panel">
+          <div className="panel-body">
+            <Markdown source={data.body} />
+          </div>
+        </article>
       </div>
-      <article className="panel">
-        <div className="panel-body">
-          <Markdown source={data.body} />
-        </div>
-      </article>
-    </main>
+    </SplitPage>
   )
 }
 

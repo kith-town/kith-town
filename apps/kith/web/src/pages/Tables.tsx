@@ -33,15 +33,8 @@ export function Tables() {
   const together = useTogether()
   const artOf = (id: string) => cardArt(homes.find(g => g.slug === id)?.imageUrl ?? null)
   return (
-    <main className="page dash-page" {...together}>
-      <div className="page-head">
-        <h1>Campaigns you run</h1>
-        {circles.length === 1 ? (
-          <Button href={`/circles/${encodeURIComponent(circles[0]!.id)}/settings`}>
-            Circle settings
-          </Button>
-        ) : null}
-      </div>
+    <div className="stack halves-main" {...together}>
+      <h1 className="visually-hidden">Campaigns you run</h1>
       {search.connect ? (
         <p className="notice error" role="alert">
           That server link expired, or it was somebody else’s. Start again from the circle’s
@@ -99,6 +92,13 @@ export function Tables() {
       {circles.length && !starting ? (
         <MakeTable key={search.circle} circles={circles} asked={search.circle} />
       ) : null}
+      {circles.length === 1 ? (
+        <div className="row">
+          <Button href={`/circles/${encodeURIComponent(circles[0]!.id)}/settings`}>
+            Circle settings
+          </Button>
+        </div>
+      ) : null}
       {circles.length > 1 ? (
         <section className="panel">
           <h2 className="panel-head label">Circle settings</h2>
@@ -113,7 +113,7 @@ export function Tables() {
           </ul>
         </section>
       ) : null}
-    </main>
+    </div>
   )
 }
 

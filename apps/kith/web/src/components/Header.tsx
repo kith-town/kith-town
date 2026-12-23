@@ -68,7 +68,7 @@ export function Header({
   return (
     <header
       className={over ? 'site-header over' : 'site-header'}
-      data-st-mode={over ? 'dark' : undefined}
+      data-st-mode={over || coal ? 'dark' : undefined}
     >
       <Link to="/" className={over ? 'wordmark words-card' : 'wordmark'} aria-label="Kith.town">
         {/* Over a picture, or on a surface that stays coal (a game's splash), the art keeps its coal colours. */}

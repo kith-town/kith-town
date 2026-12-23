@@ -45,20 +45,18 @@ export function People() {
   const setGhost = (userId: string, tableId: string, on: boolean) =>
     ghost.mutate({ userId, tableId, ghost: on })
   return (
-    <main className="page dash-page" {...together}>
-      <div className="page-head">
-        <h1>People</h1>
-        {people.data?.length ? (
-          <div className="field" style={{ width: 260 }}>
-            <input
-              aria-label="Find someone"
-              placeholder="Find someone"
-              value={find}
-              onChange={e => setFind(e.target.value)}
-            />
-          </div>
-        ) : null}
-      </div>
+    <div className="stack halves-main" {...together}>
+      <h1 className="visually-hidden">People</h1>
+      {people.data?.length ? (
+        <div className="field" style={{ width: 260 }}>
+          <input
+            aria-label="Find someone"
+            placeholder="Find someone"
+            value={find}
+            onChange={e => setFind(e.target.value)}
+          />
+        </div>
+      ) : null}
       {people.isError ? (
         <div className="notice error">
           <p>{people.error.message}</p>
@@ -154,7 +152,7 @@ export function People() {
           </DataTable>
         </section>
       ) : null}
-    </main>
+    </div>
   )
 }
 

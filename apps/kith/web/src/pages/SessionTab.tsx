@@ -157,10 +157,13 @@ export function SaidNotice({ said, after = '' }: { said: Said | null; after?: st
 
 export function SessionBody({
   plan,
+  next = false,
   onCalledOff,
   onChanged
 }: {
   plan: SessionPlan
+  /** The campaign's next, whose answers the page's side lists where there is one. */
+  next?: boolean
   /** It was just called off here, so whoever shows the next one can say so. */
   onCalledOff?: (plan: SessionPlan) => void
   onChanged: (said: Said) => void
@@ -318,7 +321,7 @@ export function SessionBody({
       {plan.state === 'PLAYED' ? (
         <WhoCame plan={plan} />
       ) : (
-        <section className="panel">
+        <section className={next ? 'panel stacked-only' : 'panel'}>
           <div className="panel-head label">
             <h2>Who’s coming</h2>
           </div>

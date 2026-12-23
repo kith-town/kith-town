@@ -5,6 +5,7 @@ import { useCircles, useMakeCircle, useMe, type Circle } from '../api.ts'
 import { CircleGames } from '../components/CircleGames.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { LinkRow } from '../components/LinkRow.tsx'
+import { SplitBlank, SplitPage } from '../components/SplitPage.tsx'
 import { useTogetherInside } from '../together.ts'
 import { usePageTitle } from '../title.ts'
 import { browserZone } from '../zone.ts'
@@ -96,38 +97,47 @@ export function CircleFrame({ id, children }: { id: string; children: ReactNode 
   useEffect(() => {
     if (missing && asked !== id) void retry().then(() => setAsked(id))
   }, [missing, asked, id, retry])
-  if (missing && asked !== id) return <main className="page dash-page" aria-busy="true" />
+  if (missing && asked !== id) return <SplitBlank />
   if (loaded && !circle)
     return (
-      <main className="page dash-page">
-        <h1>{error ? 'Kith.town couldn’t load this circle' : 'Not a circle you run'}</h1>
-        {error ? (
-          <>
-            <p className="notice error">{error.message}</p>
-            <div className="row">
-              <Button variant="primary" onClick={() => void retry()}>
-                Try again
-              </Button>
-            </div>
-          </>
-        ) : (
-          <p className="muted">
-            If there is a circle here, only whoever started it can change it. Yours are under{' '}
-            <Link to="/tables">Campaigns you run</Link>.
-          </p>
-        )}
-      </main>
+      <SplitPage name={error ? 'Kith.town couldn’t load this circle' : 'Not a circle you run'}>
+        <div className="stack halves-main">
+          {error ? (
+            <>
+              <p className="notice error">{error.message}</p>
+              <div className="row">
+                <Button variant="primary" onClick={() => void retry()}>
+                  Try again
+                </Button>
+              </div>
+            </>
+          ) : (
+            <p className="muted">
+              If there is a circle here, only whoever started it can change it. Yours are under{' '}
+              <Link to="/tables">Campaigns you run</Link>.
+            </p>
+          )}
+        </div>
+      </SplitPage>
     )
   return (
-    <main className="page dash-page" {...together}>
-      <div className="page-head">
-        <div className="stack stands" style={{ gap: 4 }}>
-          <Link to="/tables" className="muted" style={{ fontSize: 13 }}>
-            Campaigns you run
-          </Link>
+    <SplitPage
+      over={
+        <Link to="/tables" className="halves-back">
+          Campaigns you run
+        </Link>
+      }
+      name={circle?.name ?? (loaded ? 'A circle' : '\u00a0')}
+      sideLabel="The circle"
+      side={
+        <>
+          <p className="side-line">
+            The people you play with, and the games they can pick from. Its campaigns share these
+            settings.
+          </p>
           {several ? (
-            <label className="muted" style={{ fontSize: 13 }}>
-              Circle{' '}
+            <label className="field">
+              Circle
               <select
                 value={id}
                 onChange={e =>
@@ -142,32 +152,38 @@ export function CircleFrame({ id, children }: { id: string; children: ReactNode 
               </select>
             </label>
           ) : null}
-          <h1>{circle?.name ?? (loaded ? 'A circle' : '\u00a0')}</h1>
-        </div>
-        <div className="row stands">
-          {circle && !circle.staging ? (
-            <Button href={`/c/${encodeURIComponent(circle.slug)}`}>Its public page</Button>
-          ) : null}
-          {/* One circle per Discord server (MAX_OWNED_CIRCLES each): /tables?new is where another one starts. */}
-          <Button href="/tables?new">Start a circle</Button>
-        </div>
+          <div className="row">
+            {/* One circle per Discord server (MAX_OWNED_CIRCLES each): /tables?new is where another one starts. */}
+            <Button href="/tables?new">Start a circle</Button>
+          </div>
+        </>
+      }
+      actions={
+        circle && !circle.staging ? (
+          <Button href={`/c/${encodeURIComponent(circle.slug)}`}>Its public page</Button>
+        ) : null
+      }
+      tabs={
+        <LinkRow aria-label="Circle" className="table-tabs">
+          <Link to="/circles/$id/settings" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
+            Settings
+          </Link>
+          <Link to="/circles/$id/games" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
+            Games
+          </Link>
+          <Link to="/circles/$id/changes" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
+            Changes
+          </Link>
+          <Link to="/circles/$id/signups" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
+            Sign-ups
+          </Link>
+        </LinkRow>
+      }
+    >
+      <div className="stack halves-main" {...together}>
+        {children}
       </div>
-      <LinkRow aria-label="Circle" className="table-tabs">
-        <Link to="/circles/$id/settings" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
-          Settings
-        </Link>
-        <Link to="/circles/$id/games" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
-          Games
-        </Link>
-        <Link to="/circles/$id/changes" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
-          Changes
-        </Link>
-        <Link to="/circles/$id/signups" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
-          Sign-ups
-        </Link>
-      </LinkRow>
-      {children}
-    </main>
+    </SplitPage>
   )
 }
 
