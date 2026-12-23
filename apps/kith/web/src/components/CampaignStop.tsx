@@ -3,7 +3,7 @@ import { useRouterState } from '@tanstack/react-router'
 import { Button } from '@kithtown/ui/react/button'
 import { StopNotice } from '@kithtown/ui/react/stop-notice'
 import { StopSign } from '@kithtown/ui/react/stop-sign'
-import { notTheirs, refused, useResume, useStop, useStopSign } from '../stop-sign.ts'
+import { refused, useResume, useStop, useStopSign } from '../stop-sign.ts'
 
 /**
  * The stop sign, a safety tool like the X-card, on every page of a game: its
@@ -25,7 +25,8 @@ export function CampaignStop() {
 }
 
 function GameStop({ slug }: { slug: string }) {
-  const { data, error } = useStop(slug)
+  const { data: answer, dataUpdatedAt, error, isFetched } = useStop(slug)
+  const data = answer ?? undefined
   const press = useStopSign(slug)
   const resume = useResume(slug)
   // Up after all: what was said of a press with no answer is over.
@@ -34,8 +35,12 @@ function GameStop({ slug }: { slug: string }) {
   useEffect(() => {
     if (upAfterAll) reset()
   }, [upAfterAll, reset])
-  // Until Kith has said whose it is, no button; if it can't say, there is one all the same.
-  if (notTheirs(error) || (data === undefined && error === null)) return null
+  // Until Kith has said whose it is, no button; if it can't say, there is one all the
+  // same. Told no before, only Kith saying it isn't sure brings one back, and a press
+  // that went through keeps it until the next answer.
+  const wentUp = dataUpdatedAt < press.submittedAt ? press.data : undefined
+  const no = answer === null && !refused(error) && !wentUp
+  if (!isFetched || (no && !press.error && !press.isPending)) return null
   const stop = data?.stop ?? null
   return (
     <>
@@ -73,10 +78,10 @@ function GameStop({ slug }: { slug: string }) {
           </p>
           <Button onClick={() => press.reset()}>Close</Button>
         </div>
-      ) : press.data && data === undefined ? (
+      ) : wentUp && data === undefined ? (
         <div className="notice stop-banner" role="alert">
           <p>
-            <b>The stop sign is up.</b> {told(press.data)}
+            <b>The stop sign is up.</b> {told(wentUp)}
           </p>
         </div>
       ) : null}

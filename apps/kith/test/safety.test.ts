@@ -48,7 +48,8 @@ beforeEach(async () => {
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     const member = url.match(/\/members\/(\d+)$/)
-    if (member) return Response.json({ roles: member[1] === '1003' ? [ORGANISER_ROLE] : [] })
+    if (member)
+      return Response.json({ roles: ['1003', '1007'].includes(member[1]!) ? [ORGANISER_ROLE] : [] })
     // Nobody takes the bot's DMs, unless a test below says so.
     if (url.endsWith('/users/@me/channels'))
       return Response.json({ code: 50007, message: 'closed' }, { status: 403 })
@@ -126,6 +127,86 @@ describe('the stop sign', () => {
     expect(await signs()).toEqual([])
     const now = await call('GET', '/api/v1/homes/umbra/stop', await as('1001'))
     expect(await now.json()).toEqual({ name: 'The Age of Umbra', tellsGm: false, stop: null })
+  })
+
+  it('is for anybody with the campaign’s Discord role, on its roster or not', async () => {
+    await env.DB.prepare("UPDATE campaigns SET discord_role_id = ? WHERE id = 'umbra'")
+      .bind(ORGANISER_ROLE)
+      .run()
+    await addPerson('1007', 'Nia')
+    await addPerson('1009', 'Zed')
+    expect((await call('GET', '/api/v1/homes/umbra/stop', await as('1009'))).status).toBe(404)
+    const pressed = await call('POST', '/api/v1/homes/umbra/stop', await as('1007'), {})
+    expect(pressed.status).toBe(200)
+    const now = await call('GET', '/api/v1/homes/umbra/stop', await as('1007'))
+    expect(await now.json()).toMatchObject({ stop: { mine: true, mayLift: true } })
+  })
+
+  it('is for them on a campaign only its people can open, and not on a hidden one', async () => {
+    await addPerson('1007', 'Nia')
+    const at = async (visibility: string) => {
+      await env.DB.prepare(
+        "UPDATE campaigns SET discord_role_id = ?, visibility = ? WHERE id = 'umbra'"
+      )
+        .bind(ORGANISER_ROLE, visibility)
+        .run()
+      return (await call('GET', '/api/v1/homes/umbra/stop', await as('1007'))).status
+    }
+    expect(await at('members')).toBe(200)
+    expect((await call('GET', '/api/v1/homes/umbra', await as('1007'))).status).toBe(404)
+    expect(await at('organisers')).toBe(404)
+    await env.DB.prepare("UPDATE campaigns SET staging = 1 WHERE id = 'umbra'").run()
+    expect(await at('public')).toBe(404)
+    await env.DB.prepare("UPDATE campaigns SET staging = 0, off_at = 1 WHERE id = 'umbra'").run()
+    expect(await at('public')).toBe(404)
+  })
+
+  it('lets them take down their own press once the role is gone', async () => {
+    await env.DB.prepare("UPDATE campaigns SET discord_role_id = ? WHERE id = 'umbra'")
+      .bind(ORGANISER_ROLE)
+      .run()
+    await addPerson('1007', 'Nia')
+    const nia = await as('1007')
+    expect((await call('POST', '/api/v1/homes/umbra/stop', nia, {})).status).toBe(200)
+    await env.DB.prepare("UPDATE campaigns SET discord_role_id = NULL WHERE id = 'umbra'").run()
+    expect((await call('GET', '/api/v1/homes/umbra/stop', nia)).status).toBe(200)
+    expect((await call('POST', '/api/v1/homes/umbra/stop', nia, {})).status).toBe(404)
+    // Hidden since, nothing of it is theirs to see.
+    const show = (visibility: string) =>
+      env.DB.prepare("UPDATE campaigns SET visibility = ? WHERE id = 'umbra'")
+        .bind(visibility)
+        .run()
+    await show('organisers')
+    expect((await call('GET', '/api/v1/homes/umbra/stop', nia)).status).toBe(404)
+    await show('public')
+    expect((await call('POST', '/api/v1/homes/umbra/stop/lift', nia, {})).status).toBe(200)
+    expect((await call('GET', '/api/v1/homes/umbra/stop', nia)).status).toBe(404)
+  })
+
+  it('takes a press on an earlier yes, and says it can’t tell to anybody else, while Discord is down', async () => {
+    // A server of its own, as Discord is let be for a moment after it fails.
+    await setSetting(env, SETTING_KEYS.guildId, 'g-down', FIRST_CIRCLE_ID)
+    await addPerson('1007', 'Nia')
+    await env.DB.prepare("UPDATE campaigns SET discord_role_id = ? WHERE id = 'umbra'")
+      .bind(ORGANISER_ROLE)
+      .run()
+    await addPerson('1008', 'Oz')
+    expect((await call('GET', '/api/v1/homes/umbra/stop', await as('1007'))).status).toBe(200)
+    let asked = 0
+    globalThis.fetch = (async () => {
+      asked += 1
+      return Response.json({ message: 'down' }, { status: 503 })
+    }) as typeof fetch
+    for (let poll = 0; poll < 3; poll += 1)
+      expect((await call('GET', '/api/v1/homes/umbra/stop', await as('1008'))).status).toBe(429)
+    expect(asked).toBe(1)
+    const unsure = await call('POST', '/api/v1/homes/umbra/stop', await as('1008'), {})
+    expect(unsure.status).toBe(429)
+    expect(await unsure.text()).toContain('in a moment')
+    await env.DB.prepare("UPDATE campaigns SET visibility = 'members' WHERE id = 'umbra'").run()
+    expect((await call('GET', '/api/v1/homes/umbra/stop', await as('1008'))).status).toBe(404)
+    expect((await call('POST', '/api/v1/homes/umbra/stop', await as('1007'), {})).status).toBe(200)
+    expect(await signs()).toHaveLength(1)
   })
 
   it("posts an alert in the game's channel and emails who runs the circle, neither saying who, where it has no GM", async () => {

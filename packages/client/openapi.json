@@ -16093,6 +16093,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Discord didn’t say whether you have the campaign’s role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       },
@@ -16188,6 +16198,16 @@
           },
           "404": {
             "description": "Not one you can see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Discord didn’t say whether you have the campaign’s role",
             "content": {
               "application/json": {
                 "schema": {
@@ -16299,6 +16319,16 @@
           },
           "415": {
             "description": "Not JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Discord didn’t say whether you have the campaign’s role",
             "content": {
               "application/json": {
                 "schema": {

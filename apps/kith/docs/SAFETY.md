@@ -2,7 +2,11 @@
 
 A game's home base (`/games/<slug>`) has a suggestion box, for anybody signed in
 who can see that game. Every page of a campaign has the stop sign, for the people
-in it. The code is `src/hub/safety.ts` and `src/hub/stop-now.ts`.
+in it and anybody with its role in Discord (`src/hub/role-holder.ts`), on
+Kith.town's roster or not. The code is `src/hub/safety.ts` and `src/hub/stop-now.ts`.
+Somebody taken off the roster keeps theirs until their role is taken off in Discord.
+The role opens no page: a campaign only its roster can open stays closed to somebody
+with the role alone, who may see its stop sign there and nothing else of it.
 
 Safety tools here are other people's ideas in our own words: wherever a page uses
 one, it credits who made it, with a link, from `src/safety-credits.ts`. About's
