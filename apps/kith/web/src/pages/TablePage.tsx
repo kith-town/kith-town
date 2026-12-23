@@ -8,7 +8,6 @@ import {
   ApiError,
   uploadMedia,
   useCampaignPlan,
-  useDirectoryCampaign,
   useGameWords,
   useGameWordsEdit,
   useMyTables,
@@ -19,6 +18,7 @@ import { GetJarvis } from '../components/GetJarvis.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { Markdown } from '../markdown.tsx'
 import { LinkRow } from '../components/LinkRow.tsx'
+import { useDirectoryCampaign } from '../directory.ts'
 import { usePageTitle } from '../title.ts'
 
 /**

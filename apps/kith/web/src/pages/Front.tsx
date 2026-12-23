@@ -5,7 +5,7 @@ import { Button } from '@kithtown/ui/react/button'
 import { CampaignCard } from '@kithtown/ui/kith/react/campaign-card'
 import type { CampaignCardData } from '@kithtown/ui/kith/campaign-card'
 import { FRONT_HIGHLIGHT, SITE_COPY } from '../../../src/site-copy.ts'
-import { useDirectory } from '../api.ts'
+import { useDirectory } from '../directory.ts'
 import { signInHref } from '../signin.ts'
 import { ModeArt } from '../components/ModeArt.tsx'
 import { Header } from '../components/Header.tsx'
@@ -16,7 +16,7 @@ const HOME_CIRCLE_SLUG = 'kith'
 
 /**
  * The front page for somebody who has not signed in: what Kith is, a way to
- * start a circle (sign in, then add the bot on the dashboard), and Kith's
+ * run a campaign (sign in, name a circle, make it there), and Kith's
  * own tables. Behind the words, the campaigns Kith shows the world drift by
  * as their campaign cards, over the shared-seats lattice.
  * The slideshow of Kith's own tables is at `/slideshow`.
@@ -49,8 +49,8 @@ export function Front() {
             </h1>
             <p>{copy.body}</p>
             <div className="row">
-              <Button variant="primary" href={signInHref('/circles?new')}>
-                Start a circle
+              <Button variant="primary" href={signInHref('/tables')}>
+                Run a campaign
               </Button>
               <Link to="/c/$slug" params={{ slug: HOME_CIRCLE_SLUG }}>
                 Peek at our campaigns

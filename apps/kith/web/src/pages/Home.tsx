@@ -6,6 +6,7 @@ import {
   Answers,
   NOT_PLAYING,
   CalledOff,
+  comingLine,
   countedTally,
   holdLine,
   nextOn,
@@ -13,6 +14,7 @@ import {
   statusOf,
   takesAnswers
 } from '../components/AgendaRow.tsx'
+import { NewHere, useNewHere } from '../components/NewHere.tsx'
 import { ModeArt } from '../components/ModeArt.tsx'
 import { TallySquares } from '../components/Squares.tsx'
 import { ToTable } from '../components/To.tsx'
@@ -23,6 +25,7 @@ import { dayAndTime, sessionOf, stamp } from '../format.ts'
 export function Home() {
   const homes = useHomes()
   const coming = useAgenda('mine')
+  const newHere = useNewHere()
   const games = (homes.data?.games ?? []).filter(g => g.state !== 'CONCLUDED')
   // Yours first, then the rest in the hub's order.
   const mine = games.filter(g => g.mine)
@@ -31,7 +34,8 @@ export function Home() {
   const campaignOf = (row: Row) => games.find(g => g.slug === row.campaignId)
 
   // What leads the page depends on both answers, so nothing is drawn to move out of its way.
-  if (coming.isPending || homes.isPending) return <main className="page" aria-busy="true" />
+  if (coming.isPending || homes.isPending || newHere === undefined)
+    return <main className="page" aria-busy="true" />
 
   return (
     <main className="page" style={{ gap: 36 }}>
@@ -45,38 +49,41 @@ export function Home() {
       ) : (
         <h1>{SITE_COPY.home.title}</h1>
       )}
+      {newHere ? <NewHere who={newHere} /> : null}
       {coming.isError && !coming.data ? (
         <p className="notice error">{coming.error.message}</p>
       ) : null}
 
-      <section className="stack">
-        <div className="section-head">
-          <h2 className="label">
-            {mine.length === 0
-              ? 'Campaigns'
-              : shown.every(g => g.mine)
-                ? 'Your campaigns'
-                : 'Your campaigns and the rest'}
-          </h2>
-          <Link to="/games" style={{ fontSize: 13 }}>
-            See every campaign
-          </Link>
-        </div>
-        {/* A failed refresh keeps what is already here: the error shows only when there is nothing else to. */}
-        {games.length === 0 ? (
-          homes.isError ? (
-            <p className="notice error">{homes.error.message}</p>
-          ) : (
-            <p className="empty">No campaigns you can see yet.</p>
-          )
-        ) : (
-          <div className="grid">
-            {shown.map(game => (
-              <GameCard key={`${game.kind}:${game.slug}`} game={game} />
-            ))}
+      {newHere && games.length === 0 ? null : (
+        <section className="stack">
+          <div className="section-head">
+            <h2 className="label">
+              {mine.length === 0
+                ? 'Campaigns'
+                : shown.every(g => g.mine)
+                  ? 'Your campaigns'
+                  : 'Your campaigns and the rest'}
+            </h2>
+            <Link to="/games" style={{ fontSize: 13 }}>
+              See every campaign
+            </Link>
           </div>
-        )}
-      </section>
+          {/* A failed refresh keeps what is already here: the error shows only when there is nothing else to. */}
+          {games.length === 0 ? (
+            homes.isError ? (
+              <p className="notice error">{homes.error.message}</p>
+            ) : (
+              <p className="empty">No campaigns you can see yet.</p>
+            )
+          ) : (
+            <div className="grid">
+              {shown.map(game => (
+                <GameCard key={`${game.kind}:${game.slug}`} game={game} />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       {later.length > 0 ? (
         <section className="stack">
@@ -146,7 +153,7 @@ function NextSession({
         </div>
         <div className="row" style={{ gap: 10 }}>
           <TallySquares tally={tally} />
-          <span aria-hidden="true">{count}</span>
+          <span aria-hidden="true">{(silenceIsIn && comingLine(row)) || count}</span>
           {status.tone ? <span className={`pill ${status.tone}`}>{status.label}</span> : null}
         </div>
         {/* Beside the button, so what pressing it says moves nothing below. */}

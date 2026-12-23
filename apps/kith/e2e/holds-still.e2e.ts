@@ -135,7 +135,7 @@ test('home leads with the next session, in place from the moment it is drawn', a
 })
 
 test('home counts silence as in where the campaign does', async ({ page }) => {
-  const quorum = { ...SESSION.quorum, rule: 'unanimous', required: null }
+  const quorum = { ...SESSION.quorum, rule: 'unanimous', required: null, saidOut: 0 }
   const release = await answer(page, {
     '/api/v1/session': SIGNED_IN,
     '/api/v1/agenda': { asOf: 0, rows: [{ ...SESSION, quorum, myIntent: null }] },
@@ -144,7 +144,7 @@ test('home counts silence as in where the campaign does', async ({ page }) => {
   release()
   await page.goto('/')
   const lead = page.locator('.next-session')
-  await expect(lead).toContainText('4 in, 1 maybe')
+  await expect(lead).toContainText('Everyone’s counted as coming')
   await expect(lead).not.toContainText('to answer')
   await expect(lead.getByRole('button', { name: 'I can’t make it' })).toBeVisible()
 })

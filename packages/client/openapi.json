@@ -2296,6 +2296,10 @@
               "organiser"
             ],
             "description": "Why you may: you GM it, or you run its circle."
+          },
+          "runs": {
+            "type": "boolean",
+            "description": "You are its GM, whatever else lets you."
           }
         },
         "required": [
@@ -2303,7 +2307,8 @@
           "circleId",
           "name",
           "state",
-          "role"
+          "role",
+          "runs"
         ]
       },
       "GameWords": {
@@ -4749,6 +4754,10 @@
               "circlesRun": {
                 "type": "integer",
                 "description": "How many circles they run."
+              },
+              "placed": {
+                "type": "boolean",
+                "description": "Whether they are in any campaign, signed up for one or waiting on one."
               }
             },
             "required": [
@@ -4759,7 +4768,8 @@
               "server",
               "invite",
               "runsTable",
-              "circlesRun"
+              "circlesRun",
+              "placed"
             ]
           }
         ]

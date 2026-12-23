@@ -1,3 +1,4 @@
+import { isPlaced } from './placed.ts'
 import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
 import { FIRST_CIRCLE_ID, HOME_CIRCLE, circleOf } from '../../circles/index.ts'
 import { db, schema } from '../../db/index.ts'
@@ -203,7 +204,11 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
       : undefined
     if (!user) return c.json({ signedIn: false as const }, 200)
     // What the dashboard's menu shows, by the rules its own lists answer with, so it is drawn once.
-    const [tables, me] = await Promise.all([tablesOf(c.env, user.id), meFor(c.env, user.id)])
+    const [tables, me, placed] = await Promise.all([
+      tablesOf(c.env, user.id),
+      meFor(c.env, user.id),
+      isPlaced(c.env, user.id)
+    ])
     return c.json(
       SiteSession.parse({
         signedIn: true,
@@ -218,7 +223,8 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
         // The site's own server: the first circle's. A table elsewhere carries its own invite on its listing.
         ...(await serverStatusFor(c.env, user.id, HOME_CIRCLE)),
         runsTable: tables.length > 0,
-        circlesRun: (me?.circles ?? []).filter(circle => circle.role !== 'member').length
+        circlesRun: (me?.circles ?? []).filter(circle => circle.role !== 'member').length,
+        placed
       }),
       200
     )

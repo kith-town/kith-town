@@ -135,7 +135,7 @@ export function validate(
   const interval = merged.intervalWeeks
   const cadence = input.recurrenceAnchor !== undefined || input.intervalWeeks !== undefined
   if (cadence && (anchor == null) !== (interval == null)) {
-    throw new InvalidCampaign('a cadence needs both an anchor and an interval, or neither')
+    throw new InvalidCampaign('Pick a first session and how many weeks apart, or clear both.')
   }
   // `== null` catches the absent case as well as the explicit null: asking for a
   // voice campaign and simply not mentioning a channel is the common way to get

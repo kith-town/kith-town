@@ -381,7 +381,7 @@ describe('an empty horizon, in words', () => {
 
     expect(plan.upcoming).toEqual([])
     expect(plan.cadence.stated).toBe(false)
-    expect(plan.upcomingNote).toContain('No regular slot set')
+    expect(plan.upcomingNote).toContain('No regular time yet')
   })
 
   it('counts an interval of zero as no cadence at all', async () => {
@@ -402,7 +402,7 @@ describe('an empty horizon, in words', () => {
   it('says a hiatus is a hiatus', async () => {
     await planned({ state: 'HIATUS' })
 
-    expect((await page())!.upcomingNote).toContain('On hiatus')
+    expect((await page())!.upcomingNote).toContain('on hiatus')
   })
 
   it('says a campaign that has run out has run out', async () => {
@@ -413,7 +413,7 @@ describe('an empty horizon, in words', () => {
     const plan = (await page())!
 
     expect(plan.remaining).toBe(0)
-    expect(plan.upcomingNote).toContain('every session it was going to')
+    expect(plan.upcomingNote).toContain('Every session it was going to')
   })
 
   it('says when everything ahead is called off, and lists none of it', async () => {

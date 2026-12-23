@@ -1,7 +1,6 @@
 import type { AgendaRow } from './agenda-row.ts'
 import type { CampaignEdit, CampaignPlan, CampaignState } from './campaign-plan.ts'
 import type { Me } from './me.ts'
-import type { CampaignCardData } from '@kithtown/ui/kith/campaign-card'
 import {
   keepPreviousData,
   useInfiniteQuery,
@@ -154,6 +153,7 @@ export function useSignup(listing: Pick<Listing, 'kind' | 'id'>) {
       void client.invalidateQueries({ queryKey: ['table', listing.kind, listing.id] })
       void client.invalidateQueries({ queryKey: ['home'] })
       void client.invalidateQueries({ queryKey: ['homes'] })
+      void client.invalidateQueries({ queryKey: ['me'] })
     }
   })
 }
@@ -354,31 +354,6 @@ export const useHomes = () =>
     queryFn: () => api<{ asOf: number; games: GameSummary[] }>('/api/v1/homes')
   })
 
-/**
- * The campaigns Kith shows the world (running or signing up, no names), as
- * their campaign cards: the front page drifts these behind its words.
- */
-export const useDirectory = () =>
-  useQuery({
-    queryKey: ['directory'],
-    queryFn: () =>
-      api<{ asOf: number; campaigns: CampaignCardData[] }>('/api/v1/directory/campaigns')
-  })
-
-/** One campaign's card, or a 404 when Kith shows it to nobody outside (members-only, paused, over). */
-export const useDirectoryCampaign = (slug: string) =>
-  useQuery({
-    queryKey: ['directory', slug],
-    retry: false,
-    // The answer may be cached for five minutes; this is the GM's own preview
-    // beside their edits, so the browser asks Kith every time.
-    queryFn: () =>
-      api<{ asOf: number; campaign: CampaignCardData }>(
-        `/api/v1/directory/campaigns/${encodeURIComponent(slug)}`,
-        { cache: 'no-store' }
-      )
-  })
-
 export const useHome = (slug: string) =>
   useQuery({
     queryKey: ['home', slug],
@@ -464,6 +439,7 @@ export interface TableToRun {
   name: string
   state: 'FORMING' | 'RUNNING' | 'HIATUS' | 'CONCLUDED'
   role: 'gm' | 'organiser'
+  runs: boolean
 }
 
 export const useMyTables = (enabled = true) =>
@@ -769,6 +745,8 @@ export function useMakeTable(circleId: string) {
       }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ['my-tables'] })
+      void client.invalidateQueries({ queryKey: ['me'] })
+      void client.invalidateQueries({ queryKey: ['homes'] })
       void client.invalidateQueries({ queryKey: ['people'] })
       void client.invalidateQueries({ queryKey: ['circle-games', circleId] })
       void client.invalidateQueries({ queryKey: ['games'] })
@@ -830,6 +808,7 @@ export function useMakeCircle() {
         old => old && { ...old, circles: [...old.circles.filter(c => c.id !== made.id), made] }
       )
       void client.invalidateQueries({ queryKey: ['circles'] })
+      void client.invalidateQueries({ queryKey: ['me'] })
     }
   })
 }
