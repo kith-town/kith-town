@@ -1,5 +1,17 @@
 # @kithtown/worker
 
+## 3.14.0
+
+### Minor Changes
+
+- [#490](https://github.com/kith-town/kith-town/pull/490) [`db48531`](https://github.com/kith-town/kith-town/commit/db485313f306e2b497160dc04feef653323d84f4) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Signing out of a game site leaves the central site signed in, and nobody is walked back in on it: after a sign-out, a link from the central site lands signed out, and the Sign in button opens the site's own sign-in page (`ownSignIn`) to choose an account. "Continue with Discord" and "with Google" there now ask the provider who, even with a session open on the central site.
+
+### Patch Changes
+
+- Updated dependencies [[`6737632`](https://github.com/kith-town/kith-town/commit/6737632e31493b0bd12ac0655cd41de33b51335a)]:
+  - @kithtown/client@3.14.0
+  - @kithtown/core@3.14.0
+
 ## 3.13.0
 
 ### Minor Changes
