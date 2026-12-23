@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
+import { plan } from './lantern'
 
 /**
  * Nothing already on the page moves when its data lands or a button is pressed.
@@ -205,6 +206,131 @@ test('the dashboard’s menu and a table’s tabs are drawn once', async ({ page
   release()
   await expect(page.getByRole('heading', { name: 'The Lantern Road' })).toBeVisible()
   if (!isMobile) await expect(page.locator('.dash-nav .dash-count')).toBeVisible()
+  expect(await places(...parts)).toEqual(before)
+})
+
+test('a page shows its parts and the footer once every answer is in, not one by one', async ({
+  page
+}) => {
+  const release = await answer(page, {
+    ...CAMPAIGN,
+    '/api/v1/me/inbox': { asOf: 0, items: [] }
+  })
+  // Two answers come long before the rest.
+  for (const path of ['/api/v1/me', '/api/v1/me/tables'] as const)
+    await page.route(`**${path}`, route => route.fulfill({ json: CAMPAIGN[path] }))
+  await page.goto('/tables')
+  const footer = page.locator('st-footer.site-footer')
+  const row = page.locator('.table-list-name')
+  await expect(page.getByRole('heading', { name: 'Campaigns you run' })).toBeVisible()
+  await expect(row).toBeAttached()
+  await expect(row).toBeHidden()
+  await expect(footer).toBeHidden()
+  await expect(page.locator('[data-waiting]')).toHaveAttribute('aria-busy', 'true')
+  release()
+  await expect(row).toBeVisible()
+  await expect(footer).toBeVisible()
+  await expect(page.locator('[data-waiting]')).toHaveCount(0)
+})
+
+test('a campaign’s next tab waits for its own answers too', async ({ page }) => {
+  let release = () => {}
+  const gate = new Promise<void>(done => {
+    release = done
+  })
+  const all = await answer(page, CAMPAIGN)
+  all()
+  await page.goto('/tables/lantern-road/record')
+  const inside = page.locator('.kith-campaign-main')
+  await expect(inside).toHaveAttribute('aria-busy', 'false')
+  await page.route('**/api/v1/**', async route => {
+    await gate
+    await route.fallback()
+  })
+  await page
+    .getByRole('navigation', { name: 'Campaign', exact: true })
+    .getByRole('link', { name: 'Party' })
+    .click()
+  await expect(page).toHaveURL(/\/roster$/)
+  await expect(inside).toHaveAttribute('data-waiting', 'held')
+  await expect(page.locator('st-footer.site-footer')).toBeHidden()
+  release()
+  await expect(inside).toHaveAttribute('aria-busy', 'false')
+  await expect(page.locator('st-footer.site-footer')).toBeVisible()
+})
+
+test('a campaign opens on its Sessions with its plan in, and is there at once on the way back', async ({
+  page
+}) => {
+  const release = await answer(page, {
+    ...CAMPAIGN,
+    '/api/v1/campaigns/lantern-road/plan': plan([]),
+    '/api/v1/campaigns/lantern/places': { places: [] }
+  })
+  for (const path of ['/api/v1/me', '/api/v1/me/tables'] as const)
+    await page.route(`**${path}`, route => route.fulfill({ json: CAMPAIGN[path] }))
+  await page.goto('/tables/lantern-road')
+  const inside = page.locator('.kith-campaign-main')
+  await expect(page.getByRole('heading', { name: 'The Lantern Road' })).toBeVisible()
+  await page.waitForTimeout(300)
+  await expect(inside).toHaveAttribute('data-waiting', 'held')
+  release()
+  await expect(inside).toHaveAttribute('aria-busy', 'false')
+  const tabs = page.getByRole('navigation', { name: 'Campaign', exact: true })
+  await tabs.getByRole('link', { name: 'Reminders' }).click()
+  await expect(page).toHaveURL(/\/reminders$/)
+  await expect(inside).toHaveAttribute('aria-busy', 'false')
+  // Every frame from here on: a page read before is never drawn waiting.
+  await page.evaluate(`
+    window.blank = 0
+    const look = () => {
+      if (document.querySelector('[data-waiting]')) window.blank++
+      requestAnimationFrame(look)
+    }
+    look()
+  `)
+  await tabs.getByRole('link', { name: 'Sessions' }).click()
+  await expect(page).toHaveURL(/\/lantern-road$/)
+  await page.waitForTimeout(300)
+  expect(await page.evaluate('window.blank')).toBe(0)
+})
+
+test('an answer that never comes holds a page only so long', async ({ page }) => {
+  await answer(page, CAMPAIGN)
+  for (const path of ['/api/v1/me', '/api/v1/me/tables'] as const)
+    await page.route(`**${path}`, route => route.fulfill({ json: CAMPAIGN[path] }))
+  await page.goto('/tables')
+  await expect(page.getByRole('link', { name: 'The Lantern Road' })).toBeVisible({
+    timeout: 10_000
+  })
+  // What is in shows, and the page still says there is more to come.
+  await expect(page.locator('main')).toHaveAttribute('data-waiting', 'late')
+  await expect(page.locator('st-footer.site-footer')).toBeVisible()
+})
+
+test('on a second visit the header is right before Kith says who is here', async ({ page }) => {
+  const first = await answer(page, CAMPAIGN)
+  first()
+  await page.goto('/about')
+  await expect(page.locator('st-account-menu, .account-menu').first()).toBeVisible()
+  await expect
+    .poll(() => page.evaluate("Number(localStorage.getItem('kith.account-width'))"))
+    .toBeGreaterThan(0)
+  let say = () => {}
+  const said = new Promise<void>(done => {
+    say = done
+  })
+  await page.route('**/api/v1/session', async route => {
+    await said
+    await route.fulfill({ json: SIGNED_IN })
+  })
+  await page.reload()
+  const last = page.getByRole('navigation', { name: 'Main' }).getByRole('link').last()
+  const parts = [last, page.getByRole('heading', { level: 1 })]
+  await last.waitFor()
+  const before = await places(...parts)
+  say()
+  await expect(page.locator('st-footer.site-footer')).toBeVisible()
   expect(await places(...parts)).toEqual(before)
 })
 

@@ -5,6 +5,7 @@ import { ConductForm } from '../components/ConductForm.tsx'
 import { type YourConduct, useSaveYourConduct, useYourConduct } from '../conduct.ts'
 import { Markdown } from '../markdown.tsx'
 import { useOpening } from '../opening.ts'
+import { useTogether } from '../together.ts'
 
 /**
  * Codes of conduct, for everyone signed in: yours to write, shown on every
@@ -13,8 +14,9 @@ import { useOpening } from '../opening.ts'
  */
 export function Conduct() {
   const { data, error } = useYourConduct()
+  const together = useTogether()
   return (
-    <main className="page" aria-busy={!data && !error}>
+    <main className="page" {...together}>
       <h1>Code of conduct</h1>
       {error ? <p className="notice error">{error.message}</p> : null}
       {data ? (

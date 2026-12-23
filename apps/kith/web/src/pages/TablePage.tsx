@@ -23,6 +23,7 @@ import { LinkRow } from '../components/LinkRow.tsx'
 import { useDirectoryCampaign } from '../directory.ts'
 import { WhoCanSee } from '../components/WhoCanSee.tsx'
 import { useDraftKey, useKeptEdit } from '../kept-edit.ts'
+import { useTogetherInside } from '../together.ts'
 import { usePageTitle } from '../title.ts'
 import { SendButton } from '../components/SendButton.tsx'
 
@@ -92,6 +93,8 @@ export function TableFrame() {
   }, [stale, client])
   const name = table?.name ?? plan.data?.name
   usePageTitle(name)
+  // Its tabs stand; what is under them comes in at once, tab by tab.
+  const together = useTogetherInside()
   if (missing && plan.error instanceof ApiError && plan.error.status === 404)
     return <Navigate to="/games/$slug" params={{ slug: id }} replace />
   if (missing && !plan.data)
@@ -187,7 +190,7 @@ export function TableFrame() {
             Settings
           </Link>
         </LinkRow>
-        <div className="stack kith-campaign-main">
+        <div className="stack kith-campaign-main" {...together}>
           <Outlet />
         </div>
       </Campaign>

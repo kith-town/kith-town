@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useAgenda, useCircles, useMe, type AgendaRow as Row } from '../api.ts'
 import { AgendaRow, needsAnswer, silenceIsYes, statusOf } from '../components/AgendaRow.tsx'
 import { dayHeading, dayOf, inDays, isoDay, listed, time } from '../format.ts'
+import { useTogether } from '../together.ts'
 import { signInHref } from '../signin.ts'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { ToTable } from '../components/To.tsx'
@@ -52,6 +53,7 @@ export function Agenda() {
   const effective = signedIn ? scope : 'public'
   const agenda = useAgenda(effective)
   const circles = useCircles().data ?? []
+  const together = useTogether()
   const rows = agenda.data?.rows ?? []
   const silence = silenceLine(rows)
   // A circle is named only once there is more than one to tell apart.
@@ -59,10 +61,10 @@ export function Agenda() {
     circles.length > 1 ? (circles.find(c => c.id === id)?.name ?? null) : null
 
   return (
-    <main className="page dash-page" style={{ gap: 20 }}>
+    <main className="page dash-page" style={{ gap: 20 }} {...together}>
       <div className="page-head">
         <h1>Agenda</h1>
-        <div className="row">
+        <div className="row stands">
           <Segmented
             label="Show the agenda as"
             options={VIEWS}

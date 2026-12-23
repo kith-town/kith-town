@@ -74,13 +74,15 @@
 }
 
 :root {
-  --font-body: 'Hanken Grotesk', system-ui, sans-serif;
+  /* Each face's stand-in holds its place until it lands (fonts.css). */
+  --font-body: 'Hanken Grotesk', 'Hanken Grotesk Fallback', system-ui, sans-serif;
   /* No second web face: it would land first, and titles would rewrap twice. */
-  --font-head: 'Schibsted Grotesk', system-ui, sans-serif;
+  --font-head: 'Schibsted Grotesk', 'Schibsted Grotesk Fallback', system-ui, sans-serif;
   /* Code only: knowledge-page snippets and the page editor. Times and counts use .num. */
   --font-mono: 'Spline Sans Mono', ui-monospace, monospace;
   /* Small text: labels, list headings, pills, chips and who sits where. */
-  --font-small: 'Bricolage Grotesque', 'Hanken Grotesk', system-ui, sans-serif;
+  --font-small:
+    'Bricolage Grotesque', 'Bricolage Grotesque Fallback', 'Hanken Grotesk', system-ui, sans-serif;
 
   --radius: 8px;
   --radius-lg: 10px;
@@ -95,6 +97,13 @@
   --st-text-sm: 13px;
   --st-radius: var(--radius);
   --st-radius-lg: var(--radius-lg);
+}
+
+/* The kit's parts too, on the page and on any surface with a mode of its own. */
+:root:root,
+[data-st-mode][data-st-mode] {
+  --st-font-body: var(--font-body);
+  --st-font-display: var(--font-head);
 }
 
 * {
@@ -412,6 +421,27 @@ img {
 .splash[aria-busy='true']:empty::after,
 .show[aria-busy='true']:empty::after {
   margin: auto;
+}
+/* A page still waiting on its first answers (together.ts): what needs none stands, the rest is laid
+   out unseen and shown at once. Its footer waits with it, so it never starts high and drops. */
+[data-waiting='held'] > :not(h1, .page-head, .table-tabs, .stands),
+[data-waiting='held'] > .page-head > :not(h1, .stands),
+body:has([data-waiting='held']) st-footer.site-footer {
+  visibility: hidden;
+}
+/* A page with nothing drawn yet, or whose reader isn't known: hidden the same, and for as long at most. */
+body:has(main[aria-busy='true']:empty) st-footer.site-footer,
+st-footer.site-footer.waiting {
+  animation: say-loading 0s 4s both;
+}
+[data-waiting='held'] > :not(h1, .page-head, .table-tabs, .stands) {
+  order: 2;
+}
+[data-waiting]::after {
+  content: 'Loading…';
+  order: 1;
+  color: var(--muted);
+  animation: say-loading 0s 1s both;
 }
 @keyframes say-loading {
   from {
@@ -2062,9 +2092,6 @@ st-footer.site-footer::part(tip-jar) {
   font-size: 13px;
   color: var(--muted);
 }
-st-footer.site-footer.waiting > a {
-  visibility: hidden;
-}
 st-footer.site-footer :is(a) {
   font-size: 13px;
   color: var(--muted);
@@ -2826,6 +2853,10 @@ st-campaign.kith-campaign {
   border-radius: 14px;
   background: var(--panel);
   box-shadow: 0 30px 80px rgb(0 0 0 / 0.3);
+}
+/* The sign-in form draws itself a frame after it is put in: no empty box until then. */
+.stage-box:has(> st-sign-in:empty) {
+  visibility: hidden;
 }
 @media (max-width: 640px) {
   .stage-box {

@@ -1,5 +1,12 @@
 import { shownZone } from '../zone.ts'
-import { type CSSProperties, type RefObject, useEffect, useRef, useState } from 'react'
+import {
+  type CSSProperties,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState
+} from 'react'
 import { Link } from '@tanstack/react-router'
 import { Button } from '@kithtown/ui/react/button'
 import { CampaignCard } from '@kithtown/ui/kith/react/campaign-card'
@@ -144,7 +151,8 @@ function useLaneFit(): [RefObject<HTMLDivElement | null>, LaneFit] {
       ? fit(1600, 900, LANE_HEIGHT)
       : fit(window.innerWidth, window.innerHeight, LANE_HEIGHT)
   )
-  useEffect(() => {
+  // Before it is first painted, so a lane more or less never moves the ones there.
+  useLayoutEffect(() => {
     const box = ref.current
     if (!box) return
     const measure = () => {

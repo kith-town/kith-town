@@ -26,6 +26,7 @@ import { ZoneSelect } from '../components/ZoneSelect.tsx'
 import { signOut } from '../sign-out.ts'
 import { browserZone, zoneName } from '../zone.ts'
 import { SendButton } from '../components/SendButton.tsx'
+import { useHeldWhile } from '../together.ts'
 
 /**
  * The dashboard's Account: who you are signed in as and your sign-ins, the
@@ -38,6 +39,7 @@ import { SendButton } from '../components/SendButton.tsx'
 export function Account() {
   const me = useMe()
   const settled = useAccountSettled(me.data?.signedIn ? me.data.discord : undefined)
+  const together = useHeldWhile(!settled)
   const leave = useMutation({ mutationFn: () => signOut('/console/logout') })
   if (me.isPending) return <main className="page dash-page" aria-busy="true" />
   if (!me.data?.signedIn) {
@@ -57,11 +59,11 @@ export function Account() {
   const user = me.data.user
   const { discord } = me.data
   return (
-    <main className="page dash-page" aria-busy={!settled}>
+    <main className="page dash-page" {...together}>
       <div className="page-head">
         <h1>Your account</h1>
       </div>
-      <div className="row" style={{ gap: 12 }}>
+      <div className="row stands" style={{ gap: 12 }}>
         <span className="avatar" style={{ width: 40, height: 40, fontSize: 14 }}>
           {user.avatarUrl ? <img src={user.avatarUrl} alt="" /> : initials(user.name)}
         </span>
@@ -71,7 +73,7 @@ export function Account() {
         </span>
       </div>
 
-      <p className="muted">
+      <p className="muted stands">
         These settings are yours on Kith.town, SalvageUnion.io and Duality.town at once. Your{' '}
         <a href="/inbox">Inbox</a> always shows what is waiting for you, whatever you choose here.
       </p>

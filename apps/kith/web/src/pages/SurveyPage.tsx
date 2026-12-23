@@ -6,14 +6,16 @@ import { SafetyCredits } from '../components/SafetyCredits.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { stamp } from '../format.ts'
 import { usePageTitle } from '../title.ts'
+import { useTogether } from '../together.ts'
 
 /** A survey your GM sent you: answered here, read only by whoever runs the table. */
 export function SurveyPage() {
   const { id } = useParams({ from: '/shell/dashboard/surveys/$id' })
   const survey = useMySurvey(id)
   usePageTitle(survey.data?.title)
+  const together = useTogether(id)
   return (
-    <main className="page dash-page">
+    <main className="page dash-page" {...together}>
       <div className="page-head">
         <div className="stack" style={{ gap: 4 }}>
           {survey.data ? <span className="muted">{survey.data.table}</span> : null}

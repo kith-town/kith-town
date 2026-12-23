@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { DataTable } from '@kithtown/ui/react/data-table'
 import { Status } from '@kithtown/ui/react/status'
+import { useTogether } from '../together.ts'
 import { usePeople, type PersonAtYourTables } from '../people.ts'
 import { useGhostEdit } from '../roster.ts'
 import { initials, onDay } from '../format.ts'
@@ -28,6 +29,7 @@ export function People() {
   const people = usePeople()
   const ghost = useGhostEdit()
   const [find, setFind] = useState('')
+  const together = useTogether()
   const query = find.trim().toLowerCase()
   const found = (people.data ?? []).filter(
     p =>
@@ -43,7 +45,7 @@ export function People() {
   const setGhost = (userId: string, tableId: string, on: boolean) =>
     ghost.mutate({ userId, tableId, ghost: on })
   return (
-    <main className="page dash-page">
+    <main className="page dash-page" {...together}>
       <div className="page-head">
         <h1>People</h1>
         {people.data?.length ? (

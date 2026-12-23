@@ -95,13 +95,9 @@ function AskToSignIn() {
   return <main className="page" aria-busy="true" />
 }
 
-/** Every page, then the site footer under it. Until Kith knows who is looking, a page that wears the header has the footer's bar with no links yet. */
+/** Every page, then the site footer under it, unseen until Kith knows who is looking. */
 function Root() {
   const me = useMe()
-  // The front page and everything in the shell. The slideshow and a game's own page have no footer to hold a place for.
-  const framed = useRouterState({
-    select: state => state.matches.some(m => m.routeId === '/' || m.routeId.startsWith('/shell'))
-  })
   showTimesIn(me.data?.signedIn ? me.data.timezone : null)
   useRouteTitle(
     useRouterState({
@@ -113,11 +109,7 @@ function Root() {
       <SkipLink />
       {me.data?.signedIn ? <CampaignStop /> : null}
       <Outlet />
-      {me.data || unreached(me) ? (
-        <SiteFooter signedIn={me.data?.signedIn === true} />
-      ) : framed ? (
-        <SiteFooter signedIn={false} waiting />
-      ) : null}
+      <SiteFooter signedIn={me.data?.signedIn === true} waiting={!me.data && !unreached(me)} />
     </>
   )
 }

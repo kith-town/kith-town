@@ -32,7 +32,6 @@ export function TableSessions() {
           <GetJarvis />
         </div>
       ) : null}
-      {plan.isPending ? <div aria-busy="true" /> : null}
       {plan.data ? (
         <>
           <SaidNotice

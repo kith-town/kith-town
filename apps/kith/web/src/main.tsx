@@ -9,6 +9,7 @@ import { clearWithOtherTabs } from './drafts.ts'
 import { router } from './router.tsx'
 import '@kithtown/ui/themes/lantern.css'
 import '@kithtown/ui/how-to.css'
+import './fonts.css'
 import './styles.css'
 
 clearWithOtherTabs()

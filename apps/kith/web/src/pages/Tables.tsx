@@ -7,6 +7,7 @@ import { cardArt } from '../art.ts'
 import { CampaignThumb } from '../components/CampaignThumb.tsx'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
+import { useTogether } from '../together.ts'
 import { StartCircle, useCirclesIRun } from './CirclePage.tsx'
 
 const STATE: Record<TableToRun['state'], string> = {
@@ -29,9 +30,10 @@ export function Tables() {
   const starting = search.new === true || (loaded && !error && circles.length === 0)
   const homes = useHomes().data?.games ?? []
   const plays = homes.some(g => g.mine)
+  const together = useTogether()
   const artOf = (id: string) => cardArt(homes.find(g => g.slug === id)?.imageUrl ?? null)
   return (
-    <main className="page dash-page">
+    <main className="page dash-page" {...together}>
       <div className="page-head">
         <h1>Campaigns you run</h1>
         {circles.length === 1 ? (

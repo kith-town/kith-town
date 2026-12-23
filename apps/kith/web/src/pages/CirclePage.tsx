@@ -5,6 +5,7 @@ import { useCircles, useMakeCircle, useMe, type Circle } from '../api.ts'
 import { CircleGames } from '../components/CircleGames.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { LinkRow } from '../components/LinkRow.tsx'
+import { useTogetherInside } from '../together.ts'
 import { usePageTitle } from '../title.ts'
 import { browserZone } from '../zone.ts'
 
@@ -88,6 +89,7 @@ export function CircleFrame({ id, children }: { id: string; children: ReactNode 
   const me = useMe().data
   const several = loaded ? circles.length > 1 : me?.signedIn === true && me.circlesRun > 1
   const navigate = useNavigate()
+  const together = useTogetherInside()
   // The list may be minutes old: it is read again before a circle missing from it is called somebody else's.
   const [asked, setAsked] = useState<string>()
   const missing = loaded && !circle && !error
@@ -117,9 +119,9 @@ export function CircleFrame({ id, children }: { id: string; children: ReactNode 
       </main>
     )
   return (
-    <main className="page dash-page">
+    <main className="page dash-page" {...together}>
       <div className="page-head">
-        <div className="stack" style={{ gap: 4 }}>
+        <div className="stack stands" style={{ gap: 4 }}>
           <Link to="/tables" className="muted" style={{ fontSize: 13 }}>
             Campaigns you run
           </Link>
@@ -142,7 +144,7 @@ export function CircleFrame({ id, children }: { id: string; children: ReactNode 
           ) : null}
           <h1>{circle?.name ?? (loaded ? 'A circle' : '\u00a0')}</h1>
         </div>
-        <div className="row">
+        <div className="row stands">
           {circle && !circle.staging ? (
             <Button href={`/c/${encodeURIComponent(circle.slug)}`}>Its public page</Button>
           ) : null}

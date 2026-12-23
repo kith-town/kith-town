@@ -5,6 +5,7 @@ import { SITE_COPY } from '../../../src/site-copy.ts'
 import { useGames, useHomes, useMe, type CatalogEntry, type GameSummary } from '../api.ts'
 import { CatalogEditor } from '../components/CatalogEditor.tsx'
 import { cardArt } from '../art.ts'
+import { useTogether } from '../together.ts'
 import { signInHref } from '../signin.ts'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { Button } from '@kithtown/ui/react/button'
@@ -25,6 +26,7 @@ const STATE_LABEL: Record<string, string> = {
 export function Games() {
   const me = useMe().data
   const homes = useHomes()
+  const together = useTogether()
   const copy = SITE_COPY.games
   const { gone } = useSearch({ from: '/shell/games' })
   const all = homes.data?.games ?? []
@@ -36,7 +38,7 @@ export function Games() {
   ]
 
   return (
-    <main className="page">
+    <main className="page" {...together}>
       <h1>{copy.title}</h1>
       {gone ? (
         // The same words whether it is private, deleted or mistyped, so nobody learns of one by trying.
