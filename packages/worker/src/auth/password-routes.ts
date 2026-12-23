@@ -20,8 +20,9 @@ import {
   useLink
 } from './password'
 import { accountById, issuePass, openSession, readSession, SESSION_MS } from './store'
-import { freshSet, missingColumn, openFresh, openWhileHeld, sessionSet } from './core'
-import { dropPasses, passable } from './hand-off'
+import { backHere, freshSet, missingColumn, openFresh, openWhileHeld, sessionSet } from './core'
+import { passable } from './give'
+import { dropPasses } from './hand-off'
 import type { WaitUntil } from './auth-config'
 import { MAIL_TIMEOUT_MS, NoLongerHeld, TookTooLong, inTime } from './auth-shared'
 import type { AuthCtx } from './context'
@@ -89,6 +90,7 @@ export const signedInAs = async (
 ): Promise<Response> =>
   json({ to: sitePath(typeof to === 'string' ? to : null, c.frontDoor) }, 200, [
     sessionSet(c, request, url, token, SESSION_MS / 1000),
+    ...backHere(c, request, url),
     ...(await freshSet(c, url, accountId))
   ])
 

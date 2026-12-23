@@ -3,7 +3,7 @@ import { Discord, generateCodeVerifier, generateState } from 'arctic'
 import { readCookie, redirect, sameOrigin, setCookie, sitePath } from '../http'
 import { reportError } from '../errors/server'
 import { base64urlJson, fromBase64urlJson, randomToken, sha256Hex } from './crypto'
-import type { Account, Attached, LinkColumn } from './store'
+import type { Account, Attached, LinkColumn, Session } from './store'
 import {
   personOfAccount,
   accountIdOf,
@@ -30,7 +30,8 @@ import {
   type OAuthCookie,
   STATE_HOST,
   activityCookie,
-  discordAvatar
+  discordAvatar,
+  withSlash
 } from './auth-shared'
 import type { AuthCtx } from './context'
 
@@ -425,6 +426,29 @@ export async function openWhileHeld(
     )
   return token
 }
+
+/** Whether the request's cookie names a live session here. Renews nothing. */
+export async function signedInHere(c: AuthCtx, request: Request): Promise<Session | null> {
+  const raw = readCookie(request, c.sessionCookie)
+  return raw ? await readSession(c.config.sql, raw, c.now(), false, c.tables) : null
+}
+
+/**
+ * Where a provider's sign-in that did not finish goes back to. A sibling's
+ * hand-off hears so (`none`): whoever is signed in here by now, turning back
+ * signs nobody in there.
+ */
+export function unfinished(c: AuthCtx, url: URL, to: string): string {
+  const page = new URL(to, url.origin)
+  if (c.paths.handOff === undefined || withSlash(page.pathname) !== withSlash(c.paths.handOff))
+    return to
+  page.searchParams.set('none', '1')
+  return `${page.pathname}${page.search}`
+}
+
+/** Signed in here again: a sign-out before it is over with. */
+export const backHere = (c: AuthCtx, request: Request, url: URL): string[] =>
+  readCookie(request, c.leftCookie) ? [setCookie(url, c.leftCookie, '', 0)] : []
 
 /** A new session for the account; then the one the request's cookie named is closed. */
 export async function openFresh(

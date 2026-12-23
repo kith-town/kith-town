@@ -31,7 +31,13 @@ export function redirectUri(origin: string): string {
   return `${origin}/console/callback`
 }
 
-export function authorizeUrl(env: Env, origin: string, state: string): string {
+export function authorizeUrl(
+  env: Env,
+  origin: string,
+  state: string,
+  /** Which Discord account is asked, for somebody signed in here already. */
+  choose = false
+): string {
   const url = new URL(DISCORD_AUTHORIZE)
   url.searchParams.set('client_id', env.DISCORD_APPLICATION_ID)
   url.searchParams.set('response_type', 'code')
@@ -43,7 +49,7 @@ export function authorizeUrl(env: Env, origin: string, state: string): string {
   // is upstream: the link is short-lived and comes from a command only that
   // person can run, so making them re-approve the same scope weekly would buy
   // nothing and train them to click through it.
-  url.searchParams.set('prompt', 'none')
+  url.searchParams.set('prompt', choose ? 'consent' : 'none')
   return url.toString()
 }
 

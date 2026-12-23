@@ -57,6 +57,7 @@ import {
 } from '../console/hand-off.ts'
 import { accountRoutes, backOn, onAgain, passingThrough } from './account-routes.ts'
 import { attachRoutes } from './attach-routes.ts'
+import { executionOf } from './execution.ts'
 import { getUser, rememberUser, personOfDiscord } from '../db/users.ts'
 import { confirmClaimsFor } from '../hub/interest-claims.ts'
 import { ERROR_REPORT_PATH, handleErrorReport } from '@kithtown/worker/errors'
@@ -105,15 +106,6 @@ async function afterSignIn(
   const work = bringOnto(c.env, userId, new Date(), Date.now() + SIGN_IN_BUDGET_MS)
   const execution = executionOf(c)
   if (execution) execution.waitUntil(work)
-}
-
-/** The request's execution context, or none (a test's bare `app.fetch`). */
-function executionOf(c: { executionCtx: unknown }) {
-  try {
-    return c.executionCtx as Parameters<typeof tokenDoorFetch>[2]
-  } catch {
-    return undefined
-  }
 }
 
 export function createApp() {
@@ -281,6 +273,8 @@ export function createApp() {
     if (c.req.method === 'GET' && url.searchParams.has('signin')) {
       url.searchParams.delete('sign-in')
       url.searchParams.delete('signin')
+      // Whoever is signed in here by now: turning back signs nobody in there.
+      url.searchParams.set('none', '1')
     }
     const request = c.req.method === 'GET' ? new Request(url, c.req.raw) : c.req.raw
     // A pass only for somebody Kith still holds (their users row as well as
@@ -294,11 +288,14 @@ export function createApp() {
       request.method === 'GET' &&
       url.searchParams.get('sign-in') === '1' &&
       (await unconfirmedSession(c.env, cookie, now))
-    )
+    ) {
+      // Once it is confirmed they may go on, though they turned back at a provider before.
+      url.searchParams.delete('none')
       return c.redirect(
         `${SIGNED_IN_PAGE}?${new URLSearchParams({ to: `${url.pathname}${url.search}` })}`,
         302
       )
+    }
     if (
       request.method === 'GET' &&
       !(await sessionFrom(c.env, cookie, now)) &&
@@ -326,15 +323,7 @@ export function createApp() {
   )
 
   app.on(['GET', 'POST'], KIT_AUTH_PATHS, async c => {
-    // Hono throws reading a context it was not given (a test's fetch).
-    const ctx = (() => {
-      try {
-        return c.executionCtx
-      } catch {
-        return undefined
-      }
-    })()
-    const answer = await kithAuth(c.env).handle(c.req.raw, ctx)
+    const answer = await kithAuth(c.env).handle(c.req.raw, executionOf(c))
     if (answer) await backOn(c.env, c.req.path, answer)
     return answer ?? c.text('Not Found', 404)
   })
@@ -392,7 +381,10 @@ export function createApp() {
           ? 'from the site'
           : 'from /console'
     })
-    return c.redirect(authorizeUrl(c.env, new URL(c.req.url).origin, state), 302)
+    return c.redirect(
+      authorizeUrl(c.env, new URL(c.req.url).origin, state, c.req.query('choose') === '1'),
+      302
+    )
   })
 
   /**

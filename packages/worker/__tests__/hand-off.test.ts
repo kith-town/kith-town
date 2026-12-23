@@ -93,6 +93,12 @@ async function signedInOnKith(): Promise<string> {
   return `kith_session=${await openSession(kith.sql, 'kith-wren', clock)}`
 }
 
+/** Another session on `kith` for whoever is signed in there. */
+async function signedInAgain(): Promise<string> {
+  const row = await kith.sql.first<{ account_id: string }>('select account_id from sessions')
+  return `kith_session=${await openSession(kith.sql, row?.account_id ?? '', clock)}`
+}
+
 /**
  * The whole hand-off, following the browser's redirects: a link to `su` from
  * `kith`, with Kith's session cookie. What `su` answers last.
@@ -104,7 +110,11 @@ async function handedOff(kithSession: string, to = '/build/#/mech', signIn?: str
     `${SU}/auth/hand-off/?from=kith&to=${encodeURIComponent(to)}${button}`
   )
   const handOff = cookies(leave).find(c => c.startsWith('su_handoff_')) ?? ''
-  const give = await answer(kith, location(leave), kithSession)
+  let give = await answer(kith, location(leave), kithSession)
+  const provider = new URL(location(give), KITH)
+  // The button's Discord, gone through with as the same account: a session of its own.
+  if (provider.pathname === AUTH_PATHS.signIn)
+    give = await answer(kith, `${KITH}${provider.searchParams.get('to')}`, await signedInAgain())
   const back = await answer(su, location(give), handOff)
   return { leave, give, back, handOff }
 }
@@ -174,6 +184,49 @@ describe('handing a signed-in visitor on to a sibling site', () => {
     const body = (await redeemed[0]?.json()) as { verifier: string; for: string }
     expect(body.for).toBe('su')
     expect(body.verifier).not.toBe(ask.searchParams.get('challenge'))
+  })
+
+  test('signed out here, a session still open on Kith signs nobody back in unasked', async () => {
+    const kithSession = await signedInOnKith()
+    const session = cookieNamed((await handedOff(kithSession)).back, 'su_session')
+    const own = { ...su, handOff: { ...su.handOff!, ownSignIn: '/sign-in/' } }
+    const out = await createAuth(own).handle(
+      new Request(`${SU}${AUTH_PATHS.signOut}`, {
+        method: 'POST',
+        headers: { cookie: session, origin: SU }
+      })
+    )
+    const left = cookieNamed(out!, 'su_left')
+    expect(left).toBe('su_left=1')
+    // Kith keeps its own.
+    expect(
+      location(
+        await answer(
+          kith,
+          location(await answer(su, `${SU}/auth/hand-off/?from=kith&to=/`)),
+          kithSession
+        )
+      )
+    ).toContain('code=')
+
+    const link = await answer(own, `${SU}/auth/hand-off/?from=kith&to=/x`, left)
+    expect(location(link)).toBe('/x')
+    const button = `${SU}/auth/hand-off/?from=kith&to=/x&sign-in=`
+    expect(location(await answer(own, `${button}1`, left))).toBe('/sign-in/?to=%2Fx')
+    // Without a page of its own the button still signs in, as does a provider's.
+    expect(location(await answer(su, `${button}1`, left))).toStartWith(KITH)
+    const leave = await answer(own, `${button}discord`, left)
+    // Discord asks who, also with nobody signed in on Kith.
+    const nobody = new URL(location(await answer(kith, location(leave))), KITH)
+    expect(nobody.searchParams.get('choose')).toBe('1')
+    const to = new URL(
+      location(await answer(kith, location(leave), kithSession)),
+      KITH
+    ).searchParams.get('to')
+    const give = await answer(kith, `${KITH}${to}`, await signedInAgain())
+    const back = await answer(own, location(give), `${left}; ${cookies(leave)[0]}`)
+    expect(cookieNamed(back, 'su_session')).not.toBe('')
+    expect(cookieNamed(back, 'su_left')).toBe('su_left=')
   })
 
   test('the hand-off cookie is cleared on the way back', async () => {
@@ -290,6 +343,9 @@ describe('giving a pass', () => {
     expect(page.searchParams.get('to')).toBe(
       `/auth/hand-off/?for=su&state=${state}&challenge=${challenge}&sign-in=1`
     )
+    // Turned back at a provider, they are asked there again, and may go through this time.
+    const again = await give(`for=su&state=${state}&challenge=${challenge}&sign-in=1&none=1`)
+    expect(location(again)).toBe(location(res))
     // A plain link never asks: back signed out.
     const link = await give(`for=su&state=${state}&challenge=${challenge}`)
     expect(new URL(location(link)).searchParams.get('none')).toBe('1')
@@ -316,6 +372,28 @@ describe('giving a pass', () => {
     // Back without a sign-in, it stops there rather than going round again.
     const again = await give(`${ask}&tried=1`, session)
     expect(new URL(location(again)).searchParams.get('none')).toBe('1')
+  })
+
+  test('signed in here, "Continue with Discord" still asks Discord who, and turning back signs nobody in', async () => {
+    const session = await signedInOnKith()
+    const ask = `for=su&state=${state}&challenge=${challenge}&sign-in=discord`
+    const discord = new URL(location(await give(ask, session)), KITH)
+    expect(discord.pathname).toBe(AUTH_PATHS.signIn)
+    expect(discord.searchParams.get('choose')).toBe('1')
+    const resume = `${KITH}${discord.searchParams.get('to')}`
+    const stayed = await answer(kith, resume, session)
+    expect(new URL(location(stayed)).searchParams.get('none')).toBe('1')
+    // Nor where another tab has signed in meanwhile: the provider's own way back says so.
+    const cancelled = await answer(
+      kith,
+      `${KITH}${AUTH_PATHS.callback}?error=access_denied`,
+      `${await signedInAgain()}; ${cookies(await answer(kith, `${KITH}${discord.pathname}${discord.search}`))[0]}`
+    )
+    expect(location(cancelled)).toContain('none=1')
+    const meanwhile = await answer(kith, `${KITH}${location(cancelled)}`, await signedInAgain())
+    expect(new URL(location(meanwhile)).searchParams.has('code')).toBe(false)
+    const went = await answer(kith, resume, await signedInAgain())
+    expect(new URL(location(went)).searchParams.get('code')).toMatch(/^[0-9a-f]{64}$/)
   })
 
   test('the button’s ask travels with the hand-off', async () => {

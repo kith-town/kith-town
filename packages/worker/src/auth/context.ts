@@ -21,6 +21,8 @@ export interface AuthCtx {
   readonly tables: SignInTables
   readonly frontDoor: string
   readonly sessionCookie: string
+  /** Signed out of this site on purpose, until the next sign-in here (`leaveForSibling`). */
+  readonly leftCookie: string
   readonly oauthCookie: string
   /** The hand-off's directory, as the OAuth cookie's. */
   readonly handOffPath: string
@@ -66,6 +68,7 @@ export function authContext(config: AuthConfig): AuthCtx {
     tables: signInTables(config.tables ?? SIGN_IN_TABLES),
     frontDoor: config.frontDoor ?? '/',
     sessionCookie: `${config.cookiePrefix}_session`,
+    leftCookie: `${config.cookiePrefix}_left`,
     oauthCookie: `${config.cookiePrefix}_oauth`,
     // Matched with or without its closing slash, and a cookie for `/a/b/` is not sent to `/a/b`.
     handOffPath: paths.handOff === undefined ? '/' : directoryOf(paths.handOff),

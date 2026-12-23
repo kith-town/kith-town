@@ -15,6 +15,7 @@ import {
 } from './store'
 import {
   attachTo,
+  backHere,
   discordClient,
   failed,
   freshSet,
@@ -26,7 +27,8 @@ import {
   readOAuth,
   realDiscord,
   sessionSet,
-  signInAs
+  signInAs,
+  unfinished
 } from './core'
 import type { AccountExport, SessionAnswer } from './auth-config'
 import { type DiscordUser, SIGN_IN_TIMEOUT_MS, activityCookie, inTime } from './auth-shared'
@@ -42,7 +44,7 @@ export async function callback(c: AuthCtx, request: Request, url: URL): Promise<
   const discord = discordClient(c, url)
   // Cancelled on Discord's page, or a stale or forged round trip.
   if (!code || saved === null || saved.state !== url.searchParams.get('state') || !discord)
-    return redirect(to, [
+    return redirect(unfinished(c, url, to), [
       clear,
       ...(saved?.link ? [linked(c, url, 'failed')] : failed(c, url, true))
     ])
@@ -68,6 +70,7 @@ export async function callback(c: AuthCtx, request: Request, url: URL): Promise<
     return redirect(to, [
       clear,
       setCookie(url, c.sessionCookie, token, SESSION_MS / 1000),
+      ...backHere(c, request, url),
       ...(await freshSet(c, url, accountId)),
       ...failed(c, url, false)
     ])
@@ -76,7 +79,7 @@ export async function callback(c: AuthCtx, request: Request, url: URL): Promise<
     const reason =
       err instanceof OAuth2RequestError ? `: ${err.code} ${err.description ?? ''}`.trimEnd() : ''
     reportError(err, { step: 'discord-sign-in', message: `Discord sign-in failed${reason}` })
-    return redirect(to, [
+    return redirect(unfinished(c, url, to), [
       clear,
       ...(saved.link ? [linked(c, url, 'failed')] : failed(c, url, true))
     ])
@@ -118,6 +121,10 @@ export const closed = (c: AuthCtx, request: Request, url: URL): Response => {
   headers.append('set-cookie', sessionSet(c, request, url, '', 0))
   if (readCookie(request, c.freshCookie))
     headers.append('set-cookie', setCookie(url, c.freshCookie, '', 0))
+  // A session there renews as it is used, and would sign them straight back in: until
+  // they sign in here again, or the 400 days browsers keep a cookie.
+  if (c.config.handOff?.trusts !== undefined)
+    headers.append('set-cookie', setCookie(url, c.leftCookie, '1', 400 * 24 * 60 * 60))
   return new Response(null, { status: 204, headers })
 }
 
@@ -283,7 +290,9 @@ export async function testSignIn(c: AuthCtx, request: Request, url: URL): Promis
     status: 204,
     headers: [
       ['set-cookie', sessionSet(c, request, url, token, SESSION_MS / 1000)],
-      ...(await freshSet(c, url, accountId)).map(c => ['set-cookie', c] as [string, string])
+      ...[...backHere(c, request, url), ...(await freshSet(c, url, accountId))].map(
+        c => ['set-cookie', c] as [string, string]
+      )
     ]
   })
 }

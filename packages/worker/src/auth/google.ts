@@ -18,7 +18,16 @@ import {
   readSession,
   SESSION_MS
 } from './store'
-import { attachTo, failed, freshSet, isFresh, linked, openWhileHeld } from './core'
+import {
+  attachTo,
+  backHere,
+  failed,
+  freshSet,
+  isFresh,
+  linked,
+  openWhileHeld,
+  unfinished
+} from './core'
 import { bodyOf } from './password-routes'
 import { dropPasses } from './hand-off'
 import { AUTH_PATHS, GOOGLE_ISSUERS, audienceIs } from './auth-config'
@@ -81,7 +90,10 @@ export async function googleCallback(c: AuthCtx, request: Request, url: URL): Pr
   const to = sitePath(typeof value?.to === 'string' ? value.to : null, c.frontDoor)
   const link = value?.link === true
   const fail = (): Response =>
-    redirect(to, [clear, ...(link ? [linked(c, url, 'failed')] : failed(c, url, true))])
+    redirect(unfinished(c, url, to), [
+      clear,
+      ...(link ? [linked(c, url, 'failed')] : failed(c, url, true))
+    ])
   const code = url.searchParams.get('code')
   const google = googleClient(c, url)
   if (
@@ -152,6 +164,7 @@ export async function googleCallback(c: AuthCtx, request: Request, url: URL): Pr
     return redirect(to, [
       clear,
       setCookie(url, c.sessionCookie, token, SESSION_MS / 1000),
+      ...backHere(c, request, url),
       ...(await freshSet(c, url, accountId)),
       ...failed(c, url, false)
     ])

@@ -14,7 +14,8 @@ import {
   signUp,
   signedInAs
 } from './password-routes'
-import { passable, profileFor, tiedAccount } from './hand-off'
+import { passable } from './give'
+import { profileFor, tiedAccount } from './hand-off'
 import {
   AUTH_PATHS,
   Auth,

@@ -218,6 +218,25 @@ describe('Sign in with Kith', () => {
     expect(back.searchParams.get('none')).toBe('1')
   })
 
+  it('asks Discord which account when a site’s Continue with Discord finds one signed in', async () => {
+    const session = `${SESSION_COOKIE}=${await signedIn(env, '1001')}`
+    const discord = (await ask(session, '&sign-in=discord')).headers.get('location') ?? ''
+    expect(discord).toContain('/console/login')
+    const at = await get(discord, session)
+    expect(new URL(at.headers.get('location') ?? '').searchParams.get('prompt')).toBe('consent')
+    // Turned back at Discord, nobody is signed in there.
+    const to = new URL(discord, 'https://kith.test').searchParams.get('to') ?? ''
+    const back = await get(`${to}&signin=cancelled`, session)
+    expect(new URL(back.headers.get('location') ?? '').searchParams.get('none')).toBe('1')
+    const again = `${SESSION_COOKIE}=${await signedIn(env, '1001')}`
+    // Nor where another tab has signed in on Kith.town meanwhile.
+    const meanwhile = await get(`${to}&signin=cancelled`, again)
+    expect(new URL(meanwhile.headers.get('location') ?? '').searchParams.get('none')).toBe('1')
+    // Gone through with, even as the same person, they are.
+    const went = await get(to, again)
+    expect(new URL(went.headers.get('location') ?? '').searchParams.get('code')).not.toBeNull()
+  })
+
   it('sends a signed-out visitor from a plain link back signed out', async () => {
     const res = await ask()
     expect(new URL(res.headers.get('location') ?? '').searchParams.get('none')).toBe('1')
