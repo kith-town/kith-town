@@ -1283,6 +1283,25 @@
       }
     },
     "./kith/ui/astro/safety": "./files/ui/astro/kith/Safety.astro",
+    "./ui/rolling": {
+      "import": {
+        "types": "./dist/ui/rolling/index.d.ts",
+        "default": "./dist/ui/rolling/index.js"
+      }
+    },
+    "./ui/react/rolling": {
+      "import": {
+        "types": "./dist/ui/react/rolling/index.d.ts",
+        "default": "./dist/ui/react/rolling/index.js"
+      }
+    },
+    "./ui/vue/rolling": {
+      "import": {
+        "types": "./dist/ui/vue/rolling/index.d.ts",
+        "default": "./dist/ui/vue/rolling/index.js"
+      }
+    },
+    "./ui/astro/rolling": "./files/ui/astro/Rolling.astro",
     "./worker": {
       "import": {
         "types": "./dist/worker/index.d.ts",
