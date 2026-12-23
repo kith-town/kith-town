@@ -1205,6 +1205,11 @@ describe("the site's writes under /api/v1", () => {
       outcome: 'interested',
       listing: { interested: 1, mine: 'interested' }
     })
+    // Interested gives nothing: it isn't one of theirs in the list.
+    const { games } = (await (await call('GET', '/api/v1/homes', await as('1002'))).json()) as {
+      games: { slug: string; mine: boolean }[]
+    }
+    expect(games.find(game => game.slug === 'hollowmere')?.mine).toBe(false)
 
     expect(
       (await call('PUT', '/api/v1/campaigns/hollowmere/signup', undefined, { action: 'seat' }))
@@ -1449,7 +1454,11 @@ describe("the hub, with every circle's campaigns (phase 14)", () => {
   it("lists another circle's public campaign to anybody, naming its circle", async () => {
     const listings = await ids()
     expect(listings.map(l => l.id)).toEqual(['den-open', 'hollowmere'])
-    expect(listings.find(l => l.id === 'den-open')?.circle).toEqual({ id: 'den', name: 'The Den' })
+    expect(listings.find(l => l.id === 'den-open')?.circle).toEqual({
+      id: 'den',
+      name: 'The Den',
+      slug: 'den'
+    })
     expect(listings.find(l => l.id === 'hollowmere')?.circle.id).toBe(FIRST_CIRCLE_ID)
   })
 

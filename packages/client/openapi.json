@@ -633,13 +633,20 @@
               },
               "name": {
                 "type": "string"
+              },
+              "slug": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
               "id",
-              "name"
+              "name",
+              "slug"
             ],
-            "description": "The circle whose campaign it is: the group that runs it."
+            "description": "The circle that runs it; `slug` is null without a public page."
           }
         },
         "required": [

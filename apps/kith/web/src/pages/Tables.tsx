@@ -28,11 +28,12 @@ export function Tables() {
   const search = useSearch({ from: '/shell/dashboard/tables' })
   const starting = search.new === true || (loaded && !error && circles.length === 0)
   const homes = useHomes().data?.games ?? []
+  const plays = homes.some(g => g.mine)
   const artOf = (id: string) => cardArt(homes.find(g => g.slug === id)?.imageUrl ?? null)
   return (
     <main className="page dash-page">
       <div className="page-head">
-        <h1>Campaigns</h1>
+        <h1>Campaigns you run</h1>
         {circles.length === 1 ? (
           <Button href={`/circles/${encodeURIComponent(circles[0]!.id)}/settings`}>
             Circle settings
@@ -55,10 +56,21 @@ export function Tables() {
         <p className="empty">
           You don’t run a campaign yet.{' '}
           {/* Each says what the form under it does, so neither shows while there is none. */}
-          {circles.length && !starting ? 'Make your first one here.' : null}
+          {circles.length && !starting ? 'Make your first one here. ' : null}
+          {plays ? (
+            <>
+              The ones you play in are under <Link to="/games">Campaigns</Link>.{' '}
+            </>
+          ) : null}
           {starting && !circles.length ? (
             <>
-              Start a circle to make one, or <Link to="/games">find one to play in</Link>.
+              Start a circle to make one
+              {plays ? null : (
+                <>
+                  , or <Link to="/games">find one to play in</Link>
+                </>
+              )}
+              .
             </>
           ) : null}
         </p>
@@ -217,6 +229,14 @@ function MakeTable({ circles, asked }: { circles: Circle[]; asked: string | unde
           </div>
           <SubmitButton disabled={make.isPending || !name.trim()}>Make it</SubmitButton>
         </div>
+        {games.data?.length === 0 ? (
+          <p className="muted" style={{ fontSize: 13 }}>
+            No games to pick from yet.{' '}
+            <Link to="/circles/$id/games" params={{ id: circleId }}>
+              Add the ones you play
+            </Link>
+          </p>
+        ) : null}
         <p className="muted" style={{ fontSize: 13 }}>
           Only people with your invite link can join. To let anyone sign up, change who can see it
           in Settings. Start it from its Sessions tab. Made on a game site too, it’s yours there as

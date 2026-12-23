@@ -157,7 +157,9 @@ const games = createRoute({
   getParentRoute: () => shell,
   path: '/games',
   component: Games,
-  staticData: { title: 'Games' }
+  validateSearch: (search: Record<string, unknown>): { gone?: true } =>
+    search.gone === true ? { gone: true } : {},
+  staticData: { title: 'Campaigns' }
 })
 /** A home base is full screen at the top, so it brings its own header. */
 const gameHome = createRoute({

@@ -8,7 +8,7 @@ const TABLE = {
   name: 'The Lantern Road',
   state: 'RUNNING',
   role: 'gm',
-  circle: { id: 'a', name: 'Circle a' },
+  circle: { id: 'a', name: 'Circle a', slug: 'circle-a' },
   staging: false,
   hidden: false
 }

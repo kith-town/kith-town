@@ -28,7 +28,7 @@ export const CAMPAIGN_HOME = {
     held: false,
     invite: null,
     channelUrl: null,
-    circle: { id: 'a', name: 'Circle a' }
+    circle: { id: 'a', name: 'Circle a', slug: 'circle-a' }
   },
   next: null,
   upcoming: [],

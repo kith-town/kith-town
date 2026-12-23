@@ -64,7 +64,7 @@ export function Header({
       {me?.signedIn ? (
         <nav aria-label="Main" className="site-nav">
           <Link to="/games" activeProps={{ 'aria-current': 'page' }}>
-            Games
+            Campaigns
           </Link>
           <Link to="/inbox" {...(inDashboard ? { 'aria-current': 'page' as const } : {})}>
             Dashboard

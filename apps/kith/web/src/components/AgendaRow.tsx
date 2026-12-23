@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { useIntent, type AgendaRow as Row, type Intent } from '../api.ts'
 import { comingDay, sessionOf, time } from '../format.ts'
+import { Refused } from './Refused.tsx'
 import { TallySquares } from './Squares.tsx'
 import { ToTable } from './To.tsx'
 import { Button } from '@kithtown/ui/react/button'
@@ -198,7 +199,8 @@ export function AgendaRow({
         {time(row.startsAt)}
       </span>
       <div style={{ flex: '1 1 220px', display: 'flex', flexDirection: 'column' }}>
-        {row.campaignId ? (
+        {/* On its campaign's own page, a link would only lead back there. */}
+        {row.campaignId && within === null ? (
           <ToTable
             kind="campaign"
             id={row.campaignId}
@@ -241,8 +243,8 @@ export function AgendaRow({
         <Answers row={row} intent={intent} simple={simple} />
       ) : null}
       {intent.error ? (
-        <p className="notice error" style={{ flex: '1 1 100%' }}>
-          {intent.error.message}
+        <p className="notice error" role="alert" style={{ flex: '1 1 100%' }}>
+          <Refused error={intent.error} />
         </p>
       ) : null}
     </article>

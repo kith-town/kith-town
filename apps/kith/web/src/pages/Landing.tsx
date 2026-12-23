@@ -207,13 +207,22 @@ function Slides({ slides }: { slides: GameSummary[] }) {
  * standing still. No details beyond what the game is, and the way in at the
  * bottom (taking a seat, when it is signing up).
  */
-export function StillSlide({ game, action }: { game: GameSummary; action?: ReactNode }) {
+export function StillSlide({
+  game,
+  action,
+  facts
+}: {
+  game: GameSummary
+  action?: ReactNode
+  /** More about it, under its words. */
+  facts?: ReactNode
+}) {
   useNoScroll()
   return (
     <div className="show" data-st-mode="dark">
       <Top about={false} />
       <section className="show-slides">
-        <Slide game={game} current still position="" />
+        <Slide game={game} current still position="" facts={facts} />
       </section>
       <Footer action={action} hint={false} marks={<GameChips game={game} />} />
     </div>
@@ -227,7 +236,8 @@ function Slide({
   current,
   position,
   still = false,
-  motion
+  motion,
+  facts
 }: {
   game: GameSummary
   current: boolean
@@ -235,6 +245,7 @@ function Slide({
   still?: boolean
   /** How this slide is moving: coming in, or going out, and from which side. */
   motion?: Motion | undefined
+  facts?: ReactNode
 }) {
   return (
     <article
@@ -270,11 +281,13 @@ function Slide({
             <Markdown source={game.pitch} />
           </div>
         ) : null}
-        {still ? null : (
+        {still ? (
+          facts
+        ) : (
           <div className="row" style={{ gap: '8px 18px', fontSize: 14 }}>
             {game.next ? (
               <span className="num">
-                Next game {inDays(game.next)}, {stamp(game.next)}
+                Next session {inDays(game.next)}, {stamp(game.next)}
               </span>
             ) : null}
             {game.open ? <span className="pill accent">Signing up</span> : null}

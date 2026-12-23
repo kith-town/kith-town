@@ -20,7 +20,7 @@ import { CalendarLink } from '../components/CalendarLink.tsx'
 import { CancelSession } from '../components/CancelSession.tsx'
 import { SignupButtons } from '../components/SignupButtons.tsx'
 import { ToPage } from '../components/To.tsx'
-import { cadence, dayHeading, dayOf, inDays, stamp } from '../format.ts'
+import { cadence, zoneShort, dayHeading, dayOf, inDays, stamp } from '../format.ts'
 import { LinkRow, VIS_LABEL } from './Table.tsx'
 import { Markdown } from '../markdown.tsx'
 import { TableMotif } from '../components/TableMotif.tsx'
@@ -63,15 +63,28 @@ export function GameHome() {
   // with game days) or a campaign this person cannot see goes to the list of
   // games, or signed out is asked to sign in. Any other failure says so.
   if (home.error instanceof ApiError && home.error.status === 404)
-    return signedIn ? <Navigate to="/games" replace /> : <MembersOnly />
+    return signedIn ? (
+      // Seen a moment ago, they have just left it: nothing to explain.
+      <Navigate to="/games" search={home.data ? {} : { gone: true }} replace />
+    ) : (
+      <MembersOnly />
+    )
   if (home.isError) {
     return (
       <>
         <Header />
         <main className="page">
-          <h1>Kith.town couldn’t load this game</h1>
+          <h1>Kith.town couldn’t load this campaign</h1>
           <p className="muted">{home.error.message}</p>
-          <p className="muted">Give it a sec and try again.</p>
+          <div className="row">
+            <Button
+              variant="primary"
+              disabled={home.isFetching}
+              onClick={() => void home.refetch()}
+            >
+              Try again
+            </Button>
+          </div>
         </main>
       </>
     )
@@ -81,7 +94,7 @@ export function GameHome() {
   return <CampaignBase home={data} />
 }
 
-/** What a slide says about nobody but its organiser: no seats, no dates. */
+/** What a slide says about nobody but its organiser: no seats, no next session. */
 const BLANK = {
   pitch: null,
   logoUrl: null,
@@ -94,8 +107,8 @@ const BLANK = {
 
 /**
  * Signed out, a home base is the game's slide from the front page, standing
- * still: what the game is, who runs it, and the way in, nothing about who
- * plays or when.
+ * still: what the game is, who runs it, when a public one meets, and the way
+ * in, nothing about who plays or where.
  * This is also what a game's join link shows: there is no separate splash. If
  * the game is accepting signups, "I Want To Play" is on it; if not, nothing is.
  */
@@ -103,7 +116,7 @@ function PublicGame({ home }: { home: HomeBase }) {
   return <PublicSlide listing={home.listing} />
 }
 
-/** A listing as a slide: what it is and who runs it, with nothing about who plays or when. */
+/** A listing as a slide: what it is and who runs it, with nothing about who plays. */
 function listingSlide(listing: Listing): GameSummary {
   return {
     ...BLANK,
@@ -121,6 +134,28 @@ function listingSlide(listing: Listing): GameSummary {
   }
 }
 
+/** Its regular day and time, or the day it is set to begin, with the zone that is in: somebody may keep other hours than it does. */
+function meets(listing: Listing): string[] {
+  const { startsAt, intervalWeeks } = listing.when
+  // Its old schedule outlives it, and a break.
+  if (!startsAt || listing.state === 'CONCLUDED' || listing.state === 'HIATUS') return []
+  // One that never repeats has a day set to begin with; once started, it meets when its sessions say.
+  if (!intervalWeeks && (listing.state !== 'FORMING' || startsAt * 1000 < Date.now())) return []
+  const chips = cadence(listing)
+  return [...chips.slice(0, -1), `${chips.at(-1)} ${zoneShort(startsAt)}`.trim()]
+}
+
+/** Whose campaign it is and, when anyone may see it, its regular day and time. Never where. */
+function Facts({ listing }: { listing: Listing }) {
+  const when = listing.visibility === 'public' ? meets(listing).join(', ') : ''
+  return (
+    <p className="row" style={{ gap: '4px 18px', fontSize: 14 }}>
+      {when ? <span className="num">{when}</span> : null}
+      <RunBy listing={listing} />
+    </p>
+  )
+}
+
 /** A slide standing still, with the listing's signup when it is open. */
 function PublicSlide({
   listing,
@@ -133,6 +168,7 @@ function PublicSlide({
   return (
     <StillSlide
       game={game}
+      facts={listing ? <Facts listing={listing} /> : undefined}
       action={listing?.open ? <SignupButtons listing={listing} /> : undefined}
     />
   )
@@ -153,6 +189,7 @@ function BaseHero({
   soundUrl,
   calendarUrl,
   chips,
+  by,
   system = null,
   actions,
   children
@@ -170,6 +207,8 @@ function BaseHero({
   /** The game's calendar feed, offered beside the system and the sound. */
   calendarUrl: string | null
   chips: string[]
+  /** Whose it is, after them. */
+  by?: ReactNode
   /** The game system, as its own chip: people look for it first. */
   system?: string | null
   /** The way in ("I Want To Play"), set in one row after the game's chips. */
@@ -189,13 +228,14 @@ function BaseHero({
           {logoUrl ? <img className="base-logo" src={logoUrl} alt="" /> : null}
           <h1>{title}</h1>
           {tagline ? <p className="tagline">{tagline}</p> : null}
-          {chips.length > 0 ? (
+          {chips.length > 0 || by ? (
             <div className="row" style={{ gap: 6 }}>
               {chips.map(chip => (
                 <span key={chip} className="chip">
                   {chip}
                 </span>
               ))}
+              {by}
             </div>
           ) : null}
           {children}
@@ -262,11 +302,10 @@ function CampaignBase({ home }: { home: CampaignHome }) {
         soundUrl={listing.soundUrl}
         calendarUrl={home.calendarUrl}
         system={listing.system ?? listing.game?.name ?? null}
-        chips={[
-          ...cadence(listing),
-          listing.where === 'voice' ? 'Voice' : listing.where,
-          groupChip(listing)
-        ].filter((c): c is string => Boolean(c))}
+        chips={[...meets(listing), listing.where === 'voice' ? 'Voice' : listing.where].filter(
+          (c): c is string => Boolean(c)
+        )}
+        by={<RunBy listing={listing} className="chip" />}
         actions={
           runs ? (
             <Button variant="primary" className="big" href={`/tables/${encodeURIComponent(id)}`}>
@@ -506,9 +545,15 @@ function EditPageLink({ id, maybe }: { id: string; maybe: boolean }) {
   ) : null
 }
 
-/** The group whose table it is, named when it isn't Kith's own: the hub lists every circle's tables. */
-function groupChip(listing: Listing): string | null {
-  return listing.circle.id === 'kith' || !listing.circle.name
-    ? null
-    : `Run by ${listing.circle.name}`
+/** The circle whose campaign it is, linked to its page, when it isn't Kith's own: the hub lists every circle's. */
+function RunBy({ listing, className }: { listing: Listing; className?: string }) {
+  const { id, name, slug } = listing.circle
+  if (id === 'kith' || !name) return null
+  return slug === null ? (
+    <span className={className}>Run by {name}</span>
+  ) : (
+    <Link to="/c/$slug" params={{ slug }} className={className}>
+      Run by {name}
+    </Link>
+  )
 }

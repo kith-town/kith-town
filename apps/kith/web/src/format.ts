@@ -86,6 +86,15 @@ export function time(unix: number, zone?: string): string {
   return clock.format(new Date(unix * 1000), zone)
 }
 
+/** The zone a time is shown in, as clocks name it on that day: "EST". */
+export function zoneShort(unix: number): string {
+  const parts = new Intl.DateTimeFormat(undefined, {
+    timeZone: shownZone(),
+    timeZoneName: 'short'
+  }).formatToParts(new Date(unix * 1000))
+  return parts.find(part => part.type === 'timeZoneName')?.value ?? ''
+}
+
 const dayMonthOnly = inZone({ day: 'numeric', month: 'short' })
 
 /** How long ago something started waiting: "just now", "12 min ago", "3 h ago", then the day. */

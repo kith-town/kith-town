@@ -390,9 +390,8 @@ export async function gamesFor(
   )) {
     const listing = await listingFor(env, 'campaign', id, viewer)
     if (!listing) continue
-    // Not one they only asked to join, or were told not this time by.
-    const mine =
-      listing.mine === 'interested' || (await isMemberOf(env, 'campaign', id, viewer.userId))
+    // In it: not one they are only interested in, asked to join, or were told not this time by.
+    const mine = await isMemberOf(env, 'campaign', id, viewer.userId)
     out.push({
       kind: 'campaign',
       slug: id,

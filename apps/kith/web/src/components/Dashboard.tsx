@@ -46,7 +46,7 @@ export function Dashboard() {
           activeProps={{ 'aria-current': 'page' }}
           {...(inCircle ? { 'aria-current': 'page' as const } : {})}
         >
-          {runsATable || circlesRun ? 'Campaigns' : 'Run a campaign'}
+          {runsATable || circlesRun ? 'Campaigns you run' : 'Run a campaign'}
         </Link>
         {runsATable ? (
           <Link to="/people" activeProps={{ 'aria-current': 'page' }}>

@@ -273,7 +273,7 @@ test('a player at their GM’s address goes to the campaign’s own page', async
   release()
   await page.goto('/tables/lantern-road/roster')
   // The invented answers have no such page, so it goes on to the list of games.
-  await expect(page).toHaveURL(/\/games(\/lantern-road)?\/?$/)
+  await expect(page).toHaveURL(/\/games(\/lantern-road|\?gone=true)?\/?$/)
 })
 
 test('Account draws its panels together', async ({ page }) => {
@@ -352,7 +352,7 @@ test('I can’t make it changes the button’s words and moves nothing', async (
       held: false,
       invite: null,
       channelUrl: null,
-      circle: { id: 'a', name: 'Circle a' }
+      circle: { id: 'a', name: 'Circle a', slug: 'circle-a' }
     },
     member: true,
     canEdit: false,

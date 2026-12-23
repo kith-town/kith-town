@@ -129,8 +129,8 @@ export const Listing = z
     }),
     channelUrl: z.string().nullable(),
     circle: z
-      .object({ id: z.string(), name: z.string() })
-      .openapi({ description: 'The circle whose campaign it is: the group that runs it.' })
+      .object({ id: z.string(), name: z.string(), slug: z.string().nullable() })
+      .openapi({ description: 'The circle that runs it; `slug` is null without a public page.' })
   })
   .openapi('Listing')
 

@@ -228,7 +228,7 @@ test('a forming campaign’s own GM isn’t asked to sign up for a seat', async 
       when: { startsAt: null, endsAt: null, intervalWeeks: null },
       mine: null,
       held: false,
-      circle: { id: 'a', name: 'The Attic' }
+      circle: { id: 'a', name: 'The Attic', slug: 'attic' }
     },
     member: true,
     canEdit: false,
