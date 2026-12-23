@@ -6,6 +6,7 @@
 import { createWorker } from 'kithtown/bot'
 import { reportError } from 'kithtown/worker/errors'
 import { COMMANDS, FOOTER } from '../commands'
+import type { Env } from './env'
 
 export default createWorker<Env>({
   commands: COMMANDS,

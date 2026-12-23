@@ -7,7 +7,7 @@
  * - `build`: the site, its commit as `PUBLIC_COMMIT_REF`, the release every
  *   browser error report names.
  * - `deploy` (main only): the database's migrations, so the Worker never runs
- *   ahead of its tables, then `wrangler deploy`.
+ *   ahead of its tables, then `cf deploy` of that build.
  * - `deploy-bot` (main only): the bot's Worker, then its slash commands when the
  *   deploy holds the Discord client.
  *
@@ -15,6 +15,7 @@
  */
 import { resolve } from 'node:path'
 import { deployPreset, nodeShell, workersBuilds } from 'kithtown/gates/workers-builds'
+import { DATABASE } from '../apps/web/database'
 
 const ROOT = resolve(import.meta.dir, '..')
 const BOT = 'apps/discord-bot'
@@ -22,12 +23,13 @@ const BOT = 'apps/discord-bot'
 const run = workersBuilds(
   deployPreset({
     root: ROOT,
+    cf: true,
     site: {
       dir: 'apps/web',
       worker: '{{worker}}',
       commitVar: 'PUBLIC_COMMIT_REF',
       commitLength: 12,
-      database: { production: '{{worker}}-shared' }
+      database: { production: DATABASE.id }
     },
     bot: {
       dir: BOT,

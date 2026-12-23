@@ -20,9 +20,9 @@ export default defineGates({
       first: true,
       profiles: FULL
     },
-    // The build's JavaScript, from dist/: raise a budget on purpose, never to get green.
+    // The build's JavaScript, from what a deploy ships: raise a budget on purpose, never to get green.
     bundleSize({
-      dir: 'apps/web/dist/client/_astro',
+      dir: 'apps/web/.cloudflare/output/v1/workers/default/assets/_astro',
       maxLargest: 150 * 1024,
       maxBytes: 400 * 1024,
       profiles: FULL

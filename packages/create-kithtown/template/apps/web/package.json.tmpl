@@ -4,13 +4,12 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "wrangler d1 migrations apply SHARED --local && astro dev",
+    "dev": "cf d1 migrations apply $(bun -p \"require('./database').DATABASE.id\") --dir migrations --local && astro dev",
     "build": "astro build",
-    "preview": "wrangler dev",
+    "preview": "astro build --mode development && astro preview",
     "typecheck": "astro sync && tsc --noEmit",
     "test": "bun test tests",
-    "types": "wrangler types --strict-vars=false --include-runtime=false",
-    "deploy": "wrangler deploy"
+    "deploy": "cf deploy --mode production"
   },
   "dependencies": {
     "@lit-labs/ssr": "4.1.0",
@@ -19,7 +18,7 @@
     "game-reference": "workspace:*"
   },
   "devDependencies": {
-    "@astrojs/cloudflare": "14.4.2",
-    "astro": "7.4.10"
+    "@astrojs/cloudflare": "15.0.0",
+    "astro": "7.5.2"
   }
 }

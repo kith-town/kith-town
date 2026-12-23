@@ -6,5 +6,7 @@ import { authOf, type SiteEnv } from '../../worker/auth'
 
 export const prerender = false
 
-export const ALL: APIRoute = async ({ request }) =>
-  (await authOf(env as SiteEnv).handle(request)) ?? notFoundPage(request, env.ASSETS)
+export const ALL: APIRoute = async ({ request }) => {
+  const site = env as unknown as SiteEnv
+  return (await authOf(site).handle(request)) ?? notFoundPage(request, site.ASSETS)
+}

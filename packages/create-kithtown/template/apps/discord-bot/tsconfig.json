@@ -1,8 +1,8 @@
 {
-  // The workerd globals come from workers-types: worker-configuration.d.ts holds `Env` alone.
+  // The workerd globals come from workers-types.
   "extends": "../../tsconfig.json",
   "compilerOptions": {
     "types": ["node", "bun-types", "@cloudflare/workers-types"]
   },
-  "include": ["src", "tests", "worker-configuration.d.ts"]
+  "include": ["src", "tests", "*.config.ts"]
 }

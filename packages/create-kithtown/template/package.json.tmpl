@@ -5,7 +5,10 @@
   "type": "module",
   "packageManager": "bun@1.4.5",
   "workspaces": {
-    "packages": ["apps/*", "packages/*"],
+    "packages": [
+      "apps/*",
+      "packages/*"
+    ],
     "catalog": {
       "kithtown": "{{kithtownVersion}}",
       "zod": "4.6.6"
@@ -20,7 +23,6 @@
     "lint": "biome lint .",
     "format": "biome format --write .",
     "test": "bun --filter web --filter discord-bot --filter game-reference test",
-    "types": "bun --filter web --filter discord-bot types",
     "validate": "bun --filter game-reference validate",
 {{#rules}}
     "rules:extract": "kithtown rules extract",
@@ -37,8 +39,7 @@
     "jrvs-works-ci": "github:alxjrvs/ci#v1",
     "kithtown": "catalog:",
     "lefthook": "2.1.10",
-    "typescript": "7.0.2",
-    "wrangler": "4.171.0"
+    "typescript": "7.0.2"
   },
   "overrides": {
     "css-select": "7.0.0",
