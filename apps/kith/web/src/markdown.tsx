@@ -76,13 +76,12 @@ export function Markdown({ source }: { source: string }) {
 const TOKEN =
   /(`[^`]+`)|(\*\*[^*]+\*\*)|(\*[^*\s][^*]*\*|(?<![\w])_[^_\s][^_]*_(?![\w]))|(\[[^\]]+\]\([^)\s]+\))/g
 
-/** The schemes a link may have. */
-const SCHEMES = ['https:', 'http:', 'mailto:']
+const ESCAPED: Record<string, string> = { '<': '%3C', '>': '%3E', '"': '%22', "'": '%27' }
 
-/** A link's address, its scheme written from `SCHEMES` and never as typed; undefined for any other. */
+/** A link's address, with nothing in it that HTML reads as markup; undefined unless it is http(s) or mailto. */
 function linkTo(href: string): string | undefined {
-  const scheme = SCHEMES.find(one => href.toLowerCase().startsWith(one))
-  return scheme && `${scheme}${href.slice(scheme.length)}`
+  if (!/^(https?:|mailto:)/i.test(href)) return undefined
+  return href.replace(/[<>"']/g, mark => ESCAPED[mark]!)
 }
 
 export function inline(text: string): ReactNode {
