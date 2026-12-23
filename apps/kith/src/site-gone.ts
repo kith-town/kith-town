@@ -7,11 +7,12 @@
 import type { z } from '@hono/zod-openapi'
 import type { InboxItem } from './api/v1/inbox-schemas.ts'
 import { transition } from './campaigns/lifecycle.ts'
-import { db } from './db/index.ts'
+import { eq } from 'drizzle-orm'
+import { db, schema } from './db/index.ts'
 import { FIRST_CIRCLE_ID } from './db/schema.ts'
 import type { Env } from './env.ts'
 import { canAct } from './hub/visibility.ts'
-import { type ArmedJob, rearm } from './jobs/arm.ts'
+import { type ArmedJob, rearm, rearmStatement } from './jobs/arm.ts'
 import { NotYet } from './jobs/not-yet.ts'
 import { SEAT_JOBS } from './site-seats.ts'
 import { PICKED } from './site-arrival.ts'
@@ -78,6 +79,12 @@ export async function siteCampaignGone(
     ])
     if (gone.at(-1)?.meta.changes) return { outcome: 'removed' }
   }
+  // The question names one site: asked before of another, that one's waits for the same answer.
+  const before = await db(env).query.siteGone.findFirst({
+    where: eq(schema.siteGone.campaignId, campaignId)
+  })
+  if (before && before.site !== site)
+    await rearm(db(env), [charactersJob(campaignId, before.site, before.goneAt)])
   await env.DB.batch([
     ...letGo,
     env.DB.prepare(
@@ -90,6 +97,14 @@ export async function siteCampaignGone(
 
 export const LET_GO_JOB = 'site.let-go'
 
+/** The characters of one deleted at `goneAt` off the campaign its GM keeps (`charactersOff`), at once. */
+const charactersJob = (campaignId: string, site: Site, goneAt: number): ArmedJob => ({
+  id: `${LET_GO_JOB}:characters:${site}:${campaignId}:${goneAt}`,
+  kind: LET_GO_JOB,
+  payload: { campaignId, site, goneAt },
+  runAt: Math.floor(Date.now() / 1000)
+})
+
 const letGoJob = (campaignId: string, site: Site): ArmedJob => ({
   id: `${LET_GO_JOB}:${site}:${campaignId}`,
   kind: LET_GO_JOB,
@@ -99,7 +114,12 @@ const letGoJob = (campaignId: string, site: Site): ArmedJob => ({
 
 /** A site that couldn't say whether it still had the campaign, asked again. */
 export async function letGoAgain(env: Env, payload: Record<string, unknown>): Promise<void> {
-  const { campaignId, site } = payload as { campaignId: string; site: Site }
+  const { campaignId, site, goneAt } = payload as {
+    campaignId: string
+    site: Site
+    goneAt?: number
+  }
+  if (goneAt !== undefined) return charactersOff(env, site, campaignId, goneAt)
   const ties = await deadTies(env, site, campaignId)
   if (ties === 'unsure') throw new NotYet(3600, `${site} can’t say yet`)
   if (ties.length > 0) await env.DB.batch(ties)
@@ -256,10 +276,22 @@ export async function answerGone(
   const row = await env.DB.prepare('SELECT state FROM campaigns WHERE id = ?')
     .bind(campaignId)
     .first<{ state: string }>()
-  const answered = env.DB.prepare('DELETE FROM site_gone WHERE campaign_id = ?').bind(campaignId)
   // Concluding is final, so one that is concluded already is finished off whatever they say.
   if (!conclude && row?.state !== 'CONCLUDED') {
-    await answered.run()
+    // By a job, since the site may be slow to say; in one batch with the answer, so a question
+    // still up can be answered the other way.
+    const d = db(env)
+    const gone = await d.query.siteGone.findFirst({
+      where: eq(schema.siteGone.campaignId, campaignId)
+    })
+    const settled = d.delete(schema.siteGone).where(eq(schema.siteGone.campaignId, campaignId))
+    // Only the site the question names: one unlinked from another may be played there still.
+    if (gone)
+      await d.batch([
+        rearmStatement(d, [charactersJob(campaignId, gone.site, gone.goneAt)]),
+        settled
+      ])
+    else await settled
     return true
   }
   // One that met before it was started passes through RUNNING, the only way to its end.
@@ -287,9 +319,45 @@ export async function answerGone(
     env.DB.prepare(
       `UPDATE sessions SET state = 'CANCELLED', updated_at = unixepoch() WHERE ${TO_COME}`
     ).bind(campaignId),
-    answered
+    env.DB.prepare('DELETE FROM site_gone WHERE campaign_id = ?').bind(campaignId)
   ])
   return true
+}
+
+/**
+ * What takes the characters of one deleted at `goneAt` off a campaign its GM keeps: nobody
+ * plays them there now, and their site can no longer rename one or say its sheet was made
+ * private. Concluded instead, they are its record, so it waits while the GM is still asked.
+ * None while the site has another linked to it, and none saved since, there or on Kith.
+ */
+async function charactersOff(
+  env: Env,
+  site: Site,
+  campaignId: string,
+  goneAt: number
+): Promise<void> {
+  const bound = SITES[site].binding(env)
+  if (!bound) return
+  const d = db(env)
+  const where = eq(schema.siteGone.campaignId, campaignId)
+  if (await d.query.siteGone.findFirst({ where })) throw new NotYet(3600, 'its GM is still asked')
+  try {
+    if (await withTimeout(bound.linked({ kithCampaignId: campaignId }), ELSEWHERE_MS)) return
+  } catch (error) {
+    console.error(`${site} could not say whether it still has`, campaignId, error)
+    throw new NotYet(3600, `${site} can’t say yet`)
+  }
+  const off = (table: string, seats: string) =>
+    env.DB.prepare(
+      `UPDATE ${table} SET character_name = NULL, character_sheet_url = NULL,
+         character_site = NULL, character_set_at = unixepoch()
+       WHERE ${seats} AND EXISTS (SELECT 1 FROM campaigns WHERE id = ?1 AND state != 'CONCLUDED')
+         AND character_site = ?2 AND coalesce(character_set_at, 0) <= ?3`
+    ).bind(campaignId, site, goneAt)
+  await env.DB.batch([
+    off('campaign_members', 'campaign_id = ?1'),
+    off('signups', "target_type = 'campaign_forming' AND target_id = ?1")
+  ])
 }
 
 /** A campaign's (`?1`) dates still to come. */

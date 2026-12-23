@@ -126,6 +126,32 @@ describe('a site forgetting its characters', () => {
     expect(await record('private', OTHER)).toContain('Wren')
   })
 
+  it('taken off by its site once the campaign concluded, it keeps its name as the record', async () => {
+    const seat = () =>
+      env.DB.prepare(
+        "SELECT character_name AS name, character_sheet_url AS sheet FROM campaign_members WHERE campaign_id = 'shared' AND user_id = ?"
+      )
+        .bind(ME)
+        .first()
+    await save('shared', ME, 'Wren', SU, 'salvageunion')
+    await env.DB.prepare("UPDATE campaigns SET state = 'CONCLUDED' WHERE id = 'shared'").run()
+    await putOwnCharacter(env, 'shared', ME, null, 'salvageunion')
+    expect(await seat()).toEqual({ name: 'Wren', sheet: null })
+    // Put right by its player, the site changes nothing but its own sheet's link.
+    await save('shared', ME, 'Wrenna', SU)
+    await save('shared', ME, 'Moth', SU, 'salvageunion')
+    await save('shared', ME, 'Moth', null, 'duality-town')
+    expect(await seat()).toEqual({ name: 'Wrenna', sheet: SU })
+    await save('shared', ME, 'Moth', null, 'salvageunion')
+    expect(await seat()).toEqual({ name: 'Wrenna', sheet: null })
+    await save('shared', ME, 'Wrenna', SU, 'salvageunion')
+    expect(await seat()).toEqual({ name: 'Wrenna', sheet: null })
+    await putOwnCharacter(env, 'shared', ME, null)
+    expect(await seat()).toEqual({ name: null, sheet: null })
+    await save('shared', ME, 'Moth', SU, 'salvageunion')
+    expect(await seat()).toEqual({ name: null, sheet: null })
+  })
+
   it('knows a private one by the site that saved it, whatever it is called since', async () => {
     await save('private', ME, 'Raven', null, 'salvageunion')
     await env.DB.prepare(

@@ -4,7 +4,7 @@ import type { Env, OutboxMessage } from '../src/env.ts'
 import { gatewayFetch, VIEWER_HEADER } from '../src/gateway/index.ts'
 import { inboxOf } from '../src/api/v1/inbox.ts'
 import { switchOff, switchOn } from '../src/privacy/switch-off.ts'
-import { answerGone } from '../src/site-gone.ts'
+import { answerGone, letGoAgain } from '../src/site-gone.ts'
 import { tellSites } from '../src/site-shown.ts'
 import { api, as } from './helpers.ts'
 import { makeGm } from './gm.ts'
@@ -17,10 +17,15 @@ const NOW = Math.floor(Date.now() / 1000)
 
 let shown: ReturnType<typeof vi.fn>
 let elsewhere: string | null
+let linked: () => Promise<boolean>
 const bindings = () =>
   ({
     ...env,
-    SALVAGEUNION: { shown, seated: async () => ({ seated: false, gm: null }) },
+    SALVAGEUNION: {
+      shown,
+      linked: () => linked(),
+      seated: async () => ({ seated: false, gm: null })
+    },
     DUALITY_TOWN: { shown, seated: async () => ({ seated: false, gm: elsewhere }) }
   }) as unknown as Env
 
@@ -33,6 +38,7 @@ const state = (id = 'mine') =>
 beforeEach(async () => {
   shown = vi.fn(async () => ({ ok: true }))
   elsewhere = null
+  linked = async () => false
   for (const table of [
     'site_gone',
     'site_shown',
@@ -71,6 +77,60 @@ describe('a campaign deleted on its game site', () => {
     await waitOnExecutionContext(ctx)
     return res.ok ? ((await res.json()) as { outcome: string }).outcome : res.status
   }
+
+  it('kept by its GM, it shows none of the site’s characters any more; concluded, all of them', async () => {
+    await addSession('played', 'mine', NOW - 86_400)
+    const put = (site: string) =>
+      env.DB.prepare(
+        `UPDATE campaign_members SET character_name = 'Brick', character_sheet_url = 'https://x.test/b',
+           character_site = ? WHERE user_id = ?`
+      )
+        .bind(site, PLAYER)
+        .run()
+    const left = async (choice: 'conclude' | 'keep') => {
+      expect(await gone()).toBe('asked')
+      expect(await answerGone(bindings(), 'mine', GM as never, choice === 'conclude')).toBe(true)
+      const job = await env.DB.prepare(
+        "SELECT payload FROM jobs WHERE id LIKE 'site.let-go:characters:s%:mine:%'"
+      ).first<{ payload: string }>()
+      expect(job === null).toBe(choice === 'conclude')
+      if (job) await letGoAgain(bindings(), JSON.parse(job.payload))
+      await env.DB.prepare('DELETE FROM jobs').run()
+      const row = await env.DB.prepare(
+        'SELECT character_name AS name FROM campaign_members WHERE user_id = ?'
+      )
+        .bind(PLAYER)
+        .first<{ name: string | null }>()
+      return row?.name
+    }
+
+    await put('duality-town')
+    expect(await left('keep')).toBe('Brick')
+    await put('salvageunion')
+    linked = async () => true
+    expect(await left('keep')).toBe('Brick')
+    linked = async () => false
+    expect(await left('keep')).toBeNull()
+    // One of the other site's, deleted first, waits for the same answer; one saved since stays.
+    await put('salvageunion')
+    await env.DB.prepare(
+      "INSERT INTO site_gone (campaign_id, site, gone_at) VALUES ('mine', 'duality-town', 5)"
+    ).run()
+    await env.DB.prepare('UPDATE campaign_members SET character_set_at = 6').run()
+    expect(await gone()).toBe('asked')
+    const other = { site: 'duality-town', campaignId: 'mine', goneAt: 5 }
+    expect(
+      await env.DB.prepare('SELECT payload FROM jobs')
+        .first('payload')
+        .then(p => JSON.parse(String(p)))
+    ).toEqual(other)
+    await expect(letGoAgain(bindings(), other)).rejects.toThrow('still asked')
+    await env.DB.prepare('DELETE FROM jobs').run()
+    await env.DB.prepare('UPDATE campaign_members SET character_set_at = unixepoch() + 9').run()
+    expect(await left('keep')).toBe('Brick')
+    await env.DB.prepare('UPDATE campaign_members SET character_set_at = NULL').run()
+    expect(await left('conclude')).toBe('Brick')
+  })
 
   it('goes from Kith too when it never met', async () => {
     expect(await gone()).toBe('removed')

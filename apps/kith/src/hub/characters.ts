@@ -2,6 +2,7 @@ import type { PersonId } from '../people.ts'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
+import { linksTo } from '../privacy/characters.ts'
 import type { Site } from '../sites.ts'
 
 /**
@@ -89,6 +90,22 @@ export async function putOwnCharacter(
       detail: { userId, before: kept(before), after }
     })
   const setAt = { characterSetAt: sql`(unixepoch())` }
+
+  // Who played whom is a concluded campaign's record: all a site may still do is unshare its sheet.
+  if (site && campaign?.state === 'CONCLUDED') {
+    if (!member) return 'not-a-player'
+    const link = member.characterSheetUrl
+    if (!link || input?.sheetUrl || !linksTo(site, link)) return 'saved'
+    const unshared = { ...kept(member), characterSheetUrl: null }
+    await d.batch([
+      d
+        .update(members)
+        .set({ characterSheetUrl: null })
+        .where(and(seat, eq(members.characterSheetUrl, link))),
+      audit(member, unshared)
+    ])
+    return 'saved'
+  }
 
   if (input === null) {
     // Wherever one is kept: a signup still waiting, or a GM who played, may play one day.
