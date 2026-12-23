@@ -1,17 +1,19 @@
 import type { PersonId } from '../../people.ts'
 import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
 import { and, desc, eq, gte, inArray, isNotNull, lte, sql } from 'drizzle-orm'
+import { chunks } from '../../db/chunks.ts'
 import { db, schema } from '../../db/index.ts'
 import type { Env } from '../../env.ts'
 import { personFrom } from '../../hub/people.ts'
 import { json, refusal, refuse, type V1Env } from './http.ts'
 import { Person } from './schemas.ts'
 import { tablesOf } from './table-routes.ts'
+import { placesAt } from '../../campaigns/claims.ts'
 import { learnBots } from '../../campaigns/ghosts.ts'
 
 /**
  * Everybody at the tables you run (the dashboard's People page): which of
- * your tables they sit at, how often they came, when they last said they
+ * your tables they sit at, or have signed up to while it forms, how often they came, when they last said they
  * couldn't, whether the bot can DM them, and who they play. Only the tables
  * `tablesOf` says you run count, so a person's other tables never show.
  *
@@ -29,6 +31,10 @@ export const PersonAtYourTables = z
         ghost: z.boolean().openapi({
           description:
             'Holds the seat but no longer plays there: left out of everything that reaches the table.'
+        }),
+        signedUp: z.boolean().openapi({
+          description:
+            'Signed up to a campaign still forming: no seat yet, and a player once it starts.'
         })
       })
     ),
@@ -110,6 +116,28 @@ export async function peopleOf(env: Env, userId: PersonId, now: Date): Promise<P
     .where(inArray(schema.campaignMembers.campaignId, ids))
     .all()
 
+  // With a place at one still forming: a player once it starts, with no seat to count from yet.
+  const places = await placesAt(env, ids)
+  const known = new Map<string, typeof schema.users.$inferSelect>()
+  for (const some of chunks([...new Set(places.map(place => place.userId))]))
+    for (const user of await d
+      .select()
+      .from(schema.users)
+      .where(inArray(schema.users.id, some))
+      .all())
+      known.set(user.id, user)
+  const signedUp = places.flatMap(({ campaignId, userId: id, characterName }) => {
+    const user = known.get(id)
+    if (!user) return []
+    const { bot, username, globalName, avatar, discordId, dmState, botDms } = user
+    return [
+      {
+        ...{ campaignId, userId: id, character: characterName, role: 'player' as const, ghost: 0 },
+        ...{ bot, username, globalName, avatar, discordId, dmState, botDms }
+      }
+    ]
+  })
+
   // The Record tab's counts (`flakeFor`), for every table at once: played sessions
   // since each person joined that table, with a register row written for them.
   const counted = await d
@@ -180,7 +208,10 @@ export async function peopleOf(env: Env, userId: PersonId, now: Date): Promise<P
   }
 
   const people = new Map<string, PeopleAtYourTables['people'][number]>()
-  for (const seat of seats) {
+  for (const [seat, waiting] of [
+    ...seats.map(row => [row, false] as const),
+    ...signedUp.map(row => [row, true] as const)
+  ]) {
     const entry =
       people.get(seat.userId) ??
       (() => {
@@ -210,7 +241,8 @@ export async function peopleOf(env: Env, userId: PersonId, now: Date): Promise<P
       id: seat.campaignId,
       name: nameOf.get(seat.campaignId) ?? seat.campaignId,
       role: seat.role,
-      ghost: seat.ghost === 1
+      ghost: seat.ghost === 1,
+      signedUp: waiting
     })
     if (seat.character && !entry.characters.includes(seat.character))
       entry.characters.push(seat.character)

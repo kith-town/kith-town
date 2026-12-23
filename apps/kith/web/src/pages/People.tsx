@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { DataTable } from '@kithtown/ui/react/data-table'
 import { Status } from '@kithtown/ui/react/status'
 import { Button } from '@kithtown/ui/react/button'
-import { usePeople, type PersonAtYourTables } from '../api.ts'
+import { usePeople, type PersonAtYourTables } from '../people.ts'
 import { useGhostEdit } from '../roster.ts'
 import { initials, onDay } from '../format.ts'
 import { GetJarvis } from '../components/GetJarvis.tsx'
@@ -20,7 +20,7 @@ const DMS: Record<
 /**
  * The dashboard's People: everybody at the tables you run, with how often they
  * came, when they last couldn't, whether the bot reaches them, and who they
- * play. Information for whoever runs the table, never a consequence. A seat
+ * play. Somebody signed up to a campaign still forming is here too. Information for whoever runs the table, never a consequence. A seat
  * can be made a ghost here (an old player still holding the role); ghosts are
  * listed under Ghosts, where they can be brought back.
  */
@@ -167,7 +167,7 @@ function PersonRow({
 }) {
   const dms = row.botDms ? DMS[row.dms] : { label: 'Turned off', tone: 'neutral' as const }
   const seats = row.tables.filter(table => !table.ghost)
-  const playing = seats.filter(table => table.role === 'player')
+  const playing = seats.filter(table => table.role === 'player' && !table.signedUp)
   return (
     <tr>
       <td>
@@ -189,7 +189,7 @@ function PersonRow({
             <Link to="/tables/$id" params={{ id: table.id }}>
               {table.name}
             </Link>
-            {table.role === 'gm' ? ' (GM)' : ''}
+            {table.role === 'gm' ? ' (GM)' : table.signedUp ? ' (signed up)' : ''}
           </span>
         ))}
       </td>

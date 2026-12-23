@@ -621,7 +621,7 @@ function afterCampaignChange(
     ...['campaign-record', 'session-places', 'roster-members'].map(what => [what, id]),
     ...['listing', 'table'].map(what => [what, 'campaign', id]),
     // Its state or visibility decides whether it has a public card.
-    ...['session-plan', 'my-tables', 'agenda', 'games', 'directory'].map(what => [what])
+    ...['session-plan', 'my-tables', 'people', 'agenda', 'games', 'directory'].map(what => [what])
   ])
     void client.invalidateQueries({ queryKey })
 }
@@ -793,6 +793,7 @@ export function useMakeTable(circleId: string) {
       }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ['my-tables'] })
+      void client.invalidateQueries({ queryKey: ['people'] })
       void client.invalidateQueries({ queryKey: ['circle-games', circleId] })
       void client.invalidateQueries({ queryKey: ['games'] })
     }
@@ -846,7 +847,14 @@ export function useMakeCircle() {
   return useMutation({
     mutationFn: (circle: { name: string; timezone: string | undefined }) =>
       api<Circle>('/api/v1/circles', { method: 'POST', body: circle }),
-    onSuccess: () => void client.invalidateQueries({ queryKey: ['circles'] })
+    onSuccess: made => {
+      // On the list at once: the page it opens makes the first campaign in it.
+      client.setQueryData<{ user: Person; circles: Circle[] }>(
+        ['circles'],
+        old => old && { ...old, circles: [...old.circles.filter(c => c.id !== made.id), made] }
+      )
+      void client.invalidateQueries({ queryKey: ['circles'] })
+    }
   })
 }
 
@@ -967,6 +975,7 @@ export function useDoorAnswer(id: string) {
       }),
     onSettled: () => {
       void client.invalidateQueries({ queryKey: ['circle-door', id] })
+      void client.invalidateQueries({ queryKey: ['people'] })
       void client.invalidateQueries({ queryKey: ['circle-signups', id] })
       void client.invalidateQueries({ queryKey: ['circle-changes', id] })
       void client.invalidateQueries({ queryKey: ['inbox'] })
@@ -1051,29 +1060,6 @@ export function useAnswerSurvey(id: string) {
     }
   })
 }
-
-/** Everybody at the tables you run (`/me/people`). Mirrors `PersonAtYourTables` in src/api/v1/people-routes.ts. */
-export interface PersonAtYourTables {
-  person: Person
-  tables: { id: string; name: string; role: 'gm' | 'player'; ghost: boolean }[]
-  played: number
-  attended: number
-  lastOut: { sessionId: string; tableId: string; startsAt: number; note: string | null } | null
-  dms: 'open' | 'closed' | 'unknown'
-  botDms: boolean
-  bot: boolean
-  characters: string[]
-}
-
-export const usePeople = () =>
-  useQuery({
-    queryKey: ['people'],
-    queryFn: () => api<{ people: PersonAtYourTables[] }>('/api/v1/me/people'),
-    select: data => data.people,
-    retry: false,
-    // Asks Discord once per circle, like the Tables list.
-    staleTime: 60_000
-  })
 
 /** A circle's public page (`/c/<slug>`). Mirrors `CirclePage` in src/api/v1/site.ts. */
 export interface CirclePublicPage {

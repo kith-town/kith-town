@@ -6,9 +6,9 @@ import { LinkRow } from './LinkRow.tsx'
 
 /**
  * The signed-in frame: the dashboard's own pages side by side with what they
- * are. Inbox is what waits on you; Agenda is what is coming; Campaigns, shown
- * once you run a circle or a campaign, is where you make one and change those you run;
- * People, once you run one, is who sits at them; Circle is your circle, or where you start one. The frame sits
+ * are. Inbox is what waits on you; Agenda is what is coming; Campaigns is where
+ * you make one and change those you run, with its circle's settings behind it;
+ * People, once you run one, is who sits at them. The frame sits
  * under the site header, so the rest of Kith is still one click away, and it
  * is only as tall as its page: a short page keeps the footer on screen.
  * On a phone, a campaign's own tabs take this list's place (styles.css); its
@@ -27,6 +27,9 @@ export function Dashboard() {
   const inCampaign = useRouterState({
     select: state => state.matches.some(m => m.routeId === '/shell/dashboard/campaign')
   })
+  const inCircle = useRouterState({
+    select: state => state.location.pathname.startsWith('/circles/')
+  })
   return (
     <div className={inCampaign ? 'dash in-campaign' : 'dash'}>
       <LinkRow aria-label="Dashboard" className="dash-nav">
@@ -37,21 +40,19 @@ export function Dashboard() {
         <Link to="/agenda" activeProps={{ 'aria-current': 'page' }}>
           Agenda
         </Link>
-        {/* With a circle and no campaign yet, this is the way to make the first. */}
-        {runsATable || circlesRun ? (
-          <Link to="/tables" activeProps={{ 'aria-current': 'page' }}>
-            Campaigns
-          </Link>
-        ) : null}
+        {/* Anybody may start one (open sign-up), so the tab is always there. A circle's settings are part of it. */}
+        <Link
+          to="/tables"
+          activeProps={{ 'aria-current': 'page' }}
+          {...(inCircle ? { 'aria-current': 'page' as const } : {})}
+        >
+          {runsATable || circlesRun ? 'Campaigns' : 'Run a campaign'}
+        </Link>
         {runsATable ? (
           <Link to="/people" activeProps={{ 'aria-current': 'page' }}>
             People
           </Link>
         ) : null}
-        {/* Anybody may start a circle (open sign-up), so the tab is always there. */}
-        <Link to="/circles" activeProps={{ 'aria-current': 'page' }}>
-          {circlesRun > 1 ? 'Circles' : circlesRun ? 'Circle' : 'Start a circle'}
-        </Link>
         <Link to="/account" activeProps={{ 'aria-current': 'page' }}>
           Your account
         </Link>

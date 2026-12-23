@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import {
   GAME_SITES,
   type GameSite,
@@ -10,11 +10,12 @@ import {
   type Circle,
   type TableToRun
 } from '../api.ts'
+import { Button } from '@kithtown/ui/react/button'
 import { cardArt } from '../art.ts'
 import { CampaignThumb } from '../components/CampaignThumb.tsx'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
-import { useCirclesIRun } from './CirclePage.tsx'
+import { StartCircle, useCirclesIRun } from './CirclePage.tsx'
 
 const STATE: Record<TableToRun['state'], string> = {
   RUNNING: 'Running',
@@ -31,31 +32,43 @@ const STATE: Record<TableToRun['state'], string> = {
 export function Tables() {
   const tables = useMyTables()
   const rows = tables.data ?? []
-  const { circles } = useCirclesIRun()
+  const { circles, loaded, error } = useCirclesIRun()
+  const search = useSearch({ from: '/shell/dashboard/tables' })
+  const starting = search.new === true || (loaded && !error && circles.length === 0)
   const homes = useHomes().data?.games ?? []
   const artOf = (id: string) => cardArt(homes.find(g => g.slug === id)?.imageUrl ?? null)
   return (
     <main className="page dash-page">
       <div className="page-head">
         <h1>Campaigns</h1>
+        {circles.length === 1 ? (
+          <Button href={`/circles/${encodeURIComponent(circles[0]!.id)}/settings`}>
+            Circle settings
+          </Button>
+        ) : null}
       </div>
-      {tables.isError ? (
+      {search.connect ? (
+        <p className="notice error" role="alert">
+          That server link expired, or it was somebody else’s. Start again from the circle’s
+          settings.
+        </p>
+      ) : null}
+      {tables.error || error ? (
         <div className="notice error">
-          <p>{tables.error.message}</p>
+          <p>{(tables.error ?? error)?.message}</p>
           <GetJarvis />
         </div>
       ) : null}
       {tables.isSuccess && rows.length === 0 ? (
         <p className="empty">
           You don’t run a campaign yet.{' '}
-          {circles.length ? (
-            'Make your first one here.'
-          ) : (
+          {/* Each says what the form under it does, so neither shows while there is none. */}
+          {circles.length && !starting ? 'Make your first one here.' : null}
+          {starting && !circles.length ? (
             <>
-              <Link to="/circles">Start a circle</Link> to make one, or{' '}
-              <Link to="/games">find one to play in</Link>.
+              Start a circle to make one, or <Link to="/games">find one to play in</Link>.
             </>
-          )}
+          ) : null}
         </p>
       ) : null}
       {rows.length ? (
@@ -75,7 +88,25 @@ export function Tables() {
           ))}
         </ul>
       ) : null}
-      {circles.length ? <MakeTable circles={circles} /> : null}
+      {starting ? <StartCircle /> : null}
+      {/* Keyed by the circle asked for, so one just started is the one picked. */}
+      {circles.length && !starting ? (
+        <MakeTable key={search.circle} circles={circles} asked={search.circle} />
+      ) : null}
+      {circles.length > 1 ? (
+        <section className="panel">
+          <h2 className="panel-head label">Circle settings</h2>
+          <ul className="panel-body people-list">
+            {circles.map(circle => (
+              <li key={circle.id}>
+                <Link to="/circles/$id/settings" params={{ id: circle.id }}>
+                  {circle.name}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </main>
   )
 }
@@ -84,10 +115,8 @@ export function Tables() {
  * A new table in a circle you run. It starts forming, taking sign-ups, and
  * opens on its Sessions tab, where it is started; its Settings tab sets how it runs.
  */
-function MakeTable({ circles }: { circles: Circle[] }) {
-  const [picked, setCircleId] = useState(
-    () => new URLSearchParams(window.location.search).get('circle') ?? circles[0]!.id
-  )
+function MakeTable({ circles, asked }: { circles: Circle[]; asked: string | undefined }) {
+  const [picked, setCircleId] = useState(asked ?? circles[0]!.id)
   // The list can change under the form (a refetch, a circle no longer yours):
   // a pick that has gone falls back to the first circle still on it.
   const circleId = circles.some(c => c.id === picked) ? picked : circles[0]!.id

@@ -28,7 +28,7 @@ async function people(who: string) {
 
 type Row = {
   person: { id: string; name: string }
-  tables: { id: string; role: string }[]
+  tables: { id: string; role: string; signedUp: boolean }[]
   played: number
   attended: number
   lastOut: { sessionId: string; note: string | null } | null
@@ -46,6 +46,8 @@ beforeEach(async () => {
   for (const table of [
     'attendance',
     'sessions',
+    'signups',
+    'server_requests',
     'campaign_members',
     'campaigns',
     'sign_in_sessions',
@@ -119,12 +121,56 @@ describe('People', () => {
     const { people: rows } = (await res.json()) as { people: Row[] }
     expect(rows.map(r => r.person.name)).toEqual(['Ada', 'Gale'])
     const ada = rows[0]!
-    expect(ada.tables).toEqual([{ id: 'umbra', name: 'Umbra', role: 'player', ghost: false }])
+    expect(ada.tables).toEqual([
+      { id: 'umbra', name: 'Umbra', role: 'player', ghost: false, signedUp: false }
+    ])
     expect(ada.characters).toEqual(['Thessaly'])
     expect([ada.played, ada.attended]).toEqual([1, 0])
     expect(ada.lastOut).toMatchObject({ sessionId: 'u1', note: 'work trip' })
     expect(ada.dms).toBe('closed')
     expect(ada.botDms).toBe(true)
+  })
+
+  it('lists who has signed up to one still forming, and nobody still waiting for a place', async () => {
+    await db(env).insert(schema.campaigns).values({
+      id: 'tide',
+      name: 'Tide',
+      kind: 'run',
+      state: 'FORMING',
+      circleId: FIRST_CIRCLE_ID
+    })
+    await db(env)
+      .insert(schema.campaignMembers)
+      .values([
+        { campaignId: 'tide', userId: GM, role: 'gm' },
+        { campaignId: 'tide', userId: ADA, role: 'player' }
+      ])
+    const signup = { targetType: 'campaign_forming' as const, targetId: 'tide' }
+    await db(env)
+      .insert(schema.signups)
+      .values([
+        // Seated already: once, by the seat.
+        { ...signup, userId: ADA, state: 'in', position: 1 },
+        { ...signup, userId: BEA, state: 'in', position: 2, characterName: 'Moss' },
+        { ...signup, userId: OTHER_GM, state: 'waitlisted', position: 3 }
+      ])
+    const { people: rows } = (await (await people(GM)).json()) as { people: Row[] }
+    expect(rows.map(r => r.person.name)).toEqual(['Ada', 'Bea', 'Gale'])
+    expect(rows[0]!.tables.map(t => [t.id, t.signedUp])).toEqual([
+      ['tide', false],
+      ['umbra', false]
+    ])
+    expect(rows[1]).toMatchObject({
+      tables: [{ id: 'tide', role: 'player', signedUp: true }],
+      characters: ['Moss'],
+      played: 0
+    })
+    // Still at the server's door: no place there, so starting it wouldn't seat them.
+    await env.DB.prepare(
+      `INSERT INTO server_requests (user_id, circle_id, state) SELECT user_id, '${FIRST_CIRCLE_ID}', 'pending' FROM signups WHERE position = 2`
+    ).run()
+    const { people: later } = (await (await people(GM)).json()) as { people: Row[] }
+    expect(later.map(r => r.person.name)).toEqual(['Ada', 'Gale'])
   })
 
   it('is empty for somebody who runs nothing', async () => {
