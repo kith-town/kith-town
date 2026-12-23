@@ -1132,6 +1132,11 @@ export type paths = {
                         startsAt: number;
                         /** @description To play without them: the `outKey` you were shown. Refused when somebody else is out since. */
                         out?: string;
+                        /** @description To find another date: the days to ask the table about, in Unix seconds. Without them, the next few evenings. */
+                        slots?: {
+                            startsAt: number;
+                            endsAt: number;
+                        }[];
                     };
                 };
             };
@@ -1144,7 +1149,7 @@ export type paths = {
                     content: {
                         "application/json": {
                             /** @enum {string} */
-                            outcome: "cancelled" | "moving" | "playing";
+                            outcome: "cancelled" | "moving" | "asking" | "playing";
                             message: string;
                         };
                     };
@@ -1205,6 +1210,71 @@ export type paths = {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{id}/days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The days to ask the table about, for an evening on hold you may move */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The next few evenings, and what else you have on */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DaysToOffer"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not a session you run */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Nothing to decide any more */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -9723,6 +9793,22 @@ export type components = {
             author: components["schemas"]["Person"] | null;
             /** @description Only the day is known: an anonymous one. */
             dayOnly: boolean;
+        };
+        DaysToOffer: {
+            suggested: {
+                startsAt: number;
+                endsAt: number;
+            }[];
+            /** @description How long the session runs. */
+            minutes: number;
+            /** @description Your other sessions in the next 90 days. */
+            busy: {
+                name: string;
+                startsAt: number;
+                endsAt: number;
+                /** @description Whether you run it, or play in it. */
+                runs: boolean;
+            }[];
         };
         TableToRun: {
             id: string;

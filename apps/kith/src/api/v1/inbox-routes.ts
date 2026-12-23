@@ -3,7 +3,11 @@ import { answerAsk, askById, seePlace } from '../../campaigns/join-requests.ts'
 import { writeRecap } from '../../logs/recap.ts'
 import { answerGone } from '../../site-gone.ts'
 import { loadProjectionTarget } from '../../projection/target.ts'
-import { decide, siteDecisionWords } from '../../sessions/gm-call.ts'
+import { slotsRefused } from '../../console/polls.ts'
+import { MAX_DATES } from '../../polls/parse-dates.ts'
+import { decide } from '../../sessions/gm-call.ts'
+import { daysToOffer } from '../../sessions/gm-days.ts'
+import { siteDecisionWords } from '../../sessions/gm-words.ts'
 import { answerWords } from '../../notify/join-news.ts'
 import { Id, body, json, refusal, refuse, writeGuard, type V1Env } from './http.ts'
 import { inboxOf, markSuggestionFor } from './inbox.ts'
@@ -39,13 +43,25 @@ const gmCallRoute = createRoute({
         out: z.string().optional().openapi({
           description:
             'To play without them: the `outKey` you were shown. Refused when somebody else is out since.'
-        })
+        }),
+        slots: z
+          .array(z.object({ startsAt: z.number().int(), endsAt: z.number().int() }).strict())
+          .min(1)
+          .max(MAX_DATES)
+          .optional()
+          .openapi({
+            description:
+              'To find another date: the days to ask the table about, in Unix seconds. Without them, the next few evenings.'
+          })
       })
     )
   },
   responses: {
     200: json(
-      z.object({ outcome: z.enum(['cancelled', 'moving', 'playing']), message: z.string() }),
+      z.object({
+        outcome: z.enum(['cancelled', 'moving', 'asking', 'playing']),
+        message: z.string()
+      }),
       'Done'
     ),
     400: refusal('Not an answer'),
@@ -54,6 +70,37 @@ const gmCallRoute = createRoute({
     404: refusal('Not a session you run'),
     409: refusal('Nothing to decide any more'),
     415: refusal('Not JSON')
+  }
+})
+
+const daysRoute = createRoute({
+  method: 'get',
+  path: '/sessions/{id}/days',
+  summary: 'The days to ask the table about, for an evening on hold you may move',
+  request: { params: Id },
+  responses: {
+    200: json(
+      z
+        .object({
+          suggested: z.array(z.object({ startsAt: z.number().int(), endsAt: z.number().int() })),
+          minutes: z.number().int().openapi({ description: 'How long the session runs.' }),
+          busy: z
+            .array(
+              z.object({
+                name: z.string(),
+                startsAt: z.number().int(),
+                endsAt: z.number().int(),
+                runs: z.boolean().openapi({ description: 'Whether you run it, or play in it.' })
+              })
+            )
+            .openapi({ description: 'Your other sessions in the next 90 days.' })
+        })
+        .openapi('DaysToOffer'),
+      'The next few evenings, and what else you have on'
+    ),
+    401: refusal('Not signed in'),
+    404: refusal('Not a session you run'),
+    409: refusal('Nothing to decide any more')
   }
 })
 
@@ -181,22 +228,51 @@ export function inboxRoutes(v1: OpenAPIHono<V1Env>): void {
 
   v1.openapi(gmCallRoute, async c => {
     const { id } = c.req.valid('param')
-    const { choice, startsAt, out } = c.req.valid('json')
+    const { choice, startsAt, out, slots } = c.req.valid('json')
+    const wrong = slots && slotsRefused(slots)
+    if (wrong) return refuse(c, 'invalid', wrong)
     const result = await decide(c.env, {
       sessionId: id,
       choice,
       startsAt,
       out,
+      days: slots?.map(slot => ({ ...slot, source: '' })),
       actorId: c.get('userId')!
     })
     const message = plain(siteDecisionWords(await loadProjectionTarget(c.env, id), result))
     const { outcome } = result
-    if (outcome === 'cancelled' || outcome === 'moving' || outcome === 'playing')
+    if (
+      outcome === 'cancelled' ||
+      outcome === 'moving' ||
+      outcome === 'asking' ||
+      outcome === 'playing'
+    )
       return c.json({ outcome, message }, 200)
     // Somebody else's session and no session answer the same, as on every read.
     if (result.outcome === 'not-gm' || result.outcome === 'gone')
       return refuse(c, 'not_found', 'No such session.')
     return refuse(c, 'conflict', message)
+  })
+
+  v1.openapi(daysRoute, async c => {
+    const actorId = c.get('userId')
+    if (!actorId) return refuse(c, 'unauthenticated', 'Sign in first.')
+    const { id } = c.req.valid('param')
+    const target = await loadProjectionTarget(c.env, id)
+    if (!target) return refuse(c, 'not_found', 'No such session.')
+    const { startsAt } = target.session
+    const result = await decide(c.env, {
+      sessionId: id,
+      choice: 'move',
+      startsAt,
+      days: 'ask',
+      actorId
+    })
+    if (result.outcome === 'pick-days')
+      return c.json(await daysToOffer(c.env, target, actorId, new Date()), 200)
+    if (result.outcome === 'not-gm' || result.outcome === 'gone')
+      return refuse(c, 'not_found', 'No such session.')
+    return refuse(c, 'conflict', plain(siteDecisionWords(target, result)))
   })
 
   v1.openapi(askRoute, async c => {

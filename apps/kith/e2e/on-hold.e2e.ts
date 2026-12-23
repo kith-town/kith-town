@@ -134,6 +134,29 @@ test('one held up by somebody can be played without them', async ({ page }) => {
   await expect(page.locator('main')).toContainText('It’s on without Cleo.')
 })
 
+test('its date poll can be stopped, and it stays where it is', async ({ page }) => {
+  let settled: { dateId: string | null } | undefined
+  await standIn(page, {
+    'GET /session': SIGNED_IN,
+    'GET /me': me,
+    'GET /me/tables': tables,
+    'GET /campaigns/lantern/plan': plan([upcoming(4, WEEK)]),
+    'GET /sessions/s4/plan': route =>
+      route.fulfill({ json: session(4, WEEK, { openPollIds: settled ? [] : ['poll-1'] }) }),
+    'POST /polls/poll-1/settle': route => {
+      settled = route.request().postDataJSON()
+      return route.fulfill({ json: { outcome: 'kept' } })
+    }
+  })
+  await page.goto('/tables/lantern/sessions/s4')
+  await page.getByRole('button', { name: 'Stop this poll' }).click()
+  const ask = page.locator('st-confirm[open]')
+  await expect(ask).toContainText(/Session 4 stays on .+\./)
+  await ask.getByRole('button', { name: 'Stop this poll' }).click()
+  await expect(page.getByRole('button', { name: 'Stop this poll' })).toHaveCount(0)
+  expect(settled).toEqual({ dateId: null })
+})
+
 test('one whose player came back in while a date poll is open can be played as planned', async ({
   page
 }) => {
@@ -155,31 +178,29 @@ test('one whose player came back in while a date poll is open can be played as p
   await expect(ask).toContainText('The date poll closes. The table is told Session 4 is on.')
 })
 
+const waiting = {
+  kind: 'on-hold',
+  id: 'on-hold:s4',
+  at: NOW,
+  session: {
+    id: 's4',
+    title: 'The Lantern Road — Session 4',
+    startsAt: WEEK
+  },
+  circleId: 'a',
+  table: { id: 'lantern', name: 'The Lantern Road' },
+  out: ['Cleo', 'Sam'],
+  outKey: 'k',
+  saidIn: 0,
+  roster: 4
+}
+
 test('the Inbox asks a GM all three ways out', async ({ page }) => {
   await standIn(page, {
     'GET /session': SIGNED_IN,
     'GET /me': me,
     'GET /agenda': { asOf: NOW, rows: [] },
-    'GET /me/inbox': {
-      items: [
-        {
-          kind: 'on-hold',
-          id: 'on-hold:s4',
-          at: NOW,
-          session: {
-            id: 's4',
-            title: 'The Lantern Road — Session 4',
-            startsAt: WEEK
-          },
-          circleId: 'a',
-          table: { id: 'lantern', name: 'The Lantern Road' },
-          out: ['Cleo', 'Sam'],
-          outKey: 'k',
-          saidIn: 0,
-          roster: 4
-        }
-      ]
-    }
+    'GET /me/inbox': { items: [waiting] }
   })
   await page.goto('/inbox')
   await expect(page.locator('main')).toContainText('Cleo and Sam can’t make')
@@ -187,4 +208,41 @@ test('the Inbox asks a GM all three ways out', async ({ page }) => {
     await expect(page.locator('main').getByRole('button', { name })).toBeVisible()
   await page.locator('main').getByRole('button', { name: 'Play without them' }).click()
   await expect(page.getByRole('dialog')).toContainText('Play without Cleo and Sam?')
+})
+
+test('the Inbox asks the table about the days its GM picks', async ({ page }) => {
+  let asked: { choice: string; slots: { startsAt: number }[] } | undefined
+  const offered = [WEEK + DAY, WEEK + 2 * DAY].map(startsAt => ({
+    startsAt,
+    endsAt: startsAt + 3 * 3600
+  }))
+  await standIn(page, {
+    'GET /session': SIGNED_IN,
+    'GET /me': me,
+    'GET /agenda': { asOf: NOW, rows: [] },
+    'GET /me/inbox': route => route.fulfill({ json: { items: asked ? [] : [waiting] } }),
+    'GET /sessions/s4/days': {
+      suggested: offered,
+      minutes: 180,
+      busy: [{ name: 'Salt and Ember', runs: true, ...offered[0] }]
+    },
+    'POST /sessions/s4/gm-call': route => {
+      asked = route.request().postDataJSON()
+      return route.fulfill({ json: { outcome: 'asking', message: 'The table is asked.' } })
+    }
+  })
+  await page.goto('/inbox')
+  const main = page.locator('main')
+  await main.getByRole('button', { name: 'Find another date' }).click()
+  const days = main.getByRole('checkbox')
+  await expect(days).toHaveCount(2)
+  await expect(main).toContainText('You run Salt and Ember that night')
+  await days.first().uncheck()
+  await main.getByRole('button', { name: 'Add a day' }).click()
+  await expect(main.getByRole('button', { name: 'Ask the table' })).toBeDisabled()
+  await main.getByRole('button', { name: 'Take off' }).click()
+  await main.getByRole('button', { name: 'Ask the table' }).click()
+  await expect(main).toContainText('The table is asked.')
+  expect(asked?.choice).toBe('move')
+  expect(asked?.slots.map(slot => slot.startsAt)).toEqual([WEEK + 2 * DAY])
 })

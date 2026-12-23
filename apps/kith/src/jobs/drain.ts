@@ -21,7 +21,7 @@ import { assumeAttendance, registerRows } from '../attendance/assume.ts'
 import { gmOf } from '../campaigns/roster.ts'
 import { attendanceRows } from '../attendance/rows.ts'
 import { quorumOf } from '../attendance/quorum.ts'
-import { RESCHEDULE_JOB, openRescheduleFor } from '../polls/reschedule.ts'
+import { RESCHEDULE_JOB, type RescheduleAsk, openRescheduleFor } from '../polls/reschedule.ts'
 import { GM_ASK_JOB, askTheGm, gmAskJob, gmAsked } from '../sessions/gm-call.ts'
 import { postChanged } from '../sessions/change.ts'
 import { CHANGED_NOTICE_JOB, REGULAR_MOVED_JOB } from '../sessions/changed-news.ts'
@@ -317,10 +317,10 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
      * whole job opens nothing twice and says nothing twice.
      */
     case RESCHEDULE_JOB: {
-      const { sessionId, by } = job.payload as { sessionId?: string; by?: string }
+      const { sessionId, by, days } = given as RescheduleAsk
       if (!sessionId) throw new Error(`${RESCHEDULE_JOB} job ${job.id} has no sessionId`)
 
-      const opened = await openRescheduleFor(env, sessionId, { by, now: new Date() })
+      const opened = await openRescheduleFor(env, sessionId, { by, now: new Date(), dates: days })
 
       /**
        * **`already-open` is not a reason to stop**, and returning on it was a bug

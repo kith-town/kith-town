@@ -1,0 +1,150 @@
+import { useState } from 'react'
+import { Button } from '@kithtown/ui/react/button'
+import { dayOf, stamp } from '../format.ts'
+import { type DaysToOffer, useDaysToOffer } from '../inbox.ts'
+import { type Day, DayRows, MAX_DAYS, nextKey } from './DayRows.tsx'
+import { hoursAt, spanOf } from './HoursFields.tsx'
+import { SubmitButton } from './SubmitButton.tsx'
+
+interface Slot {
+  startsAt: number
+  endsAt: number
+}
+
+/** What else they have on that night, if anything. */
+function clash({ startsAt, endsAt }: Slot, busy: DaysToOffer['busy']): string | null {
+  const on = busy.find(
+    other =>
+      dayOf(other.startsAt) === dayOf(startsAt) ||
+      (other.startsAt < endsAt && startsAt < other.endsAt)
+  )
+  return on ? `You ${on.runs ? 'run' : 'play'} ${on.name} that night` : null
+}
+
+/**
+ * Another date for an evening on hold: the next few evenings, ticked, and any
+ * other day its GM adds. Nobody is asked until they press.
+ */
+export function AskDays({
+  session,
+  busy,
+  onAsk,
+  onClose
+}: {
+  session: { id: string; startsAt: number }
+  busy: boolean
+  onAsk: (slots: Slot[]) => void
+  onClose: () => void
+}) {
+  const offer = useDaysToOffer(session.id, session.startsAt)
+  return (
+    <div className="panel inbox-form stack" style={{ gap: 8 }}>
+      {offer.data ? (
+        <Days offer={offer.data} session={session} busy={busy} onAsk={onAsk} onClose={onClose} />
+      ) : (
+        <>
+          <p className={offer.error ? 'notice error' : 'muted'} role="status">
+            {offer.error?.message ?? 'Looking for the next few evenings.'}
+          </p>
+          <div className="row">
+            <Button onClick={onClose}>Not now</Button>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+function Days({
+  offer: { suggested, busy: others, minutes },
+  session: { id, startsAt },
+  busy,
+  onAsk,
+  onClose
+}: {
+  offer: DaysToOffer
+  session: { id: string; startsAt: number }
+  busy: boolean
+  onAsk: (slots: Slot[]) => void
+  onClose: () => void
+}) {
+  const [off, setOff] = useState<readonly number[]>([])
+  const blank = (key: number): Day => ({ ...hoursAt(startsAt, minutes), day: '', key })
+  const [added, setAdded] = useState<Day[]>(() => (suggested.length === 0 ? [blank(0)] : []))
+  const spans = added.map(day => spanOf(day))
+  const slots = [
+    ...suggested.filter(day => !off.includes(day.startsAt)),
+    ...spans.filter(span => span !== null)
+  ].filter(
+    // One added again is one to answer.
+    (slot, i, all) =>
+      i === all.findIndex(o => o.startsAt === slot.startsAt && o.endsAt === slot.endsAt)
+  )
+  const ready = slots.length > 0 && !spans.includes(null) && slots.length <= MAX_DAYS
+  const note = (slot: Slot | null) => {
+    const said = slot && clash(slot, others)
+    return said ? <span className="muted">{said}</span> : null
+  }
+  return (
+    <form
+      className="stack"
+      style={{ gap: 8 }}
+      onSubmit={event => {
+        event.preventDefault()
+        if (ready) onAsk(slots)
+      }}
+    >
+      {suggested.length > 0 ? (
+        <fieldset className="poll-dates">
+          <legend>Which days might work?</legend>
+          {suggested.map(day => (
+            <label key={day.startsAt} className="check">
+              <input
+                type="checkbox"
+                checked={!off.includes(day.startsAt)}
+                onChange={event =>
+                  setOff(
+                    event.target.checked
+                      ? off.filter(other => other !== day.startsAt)
+                      : [...off, day.startsAt]
+                  )
+                }
+              />
+              <span className="stack" style={{ gap: 0 }}>
+                <span>{stamp(day.startsAt)}</span>
+                {note(day)}
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      ) : (
+        <p className="label">Which days might work?</p>
+      )}
+      <DayRows
+        id={`ask-${id}`}
+        days={added}
+        usualMinutes={minutes}
+        few={suggested.length === 0 ? 1 : 0}
+        note={day => note(spanOf(day))}
+        onChange={setAdded}
+      />
+      <div className="row">
+        <SubmitButton variant="primary" disabled={busy || !ready}>
+          Ask the table
+        </SubmitButton>
+        {slots.length < MAX_DAYS ? (
+          <Button
+            type="button"
+            disabled={busy}
+            onClick={() => setAdded(all => [...all, blank(nextKey(all))])}
+          >
+            Add a day
+          </Button>
+        ) : null}
+        <Button type="button" disabled={busy} onClick={onClose}>
+          Not now
+        </Button>
+      </div>
+    </form>
+  )
+}

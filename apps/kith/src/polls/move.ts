@@ -12,7 +12,7 @@ import {
 import { unreadStatements } from '../sessions/unread-news.ts'
 import { withdrawGmAsk } from '../sessions/gm-call.ts'
 import { NEWS_JOB, type News, newDayUnsent, newsJobId } from '../notify/news-job.ts'
-import { RESCHEDULE_JOB } from './reschedule.ts'
+import { RESCHEDULE_JOB, STILL_TO_OPEN } from './reschedule.ts'
 import { bumpIcsSequence } from '../ics/sequence.ts'
 import { placeholderLocation } from '../campaigns/materialise.ts'
 import { armAssume } from '../attendance/assume.ts'
@@ -101,9 +101,7 @@ export async function moveSession(
     await db(env)
       .update(schema.jobs)
       .set({ state: 'cancelled', claimedUntil: null, lastError: null })
-      .where(
-        and(eq(schema.jobs.id, `${RESCHEDULE_JOB}:${sessionId}`), eq(schema.jobs.state, 'pending'))
-      )
+      .where(and(eq(schema.jobs.id, `${RESCHEDULE_JOB}:${sessionId}`), STILL_TO_OPEN))
   }
 
   const d = db(env)

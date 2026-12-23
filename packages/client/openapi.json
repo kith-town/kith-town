@@ -2208,6 +2208,66 @@
           }
         ]
       },
+      "DaysToOffer": {
+        "type": "object",
+        "properties": {
+          "suggested": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "startsAt": {
+                  "type": "integer"
+                },
+                "endsAt": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "startsAt",
+                "endsAt"
+              ]
+            }
+          },
+          "minutes": {
+            "type": "integer",
+            "description": "How long the session runs."
+          },
+          "busy": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "startsAt": {
+                  "type": "integer"
+                },
+                "endsAt": {
+                  "type": "integer"
+                },
+                "runs": {
+                  "type": "boolean",
+                  "description": "Whether you run it, or play in it."
+                }
+              },
+              "required": [
+                "name",
+                "startsAt",
+                "endsAt",
+                "runs"
+              ]
+            },
+            "description": "Your other sessions in the next 90 days."
+          }
+        },
+        "required": [
+          "suggested",
+          "minutes",
+          "busy"
+        ]
+      },
       "TableToRun": {
         "type": "object",
         "properties": {
@@ -6458,6 +6518,28 @@
                   "out": {
                     "type": "string",
                     "description": "To play without them: the `outKey` you were shown. Refused when somebody else is out since."
+                  },
+                  "slots": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "startsAt": {
+                          "type": "integer"
+                        },
+                        "endsAt": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "startsAt",
+                        "endsAt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "minItems": 1,
+                    "maxItems": 10,
+                    "description": "To find another date: the days to ask the table about, in Unix seconds. Without them, the next few evenings."
                   }
                 },
                 "required": [
@@ -6481,6 +6563,7 @@
                       "enum": [
                         "cancelled",
                         "moving",
+                        "asking",
                         "playing"
                       ]
                     },
@@ -6548,6 +6631,65 @@
           },
           "415": {
             "description": "Not JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sessions/{id}/days": {
+      "get": {
+        "summary": "The days to ask the table about, for an evening on hold you may move",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The next few evenings, and what else you have on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DaysToOffer"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a session you run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Nothing to decide any more",
             "content": {
               "application/json": {
                 "schema": {

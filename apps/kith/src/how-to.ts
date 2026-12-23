@@ -139,12 +139,12 @@ export const HOW_TO: HowTo = {
         { title: 'You choose.', text: 'Play without them, find another date, or call it off.' },
         {
           title: 'Your players hear the answer.',
-          text: 'If you play without them, the session shows as on again. Another date puts a poll in their Inbox. Calling it off takes the session off everyone’s calendar. Players who turned email on get an email, and with Discord it’s posted in the campaign’s channel too.'
+          text: 'If you play without them, the session shows as on again. For another date you pick the days that might work, and your players answer in their Inbox. Calling it off takes the session off everyone’s calendar. Players who turned email on get an email, and with Discord it’s posted in the campaign’s channel too.'
         }
       ],
       notes: [
         '**Called it off by mistake?** Open the session from your campaign’s page and press “Put it back on”.',
-        '**When the answers are in,** pick the date in your Inbox, or keep the one it has.',
+        '**When the answers are in,** pick the date in your Inbox, or keep the one it has. To end a poll early, open the session and press “Stop this poll”.',
         '**Didn’t answer at all?** That counts as coming, so remind your players to say when they can’t.',
         '**Happy to play with fewer?** Set how many players the campaign needs in its Settings. Then it counts yeses instead.'
       ],

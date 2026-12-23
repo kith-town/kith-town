@@ -15,7 +15,7 @@ import { armNewDays, NEWS_JOB, newDayUnsent, newsJobId } from '../notify/news-jo
 import type { PersonId } from '../people.ts'
 import { whereNow } from '../polls/move.ts'
 import { closePollsFor } from '../polls/close-for.ts'
-import { RESCHEDULE_JOB } from '../polls/reschedule.ts'
+import { RESCHEDULE_JOB, STILL_TO_OPEN } from '../polls/reschedule.ts'
 import { isResting, loadProjectionTarget, type ProjectionTarget } from '../projection/target.ts'
 import {
   CHANGED_NOTICE_JOB,
@@ -379,7 +379,7 @@ export async function regularMove(
               jobs.id,
               some.flatMap(id => [`${RESCHEDULE_JOB}:${id}`, `${GM_ASK_JOB}:${id}`])
             ),
-            eq(jobs.state, 'pending')
+            STILL_TO_OPEN
           )
         )
     ]),

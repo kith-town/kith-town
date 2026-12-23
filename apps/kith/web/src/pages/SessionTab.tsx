@@ -10,8 +10,10 @@ import {
   type SessionPlan
 } from '../session.ts'
 import { ChangeSession } from '../components/ChangeSession.tsx'
+import { type Day, DayRows, MAX_DAYS, nextKey } from '../components/DayRows.tsx'
 import { GetJarvis } from '../components/GetJarvis.tsx'
-import { HoursFields, hoursAt, spanOf, type Hours } from '../components/HoursFields.tsx'
+import { hoursAt, spanOf } from '../components/HoursFields.tsx'
+import { StopPoll } from '../components/StopPoll.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { comingDay, listed, onDay, stamp, time } from '../format.ts'
 
@@ -288,6 +290,14 @@ export function SessionBody({
               Everybody answers the date poll in their Inbox, and you settle it on the Record tab.
             </p>
           ) : null}
+          {plan.openPollIds[0] && plan.state !== 'LOCKED' ? (
+            <div className="row">
+              <StopPoll
+                pollId={plan.openPollIds[0]}
+                session={{ title: plan.name, startsAt: plan.startsAt }}
+              />
+            </div>
+          ) : null}
           {plan.can.poll && !(changes && changing) ? (
             <PollForm
               busy={act.isPending}
@@ -373,9 +383,6 @@ export function SessionBody({
   )
 }
 
-/** The most days one poll takes (`MAX_DATES` in src/polls/parse-dates.ts). */
-const MAX_DAYS = 10
-
 /** Another date: the days that might work, each at the session's own hours until somebody changes them. */
 function PollForm({
   busy,
@@ -389,7 +396,7 @@ function PollForm({
   open: (slots: { startsAt: number; endsAt: number }[], done: () => void) => void
 }) {
   const usualMinutes = Math.round((session.endsAt - session.startsAt) / 60)
-  const blank = (key: number): Hours & { key: number } => ({
+  const blank = (key: number): Day => ({
     ...hoursAt(session.startsAt, usualMinutes),
     day: '',
     key
@@ -403,38 +410,10 @@ function PollForm({
   return (
     <form className="stack" style={{ gap: 8 }} onSubmit={submit}>
       <p className="label">Ask the table for a day: the ones that might work</p>
-      {days.map((day, i) => (
-        <fieldset
-          key={day.key}
-          className="row"
-          style={{ padding: 0, border: 0 }}
-          aria-label={days.length > 1 ? `Day ${i + 1}` : 'The day'}
-        >
-          <HoursFields
-            id={`poll-${day.key}`}
-            value={day}
-            usualMinutes={usualMinutes}
-            onChange={hours =>
-              setDays(all => all.map(one => (one.key === day.key ? { ...one, ...hours } : one)))
-            }
-          />
-          {days.length > 1 ? (
-            <Button
-              type="button"
-              aria-label={`Take off day ${i + 1}`}
-              onClick={() => setDays(all => all.filter(one => one.key !== day.key))}
-            >
-              Take off
-            </Button>
-          ) : null}
-        </fieldset>
-      ))}
+      <DayRows id="poll" days={days} usualMinutes={usualMinutes} few={1} onChange={setDays} />
       <div className="row">
         {days.length < MAX_DAYS ? (
-          <Button
-            type="button"
-            onClick={() => setDays(all => [...all, blank(Math.max(...all.map(d => d.key)) + 1)])}
-          >
+          <Button type="button" onClick={() => setDays(all => [...all, blank(nextKey(all))])}>
             Add another day
           </Button>
         ) : null}

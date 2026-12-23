@@ -1,3 +1,4 @@
+import { drainJobs } from '../src/jobs/drain.ts'
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -265,6 +266,151 @@ describe('an evening on hold', () => {
     expect(job).toBeDefined()
     // Answered: still on hold until the poll settles it, but nothing more is asked.
     expect(await inbox('gm-1')).toEqual([])
+  })
+
+  const askAbout = async (slots: { startsAt: number; endsAt: number }[], who = 'gm-1') =>
+    api('POST', `/sessions/${SESSION_ID}/gm-call`, await as(who), {
+      choice: 'move',
+      startsAt: STARTS_AT,
+      slots
+    })
+  const later = (days: number) => ({
+    startsAt: STARTS_AT + days * 86_400,
+    endsAt: STARTS_AT + days * 86_400 + 7200
+  })
+
+  it('asks the table about the days its GM picked, there and then', async () => {
+    await putOnHold()
+    const res = await askAbout([later(2), later(5)])
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({
+      outcome: 'asking',
+      message: expect.stringContaining('asked about 2 days')
+    })
+    const dates = await db(env).select().from(schema.pollDates).all()
+    expect(dates.map(date => date.startsAt).sort()).toEqual([later(2).startsAt, later(5).startsAt])
+    expect(await kinds('gm-1')).not.toContain(`on-hold:${SESSION_ID}`)
+  })
+
+  it('asks about a day once, and not while a poll is being opened', async () => {
+    await putOnHold()
+    expect((await askAbout([later(2), later(2)])).status).toBe(400)
+    const id = `${RESCHEDULE_JOB}:${SESSION_ID}`
+    await db(env)
+      .insert(schema.jobs)
+      .values({
+        id,
+        kind: RESCHEDULE_JOB,
+        payload: { sessionId: SESSION_ID },
+        runAt: 0,
+        state: 'claimed',
+        claimedUntil: Math.floor(Date.now() / 1000) + 30,
+        idempotencyKey: id
+      })
+    expect((await askAbout([later(2)])).status).toBe(409)
+    expect(await db(env).select().from(schema.datePolls).all()).toEqual([])
+  })
+
+  it('is asked about the same days by the drain when the press died halfway', async () => {
+    await putOnHold()
+    await env.DB.prepare(
+      `CREATE TRIGGER poll_dies BEFORE INSERT ON date_polls BEGIN SELECT RAISE(ABORT, 'gone'); END`
+    ).run()
+    try {
+      expect((await askAbout([later(3)])).status).toBe(500)
+    } finally {
+      await env.DB.prepare('DROP TRIGGER poll_dies').run()
+    }
+    await db(env).update(schema.jobs).set({ claimedUntil: 1 })
+    await drainJobs(env)
+    const dates = await db(env).select().from(schema.pollDates).all()
+    expect(dates.map(date => date.startsAt)).toEqual([later(3).startsAt])
+
+    // The days were for that poll: the bot's own next one doesn't ask about them.
+    const poll = await db(env).select().from(schema.datePolls).get()
+    await api('POST', `/polls/${poll!.id}/settle`, await as('gm-1'), { dateId: null })
+    await api('POST', `/sessions/${SESSION_ID}/gm-call`, await as('gm-1'), {
+      choice: 'move',
+      startsAt: STARTS_AT
+    })
+    await drainJobs(env)
+    expect((await db(env).select().from(schema.pollDates).all()).length).toBeGreaterThan(2)
+  })
+
+  it('drops the days of a press cut off once nobody is out', async () => {
+    await putOnHold()
+    await env.DB.prepare(
+      `CREATE TRIGGER poll_dies BEFORE INSERT ON date_polls BEGIN SELECT RAISE(ABORT, 'gone'); END`
+    ).run()
+    try {
+      expect((await askAbout([later(3)])).status).toBe(500)
+    } finally {
+      await env.DB.prepare('DROP TRIGGER poll_dies').run()
+    }
+    const out = await db(env)
+      .select({ userId: schema.attendance.userId })
+      .from(schema.attendance)
+      .where(eq(schema.attendance.intent, 'out'))
+      .get()
+    await env.SESSION_LOCK.get(env.SESSION_LOCK.idFromName(SESSION_ID)).setIntent({
+      sessionId: SESSION_ID,
+      actor: { person: out!.userId as never },
+      intent: 'in'
+    })
+    const job = await db(env)
+      .select({ state: schema.jobs.state })
+      .from(schema.jobs)
+      .where(eq(schema.jobs.id, `${RESCHEDULE_JOB}:${SESSION_ID}`))
+      .get()
+    expect(job?.state).toBe('cancelled')
+  })
+
+  it('stays stopped, though the press that opened it was cut off', async () => {
+    await putOnHold()
+    await env.DB.prepare(
+      `CREATE TRIGGER release_dies BEFORE UPDATE ON jobs WHEN OLD.state = 'claimed'
+         AND NEW.state = 'pending' BEGIN SELECT RAISE(ABORT, 'gone'); END`
+    ).run()
+    try {
+      expect((await askAbout([later(3)])).status).toBe(500)
+    } finally {
+      await env.DB.prepare('DROP TRIGGER release_dies').run()
+    }
+    const poll = await db(env).select().from(schema.datePolls).get()
+    await api('POST', `/polls/${poll!.id}/settle`, await as('gm-1'), { dateId: null })
+    await db(env).update(schema.jobs).set({ claimedUntil: 1 })
+    await drainJobs(env)
+    expect(await db(env).select().from(schema.datePolls).all()).toHaveLength(1)
+  })
+
+  it('is theirs to decide again once they stop that poll', async () => {
+    await putOnHold()
+    await askAbout([later(2)])
+    const poll = await db(env).select().from(schema.datePolls).get()
+    const stopped = await api('POST', `/polls/${poll!.id}/settle`, await as('gm-1'), {
+      dateId: null
+    })
+    expect(await stopped.json()).toEqual({ outcome: 'kept' })
+    expect(await kinds('gm-1')).toContain(`on-hold:${SESSION_ID}`)
+  })
+
+  it('asks nobody about a day gone by, or a session it is not theirs to move', async () => {
+    await putOnHold()
+    expect((await askAbout([later(-9000)])).status).toBe(400)
+    expect((await askAbout([later(2)], 'p-2')).status).toBe(404)
+    expect(await db(env).select().from(schema.datePolls).all()).toEqual([])
+  })
+
+  it('offers its GM the next few evenings, and nobody else', async () => {
+    await putOnHold()
+    const res = await api('GET', `/sessions/${SESSION_ID}/days`, await as('gm-1'))
+    expect(res.status).toBe(200)
+    const offer = (await res.json()) as { suggested: { startsAt: number }[]; minutes: number }
+    expect(offer.suggested.length).toBeGreaterThan(0)
+    expect(offer.suggested.map(day => day.startsAt)).not.toContain(STARTS_AT)
+    expect(offer).toMatchObject({ minutes: expect.any(Number), busy: [] })
+    const player = await api('GET', `/sessions/${SESSION_ID}/days`, await as('p-2'))
+    expect(player.status).toBe(404)
   })
 
   it('refuses a player as if there were no such session, and a stale date as a conflict', async () => {

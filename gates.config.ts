@@ -83,7 +83,7 @@ export default defineGates({
       overBudget: {
         'apps/kith/src/api/v1/schemas.ts': 700,
         'apps/kith/src/db/schema.ts': 1393,
-        'apps/kith/src/discord/interactions.ts': 1078,
+        'apps/kith/src/discord/interactions.ts': 982,
         'apps/kith/src/http/app.ts': 789,
         'apps/kith/web/src/api.ts': 1037,
         'packages/astro/src/index.ts': 753,

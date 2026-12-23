@@ -3,6 +3,7 @@ import { Button } from '@kithtown/ui/react/button'
 import { type InboxItem, usePollAnswer } from '../inbox.ts'
 import { stamp } from '../format.ts'
 import { PollSettle } from './PollSettle.tsx'
+import { StopPoll } from './StopPoll.tsx'
 import { SubmitButton } from './SubmitButton.tsx'
 
 type PollItem = Extract<InboxItem, { kind: 'poll' }>
@@ -63,6 +64,17 @@ export function InboxPoll({
           >
             {item.answered ? 'Change my dates' : 'Say which dates'}
           </Button>
+        ) : null}
+        {item.settles && item.session && !item.closeOnly ? (
+          <>
+            {' '}
+            <StopPoll
+              pollId={item.pollId}
+              session={item.session}
+              onDone={onDone}
+              onRefused={onRefused}
+            />
+          </>
         ) : null}
       </span>
     ),

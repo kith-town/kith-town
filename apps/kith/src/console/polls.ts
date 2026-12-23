@@ -48,6 +48,18 @@ const RULES = new Set<WinRule>([
 /** Four hours, when the game does not say and the form does not either. */
 const DEFAULT_DURATION_MINUTES = 240
 
+/** Why days picked with their hours can't be asked about, if they can't. */
+export function slotsRefused(slots: { startsAt: number; endsAt: number }[]): string | undefined {
+  const now = Date.now() / 1000
+  if (slots.some(({ startsAt }) => startsAt <= now))
+    return 'One of those times has already gone by.'
+  if (slots.some(({ startsAt, endsAt }) => endsAt <= startsAt || endsAt > startsAt + 86_400))
+    return 'A session ends after it starts, within a day.'
+  if (new Set(slots.map(({ startsAt, endsAt }) => `${startsAt}-${endsAt}`)).size < slots.length)
+    return 'The same day and time is there twice.'
+  return undefined
+}
+
 export async function openPollFromConsole(
   env: Env,
   body: ConsolePollBody,
@@ -98,11 +110,8 @@ export async function openPollFromConsole(
     game?.defaultDurationMinutes ??
     DEFAULT_DURATION_MINUTES
 
-  const nowUnix = Date.now() / 1000
-  if (slots?.some(slot => slot.startsAt <= nowUnix))
-    return { ok: false, error: 'One of those times has already gone by.', status: 400 }
-  if (slots?.some(slot => slot.endsAt <= slot.startsAt || slot.endsAt > slot.startsAt + 86_400))
-    return { ok: false, error: 'A session ends after it starts, within a day.', status: 400 }
+  const wrong = slots && slotsRefused(slots)
+  if (wrong) return { ok: false, error: wrong, status: 400 }
 
   const parsed: ParseResult = slots
     ? { ok: true, dates: slots.map(slot => ({ ...slot, source: '' })) }

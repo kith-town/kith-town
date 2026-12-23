@@ -12,7 +12,7 @@ import { attendanceRows } from '../attendance/rows.ts'
 import { loadProjectionTarget } from '../projection/target.ts'
 import { pollView } from './rows.ts'
 import { moveSession } from './move.ts'
-import { RESCHEDULE_JOB } from './reschedule.ts'
+import { RESCHEDULE_JOB, STILL_TO_OPEN } from './reschedule.ts'
 import { lockSession } from '../sessions/lifecycle.ts'
 import { APPLY_JOB, type ApplyPayload } from './apply-job.ts'
 import { carryOver } from './carry-over.ts'
@@ -321,10 +321,7 @@ export async function applyOutcomes(
           .update(schema.jobs)
           .set({ state: 'cancelled', claimedUntil: null, lastError: null })
           .where(
-            and(
-              eq(schema.jobs.id, `${RESCHEDULE_JOB}:${poll.targetSessionId}`),
-              eq(schema.jobs.state, 'pending')
-            )
+            and(eq(schema.jobs.id, `${RESCHEDULE_JOB}:${poll.targetSessionId}`), STILL_TO_OPEN)
           )
       ]
     : []

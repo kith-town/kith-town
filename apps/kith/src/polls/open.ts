@@ -97,7 +97,7 @@ export async function openPoll(
 
   const windowHours =
     (await getSetting<number>(env, SETTING_KEYS.pollWindowHours, circleId)) ?? DEFAULT_WINDOW_HOURS
-  const closesAt = Math.floor(now.getTime() / 1000) + windowHours * 3600
+  const closesAt = closingTime(Math.floor(now.getTime() / 1000), windowHours * 3600, dates)
   const pollId = mintId()
 
   const d = db(env)
@@ -163,6 +163,21 @@ export async function openPoll(
   await armPollClose(env, pollId, closesAt)
 
   return { ok: true, pollId }
+}
+
+/**
+ * When answers stop: after the usual window, or a day before the first evening
+ * asked about, so its GM can still pick and the table hear. One that is nearly here
+ * leaves a day to answer about the later ones, or half the time there is. A first day already gone (a forming campaign counts from one) holds nothing up.
+ */
+export function closingTime(
+  now: number,
+  window: number,
+  dates: readonly { startsAt: number }[]
+): number {
+  const ahead = dates.map(date => date.startsAt - now).filter(left => left > 0)
+  const enough = Math.min(86_400, Math.max(...ahead) / 2)
+  return now + Math.floor(Math.min(window, Math.max(Math.min(...ahead) - 86_400, enough)))
 }
 
 /** Which poll is in the way, so the refusal can point at it. */
