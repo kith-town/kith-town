@@ -1,6 +1,6 @@
 # @kithtown/bot
 
-## 3.14.0
+## 3.15.0
 
 No changes in this release.
 

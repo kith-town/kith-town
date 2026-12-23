@@ -1,5 +1,9 @@
 # @kithtown/client
 
+## 3.15.0
+
+No changes in this release.
+
 ## 3.14.0
 
 ### Patch Changes

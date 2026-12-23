@@ -1,8 +1,10 @@
 # create-kithtown
 
-## 3.14.0
+## 3.15.0
 
-No changes in this release.
+### Minor Changes
+
+- [#492](https://github.com/kith-town/kith-town/pull/492) [`cd183d8`](https://github.com/kith-town/kith-town/commit/cd183d8e7941579e1fe077dbbd73b2542dcd898e) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `<st-campaign-card variant="member">` is a page of its own for a campaign's Kith.town tab. It follows the site's light or dark mode, through the `color-scheme` the page sets, still in Kith.town's own colours. It is always open: the fold is gone, with `closed`, `expand-label`, `collapse-label` and `st-toggle`. Where there is room, the sessions coming up and the Discord channel stand beside the next session, the recap is shown whole, and the button to Kith.town is in the header.
 
 ## 3.12.0
 
