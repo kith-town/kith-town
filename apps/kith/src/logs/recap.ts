@@ -1,3 +1,4 @@
+import { fingerprint } from '../projection/fingerprint.ts'
 import type { PersonId } from '../people.ts'
 import type { Env } from '../env.ts'
 import { isGm } from '../campaigns/roster.ts'
@@ -8,7 +9,7 @@ import { addSessionLog, normaliseLogBody } from './session-log.ts'
 import { dmPlayers } from '../attendance/player-dm.ts'
 import { db, schema } from '../db/index.ts'
 import { rearm } from '../jobs/arm.ts'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 
 export const RECAP_POST_JOB = 'recap.post'
 export const RECAP_DM_JOB = 'recap.dm'
@@ -73,8 +74,9 @@ export async function writeRecap(
 }
 
 /** This recap, when its author already wrote the very same words for this session. */
-function sameRecap(env: Env, entry: { sessionId: string; authorId: PersonId; body: string }) {
-  const { sessionLogs } = schema
+async function sameRecap(env: Env, entry: { sessionId: string; authorId: PersonId; body: string }) {
+  const { jobs, sessionLogs } = schema
+  const body = normaliseLogBody(entry.body) ?? ''
   return db(env)
     .select()
     .from(sessionLogs)
@@ -82,7 +84,10 @@ function sameRecap(env: Env, entry: { sessionId: string; authorId: PersonId; bod
       and(
         eq(sessionLogs.sessionId, entry.sessionId),
         eq(sessionLogs.author, entry.authorId),
-        eq(sessionLogs.body, normaliseLogBody(entry.body) ?? '')
+        eq(sessionLogs.body, body),
+        // One put right since (`rewriteRecap`) went out in other words: these are new to Discord.
+        sql`NOT EXISTS (SELECT 1 FROM ${jobs} WHERE ${jobs.id} = ${`${RECAP_POST_JOB}:`} || ${sessionLogs.id}
+          AND json_extract(${jobs.payload}, '$.sent') <> ${await fingerprint(body)})`
       )
     )
     .get()

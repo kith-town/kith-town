@@ -46,3 +46,5 @@ export const SESSION_RESTORED = 'session.restore'
  * may settle the poll that opens (`wasAsked`), which is the end of that one ask.
  */
 export const RESCHEDULE_CHOSEN = 'session.reschedule-chosen'
+/** Its GM said there won't be a recap of it, so the Inbox stops asking (`recapWaived`). */
+export const SESSION_NO_RECAP = 'session.no-recap'

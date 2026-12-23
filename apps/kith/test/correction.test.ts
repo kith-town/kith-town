@@ -39,11 +39,15 @@ interface Reply {
   data: { content?: string; components?: { components: { custom_id: string; label: string }[] }[] }
 }
 
-async function click(customId: string, userId: string): Promise<Reply> {
+async function click(
+  customId: string,
+  userId: string,
+  components?: { components: { custom_id: string; style?: number }[] }[]
+): Promise<Reply> {
   const res = await app.fetch(
     await discord.press(customId, {
       user: { id: userId },
-      message: { id: 'm1', channel_id: 'thread-1' }
+      message: { id: 'm1', channel_id: 'thread-1', ...(components ? { components } : {}) }
     }),
     discord.env(env)
   )
@@ -206,6 +210,20 @@ describe('the toggle', () => {
     expect(reply.data.content).toContain('2 of 2')
     const buttons = reply.data.components!.flatMap(row => row.components)
     expect(buttons.find(b => decodeCustomId(b.custom_id)?.arg === 'p-1')?.label).toContain('✓')
+  })
+
+  it('says what the button offered, though the site has said it since', async () => {
+    // The post still shows them as absent; the GM ticked them on the session's page.
+    const post = { components: [{ custom_id: toggleFor('p-1'), style: 2 }] }
+    await db(env)
+      .update(schema.attendance)
+      .set({ attended: 1, attendedSource: 'gm' })
+      .where(eq(schema.attendance.userId, 'p-1'))
+    await click(toggleFor('p-1'), GM, [post])
+    expect(await register('p-1')).toMatchObject({ attended: 1, attendedSource: 'gm' })
+    post.components[0]!.style = 3
+    await click(toggleFor('p-1'), GM, [post])
+    expect(await register('p-1')).toMatchObject({ attended: 0, attendedSource: 'gm' })
   })
 
   it('flips back', async () => {

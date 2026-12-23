@@ -46,7 +46,15 @@ export interface SessionPlan {
     syncedAt: number | null
     lastError: string | null
   }
-  logs: { id: number; author: string; authorName: string; body: string; createdAt: number }[]
+  logs: {
+    id: number
+    author: string
+    authorName: string
+    body: string
+    createdAt: number
+    /** The viewer wrote it. */
+    mine: boolean
+  }[]
   can: {
     poll: boolean
     lock: boolean
@@ -58,6 +66,8 @@ export interface SessionPlan {
     /** Called off, and still to come. */
     restore: boolean
     neverHappened: boolean
+    /** Played, and the viewer is its GM. */
+    recap: boolean
   }
   /** Whether what happens to it is posted in Discord. */
   tellsDiscord: boolean
@@ -94,6 +104,54 @@ export type SessionAct =
   | ({ act: 'change' } & SessionChange)
   | { act: 'cancel'; played?: boolean }
   | { act: 'poll'; slots: { startsAt: number; endsAt: number }[] }
+
+/** Whether somebody came. Shown at once, and put back if Kith.town won't have it. */
+export function useCame(id: string, campaignId: string | null) {
+  const client = useQueryClient()
+  const key = ['session-plan', id]
+  const mutationKey = ['came', id]
+  return useMutation({
+    mutationKey,
+    // One after another: two presses on one person end as the last one says.
+    scope: { id: `came:${id}` },
+    mutationFn: (said: { userId: string; came: boolean | null }) =>
+      api(`/api/v1/sessions/${encodeURIComponent(id)}/came`, { method: 'POST', body: said }),
+    onMutate: async ({ userId, came }) => {
+      await client.cancelQueries({ queryKey: key })
+      const before = client.getQueryData<SessionPlan>(key)?.roster.find(r => r.userId === userId)
+      client.setQueryData<SessionPlan>(
+        key,
+        plan =>
+          plan && {
+            ...plan,
+            roster: plan.roster.map(r =>
+              r.userId === userId ? { ...r, attended: came, corrected: true } : r
+            )
+          }
+      )
+      return before
+    },
+    onError: (_error, { userId }, before) => {
+      if (!before) return
+      const { attended, corrected } = before
+      client.setQueryData<SessionPlan>(
+        key,
+        plan =>
+          plan && {
+            ...plan,
+            roster: plan.roster.map(r => (r.userId === userId ? { ...r, attended, corrected } : r))
+          }
+      )
+    },
+    onSettled: () => {
+      // Read again after the last of several presses, so none is shown undone meanwhile.
+      if (client.isMutating({ mutationKey }) > 1) return
+      void client.invalidateQueries({ queryKey: key })
+      void client.invalidateQueries({ queryKey: ['campaign-record', campaignId] })
+      void client.invalidateQueries({ queryKey: ['people'] })
+    }
+  })
+}
 
 /** A session's own actions; afterwards the session, its table and the agenda are read again. */
 export function useSessionAct(id: string, campaignId: string | null) {

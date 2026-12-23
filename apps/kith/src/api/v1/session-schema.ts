@@ -80,7 +80,8 @@ export const SessionPlan = z
         author: z.string(),
         authorName: z.string(),
         body: z.string(),
-        createdAt: z.number().int()
+        createdAt: z.number().int(),
+        mine: z.boolean().openapi({ description: 'You wrote it, so you can change it.' })
       })
     ),
     can: z.object({
@@ -96,7 +97,8 @@ export const SessionPlan = z
       }),
       cancel: z.boolean(),
       restore: z.boolean().openapi({ description: 'It was called off, and its time is to come.' }),
-      neverHappened: z.boolean()
+      neverHappened: z.boolean(),
+      recap: z.boolean().openapi({ description: 'It was played, and you GM it: write it up.' })
     }),
     tellsDiscord: z.boolean().openapi({
       description: 'Whether what happens to it is posted in Discord: there is a channel to post in.'

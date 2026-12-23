@@ -1,7 +1,7 @@
 import type { PersonId } from '../people.ts'
 import { encodeCustomId } from '../discord/custom-id.ts'
 import { escapeMarkdown } from '../discord/markdown.ts'
-import { ButtonStyle, ComponentType } from '../discord/types.ts'
+import { ButtonStyle, ComponentType, type Interaction } from '../discord/types.ts'
 import { sessionTitle, type ProjectionTarget } from '../projection/target.ts'
 import { LIMIT, type MessagePayload } from './render.ts'
 
@@ -104,7 +104,7 @@ function correctionBody(
 
   if (dropped > 0) {
     lines.push(
-      `-# ${dropped} more on the roster than there are buttons; correct those on the campaign’s Record tab on the site.`
+      `-# ${dropped} more on the roster than there are buttons; correct those on the session’s page on the site.`
     )
   }
   lines.push(`-# As of <t:${Math.floor(asOf.getTime() / 1000)}:R>.`)
@@ -161,6 +161,14 @@ function toggle(sessionId: string, row: RegisterRow): Record<string, unknown> {
     label: `${row.attended ? '✓' : '✗'} ${row.name}`.slice(0, 80),
     custom_id: encodeCustomId({ action: 'attended', arg: toggleKey(row.userId), target: sessionId })
   }
+}
+
+/** Whether the button just tapped had them down as there: the site may have said otherwise since. */
+export function shownAsCame({ message, data }: Interaction): boolean | undefined {
+  const button = message?.components
+    ?.flatMap(row => row.components ?? [])
+    .find(one => one.custom_id === data?.custom_id)
+  return button && button.style === ButtonStyle.SUCCESS
 }
 
 /** Five to a row, which is all Discord allows. */

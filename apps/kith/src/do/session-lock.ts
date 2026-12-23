@@ -10,6 +10,7 @@ import { attendanceRows } from '../attendance/rows.ts'
 import { crossesThreshold, quorumOf, vetoed } from '../attendance/quorum.ts'
 import { loadProjectionTarget } from '../projection/target.ts'
 import { moveSession } from '../polls/move.ts'
+import { markCame } from '../attendance/came.ts'
 import { RESCHEDULE_JOB, STILL_TO_OPEN } from '../polls/reschedule.ts'
 import { GM_ASK_JOB, gmAskJob, gmAsked, withdrawGmAsk } from '../sessions/gm-call.ts'
 import { changeSession, type ChangeOutcome, type SessionChange } from '../sessions/change.ts'
@@ -132,10 +133,13 @@ export class SessionLock extends DurableObject<Env> {
    */
   async toggleAttended({
     sessionId,
-    userId
+    userId,
+    shown
   }: {
     sessionId: string
     userId: PersonId
+    /** What the button tapped showed: the tap means the other. */
+    shown?: boolean | undefined
   }): Promise<void> {
     return this.serialise(async () => {
       const current = await db(this.env)
@@ -146,7 +150,7 @@ export class SessionLock extends DurableObject<Env> {
         )
         .get()
 
-      const attended = current?.attended === 1 ? 0 : 1
+      const attended = (shown ?? current?.attended === 1) ? 0 : 1
 
       await db(this.env)
         .insert(schema.attendance)
@@ -158,6 +162,19 @@ export class SessionLock extends DurableObject<Env> {
           set: { attended, attendedSource: 'gm' }
         })
     })
+  }
+
+  /** The same from the site, which says which way: whether they came, of a session that was played. */
+  async markCame({
+    sessionId,
+    userId,
+    came
+  }: {
+    sessionId: string
+    userId: PersonId
+    came: boolean | null
+  }): Promise<'written' | 'not-played' | 'nobody'> {
+    return this.serialise(() => markCame(this.env, sessionId, userId, came))
   }
 
   /** The GM plays without whoever is out: behind the same queue as their answers. */

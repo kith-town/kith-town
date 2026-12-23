@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { useNameSession, type PastSession } from '../api.ts'
 import { onDay } from '../format.ts'
+import { useNameSession, type PastSession } from '../past.ts'
 import { Button } from '@kithtown/ui/react/button'
 import { SubmitButton } from './SubmitButton.tsx'
 
@@ -40,6 +40,7 @@ export function PastSessions({ past, canName }: { past: PastSession[]; canName: 
 function PastRow({ session, canName }: { session: PastSession; canName: boolean }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(session.title ?? '')
+  const [reading, setReading] = useState(false)
   const name = useNameSession()
 
   if (editing) {
@@ -90,8 +91,17 @@ function PastRow({ session, canName }: { session: PastSession; canName: boolean 
     <li className="past-session">
       <span className="num muted past-date">{onDay(session.startsAt)}</span>
       <span className="past-title">
-        {session.title ?? <span className="muted">No name yet</span>}
+        {session.title ?? (session.number === null ? 'A session' : `Session ${session.number}`)}
       </span>
+      {session.recaps.length ? (
+        <Button
+          className="past-name"
+          aria-expanded={reading}
+          onClick={() => setReading(open => !open)}
+        >
+          {reading ? 'Close the recap' : 'Read the recap'}
+        </Button>
+      ) : null}
       {canName ? (
         <Button
           className="past-name"
@@ -103,6 +113,18 @@ function PastRow({ session, canName }: { session: PastSession; canName: boolean 
         >
           {session.title ? 'Rename' : 'Name it'}
         </Button>
+      ) : null}
+      {reading ? (
+        <div className="past-recap stack">
+          {session.recaps.map(recap => (
+            <div key={`${recap.writtenAt}-${recap.body}`} className="stack" style={{ gap: 2 }}>
+              <span className="muted" style={{ fontSize: 13 }}>
+                {recap.author.name}, {onDay(recap.writtenAt)}
+              </span>
+              <p style={{ whiteSpace: 'pre-wrap' }}>{recap.body}</p>
+            </div>
+          ))}
+        </div>
       ) : null}
     </li>
   )

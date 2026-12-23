@@ -237,16 +237,34 @@ export function usePlaceSeen() {
   })
 }
 
-/** The recap of a session you ran, posted in its thread. */
+/** The recap of a session you ran, posted in its thread; with `logId`, one you wrote put right. */
 export function useRecap() {
   const refresh = useInboxRefresh()
+  const client = useQueryClient()
   return useMutation({
-    mutationFn: ({ sessionId, body }: { sessionId: string; body: string }) =>
-      api<{ body: string }>(`/api/v1/sessions/${encodeURIComponent(sessionId)}/recap`, {
-        method: 'POST',
-        body: { body }
-      }),
+    mutationFn: ({ sessionId, body, logId }: { sessionId: string; body: string; logId?: number }) =>
+      api<{ body: string }>(
+        `/api/v1/sessions/${encodeURIComponent(sessionId)}/recap${logId === undefined ? '' : `/${logId}`}`,
+        { method: logId === undefined ? 'POST' : 'PUT', body: { body } }
+      ),
     // Refused too: written already, or no longer theirs, it may have left the inbox.
+    onSettled: (_said, _error, { sessionId }) => {
+      void client.invalidateQueries({ queryKey: ['session-plan', sessionId] })
+      void client.invalidateQueries({ queryKey: ['home'] })
+      return refresh()
+    }
+  })
+}
+
+/** There won't be a recap of this one: the Inbox stops asking. */
+export function useNoRecap() {
+  const refresh = useInboxRefresh()
+  return useMutation({
+    mutationFn: (sessionId: string) =>
+      api(`/api/v1/sessions/${encodeURIComponent(sessionId)}/no-recap`, {
+        method: 'PUT',
+        body: {}
+      }),
     onSettled: refresh
   })
 }

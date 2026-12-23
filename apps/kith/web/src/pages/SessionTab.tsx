@@ -13,6 +13,7 @@ import { ChangeSession } from '../components/ChangeSession.tsx'
 import { type Day, DayRows, MAX_DAYS, nextKey } from '../components/DayRows.tsx'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { hoursAt, spanOf } from '../components/HoursFields.tsx'
+import { Recaps, WhoCame } from '../components/PlayedSession.tsx'
 import { StopPoll } from '../components/StopPoll.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { comingDay, listed, onDay, stamp, time } from '../format.ts'
@@ -121,7 +122,12 @@ export function SessionTab() {
         </div>
       ) : null}
       {plan.data ? (
-        <SessionBody plan={plan.data} onChanged={setSaid} onCalledOff={() => setSaid(null)} />
+        <SessionBody
+          key={plan.data.sessionId}
+          plan={plan.data}
+          onChanged={setSaid}
+          onCalledOff={() => setSaid(null)}
+        />
       ) : null}
     </>
   )
@@ -308,59 +314,39 @@ export function SessionBody({
           ) : null}
         </div>
       </section>
-      <section className="panel">
-        <div className="panel-head label">
-          <span>Who’s coming</span>
-        </div>
-        <div className="panel-body">
-          {roster.length ? (
-            <ul className="people-list">
-              {roster.map(r => (
-                <li key={r.userId}>
-                  <span>{r.name}</span>
-                  <span
-                    className={
-                      r.attended === null && r.intent && !r.ghost ? `answer ${r.intent}` : 'muted'
-                    }
-                  >
-                    {r.attended !== null
-                      ? r.attended
-                        ? 'Came'
-                        : 'Didn’t come'
-                      : r.ghost
+      {plan.state === 'PLAYED' ? (
+        <WhoCame plan={plan} />
+      ) : (
+        <section className="panel">
+          <div className="panel-head label">
+            <span>Who’s coming</span>
+          </div>
+          <div className="panel-body">
+            {roster.length ? (
+              <ul className="people-list">
+                {roster.map(r => (
+                  <li key={r.userId}>
+                    <span>{r.name}</span>
+                    <span className={r.intent && !r.ghost ? `answer ${r.intent}` : 'muted'}>
+                      {r.ghost
                         ? 'Ghost'
                         : r.intent
                           ? INTENT[r.intent]
                           : r.onRoster
                             ? silent
                             : 'Not heard from'}
-                    {r.note && !r.ghost ? ` · ${r.note}` : ''}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="empty">Nobody’s on its roster.</p>
-          )}
-        </div>
-      </section>
-      {plan.logs.length ? (
-        <section className="panel">
-          <div className="panel-head label">
-            <span>Written down</span>
-          </div>
-          <div className="panel-body stack" style={{ gap: 12 }}>
-            {plan.logs.map(log => (
-              <div key={log.id} className="stack" style={{ gap: 2 }}>
-                <span className="muted" style={{ fontSize: 13 }}>
-                  {log.authorName}, {stamp(log.createdAt)}
-                </span>
-                <p style={{ whiteSpace: 'pre-wrap' }}>{log.body}</p>
-              </div>
-            ))}
+                      {r.note && !r.ghost ? ` · ${r.note}` : ''}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="empty">Nobody’s on its roster.</p>
+            )}
           </div>
         </section>
-      ) : null}
+      )}
+      <Recaps plan={plan} />
       <Confirm
         open={ask !== null}
         heading={ask?.heading ?? ''}
