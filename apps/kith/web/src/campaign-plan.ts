@@ -47,6 +47,10 @@ export interface CampaignPlan {
   discordVoiceChannelId: string | null
   channelUrl: string | null
   staging: boolean
+  /** You are its GM and it is on no game site: you may make it on one. */
+  canMakeOn: boolean
+  /** The game site it is being made on just now. */
+  makingOn: 'salvageunion' | 'duality-town' | null
   runsCircle: boolean
   games: { id: string; name: string }[]
   upcoming: {

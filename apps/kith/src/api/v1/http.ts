@@ -145,3 +145,13 @@ export function keepAliveOf(c: Context<V1Env>): ((work: Promise<unknown>) => voi
     return undefined
   }
 }
+
+/** The request's `waitUntil`, or none where there is no execution context (a test's `app.fetch`). */
+export function waitUntilOf(c: Context<V1Env>): (work: Promise<unknown>) => void {
+  try {
+    const ctx = c.executionCtx
+    return work => ctx.waitUntil(work)
+  } catch {
+    return () => undefined
+  }
+}

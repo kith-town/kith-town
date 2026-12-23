@@ -118,12 +118,27 @@ describe('managedTable', () => {
       member: true,
       runs: false,
       gm: false,
+      concluded: false,
       next: entry as never,
       calledOff: [],
       upcoming: [],
       channel: null,
       recent: []
     })
+  })
+
+  test('a concluded one has nothing next, though it had a session on the calendar', async () => {
+    const over = { ...campaign, listing: { ...campaign.listing, state: 'CONCLUDED' } }
+    const table = await managedTable(
+      kith({
+        '/campaigns/c1/table': [
+          200,
+          { campaign: over, sessions: { underway: null, upcoming: [entry, entry], past: [] } }
+        ]
+      }),
+      'c1'
+    )
+    expect(table).toMatchObject({ concluded: true, next: null, upcoming: [], calledOff: [] })
   })
 
   test('carries its channel and its last three played sessions with their recaps', async () => {

@@ -32,6 +32,7 @@ import {
   KITHTOWN_STAMP_MARK_VIEWBOX
 } from '../internal/kithtown-stamp-art'
 import { day, sessionDay, time, when } from '../internal/campaign-card-dates'
+import { cssString, initial, initials, safeUrl } from '../internal/campaign-card-text'
 import { memberStyles } from '../internal/campaign-card-member-styles'
 import { publicStyles } from '../internal/campaign-card-public-styles'
 import type {
@@ -99,6 +100,7 @@ export class StCampaignCard extends StElement {
     closed: { type: Boolean, reflect: true },
     sessionLabel: { type: String, attribute: 'session-label' },
     nothingLabel: { type: String, attribute: 'nothing-label' },
+    concludedLabel: { type: String, attribute: 'concluded-label' },
     setUpLabel: { type: String, attribute: 'set-up-label' },
     whoLabel: { type: String, attribute: 'who-label' },
     answerLabel: { type: String, attribute: 'answer-label' },
@@ -174,6 +176,8 @@ export class StCampaignCard extends StElement {
   declare sessionLabel: string
   /** When no session is on the calendar. */
   declare nothingLabel: string
+  /** Said for the next session of a campaign that has concluded. */
+  declare concludedLabel: string
   /** Under that, to a GM: how to set one up. */
   declare setUpLabel: string
   /** Names the row of people for a screen reader. */
@@ -249,6 +253,7 @@ export class StCampaignCard extends StElement {
     this.closed = false
     this.sessionLabel = 'Session'
     this.nothingLabel = 'Nothing scheduled yet'
+    this.concludedLabel = 'This campaign has concluded.'
     this.setUpLabel = 'Set its day on Kith.town and Kith.town asks the table who’s in.'
     this.whoLabel = 'Who’s coming'
     this.answerLabel = 'Your answer'
@@ -352,7 +357,7 @@ export class StCampaignCard extends StElement {
     const canAnswer = game.answer !== undefined && game.next !== null
     const said = game.next === null ? null : canAnswer ? answer : game.said
     const gm = game.role === 'gm'
-    const go = gm && game.next === null ? this.scheduleLabel : this.kithLabel
+    const go = gm && game.next === null && !game.concluded ? this.scheduleLabel : this.kithLabel
     return html`<section part="card" aria-label=${`Kith.town: ${game.name}`}>
       <header part="head">
         ${stampMark()}
@@ -374,7 +379,7 @@ export class StCampaignCard extends StElement {
         <span
           >${
             game.next === null
-              ? this.nothingLabel
+              ? this.#none(game)
               : html`${this.#nextWord(game)}: <strong>${when(game.next, this.timeZone)}</strong>`
           }</span
         >
@@ -426,6 +431,10 @@ export class StCampaignCard extends StElement {
     </section>`
   }
 
+  #none(game: CampaignCardData): string {
+    return game.concluded ? this.concludedLabel : this.nothingLabel
+  }
+
   #nextWord(game: CampaignCardData): string {
     return game.standing === 'now' ? this.nowLabel : this.nextLabel
   }
@@ -454,9 +463,9 @@ export class StCampaignCard extends StElement {
     if (game.next === null) {
       return html`<div class="panel" part="next">
         <span class="label">${this.nextLabel}</span>
-        <span class="when">${this.nothingLabel}</span>
+        <span class="when">${this.#none(game)}</span>
         ${
-          game.role === 'gm'
+          game.role === 'gm' && !game.concluded
             ? html`<span class="muted">${game.channel === null ? this.setUpQuietLabel : this.setUpLabel}</span>`
             : nothing
         }
@@ -530,7 +539,7 @@ export class StCampaignCard extends StElement {
     const channel = game.channel
     if (!channel) {
       // With no channel of its own a reminder may reach nobody, so whoever sits here is offered email.
-      if (channel === undefined || (!gm && !game.seated)) return nothing
+      if (game.concluded || channel === undefined || (!gm && !game.seated)) return nothing
       return html`<div class="group" part="channel">
         ${
           gm
@@ -624,31 +633,6 @@ export class StCampaignCard extends StElement {
 
 function stampMark(): TemplateResult {
   return svg`<svg viewBox=${KITHTOWN_STAMP_MARK_VIEWBOX} fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d=${KITHTOWN_STAMP_MARK_SMALL}></path></svg>`
-}
-
-/** A web address (https, http or relative) as it is, or none: never `javascript:` or the like. */
-function safeUrl(url: string | null): string | undefined {
-  if (!url) return undefined
-  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(url.trim())?.[1]?.toLowerCase()
-  return scheme === undefined || scheme === 'https' || scheme === 'http' ? url : undefined
-}
-
-/** A URL as it is, with only what could end the CSS string it sits in escaped. */
-function cssString(url: string): string {
-  return url.replace(/[\\"\n\r\f]/g, ch => `\\${ch.charCodeAt(0).toString(16)} `)
-}
-
-/** The first letter of the name, past any "The" or "A", for a campaign with no logo. */
-function initial(name: string): string {
-  const words = name.trim()
-  return [...words.replace(/^(the|an?)\s+/i, '')][0]?.toUpperCase() ?? ''
-}
-
-/** Up to two letters for a person's dot: "Ada Grey" is AG, "rook" is R. */
-function initials(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean)
-  const letters = words.length > 1 ? [words[0], words[words.length - 1]] : words
-  return letters.map(word => [...(word ?? '')][0]?.toUpperCase() ?? '').join('')
 }
 
 define('st-campaign-card', StCampaignCard)

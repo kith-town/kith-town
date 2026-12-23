@@ -29,7 +29,7 @@ import type { PersonId } from './people.ts'
 import { and, asc, eq, isNull, lt, or, sql } from 'drizzle-orm'
 import { db, schema } from './db/index.ts'
 import { httpsUrl } from './hub/knowledge.ts'
-import { PLACE_JOB } from './jobs/place.ts'
+import { followOnto } from './site-arrival.ts'
 import type { Env } from './env.ts'
 import { personOfSignIn, signInAccountOf } from './console/session.ts'
 import { isOff } from './privacy/switch-off.ts'
@@ -254,31 +254,10 @@ async function adoptOne(env: Env, row: Row, at: number, until: number): Promise<
                'targetId', campaign_id, 'label', ?6, 'url', ?7, 'visibility', 'members')
              FROM site_backports WHERE ${stillHeld}`
           ).bind(...keyArgs, crypto.randomUUID(), linkId, name, url),
-          // As `placeJob` makes them; the job itself knows who has no place to seat.
-          env.DB.prepare(
-            `INSERT INTO jobs (id, kind, payload, run_at, idempotency_key)
-             SELECT ?4 || ':counted:' || user_id || ':' || campaign_id, ?4,
-               json_object('userId', user_id, 'campaignId', campaign_id, 'change', 'counted'),
-               unixepoch(), ?4 || ':counted:' || user_id || ':' || campaign_id
-             FROM (
-               SELECT m.user_id, m.campaign_id FROM campaign_members m WHERE m.role = 'player'
-               UNION
-               SELECT s.user_id, s.target_id FROM signups s
-               JOIN campaigns c ON c.id = s.target_id AND c.state = 'FORMING'
-               WHERE s.target_type = 'campaign_forming' AND s.state = 'in'
-             )
-             WHERE campaign_id = (SELECT campaign_id FROM site_backports WHERE ${stillHeld})
-             ON CONFLICT (id) DO UPDATE SET run_at = excluded.run_at, state = 'pending',
-               attempts = 0, last_error = NULL`
-          ).bind(...keyArgs, PLACE_JOB),
-          // A stop sign up already shows there too, however long ago it was pressed (`tellStops`).
-          env.DB.prepare(
-            `INSERT INTO site_stops (campaign_id, site, tried_at, asks)
-             SELECT campaign_id, site, 0, 1 FROM site_backports WHERE ${stillHeld}
-               AND EXISTS (SELECT 1 FROM stop_signs WHERE game_kind = 'campaign'
-                 AND game_id = site_backports.campaign_id AND lifted_at IS NULL)
-             ON CONFLICT DO UPDATE SET tried_at = 0, asks = asks + 1`
-          ).bind(...keyArgs)
+          ...followOnto(env, {
+            sql: `SELECT campaign_id, site FROM site_backports WHERE ${stillHeld}`,
+            binds: keyArgs
+          })
         ]),
     env.DB.prepare(
       `UPDATE site_backports SET state = ?4, refusal = ?5, settled_at = ?3 WHERE ${stillHeld}`

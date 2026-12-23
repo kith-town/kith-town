@@ -14,6 +14,7 @@ import { GetJarvis } from '../components/GetJarvis.tsx'
 import { useServerParts } from '../places.ts'
 import { HoursFields, lengthOf, regularHours, spanOf } from '../components/HoursFields.tsx'
 import { dayChange, NewDay, regularLine, type DayChange } from '../components/NewDay.tsx'
+import { MakeOn } from '../components/MakeOn.tsx'
 import { OnDiscord } from '../components/OnDiscord.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { WhoCanSee } from '../components/WhoCanSee.tsx'
@@ -43,6 +44,7 @@ export function CampaignTab() {
           {/* Keyed by the table and its circle, so moving to another of either starts its form afresh. */}
           <SettingsForm key={`${id}:${plan.data.circleId}`} plan={plan.data} />
           <WhoCanSee plan={plan.data} />
+          <MakeOn key={`${id}:on`} plan={plan.data} />
           {plan.data.runsCircle ? <MoveCircle plan={plan.data} /> : null}
         </>
       ) : null}

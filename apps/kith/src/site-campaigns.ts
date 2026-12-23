@@ -24,8 +24,9 @@ import { mintId } from './db/ids.ts'
 import type { Env } from './env.ts'
 import { HAND_OFF_SITES } from './hand-off-sites.ts'
 import type { PersonId } from './people.ts'
+import { MAKING_SECONDS, PICKED } from './site-arrival.ts'
 import { siteNamesOf } from './site-names.ts'
-import { KITH_ID, lacksMethod, SITE_IDS, SITES, type Site, withTimeout } from './sites.ts'
+import { KITH_ID, lacksMethod, SITE_IDS, SITES, siteSays, type Site, withTimeout } from './sites.ts'
 
 /** The circle a GM's site tables go in. */
 const MY_CAMPAIGNS = 'My campaigns'
@@ -120,7 +121,14 @@ export interface TableToLink {
  * one somebody else hosts, or one whose links hold a game site's page. Read from
  * Kith alone, so the list never waits on a site; the pick asks them (`heldByASite`).
  */
-export async function tablesToLink(env: Env, gm: string): Promise<TableToLink[]> {
+export async function tablesToLink(
+  env: Env,
+  gm: string,
+  /** Only this one of them, if it is one. */
+  only?: string,
+  /** Whether the one asking is who holds it while it is made on a site (`src/site-making.ts`). */
+  claimed = false
+): Promise<TableToLink[]> {
   const rows = await db(env)
     .select({ campaignId: schema.campaigns.id, name: schema.campaigns.name })
     .from(schema.campaigns)
@@ -130,6 +138,7 @@ export async function tablesToLink(env: Env, gm: string): Promise<TableToLink[]>
       and(
         eq(schema.campaignMembers.userId, gm),
         eq(schema.campaignMembers.role, 'gm'),
+        only === undefined ? undefined : eq(schema.campaigns.id, only),
         eq(schema.campaigns.kind, 'run'),
         eq(schema.campaigns.staging, 0),
         sql`coalesce(${schema.circles.staging}, 0) = 0`,
@@ -139,7 +148,11 @@ export async function tablesToLink(env: Env, gm: string): Promise<TableToLink[]>
         // One its site refused is on no site: theirs to link again.
         sql`NOT EXISTS (SELECT 1 FROM ${schema.siteBackports}
           WHERE ${schema.siteBackports.campaignId} = ${schema.campaigns.id}
-            AND ${schema.siteBackports.state} != 'refused')`
+            AND ${schema.siteBackports.state} != 'refused')`,
+        claimed
+          ? undefined
+          : sql`NOT EXISTS (SELECT 1 FROM site_making k WHERE k.campaign_id = ${schema.campaigns.id}
+              AND k.started_at > unixepoch() - ${MAKING_SECONDS})`
       )
     )
     .orderBy(sql`${schema.campaigns.createdAt} DESC`, asc(schema.campaigns.id))
@@ -176,9 +189,14 @@ async function linksToASite(env: Env, campaignId: string): Promise<boolean> {
  * by hand is known only there. `undefined` when none says so but one could not
  * be asked: the site it is being linked on can't speak for another.
  */
-async function heldByASite(env: Env, campaignId: string, gm: string): Promise<boolean | undefined> {
+async function heldByASite(
+  env: Env,
+  campaignId: string,
+  gm: string,
+  sites: readonly Site[] = SITE_IDS
+): Promise<boolean | undefined> {
   const answers = await Promise.all(
-    SITE_IDS.map(async site => {
+    sites.map(async site => {
       try {
         const bound = SITES[site].binding(env)
         if (bound === undefined) return false
@@ -204,8 +222,34 @@ async function heldByASite(env: Env, campaignId: string, gm: string): Promise<bo
   return answers.includes(true) ? true : answers.includes(undefined) ? undefined : false
 }
 
-/** The audit entry of a table picked for a site's campaign. */
-export const PICKED = 'campaign.pick'
+/**
+ * Whether `gm` may make a campaign they have here on `site` too: theirs to link
+ * (`tablesToLink`), and no site says it holds it. Asked by who has claimed it. `undefined` when one couldn't be asked.
+ * One `site` holds as theirs already is an earlier try Kith didn't hear the end of: the
+ * site answers that same campaign again, so it may be linked now.
+ */
+export async function freeToMake(
+  env: Env,
+  site: Site,
+  gm: PersonId,
+  campaignId: string
+): Promise<boolean | undefined> {
+  if ((await tablesToLink(env, gm, campaignId, true)).length === 0) return false
+  const [here, elsewhere] = await Promise.all([
+    heldByASite(env, campaignId, gm, [site]),
+    heldByASite(
+      env,
+      campaignId,
+      gm,
+      SITE_IDS.filter(other => other !== site)
+    )
+  ])
+  if (elsewhere === true) return false
+  if (here === undefined || elsewhere === undefined) return undefined
+  if (!here) return true
+  const said = await siteSays(env, site, campaignId, gm)
+  return said === 'away' ? undefined : said?.gm === gm
+}
 
 /** How long a pick waits on a site: the site asking waits on Kith for eight seconds in all. */
 const HELD_TIMEOUT_MS = 3_000
@@ -240,7 +284,9 @@ async function pickedTable(
       JOIN campaign_members m ON m.campaign_id = c.id AND m.user_id = ${gm} AND m.role = 'gm'
       WHERE c.id = ${campaignId} AND c.state != 'CONCLUDED' AND c.off_at IS NULL)
     AND NOT EXISTS (SELECT 1 FROM site_backports b
-      WHERE b.campaign_id = ${campaignId} AND b.state != 'refused')`
+      WHERE b.campaign_id = ${campaignId} AND b.state != 'refused')
+    AND NOT EXISTS (SELECT 1 FROM site_making k
+      WHERE k.campaign_id = ${campaignId} AND k.started_at > unixepoch() - ${MAKING_SECONDS})`
   const [, made] = await d.batch([
     // A refusal ties neither the table nor the site's campaign to anything any more.
     d

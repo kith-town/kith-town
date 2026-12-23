@@ -722,38 +722,6 @@ export function useCircleGameEdit(id: string) {
   })
 }
 
-/** The game sites a table can be made on too. Mirrors `SITES` in src/sites.ts. */
-export const GAME_SITES = [
-  { id: 'salvageunion', name: 'SalvageUnion.io' },
-  { id: 'duality-town', name: 'Duality.town' }
-] as const
-export type GameSite = (typeof GAME_SITES)[number]['id']
-
-/** A forming table just made, and, when it was asked for, what the game site said. */
-export interface MadeTable {
-  id: string
-  also?: { site: GameSite; url: string } | { site: GameSite; refusal: string }
-}
-
-export function useMakeTable(circleId: string) {
-  const client = useQueryClient()
-  return useMutation({
-    mutationFn: (input: { name: string; gameId?: string; alsoOn?: GameSite }) =>
-      api<MadeTable>(`/api/v1/circles/${encodeURIComponent(circleId)}/campaigns`, {
-        method: 'POST',
-        body: input
-      }),
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: ['my-tables'] })
-      void client.invalidateQueries({ queryKey: ['me'] })
-      void client.invalidateQueries({ queryKey: ['homes'] })
-      void client.invalidateQueries({ queryKey: ['people'] })
-      void client.invalidateQueries({ queryKey: ['circle-games', circleId] })
-      void client.invalidateQueries({ queryKey: ['games'] })
-    }
-  })
-}
-
 /** One of a circle's settings. Mirrors `CircleSetting` in src/api/v1/schemas.ts. */
 export interface CircleSetting {
   key: string

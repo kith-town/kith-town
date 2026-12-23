@@ -11,14 +11,15 @@
  * The site is never needed: a site unbound, away or refusing leaves the table
  * made on Kith, and the GM is told why.
  */
+import type { KithSite as KithSiteBinding } from '@kithtown/worker/kith'
 import type { PersonId } from './people.ts'
 import { eq } from 'drizzle-orm'
 import { db, schema } from './db/index.ts'
 import type { Env } from './env.ts'
-import { addLink } from './hub/knowledge.ts'
 import { avatarUrl } from './hub/people.ts'
 import { canAct } from './hub/visibility.ts'
 import { circleOf } from './circles/index.ts'
+import { linkMade } from './site-arrival.ts'
 import { kithPersonOf, siteNamesOf } from './site-names.ts'
 
 /**
@@ -57,7 +58,7 @@ export const TAKES_WITHOUT_DISCORD: ReadonlySet<Site> = new Set<Site>([
 export const SITE_IDS = Object.keys(SITES) as [Site, ...Site[]]
 
 /** What the GM is told of the site: its page there, or why it isn't made. */
-export type AlsoMade = { site: Site; url: string } | { site: Site; refusal: string }
+export type AlsoMade = { site: Site; url: string } | { site: Site; refusal: string; slow?: true }
 
 /**
  * Make the table `campaignId` on `site` too, for `actor`, and keep the page
@@ -70,18 +71,20 @@ export async function alsoMakeOn(
   campaignId: string,
   actor: PersonId,
   /** The request's `waitUntil`: a site too slow to answer in time finishes, and is linked, after. */
-  waitUntil: (work: Promise<unknown>) => void = () => undefined
+  waitUntil: (work: Promise<unknown>) => void = () => undefined,
+  /** They had it here already, and it was not made just now. */
+  already = false
 ): Promise<AlsoMade> {
   const { name, binding } = SITES[site]
   const away: AlsoMade = {
     site,
-    refusal: `${name} couldn’t be reached. The campaign is made on Kith.town.`
+    refusal: `${name} couldn’t be reached, so the campaign is on Kith.town only for now. Make it there later, from its Settings tab.`
   }
   // The sites read a Kith table's id as `kithtown/client` does: 64 characters at most.
   if (!KITH_ID.test(campaignId))
     return {
       site,
-      refusal: `Its name is too long for ${name}. The campaign is made on Kith.town; a shorter name can be linked there by hand.`
+      refusal: `The name it was made with is too long for ${name}, so it is on Kith.town only.`
     }
   const bound = binding(env)
   if (bound === undefined) return away
@@ -123,17 +126,29 @@ export async function alsoMakeOn(
           refusal: `${name} made the campaign, but its page there couldn’t be kept here. Find it in your campaigns on ${name}.`
         }
       }
+      // Asked about one made before, a site may answer the campaign it made for it once, which
+      // its GM has linked to another since.
+      if (already && !(await holds(bound, campaignId)))
+        return {
+          site,
+          refusal: `${name} has a campaign it made for this one before, and it isn’t linked to this one any more. Link it there again, or delete it there and try again.`
+        }
       try {
-        await addLink(
-          env,
-          'campaign',
+        await linkMade(env, {
           campaignId,
-          { label: name, url: answer.url, kind: 'vtt' },
+          site,
+          label: name,
+          url: answer.url,
+          name: campaign.name,
+          already,
           actor
-        )
+        })
       } catch (error) {
-        // Made there; only the link here is missing. The GM still gets the page.
+        // Made there; only the link here is missing. The GM still gets the page, or, with
+        // it on the Settings tab to do again, is asked to.
         console.error(`${site} link not kept`, error)
+        if (already)
+          return { site, refusal: `${name} has it now, but it isn’t linked here yet. Try again.` }
       }
       return { site, url: answer.url }
     })()
@@ -141,10 +156,19 @@ export async function alsoMakeOn(
       return await withTimeout(work)
     } catch (error) {
       if (!(error instanceof SiteTimeout)) throw error
-      waitUntil(work.catch(late => console.error(`${site} provision failed late`, late)))
+      waitUntil(
+        work.then(
+          late => {
+            if ('refusal' in late)
+              console.error(`${site} refused a campaign late`, campaignId, late.refusal)
+          },
+          (late: unknown) => console.error(`${site} provision failed late`, late)
+        )
+      )
       return {
         site,
-        refusal: `${name} is taking a while. It will be linked here once it is made there.`
+        refusal: `${name} is taking a while. It will be linked here once it is made there.`,
+        slow: true
       }
     }
   } catch (error) {
@@ -255,6 +279,13 @@ export async function siteAccounts(env: Env, person: PersonId): Promise<SiteAcco
     })
   )
 }
+
+/** Whether the site has a campaign linked to this one. One from before it could say is taken to. */
+const holds = (site: KithSiteBinding, kithCampaignId: string): Promise<boolean> =>
+  site.linked({ kithCampaignId }).catch((error: unknown) => {
+    if (lacksMethod(error)) return true
+    throw error
+  })
 
 /** A call refused because the site's Worker is from before it had that method. */
 export const lacksMethod = (error: unknown): boolean =>

@@ -154,6 +154,10 @@ export const RECORDS: Specimens = {
       state: 'the GM, nothing set up',
       markup: html`<st-campaign-card variant="member" .campaign=${{ ...CAMPAIGN, role: 'gm', next: null, channel: null }}></st-campaign-card>`
     },
+    {
+      state: 'the GM, concluded',
+      markup: html`<st-campaign-card variant="member" .campaign=${{ ...CAMPAIGN, role: 'gm', next: null, channel: null, concluded: true }}></st-campaign-card>`
+    },
     ...(
       [
         ['on now', { standing: 'now' }],

@@ -162,6 +162,8 @@ describe('st-campaign-card', () => {
   })
 
   test('links nowhere rather than to a javascript: address', async () => {
+    const hidden = await mount({ ...GAME, url: '\u0001java\tscript:alert(1)' })
+    expect(hidden.shadowRoot?.querySelector('a.card')?.hasAttribute('href')).toBe(false)
     const card = await mount({ ...GAME, url: 'javascript:alert(1)' })
     expect(root(card).querySelector('a')?.hasAttribute('href')).toBe(false)
   })
@@ -282,6 +284,16 @@ describe('st-campaign-card', () => {
     expect(root(card).querySelector('[part="channel"]')?.textContent?.trim()).toBe(
       'Get reminders by email'
     )
+  })
+
+  test('member: a concluded campaign says so, and has its GM set nothing up', async () => {
+    const gone = { ...MEMBER, role: 'gm', next: null, channel: null, concluded: true } as const
+    const card = await mount(gone, 'variant="member"')
+    const said = card.shadowRoot?.querySelector('[part="next"]')?.textContent ?? ''
+    expect(said).toContain('This campaign has concluded.')
+    expect(said).not.toContain('Set its day')
+    expect(card.shadowRoot?.querySelector('[part="channel"]')).toBeNull()
+    expect(card.shadowRoot?.querySelector('[part="go"]')?.textContent).toContain(card.kithLabel)
   })
 
   test('member: with no campaign, keeps its place and says why', async () => {

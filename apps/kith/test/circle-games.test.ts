@@ -1,3 +1,5 @@
+import { settlePlace } from '../src/campaigns/place.ts'
+import { INVITE_JOB } from '../src/jobs/invite.ts'
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -7,7 +9,7 @@ import { createApp } from '../src/http/app.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
 import { NO_SITES, as, caller, testEnv } from './helpers.ts'
-import { bothIds } from './rows.ts'
+import { addPerson, bothIds } from './rows.ts'
 
 /**
  * What whoever runs a circle makes in it from the dashboard: a new table, and
@@ -358,7 +360,15 @@ describe('a campaign made on a game site too (src/sites.ts)', () => {
       }
     })
 
-    sites = { DUALITY_TOWN: answering(async () => Promise.reject(new Error('provision_failed'))) }
+    const making = async () =>
+      (await env.DB.prepare('SELECT campaign_id, site FROM site_making').all()).results
+    let during: unknown
+    sites = {
+      DUALITY_TOWN: answering(async () => {
+        during = await making()
+        throw new Error('provision_failed')
+      })
+    }
     const away = await api('POST', `/circles/${FIRST_CIRCLE_ID}/campaigns`, await as('owner-1'), {
       name: 'Away There',
       alsoOn: 'duality-town'
@@ -366,9 +376,13 @@ describe('a campaign made on a game site too (src/sites.ts)', () => {
     expect(await away.json()).toMatchObject({
       also: {
         site: 'duality-town',
-        refusal: 'Duality.town couldn’t be reached. The campaign is made on Kith.town.'
+        refusal:
+          'Duality.town couldn’t be reached, so the campaign is on Kith.town only for now. Make it there later, from its Settings tab.'
       }
     })
+    // Held for that site while it is at it, so its Settings tab offers no other.
+    expect(during).toEqual([{ campaign_id: 'away-there', site: 'duality-town' }])
+    expect(await making()).toEqual([])
 
     sites = {}
     const unbound = await api(
@@ -421,6 +435,109 @@ describe('a campaign made on a game site too (src/sites.ts)', () => {
     expect(await plain.json()).toMatchObject({
       also: { refusal: expect.stringContaining('made the campaign, but its page') }
     })
+  })
+
+  it('makes a campaign its GM has already, and seats its players there; once, and never a test', async () => {
+    const page = 'https://salvageunion.io/campaigns/g-7'
+    // Whether the site holds it, and which GM's it says it is.
+    let held = false
+    let gm: string | null = null
+    sites = {
+      SALVAGEUNION: {
+        ...(answering(async () => {
+          // Renamed here while the site was at it.
+          if (held)
+            await env.DB.prepare("UPDATE campaigns SET name = 'Longer Road' WHERE id = ?")
+              .bind(id)
+              .run()
+          return { ok: true, gameId: 'g-7', url: page }
+        }) as object),
+        seated: async () => ({ seated: false, gm }),
+        linked: async () => held
+      } as never
+    }
+    const owner = await as('owner-1')
+    const { id } = (await (
+      await api('POST', `/circles/${FIRST_CIRCLE_ID}/campaigns`, owner, { name: 'Long Road' })
+    ).json()) as { id: string }
+    await addPerson('player-7', 'Seven')
+    await env.DB.prepare(
+      "INSERT INTO campaign_members (campaign_id, user_id, role) VALUES (?, 'player-7', 'player')"
+    )
+      .bind(id)
+      .run()
+    const may = async () =>
+      ((await (await api('GET', `/campaigns/${id}/plan`, owner)).json()) as { canMakeOn: boolean })
+        .canMakeOn
+    const make = (who: string) =>
+      api('POST', `/campaigns/${id}/sites`, who, { site: 'salvageunion' })
+    expect(await may()).toBe(true)
+    expect((await make(await as('player-7'))).status).toBe(404)
+    // The other site is still at it: one at a time, until it has had its two minutes.
+    const making = (ago: number) =>
+      env.DB.prepare(
+        "INSERT OR REPLACE INTO site_making VALUES (?, 'duality-town', unixepoch() - ?)"
+      )
+        .bind(id, ago)
+        .run()
+    await making(10)
+    expect(await may()).toBe(false)
+    expect((await make(owner)).status).toBe(409)
+    await making(125)
+    expect(await may()).toBe(true)
+    // One the site holds as somebody else's, which only it knows.
+    held = true
+    expect((await make(owner)).status).toBe(409)
+    expect(asked).toEqual([])
+    // The one it made once, which its GM has linked elsewhere since: not linked here again.
+    held = false
+    expect(await (await make(owner)).json()).toMatchObject({
+      refusal: expect.stringContaining('isn’t linked to this one any more')
+    })
+    held = true
+    // Held as theirs, it is an earlier try whose answer never came: linked now.
+    gm = 'owner-1'
+    await env.DB.prepare("INSERT INTO site_gone (campaign_id, site) VALUES (?, 'duality-town')")
+      .bind(id)
+      .run()
+
+    // Another site refused it for one of its own once: nothing to either of them any more.
+    await env.DB.prepare(
+      `INSERT INTO site_backports (site, site_campaign_id, campaign_id, gm_user_id, state, refusal)
+       VALUES ('duality-town', 'old-one', ?, 'owner-1', 'refused', 'no')`
+    )
+      .bind(id)
+      .run()
+
+    const made = await make(owner)
+    expect(made.status).toBe(200)
+    expect(await made.json()).toEqual({ site: 'salvageunion', url: page })
+    const job = await env.DB.prepare('SELECT payload FROM jobs WHERE id = ?')
+      .bind(`campaign.place:linked:player-7:${id}`)
+      .first<{ payload: string }>()
+    expect(JSON.parse(job?.payload ?? '{}')).toEqual({
+      userId: 'player-7',
+      campaignId: id,
+      change: 'linked'
+    })
+    // Their place is no news: no invite to the circle's server, which they may have left.
+    await settlePlace(env, JSON.parse(job?.payload ?? '{}'))
+    const invites = await env.DB.prepare('SELECT count(*) AS n FROM jobs WHERE kind = ?')
+      .bind(INVITE_JOB)
+      .first<{ n: number }>()
+    expect(invites?.n).toBe(0)
+    const count = async (sql: string) =>
+      (await env.DB.prepare(`SELECT count(*) AS n FROM ${sql}`).bind(id).first<{ n: number }>())?.n
+    // In use again, and theirs before the site's: never one to go with the site's.
+    expect(await count('site_gone WHERE campaign_id = ?')).toBe(0)
+    expect(await count("audit_log WHERE target_id = ? AND action = 'campaign.pick'")).toBe(1)
+    expect(await count("site_renames WHERE campaign_id = ? AND name = 'Longer Road'")).toBe(1)
+    expect(await count('links WHERE target_id = ?')).toBe(1)
+    expect(await count('site_making WHERE campaign_id = ?')).toBe(0)
+    expect(await count('site_backports WHERE campaign_id = ?')).toBe(0)
+    expect(await may()).toBe(false)
+    expect((await make(owner)).status).toBe(409)
+    expect(asked).toHaveLength(2)
   })
 
   it('refuses a site it does not know', async () => {

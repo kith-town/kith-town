@@ -348,6 +348,11 @@
         "attribute": "nothing-label"
       },
       {
+        "name": "concludedLabel",
+        "type": "string",
+        "attribute": "concluded-label"
+      },
+      {
         "name": "setUpLabel",
         "type": "string",
         "attribute": "set-up-label"

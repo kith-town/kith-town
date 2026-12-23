@@ -28,7 +28,8 @@ function move(from: CampaignState, to: CampaignState): { label: string; confirm?
   if (to === 'HIATUS') return { label: 'Rest it' }
   return {
     label: 'Conclude it',
-    confirm: 'A concluded campaign stays concluded: it can’t be started again.'
+    confirm:
+      'A concluded campaign stays concluded: it can’t be started again. If it is on a game site too, it plays on there, but Kith.town schedules nothing more for it.'
   }
 }
 

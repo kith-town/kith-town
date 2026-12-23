@@ -5,7 +5,7 @@ import { db, schema } from '../db/index.ts'
 import type { Env } from '../env.ts'
 import { inviteJob } from '../jobs/invite.ts'
 import { rearm } from '../jobs/arm.ts'
-import type { PlaceChange } from '../jobs/place.ts'
+import type { PlaceNews } from '../jobs/place.ts'
 import type { PersonId } from '../people.ts'
 import { syncSites } from '../site-seats.ts'
 import { hasPlace } from './claims.ts'
@@ -26,10 +26,12 @@ export async function settlePlace(env: Env, payload: Record<string, unknown>): P
   const { campaignId, change, ...named } = payload as {
     userId?: PersonId
     campaignId?: string
-    change?: PlaceChange
+    change?: PlaceNews
   }
   if (!named.userId || !campaignId) throw new Error('a place names a person and a campaign')
   const userId = await currentPerson(env, named.userId)
+  // No new place, so no invite to the circle's server, which they may have left since.
+  if (change === 'linked') return syncSites(env, campaignId, userId)
   const { campaigns, signups } = schema
   const held = await db(env)
     .select({ state: campaigns.state })

@@ -1,6 +1,6 @@
 import { z } from '@hono/zod-openapi'
 import { AgendaEntry } from './agenda-schema.ts'
-import { schedule } from './schedule-schema.ts'
+import { comingUp, makeOn, schedule } from './schedule-schema.ts'
 
 /**
  * The `/v1` contract: what each resource returns. `scripts/contract.ts` turns
@@ -477,6 +477,7 @@ export const CampaignPlan = z
     staging: z
       .boolean()
       .openapi({ description: 'A test campaign: it posts only to the Staging channels.' }),
+    ...makeOn,
     runsCircle: z.boolean().openapi({
       description:
         'Whether you run its circle, and so may change its Discord channels, role and test flag.'
@@ -484,25 +485,7 @@ export const CampaignPlan = z
     games: z
       .array(z.object({ id: z.string(), name: z.string() }))
       .openapi({ description: 'Its circle’s games, to pick from.' }),
-    upcoming: z.array(
-      z.object({
-        sessionId: z.string(),
-        title: z.string(),
-        startsAt: z.number().int(),
-        endsAt: z.number().int(),
-        day: z.string(),
-        dayLabel: z.string(),
-        state: z.string(),
-        inJeopardy: z.boolean()
-      })
-    ),
-    calledOff: z
-      .array(z.object({ sessionId: z.string(), title: z.string(), startsAt: z.number().int() }))
-      .openapi({ description: 'Sessions to come that were called off, which can go back on.' }),
-    upcomingNote: z
-      .string()
-      .nullable()
-      .openapi({ description: 'Why nothing is coming up, in words, or null when something is.' })
+    ...comingUp
   })
   .openapi('CampaignPlan')
 export type CampaignPlan = z.infer<typeof CampaignPlan>

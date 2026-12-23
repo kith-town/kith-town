@@ -35,6 +35,16 @@ export const siteGone = sqliteTable('site_gone', {
   goneAt: integer('gone_at').notNull().default(sql`(unixepoch())`)
 })
 
+/**
+ * A campaign being made on a game site just now (`src/site-making.ts`), so it is made on no
+ * other meanwhile. Gone once the site has answered; one that never did counts for two minutes.
+ */
+export const siteMaking = sqliteTable('site_making', {
+  campaignId: text('campaign_id').primaryKey(),
+  site: site(),
+  startedAt: integer('started_at').notNull()
+})
+
 /** A campaign's new name each game site is still to be told (`src/site-changed.ts`); gone once it answers. */
 export const siteRenames = sqliteTable(
   'site_renames',

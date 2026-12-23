@@ -7,9 +7,11 @@ import { InvalidCampaign, createCampaign } from '../../campaigns/write.ts'
 import { deleteGame, gameRows } from '../../console/games.ts'
 import { db, schema } from '../../db/index.ts'
 import type { Env } from '../../env.ts'
-import { Id, body, json, refusal, refuse, writeGuard, type V1Env } from './http.ts'
+import { Id, body, json, refusal, refuse, waitUntilOf, writeGuard, type V1Env } from './http.ts'
 import { CircleGame } from './schemas.ts'
-import { alsoMakeOn, SITE_IDS } from '../../sites.ts'
+import { makeOnAsWell } from '../../site-making.ts'
+import { SITE_IDS } from '../../sites.ts'
+import { AlsoMade } from './make-on-routes.ts'
 import { circleIsStaging } from '../../projection/staging.ts'
 import { circleToRun } from './circle-routes.ts'
 
@@ -69,16 +71,10 @@ const makeTableRoute = createRoute({
     201: json(
       z.object({
         id: z.string().openapi({ description: 'Its address: /tables/{id} in the dashboard.' }),
-        also: z
-          .union([
-            z.object({ site: z.enum(SITE_IDS), url: z.string() }),
-            z.object({ site: z.enum(SITE_IDS), refusal: z.string() })
-          ])
-          .optional()
-          .openapi({
-            description:
-              'Asked to make it on a game site too: its page there, or why it isn’t made there (the campaign is made here either way).'
-          })
+        also: AlsoMade.optional().openapi({
+          description:
+            'Asked to make it on a game site too: its page there, or why it isn’t made there (the campaign is made here either way).'
+        })
       }),
       'Made'
     ),
@@ -168,16 +164,6 @@ async function gameIn(env: Env, circleId: string, gameId: string): Promise<boole
   return Boolean(game && circleOf(game) === circleId)
 }
 
-/** The request's `waitUntil`, or none where there is no execution context (a test's `app.fetch`). */
-function waitUntilOf(c: Context<V1Env>): (work: Promise<unknown>) => void {
-  try {
-    const ctx = c.executionCtx
-    return work => ctx.waitUntil(work)
-  } catch {
-    return () => undefined
-  }
-}
-
 function invalid(c: Context<V1Env>, error: unknown) {
   if (error instanceof InvalidGame || error instanceof InvalidCampaign)
     return refuse(c, 'invalid', error.message)
@@ -221,7 +207,10 @@ export function circleGamesRoutes(v1: OpenAPIHono<V1Env>) {
           { id, also: { site: alsoOn, refusal: 'A test campaign is made on Kith.town only.' } },
           201
         )
-      return c.json({ id, also: await alsoMakeOn(c.env, alsoOn, id, userId, waitUntilOf(c)) }, 201)
+      return c.json(
+        { id, also: await makeOnAsWell(c.env, alsoOn, id, userId, waitUntilOf(c)) },
+        201
+      )
     } catch (error) {
       return invalid(c, error)
     }
