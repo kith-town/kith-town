@@ -24,15 +24,7 @@ import {
   release
 } from '../projection/publications.ts'
 import { siteNamesOf } from '../site-names.ts'
-import {
-  lacksMethod,
-  KITH_ID,
-  SITE_IDS,
-  SITES,
-  type Site,
-  TAKES_WITHOUT_DISCORD,
-  withTimeout
-} from '../sites.ts'
+import { lacksMethod, KITH_ID, SITE_IDS, SITES, type Site, withTimeout } from '../sites.ts'
 import { isPlayingIn } from './membership.ts'
 import { personFrom } from './people.ts'
 import type { GameRef } from './safety.ts'
@@ -363,16 +355,15 @@ async function tellStop(env: Env, site: Site, id: string): Promise<void> {
     }
     // Each name is for the GM it was pressed under, while they still are one.
     const gms = await gmsOf(env, game)
-    const names = (person: PersonId) => siteNamesOf(env, person, TAKES_WITHOUT_DISCORD.has(site))
     const up = await Promise.all(
       signs.map(async ({ sign, user }) => {
         const gm = gms.find(id => id === sign.gmUserId)
         return {
           id: sign.id,
-          person: await names(sign.userId),
+          person: await siteNamesOf(env, sign.userId),
           ...(gm === undefined
             ? { name: '', gm: null }
-            : { name: personFrom(user).name, gm: await names(gm) })
+            : { name: personFrom(user).name, gm: await siteNamesOf(env, gm) })
         }
       })
     )

@@ -40,10 +40,6 @@ export const discordIdIn = (person: PersonId): DiscordId | null =>
 /** A person's own id, and a sign-in account's (`crypto.randomUUID`). */
 export const ACCOUNT_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
 
-/** The sign-in account a person with no Discord is: their id, with the stand-in's mark or without. */
-export const accountIdIn = (person: PersonId): string =>
-  isStandIn(person) ? person.slice(STAND_IN.length) : person
-
 /**
  * How a Discord post names a person: a mention for somebody on Discord, their
  * name in bold for somebody without (there is nobody there to mention).

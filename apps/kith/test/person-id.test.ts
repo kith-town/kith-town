@@ -168,7 +168,7 @@ describe('signing in', () => {
     await db(env)
       .insert(schema.signInAccounts)
       .values({ accountId: 'by-mail', createdAt: 1, updatedAt: 1 })
-    await addPerson('account:by-mail', 'Ada by mail')
+    await addPerson('by-mail', 'Ada by mail')
     expect(await attachDiscord(env, 'by-mail', discord(ADA_DISCORD))).toBe('merge')
     expect(await attachDiscord(env, 'by-mail', discord('100000000000000007'))).toBe('attached')
     const row = await db(env)
@@ -182,7 +182,7 @@ describe('signing in', () => {
 
 describe('the game sites', () => {
   it('are told the Discord id and answered as the person', async () => {
-    expect(await siteNamesOf(env, ADA, true)).toEqual({ discordId: ADA_DISCORD, aliases: [] })
+    expect(await siteNamesOf(env, ADA)).toEqual({ discordId: ADA_DISCORD })
     expect(await kithPersonOf(env, ADA_DISCORD)).toBe(ADA)
   })
 })

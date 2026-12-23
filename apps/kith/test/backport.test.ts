@@ -113,8 +113,8 @@ describe('bringing a back-ported campaign onto its site', () => {
     await bringOnto(sites, GM, NOW)
 
     expect(asked).toEqual([
-      { discordId: GM, aliases: [], gameId: 'g-1', kithCampaignId: 'union-crawl' },
-      { discordId: GM, aliases: [], campaignId: 'c-1', kithCampaignId: 'the-hollow' }
+      { accountId: `acc-${GM}`, discordId: GM, gameId: 'g-1', kithCampaignId: 'union-crawl' },
+      { accountId: `acc-${GM}`, discordId: GM, campaignId: 'c-1', kithCampaignId: 'the-hollow' }
     ])
     expect(await row('g-1')).toMatchObject({ state: 'linked', settledAt: AT })
     expect(await row('c-1')).toMatchObject({ state: 'linked', settledAt: AT })

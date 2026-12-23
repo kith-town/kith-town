@@ -316,7 +316,6 @@ describe('a campaign made on a game site too (src/sites.ts)', () => {
       {
         accountId: expect.any(String),
         discordId: 'owner-1',
-        aliases: [],
         username: 'uowner-1',
         name: 'Owner One',
         avatarUrl: null,

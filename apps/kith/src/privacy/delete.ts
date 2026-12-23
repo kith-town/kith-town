@@ -4,7 +4,7 @@ import type { Env } from '../env.ts'
 import { ALERTED, oweSites, resumedLater } from '../hub/stop-now.ts'
 import { db, schema } from '../db/index.ts'
 import { discordOf } from '../db/users.ts'
-import { accountIdIn, type DiscordId, type PersonId, personIdFor, STAND_IN } from '../people.ts'
+import { type DiscordId, type PersonId, personIdFor } from '../people.ts'
 import { FIRST_CIRCLE_ID } from '../db/schema.ts'
 import { nextInQueue } from '../campaigns/forming-signup.ts'
 import { signInAccountOf } from '../console/session.ts'
@@ -146,8 +146,8 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
 
   // Their sign-in: every browser they are signed in on is signed out, and the
   // account goes (the kit's tables, src/console/session.ts). Again after the
-  // row below, for a sign-in that raced this one. A stand-in's sign-in goes
-  // last: it is the one way back to `account:<id>`, so a deletion that fails
+  // row below, for a sign-in that raced this one. With no Discord it goes
+  // last: it is the one way back to them, so a deletion that fails
   // partway leaves them able to sign in and try again. Their sessions go now.
   const signIn =
     discordId === null
@@ -281,12 +281,9 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
     ...(discordId === null ? [] : renamePerson(env, person, personIdFor(discordId)))
   ])
   const raced = await forgetSignIn(env, person, discordId)
-  // A stand-in who signed in again meanwhile may have been made again
+  // Somebody without Discord who signed in again meanwhile may have been made again
   // (`welcomeStandIn`); with their account gone now, nothing could reach it.
-  if (discordId === null)
-    await d
-      .delete(schema.users)
-      .where(inArray(schema.users.id, [person, `${STAND_IN}${accountIdIn(person)}`]))
+  if (discordId === null) await d.delete(schema.users).where(eq(schema.users.id, person))
 
   // What they alone ran, or ran with somebody switched off, may show or hide now.
   await settleCampaigns(env)
@@ -324,20 +321,19 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
 
 /** The person's sign-in account and its sessions deleted: how many of each. */
 /**
- * A stand-in's sessions and passes, ahead of their data: no request of theirs
- * can make their person again (`welcomeStandIn`) while it goes. Their account
- * stays until the end, the one way back to `account:<id>` if this fails.
+ * The sessions and passes of somebody without Discord, ahead of their data: no
+ * request of theirs can make their person again (`welcomeStandIn`) while it
+ * goes. Their account stays until the end, the one way back to them if this fails.
  */
 async function signOutEverywhere(
   env: Env,
   person: PersonId
 ): Promise<{ accounts: number; sessions: number }> {
   const d = db(env)
-  const accountId = accountIdIn(person)
-  await d.delete(schema.signInPasses).where(eq(schema.signInPasses.accountId, accountId))
+  await d.delete(schema.signInPasses).where(eq(schema.signInPasses.accountId, person))
   const sessions = await d
     .delete(schema.signInSessions)
-    .where(eq(schema.signInSessions.accountId, accountId))
+    .where(eq(schema.signInSessions.accountId, person))
     .returning({ id: schema.signInSessions.id })
   return { accounts: 0, sessions: sessions.length }
 }

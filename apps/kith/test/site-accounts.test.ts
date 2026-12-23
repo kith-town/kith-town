@@ -17,7 +17,7 @@ import { bothIds } from './rows.ts'
 const ME = '111111111111111111'
 const MAIL = '0b6c8f0e-6f1e-4c39-9d0a-5a4f1c2b3d4e'
 
-function site(answer: (input: { discordId: string; aliases: string[] }) => Promise<unknown>) {
+function site(answer: (input: { accountId?: string; discordId?: string }) => Promise<unknown>) {
   return { account: answer } as never
 }
 
@@ -62,12 +62,12 @@ describe('siteAccounts', () => {
         url: 'https://duality.town/account/'
       }
     ])
-    expect(asked).toEqual([{ discordId: ME, aliases: [] }])
+    expect(asked).toEqual([{ discordId: ME }])
   })
 
-  it('asks by the person as Kith names them, with the names a site may know them by from before', async () => {
+  it('asks by the person’s permanent id, with the Discord they attached', async () => {
     await db(env).delete(schema.signInAccounts)
-    // Born by email, then attached Discord here: a site still knows them as account:<id>.
+    // Born by email, then attached Discord here.
     await db(env).insert(schema.signInAccounts).values({
       accountId: MAIL,
       discordId: null,
@@ -83,23 +83,17 @@ describe('siteAccounts', () => {
       })
     })
     await siteAccounts(sites, ME)
-    await siteAccounts(sites, `account:${MAIL}`)
-    // Their Sign in with Kith lands on a site as account:by-mail: that name first.
-    expect(asked).toEqual([
-      { accountId: MAIL, attachedDiscord: ME, discordId: `account:${MAIL}`, aliases: [ME] },
-      { accountId: MAIL, discordId: `account:${MAIL}`, aliases: [] }
-    ])
+    await siteAccounts(sites, MAIL)
+    expect(asked).toEqual([{ accountId: MAIL, attachedDiscord: ME }, { accountId: MAIL }])
     // Beside an account born with that Discord too: Discord sign-in still lands on the one
-    // that attached it, so that name stays first.
+    // that attached it, so that is the one named.
     await db(env)
       .insert(schema.signInAccounts)
       .values({ accountId: 'by-discord', discordId: ME, createdAt: 1, updatedAt: 1 })
     await siteAccounts(sites, ME)
     expect(asked.at(-1)).toEqual({
       accountId: MAIL,
-      attachedDiscord: ME,
-      discordId: `account:${MAIL}`,
-      aliases: [ME]
+      attachedDiscord: ME
     })
     await db(env).delete(schema.signInAccounts)
   })

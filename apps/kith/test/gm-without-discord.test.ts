@@ -92,7 +92,7 @@ beforeEach(async () => {
     'sign_in_accounts'
   ])
     await env.DB.prepare(`DELETE FROM ${table}`).run()
-  await env.DB.prepare("DELETE FROM users WHERE discord_id LIKE 'account:%'").run()
+  await env.DB.prepare('DELETE FROM users WHERE discord_user_id IS NULL').run()
 })
 
 describe('a GM without Discord', () => {

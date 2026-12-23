@@ -11,9 +11,7 @@ import { d1Sql } from '@kithtown/worker/d1'
 import { SIGN_IN_TABLES } from '../src/console/session.ts'
 
 /**
- * People keyed by their sign-in account's id (#360): this release reads them
- * as well as the ids of before, so the conversion can go out, or be undone,
- * apart from the code.
+ * People keyed by their sign-in account's id (#360).
  */
 const EMAIL = '0b6c8f0e-6f1e-4c39-9d0a-5a4f1c2b3d4e'
 const DISCORD = '1c7d9f1f-7a2f-4d4a-8e1b-6b5a2d3c4e5f'
@@ -71,16 +69,13 @@ describe('somebody keyed by their account', () => {
     expect(discordIdIn(EMAIL)).toBeNull()
   })
 
-  it('goes to the game sites by the permanent id, beside the same names as before', async () => {
-    expect(await siteNamesOf(env, EMAIL, true)).toEqual({
-      accountId: EMAIL,
-      discordId: `account:${EMAIL}`,
-      aliases: []
+  it('goes to the game sites by the permanent id, and their Discord', async () => {
+    expect(await siteNamesOf(env, EMAIL)).toEqual({
+      accountId: EMAIL
     })
-    expect(await siteNamesOf(env, DISCORD, true)).toEqual({
+    expect(await siteNamesOf(env, DISCORD)).toEqual({
       accountId: DISCORD,
-      discordId: '1001',
-      aliases: []
+      discordId: '1001'
     })
     await env.DB.batch([
       env.DB.prepare(
@@ -88,15 +83,13 @@ describe('somebody keyed by their account', () => {
       ).bind(EMAIL),
       env.DB.prepare("UPDATE users SET discord_user_id = '1002' WHERE discord_id = ?").bind(EMAIL)
     ])
-    expect(await siteNamesOf(env, EMAIL, true)).toEqual({
+    expect(await siteNamesOf(env, EMAIL)).toEqual({
       accountId: EMAIL,
-      attachedDiscord: '1002',
-      discordId: `account:${EMAIL}`,
-      aliases: ['1002']
+      attachedDiscord: '1002'
     })
     // Their own id is another account's by now (that Discord came off it): not theirs to send.
     await env.DB.prepare('UPDATE sign_in_accounts SET linked_discord_id = NULL').run()
-    expect(await siteNamesOf(env, EMAIL, true)).toEqual({ discordId: '1002', aliases: [] })
+    expect(await siteNamesOf(env, EMAIL)).toEqual({ discordId: '1002' })
     expect(await kithPersonOf(env, `account:${EMAIL}`)).toBe(EMAIL)
     expect(await kithPersonOf(env, '1001')).toBe(DISCORD)
   })

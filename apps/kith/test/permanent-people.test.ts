@@ -289,14 +289,7 @@ describe('somebody new', () => {
     )
       .bind(EMAIL)
       .run()
-    // Named by the site while the conversion went out.
-    await env.DB.prepare(
-      "INSERT INTO circles (id, name, slug, owner_user_id) VALUES ('c1', 'My campaigns', 'tables-1', ?)"
-    )
-      .bind(BEA)
-      .run()
     expect(await ensureUser(env, EMAIL)).toBe(EMAIL)
-    expect(await one('SELECT owner_user_id AS owner FROM circles')).toEqual({ owner: EMAIL })
     expect(await one('SELECT global_name AS name, dm_state AS dm, bot FROM users')).toEqual({
       name: 'Bea',
       dm: 'closed',
@@ -304,21 +297,17 @@ describe('somebody new', () => {
     })
   })
 
-  it('is made on a first visit with what a site made for them, and only once confirmed', async () => {
-    await env.DB.batch([
-      env.DB.prepare(
-        "INSERT INTO sign_in_accounts (account_id, name, password_email, created_at, updated_at) VALUES (?, 'Bea', 'bea@example.com', 1, 1)"
-      ).bind(EMAIL),
-      env.DB.prepare(
-        "INSERT INTO circles (id, name, slug, owner_user_id) VALUES ('c1', 'My campaigns', 'tables-1', ?)"
-      ).bind(BEA)
-    ])
+  it('is made on a first visit, and only once confirmed', async () => {
+    await env.DB.prepare(
+      "INSERT INTO sign_in_accounts (account_id, name, password_email, created_at, updated_at) VALUES (?, 'Bea', 'bea@example.com', 1, 1)"
+    )
+      .bind(EMAIL)
+      .run()
     const token = await openSession(d1Sql(env.DB), EMAIL, NOW.getTime(), SIGN_IN_TABLES)
     await ensureUser(env, EMAIL)
     expect(await sessionFrom(env, `kith_session=${token}`, NOW)).toBeUndefined()
     await env.DB.prepare('UPDATE sign_in_accounts SET email_verified_at = 1').run()
     expect(await sessionFrom(env, `kith_session=${token}`, NOW)).toEqual({ userId: EMAIL })
-    expect(await one('SELECT owner_user_id AS owner FROM circles')).toEqual({ owner: EMAIL })
   })
 
   it('signs in by a link made out to an id they had before', async () => {

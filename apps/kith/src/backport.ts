@@ -23,6 +23,7 @@
  * leaves the row waiting for the next try: on their next sign-in, or the hourly
  * sweep.
  */
+import type { KithPersonInput } from '@kithtown/worker/kith'
 import { discordOf } from './db/users.ts'
 import type { PersonId } from './people.ts'
 import { and, asc, eq, isNull, lt, or, sql } from 'drizzle-orm'
@@ -32,7 +33,7 @@ import { PLACE_JOB } from './jobs/place.ts'
 import type { Env } from './env.ts'
 import { personOfSignIn, signInAccountOf } from './console/session.ts'
 import { isOff } from './privacy/switch-off.ts'
-import { type SiteNames, siteNamesOf } from './site-names.ts'
+import { siteNamesOf } from './site-names.ts'
 import {
   type AdoptInput,
   isHttps,
@@ -40,7 +41,6 @@ import {
   SITES,
   type Site,
   SiteTimeout,
-  TAKES_WITHOUT_DISCORD,
   withTimeout
 } from './sites.ts'
 
@@ -63,7 +63,7 @@ export const SIGN_IN_BUDGET_MS = 10_000
 /** The site's own name for its campaign, as `KithSite.adopt` takes it. */
 function adoptInput(
   site: Site,
-  names: SiteNames,
+  names: KithPersonInput,
   siteCampaignId: string,
   kithCampaignId: string
 ): AdoptInput {
@@ -207,12 +207,7 @@ async function adoptOne(env: Env, row: Row, at: number, until: number): Promise<
     // Never past the budget: the time left, or the sites' own timeout if sooner.
     answer = await withTimeout(
       bound.adopt(
-        adoptInput(
-          site,
-          await siteNamesOf(env, row.gmUserId, TAKES_WITHOUT_DISCORD.has(site)),
-          row.siteCampaignId,
-          row.campaignId
-        )
+        adoptInput(site, await siteNamesOf(env, row.gmUserId), row.siteCampaignId, row.campaignId)
       ),
       Math.max(1000, Math.min(SITE_ASK_MS, until - Date.now()))
     )

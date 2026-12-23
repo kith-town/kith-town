@@ -25,7 +25,7 @@ import { canAct } from './hub/visibility.ts'
 import { type ArmedJob, rearm } from './jobs/arm.ts'
 import { PLACE_JOB, type PlaceChange } from './jobs/place.ts'
 import { kithPersonOf, siteNamesOf } from './site-names.ts'
-import { KITH_ID, SITES, SITE_IDS, type Site, TAKES_WITHOUT_DISCORD, withTimeout } from './sites.ts'
+import { KITH_ID, SITES, SITE_IDS, type Site, withTimeout } from './sites.ts'
 
 export const SITE_SEAT_JOB = 'site.seat'
 
@@ -171,9 +171,7 @@ async function seatOrUnseat(env: Env, job: SeatJob, changes: number): Promise<vo
   if (campaign.offAt !== null)
     return rearm(db(env), [againJob({ ...job, step: Math.max(job.step, 1) })])
   const binding = SITES[site].binding(env)!
-  // Named as each site takes them; the avatar stays under the Discord id
-  // among their aliases (`provisionInput`).
-  const names = await siteNamesOf(env, userId, TAKES_WITHOUT_DISCORD.has(site))
+  const names = await siteNamesOf(env, userId)
   // Only on a campaign whose GM there still runs this table here.
   const there = await withTimeout(binding.seated({ ...names, kithCampaignId: campaignId }))
   // Only somebody who gave their place up is taken off a site, and only a place taken seats them.

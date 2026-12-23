@@ -18,7 +18,7 @@ import { PICKED } from './site-campaigns.ts'
 import { SITE_ORIGINS } from './origins.ts'
 import type { PersonId } from './people.ts'
 import { enqueueUnprojection } from './projection/outbox.ts'
-import { SITE_IDS, SITES, type Site, TAKES_WITHOUT_DISCORD, withTimeout } from './sites.ts'
+import { SITE_IDS, SITES, type Site, withTimeout } from './sites.ts'
 import { siteNamesOf } from './site-names.ts'
 
 /** What became of Kith's campaign: gone too, its GM asked, or left as it is. */
@@ -195,7 +195,7 @@ export async function linkedElsewhere(
       const binding = SITES[other].binding(env)
       if (binding === undefined) return 'unsure' as const
       try {
-        const names = await siteNamesOf(env, viewer, TAKES_WITHOUT_DISCORD.has(other))
+        const names = await siteNamesOf(env, viewer)
         const answer = await withTimeout(
           binding.seated({ ...names, kithCampaignId: campaignId }),
           ELSEWHERE_MS

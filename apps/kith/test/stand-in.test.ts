@@ -6,8 +6,8 @@ import { visitor } from './helpers.ts'
 
 /**
  * Kith without Discord: somebody who signs up by email is a person on Kith,
- * keyed by the kit's stand-in (`account:<id>`) as everybody else is by their
- * Discord id, so Kith's pages open for them.
+ * keyed by their account's id as everybody else is, so Kith's pages open for
+ * them.
  */
 const app = createApp()
 

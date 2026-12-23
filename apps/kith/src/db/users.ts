@@ -1,14 +1,7 @@
 import { eq, inArray, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { renamePerson } from '../people-move.ts'
-import {
-  accountIdIn,
-  type DiscordId,
-  discordIdIn,
-  type PersonId,
-  personIdFor,
-  STAND_IN
-} from '../people.ts'
+import { type DiscordId, discordIdIn, type PersonId, personIdFor } from '../people.ts'
 import { db, schema } from './index.ts'
 import type { InteractionUser } from '../discord/types.ts'
 
@@ -96,21 +89,15 @@ export async function ensureUser(env: Env, named: PersonId): Promise<PersonId> {
   const discordId = discordIdIn(person)
   if (discordId !== null) return newPerson(env, discordId)
   // Signed up by email or Google, and never on Kith's own pages: as their first visit makes them.
-  const account = accountIdIn(person)
-  await env.DB.batch([
-    env.DB.prepare(
-      `${WELCOME} SELECT account_id, null, name, ?, 'closed', 0 FROM sign_in_accounts
-       WHERE account_id = ? AND (password_email IS NULL OR email_verified_at IS NOT NULL)
-       ON CONFLICT DO NOTHING`
-    ).bind(mintFeedToken(), account),
-    ...namedAsStandIn(env, account)
-  ])
-  return account
+  await env.DB.prepare(
+    `${WELCOME} SELECT account_id, null, name, ?, 'closed', 0 FROM sign_in_accounts
+     WHERE account_id = ? AND (password_email IS NULL OR email_verified_at IS NOT NULL)
+     ON CONFLICT DO NOTHING`
+  )
+    .bind(mintFeedToken(), person)
+    .run()
+  return person
 }
-
-/** What was written down under the name a game site has for somebody without Discord, made theirs. */
-export const namedAsStandIn = (env: Env, accountId: PersonId): D1PreparedStatement[] =>
-  renamePerson(env, `${STAND_IN}${accountId}`, accountId)
 
 /**
  * The row of somebody without Discord, its values to follow: nobody to DM
