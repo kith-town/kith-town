@@ -12,6 +12,7 @@ import {
 import { InterestByName } from './InterestByName.tsx'
 import { GetJarvis } from './GetJarvis.tsx'
 import { Button } from '@kithtown/ui/react/button'
+import { SendButton } from './SendButton.tsx'
 
 const MINE: Record<NonNullable<Listing['mine']>, string> = {
   in: 'You’re in',
@@ -132,14 +133,14 @@ export function SignupButtons({ listing, big = false }: { listing: Listing; big?
   ) : null
   const busy = signup.isPending && intent ? <p className="muted">Asking…</p> : null
   const ask = (
-    <Button
+    <SendButton
       variant="primary"
       className={bigClass}
-      disabled={signup.isPending}
+      sending={signup.isPending}
       onClick={() => signup.mutate('in')}
     >
       {play}
-    </Button>
+    </SendButton>
   )
 
   if (listing.mine) {
@@ -151,13 +152,13 @@ export function SignupButtons({ listing, big = false }: { listing: Listing; big?
           {mine === 'interested' && takes ? ask : null}
           {/* Once it runs, a seat is given up below its roster, asked once first. */}
           {mine === 'declined' || (mine === 'in' && !forming) ? null : (
-            <Button
+            <SendButton
               className={bigClass}
-              disabled={signup.isPending}
+              sending={signup.isPending}
               onClick={() => signup.mutate('out')}
             >
               {mine === 'asked' ? 'Never mind' : 'Un-sign up'}
-            </Button>
+            </SendButton>
           )}
         </div>
         {busy}
@@ -179,13 +180,13 @@ export function SignupButtons({ listing, big = false }: { listing: Listing; big?
       <div className="row">
         {ask}
         {forming ? (
-          <Button
+          <SendButton
             className={bigClass}
-            disabled={signup.isPending}
+            sending={signup.isPending}
             onClick={() => signup.mutate('interested')}
           >
             Interested
-          </Button>
+          </SendButton>
         ) : null}
       </div>
       {busy ?? what}

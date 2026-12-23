@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { Button } from '@kithtown/ui/react/button'
 import type { StatusTone } from '@kithtown/ui/react/status'
 import { type InboxItem, useAskAnswer, usePlaceSeen } from '../inbox.ts'
 import { DeclineAsk } from './DeclineAsk.tsx'
 import { type EntryProps, refused } from './InboxEntry.tsx'
 import { ToTable } from './To.tsx'
+import { SendButton } from './SendButton.tsx'
 
 /** What an ask came to, or a seat off the waitlist. */
 export const ANSWERED: Record<
@@ -51,17 +51,17 @@ export function Ask({ item, shell, onDone }: EntryProps<'ask'>) {
     `${item.person.name} asks to join ${item.table?.name ?? 'your campaign'}`,
     item.full ? <>Every seat is taken.</> : <>Let them in and they’re a player in it.</>,
     <>
-      <Button
+      <SendButton
         slot="actions"
         variant="primary"
-        disabled={ask.isPending}
+        sending={ask.isPending}
         onClick={() => answer('let-in')}
       >
         Let them in
-      </Button>
-      <Button slot="actions" disabled={ask.isPending} onClick={() => setDeclining(true)}>
+      </SendButton>
+      <SendButton slot="actions" sending={ask.isPending} onClick={() => setDeclining(true)}>
         Not this time
-      </Button>
+      </SendButton>
     </>,
     <DeclineAsk
       name={declining ? item.person.name : null}
@@ -85,13 +85,13 @@ export function Place({ item, shell, onDone }: EntryProps<'place'>) {
           </ToTable>
         </span>
       ) : null}
-      <Button
+      <SendButton
         slot="actions"
-        disabled={seen.isPending}
+        sending={seen.isPending}
         onClick={() => seen.mutate(item.askId, { onError: error => onDone(refused(error)) })}
       >
         Got it
-      </Button>
+      </SendButton>
     </>
   )
 }

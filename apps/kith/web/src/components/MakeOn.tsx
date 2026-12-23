@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Button } from '@kithtown/ui/react/button'
 import { throughHandOff } from '../../../src/hand-off-sites.ts'
 import { type CampaignPlan, useCampaignPlan } from '../api.ts'
 import { GAME_SITES, type GameSite, useMakeOn } from '../make-on.ts'
+import { SendButton } from './SendButton.tsx'
 
 /**
  * Make a campaign you have here on a game site too. Only for its GM, and only while
@@ -26,7 +26,7 @@ export function MakeOn({ plan }: { plan: CampaignPlan }) {
   return (
     <section className="panel">
       <div className="panel-head label">
-        <span>On a game site</span>
+        <h2>On a game site</h2>
       </div>
       <div className="panel-body stack" style={{ gap: 8 }}>
         {made && 'url' in made ? (
@@ -66,9 +66,9 @@ export function MakeOn({ plan }: { plan: CampaignPlan }) {
                   </option>
                 ))}
               </select>
-              <Button disabled={make.isPending} onClick={() => make.mutate(site)}>
-                {make.isPending ? 'Making it' : `Make it on ${nameOf(site)}`}
-              </Button>
+              <SendButton sending={make.isPending} onClick={() => make.mutate(site)}>
+                Make it on {nameOf(site)}
+              </SendButton>
             </div>
             {made ? (
               <p className="notice" role="status">

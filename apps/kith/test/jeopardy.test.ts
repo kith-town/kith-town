@@ -550,6 +550,9 @@ describe('the notice, once there is a roster', () => {
     // There is no bar, so there is no tally to print against one.
     expect(notice.body.content).not.toMatch(/\d+ of \d+ in/)
     expect(notice.body.content).toContain('<@gm-1> decides whether it runs')
+    // There may be no post above, and answering on it no longer decides anything.
+    expect(notice.body.content).toContain('A poll with other dates is next.')
+    expect(notice.body.content).not.toContain('post above')
   })
 
   it('wakes the GM and nobody else', async () => {

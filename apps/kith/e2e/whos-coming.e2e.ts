@@ -153,6 +153,32 @@ for (const [name, over, says, button] of [
   })
 }
 
+test('joining without Discord offers reminders by email, never ticked for them', async ({
+  page
+}) => {
+  let on = false
+  const choice = () => ({ emailReminders: on, address: 'ada@example.com' })
+  await standIn(page, {
+    'GET /session': { ...SIGNED_IN, discord: false },
+    'GET /me': me,
+    'GET /invites/abcdefghijklmnop': invite(),
+    'POST /invites/abcdefghijklmnop': { outcome: 'seated', campaignId: 'lantern' },
+    'GET /me/email-reminders': route => route.fulfill({ json: choice() }),
+    'PUT /me/email-reminders': route => {
+      on = route.request().postDataJSON().emailReminders
+      return route.fulfill({ json: choice() })
+    }
+  })
+  await page.goto('/invite/abcdefghijklmnop')
+  await page.getByRole('button', { name: 'Join as a player' }).click()
+  const box = page.getByLabel('Email me before each session')
+  await expect(box).not.toBeChecked()
+  await box.click()
+  await expect(box).toBeChecked()
+  expect(on).toBe(true)
+  await expect(box).toBeFocused()
+})
+
 test('Party holds still where there is no server to search and no invite link', async ({
   page
 }) => {

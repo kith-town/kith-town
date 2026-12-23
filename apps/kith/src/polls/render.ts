@@ -61,7 +61,7 @@ export function renderPollPost(view: PollView): MessagePayload {
   }
 
   lines.push('')
-  for (const date of dates) lines.push(tally(date, view.rosterSize))
+  lines.push(...dates.map((date, i) => tally(date, i, view.rosterSize)))
   lines.push('', `-# As of <t:${unix(asOf)}:t>. Changed your mind? Answer again; the new one wins.`)
 
   return {
@@ -78,12 +78,13 @@ export function renderPollPost(view: PollView): MessagePayload {
  * One line per date. `<t:…:F>` renders in each reader's own zone, which is the
  * only way one posted string is right for everybody — and for a question that is
  * entirely about *when*, getting that wrong for half the table is getting the
- * whole post wrong.
+ * whole post wrong. Numbered as in the menu, whose dates are on the campaign's
+ * own clock: that night may be another day here.
  */
-function tally(date: PollDateRow, rosterSize: number | null): string {
+function tally(date: PollDateRow, index: number, rosterSize: number | null): string {
   const of = rosterSize === null ? '' : ` of ${rosterSize}`
   const mark = date.outcome === 'won' ? '**✓** ' : date.outcome === 'lost' ? '-# ' : ''
-  return `${mark}<t:${date.startsAt}:F> to <t:${date.endsAt}:t> — ${date.yes}${of}`
+  return `${mark}${index + 1}. <t:${date.startsAt}:F> to <t:${date.endsAt}:t> — ${date.yes}${of}`
 }
 
 function components(view: PollView): Record<string, unknown>[] {
@@ -112,8 +113,8 @@ function components(view: PollView): Record<string, unknown>[] {
      * `renderOverride`'s `default` stays as it is — that one renders staged
      * poll-level state, which is the same for every viewer.
      */
-    options: dates.slice(0, MAX_DATES).map(date => ({
-      label: label(date, view.timeZone),
+    options: dates.slice(0, MAX_DATES).map((date, i) => ({
+      label: label(date, i, view.timeZone),
       value: date.id
     }))
   }
@@ -125,7 +126,7 @@ function components(view: PollView): Record<string, unknown>[] {
       components: [
         button('Refresh', encodeCustomId({ action: 'poll', arg: 'refresh', target: poll.id })),
         button(
-          'Canonise',
+          'Settle the date',
           encodeCustomId({ action: 'poll', arg: 'canon', target: poll.id }),
           ButtonStyle.PRIMARY
         )
@@ -140,7 +141,7 @@ function components(view: PollView): Record<string, unknown>[] {
  * time. It is the campaign's own clock, and says whose; the line above it in
  * the body is in the reader's own zone.
  */
-function label(date: PollDateRow, timeZone: string): string {
+function label(date: PollDateRow, index: number, timeZone: string): string {
   const clock = { hour: 'numeric', minute: '2-digit', timeZone } as const
   const when = new Date(date.startsAt * 1000).toLocaleString('en-US', {
     weekday: 'short',
@@ -152,7 +153,7 @@ function label(date: PollDateRow, timeZone: string): string {
     ...clock,
     timeZoneName: 'short'
   })
-  return `${when} to ${until}`.slice(0, 100)
+  return `${index + 1}. ${when} to ${until}`.slice(0, 100)
 }
 
 function button(
@@ -189,8 +190,8 @@ export function renderOverride(view: PollView, proposed: string[]): MessagePaylo
     placeholder: 'Which dates won?',
     min_values: 0,
     max_values: Math.max(1, Math.min(dates.length, MAX_DATES)),
-    options: dates.slice(0, MAX_DATES).map(date => ({
-      label: label(date, view.timeZone),
+    options: dates.slice(0, MAX_DATES).map((date, i) => ({
+      label: label(date, i, view.timeZone),
       value: date.id,
       default: proposed.includes(date.id)
     }))
@@ -203,7 +204,7 @@ export function renderOverride(view: PollView, proposed: string[]): MessagePaylo
         ? 'Kith.town picked the dates below by its rule. Fix them if it got it wrong, then hit Apply.'
         : 'Kith.town’s rule couldn’t pick a winner. Choose the dates yourself, then hit Apply.',
       '',
-      ...dates.map(date => tally(date, view.rosterSize))
+      ...dates.map((date, i) => tally(date, i, view.rosterSize))
     ].join('\n'),
     components: [
       { type: ComponentType.ACTION_ROW, components: [select] },
@@ -227,7 +228,7 @@ export function renderOverride(view: PollView, proposed: string[]): MessagePaylo
  *
  * A **new message** in the poll's channel, not an edit of the poll post: there
  * is nothing to edit under send-only, and no code path here that could. It says
- * where the tallies landed and asks the organiser to canonise, because the poll
+ * where the tallies landed and asks the organiser to settle it, because the poll
  * post itself cannot be disarmed and cannot say so.
  */
 export function pollClosedNotice(view: PollView): MessagePayload {
@@ -236,12 +237,13 @@ export function pollClosedNotice(view: PollView): MessagePayload {
 
   return {
     content: [
+      // The button isn't named: a post from before may still call it Canonise.
       `**Answers are in.**${poll.title ? ` ${escapeMarkdown(poll.title)}` : ''}`,
-      ...dates.map(date => tally(date, view.rosterSize)),
+      ...dates.map((date, i) => tally(date, i, view.rosterSize)),
       '',
       best > 0
-        ? 'Hit Canonise on the poll above to settle it.'
-        : 'Nobody can make any of these. Oof. Hit Canonise on the poll above to close it, or leave it open.'
+        ? 'Whoever runs it settles the date, with the last button on the poll above or in their Kith.town Inbox.'
+        : 'Nobody can make any of these. Oof. Whoever runs it can close the poll, with its last button or in their Kith.town Inbox, or leave it open.'
     ].join('\n'),
     components: [],
     allowed_mentions: { parse: [], roles: [] }

@@ -27,6 +27,8 @@ import { Button } from '@kithtown/ui/react/button'
 import { Confirm } from '@kithtown/ui/react/confirm'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { Segmented } from '@kithtown/ui/react/segmented'
+import { SendButton } from '../components/SendButton.tsx'
+import { useOpening } from '../opening.ts'
 
 const MODES = [
   { value: 'write', label: 'Write' },
@@ -85,6 +87,7 @@ function KnowledgePage({
   // can't be edited here yet; a new page, and any written here, is Kith's own.
   const inCms = page.data ? page.data.page.source === 'cms' : false
   const [editing, setEditing] = useState(false)
+  const { opener, opened } = useOpening(editing)
   const me = useMe().data
   const draft = draftKey(me?.signedIn ? me.user.id : '', kind, id, slug)
   // Writing left behind, or under way in another tab: offered, never opened unasked.
@@ -105,7 +108,7 @@ function KnowledgePage({
 
   if (editing) {
     return (
-      <main className="page">
+      <main ref={opened} className="page">
         {back}
         <PageEditor
           // Another account signed in from another tab starts afresh, on its own draft.
@@ -152,7 +155,7 @@ function KnowledgePage({
         </div>
         {/* A page that came from EmDash is edited in the dashboard's Page tab, once it lands. */}
         {canEdit && !inCms ? (
-          <Button onClick={() => setEditing(true)}>
+          <Button ref={opener()} onClick={() => setEditing(true)}>
             {unsaved ? 'Continue your draft' : 'Edit'}
           </Button>
         ) : null}
@@ -322,20 +325,20 @@ function PageEditor({
         </p>
       ) : null}
       <div className="row">
-        <SubmitButton variant="primary" disabled={edits.putPage.isPending}>
+        <SubmitButton variant="primary" sending={edits.putPage.isPending}>
           Save the page
         </SubmitButton>
         {isNew ? null : (
           <>
             <Button onClick={cancel}>Cancel</Button>
-            <Button
+            <SendButton
               variant="danger"
               style={{ marginLeft: 'auto' }}
-              disabled={edits.removePage.isPending}
+              sending={edits.removePage.isPending}
               onClick={() => setDeleting(true)}
             >
               Delete the page
-            </Button>
+            </SendButton>
           </>
         )}
       </div>

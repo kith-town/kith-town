@@ -9,6 +9,8 @@ import {
 import { type TableLink, useCharacter } from '../api.ts'
 import type { Seat } from '../seat.ts'
 import { SubmitButton } from './SubmitButton.tsx'
+import { SendButton } from './SendButton.tsx'
+import { useOpening } from '../opening.ts'
 
 /**
  * A player's own character: a name and a link to their sheet. Shut
@@ -30,6 +32,7 @@ export function YourCharacter({
   const [name, setName] = useState(seat.character ?? '')
   const [sheetUrl, setSheetUrl] = useState(seat.sheetUrl ?? '')
   const [saved, setSaved] = useState(false)
+  const { opener, opened } = useOpening(open)
 
   const { characterSite } = seat
   const link = links.find(({ url }) => siteOfCampaignLink(url) === characterSite)
@@ -47,12 +50,12 @@ export function YourCharacter({
         </p>
         {save.error ? <p className="notice error">{save.error.message}</p> : null}
         <div className="row">
-          <Button
-            disabled={save.isPending}
+          <SendButton
+            sending={save.isPending}
             onClick={() => save.mutate({ name: null, sheetUrl: '' })}
           >
             Take it off this campaign
-          </Button>
+          </SendButton>
         </div>
       </div>
     )
@@ -64,6 +67,7 @@ export function YourCharacter({
         {saved ? <p className="notice">Saved. Your character’s on the roster.</p> : null}
         <div className="row">
           <Button
+            ref={opener()}
             onClick={() => {
               setName(seat.character ?? '')
               setSheetUrl(seat.sheetUrl ?? '')
@@ -80,6 +84,7 @@ export function YourCharacter({
 
   return (
     <form
+      ref={opened}
       className="panel-body character-form"
       onSubmit={e => {
         e.preventDefault()
@@ -122,8 +127,8 @@ export function YourCharacter({
       </div>
       {save.error ? <p className="notice error">{save.error.message}</p> : null}
       <div className="row">
-        <SubmitButton variant="primary" disabled={save.isPending || !name.trim()}>
-          {save.isPending ? 'Saving…' : 'Save character'}
+        <SubmitButton variant="primary" sending={save.isPending} disabled={!name.trim()}>
+          Save character
         </SubmitButton>
         <Button onClick={() => setOpen(false)}>Cancel</Button>
       </div>

@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Button } from '@kithtown/ui/react/button'
 import { useMe } from '../api.ts'
 import { clearText, draftKey, hashOf, keepText, readText } from '../drafts.ts'
 import { useRecap } from '../inbox.ts'
 import { SubmitButton } from './SubmitButton.tsx'
+import { SendButton } from './SendButton.tsx'
 
 /** Where this browser keeps a recap not saved yet: a new one of a session, or a change to one. */
 export function useRecapDraft(sessionId: string, written?: { id: number; body: string }): string {
@@ -102,13 +102,14 @@ function Form({
       <div className="row">
         <SubmitButton
           variant="primary"
-          disabled={recap.isPending || body.trim() === '' || body === before}
+          sending={recap.isPending}
+          disabled={body.trim() === '' || body === before}
         >
           {written ? 'Save the change' : 'Save the recap'}
         </SubmitButton>
-        <Button type="button" disabled={recap.isPending} onClick={onClose}>
+        <SendButton type="button" sending={recap.isPending} onClick={onClose}>
           Not now
-        </Button>
+        </SendButton>
       </div>
     </form>
   )

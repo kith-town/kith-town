@@ -5,6 +5,7 @@ import { type DaysToOffer, useDaysToOffer } from '../inbox.ts'
 import { type Day, DayRows, MAX_DAYS, nextKey } from './DayRows.tsx'
 import { hoursAt, spanOf } from './HoursFields.tsx'
 import { SubmitButton } from './SubmitButton.tsx'
+import { SendButton } from './SendButton.tsx'
 
 interface Slot {
   startsAt: number
@@ -129,21 +130,21 @@ function Days({
         onChange={setAdded}
       />
       <div className="row">
-        <SubmitButton variant="primary" disabled={busy || !ready}>
+        <SubmitButton variant="primary" sending={busy} disabled={!ready}>
           Ask the table
         </SubmitButton>
         {slots.length < MAX_DAYS ? (
-          <Button
+          <SendButton
             type="button"
-            disabled={busy}
+            sending={busy}
             onClick={() => setAdded(all => [...all, blank(nextKey(all))])}
           >
             Add a day
-          </Button>
+          </SendButton>
         ) : null}
-        <Button type="button" disabled={busy} onClick={onClose}>
+        <SendButton type="button" sending={busy} onClick={onClose}>
           Not now
-        </Button>
+        </SendButton>
       </div>
     </form>
   )

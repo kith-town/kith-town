@@ -1,10 +1,10 @@
 import { useParams } from '@tanstack/react-router'
-import { Button } from '@kithtown/ui/react/button'
 import { useCloseSurvey, useTableSurveys, type TableSurveys } from '../api.ts'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { NewSurveyForm } from '../components/NewSurveyForm.tsx'
 import { onDay } from '../format.ts'
 import { useDraftKey } from '../kept-edit.ts'
+import { SendButton } from '../components/SendButton.tsx'
 
 /**
  * A table's Surveys tab: private questions for its players, like a session
@@ -48,7 +48,7 @@ function Results({
   return (
     <section className="panel">
       <div className="panel-head label">
-        <span>{survey.title}</span>
+        <h2>{survey.title}</h2>
         <span className="muted num">
           {survey.answered} of {players} answered · sent {onDay(survey.createdAt)}
           {survey.closedAt ? ` · closed ${onDay(survey.closedAt)}` : ''}
@@ -75,9 +75,9 @@ function Results({
         ))}
         {survey.closedAt === null ? (
           <div className="row">
-            <Button disabled={close.isPending} onClick={() => close.mutate(survey.id)}>
+            <SendButton sending={close.isPending} onClick={() => close.mutate(survey.id)}>
               Close it to answers
-            </Button>
+            </SendButton>
             {close.error ? <span className="notice error">{close.error.message}</span> : null}
           </div>
         ) : null}

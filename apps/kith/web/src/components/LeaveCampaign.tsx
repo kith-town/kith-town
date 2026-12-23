@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Button } from '@kithtown/ui/react/button'
 import { Confirm } from '@kithtown/ui/react/confirm'
 import { type CampaignHome, api, useMe } from '../api.ts'
+import { SendButton } from './SendButton.tsx'
 
 /**
  * A player gives up their own seat, asked once first: it goes here and on
@@ -38,9 +38,9 @@ function Leave({ id, name }: { id: string; name: string }) {
   return (
     <div className="panel-body stack" style={{ gap: 8 }}>
       <div className="row">
-        <Button disabled={leave.isPending} onClick={() => setAsking(true)}>
-          {leave.isPending ? 'Leaving…' : 'Leave this campaign'}
-        </Button>
+        <SendButton sending={leave.isPending} onClick={() => setAsking(true)}>
+          Leave this campaign
+        </SendButton>
       </div>
       {leave.error ? (
         <p className="notice error" role="alert">

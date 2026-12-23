@@ -325,10 +325,10 @@ function CampaignBase({ home }: { home: CampaignHome }) {
         <div className="split">
           <div className="main">
             <section className="panel">
-              <h2 className="panel-head label">
-                <span>Coming up</span>
+              <div className="panel-head label">
+                <h2>Coming up</h2>
                 <Link to="/agenda">Full agenda</Link>
-              </h2>
+              </div>
               {upcoming.length === 0 ? (
                 <p className="panel-body muted">
                   {listing.state === 'FORMING'
@@ -365,9 +365,9 @@ function CampaignBase({ home }: { home: CampaignHome }) {
 
             {pages.length > 0 || writes ? (
               <section className="panel">
-                <h2 className="panel-head label">
-                  <span>Pages</span>
-                </h2>
+                <div className="panel-head label">
+                  <h2>Pages</h2>
+                </div>
                 {pages.length === 0 ? (
                   <p className="panel-body muted">
                     House rules, a recap of the world, anything your players should find again.

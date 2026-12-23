@@ -17,6 +17,7 @@ import { Asking, SignUps } from '../components/SignUps.tsx'
 import { useServerParts } from '../places.ts'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
+import { SendButton } from '../components/SendButton.tsx'
 
 /**
  * A table's Party tab: who asks to join, who is on it, as GM or player, and the
@@ -70,7 +71,7 @@ export function RosterTab() {
       {members.data && settled ? (
         <section className="panel">
           <div className="panel-head label">
-            <span>Who is on it</span>
+            <h2>Who is on it</h2>
             <span className="num">{playing.length}</span>
           </div>
           <div className="panel-body stack" style={{ gap: 16 }}>
@@ -198,18 +199,20 @@ function Row({
         />
         {/* Every row keeps all three places, so typing or a change of role moves nothing. */}
         <span className="roster-acts">
-          <SubmitButton disabled={busy || !changed}>Save</SubmitButton>
-          <Button
+          <SubmitButton sending={busy} disabled={!changed}>
+            Save
+          </SubmitButton>
+          <SendButton
             type="button"
-            disabled={busy}
+            sending={busy}
             style={member.role === 'player' ? undefined : { visibility: 'hidden' }}
             onClick={() => save({ ghost: true })}
           >
             Ghost
-          </Button>
-          <Button type="button" disabled={busy} onClick={remove}>
+          </SendButton>
+          <SendButton type="button" sending={busy} onClick={remove}>
             Take off
-          </Button>
+          </SendButton>
         </span>
       </form>
     </li>
@@ -264,7 +267,7 @@ function Ghosts({
   return (
     <section className="panel">
       <div className="panel-head label">
-        <span>Ghosts</span>
+        <h2>Ghosts</h2>
         <span className="num">{ghosts.length}</span>
       </div>
       <div className="panel-body stack" style={{ gap: 8 }}>
@@ -281,9 +284,9 @@ function Ghosts({
                 <span>{m.person.name}</span>
                 {m.bot ? <Status tone="neutral">Bot</Status> : null}
               </span>
-              <Button type="button" disabled={busy} onClick={() => bringBack(m)}>
+              <SendButton type="button" sending={busy} onClick={() => bringBack(m)}>
                 Bring back
-              </Button>
+              </SendButton>
             </li>
           ))}
         </ul>
@@ -338,9 +341,9 @@ function InvitePanel({ id, link }: { id: string; link: ReturnType<typeof useInvi
               <Button className="copy" onClick={() => void copy(link.data.url)}>
                 {copied ? 'Copied' : 'Copy'}
               </Button>
-              <Button disabled={reset.isPending} onClick={() => setReplacing(true)}>
+              <SendButton sending={reset.isPending} onClick={() => setReplacing(true)}>
                 New link
-              </Button>
+              </SendButton>
             </div>
             <p className="muted" style={{ fontSize: 13 }}>
               Whoever opens it and signs in joins as a player, with nothing for you to approve, here

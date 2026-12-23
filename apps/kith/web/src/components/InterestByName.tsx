@@ -45,7 +45,9 @@ export function InterestByName({ listing }: { listing: Pick<Listing, 'kind' | 'i
           value={name}
           onChange={event => setName(event.target.value)}
         />
-        <SubmitButton disabled={claim.isPending || !name.trim()}>Mark me</SubmitButton>
+        <SubmitButton sending={claim.isPending} disabled={!name.trim()}>
+          Mark me
+        </SubmitButton>
       </div>
       {claim.error ? (
         <>

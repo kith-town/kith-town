@@ -4,6 +4,7 @@ import { ApiError } from '../api.ts'
 import { type Lines, useLineEdits, useLines } from '../lines.ts'
 import { SafetyCreditLine } from './SafetyCreditLine.tsx'
 import { SubmitButton } from './SubmitButton.tsx'
+import { SendButton } from './SendButton.tsx'
 
 const KINDS = [
   { kind: 'line', heading: 'Lines', means: 'Never in this game.' },
@@ -67,17 +68,17 @@ function List({ slug, data }: { slug: string; data: Lines }) {
                   >
                     <span style={{ overflowWrap: 'anywhere', minWidth: 0 }}>{line.body}</span>
                     {data.mayRemove ? (
-                      <Button
+                      <SendButton
                         size="sm"
                         aria-label={`Remove ${line.body}`}
-                        disabled={remove.isPending}
+                        sending={remove.isPending}
                         onClick={() => {
                           add.reset()
                           remove.mutate(line.id)
                         }}
                       >
                         Remove
-                      </Button>
+                      </SendButton>
                     ) : null}
                   </li>
                 ))}
@@ -125,8 +126,8 @@ function List({ slug, data }: { slug: string; data: Lines }) {
             {data.mayRemove ? '' : ' To take one off, ask your GM.'}
           </p>
           <div className="row">
-            <SubmitButton variant="primary" disabled={add.isPending || !body.trim()}>
-              {add.isPending ? 'Adding…' : 'Add it'}
+            <SubmitButton variant="primary" sending={add.isPending} disabled={!body.trim()}>
+              Add it
             </SubmitButton>
             <Button onClick={() => setOpen(false)}>Done</Button>
           </div>

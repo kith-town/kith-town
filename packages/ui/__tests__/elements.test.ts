@@ -187,6 +187,8 @@ describe('controls', () => {
     shadow(button).querySelector('button')?.click()
     expect(pressed).toBe(0)
     expect(shadow(button).querySelector('button')?.getAttribute('aria-busy')).toBe('true')
+    // Busy, never disabled: a disabled button would drop the keyboard's place.
+    expect(shadow(button).querySelector('button')?.disabled).toBe(false)
   })
 
   test('st-field wires its label, hint and error to the input and tracks the value', async () => {

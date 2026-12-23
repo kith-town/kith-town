@@ -420,11 +420,15 @@ export function jeopardyNotice({
     )
   }
 
+  // Where silence is a yes, this goes out with a date poll behind it (`RESCHEDULE_JOB`).
+  const next = veto
+    ? 'A poll with other dates is next.'
+    : 'Answering on the post above is what changes it.'
   lines.push(
     '',
     gm
-      ? `${mention(gm.discordId, rows.find(row => row.userId === gm.userId)?.name ?? 'The GM')} decides whether it runs. Answering on the post above is what changes it.`
-      : 'Whoever is running it decides. Answering on the post above is what changes it.',
+      ? `${mention(gm.discordId, rows.find(row => row.userId === gm.userId)?.name ?? 'The GM')} decides whether it runs. ${next}`
+      : `Whoever is running it decides. ${next}`,
     `-# As of <t:${Math.floor(asOf.getTime() / 1000)}:R>.`
   )
 

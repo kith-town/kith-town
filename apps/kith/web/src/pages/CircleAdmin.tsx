@@ -20,6 +20,7 @@ import { SubmitButton } from '../components/SubmitButton.tsx'
 import { onDay, stamp } from '../format.ts'
 import { zoneName } from '../zone.ts'
 import { CircleFrame } from './CirclePage.tsx'
+import { SendButton } from '../components/SendButton.tsx'
 
 /** What a GM sets up a circle with; the rest are folded away under them. */
 const EVERYDAY = new Set([
@@ -86,7 +87,7 @@ function SettingsBody({ id }: { id: string }) {
       {settings.data ? (
         <section className="panel">
           <div className="panel-head label">
-            <span>Settings</span>
+            <h2>Settings</h2>
           </div>
           <div className="panel-body stack" style={{ gap: 20 }}>
             {rows(field => EVERYDAY.has(field.key))}
@@ -145,7 +146,7 @@ function ConnectServer({ id }: { id: string }) {
       {circle && !circle.connected ? (
         <section className="panel">
           <div className="panel-head label">
-            <span>Discord server (optional)</span>
+            <h2>Discord server (optional)</h2>
           </div>
           <div className="panel-body stack" style={{ gap: 8 }}>
             <p className="muted">
@@ -154,13 +155,13 @@ function ConnectServer({ id }: { id: string }) {
               permission to manage the server.
             </p>
             <div className="row">
-              <Button
+              <SendButton
                 variant="primary"
-                disabled={connect.isPending}
+                sending={connect.isPending}
                 onClick={() => connect.mutate()}
               >
                 Connect a Discord server
-              </Button>
+              </SendButton>
             </div>
             {connect.error ? (
               <p className="notice error" role="alert">
@@ -189,7 +190,7 @@ function TestCircle({ id }: { id: string }) {
   return (
     <section className="panel">
       <div className="panel-head label">
-        <span>Test circle</span>
+        <h2>Test circle</h2>
       </div>
       <div className="panel-body stack" style={{ gap: 8 }}>
         <label className="check">
@@ -338,7 +339,7 @@ function FieldSettingRow({
           )}
         </div>
         {field.writable ? (
-          <SubmitButton disabled={busy || !changed || !draft.trim()}>
+          <SubmitButton sending={busy} disabled={!changed || !draft.trim()}>
             Save
             {/* Ten buttons say Save: read out, each says what. */}
             <span className="visually-hidden"> {field.label.toLowerCase()}</span>
@@ -373,7 +374,7 @@ export function CircleChangesTab() {
       {rows.length ? (
         <section className="panel">
           <div className="panel-head label">
-            <span>Changes</span>
+            <h2>Changes</h2>
           </div>
           <div className="panel-body stack" style={{ gap: 12 }}>
             <ul className="change-list">
@@ -433,7 +434,7 @@ export function CircleSignupsTab() {
       {funnel.data ? (
         <section className="panel">
           <div className="panel-head label">
-            <span>The last 30 days</span>
+            <h2>The last 30 days</h2>
           </div>
           <div className="panel-body stack" style={{ gap: 12 }}>
             <ul className="plan-list">

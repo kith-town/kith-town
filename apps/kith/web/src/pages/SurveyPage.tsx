@@ -79,7 +79,7 @@ function Answers({ survey }: { survey: MySurvey }) {
           <p className="muted">It’s closed, so your GM isn’t taking answers any more.</p>
         ) : (
           <div className="row">
-            <SubmitButton variant="primary" disabled={answer.isPending}>
+            <SubmitButton variant="primary" sending={answer.isPending}>
               {survey.answers ? 'Change my answers' : 'Send my answers'}
             </SubmitButton>
             {survey.answeredAt ? (

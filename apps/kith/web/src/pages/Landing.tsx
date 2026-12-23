@@ -85,6 +85,7 @@ function Slides({ slides }: { slides: GameSummary[] }) {
     dir: 1
   })
   const [held, setHeld] = useState(false)
+  const [paused, setPaused] = useState(false)
   const calm = useReducedMotion()
   const count = slides.length
   const at = turn.at
@@ -103,19 +104,19 @@ function Slides({ slides }: { slides: GameSummary[] }) {
     if (i !== at) setTurn({ at: i, from: at, dir: i < at ? -1 : 1 })
   }
 
-  // Always moving on: a press, a swipe or a key restarts the count, and the
-  // only pause is while a keyboard user is on a slide's link, which ends when
-  // they move off it. (A hover pause would stop it for good: the slide fills
+  // Moving on until somebody presses Pause: a press on a dot, a swipe or a key
+  // restarts the count, and it holds while a keyboard user is on a slide's
+  // link, until they move off it. (A hover pause would stop it for good: the slide fills
   // the screen, so the pointer is always over it.) Hidden tabs skip a turn.
   // Someone who asked their system for less motion moves it themselves.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `at` restarts the timer, so a slide moved by hand gets its full turn
   useEffect(() => {
-    if (held || calm || count < 2) return
+    if (held || paused || calm || count < 2) return
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') go(1)
     }, HOLD_MS)
     return () => window.clearInterval(timer)
-  }, [at, held, calm, count, go])
+  }, [at, held, paused, calm, count, go])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -180,21 +181,34 @@ function Slides({ slides }: { slides: GameSummary[] }) {
         }
       >
         {count > 1 ? (
-          // biome-ignore lint/a11y/useSemanticElements: a row of dot buttons; a fieldset would add a legend and its own box
-          <div className="show-dots" role="group" aria-label="Choose a game">
-            {slides.map((game, i) => (
+          <div className="show-turns">
+            {/* biome-ignore lint/a11y/useSemanticElements: a row of dot buttons; a fieldset would add a legend and its own box */}
+            <div className="show-dots" role="group" aria-label="Choose a game">
+              {slides.map((game, i) => (
+                <button
+                  key={`${game.kind}:${game.slug}`}
+                  type="button"
+                  aria-label={game.name}
+                  aria-current={i === index ? 'true' : undefined}
+                  onClick={() => jump(i)}
+                >
+                  {i === index && !held && !paused && !calm ? (
+                    <span key={at} className="fill" style={{ animationDuration: `${HOLD_MS}ms` }} />
+                  ) : null}
+                </button>
+              ))}
+            </div>
+            {/* Asked for less motion, it never moves by itself. */}
+            {calm ? null : (
               <button
-                key={`${game.kind}:${game.slug}`}
                 type="button"
-                aria-label={game.name}
-                aria-current={i === index ? 'true' : undefined}
-                onClick={() => jump(i)}
+                className="show-pause"
+                aria-label={paused ? 'Play the slideshow' : 'Pause the slideshow'}
+                onClick={() => setPaused(!paused)}
               >
-                {i === index && !held && !calm ? (
-                  <span key={at} className="fill" style={{ animationDuration: `${HOLD_MS}ms` }} />
-                ) : null}
+                {paused ? 'Play' : 'Pause'}
               </button>
-            ))}
+            )}
           </div>
         ) : null}
       </Footer>

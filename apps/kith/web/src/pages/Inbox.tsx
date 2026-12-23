@@ -26,6 +26,8 @@ import { type EntryProps, refused } from '../components/InboxEntry.tsx'
 import { ANSWERED, Ask, Place } from '../components/InboxJoining.tsx'
 import { InboxPoll } from '../components/InboxPoll.tsx'
 import { ToTable } from '../components/To.tsx'
+import { SendButton } from '../components/SendButton.tsx'
+import { useOpening } from '../opening.ts'
 
 /**
  * The dashboard's home: everything waiting on you, newest first. Each item is
@@ -280,25 +282,25 @@ function OnHold({ item, shell, onDone }: EntryProps<'on-hold'>) {
       hold, but no message goes out until you pick.
     </>,
     <>
-      <Button
+      <SendButton
         slot="actions"
         variant="primary"
-        disabled={call.isPending}
+        sending={call.isPending}
         onClick={() => setConfirming('play')}
       >
         Play without them
-      </Button>
-      <Button slot="actions" disabled={call.isPending} onClick={() => setPicking(true)}>
+      </SendButton>
+      <SendButton slot="actions" sending={call.isPending} onClick={() => setPicking(true)}>
         Find another date
-      </Button>
-      <Button
+      </SendButton>
+      <SendButton
         slot="actions"
         variant="danger"
-        disabled={call.isPending}
+        sending={call.isPending}
         onClick={() => setConfirming('cancel')}
       >
         Call it off
-      </Button>
+      </SendButton>
     </>,
     <>
       {picking ? (
@@ -336,6 +338,7 @@ function OnHold({ item, shell, onDone }: EntryProps<'on-hold'>) {
 function Recap({ item, shell, onDone }: EntryProps<'recap'>) {
   const none = useNoRecap()
   const [open, setOpen] = useState(false)
+  const { opener, opened } = useOpening(open)
   const { id, title, startsAt } = item.session
   const begun = readText(useRecapDraft(id)) !== undefined
   return shell(
@@ -345,17 +348,18 @@ function Recap({ item, shell, onDone }: EntryProps<'recap'>) {
     </>,
     open ? null : (
       <>
-        <Button
+        <SendButton
+          ref={opener()}
           slot="actions"
           variant="primary"
-          disabled={none.isPending}
+          sending={none.isPending}
           onClick={() => setOpen(true)}
         >
           {begun ? 'Go on with the recap' : 'Write the recap'}
-        </Button>
-        <Button
+        </SendButton>
+        <SendButton
           slot="actions"
-          disabled={none.isPending}
+          sending={none.isPending}
           onClick={() => {
             onDone(null)
             none.mutate(id, {
@@ -366,20 +370,22 @@ function Recap({ item, shell, onDone }: EntryProps<'recap'>) {
           }}
         >
           No recap for this one
-        </Button>
+        </SendButton>
       </>
     ),
     open ? (
-      <RecapForm
-        sessionId={id}
-        onSaved={() =>
-          onDone(
-            `The recap of ${title} is saved. If the campaign has a Discord channel, it’ll be there within a minute.`
-          )
-        }
-        onRefused={error => onDone(refused(error))}
-        onClose={() => setOpen(false)}
-      />
+      <div ref={opened}>
+        <RecapForm
+          sessionId={id}
+          onSaved={() =>
+            onDone(
+              `The recap of ${title} is saved. If the campaign has a Discord channel, it’ll be there within a minute.`
+            )
+          }
+          onRefused={error => onDone(refused(error))}
+          onClose={() => setOpen(false)}
+        />
+      </div>
     ) : null
   )
 }
@@ -406,17 +412,17 @@ function SiteGone({ item, shell, onDone }: EntryProps<'site-gone'>) {
       here.
     </>,
     <>
-      <Button
+      <SendButton
         slot="actions"
         variant="primary"
-        disabled={answer.isPending}
+        sending={answer.isPending}
         onClick={() => setConfirming(true)}
       >
         Conclude it
-      </Button>
-      <Button slot="actions" disabled={answer.isPending} onClick={() => answer.mutate('keep')}>
+      </SendButton>
+      <SendButton slot="actions" sending={answer.isPending} onClick={() => answer.mutate('keep')}>
         Keep it
-      </Button>
+      </SendButton>
     </>,
     <Confirm
       open={confirming}
@@ -440,9 +446,9 @@ function News({ item, shell, onDone }: EntryProps<'news'>) {
   return shell(
     newsTitle(item),
     <NewsWords item={item} />,
-    <Button
+    <SendButton
       slot="actions"
-      disabled={read.isPending}
+      sending={read.isPending}
       onClick={() => {
         onDone(null)
         read.mutate(
@@ -452,7 +458,7 @@ function News({ item, shell, onDone }: EntryProps<'news'>) {
       }}
     >
       Got it
-    </Button>
+    </SendButton>
   )
 }
 
@@ -463,9 +469,9 @@ function Suggestion({ item, shell, onDone }: EntryProps<'suggestion'>) {
     <>
       “{item.body}” {item.author ? `From ${item.author.name}.` : 'Left anonymously.'}
     </>,
-    <Button
+    <SendButton
       slot="actions"
-      disabled={mark.isPending}
+      sending={mark.isPending}
       onClick={() => {
         onDone(null)
         mark.mutate(
@@ -478,7 +484,7 @@ function Suggestion({ item, shell, onDone }: EntryProps<'suggestion'>) {
       }}
     >
       Mark it read
-    </Button>
+    </SendButton>
   )
 }
 
@@ -488,16 +494,15 @@ function deliveryLine(delivery: {
   posted: boolean
   unconfirmed: boolean
   emailed: boolean
-  lastError: string | null
 }): string {
   const alert = delivery.posted
     ? 'The alert is up in the game’s Discord channel.'
     : delivery.unconfirmed
       ? 'Discord never confirmed the alert in the game’s channel.'
       : delivery.channel
-        ? 'The alert hasn’t reached the game’s Discord channel.'
+        ? 'The table hasn’t been told in Discord. Check in with them yourself.'
         : 'It has no Discord channel, so the alert is on the site alone.'
-  return `${alert}${delivery.emailed ? ' An email went out about it too.' : ''}${delivery.lastError ? ` Last problem: ${delivery.lastError}` : ''}`
+  return `${alert}${delivery.emailed ? ' An email went out about it too.' : ''}`
 }
 
 /**
@@ -531,14 +536,14 @@ function Answer({ item, shell, onDone }: EntryProps<'answer'>) {
     <span slot="actions">
       {item.countedIn ? null : (
         <>
-          <Button variant="primary" disabled={intent.isPending} onClick={() => say('in')}>
+          <SendButton variant="primary" sending={intent.isPending} onClick={() => say('in')}>
             I’m in
-          </Button>{' '}
+          </SendButton>{' '}
         </>
       )}
-      <Button disabled={intent.isPending} onClick={() => say('out')}>
+      <SendButton sending={intent.isPending} onClick={() => say('out')}>
         Can’t make it
-      </Button>
+      </SendButton>
     </span>
   )
 }

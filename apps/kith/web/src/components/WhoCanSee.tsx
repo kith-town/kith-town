@@ -46,7 +46,7 @@ function Editor({ listing, runsCircle }: { listing: Listing; runsCircle: boolean
               <option value="organisers">Only the circle’s GM</option>
             ) : null}
           </select>
-          <SubmitButton disabled={edit.isPending || visibility === listing.visibility}>
+          <SubmitButton sending={edit.isPending} disabled={visibility === listing.visibility}>
             Save
           </SubmitButton>
         </div>

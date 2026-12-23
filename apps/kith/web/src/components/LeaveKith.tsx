@@ -6,6 +6,8 @@ import { SITE_ORIGINS } from '../../../src/origins.ts'
 import { api } from '../api.ts'
 import { clearDrafts } from '../drafts.ts'
 import { leaveFarewell } from '../farewell.ts'
+import { SendButton } from './SendButton.tsx'
+import { useOpening } from '../opening.ts'
 
 /**
  * The two ways to leave Kith.town, each saying what goes before it is pressed:
@@ -23,6 +25,7 @@ export function LeaveKith({
   const client = useQueryClient()
   const navigate = useNavigate()
   const [asking, setAsking] = useState<'off' | 'delete' | null>(null)
+  const { opener, opened } = useOpening(asking)
   const leave = useMutation({
     mutationFn: (how: 'off' | 'delete') =>
       api<{ said: string }>(`/console/me/${how}`, { method: 'POST' }),
@@ -39,12 +42,18 @@ export function LeaveKith({
     <>
       {asking === null ? (
         <div className="row">
-          {off ? null : <Button onClick={() => setAsking('off')}>Delete my account</Button>}
-          <Button onClick={() => setAsking('delete')}>Delete my data</Button>
+          {off ? null : (
+            <Button ref={opener('off')} onClick={() => setAsking('off')}>
+              Delete my account
+            </Button>
+          )}
+          <Button ref={opener('delete')} onClick={() => setAsking('delete')}>
+            Delete my data
+          </Button>
         </div>
       ) : null}
       {asking === 'off' ? (
-        <div className="stack" style={{ gap: 8 }}>
+        <div ref={opened} className="stack" style={{ gap: 8 }}>
           <p style={{ margin: 0 }}>
             <strong>Delete your Kith.town account?</strong> You are signed out everywhere on
             Kith.town, its emails and DMs stop, and the campaigns only you run disappear for
@@ -54,15 +63,19 @@ export function LeaveKith({
             Kith.town again and it all comes back.
           </p>
           <div className="row">
-            <Button variant="danger" disabled={leave.isPending} onClick={() => leave.mutate('off')}>
+            <SendButton
+              variant="danger"
+              sending={leave.isPending}
+              onClick={() => leave.mutate('off')}
+            >
               Yes, delete my account
-            </Button>
+            </SendButton>
             {keep}
           </div>
         </div>
       ) : null}
       {asking === 'delete' ? (
-        <div className="stack" style={{ gap: 8 }}>
+        <div ref={opened} className="stack" style={{ gap: 8 }}>
           <p style={{ margin: 0 }}>
             <strong>Delete everything Kith.town holds about you?</strong> It can’t be undone. Your
             SalvageUnion.io and Duality.town accounts are not deleted,{' '}
@@ -84,13 +97,13 @@ export function LeaveKith({
             )}
           </p>
           <div className="row">
-            <Button
+            <SendButton
               variant="danger"
-              disabled={leave.isPending}
+              sending={leave.isPending}
               onClick={() => leave.mutate('delete')}
             >
               Yes, delete everything Kith.town holds about me
-            </Button>
+            </SendButton>
             {keep}
           </div>
         </div>

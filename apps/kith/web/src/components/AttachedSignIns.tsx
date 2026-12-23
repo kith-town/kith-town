@@ -4,6 +4,7 @@ import { Button } from '@kithtown/ui/react/button'
 import { Confirm } from '@kithtown/ui/react/confirm'
 import { type SignInMethod as Method, useSignIns } from '../account.ts'
 import { ApiError, api } from '../api.ts'
+import { SendButton } from './SendButton.tsx'
 
 /**
  * Attach Discord, for an account born by email or Google: Kith's own Discord
@@ -50,16 +51,16 @@ export function AttachDiscord() {
               Google the other.
             </p>
             <div className="row">
-              <Button
+              <SendButton
                 variant="primary"
-                disabled={answer.isPending}
+                sending={answer.isPending}
                 onClick={() => answer.mutate(true)}
               >
                 Merge into one
-              </Button>
-              <Button disabled={answer.isPending} onClick={() => answer.mutate(false)}>
+              </SendButton>
+              <SendButton sending={answer.isPending} onClick={() => answer.mutate(false)}>
                 Not now
-              </Button>
+              </SendButton>
             </div>
             <p className="muted" style={{ fontSize: 13 }}>
               Not now keeps both as they are; attach Discord again any time.
@@ -124,9 +125,13 @@ export function AttachedSignIns() {
         {attached.map(method => (
           <div className="row" key={method}>
             <span>{NAMES[method]} signs you in too.</span>
-            <Button variant="quiet" disabled={detach.isPending} onClick={() => setAsking(method)}>
+            <SendButton
+              variant="quiet"
+              sending={detach.isPending}
+              onClick={() => setAsking(method)}
+            >
               Take {NAMES[method]} off
-            </Button>
+            </SendButton>
           </div>
         ))}
         {attached.length > 0 ? (

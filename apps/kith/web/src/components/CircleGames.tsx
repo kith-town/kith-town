@@ -3,6 +3,7 @@ import { Button } from '@kithtown/ui/react/button'
 import { Confirm } from '@kithtown/ui/react/confirm'
 import { useCircleGameEdit, useCircleGames, type CircleGame, type CircleGameInput } from '../api.ts'
 import { SubmitButton } from './SubmitButton.tsx'
+import { SendButton } from './SendButton.tsx'
 
 /**
  * A circle's games, on its page: what its tables can play. Whoever runs the
@@ -18,7 +19,7 @@ export function CircleGames({ circleId }: { circleId: string }) {
   return (
     <section className="panel">
       <div className="panel-head label">
-        <span>Games you play</span>
+        <h2>Games you play</h2>
       </div>
       <div className="panel-body stack" style={{ gap: 16 }}>
         <p className="muted">
@@ -68,22 +69,23 @@ export function CircleGames({ circleId }: { circleId: string }) {
                     </span>
                   </span>
                   <span className="row">
-                    <Button
+                    <SendButton
                       type="button"
                       variant="quiet"
-                      disabled={edit.isPending}
+                      sending={edit.isPending}
                       onClick={() => setEditing(game.id)}
                     >
                       Edit
-                    </Button>
-                    <Button
+                    </SendButton>
+                    <SendButton
                       type="button"
                       variant="quiet"
-                      disabled={edit.isPending || game.tables.length > 0}
+                      sending={edit.isPending}
+                      disabled={game.tables.length > 0}
                       onClick={() => setDeleting(game)}
                     >
                       Delete
-                    </Button>
+                    </SendButton>
                   </span>
                 </li>
               )
@@ -216,7 +218,9 @@ function GameForm({
           onChange={e => setHours(e.target.value)}
         />
       </div>
-      <SubmitButton disabled={busy || !name.trim()}>{label}</SubmitButton>
+      <SubmitButton sending={busy} disabled={!name.trim()}>
+        {label}
+      </SubmitButton>
       {onCancel ? (
         <Button type="button" variant="quiet" onClick={onCancel}>
           Cancel

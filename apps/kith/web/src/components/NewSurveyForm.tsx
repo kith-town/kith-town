@@ -15,6 +15,7 @@ import {
   useSurveyTemplates,
   type SurveyTemplate
 } from '../survey-templates.ts'
+import { SendButton } from './SendButton.tsx'
 
 /** As the API holds them (src/surveys/index.ts, src/api/v1/survey-routes.ts). */
 const MAX_QUESTIONS = 20
@@ -207,7 +208,7 @@ export function NewSurveyForm({
   return (
     <section className="panel">
       <div className="panel-head label">
-        <span>Send a survey</span>
+        <h2>Send a survey</h2>
       </div>
       <form
         className="panel-body stack form"
@@ -250,13 +251,18 @@ export function NewSurveyForm({
                 : 'Change anything before you send it. The template stays as it is until you save it.'}
             </p>
             <div className="row">
-              <Button size="sm" disabled={busy || !ready} onClick={() => copy('template')}>
+              <SendButton
+                size="sm"
+                sending={busy}
+                disabled={!ready}
+                onClick={() => copy('template')}
+              >
                 Make a copy
-              </Button>
+              </SendButton>
               {from.builtIn ? null : (
-                <Button size="sm" disabled={busy} onClick={() => setDeleting(true)}>
+                <SendButton size="sm" sending={busy} onClick={() => setDeleting(true)}>
                   Delete this template
-                </Button>
+                </SendButton>
               )}
             </div>
           </div>
@@ -330,23 +336,29 @@ export function NewSurveyForm({
             Add a question
           </Button>
           {from && !from.builtIn ? (
-            <Button
-              disabled={busy || !ready || !changed}
+            <SendButton
+              sending={busy}
+              disabled={!ready || !changed}
               onClick={() => {
                 setAt('foot')
                 store(from, surveyOf(draft))
               }}
             >
               Save changes to the template
-            </Button>
+            </SendButton>
           ) : (
-            <Button disabled={busy || !ready} onClick={() => copy('foot')}>
+            <SendButton sending={busy} disabled={!ready} onClick={() => copy('foot')}>
               Save as a template
-            </Button>
+            </SendButton>
           )}
-          <Button variant="primary" disabled={busy || !ready || players === 0} onClick={sendIt}>
+          <SendButton
+            variant="primary"
+            sending={busy}
+            disabled={!ready || players === 0}
+            onClick={sendIt}
+          >
             Send to {players} {players === 1 ? 'player' : 'players'}
-          </Button>
+          </SendButton>
         </div>
         {players === 0 ? <p className="muted">The campaign has no players to ask yet.</p> : null}
         {at === 'foot' ? outcome : null}

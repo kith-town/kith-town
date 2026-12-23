@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { Button } from '@kithtown/ui/react/button'
 import { Switch } from '@kithtown/ui/react/switch'
 import { useListing, type Person } from '../api.ts'
 import { ago } from '../format.ts'
 import { useAskAnswer } from '../inbox.ts'
 import { useAccepting, type RosterAsk, type RosterSignup } from '../roster.ts'
 import { DeclineAsk } from './DeclineAsk.tsx'
+import { SendButton } from './SendButton.tsx'
 
 /**
  * How people come into a campaign, on its Party tab: whoever asks to join, each
@@ -41,10 +41,10 @@ export function Asking({
   if (!asks.length && !said && !answer.isError) return null
   return (
     <section className="panel">
-      <h2 className="panel-head label">
-        <span>Asking to join</span>
+      <div className="panel-head label">
+        <h2>Asking to join</h2>
         <span className="num">{asks.length}</span>
-      </h2>
+      </div>
       <div className="panel-body stack" style={{ gap: 8 }}>
         {asks.length ? (
           <ul className="people-list">
@@ -57,16 +57,16 @@ export function Asking({
                   </span>
                 </span>
                 <span className="row" style={{ gap: 8 }}>
-                  <Button
+                  <SendButton
                     variant="primary"
-                    disabled={answer.isPending}
+                    sending={answer.isPending}
                     onClick={() => answer.mutate({ askId: ask.id, answer: 'let-in' })}
                   >
                     Let them in
-                  </Button>
-                  <Button disabled={answer.isPending} onClick={() => setDeclining(ask)}>
+                  </SendButton>
+                  <SendButton sending={answer.isPending} onClick={() => setDeclining(ask)}>
                     Not this time
-                  </Button>
+                  </SendButton>
                 </span>
               </li>
             ))}
@@ -136,10 +136,10 @@ export function SignUps({
   const placed = players + signups.filter(s => s.state === 'in').length
   return (
     <section className="panel">
-      <h2 className="panel-head label">
-        <span>Sign-ups</span>
+      <div className="panel-head label">
+        <h2>Sign-ups</h2>
         {forming ? <span className="num">{placed}</span> : null}
-      </h2>
+      </div>
       <div className="panel-body stack" style={{ gap: 12 }}>
         <Switch
           checked={on}
@@ -183,10 +183,10 @@ export function SignUps({
                   <li key={s.person.id}>
                     <Face person={s.person} as={s.characterName} />
                     {state === 'interested' ? null : (
-                      <Button size="sm" disabled={busy} onClick={() => remove(s)}>
+                      <SendButton size="sm" sending={busy} onClick={() => remove(s)}>
                         Take off
                         <span className="visually-hidden"> {s.person.name}</span>
-                      </Button>
+                      </SendButton>
                     )}
                   </li>
                 ))}
