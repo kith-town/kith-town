@@ -31,18 +31,6 @@ export function kithAccountSettings(site: string): AccountSettings {
   return accountSettings(site, KITH_ACCOUNT)
 }
 
-/**
- * Where a site signing in through Kith.town sends the browser once it has
- * signed the player out: `location.assign(kithSignOutHref('salvageunion', '/'))`.
- * A Discord or Google sign-in there left the browser signed in on Kith.town
- * too, which would sign the next person straight back in; this ends that one
- * and comes back to `to`, a path on the site. `site` is its hand-off's `self`.
- * A page load, never a `fetch`: a background request carries no cookie of Kith.town's.
- */
-export function kithSignOutHref(site: string, to: string = '/'): string {
-  return `${KITH_SITE}/auth/sign-out-from/?${new URLSearchParams({ for: site, to })}`
-}
-
 export interface KithTopicOptions {
   /** The game site's name as it is written. */
   readonly site: string

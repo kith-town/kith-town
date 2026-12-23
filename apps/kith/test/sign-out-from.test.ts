@@ -1,19 +1,39 @@
 import { describe, expect, it } from 'vitest'
-import { call } from './helpers.ts'
+import { SESSION_COOKIE } from '../src/console/cookies.ts'
+import { createApp } from '../src/http/app.ts'
+import { env } from 'cloudflare:test'
 
-/** Signing out of a game site ends the session here too, with no page of Kith's to tidy up. */
-describe('/auth/sign-out-from/', () => {
-  const path = '/auth/sign-out-from/?for=duality-town&to=/account/'
+const app = createApp()
+const from = (query: string, init: RequestInit = {}) =>
+  app.fetch(
+    new Request(`https://kith.test/auth/sign-out-from/?${query}`, { redirect: 'manual', ...init }),
+    env
+  )
 
-  it('takes unsaved writing out of the browser with the session', async () => {
-    const res = await call('POST', path, undefined, undefined, { origin: 'https://kith.test' })
-    expect(res.headers.get('location')).toBe('https://duality.town/account/')
+describe('a game site’s old page, sent here on signing out', () => {
+  it('goes back to the page on that site, and signs nobody out here', async () => {
+    const res = await from('for=salvageunion&to=%2Fbuild%2F%3Fa%3D1')
+    expect(res.status).toBe(302)
+    expect(res.headers.get('location')).toBe('https://salvageunion.io/build/?a=1')
+    expect(res.headers.get('set-cookie')).toBeNull()
+  })
+
+  it('signs out from the page that asked, on its button alone', async () => {
+    const press = (origin: string) =>
+      from('for=salvageunion&to=%2F', { method: 'POST', headers: { origin } })
+    expect((await press('https://evil.example')).status).toBe(403)
+    const res = await press('https://kith.test')
+    expect(res.status).toBe(303)
+    expect(res.headers.get('location')).toBe('https://salvageunion.io/')
+    expect(res.headers.get('set-cookie')).toContain(`${SESSION_COOKIE}=;`)
     expect(res.headers.get('clear-site-data')).toBe('"storage"')
   })
 
-  it('leaves it where the visitor is only asked', async () => {
-    const res = await call('GET', path)
-    expect(res.status).toBe(200)
-    expect(res.headers.get('clear-site-data')).toBeNull()
+  it('never leaves for a site Kith does not list, nor another origin', async () => {
+    expect((await from('for=__proto__&to=%2F')).headers.get('location')).toBe('/')
+    for (const to of ['//evil.example/', '/\\evil.example', 'https://evil.example/']) {
+      const res = await from(`for=duality-town&to=${encodeURIComponent(to)}`)
+      expect(new URL(res.headers.get('location') ?? '').origin).toBe('https://duality.town')
+    }
   })
 })
