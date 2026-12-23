@@ -2228,8 +2228,8 @@ export type paths = {
         };
         get?: never;
         /**
-         * Move a campaign to another circle you run, while it is being set up: before anybody signs up, and before it has sessions or a poll
-         * @description Its Discord channel, role, voice channel and game are the old circle’s, so they are cleared; pick the new circle’s own.
+         * Move a campaign to another circle you run: out of one with a Discord server, only before anybody signs up and before it has sessions or a poll
+         * @description Its Discord channel, role, voice channel and game are the old circle’s, so they are cleared; pick the new circle’s own. Out of a circle with no server it goes with its players, sessions and polls.
          */
         put: {
             parameters: {
@@ -2293,7 +2293,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Somebody has signed up, or it has sessions or a poll */
+                /** @description Its old circle has a server, and somebody has signed up or it has sessions or a poll */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -3136,6 +3136,8 @@ export type paths = {
                          * @enum {boolean}
                          */
                         removed?: true;
+                        /** @description Only through a site’s gateway: when they left there, in Unix seconds, for a leaving told late. One more than a minute before they last took a place here, by an invite say, is `conflict` and changes nothing. A removal stands whenever it was. */
+                        leftAt?: number;
                     };
                 };
             };
@@ -3188,7 +3190,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description You run it, it has ended, or the site asking still seats you */
+                /** @description You run it, it has ended, the site asking still seats you, or you took a place here since */
                 409: {
                     headers: {
                         [name: string]: unknown;

@@ -1,8 +1,9 @@
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, ne, sql } from 'drizzle-orm'
 import { type Db, db, schema } from '../db/index.ts'
 import type { Env } from '../env.ts'
 import type { PersonId } from '../people.ts'
 import type { Site } from '../sites.ts'
+import { lastPutOn } from './seat-record.ts'
 
 /**
  * What Kith keeps to tell the game sites about somebody's place at a campaign:
@@ -35,6 +36,41 @@ export async function askedAt(
     .where(and(eq(seatAsks.campaignId, campaignId), eq(seatAsks.userId, userId)))
     .get()
   return row?.at
+}
+
+/**
+ * When they last took the place they have at a table, in Unix seconds: asked for it, were put on it, or first signed up. 0 with
+ * none there. One known gap: a place a site seats without an invite, over an older signup, is
+ * as old as that signup, since nothing records it (`joinForming`).
+ */
+export async function placedAt(env: Env, campaignId: string, userId: PersonId): Promise<number> {
+  const { campaignMembers, signups } = schema
+  const [seat, asked, put, signup] = await Promise.all([
+    db(env)
+      .select({ role: campaignMembers.role })
+      .from(campaignMembers)
+      .where(and(eq(campaignMembers.campaignId, campaignId), eq(campaignMembers.userId, userId)))
+      .get(),
+    askedAt(env, campaignId, userId),
+    lastPutOn(env, campaignId, userId),
+    db(env)
+      // Interest keeps its old row and records no ask: when it was last marked, then.
+      .select({
+        at: sql<number>`CASE ${signups.state} WHEN 'interested' THEN ${signups.updatedAt} ELSE ${signups.createdAt} END`
+      })
+      .from(signups)
+      .where(
+        and(
+          eq(signups.targetType, 'campaign_forming'),
+          eq(signups.targetId, campaignId),
+          eq(signups.userId, userId),
+          ne(signups.state, 'out')
+        )
+      )
+      .get()
+  ])
+  if (!seat && !signup) return 0
+  return Math.max(asked ?? 0, put, signup?.at ?? 0)
 }
 
 const theirs = (campaignId: string, userId: PersonId, site?: Site) =>

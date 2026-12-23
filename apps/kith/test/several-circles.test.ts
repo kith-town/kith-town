@@ -4,6 +4,10 @@ import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { issueConnectState } from '../src/circles/connect.ts'
+import type { PersonId } from '../src/people.ts'
+import { putMember } from '../src/campaigns/roster-write.ts'
+import { ROLE_JOB, giveGameRole } from '../src/hub/game-role.ts'
+import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { resetSettings } from './reset-settings.ts'
 import { as, testEnv, visitor } from './helpers.ts'
 import { addPerson, bothIds } from './rows.ts'
@@ -22,11 +26,16 @@ const visit = visitor()
 const call = async (path: string, init: { method?: string; body?: unknown } = {}) =>
   visit(path, { ...init, cookie: await as(GM) })
 
-/** Start a circle and connect a server to it, as the dashboard and Discord do. */
-async function circleOn(name: string, guildId: string): Promise<string> {
+/** Start a circle, with no server: where a game site's tables begin. */
+async function circle(name: string): Promise<string> {
   const made = await call('/api/v1/circles', { method: 'POST', body: { name } })
   expect(made.status).toBe(201)
-  const { id } = (await made.json()) as { id: string }
+  return ((await made.json()) as { id: string }).id
+}
+
+/** Start a circle and connect a server to it, as the dashboard and Discord do. */
+async function circleOn(name: string, guildId: string): Promise<string> {
+  const id = await circle(name)
   nextGuild = guildId
   const state = await issueConnectState(testEnv(), id, GM, new Date())
   const back = await call(`/console/connect/callback?code=c&state=${state}`)
@@ -45,6 +54,9 @@ async function table(circleId: string, name: string): Promise<string> {
 
 async function wipe() {
   for (const t of [
+    'jobs',
+    'server_requests',
+    'signups',
     'sessions',
     'campaign_members',
     'campaigns',
@@ -202,6 +214,119 @@ describe('moving a campaign to another circle', () => {
       "SELECT target_id FROM audit_log WHERE action = 'campaign.move' AND target_type = 'circle'"
     ).first()
     expect(left).toEqual({ target_id: all })
+  })
+
+  it('goes with its players, sessions and polls out of a circle with no server', async () => {
+    const mine = await circle('My campaigns')
+    const mech = await circleOn('Mech crew', '777000000000000014')
+    const id = await table(mine, 'Salvage run')
+    for (const [who, name] of [
+      ['1002', 'Grace'],
+      ['1003', 'Ada'],
+      ['1004', 'Mary'],
+      ['1005', 'Out'],
+      ['1006', 'Ann'],
+      ['1007', 'Bo']
+    ] as const)
+      await addPerson(who, name)
+    const other = await table(mech, 'Other run')
+    await env.DB.prepare(
+      "INSERT INTO campaign_members (campaign_id, user_id, role) VALUES (?, '1006', 'player')"
+    )
+      .bind(other)
+      .run()
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO signups (target_type, target_id, user_id, state, updated_at) VALUES ('campaign_forming', ?1, '1002', 'in', 5), ('campaign_forming', ?1, '1004', 'in', 5), ('campaign_forming', ?1, '1005', 'out', 5), ('campaign_forming', ?1, '1007', 'in', 5)"
+      ).bind(id),
+      // Signed up, then made a ghost.
+      env.DB.prepare(
+        "INSERT INTO campaign_members (campaign_id, user_id, role, ghost) VALUES (?, '1007', 'player', 1)"
+      ).bind(id),
+      env.DB.prepare(
+        "INSERT INTO campaign_members (campaign_id, user_id, role) VALUES (?, '1003', 'player')"
+      ).bind(id),
+      env.DB.prepare(
+        "INSERT INTO sessions (id, kind, campaign_id, starts_at, ends_at) VALUES ('s-9', 'campaign_session', ?, 2000000000, 2000010000)"
+      ).bind(id),
+      // Its length was its game's, and its clock its circle's.
+      env.DB.prepare(
+        "INSERT INTO games (id, name, circle_id, default_duration_minutes) VALUES ('g-9', 'Mechs', ?, 180)"
+      ).bind(mine),
+      env.DB.prepare("UPDATE campaigns SET game_id = 'g-9' WHERE id = ?").bind(id)
+    ])
+    await setSetting(testEnv(), SETTING_KEYS.timezone, 'America/New_York', mech)
+    await setSetting(testEnv(), SETTING_KEYS.dayOfHour, 18, mech)
+    await env.DB.prepare('DELETE FROM jobs').run()
+    expect((await move(id, mech)).status).toBe(200)
+    const moved = await env.DB.prepare(
+      'SELECT game_id, duration_minutes, timezone, day_of_hour FROM campaigns WHERE id = ?'
+    )
+      .bind(id)
+      .first()
+    expect(moved).toEqual({
+      game_id: null,
+      duration_minutes: 180,
+      timezone: 'Europe/London',
+      day_of_hour: 8
+    })
+    // Everybody with a place is invited to the new server; nobody who had left, nor who plays there already.
+    const invited = await env.DB.prepare(
+      "SELECT json_extract(payload, '$.userId') AS person FROM jobs WHERE json_extract(payload, '$.circleId') = ? ORDER BY 1"
+    )
+      .bind(mech)
+      .all()
+    const people = invited.results.map(row => row.person)
+    expect(people).toEqual(expect.arrayContaining(['1003']))
+    expect(people).not.toContain('1005')
+    expect(people).not.toContain('1006')
+    expect(people).not.toContain('1007')
+    // Its role there, picked after, is for them too.
+    const edited = await call(`/api/v1/campaigns/${id}`, {
+      method: 'PATCH',
+      body: { discordRoleId: '777000000000000099' }
+    })
+    expect(edited.status).toBe(200)
+    const given = await env.DB.prepare(
+      "SELECT json_extract(payload, '$.userId') AS person FROM jobs WHERE kind = ?"
+    )
+      .bind(ROLE_JOB)
+      .all()
+    const roles = given.results.map(row => row.person)
+    expect(roles).toEqual(expect.arrayContaining(['1002', '1003']))
+    expect(roles).not.toContain('1007')
+    expect(await giveGameRole(testEnv(), '1007' as PersonId, id)).toBe('not-signed-up')
+    // Back from a ghost, it is theirs too; a signup's first roster row asks for nothing again.
+    await env.DB.prepare('DELETE FROM jobs').run()
+    await putMember(testEnv(), id, { userId: '1007' as PersonId, ghost: false }, GM)
+    await putMember(testEnv(), id, { userId: '1002' as PersonId, characterName: 'Rook' }, GM)
+    const back = await env.DB.prepare(
+      "SELECT json_extract(payload, '$.userId') AS person FROM jobs WHERE kind = ?"
+    )
+      .bind(ROLE_JOB)
+      .all()
+    expect(back.results.map(row => row.person)).toEqual(['1007'])
+  })
+
+  it('makes no test of one that has sessions or players, whatever circle it leaves', async () => {
+    const mine = await circle('My campaigns')
+    const tests = await circleOn('Tests', '777000000000000015')
+    const id = await table(mine, 'Salvage run')
+    await env.DB.batch([
+      env.DB.prepare('UPDATE circles SET staging = 1 WHERE id = ?').bind(tests),
+      env.DB.prepare(
+        "INSERT INTO sessions (id, kind, campaign_id, starts_at, ends_at) VALUES ('s-8', 'campaign_session', ?, 2000000000, 2000010000)"
+      ).bind(id)
+    ])
+    expect((await move(id, tests)).status).toBe(409)
+    await addPerson('1002', 'Grace')
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM sessions'),
+      env.DB.prepare(
+        "INSERT INTO campaign_members (campaign_id, user_id, role) VALUES (?, '1002', 'player')"
+      ).bind(id)
+    ])
+    expect((await move(id, tests)).status).toBe(409)
   })
 
   it('refuses once it has a session, and a circle you do not run', async () => {

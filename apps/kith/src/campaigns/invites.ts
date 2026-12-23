@@ -445,7 +445,8 @@ export async function takeRosterSeat(
   /** Only while they are still signed up In: a place turned into a seat. */
   fromSignup = false
 ): Promise<boolean> {
-  const detail = JSON.stringify({ userId, before: null, after: { role: 'player' }, via })
+  const after = { role: 'player', ...(fromSignup ? { fromSignup } : {}) }
+  const detail = JSON.stringify({ userId, before: null, after, via })
   const [inserted] = await env.DB.batch([
     env.DB.prepare(
       `INSERT INTO campaign_members (campaign_id, user_id, role, character_name,

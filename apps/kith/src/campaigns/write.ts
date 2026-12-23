@@ -10,8 +10,9 @@ import { isTimeZone } from '../db/settings.ts'
 import { anchorKept } from './anchor-kept.ts'
 import { campaignZone } from './clock.ts'
 import { usualMinutes } from '../sessions/add.ts'
+import { rolesFor } from '../hub/server-invite.ts'
 import { assumeJob } from '../attendance/assume.ts'
-import { rearmStatement } from '../jobs/arm.ts'
+import { rearmStatement, rearmStatements } from '../jobs/arm.ts'
 import { bumpIcsSequence } from '../ics/sequence.ts'
 import { enforceEventCap } from './event-cap.ts'
 import { InvalidCampaign } from './invalid.ts'
@@ -271,6 +272,10 @@ export async function updateCampaign(
       ? []
       : await newClosingTime(env, before, after, rezoned, slot.moves)
   const moves = await regularMove(env, after, { ...slot, actor }, seconds, now)
+  const roles =
+    changes.discordRoleId && changes.discordRoleId !== before.discordRoleId
+      ? await rolesFor(env, id)
+      : []
   const batch = d.batch([
     d
       .update(schema.campaigns)
@@ -300,6 +305,7 @@ export async function updateCampaign(
           : {})
       }
     }),
+    ...rearmStatements(d, roles),
     ...closing,
     ...moves,
     ...(await newUsualPlace(env, before, after)),

@@ -53,8 +53,8 @@ export function CampaignTab() {
 /**
  * Move the table to another circle you run: one circle is one Discord server,
  * so a table made in the wrong one goes to the server its game is played on.
- * Only while it is being set up (the server refuses once anybody signs up or
- * it has sessions or a poll); its
+ * Out of a circle with a server, only while it is being set up (the API refuses once
+ * anybody signs up or it has sessions or a poll); its
  * channels, role and game are the old circle's, so they are cleared.
  */
 function MoveCircle({ plan }: { plan: CampaignPlan }) {
@@ -74,9 +74,10 @@ function MoveCircle({ plan }: { plan: CampaignPlan }) {
       </div>
       <div className="panel-body stack" style={{ gap: 8 }}>
         <p className="muted">
-          Move the campaign to another circle you run while it is still being set up: before anybody
-          signs up, and before it has sessions or a poll. Its game, and its Discord channel and role
-          if it has them, are then picked in the new circle.
+          Move the campaign to another circle you run. From a circle with a Discord server, only
+          before anybody signs up and before it has sessions or a poll; from one without, at any
+          time, players and all. Its game, and its Discord channel and role if it has them, are then
+          picked in the new circle.
         </p>
         <div className="row">
           <select
@@ -103,7 +104,7 @@ function MoveCircle({ plan }: { plan: CampaignPlan }) {
       <Confirm
         open={asking && picked !== undefined}
         heading={picked ? `Move it to ${picked.name}?` : ''}
-        message="Its game is cleared, and its Discord channel and role if it has them, for the new circle’s own to be picked."
+        message="Its game is cleared, and its Discord channel and role if it has them, for the new circle’s own to be picked. Its players keep their places, and Kith.town invites them to that circle’s Discord server if it has one."
         confirmLabel="Move it"
         cancelLabel="Not yet"
         onStConfirm={() => {

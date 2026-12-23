@@ -181,9 +181,9 @@ const moveRoute = createRoute({
   path: '/campaigns/{id}/circle',
   middleware: [writeGuard] as const,
   summary:
-    'Move a campaign to another circle you run, while it is being set up: before anybody signs up, and before it has sessions or a poll',
+    'Move a campaign to another circle you run: out of one with a Discord server, only before anybody signs up and before it has sessions or a poll',
   description:
-    'Its Discord channel, role, voice channel and game are the old circle’s, so they are cleared; pick the new circle’s own.',
+    'Its Discord channel, role, voice channel and game are the old circle’s, so they are cleared; pick the new circle’s own. Out of a circle with no server it goes with its players, sessions and polls.',
   request: {
     params: Id,
     ...body(z.object({ circleId: z.string().min(1).max(80) }).strict())
@@ -194,7 +194,9 @@ const moveRoute = createRoute({
     401: refusal('Not signed in'),
     403: refusal('Not sent from Kith.town, or you run the campaign but not its circle'),
     404: refusal('Not a campaign you run, or not a circle you run'),
-    409: refusal('Somebody has signed up, or it has sessions or a poll'),
+    409: refusal(
+      'Its old circle has a server, and somebody has signed up or it has sessions or a poll'
+    ),
     415: refusal('Not JSON')
   }
 })

@@ -1,4 +1,4 @@
-import { and, eq, isNull, ne, sql } from 'drizzle-orm'
+import { and, eq, isNull, ne, notExists, sql } from 'drizzle-orm'
 import { FIRST_CIRCLE_ID, circleById } from '../circles/index.ts'
 import { db, schema } from '../db/index.ts'
 import { SETTING_KEYS, getSetting, requireGuildId } from '../db/settings.ts'
@@ -64,12 +64,16 @@ const circleOfRow = sql<string>`coalesce(${schema.campaigns.circleId}, ${FIRST_C
  * the roster, or signed up (the waitlist too, whom its GM has said yes to). Never a
  * ghost, nor somebody only Interested.
  */
-async function placesIn(env: Env, by: { circleId?: string; userId?: PersonId }) {
+async function placesIn(
+  env: Env,
+  by: { circleId?: string; campaignId?: string; userId?: PersonId }
+) {
   const d = db(env)
   const { campaignMembers, campaigns, signups } = schema
   const live = and(
     ne(campaigns.state, 'CONCLUDED'),
     isNull(campaigns.offAt),
+    by.campaignId === undefined ? undefined : eq(campaigns.id, by.campaignId),
     by.circleId === undefined ? undefined : sql`${circleOfRow} = ${by.circleId}`
   )
   const [seats, claims] = await Promise.all([
@@ -103,6 +107,19 @@ async function placesIn(env: Env, by: { circleId?: string; userId?: PersonId }) 
           eq(campaigns.state, 'FORMING'),
           eq(signups.targetType, 'campaign_forming'),
           sql`${signups.state} IN ('in', 'waitlisted')`,
+          // Made a ghost since: the signup is still there, the player isn't.
+          notExists(
+            d
+              .select({ one: sql`1` })
+              .from(campaignMembers)
+              .where(
+                and(
+                  eq(campaignMembers.campaignId, signups.targetId),
+                  eq(campaignMembers.userId, signups.userId),
+                  eq(campaignMembers.ghost, 1)
+                )
+              )
+          ),
           by.userId === undefined ? undefined : eq(signups.userId, by.userId)
         )
       )
@@ -153,6 +170,22 @@ export async function inviteEverybody(env: Env, circleId: string): Promise<void>
     db(env),
     [...people].map(userId => inviteJob(userId, circleId))
   )
+}
+
+/** A campaign moves to another circle: whoever is in it, for the batch that moves it. */
+export async function movingWith(
+  env: Env,
+  campaignId: string,
+  toCircleId: string
+): Promise<ArmedJob[]> {
+  const people = new Set((await placesIn(env, { campaignId })).map(place => place.userId))
+  return [...people].map(userId => inviteJob(userId, toCircleId))
+}
+
+/** A campaign gets a role, or another one: for whoever is in it already, for the batch that saves it. */
+export async function rolesFor(env: Env, campaignId: string): Promise<ArmedJob[]> {
+  const people = new Set((await placesIn(env, { campaignId })).map(place => place.userId))
+  return [...people].map(userId => roleJob(userId, campaignId))
 }
 
 /** Asked as the bot, in the circle's server. Throws when Discord can't answer, which is not a "no". */

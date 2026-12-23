@@ -6,6 +6,7 @@ import { ensureUser } from '../db/users.ts'
 import { isWithoutPlace } from './claims.ts'
 import { rearmStatement } from '../jobs/arm.ts'
 import { placeJob } from '../jobs/place.ts'
+import { roleJob } from '../hub/game-role.ts'
 import { asksForSeat } from './seat-asks.ts'
 import { forgetPlace, nextInQueue } from './forming-signup.ts'
 import { characterFromSignup } from './signup-character.ts'
@@ -140,6 +141,21 @@ export async function putMember(
   const played = before?.role === 'player' && before.ghost !== 1
   const d = db(env)
   const { campaignMembers: members, signups } = schema
+  // Its Discord role was theirs when they signed up: their first roster row is no second time.
+  const hadRole =
+    !before &&
+    (await d
+      .select({ state: signups.state })
+      .from(signups)
+      .where(
+        and(
+          eq(signups.targetType, 'campaign_forming'),
+          eq(signups.targetId, campaignId),
+          eq(signups.userId, input.userId),
+          inArray(signups.state, ['in', 'waitlisted'])
+        )
+      )
+      .get()) !== undefined
   // The character's part is written after, over the one a signed-up player brings.
   const { characterName: _name, characterSite: _site, ...rest } = row
   const characterName = input.characterName ?? null
@@ -220,7 +236,10 @@ export async function putMember(
     // playing on its linked game sites' campaigns too.
     ...(role === 'player' && !(ghost ?? (before ? before.ghost === 1 : bornGhost)) && !played
       ? [
-          rearmStatement(d, [placeJob(input.userId, campaignId, 'counted')]),
+          rearmStatement(d, [
+            placeJob(input.userId, campaignId, 'counted'),
+            ...(hadRole ? [] : [roleJob(input.userId, campaignId)])
+          ]),
           asksForSeat(d, campaignId, input.userId)
         ]
       : [])
