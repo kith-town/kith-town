@@ -1,12 +1,12 @@
 # @kithtown/astro
 
-## 3.14.0
+## 3.15.0
 
 ### Patch Changes
 
 - Updated dependencies []:
-  - @kithtown/api@3.14.0
-  - @kithtown/core@3.14.0
+  - @kithtown/api@3.15.0
+  - @kithtown/core@3.15.0
 
 ## 3.12.0
 

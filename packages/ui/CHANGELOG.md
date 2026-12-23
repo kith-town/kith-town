@@ -1,11 +1,17 @@
 # @kithtown/ui
 
-## 3.14.0
+## 3.15.0
+
+### Minor Changes
+
+- [#493](https://github.com/kith-town/kith-town/pull/493) [`17995e6`](https://github.com/kith-town/kith-town/commit/17995e675f317e6fab69e076d833f54c555efb55) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `rolling()` (`@kithtown/ui/rolling`) holds a dice roll up for a moment: a tumbling die and "Rolling…" stand over the pressed control, moving nothing, and the promise resolves when the dice land. Drawn by the new `<st-rolling>`.
+
+- [#492](https://github.com/kith-town/kith-town/pull/492) [`cd183d8`](https://github.com/kith-town/kith-town/commit/cd183d8e7941579e1fe077dbbd73b2542dcd898e) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `<st-campaign-card variant="member">` is a page of its own for a campaign's Kith.town tab. It follows the site's light or dark mode, through the `color-scheme` the page sets, still in Kith.town's own colours. It is always open: the fold is gone, with `closed`, `expand-label`, `collapse-label` and `st-toggle`. Where there is room, the sessions coming up and the Discord channel stand beside the next session, the recap is shown whole, and the button to Kith.town is in the header.
 
 ### Patch Changes
 
 - Updated dependencies []:
-  - @kithtown/core@3.14.0
+  - @kithtown/core@3.15.0
 
 ## 3.13.0
 
