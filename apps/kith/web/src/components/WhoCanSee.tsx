@@ -39,7 +39,7 @@ function Editor({ listing, runsCircle }: { listing: Listing; runsCircle: boolean
             value={visibility}
             onChange={e => setVisibility(e.target.value as Visibility)}
           >
-            <option value="public">Anyone (it’s listed with the other games)</option>
+            <option value="public">Anyone (it’s listed with the other campaigns)</option>
             <option value="members">The people in it</option>
             {/* It would hide the page from a GM who doesn't run the circle, so it isn't theirs to pick. */}
             {runsCircle || listing.visibility === 'organisers' ? (

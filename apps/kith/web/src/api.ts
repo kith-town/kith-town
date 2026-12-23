@@ -8,7 +8,8 @@ import {
   useQuery,
   useQueryClient
 } from '@tanstack/react-query'
-import { errorMessage, readAnswer } from './answer.ts'
+import { errorMessage } from './answer.ts'
+import { ApiError, api } from './call.ts'
 import type { NewSurvey, SurveyQuestion } from './survey-question.ts'
 import type { Seat } from './seat.ts'
 import type { PastSession } from './past.ts'
@@ -25,6 +26,7 @@ export interface Person {
   avatarUrl: string | null
 }
 
+export { ApiError, api } from './call.ts'
 export type { AgendaRow } from './agenda-row.ts'
 export type { CampaignEdit, CampaignPlan, CampaignState }
 export type { Me } from './me.ts'
@@ -59,7 +61,8 @@ export interface Listing {
   /** The game's scheduling channel in Discord, once the viewer is in it. */
   channelUrl: string | null
   /** The circle whose table it is. */
-  circle: { id: string; name: string }
+  /** `slug` is its public page's, or null where it has none. */
+  circle: { id: string; name: string; slug: string | null }
 }
 
 export interface CatalogEntry {
@@ -76,35 +79,6 @@ export interface CatalogEntry {
 }
 
 export type Intent = 'in' | 'out' | 'maybe'
-
-export class ApiError extends Error {
-  constructor(
-    readonly status: number,
-    message: string
-  ) {
-    super(message)
-  }
-}
-
-export async function api<T>(
-  path: string,
-  init: { method?: string; body?: unknown; cache?: RequestCache; signal?: AbortSignal } = {}
-): Promise<T> {
-  const { body, ...rest } = init
-  const response = await fetch(path, {
-    ...rest,
-    credentials: 'same-origin',
-    headers: body === undefined ? {} : { 'content-type': 'application/json' },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) })
-  })
-  const parsed = readAnswer(await response.text())
-  if (!response.ok || parsed === undefined)
-    throw new ApiError(
-      parsed === undefined ? 502 : response.status, // a proxy's 404 page isn't Kith's
-      errorMessage(parsed) ?? 'Kith.town couldn’t answer that. Give it a sec and try again.'
-    )
-  return parsed as T
-}
 
 /** Who is here. Until that is known it keeps asking, further apart each time (5 s up to a minute), however many pages mount. */
 export const useMe = () =>
@@ -197,8 +171,9 @@ export function useListingEdit(listing: Pick<Listing, 'kind' | 'id'>) {
       void client.invalidateQueries({ queryKey: ['listing', listing.kind, listing.id] })
       void client.invalidateQueries({ queryKey: ['table', listing.kind, listing.id] })
       void client.invalidateQueries({ queryKey: ['campaign-plan', listing.id] })
-      void client.invalidateQueries({ queryKey: ['home'] })
-      void client.invalidateQueries({ queryKey: ['homes'] })
+      // Its card, on the same tab, is drawn from the directory.
+      for (const what of ['home', 'homes', 'directory'])
+        void client.invalidateQueries({ queryKey: [what] })
     }
   })
 }
@@ -554,8 +529,9 @@ export const useCirclePeople = (id: string) =>
     retry: false
   })
 
-export const useCampaignPlan = (id: string) =>
+export const useCampaignPlan = (id: string, enabled = true) =>
   useQuery({
+    enabled,
     queryKey: ['campaign-plan', id],
     queryFn: () => api<CampaignPlan>(`/api/v1/campaigns/${encodeURIComponent(id)}/plan`),
     retry: false,

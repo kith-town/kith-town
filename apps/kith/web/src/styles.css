@@ -372,15 +372,16 @@ img {
   .site-nav {
     order: 3;
     flex-basis: 100%;
+    column-gap: 14px;
   }
   .site-nav a {
     min-height: 40px;
   }
 }
-/* The narrowest phones: closer links, so the five still fit on one line. */
+/* The narrowest phones: closer links, so they all still fit on one line. */
 @media (max-width: 360px) {
   .site-nav {
-    column-gap: 14px;
+    column-gap: 10px;
   }
 }
 
@@ -392,6 +393,24 @@ img {
   display: flex;
   flex-direction: column;
   gap: 28px;
+}
+/* Still nothing after a second: say so, rather than an empty page. */
+[aria-busy='true']:empty::after {
+  content: 'Loading…';
+  color: var(--muted);
+  animation: say-loading 0s 1s both;
+}
+.splash[aria-busy='true']:empty::after,
+.show[aria-busy='true']:empty::after {
+  margin: auto;
+}
+@keyframes say-loading {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
 }
 .page-head {
   display: flex;

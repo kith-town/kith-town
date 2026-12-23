@@ -164,7 +164,7 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
         state.channel && sits(viewer)
           ? 'https://discord.com/channels/100000000000000001/200000000000000002'
           : null,
-      circle: { id: 'k1', name: 'Kith' }
+      circle: { id: 'k1', name: 'Kith', slug: 'kith' }
     },
     member: sits(viewer),
     canEdit: viewer === gm,

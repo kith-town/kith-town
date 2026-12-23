@@ -9815,10 +9815,11 @@ export type components = {
             /** @description Your invite to its circle’s Discord server, while you play in the campaign and aren’t there yet. */
             invite: string | null;
             channelUrl: string | null;
-            /** @description The circle whose campaign it is: the group that runs it. */
+            /** @description The circle that runs it; `slug` is null without a public page. */
             circle: {
                 id: string;
                 name: string;
+                slug: string | null;
             };
         };
         /** @enum {string} */

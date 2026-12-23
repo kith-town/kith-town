@@ -1,5 +1,5 @@
 import { shownZone } from '../zone.ts'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useState } from 'react'
 import { SITE_COPY } from '../../../src/site-copy.ts'
 import { useGames, useHomes, useMe, type CatalogEntry, type GameSummary } from '../api.ts'
@@ -26,16 +26,25 @@ export function Games() {
   const me = useMe().data
   const homes = useHomes()
   const copy = SITE_COPY.games
+  const { gone } = useSearch({ from: '/shell/games' })
   const all = homes.data?.games ?? []
   const live = all.filter(g => g.state !== 'CONCLUDED')
   const groups: [string, GameSummary[]][] = [
-    ['Campaigns', live.filter(g => g.kind === 'campaign')],
+    ['Yours', live.filter(g => g.mine)],
+    [live.some(g => g.mine) ? 'The rest' : 'On now', live.filter(g => !g.mine)],
     ['Concluded', all.filter(g => g.state === 'CONCLUDED')]
   ]
 
   return (
     <main className="page">
       <h1>{copy.title}</h1>
+      {gone ? (
+        // The same words whether it is private, deleted or mistyped, so nobody learns of one by trying.
+        <p className="notice" role="status">
+          That page isn’t here, or only a campaign’s players can see it. If you should be in it, ask
+          the GM for an invite link.
+        </p>
+      ) : null}
       {homes.isError ? (
         <div className="notice error">
           <p>{homes.error.message}</p>
@@ -44,7 +53,7 @@ export function Games() {
       ) : null}
       {homes.isSuccess && all.length === 0 ? (
         <p className="empty">
-          No games you can see yet.{' '}
+          No campaigns you can see yet.{' '}
           {me && !me.signedIn ? (
             <>
               Most campaigns show to the people in them, so <a href={signInHref()}>sign in</a>.
@@ -95,15 +104,7 @@ function CatalogRow({ game }: { game: CatalogEntry }) {
       <span className="label" style={{ width: 90 }}>
         {game.category === 'board' ? 'Board game' : 'TTRPG'}
       </span>
-      <span style={{ flex: '1 1 200px', fontWeight: 600 }}>
-        {game.category === 'board' ? (
-          <Link to="/games/$slug" params={{ slug: game.id }} style={{ color: 'var(--text)' }}>
-            {game.name}
-          </Link>
-        ) : (
-          game.name
-        )}
-      </span>
+      <span style={{ flex: '1 1 200px', fontWeight: 600 }}>{game.name}</span>
       {editing ? null : (
         <Button size="sm" onClick={() => setEditing(true)}>
           Edit

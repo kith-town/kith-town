@@ -11,7 +11,7 @@ import { Month } from '@kithtown/ui/react/month'
 import { Segmented } from '@kithtown/ui/react/segmented'
 
 const SCOPES = [
-  { value: 'mine', label: 'Your games' },
+  { value: 'mine', label: 'Your campaigns' },
   { value: 'public', label: 'Everything you can see' }
 ] as const
 
@@ -77,14 +77,14 @@ export function Agenda() {
           />
           {signedIn ? (
             <Segmented
-              label="Which games"
+              label="Which campaigns"
               options={SCOPES}
               value={scope}
               onChange={event => setScope(picked<'mine' | 'public'>(event))}
             />
           ) : me ? (
             <Button variant="primary" href={signInHref()}>
-              Sign in to see your games
+              Sign in to see your campaigns
             </Button>
           ) : null}
         </div>
@@ -101,7 +101,7 @@ export function Agenda() {
           {effective === 'mine'
             ? 'Nothing in your campaigns in the next six weeks. Enjoy the quiet.'
             : 'Nothing public in the next six weeks.'}{' '}
-          <Link to="/games">See every game</Link>
+          <Link to="/games">See every campaign</Link>
         </p>
       ) : null}
       {silence ? <p className="muted">{silence}</p> : null}

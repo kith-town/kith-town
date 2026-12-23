@@ -1,4 +1,5 @@
 import { shownZone } from '../zone.ts'
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, Navigate, Outlet, useParams, useRouterState } from '@tanstack/react-router'
 import { Button } from '@kithtown/ui/react/button'
@@ -19,6 +20,7 @@ import { SubmitButton } from '../components/SubmitButton.tsx'
 import { Markdown } from '../markdown.tsx'
 import { LinkRow } from '../components/LinkRow.tsx'
 import { useDirectoryCampaign } from '../directory.ts'
+import { WhoCanSee } from '../components/WhoCanSee.tsx'
 import { usePageTitle } from '../title.ts'
 
 /**
@@ -30,6 +32,7 @@ import { usePageTitle } from '../title.ts'
 export function TablePage() {
   const { id } = useParams({ from: '/shell/dashboard/campaign/tables/$id/page' })
   const words = useGameWords(id)
+  const plan = useCampaignPlan(id)
 
   return (
     <>
@@ -41,6 +44,7 @@ export function TablePage() {
       ) : null}
       {/* Keyed by the table, so moving to another one starts its form afresh. */}
       {words.data ? <WordsForm key={id} id={id} words={words.data} /> : null}
+      {plan.data ? <WhoCanSee key={`seen-${id}`} plan={plan.data} /> : null}
       <CampaignConductForm key={`conduct-${id}`} id={id} />
       <Embed id={id} />
     </>
@@ -59,7 +63,6 @@ export function TableFrame() {
   const { id = '' } = useParams({ strict: false })
   const tables = useMyTables()
   const table = tables.data?.find(t => t.id === id)
-  usePageTitle(table?.name)
   // Whoever has had it here runs it: a list that later comes back without it never takes their page, or what they typed, away.
   const ran = useRef<string>(undefined)
   useEffect(() => {
@@ -74,17 +77,45 @@ export function TableFrame() {
           m.routeId === '/shell/dashboard/campaign/tables/$id/sessions/$sessionId'
       )
   })
+  // The list may be minutes old, so a table missing from it is asked for itself: a player given their
+  // GM's address goes to the campaign's own page, with nothing of what they can't do shown on the way.
+  const missing = tables.isSuccess && !table && ran.current !== id
+  const plan = useCampaignPlan(id, missing)
+  const client = useQueryClient()
+  const stale = missing && plan.isSuccess
+  useEffect(() => {
+    if (stale) void client.invalidateQueries({ queryKey: ['my-tables'] })
+  }, [stale, client])
+  const name = table?.name ?? plan.data?.name
+  usePageTitle(name)
+  if (missing && plan.error instanceof ApiError && plan.error.status === 404)
+    return <Navigate to="/games/$slug" params={{ slug: id }} replace />
+  if (missing && !plan.data)
+    return (
+      <main className="page dash-page" aria-busy={plan.isPending}>
+        {plan.error ? (
+          <>
+            <h1>Kith.town couldn’t load this campaign</h1>
+            <p className="notice error">{plan.error.message}</p>
+            <div className="row">
+              <Button variant="primary" onClick={() => void plan.refetch()}>
+                Try again
+              </Button>
+            </div>
+          </>
+        ) : null}
+      </main>
+    )
   return (
     <main className="page dash-page">
-      {tables.isSuccess && !table && ran.current !== id ? <ToItsPage id={id} /> : null}
       <Campaign className="kith-campaign" railLabel="The table">
         <div slot="head" className="kith-campaign-head">
           <div className="stack" style={{ gap: 4 }}>
             <Link to="/tables" className="muted" style={{ fontSize: 13 }}>
-              Campaigns
+              Campaigns you run
             </Link>
             {/* Blank until its name arrives: another name first would be redrawn. */}
-            <h1>{table?.name ?? (tables.isPending ? '\u00a0' : 'A campaign')}</h1>
+            <h1>{name ?? (tables.isPending ? '\u00a0' : 'A campaign')}</h1>
           </div>
           <Link to="/games/$slug" params={{ slug: id }} className="btn">
             Open its page
@@ -158,17 +189,6 @@ export function TableFrame() {
       </Campaign>
     </main>
   )
-}
-
-/**
- * A player given their GM's address goes to the campaign's own page. The list
- * of tables may be minutes old, so the table is asked for itself first.
- */
-function ToItsPage({ id }: { id: string }) {
-  const { error } = useCampaignPlan(id)
-  return error instanceof ApiError && error.status === 404 ? (
-    <Navigate to="/games/$slug" params={{ slug: id }} replace />
-  ) : null
 }
 
 type Draft = Record<keyof GameWords, string>
@@ -379,7 +399,9 @@ function MediaField({
 function Embed({ id }: { id: string }) {
   const card = useDirectoryCampaign(id)
   const [copied, setCopied] = useState(false)
-  const campaign = card.data?.campaign
+  // Made private since it was read: the card kept from before no longer opens anywhere.
+  const none = card.error instanceof ApiError && card.error.status === 404
+  const campaign = none ? undefined : card.data?.campaign
   const code = campaign
     ? `<iframe src="${location.origin}/embed/${encodeURIComponent(id)}" title="${attribute(campaign.name)} on Kith.town" width="320" height="300" style="border:0"></iframe>`
     : ''
@@ -427,14 +449,10 @@ function Embed({ id }: { id: string }) {
               </div>
             </div>
           </>
-        ) : card.isPending ? null : card.error instanceof ApiError && card.error.status === 404 ? (
+        ) : card.isPending ? null : none ? (
           <p className="muted">
-            Only a public campaign that’s running or signing up gets a card. Change who can see it
-            in{' '}
-            <Link to="/tables/$id/campaign" params={{ id }}>
-              Settings
-            </Link>{' '}
-            and it shows up here.
+            Only a public campaign that’s running or signing up gets a card. Choose “Anyone” under
+            Who can see it, above, and it shows up here.
           </p>
         ) : (
           <div className="notice error">

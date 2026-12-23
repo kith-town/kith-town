@@ -15,6 +15,7 @@ import {
   takesAnswers
 } from '../components/AgendaRow.tsx'
 import { NewHere, useNewHere } from '../components/NewHere.tsx'
+import { Refused } from '../components/Refused.tsx'
 import { ModeArt } from '../components/ModeArt.tsx'
 import { TallySquares } from '../components/Squares.tsx'
 import { ToTable } from '../components/To.tsx'
@@ -166,7 +167,11 @@ function NextSession({
           </div>
         ) : null}
         {row.ghost && row.state !== 'CANCELLED' ? <p className="muted">{NOT_PLAYING}</p> : null}
-        {intent.error ? <p className="notice error">{intent.error.message}</p> : null}
+        {intent.error ? (
+          <p className="notice error" role="alert">
+            <Refused error={intent.error} />
+          </p>
+        ) : null}
       </div>
       <div className="next-session-art" aria-hidden="true">
         {art ? <img src={art} alt="" /> : <ModeArt name="kith-lit-table" />}
@@ -184,7 +189,18 @@ function LaterRow({ row, campaign }: { row: Row; campaign: string | undefined })
         {stamp(row.startsAt)}
       </span>
       <span style={{ flex: '1 1 240px' }}>
-        <span style={{ fontWeight: 600 }}>{session ? campaign : row.title}</span>
+        {row.campaignId ? (
+          <ToTable
+            kind="campaign"
+            id={row.campaignId}
+            className="title-link"
+            style={{ fontWeight: 600 }}
+          >
+            {session ? campaign : row.title}
+          </ToTable>
+        ) : (
+          <span style={{ fontWeight: 600 }}>{session ? campaign : row.title}</span>
+        )}
         {session ? <span className="muted"> {session}</span> : null}
       </span>
       <span className={`pill ${status.tone}`}>{status.label}</span>

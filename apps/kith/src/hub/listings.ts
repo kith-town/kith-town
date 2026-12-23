@@ -72,7 +72,7 @@ export interface Listing {
    */
   channelUrl: string | null
   /** The circle whose table it is: on the hub, every circle's tables are listed together. */
-  circle: { id: string; name: string }
+  circle: { id: string; name: string; slug: string | null }
 }
 
 type CampaignRow = typeof schema.campaigns.$inferSelect
@@ -161,7 +161,12 @@ async function campaignListing(
   )
     return undefined
   const circle = await d
-    .select({ id: schema.circles.id, name: schema.circles.name })
+    .select({
+      id: schema.circles.id,
+      name: schema.circles.name,
+      slug: schema.circles.slug,
+      staging: schema.circles.staging
+    })
     .from(schema.circles)
     .where(eq(schema.circles.id, circleOf(campaign)))
     .get()
@@ -210,7 +215,12 @@ async function campaignListing(
       isMember || runsCircle(viewer, circleOf(campaign))
         ? await channelLink(env, campaign.discordChannelId, circleOf(campaign))
         : null,
-    circle: circle ?? { id: circleOf(campaign), name: '' }
+    circle: {
+      id: circleOf(campaign),
+      name: circle?.name ?? '',
+      // A test circle has no public page.
+      slug: circle?.staging === 0 ? circle.slug : null
+    }
   }
 }
 

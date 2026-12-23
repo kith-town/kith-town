@@ -43,7 +43,7 @@ export function Account() {
     return (
       <main className="page dash-page">
         <h1>Your account</h1>
-        <p className="muted">Sign in to see your games and what Kith.town keeps about you.</p>
+        <p className="muted">Sign in to see your campaigns and what Kith.town keeps about you.</p>
         <div className="row">
           <Button variant="primary" href={signInHref()}>
             Sign in

@@ -18,9 +18,12 @@ export function CircleGames({ circleId }: { circleId: string }) {
   return (
     <section className="panel">
       <div className="panel-head label">
-        <span>Games</span>
+        <span>Games you play</span>
       </div>
       <div className="panel-body stack" style={{ gap: 16 }}>
+        <p className="muted">
+          Rulebooks, like D&amp;D or Daggerheart. A campaign plays one of them.
+        </p>
         {games.isError ? <p className="notice error">{games.error.message}</p> : null}
         {edit.isError ? (
           <p className="notice error" role="alert">
@@ -28,7 +31,7 @@ export function CircleGames({ circleId }: { circleId: string }) {
           </p>
         ) : null}
         {games.isSuccess && rows.length === 0 ? (
-          <p className="empty">It has no games yet. Add the first below.</p>
+          <p className="empty">None yet. Add the first below.</p>
         ) : null}
         {rows.length ? (
           <ul className="people-list roster-list">

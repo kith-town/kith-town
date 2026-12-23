@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from '@tanstack/react-router'
 import { Button } from '@kithtown/ui/react/button'
 import { useCircles, useMakeCircle, useMe, type Circle } from '../api.ts'
@@ -9,13 +9,22 @@ import { usePageTitle } from '../title.ts'
 import { browserZone } from '../zone.ts'
 
 /** The circles you run: the ones you are the GM of, which are the ones you own. */
-export function useCirclesIRun(): { circles: Circle[]; loaded: boolean; error: Error | null } {
+export function useCirclesIRun(): {
+  circles: Circle[]
+  loaded: boolean
+  error: Error | null
+  /** The latest read failed, whether or not an earlier list stands. */
+  failed: Error | null
+  retry: () => Promise<unknown>
+} {
   const circles = useCircles()
   return {
     circles: (circles.data ?? []).filter(c => c.role !== 'member'),
     loaded: !circles.isPending,
     // Only when there is no list at all: one read before stands while a later read fails.
-    error: circles.isLoadingError ? circles.error : null
+    error: circles.isLoadingError ? circles.error : null,
+    failed: circles.error,
+    retry: circles.refetch
   }
 }
 
@@ -72,19 +81,47 @@ export function StartCircle() {
 
 /** A circle's head (its picker and name) and its tabs, around one tab's body. */
 export function CircleFrame({ id, children }: { id: string; children: ReactNode }) {
-  const { circles, loaded } = useCirclesIRun()
+  const { circles, loaded, failed: error, retry } = useCirclesIRun()
   const circle = circles.find(c => c.id === id)
   usePageTitle(circle?.name)
   // The head keeps its lines while the circles load: the picker's place is held for whoever runs more than one.
   const me = useMe().data
   const several = loaded ? circles.length > 1 : me?.signedIn === true && me.circlesRun > 1
   const navigate = useNavigate()
+  // The list may be minutes old: it is read again before a circle missing from it is called somebody else's.
+  const [asked, setAsked] = useState<string>()
+  const missing = loaded && !circle && !error
+  useEffect(() => {
+    if (missing && asked !== id) void retry().then(() => setAsked(id))
+  }, [missing, asked, id, retry])
+  if (missing && asked !== id) return <main className="page dash-page" aria-busy="true" />
+  if (loaded && !circle)
+    return (
+      <main className="page dash-page">
+        <h1>{error ? 'Kith.town couldn’t load this circle' : 'Not a circle you run'}</h1>
+        {error ? (
+          <>
+            <p className="notice error">{error.message}</p>
+            <div className="row">
+              <Button variant="primary" onClick={() => void retry()}>
+                Try again
+              </Button>
+            </div>
+          </>
+        ) : (
+          <p className="muted">
+            If there is a circle here, only whoever started it can change it. Yours are under{' '}
+            <Link to="/tables">Campaigns you run</Link>.
+          </p>
+        )}
+      </main>
+    )
   return (
     <main className="page dash-page">
       <div className="page-head">
         <div className="stack" style={{ gap: 4 }}>
           <Link to="/tables" className="muted" style={{ fontSize: 13 }}>
-            Campaigns
+            Campaigns you run
           </Link>
           {several ? (
             <label className="muted" style={{ fontSize: 13 }}>

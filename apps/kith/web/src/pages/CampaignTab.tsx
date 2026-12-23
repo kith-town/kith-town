@@ -43,7 +43,7 @@ export function CampaignTab() {
         <>
           {/* Keyed by the table and its circle, so moving to another of either starts its form afresh. */}
           <SettingsForm key={`${id}:${plan.data.circleId}`} plan={plan.data} />
-          <WhoCanSee plan={plan.data} />
+          <WhoCanSee key={`seen-${id}`} plan={plan.data} />
           <MakeOn key={`${id}:on`} plan={plan.data} />
           {plan.data.runsCircle ? <MoveCircle plan={plan.data} /> : null}
         </>

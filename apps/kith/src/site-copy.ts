@@ -28,7 +28,7 @@ export const SITE_COPY = {
     body: 'Kith.town does the scheduling half of your game: who’s in, which night, and what happens when somebody bails. Free for any GM. I built it because my own table couldn’t agree on a Tuesday.'
   },
   home: { title: 'Home', kicker: null, body: null },
-  games: { title: 'Games', kicker: null, body: null },
+  games: { title: 'Campaigns', kicker: null, body: null },
   agenda: { title: 'Agenda', kicker: null, body: null }
 } as const satisfies Record<string, SiteCopy>
 
