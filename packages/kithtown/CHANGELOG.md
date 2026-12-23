@@ -1,5 +1,30 @@
 # kithtown
 
+## 3.13.0
+
+### Minor Changes
+
+- [#475](https://github.com/kith-town/kith-town/pull/475) [`f1eecc3`](https://github.com/kith-town/kith-town/commit/f1eecc306baa6bec95b2af1deadf2be5e5dd2266) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A concluded campaign says so. `managedTable` answers `concluded`, with nothing next, and `<st-campaign-card variant="member">` reads "This campaign has concluded." (`concluded-label`) instead of offering its GM a day to set. Its links also refuse a `javascript:` address with a tab or a control character hidden in it.
+
+- [#477](https://github.com/kith-town/kith-town/pull/477) [`94e2906`](https://github.com/kith-town/kith-town/commit/94e2906b6d06d72bac6ba3719cd213cdb67f1539) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Nobody is sent to a central site that is down. With `handOff.health` (`/healthz`), a "Sign in" button asks the trusted site first and, while it is away, keeps the visitor on your own page with `awayMark`. `readManagedTable` logs an error when Kith.town can't be asked, so it is counted.
+
+- [#472](https://github.com/kith-town/kith-town/pull/472) [`0e66314`](https://github.com/kith-town/kith-town/commit/0e66314e1c06c63cc3dfd3874b633952bb01d5ba) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `leave` takes `leftAt`, when a player left on your site, for a leaving told late: Kith changes nothing for somebody who has taken a place at the campaign since.
+
+- [#467](https://github.com/kith-town/kith-town/pull/467) [`3239b8f`](https://github.com/kith-town/kith-town/commit/3239b8f1158741a22a78f040db2dd717c39857e5) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A game site reads a person from Kith.town by `accountId`, `discordId` and `attachedDiscord` alone: `KithPersonInput` no longer has `aliases`, which Kith.town stopped sending. `ProvisionInput.aliases` and `AdoptInput.aliases`, their other names once read, stay.
+
+### Patch Changes
+
+- Updated dependencies [[`4369275`](https://github.com/kith-town/kith-town/commit/436927575aa254a82f11a2505ced9d3d243765b2), [`4e2c6ff`](https://github.com/kith-town/kith-town/commit/4e2c6ff80e9f084fea2c68c7ef4417e2d5378454), [`e16d43e`](https://github.com/kith-town/kith-town/commit/e16d43e098acbe643ebbb7726f3053a010a53184), [`f1eecc3`](https://github.com/kith-town/kith-town/commit/f1eecc306baa6bec95b2af1deadf2be5e5dd2266), [`94e2906`](https://github.com/kith-town/kith-town/commit/94e2906b6d06d72bac6ba3719cd213cdb67f1539), [`0e66314`](https://github.com/kith-town/kith-town/commit/0e66314e1c06c63cc3dfd3874b633952bb01d5ba), [`006e1ba`](https://github.com/kith-town/kith-town/commit/006e1ba8998099639a35cc85861c8240109c0bbd), [`6132995`](https://github.com/kith-town/kith-town/commit/6132995e37b8670a631350db1aa26e5e193bc5e4), [`3239b8f`](https://github.com/kith-town/kith-town/commit/3239b8f1158741a22a78f040db2dd717c39857e5), [`916dae4`](https://github.com/kith-town/kith-town/commit/916dae4fc911755fc3ed559be70e2811ee5219bd), [`0c981c7`](https://github.com/kith-town/kith-town/commit/0c981c737edc78d8bef54e9a6d5baf13a1302c79), [`10d6aec`](https://github.com/kith-town/kith-town/commit/10d6aec80b2f7a8952adde836e16954e0a753f3c), [`09f6eff`](https://github.com/kith-town/kith-town/commit/09f6efff5fdbc22c5ad8add70da194050183e800)]:
+  - @kithtown/client@3.13.0
+  - @kithtown/ui@3.13.0
+  - @kithtown/worker@3.13.0
+  - @kithtown/api@3.13.0
+  - @kithtown/astro@3.13.0
+  - @kithtown/bot@3.13.0
+  - @kithtown/core@3.13.0
+  - @kithtown/gates@3.13.0
+  - @kithtown/rules@3.13.0
+
 ## 3.12.0
 
 ### Minor Changes

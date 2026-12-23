@@ -1,7 +1,7 @@
 {
   "name": "@kithtown/client",
   "description": "Kith's /v1 API for other products: its OpenAPI contract, the types of every answer, and a typed client",
-  "version": "3.12.0",
+  "version": "3.13.0",
   "type": "module",
   "license": "MIT",
   "repository": {

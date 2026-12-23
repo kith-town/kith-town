@@ -1,5 +1,20 @@
 # @kithtown/ui
 
+## 3.13.0
+
+### Minor Changes
+
+- [#479](https://github.com/kith-town/kith-town/pull/479) [`e16d43e`](https://github.com/kith-town/kith-town/commit/e16d43e098acbe643ebbb7726f3053a010a53184) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A busy `<st-button>` keeps its width: the spinner takes the place of the words, rather than going in front of them.
+
+- [#475](https://github.com/kith-town/kith-town/pull/475) [`f1eecc3`](https://github.com/kith-town/kith-town/commit/f1eecc306baa6bec95b2af1deadf2be5e5dd2266) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A concluded campaign says so. `managedTable` answers `concluded`, with nothing next, and `<st-campaign-card variant="member">` reads "This campaign has concluded." (`concluded-label`) instead of offering its GM a day to set. Its links also refuse a `javascript:` address with a tab or a control character hidden in it.
+
+- [#482](https://github.com/kith-town/kith-town/pull/482) [`0c981c7`](https://github.com/kith-town/kith-town/commit/0c981c737edc78d8bef54e9a6d5baf13a1302c79) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The split view: `halves` on `st-sheet` and `st-campaign` draws them in two halves, with the pages in the header. A sheet's `stats` or a campaign's `rail` becomes a side half that stays in view beside the page, and stacks above the pages on a phone. The side half is dark unless a site sets `--st-side-ground`, `--st-side-ink` and their like, and `--st-side` sets its width. `st-campaign` also takes an `actions` slot. Off by default: a site that doesn't set `halves` sees no change.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @kithtown/core@3.13.0
+
 ## 3.12.0
 
 ### Minor Changes
