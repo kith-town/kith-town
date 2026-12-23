@@ -83,6 +83,10 @@ describe('codes of conduct', () => {
     expect(await read('/homes/test/conduct', GM)).toEqual({ campaign: 'Shh.', gms: [] })
     expect((await call('GET', '/api/v1/homes/test/conduct', await as(ADA))).status).toBe(404)
     expect(await read('/me/conduct', ADA)).toEqual({ yours: null, playing: [] })
+    expect(await read('/me/conduct', GM)).toEqual({
+      yours: null,
+      playing: [{ slug: 'test', name: 'Age of Umbra', campaign: 'Shh.', gms: [] }]
+    })
   })
 
   it('are in their writer’s data, and go with it', async () => {

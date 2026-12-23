@@ -1,12 +1,13 @@
 import { and, asc, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
 import { placesOf } from '../campaigns/claims.ts'
+import { circleOf } from '../circles/index.ts'
 import { db, schema } from '../db/index.ts'
 import { campaignConduct, personConduct } from '../db/conduct-tables.ts'
 import type { Env } from '../env.ts'
 import type { PersonId } from '../people.ts'
-import { listingFor } from './listings.ts'
+import { siteVisibility } from '../projection/staging.ts'
 import { personFrom } from './people.ts'
-import type { Viewer } from './visibility.ts'
+import { canSee, type Viewer } from './visibility.ts'
 
 /**
  * Codes of conduct (Jrvs, Dec 23): there is no site-wide one. Anybody may keep
@@ -130,7 +131,7 @@ export async function conductWherePlaying(env: Env, viewer: Viewer): Promise<Pla
   const { campaignMembers, campaigns } = schema
   const [seats, places] = await Promise.all([
     d
-      .select({ id: campaignMembers.campaignId })
+      .select({ id: campaignMembers.campaignId, role: campaignMembers.role })
       .from(campaignMembers)
       .where(and(eq(campaignMembers.userId, person), eq(campaignMembers.ghost, 0)))
       .all(),
@@ -139,21 +140,26 @@ export async function conductWherePlaying(env: Env, viewer: Viewer): Promise<Pla
   const ids = [...new Set([...seats.map(row => row.id), ...places.map(row => row.campaignId)])]
   if (ids.length === 0) return []
   const rows = await d
-    .select({ slug: campaigns.id, name: campaigns.name })
+    .select()
     .from(campaigns)
     .where(
       and(inArray(campaigns.id, ids), isNull(campaigns.offAt), ne(campaigns.state, 'CONCLUDED'))
     )
     .orderBy(asc(campaigns.name))
     .all()
+  // A test or hidden campaign is its GMs' to see, not every player's. Asked of the rows, not
+  // `listingFor`, which would ask Discord about each.
+  const runs = new Set(seats.filter(seat => seat.role === 'gm').map(seat => seat.id))
+  const seen = rows.filter(
+    row =>
+      runs.has(row.id) ||
+      canSee(siteVisibility(row.visibility, row.staging), viewer, true, circleOf(row))
+  )
   const all = await Promise.all(
-    rows.map(async row => {
-      const { campaign, gms } = await campaignConductOf(env, row.slug)
-      return { ...row, campaign, gms: gms.filter(gm => gm.id !== person) }
+    seen.map(async ({ id: slug, name }) => {
+      const { campaign, gms } = await campaignConductOf(env, slug)
+      return { slug, name, campaign, gms: gms.filter(gm => gm.id !== person) }
     })
   )
-  const written = all.filter(row => row.campaign !== null || row.gms.length > 0)
-  // A test or hidden campaign's page is not every player's to see, so nor is this.
-  const seen = await Promise.all(written.map(row => listingFor(env, 'campaign', row.slug, viewer)))
-  return written.filter((_, i) => seen[i] !== undefined)
+  return all.filter(row => row.campaign !== null || row.gms.length > 0)
 }
