@@ -1073,7 +1073,26 @@
         "default": "./dist/vue/stop-sign.js"
       }
     },
-    "./astro/stop-sign": "./astro/StopSign.astro"
+    "./astro/stop-sign": "./astro/StopSign.astro",
+    "./kith/safety": {
+      "import": {
+        "types": "./dist/kith/safety.d.ts",
+        "default": "./dist/kith/safety.js"
+      }
+    },
+    "./kith/react/safety": {
+      "import": {
+        "types": "./dist/kith/react/safety.d.ts",
+        "default": "./dist/kith/react/safety.js"
+      }
+    },
+    "./kith/vue/safety": {
+      "import": {
+        "types": "./dist/kith/vue/safety.d.ts",
+        "default": "./dist/kith/vue/safety.js"
+      }
+    },
+    "./kith/astro/safety": "./astro/kith/Safety.astro"
   },
   "scripts": {
     "build": "bun -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && bunup && bun scripts/tag-types.ts",

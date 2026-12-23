@@ -4,6 +4,7 @@ import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { KITH_VIEWER_HEADER } from '../../../packages/client/src/index.ts'
+import { otherDoorAllows } from '../src/api/doors.ts'
 import { VIEWER_HEADER, gatewayAllows, gatewayFetch, siteOf } from '../src/gateway/index.ts'
 import { type Site, TAKES_WITHOUT_DISCORD } from '../src/sites.ts'
 import { KithGateway } from '../src/index.ts'
@@ -112,6 +113,45 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await wipe()
+})
+
+describe('a campaign’s safety tools, for its Safety tab on a game site', () => {
+  const LINES = '/homes/umbra/lines'
+  const line = (kind: string, body: string) => ({
+    method: 'POST',
+    body: JSON.stringify({ kind, body })
+  })
+
+  it('lets the people in it read and add, and its GM take one off', async () => {
+    const added = await call(LINES, { viewer: ROWAN, ...line('line', 'Spiders') })
+    expect(added.status).toBe(200)
+    const { lines } = (await added.json()) as { lines: { id: string }[] }
+    const one = { method: 'DELETE', body: '{}' }
+    expect((await call(`${LINES}/${lines[0]!.id}`, { viewer: ROWAN, ...one })).status).toBe(403)
+    expect(await (await call(LINES, { viewer: ADA })).json()).toMatchObject({ mayRemove: true })
+    const gone = await call(`${LINES}/${lines[0]!.id}`, { viewer: ADA, ...one })
+    expect(await gone.json()).toEqual({ lines: [], mayRemove: true })
+  })
+
+  it('has none for anybody else', async () => {
+    // Somebody Kith knows, who isn't in this one.
+    await env.DB.prepare('DELETE FROM campaign_members WHERE user_id = ?').bind(ROWAN).run()
+    expect((await call(LINES, { viewer: ROWAN })).status).toBe(404)
+    expect((await call(LINES, { viewer: STRANGER })).status).toBe(401)
+    expect((await call(LINES)).status).toBe(401)
+  })
+
+  it('answers a members-only campaign’s player too', async () => {
+    await env.DB.prepare("UPDATE campaigns SET visibility = 'members' WHERE id = 'umbra'").run()
+    for (const what of ['lines', 'conduct'])
+      expect((await call(`/homes/umbra/${what}`, { viewer: ROWAN })).status, what).toBe(200)
+  })
+
+  it('stays off the token door', () => {
+    for (const method of ['GET', 'POST']) expect(otherDoorAllows(method, LINES), method).toBe(false)
+    expect(otherDoorAllows('DELETE', `${LINES}/l1`)).toBe(false)
+    expect(gatewayAllows('PUT', '/campaigns/umbra/conduct')).toBe(false)
+  })
 })
 
 describe('who may come through', () => {

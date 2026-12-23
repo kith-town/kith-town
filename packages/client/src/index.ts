@@ -27,7 +27,7 @@ export type PublicCampaign = Schemas['PublicCampaign']
 export type ErrorBody = Schemas['Error']
 export type ErrorCode = ErrorBody['error']['code']
 
-type Method = 'get' | 'put' | 'post'
+type Method = 'get' | 'put' | 'post' | 'delete'
 /** The 200 answer of a route, as the contract says. */
 export type Answer<P extends keyof paths, M extends Method> = paths[P][M] extends {
   responses: { 200: { content: { 'application/json': infer T } } }
@@ -107,6 +107,22 @@ export interface KithClient {
    * With `ids`, only those presses; one made since stays up.
    */
   resume(slug: string, ids?: readonly string[]): Promise<Answer<'/homes/{slug}/stop/lift', 'post'>>
+  /** What stays out of a campaign you are in, or out of view: never who asked. Not through a token. */
+  lines(slug: string): Promise<Answer<'/homes/{slug}/lines', 'get'>>
+  /** Add a line or a veil; its GM is told there is one, and nobody whose it is. */
+  addLine(
+    slug: string,
+    body: Body<'/homes/{slug}/lines', 'post'>
+  ): Promise<Answer<'/homes/{slug}/lines', 'post'>>
+  /** Take one off, for the campaign's GM. */
+  removeLine(slug: string, id: string): Promise<Answer<'/homes/{slug}/lines/{id}', 'delete'>>
+  /** The codes of conduct a campaign goes by: its own, and its GMs'. */
+  conduct(slug: string): Promise<Answer<'/homes/{slug}/conduct', 'get'>>
+  /** Leave its GM a suggestion, with your name or without. */
+  suggest(
+    slug: string,
+    body: { body: string; anonymous: boolean }
+  ): Promise<Answer<'/homes/{slug}/suggestions', 'post'>>
   /**
    * Your own character on a campaign (by its id) whose roster you play on: its
    * name, and a sheet link and a line about it if you like. Kith shows it beside
@@ -287,7 +303,11 @@ export function kithClient(options: KithClientOptions = {}): KithClient {
   const send = options.fetch ?? ((request: Request) => fetch(request))
   const id = (value: string): string => encodeURIComponent(value)
 
-  async function call<T>(method: 'GET' | 'PUT' | 'POST', path: string, body?: unknown): Promise<T> {
+  async function call<T>(
+    method: 'GET' | 'PUT' | 'POST' | 'DELETE',
+    path: string,
+    body?: unknown
+  ): Promise<T> {
     const headers = new Headers(options.headers)
     headers.set('accept', 'application/json')
     if (body !== undefined) headers.set('content-type', 'application/json')
@@ -330,6 +350,11 @@ export function kithClient(options: KithClientOptions = {}): KithClient {
     stopSign: slug => call('GET', `/homes/${id(slug)}/stop`),
     resume: (slug, ids) =>
       call('POST', `/homes/${id(slug)}/stop/lift`, ids === undefined ? {} : { ids }),
+    lines: slug => call('GET', `/homes/${id(slug)}/lines`),
+    addLine: (slug, body) => call('POST', `/homes/${id(slug)}/lines`, body),
+    removeLine: (slug, line) => call('DELETE', `/homes/${id(slug)}/lines/${id(line)}`, {}),
+    conduct: slug => call('GET', `/homes/${id(slug)}/conduct`),
+    suggest: (slug, body) => call('POST', `/homes/${id(slug)}/suggestions`, body),
     character: (slug, body) => call('PUT', `/homes/${id(slug)}/character`, body),
     siteCampaign: body => call('POST', '/site-campaigns', body),
     tablesToLink: () => call('GET', '/site-campaigns'),

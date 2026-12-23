@@ -1073,6 +1073,37 @@
     ]
   },
   {
+    "module": "kith/safety",
+    "name": "Safety",
+    "tag": "st-safety",
+    "types": {
+      "kith/safety": ["SafetySend"]
+    },
+    "reexportTypes": true,
+    "props": [
+      {
+        "name": "send",
+        "type": "SafetySend",
+        "astro": false,
+        "doc": "Makes a change, or with none reads, and answers how it is now."
+      },
+      {
+        "name": "xCard",
+        "type": "boolean",
+        "attribute": "x-card"
+      },
+      {
+        "name": "runner",
+        "type": "string"
+      },
+      {
+        "name": "runs",
+        "type": "boolean"
+      }
+    ],
+    "events": []
+  },
+  {
     "module": "kith/link-dialog",
     "name": "LinkDialog",
     "tag": "st-link-dialog",

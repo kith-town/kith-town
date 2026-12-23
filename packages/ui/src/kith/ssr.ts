@@ -4,6 +4,7 @@ import './campaign'
 import './campaign-card'
 import './link-dialog'
 import './managed-by'
+import './safety'
 import './sign-in'
 
 export { elementMarkup, renderElement, renderToString } from '../ssr'

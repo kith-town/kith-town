@@ -15,6 +15,7 @@ import type {
   CampaignCardVariant,
   CampaignCardWaiting
 } from './campaign-card'
+import type { SafetySend } from './safety'
 import type { LinkChoice, LinkTable } from './link-dialog'
 import type { SignInPaths, SignInView } from './sign-in'
 
@@ -82,6 +83,13 @@ declare module 'svelte/elements' {
     }
     'st-campaign': Base & {
       readonly 'rail-label'?: string | undefined
+    }
+    'st-safety': Base & {
+      /** Makes a change, or with none reads, and answers how it is now. */
+      readonly send?: SafetySend | undefined
+      readonly 'x-card'?: boolean | undefined
+      readonly runner?: string | undefined
+      readonly runs?: boolean | undefined
     }
     'st-link-dialog': Base & {
       readonly open?: boolean | undefined
