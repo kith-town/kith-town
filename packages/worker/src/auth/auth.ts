@@ -166,7 +166,7 @@ export function createAuth(config: AuthConfig): Auth {
           return post ? ownPage(() => forgotPassword(c, request, url, ctx)) : postOnly()
         case 'resetPassword':
           if (!c.config.password) return null
-          return post ? ownPage(() => resetPassword(c, request, url)) : postOnly()
+          return post ? ownPage(() => resetPassword(c, request, url, ctx)) : postOnly()
         case 'verifyEmail':
           if (!c.config.password) return null
           return post ? ownPage(() => verifyEmail(c, request)) : postOnly()

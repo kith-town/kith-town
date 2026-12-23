@@ -373,7 +373,13 @@ describe('forgetting a password', () => {
   })
 
   test('the reset link sets a new password, closes every other session and signs in', async () => {
-    const c = config()
+    const told: number[] = []
+    const c = config({
+      onNewPassword: async (_accountId, at) => {
+        told.push(at)
+        throw new Error('a site is away')
+      }
+    })
     const old = sessionOf(await signUp(c))
     await answer(call(AUTH_PATHS.forgotPassword ?? '', { body: { email: 'wren@example.com' } }), c)
     const mail = sent.at(-1)
@@ -386,8 +392,11 @@ describe('forgetting a password', () => {
       )
     // A confirm link is not a reset link.
     expect((await reset(tokenIn(sent[0]))).status).toBe(410)
+    expect(told).toEqual([])
     const res = await reset(tokenIn(mail))
     expect(res.status).toBe(200)
+    // The other sites hear of it, and none of them holds it up.
+    expect(told).toEqual([clock])
     expect(await who(c, old)).toBeNull()
     expect((await who(c, sessionOf(res)))?.emailVerified).toBe(true)
     expect((await signIn(c, 'wren@example.com', 'correct horse')).status).toBe(401)
@@ -430,7 +439,8 @@ describe('forgetting a password', () => {
 
 describe('changing a password', () => {
   test('needs the current one, and closes every other session', async () => {
-    const c = config()
+    const told: number[] = []
+    const c = config({ onNewPassword: async (_accountId, at) => void told.push(at) })
     const here = sessionOf(await signUp(c))
     const elsewhere = sessionOf(await signIn(c, 'wren@example.com', 'correct horse'))
     const change = (current: string) =>
@@ -442,8 +452,10 @@ describe('changing a password', () => {
         c
       )
     expect((await change('wrong horse')).status).toBe(403)
+    expect(told).toEqual([])
     const changed = await change('correct horse')
     expect(changed.status).toBe(204)
+    expect(told).toEqual([clock])
     // This browser carries on under a new session; the old cookie, anywhere, is out.
     expect(await who(c, sessionOf(changed))).not.toBeNull()
     expect(await who(c, here)).toBeNull()

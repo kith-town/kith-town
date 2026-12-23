@@ -57,6 +57,7 @@ import {
 } from '../console/hand-off.ts'
 import { accountRoutes, backOn, onAgain, passingThrough } from './account-routes.ts'
 import { attachRoutes } from './attach-routes.ts'
+import { executionOf } from './execution.ts'
 import { getUser, rememberUser, personOfDiscord } from '../db/users.ts'
 import { confirmClaimsFor } from '../hub/interest-claims.ts'
 import { ERROR_REPORT_PATH, handleErrorReport } from '@kithtown/worker/errors'
@@ -105,15 +106,6 @@ async function afterSignIn(
   const work = bringOnto(c.env, userId, new Date(), Date.now() + SIGN_IN_BUDGET_MS)
   const execution = executionOf(c)
   if (execution) execution.waitUntil(work)
-}
-
-/** The request's execution context, or none (a test's bare `app.fetch`). */
-function executionOf(c: { executionCtx: unknown }) {
-  try {
-    return c.executionCtx as Parameters<typeof tokenDoorFetch>[2]
-  } catch {
-    return undefined
-  }
 }
 
 export function createApp() {
@@ -326,15 +318,7 @@ export function createApp() {
   )
 
   app.on(['GET', 'POST'], KIT_AUTH_PATHS, async c => {
-    // Hono throws reading a context it was not given (a test's fetch).
-    const ctx = (() => {
-      try {
-        return c.executionCtx
-      } catch {
-        return undefined
-      }
-    })()
-    const answer = await kithAuth(c.env).handle(c.req.raw, ctx)
+    const answer = await kithAuth(c.env).handle(c.req.raw, executionOf(c))
     if (answer) await backOn(c.env, c.req.path, answer)
     return answer ?? c.text('Not Found', 404)
   })

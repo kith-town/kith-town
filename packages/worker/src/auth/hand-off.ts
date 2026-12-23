@@ -108,7 +108,7 @@ export async function leaveForSibling(c: AuthCtx, request: Request, url: URL): P
 /**
  * The account's passes not yet redeemed, gone: a new password means no one
  * who was in carries the account on to a sibling. Sessions a sibling already
- * opened are the sibling's, and last until they end there.
+ * opened are the sibling's to end (`AuthConfig.onNewPassword`).
  */
 export async function dropPasses(c: AuthCtx, accountId: string): Promise<void> {
   if (!c.config.handOff) return
@@ -302,6 +302,8 @@ export async function arrive(c: AuthCtx, request: Request, url: URL): Promise<Re
   let profile: HandOffProfile
   // Saved as `<sibling>:<its account id>`, so two siblings' ids never meet.
   const central = `${saved.from}:`
+  // Before the pass is spent: one from before a new password never opens a session dated after it.
+  const at = c.now()
   try {
     profile = await profileFor(c, sibling, saved.from, code, saved.verifier)
   } catch (err) {
@@ -309,7 +311,6 @@ export async function arrive(c: AuthCtx, request: Request, url: URL): Promise<Re
     return backSignedOut(true)
   }
   try {
-    const at = c.now()
     const centralId = `${central}${profile.account}`
     const accountId = await tiedAccount(c, centralId, profile, at, ask === 'discord')
     if (accountId === 'discord') {

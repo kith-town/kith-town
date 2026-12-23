@@ -327,6 +327,13 @@ export interface AuthConfig {
   /** As `failedMark`, for a sign-in not started since the trusted site is away (`handOff.health`). Unset, `failedMark`. */
   awayMark?: string | undefined
   /**
+   * On the central site: the account has a new password (`at`, epoch ms), and
+   * everybody who was in is out here. Tells the siblings, whose own sessions
+   * last until they end them (`signOutPerson`). Never undoes the password:
+   * what it throws is reported. A sign-in taken off (`detach`) is the site's own to tell.
+   */
+  onNewPassword?: ((accountId: string, at: number) => Promise<void>) | undefined
+  /**
    * Deletes everything the site keeps for the account before its sign-in
    * goes: `null` once done, or the answer that refuses the deletion.
    */

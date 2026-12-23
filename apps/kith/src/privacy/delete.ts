@@ -1,3 +1,4 @@
+import { forgetSignOutNames } from '../site-sign-out.ts'
 import { unreadNews } from '../db/news-table.ts'
 import { renamePerson } from '../people-move.ts'
 import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm'
@@ -337,7 +338,6 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
   }
 }
 
-/** The person's sign-in account and its sessions deleted: how many of each. */
 /**
  * The sessions and passes of somebody without Discord, ahead of their data: no
  * request of theirs can make their person again (`welcomeStandIn`) while it
@@ -356,6 +356,7 @@ async function signOutEverywhere(
   return { accounts: 0, sessions: sessions.length }
 }
 
+/** The person's sign-in account and its sessions deleted: how many of each. */
 async function forgetSignIn(
   env: Env,
   person: PersonId,
@@ -369,6 +370,11 @@ async function forgetSignIn(
     .from(schema.signInAccounts)
     .where(signInAccountOf(person, discordId))
     .all()
+  await forgetSignOutNames(
+    env,
+    accounts.map(({ accountId }) => accountId),
+    discordId
+  )
   const removed = { accounts: 0, sessions: 0 }
   for (const { accountId } of accounts) {
     // Any Sign in with Kith pass still waiting for a site goes too (none is counted: it lives a minute).

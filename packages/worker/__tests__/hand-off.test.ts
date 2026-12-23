@@ -6,6 +6,8 @@ import {
   AUTH_PATHS,
   createAuth,
   openSession,
+  SESSION_MS,
+  signOutPerson,
   PASS_MS,
   waitingFor
 } from '../src/auth'
@@ -766,6 +768,31 @@ describe('tying accounts', () => {
     expect(await accountIdOfPerson(suDb(), [WREN, 'account:k1'], ON)).toBe('su-tied')
     // Only for a site whose sign-in names people the same way.
     expect(accountIdOfPerson(suDb(), WREN, { trusts: 'kith' })).rejects.toThrow('centralNames')
+  })
+
+  test('a new password signs a person out by any name, but not of what they opened since', async () => {
+    seedAccounts(suDb(), { accountId: 'su-wren', discordId: WREN })
+    seedAccounts(suDb(), { accountId: 'su-tied', discordId: 'x1' })
+    seedAccounts(suDb(), { accountId: 'su-other', discordId: 'x2' })
+    suDb().sqlite.run("update accounts set central_id = 'kith:k1' where account_id = 'su-tied'")
+    const open = async (id: string) => `su_session=${await openSession(suDb(), id, clock)}`
+    const before = [await open('su-wren'), await open('su-tied')]
+    const other = await open('su-other')
+    clock += SESSION_MS / 2 + 1000
+    const at = clock
+    // Renewed since, but opened before.
+    clock += 1000
+    expect(await whoOnSu(before[1] ?? '')).not.toBeNull()
+    const since = await open('su-tied')
+    const names = ['account:k1', WREN, 'account:nobody']
+    await signOutPerson(suDb(), names, at, ON, undefined, clock)
+    for (const session of before) expect(await whoOnSu(session)).toBeNull()
+    expect(await whoOnSu(other)).not.toBeNull()
+    expect(await whoOnSu(since)).not.toBeNull()
+    // Late, one renewed meanwhile looks like it: they sign in once more.
+    await signOutPerson(suDb(), names, at, ON, undefined, at + 60 * 60 * 1000)
+    expect(await whoOnSu(since)).toBeNull()
+    expect(await whoOnSu(other)).not.toBeNull()
   })
 
   test('an account made ahead under a Discord username is theirs', async () => {

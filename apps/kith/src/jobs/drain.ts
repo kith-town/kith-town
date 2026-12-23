@@ -51,10 +51,7 @@ import { STOP_SIGN_JOB, retryStopSign } from '../hub/safety.ts'
 import { SUGGESTION_JOB, notifySuggestion } from '../hub/suggestions.ts'
 import { STOP_RESUMED_JOB, sayResumed } from '../hub/stop-now.ts'
 import { REST_NOTICE_JOB, postRestNotice } from '../campaigns/rest-notice.ts'
-import { settlePlace } from '../campaigns/place.ts'
-import { PLACE_JOB } from './place.ts'
-import { LET_GO_JOB, letGoAgain } from '../site-gone.ts'
-import { SITE_SEAT_JOB, askSiteAgain } from '../site-seats.ts'
+import { ASKS_SITES } from './asks-sites.ts'
 import { SURVEY_DM_JOB, dmSurvey } from '../surveys/index.ts'
 import {
   RECAP_DM_JOB,
@@ -65,11 +62,6 @@ import {
 } from '../logs/recap.ts'
 
 const BATCH = 25
-/** The jobs that ask the game sites, each with a payload it reads itself. */
-const ASKS_SITES = new Map([[PLACE_JOB, settlePlace]])
-  .set(SITE_SEAT_JOB, askSiteAgain)
-  .set(LET_GO_JOB, letGoAgain)
-
 /**
  * Runs every minute. Claims due jobs with a lease so a slow run and the next
  * tick cannot both execute the same job, then dispatches each one.

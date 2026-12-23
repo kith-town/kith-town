@@ -1,4 +1,7 @@
 import type { Context, Hono } from 'hono'
+import { siteNamesOf } from '../site-names.ts'
+import { armSignOuts, signOutAsks, tellSignOuts } from '../site-sign-out.ts'
+import { executionOf } from './execution.ts'
 import {
   detachSignIn,
   join,
@@ -100,8 +103,19 @@ export function attachRoutes(
     }
     if (method !== 'discord' && method !== 'google')
       return c.json({ error: 'Nothing to take off.' }, 400)
-    if (!(await detachSignIn(c.env, who, method, cookies, now)))
+    // Read while the Discord is on: a site may keep an account of its own for it.
+    const names = await siteNamesOf(c.env, who.person)
+    // A little ahead: a sign-in with it can still land there until this is written.
+    const asks = signOutAsks(who.account, Date.now() + 5000, names)
+    if (!(await detachSignIn(c.env, who, method, cookies, now, armSignOuts(c.env, asks))))
       return c.json({ error: 'That’s not attached, or it’s the only way you sign in.' }, 409)
+    // Whoever had used it to sign in to a game site is out of there too.
+    const told = tellSignOuts(c.env, asks).catch(error =>
+      console.error('game sites not told a sign-in was taken off', error)
+    )
+    const execution = executionOf(c)
+    if (execution) execution.waitUntil(told)
+    else await told
     return c.json({ attached: (await signInsOf(c.env, cookies, now))?.attached ?? [] })
   })
 }

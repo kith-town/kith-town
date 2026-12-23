@@ -253,6 +253,11 @@ describe('attaching Discord to an account born by email', () => {
     expect((await detach(withDiscord)).status).toBe(403)
 
     expect((await detach(bea.cookie)).status).toBe(200)
+    // The game sites are told by the Discord that came off, written with it.
+    const told = await env.DB.prepare(
+      "SELECT json_extract(payload, '$.names.attachedDiscord') AS discord FROM jobs WHERE kind = 'site.signed-out' AND json_extract(payload, '$.names') IS NOT NULL"
+    ).all()
+    expect(told.results).toEqual([{ discord: '1001' }, { discord: '1001' }])
     expect(await personOf(bea.cookie)).toBe(bea.person)
     expect(await signIns(bea.cookie)).toEqual({ attached: [], elsewhere: false })
     const row = await env.DB.prepare(

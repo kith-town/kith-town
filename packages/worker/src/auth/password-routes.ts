@@ -401,6 +401,7 @@ export async function resetPassword(
   c: AuthCtx,
   request: Request,
   url: URL,
+  ctx?: WaitUntil,
   relayed?: Relayed
 ): Promise<Response> {
   const body = await bodyOf(c, request)
@@ -421,9 +422,7 @@ export async function resetPassword(
   await setPassword(c.config.sql, c.tables.accounts, accountId, hash, at)
   // A sign-in that checked the old password meanwhile is out too, and any
   // pass one gave a sibling meanwhile is spent.
-  await c.config.sql.run(`delete from ${c.tables.sessions} where account_id = ?`, accountId)
-  await dropPasses(c, accountId)
-  await markVerified(c.config.sql, c.tables.accounts, accountId, at)
+  await closedAgain(c, accountId, ctx, at)
   if (relayed) return passFor(c, accountId, relayed)
   return signedInAs(c, request, url, accountId, await openFresh(c, request, accountId, at), body.to)
 }
@@ -442,6 +441,31 @@ export async function shutOut(c: AuthCtx, accountId: string): Promise<void> {
     accountId
   )
   await dropPasses(c, accountId)
+}
+
+/**
+ * What a sign-in with the old password opened meanwhile, closed, and a reset's
+ * address confirmed (`verified`). The siblings hear of it whatever failed, and
+ * nobody waits for them where the Worker hands in its context.
+ */
+async function closedAgain(
+  c: AuthCtx,
+  accountId: string,
+  ctx: WaitUntil | undefined,
+  verified?: number
+): Promise<void> {
+  try {
+    await c.config.sql.run(`delete from ${c.tables.sessions} where account_id = ?`, accountId)
+    await dropPasses(c, accountId)
+    if (verified !== undefined)
+      await markVerified(c.config.sql, c.tables.accounts, accountId, verified)
+  } finally {
+    const told = c.config
+      .onNewPassword?.(accountId, c.now())
+      .catch((error: unknown) => reportError(error, { step: 'new-password' }))
+    if (told && ctx) ctx.waitUntil(told)
+    else await told
+  }
 }
 
 /** Whether the account's address was ever confirmed. */
@@ -534,7 +558,7 @@ export async function changePassword(
   await shutOut(c, accountId)
   await setPassword(c.config.sql, c.tables.accounts, accountId, hash, at)
   // A sign-in that checked the old password meanwhile is out too.
-  await c.config.sql.run(`delete from ${c.tables.sessions} where account_id = ?`, accountId)
+  await closedAgain(c, accountId, ctx)
   const token = await openSession(c.config.sql, accountId, at, c.tables)
   const headers = new Headers({ 'cache-control': 'no-store' })
   headers.append('set-cookie', sessionSet(c, request, url, token, SESSION_MS / 1000))

@@ -1,5 +1,6 @@
 /** Accounts and sessions, in a site's D1 database (`SIGN_IN_SQL` from `@kithtown/worker/d1`). */
 
+import { RENEWED_LESS_MS } from './session-times'
 import type { Sql } from '../d1/sql'
 import { randomToken, sha256Hex } from './crypto'
 import { renewSession } from './renew'
@@ -246,8 +247,7 @@ export interface Session {
 
 /**
  * The live session the token names, `null` if none. With `renew`, one in its
- * second half is renewed: only a caller that sets the cookie again may renew,
- * or the database outlives the cookie.
+ * second half is renewed: only by a caller that sets the cookie again too.
  */
 export async function readSession(
   sql: Sql,
@@ -267,7 +267,7 @@ export async function readSession(
   )
   if (row === null) return null
   const due = renew && row.expires_at - now < SESSION_MS / 2
-  const renewed = due && (await renewSession(sql, sessions, id, now + SESSION_MS))
+  const renewed = due && (await renewSession(sql, sessions, id, now + SESSION_MS - RENEWED_LESS_MS))
   return { account: accountOf(row), renewed }
 }
 

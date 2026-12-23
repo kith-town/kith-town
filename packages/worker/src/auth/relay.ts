@@ -115,8 +115,9 @@ export async function relayHere(
     const code = answer?.code
     if (typeof code !== 'string' || !TOKEN.test(code))
       throw new Error(`${from}'s relay gave no pass`)
-    const profile = await profileFor(c, sibling, from, code, verifier)
+    // Before the pass is spent, as a hand-off's (`arrive`).
     const at = c.now()
+    const profile = await profileFor(c, sibling, from, code, verifier)
     const accountId = await tiedAccount(c, `${from}:${profile.account}`, profile, at)
     // An account made ahead here waits for its owner's Discord username.
     if (accountId === 'discord' && discordClient(c, url) === null)
@@ -228,6 +229,6 @@ function answerRelayed(
     case 'forgot':
       return forgotPassword(c, own, there, ctx, relayed)
     case 'reset':
-      return resetPassword(c, own, there, relayed)
+      return resetPassword(c, own, there, ctx, relayed)
   }
 }

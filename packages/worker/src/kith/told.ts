@@ -1,5 +1,7 @@
 // What Kith tells a site of a campaign it is linked to, checked as the site reads it (see ./index.ts).
 
+import { type KithPersonInput, kithNames } from './names'
+
 /** Kith's campaign ids (`@kithtown/client`'s `kithCampaignId`). */
 export const KITH_CAMPAIGN_ID: RegExp = /^[A-Za-z0-9_-]{1,64}$/
 
@@ -23,6 +25,25 @@ export interface ShownInput {
 export interface RenamedInput {
   kithCampaignId: string
   name: string
+}
+
+/**
+ * Somebody with a new password on Kith since `at` (epoch ms), for
+ * `KithSite.signedOut`: the site ends their sessions from before it
+ * (`signOutPerson` in `kithtown/worker/auth`). Told again until the site
+ * answers, so taking the same word twice changes nothing.
+ */
+export interface SignedOutInput extends KithPersonInput {
+  at: number
+}
+
+/** `signedOut`'s names and time, checked, or null when it is ill-formed. */
+export function signedOutOf(raw: unknown): { names: string[]; at: number } | null {
+  const names = kithNames(raw as KithPersonInput)
+  const { at } = (raw ?? {}) as { at?: unknown }
+  return names.length > 0 && typeof at === 'number' && Number.isSafeInteger(at) && at > 0
+    ? { names, at }
+    : null
 }
 
 /** `shown`'s input, checked, or null when it is ill-formed. */

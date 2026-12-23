@@ -4,6 +4,7 @@ import type { Env } from '../env.ts'
 import { HAND_OFF_SITE_NAMES, HAND_OFF_SITES } from '../hand-off-sites.ts'
 import { deleteUserData } from '../privacy/delete.ts'
 import { exportUserData } from '../privacy/export.ts'
+import { signOutOfSites } from '../site-sign-out.ts'
 import { personOfAccount, SIGN_IN_TABLES } from './session.ts'
 
 /**
@@ -115,6 +116,7 @@ export function kithAuth(env: Env): Auth {
       siteNames: HAND_OFF_SITE_NAMES,
       usernameOf: discordId => confirmedUsername(env, discordId)
     },
+    onNewPassword: (accountId, at) => signOutOfSites(env, accountId, at),
     // A sign-in by email or Google with nowhere to go lands on its account's page.
     frontDoor: SIGNED_IN_PAGE,
     // One born by Discord deletes and downloads from its Account page. One born

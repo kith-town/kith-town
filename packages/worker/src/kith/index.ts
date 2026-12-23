@@ -41,7 +41,7 @@ import { DISCORD_ID, isDiscord, isKithPerson, kithNames } from './names'
 import { KithRefusal, passOn, refuse } from './refusal'
 import type { StoppedAnswer, StoppedInput } from './stop'
 import type { SeatInput, UnseatInput } from './seats'
-import type { RenamedInput, ShownInput } from './told'
+import type { RenamedInput, ShownInput, SignedOutInput } from './told'
 import { KITH_CAMPAIGN_ID } from './told'
 
 export { KITH_TIMEOUT_MS, siteGateway } from './gateway'
@@ -73,8 +73,8 @@ export type { KithRefusalCode } from './refusal'
 export { KithRefusal } from './refusal'
 export { kithSafety, safetyChangeOf } from './safety'
 export type { SeatInput, UnseatInput } from './seats'
-export type { RenamedInput, ShownInput } from './told'
-export { KITH_CAMPAIGN_ID, renamedOf, shownOf } from './told'
+export type { RenamedInput, ShownInput, SignedOutInput } from './told'
+export { KITH_CAMPAIGN_ID, renamedOf, shownOf, signedOutOf } from './told'
 
 /** Why Kith provisioning or adoption refused: Kith shows the GM the message. */
 export class ProvisionRefusal extends Error {
@@ -290,6 +290,8 @@ export interface KithSite<Made extends { url: string } = { url: string }> {
   account(input: KithPersonInput): Promise<SiteAccount>
   shown(input: ShownInput): Promise<{ ok: true }>
   renamed(input: RenamedInput): Promise<{ ok: true }>
+  /** Without it, somebody's sign-ins on the site outlive the password they were made with. */
+  signedOut?(input: SignedOutInput): Promise<{ ok: true }>
   /** Whether the site has a campaign linked to this one: asked before it is told anything about anybody. */
   linked(input: { kithCampaignId: string }): Promise<boolean>
   /** The stop sign went up or came down on Kith. `lifted`: what it has up that was taken down on the site. */

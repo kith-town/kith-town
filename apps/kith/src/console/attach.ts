@@ -245,7 +245,9 @@ export async function detachSignIn(
   who: SignIns,
   method: Method,
   cookieHeader: string | undefined,
-  now: Date
+  now: Date,
+  /** Written with it, or not at all. */
+  along: D1PreparedStatement[] = []
 ): Promise<boolean> {
   const { accounts, sessions } = SIGN_IN_TABLES
   if (!who.attached.includes(method)) return false
@@ -280,7 +282,8 @@ export async function detachSignIn(
         who.account,
         await sha256Hex(readCookie(cookieHeader, SESSION_COOKIE) ?? '')
       ),
-      env.DB.prepare('delete from sign_in_passes where account_id = ?').bind(who.account)
+      env.DB.prepare('delete from sign_in_passes where account_id = ?').bind(who.account),
+      ...along
     ])
     return true
   } catch (error) {
