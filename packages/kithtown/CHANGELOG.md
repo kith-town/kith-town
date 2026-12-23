@@ -1,5 +1,24 @@
 # kithtown
 
+## 3.12.0
+
+### Minor Changes
+
+- [#460](https://github.com/kith-town/kith-town/pull/460) [`ee37b32`](https://github.com/kith-town/kith-town/commit/ee37b328fac0bffd87c3b6c2e42ea64daab66f5a) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `GET /v1/me/people` lists who has signed up to a campaign still forming: each of a person's `tables` says `signedUp`.
+
+### Patch Changes
+
+- Updated dependencies [[`bad5817`](https://github.com/kith-town/kith-town/commit/bad5817ec74ccc35eddf3d52be714d5cd4f66be3), [`a1f564e`](https://github.com/kith-town/kith-town/commit/a1f564e77967358f00fe01772ddb7c192150b520), [`128632a`](https://github.com/kith-town/kith-town/commit/128632a24c0f997ce00a742afd488c858d7fa5f9), [`64ac40a`](https://github.com/kith-town/kith-town/commit/64ac40a44da2dbdedd1bed8b2d065f8d0d344d3b), [`ee37b32`](https://github.com/kith-town/kith-town/commit/ee37b328fac0bffd87c3b6c2e42ea64daab66f5a), [`82ca6ac`](https://github.com/kith-town/kith-town/commit/82ca6acdaeef04a016f856a846bc34fa3ddb33e9)]:
+  - @kithtown/client@3.12.0
+  - @kithtown/ui@3.12.0
+  - @kithtown/worker@3.12.0
+  - @kithtown/core@3.12.0
+  - @kithtown/api@3.12.0
+  - @kithtown/astro@3.12.0
+  - @kithtown/bot@3.12.0
+  - @kithtown/gates@3.12.0
+  - @kithtown/rules@3.12.0
+
 ## 3.11.0
 
 ### Minor Changes

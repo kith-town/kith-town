@@ -1,12 +1,16 @@
 # @kithtown/worker
 
-## 3.11.0
+## 3.12.0
+
+### Minor Changes
+
+- [#466](https://github.com/kith-town/kith-town/pull/466) [`82ca6ac`](https://github.com/kith-town/kith-town/commit/82ca6acdaeef04a016f856a846bc34fa3ddb33e9) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-safety` is a campaign's Safety tab on a game site: what the stop sign does, its lines and veils, its codes of conduct and a suggestion box. `kithSafety` and `safetyChangeOf` (`kith/worker`) are the site's way to Kith.town for it, and `KithClient` has `lines`, `addLine`, `removeLine`, `conduct` and `suggest`.
 
 ### Patch Changes
 
-- Updated dependencies []:
-  - @kithtown/client@3.11.0
-  - @kithtown/core@3.11.0
+- Updated dependencies [[`bad5817`](https://github.com/kith-town/kith-town/commit/bad5817ec74ccc35eddf3d52be714d5cd4f66be3), [`a1f564e`](https://github.com/kith-town/kith-town/commit/a1f564e77967358f00fe01772ddb7c192150b520), [`128632a`](https://github.com/kith-town/kith-town/commit/128632a24c0f997ce00a742afd488c858d7fa5f9), [`ee37b32`](https://github.com/kith-town/kith-town/commit/ee37b328fac0bffd87c3b6c2e42ea64daab66f5a), [`82ca6ac`](https://github.com/kith-town/kith-town/commit/82ca6acdaeef04a016f856a846bc34fa3ddb33e9)]:
+  - @kithtown/client@3.12.0
+  - @kithtown/core@3.12.0
 
 ## 3.10.0
 

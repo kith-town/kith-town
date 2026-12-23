@@ -1,6 +1,6 @@
 # @kithtown/rules
 
-## 3.11.0
+## 3.12.0
 
 No changes in this release.
 

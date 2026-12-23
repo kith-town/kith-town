@@ -1,8 +1,18 @@
 # @kithtown/client
 
-## 3.11.0
+## 3.12.0
 
-No changes in this release.
+### Minor Changes
+
+- [#458](https://github.com/kith-town/kith-town/pull/458) [`bad5817`](https://github.com/kith-town/kith-town/commit/bad5817ec74ccc35eddf3d52be714d5cd4f66be3) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `POST /v1/sessions/{id}/change` gives a session another time or place. A campaign's plan says its `usualPlace`, and a session's says `placeSaid`, `voiceChannelId` and `can.change`.
+
+- [#462](https://github.com/kith-town/kith-town/pull/462) [`a1f564e`](https://github.com/kith-town/kith-town/commit/a1f564e77967358f00fe01772ddb7c192150b520) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Codes of conduct are each GM's own: `GET` and `PUT /v1/me/conduct`, `GET /v1/homes/{slug}/conduct`, and `PUT /v1/campaigns/{id}/conduct` for one campaign's.
+
+- [#464](https://github.com/kith-town/kith-town/pull/464) [`128632a`](https://github.com/kith-town/kith-town/commit/128632a24c0f997ce00a742afd488c858d7fa5f9) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A session that moved, has another closing time or place, is off, or is back on waits in the Inbox (`news`) until it is read (`POST /sessions/{id}/news-read`).
+
+- [#460](https://github.com/kith-town/kith-town/pull/460) [`ee37b32`](https://github.com/kith-town/kith-town/commit/ee37b328fac0bffd87c3b6c2e42ea64daab66f5a) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `GET /v1/me/people` lists who has signed up to a campaign still forming: each of a person's `tables` says `signedUp`.
+
+- [#466](https://github.com/kith-town/kith-town/pull/466) [`82ca6ac`](https://github.com/kith-town/kith-town/commit/82ca6acdaeef04a016f856a846bc34fa3ddb33e9) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-safety` is a campaign's Safety tab on a game site: what the stop sign does, its lines and veils, its codes of conduct and a suggestion box. `kithSafety` and `safetyChangeOf` (`kith/worker`) are the site's way to Kith.town for it, and `KithClient` has `lines`, `addLine`, `removeLine`, `conduct` and `suggest`.
 
 ## 3.10.0
 
