@@ -1,11 +1,11 @@
 # @kithtown/gates
 
-## 3.15.0
+## 3.15.1
 
 ### Patch Changes
 
 - Updated dependencies []:
-  - @kithtown/worker@3.15.0
+  - @kithtown/worker@3.15.1
 
 ## 3.14.0
 

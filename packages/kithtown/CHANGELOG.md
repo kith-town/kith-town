@@ -1,5 +1,20 @@
 # kithtown
 
+## 3.15.1
+
+### Patch Changes
+
+- Updated dependencies [[`e5dd5cd`](https://github.com/kith-town/kith-town/commit/e5dd5cdcde21da4dd29de51722948efced59257e)]:
+  - @kithtown/ui@3.15.1
+  - @kithtown/api@3.15.1
+  - @kithtown/astro@3.15.1
+  - @kithtown/bot@3.15.1
+  - @kithtown/client@3.15.1
+  - @kithtown/core@3.15.1
+  - @kithtown/gates@3.15.1
+  - @kithtown/rules@3.15.1
+  - @kithtown/worker@3.15.1
+
 ## 3.15.0
 
 ### Patch Changes
