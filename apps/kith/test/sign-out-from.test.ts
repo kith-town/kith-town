@@ -6,14 +6,9 @@ describe('/auth/sign-out-from/', () => {
   const path = '/auth/sign-out-from/?for=duality-town&to=/account/'
 
   it('takes unsaved writing out of the browser with the session', async () => {
-    const asked = await call('GET', path, undefined, undefined, {
-      referer: 'https://duality.town/'
-    })
-    const pressed = await call('POST', path, undefined, undefined, { origin: 'https://kith.test' })
-    for (const res of [asked, pressed]) {
-      expect(res.headers.get('location')).toBe('https://duality.town/account/')
-      expect(res.headers.get('clear-site-data')).toBe('"storage"')
-    }
+    const res = await call('POST', path, undefined, undefined, { origin: 'https://kith.test' })
+    expect(res.headers.get('location')).toBe('https://duality.town/account/')
+    expect(res.headers.get('clear-site-data')).toBe('"storage"')
   })
 
   it('leaves it where the visitor is only asked', async () => {

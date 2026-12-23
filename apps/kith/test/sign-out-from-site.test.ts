@@ -34,11 +34,12 @@ beforeEach(async () => {
 
 describe('signing out of a game site', () => {
   it('ends the session here and goes back to the page on that site', async () => {
-    const res = await from(link('salvageunion', '/build/?a=1'), {
-      cookie,
-      referer: 'https://salvageunion.io/'
-    })
-    expect(res.status).toBe(302)
+    const at = link('salvageunion', '/build/?a=1')
+    // The page presses its own button once it has seen that no writing is kept here.
+    const page = await from(at, { cookie, referer: 'https://salvageunion.io/' })
+    expect(await page.text()).toContain('("kith.draft:", "1001", true)')
+    const res = await from(at, { cookie, origin: 'https://kith.test' }, 'POST')
+    expect(res.status).toBe(303)
     expect(res.headers.get('location')).toBe('https://salvageunion.io/build/?a=1')
     expect(res.headers.get('set-cookie')).toContain(`${SESSION_COOKIE}=;`)
     expect(await sessions()).toBe(0)
@@ -52,7 +53,9 @@ describe('signing out of a game site', () => {
     ]) {
       const res = await from(link('salvageunion', '/'), headers)
       expect(res.status).toBe(200)
-      expect(await res.text()).toContain('Sign out of Kith.town too?')
+      const page = await res.text()
+      expect(page).toContain('Sign out of Kith.town too?')
+      expect(page).toContain('("kith.draft:", "1001", false)')
       expect(await sessions()).toBe(1)
     }
     const elsewhere = await from(
@@ -77,10 +80,7 @@ describe('signing out of a game site', () => {
     expect(unknown.headers.get('location')).toBe('/')
     expect(await sessions()).toBe(1)
     for (const to of ['//evil.example/', '/\\evil.example', 'https://evil.example/']) {
-      const res = await from(link('duality-town', to), {
-        cookie: '',
-        referer: 'https://duality.town/'
-      })
+      const res = await from(link('duality-town', to), { origin: 'https://kith.test' }, 'POST')
       expect(new URL(res.headers.get('location') ?? '').origin).toBe('https://duality.town')
     }
   })

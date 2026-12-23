@@ -1,5 +1,6 @@
 // The sign-in's constants, cookie shapes and pure helpers, shared by its parts.
 import { activityOrigin } from '../activity/mappings'
+import { reportError } from '../errors/server'
 import { type HandOffConfig, RELAY_ROUTES, type RelayRoute } from './auth-config'
 
 export const OAUTH_TTL_S: number = 10 * 60
@@ -76,6 +77,22 @@ export function inTime<T>(
     const timer = setTimeout(() => reject(new TookTooLong(who)), ms)
     work.then(resolve, reject).finally(() => clearTimeout(timer))
   })
+}
+
+/** Whether the trusted site says it works, well before a visitor gives up. */
+export async function isWell(health: URL, from: string): Promise<boolean> {
+  try {
+    const res = await fetch(health.href, { signal: AbortSignal.timeout(SIBLING_TIMEOUT_MS) })
+    await res.body?.cancel()
+    if (res.ok) return true
+    throw new Error(`answered ${res.status}`)
+  } catch (err) {
+    reportError(err, {
+      step: 'hand-off',
+      message: `${from} is away, so nobody can sign in with it`
+    })
+    return false
+  }
 }
 
 export { activityOrigin }

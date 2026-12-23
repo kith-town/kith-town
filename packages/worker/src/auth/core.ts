@@ -182,12 +182,25 @@ export function previewSuffix(c: AuthCtx): string | null {
   return suffix && /^[-.]/.test(suffix) ? suffix : null
 }
 
-export function failed(c: AuthCtx, url: URL, on: boolean): string[] {
-  const at = c.config.failedMark?.indexOf('=') ?? -1
-  if (!c.config.failedMark || at < 1 || at === c.config.failedMark.length - 1) return []
-  const name = c.config.failedMark.slice(0, at)
-  const value = c.config.failedMark.slice(at + 1)
-  return [setCookie(url, name, on ? value : '', on ? FAILED_TTL_S : 0, { httpOnly: false })]
+/**
+ * The cookies that tell the page how a sign-in went: `failedMark`, or `mark` in its place.
+ * The other of the site's marks is always taken away, and both once a sign-in holds.
+ */
+export function failed(
+  c: AuthCtx,
+  url: URL,
+  on: boolean,
+  mark: string | undefined = c.config.failedMark
+): string[] {
+  const set = new Map<string, string>()
+  for (const known of [c.config.failedMark, c.config.awayMark, on ? mark : undefined]) {
+    const at = known?.indexOf('=') ?? -1
+    if (!known || at < 1 || at === known.length - 1) continue
+    set.set(known.slice(0, at), on && known === mark ? known.slice(at + 1) : '')
+  }
+  return [...set].map(([name, value]) =>
+    setCookie(url, name, value, value === '' ? 0 : FAILED_TTL_S, { httpOnly: false })
+  )
 }
 
 export function signIn(c: AuthCtx, url: URL): Response {

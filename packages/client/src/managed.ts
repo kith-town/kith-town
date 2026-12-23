@@ -123,7 +123,10 @@ export async function readManagedTable(
     // A KithError, read by its shape: index.ts re-exports this file, so it can't import the class.
     const code = error instanceof Error && 'code' in error ? error.code : undefined
     if (code === 'invalid') throw error
-    return REFUSED.has(code) ? 'refused' : 'away'
+    if (REFUSED.has(code)) return 'refused'
+    // The page only leaves its section out: said where somebody is told of it.
+    console.error('Kith.town could not be asked for a campaign', campaignId, error)
+    return 'away'
   }
   const { campaign, sessions } = read
   const concluded = campaign.listing.state === 'CONCLUDED'
