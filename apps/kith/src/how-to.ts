@@ -162,7 +162,7 @@ export const HOW_TO: HowTo = {
           items: [
             'Reminders, date polls and recaps in your campaign’s channel',
             'Players answer with a button, without leaving Discord',
-            'Stop sign alerts in the channel'
+            'Stop sign alerts in the channel, and **/stop-sign** or **/x-card** to press it from Discord'
           ]
         },
         {
@@ -276,6 +276,7 @@ export const HOW_TO: HowTo = {
         action: { label: 'Read the code of conduct', href: '/coc' }
       }),
       notes: [
+        '**In Discord?** Type **/stop-sign** or **/x-card** in your campaign’s server, or in a DM with Kith.town’s bot if you’re in the campaign here. It goes up at once, and only you see the answer.',
         '**No Discord?** Only open pages show the pause, so say out loud that you’re stopping.',
         '**Take the time you need.** You or your GM press Resume play when everybody is ready.',
         `Based on ${credit('x-card')}. [Play it safe](/how-to-use/play-it-safe) has more like it.`

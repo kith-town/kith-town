@@ -36,6 +36,7 @@ const ACTIONS = [
   'privacy',
   'recap',
   'recap-body',
+  'stop',
   'suggest'
 ] as const
 

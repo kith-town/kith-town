@@ -1,6 +1,6 @@
 /**
  * Bulk-overwrites the application's command set, globally (phase 14): the
- * same five commands in every server Kith's bot is in, and in a DM with it.
+ * same seven commands in every server Kith's bot is in, and in a DM with it.
  * PUT replaces the whole set, it does not merge. Run it after any change to
  * src/discord/commands.ts; Discord can take a while to show a global change.
  * The register itself is the kit's (`deployCommandsFromEnv`, as every site's).

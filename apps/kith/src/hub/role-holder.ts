@@ -79,13 +79,21 @@ export async function holdsRole(
   env: Env,
   campaignId: string,
   person: PersonId,
-  { press }: { press: boolean }
+  {
+    press,
+    told
+  }: {
+    press: boolean
+    /** Their roles in the server they are in just now, where Discord said them itself: nothing to ask. */
+    told?: { guildId: string; roles: readonly string[] } | undefined
+  }
 ): Promise<boolean | undefined> {
   const campaign = await openCampaign(env, campaignId)
   if (!campaign?.roleId) return false
   const { roleId } = campaign
   const guildId = await getSetting<string>(env, SETTING_KEYS.guildId, circleOf(campaign))
   if (!guildId) return false
+  if (told?.guildId === guildId) return told.roles.includes(roleId)
 
   const answer = cached<{ holds: boolean; at: number }>(guildId, roleId, person)
   const resting = cached<{ asked: boolean }>(guildId, 'resting')

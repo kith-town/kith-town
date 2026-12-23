@@ -60,6 +60,18 @@ not sent again, because a second alert is worse than a missing confirmation.
 The GM's Inbox lists every press for two weeks, with whether the alert and the
 email went.
 
+### From Discord
+
+`/stop-sign` and `/x-card` on Kith.town's bot are the same press, by either name
+(`src/commands/stop-sign.ts`), for the people in the campaign, in any server the bot is
+in and in a DM with it, and for anybody with its Discord role, in its server (Discord says
+nothing of roles in a DM). It takes the campaign named,
+else the channel's, else their only one, and otherwise asks which. Typing it is the
+asking once, so it goes up straight away. The answer is theirs alone to see, and has a
+button to take it down. Discord gives an answer three seconds; a slower press goes on
+without it, and the answer says as much as is known: that it is up with its alert on the
+way, or that it may not be up yet. Typed again while theirs is up, it only says so.
+
 ### Setting up the email
 
 The email goes through Cloudflare Email (the `send_email` binding in

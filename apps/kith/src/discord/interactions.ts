@@ -27,6 +27,7 @@ import {
 import { renderUpcoming, upcomingWithTotal } from '../commands/upcoming.ts'
 import { MAX_CHOICES, renderWhosIn, sessionChoices, whosIn } from '../commands/whos-in.ts'
 import { campaignCard, campaignChoices, renderCampaignCard } from '../commands/campaign-card.ts'
+import { handleStop, stopChoices, stopCommand } from '../commands/stop-sign.ts'
 import { openPoll } from '../polls/open.ts'
 import type { SmokeTally } from '../do/session-lock.ts'
 import {
@@ -38,17 +39,18 @@ import {
   TextInputStyle,
   type Interaction
 } from './types.ts'
-import { answerAsk, askById } from '../campaigns/join-requests.ts'
-import { answerWords, askPayload } from '../notify/join-news.ts'
 import { rememberUser } from '../db/users.ts'
 import { whoActs } from './who-acts.ts'
 import { datesModal, submittedDates } from './dates-modal.ts'
 import { handleGmCall, submitGmDays } from './gm-buttons.ts'
+import { handleJoin } from './join-button.ts'
 import { ephemeral, type Json, retiredPost, rewrite } from './replies.ts'
 
 /** Where this Worker is answering from, so responses can link to its own pages. */
 export interface InteractionContext {
   origin: string
+  /** Keeps work going past the answer; none in a bare test, which waits for it instead. */
+  waitUntil?: ((work: Promise<unknown>) => void) | undefined
 }
 
 function row(...buttons: Json[]): Json {
@@ -106,6 +108,9 @@ async function handleCommand(
       return campaignCommand(interaction, env, ctx)
     case 'console':
       return console_(interaction, env, ctx)
+    case 'stop-sign':
+    case 'x-card':
+      return stopCommand(interaction, env, ctx.waitUntil)
     default:
       return ephemeral('Kith.town doesn’t know that one.')
   }
@@ -266,7 +271,9 @@ async function handleAutocomplete(interaction: Interaction, env: Env): Promise<J
     : focused?.name === 'event'
       ? await sessionChoices(env, actor.id, needle, new Date())
       : focused?.name === 'campaign'
-        ? await campaignChoices(env, actor.id, needle)
+        ? isStop(interaction.data?.name)
+          ? await stopChoices(env, interaction, actor.id, needle)
+          : await campaignChoices(env, actor.id, needle)
         : []
 
   return {
@@ -295,6 +302,8 @@ async function mayRunCircle(
     ...(campaignId ? { campaignId } : {})
   })
 }
+
+const isStop = (name: string | undefined) => name === 'stop-sign' || name === 'x-card'
 
 function optionOf(interaction: Interaction, name: string): string | undefined {
   const value = interaction.data?.options?.find(option => option.name === name)?.value
@@ -462,6 +471,8 @@ async function handleComponent(
       return handleNoGame(interaction, env, id.target)
     case 'join':
       return handleJoin(interaction, env, id.arg, id.target)
+    case 'stop':
+      return handleStop(interaction, env, id.arg, id.target, ctx.waitUntil)
     default:
       return retiredPost()
   }
@@ -503,32 +514,6 @@ async function handleNoGame(
     case 'no-session':
       return retiredPost()
   }
-}
-
-/**
- * Let them in / Not this time, on the message about somebody asking to join a campaign
- * (`answerAsk`, the site's own answer). The press rewrites the message into what was
- * decided, rendered from D1, and the buttons go with it.
- */
-async function handleJoin(
-  interaction: Interaction,
-  env: Env,
-  arg: string | undefined,
-  askId: string | undefined
-): Promise<Json> {
-  if (!askId || (arg !== 'in' && arg !== 'no')) return retiredPost()
-  const actor = await whoActs(interaction, env)
-  if (!actor) return ephemeral('Kith.town couldn’t tell who clicked that.')
-  // The audit row names them, and `audit_log` references `users`.
-  const actorId = await rememberUser(env, actor.user)
-  const answer = await answerAsk(env, askId, arg === 'in' ? 'let-in' : 'decline', actorId)
-  if (answer.outcome === 'not-yours' || answer.outcome === 'refused')
-    return ephemeral(answerWords(answer, 'They'))
-  // Answered already: the press shows how. Taken back: its buttons stay, for if it is made again.
-  const facts = await askById(env, askId)
-  if (!facts) return ephemeral(answerWords({ outcome: 'gone' }, 'They'))
-  const payload = await askPayload(env, facts)
-  return rewrite(payload.content, payload.components)
 }
 
 /**
