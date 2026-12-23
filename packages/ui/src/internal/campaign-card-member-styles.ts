@@ -8,8 +8,8 @@ export const memberStyles: CSSResult = css`
   :host([variant='member']) {
     /* Definite: its section is a size container, which gives a parent no width to fit. */
     inline-size: 100%;
-    ${lantern}
   }
+  ${lantern(":host([variant='member'])")}
   section {
     border: 1px solid var(--_line);
     border-radius: 10px;

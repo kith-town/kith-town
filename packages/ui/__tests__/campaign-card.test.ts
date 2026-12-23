@@ -326,6 +326,11 @@ describe('st-campaign-card', () => {
   test("member: Lantern's colours, light or dark with the page", () => {
     const css = [StCampaignCard.styles].flat(3).map(String).join('')
     expect(css).toContain(`--_raised: light-dark(${LANTERN.light.raised}, ${LANTERN.dark.raised});`)
+    // Dark first, for a browser that has no light-dark().
+    expect(css.indexOf(`--_raised: ${LANTERN.dark.raised};`)).toBeLessThan(
+      css.indexOf('@supports (color: light-dark(')
+    )
+    expect(css).toContain(`--_raised: ${LANTERN.dark.raised};`)
     // Its own color-scheme would hold it to one mode whatever the page's.
     expect(css).not.toContain('color-scheme')
   })

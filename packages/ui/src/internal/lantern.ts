@@ -30,12 +30,27 @@ const ROLES: Readonly<Record<string, keyof LanternRoles>> = {
 
 const { light, dark, fonts } = LANTERN
 
-/** Declarations to put inside a host rule: Lantern's roles, light or dark with the page. */
-export const lantern: CSSResult = unsafeCSS(`
-${Object.entries(ROLES)
-  .map(([name, role]) => `  ${name}: light-dark(${light[role]}, ${dark[role]});`)
-  .join('\n')}
+const colours = (value: (role: keyof LanternRoles) => string): string =>
+  Object.entries(ROLES)
+    .map(([name, role]) => `  ${name}: ${value(role)};`)
+    .join('\n')
+
+/**
+ * Lantern's roles on the elements `selector` picks: light or dark with the page,
+ * and dark in a browser without `light-dark()` (Safari before 17.5), where the
+ * colours would otherwise all be lost.
+ */
+export const lantern = (selector: string): CSSResult =>
+  unsafeCSS(`
+${selector} {
+${colours(role => dark[role])}
   --_font-body: ${fonts.body};
   --_font-display: ${fonts.display};
   --_font-label: ${fonts.label};
+}
+@supports (color: light-dark(#000, #fff)) {
+${selector} {
+${colours(role => `light-dark(${light[role]}, ${dark[role]})`)}
+}
+}
 `)
