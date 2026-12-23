@@ -42,10 +42,10 @@ export async function carryOver(
 
   const d = db(env)
   // Every intent on this session, gone. An "out" about the old date goes too,
-  // because it was about the old date.
+  // because it was about the old date. Not when they answered: this isn't an answer.
   const clear = d
     .update(schema.attendance)
-    .set({ intent: null, excused: 0, updatedAt: sql`(unixepoch())` })
+    .set({ intent: null, excused: 0 })
     .where(eq(schema.attendance.sessionId, sessionId))
 
   const written = available.map(row =>

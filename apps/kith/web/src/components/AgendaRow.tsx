@@ -120,7 +120,8 @@ export function Answers({
   simple?: boolean
   size?: 'sm' | 'md'
 }) {
-  const choose = (value: Intent) => intent.mutate({ sessionId: row.sessionId, intent: value })
+  const choose = (value: Intent) =>
+    intent.mutate({ sessionId: row.sessionId, intent: value, startsAt: row.startsAt })
   const out = row.myIntent === 'out'
   if (simple)
     return (

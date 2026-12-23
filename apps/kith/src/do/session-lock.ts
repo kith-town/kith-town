@@ -13,6 +13,7 @@ import { moveSession } from '../polls/move.ts'
 import { RESCHEDULE_JOB } from '../polls/reschedule.ts'
 import { GM_ASK_JOB, gmAskJob, gmAsked, withdrawGmAsk } from '../sessions/gm-call.ts'
 import { changeSession, type ChangeOutcome, type SessionChange } from '../sessions/change.ts'
+import { readByAnswering } from '../sessions/unread-news.ts'
 import { playWithout, type PlayOutcome } from '../sessions/play-without.ts'
 import { restoreSession, type RestoreOutcome } from '../sessions/restore.ts'
 import { rearmStatement } from '../jobs/arm.ts'
@@ -39,7 +40,12 @@ export class SessionLock extends DurableObject<Env> {
   }
 
   /** What this person now says, and everything the post must show afterwards. */
-  async setIntent({ sessionId, actor, intent }: AttendanceIntent): Promise<AttendanceRow[]> {
+  async setIntent({
+    sessionId,
+    actor,
+    intent,
+    startsAt
+  }: AttendanceIntent): Promise<AttendanceRow[]> {
     return this.serialise(async () => {
       // From Discord, the names are a cache this refreshes.
       const userId = await actingPerson(this.env, actor)
@@ -57,7 +63,13 @@ export class SessionLock extends DurableObject<Env> {
           }
         })
 
-      return this.settle(sessionId, userId)
+      const rows = await this.settle(sessionId, userId)
+      // Their Inbox only: the answer stands without it.
+      if (startsAt !== undefined)
+        await readByAnswering(this.env, sessionId, userId, startsAt).catch(error =>
+          console.error('reading session news', sessionId, error)
+        )
+      return rows
     })
   }
 
@@ -488,6 +500,8 @@ export interface AttendanceIntent {
   sessionId: string
   actor: Actor
   intent: 'in' | 'out' | 'maybe'
+  /** The date they were shown, where whoever asked says so. */
+  startsAt?: number | undefined
 }
 
 export interface AttendanceNote {

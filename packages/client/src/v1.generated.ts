@@ -779,6 +779,8 @@ export type paths = {
                         intent: "in" | "out" | "maybe";
                         /** @description A line beside your answer; empty takes it off. */
                         note?: string;
+                        /** @description The date you were shown: news that the session moved to it is then read. Your answer counts either way. */
+                        startsAt?: number;
                     };
                 };
             };
@@ -1376,6 +1378,98 @@ export type paths = {
                     };
                 };
                 /** @description Not a session you ran */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not JSON */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{id}/news-read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Say you have read that a session moved or is off, so it leaves your inbox */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        newsId: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Read */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            read: true;
+                        };
+                    };
+                };
+                /** @description Not an answer */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not sent from Kith.town */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such news in your inbox */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -9467,6 +9561,34 @@ export type components = {
                 title: string;
                 startsAt: number;
             };
+        } | {
+            /** @enum {string} */
+            kind: "news";
+            /** @description Stable for as long as the item waits: kind and what it is about. */
+            id: string;
+            /** @description When it started waiting, unix seconds. */
+            at: number;
+            circleId: string;
+            table: {
+                id: string;
+                name: string;
+            } | null;
+            /** @enum {string} */
+            what: "moved" | "changed" | "called-off" | "back-on";
+            /** @description What to send back once it is read. */
+            newsId: string;
+            session: {
+                id: string;
+                title: string;
+                startsAt: number;
+            };
+            /** @description When it was, before what you haven’t read; null when it is that date again, or still. */
+            from: number | null;
+            /** @description When it ends, if it is longer or shorter than you knew. */
+            endsAt: number | null;
+            /** @description Where it is, if that is new to you. */
+            place: string | null;
+            canAnswer: boolean;
         } | {
             /** @enum {string} */
             kind: "site-gone";

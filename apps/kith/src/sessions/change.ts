@@ -35,6 +35,7 @@ import {
 } from './changed-news.ts'
 import { forgetGmAsk, GM_ASK_JOB } from './gm-call.ts'
 import { dropOnNotices, onNoticesWaiting, RESTORED_NOTICE_JOB } from './on-notices.ts'
+import { unreadStatements } from './unread-news.ts'
 import { aboutToMove, applying, followUps, opening } from './play-without.ts'
 
 /**
@@ -138,6 +139,16 @@ export async function changeSession(
     cleared: cleared || (prior?.cleared ?? false),
     back: back.some(job => job.kind === RESTORED_NOTICE_JOB) || (prior?.back ?? false)
   }
+  const unread = await unreadStatements(env, target, {
+    actor: actorId,
+    // The same place under its own name is nothing new to them.
+    to: {
+      startsAt,
+      endsAt,
+      placed:
+        at !== undefined && (at.location !== session.location || ownChannel(at) !== was.channel)
+    }
+  })
   // Asked about the new date before it moved off it: an "out" on it now is a new question. Refused, there is none on it to lose.
   if (redated) await forgetGmAsk(env, sessionId, startsAt)
   const { startsAt: standing } = session
@@ -162,12 +173,10 @@ export async function changeSession(
         .where(eq(sessions.id, sessionId)),
       // By email too, for whoever turned it on, with Discord or without. Before the answers go.
       owesEmail(d, session, redated),
+      ...unread,
       ...(redated
         ? [
-            d
-              .update(attendance)
-              .set({ intent: null, excused: 0, updatedAt: sql`(unixepoch())` })
-              .where(outOfIt(sessionId)),
+            d.update(attendance).set({ intent: null, excused: 0 }).where(outOfIt(sessionId)),
             ...closePollsFor(d, sessionId),
             // On the old day, which this one's notice says it no longer is.
             dropOnNotices(d, sessionId),

@@ -201,7 +201,8 @@ const SINCE = [
   'person_conduct.user_id',
   'stop_signs.gm_user_id',
   'seat_asks.user_id',
-  'site_seats.user_id'
+  'site_seats.user_id',
+  'unread_news.user_id'
 ]
 
 it('converts every column that names a person', () => {

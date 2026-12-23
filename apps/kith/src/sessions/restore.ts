@@ -22,6 +22,7 @@ import { aboutToMove } from './play-without.ts'
 import { owedSince } from './changed-news.ts'
 import { withdrawGmAsk } from './gm-call.ts'
 import { CANCELLED_NOTICE_JOB, cancelledNoticeRef } from './lifecycle.ts'
+import { unreadStatements } from './unread-news.ts'
 import {
   dropOnNotices,
   GOES_AHEAD_JOB,
@@ -124,6 +125,8 @@ export async function restoreSession(
   const cleared = (await owedSince(d, sessionId))?.cleared
   const dayOf = (await dayOfClock(env, campaign))(startsAt)
 
+  const unread = await unreadStatements(env, target, { actor: actorId })
+
   // Whoever held it up is excused, so somebody else's "out" is a new question.
   await withdrawGmAsk(env, sessionId, startsAt)
   // One batch: back on without its jobs, it would be a session nobody is told about.
@@ -189,6 +192,7 @@ export async function restoreSession(
             ]
           : [])
       ]),
+      ...unread,
       // By email to whoever an email told it was off, with Discord or without.
       ...(env.EMAIL
         ? [

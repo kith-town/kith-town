@@ -10,6 +10,7 @@ import { decide, siteDecisionWords } from '../../sessions/gm-call.ts'
 import type { Env } from '../../env.ts'
 import { Id, body, json, refusal, refuse, writeGuard, type V1Env } from './http.ts'
 import { inboxOf, markSuggestionFor, mayAnswerDoor } from './inbox.ts'
+import { readSessionNews } from './inbox-news.ts'
 import { Inbox } from './inbox-schemas.ts'
 
 /**
@@ -134,6 +135,22 @@ const suggestionRoute = createRoute({
   }
 })
 
+const newsRoute = createRoute({
+  method: 'post',
+  path: '/sessions/{id}/news-read',
+  middleware: [writeGuard] as const,
+  summary: 'Say you have read that a session moved or is off, so it leaves your inbox',
+  request: { params: Id, ...body(z.object({ newsId: z.string().min(1).max(80) })) },
+  responses: {
+    200: json(z.object({ read: z.literal(true) }), 'Read'),
+    400: refusal('Not an answer'),
+    401: refusal('Not signed in'),
+    403: refusal('Not sent from Kith.town'),
+    404: refusal('No such news in your inbox'),
+    415: refusal('Not JSON')
+  }
+})
+
 const goneRoute = createRoute({
   method: 'post',
   path: '/campaigns/{id}/site-gone',
@@ -251,6 +268,15 @@ export function inboxRoutes(v1: OpenAPIHono<V1Env>): void {
       default:
         return refuse(c, 'not_found', 'No such session.')
     }
+  })
+
+  v1.openapi(newsRoute, async c => {
+    const { id } = c.req.valid('param')
+    const { newsId } = c.req.valid('json')
+    const now = Math.floor(Date.now() / 1000)
+    if (!(await readSessionNews(c.env, c.get('userId')!, id, newsId, now)))
+      return refuse(c, 'not_found', 'That isn’t in your Inbox any more.')
+    return c.json({ read: true as const }, 200)
   })
 
   v1.openapi(suggestionRoute, async c => {

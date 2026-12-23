@@ -2,6 +2,7 @@ import type { PersonId } from '../people.ts'
 import { and, eq, gt, inArray, isNotNull, notExists, or, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { type Db, db, schema } from '../db/index.ts'
+import { unreadNews } from '../db/news-table.ts'
 import { rearmStatement } from '../jobs/arm.ts'
 import { placeJob, placeJobsOf } from '../jobs/place.ts'
 import { toldOnSites } from './claims.ts'
@@ -152,6 +153,9 @@ export async function leaveForming(
     d
       .delete(attendance)
       .where(and(eq(attendance.userId, userId), inArray(attendance.sessionId, toCome), notSeated)),
+    d
+      .delete(unreadNews)
+      .where(and(eq(unreadNews.userId, userId), inArray(unreadNews.sessionId, toCome), notSeated)),
     // Nor is one they opened theirs to decide once the campaign starts (`mayCanonise`).
     d
       .update(datePolls)

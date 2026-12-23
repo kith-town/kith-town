@@ -10,10 +10,12 @@ import {
   useDoor,
   useGmCall,
   useInbox,
+  useNewsRead,
   useRecap,
   useSuggestionRead,
   type InboxItem
 } from '../inbox.ts'
+import { NewsWords, newsTitle } from '../components/NewsWords.tsx'
 import { ago, isoDay, listed, onDay, stamp } from '../format.ts'
 import { needsAnswer } from '../components/AgendaRow.tsx'
 import { GetJarvis } from '../components/GetJarvis.tsx'
@@ -104,6 +106,7 @@ const KIND: Record<InboxItem['kind'], { label: string; tone: StatusTone }> = {
   poll: { label: 'Date poll', tone: 'warning' },
   recap: { label: 'Recap', tone: 'brand' },
   answer: { label: 'Today', tone: 'warning' },
+  news: { label: 'News', tone: 'warning' },
   survey: { label: 'Survey', tone: 'brand' },
   'site-gone': { label: 'Deleted', tone: 'warning' },
   'stop-sign': { label: 'Stop sign', tone: 'danger' },
@@ -179,6 +182,8 @@ function InboxEntry({
       return <Recap item={item} shell={shell} onDone={onDone} />
     case 'answer':
       return <Answer item={item} shell={shell} onDone={onDone} />
+    case 'news':
+      return <News item={item} shell={shell} onDone={onDone} />
     case 'stop-sign':
       return shell(
         item.person
@@ -470,6 +475,28 @@ function SiteGone({ item, shell, onDone }: EntryProps<'site-gone'>) {
   )
 }
 
+function News({ item, shell, onDone }: EntryProps<'news'>) {
+  const read = useNewsRead()
+  const { session } = item
+  return shell(
+    newsTitle(item),
+    <NewsWords item={item} />,
+    <Button
+      slot="actions"
+      disabled={read.isPending}
+      onClick={() => {
+        onDone(null)
+        read.mutate(
+          { sessionId: session.id, newsId: item.newsId },
+          { onError: error => onDone(refused(error)) }
+        )
+      }}
+    >
+      Got it
+    </Button>
+  )
+}
+
 function Suggestion({ item, shell, onDone }: EntryProps<'suggestion'>) {
   const mark = useSuggestionRead()
   return shell(
@@ -523,7 +550,7 @@ function Answer({ item, shell, onDone }: EntryProps<'answer'>) {
   const say = (answer: 'in' | 'out') => {
     onDone(null)
     intent.mutate(
-      { sessionId: item.session.id, intent: answer },
+      { sessionId: item.session.id, intent: answer, startsAt: item.session.startsAt },
       {
         onSuccess: () => onDone(answer === 'in' ? 'You’re in.' : 'Marked as can’t make it.'),
         onError: error => onDone(refused(error))

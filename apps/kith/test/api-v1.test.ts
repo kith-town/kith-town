@@ -275,6 +275,7 @@ describe('GET /api/v1/openapi.json', () => {
       '/sessions/{id}/change',
       '/sessions/{id}/gm-call',
       '/sessions/{id}/lock',
+      '/sessions/{id}/news-read',
       '/sessions/{id}/plan',
       '/sessions/{id}/play',
       '/sessions/{id}/poll',

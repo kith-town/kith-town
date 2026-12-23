@@ -1,3 +1,4 @@
+import { unreadNews as newsTable } from '../db/news-table.ts'
 import { and, eq, gt, or } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -63,6 +64,7 @@ export async function exportUserData(
     signIn,
     siteBackports,
     seatAsks,
+    unreadNews,
     siteSeats,
     feedback
   ] = await Promise.all([
@@ -141,6 +143,7 @@ export async function exportUserData(
       .all(),
     // When they last asked for each of their places, and which game sites Kith has seat them.
     d.select().from(schema.seatAsks).where(eq(schema.seatAsks.userId, person)).all(),
+    d.select().from(newsTable).where(eq(newsTable.userId, person)).all(),
     d.select().from(schema.siteSeats).where(eq(schema.siteSeats.userId, person)).all(),
     // Suggest-or-report notes: the text until it is filed, then only the issue's number.
     d
@@ -178,6 +181,7 @@ export async function exportUserData(
     circlesYouOrganise,
     siteBackports,
     seatAsks,
+    unreadNews,
     siteSeats,
     feedback,
     // Which reminders Kith emailed them, so none went twice (email reminders, Account).

@@ -6,7 +6,14 @@ import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
+import { changeSession } from '../src/sessions/change.ts'
+import { leaveForming } from '../src/campaigns/forming-signup.ts'
+import { dropLostAnswers } from '../src/campaigns/starting.ts'
+import { carryOver } from '../src/polls/carry-over.ts'
+import { moveSession } from '../src/polls/move.ts'
 import { RESCHEDULE_JOB } from '../src/polls/reschedule.ts'
+import { cancelSession } from '../src/sessions/lifecycle.ts'
+import { restoreSession } from '../src/sessions/restore.ts'
 import { resetSettings } from './reset-settings.ts'
 import { as, caller, testEnv } from './helpers.ts'
 import { addPerson, bothIds, seedRun } from './rows.ts'
@@ -526,6 +533,368 @@ describe('stop signs and suggestions', () => {
       .set({ createdAt: NOW - 20 * 86_400 })
       .where(eq(schema.stopSigns.id, 'stop-1'))
     expect(await kinds('gm-1')).toEqual(['suggestion:idea-1'])
+  })
+})
+
+describe('word that a session moved or is off', () => {
+  const DAY = 86_400
+  const move = (days: number) =>
+    moveSession(bindings(), SESSION_ID, {
+      startsAt: STARTS_AT + days * DAY,
+      endsAt: STARTS_AT + days * DAY + 3 * 3600
+    })
+  type News = {
+    kind: string
+    what: string
+    newsId: string
+    from: number | null
+    session: { startsAt: number }
+  }
+  const news = async (userId: string) =>
+    (await inbox(userId)).filter(item => item.kind === 'news') as unknown as News[]
+  const gotIt = async (userId: string, newsId: string) =>
+    (await api('POST', `/sessions/${SESSION_ID}/news-read`, await as(userId), { newsId })).status
+
+  it('waits on everybody at the campaign, with no email and no Discord, until they say Got it', async () => {
+    expect(await news('p-1')).toEqual([])
+    await move(1)
+    for (const who of ['gm-1', 'p-1', 'p-2'])
+      expect(await news(who)).toMatchObject([
+        { what: 'moved', from: STARTS_AT, session: { startsAt: STARTS_AT + DAY } }
+      ])
+    expect(await news('stranger')).toEqual([])
+
+    const { newsId } = (await news('p-1'))[0]!
+    expect(await gotIt('stranger', newsId)).toBe(404)
+    expect(await gotIt('p-1', newsId)).toBe(200)
+    expect(await gotIt('p-1', newsId)).toBe(404)
+    expect(await news('p-1')).toEqual([])
+    expect(await news('p-2')).toHaveLength(1)
+  })
+
+  it('is one item for several moves, from the date they last knew, and says when it is back', async () => {
+    await move(1)
+    expect(await gotIt('p-1', (await news('p-1'))[0]!.newsId)).toBe(200)
+    await move(2)
+    expect(await news('p-1')).toMatchObject([{ from: STARTS_AT + DAY }])
+    expect(await news('p-2')).toMatchObject([
+      { from: STARTS_AT, session: { startsAt: STARTS_AT + 2 * DAY } }
+    ])
+    await move(0)
+    expect(await news('p-2')).toMatchObject([
+      { what: 'moved', from: null, session: { startsAt: STARTS_AT } }
+    ])
+    expect(await news('p-1')).toMatchObject([{ from: STARTS_AT + DAY }])
+  })
+
+  it('says a session is off to everybody but whoever called it off', async () => {
+    await move(1)
+    await cancelSession(bindings(), SESSION_ID, 'gm-1' as never)
+    expect(await news('p-1')).toMatchObject([{ what: 'called-off', from: STARTS_AT }])
+    expect(await news('gm-1')).toEqual([])
+  })
+
+  it('says it is back on to everybody who may have read that it was off', async () => {
+    await cancelSession(bindings(), SESSION_ID, 'gm-1' as never)
+    expect(await gotIt('p-1', (await news('p-1'))[0]!.newsId)).toBe(200)
+    await restoreSession(bindings(), SESSION_ID, 'gm-1' as never)
+    expect(await news('p-1')).toMatchObject([
+      { what: 'back-on', from: null, session: { startsAt: STARTS_AT } }
+    ])
+    expect(await news('p-2')).toMatchObject([{ what: 'back-on' }])
+    expect(await news('gm-1')).toEqual([])
+    expect(await gotIt('p-1', (await news('p-1'))[0]!.newsId)).toBe(200)
+    expect(await news('p-1')).toEqual([])
+    // Off once more is news again.
+    await cancelSession(bindings(), SESSION_ID, 'gm-1' as never)
+    expect(await news('p-1')).toMatchObject([{ what: 'called-off' }])
+  })
+
+  it('is not for a ghost, somebody taken off, or somebody who joined since', async () => {
+    await move(1)
+    await env.DB.prepare("UPDATE campaign_members SET ghost = 1 WHERE user_id = 'p-1'").run()
+    await env.DB.prepare("DELETE FROM campaign_members WHERE user_id = 'p-2'").run()
+    await db(env)
+      .insert(schema.campaignMembers)
+      .values({ campaignId: CAMPAIGN, userId: 'stranger' as never })
+    for (const who of ['p-1', 'p-2', 'stranger']) expect(await news(who)).toEqual([])
+  })
+
+  it('is written once, however often the same move is tried', async () => {
+    await move(1)
+    expect(await gotIt('p-1', (await news('p-1'))[0]!.newsId)).toBe(200)
+    await moveSession(
+      bindings(),
+      SESSION_ID,
+      { startsAt: STARTS_AT + DAY, endsAt: STARTS_AT + DAY + 3 * 3600 },
+      STARTS_AT,
+      STARTS_AT + 3 * 3600
+    )
+    expect(await news('p-1')).toEqual([])
+  })
+
+  it('is for whoever has a place at one still forming, and not while a campaign rests', async () => {
+    await env.DB.prepare("UPDATE campaigns SET state = 'FORMING'").run()
+    await db(env)
+      .insert(schema.signups)
+      .values({
+        targetType: 'campaign_forming',
+        targetId: CAMPAIGN,
+        userId: 'stranger' as never,
+        createdAt: 1
+      })
+    await move(1)
+    expect(await news('stranger')).toHaveLength(1)
+    // Leaving forgets it.
+    await leaveForming(bindings(), CAMPAIGN, 'stranger' as never)
+    await env.DB.prepare("UPDATE signups SET state = 'in' WHERE user_id = 'stranger'").run()
+    expect(await news('stranger')).toEqual([])
+    await move(2)
+    expect(await news('stranger')).toHaveLength(1)
+    // Seated as it starts, they still haven't heard.
+    await db(env)
+      .insert(schema.campaignMembers)
+      .values({
+        campaignId: CAMPAIGN,
+        userId: 'stranger' as never,
+        joinedAt: Math.floor(Date.now() / 1000) + 60
+      })
+    expect(await news('stranger')).toHaveLength(1)
+    await env.DB.prepare("UPDATE campaigns SET state = 'CONCLUDED'").run()
+    expect(await news('p-1')).toEqual([])
+  })
+
+  it('goes once they answer about the new date, and says so if it goes back', async () => {
+    await move(1)
+    const said = await api('PUT', `/sessions/${SESSION_ID}/rsvp`, await as('p-1'), {
+      intent: 'in',
+      startsAt: STARTS_AT + DAY
+    })
+    expect(said.status).toBe(200)
+    expect(await news('p-1')).toEqual([])
+    expect(await news('p-2')).toHaveLength(1)
+    // Answered on a page that still showed the old date, they haven't seen it.
+    await api('PUT', `/sessions/${SESSION_ID}/rsvp`, await as('p-2'), {
+      intent: 'in',
+      startsAt: STARTS_AT
+    })
+    expect(await news('p-2')).toHaveLength(1)
+    // Nor has somebody whose answer names no date, as from Discord.
+    await api('PUT', `/sessions/${SESSION_ID}/rsvp`, await as('gm-1'), { intent: 'in' })
+    expect(await news('gm-1')).toHaveLength(1)
+    await move(0)
+    expect(await news('p-1')).toMatchObject([{ what: 'moved', from: STARTS_AT + DAY }])
+    for (const who of ['p-2', 'gm-1'])
+      expect(await news(who)).toMatchObject([{ what: 'moved', from: null }])
+  })
+
+  it('is forgotten when they leave, and quiet to a guest who is out when it is called off', async () => {
+    await db(env)
+      .insert(schema.attendance)
+      .values({ sessionId: SESSION_ID, userId: 'stranger' as never, intent: 'in' })
+    await move(1)
+    await env.DB.prepare("UPDATE attendance SET intent = 'out' WHERE user_id = 'stranger'").run()
+    await cancelSession(bindings(), SESSION_ID)
+    expect(await news('stranger')).toEqual([])
+    await env.DB.prepare("DELETE FROM campaign_members WHERE user_id = 'p-1'").run()
+    await db(env).batch(dropLostAnswers(bindings(), CAMPAIGN, 'p-1' as never))
+    await db(env)
+      .insert(schema.campaignMembers)
+      .values({ campaignId: CAMPAIGN, userId: 'p-1' as never })
+    expect(await news('p-1')).toEqual([])
+    expect(await news('p-2')).toHaveLength(1)
+  })
+
+  it('says off and back on to a guest whose answer a poll cleared', async () => {
+    await db(env)
+      .insert(schema.attendance)
+      .values({ sessionId: SESSION_ID, userId: 'stranger' as never, intent: 'in' })
+    await move(1)
+    await carryOver(bindings(), SESSION_ID, 'no-date')
+    await cancelSession(bindings(), SESSION_ID)
+    expect(await gotIt('stranger', (await news('stranger'))[0]!.newsId)).toBe(200)
+    await restoreSession(bindings(), SESSION_ID, 'gm-1' as never)
+    expect(await news('stranger')).toMatchObject([{ what: 'back-on' }])
+  })
+
+  it('stays back on through a move, and says so when it is off again', async () => {
+    await cancelSession(bindings(), SESSION_ID)
+    await restoreSession(bindings(), SESSION_ID, 'gm-1' as never)
+    await move(1)
+    expect(await news('p-1')).toMatchObject([{ what: 'back-on', from: STARTS_AT }])
+    await cancelSession(bindings(), SESSION_ID)
+    expect(await news('p-1')).toMatchObject([{ what: 'called-off', from: STARTS_AT }])
+  })
+
+  it('is quiet about the same place typed again, and offers no answer to who can’t give one', async () => {
+    await env.DB.prepare("UPDATE sessions SET location = 'Ada''s place', ends_at = ?")
+      .bind(STARTS_AT + 3 * 3600)
+      .run()
+    const seen = { startsAt: STARTS_AT, endsAt: STARTS_AT + 3 * 3600 }
+    const place = { location: "Ada's place" } as never
+    expect(
+      await changeSession(bindings(), SESSION_ID, { seen, ...seen, place }, 'gm-1' as never)
+    ).toBe('changed')
+    expect(await news('p-1')).toEqual([])
+    await env.DB.prepare('UPDATE sessions SET location_type = NULL').run()
+    await changeSession(
+      bindings(),
+      SESSION_ID,
+      { seen, ...seen, endsAt: STARTS_AT + 4 * 3600, place: { location: "Ada's place" } as never },
+      'gm-1' as never
+    )
+    expect(await news('p-1')).toMatchObject([{ what: 'changed', place: null, canAnswer: true }])
+    await db(env)
+      .insert(schema.attendance)
+      .values({ sessionId: SESSION_ID, userId: 'stranger' as never, intent: 'in' })
+    await move(1)
+    expect(await news('stranger')).toMatchObject([{ what: 'moved', canAnswer: false }])
+    await env.DB.prepare("UPDATE sessions SET state = 'LOCKED'").run()
+    expect(await news('p-1')).toMatchObject([{ what: 'moved', canAnswer: false }])
+  })
+
+  it('keeps where it meets from somebody who isn’t at the campaign', async () => {
+    await db(env)
+      .insert(schema.attendance)
+      .values({ sessionId: SESSION_ID, userId: 'stranger' as never, intent: 'in' })
+    const place = (days: number) =>
+      moveSession(bindings(), SESSION_ID, {
+        startsAt: STARTS_AT + days * DAY,
+        endsAt: STARTS_AT + days * DAY + 3 * 3600,
+        location: `Home ${days}`
+      })
+    await env.DB.prepare('UPDATE sessions SET ends_at = ?')
+      .bind(STARTS_AT + 3 * 3600)
+      .run()
+    await place(0)
+    expect(await news('stranger')).toEqual([])
+    expect(await news('p-1')).toMatchObject([{ what: 'changed', place: 'Home 0' }])
+    await place(1)
+    expect(await news('stranger')).toMatchObject([{ what: 'moved', place: null }])
+  })
+
+  it('knows a place to be confirmed, and a voice channel it still meets in', async () => {
+    const at = { startsAt: STARTS_AT, endsAt: STARTS_AT + 3 * 3600 }
+    await env.DB.prepare(
+      "UPDATE sessions SET ends_at = ?, location = 'Table 2', location_type = 'voice', discord_voice_channel_id = '55'"
+    )
+      .bind(at.endsAt)
+      .run()
+    await moveSession(bindings(), SESSION_ID, { ...at, location: null })
+    expect(await news('p-1')).toEqual([])
+    await moveSession(bindings(), SESSION_ID, { ...at, location: 'The back room' })
+    expect(await news('p-1')).toMatchObject([{ what: 'changed', place: 'The back room' }])
+    await moveSession(bindings(), SESSION_ID, { ...at, location: null })
+    expect(await news('p-1')).toMatchObject([{ place: 'a place to be confirmed' }])
+  })
+
+  it('says it moved to somebody who was a ghost as it did', async () => {
+    await cancelSession(bindings(), SESSION_ID)
+    await env.DB.prepare("UPDATE campaign_members SET ghost = 1 WHERE user_id = 'p-1'").run()
+    await restoreSession(bindings(), SESSION_ID, 'gm-1' as never)
+    await move(1)
+    await env.DB.prepare("UPDATE campaign_members SET ghost = 0 WHERE user_id = 'p-1'").run()
+    expect(await news('p-1')).toMatchObject([{ what: 'moved', from: STARTS_AT }])
+  })
+
+  it('waits while it is on hold, but for a day they would turn up on wrongly', async () => {
+    const hold = (state: string) =>
+      env.DB.prepare('UPDATE sessions SET state = ?').bind(state).run()
+    await cancelSession(bindings(), SESSION_ID)
+    await restoreSession(bindings(), SESSION_ID, 'gm-1' as never)
+    await hold('JEOPARDY')
+    expect(await news('p-1')).toEqual([])
+    await hold('SCHEDULED')
+    await move(1)
+    await hold('JEOPARDY')
+    expect(await news('p-1')).toMatchObject([{ what: 'moved', from: STARTS_AT }])
+    // They may have read the day it was on in between.
+    await move(0)
+    await hold('JEOPARDY')
+    expect(await news('p-1')).toMatchObject([{ what: 'moved', from: null }])
+  })
+
+  it('says back on to somebody who was a ghost as it was put back', async () => {
+    await cancelSession(bindings(), SESSION_ID)
+    await env.DB.prepare("UPDATE campaign_members SET ghost = 1 WHERE user_id = 'p-1'").run()
+    await restoreSession(bindings(), SESSION_ID, 'gm-1' as never)
+    await env.DB.prepare("UPDATE campaign_members SET ghost = 0 WHERE user_id = 'p-1'").run()
+    expect(await news('p-1')).toMatchObject([{ what: 'back-on' }])
+  })
+
+  it('says a new closing time or place, which an answer does not read', async () => {
+    const seen = { startsAt: STARTS_AT, endsAt: STARTS_AT + 3 * 3600 }
+    await env.DB.prepare('UPDATE sessions SET ends_at = ?').bind(seen.endsAt).run()
+    const change = { seen, startsAt: STARTS_AT, endsAt: STARTS_AT + 4 * 3600 }
+    expect(await changeSession(bindings(), SESSION_ID, change, 'gm-1' as never)).toBe('changed')
+    expect(await news('gm-1')).toEqual([])
+    const [longer] = await news('p-1')
+    expect(longer).toMatchObject({
+      what: 'changed',
+      from: null,
+      endsAt: STARTS_AT + 4 * 3600,
+      place: null
+    })
+    await moveSession(bindings(), SESSION_ID, {
+      startsAt: STARTS_AT,
+      endsAt: STARTS_AT + 4 * 3600,
+      location: 'The back room'
+    })
+    expect(await gotIt('p-1', longer!.newsId)).toBe(404)
+    await api('PUT', `/sessions/${SESSION_ID}/rsvp`, await as('p-1'), {
+      intent: 'in',
+      startsAt: STARTS_AT
+    })
+    expect(await news('p-1')).toMatchObject([
+      { what: 'changed', endsAt: STARTS_AT + 4 * 3600, place: 'The back room' }
+    ])
+    // The same evening somewhere else on another day is a move.
+    await move(1)
+    expect(await news('p-1')).toMatchObject([
+      { what: 'moved', from: STARTS_AT, place: 'The back room' }
+    ])
+  })
+
+  it('refuses a Got it for what it said before it changed again', async () => {
+    await move(1)
+    const { newsId } = (await news('p-1'))[0]!
+    await move(2)
+    expect(await gotIt('p-1', newsId)).toBe(404)
+    expect(await news('p-1')).toMatchObject([{ from: STARTS_AT }])
+  })
+
+  it('says it is back on to a GM who called it off, when another put it back', async () => {
+    await cancelSession(bindings(), SESSION_ID, 'gm-1' as never)
+    await restoreSession(bindings(), SESSION_ID, 'p-2' as never)
+    expect(await news('gm-1')).toMatchObject([{ what: 'back-on' }])
+    expect(await news('p-2')).toEqual([])
+  })
+
+  it('is not for somebody taken off, though they had answered and a poll moved it', async () => {
+    await db(env)
+      .insert(schema.attendance)
+      .values({ sessionId: SESSION_ID, userId: 'p-1' as never, intent: 'in', updatedAt: 1 })
+    await env.DB.prepare("DELETE FROM campaign_members WHERE user_id = 'p-1'").run()
+    await db(env)
+      .insert(schema.auditLog)
+      .values({
+        id: 'gone',
+        action: 'member.remove',
+        targetType: 'campaign',
+        targetId: CAMPAIGN,
+        detail: { userId: 'p-1' },
+        createdAt: 2
+      })
+    await carryOver(bindings(), SESSION_ID, 'no-date')
+    await move(1)
+    expect(await news('p-1')).toEqual([])
+    expect(await news('p-2')).toHaveLength(1)
+  })
+
+  it('goes once the evening has passed', async () => {
+    await move(1)
+    await env.DB.prepare('UPDATE sessions SET starts_at = unixepoch() - 60').run()
+    expect(await news('p-1')).toEqual([])
   })
 })
 

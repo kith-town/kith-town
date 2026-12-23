@@ -27,6 +27,7 @@ import { goneFromSites } from '../../site-gone.ts'
 import { surveysWaitingOn } from '../../surveys/index.ts'
 import type { Inbox, InboxItem } from './inbox-schemas.ts'
 import { pollsWaiting } from './inbox-polls.ts'
+import { sessionNews } from './inbox-news.ts'
 
 type Item = z.infer<typeof InboxItem>
 
@@ -51,6 +52,8 @@ export const STOP_SIGN_DAYS = 14
  * - **Date poll**: an open one, for the people it asks until it stops taking
  *   answers, and for whoever runs its campaign once there is a date to pick
  *   (`./inbox-polls.ts`). A campaign with no Discord has it only here.
+ * - **News**: a session still ahead that moved or is off, until they say Got it
+ *   (`./inbox-news.ts`). A campaign with no Discord says it only here.
  * - **Site gone**: a campaign deleted on its game site, for whoever runs it
  *   (`src/site-gone.ts`), until they conclude or keep it.
  * - **Stop sign** and **suggestion**: for whoever may act on that game
@@ -75,7 +78,8 @@ export async function inboxOf(
       safety(env, userId, seconds, acts),
       surveys(env, userId),
       goneFromSites(env, userId),
-      pollsWaiting(env, userId, now, acts)
+      pollsWaiting(env, userId, now, acts),
+      sessionNews(env, userId, seconds)
     ])
   ).flat()
   items.sort((a, b) => b.at - a.at || a.id.localeCompare(b.id))

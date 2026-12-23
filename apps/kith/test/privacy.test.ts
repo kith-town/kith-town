@@ -229,7 +229,10 @@ describe('delete-my-data', () => {
     // A place they asked for, and the game site that has them there for it.
     await env.DB.batch([
       env.DB.prepare("INSERT INTO seat_asks VALUES ('age-of-umbra', '1001', 1)"),
-      env.DB.prepare("INSERT INTO site_seats VALUES ('age-of-umbra', '1001', 'salvageunion')")
+      env.DB.prepare("INSERT INTO site_seats VALUES ('age-of-umbra', '1001', 'salvageunion')"),
+      env.DB.prepare(
+        "INSERT INTO unread_news SELECT id, '1001', 1, 0, 1, 0, 0, 1 FROM sessions LIMIT 1"
+      )
     ])
 
     const receipt = await deleteUserData(env, '1001')
@@ -254,6 +257,7 @@ describe('delete-my-data', () => {
       'suggestions',
       'survey_answers',
       'survey_templates',
+      'unread_news',
       'users'
     ])
     expect(receipt.removed).toEqual({
@@ -263,6 +267,7 @@ describe('delete-my-data', () => {
       signups: 1,
       seat_asks: 1,
       site_seats: 1,
+      unread_news: 1,
       sign_in_accounts: 1,
       sign_in_sessions: 1,
       session_logs: 1,
@@ -518,6 +523,7 @@ describe('delete my data, from the console', () => {
       'suggestions',
       'survey_answers',
       'survey_templates',
+      'unread_news',
       'users'
     ])
     expect(body.said).toContain('users (1)')

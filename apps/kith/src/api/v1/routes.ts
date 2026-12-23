@@ -201,7 +201,11 @@ const rsvpRoute = createRoute({
           .string()
           .max(500)
           .optional()
-          .openapi({ description: 'A line beside your answer; empty takes it off.' })
+          .openapi({ description: 'A line beside your answer; empty takes it off.' }),
+        startsAt: z.number().int().optional().openapi({
+          description:
+            'The date you were shown: news that the session moved to it is then read. Your answer counts either way.'
+        })
       })
     )
   },
@@ -398,8 +402,8 @@ export function v1Routes(door: V1Door = SITE_DOOR) {
     const actor = await actorOf(c.env, c.get('userId')!)
     if (!actor) return refuse(c, 'unauthenticated', 'Sign in first.')
     const { id } = c.req.valid('param')
-    const { intent, note } = c.req.valid('json')
-    const outcome = await answerSession(c.env, id, actor, intent, note)
+    const { intent, note, startsAt } = c.req.valid('json')
+    const outcome = await answerSession(c.env, id, actor, intent, note, startsAt)
     if ('refused' in outcome) return refused(c, outcome)
     // Saved either way; who may answer (atTable) is wider than who may read it back (sessionOf).
     return c.json({ intent, session: (await sessionOf(c.env, id, actor.person)) ?? null }, 200)

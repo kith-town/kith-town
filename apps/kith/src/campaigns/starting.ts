@@ -2,6 +2,7 @@ import { and, eq, gt, inArray, isNotNull, isNull, or, sql, type SQLWrapper } fro
 import type { PersonId } from '../people.ts'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
+import { unreadNews } from '../db/news-table.ts'
 import { campaignZone } from './clock.ts'
 import { APPLY_JOB } from '../polls/apply-job.ts'
 import { lockSession } from '../sessions/lifecycle.ts'
@@ -105,6 +106,8 @@ export function dropLostAnswers(
     .where(moves)
   return [
     d.delete(attendance).where(and(inArray(attendance.sessionId, toCome), lost(attendance.userId))),
+    // Back later, they see how it stands then.
+    d.delete(unreadNews).where(and(inArray(unreadNews.sessionId, toCome), lost(unreadNews.userId))),
     d
       .delete(pollResponses)
       .where(and(inArray(pollResponses.pollDateId, moving), lost(pollResponses.userId))),
