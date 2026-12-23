@@ -179,26 +179,14 @@ describe('provisionInput', () => {
     ).toBe('https://cdn.discordapp.com/embed/avatars/2.png')
   })
 
-  it('reads the older names Kith sends, its own first', () => {
-    expect(
-      provisionInput(
-        { ...good, aliases: ['account:k1', 'nope', VIEWER, 'account:k2'] },
-        { withoutDiscord: true }
-      ).aliases
-    ).toEqual(['account:k1', 'account:k2'])
-    expect(provisionInput({ ...good, aliases: ['account:k1'] }).aliases).toEqual([])
-    expect(kithNames({ discordId: VIEWER, aliases: 'account:k1' })).toEqual([VIEWER])
-    expect(kithNames({ discordId: 'x', aliases: ['account:k1'] })).toEqual([])
+  it('reads no name but the ones Kith gives a person', () => {
+    expect(kithNames({ discordId: VIEWER, aliases: ['account:k1'] })).toEqual([VIEWER])
+    expect(kithNames({ discordId: 'account:k1' })).toEqual(['account:k1'])
+    expect(kithNames({ discordId: 'x' })).toEqual([])
     expect(kithNames(null)).toEqual([])
-    expect(
-      kithNames({
-        discordId: VIEWER,
-        aliases: Array.from({ length: 20 }, (_, i) => `account:k${i}`)
-      })
-    ).toHaveLength(9)
   })
 
-  it('reads the permanent id, alone or beside the names of before', () => {
+  it('reads the permanent id, alone or beside a Discord', () => {
     // Born with Discord: made ahead under it, found by either.
     expect(kithNames({ accountId: 'k1', discordId: VIEWER })).toEqual([VIEWER, 'account:k1'])
     // Born by email: the account, then a Discord attached to it.
@@ -208,10 +196,9 @@ describe('provisionInput', () => {
       kithNames({
         accountId: 'k1',
         attachedDiscord: VIEWER,
-        discordId: 'account:k1',
-        aliases: [VIEWER, 'account:k2']
+        discordId: 'account:k1'
       })
-    ).toEqual(['account:k1', VIEWER, 'account:k2'])
+    ).toEqual(['account:k1', VIEWER])
     expect(kithNames({ accountId: 'a/b', attachedDiscord: VIEWER })).toEqual([])
     const { discordId: _, ...unnamed } = good
     const made = provisionInput(
@@ -231,11 +218,11 @@ describe('provisionInput', () => {
     )
     expect(made.discordId).toBe('account:5f0c-a1')
     expect(made.avatarUrl).toBeNull()
-    // Their avatar under a Discord they attached since, named among their aliases.
+    // Their avatar under a Discord they attached since.
     const attached = `https://cdn.discordapp.com/avatars/${VIEWER}/a.png`
     expect(
       provisionInput(
-        { ...good, discordId: 'account:5f0c-a1', aliases: [VIEWER], avatarUrl: attached },
+        { ...good, accountId: '5f0c-a1', attachedDiscord: VIEWER, avatarUrl: attached },
         { withoutDiscord: true }
       ).avatarUrl
     ).toBe(attached)
@@ -573,9 +560,10 @@ describe('renamedOf', () => {
 
 describe('seatedOf', () => {
   it('reads Kith’s names for the person and the Kith table', () => {
-    expect(
-      seatedOf({ discordId: '123', aliases: ['account:k1', 'not a name'], kithCampaignId: 'c-1' })
-    ).toEqual({ names: ['123', 'account:k1'], kithCampaignId: 'c-1' })
+    expect(seatedOf({ accountId: 'k1', discordId: '123', kithCampaignId: 'c-1' })).toEqual({
+      names: ['123', 'account:k1'],
+      kithCampaignId: 'c-1'
+    })
   })
 
   it('is null for an ill-formed person or table', () => {

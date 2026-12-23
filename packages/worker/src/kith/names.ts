@@ -15,9 +15,6 @@ export const KITH_PERSON: RegExp = /^(?:\d{1,20}|account:[A-Za-z0-9_-]{1,64})$/
 export const isKithPerson = (id: unknown): id is string =>
   typeof id === 'string' && KITH_PERSON.test(id)
 
-/** The most older names Kith sends for one person. */
-const ALIASES_MAX = 8
-
 const KITH_ACCOUNT = /^[A-Za-z0-9_-]{1,64}$/
 export const isDiscord = (id: unknown): id is string =>
   typeof id === 'string' && DISCORD_ID.test(id)
@@ -26,10 +23,9 @@ export const isDiscord = (id: unknown): id is string =>
  * The names a call from Kith gives one person, first the one their Sign in
  * with Kith lands under and an account made ahead goes by: the Discord they
  * signed up with (`discordId`), else their Kith account (`account:<accountId>`).
- * Then their other names: that account, a Discord attached to it
- * (`attachedDiscord`), and any `aliases`. A Kith from before `accountId` sends
- * `discordId` (either kind of name) and `aliases` alone. Ill-formed ones are
- * dropped; none when neither `accountId` nor `discordId` names anybody.
+ * Then their other names: that account, and a Discord attached to it
+ * (`attachedDiscord`). Ill-formed ones are dropped; none when neither
+ * `accountId` nor `discordId` (either kind of name) names anybody.
  * For `accountIdOfPerson` and `accountForPerson` (`kithtown/worker/auth`).
  */
 export function kithNames(raw: unknown): string[] {
@@ -38,16 +34,12 @@ export function kithNames(raw: unknown): string[] {
   const account =
     typeof accountId === 'string' && KITH_ACCOUNT.test(accountId) ? `account:${accountId}` : null
   if (account === null && !isKithPerson(discordId)) return []
-  const aliases = Array.isArray(input.aliases)
-    ? input.aliases.slice(0, ALIASES_MAX).filter(isKithPerson)
-    : []
   return [
     ...new Set([
       ...(isDiscord(discordId) ? [discordId] : []),
       ...(account === null ? [] : [account]),
       ...(isKithPerson(discordId) ? [discordId] : []),
-      ...(isDiscord(attachedDiscord) ? [attachedDiscord] : []),
-      ...aliases
+      ...(isDiscord(attachedDiscord) ? [attachedDiscord] : [])
     ])
   ]
 }
@@ -56,15 +48,12 @@ export interface KithPersonInput {
   /** Their Kith account's id, which never changes: what the site's own account is tied to. */
   accountId?: string
   /**
-   * The Discord they signed up to Kith with. Until every site reads
-   * `accountId`, Kith fills it for everybody: `account:<accountId>` for one
-   * who signed up by email or Google.
+   * The Discord they signed up to Kith with; none for one who signed up by
+   * email or Google (`account:<accountId>` is read too).
    */
   discordId?: string
   /** A Discord attached to an account that signed up by email or Google, which may come off again. */
   attachedDiscord?: string
-  /** Their other names, for a site that does not read `accountId` yet. */
-  aliases?: string[]
 }
 
 /**
