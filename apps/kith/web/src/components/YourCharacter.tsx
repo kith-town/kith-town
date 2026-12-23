@@ -16,16 +16,19 @@ import { useOpening } from '../opening.ts'
  * A player's own character: a name and a link to their sheet. Shut
  * until they open it, so the roster stays a roster. One from the game site the
  * campaign is linked to is changed there, as the site writes its own over it; one no longer played
- * there can be taken off here.
+ * there can be taken off here. Once the campaign is `over` it takes no more names from the site, so
+ * it is changed here.
  */
 export function YourCharacter({
   slug,
   seat,
-  links
+  links,
+  over
 }: {
   slug: string
   seat: Seat
   links: TableLink[]
+  over: boolean
 }) {
   const save = useCharacter(slug)
   const [open, setOpen] = useState(false)
@@ -34,10 +37,22 @@ export function YourCharacter({
   const [saved, setSaved] = useState(false)
   const { opener, opened } = useOpening(open)
 
+  const takeOff = (
+    <SendButton
+      sending={save.isPending}
+      onClick={() => {
+        setSaved(false)
+        save.mutate({ name: null, sheetUrl: '' })
+      }}
+    >
+      Take it off this campaign
+    </SendButton>
+  )
+
   const { characterSite } = seat
   const link = links.find(({ url }) => siteOfCampaignLink(url) === characterSite)
   // A signup may not see the campaign's links, and is only ever from a site linked now.
-  if (seat.character && characterSite && (link || seat.signup)) {
+  if (!over && seat.character && characterSite && (link || seat.signup)) {
     const site = HAND_OFF_SITE_NAMES[characterSite]
     const there = link?.url ?? seat.sheetUrl ?? HAND_OFF_SITES[characterSite]
     return (
@@ -49,14 +64,7 @@ export function YourCharacter({
           </a>
         </p>
         {save.error ? <p className="notice error">{save.error.message}</p> : null}
-        <div className="row">
-          <SendButton
-            sending={save.isPending}
-            onClick={() => save.mutate({ name: null, sheetUrl: '' })}
-          >
-            Take it off this campaign
-          </SendButton>
-        </div>
+        <div className="row">{takeOff}</div>
       </div>
     )
   }
@@ -65,6 +73,7 @@ export function YourCharacter({
     return (
       <div className="panel-body character-ask">
         {saved ? <p className="notice">Saved. Your character’s on the roster.</p> : null}
+        {save.error ? <p className="notice error">{save.error.message}</p> : null}
         <div className="row">
           <Button
             ref={opener()}
@@ -77,6 +86,7 @@ export function YourCharacter({
           >
             {seat.character ? 'Edit your character' : 'Add your character'}
           </Button>
+          {over && seat.character ? takeOff : null}
         </div>
       </div>
     )

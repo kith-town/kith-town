@@ -39,6 +39,7 @@
   <li><strong>Your sign-ins.</strong> Your Discord user id, if you sign in with Discord (Discord’s <code>identify</code> scope alone: never your email or your servers). If you make an account with an email address: the address, a one-way hash of your password (never the password), when you confirmed the address, and short-lived one-way hashes of the confirm and reset links it emails you. If you sign in with Google: Google’s id for your account, the address Google confirmed for it, and your name and picture as Google gives them, nothing else.</li>
   <li><strong>Your name and picture</strong> as Discord or Google gives them (the Discord avatar as its short id, not the image), cached so posts can name you. Kith.town treats these as a copy, never as the truth.</li>
   <li><strong>Your campaigns.</strong> The circles, campaigns and sessions you run or play in; which campaigns you asked to join, when, and what whoever runs them answered; an invite to a campaign’s Discord server, if one was made for you; what you said about each session (in, out, maybe, any note) and afterwards whether you came; when one changes, the date you last knew, until you’ve read the news; your answers to a campaign’s surveys; the survey templates and the code of conduct you save; the suggestions you leave with your name on them.</li>
+  <li><strong>Your characters.</strong> For each campaign you play in: your character’s name and a link to its sheet, if it has one. You put them there, or SalvageUnion.io or Duality.town does as you play there.</li>
   <li><strong>Your settings.</strong> Whether the bot may DM you, whether Kith.town emails you reminders, which reminders it has already sent you, so none is sent twice, and the time zone you choose to see times in, if you choose one. While you get reminders by email and haven’t chosen one, also the time zone your browser was last in, so the times in them are yours.</li>
   <li><strong>Sign-in sessions.</strong> For each browser you are signed in on, a one-way hash of its cookie and when it runs out (30 days, renewed while you keep using Kith.town).</li>
   <li><strong>Calendar feed and API tokens.</strong> A random calendar feed token that lets a calendar app subscribe to your games, and for each API token you make its name, when it was made and last used, and a one-way hash of it. Kith.town never keeps the token itself.</li>
@@ -78,11 +79,12 @@
 <h2 id="who-sees">Who can see what</h2>
 <ul>
   <li><strong>Your answers and seat</strong> in a campaign: its GM and its other players.</li>
+  <li><strong>Your character</strong> in a campaign: anybody who can see the campaign sees its name, and only the people in it, and whoever runs its circle, see the link to its sheet.</li>
   <li><strong>Survey answers:</strong> only whoever runs that campaign.</li>
   <li><strong>Survey templates you save:</strong> nobody but you.</li>
   <li><strong>Your code of conduct:</strong> anybody signed in who can see a campaign you run.</li>
   <li><strong>Your email address:</strong> nobody but you. GMs and players never see it.</li>
-  <li><strong>A circle’s or campaign’s public page</strong> shows only what its GM publishes there.</li>
+  <li><strong>A circle’s or campaign’s public page</strong> shows only what its GM publishes there, and its characters’ names.</li>
   <li><strong>Posts in Discord</strong> are ordinary Discord messages, seen by whoever can read that channel.</li>
 </ul>
 
@@ -163,7 +165,7 @@
 <p>Kith.town sends email only when you ask it to: the links to confirm your address and to reset your password, and a campaign’s reminders if you turn them on on your Account. Reminders are off until you do, and each one says how to turn them off.</p>
 <p>Your address is never shown to other players, never given to anybody else, and never used for anything but this mail and signing you in.</p>
 <p>Turning reminders on also brings a campaign’s date polls, and word that a session has moved, is on hold or is off.</p>
-<p>A GM gets one more kind: when a player presses a game’s stop sign, its GM is told by email so they can act. If nothing reaches the GM, whoever runs the circle is emailed instead, without who pressed it.</p>
+<p>A GM gets one more kind: when a player presses a game’s stop sign, its GM is told by email so they can act. If nothing reaches the GM, anybody else who runs the circle is emailed instead, if they have an address here, without who pressed it.</p>
 
 <h2 id="never">What it never does</h2>
 <p>Kith.town never:</p>

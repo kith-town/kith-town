@@ -394,6 +394,7 @@ function CampaignBase({ home }: { home: CampaignHome }) {
               slug={home.slug}
               seats={roster}
               links={links}
+              over={listing.state === 'CONCLUDED'}
               title={listing.state === 'FORMING' ? 'Signed up so far' : 'Roster'}
               empty={
                 !forming
@@ -439,6 +440,7 @@ function Roster({
   slug,
   seats,
   links,
+  over,
   title,
   empty,
   children
@@ -446,6 +448,7 @@ function Roster({
   slug: string
   seats: Seat[]
   links: TableLink[]
+  over: boolean
   title: string
   empty: string
   children?: ReactNode
@@ -455,7 +458,7 @@ function Roster({
     <section className="panel" id="roster">
       <h2 className="panel-head label">{title}</h2>
       <RosterRows seats={seats} empty={empty} />
-      {mine ? <YourCharacter slug={slug} seat={mine} links={links} /> : null}
+      {mine ? <YourCharacter slug={slug} seat={mine} links={links} over={over} /> : null}
       {children}
     </section>
   )

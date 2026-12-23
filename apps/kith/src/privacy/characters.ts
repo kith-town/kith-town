@@ -24,7 +24,8 @@ const HOSTS: Record<Site, readonly string[]> = {
 
 const SITES = Object.keys(HOSTS) as Site[]
 
-function linksTo(site: Site, url: string): boolean {
+/** Whether a sheet's link is to the site. */
+export function linksTo(site: Site, url: string): boolean {
   try {
     return HOSTS[site].includes(new URL(url).hostname.replace(/^www\./, ''))
   } catch {

@@ -309,17 +309,20 @@ async function campaignRoster(
     role: Seat['role']
   ) => {
     const person = showPeople || role === 'gm' ? personFrom(user) : null
+    // One a GM played before they ran it is kept, not shown: they may play again one day.
     const { character, sheetUrl } =
-      row.characterSetAt !== null
-        ? { character: row.characterName, sheetUrl: row.characterSheetUrl }
-        : characterOf(user, row.characterName)
+      role === 'gm'
+        ? { character: null, sheetUrl: null }
+        : row.characterSetAt !== null
+          ? { character: row.characterName, sheetUrl: row.characterSheetUrl }
+          : characterOf(user, row.characterName)
     const mine = viewerId !== undefined && row.userId === viewerId && role === 'player'
     const characterSite = mine ? SITE_IDS.find(site => site === row.characterSite) : undefined
     return {
       person,
       character,
       // A sheet can say whose it is, which is the table's to know.
-      sheetUrl: person || mine ? sheetUrl : null,
+      sheetUrl: showPeople || mine ? sheetUrl : null,
       mine,
       ...(characterSite ? { characterSite } : {}),
       role

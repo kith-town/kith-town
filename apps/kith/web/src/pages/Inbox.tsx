@@ -411,7 +411,7 @@ function SiteGone({ item, shell, onDone }: EntryProps<'site-gone'>) {
     `${name} was deleted on ${item.site}`,
     <>
       It is still a campaign on Kith.town. Conclude it, which keeps its record, or keep it going
-      here.
+      here, which takes its {item.site} characters off its seats.
     </>,
     <>
       <SendButton
