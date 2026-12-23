@@ -15,6 +15,7 @@ import { showTimesIn } from './zone.ts'
 import { CampaignStop } from './components/CampaignStop.tsx'
 import { Header } from './components/Header.tsx'
 import { SkipLink } from './components/SkipLink.tsx'
+import { AfloatStrip } from './components/Afloat.tsx'
 import { SiteFooter } from './components/SiteFooter.tsx'
 import { Unreached, unreached } from './components/Unreached.tsx'
 import { Home } from './pages/Home.tsx'
@@ -71,7 +72,7 @@ function Shell() {
   if (!me.data.signedIn) return <PublicOnly />
   return (
     <>
-      <Header />
+      <Header coal />
       <Outlet />
     </>
   )
@@ -109,6 +110,7 @@ function Root() {
       <SkipLink />
       {me.data?.signedIn ? <CampaignStop /> : null}
       <Outlet />
+      <AfloatStrip />
       <SiteFooter signedIn={me.data?.signedIn === true} waiting={!me.data && !unreached(me)} />
     </>
   )
@@ -132,7 +134,7 @@ function Front() {
   if (!me.data.signedIn) return <PublicFront />
   return (
     <>
-      <Header />
+      <Header coal />
       <Home />
     </>
   )

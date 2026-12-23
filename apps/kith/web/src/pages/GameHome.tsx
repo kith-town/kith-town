@@ -20,10 +20,11 @@ import { CalendarLink } from '../components/CalendarLink.tsx'
 import { CancelSession } from '../components/CancelSession.tsx'
 import { SignupButtons } from '../components/SignupButtons.tsx'
 import { ToPage } from '../components/To.tsx'
-import { cadence, zoneShort, dayHeading, dayOf, inDays, stamp } from '../format.ts'
+import { cadence, zoneShort, dayHeading, dayOf, inDays } from '../format.ts'
 import { LinkRow, NewLink, NewPage, VIS_LABEL } from './Table.tsx'
 import { Markdown } from '../markdown.tsx'
-import { TableMotif } from '../components/TableMotif.tsx'
+import { NextUp } from '../components/NextSession.tsx'
+import { SplitBlank, SplitPage } from '../components/SplitPage.tsx'
 import { GameMarks } from '../components/GameMarks.tsx'
 import { StillSlide } from './Landing.tsx'
 import { Header } from '../components/Header.tsx'
@@ -56,8 +57,13 @@ export function GameHome() {
 
   if (unreached(me)) return <Unreached me={me} />
   if (home.isPending || me.isPending)
-    return (
-      <div className={signedIn ? 'splash base' : 'show'} data-st-mode="dark" aria-busy="true" />
+    return signedIn ? (
+      <>
+        <Header coal />
+        <SplitBlank />
+      </>
+    ) : (
+      <div className="show" data-st-mode="dark" aria-busy="true" />
     )
   // An old address must never dead-end (Jrvs): a board game's page (retired
   // with game days) or a campaign this person cannot see goes to the list of
@@ -72,20 +78,21 @@ export function GameHome() {
   if (home.isError) {
     return (
       <>
-        <Header />
-        <main className="page">
-          <h1>Kith.town couldn’t load this campaign</h1>
-          <p className="muted">{home.error.message}</p>
-          <div className="row">
-            <Button
-              variant="primary"
-              disabled={home.isFetching}
-              onClick={() => void home.refetch()}
-            >
-              Try again
-            </Button>
+        <Header coal />
+        <SplitPage name="Kith.town couldn’t load this campaign">
+          <div className="stack halves-main">
+            <p className="muted">{home.error.message}</p>
+            <div className="row">
+              <Button
+                variant="primary"
+                disabled={home.isFetching}
+                onClick={() => void home.refetch()}
+              >
+                Try again
+              </Button>
+            </div>
           </div>
-        </main>
+        </SplitPage>
       </>
     )
   }
@@ -174,100 +181,9 @@ function PublicSlide({
   )
 }
 
-/**
- * The top of a home base: the hero image behind,
- * the round table, a big title. A home base is the game's own front door, so it
- * reads like one rather than like a settings page.
- */
-function BaseHero({
-  kind,
-  lead,
-  title,
-  tagline,
-  heroUrl,
-  logoUrl = null,
-  soundUrl,
-  calendarUrl,
-  chips,
-  by,
-  system = null,
-  actions,
-  children
-}: {
-  /** What kind of game it is, the first of its chips. */
-  kind: string
-  /** Who runs it ("GM: Jrvs"), after the system. */
-  lead: string | null
-  title: string
-  tagline: string | null
-  heroUrl: string | null
-  /** The game's logo, worn above its title. */
-  logoUrl?: string | null
-  soundUrl: string | null
-  /** The game's calendar feed, offered beside the system and the sound. */
-  calendarUrl: string | null
-  chips: string[]
-  /** Whose it is, after them. */
-  by?: ReactNode
-  /** The game system, as its own chip: people look for it first. */
-  system?: string | null
-  /** The way in ("I Want To Play"), set in one row after the game's chips. */
-  actions?: ReactNode
-  children?: ReactNode
-}) {
-  return (
-    <div className="splash base" data-st-mode="dark">
-      {heroUrl ? (
-        <div className="hero" style={{ backgroundImage: `url("${encodeURI(heroUrl)}")` }} />
-      ) : null}
-      {heroUrl ? null : <TableMotif />}
-      <Header over={Boolean(heroUrl)} coal />
-      <main>
-        {/* Over a picture the words sit on a soft frosted card, so bright art can't wash them out. */}
-        <div className={heroUrl ? 'hero-words words-card' : 'hero-words'}>
-          {logoUrl ? <img className="base-logo" src={logoUrl} alt="" /> : null}
-          <h1>{title}</h1>
-          {tagline ? <p className="tagline">{tagline}</p> : null}
-          {chips.length > 0 || by ? (
-            <div className="row" style={{ gap: 6 }}>
-              {chips.map(chip => (
-                <span key={chip} className="chip">
-                  {chip}
-                </span>
-              ))}
-              {by}
-            </div>
-          ) : null}
-          {children}
-        </div>
-        {/* The game's chips on the left, the way in on the right, in one row. */}
-        <div className="row hero-actions">
-          <GameMarks kind={kind} system={system} lead={lead} soundUrl={soundUrl}>
-            {calendarUrl ? <CalendarLink url={calendarUrl} /> : null}
-          </GameMarks>
-          {actions ? <div className="row hero-way-in">{actions}</div> : null}
-        </div>
-      </main>
-    </div>
-  )
-}
-
-/** The next session, big, where the eye lands first. */
-function NextUp({ row, campaign }: { row: Row; campaign: string }) {
-  return (
-    <div className="next-up">
-      <span className="label">Next up {inDays(row.startsAt)}</span>
-      <span className="num next-stamp">{stamp(row.startsAt)}</span>
-      <div className="panel" style={{ marginTop: 4 }}>
-        <AgendaRow row={row} within={campaign} tally={false} />
-      </div>
-    </div>
-  )
-}
-
 function CampaignBase({ home }: { home: CampaignHome }) {
   const { listing, roster, upcoming, links, pages, canEdit, member } = home
-  const { next, off } = nextOn(upcoming)
+  const { next, off, later } = nextOn(upcoming)
   const viewer = useMe().data
   const me = viewer?.signedIn ? viewer.user.id : undefined
   // Its GM has no seat to ask for: theirs is the way to run it. A seat's own mark is a player's only.
@@ -286,119 +202,66 @@ function CampaignBase({ home }: { home: CampaignHome }) {
         : listing.mine !== null || listing.open
   const kind = 'campaign'
   const id = listing.id
+  const when = meets(listing)
   const days = new Map<string, Row[]>()
-  for (const row of upcoming) {
+  // The next one is in the side, with your answer to it.
+  for (const row of later) {
     const day = dayOf(row.startsAt)
     days.set(day, [...(days.get(day) ?? []), row])
   }
 
+  const where = listing.where === 'voice' ? 'Voice' : listing.where
+  const state = STATE_EYEBROW[listing.state]
+
   return (
     <>
-      <BaseHero
-        kind={STATE_EYEBROW[listing.state] ?? 'Campaign'}
-        lead={listing.lead ? `GM: ${listing.lead.name}` : null}
-        title={listing.name}
-        tagline={listing.tagline}
-        heroUrl={listing.heroUrl}
-        logoUrl={listing.logoUrl}
-        soundUrl={listing.soundUrl}
-        calendarUrl={home.calendarUrl}
-        system={listing.system ?? listing.game?.name ?? null}
-        chips={[...meets(listing), listing.where === 'voice' ? 'Voice' : listing.where].filter(
-          (c): c is string => Boolean(c)
-        )}
-        by={<RunBy listing={listing} className="chip" />}
+      <Header coal />
+      <SplitPage
+        name={listing.name}
+        over={
+          listing.logoUrl ? <img className="base-logo" src={listing.logoUrl} alt="" /> : undefined
+        }
+        sideLabel="The campaign"
         actions={
           runs ? (
-            <Button variant="primary" className="big" href={`/tables/${encodeURIComponent(id)}`}>
+            <Button variant="primary" href={`/tables/${encodeURIComponent(id)}`}>
               Run it
             </Button>
           ) : wayIn ? (
-            <SignupButtons listing={listing} big />
+            <SignupButtons listing={listing} />
           ) : null
         }
-      >
-        <CalledOff off={off} last={!next} />
-        {next ? <NextUp row={next} campaign={listing.name} /> : null}
-      </BaseHero>
-      <main className="page">
-        <div className="split">
-          <div className="main">
-            <section className="panel">
-              <div className="panel-head label">
-                <h2>Coming up</h2>
-                <Link to="/agenda">Full agenda</Link>
-              </div>
-              {upcoming.length === 0 ? (
-                <p className="panel-body muted">
-                  {listing.state === 'FORMING'
-                    ? 'Sessions go on the calendar once the table is set.'
-                    : 'Nothing on the calendar. Yet.'}
-                </p>
-              ) : (
-                [...days.entries()].map(([day, list]) => (
-                  <div key={day}>
-                    <div className="label" style={{ padding: '10px 16px 0' }}>
-                      {dayHeading(day)}, {inDays(list[0]!.startsAt)}
-                    </div>
-                    {list.map(row => (
-                      <div key={row.sessionId}>
-                        <AgendaRow row={row} within={listing.name} tally={false} />
-                        {canEdit ? <CancelSession row={row} /> : null}
-                      </div>
-                    ))}
-                  </div>
-                ))
-              )}
-            </section>
-
-            <PastSessions past={home.past ?? []} canName={home.canName} />
-
-            {listing.pitch ? (
-              <section className="stack">
-                <h2 className="label">The pitch</h2>
-                <div className="prose">
-                  <Markdown source={listing.pitch} />
-                </div>
-              </section>
+        side={
+          <>
+            {listing.heroUrl ? <img className="side-art" src={listing.heroUrl} alt="" /> : null}
+            {listing.tagline ? <p className="side-tagline">{listing.tagline}</p> : null}
+            <GameMarks
+              kind={state ?? null}
+              system={listing.system ?? listing.game?.name ?? null}
+              lead={listing.lead ? `GM: ${listing.lead.name}` : null}
+              soundUrl={listing.soundUrl}
+            >
+              {home.calendarUrl ? <CalendarLink url={home.calendarUrl} /> : null}
+            </GameMarks>
+            {when.length > 0 || where ? (
+              <p className="side-line">{[when.join(', '), where].filter(Boolean).join(' · ')}</p>
             ) : null}
-
-            {pages.length > 0 || writes ? (
-              <section className="panel">
-                <div className="panel-head label">
-                  <h2>Pages</h2>
-                </div>
-                {pages.length === 0 ? (
-                  <p className="panel-body muted">
-                    House rules, a recap of the world, anything your players should find again.
-                  </p>
-                ) : null}
-                {pages.map(page => (
-                  <div key={page.slug} className="link-row">
-                    <ToPage kind={kind} id={id} slug={page.slug}>
-                      {page.title}
-                    </ToPage>
-                    {writes ? <span className="pill">{VIS_LABEL[page.visibility]}</span> : null}
-                  </div>
-                ))}
-                {writes ? <NewPage kind={kind} id={id} /> : null}
-              </section>
+            <RunBy listing={listing} />
+            <CalledOff off={off} last={!next} />
+            {next ? (
+              <NextUp key={next.sessionId} row={next} within={listing.name}>
+                {canEdit ? <CancelSession row={next} /> : null}
+              </NextUp>
             ) : null}
-
-            {/* Last, so nothing above it moves when it arrives. */}
-            <CampaignConduct slug={home.slug} />
-          </div>
-
-          <aside>
             <Roster
               slug={home.slug}
               seats={roster}
               links={links}
               over={listing.state === 'CONCLUDED'}
-              title={listing.state === 'FORMING' ? 'Signed up so far' : 'Roster'}
+              title={listing.state === 'FORMING' ? 'Signed up so far' : 'Party'}
               empty={
                 !forming
-                  ? 'No roster yet.'
+                  ? 'Nobody’s in the party yet.'
                   : canEdit || runs || !listing.open
                     ? 'Nobody’s signed up yet.'
                     : 'Nobody’s signed up yet. Be the first.'
@@ -406,31 +269,99 @@ function CampaignBase({ home }: { home: CampaignHome }) {
             >
               <LeaveCampaign home={home} />
             </Roster>
-            {links.length > 0 || writes ? (
-              <section className="panel">
-                <h2 className="panel-head label">Links</h2>
-                {links.length === 0 ? (
-                  <p className="panel-body muted">Your map, your rules, wherever you play.</p>
-                ) : null}
-                {links.map(link => (
-                  <LinkRow
-                    key={link.id}
-                    link={link}
-                    canEdit={writes}
-                    removable={!link.id.startsWith('cms:')}
-                    kind={kind}
-                    id={id}
-                  />
-                ))}
-                {writes ? <NewLink kind={kind} id={id} runsCircle={canEdit} /> : null}
-              </section>
-            ) : null}
-            {plays ? <LinesAndVeils slug={home.slug} /> : null}
-            <SuggestionBox slug={home.slug} />
-          </aside>
+          </>
+        }
+      >
+        <div className="stack halves-main">
+          <section className="panel">
+            <div className="panel-head label">
+              <h2>{next ? 'After that' : 'Coming up'}</h2>
+              <Link to="/agenda">Full agenda</Link>
+            </div>
+            {later.length === 0 ? (
+              <p className="panel-body muted">
+                {next
+                  ? 'Nothing else on the calendar yet.'
+                  : listing.state === 'FORMING'
+                    ? 'Sessions go on the calendar once the table is set.'
+                    : 'Nothing on the calendar. Yet.'}
+              </p>
+            ) : (
+              [...days.entries()].map(([day, list]) => (
+                <div key={day}>
+                  <div className="label" style={{ padding: '10px 16px 0' }}>
+                    {dayHeading(day)}, {inDays(list[0]!.startsAt)}
+                  </div>
+                  {list.map(row => (
+                    <div key={row.sessionId}>
+                      <AgendaRow row={row} within={listing.name} tally={false} />
+                      {canEdit ? <CancelSession row={row} /> : null}
+                    </div>
+                  ))}
+                </div>
+              ))
+            )}
+          </section>
+
+          <PastSessions past={home.past ?? []} canName={home.canName} />
+
+          {listing.pitch ? (
+            <section className="stack">
+              <h2 className="label">The pitch</h2>
+              <div className="prose">
+                <Markdown source={listing.pitch} />
+              </div>
+            </section>
+          ) : null}
+
+          {pages.length > 0 || writes ? (
+            <section className="panel">
+              <div className="panel-head label">
+                <h2>Pages</h2>
+              </div>
+              {pages.length === 0 ? (
+                <p className="panel-body muted">
+                  House rules, a recap of the world, anything your players should find again.
+                </p>
+              ) : null}
+              {pages.map(page => (
+                <div key={page.slug} className="link-row">
+                  <ToPage kind={kind} id={id} slug={page.slug}>
+                    {page.title}
+                  </ToPage>
+                  {writes ? <span className="pill">{VIS_LABEL[page.visibility]}</span> : null}
+                </div>
+              ))}
+              {writes ? <NewPage kind={kind} id={id} /> : null}
+            </section>
+          ) : null}
+
+          {links.length > 0 || writes ? (
+            <section className="panel">
+              <h2 className="panel-head label">Links</h2>
+              {links.length === 0 ? (
+                <p className="panel-body muted">Your map, your rules, wherever you play.</p>
+              ) : null}
+              {links.map(link => (
+                <LinkRow
+                  key={link.id}
+                  link={link}
+                  canEdit={writes}
+                  removable={!link.id.startsWith('cms:')}
+                  kind={kind}
+                  id={id}
+                />
+              ))}
+              {writes ? <NewLink kind={kind} id={id} runsCircle={canEdit} /> : null}
+            </section>
+          ) : null}
+          {plays ? <LinesAndVeils slug={home.slug} /> : null}
+          <SuggestionBox slug={home.slug} />
+          {/* Last, so nothing above it moves when it arrives. */}
+          <CampaignConduct slug={home.slug} />
+          <EditPageLink id={listing.id} maybe={canEdit || member} />
         </div>
-        <EditPageLink id={listing.id} maybe={canEdit || member} />
-      </main>
+      </SplitPage>
     </>
   )
 }

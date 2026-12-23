@@ -6,6 +6,7 @@ import { Header } from '../components/Header.tsx'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { GameCard } from './Games.tsx'
 import { NotFoundPage } from './NotFound.tsx'
+import { SplitPage } from '../components/SplitPage.tsx'
 
 /**
  * A circle's public page, `/c/<slug>`: its name and the tables of it you may
@@ -29,52 +30,63 @@ export function CirclePublic() {
   const done = data?.games.filter(g => g.state === 'CONCLUDED') ?? []
   return (
     <>
-      <Header />
-      <main className="page" aria-busy={circle.isPending}>
-        {data ? (
-          <>
-            <h1 className="circle-name">{data.name}</h1>
-            {data.games.length === 0 && data.hidden === 0 ? (
-              <p className="empty">It has no campaigns yet.</p>
-            ) : null}
-            {data.games.length === 0 && data.hidden > 0 ? (
-              <p className="empty">
-                None of its campaigns show to you yet.{' '}
-                {me && !me.signedIn ? (
-                  <>
-                    Most show only to the people in them, so <a href={signInHref()}>sign in</a>.
-                  </>
-                ) : null}
-              </p>
-            ) : null}
-            {live.length ? (
-              <div className="grid">
-                {live.map(game => (
-                  <GameCard key={game.slug} game={game} />
-                ))}
-              </div>
-            ) : null}
-            {data.hidden > 0 && data.games.length > 0 ? (
-              <p className="muted">
-                {data.hidden === 1
-                  ? 'One more campaign shows'
-                  : `${data.hidden} more campaigns show`}{' '}
-                only to the people in them.
-              </p>
-            ) : null}
-            {done.length ? (
-              <section className="stack" style={{ gap: 16 }}>
-                <h2>Concluded</h2>
+      <Header coal />
+      <SplitPage
+        name={data?.name ?? '\u00a0'}
+        sideLabel="The circle"
+        side={
+          <p className="side-line">
+            {data
+              ? `A circle on Kith.town, with ${data.games.length === 1 ? 'one campaign' : `${data.games.length || 'no'} campaigns`} you can see.`
+              : null}
+          </p>
+        }
+      >
+        <div className="stack halves-main" aria-busy={circle.isPending}>
+          {data ? (
+            <>
+              {data.games.length === 0 && data.hidden === 0 ? (
+                <p className="empty">It has no campaigns yet.</p>
+              ) : null}
+              {data.games.length === 0 && data.hidden > 0 ? (
+                <p className="empty">
+                  None of its campaigns show to you yet.{' '}
+                  {me && !me.signedIn ? (
+                    <>
+                      Most show only to the people in them, so <a href={signInHref()}>sign in</a>.
+                    </>
+                  ) : null}
+                </p>
+              ) : null}
+              {live.length ? (
                 <div className="grid">
-                  {done.map(game => (
+                  {live.map(game => (
                     <GameCard key={game.slug} game={game} />
                   ))}
                 </div>
-              </section>
-            ) : null}
-          </>
-        ) : null}
-      </main>
+              ) : null}
+              {data.hidden > 0 && data.games.length > 0 ? (
+                <p className="muted">
+                  {data.hidden === 1
+                    ? 'One more campaign shows'
+                    : `${data.hidden} more campaigns show`}{' '}
+                  only to the people in them.
+                </p>
+              ) : null}
+              {done.length ? (
+                <section className="stack" style={{ gap: 16 }}>
+                  <h2>Concluded</h2>
+                  <div className="grid">
+                    {done.map(game => (
+                      <GameCard key={game.slug} game={game} />
+                    ))}
+                  </div>
+                </section>
+              ) : null}
+            </>
+          ) : null}
+        </div>
+      </SplitPage>
     </>
   )
 }
@@ -82,13 +94,15 @@ export function CirclePublic() {
 function Broken({ message }: { message: string }) {
   return (
     <>
-      <Header />
-      <main className="page">
-        <div className="notice error">
-          <p>{message}</p>
-          <GetJarvis />
+      <Header coal />
+      <SplitPage name="Kith.town couldn’t load this circle">
+        <div className="stack halves-main">
+          <div className="notice error">
+            <p>{message}</p>
+            <GetJarvis />
+          </div>
         </div>
-      </main>
+      </SplitPage>
     </>
   )
 }

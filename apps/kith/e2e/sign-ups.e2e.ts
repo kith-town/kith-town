@@ -38,7 +38,7 @@ for (const [name, over, says, buttons] of [
       'GET /homes/lantern-road': home(over)
     })
     await page.goto('/games/lantern-road')
-    const wayIn = page.locator('.hero-way-in')
+    const wayIn = page.locator('.halves-actions')
     await expect(wayIn.getByText(says)).toBeVisible()
     await expect(wayIn.getByRole('button')).toHaveCount(buttons.length)
     for (const name of buttons) {
@@ -55,7 +55,7 @@ test('a campaign not accepting sign-ups has no way in on its page', async ({ pag
   })
   await page.goto('/games/lantern-road')
   await expect(page.getByRole('heading', { name: 'Signed up so far' })).toBeVisible()
-  await expect(page.locator('.hero-way-in')).toHaveCount(0)
+  await expect(page.locator('.halves-actions')).toHaveCount(0)
 })
 
 test('somebody in a running campaign is shown the invite to its Discord server', async ({

@@ -4,6 +4,7 @@ import { SAFETY_CREDIT_IDS } from '../../../src/safety-credits.ts'
 import { Header } from '../components/Header.tsx'
 import { SafetyCreditLine } from '../components/SafetyCreditLine.tsx'
 import { useHeldWhile } from '../together.ts'
+import { SplitPage } from '../components/SplitPage.tsx'
 
 /** One run of a paragraph, as `/about.json` ships it (`AboutRun` in @kithtown/core). */
 type Run = { kind: 'text'; text: string } | { kind: 'link'; text: string; href: string }
@@ -32,65 +33,69 @@ export function About() {
   const together = useHeldWhile(about.isPending)
   return (
     <>
-      <Header />
-      <main className="page about" {...together}>
-        <div className="page-head">
-          <h1>About Kith.town</h1>
-        </div>
-        <p className="lede stands">
-          Kith.town is a one-person project: built for my own table first, and free for any GM.
-          Here’s the person.
-        </p>
-        {about.error ? <p className="notice error">{about.error.message}</p> : null}
-        {about.data ? (
+      <Header coal />
+      <SplitPage
+        name="About Kith.town"
+        sideLabel="In short"
+        side={
+          <p className="side-tagline">
+            Kith.town is a one-person project: built for my own table first, and free for any GM.
+            Here’s the person.
+          </p>
+        }
+      >
+        <div className="stack halves-main reading" {...together}>
+          {about.error ? <p className="notice error">{about.error.message}</p> : null}
+          {about.data ? (
+            <section>
+              <h2>{about.data.heading}</h2>
+              {about.data.paragraphs.map((runs, i) => (
+                // A paragraph has no id of its own, and the list never reorders.
+                // biome-ignore lint/suspicious/noArrayIndexKey: fixed text, read once
+                <p key={i}>
+                  {runs.map((run, j) =>
+                    run.kind === 'link' ? (
+                      // biome-ignore lint/suspicious/noArrayIndexKey: fixed text, read once
+                      <a key={j} href={run.href}>
+                        {run.text}
+                      </a>
+                    ) : (
+                      run.text
+                    )
+                  )}
+                </p>
+              ))}
+            </section>
+          ) : null}
           <section>
-            <h2>{about.data.heading}</h2>
-            {about.data.paragraphs.map((runs, i) => (
-              // A paragraph has no id of its own, and the list never reorders.
-              // biome-ignore lint/suspicious/noArrayIndexKey: fixed text, read once
-              <p key={i}>
-                {runs.map((run, j) =>
-                  run.kind === 'link' ? (
-                    // biome-ignore lint/suspicious/noArrayIndexKey: fixed text, read once
-                    <a key={j} href={run.href}>
-                      {run.text}
-                    </a>
-                  ) : (
-                    run.text
-                  )
-                )}
-              </p>
-            ))}
+            <h2>Special thanks to</h2>
+            <p>
+              The people whose ideas keep our tables kind. Kith.town’s safety tools are built on
+              theirs, in our own words.
+            </p>
+            <ul>
+              {SAFETY_CREDIT_IDS.map(id => (
+                <li key={id}>
+                  <SafetyCreditLine id={id} />
+                </li>
+              ))}
+            </ul>
+            <p>
+              <Link to="/how-to-use/$topic" params={{ topic: 'play-it-safe' }}>
+                Play it safe
+              </Link>{' '}
+              says how each one works here.
+            </p>
           </section>
-        ) : null}
-        <section>
-          <h2>Special thanks to</h2>
-          <p>
-            The people whose ideas keep our tables kind. Kith.town’s safety tools are built on
-            theirs, in our own words.
-          </p>
-          <ul>
-            {SAFETY_CREDIT_IDS.map(id => (
-              <li key={id}>
-                <SafetyCreditLine id={id} />
-              </li>
-            ))}
-          </ul>
-          <p>
-            <Link to="/how-to-use/$topic" params={{ topic: 'play-it-safe' }}>
-              Play it safe
-            </Link>{' '}
-            says how each one works here.
-          </p>
-        </section>
-        <section>
-          <h2>Get in touch</h2>
-          <p>
-            Write to <a href="mailto:admin@kith.town">admin@kith.town</a>, or{' '}
-            <Link to="/feedback">suggest or report something</Link>.
-          </p>
-        </section>
-      </main>
+          <section>
+            <h2>Get in touch</h2>
+            <p>
+              Write to <a href="mailto:admin@kith.town">admin@kith.town</a>, or{' '}
+              <Link to="/feedback">suggest or report something</Link>.
+            </p>
+          </section>
+        </div>
+      </SplitPage>
     </>
   )
 }

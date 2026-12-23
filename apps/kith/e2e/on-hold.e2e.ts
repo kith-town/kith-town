@@ -22,7 +22,7 @@ for (const [name, over, says] of [
       'GET /agenda': { asOf: NOW, rows: [row(4, WEEK, { ...held, ...over })] }
     })
     await page.goto('/agenda')
-    const only = page.locator('article.panel-row')
+    const only = page.locator('.halves-main article.panel-row')
     await expect(only).toContainText(says)
     await expect(only).toContainText('On hold')
   })

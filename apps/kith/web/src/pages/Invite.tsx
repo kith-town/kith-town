@@ -10,6 +10,7 @@ import { cadence } from '../format.ts'
 import { signInHref } from '../signin.ts'
 import { usePageTitle } from '../title.ts'
 import { SendButton } from '../components/SendButton.tsx'
+import { SplitPage } from '../components/SplitPage.tsx'
 
 /** What joining did, in words. */
 const JOINED = {
@@ -55,30 +56,38 @@ export function Invite() {
 
   return (
     <>
-      <Header />
-      <main className="page">
-        {invite.isError && !invite.data ? (
-          <>
-            <h1>This invite doesn’t open</h1>
-            <p className="muted">{invite.error.message}</p>
-            <GetJarvis />
-          </>
-        ) : join.data ? (
-          <>
-            <h1>{invite.data.campaign.name}</h1>
-            <p>{JOINED[join.data.outcome]}</p>
-            {me.data.signedIn && !me.data.discord ? <EmailMe /> : null}
-            <Link to="/games/$slug" params={{ slug: join.data.campaignId }}>
-              Open the campaign
-            </Link>
-          </>
-        ) : (
-          <Preview invite={invite.data} signedIn={me.data.signedIn} join={join} />
-        )}
-      </main>
+      <Header coal />
+      <SplitPage
+        name={
+          invite.data ? titleOf(invite.data, join.data !== undefined) : 'This invite doesn’t open'
+        }
+      >
+        <div className="stack halves-main">
+          {invite.isError && !invite.data ? (
+            <>
+              <p className="muted">{invite.error.message}</p>
+              <GetJarvis />
+            </>
+          ) : join.data ? (
+            <>
+              <p>{JOINED[join.data.outcome]}</p>
+              {me.data.signedIn && !me.data.discord ? <EmailMe /> : null}
+              <Link to="/games/$slug" params={{ slug: join.data.campaignId }}>
+                Open the campaign
+              </Link>
+            </>
+          ) : (
+            <Preview invite={invite.data} signedIn={me.data.signedIn} join={join} />
+          )}
+        </div>
+      </SplitPage>
     </>
   )
 }
+
+/** An invite still to be taken says so; any other is just whose it is. */
+const titleOf = ({ campaign, mine, joining }: InvitePreview, joined: boolean) =>
+  joined || mine || joining === 'full' ? campaign.name : `Join ${campaign.name}`
 
 /** What the invite opens onto, and the one thing to press about it. */
 function Preview({
@@ -95,7 +104,6 @@ function Preview({
   if (invite.mine)
     return (
       <>
-        <h1>{invite.campaign.name}</h1>
         {known}
         <p>{MINE[invite.mine]}</p>
         <Link to="/games/$slug" params={{ slug: invite.campaign.id }}>
@@ -106,7 +114,6 @@ function Preview({
   if (invite.joining === 'full')
     return (
       <>
-        <h1>{invite.campaign.name}</h1>
         {known}
         <p>This campaign is full. Ask whoever runs it whether a seat opens up.</p>
         {signedIn ? null : (
@@ -120,7 +127,6 @@ function Preview({
   const waitlist = invite.joining === 'waitlist'
   return (
     <>
-      <h1>Join {invite.campaign.name}</h1>
       {known}
       <p className="muted">
         {invite.gm ? `${invite.gm} invited you to play.` : 'You’re invited to play.'}{' '}

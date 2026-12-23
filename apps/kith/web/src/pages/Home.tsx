@@ -16,11 +16,11 @@ import {
 } from '../components/AgendaRow.tsx'
 import { NewHere, useNewHere } from '../components/NewHere.tsx'
 import { Refused } from '../components/Refused.tsx'
-import { ModeArt } from '../components/ModeArt.tsx'
 import { TallySquares } from '../components/Squares.tsx'
 import { ToTable } from '../components/To.tsx'
 import { cardArt } from '../art.ts'
 import { dayAndTime, sessionOf, stamp } from '../format.ts'
+import { SplitBlank, SplitPage } from '../components/SplitPage.tsx'
 
 /** The signed-in front page: your next session first, then your campaigns and what else is on. */
 export function Home() {
@@ -35,77 +35,100 @@ export function Home() {
   const campaignOf = (row: Row) => games.find(g => g.slug === row.campaignId)
 
   // What leads the page depends on both answers, so nothing is drawn to move out of its way.
-  if (coming.isPending || homes.isPending || newHere === undefined)
-    return <main className="page" aria-busy="true" />
+  if (coming.isPending || homes.isPending || newHere === undefined) return <SplitBlank />
 
   return (
-    <main className="page" style={{ gap: 36 }}>
-      <CalledOff off={off} last={!next} named />
-      {next ? (
-        <NextSession
-          row={next}
-          campaign={campaignOf(next)?.name}
-          art={cardArt(campaignOf(next)?.imageUrl ?? null)}
-        />
-      ) : (
-        <h1>{SITE_COPY.home.title}</h1>
-      )}
-      {newHere ? <NewHere who={newHere} /> : null}
-      {coming.isError && !coming.data ? (
-        <p className="notice error">{coming.error.message}</p>
-      ) : null}
-
-      {newHere && games.length === 0 ? null : (
-        <section className="stack">
-          <div className="section-head">
-            <h2 className="label">
-              {mine.length === 0
-                ? 'Campaigns'
-                : shown.every(g => g.mine)
-                  ? 'Your campaigns'
-                  : 'Your campaigns and the rest'}
-            </h2>
-            <Link to="/games" style={{ fontSize: 13 }}>
-              See every campaign
-            </Link>
-          </div>
-          {/* A failed refresh keeps what is already here: the error shows only when there is nothing else to. */}
-          {games.length === 0 ? (
-            homes.isError ? (
-              <p className="notice error">{homes.error.message}</p>
-            ) : (
-              <p className="empty">No campaigns you can see yet.</p>
-            )
+    <SplitPage
+      over={next ? <span className="halves-back">Your next session</span> : null}
+      name={
+        !next ? (
+          SITE_COPY.home.title
+        ) : next.campaignId ? (
+          <ToTable kind="campaign" id={next.campaignId} className="title-link">
+            {campaignOf(next)?.name ?? next.title}
+          </ToTable>
+        ) : (
+          next.title
+        )
+      }
+      sideLabel="What is next"
+      side={
+        <>
+          <CalledOff off={off} last={!next} named />
+          {next ? (
+            <NextSession
+              row={next}
+              campaign={campaignOf(next)?.name}
+              art={cardArt(campaignOf(next)?.imageUrl ?? null)}
+            />
           ) : (
-            <div className="grid">
-              {shown.map(game => (
-                <GameCard key={`${game.kind}:${game.slug}`} game={game} />
+            <p className="side-line">
+              {coming.data
+                ? 'Nothing on your calendar.'
+                : 'Kith.town couldn’t load your calendar just now.'}
+            </p>
+          )}
+        </>
+      }
+    >
+      <div className="stack halves-main">
+        {newHere ? <NewHere who={newHere} /> : null}
+        {coming.isError && !coming.data ? (
+          <p className="notice error">{coming.error.message}</p>
+        ) : null}
+
+        {newHere && games.length === 0 ? null : (
+          <section className="stack">
+            <div className="section-head">
+              <h2 className="label">
+                {mine.length === 0
+                  ? 'Campaigns'
+                  : shown.every(g => g.mine)
+                    ? 'Your campaigns'
+                    : 'Your campaigns and the rest'}
+              </h2>
+              <Link to="/games" style={{ fontSize: 13 }}>
+                See every campaign
+              </Link>
+            </div>
+            {/* A failed refresh keeps what is already here: the error shows only when there is nothing else to. */}
+            {games.length === 0 ? (
+              homes.isError ? (
+                <p className="notice error">{homes.error.message}</p>
+              ) : (
+                <p className="empty">No campaigns you can see yet.</p>
+              )
+            ) : (
+              <div className="grid">
+                {shown.map(game => (
+                  <GameCard key={`${game.kind}:${game.slug}`} game={game} />
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {later.length > 0 ? (
+          <section className="stack">
+            <div className="section-head">
+              <h2 className="label">After that</h2>
+              <Link to="/agenda" style={{ fontSize: 13 }}>
+                See the full agenda
+              </Link>
+            </div>
+            <div className="panel">
+              {later.slice(0, 5).map(row => (
+                <LaterRow key={row.sessionId} row={row} campaign={campaignOf(row)?.name} />
               ))}
             </div>
-          )}
-        </section>
-      )}
-
-      {later.length > 0 ? (
-        <section className="stack">
-          <div className="section-head">
-            <h2 className="label">After that</h2>
-            <Link to="/agenda" style={{ fontSize: 13 }}>
-              See the full agenda
-            </Link>
-          </div>
-          <div className="panel">
-            {later.slice(0, 5).map(row => (
-              <LaterRow key={row.sessionId} row={row} campaign={campaignOf(row)?.name} />
-            ))}
-          </div>
-        </section>
-      ) : null}
-    </main>
+          </section>
+        ) : null}
+      </div>
+    </SplitPage>
   )
 }
 
-/** Your next session, across the page: whose it is, when, who is coming, and your own answer. */
+/** Your next session, in the side under its name: when, who is coming, and your own answer. */
 function NextSession({
   row,
   campaign,
@@ -132,16 +155,8 @@ function NextSession({
     .join(', ')
   return (
     <section className="next-session">
-      <div className="next-session-words">
-        <h1>
-          {row.campaignId ? (
-            <ToTable kind="campaign" id={row.campaignId} className="title-link">
-              {campaign ?? row.title}
-            </ToTable>
-          ) : (
-            row.title
-          )}
-        </h1>
+      {art ? <img className="side-art" src={art} alt="" /> : null}
+      <div className="side-box">
         <div>
           <p className="when">{dayAndTime(row.startsAt)}</p>
           {where || row.role === 'gm' ? (
@@ -172,9 +187,6 @@ function NextSession({
             <Refused error={intent.error} />
           </p>
         ) : null}
-      </div>
-      <div className="next-session-art" aria-hidden="true">
-        {art ? <img src={art} alt="" /> : <ModeArt name="kith-lit-table" />}
       </div>
     </section>
   )

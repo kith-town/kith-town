@@ -48,6 +48,7 @@ export function TableSessions() {
             <SessionBody
               key={nextPlan.data.sessionId}
               plan={nextPlan.data}
+              next
               onCalledOff={off =>
                 setLast({ plan: off, words: `${off.name} is called off.`, off: true })
               }

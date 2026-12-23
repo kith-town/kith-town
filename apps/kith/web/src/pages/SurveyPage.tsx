@@ -15,7 +15,7 @@ export function SurveyPage() {
   usePageTitle(survey.data?.title)
   const together = useTogether(id)
   return (
-    <main className="page dash-page" {...together}>
+    <div className="stack halves-main" {...together}>
       <div className="page-head">
         <div className="stack" style={{ gap: 4 }}>
           {survey.data ? <span className="muted">{survey.data.table}</span> : null}
@@ -29,7 +29,7 @@ export function SurveyPage() {
         </div>
       ) : null}
       {survey.data ? <Answers key={id} survey={survey.data} /> : null}
-    </main>
+    </div>
   )
 }
 

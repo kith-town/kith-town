@@ -5,18 +5,23 @@ import { HOW_TO } from '../../../src/how-to.ts'
 import { Header } from '../components/Header.tsx'
 import { usePageTitle } from '../title.ts'
 import { NotFoundPage } from './NotFound.tsx'
+import { SplitPage } from '../components/SplitPage.tsx'
+import { SideNav } from '../components/SideNav.tsx'
 
 /** How to use Kith.town: every topic, by who it is for. Open to everyone, so it wears the header itself. */
 export function HowToUse() {
   return (
     <>
-      <Header />
-      <main className="page">
-        <div className="page-head">
-          <h1>How to use Kith.town</h1>
+      <Header coal />
+      <SplitPage
+        name="How to use Kith.town"
+        sideLabel="In short"
+        side={<p className="side-tagline">What each part does, by who it is for.</p>}
+      >
+        <div className="stack halves-main">
+          <Words html={howToIndexHtml(HOW_TO)} />
         </div>
-        <Words html={howToIndexHtml(HOW_TO)} />
-      </main>
+      </SplitPage>
     </>
   )
 }
@@ -29,17 +34,47 @@ export function HowToTopicPage() {
   if (!topic) return <NotFoundPage />
   return (
     <>
-      <Header />
-      <main className="page">
-        <div>
-          <Link to="/how-to-use" className="muted">
+      <Header coal />
+      <SplitPage
+        name={topic.title}
+        over={
+          <Link to="/how-to-use" className="halves-back">
             How to use Kith.town
           </Link>
-          <h1>{topic.title}</h1>
+        }
+        sideLabel="Topics"
+        side={<Topics />}
+      >
+        <div className="stack halves-main reading">
+          <Words html={howToTopicHtml(HOW_TO, slug)} />
         </div>
-        <Words html={howToTopicHtml(HOW_TO, slug)} />
-      </main>
+      </SplitPage>
     </>
+  )
+}
+
+/** Every topic, by who it is for, the open one marked. */
+function Topics() {
+  return (
+    <SideNav label="Topics">
+      {Object.entries(HOW_TO.groups).map(([group, name]) => (
+        <div key={group}>
+          <h2>{name}</h2>
+          {HOW_TO.topics
+            .filter(topic => topic.group === group)
+            .map(topic => (
+              <Link
+                key={topic.slug}
+                to="/how-to-use/$topic"
+                params={{ topic: topic.slug }}
+                activeProps={{ 'aria-current': 'page' }}
+              >
+                {topic.title}
+              </Link>
+            ))}
+        </div>
+      ))}
+    </SideNav>
   )
 }
 

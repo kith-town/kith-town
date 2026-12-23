@@ -6,6 +6,7 @@ import { type YourConduct, useSaveYourConduct, useYourConduct } from '../conduct
 import { Markdown } from '../markdown.tsx'
 import { useOpening } from '../opening.ts'
 import { useTogether } from '../together.ts'
+import { SplitPage } from '../components/SplitPage.tsx'
 
 /**
  * Codes of conduct, for everyone signed in: yours to write, shown on every
@@ -16,16 +17,26 @@ export function Conduct() {
   const { data, error } = useYourConduct()
   const together = useTogether()
   return (
-    <main className="page" {...together}>
-      <h1>Code of conduct</h1>
-      {error ? <p className="notice error">{error.message}</p> : null}
-      {data ? (
-        <>
-          <Yours body={data.yours} />
-          <Playing playing={data.playing} />
-        </>
-      ) : null}
-    </main>
+    <SplitPage
+      name="Code of conduct"
+      sideLabel="About it"
+      side={
+        <p className="side-line">
+          How you like to play, for the campaigns you run, and what the GMs of those you play in
+          have written.
+        </p>
+      }
+    >
+      <div className="stack halves-main" {...together}>
+        {error ? <p className="notice error">{error.message}</p> : null}
+        {data ? (
+          <>
+            <Yours body={data.yours} />
+            <Playing playing={data.playing} />
+          </>
+        ) : null}
+      </div>
+    </SplitPage>
   )
 }
 

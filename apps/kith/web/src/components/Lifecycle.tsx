@@ -8,7 +8,7 @@ import { knowsZone } from '../zone.ts'
 import { playersOf, useRosterMembers, type RosterList } from '../roster.ts'
 import { SendButton } from './SendButton.tsx'
 
-const STATE: Record<CampaignState, string> = {
+export const STATE: Record<CampaignState, string> = {
   FORMING: 'Forming',
   RUNNING: 'Running',
   HIATUS: 'On a break',

@@ -10,6 +10,8 @@ import { signInHref } from '../signin.ts'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { Button } from '@kithtown/ui/react/button'
 import { CampaignCard } from '@kithtown/ui/kith/react/campaign-card'
+import { SplitPage } from '../components/SplitPage.tsx'
+import { SideNav } from '../components/SideNav.tsx'
 
 const STATE_LABEL: Record<string, string> = {
   FORMING: 'Forming',
@@ -21,6 +23,8 @@ const STATE_LABEL: Record<string, string> = {
   LOCKED: 'Table set',
   IDLE: 'Between days'
 }
+
+const idOf = (title: string) => title.toLowerCase().replace(/ /g, '-')
 
 /** The hub: every game we run, each one a door to its home base. */
 export function Games() {
@@ -36,36 +40,54 @@ export function Games() {
     [live.some(g => g.mine) ? 'The rest' : 'On now', live.filter(g => !g.mine)],
     ['Concluded', all.filter(g => g.state === 'CONCLUDED')]
   ]
+  const held = groups.filter(([, list]) => list.length > 0)
 
   return (
-    <main className="page" {...together}>
-      <h1>{copy.title}</h1>
-      {gone ? (
-        // The same words whether it is private, deleted or mistyped, so nobody learns of one by trying.
-        <p className="notice" role="status">
-          That page isn’t here, or only a campaign’s players can see it. If you should be in it, ask
-          the GM for an invite link.
-        </p>
-      ) : null}
-      {homes.isError ? (
-        <div className="notice error">
-          <p>{homes.error.message}</p>
-          <GetJarvis />
-        </div>
-      ) : null}
-      {homes.isSuccess && all.length === 0 ? (
-        <p className="empty">
-          No campaigns you can see yet.{' '}
-          {me && !me.signedIn ? (
-            <>
-              Most campaigns show to the people in them, so <a href={signInHref()}>sign in</a>.
-            </>
+    <SplitPage
+      name={copy.title}
+      sideLabel="Which campaigns"
+      side={
+        <>
+          <p className="side-line">The ones you’re in, and any others you can see.</p>
+          {held.length > 1 ? (
+            <SideNav label="On this page">
+              {held.map(([title, list]) => (
+                <a key={title} href={`#${idOf(title)}`}>
+                  {title} <span className="num">{list.length}</span>
+                </a>
+              ))}
+            </SideNav>
           ) : null}
-        </p>
-      ) : null}
-      {groups.map(([title, list]) =>
-        list.length === 0 ? null : (
-          <section key={title} className="stack" style={{ gap: 16 }}>
+        </>
+      }
+      actions={me?.signedIn ? <Button href="/tables">Run a campaign</Button> : null}
+    >
+      <div className="stack halves-main" {...together}>
+        {gone ? (
+          // The same words whether it is private, deleted or mistyped, so nobody learns of one by trying.
+          <p className="notice" role="status">
+            That page isn’t here, or only a campaign’s players can see it. If you should be in it,
+            ask the GM for an invite link.
+          </p>
+        ) : null}
+        {homes.isError ? (
+          <div className="notice error">
+            <p>{homes.error.message}</p>
+            <GetJarvis />
+          </div>
+        ) : null}
+        {homes.isSuccess && all.length === 0 ? (
+          <p className="empty">
+            No campaigns you can see yet.{' '}
+            {me && !me.signedIn ? (
+              <>
+                Most campaigns show to the people in them, so <a href={signInHref()}>sign in</a>.
+              </>
+            ) : null}
+          </p>
+        ) : null}
+        {held.map(([title, list]) => (
+          <section key={title} id={idOf(title)} className="stack" style={{ gap: 16 }}>
             <h2 className="label">{title}</h2>
             <div className="grid">
               {list.map(game => (
@@ -73,10 +95,10 @@ export function Games() {
               ))}
             </div>
           </section>
-        )
-      )}
-      {me?.signedIn && me.organiser ? <Catalog /> : null}
-    </main>
+        ))}
+        {me?.signedIn && me.organiser ? <Catalog /> : null}
+      </div>
+    </SplitPage>
   )
 }
 
