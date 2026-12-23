@@ -1,8 +1,10 @@
 # create-kithtown
 
-## 3.11.0
+## 3.12.0
 
-No changes in this release.
+### Minor Changes
+
+- [#465](https://github.com/kith-town/kith-town/pull/465) [`cb8facc`](https://github.com/kith-town/kith-town/commit/cb8facc6ec1d73c8ddc99bebc937e22871b559eb) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A new site builds and deploys with `cf`, Cloudflare's command line tool. `cloudflare.config.ts` replaces `wrangler.jsonc` in the site and its bot, on Astro 7.5 and its Cloudflare adapter 15, and the database's id is written once, in `apps/web/database.ts`. wrangler stays only to bundle the bot, which `cf` hands to it. There is no `bun run types` any more: the bindings the code reads are typed by hand beside it.
 
 ## 3.10.0
 

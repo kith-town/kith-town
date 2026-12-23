@@ -1,5 +1,18 @@
 # @kithtown/ui
 
+## 3.12.0
+
+### Minor Changes
+
+- [#463](https://github.com/kith-town/kith-town/pull/463) [`64ac40a`](https://github.com/kith-town/kith-town/commit/64ac40a44da2dbdedd1bed8b2d065f8d0d344d3b) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The Kith.town section on a game site names the next session ("Session 0", "Session 12") beside who is coming: `memberCampaign` reads it from the table, as the new `sessionName`.
+
+- [#466](https://github.com/kith-town/kith-town/pull/466) [`82ca6ac`](https://github.com/kith-town/kith-town/commit/82ca6acdaeef04a016f856a846bc34fa3ddb33e9) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-safety` is a campaign's Safety tab on a game site: what the stop sign does, its lines and veils, its codes of conduct and a suggestion box. `kithSafety` and `safetyChangeOf` (`kith/worker`) are the site's way to Kith.town for it, and `KithClient` has `lines`, `addLine`, `removeLine`, `conduct` and `suggest`.
+
+### Patch Changes
+
+- Updated dependencies [[`82ca6ac`](https://github.com/kith-town/kith-town/commit/82ca6acdaeef04a016f856a846bc34fa3ddb33e9)]:
+  - @kithtown/core@3.12.0
+
 ## 3.11.0
 
 ### Minor Changes
