@@ -36,6 +36,8 @@ export interface CampaignCardData {
   readonly seated?: boolean | undefined
   /** The number of the next session: "Session 12". */
   readonly session?: number | null | undefined
+  /** What the next session is called, said in place of its number: "Session 0". */
+  readonly sessionName?: string | undefined
   /** Who is at the table and their answer for the next session. */
   readonly attendance?: readonly CampaignCardSeat[] | undefined
   /** How many said each answer, when the names are not given (`attendance` wins). */

@@ -419,6 +419,25 @@ describe('memberCampaign', () => {
     })
   })
 
+  test('names the next session as Kith does, less the campaign the card already names', () => {
+    const named = (title: string) =>
+      memberCampaign({
+        ...TABLE,
+        next: TABLE.next && { ...TABLE.next, title, campaignName: 'The Salt Road' }
+      })
+    expect(named('The Salt Road — Session 0').sessionName).toBe('Session 0')
+    expect(named('The Salt Road').sessionName).toBeUndefined()
+    const card = document.createElement('st-campaign-card') as StCampaignCard
+    card.variant = 'member'
+    card.campaign = named('The Salt Road — Session 0')
+    document.body.append(card)
+    return card.updateComplete.then(() =>
+      expect(card.shadowRoot?.querySelector('[part="next"]')?.textContent).toContain(
+        'Session 0 · 2 in, 1 maybe'
+      )
+    )
+  })
+
   test('a GM of a table with nothing set up; no answer when they cannot give one', () => {
     const card = memberCampaign({ ...TABLE, runs: true, next: null, channel: null, recent: [] })
     expect(card.role).toBe('gm')

@@ -471,7 +471,7 @@ export class StCampaignCard extends StElement {
       return n > 0 ? [`${n} ${this.#word(a).toLowerCase()}`] : []
     })
     const sub = [
-      game.session != null ? `${this.sessionLabel} ${game.session}` : '',
+      game.sessionName ?? (game.session != null ? `${this.sessionLabel} ${game.session}` : ''),
       counts.join(', ')
     ]
       .filter(Boolean)

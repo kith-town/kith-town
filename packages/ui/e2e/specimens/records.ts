@@ -142,6 +142,7 @@ export const RECORDS: Specimens = {
     ...(
       [
         ['on now', { standing: 'now' }],
+        ['a named session', { sessionName: 'Session 0' }],
         ['locked', { standing: 'locked', answer: undefined, said: 'maybe' }],
         ['on hold, one called off', { standing: 'hold', calledOff: [1_789_000_000] }],
         ['short', { standing: 'short', needs: 1 }],

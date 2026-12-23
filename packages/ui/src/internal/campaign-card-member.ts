@@ -20,6 +20,9 @@ export interface MemberTable {
   readonly member?: boolean | undefined
   readonly next: {
     readonly startsAt: number
+    /** As Kith writes it on a calendar: the campaign's name, then the session's own. */
+    readonly title?: string | undefined
+    readonly campaignName?: string | null | undefined
     readonly canAnswer: boolean
     readonly myIntent: CampaignCardAnswer | null
     readonly tally: CampaignCardTally
@@ -72,6 +75,7 @@ export function memberCampaign(table: MemberTable): CampaignCardData {
     imageUrl: null,
     logoUrl: null,
     next: next?.startsAt ?? null,
+    sessionName: next ? nameOf(next) : undefined,
     players: 0,
     capacity: null,
     role: (table.gm ?? table.runs) ? 'gm' : 'player',
@@ -90,6 +94,12 @@ export function memberCampaign(table: MemberTable): CampaignCardData {
     upcoming: table.upcoming?.map(session => session.startsAt),
     recap: played && recap ? { session: played.number, text: recap.body } : null
   }
+}
+
+/** The session's own name: its calendar title less the campaign's, which the card says already. */
+function nameOf({ title, campaignName }: NonNullable<MemberTable['next']>): string | undefined {
+  const lead = `${campaignName} — `
+  return campaignName && title?.startsWith(lead) ? title.slice(lead.length) : undefined
 }
 
 function standingOf(
