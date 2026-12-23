@@ -37,9 +37,10 @@ repo, a PR body, an issue or a commit message unless the licence allows it.
 
 - The top sections are Reference (`/rules/`), Build (`/build/`) and Campaigns
   (`/campaigns/`), in that order.
-- A campaign's page is the kit's `<st-campaign>`, and its home (the Overview
-  tab) opens on the Kith.town section: `<st-campaign-card variant="member">` once
-  the campaign is on kith.town, an `<st-managed-by>` line before that. All
+- A campaign's page is the kit's `<st-campaign>`, and its last tab, Kith.town, is
+  the Kith.town section: `<st-campaign-card variant="member">` once the campaign
+  is on kith.town, an `<st-managed-by>` line before that. It follows the page's
+  light or dark mode through `color-scheme`. All
   three are in `kithtown/kith/ui/`, the kit's opt-in Kith.town area.
 - Every entry in `packages/reference/data` cites its book and page, and links
   use slugs, never ids.

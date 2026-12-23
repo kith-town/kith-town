@@ -43,7 +43,6 @@ export interface CampaignCardProps {
   readonly gmLabel?: string | undefined
   readonly playerLabel?: string | undefined
   readonly playersLabel?: string | undefined
-  readonly closed?: boolean | undefined
   readonly sessionLabel?: string | undefined
   readonly nothingLabel?: string | undefined
   readonly concludedLabel?: string | undefined
@@ -61,8 +60,6 @@ export interface CampaignCardProps {
   readonly recapLabel?: string | undefined
   readonly kithLabel?: string | undefined
   readonly scheduleLabel?: string | undefined
-  readonly expandLabel?: string | undefined
-  readonly collapseLabel?: string | undefined
   readonly waiting?: CampaignCardWaiting | undefined
   readonly nowLabel?: string | undefined
   readonly lockedLabel?: string | undefined
@@ -80,8 +77,6 @@ export interface CampaignCardProps {
   readonly remindersHref?: string | undefined
   /** Member variant: the reader picked an answer; save it and hand back `campaign` with it. */
   readonly onStAnswer?: ((event: CustomEvent<CampaignCardAnswerDetail>) => void) | undefined
-  /** Member variant: opened or closed. */
-  readonly onStToggle?: ((event: CustomEvent<{ readonly open: boolean }>) => void) | undefined
   readonly onClick?: ((event: MouseEvent) => void) | undefined
 }
 
@@ -89,7 +84,6 @@ export const CampaignCard: Wrapper<CampaignCardProps> = wrap<CampaignCardProps>(
   'st-campaign-card',
   {
     onStAnswer: 'st-answer',
-    onStToggle: 'st-toggle',
     onClick: 'click'
   }
 )

@@ -23,7 +23,6 @@ export type CampaignCardProps = {
   readonly gmLabel?: string | undefined
   readonly playerLabel?: string | undefined
   readonly playersLabel?: string | undefined
-  readonly closed?: boolean | undefined
   readonly sessionLabel?: string | undefined
   readonly nothingLabel?: string | undefined
   readonly concludedLabel?: string | undefined
@@ -41,8 +40,6 @@ export type CampaignCardProps = {
   readonly recapLabel?: string | undefined
   readonly kithLabel?: string | undefined
   readonly scheduleLabel?: string | undefined
-  readonly expandLabel?: string | undefined
-  readonly collapseLabel?: string | undefined
   readonly waiting?: CampaignCardWaiting | undefined
   readonly nowLabel?: string | undefined
   readonly lockedLabel?: string | undefined
@@ -81,7 +78,6 @@ export const CampaignCard: VueWrapper<CampaignCardProps> = wrapVue<CampaignCardP
     'gmLabel',
     'playerLabel',
     'playersLabel',
-    'closed',
     'sessionLabel',
     'nothingLabel',
     'concludedLabel',
@@ -99,8 +95,6 @@ export const CampaignCard: VueWrapper<CampaignCardProps> = wrapVue<CampaignCardP
     'recapLabel',
     'kithLabel',
     'scheduleLabel',
-    'expandLabel',
-    'collapseLabel',
     'waiting',
     'nowLabel',
     'lockedLabel',

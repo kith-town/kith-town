@@ -142,7 +142,7 @@ export const RECORDS: Specimens = {
     {
       state: 'public',
       markup: html`<st-campaign-card .campaign=${CAMPAIGN}></st-campaign-card>
-        <st-campaign-card closed .campaign=${{ ...CAMPAIGN, state: 'FORMING', next: null, slug: 'b', name: 'Hull Breach' }}></st-campaign-card>`
+        <st-campaign-card .campaign=${{ ...CAMPAIGN, state: 'FORMING', next: null, slug: 'b', name: 'Hull Breach' }}></st-campaign-card>`
     },
     {
       state: 'public, the reader’s own',
@@ -157,10 +157,6 @@ export const RECORDS: Specimens = {
       markup: html`<st-campaign-card variant="member" .campaign=${{ ...MEMBER, name: 'The Extraordinarily Long Winter of the Drowned Lantern Caravan' }}></st-campaign-card>`
     },
     {
-      state: 'member, closed',
-      markup: html`<st-campaign-card variant="member" closed .campaign=${MEMBER}></st-campaign-card>`
-    },
-    {
       state: 'the GM, nothing set up',
       markup: html`<st-campaign-card variant="member" .campaign=${{ ...CAMPAIGN, role: 'gm', next: null, channel: null }}></st-campaign-card>`
     },
@@ -172,6 +168,10 @@ export const RECORDS: Specimens = {
       [
         ['on now', { standing: 'now' }],
         ['a named session', { sessionName: 'Session 0' }],
+        [
+          'a session named with a link',
+          { sessionName: `https://example.test/${'lantern'.repeat(12)}` }
+        ],
         ['locked', { standing: 'locked', answer: undefined, said: 'maybe' }],
         ['on hold, one called off', { standing: 'hold', calledOff: [1_789_000_000] }],
         ['short', { standing: 'short', needs: 1 }],

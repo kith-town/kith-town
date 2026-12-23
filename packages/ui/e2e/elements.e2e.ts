@@ -62,13 +62,14 @@ for (const { tag } of ELEMENTS) {
   })
 }
 
-test('a long campaign name is shortened, never wider than its page', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 700 })
-  await page.evaluate(() => {
-    // A grid with no track size, as a site lays out a campaign's home.
-    document.body.style.display = 'grid'
-    return window.specimens.show('st-campaign-card', 'member, a long name')
+for (const state of ['member, a long name', 'member, a session named with a link'])
+  test(`${state}: wraps, never wider than its page`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 })
+    await page.evaluate(which => {
+      // A grid with no track size, as a site lays out a campaign's home.
+      document.body.style.display = 'grid'
+      return window.specimens.show('st-campaign-card', which)
+    }, state)
+    const wide = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth])
+    expect(wide[0]).toBeLessThanOrEqual(wide[1] ?? 0)
   })
-  const wide = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth])
-  expect(wide[0]).toBeLessThanOrEqual(wide[1] ?? 0)
-})
