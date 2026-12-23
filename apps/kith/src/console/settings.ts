@@ -11,6 +11,7 @@ import {
   settingWrites
 } from '../db/settings.ts'
 import { currentPerson, ensureUser, getUser } from '../db/users.ts'
+import { inviteEverybody } from '../hub/server-invite.ts'
 import { DISCORD_ID_KEYS, claimedElsewhere } from '../circles/discord-ids.ts'
 
 /**
@@ -90,7 +91,7 @@ const FIELDS: Omit<SettingField, 'value' | 'fallback'>[] = [
     key: SETTING_KEYS.approvalsChannelId,
     label: 'Approvals channel',
     kind: 'channel',
-    help: 'Where Kith.town asks you to let somebody into the server when they sign up on the site. Blank uses the test channel.',
+    help: 'Where Kith.town says somebody asks to join a campaign, when it can’t DM its GM. Blank uses the test channel.',
     writable: true
   },
   {
@@ -107,7 +108,7 @@ const FIELDS: Omit<SettingField, 'value' | 'fallback'>[] = [
     kind: 'channel',
     help: 'The channel a new person’s invite opens on. Blank uses the scheduling channel.',
     caveat:
-      'The bot needs the Create Invite permission here, or letting somebody in fails and says so.',
+      'The bot needs the Create Invite permission here, or nobody who joins a campaign is invited, and Kith.town tells the admin.',
     writable: true
   },
   {
@@ -193,7 +194,15 @@ async function personNamed(env: Env, label: string, named: string): Promise<Pers
  * `onlyIfUnset` writes neither when the key has a value, decided by SQLite in
  * the write itself: whoever asks may be going by an old reading.
  */
-export async function putSetting(
+export async function putSetting(...args: Parameters<typeof writeSetting>): Promise<void> {
+  await writeSetting(...args)
+  const [env, key, , , circleId = HOME_CIRCLE] = args
+  // Somewhere for an invite to open on at last: whoever still waits for one gets it.
+  if (key === SETTING_KEYS.inviteChannelId || key === SETTING_KEYS.schedulingChannelId)
+    await inviteEverybody(env, circleId)
+}
+
+async function writeSetting(
   env: Env,
   key: string,
   value: unknown,

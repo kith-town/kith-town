@@ -10,17 +10,17 @@ import {
   useResetInvite,
   useRosterEdit,
   useRosterMembers,
-  type RosterMember,
-  type RosterSignup
+  type RosterMember
 } from '../roster.ts'
 import { PersonPick } from '../components/ServerPick.tsx'
+import { Asking, SignUps } from '../components/SignUps.tsx'
 import { useServerParts } from '../places.ts'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 
 /**
- * A table's Party tab: who is on it, as GM or player, and the character each
- * plays. Whoever runs the table changes it; taking somebody off keeps what they
+ * A table's Party tab: who asks to join, who is on it, as GM or player, and the
+ * character each plays, and how people sign up. Whoever runs the table changes it; taking somebody off keeps what they
  * answered and attended. Ghosts (an old player still holding the role, or a bot)
  * keep their seat under Ghosts, where nothing that reaches the table finds them.
  */
@@ -48,7 +48,7 @@ export function RosterTab() {
   const ghosts = seated.filter(m => m.ghost)
   const gms = playing.filter(m => m.role === 'gm')
   const asked = gms.find(m => m.person.id === members.data?.asks)
-  // Only a campaign still forming takes sign-ups; until its state is known, nothing claims there are none.
+  // Until its state is known, nothing claims nobody has signed up.
   const forming = table?.state === 'FORMING'
 
   return (
@@ -63,6 +63,9 @@ export function RosterTab() {
         <div className="notice error" role="alert">
           <p>{edit.error.message}</p>
         </div>
+      ) : null}
+      {members.data && settled ? (
+        <Asking asks={members.data.joining} full={members.data.full} forming={forming} />
       ) : null}
       {members.data && settled ? (
         <section className="panel">
@@ -104,8 +107,11 @@ export function RosterTab() {
           </div>
         </section>
       ) : null}
-      {members.data && settled && (forming || members.data.signups.length) ? (
-        <SignedUp
+      {members.data && settled && table?.state !== 'CONCLUDED' ? (
+        <SignUps
+          id={id}
+          accepting={members.data.acceptingSignups}
+          forming={forming}
           players={playersOf(seated).length}
           signups={members.data.signups}
           link={!refusesLink(link.error)}
@@ -205,69 +211,6 @@ function Row({
         </span>
       </form>
     </li>
-  )
-}
-
-const SIGNUP: Record<RosterSignup['state'], string> = {
-  in: 'Signed up',
-  held: 'Signed up, not in your Discord server yet',
-  waitlisted: 'On the waitlist',
-  interested: 'Interested'
-}
-
-/**
- * Who has signed up while it forms. Its players on the roster count as signed up, and are
- * edited there; the others join it when it starts, so there is nothing to edit yet.
- */
-function SignedUp({
-  players,
-  signups,
-  link
-}: {
-  players: number
-  signups: RosterSignup[]
-  link: boolean
-}) {
-  const placed = players + signups.filter(s => s.state === 'in').length
-  return (
-    <section className="panel">
-      <h2 className="panel-head label">
-        <span>Signed up</span>
-        <span className="num">{placed}</span>
-      </h2>
-      <div className="panel-body stack" style={{ gap: 8 }}>
-        {signups.length ? (
-          <>
-            <ul className="people-list">
-              {signups.map(s => (
-                <li key={s.person.id}>
-                  <span className="person">
-                    {s.person.avatarUrl ? (
-                      <img src={s.person.avatarUrl} alt="" width={28} height={28} />
-                    ) : null}
-                    <span>
-                      {s.person.name}
-                      {s.characterName ? (
-                        <span className="muted"> as {s.characterName}</span>
-                      ) : null}
-                    </span>
-                  </span>
-                  <span className="muted">{SIGNUP[s.state]}</span>
-                </li>
-              ))}
-            </ul>
-            <p className="muted" style={{ fontSize: 13 }}>
-              Everybody marked “Signed up” joins as a player when you start it, on Sessions.
-            </p>
-          </>
-        ) : (
-          <p className="empty">
-            {players ? 'Everybody signed up is on it already.' : 'Nobody’s signed up yet.'}
-            {!players && link ? ' Send them the invite link.' : ''}
-          </p>
-        )}
-      </div>
-    </section>
   )
 }
 
@@ -398,8 +341,8 @@ function InvitePanel({ id, link }: { id: string; link: ReturnType<typeof useInvi
               </Button>
             </div>
             <p className="muted" style={{ fontSize: 13 }}>
-              Whoever opens it and signs in joins as a player, here and on any game site campaign
-              linked to it.
+              Whoever opens it and signs in joins as a player, with nothing for you to approve, here
+              and on any game site campaign linked to it.
             </p>
           </>
         ) : null}

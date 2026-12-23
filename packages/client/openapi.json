@@ -468,7 +468,7 @@
           },
           "open": {
             "type": "boolean",
-            "description": "Takes signups: a FORMING campaign."
+            "description": "Accepting signups: people may ask to join it from its page."
           },
           "game": {
             "type": [
@@ -602,19 +602,22 @@
               "in",
               "waitlisted",
               "interested",
+              "asked",
+              "declined",
               null
-            ]
+            ],
+            "description": "Where you stand: asked is waiting for its GM to answer, declined is that they said not this time."
           },
           "held": {
             "type": "boolean",
-            "description": "Your signup waits until you’re let into the server."
+            "description": "Always false: no signup waits on a Discord server any more."
           },
           "invite": {
             "type": [
               "string",
               "null"
             ],
-            "description": "Your invite to the campaign’s server: signed up, let in, and not there yet."
+            "description": "Your invite to its circle’s Discord server, while you play in the campaign and aren’t there yet."
           },
           "channelUrl": {
             "type": [
@@ -1280,7 +1283,7 @@
               "kind": {
                 "type": "string",
                 "enum": [
-                  "door"
+                  "ask"
                 ]
               },
               "id": {
@@ -1316,15 +1319,22 @@
                   }
                 ]
               },
-              "person": {
-                "$ref": "#/components/schemas/Person"
+              "askId": {
+                "type": "string"
               },
-              "tables": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                },
-                "description": "The campaigns they signed up to."
+              "person": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/Person"
+                  },
+                  {
+                    "description": "Who asks to join the campaign."
+                  }
+                ]
+              },
+              "full": {
+                "type": "boolean",
+                "description": "Every seat is taken: let in, they go on the waitlist of a forming one; a running one can’t let them in."
               }
             },
             "required": [
@@ -1333,9 +1343,136 @@
               "at",
               "circleId",
               "table",
+              "askId",
               "person",
-              "tables"
+              "full"
             ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "place"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "description": "Stable for as long as the item waits: kind and what it is about."
+              },
+              "at": {
+                "type": "integer",
+                "description": "When it started waiting, unix seconds."
+              },
+              "circleId": {
+                "type": "string"
+              },
+              "table": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "askId": {
+                "type": "string"
+              },
+              "place": {
+                "type": "string",
+                "enum": [
+                  "in",
+                  "waitlisted",
+                  "declined",
+                  "left-out"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "at",
+              "circleId",
+              "table",
+              "askId",
+              "place"
+            ],
+            "description": "Whoever runs a campaign answered your ask to join, a seat came up for you on its waitlist, or it started without one for you (`left-out`)."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "server-invite"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "description": "Stable for as long as the item waits: kind and what it is about."
+              },
+              "at": {
+                "type": "integer",
+                "description": "When it started waiting, unix seconds."
+              },
+              "circleId": {
+                "type": "string"
+              },
+              "table": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "circle": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "at",
+              "circleId",
+              "table",
+              "circle",
+              "url"
+            ],
+            "description": "Your invite to the Discord server of a campaign you’re in, until you use it."
           },
           {
             "type": "object",
@@ -2311,6 +2448,10 @@
             "type": "boolean",
             "description": "Its players are DMed the day-of reminder, a date poll and a recap."
           },
+          "acceptingSignups": {
+            "type": "boolean",
+            "description": "People may ask to join from its page. An invite link works either way."
+          },
           "publicFeed": {
             "type": [
               "string",
@@ -2478,6 +2619,7 @@
           "dayOfHour",
           "circleDayOfHour",
           "playerDms",
+          "acceptingSignups",
           "publicFeed",
           "locationType",
           "colour",
@@ -2598,7 +2740,7 @@
                     "interested",
                     "held"
                   ],
-                  "description": "in: joins the roster when it starts; waitlisted: behind its full seats; interested: holds no seat; held: waiting to be let into its Discord server."
+                  "description": "in: joins the roster when it starts; waitlisted: behind its full seats; interested: holds no seat. Never held any more."
                 }
               },
               "required": [
@@ -2608,12 +2750,46 @@
               ]
             },
             "description": "Who has signed up and isn’t on the roster yet, while it is forming. Empty once it starts."
+          },
+          "joining": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "person": {
+                  "$ref": "#/components/schemas/Person"
+                },
+                "askedAt": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "person",
+                "askedAt"
+              ]
+            },
+            "description": "Who asks to join it and waits for an answer: `PUT /asks/{id}`."
+          },
+          "full": {
+            "type": "boolean",
+            "description": "Every seat is taken."
+          },
+          "acceptingSignups": {
+            "type": "boolean",
+            "description": "People may ask to join from its page. An invite link works either way."
           }
         },
         "required": [
           "members",
           "asks",
-          "signups"
+          "signups",
+          "joining",
+          "full",
+          "acceptingSignups"
         ]
       },
       "InviteLink": {
@@ -2710,7 +2886,7 @@
               "waitlisted",
               null
             ],
-            "description": "Your own place, when you have one already; held until you’re let into its Discord server."
+            "description": "Your own place, when you have one already. Never held any more."
           }
         },
         "required": [
@@ -2737,7 +2913,7 @@
               "held",
               "already"
             ],
-            "description": "seated: on its roster (a forming campaign’s, among its signups); waitlisted: behind a forming campaign’s full seats; held: a forming campaign’s place, kept until you’re let into its Discord server; already: on it before, left as it was."
+            "description": "seated: on its roster (a forming campaign’s, among its signups); waitlisted: behind a forming campaign’s full seats; already: on it before, left as it was. Never held any more."
           }
         },
         "required": [
@@ -3870,79 +4046,6 @@
           "failures",
           "unconfirmed",
           "pages"
-        ]
-      },
-      "DoorEntry": {
-        "type": "object",
-        "properties": {
-          "person": {
-            "$ref": "#/components/schemas/Person"
-          },
-          "state": {
-            "type": "string",
-            "enum": [
-              "pending",
-              "approved",
-              "declined"
-            ]
-          },
-          "askedAt": {
-            "type": "integer"
-          },
-          "decidedAt": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "invite": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "signups": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "kind": {
-                  "type": "string",
-                  "enum": [
-                    "campaign"
-                  ]
-                },
-                "id": {
-                  "type": "string"
-                },
-                "name": {
-                  "type": "string"
-                },
-                "state": {
-                  "type": "string",
-                  "enum": [
-                    "in",
-                    "waitlisted",
-                    "interested"
-                  ]
-                }
-              },
-              "required": [
-                "kind",
-                "id",
-                "name",
-                "state"
-              ]
-            }
-          }
-        },
-        "required": [
-          "person",
-          "state",
-          "askedAt",
-          "decidedAt",
-          "invite",
-          "signups"
         ]
       },
       "SessionPlan": {
@@ -5301,6 +5404,10 @@
                     "type": "boolean",
                     "description": "DM its players the day-of reminder, a date poll and a recap, as well as the channel."
                   },
+                  "acceptingSignups": {
+                    "type": "boolean",
+                    "description": "Whether people may ask to join from its page. An invite link works either way."
+                  },
                   "locationType": {
                     "type": "string",
                     "enum": [
@@ -5897,7 +6004,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "Null when you may answer it but not read it back: a seat still held at the door, or a test game’s roster."
+                      "description": "Null when you may answer it but not read it back: a test game’s roster."
                     }
                   },
                   "required": [
@@ -6357,9 +6464,9 @@
         }
       }
     },
-    "/door/{id}": {
+    "/asks/{id}": {
       "put": {
-        "summary": "Let somebody waiting at the door into the server, or turn them away",
+        "summary": "Let somebody who asked to join your campaign in, or say not this time",
         "parameters": [
           {
             "schema": {
@@ -6383,14 +6490,8 @@
                     "type": "string",
                     "enum": [
                       "let-in",
-                      "turn-away"
+                      "decline"
                     ]
-                  },
-                  "circleId": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 80,
-                    "description": "Whose server’s door: the first circle’s when left out."
                   }
                 },
                 "required": [
@@ -6412,29 +6513,28 @@
                       "type": "string",
                       "enum": [
                         "let-in",
-                        "turned-away",
-                        "unchanged"
+                        "declined"
                       ]
                     },
-                    "inviteUrl": {
+                    "place": {
                       "type": [
                         "string",
                         "null"
                       ],
-                      "description": "Their invite, to pass on by hand when their DMs are closed."
+                      "enum": [
+                        "in",
+                        "waitlisted",
+                        null
+                      ]
                     },
-                    "kept": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      },
-                      "description": "Turned away: the campaigns, by name, that had stopped taking changes and so keep their place."
+                    "message": {
+                      "type": "string"
                     }
                   },
                   "required": [
                     "outcome",
-                    "inviteUrl",
-                    "kept"
+                    "place",
+                    "message"
                   ]
                 }
               }
@@ -6481,7 +6581,87 @@
             }
           },
           "409": {
-            "description": "Answered already, Discord would not make an invite, or they are already in",
+            "description": "Answered already, or its campaign is full or over",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Not JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/asks/{id}/seen": {
+      "post": {
+        "summary": "Got it: the answer to your ask to join leaves your Inbox",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Gone from your Inbox",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "seen": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "seen"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not sent from Kith.town",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing of yours",
             "content": {
               "application/json": {
                 "schema": {
@@ -8250,7 +8430,7 @@
             }
           },
           "409": {
-            "description": "Its campaign has ended or is full, you were taken off it, or its server turned you away",
+            "description": "Its campaign has ended or is full, or you were taken off it",
             "content": {
               "application/json": {
                 "schema": {
@@ -8356,7 +8536,7 @@
             }
           },
           "409": {
-            "description": "It has ended or is full, you were taken off it, or its server turned you away",
+            "description": "It has ended or is full, or you were taken off it",
             "content": {
               "application/json": {
                 "schema": {
@@ -8367,16 +8547,6 @@
           },
           "415": {
             "description": "Not JSON",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Discord could not be asked about its server: ask again",
             "content": {
               "application/json": {
                 "schema": {
@@ -11385,80 +11555,6 @@
           },
           "404": {
             "description": "Not a circle you run, or one with no funnel yet",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/circles/{id}/door": {
-      "get": {
-        "summary": "Who has asked into a circle’s server and isn’t in it yet",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 80
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Its door",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "asOf": {
-                      "type": "integer"
-                    },
-                    "rows": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/DoorEntry"
-                      }
-                    }
-                  },
-                  "required": [
-                    "asOf",
-                    "rows"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "A malformed id",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not signed in",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not a circle you run",
             "content": {
               "application/json": {
                 "schema": {
@@ -14639,7 +14735,7 @@
     },
     "/campaigns/{id}/signup": {
       "put": {
-        "summary": "Sign up for a campaign that is forming (In, waitlist or Interested), or give the place back",
+        "summary": "Ask to join a campaign accepting sign-ups (seat or waitlist: its GM answers), say you’re Interested, or give any of it back",
         "parameters": [
           {
             "schema": {
@@ -14690,6 +14786,7 @@
                         "seated",
                         "waitlisted",
                         "interested",
+                        "asked",
                         "unchanged",
                         "withdrawn",
                         "not-claimed"
@@ -14755,7 +14852,7 @@
             }
           },
           "409": {
-            "description": "It has stopped taking signups",
+            "description": "It isn’t accepting sign-ups, is full, or its GM said not this time",
             "content": {
               "application/json": {
                 "schema": {
@@ -14862,7 +14959,7 @@
             }
           },
           "409": {
-            "description": "It has stopped taking signups",
+            "description": "It isn’t accepting sign-ups",
             "content": {
               "application/json": {
                 "schema": {

@@ -292,6 +292,8 @@ export type paths = {
                         dayOfHour?: number | null;
                         /** @description DM its players the day-of reminder, a date poll and a recap, as well as the channel. */
                         playerDms?: boolean;
+                        /** @description Whether people may ask to join from its page. An invite link works either way. */
+                        acceptingSignups?: boolean;
                         /** @enum {string} */
                         locationType?: "external" | "voice";
                         /** @description Where its sessions meet, in words. Those still to come that name no place of their own follow. */
@@ -794,7 +796,7 @@ export type paths = {
                         "application/json": {
                             /** @enum {string} */
                             intent: "in" | "out" | "maybe";
-                            /** @description Null when you may answer it but not read it back: a seat still held at the door, or a test game’s roster. */
+                            /** @description Null when you may answer it but not read it back: a test game’s roster. */
                             session: components["schemas"]["Session"] | null;
                         };
                     };
@@ -1204,7 +1206,7 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
-    "/door/{id}": {
+    "/asks/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1212,7 +1214,7 @@ export type paths = {
             cookie?: never;
         };
         get?: never;
-        /** Let somebody waiting at the door into the server, or turn them away */
+        /** Let somebody who asked to join your campaign in, or say not this time */
         put: {
             parameters: {
                 query?: never;
@@ -1226,9 +1228,7 @@ export type paths = {
                 content: {
                     "application/json": {
                         /** @enum {string} */
-                        answer: "let-in" | "turn-away";
-                        /** @description Whose server’s door: the first circle’s when left out. */
-                        circleId?: string;
+                        answer: "let-in" | "decline";
                     };
                 };
             };
@@ -1241,11 +1241,10 @@ export type paths = {
                     content: {
                         "application/json": {
                             /** @enum {string} */
-                            outcome: "let-in" | "turned-away" | "unchanged";
-                            /** @description Their invite, to pass on by hand when their DMs are closed. */
-                            inviteUrl: string | null;
-                            /** @description Turned away: the campaigns, by name, that had stopped taking changes and so keep their place. */
-                            kept: string[];
+                            outcome: "let-in" | "declined";
+                            /** @enum {string|null} */
+                            place: "in" | "waitlisted" | null;
+                            message: string;
                         };
                     };
                 };
@@ -1285,7 +1284,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Answered already, Discord would not make an invite, or they are already in */
+                /** @description Answered already, or its campaign is full or over */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -1306,6 +1305,83 @@ export type paths = {
             };
         };
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asks/{id}/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Got it: the answer to your ask to join leaves your Inbox */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Gone from your Inbox */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            seen: true;
+                        };
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not sent from Kith.town */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Nothing of yours */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not JSON */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -2833,7 +2909,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Its campaign has ended or is full, you were taken off it, or its server turned you away */
+                /** @description Its campaign has ended or is full, or you were taken off it */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -2931,7 +3007,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description It has ended or is full, you were taken off it, or its server turned you away */
+                /** @description It has ended or is full, or you were taken off it */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -2942,15 +3018,6 @@ export type paths = {
                 };
                 /** @description Not JSON */
                 415: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Discord could not be asked about its server: ask again */
-                500: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -5456,74 +5523,6 @@ export type paths = {
                     };
                 };
                 /** @description Not a circle you run, or one with no funnel yet */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/circles/{id}/door": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Who has asked into a circle’s server and isn’t in it yet */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Its door */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            asOf: number;
-                            rows: components["schemas"]["DoorEntry"][];
-                        };
-                    };
-                };
-                /** @description A malformed id */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not a circle you run */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -8324,7 +8323,7 @@ export type paths = {
             cookie?: never;
         };
         get?: never;
-        /** Sign up for a campaign that is forming (In, waitlist or Interested), or give the place back */
+        /** Ask to join a campaign accepting sign-ups (seat or waitlist: its GM answers), say you’re Interested, or give any of it back */
         put: {
             parameters: {
                 query?: never;
@@ -8351,7 +8350,7 @@ export type paths = {
                     content: {
                         "application/json": {
                             /** @enum {string} */
-                            outcome: "seated" | "waitlisted" | "interested" | "unchanged" | "withdrawn" | "not-claimed";
+                            outcome: "seated" | "waitlisted" | "interested" | "asked" | "unchanged" | "withdrawn" | "not-claimed";
                             listing: components["schemas"]["Listing"] | null;
                         };
                     };
@@ -8392,7 +8391,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description It has stopped taking signups */
+                /** @description It isn’t accepting sign-ups, is full, or its GM said not this time */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -8486,7 +8485,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description It has stopped taking signups */
+                /** @description It isn’t accepting sign-ups */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -9307,7 +9306,7 @@ export type components = {
             name: string;
             state: string;
             visibility: components["schemas"]["Visibility"];
-            /** @description Takes signups: a FORMING campaign. */
+            /** @description Accepting signups: people may ask to join it from its page. */
             open: boolean;
             game: {
                 id: string;
@@ -9334,11 +9333,14 @@ export type components = {
                 intervalWeeks: number | null;
             };
             where: string | null;
-            /** @enum {string|null} */
-            mine: "in" | "waitlisted" | "interested" | null;
-            /** @description Your signup waits until you’re let into the server. */
+            /**
+             * @description Where you stand: asked is waiting for its GM to answer, declined is that they said not this time.
+             * @enum {string|null}
+             */
+            mine: "in" | "waitlisted" | "interested" | "asked" | "declined" | null;
+            /** @description Always false: no signup waits on a Discord server any more. */
             held: boolean;
-            /** @description Your invite to the campaign’s server: signed up, let in, and not there yet. */
+            /** @description Your invite to its circle’s Discord server, while you play in the campaign and aren’t there yet. */
             invite: string | null;
             channelUrl: string | null;
             /** @description The circle whose campaign it is: the group that runs it. */
@@ -9490,7 +9492,7 @@ export type components = {
             required: number;
         } | {
             /** @enum {string} */
-            kind: "door";
+            kind: "ask";
             /** @description Stable for as long as the item waits: kind and what it is about. */
             id: string;
             /** @description When it started waiting, unix seconds. */
@@ -9500,9 +9502,39 @@ export type components = {
                 id: string;
                 name: string;
             } | null;
-            person: components["schemas"]["Person"];
-            /** @description The campaigns they signed up to. */
-            tables: string[];
+            askId: string;
+            person: components["schemas"]["Person"] & unknown;
+            /** @description Every seat is taken: let in, they go on the waitlist of a forming one; a running one can’t let them in. */
+            full: boolean;
+        } | {
+            /** @enum {string} */
+            kind: "place";
+            /** @description Stable for as long as the item waits: kind and what it is about. */
+            id: string;
+            /** @description When it started waiting, unix seconds. */
+            at: number;
+            circleId: string;
+            table: {
+                id: string;
+                name: string;
+            } | null;
+            askId: string;
+            /** @enum {string} */
+            place: "in" | "waitlisted" | "declined" | "left-out";
+        } | {
+            /** @enum {string} */
+            kind: "server-invite";
+            /** @description Stable for as long as the item waits: kind and what it is about. */
+            id: string;
+            /** @description When it started waiting, unix seconds. */
+            at: number;
+            circleId: string;
+            table: {
+                id: string;
+                name: string;
+            } | null;
+            circle: string;
+            url: string;
         } | {
             /** @enum {string} */
             kind: "poll";
@@ -9751,6 +9783,8 @@ export type components = {
             circleDayOfHour: number;
             /** @description Its players are DMed the day-of reminder, a date poll and a recap. */
             playerDms: boolean;
+            /** @description People may ask to join from its page. An invite link works either way. */
+            acceptingSignups: boolean;
             /** @description Its public calendar feed, for a public campaign that is not a test. */
             publicFeed: string | null;
             /** @enum {string} */
@@ -9814,11 +9848,21 @@ export type components = {
                 person: components["schemas"]["Person"];
                 characterName: string | null;
                 /**
-                 * @description in: joins the roster when it starts; waitlisted: behind its full seats; interested: holds no seat; held: waiting to be let into its Discord server.
+                 * @description in: joins the roster when it starts; waitlisted: behind its full seats; interested: holds no seat. Never held any more.
                  * @enum {string}
                  */
                 state: "in" | "waitlisted" | "interested" | "held";
             }[];
+            /** @description Who asks to join it and waits for an answer: `PUT /asks/{id}`. */
+            joining: {
+                id: string;
+                person: components["schemas"]["Person"];
+                askedAt: number;
+            }[];
+            /** @description Every seat is taken. */
+            full: boolean;
+            /** @description People may ask to join from its page. An invite link works either way. */
+            acceptingSignups: boolean;
         };
         InviteLink: {
             code: string;
@@ -9847,7 +9891,7 @@ export type components = {
              */
             joining: "seat" | "waitlist" | "full";
             /**
-             * @description Your own place, when you have one already; held until you’re let into its Discord server.
+             * @description Your own place, when you have one already. Never held any more.
              * @enum {string|null}
              */
             mine: "in" | "held" | "waitlisted" | null;
@@ -9855,7 +9899,7 @@ export type components = {
         InviteJoined: {
             campaignId: string;
             /**
-             * @description seated: on its roster (a forming campaign’s, among its signups); waitlisted: behind a forming campaign’s full seats; held: a forming campaign’s place, kept until you’re let into its Discord server; already: on it before, left as it was.
+             * @description seated: on its roster (a forming campaign’s, among its signups); waitlisted: behind a forming campaign’s full seats; already: on it before, left as it was. Never held any more.
              * @enum {string}
              */
             outcome: "seated" | "waitlisted" | "held" | "already";
@@ -10124,22 +10168,6 @@ export type components = {
                 signedOut: number;
                 signedIn: number;
                 signups: number;
-            }[];
-        };
-        DoorEntry: {
-            person: components["schemas"]["Person"];
-            /** @enum {string} */
-            state: "pending" | "approved" | "declined";
-            askedAt: number;
-            decidedAt: number | null;
-            invite: string | null;
-            signups: {
-                /** @enum {string} */
-                kind: "campaign";
-                id: string;
-                name: string;
-                /** @enum {string} */
-                state: "in" | "waitlisted" | "interested";
             }[];
         };
         SessionPlan: {

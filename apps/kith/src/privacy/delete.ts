@@ -59,6 +59,10 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
     ...signups.map(row => row.targetId)
   ]))
     await d.batch([...nextInQueue(d, id)])
+  const joinRequests = await d
+    .delete(schema.joinRequests)
+    .where(eq(schema.joinRequests.userId, person))
+    .returning({ id: schema.joinRequests.id })
   const seatAsks = await d
     .delete(schema.seatAsks)
     .where(eq(schema.seatAsks.userId, person))
@@ -309,6 +313,7 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
       attendance: attendance.length,
       campaign_members: campaignMembers.length,
       signups: signups.length,
+      join_requests: joinRequests.length,
       seat_asks: seatAsks.length,
       site_seats: siteSeats.length,
       unread_news: news.length,

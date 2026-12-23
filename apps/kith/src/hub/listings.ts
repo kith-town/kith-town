@@ -1,5 +1,6 @@
-import { and, asc, eq, inArray } from 'drizzle-orm'
+import { and, asc, eq, inArray, ne } from 'drizzle-orm'
 import type { Env } from '../env.ts'
+import type { PersonId } from '../people.ts'
 import { db, schema } from '../db/index.ts'
 import { circleOf } from '../circles/index.ts'
 import { signedUpTo } from '../campaigns/claims.ts'
@@ -11,7 +12,8 @@ import { canSee, runsCircle, type Viewer } from './visibility.ts'
 import { cmsGame } from '../cms/content.ts'
 import { campaignWordsOf } from '../cms/game-words.ts'
 import { siteVisibility } from '../projection/staging.ts'
-import { isProvisional, serverStatusFor } from './server-door.ts'
+import { askState } from '../campaigns/join-requests.ts'
+import { serverStatusFor } from './server-invite.ts'
 import { channelLink } from './game-role.ts'
 
 /**
@@ -25,7 +27,7 @@ export interface Listing {
   name: string
   state: string
   visibility: Visibility
-  /** True while it takes signups: a FORMING campaign. */
+  /** Whether people may ask to join it from its page: its GM's switch, until it ends. */
   open: boolean
   game: { id: string; name: string; category: 'ttrpg' | 'board' } | null
   tagline: string | null
@@ -56,21 +58,17 @@ export interface Listing {
   /** "voice", a venue, or nothing said. */
   where: string | null
   /** Where the viewer stands: null is "not signed up", or not signed in. */
-  mine: 'in' | 'waitlisted' | 'interested' | null
-  /**
-   * The viewer's signup is held for them until they're let into the table's
-   * circle's server (src/hub/server-door.ts).
-   */
+  mine: 'in' | 'waitlisted' | 'interested' | 'asked' | 'declined' | null
+  /** Always false: no signup waits on a Discord server now. Kept for the sites that read it. */
   held: boolean
   /**
-   * The viewer's invite to the table's circle's server, when they signed up,
-   * were let in and haven't arrived yet. Read, never made here: the session's
-   * own status makes a fresh one for the first circle.
+   * The viewer's invite to the table's circle's Discord server, while they are in
+   * the campaign and not there yet (`src/hub/server-invite.ts`).
    */
   invite: string | null
   /**
-   * A campaign's own scheduling channel in Discord, for somebody signed up and
-   * not held at the door: where the site points them next.
+   * A campaign's own scheduling channel in Discord, for somebody
+   * in it: where the site points them next.
    */
   channelUrl: string | null
   /** The circle whose table it is: on the hub, every circle's tables are listed together. */
@@ -80,21 +78,21 @@ export interface Listing {
 type CampaignRow = typeof schema.campaigns.$inferSelect
 type GameRow = typeof schema.games.$inferSelect
 
-/** Every open table the viewer may see, campaigns first. */
+/** Every campaign accepting signups that the viewer may see: not a running one with no seat free. */
 export async function openListings(env: Env, viewer: Viewer): Promise<Listing[]> {
   const d = db(env)
   const campaigns = await d
     .select({ campaign: schema.campaigns, game: schema.games })
     .from(schema.campaigns)
     .leftJoin(schema.games, eq(schema.campaigns.gameId, schema.games.id))
-    .where(eq(schema.campaigns.state, 'FORMING'))
+    .where(and(eq(schema.campaigns.acceptingSignups, 1), ne(schema.campaigns.state, 'CONCLUDED')))
     .orderBy(asc(schema.campaigns.name))
     .all()
 
   const out: Listing[] = []
   for (const row of campaigns) {
     const listing = await campaignListing(env, row.campaign, row.game, viewer)
-    if (listing) out.push(listing)
+    if (listing?.open) out.push(listing)
   }
   return out
 }
@@ -148,10 +146,11 @@ async function campaignListing(
   // Somebody on its roster is past the queue, and past being only interested.
   const waiting = claims.filter(c => !roster.some(seat => seat.userId === c.userId))
   const mineClaim = claims.find(c => c.userId === viewer.userId)
-  // A held signup is a place, not membership: the same answer isMemberOf gives.
-  const held = mineClaim ? await isProvisional(env, viewer.userId, circleOf(campaign)) : false
+  const full = campaign.capacity !== null && signedUp.size >= campaign.capacity
+  const mySeat = roster.find(seat => seat.userId === viewer.userId)
+  // The same answer isMemberOf gives: whoever is only Interested is not in it.
   const isMember =
-    (mineClaim !== undefined && !held) || members.some(m => m.member.userId === viewer.userId)
+    mySeat !== undefined || (mineClaim !== undefined && mineClaim.state !== 'interested')
   if (
     !canSee(
       siteVisibility(campaign.visibility, campaign.staging),
@@ -167,6 +166,9 @@ async function campaignListing(
     .where(eq(schema.circles.id, circleOf(campaign)))
     .get()
 
+  // Once it has started there is no queue, nor interest to take back: whoever was left out asks.
+  const claim = forming ? mineClaim?.state : undefined
+  const mine = await standing(env, campaign.id, viewer.userId, claim, signedUp)
   const gm = members.find(m => m.member.role === 'gm')
   // Its words come from its words entry, or D1's older copy until it has one (docs/CMS.md).
   const words = await campaignWordsOf(env, await cmsGame(env, campaign.id), campaign)
@@ -176,7 +178,8 @@ async function campaignListing(
     name: campaign.name,
     state: campaign.state,
     visibility: campaign.visibility,
-    open: campaign.state === 'FORMING',
+    // A full one still forming keeps a waitlist; once it runs, there is no seat to ask for.
+    open: campaign.acceptingSignups === 1 && campaign.state !== 'CONCLUDED' && (forming || !full),
     game: gameOf(game),
     ...words,
     lead: gm ? personFrom(gm.user) : null,
@@ -194,26 +197,38 @@ async function campaignListing(
       intervalWeeks: campaign.intervalWeeks
     },
     where: campaign.locationType === 'voice' ? 'voice' : null,
-    mine: mineClaim
-      ? signedUp.has(mineClaim.userId)
-        ? 'in'
-        : (mineClaim.state as Listing['mine'])
-      : null,
-    held,
+    mine,
+    held: false,
     // Its own circle's invite, made afresh when the last one ran out.
     invite:
-      mineClaim && viewer.userId
+      isMember && viewer.userId && campaign.state !== 'CONCLUDED'
         ? (await serverStatusFor(env, viewer.userId, circleOf(campaign))).invite
         : null,
-    // Its channel, for whoever sits at it or runs its circle (never a signup still
-    // held at the door): a game site reads it through the gateway to post a linked
+    // Its channel, for whoever is in it or runs its circle: a game site reads it through the gateway to post a linked
     // table's rolls there.
     channelUrl:
-      (isMember || runsCircle(viewer, circleOf(campaign))) && !held
+      isMember || runsCircle(viewer, circleOf(campaign))
         ? await channelLink(env, campaign.discordChannelId, circleOf(campaign))
         : null,
     circle: circle ?? { id: circleOf(campaign), name: '' }
   }
+}
+
+/** Where the viewer stands: a place first, then an ask of theirs, then only being Interested. */
+async function standing(
+  env: Env,
+  campaignId: string,
+  userId: PersonId | undefined,
+  claim: string | undefined,
+  signedUp: ReadonlySet<PersonId>
+): Promise<Listing['mine']> {
+  if (!userId) return null
+  if (signedUp.has(userId)) return 'in'
+  if (claim === 'waitlisted') return 'waitlisted'
+  const ask = await askState(env, campaignId, userId)
+  if (ask === 'pending') return 'asked'
+  if (ask === 'declined') return 'declined'
+  return claim === 'interested' ? 'interested' : null
 }
 
 function gameOf(game: GameRow | null): Listing['game'] {

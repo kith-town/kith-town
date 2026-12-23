@@ -14,7 +14,6 @@ import {
 } from '../../campaigns/invites.ts'
 import type { Context } from 'hono'
 import { CURRENT_ORIGIN } from '../../http/legacy-host.ts'
-import { circleOf } from '../../circles/index.ts'
 import { Id, body, json, keepAliveOf, refusal, refuse, writeGuard, type V1Env } from './http.ts'
 import { SITE_IDS, type Site, siteSays } from '../../sites.ts'
 import { syncSitesAfter } from '../../site-seats.ts'
@@ -53,8 +52,7 @@ const InvitePreview = z
         'What following it would do now: take a seat, join a forming campaign’s waitlist, or nothing, because a running one is full.'
     }),
     mine: z.enum(['in', 'held', 'waitlisted']).nullable().openapi({
-      description:
-        'Your own place, when you have one already; held until you’re let into its Discord server.'
+      description: 'Your own place, when you have one already. Never held any more.'
     })
   })
   .openapi('InvitePreview')
@@ -64,7 +62,7 @@ const InviteJoined = z
     campaignId: z.string(),
     outcome: z.enum(['seated', 'waitlisted', 'held', 'already']).openapi({
       description:
-        'seated: on its roster (a forming campaign’s, among its signups); waitlisted: behind a forming campaign’s full seats; held: a forming campaign’s place, kept until you’re let into its Discord server; already: on it before, left as it was.'
+        'seated: on its roster (a forming campaign’s, among its signups); waitlisted: behind a forming campaign’s full seats; already: on it before, left as it was. Never held any more.'
     })
   })
   .openapi('InviteJoined')
@@ -127,9 +125,7 @@ const joinRoute = createRoute({
     401: refusal('Not signed in'),
     403: refusal('Not sent from Kith'),
     404: refusal('No such invite, or one that was replaced'),
-    409: refusal(
-      'Its campaign has ended or is full, you were taken off it, or its server turned you away'
-    ),
+    409: refusal('Its campaign has ended or is full, or you were taken off it'),
     415: refusal('Not JSON')
   }
 })
@@ -161,9 +157,8 @@ const seatRoute = createRoute({
     404: refusal(
       'No such campaign, a test, one Kith doesn’t run, or one the site has nobody seated on'
     ),
-    409: refusal('It has ended or is full, you were taken off it, or its server turned you away'),
-    415: refusal('Not JSON'),
-    500: refusal('Discord could not be asked about its server: ask again')
+    409: refusal('It has ended or is full, or you were taken off it'),
+    415: refusal('Not JSON')
   }
 })
 
@@ -171,8 +166,7 @@ const seatRoute = createRoute({
  * Seat whoever an invite gave a player's place on the table's linked sites
  * too, after the answer (the request's `waitUntil`): on a forming table as on
  * a running one, and again when they follow it again, so a site that missed
- * them the first time has them now. Not somebody waitlisted, or held at the
- * server's door. A request with no `waitUntil` (a test calling the app
+ * them the first time has them now. Not somebody waitlisted. A request with no `waitUntil` (a test calling the app
  * directly) asks no site.
  */
 function alsoOnSites(c: Context<V1Env>, campaignId: string, userId: PersonId, except?: Site) {
@@ -250,13 +244,11 @@ export function inviteRoutes(v1: OpenAPIHono<V1Env>) {
     const { invited } = c.req.valid('json')
     const joined = await joinAsPlayer(
       c.env,
-      { campaignId: campaign.id, state: campaign.state, circleId: circleOf(campaign) },
+      { campaignId: campaign.id, state: campaign.state },
       userId,
       undefined,
       { site, invited }
     )
-    // Nobody has said no yet: the site asks again.
-    if (!joined.ok && joined.why === 'retry') return refuse(c, 'internal', INVITE_REFUSALS.retry)
     if (!joined.ok) return refuseInvite(c, joined.why)
     // Seated already is no news to the other sites, and one of them may have been left since:
     // only an invite followed has them back there.

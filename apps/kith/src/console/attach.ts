@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
-import { checkLater } from '../hub/server-door.ts'
+import { inviteEverywhere } from '../hub/server-invite.ts'
 import { failUnlessChanged, mergePeople, renamePerson } from '../people-move.ts'
 import { type DiscordId, type PersonId, personIdFor, STAND_IN } from '../people.ts'
 import { ensureUser, mintFeedToken, personOfDiscord } from '../db/users.ts'
@@ -152,10 +152,6 @@ export async function join(
         discordId,
         attach
       )
-      // They are merged whatever happens here.
-      await recheckDoors(env, person).catch((error: unknown) =>
-        console.error('asking about the server after a merge', person, error)
-      )
     }
     // Somebody to DM now: their row said nobody (`welcomeStandIn`).
     else
@@ -169,23 +165,16 @@ export async function join(
         // What is kept under the Discord id alone is theirs too (`newPerson`).
         ...renamePerson(env, personIdFor(discordId), person)
       ])
+    // The Discord is theirs whatever happens here.
+    await inviteEverywhere(env, person).catch((error: unknown) =>
+      console.error('inviting them to their campaigns’ servers', person, error)
+    )
     return 'attached'
   } catch (error) {
     if (await takenElsewhere(env, accountId, discordId)) return 'taken'
     if (!merge && (await known(env, discordId))) return 'merge'
     throw error
   }
-}
-
-/** What they signed up for with no Discord to ask about is asked about now, where it was turned away. */
-async function recheckDoors(env: Env, person: PersonId): Promise<void> {
-  const { serverRequests } = schema
-  const turnedAway = await db(env)
-    .select({ circleId: serverRequests.circleId })
-    .from(serverRequests)
-    .where(and(eq(serverRequests.userId, person), eq(serverRequests.state, 'declined')))
-    .all()
-  for (const { circleId } of turnedAway) await checkLater(env, person, circleId)
 }
 
 export type Method = 'discord' | 'google'

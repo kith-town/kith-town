@@ -83,10 +83,8 @@ export async function circleOfCampaign(env: Env, campaignId: string): Promise<st
 /**
  * The circle a Kith-wide view reads its settings from, where there is no row
  * to name one: the organiser console, the site's agenda and the ICS feed's
- * clock, and the server door (whose requests name no circle yet). The first
- * circle, until the dashboard (phase 11) puts a circle in the console's
- * address, a viewer gets a zone of their own, and p9/6 gives each door request
- * its game's circle.
+ * clock. The first circle, until the dashboard (phase 11) puts a circle in the
+ * console's address, and a viewer gets a zone of their own.
  */
 export const HOME_CIRCLE: string = FIRST_CIRCLE_ID
 

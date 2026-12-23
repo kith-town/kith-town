@@ -6,6 +6,7 @@ import { db, schema } from '../db/index.ts'
 import { hasPlace } from './claims.ts'
 import { dropLostAnswers, firstFreeEvening, settleUpcoming } from './starting.ts'
 import { circleOf } from '../circles/index.ts'
+import { unusedInvites } from '../hub/server-invite.ts'
 import { dayOfClock, dayOfJob } from '../attendance/day-of.ts'
 import { type ArmedJob, rearmStatement } from '../jobs/arm.ts'
 
@@ -19,9 +20,9 @@ import { type ArmedJob, rearmStatement } from '../jobs/arm.ts'
  *
  * Two absences in the map are the enforcement, not oversights:
  *
- * - **RUNNING → FORMING is missing.** Starting a campaign closes its roster, and
- *   a closed roster never reopens on its own. Re-opening one is a decision
- *   somebody makes about a *new* campaign, not a state this one slips back into.
+ * - **RUNNING → FORMING is missing.** Starting a campaign turns its signups into its
+ *   roster, and nothing turns them back. It closes nothing: whether people may
+ *   ask to join is its GM's switch (`accepting_signups`), whatever state it is in.
  * - **CONCLUDED has no outgoing edges.** It is terminal. A campaign that comes
  *   back is a new campaign with its own numbering, which is the honest thing for
  *   `first_session_number` to describe.
@@ -123,14 +124,62 @@ export async function transition(
     detail: { before: from, after: to, membersAdded: joining.length }
   })
 
-  const cleared = starting ? dropLostAnswers(env, campaignId) : []
+  const { joinRequests, signups: claims } = schema
+  const queue = and(
+    eq(claims.targetType, 'campaign_forming'),
+    eq(claims.targetId, campaignId),
+    eq(claims.state, 'waitlisted')
+  )
+  const seated = sql`EXISTS (SELECT 1 FROM campaign_members m WHERE m.campaign_id = ${campaignId} AND m.user_id = ${claims.userId})`
+  const queued = starting
+    ? await d
+        .select({ userId: claims.userId })
+        .from(claims)
+        .where(
+          and(
+            queue,
+            // Put on the roster since: they have their seat.
+            sql`NOT ${seated}`
+          )
+        )
+        .all()
+    : []
+  // The queue ends as it starts: whoever was in it asks for a seat like anybody else.
+  const unqueued = d
+    .update(claims)
+    .set({ state: 'out', updatedAt: sql`(unixepoch())` })
+    .where(
+      and(
+        queue,
+        sql`(${claims.userId} IN (SELECT value FROM json_each(${JSON.stringify(queued.map(row => row.userId))}))
+          OR ${seated})`
+      )
+    )
+  // Kept as waiting, whoever queued a moment ago too: their place, settled, tells them (`placeSettled`),
+  // as it does somebody who queues while this is written.
+  const remembered = queued.map(({ userId }) =>
+    d
+      .insert(joinRequests)
+      .values({
+        id: crypto.randomUUID(),
+        campaignId,
+        userId,
+        state: 'approved',
+        place: 'waitlisted',
+        decidedAt: sql`(unixepoch())`
+      })
+      .onConflictDoNothing()
+  )
+  const cleared = starting ? [...remembered, unqueued, ...dropLostAnswers(env, campaignId)] : []
 
   // In the same batch, so a table can't stop with its sessions still announced.
   const newcomers = joining.map(signup => signup.userId).filter(userId => !onRoster.has(userId))
   const rearmed = [
     ...(await upcomingJobs(env, campaign, to)),
     // Its signups are its players now: on its linked game sites' campaigns too.
-    ...newcomers.map(userId => placeJob(userId, campaignId, 'counted'))
+    ...newcomers.map(userId => placeJob(userId, campaignId, 'counted')),
+    ...queued.map(({ userId }) => placeJob(userId, campaignId, 'counted')),
+    ...(starting || to === 'CONCLUDED' ? await unusedInvites(env, circleOf(campaign)) : [])
   ]
   const jobs = []
   // Ten at a time: D1 binds a hundred values a statement, and a row is seven.
@@ -172,7 +221,9 @@ export async function transition(
 
     await d.batch([moved, enrolled, logged, ...cleared, ...jobs])
   }
-  if (starting) await settleUpcoming(env, campaignId)
+  if (starting) {
+    await settleUpcoming(env, campaignId)
+  }
   // Who may veto changed on its break, where nobody can: somebody left, or was let in.
   else if (to === 'RUNNING') await settleUpcoming(env, campaignId, 'leave')
 
@@ -234,9 +285,4 @@ function accepted(env: Env, campaignId: string) {
     .from(schema.signups)
     .where(and(hasPlace(), eq(schema.signups.targetId, campaignId)))
     .all()
-}
-
-/** Whether a campaign is still taking signups. Only FORMING ever is. */
-export function isForming(campaign: { state: CampaignState }): boolean {
-  return campaign.state === 'FORMING'
 }

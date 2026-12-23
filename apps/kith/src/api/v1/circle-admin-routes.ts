@@ -4,25 +4,21 @@ import { auditLine, auditPage } from '../../console/audit.ts'
 import { InvalidSetting, putSetting, settingsView } from '../../console/settings.ts'
 import { SETTING_DEFAULTS, SETTING_KEYS, settingOr } from '../../db/settings.ts'
 import type { Env } from '../../env.ts'
-import { doorRows } from '../../hub/server-door.ts'
 import { funnelView } from '../../obs/funnel.ts'
 import { viewsByPage } from '../../obs/views.ts'
 import { Id, body, json, refusal, refuse, writeGuard, type V1Env } from './http.ts'
-import { CircleChange, CircleSetting, DoorEntry, SignupFunnel } from './schemas.ts'
+import { CircleChange, CircleSetting, SignupFunnel } from './schemas.ts'
 import { circleToRun } from './circle-routes.ts'
 
 /**
  * A circle's own administration, on its Circle page: its settings, what has
- * changed in it, and its sign-ups (the funnel and the door). The console's
+ * changed in it, and its sign-ups (the funnel). The console's
  * functions, told which circle; who may is `canAct` on it, asked afresh.
  *
- * The door is each circle's own: who has asked into its server. The funnel is
- * still the first circle's, since what it counts names no circle yet; another
- * circle is told so rather than shown the first circle's. An answer at the door
- * is `PUT /door/{id}`, the inbox's, so there is one set of rules for it.
+ * The funnel is still the first circle's, since what it counts names no circle
+ * yet; another circle is told so rather than shown the first circle's.
  */
 const Settings = z.object({ settings: z.array(CircleSetting) })
-const Door = z.object({ asOf: z.number().int(), rows: z.array(DoorEntry) })
 const SettingParams = z.object({ id: z.string().min(1).max(80), key: z.string().min(1).max(80) })
 
 const settingsRoute = createRoute({
@@ -102,23 +98,8 @@ const signupsRoute = createRoute({
   }
 })
 
-const doorRoute = createRoute({
-  method: 'get',
-  path: '/circles/{id}/door',
-  summary: 'Who has asked into a circle’s server and isn’t in it yet',
-  request: { params: Id },
-  responses: {
-    200: json(Door, 'Its door'),
-    400: refusal('A malformed id'),
-    401: refusal('Not signed in'),
-    404: refusal('Not a circle you run')
-  }
-})
-
 const NOT_YOURS = 'Kith.town has no circle here that you run.'
 const NO_FUNNEL = 'This circle’s sign-ups aren’t counted apart yet, so it has no funnel of its own.'
-
-const now = () => Math.floor(Date.now() / 1000)
 
 async function settingsOf(env: Env, circleId: string) {
   return Settings.parse({ settings: await settingsView(env, circleId) })
@@ -177,13 +158,5 @@ export function circleAdminRoutes(v1: OpenAPIHono<V1Env>) {
       SignupFunnel.parse({ ...(await funnelView(c.env)), pages: await viewsByPage(c.env) }),
       200
     )
-  })
-
-  v1.openapi(doorRoute, async c => {
-    const userId = c.get('userId')
-    if (!userId) return refuse(c, 'unauthenticated', 'Sign in first.')
-    const circleId = await circleToRun(c.env, c.req.valid('param').id, userId)
-    if (!circleId) return refuse(c, 'not_found', NOT_YOURS)
-    return c.json({ asOf: now(), rows: await doorRows(c.env, circleId) }, 200)
   })
 }

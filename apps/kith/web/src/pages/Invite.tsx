@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { Link, useParams } from '@tanstack/react-router'
 import { Button } from '@kithtown/ui/react/button'
 import { useMe } from '../api.ts'
@@ -14,14 +13,12 @@ import { usePageTitle } from '../title.ts'
 const JOINED = {
   seated: 'You’re on it as a player.',
   waitlisted: 'Its seats are full, so you’re on its waitlist.',
-  held: 'Your place is held. Kith.town has asked for you to be let into its Discord server, and you’re in the campaign once you’re in.',
   already: 'You’re on it already.'
 } as const
 
 /** Your place, when you had one before opening the link. */
 const MINE = {
   in: 'You’re already in this one.',
-  held: JOINED.held,
   waitlisted: 'You’re already on its waitlist.'
 } as const
 
@@ -64,7 +61,7 @@ export function Invite() {
             <p className="muted">{invite.error.message}</p>
             <GetJarvis />
           </>
-        ) : join.data && join.data.outcome !== 'held' ? (
+        ) : join.data ? (
           <>
             <h1>{invite.data.campaign.name}</h1>
             <p>{JOINED[join.data.outcome]}</p>
@@ -92,40 +89,15 @@ function Preview({
 }) {
   const facts = factsLine(invite)
   const known = facts ? <p>{facts}</p> : null
-  const [asked, setAsked] = useState(false)
-  // Joining reads the invite again, so its own answer is the newer one.
-  const mine = invite.mine ?? (join.data?.outcome === 'held' ? 'held' : null)
-  if (mine)
+  if (invite.mine)
     return (
       <>
         <h1>{invite.campaign.name}</h1>
         {known}
-        <p>{MINE[mine]}</p>
-        {asked && join.data ? (
-          <p role="status">Discord doesn’t show you in the server yet. Try again once you’re in.</p>
-        ) : null}
-        {mine === 'held' ? (
-          // They may have got into the server another way: pressing asks Discord again.
-          <Button
-            style={{ alignSelf: 'flex-start' }}
-            disabled={join.isPending}
-            onClick={() => {
-              setAsked(true)
-              join.mutate()
-            }}
-          >
-            I’m in the server now
-          </Button>
-        ) : (
-          <Link to="/games/$slug" params={{ slug: invite.campaign.id }}>
-            Open the campaign
-          </Link>
-        )}
-        {join.isError ? (
-          <p className="notice error" role="alert">
-            {join.error.message}
-          </p>
-        ) : null}
+        <p>{MINE[invite.mine]}</p>
+        <Link to="/games/$slug" params={{ slug: invite.campaign.id }}>
+          Open the campaign
+        </Link>
       </>
     )
   if (invite.joining === 'full')

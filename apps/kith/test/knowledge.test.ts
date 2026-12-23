@@ -2,6 +2,7 @@ import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
+import { joinForming } from '../src/campaigns/forming-signup.ts'
 import { createApp } from '../src/http/app.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
@@ -129,7 +130,7 @@ describe('links and pages', () => {
   })
 
   it('shows the people in the campaign the members rows', async () => {
-    await call('PUT', '/api/v1/campaigns/hollowmere/signup', await as('1001'), { action: 'seat' })
+    await joinForming(env, 'hollowmere', '1001')
     const table = (await (
       await call('GET', '/api/v1/tables/campaign/hollowmere', await as('1001'))
     ).json()) as {

@@ -40,10 +40,10 @@ import {
   TextInputStyle,
   type Interaction
 } from './types.ts'
-import { askPayload, decidersFor, letIn, requestOf, turnAway } from '../hub/server-door.ts'
+import { answerAsk, askById } from '../campaigns/join-requests.ts'
+import { answerWords, askPayload } from '../notify/join-news.ts'
 import { rememberUser } from '../db/users.ts'
 import { whoActs } from './who-acts.ts'
-import { atDoor } from '../hub/door-key.ts'
 import { decide, decisionPayload, decisionWords, parseGmArg } from '../sessions/gm-call.ts'
 
 type Json = Record<string, unknown>
@@ -527,8 +527,8 @@ async function handleComponent(
       return handleGmCall(interaction, env, id.arg, id.target)
     case 'nogame':
       return handleNoGame(interaction, env, id.target)
-    case 'door':
-      return handleDoor(interaction, env, id.arg, id.target)
+    case 'join':
+      return handleJoin(interaction, env, id.arg, id.target)
     default:
       return retiredPost()
   }
@@ -599,54 +599,28 @@ async function handleGmCall(
 }
 
 /**
- * Let them in / Not this time, on the approvals post for somebody who signed up
- * from the site and isn't in the server. Organisers only, read off the roles
- * Discord signed. The click rewrites the post into what was decided, rendered
- * from D1 (src/hub/server-door.ts), and the buttons go with it.
+ * Let them in / Not this time, on the message about somebody asking to join a campaign
+ * (`answerAsk`, the site's own answer). The press rewrites the message into what was
+ * decided, rendered from D1, and the buttons go with it.
  */
-async function handleDoor(
+async function handleJoin(
   interaction: Interaction,
   env: Env,
   arg: string | undefined,
-  target: string | undefined
+  askId: string | undefined
 ): Promise<Json> {
-  if (!target || (arg !== 'in' && arg !== 'no')) return retiredPost()
-  // The person, and whose server's door: the first circle's on a post made before doors were per circle.
-  const { userId, circleId } = await atDoor(env, target)
+  if (!askId || (arg !== 'in' && arg !== 'no')) return retiredPost()
   const actor = await whoActs(interaction, env)
   if (!actor) return ephemeral('Kith.town couldn’t tell who clicked that.')
-  // An organiser of that circle in its server, or (in a DM, where Discord
-  // sends no roles) the GM or host the ask was sent to.
-  const allowed =
-    (await mayRunCircle(env, interaction, circleId)) ||
-    (await decidersFor(env, userId, circleId)).includes(actor.id)
-  if (!allowed) return ephemeral('Only the circle’s GM or the game’s GM can answer this.')
-
-  // Answered already, maybe by another GM whose DM had the same buttons. The
-  // click shows what was decided rather than deciding again.
-  // Kith letting somebody in as they signed up is not an answer: "Not this
-  // time" on that post still turns them away.
-  const standing = await requestOf(env, userId, circleId)
-  const kithLetIn = standing?.state === 'approved' && standing.decidedBy === null && arg === 'no'
-  if (standing && standing.state !== 'pending' && !kithLetIn) {
-    const current = await askPayload(env, userId, circleId)
-    if (current) return rewrite(current.content, current.components)
-  }
-
-  // Letting in makes one Discord call (the invite) inside the 3 seconds. If it
-  // runs long and Discord says the interaction failed, a second click is safe:
-  // an approved request with a live invite answers `unchanged`.
   // The audit row names them, and `audit_log` references `users`.
   const actorId = await rememberUser(env, actor.user)
-  const decision =
-    arg === 'in'
-      ? await letIn(env, userId, circleId, actorId)
-      : await turnAway(env, userId, circleId, actorId)
-  if (decision.outcome === 'no-invite') return ephemeral(decision.reason)
-  if (decision.outcome === 'no-such-request') return retiredPost()
-
-  const payload = await askPayload(env, userId, circleId)
-  if (!payload) return retiredPost()
+  const answer = await answerAsk(env, askId, arg === 'in' ? 'let-in' : 'decline', actorId)
+  if (answer.outcome === 'not-yours' || answer.outcome === 'refused')
+    return ephemeral(answerWords(answer, 'They'))
+  // Answered already: the press shows how. Taken back: its buttons stay, for if it is made again.
+  const facts = await askById(env, askId)
+  if (!facts) return ephemeral(answerWords({ outcome: 'gone' }, 'They'))
+  const payload = await askPayload(env, facts)
   return rewrite(payload.content, payload.components)
 }
 

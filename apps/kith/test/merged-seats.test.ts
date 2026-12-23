@@ -104,7 +104,7 @@ describe('two people become one', () => {
     })
   })
 
-  it('who waits at the server’s door as one is still coming, though they left as the other', async () => {
+  it('who signed up as one is still coming, though they left as the other', async () => {
     await campaign('RUNNING')
     await off(stays, stays)
     await signup(goes, 'in')
@@ -121,78 +121,18 @@ describe('two people become one', () => {
     expect(await keptOff(env, 'c', stays)).toBe(true)
   })
 
-  it.each([
-    ['RUNNING', FIRST_CIRCLE_ID],
-    ['RUNNING', null],
-    ['FORMING', FIRST_CIRCLE_ID]
-  ])(
-    'who was turned away at the server’s door is not still coming (%s, circle %s)',
-    async (state, circle) => {
-      await campaign(state)
-      await run('UPDATE campaigns SET circle_id = ?', circle)
-      await off(stays, 'gm')
-      await signup(goes, 'in')
-      await run(
-        "INSERT INTO server_requests (user_id, circle_id, state) VALUES (?, ?, 'declined')",
-        goes,
-        FIRST_CIRCLE_ID
-      )
-      await merge()
-      expect(await keptOff(env, 'c', stays)).toBe(true)
-    }
-  )
-
-  it('their own leaving is no removal: a place they hold as the other counts after a no at the door', async () => {
+  it('their own leaving is no removal: a place they hold as the other counts', async () => {
     await campaign('FORMING')
     await off(stays, stays)
     await signup(goes, 'in')
-    await run(
-      "INSERT INTO server_requests (user_id, circle_id, state) VALUES (?, ?, 'declined')",
-      goes,
-      FIRST_CIRCLE_ID
-    )
     await merge()
     expect(await last()).toBe('member.add')
   })
 
-  it.each(['RUNNING', 'FORMING'])(
-    'a GM’s removal stands over a signup of the other still held at the server’s door (%s)',
-    async state => {
-      await campaign(state)
-      await off(stays, 'gm')
-      await signup(goes, 'in')
-      await run(
-        "INSERT INTO server_requests (user_id, circle_id, state) VALUES (?, ?, 'pending')",
-        goes,
-        FIRST_CIRCLE_ID
-      )
-      await merge()
-      expect(await keptOff(env, 'c', stays)).toBe(true)
-    }
-  )
-
-  it('their own leaving stands too, when the other was turned away at the door', async () => {
-    await campaign('RUNNING')
-    await off(stays, stays)
-    await signup(goes, 'in')
-    await run(
-      "INSERT INTO server_requests (user_id, circle_id, state) VALUES (?, ?, 'declined')",
-      goes,
-      FIRST_CIRCLE_ID
-    )
-    await merge()
-    expect(await last()).toBe('member.remove')
-  })
-
-  it('signed up again since a no at the door, they hold their place whatever the other lost', async () => {
+  it('a place they hold as one stands, whatever the other lost', async () => {
     await campaign('FORMING')
     await off(stays, 'gm')
     await signup(goes, 'in')
-    await run(
-      "INSERT INTO server_requests (user_id, circle_id, state, decided_at) VALUES (?, ?, 'declined', 5)",
-      goes,
-      FIRST_CIRCLE_ID
-    )
     await merge()
     expect(await keptOff(env, 'c', stays)).toBe(false)
   })

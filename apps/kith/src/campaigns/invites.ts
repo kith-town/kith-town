@@ -1,14 +1,12 @@
-import { discordOf } from '../db/users.ts'
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
-import { placesAt, signedUpTo, turnedAway } from './claims.ts'
+import { signedUpTo } from './claims.ts'
 import { campaignZone } from './clock.ts'
 import { nextEvening } from './recurrence.ts'
 import { joinForming, leaveForming } from './forming-signup.ts'
-import { SETTING_KEYS, getSetting } from '../db/settings.ts'
-import { atTheDoor, checkLater, inServer, isProvisional, requestOf } from '../hub/server-door.ts'
 import { asksForSeat, seatedOnSites } from './seat-asks.ts'
+import { joinedAnyway } from './joined-anyway.ts'
 import { byThemselves, lastSeatChange } from './seat-record.ts'
 import { placeJob } from '../jobs/place.ts'
 import { roleJob } from '../hub/game-role.ts'
@@ -131,16 +129,7 @@ export type InviteTarget =
   | { ok: false; why: Refusal }
 
 /** Why an invite seats nobody: see `INVITE_REFUSALS`. */
-export type Refusal =
-  | 'unknown'
-  | 'revoked'
-  | 'ended'
-  | 'full'
-  | 'removed'
-  | 'left'
-  | 'door'
-  | 'waiting'
-  | 'retry'
+export type Refusal = 'unknown' | 'revoked' | 'ended' | 'full' | 'removed' | 'left'
 
 /** The table a code seats people at, as its page shows it before anybody joins. */
 export async function inviteTarget(env: Env, code: string): Promise<InviteTarget> {
@@ -193,7 +182,7 @@ export interface InviteFacts {
   /** What pressing Join would do now. */
   joining: 'seat' | 'waitlist' | 'full'
   /** The reader's own place, when they have one. */
-  mine: 'in' | 'held' | 'waitlisted' | null
+  mine: 'in' | 'waitlisted' | null
 }
 
 export async function inviteFacts(
@@ -240,26 +229,7 @@ export async function inviteFacts(
   const taken = signedUpTo(seats, claims).size
   const seatsLeft = campaign.capacity === null ? null : Math.max(0, campaign.capacity - taken)
   const claim = claims.find(one => one.userId === userId)
-  // Turned away at the server's door: Join tells them so, as if they had no place.
-  const declined =
-    claim !== undefined &&
-    (await d
-      .select({ userId: signups.userId })
-      .from(signups)
-      .where(
-        and(
-          eq(signups.targetType, 'campaign_forming'),
-          eq(signups.targetId, campaignId),
-          eq(signups.userId, claim.userId),
-          turnedAway()
-        )
-      )
-      .get()) !== undefined
   const seated = userId !== undefined && seats.some(seat => seat.userId === userId)
-  // Signed up In without a place is somebody still at the server's door, as the Party tab says.
-  const placed =
-    claim?.state === 'in' &&
-    (await placesAt(env, [campaignId])).some(place => place.userId === userId)
   const words = await campaignWordsOf(env, await cmsGame(env, campaignId), campaign)
   // The next one, not the first: a reader's clocks may change on other days than the campaign's.
   const startsAt = nextEvening(campaign, await campaignZone(env, campaign))?.startsAt
@@ -269,29 +239,21 @@ export async function inviteFacts(
     when: startsAt !== undefined && intervalWeeks ? { startsAt, intervalWeeks } : null,
     seatsLeft,
     joining: seatsLeft !== 0 ? 'seat' : forming ? 'waitlist' : 'full',
-    mine:
-      seated || placed
-        ? 'in'
-        : !claim || declined
-          ? null
-          : claim.state === 'in'
-            ? 'held'
-            : 'waitlisted'
+    mine: seated || claim?.state === 'in' ? 'in' : claim ? 'waitlisted' : null
   }
 }
 
 /**
  * What following an invite did: `seated` now (on a forming table, a seat
  * among its signups, taken onto the roster when it starts), `waitlisted`
- * behind a forming table's full seats, `held` while Kith waits for them to
- * be let into the circle's Discord server, or `already` on it (as GM, player or
+ * behind a forming table's full seats, or `already` on it (as GM, player or
  * ghost; a forming table's signup), left as it was.
  */
 export type Redeemed =
   | {
       ok: true
       campaignId: string
-      outcome: 'seated' | 'waitlisted' | 'held' | 'already'
+      outcome: 'seated' | 'waitlisted' | 'already'
     }
   | { ok: false; why: Refusal }
 
@@ -305,20 +267,18 @@ export type Redeemed =
  * Somebody already on it keeps their seat as it is: a GM stays GM, a ghost
  * stays a ghost. Somebody whoever runs the table took off (and hasn't put
  * back) doesn't put themselves back with a link; somebody who left may.
- * The link is whoever runs the table handing out a seat, so it skips what
- * the public listing asks (whether it is open, who may see it); only they
- * can share it, and a new one revokes it.
- * A forming table asks the circle's server door as a signup does
- * (`atTheDoor`; `accepted()` seats only those let in). A running table
- * seats them at once, so it seats only somebody in the circle's server
- * (and not turned away), and arms its role; anyone else is told why.
+ * The link is whoever runs the table handing out a seat, so it needs no
+ * approval and skips what the public listing asks (whether it is accepting
+ * signups, who may see it); only they can share it, and a new one revokes it.
+ * Being in the circle's Discord server is no part of it: a seat invites them
+ * there (`settlePlace`), and the game's role is theirs once they arrive.
  */
 export async function redeemInvite(env: Env, code: string, userId: PersonId): Promise<Redeemed> {
   const target = await inviteTarget(env, code)
   if (!target.ok) return target
   return joinAsPlayer(
     env,
-    { campaignId: target.campaign.id, state: target.state, circleId: target.circleId },
+    { campaignId: target.campaign.id, state: target.state },
     userId,
     // A table that moves on mid-join is asked again whether the link still opens.
     async () => {
@@ -330,22 +290,46 @@ export async function redeemInvite(env: Env, code: string, userId: PersonId): Pr
 
 /**
  * Take `userId` onto a table as a player, as following its invite does (the
- * rules above). Also how a linked game site's own invite seats its player on
+ * rules above), and as an ask to join does once it is let in (`answerAsk`). Also how a
+ * linked game site's own invite seats its player on
  * the Kith table (the gateway's `PUT /campaigns/{id}/seat`): the site's
  * invite is its GM's say-so as Kith's link is.
  */
 export async function joinAsPlayer(
   env: Env,
-  table: { campaignId: string; state: string; circleId: string },
+  table: { campaignId: string; state: string },
   userId: PersonId,
-  /** Asked again before a retry: why the way in no longer opens, if it doesn't. */
-  stillOpen: () => Promise<Refusal | undefined> = async () => undefined,
-  /**
-   * The game site that seats them, and whether they followed its invite just
-   * now: a page opened there by somebody it still seats is no wish to be back.
-   * Unset by a site that can't say yet, it is one if Kith still has to take them off it.
-   */
-  from?: { site: Site; invited: boolean | undefined }
+  ...rest: [stillOpen?: StillOpen, from?: From]
+): Promise<Redeemed> {
+  const joined = await takeSeat(env, table, userId, ...rest)
+  // In it already: whatever they are still to be told of that stands.
+  if (joined.ok && joined.outcome !== 'already')
+    await joinedAnyway(
+      env,
+      table.campaignId,
+      userId,
+      joined.outcome === 'waitlisted' ? 'waitlisted' : 'in'
+    )
+  return joined
+}
+
+/** Asked again before a retry: why the way in no longer opens, if it doesn't. */
+type StillOpen = () => Promise<Refusal | undefined>
+
+/**
+ * The game site that seats them, and whether they followed its invite just
+ * now: a page opened there by somebody it still seats is no wish to be back.
+ * Unset by a site that can't say yet, it is one if Kith still has to take them off it.
+ */
+type From = { site: Site; invited: boolean | undefined }
+
+/** `joinAsPlayer`, leaving an ask of theirs to whoever is answering it. */
+export async function takeSeat(
+  env: Env,
+  table: { campaignId: string; state: string },
+  userId: PersonId,
+  stillOpen: StillOpen = async () => undefined,
+  from?: From
 ): Promise<Redeemed> {
   const target = table
   const campaignId = table.campaignId
@@ -376,21 +360,9 @@ export async function joinAsPlayer(
     from && (from.invited ?? !(await seatedOnSites(env, campaignId, userId, from.site))) === false
   if (takenOff && opened) return { ok: false, why: 'left' }
   const running = target.state !== 'FORMING'
-  // A full running table seats nobody: don't knock on the server's door for them.
   if (running && (await full(env, campaignId))) return { ok: false, why: 'full' }
 
   if (!running) {
-    // A forming table is a signup, so it asks the server's door as the page's button does.
-    let standing: Awaited<ReturnType<typeof atTheDoor>> | 'unknown'
-    try {
-      standing = await atTheDoor(env, userId, target.circleId)
-    } catch (error) {
-      // Discord slow: as a signup does, go ahead, and ask again in a minute.
-      console.warn('server membership check failed; checking again later', error)
-      await checkLater(env, userId, target.circleId)
-      standing = 'unknown'
-    }
-    if (standing === 'declined') return { ok: false, why: 'door' }
     const claim = await d
       .select({ state: schema.signups.state })
       .from(schema.signups)
@@ -407,9 +379,7 @@ export async function joinAsPlayer(
     const outcome = await joinForming(env, campaignId, userId, 'seat', asked)
     if (outcome === 'unchanged') {
       const on = await already()
-      if (claim?.state === 'waitlisted') return { ...on, outcome: 'waitlisted' }
-      const held = claim?.state === 'in' && (await isProvisional(env, userId, target.circleId))
-      return held ? { ...on, outcome: 'held' } : on
+      return claim?.state === 'waitlisted' ? { ...on, outcome: 'waitlisted' } : on
     }
     // Started a moment ago: it seats people on its roster now, below.
     if (outcome === 'not-forming') {
@@ -424,7 +394,7 @@ export async function joinAsPlayer(
       if (now.state === 'FORMING') return { ok: false, why: 'unknown' }
       const closed = await stillOpen()
       if (closed) return { ok: false, why: closed }
-      return joinAsPlayer(env, { ...table, state: now.state }, userId, stillOpen, from)
+      return takeSeat(env, { ...table, state: now.state }, userId, stillOpen, from)
     }
     if (outcome !== 'seated' && outcome !== 'waitlisted') return { ok: false, why: 'unknown' }
     await track(env, 'signup.made', {
@@ -432,34 +402,8 @@ export async function joinAsPlayer(
       target: campaignTarget(campaignId),
       detail: outcome
     })
-    // Still waiting at the server's door: a seat is held, and theirs once let in; a waitlist is a waitlist.
-    if (await isProvisional(env, userId, target.circleId))
-      return { ok: true, campaignId, outcome: outcome === 'seated' ? 'held' : outcome }
     await rearm(d, [roleJob(userId, campaignId)])
     return { ok: true, campaignId, outcome }
-  }
-
-  // A running table seats them on its roster at once, so only somebody in the
-  // circle's server takes a seat (a roster member who can't see Discord would
-  // count as "in" every week), and its role goes to them now. Nobody is asked
-  // to let them in: a running table's door is whoever runs it, in Discord.
-  // Somebody without Discord plays through Kith.town and needs no server, but
-  // a "Not this time" still stands for them.
-  if ((await discordOf(env, userId)) === null) {
-    if ((await requestOf(env, userId, target.circleId))?.state === 'declined')
-      return { ok: false, why: 'door' }
-  } else if (await getSetting<string>(env, SETTING_KEYS.guildId, target.circleId)) {
-    // In the server is in, however they got there; a "Not this time" counts only outside it.
-    const declined = async () =>
-      (await requestOf(env, userId, target.circleId))?.state === 'declined'
-    let member: boolean
-    try {
-      member = await inServer(env, userId, target.circleId)
-    } catch (error) {
-      console.warn('server membership check failed', error)
-      return { ok: false, why: (await declined()) ? 'door' : 'retry' }
-    }
-    if (!member) return { ok: false, why: (await declined()) ? 'door' : 'waiting' }
   }
 
   // Armed first, so its other linked game sites hear of the seat whatever becomes of this request.
@@ -550,9 +494,5 @@ export const INVITE_REFUSALS = {
   ended: 'That campaign has ended, so it isn’t taking players.',
   full: 'That campaign is full. Ask whoever runs it whether a seat opens up.',
   removed: 'You were taken off that campaign. Ask whoever runs it if you’d like back on.',
-  left: 'You left that campaign. Follow an invite to play in it again.',
-  door: 'Kith.town can’t sign you up there, because you haven’t been let into its Discord server.',
-  waiting:
-    'That campaign plays in a Discord server you’re not in yet. Ask whoever runs it to let you in, then follow the link again.',
-  retry: 'Kith.town couldn’t reach Discord to check its server just now. Try again in a minute.'
+  left: 'You left that campaign. Follow an invite to play in it again.'
 } as const

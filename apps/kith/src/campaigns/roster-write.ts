@@ -7,7 +7,7 @@ import { isWithoutPlace } from './claims.ts'
 import { rearmStatement } from '../jobs/arm.ts'
 import { placeJob } from '../jobs/place.ts'
 import { asksForSeat } from './seat-asks.ts'
-import { nextInQueue } from './forming-signup.ts'
+import { forgetPlace, nextInQueue } from './forming-signup.ts'
 import { characterFromSignup } from './signup-character.ts'
 import { takenOff } from './seat-record.ts'
 import { dropLostAnswers, settleUpcoming } from './starting.ts'
@@ -298,6 +298,7 @@ export async function removeMember(
       }
     ),
     giveUpSignup(d, campaignId, userId, campaign?.state === 'FORMING'),
+    forgetPlace(d, campaignId, userId),
     // Their seat goes to the first in the queue, unless a signup of theirs still holds it.
     ...(campaign?.state === 'FORMING' ? nextInQueue(d, campaignId) : []),
     // A running table counts a guest's answer, so theirs would still say they are coming.

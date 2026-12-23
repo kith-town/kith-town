@@ -15,6 +15,7 @@ import { useServerParts } from '../places.ts'
 import { HoursFields, lengthOf, regularHours, spanOf } from '../components/HoursFields.tsx'
 import { OnDiscord } from '../components/OnDiscord.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
+import { WhoCanSee } from '../components/WhoCanSee.tsx'
 import { ZoneSelect } from '../components/ZoneSelect.tsx'
 import { dayHeading, dayOf, time } from '../format.ts'
 import { zoneName } from '../zone.ts'
@@ -40,6 +41,7 @@ export function CampaignTab() {
         <>
           {/* Keyed by the table and its circle, so moving to another of either starts its form afresh. */}
           <SettingsForm key={`${id}:${plan.data.circleId}`} plan={plan.data} />
+          <WhoCanSee plan={plan.data} />
           {plan.data.runsCircle ? <MoveCircle plan={plan.data} /> : null}
         </>
       ) : null}

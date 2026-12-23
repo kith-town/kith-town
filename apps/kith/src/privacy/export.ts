@@ -59,6 +59,7 @@ export async function exportUserData(
     surveyTemplates,
     circleVisits,
     serverRequests,
+    joinRequests,
     pollResponses,
     circlesYouOrganise,
     signIn,
@@ -101,6 +102,7 @@ export async function exportUserData(
     d.select().from(schema.surveyTemplates).where(eq(schema.surveyTemplates.userId, person)).all(),
     d.select().from(schema.circleVisits).where(eq(schema.circleVisits.userId, person)).all(),
     d.select().from(schema.serverRequests).where(eq(schema.serverRequests.userId, person)).all(),
+    d.select().from(schema.joinRequests).where(eq(schema.joinRequests.userId, person)).all(),
     d.select().from(schema.pollResponses).where(eq(schema.pollResponses.userId, person)).all(),
     d
       .select()
@@ -177,6 +179,8 @@ export async function exportUserData(
     codeOfConduct: await conductOf(env, person),
     circleVisits,
     serverRequests,
+    // Without who answered: that is somebody else's id.
+    joinRequests: joinRequests.map(({ decidedBy: _, ...ask }) => ask),
     pollResponses,
     circlesYouOrganise,
     siteBackports,

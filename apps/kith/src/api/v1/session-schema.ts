@@ -2,7 +2,7 @@ import { z } from '@hono/zod-openapi'
 import { Quorum } from './agenda-schema.ts'
 import { Person } from './schemas.ts'
 
-/** Who is looking, for the site's chrome: signed in or not, and where they stand at the server's door. */
+/** Who is looking, for the site's chrome: signed in or not, and whether they are in the first circle's server. */
 export const SiteSession = z
   .discriminatedUnion('signedIn', [
     z.object({ signedIn: z.literal(false) }),

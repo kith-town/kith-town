@@ -1,5 +1,5 @@
 import type { PersonId } from '../../people.ts'
-import { and, desc, eq, gte, inArray, isNull, lte, max, or } from 'drizzle-orm'
+import { and, eq, gte, inArray, isNull, lte, max, or } from 'drizzle-orm'
 import { dayOfClock } from '../../attendance/day-of.ts'
 import { circleIsStaging } from '../../projection/staging.ts'
 import type { z } from '@hono/zod-openapi'
@@ -8,15 +8,15 @@ import { db, schema } from '../../db/index.ts'
 import { circleOf } from '../../circles/index.ts'
 import { adminUser, askedForCircle } from '../../discord/admin-dm.ts'
 import { RESCHEDULE_JOB } from '../../polls/reschedule.ts'
+import { isFull } from '../../campaigns/forming-signup.ts'
+import { mayAnswer, newPlaces, waitingAsks } from '../../campaigns/join-requests.ts'
 import { gmOf } from '../../campaigns/roster.ts'
 import { attendanceRows } from '../../attendance/rows.ts'
 import { outKey } from '../../attendance/out-key.ts'
 import { quorumOf } from '../../attendance/quorum.ts'
 import { gmAnswered } from '../../sessions/gm-answered.ts'
 import { isResting, sessionTitle, type ProjectionTarget } from '../../projection/target.ts'
-import { doorKey } from '../../hub/door-key.ts'
-import { signupsOf } from '../../hub/held-signups.ts'
-import { decidersFor, namedFor } from '../../hub/server-door.ts'
+import { waitingInvites } from '../../hub/server-invite.ts'
 import { alertPlace } from '../../hub/alert-place.ts'
 import type { GameKind } from '../../hub/safety.ts'
 import { gmsOf } from '../../hub/stop-now.ts'
@@ -43,8 +43,10 @@ export const STOP_SIGN_DAYS = 14
  *
  * - **On hold**: a rostered session somebody can't make, for its GM and the
  *   circle's admin, the two `decide` (src/sessions/gm-call.ts) lets answer.
- * - **At the door**: somebody waiting to be let into the server, for the
- *   people `decidersFor` DMs, and anybody who runs that circle.
+ * - **Asks to join**: for whoever may answer one (`mayAnswer`): the campaign's
+ *   GMs, whoever runs its circle, and the circle's admin.
+ * - **Answered**: they were let in or told not this time, or a seat came up on a
+ *   waitlist, until they say "Got it"; and the invite to its Discord server, until they use it.
  * - **Recap**: a session played in the last fortnight with nothing written
  *   about it, for its GM (`mayRecap`).
  * - **Survey**: an open survey of a table somebody plays at, until they answer
@@ -72,7 +74,9 @@ export async function inboxOf(
   const items = (
     await Promise.all([
       onHold(env, userId, seconds),
-      atTheDoor(env, userId, acts),
+      asks(env, userId, acts),
+      places(env, userId),
+      serverInvites(env, userId),
       recapsDue(env, userId, seconds),
       unanswered(env, userId, seconds),
       safety(env, userId, seconds, acts),
@@ -241,41 +245,51 @@ async function onHold(env: Env, userId: PersonId, seconds: number): Promise<Item
   return out
 }
 
-async function atTheDoor(
+async function asks(
   env: Env,
   userId: PersonId,
   acts: ReturnType<typeof actsMemo>
 ): Promise<Item[]> {
-  const rows = await db(env)
-    .select({ request: schema.serverRequests, user: schema.users })
-    .from(schema.serverRequests)
-    .innerJoin(schema.users, eq(schema.serverRequests.userId, schema.users.id))
-    .where(and(eq(schema.serverRequests.state, 'pending'), isNull(schema.serverRequests.joinedAt)))
-    .orderBy(desc(schema.serverRequests.createdAt))
-    .all()
   const out: Item[] = []
-  // Every circle is asked through the page's own `acts`, once for the whole
-  // page however many are at the door, and only once somebody is.
-  const doorActs = (circleId: string) => acts(circleId)
-  for (const { request, user } of rows) {
-    if (request.userId === userId) continue
-    const circleId = request.circleId
-    const mine =
-      (await decidersFor(env, request.userId, circleId)).includes(userId) ||
-      (await doorActs(circleId))
-    if (!mine) continue
-    const signups = await signupsOf(env, request.userId, circleId)
+  for (const { ask, person, campaign } of await waitingAsks(env)) {
+    const circleId = circleOf(campaign)
+    if (!(await mayAnswer(env, { ask, campaign }, userId, acts))) continue
     out.push({
-      kind: 'door',
-      id: `door:${doorKey(request.userId, circleId)}`,
-      at: request.createdAt,
+      kind: 'ask',
+      id: `ask:${ask.id}`,
+      at: ask.askedAt,
       circleId,
-      table: null,
-      person: personFrom(user),
-      tables: await namedFor(env, userId, signups, doorActs)
+      table: { id: campaign.id, name: campaign.name },
+      askId: ask.id,
+      person,
+      full: await isFull(env, campaign.id)
     })
   }
   return out
+}
+
+async function places(env: Env, userId: PersonId): Promise<Item[]> {
+  return (await newPlaces(env, userId)).map(row => ({
+    kind: 'place' as const,
+    id: `place:${row.askId}:${row.place}`,
+    at: row.at ?? 0,
+    circleId: circleOf(row),
+    table: { id: row.campaignId, name: row.name },
+    askId: row.askId,
+    place: row.place
+  }))
+}
+
+async function serverInvites(env: Env, userId: PersonId): Promise<Item[]> {
+  return (await waitingInvites(env, userId)).map(({ circleId, circle, at, url }) => ({
+    kind: 'server-invite' as const,
+    id: `server-invite:${circleId}`,
+    at: at ?? 0,
+    circleId,
+    table: null,
+    circle,
+    url
+  }))
 }
 
 /**
@@ -573,17 +587,4 @@ export async function markSuggestionFor(
   const game = (await gamesOf(env, [row])).get(`${row.gameKind}:${row.gameId}`)
   if (!game || !(await hearsAbout(env, userId, game, actsMemo(env, userId)))) return false
   return markSuggestion(env, id, read, userId)
-}
-
-/** Whether this person may answer somebody waiting at a circle's door: one of the people DMed, or somebody who runs that circle. */
-export async function mayAnswerDoor(
-  env: Env,
-  userId: PersonId,
-  waitingId: string,
-  circleId: string
-): Promise<boolean> {
-  // Nobody lets themselves in, whatever they run.
-  if (waitingId === userId) return false
-  if ((await decidersFor(env, waitingId, circleId)).includes(userId)) return true
-  return canAct(env, userId, { circleId })
 }

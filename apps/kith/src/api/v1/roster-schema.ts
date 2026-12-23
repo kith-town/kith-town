@@ -27,14 +27,21 @@ export const RosterMembers = z
           characterName: z.string().nullable(),
           state: z.enum(['in', 'waitlisted', 'interested', 'held']).openapi({
             description:
-              'in: joins the roster when it starts; waitlisted: behind its full seats; interested: holds no seat; held: waiting to be let into its Discord server.'
+              'in: joins the roster when it starts; waitlisted: behind its full seats; interested: holds no seat. Never held any more.'
           })
         })
       )
       .openapi({
         description:
           'Who has signed up and isn’t on the roster yet, while it is forming. Empty once it starts.'
-      })
+      }),
+    joining: z
+      .array(z.object({ id: z.string(), person: Person, askedAt: z.number().int() }))
+      .openapi({ description: 'Who asks to join it and waits for an answer: `PUT /asks/{id}`.' }),
+    full: z.boolean().openapi({ description: 'Every seat is taken.' }),
+    acceptingSignups: z.boolean().openapi({
+      description: 'People may ask to join from its page. An invite link works either way.'
+    })
   })
   .openapi('RosterMembers')
 export type RosterMembers = z.infer<typeof RosterMembers>

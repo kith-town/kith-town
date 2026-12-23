@@ -37,8 +37,14 @@ rules that are easy to violate by accident.
   Who may run a circle is `canAct` (`src/hub/visibility.ts`) and nothing else: its GM,
   the owner, and a campaign's GMs for that campaign. Kith has two roles, GM and player
   (Jrvs, Dec 16): no organiser list and no server role grant anything. Beside it, only
-  the person an ask was sent to (the GM a door request was DMed to, a poll's
-  opener) may answer that one ask.
+  the person an ask was sent to (a poll's opener) may answer that one ask.
+- **People ask to join, or are invited** (Jrvs, Dec 22). An ask (`join_requests`,
+  `src/campaigns/join-requests.ts`) gives nothing until whoever runs the campaign lets
+  them in: `answerAsk`, the one way, from the Inbox, the Party tab or the DM. An invite
+  link needs no approval. The answer is told to them either way. `campaigns.accepting_signups` is the GM's one switch for asks,
+  and starting a campaign leaves it alone. A place never waits on Discord: it is what
+  arms the invite to the circle's server (`src/hub/server-invite.ts`), then, or once they
+  attach a Discord or the circle connects a server. Interested gives nothing at all.
 - **A row knows its circle.** Every campaign, game and date poll names its
   circle when it is made (`test/circle-inserts.test.ts` holds it), and reads only its own
   circle's settings: `circleOf(row)`, `targetCircle(target)`. A view with no row reads

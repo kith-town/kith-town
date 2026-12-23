@@ -164,6 +164,7 @@ const EMPTY = `NOT EXISTS (SELECT 1 FROM sessions WHERE campaign_id = ?1 AND sta
   AND NOT EXISTS (SELECT 1 FROM date_polls WHERE campaign_id = ?1)
   AND NOT EXISTS (SELECT 1 FROM surveys WHERE campaign_id = ?1)
   AND NOT EXISTS (SELECT 1 FROM signups WHERE target_type = 'campaign_forming' AND target_id = ?1 AND state != 'out')
+  AND NOT EXISTS (SELECT 1 FROM join_requests WHERE campaign_id = ?1 AND state = 'pending')
   AND NOT EXISTS (SELECT 1 FROM interest_claims WHERE target_type = 'campaign_forming' AND target_id = ?1)
   AND NOT EXISTS (SELECT 1 FROM pages WHERE target_type = 'campaign' AND target_id = ?1)
   AND NOT EXISTS (SELECT 1 FROM words WHERE collection = 'games' AND slug = ?1)

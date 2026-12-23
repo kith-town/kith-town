@@ -252,7 +252,7 @@ describe('leaving a username', () => {
 })
 
 describe('signing in later', () => {
-  it('makes the claim a real Interested signup, letting a stranger in', async () => {
+  it('makes the claim a real Interested signup, and invites nobody anywhere for it', async () => {
     await claim('/api/v1/campaigns/colossus/interest', 'newcomer_42')
     const res = await app.fetch(
       new Request('https://kith.test/console/callback?code=c1&state=s1', {
@@ -271,12 +271,7 @@ describe('signing in later', () => {
     expect(await confirmClaimsNow(env, newcomer)).toBe(1)
     expect((await signupOf('campaign_forming', 'colossus', newcomer))?.state).toBe('interested')
     expect((await claims())[0]).toMatchObject({ confirmedBy: newcomer })
-    const request = await db(env)
-      .select()
-      .from(schema.serverRequests)
-      .where(eq(schema.serverRequests.userId, newcomer))
-      .get()
-    expect(request).toMatchObject({ state: 'approved', inviteCode: 'inv1' })
+    expect(await db(env).select().from(schema.serverRequests).all()).toEqual([])
   })
 
   it('only for that exact username', async () => {
@@ -294,14 +289,6 @@ describe('signing in later', () => {
     expect(await confirmClaimsNow(env, '3001')).toBe(0)
     expect((await claims())[0]).toMatchObject({ confirmedBy: null })
     expect(await db(env).select().from(schema.serverRequests).all()).toEqual([])
-  })
-
-  it("doesn't sign up somebody who was turned away", async () => {
-    await claim('/api/v1/campaigns/colossus/interest', 'newcomer_42')
-    await addPerson('3001', { username: 'newcomer_42' })
-    await db(env).insert(schema.serverRequests).values({ userId: '3001', state: 'declined' })
-    expect(await confirmClaimsNow(env, '3001')).toBe(0)
-    expect(await signupOf('campaign_forming', 'colossus', '3001')).toBeUndefined()
   })
 
   it('is forgotten with the rest of their data', async () => {

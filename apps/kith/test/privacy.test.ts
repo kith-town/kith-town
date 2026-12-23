@@ -232,6 +232,9 @@ describe('delete-my-data', () => {
       env.DB.prepare("INSERT INTO site_seats VALUES ('age-of-umbra', '1001', 'salvageunion')"),
       env.DB.prepare(
         "INSERT INTO unread_news SELECT id, '1001', 1, 0, 1, 0, 0, 1 FROM sessions LIMIT 1"
+      ),
+      env.DB.prepare(
+        "INSERT INTO join_requests (id, campaign_id, user_id) VALUES ('ask-1', 'age-of-umbra', '1001')"
       )
     ])
 
@@ -245,6 +248,7 @@ describe('delete-my-data', () => {
       'feedback',
       'funnel_events',
       'interest_claims',
+      'join_requests',
       'person_conduct',
       'seat_asks',
       'session_logs',
@@ -266,6 +270,7 @@ describe('delete-my-data', () => {
       campaign_members: 1,
       signups: 1,
       seat_asks: 1,
+      join_requests: 1,
       site_seats: 1,
       unread_news: 1,
       sign_in_accounts: 1,
@@ -307,6 +312,7 @@ describe('delete-my-data', () => {
       'sign_in_accounts',
       'funnel_events',
       'interest_claims',
+      'join_requests',
       'session_logs',
       'site_backports',
       'stop_signs'
@@ -511,6 +517,7 @@ describe('delete my data, from the console', () => {
       'feedback',
       'funnel_events',
       'interest_claims',
+      'join_requests',
       'person_conduct',
       'seat_asks',
       'session_logs',

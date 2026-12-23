@@ -12,8 +12,6 @@ import { keptOff } from '../campaigns/seat-record.ts'
 import { joinForming } from '../campaigns/forming-signup.ts'
 import { rearm } from '../jobs/arm.ts'
 import type { InteractionUser } from '../discord/types.ts'
-import { atTheDoor, checkLater, isProvisional } from './server-door.ts'
-import { roleJob } from './game-role.ts'
 import { listingFor } from './listings.ts'
 import { ANONYMOUS } from './visibility.ts'
 import { campaignTarget, track } from '../obs/funnel.ts'
@@ -24,8 +22,7 @@ import { campaignTarget, track } from '../obs/funnel.ts'
  * fallback. A claim is not an identity: it holds no seat and gives no role
  * until Discord vouches for the name, which is when somebody signs in to Kith
  * with that username (`confirmClaimsFor`). Then it becomes an ordinary
- * Interested signup for that Discord id, through the same door every signup
- * goes through.
+ * Interested signup for that Discord id.
  *
  * Finding that username in the Kith server is *not* a confirmation, only a
  * hint for the GM: anybody can type a member's name, and a typed name that
@@ -114,26 +111,15 @@ export type ConfirmOutcome = 'confirmed' | 'closed' | 'turned-away' | 'not-signe
 
 /**
  * Make a claim a real Interested signup for `person`, the way the site's own
- * button would: the game must still be taking signups, the door must not have
- * said no, and only a signup that lands confirms the claim. Otherwise the
+ * button would: the game must still be forming and accepting signups, and only a signup that lands confirms the claim. Otherwise the
  * claim stays as it was.
  */
 async function confirm(env: Env, claim: Claim, person: PersonId): Promise<ConfirmOutcome> {
   if (!(await stillOpen(env, claim))) return 'closed'
   // Taken off it by whoever runs it: no more theirs to rejoin here than by its button.
   if (await keptOff(env, claim.targetId, person)) return 'turned-away'
-  const circleId = await circleOfCampaign(env, claim.targetId)
-  try {
-    if ((await atTheDoor(env, person, circleId)) === 'declined') return 'turned-away'
-  } catch (error) {
-    console.warn('interest: membership check failed; checking again later', person, error)
-    await checkLater(env, person, circleId)
-  }
   const outcome = await joinForming(env, claim.targetId, person, 'interested')
   if (outcome !== 'interested' && outcome !== 'unchanged') return 'not-signed-up'
-  if (outcome === 'interested' && !(await isProvisional(env, person, circleId))) {
-    await rearm(db(env), [roleJob(person, claim.targetId)])
-  }
   await db(env)
     .update(schema.interestClaims)
     .set({ confirmedBy: person, confirmedAt: Math.floor(Date.now() / 1000) })

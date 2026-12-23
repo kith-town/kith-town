@@ -20,6 +20,9 @@ export type News =
       told?: number
     }
   | { what: 'poll'; pollId: string }
+  /** Somebody asks to join, for whoever answers; and the answer, for them (`join-news.ts`). */
+  | { what: 'ask'; askId: string }
+  | { what: 'place'; askId: string; place: 'in' | 'waitlisted' | 'declined' | 'left-out' }
   /** On after all: played without somebody, or put back on. `at` is when it was decided, of the date it had. */
   | {
       what: 'goes-ahead' | 'back-on'
@@ -46,8 +49,18 @@ export type News =
 
 export const newsJobId = (what: News['what'], about: string) => `${NEWS_JOB}:${what}:${about}`
 
+const aboutOf = (news: News) =>
+  'pollId' in news
+    ? news.pollId
+    : // Each answer its own: a second press never takes the first one's place.
+      news.what === 'place'
+      ? `${news.askId}:${news.place}`
+      : 'askId' in news
+        ? news.askId
+        : news.sessionId
+
 const newsJob = (news: News) => ({
-  id: newsJobId(news.what, news.what === 'poll' ? news.pollId : news.sessionId),
+  id: newsJobId(news.what, aboutOf(news)),
   kind: NEWS_JOB,
   payload: { ...news },
   runAt: Math.floor(Date.now() / 1000)

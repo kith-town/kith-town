@@ -56,7 +56,7 @@ export async function tellAdminOnce(
 }
 
 /** Posts a notice in a channel, claimed first so it goes up once. */
-async function postOnce(
+export async function postOnce(
   env: Env,
   channelId: string,
   { targetId, label, payload, circleId }: Notice

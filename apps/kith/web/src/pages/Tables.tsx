@@ -226,8 +226,9 @@ function MakeTable({ circles, asked }: { circles: Circle[]; asked: string | unde
           <SubmitButton disabled={make.isPending || !name.trim()}>Make it</SubmitButton>
         </div>
         <p className="muted" style={{ fontSize: 13 }}>
-          It starts forming, taking sign-ups. Start it from its Sessions tab; its Settings tab sets
-          how it runs. Made on a game site too, it’s yours there as well, linked to this one.
+          Only people with your invite link can join. To let anyone sign up, change who can see it
+          in Settings. Start it from its Sessions tab. Made on a game site too, it’s yours there as
+          well, linked to this one.
         </p>
       </form>
     </section>

@@ -20,7 +20,7 @@ function move(from: CampaignState, to: CampaignState): { label: string; confirm?
     return from === 'FORMING'
       ? {
           label: 'Start it',
-          confirm: 'Everybody signed up to it joins its roster, and it stops taking sign-ups.'
+          confirm: 'Everybody signed up to it joins its roster.'
         }
       : { label: 'Bring it back' }
   }
@@ -36,7 +36,6 @@ function signupCount({ members, signups }: RosterList): string {
   const said = (
     [
       ['in', 'signed up'],
-      ['held', 'not in your Discord server yet'],
       ['waitlisted', 'on the waitlist'],
       ['interested', 'interested']
     ] as const

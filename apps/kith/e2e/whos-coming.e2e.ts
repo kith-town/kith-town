@@ -137,13 +137,7 @@ for (const [name, over, says, button] of [
     'Join the waitlist'
   ],
   ['no seat', { seatsLeft: 0, joining: 'full' }, /^This campaign is full\./, null],
-  ['your own place', { mine: 'in' }, /^You’re already in this one\.$/, null],
-  [
-    'a place held at the server’s door',
-    { mine: 'held' },
-    /^Your place is held\./,
-    'I’m in the server now'
-  ]
+  ['your own place', { mine: 'in' }, /^You’re already in this one\.$/, null]
 ] as const) {
   test(`an invite says what it opens onto: ${name}`, async ({ page }) => {
     await standIn(page, {
@@ -158,20 +152,6 @@ for (const [name, over, says, button] of [
     if (button) await expect(buttons).toHaveAccessibleName(button)
   })
 }
-
-test('a place still held after asking again can be asked about again', async ({ page }) => {
-  await standIn(page, {
-    'GET /session': SIGNED_IN,
-    'GET /me': me,
-    'GET /invites/abcdefghijklmnop': invite({ mine: 'held' }),
-    'POST /invites/abcdefghijklmnop': { campaignId: 'lantern', outcome: 'held' }
-  })
-  await page.goto('/invite/abcdefghijklmnop')
-  const again = page.getByRole('button', { name: 'I’m in the server now' })
-  await again.click()
-  await expect(page.getByText('Discord doesn’t show you in the server yet.')).toBeVisible()
-  await expect(again).toBeEnabled()
-})
 
 test('Party holds still where there is no server to search and no invite link', async ({
   page
@@ -190,6 +170,9 @@ test('Party holds still where there is no server to search and no invite link', 
     'GET /campaigns/lantern/members': {
       asks: 'person-1',
       signups: [],
+      joining: [],
+      full: false,
+      acceptingSignups: true,
       members: [
         { person: SIGNED_IN.user, role: 'gm', characterName: null, ghost: false, bot: false }
       ]
@@ -279,5 +262,7 @@ test('a forming campaign’s own GM isn’t asked to sign up for a seat', async 
     await page.goto('/games/lantern')
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('The Lantern Road')
     await expect(play).toHaveCount(buttons)
+    // Theirs is the way to run it.
+    await expect(page.getByRole('link', { name: 'Run it' })).toHaveCount(1 - buttons)
   }
 })

@@ -18,14 +18,17 @@ import { customIds } from '@kithtown/bot/custom-id'
 
 export const NAMESPACE = 'o1'
 
-/** Every action a press or a modal can carry. An action is never reused once retired. */
+/**
+ * Every action a press or a modal can carry. An action is never reused once retired:
+ * `door` (letting somebody into the server, until December 2026) is one.
+ */
 const ACTIONS = [
   'attend',
   'attend-note',
   'attended',
   'correction',
-  'door',
   'gm',
+  'join',
   'nogame',
   'ping',
   'poll',

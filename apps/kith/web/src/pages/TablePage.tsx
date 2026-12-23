@@ -429,8 +429,12 @@ function Embed({ id }: { id: string }) {
           </>
         ) : card.isPending ? null : card.error instanceof ApiError && card.error.status === 404 ? (
           <p className="muted">
-            Only a public campaign that’s running or signing up gets a card. Make it public on
-            Settings and it shows up here.
+            Only a public campaign that’s running or signing up gets a card. Change who can see it
+            in{' '}
+            <Link to="/tables/$id/campaign" params={{ id }}>
+              Settings
+            </Link>{' '}
+            and it shows up here.
           </p>
         ) : (
           <div className="notice error">

@@ -33,6 +33,7 @@ import {
 } from './email-reminders.ts'
 import { heard } from './heard.ts'
 import type { ClockOf } from '../campaigns/clock.ts'
+import { emailAsk, emailPlace } from './join-news.ts'
 import { type News, newsJobId } from './news-job.ts'
 
 /**
@@ -91,6 +92,10 @@ export function emailNews(env: Env, news: News, tried = 0): Promise<void> {
       return emailIsOn(env, news, again)
     case 'poll':
       return emailPollOpen(env, news.pollId, again)
+    case 'ask':
+      return emailAsk(env, news.askId, again)
+    case 'place':
+      return emailPlace(env, news, again)
     case 'moved':
       return emailMoved(env, news, again)
   }
@@ -324,7 +329,7 @@ async function emailPollOpen(env: Env, pollId: string, again: boolean): Promise<
   const ask = session
     ? `${sessionTitle(session)} needs a new date.`
     : `${campaign.name} is looking for its first day.`
-  // Whoever the Inbox asks: not somebody still at the server door, whose Inbox has no poll.
+  // Whoever the Inbox asks, and nobody else.
   const people: PersonId[] = []
   for (const { userId } of await sessionRosterOf(env, campaign.id))
     if ((await pollAccess(env, pollId, userId))?.answers) people.push(userId)

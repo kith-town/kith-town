@@ -108,14 +108,14 @@ export async function auditPage(env: Env, query: AuditQuery = {}): Promise<Audit
 
 /**
  * One circle's rows: its own tables, games and their sessions, their pages
- * and links, the circle itself (its organisers), its settings, and its server's door.
+ * and links, the circle itself (its organisers), its settings, and its old server's door.
  *
  * A row names its target and not its circle, so the circle is read through the
  * target as it is now. A table or game since deleted takes its rows with it
  * from this view (the console's whole log still has them). A setting's row
  * carries its circle in `detail` from this change on; the ones written before
  * it were all the first circle's, which was the only one the console wrote.
- * The door is `HOME_CIRCLE`'s server's, until a door request names its circle.
+ * The door's rows (`server.let-in`, before December 2026) are `HOME_CIRCLE`'s server's.
  */
 function ofCircle(circleId: string) {
   const first = circleId === FIRST_CIRCLE_ID ? 1 : 0

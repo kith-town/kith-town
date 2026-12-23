@@ -36,11 +36,36 @@ export const InboxItem = z
       required: z.number().int().openapi({ description: 'How many it needs to run.' })
     }),
     z.object({
-      kind: z.literal('door'),
+      kind: z.literal('ask'),
       ...inboxBase,
-      person: Person,
-      tables: z.array(z.string()).openapi({ description: 'The campaigns they signed up to.' })
+      askId: z.string(),
+      person: Person.openapi({ description: 'Who asks to join the campaign.' }),
+      full: z.boolean().openapi({
+        description:
+          'Every seat is taken: let in, they go on the waitlist of a forming one; a running one can’t let them in.'
+      })
     }),
+    z
+      .object({
+        kind: z.literal('place'),
+        ...inboxBase,
+        askId: z.string(),
+        place: z.enum(['in', 'waitlisted', 'declined', 'left-out'])
+      })
+      .openapi({
+        description:
+          'Whoever runs a campaign answered your ask to join, a seat came up for you on its waitlist, or it started without one for you (`left-out`).'
+      }),
+    z
+      .object({
+        kind: z.literal('server-invite'),
+        ...inboxBase,
+        circle: z.string(),
+        url: z.string()
+      })
+      .openapi({
+        description: 'Your invite to the Discord server of a campaign you’re in, until you use it.'
+      }),
     z
       .object({
         kind: z.literal('poll'),

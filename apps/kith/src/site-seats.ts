@@ -308,9 +308,8 @@ async function leftAt(env: Env, { campaignId, userId, at, landedBy }: SeatJob): 
 /**
  * Whether they hold a player's place at the table now: on its roster as one who
  * plays, or among a forming table's signups (`hasPlace`). `null` when it is
- * neither yes nor no, and no site is to be told either: its GM, a ghost,
- * somebody waitlisted or Interested (who has no place, if they `gaveUp` one),
- * or one held at the server's door.
+ * neither yes nor no, and no site is to be told either: its GM, a ghost, or
+ * somebody waitlisted or Interested (who has no place, if they `gaveUp` one).
  */
 export async function playsAt(
   env: Env,

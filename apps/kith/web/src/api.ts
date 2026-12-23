@@ -10,7 +10,6 @@ import {
   useQueryClient
 } from '@tanstack/react-query'
 import { errorMessage, readAnswer } from './answer.ts'
-import type { DoorAnswer } from './inbox.ts'
 import type { NewSurvey, SurveyQuestion } from './survey-question.ts'
 import type { Seat } from './seat.ts'
 
@@ -53,12 +52,11 @@ export interface Listing {
   interested: number
   when: { startsAt: number | null; endsAt: number | null; intervalWeeks: number | null }
   where: string | null
-  mine: 'in' | 'waitlisted' | 'interested' | null
-  /** The viewer's signup is held until they're let into the Kith server. */
-  held: boolean
-  /** Your invite to the table's server: signed up, let in, and not there yet. */
+  /** `asked` waits for its GM to answer; `declined` is that they said not this time. */
+  mine: 'in' | 'waitlisted' | 'interested' | 'asked' | 'declined' | null
+  /** Your invite to its Discord server, while you're in it and not there yet. */
   invite: string | null
-  /** The game's scheduling channel in Discord, once the viewer is signed up and not held. */
+  /** The game's scheduling channel in Discord, once the viewer is in it. */
   channelUrl: string | null
   /** The circle whose table it is. */
   circle: { id: string; name: string }
@@ -138,11 +136,11 @@ export const useAgenda = (scope: 'mine' | 'public') =>
     placeholderData: keepPreviousData
   })
 
-/** Sign up In or Interested, or un-sign up. In on a full table is the waitlist. */
+/** Ask to play, say you're Interested, or take either back. */
 export function useSignup(listing: Pick<Listing, 'kind' | 'id'>) {
   const client = useQueryClient()
   return useMutation({
-    // In is `seat` to the API; In on a full table is the waitlist.
+    // In is `seat` to the API: an ask, for whoever runs it to answer.
     mutationFn: (action: 'in' | 'interested' | 'out') =>
       api<unknown>(`/api/v1/campaigns/${encodeURIComponent(listing.id)}/signup`, {
         method: 'PUT',
@@ -155,8 +153,6 @@ export function useSignup(listing: Pick<Listing, 'kind' | 'id'>) {
       void client.invalidateQueries({ queryKey: ['table', listing.kind, listing.id] })
       void client.invalidateQueries({ queryKey: ['home'] })
       void client.invalidateQueries({ queryKey: ['homes'] })
-      // A first signup from somebody outside the server makes them wait at the door.
-      void client.invalidateQueries({ queryKey: ['me'] })
     }
   })
 }
@@ -199,6 +195,7 @@ export function useListingEdit(listing: Pick<Listing, 'kind' | 'id'>) {
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ['listing', listing.kind, listing.id] })
       void client.invalidateQueries({ queryKey: ['table', listing.kind, listing.id] })
+      void client.invalidateQueries({ queryKey: ['campaign-plan', listing.id] })
       void client.invalidateQueries({ queryKey: ['home'] })
       void client.invalidateQueries({ queryKey: ['homes'] })
     }
@@ -919,21 +916,6 @@ export const useCircleChanges = (id: string) =>
     retry: false
   })
 
-/** Somebody at a circle's door. Mirrors `DoorEntry` in src/api/v1/schemas.ts. */
-export interface DoorEntry {
-  person: Person
-  state: 'pending' | 'approved' | 'declined'
-  askedAt: number
-  decidedAt: number | null
-  invite: string | null
-  signups: {
-    kind: 'campaign'
-    id: string
-    name: string
-    state: 'in' | 'waitlisted' | 'interested'
-  }[]
-}
-
 /** Where people get stuck on the way in. Mirrors `SignupFunnel` in src/api/v1/schemas.ts. */
 export interface SignupFunnel {
   counts: { step: string; n: number }[]
@@ -949,39 +931,12 @@ export interface SignupFunnel {
   pages: { target: string; signedOut: number; signedIn: number; signups: number }[]
 }
 
-export const useCircleDoor = (id: string) =>
-  useQuery({
-    queryKey: ['circle-door', id],
-    queryFn: () =>
-      api<{ asOf: number; rows: DoorEntry[] }>(`/api/v1/circles/${encodeURIComponent(id)}/door`),
-    retry: false
-  })
-
 export const useCircleSignups = (id: string) =>
   useQuery({
     queryKey: ['circle-signups', id],
     queryFn: () => api<SignupFunnel>(`/api/v1/circles/${encodeURIComponent(id)}/signups`),
     retry: false
   })
-
-/** An answer at a circle's door: the inbox's own (`PUT /door/{id}`), then the door re-read. */
-export function useDoorAnswer(id: string) {
-  const client = useQueryClient()
-  return useMutation({
-    mutationFn: ({ userId, answer }: { userId: string; answer: 'let-in' | 'turn-away' }) =>
-      api<DoorAnswer>(`/api/v1/door/${encodeURIComponent(userId)}`, {
-        method: 'PUT',
-        body: { answer, circleId: id }
-      }),
-    onSettled: () => {
-      void client.invalidateQueries({ queryKey: ['circle-door', id] })
-      void client.invalidateQueries({ queryKey: ['people'] })
-      void client.invalidateQueries({ queryKey: ['circle-signups', id] })
-      void client.invalidateQueries({ queryKey: ['circle-changes', id] })
-      void client.invalidateQueries({ queryKey: ['inbox'] })
-    }
-  })
-}
 
 interface SurveyBase {
   id: string

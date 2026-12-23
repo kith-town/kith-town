@@ -317,27 +317,11 @@ describe("a circle's changes", () => {
   })
 })
 
-describe("a circle's sign-ups and door", () => {
-  it("keeps each circle's door its own, and the funnel the first circle's", async () => {
-    await env.DB.prepare('DELETE FROM server_requests').run()
-    await db(env)
-      .insert(schema.serverRequests)
-      .values([
-        { userId: 'p-1', circleId: FIRST_CIRCLE_ID, state: 'pending' },
-        { userId: 'gm-1', circleId: 'second', state: 'pending' }
-      ])
-    expect(
-      (await api('GET', `/circles/${FIRST_CIRCLE_ID}/signups`, await as('owner-1'))).status
-    ).toBe(200)
-    const first = (await (
-      await api('GET', `/circles/${FIRST_CIRCLE_ID}/door`, await as('owner-1'))
-    ).json()) as Door
-    expect(first.rows.map(r => r.person.id)).toEqual(['p-1'])
-    const second = (await (
-      await api('GET', '/circles/second/door', await as('owner-2'))
-    ).json()) as Door
-    expect(second.rows.map(r => r.person.id)).toEqual(['gm-1'])
-    expect((await api('GET', '/circles/second/signups', await as('owner-2'))).status).toBe(404)
-    await env.DB.prepare('DELETE FROM server_requests').run()
+describe("a circle's sign-ups", () => {
+  it('shows the funnel to whoever runs the first circle, and has none for another', async () => {
+    const read = async (circle: string, who: string) =>
+      (await api('GET', `/circles/${circle}/signups`, await as(who))).status
+    expect(await read(FIRST_CIRCLE_ID, 'owner-1')).toBe(200)
+    expect(await read('second', 'owner-2')).toBe(404)
   })
 })
