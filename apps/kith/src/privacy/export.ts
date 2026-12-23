@@ -2,6 +2,7 @@ import { and, eq, gt, or } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { discordOf } from '../db/users.ts'
+import { conductOf } from '../hub/conduct.ts'
 import type { PersonId } from '../people.ts'
 import { signInAccountOf } from '../console/session.ts'
 import { emailedTo } from '../notify/email-reminders.ts'
@@ -170,6 +171,7 @@ export async function exportUserData(
     apiTokens,
     surveyAnswers,
     surveyTemplates,
+    codeOfConduct: await conductOf(env, person),
     circleVisits,
     serverRequests,
     pollResponses,

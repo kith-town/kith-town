@@ -13,6 +13,7 @@ import {
   useSiteAccounts,
   useTokens
 } from '../account.ts'
+import { Link } from '@tanstack/react-router'
 import { api, useMe } from '../api.ts'
 import { initials, shortDate as day } from '../format.ts'
 import { signInHref } from '../signin.ts'
@@ -86,6 +87,18 @@ export function Account() {
 
           {discord ? <BotDms /> : null}
 
+          <section className="panel">
+            <h2 className="panel-head label">Your code of conduct</h2>
+            <div className="panel-body">
+              <p className="muted">How you like to play. Every campaign you run shows it.</p>
+              <div className="row">
+                <Link to="/coc" className="btn">
+                  Read or change it
+                </Link>
+              </div>
+            </div>
+          </section>
+
           <Feeds />
 
           <Tokens />
@@ -97,8 +110,8 @@ export function Account() {
             <div className="panel-body">
               <p className="muted">
                 Kith.town keeps your sign-ins, name and picture, your campaigns, answers and seats,
-                these settings, your feed token and the hashes of your API tokens. It never sells or
-                shares them. <a href="/privacy">Privacy at Kith.town</a>
+                your code of conduct, these settings, your feed token and the hashes of your API
+                tokens. It never sells or shares them. <a href="/privacy">Privacy at Kith.town</a>
               </p>
               <div className="row">
                 <Button href="/api/v1/me/data">Download my data</Button>

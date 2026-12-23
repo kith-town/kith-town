@@ -198,6 +198,7 @@ describe('the conversion', () => {
 /** Made since the conversion, so never held an old id. */
 const SINCE = [
   'survey_templates.user_id',
+  'person_conduct.user_id',
   'stop_signs.gm_user_id',
   'seat_asks.user_id',
   'site_seats.user_id'

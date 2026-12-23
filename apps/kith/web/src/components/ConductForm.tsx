@@ -1,0 +1,115 @@
+import { useState } from 'react'
+import type { UseMutationResult } from '@tanstack/react-query'
+import { Button } from '@kithtown/ui/react/button'
+import { CONDUCT_MAX, useCampaignConduct, useSaveCampaignConduct } from '../conduct.ts'
+import { Markdown } from '../markdown.tsx'
+import { SubmitButton } from './SubmitButton.tsx'
+
+/** Writes one code of conduct, in Markdown, beside how it will read. Saving it empty takes it away. */
+export function ConductForm({
+  id,
+  label,
+  saved,
+  save,
+  onDone
+}: {
+  id: string
+  label: string
+  /** As it is kept now; empty for none. */
+  saved: string
+  save: Pick<UseMutationResult<unknown, Error, string>, 'mutate' | 'isPending' | 'error'>
+  /** Where the form is opened to write, and shut after: called on both ways out. */
+  onDone?: () => void
+}) {
+  const [text, setText] = useState(saved)
+  const [kept, setKept] = useState(false)
+  const changed = text.trim() !== saved.trim()
+  return (
+    <form
+      className="stack"
+      onSubmit={e => {
+        e.preventDefault()
+        if (!changed || save.isPending) return
+        save.mutate(text.trim(), {
+          onSuccess: () => {
+            setKept(true)
+            onDone?.()
+          }
+        })
+      }}
+    >
+      <div className="pitch-row">
+        <div className="field">
+          <label htmlFor={id}>{label} (Markdown)</label>
+          <textarea
+            id={id}
+            value={text}
+            maxLength={CONDUCT_MAX}
+            rows={10}
+            onChange={e => {
+              setKept(false)
+              setText(e.target.value)
+            }}
+          />
+        </div>
+        <div className="field pitch-shown">
+          <span className="label">As people read it</span>
+          <div className="pitch-preview prose">
+            {text.trim() ? (
+              <Markdown source={text} />
+            ) : (
+              <p className="muted">Your words show here.</p>
+            )}
+          </div>
+        </div>
+      </div>
+      {save.error ? (
+        <p className="notice error" role="alert">
+          {save.error.message}
+        </p>
+      ) : null}
+      <div className="row">
+        <SubmitButton variant="primary" disabled={save.isPending || !changed}>
+          Save
+        </SubmitButton>
+        {onDone ? (
+          <Button onClick={onDone} disabled={save.isPending}>
+            Cancel
+          </Button>
+        ) : changed ? (
+          <Button onClick={() => setText(saved)} disabled={save.isPending}>
+            Undo changes
+          </Button>
+        ) : null}
+        <span role="status">{kept && !changed ? 'Saved.' : ''}</span>
+      </div>
+    </form>
+  )
+}
+
+/** A campaign's own, on its Page tab. */
+export function CampaignConductForm({ id }: { id: string }) {
+  const conduct = useCampaignConduct(id)
+  const save = useSaveCampaignConduct(id)
+  return (
+    <section className="panel">
+      <h2 className="panel-head label">Its own code of conduct</h2>
+      <div className="panel-body stack">
+        <p className="muted">
+          Only for this campaign. Its page shows this first, then{' '}
+          <a href="/coc">the one each GM keeps</a> for every campaign they run.
+        </p>
+        {conduct.data ? (
+          <ConductForm
+            id="campaign-conduct"
+            label="For this campaign"
+            saved={conduct.data.campaign ?? ''}
+            save={save}
+          />
+        ) : conduct.isError ? (
+          <p className="notice error">{conduct.error.message}</p>
+        ) : null}
+      </div>
+    </section>
+  )
+}
