@@ -13,7 +13,7 @@ import { resetSettings } from './reset-settings.ts'
 import { makeGm } from './gm.ts'
 import { as, caller, testEnv } from './helpers.ts'
 import type { DiscordId } from '../src/people.ts'
-import { addMember, addPerson } from './rows.ts'
+import { addCampaign, addMember, addPerson } from './rows.ts'
 import { emailInto } from './outbox.ts'
 
 /**
@@ -118,14 +118,157 @@ beforeEach(async () => {
 })
 
 describe('the stop sign', () => {
-  it('is for the people in the campaign, not everybody who can see its page', async () => {
+  it('takes a press from somebody who isn’t on the roster, and says so to them', async () => {
     await addPerson('1009', 'Zed')
     expect((await call('GET', '/api/v1/homes/umbra', await as('1009'))).status).toBe(200)
-    expect((await call('GET', '/api/v1/homes/umbra/stop', await as('1009'))).status).toBe(404)
-    expect((await call('POST', '/api/v1/homes/umbra/stop', await as('1009'), {})).status).toBe(404)
-    expect(await signs()).toEqual([])
-    const now = await call('GET', '/api/v1/homes/umbra/stop', await as('1001'))
-    expect(await now.json()).toEqual({ name: 'The Age of Umbra', tellsGm: false, stop: null })
+    const now = async (who: string) =>
+      (await call('GET', '/api/v1/homes/umbra/stop', await as(who))).json()
+    const down = { name: 'The Age of Umbra', tellsGm: false, stop: null }
+    expect(await now('1001')).toEqual({ ...down, visitor: false })
+    expect(await now('1009')).toEqual({ ...down, visitor: true })
+    // Passing by, they aren't told that somebody else's game is paused.
+    expect((await call('POST', '/api/v1/homes/umbra/stop', await as('1001'), {})).status).toBe(200)
+    expect(await now('1009')).toEqual({ ...down, visitor: true })
+    expect((await call('POST', '/api/v1/homes/umbra/stop', await as('1009'), {})).status).toBe(200)
+    // Nor by their own: it is all they are shown, and theirs to take down.
+    const [own] = (await signs()).filter(sign => sign.visitor)
+    expect(await now('1009')).toMatchObject({
+      visitor: true,
+      stop: { mine: true, mayLift: true, presses: [own!.id] }
+    })
+    const lift = async () =>
+      (await call('POST', '/api/v1/homes/umbra/stop/lift', await as('1009'), {})).status
+    expect(await lift()).toBe(200)
+    expect(await now('1009')).toEqual({ ...down, visitor: true })
+    // With none of theirs up, the answer is the same whether or not it is paused.
+    expect(await lift()).toBe(200)
+    expect(await now('1001')).toMatchObject({ stop: { mine: true } })
+  })
+
+  it('never refuses a visitor, and tells the GM and Discord only so often', async () => {
+    await addMember('umbra', '1003', { role: 'gm' })
+    await addPerson('1009', 'Zed')
+    const zed = await as('1009')
+    const press = async () =>
+      (
+        await call('POST', '/api/v1/homes/umbra/stop', zed, { id: crypto.randomUUID() })
+      ).json() as Promise<{ id: string; posted: boolean; gmReached: boolean; toldGm: boolean }>
+    // One up at a time, whatever id each is sent with.
+    const burst = await Promise.all([press(), press(), press(), press()])
+    expect(new Set(burst.map(({ id }) => id)).size).toBe(1)
+    expect(await signs()).toHaveLength(1)
+    const lift = async (ids?: string[]) =>
+      (await call('POST', '/api/v1/homes/umbra/stop/lift', zed, ids ? { ids } : {})).status
+    let last = burst[0]!
+    for (let more = 0; more < 5; more += 1) {
+      expect(await lift([last.id])).toBe(200)
+      last = await press()
+      // A page that shows an older one takes nothing newer down.
+      expect(await lift([burst[0]!.id])).toBe(200)
+      const stop = await (await call('GET', '/api/v1/homes/umbra/stop', zed)).json()
+      expect(stop).toMatchObject({ stop: { presses: [last.id] } })
+    }
+    // Past three they are quiet, and say so however often they are pressed.
+    expect(last).toMatchObject({ posted: false, gmReached: false, toldGm: false })
+    expect(await press()).toEqual(last)
+    expect((await signs()).filter(sign => !sign.quiet)).toHaveLength(3)
+    // Those that are over don't pile up, and the GM isn't told who.
+    expect((await signs()).filter(sign => sign.quiet)).toHaveLength(1)
+    const gms = await (await call('GET', '/api/v1/homes/umbra/stop', await as('1003'))).json()
+    expect(gms).toMatchObject({ stop: { mine: false } })
+    expect(gms).not.toMatchObject({ stop: { by: expect.anything() } })
+    const inbox = (await (await call('GET', '/api/v1/me/inbox', await as('1003'))).json()) as {
+      items: { kind: string }[]
+    }
+    expect(inbox.items.filter(({ kind }) => kind === 'stop-sign')).toHaveLength(3)
+    expect(emails).toHaveLength(3)
+  })
+
+  it('counts a visitor’s alerts over every campaign, pressed at once or not', async () => {
+    await addPerson('1009', 'Zed')
+    const at = ['umbra', 'veil', 'mire', 'fen', 'tor']
+    for (const id of at.slice(1)) await addCampaign(id, { visibility: 'public' })
+    const zed = await as('1009')
+    const pressed = await Promise.all(
+      at.map(id => call('POST', `/api/v1/homes/${id}/stop`, zed, {}))
+    )
+    expect(pressed.map(({ status }) => status)).toEqual(at.map(() => 200))
+    expect((await signs()).filter(sign => !sign.quiet)).toHaveLength(3)
+    expect((await signs()).filter(sign => sign.liftedAt === null)).toHaveLength(5)
+  })
+
+  it('keeps a visitor’s alerted press as it is, pressed again with none left', async () => {
+    await addMember('umbra', '1003', { role: 'gm' })
+    await addPerson('1009', 'Zed')
+    const zed = await as('1009')
+    const press = async (id: string) =>
+      (await call('POST', `/api/v1/homes/${id}/stop`, zed, {})).json()
+    for (const id of ['veil', 'mire']) {
+      await addCampaign(id, { visibility: 'public' })
+      await press(id)
+    }
+    await press('umbra')
+    await db(env)
+      .update(schema.stopSigns)
+      .set({ createdAt: Math.floor(Date.now() / 1000) - 600 })
+    expect(await press('umbra')).toMatchObject({ posted: true, toldGm: true })
+    const gms = await (await call('GET', '/api/v1/homes/umbra/stop', await as('1003'))).json()
+    expect(gms).toMatchObject({ stop: { by: 'Zed (not on the roster)' } })
+  })
+
+  it('never answers a quiet press with an old one’s alert', async () => {
+    await addPerson('1009', 'Zed')
+    const zed = await as('1009')
+    const press = async (id: string) =>
+      (await call('POST', `/api/v1/homes/${id}/stop`, zed, {})).json()
+    expect(await press('umbra')).toMatchObject({ posted: true })
+    await db(env)
+      .update(schema.stopSigns)
+      .set({ createdAt: Math.floor(Date.now() / 1000) - 7 * 86_400 })
+    for (const id of ['veil', 'mire', 'fen']) {
+      await addCampaign(id, { visibility: 'public' })
+      await press(id)
+    }
+    expect(await press('umbra')).toMatchObject({ posted: false, gmReached: false })
+  })
+
+  it('is a new press at the visitor’s next session, though nobody took the last one down', async () => {
+    await addMember('umbra', '1003', { role: 'gm' })
+    await addPerson('1009', 'Zed')
+    const press = async () =>
+      (await call('POST', '/api/v1/homes/umbra/stop', await as('1009'), {})).json()
+    await press()
+    await db(env)
+      .update(schema.stopSigns)
+      .set({ createdAt: Math.floor(Date.now() / 1000) - 7 * 86_400 })
+    await press()
+    expect(emails).toHaveLength(2)
+    expect((await signs()).filter(sign => sign.liftedAt === null)).toHaveLength(1)
+  })
+
+  it('tells the GM, and nobody else, that whoever pressed isn’t on the roster', async () => {
+    await addMember('umbra', '1003', { role: 'gm' })
+    await addPerson('1009', 'Zed')
+    await call('POST', '/api/v1/homes/umbra/stop', await as('1009'), {})
+    expect(emails.map(mail => mail.text).join()).toContain(
+      'Zed (@zed), who isn’t on the roster, pressed'
+    )
+    expect(posted.map(post => post.body.content).join()).not.toContain('roster')
+    const seen = async (who: string) =>
+      (
+        (await (await call('GET', '/api/v1/homes/umbra/stop', await as(who))).json()) as {
+          stop: { by?: string }
+        }
+      ).stop.by
+    expect(await seen('1003')).toBe('Zed (not on the roster)')
+    expect(await seen('1001')).toBeUndefined()
+    const inbox = await (await call('GET', '/api/v1/me/inbox', await as('1003'))).json()
+    expect(inbox).toMatchObject({
+      items: expect.arrayContaining([expect.objectContaining({ kind: 'stop-sign', visitor: true })])
+    })
+    // Said of the press as it was made: joining later doesn't change it.
+    await addMember('umbra', '1009')
+    expect(await seen('1003')).toBe('Zed (not on the roster)')
   })
 
   it("posts an alert in the game's channel and emails who runs the circle, neither saying who, where it has no GM", async () => {

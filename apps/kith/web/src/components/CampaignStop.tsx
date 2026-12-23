@@ -1,8 +1,10 @@
 import { useEffect } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useRouterState } from '@tanstack/react-router'
 import { Button } from '@kithtown/ui/react/button'
 import { StopNotice } from '@kithtown/ui/react/stop-notice'
 import { StopSign } from '@kithtown/ui/react/stop-sign'
+import type { HomeBase } from '../api.ts'
 import { notTheirs, refused, useResume, useStop, useStopSign } from '../stop-sign.ts'
 
 /**
@@ -26,6 +28,9 @@ export function CampaignStop() {
 
 function GameStop({ slug }: { slug: string }) {
   const { data, error } = useStop(slug)
+  // The page's own answer, for when Kith can't say whether they are a visitor.
+  const { data: page } = useQuery<{ home: HomeBase }>({ queryKey: ['home', slug], enabled: false })
+  const outside = page !== undefined && !page.home.member && !page.home.canEdit
   const press = useStopSign(slug)
   const resume = useResume(slug)
   // Up after all: what was said of a press with no answer is over.
@@ -83,6 +88,7 @@ function GameStop({ slug }: { slug: string }) {
       <StopSign
         game={data?.name}
         runs={data?.tellsGm === false}
+        visitor={data ? data.visitor === true : outside}
         busy={press.isPending}
         onStStop={() => press.mutate()}
       />

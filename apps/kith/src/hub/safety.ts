@@ -1,6 +1,6 @@
 import type { PersonId } from '../people.ts'
 import { ORIGIN } from '../origins.ts'
-import { and, desc, eq, gt, isNotNull, isNull } from 'drizzle-orm'
+import { and, desc, eq, gt, isNotNull, isNull, sql } from 'drizzle-orm'
 import { type StopSignNaming, stopSignContent } from '@kithtown/bot/stop-sign'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -16,9 +16,10 @@ import {
   clockOfGame,
   emailOnce,
   emailStandIn,
-  presserName,
+  presserOf,
   whoHears
 } from './stop-sign-gm.ts'
+import { alertsSpent, visitorPress, visitorUp } from './stop-sign-visitor.ts'
 import { alertPlace } from './alert-place.ts'
 import { catalog } from './catalog.ts'
 import { listingFor } from './listings.ts'
@@ -149,16 +150,22 @@ export async function pressStopSign(
   userId: PersonId,
   {
     id: pressId,
+    visitor = false,
     up = async () => {}
   }: {
     /** The press's id, where a game site made it. */
     id?: string | undefined
+    /** They can see the campaign and aren't in it: one press up at a time, and only so many alerts. */
+    visitor?: boolean
     /** Told once it is up, before anything is sent. */
     up?: () => Promise<void>
   } = {}
 ): Promise<StopSignOutcome> {
   const d = db(env)
   const now = Math.floor(Date.now() / 1000)
+  // One up at a time for a visitor, and only so many alerts: any more are quiet.
+  const visit = visitor ? await visitorPress(env, game.id, userId, now, pressId) : undefined
+  if (visit && 'same' in visit) return outcomeOf(await deliverStopSign(env, visit.same))
   const recent = await d
     .select()
     .from(schema.stopSigns)
@@ -176,6 +183,7 @@ export async function pressStopSign(
   // Tapped twice, or sent again by its site: the same press. Any other is a new
   // one, for a site may have taken the last one down with Kith.town yet to hear.
   if (
+    !visit &&
     recent &&
     (pressId === undefined ? recent.createdAt > now - TAP_SECONDS : pressId === recent.id)
   )
@@ -184,7 +192,7 @@ export async function pressStopSign(
   const known =
     pressId !== undefined &&
     (await d.select().from(schema.stopSigns).where(eq(schema.stopSigns.id, pressId)).get())
-  if (known && known.userId === userId && known.gameId === game.id) {
+  if (!visit && known && known.userId === userId && known.gameId === game.id) {
     if (known.liftedAt === null) return outcomeOf(await deliverStopSign(env, known.id))
     // Over here, but its site still shows it: pressed anew, once however often it is
     // sent. A pause too many is better than one nobody sees.
@@ -192,25 +200,67 @@ export async function pressStopSign(
   }
   const id = known ? crypto.randomUUID() : (pressId ?? crypto.randomUUID())
   // Whoever is GM now is who the presser was promised would know, and nobody made GM later.
-  const gmUserId = (await gmsOf(env, game)).find(id => id !== userId)
-  await d.batch([
-    d
-      .insert(schema.stopSigns)
-      .values({ id, gameKind: game.kind, gameId: game.id, userId, gmUserId, createdAt: now }),
-    // The safety net, a minute out so the send below has the first go.
-    rearmStatement(d, [
-      {
-        id: `${STOP_SIGN_JOB}:${id}`,
-        kind: STOP_SIGN_JOB,
-        payload: { stopSignId: id },
-        runAt: now + 60
-      }
-    ]),
-    ...oweSites(env, game)
-  ])
+  const gm = (await gmsOf(env, game)).find(id => id !== userId) ?? null
+  const spent = alertsSpent(userId, now)
+  try {
+    await d.batch([
+      // The one it takes the place of, so the pause has no gap.
+      d
+        .update(schema.stopSigns)
+        .set({ liftedAt: now })
+        .where(eq(schema.stopSigns.id, visit?.replaces ?? '')),
+      // Quiet ones that are over are of no use to anybody: they don't pile up.
+      d
+        .delete(schema.stopSigns)
+        .where(
+          and(
+            eq(schema.stopSigns.userId, userId),
+            eq(schema.stopSigns.quiet, true),
+            isNotNull(schema.stopSigns.liftedAt)
+          )
+        ),
+      d.insert(schema.stopSigns).values({
+        id,
+        gameKind: game.kind,
+        gameId: game.id,
+        userId,
+        gmUserId: visitor ? sql`CASE WHEN ${spent} THEN NULL ELSE ${gm} END` : gm,
+        visitor,
+        quiet: visitor ? spent : false,
+        createdAt: now
+      }),
+      // The safety net, a minute out so the send below has the first go.
+      rearmStatement(d, [
+        {
+          id: `${STOP_SIGN_JOB}:${id}`,
+          kind: STOP_SIGN_JOB,
+          payload: { stopSignId: id },
+          runAt: now + 60
+        }
+      ]),
+      ...oweSites(env, game)
+    ])
+  } catch (error) {
+    // Two of a visitor's at once: the other is up, and is this one too.
+    const other = visitor && (await visitorUp(env, game.id, userId))
+    if (!other || other.id === visit?.replaces) throw error
+    return outcomeOf(await deliverStopSign(env, other.id))
+  }
   const [sent] = await Promise.all([deliverStopSign(env, id), up()])
   return outcomeOf(sent)
 }
+
+/** A press that went out to nobody: pages alone show it. */
+const NOBODY_TOLD = {
+  channel: false,
+  posted: false,
+  unconfirmed: false,
+  emailed: false,
+  gmReached: false,
+  toldGm: false,
+  postGaveUp: true,
+  emailGaveUp: true
+} satisfies Omit<StopSignOutcome, 'id'>
 
 const outcomeOf = ({ gmOwed: _, ...outcome }: Delivery): StopSignOutcome => outcome
 
@@ -231,19 +281,8 @@ export async function deliverStopSign(env: Env, id: string): Promise<Delivery> {
   ])
   // Read again: the site's answer can take a moment, and the press may be over or shared by then.
   const row = found && (await press())
-  if (!row || !game || !naming)
-    return {
-      id,
-      channel: false,
-      posted: false,
-      unconfirmed: false,
-      emailed: false,
-      gmReached: false,
-      toldGm: false,
-      postGaveUp: true,
-      emailGaveUp: true,
-      gmOwed: false
-    }
+  if (!row || !game || !naming) return { ...NOBODY_TOLD, id, gmOwed: false }
+  if (row.quiet) return { ...NOBODY_TOLD, id, channel: game.channelId !== null, gmOwed: false }
   const now = Math.floor(Date.now() / 1000)
   const age = now - row.createdAt
   let gaveUpPost = false
@@ -330,8 +369,7 @@ export async function deliverStopSign(env: Env, id: string): Promise<Delivery> {
   const hears = await whoHears(env, row, game.circleId).catch(missedGm)
   const gm = hears?.to
   // Unread, they are told without it: the name is in their Inbox too.
-  const who =
-    (hears?.named ? await presserName(env, row.userId).catch(missedGm) : undefined) ?? 'Someone'
+  const who = (hears?.named ? await presserOf(env, row).catch(missedGm) : undefined) ?? 'Someone'
   const called = naming.xCard ? 'X Card' : 'Stop sign'
   const askNothing = hears?.named
     ? ' Don’t ask why: if you’re not sure what to change, call a break and check in with them in private.'

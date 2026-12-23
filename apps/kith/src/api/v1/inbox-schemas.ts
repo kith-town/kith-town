@@ -168,6 +168,9 @@ export const InboxItem = z
       ...inboxBase,
       game: z.string(),
       person: orNull(Person),
+      visitor: z.boolean().openapi({
+        description: 'Whoever pressed it isn’t on the campaign’s roster. Only said with `person`.'
+      }),
       delivery: z
         .object({
           channel: z.boolean().openapi({

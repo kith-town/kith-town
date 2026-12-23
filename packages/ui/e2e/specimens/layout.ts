@@ -154,6 +154,10 @@ export const LAYOUT: Specimens = {
   ],
   'st-stop-sign': [
     { state: 'floating', markup: html`<st-stop-sign game="The Hollow Crown"></st-stop-sign>` },
+    {
+      state: 'for a visitor',
+      markup: html`<st-stop-sign visitor game="The Hollow Crown"></st-stop-sign>`
+    },
     { state: 'x-card', markup: html`<st-stop-sign x-card game="The Hollow Crown"></st-stop-sign>` }
   ],
   'st-stop-notice': [

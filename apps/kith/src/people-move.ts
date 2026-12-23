@@ -232,6 +232,12 @@ function reconcile(env: Env, from: PersonId, to: PersonId): D1PreparedStatement[
     ).bind(to, from),
     // Each read by their own signup, so before those become one.
     ...mergedSeats(env, from, to),
+    // A visitor has one stop sign up at a time: put up as both, the one stays.
+    env.DB.prepare(
+      `UPDATE stop_signs SET lifted_at = unixepoch() WHERE user_id = ?2 AND visitor = 1
+         AND lifted_at IS NULL AND EXISTS (SELECT 1 FROM stop_signs s WHERE s.user_id = ?1
+           AND s.visitor = 1 AND s.lifted_at IS NULL AND s.game_id = stop_signs.game_id)`
+    ).bind(to, from),
     env.DB.prepare(
       `UPDATE signups SET state = 'in' WHERE user_id = ?1 AND state <> 'in'
        AND EXISTS (SELECT 1 FROM signups f WHERE f.user_id = ?2 AND f.state = 'in'

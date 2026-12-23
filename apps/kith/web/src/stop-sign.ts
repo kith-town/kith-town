@@ -6,6 +6,8 @@ export interface StopNow {
   name: string
   /** It has a GM, not you, who would be told it was you. */
   tellsGm: boolean
+  /** You can see it and aren't in it: asked whether you're at the table, and shown no press but your own. */
+  visitor?: boolean
   /** `by`, who pressed it, comes to its GM alone. */
   stop: { at: number; mine: boolean; mayLift: boolean; presses: string[]; by?: string } | null
 }
@@ -13,7 +15,7 @@ export interface StopNow {
 /** Asked again while the page is open, so a pause reaches everybody looking. */
 const STOP_EVERY_MS = 15_000
 
-/** The stop sign of the game at `slug`, for somebody in it; a 404 is somebody who isn't. */
+/** The stop sign of the game at `slug`; a 404 is somebody who can't see it. */
 export const useStop = (slug: string | undefined) =>
   useQuery({
     queryKey: ['stop', slug],
@@ -33,7 +35,7 @@ export const useStop = (slug: string | undefined) =>
 export const refused = (error: unknown): error is ApiError =>
   error instanceof ApiError && error.status < 500
 
-/** Not signed in, or not in the game. */
+/** Not signed in, or can't see the game. */
 export const notTheirs = (error: unknown): boolean =>
   error instanceof ApiError && (error.status === 401 || error.status === 404)
 

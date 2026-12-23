@@ -90,6 +90,8 @@ export type InboxItem =
       kind: 'stop-sign'
       game: string
       person: Person | null
+      /** Whoever pressed it isn’t on the roster: a guest that night, or somebody passing by. */
+      visitor: boolean
       delivery: {
         channel: boolean
         posted: boolean

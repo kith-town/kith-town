@@ -398,6 +398,7 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
         return json<Answer<'/homes/{slug}/stop', 'get'>>({
           name,
           tellsGm: viewer !== gm,
+          visitor: false,
           stop:
             pressers.length === 0
               ? null

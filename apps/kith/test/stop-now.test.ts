@@ -8,8 +8,8 @@ import type { Env } from '../src/env.ts'
 import { gatewayFetch } from '../src/gateway/index.ts'
 import type { PersonId } from '../src/people.ts'
 import { deleteUserData } from '../src/privacy/delete.ts'
-import { deliverStopSign, gameFor } from '../src/hub/safety.ts'
-import { isIn, tellSites, tellStops } from '../src/hub/stop-now.ts'
+import { deliverStopSign, gameFor, pressStopSign } from '../src/hub/safety.ts'
+import { isIn, liftStopSign, tellSites, tellStops } from '../src/hub/stop-now.ts'
 import { drainJobs } from '../src/jobs/drain.ts'
 import { fakeDiscord } from './discord.ts'
 import { makeGm } from './gm.ts'
@@ -336,6 +336,57 @@ describe('the stop sign, shared by every site', () => {
     await drainJobs(bindings())
     await drainJobs(bindings())
     expect(alerts().filter(said => said.includes('is down'))).toHaveLength(1)
+  })
+
+  it('says it is down once a visitor’s quiet press is over too, though that one had no alert', async () => {
+    await addPerson('444444444444444444', 'Cy')
+    const cy = '444444444444444444' as PersonId
+    const game = (await gameFor(bindings(), 'umbra', {
+      userId: ADA as PersonId,
+      organiser: false
+    }))!
+    const press = () => pressStopSign(bindings(), game, cy, { visitor: true })
+    const lift = () => liftStopSign(bindings(), game, cy, undefined, { visitor: true })
+    for (let alerted = 0; alerted < 3; alerted += 1) {
+      await press()
+      await tellSites(bindings(), game)
+      expect(lastTold(dt)?.up).toMatchObject([{ name: 'Cy (not on the roster)' }])
+      await lift()
+    }
+    expect(await press()).toMatchObject({ posted: false })
+    // Of a quiet one the game's sites aren't told who.
+    await tellSites(bindings(), game)
+    expect(lastTold(dt)?.up).toMatchObject([{ name: '', gm: null }])
+    await drainJobs(bindings())
+    expect(alerts().filter(said => said.includes('is down'))).toHaveLength(0)
+    await lift()
+    await drainJobs(bindings())
+    expect(alerts().filter(said => said.includes('is down'))).toHaveLength(1)
+  })
+
+  it('says nothing for a quiet press long after a pause that ended', async () => {
+    await as(ADA).stop('umbra', 'press-ada-1')
+    await as(GM).resume('umbra')
+    await drainJobs(bindings())
+    const said = alerts().length
+    await env.DB.prepare(
+      'UPDATE stop_signs SET created_at = created_at - 18000, lifted_at = lifted_at - 18000'
+    ).run()
+    await env.DB.prepare('DELETE FROM publications').run()
+    const cy = '444444444444444444' as PersonId
+    await addPerson(cy, 'Cy')
+    const game = (await gameFor(bindings(), 'umbra', {
+      userId: ADA as PersonId,
+      organiser: false
+    }))!
+    await env.DB.prepare(
+      "INSERT INTO stop_signs (id, game_kind, game_id, user_id, visitor, quiet) VALUES ('quiet', 'campaign', 'umbra', ?, 1, 1)"
+    )
+      .bind(cy)
+      .run()
+    await liftStopSign(bindings(), game, cy, undefined, { visitor: true })
+    await drainJobs(bindings())
+    expect(alerts()).toHaveLength(said)
   })
 
   it('says it is down after all where Discord failed the first time', async () => {

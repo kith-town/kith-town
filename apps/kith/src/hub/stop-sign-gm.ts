@@ -11,8 +11,17 @@ import { claimOrRetry, record, release } from '../projection/publications.ts'
 import type { GameKind } from './safety.ts'
 import { gmsOf } from './stop-now.ts'
 
-/** Who pressed it, as the GM reads it: "Ada (@ada)". */
-export async function presserName(env: Env, userId: PersonId): Promise<string> {
+/** Who pressed it, as the GM reads it, and whether they are somebody the GM may not know. */
+export async function presserOf(
+  env: Env,
+  press: { userId: PersonId; visitor: boolean }
+): Promise<string> {
+  const name = await presserName(env, press.userId)
+  return press.visitor ? `${name}, who isn’t on the roster,` : name
+}
+
+/** "Ada (@ada)". */
+async function presserName(env: Env, userId: PersonId): Promise<string> {
   const user = await db(env).select().from(schema.users).where(eq(schema.users.id, userId)).get()
   if (!user) return 'Someone'
   return `${personFrom(user).name}${user.username ? ` (@${user.username})` : ''}`

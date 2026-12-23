@@ -2,7 +2,7 @@ import { unreadNews } from '../db/news-table.ts'
 import { renamePerson } from '../people-move.ts'
 import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
-import { ALERTED, oweSites, resumedLater } from '../hub/stop-now.ts'
+import { ALERTED, alertedLately, oweSites, resumedLater } from '../hub/stop-now.ts'
 import { personConduct } from '../db/conduct-tables.ts'
 import { db, schema } from '../db/index.ts'
 import { discordOf } from '../db/users.ts'
@@ -91,13 +91,20 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
   // too: owed in the same batch, so a deletion that fails here can be tried again.
   const endOf = (
     game: Parameters<typeof oweSites>[1],
-    alerted: Parameters<typeof resumedLater>[2][number]
-  ) => [...oweSites(env, game), ...resumedLater(env, game, [alerted])]
+    alerted: Parameters<typeof resumedLater>[2]
+  ) => [...oweSites(env, game), ...resumedLater(env, game, alerted)]
   const up = await d
-    .select({ kind: schema.stopSigns.gameKind, id: schema.stopSigns.gameId, ...ALERTED })
+    .select({
+      kind: schema.stopSigns.gameKind,
+      id: schema.stopSigns.gameId,
+      at: schema.stopSigns.createdAt,
+      ...ALERTED
+    })
     .from(schema.stopSigns)
     .where(and(eq(schema.stopSigns.userId, person), isNull(schema.stopSigns.liftedAt)))
     .all()
+  // One of theirs with no alert may be the last of a pause that had one.
+  const lately = await Promise.all(up.map(game => alertedLately(env, game, game.at)))
   const [stopSigns] = await d.batch([
     d
       .delete(schema.stopSigns)
@@ -109,12 +116,14 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
         liftedAt: schema.stopSigns.liftedAt,
         ...ALERTED
       }),
-    ...up.flatMap(({ kind, id, ...alerted }) => endOf({ kind, id }, alerted))
+    ...up.flatMap(({ kind, id, at: _, ...alerted }, i) =>
+      endOf({ kind, id }, [alerted, ...(lately[i] ?? [])])
+    )
   ])
   // Pressed, or its alert gone up, between the two.
   for (const { kind, game, liftedAt, channelId, messageId, xCard } of stopSigns)
     if (liftedAt === null && !up.some(one => one.id === game && one.messageId === messageId))
-      await Promise.all(endOf({ kind, id: game }, { channelId, messageId, xCard }))
+      await Promise.all(endOf({ kind, id: game }, [{ channelId, messageId, xCard }]))
   const suggestions = await d
     .delete(schema.suggestions)
     .where(eq(schema.suggestions.authorUserId, person))

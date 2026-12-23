@@ -98,7 +98,51 @@ test('a press that didn’t go through says so', async ({ page }) => {
   await expect(page.getByRole('alert')).toContainText('the stop sign may not be up')
 })
 
-test('nobody outside the campaign has a stop sign', async ({ page }) => {
+test('somebody not on the roster is asked whether they are at the table, and never refused', async ({
+  page
+}) => {
+  let pressed = 0
+  await standIn(page, {
+    'GET /session': SIGNED_IN,
+    'GET /homes/lantern-road': { asOf: 0, home: { ...CAMPAIGN_HOME, member: false } },
+    'GET /homes/lantern-road/stop': route =>
+      route.fulfill({
+        json: {
+          name: 'The Lantern Road',
+          tellsGm: true,
+          visitor: true,
+          stop: pressed ? { at: 0, mine: true, mayLift: true, presses: ['press-01'] } : null
+        }
+      }),
+    'POST /homes/lantern-road/stop': route => {
+      pressed += 1
+      return route.fulfill({ json: { id: 'press-01', channel: true, posted: true } })
+    }
+  })
+  await page.goto('/games/lantern-road')
+  await page.getByRole('button', { name: 'Stop sign' }).click()
+  await expect(page.getByText('You’re not on The Lantern Road’s roster.')).toBeVisible()
+  await expect(page.getByText('If you’re at this table now, send it.')).toBeVisible()
+  await page.getByRole('button', { name: 'Yes, send it' }).click()
+  await expect(page.getByText('is paused')).toBeVisible()
+  expect(pressed).toBe(1)
+})
+
+test('somebody not on the roster is asked all the same when Kith.town can’t say so', async ({
+  page
+}) => {
+  await standIn(page, {
+    'GET /session': SIGNED_IN,
+    'GET /homes/lantern-road': { asOf: 0, home: { ...CAMPAIGN_HOME, member: false } },
+    'GET /homes/lantern-road/stop': route =>
+      route.fulfill({ status: 500, json: { error: { code: 'internal', message: 'No.' } } })
+  })
+  await page.goto('/games/lantern-road')
+  await page.getByRole('button', { name: 'Stop sign' }).click()
+  await expect(page.getByText('You’re not on this game’s roster.')).toBeVisible()
+})
+
+test('a campaign you can’t see has no stop sign', async ({ page }) => {
   await standIn(page, {
     'GET /session': SIGNED_IN,
     'GET /homes/lantern-road': { asOf: 0, home: { ...CAMPAIGN_HOME, member: false } }

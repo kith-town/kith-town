@@ -29,6 +29,7 @@ import { surveysWaitingOn } from '../../surveys/index.ts'
 import type { Inbox, InboxItem } from './inbox-schemas.ts'
 import { accountsOff } from './inbox-account-off.ts'
 import { pollsWaiting } from './inbox-polls.ts'
+import { gamesOf } from './inbox-games.ts'
 import { sessionNews } from './inbox-news.ts'
 
 type Item = z.infer<typeof InboxItem>
@@ -447,65 +448,6 @@ async function recapsDue(env: Env, userId: PersonId, seconds: number): Promise<I
   }))
 }
 
-/** Which circle and table a stop sign or suggestion belongs to, by its game. */
-async function gamesOf(env: Env, refs: { gameKind: GameKind; gameId: string }[]) {
-  const d = db(env)
-  const out = new Map<
-    string,
-    {
-      circleId: string
-      campaignId: string | null
-      name: string
-      channelId: string | null
-      staging: boolean
-    }
-  >()
-  const campaignIds = [...new Set(refs.filter(r => r.gameKind === 'campaign').map(r => r.gameId))]
-  const gameIds = [...new Set(refs.filter(r => r.gameKind === 'board').map(r => r.gameId))]
-  if (campaignIds.length) {
-    for (const row of await d
-      .select({
-        id: schema.campaigns.id,
-        name: schema.campaigns.name,
-        circleId: schema.campaigns.circleId,
-        channelId: schema.campaigns.discordChannelId,
-        staging: schema.campaigns.staging
-      })
-      .from(schema.campaigns)
-      .where(inArray(schema.campaigns.id, campaignIds))
-      .all()) {
-      out.set(`campaign:${row.id}`, {
-        circleId: circleOf(row),
-        campaignId: row.id,
-        name: row.name,
-        channelId: row.channelId,
-        staging: row.staging === 1
-      })
-    }
-  }
-  if (gameIds.length) {
-    for (const row of await d
-      .select({
-        id: schema.games.id,
-        name: schema.games.name,
-        circleId: schema.games.circleId,
-        staging: schema.games.staging
-      })
-      .from(schema.games)
-      .where(inArray(schema.games.id, gameIds))
-      .all()) {
-      out.set(`board:${row.id}`, {
-        circleId: circleOf(row),
-        campaignId: null,
-        name: row.name,
-        channelId: null,
-        staging: row.staging === 1
-      })
-    }
-  }
-  return out
-}
-
 async function safety(
   env: Env,
   userId: PersonId,
@@ -518,7 +460,13 @@ async function safety(
       .select({ sign: schema.stopSigns, user: schema.users })
       .from(schema.stopSigns)
       .leftJoin(schema.users, eq(schema.stopSigns.userId, schema.users.id))
-      .where(gte(schema.stopSigns.createdAt, seconds - STOP_SIGN_DAYS * 86_400))
+      .where(
+        and(
+          // A quiet one is no news to anybody.
+          eq(schema.stopSigns.quiet, false),
+          gte(schema.stopSigns.createdAt, seconds - STOP_SIGN_DAYS * 86_400)
+        )
+      )
       .all(),
     d
       .select({ note: schema.suggestions, user: schema.users })
@@ -540,6 +488,9 @@ async function safety(
     if (sign.userId === userId) continue
     const game = games.get(`${sign.gameKind}:${sign.gameId}`)
     if (!game || !(await hearsAbout(env, userId, game, acts))) continue
+    // Only its GM at the time learns who: never the circle's, its admin, or one made GM since.
+    const person =
+      user && sign.gmUserId === userId && gmOfIds.has(sign.gameId) ? personFrom(user) : null
     out.push({
       kind: 'stop-sign',
       id: `stop-sign:${sign.id}`,
@@ -547,10 +498,8 @@ async function safety(
       circleId: game.circleId,
       table: game.campaignId ? { id: game.campaignId, name: game.name } : null,
       game: game.name,
-      // Only the campaign's GM learns who, and only of presses made while they
-      // were: never the circle's GM, its admin, or somebody made GM since.
-      person:
-        user && sign.gmUserId === userId && gmOfIds.has(sign.gameId) ? personFrom(user) : null,
+      person,
+      visitor: person !== null && sign.visitor,
       delivery: {
         channel: (await alertPlace(env, { ...game, kind: sign.gameKind })) !== undefined,
         posted: sign.discordMessageId !== null,

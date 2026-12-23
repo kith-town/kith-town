@@ -1956,6 +1956,11 @@
         "doc": "The reader runs the campaign: there is no GM to be told."
       },
       {
+        "name": "visitor",
+        "type": "boolean",
+        "doc": "The reader isn't on its roster: the question asks whether they are at the table now."
+      },
+      {
         "name": "runner",
         "type": "string",
         "doc": "What the game calls whoever runs it. Default \"GM\"."

@@ -9123,6 +9123,8 @@ export type paths = {
                             name: string;
                             /** @description It has a GM, not you, who would be told it was you. */
                             tellsGm: boolean;
+                            /** @description You can see this campaign and aren’t in it: ask whether they are at the table before sending. `stop` is then only ever your own press. */
+                            visitor: boolean;
                             stop: {
                                 at: number;
                                 mine: boolean;
@@ -10174,6 +10176,8 @@ export type components = {
             } | null;
             game: string;
             person: components["schemas"]["Person"] | null;
+            /** @description Whoever pressed it isn’t on the campaign’s roster. Only said with `person`. */
+            visitor: boolean;
             /** @description Whether the alert reached anybody. */
             delivery: {
                 /** @description The game has a Discord channel for the alert. It doesn’t need one. */

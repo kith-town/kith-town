@@ -134,6 +134,7 @@ export class StStopSign extends StElement {
     xCard: { type: Boolean, attribute: 'x-card' },
     games: { attribute: false },
     runs: { type: Boolean },
+    visitor: { type: Boolean },
     runner: { type: String },
     unavailable: { type: String },
     busy: { type: Boolean },
@@ -149,6 +150,8 @@ export class StStopSign extends StElement {
   declare games: readonly StopSignGame[] | undefined
   /** Whoever is looking runs the campaign themselves: there is no GM to be told. */
   declare runs: boolean
+  /** Whoever is looking isn't on its roster: asked first whether they are at the table now, never refused. */
+  declare visitor: boolean
   /** What the game calls whoever runs it. Defaults to "GM". */
   declare runner: string
   /** Why a press can't reach the campaign now, and what to do instead. The button stays and says this. */
@@ -163,6 +166,7 @@ export class StStopSign extends StElement {
     super()
     this.xCard = false
     this.runs = false
+    this.visitor = false
     this.runner = 'GM'
     this.busy = false
     this.asking = false
@@ -209,7 +213,7 @@ export class StStopSign extends StElement {
       <st-confirm
         .open=${this.asking}
         heading=${this.unavailable ? `The ${the} can’t be sent` : `Press the ${the}?`}
-        confirm-label=${this.unavailable ? 'OK' : 'Yes, stop the game'}
+        confirm-label=${this.unavailable ? 'OK' : this.visitor ? 'Yes, send it' : 'Yes, stop the game'}
         cancel-label="Not now"
         .danger=${!this.unavailable}
         @st-confirm=${(event: Event) => {
@@ -224,7 +228,14 @@ export class StStopSign extends StElement {
         ${
           this.unavailable
             ? html`<p>${this.unavailable}</p>`
-            : html`<p>
+            : html`${
+                this.visitor
+                  ? html`<p>
+                      <strong>You’re not on ${named ? `${named}’s` : 'this game’s'} roster.</strong>
+                      If you’re at this table now, send it. If not, please don’t.
+                    </p>`
+                  : nothing
+              }<p>
                 This pauses ${named || 'the game'} for everyone in it, here and in its Discord
                 channel if it has one. ${told} You don’t have to say why.
               </p>`

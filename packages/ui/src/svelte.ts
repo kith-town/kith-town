@@ -356,6 +356,8 @@ declare module 'svelte/elements' {
       readonly games?: readonly StopSignGame[] | undefined
       /** The reader runs the campaign: there is no GM to be told. */
       readonly runs?: boolean | undefined
+      /** The reader isn't on its roster: the question asks whether they are at the table now. */
+      readonly visitor?: boolean | undefined
       /** What the game calls whoever runs it. Default "GM". */
       readonly runner?: string | undefined
       /** Why a press can't be sent now, and what to do instead. */

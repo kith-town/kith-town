@@ -182,6 +182,10 @@ const stopNowRoute = createRoute({
         tellsGm: z
           .boolean()
           .openapi({ description: 'It has a GM, not you, who would be told it was you.' }),
+        visitor: z.boolean().openapi({
+          description:
+            'You can see this campaign and aren’t in it: ask whether they are at the table before sending. `stop` is then only ever your own press.'
+        }),
         stop: orNull(StopNow)
       }),
       'As it is now'
@@ -402,13 +406,18 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
 
   /**
    * The game whose stop sign it is, for somebody in it: the cached answer will
-   * do (`writerAt`). It pauses every open screen, so on Kith.town a campaign's
-   * is for its own people; a game site vouches for who sits at its table.
+   * do (`writerAt`). Anybody else who can see a campaign may press it too (Jrvs,
+   * 2026-12-22: asked one question more, never refused), as a guest at the table
+   * is on no roster. A game site vouches for who sits at its table.
    */
   const stopGame = async (c: Context<V1Env>, slug: string, person: PersonId) => {
     const game = await gameFor(c.env, slug, await writerAt(c.env, person, slug, 'cached'))
-    if (game?.kind !== 'campaign' || c.get('via').startsWith('gateway:')) return game
-    return (await isIn(c.env, game, person)) ? game : undefined
+    if (!game) return undefined
+    const visitor =
+      game.kind === 'campaign' &&
+      !c.get('via').startsWith('gateway:') &&
+      !(await isIn(c.env, game, person))
+    return { game, visitor }
   }
   /** Every site is told, after the answer where the request can outlive it. */
   const onSites = async (c: Context<V1Env>, game: GameRef) => {
@@ -422,9 +431,11 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
   v1.openapi(stopRoute, async c => {
     const actor = await actorOf(c.env, c.get('userId')!)
     if (!actor) return refuse(c, 'unauthenticated', 'Sign in first.')
-    const game = await stopGame(c, c.req.valid('param').slug, actor.person)
-    if (!game) return refuse(c, 'not_found', NO_GAME)
+    const found = await stopGame(c, c.req.valid('param').slug, actor.person)
+    if (!found) return refuse(c, 'not_found', NO_GAME)
+    const { game, visitor } = found
     const pressed = await pressStopSign(c.env, game, actor.person, {
+      visitor,
       id: c.req.valid('json').id,
       // The screens first: they wait for neither Discord nor the mail.
       up: () => onSites(c, game)
@@ -435,19 +446,21 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
   v1.openapi(stopNowRoute, async c => {
     const actor = c.get('userId') && (await actorOf(c.env, c.get('userId')!))
     if (!actor) return refuse(c, 'unauthenticated', 'Sign in first.')
-    const game = await stopGame(c, c.req.valid('param').slug, actor.person)
-    if (!game) return refuse(c, 'not_found', NO_GAME)
-    const stop = await stopNow(c.env, game, actor.person)
+    const found = await stopGame(c, c.req.valid('param').slug, actor.person)
+    if (!found) return refuse(c, 'not_found', NO_GAME)
+    const { game, visitor } = found
+    const stop = await stopNow(c.env, game, actor.person, { visitor })
     const tellsGm = (await gmsOf(c.env, game)).some(gm => gm !== actor.person)
-    return c.json({ name: game.name, tellsGm, stop }, 200)
+    return c.json({ name: game.name, tellsGm, visitor, stop }, 200)
   })
 
   v1.openapi(liftRoute, async c => {
     const actor = await actorOf(c.env, c.get('userId')!)
     if (!actor) return refuse(c, 'unauthenticated', 'Sign in first.')
-    const game = await stopGame(c, c.req.valid('param').slug, actor.person)
-    if (!game) return refuse(c, 'not_found', NO_GAME)
-    if (!(await liftStopSign(c.env, game, actor.person, c.req.valid('json').ids))) {
+    const found = await stopGame(c, c.req.valid('param').slug, actor.person)
+    if (!found) return refuse(c, 'not_found', NO_GAME)
+    const { game, visitor } = found
+    if (!(await liftStopSign(c.env, game, actor.person, c.req.valid('json').ids, { visitor }))) {
       // Taken down all the same where the site knows them for its GM: asked, it says so.
       if (c.get('via').startsWith('gateway:')) {
         await Promise.all(oweSites(c.env, game))

@@ -49,6 +49,7 @@ const last = async () => (await lastSeatChange(env, 'c', stays))?.action
 
 beforeEach(async () => {
   for (const table of [
+    'stop_signs',
     'audit_log',
     'server_requests',
     'signups',
@@ -143,5 +144,23 @@ describe('two people become one', () => {
     await off(stays, 'gm')
     await merge()
     expect(await keptOff(env, 'c', stays)).toBe(true)
+  })
+})
+
+describe('a stop sign', () => {
+  it('a visitor put up as both stays up once', async () => {
+    await campaign('RUNNING')
+    for (const who of [stays, goes])
+      await run(
+        "INSERT INTO stop_signs (id, game_kind, game_id, user_id, visitor) VALUES ('of-' || ?1, 'campaign', 'c', ?1, 1)",
+        who
+      )
+    await merge()
+    const { results } = await env.DB.prepare(
+      'SELECT id FROM stop_signs WHERE user_id = ? AND lifted_at IS NULL'
+    )
+      .bind(stays)
+      .all()
+    expect(results).toEqual([{ id: 'of-stays' }])
   })
 })

@@ -48,6 +48,16 @@ describe('st-stop-sign', () => {
     expect(words(sign)).not.toContain('Mediator')
   })
 
+  test('asks somebody who isn’t on the roster whether they are at the table, and still sends', async () => {
+    const sign = await mount<StStopSign>('st-stop-sign', { game: 'Umbra', visitor: true })
+    const ids = heard(sign)
+    expect(words(sign)).toContain('You’re not on Umbra’s roster.')
+    expect(words(sign)).toContain('If you’re at this table now, send it.')
+    expect(question(sign).confirmLabel).toBe('Yes, send it')
+    question(sign).dispatchEvent(new CustomEvent('st-confirm'))
+    expect(ids).toEqual([null])
+  })
+
   test('is the X Card where the site calls it that, and credits it either way', async () => {
     const sign = await mount<StStopSign>('st-stop-sign')
     expect(sign.shadowRoot?.querySelector('button')?.getAttribute('aria-label')).toBe('Stop sign')

@@ -2142,6 +2142,10 @@
                   }
                 ]
               },
+              "visitor": {
+                "type": "boolean",
+                "description": "Whoever pressed it isn’t on the campaign’s roster. Only said with `person`."
+              },
               "delivery": {
                 "type": "object",
                 "properties": {
@@ -2191,6 +2195,7 @@
               "table",
               "game",
               "person",
+              "visitor",
               "delivery"
             ]
           },
@@ -16126,6 +16131,10 @@
                       "type": "boolean",
                       "description": "It has a GM, not you, who would be told it was you."
                     },
+                    "visitor": {
+                      "type": "boolean",
+                      "description": "You can see this campaign and aren’t in it: ask whether they are at the table before sending. `stop` is then only ever your own press."
+                    },
                     "stop": {
                       "anyOf": [
                         {
@@ -16170,6 +16179,7 @@
                   "required": [
                     "name",
                     "tellsGm",
+                    "visitor",
                     "stop"
                   ]
                 }

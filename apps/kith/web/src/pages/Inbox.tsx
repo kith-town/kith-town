@@ -212,7 +212,7 @@ function InboxEntry({
     case 'stop-sign':
       return shell(
         item.person
-          ? `${item.person.name} put up a stop sign at ${item.game}`
+          ? `${item.person.name}${item.visitor ? ', who isn’t on the roster,' : ''} put up a stop sign at ${item.game}`
           : `A stop sign went up at ${item.game}`,
         <>
           Raised {onDay(item.at)}. Talk to your players before the next session.{' '}

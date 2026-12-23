@@ -1,8 +1,7 @@
 # The stop sign and the suggestion box
 
 A game's home base (`/games/<slug>`) has a suggestion box, for anybody signed in
-who can see that game. Every page of a campaign has the stop sign, for the people
-in it. The code is `src/hub/safety.ts` and `src/hub/stop-now.ts`.
+who can see that game. So does the stop sign, on every page of a campaign. The code is `src/hub/safety.ts` and `src/hub/stop-now.ts`.
 
 Safety tools here are other people's ideas in our own words: wherever a page uses
 one, it credits who made it, with a link, from `src/safety-credits.ts`. About's
@@ -15,7 +14,14 @@ A safety tool, like the X-card, and one for every site: Kith.town keeps it, and
 Duality.town and SalvageUnion.io show and press the same one. It is a red round
 button floating at the lower left (`<st-stop-sign>`), and while it is up every
 open page of the campaign shows the pause (`<st-stop-notice>`). Pressing it asks
-once ("Press the stop sign?"), then:
+once ("Press the stop sign?"). Somebody who can see a campaign on Kith.town and
+isn't on its roster is asked in the same question whether they are at the table
+now, and never refused: they may be a guest that night, or signed in with
+another account (Jrvs, 2026-12-22). The GM is told they aren't on the roster and
+nobody else is, as that would narrow down who. They are shown no press but their
+own, and have one up at a time: past three in an hour, of all campaigns, another
+still pauses every page but sends nothing to Discord or the GM. Theirs counts as
+much as a player's while it is up: only the GM can take it down for them. Then it:
 
 1. writes a `stop_signs` row (who, which game, when), which is up until
    `lifted_at` is set;

@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { person, users } from './people-tables.ts'
 
 /** Unix seconds in SQLite, matching how the schema stores every other time. */
@@ -32,6 +32,13 @@ export const stopSigns = sqliteTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     /** The GM when it was pressed: only they are shown who did. Null, and nobody ever is. */
     gmUserId: person('gm_user_id').references(() => users.id, { onDelete: 'set null' }),
+    /**
+     * Pressed by somebody who could see the campaign and wasn't in it. Kept as it
+     * was then: a player who leaves the next day was still a player that night.
+     */
+    visitor: integer('visitor', { mode: 'boolean' }).notNull().default(false),
+    /** One too many of a visitor's: it pauses every page, and Discord, the GM and their Inbox don't hear of it. */
+    quiet: integer('quiet', { mode: 'boolean' }).notNull().default(false),
     /** Where the alert went. Recorded, then forgotten: messages are send-only. */
     channelId: text('channel_id'),
     discordMessageId: text('discord_message_id'),
@@ -44,7 +51,13 @@ export const stopSigns = sqliteTable(
     /** When it was taken down; null while it is up (`src/hub/stop-now.ts`). */
     liftedAt: integer('lifted_at')
   },
-  t => [index('stop_signs_game_idx').on(t.gameKind, t.gameId, t.createdAt)]
+  t => [
+    index('stop_signs_game_idx').on(t.gameKind, t.gameId, t.createdAt),
+    // A visitor has one press up at a time, however many are sent at once.
+    uniqueIndex('stop_signs_visitor_idx')
+      .on(t.gameId, t.userId)
+      .where(sql`visitor = 1 AND lifted_at IS NULL`)
+  ]
 )
 
 /**

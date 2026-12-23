@@ -8,7 +8,7 @@
  * every minute until it answers, and answers with whatever was taken down there.
  */
 import { stopResumedContent } from '@kithtown/bot/stop-sign'
-import { and, asc, eq, gt, isNull, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, isNotNull, isNull, or, sql } from 'drizzle-orm'
 import { circleOf } from '../circles/index.ts'
 import { db, schema } from '../db/index.ts'
 import { requireGuildId } from '../db/settings.ts'
@@ -57,6 +57,10 @@ const pressesUp = (env: Env, game: Game) =>
     .orderBy(asc(schema.stopSigns.createdAt))
     .all()
 
+/** Whoever pressed, as the campaign's GM reads it here and on its game site. */
+const nameForGm = ({ sign, user }: Awaited<ReturnType<typeof pressesUp>>[number]): string =>
+  `${personFrom(user).name}${sign.visitor ? ' (not on the roster)' : ''}`
+
 /** A campaign's GMs who can be told: accounts on, no bots, first to join first. A board game has none. */
 export async function gmsOf(env: Env, game: Game): Promise<PersonId[]> {
   if (game.kind !== 'campaign') return []
@@ -76,20 +80,36 @@ export async function gmsOf(env: Env, game: Game): Promise<PersonId[]> {
   return rows.filter(row => row.bot !== 1).map(row => row.userId)
 }
 
-/** Whether somebody is in the campaign, or runs its circle: whose stop sign it is on Kith.town. */
-export const isIn = async (env: Env, game: GameRef, viewer: PersonId): Promise<boolean> =>
+/** Whether somebody is in the campaign, or runs its circle. Anybody else who can see it presses as a visitor. */
+export const isIn = async (
+  env: Env,
+  game: Pick<GameRef, 'id' | 'circleId'>,
+  viewer: PersonId
+): Promise<boolean> =>
   (await isPlayingIn(env, 'campaign', game.id, viewer)) ||
   canAct(env, viewer, { circleId: game.circleId, campaignId: game.id })
 
+/**
+ * The presses up that are `viewer`'s to know of. For a visitor their own and no
+ * others, so nothing here says that a game they aren't in is paused.
+ */
+const pressesFor = async (env: Env, game: Game, viewer: PersonId, visitor: boolean) =>
+  (await pressesUp(env, game)).filter(({ sign }) => !visitor || sign.userId === viewer)
+
 /** The sign as `viewer` sees it, or null while it is down. */
-export async function stopNow(env: Env, game: GameRef, viewer: PersonId): Promise<StopNow | null> {
-  const up = await pressesUp(env, game)
+export async function stopNow(
+  env: Env,
+  game: GameRef,
+  viewer: PersonId,
+  { visitor = false } = {}
+): Promise<StopNow | null> {
+  const up = await pressesFor(env, game, viewer, visitor)
   const first = up[0]
   if (first === undefined) return null
   // The GM's to read, of presses made while they were.
   const isGm = (await gmsOf(env, game)).includes(viewer)
   const told = up.filter(({ sign }) => isGm && sign.gmUserId === viewer)
-  const by = [...new Set(told.map(({ user }) => personFrom(user).name))].join(' and ')
+  const by = [...new Set(told.map(nameForGm))].join(' and ')
   return {
     at: first.sign.createdAt,
     mine: up.some(({ sign }) => sign.userId === viewer),
@@ -101,7 +121,9 @@ export async function stopNow(env: Env, game: GameRef, viewer: PersonId): Promis
 
 /**
  * Whoever runs it, its circle's owner included, so no pause is stuck where the
- * GM is gone; and whoever pressed it, until somebody else has too.
+ * GM is gone; and whoever pressed it, until somebody else has too. A visitor's
+ * press counts as much as anybody's here: a guest at the table who pressed is
+ * not to be overruled by a player.
  */
 const mayLift = async (
   env: Env,
@@ -112,22 +134,29 @@ const mayLift = async (
   up.every(({ sign }) => sign.userId === viewer) ||
   canAct(env, viewer, { circleId: game.circleId, campaignId: game.id })
 
-/** Take it down: every press that is up, or only `ids` of them. False when it isn't theirs to. */
+/**
+ * Take it down: every press that is up, or only `ids` of them. False when it isn't
+ * theirs to. A visitor takes down their own, and hears nothing of any other.
+ */
 export async function liftStopSign(
   env: Env,
   game: GameRef,
   viewer: PersonId,
-  ids?: readonly string[]
+  ids?: readonly string[],
+  { visitor = false } = {}
 ): Promise<boolean> {
-  const up = await pressesUp(env, game)
+  const up = await pressesFor(env, game, viewer, visitor)
   if (up.length === 0) return true
   if (!(await mayLift(env, game, viewer, up))) return false
-  await takeDown(env, game, ids ?? up.map(({ sign }) => sign.id))
+  const known = up.map(({ sign }) => sign.id)
+  await takeDown(env, game, visitor && ids ? ids.filter(id => known.includes(id)) : (ids ?? known))
   return true
 }
 
 /** How long after a pause ends its last word in Discord is still worth posting. */
 const SAY_WITHIN_SECONDS = 30 * 60
+/** A press this soon after another came down goes on with its pause: the word that it was over may not have gone. */
+const SAME_PAUSE_SECONDS = 5 * 60
 export const STOP_RESUMED_JOB = 'stop-sign.resumed'
 
 async function takeDown(env: Env, game: Game, ids: readonly string[]): Promise<void> {
@@ -138,11 +167,18 @@ async function takeDown(env: Env, game: Game, ids: readonly string[]): Promise<v
     upFor(game),
     sql`${schema.stopSigns.id} IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`
   )
-  const resumed = resumedLater(
-    env,
-    game,
-    await d.select(ALERTED).from(schema.stopSigns).where(theirs).all()
-  )
+  const over = await d
+    .select({ ...ALERTED, at: schema.stopSigns.createdAt })
+    .from(schema.stopSigns)
+    .where(theirs)
+    .all()
+  // One with no alert of its own may be the last of a pause that had one, whose
+  // word that play is on was held back while this was up. It is said once at most.
+  const since = Math.min(...over.map(({ at }) => at))
+  const resumed = resumedLater(env, game, [
+    ...over,
+    ...(over.length > 0 ? await alertedLately(env, game, since) : [])
+  ])
   const [down] = await d.batch([
     d
       .update(schema.stopSigns)
@@ -153,8 +189,29 @@ async function takeDown(env: Env, game: Game, ids: readonly string[]): Promise<v
     ...resumed
   ])
   // The alert went up between the two.
-  if (resumed.length === 0) await Promise.all(resumedLater(env, game, down))
+  const late = down.filter(row => !over.some(known => known.messageId === row.messageId))
+  await Promise.all(resumedLater(env, game, late))
 }
+
+/** The game's latest press with an alert that was of the same pause as one made at `since`. */
+export const alertedLately = (env: Env, { kind, id }: Game, since: number): Promise<Alerted[]> =>
+  db(env)
+    .select(ALERTED)
+    .from(schema.stopSigns)
+    .where(
+      and(
+        eq(schema.stopSigns.gameKind, kind),
+        eq(schema.stopSigns.gameId, id),
+        isNotNull(schema.stopSigns.discordMessageId),
+        or(
+          isNull(schema.stopSigns.liftedAt),
+          gt(schema.stopSigns.liftedAt, since - SAME_PAUSE_SECONDS)
+        )
+      )
+    )
+    .orderBy(desc(schema.stopSigns.createdAt))
+    .limit(1)
+    .all()
 
 /** What of a press the channel that heard its alert is told by once it is over. */
 export const ALERTED = {
@@ -363,7 +420,7 @@ async function tellStop(env: Env, site: Site, id: string): Promise<void> {
           person: await siteNamesOf(env, sign.userId),
           ...(gm === undefined
             ? { name: '', gm: null }
-            : { name: personFrom(user).name, gm: await siteNamesOf(env, gm) })
+            : { name: nameForGm({ sign, user }), gm: await siteNamesOf(env, gm) })
         }
       })
     )
