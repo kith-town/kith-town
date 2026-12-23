@@ -6,10 +6,11 @@ import '../campaign'
 
 export type CampaignProps = {
   readonly railLabel?: string | undefined
+  readonly halves?: boolean | undefined
 }
 
 export const Campaign: VueWrapper<CampaignProps> = wrapVue<CampaignProps>(
   'StCampaign',
   'st-campaign',
-  ['railLabel']
+  ['railLabel', 'halves']
 )

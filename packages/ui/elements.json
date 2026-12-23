@@ -537,6 +537,10 @@
         "name": "railLabel",
         "type": "string",
         "attribute": "rail-label"
+      },
+      {
+        "name": "halves",
+        "type": "boolean"
       }
     ],
     "events": []
@@ -1696,6 +1700,10 @@
         "name": "railLabel",
         "type": "string",
         "attribute": "rail-label"
+      },
+      {
+        "name": "halves",
+        "type": "boolean"
       }
     ],
     "events": []

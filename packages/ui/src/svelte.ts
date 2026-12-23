@@ -312,6 +312,7 @@ declare module 'svelte/elements' {
     'st-sheet-columns': Base
     'st-sheet': Base & {
       readonly 'rail-label'?: string | undefined
+      readonly halves?: boolean | undefined
     }
     'st-stack': Base & {
       readonly gap?: Space | undefined

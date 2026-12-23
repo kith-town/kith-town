@@ -126,6 +126,16 @@ export const RECORDS: Specimens = {
           <section slot="rail">Rook is here.</section>
         </st-campaign>
       </st-tabs>`
+    },
+    {
+      state: 'in halves',
+      markup: html`<st-campaign halves rail-label="Next session and people">
+        <h1 slot="head">The Drowned Lantern</h1>
+        <st-button slot="actions">Open the table</st-button>
+        <nav slot="tabs" aria-label="Campaign"><a href="#overview">Overview</a> <a href="#party">Party</a></nav>
+        <section slot="rail">Friday, seven o'clock. <a href="#rook">Rook</a> is coming.</section>
+        <p>Last time, the lamp went out.</p>
+      </st-campaign>`
     }
   ],
   'st-campaign-card': [

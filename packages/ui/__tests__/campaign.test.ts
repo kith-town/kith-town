@@ -37,6 +37,25 @@ describe('st-campaign', () => {
     expect(root.querySelector('main')).toBeNull()
   })
 
+  test('in halves, makes the rail the side half and keeps the tabs after it', async () => {
+    const page = await mount(
+      '<st-campaign halves rail-label="Next session"><h1 slot="head">The Drowned Lantern</h1>' +
+        '<button slot="actions">Open</button><nav slot="tabs">Tabs</nav><p>Main</p><p slot="rail">Friday</p></st-campaign>'
+    )
+    const parts = [...(shadow(page).querySelector('.halves')?.children ?? [])]
+    expect(parts.map(el => el.getAttribute('part'))).toEqual([
+      'head',
+      'actions',
+      'rail',
+      'tabs',
+      'body'
+    ])
+    expect(shadow(page).querySelector('aside.side')?.getAttribute('aria-label')).toBe(
+      'Next session'
+    )
+    expect(shadow(page).querySelector('.halves')?.classList.contains('has-side')).toBe(true)
+  })
+
   test('leaves out the head, tabs and rail it was not given', async () => {
     const page = await mount('<st-campaign><p>Main</p></st-campaign>')
     const root = shadow(page)
