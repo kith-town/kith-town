@@ -15,32 +15,32 @@ test('a player reads and adds, and only the GM takes one off', async () => {
   })
   expect(added).toEqual({
     campaignId: 'c1',
-    lines: [{ id: 'l1', kind: 'line', body: 'Spiders' }],
+    lines: [{ id: expect.any(String), kind: 'line', body: 'Spiders' }],
     runs: false,
     // A GM's id there is not the page's to have.
     conduct: { campaign: 'Be kind.', gms: [{ name: 'Mira', body: 'Listen.' }] }
   })
-  const off = { act: 'remove', id: 'l1' } as const
-  expect(kithSafety(binding, PLAYER, 'c1', off)).rejects.toMatchObject({
+  const off = { act: 'remove', id: added?.lines[0]?.id ?? '' } as const
+  await expect(kithSafety(binding, PLAYER, 'c1', off)).rejects.toMatchObject({
     code: 'kith',
     status: 403
   })
   expect(await kithSafety(binding, GM, 'c1', off)).toMatchObject({ lines: [], runs: true })
 })
 
-test('somebody not in the campaign has none of it', () => {
-  expect(kithSafety(fakeKith().binding, '9', 'c1')).rejects.toMatchObject({
+test('somebody not in the campaign has none of it', async () => {
+  await expect(kithSafety(fakeKith().binding, '9', 'c1')).rejects.toMatchObject({
     code: 'kith',
     status: 404
   })
 })
 
-test('not linked, unbound and away each say so', () => {
+test('not linked, unbound and away each say so', async () => {
   const { binding, state } = fakeKith()
   state.up = false
-  expect(kithSafety(binding, PLAYER, null)).rejects.toMatchObject({ code: 'notLinked' })
-  expect(kithSafety(undefined, PLAYER, 'c1')).rejects.toMatchObject({ code: 'unreachable' })
-  expect(kithSafety(binding, PLAYER, 'c1')).rejects.toMatchObject({ code: 'unreachable' })
+  await expect(kithSafety(binding, PLAYER, null)).rejects.toMatchObject({ code: 'notLinked' })
+  await expect(kithSafety(undefined, PLAYER, 'c1')).rejects.toMatchObject({ code: 'unreachable' })
+  await expect(kithSafety(binding, PLAYER, 'c1')).rejects.toMatchObject({ code: 'unreachable' })
 })
 
 test('a change Kith took is not a refusal when it can’t be read back', async () => {
