@@ -76,6 +76,14 @@ export function Markdown({ source }: { source: string }) {
 const TOKEN =
   /(`[^`]+`)|(\*\*[^*]+\*\*)|(\*[^*\s][^*]*\*|(?<![\w])_[^_\s][^_]*_(?![\w]))|(\[[^\]]+\]\([^)\s]+\))/g
 
+const ESCAPED: Record<string, string> = { '<': '%3C', '>': '%3E', '"': '%22', "'": '%27' }
+
+/** A link's address, with nothing in it that HTML reads as markup; undefined unless it is http(s) or mailto. */
+function linkTo(href: string): string | undefined {
+  if (!/^(https?:|mailto:)/i.test(href)) return undefined
+  return href.replace(/[<>"']/g, mark => ESCAPED[mark]!)
+}
+
 export function inline(text: string): ReactNode {
   const out: ReactNode[] = []
   let last = 0
@@ -89,9 +97,10 @@ export function inline(text: string): ReactNode {
     else if (match[3]) out.push(<em key={n++}>{token.slice(1, -1)}</em>)
     else {
       const [, label, href] = token.match(/^\[([^\]]+)\]\(([^)\s]+)\)$/) ?? []
+      const to = href && linkTo(href)
       out.push(
-        href && /^(https?:|mailto:)/i.test(href) ? (
-          <a key={n++} href={href} rel="noopener noreferrer" target="_blank">
+        to ? (
+          <a key={n++} href={to} rel="noopener noreferrer" target="_blank">
             {label}
           </a>
         ) : (

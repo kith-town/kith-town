@@ -32,8 +32,7 @@ it is a state table. If a person writes it about their table, it is `words`.
 
 **The site's own copy is neither.** The front page's and the games hub's
 words are code, in `src/site-copy.ts` (served at `/api/v1/copy` and imported
-by the site), and the code of conduct is in `web/src/pages/Rules.tsx`. A
-change to them is a pull request. They were `sections` entries imported from
+by the site). A change to them is a pull request. They were `sections` entries imported from
 EmDash until 13 December 2026, when they moved into the code word for word;
 the old `sections` rows are still in D1, and nothing reads them.
 
@@ -56,6 +55,12 @@ media at `/media/<key>`. A campaign's pages and links kept in the older
 episode name stays on the session row (`sessions.title`).
 Reads are cached for 30 seconds per isolate (`CMS_TTL_MS`), so a change made
 in D1 by hand shows within that.
+
+**Codes of conduct are the people's.** There is no site-wide one (Jrvs, 23
+December 2026). A person's own is in `person_conduct`, written at `/coc` and shown
+on every campaign they GM; a campaign's own is in `campaign_conduct`, written on
+its Page tab. Neither is in `words`: one belongs to a person, not a circle.
+`src/hub/conduct.ts`.
 
 ## Editing
 

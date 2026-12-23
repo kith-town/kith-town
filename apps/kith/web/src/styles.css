@@ -1808,39 +1808,13 @@ body:has(st-stop-sign) st-footer.site-footer::part(footer) {
   padding-bottom: calc(96px + env(safe-area-inset-bottom));
 }
 
-/* The rules: numbered, each with its own heading. */
-.rules {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  counter-reset: rule;
-  display: flex;
-  flex-direction: column;
-  gap: 28px;
+/* A code of conduct on a campaign's page: shut until somebody opens it, so the page stays short. */
+.conduct summary {
+  cursor: pointer;
+  font-weight: 600;
 }
-.rules li {
-  counter-increment: rule;
-  display: grid;
-  grid-template-columns: 2.2em 1fr;
-  column-gap: 12px;
-}
-.rules li::before {
-  content: counter(rule);
-  grid-row: span 2;
-  font-size: 28px;
-  font-weight: 800;
-  line-height: 1.1;
-  color: var(--accent);
-  font-variant-numeric: tabular-nums;
-}
-.rules h2 {
-  line-height: 1.2;
-  margin: 0 0 6px;
-}
-.rules p {
-  margin: 0;
-  line-height: 1.55;
-  max-width: 62ch;
+.conduct .prose {
+  margin-top: 12px;
 }
 
 /* A campaign's past sessions: the date, the episode's name, and a way to name it. */

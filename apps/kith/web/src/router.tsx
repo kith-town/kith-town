@@ -39,7 +39,7 @@ import { Privacy } from './pages/Privacy.tsx'
 import { HowToTopicPage, HowToUse } from './pages/HowToUse.tsx'
 import { WhatsNew } from './pages/WhatsNew.tsx'
 import { About } from './pages/About.tsx'
-import { Rules } from './pages/Rules.tsx'
+import { Conduct } from './pages/Conduct.tsx'
 import { Dashboard } from './components/Dashboard.tsx'
 import { Inbox } from './pages/Inbox.tsx'
 import { Tables } from './pages/Tables.tsx'
@@ -339,7 +339,7 @@ const circleSignups = createRoute({
 const coc = createRoute({
   getParentRoute: () => shell,
   path: '/coc',
-  component: Rules,
+  component: Conduct,
   staticData: { title: 'Code of conduct' }
 })
 /** What's new: Kith's changes, a day at a time. */
@@ -349,7 +349,7 @@ const whatsNew = createRoute({
   component: WhatsNew,
   staticData: { title: 'What’s new' }
 })
-/** The rules' first address, kept for links already shared. */
+/** The page's first address, kept for links already shared. */
 const rules = createRoute({
   getParentRoute: () => shell,
   path: '/rules',

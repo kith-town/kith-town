@@ -15,6 +15,7 @@ import {
 } from '../api.ts'
 import type { Seat } from '../seat.ts'
 import { AgendaRow, CalledOff, nextOn } from '../components/AgendaRow.tsx'
+import { CampaignConduct } from '../components/CampaignConduct.tsx'
 import { CalendarLink } from '../components/CalendarLink.tsx'
 import { CancelSession } from '../components/CancelSession.tsx'
 import { SignupButtons } from '../components/SignupButtons.tsx'
@@ -332,6 +333,9 @@ function CampaignBase({ home }: { home: CampaignHome }) {
                 ))
               )}
             </section>
+
+            {/* Last, so nothing above it moves when it arrives. */}
+            <CampaignConduct slug={home.slug} />
           </div>
 
           <aside>

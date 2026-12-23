@@ -256,6 +256,7 @@ export const HOW_TO: HowTo = {
         }
       ],
       notes: [
+        '**Set the tone.** [Write your code of conduct](/coc), and every campaign you run shows it. A campaign can have one of its own too, on its Page tab.',
         '**Running it?** Go first. Name a line of your own, and press the stop sign on your own scene if it needs it, so everybody sees that it’s fine to.',
         `**Where these come from:** The ${credit('safety-toolkit')}, which has many more, and ${credit('daggerheart')}. The words here are ours, and the ideas are theirs.`
       ],

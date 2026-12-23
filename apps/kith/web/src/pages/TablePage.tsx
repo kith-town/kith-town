@@ -14,6 +14,7 @@ import {
   useMyTables,
   type GameWords
 } from '../api.ts'
+import { CampaignConductForm } from '../components/ConductForm.tsx'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { Markdown } from '../markdown.tsx'
@@ -40,6 +41,7 @@ export function TablePage() {
       ) : null}
       {/* Keyed by the table, so moving to another one starts its form afresh. */}
       {words.data ? <WordsForm key={id} id={id} words={words.data} /> : null}
+      <CampaignConductForm key={`conduct-${id}`} id={id} />
       <Embed id={id} />
     </>
   )

@@ -2,6 +2,7 @@ import { renamePerson } from '../people-move.ts'
 import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { ALERTED, oweSites, resumedLater } from '../hub/stop-now.ts'
+import { personConduct } from '../db/conduct-tables.ts'
 import { db, schema } from '../db/index.ts'
 import { discordOf } from '../db/users.ts'
 import { type DiscordId, type PersonId, personIdFor } from '../people.ts'
@@ -178,6 +179,11 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
     .delete(schema.surveyTemplates)
     .where(eq(schema.surveyTemplates.userId, person))
     .returning({ id: schema.surveyTemplates.id })
+  // Their code of conduct. A campaign's own stays with the campaign.
+  const conduct = await d
+    .delete(personConduct)
+    .where(eq(personConduct.userId, person))
+    .returning({ userId: personConduct.userId })
 
   // In the tables' change history: the characters they played, and that the line
   // is about them. Who was put on a table or taken off it stays, by id alone,
@@ -312,6 +318,7 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
       circle_visits: visits.length,
       survey_answers: surveyAnswers.length,
       survey_templates: surveyTemplates.length,
+      person_conduct: conduct.length,
       site_backports: backports.length,
       empty_circles: emptyCircles.results.length
     },
