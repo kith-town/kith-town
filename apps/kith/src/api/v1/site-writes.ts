@@ -7,7 +7,8 @@ import { db, schema } from '../../db/index.ts'
 import { InvalidCharacter, characterFrom, putOwnCharacter } from '../../hub/characters.ts'
 import { addClaim, normaliseUsername } from '../../hub/interest-claims.ts'
 import { listingFor } from '../../hub/listings.ts'
-import { type GameRef, gameFor, pressStopSign } from '../../hub/safety.ts'
+import { type GameRef, gameFor, gameNamed, pressStopSign } from '../../hub/safety.ts'
+import { hasPressUp, holdsRole } from '../../hub/role-holder.ts'
 import { gmsOf, isIn, liftStopSign, oweSites, stopNow, tellSites } from '../../hub/stop-now.ts'
 import { SUGGESTION_MAX, leaveSuggestion } from '../../hub/suggestions.ts'
 import { ANONYMOUS } from '../../hub/visibility.ts'
@@ -166,7 +167,8 @@ const stopRoute = createRoute({
     ),
     400: refusal('A malformed request'),
     ...Signed,
-    404: refusal('Not one you can see')
+    404: refusal('Not one you can see'),
+    429: refusal('Discord didn’t say whether you have the campaign’s role')
   }
 })
 
@@ -187,7 +189,8 @@ const stopNowRoute = createRoute({
       'As it is now'
     ),
     401: refusal('Not signed in'),
-    404: refusal('Not one you can see')
+    404: refusal('Not one you can see'),
+    429: refusal('Discord didn’t say whether you have the campaign’s role')
   }
 })
 
@@ -212,7 +215,8 @@ const liftRoute = createRoute({
     200: json(Ok, 'Down'),
     400: refusal('A malformed request'),
     ...Signed,
-    404: refusal('Not one you can see')
+    404: refusal('Not one you can see'),
+    429: refusal('Discord didn’t say whether you have the campaign’s role')
   }
 })
 
@@ -403,12 +407,32 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
   /**
    * The game whose stop sign it is, for somebody in it: the cached answer will
    * do (`writerAt`). It pauses every open screen, so on Kith.town a campaign's
-   * is for its own people; a game site vouches for who sits at its table.
+   * is for its own people and anybody with its Discord role (Jrvs, 2026-12-23);
+   * a game site vouches for who sits at its table.
    */
-  const stopGame = async (c: Context<V1Env>, slug: string, person: PersonId) => {
+  const stopGame = async (
+    c: Context<V1Env>,
+    slug: string,
+    person: PersonId,
+    to: 'press' | 'see or lift'
+  ): Promise<GameRef | 'unsure' | undefined> => {
     const game = await gameFor(c.env, slug, await writerAt(c.env, person, slug, 'cached'))
-    if (game?.kind !== 'campaign' || c.get('via').startsWith('gateway:')) return game
-    return (await isIn(c.env, game, person)) ? game : undefined
+    const seen = game?.kind === 'campaign'
+    if (seen && (c.get('via').startsWith('gateway:') || (await isIn(c.env, game, person))))
+      return game
+    // Its page may be for its roster alone: the role is enough for this. And their
+    // own press stays theirs to take down, whatever became of the role.
+    const press = to === 'press'
+    const holds =
+      (!press && (await hasPressUp(c.env, slug, person))) ||
+      (await holdsRole(c.env, slug, person, { press }))
+    if (holds) return seen ? game : { ...(await gameNamed(c.env, 'campaign', slug)), id: slug }
+    // Nobody is told no for want of an answer from Discord: a button that says so
+    // when pressed, to a stranger too, beats one missing from whoever needs it.
+    // A campaign that isn't theirs to see stays unsaid, known limit: somebody with the
+    // role alone, who can open none of its pages, may be told no until Discord answers.
+    if (seen && holds === undefined) return 'unsure'
+    return seen ? undefined : game
   }
   /** Every site is told, after the answer where the request can outlive it. */
   const onSites = async (c: Context<V1Env>, game: GameRef) => {
@@ -417,12 +441,14 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
     if (keep) keep(telling)
     else await telling
   }
+  const UNSURE = 'Discord didn’t say whether you have the campaign’s role. Try again in a moment.'
   const NO_GAME = 'Kith.town has no game here, or it is not yours to see.'
 
   v1.openapi(stopRoute, async c => {
     const actor = await actorOf(c.env, c.get('userId')!)
     if (!actor) return refuse(c, 'unauthenticated', 'Sign in first.')
-    const game = await stopGame(c, c.req.valid('param').slug, actor.person)
+    const game = await stopGame(c, c.req.valid('param').slug, actor.person, 'press')
+    if (game === 'unsure') return refuse(c, 'rate_limited', UNSURE)
     if (!game) return refuse(c, 'not_found', NO_GAME)
     const pressed = await pressStopSign(c.env, game, actor.person, {
       id: c.req.valid('json').id,
@@ -435,7 +461,8 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
   v1.openapi(stopNowRoute, async c => {
     const actor = c.get('userId') && (await actorOf(c.env, c.get('userId')!))
     if (!actor) return refuse(c, 'unauthenticated', 'Sign in first.')
-    const game = await stopGame(c, c.req.valid('param').slug, actor.person)
+    const game = await stopGame(c, c.req.valid('param').slug, actor.person, 'see or lift')
+    if (game === 'unsure') return refuse(c, 'rate_limited', UNSURE)
     if (!game) return refuse(c, 'not_found', NO_GAME)
     const stop = await stopNow(c.env, game, actor.person)
     const tellsGm = (await gmsOf(c.env, game)).some(gm => gm !== actor.person)
@@ -445,7 +472,8 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
   v1.openapi(liftRoute, async c => {
     const actor = await actorOf(c.env, c.get('userId')!)
     if (!actor) return refuse(c, 'unauthenticated', 'Sign in first.')
-    const game = await stopGame(c, c.req.valid('param').slug, actor.person)
+    const game = await stopGame(c, c.req.valid('param').slug, actor.person, 'see or lift')
+    if (game === 'unsure') return refuse(c, 'rate_limited', UNSURE)
     if (!game) return refuse(c, 'not_found', NO_GAME)
     if (!(await liftStopSign(c.env, game, actor.person, c.req.valid('json').ids))) {
       // Taken down all the same where the site knows them for its GM: asked, it says so.

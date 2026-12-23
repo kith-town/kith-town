@@ -107,3 +107,40 @@ test('nobody outside the campaign has a stop sign', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Stop sign' })).toHaveCount(0)
 })
+
+test('while Discord can’t say who has the role, the button and a refused press stay put', async ({
+  page
+}) => {
+  const { answers } = campaign()
+  const unsure = (route: import('@playwright/test').Route) =>
+    route.fulfill({
+      status: 429,
+      json: { error: { code: 'rate_limited', message: 'Try again in a moment.' } }
+    })
+  let asked = 0
+  let hold: Promise<void> | undefined
+  let letGo = () => {}
+  await standIn(page, {
+    ...answers,
+    'GET /homes/lantern-road/stop': async (route: import('@playwright/test').Route) => {
+      asked += 1
+      await hold
+      return unsure(route)
+    },
+    'POST /homes/lantern-road/stop': unsure
+  })
+  await page.goto('/games/lantern-road')
+  const sign = page.getByRole('button', { name: 'Stop sign' })
+  await expect(sign).toBeVisible()
+  // The press asks for the sign again, and that answer is held back.
+  hold = new Promise(resolve => {
+    letGo = resolve
+  })
+  const before = asked
+  await sign.click()
+  await page.getByRole('button', { name: 'Yes, stop the game' }).click()
+  await expect.poll(() => asked).toBeGreaterThan(before)
+  await expect(page.getByText('Please tell the others yourself')).toBeVisible()
+  await expect(sign).toBeVisible()
+  letGo()
+})

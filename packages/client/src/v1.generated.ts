@@ -9154,6 +9154,15 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description Discord didn’t say whether you have the campaign’s role */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
             };
         };
         put?: never;
@@ -9237,6 +9246,15 @@ export type paths = {
                 };
                 /** @description Not JSON */
                 415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Discord didn’t say whether you have the campaign’s role */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -9330,6 +9348,15 @@ export type paths = {
                 };
                 /** @description Not JSON */
                 415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Discord didn’t say whether you have the campaign’s role */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };

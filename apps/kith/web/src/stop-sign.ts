@@ -12,20 +12,26 @@ export interface StopNow {
 
 /** Asked again while the page is open, so a pause reaches everybody looking. */
 const STOP_EVERY_MS = 15_000
+const NOT_THEIRS_MS = 60_000
 
-/** The stop sign of the game at `slug`, for somebody in it; a 404 is somebody who isn't. */
+/** The stop sign of the game at `slug`, for somebody in it or with its Discord role; null for anybody else. */
 export const useStop = (slug: string | undefined) =>
   useQuery({
     queryKey: ['stop', slug],
     queryFn: () =>
       api<StopNow>(`/api/v1/homes/${encodeURIComponent(slug!)}/stop`, {
         signal: AbortSignal.timeout(15_000)
+      }).catch((error: unknown) => {
+        // An answer, not a failure: it takes the place of what they saw while it was theirs.
+        if (notTheirs(error)) return null
+        throw error
       }),
     enabled: slug !== undefined,
     // Offline it fails, rather than wait with nothing on the page: the button shows all the same.
     networkMode: 'always',
     retry: false,
-    refetchInterval: ({ state }) => (notTheirs(state.error) ? false : STOP_EVERY_MS),
+    // Not theirs, it is asked now and then: they may be given the Discord role meanwhile.
+    refetchInterval: ({ state }) => (state.data === null ? NOT_THEIRS_MS : STOP_EVERY_MS),
     refetchOnWindowFocus: true
   })
 
@@ -34,8 +40,9 @@ export const refused = (error: unknown): error is ApiError =>
   error instanceof ApiError && error.status < 500
 
 /** Not signed in, or not in the game. */
-export const notTheirs = (error: unknown): boolean =>
-  error instanceof ApiError && (error.status === 401 || error.status === 404)
+function notTheirs(error: unknown): boolean {
+  return error instanceof ApiError && (error.status === 401 || error.status === 404)
+}
 
 /** Press the stop sign: up on every site, an alert in its Discord with no name, and word to the GM. */
 export function useStopSign(slug: string) {
@@ -58,13 +65,14 @@ export function useStopSign(slug: string) {
       ),
     // Up on this page at once, whether or not the next question gets an answer.
     onSuccess: ({ id }) =>
-      client.setQueryData<StopNow>(['stop', slug], now =>
+      client.setQueryData<StopNow | null>(['stop', slug], now =>
         now && now.stop === null
           ? {
               ...now,
               stop: { at: Math.floor(Date.now() / 1000), mine: true, mayLift: true, presses: [id] }
             }
-          : now
+          : // Told no before: left for the next answer to put right.
+            (now ?? undefined)
       ),
     // Not waited for: what came of the press is said at once.
     onSettled: () => void client.invalidateQueries({ queryKey: ['stop', slug] })
