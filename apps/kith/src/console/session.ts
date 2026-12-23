@@ -13,8 +13,8 @@ import {
 } from '@kithtown/worker/auth'
 import { d1Sql } from '@kithtown/worker/d1'
 import { db, schema } from '../db/index.ts'
-import { discordOf, mintFeedToken, namedAsStandIn, WELCOME } from '../db/users.ts'
-import { ACCOUNT_ID, accountIdIn, type DiscordId, type PersonId, STAND_IN } from '../people.ts'
+import { discordOf, mintFeedToken, WELCOME } from '../db/users.ts'
+import { ACCOUNT_ID, type DiscordId, type PersonId } from '../people.ts'
 import { SESSION_COOKIE, readCookie } from './cookies.ts'
 
 /**
@@ -60,12 +60,12 @@ async function standing(
 
 /**
  * The sign-in accounts of a person: every one that signs in as their Discord
- * (its own, and one born by email that attached it), or a stand-in's own.
+ * (its own, and one born by email that attached it), or the one that is them.
  * `discordId` is theirs (`discordOf`), read before their row goes.
  */
 export const signInAccountOf = (person: PersonId, discordId: DiscordId | null): SQL =>
   discordId === null
-    ? eq(schema.signInAccounts.accountId, accountIdIn(person))
+    ? eq(schema.signInAccounts.accountId, person)
     : (or(
         eq(schema.signInAccounts.discordId, discordId),
         eq(schema.signInAccounts.linkedDiscordId, discordId)
@@ -76,26 +76,18 @@ const { accounts: ACCOUNTS } = SIGN_IN_TABLES
 const DISCORD_OF_SIGN_IN = `coalesce(${ACCOUNTS}.discord_id, ${ACCOUNTS}.linked_discord_id)`
 
 /**
- * The id a sign-in account with no Discord goes by, as SQL: its own, or the
- * stand-in's a person made by the release before #360's conversion still has.
- */
-const OWN_PERSON = `coalesce((select users.discord_id from users
-    where users.discord_id in (${ACCOUNTS}.account_id, '${STAND_IN}' || ${ACCOUNTS}.account_id)
-    order by length(users.discord_id) limit 1), ${ACCOUNTS}.account_id)`
-
-/**
  * The person a sign-in account is, as SQL: whoever has its Discord, the id
  * that stands for them where Kith holds no row yet (`personIdFor`), or its
  * own. Written out in full, so no column is read off the wrong table.
  */
 export const personOfSignIn: SQL<PersonId> = sql.raw(
   `coalesce((select users.discord_id from users where users.discord_user_id = ${DISCORD_OF_SIGN_IN}),
-    ${DISCORD_OF_SIGN_IN}, ${OWN_PERSON})`
+    ${DISCORD_OF_SIGN_IN}, ${ACCOUNTS}.account_id)`
 ) as SQL<PersonId>
 
 /** SQL joining `users` to the sign-in account that is them. */
 const IS_PERSON = `(users.discord_user_id = ${DISCORD_OF_SIGN_IN}
-  or (${DISCORD_OF_SIGN_IN} is null and users.discord_id = ${OWN_PERSON}))`
+  or (${DISCORD_OF_SIGN_IN} is null and users.discord_id = ${ACCOUNTS}.account_id))`
 
 /** The person a sign-in account is ({@link personOfSignIn}), or undefined for no such account. */
 export async function personOfAccount(env: Env, accountId: string): Promise<PersonId | undefined> {
@@ -112,8 +104,7 @@ export async function personOfAccount(env: Env, accountId: string): Promise<Pers
  * visit with the name they signed up with, once their address is confirmed
  * (anyone can sign up with an address they do not own). One statement reads
  * the session and writes the row, so a Delete my data that runs meanwhile
- * cannot be undone by it: with the sign-in gone, no row comes back. What a game
- * site made for them before is theirs with it (`namedAsStandIn`).
+ * cannot be undone by it: with the sign-in gone, no row comes back.
  */
 async function welcomeStandIn(env: Env, token: string, now: Date): Promise<void> {
   const { accounts, sessions } = SIGN_IN_TABLES
@@ -123,19 +114,12 @@ async function welcomeStandIn(env: Env, token: string, now: Date): Promise<void>
      where ${sessions}.id = ? and ${sessions}.expires_at > ? and ${accounts}.discord_id is null
        and ${accounts}.linked_discord_id is null
        and (${accounts}.password_email is null or ${accounts}.email_verified_at is not null)`
-  const account = await sqlOf(env).first<{ id: PersonId }>(
-    `select ${accounts}.account_id as id ${theirs}`,
-    id,
-    now.getTime()
+  await env.DB.prepare(
+    `${WELCOME} select ${accounts}.account_id, null, ${accounts}.name, ?, 'closed', 0 ${theirs}
+     on conflict do nothing`
   )
-  if (!account) return
-  await env.DB.batch([
-    env.DB.prepare(
-      `${WELCOME} select ${OWN_PERSON}, null, ${accounts}.name, ?, 'closed', 0 ${theirs}
-       on conflict do nothing`
-    ).bind(mintFeedToken(), id, now.getTime()),
-    ...namedAsStandIn(env, account.id)
-  ])
+    .bind(mintFeedToken(), id, now.getTime())
+    .run()
 }
 
 /**

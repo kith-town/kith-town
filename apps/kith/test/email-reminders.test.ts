@@ -2,6 +2,7 @@ import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Env } from '../src/env.ts'
 import { db, schema } from '../src/db/index.ts'
+import { ACCOUNT_ID } from '../src/people.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { loadProjectionTarget } from '../src/projection/target.ts'
 import { sendReminder } from '../src/attendance/reminders.ts'
@@ -31,7 +32,7 @@ const bindings = () => testEnv({ ...NO_SITES, EMAIL: emailInto(() => emails) })
 
 const target = async () => (await loadProjectionTarget(bindings(), SESSION_ID))!
 
-/** A player at the table, by email (`account:<id>`) or by Discord. */
+/** A player at the table, by email (their account’s id) or by Discord. */
 async function player(
   person: string,
   { reminders, address }: { reminders: boolean; address?: string }
@@ -42,7 +43,7 @@ async function player(
       ...bothIds(person),
       globalName: person,
       feedToken: `t-${person}`,
-      dmState: person.startsWith('account:') ? 'closed' : 'unknown',
+      dmState: ACCOUNT_ID.test(person) ? 'closed' : 'unknown',
       emailReminders: reminders ? 1 : 0
     })
   await db(env)
@@ -52,7 +53,7 @@ async function player(
     await env.DB.prepare(
       'INSERT INTO sign_in_accounts (account_id, name, password_email, email_verified_at, created_at, updated_at) VALUES (?1, ?1, ?2, 1, 1, 1)'
     )
-      .bind(person.replace('account:', ''), address)
+      .bind(person, address)
       .run()
 }
 
@@ -89,8 +90,14 @@ beforeEach(async () => {
 
 describe('email reminders', () => {
   it('go only to whoever turned them on, once a rung', async () => {
-    await player('account:a1', { reminders: true, address: 'bea@example.com' })
-    await player('account:a2', { reminders: false, address: 'cy@example.com' })
+    await player('00000000-0000-4000-8000-0000000000a1', {
+      reminders: true,
+      address: 'bea@example.com'
+    })
+    await player('00000000-0000-4000-8000-0000000000a2', {
+      reminders: false,
+      address: 'cy@example.com'
+    })
     // On, but nowhere to send them: Discord only.
     await player('1001', { reminders: true })
 
@@ -108,16 +115,25 @@ describe('email reminders', () => {
   })
 
   it('say when in the zone each reader chose, or their browser keeps, or the campaign has', async () => {
-    await player('account:a1', { reminders: true, address: 'a@example.com' })
-    await player('account:a2', { reminders: true, address: 'b@example.com' })
-    await player('account:a3', { reminders: true, address: 'c@example.com' })
+    await player('00000000-0000-4000-8000-0000000000a1', {
+      reminders: true,
+      address: 'a@example.com'
+    })
+    await player('00000000-0000-4000-8000-0000000000a2', {
+      reminders: true,
+      address: 'b@example.com'
+    })
+    await player('00000000-0000-4000-8000-0000000000a3', {
+      reminders: true,
+      address: 'c@example.com'
+    })
     const zone = (person: string, column: string, value: string) =>
       env.DB.prepare(`UPDATE users SET ${column} = ? WHERE discord_id = ?`)
         .bind(value, person)
         .run()
-    await zone('account:a1', 'timezone', 'Asia/Tokyo')
-    await zone('account:a1', 'email_timezone', 'America/Denver')
-    await zone('account:a2', 'email_timezone', 'America/Denver')
+    await zone('00000000-0000-4000-8000-0000000000a1', 'timezone', 'Asia/Tokyo')
+    await zone('00000000-0000-4000-8000-0000000000a1', 'email_timezone', 'America/Denver')
+    await zone('00000000-0000-4000-8000-0000000000a2', 'email_timezone', 'America/Denver')
     await env.DB.prepare("UPDATE campaigns SET timezone = 'America/New_York'").run()
 
     await sendReminder(bindings(), await target(), 24)
@@ -128,7 +144,10 @@ describe('email reminders', () => {
   })
 
   it('never send a rung twice, even one that errored, and skip a locked night or a test campaign', async () => {
-    await player('account:a1', { reminders: true, address: 'bea@example.com' })
+    await player('00000000-0000-4000-8000-0000000000a1', {
+      reminders: true,
+      address: 'bea@example.com'
+    })
     const refusing = {
       ...bindings(),
       EMAIL: {
@@ -153,10 +172,15 @@ describe('email reminders', () => {
   })
 
   it('stop once they answer', async () => {
-    await player('account:a1', { reminders: true, address: 'bea@example.com' })
-    await db(env)
-      .insert(schema.attendance)
-      .values({ sessionId: SESSION_ID, userId: 'account:a1', intent: 'in' })
+    await player('00000000-0000-4000-8000-0000000000a1', {
+      reminders: true,
+      address: 'bea@example.com'
+    })
+    await db(env).insert(schema.attendance).values({
+      sessionId: SESSION_ID,
+      userId: '00000000-0000-4000-8000-0000000000a1',
+      intent: 'in'
+    })
     await sendReminder(bindings(), await target(), 24)
     expect(emails).toHaveLength(0)
   })
@@ -164,10 +188,16 @@ describe('email reminders', () => {
 
 describe("a running campaign's day-of reminder", () => {
   it('is tomorrow for a reader whose day has not come yet', async () => {
-    await player('account:a1', { reminders: true, address: 'a@example.com' })
-    await player('account:a2', { reminders: true, address: 'b@example.com' })
+    await player('00000000-0000-4000-8000-0000000000a1', {
+      reminders: true,
+      address: 'a@example.com'
+    })
+    await player('00000000-0000-4000-8000-0000000000a2', {
+      reminders: true,
+      address: 'b@example.com'
+    })
     await env.DB.prepare(
-      "UPDATE users SET timezone = 'Europe/Kyiv' WHERE discord_id = 'account:a1'"
+      "UPDATE users SET timezone = 'Europe/Kyiv' WHERE discord_id = '00000000-0000-4000-8000-0000000000a1'"
     ).run()
     // Three hours later than it was seeded: 10:00 PM in London, past midnight in Kyiv.
     await env.DB.prepare('UPDATE sessions SET starts_at = starts_at + 10800').run()
@@ -178,15 +208,25 @@ describe("a running campaign's day-of reminder", () => {
   })
 
   it('emails whoever turned it on, through the day-of job, even with no Discord channel', async () => {
-    await player('account:a1', { reminders: true, address: 'bea@example.com' })
-    await player('account:a2', { reminders: true, address: 'cy@example.com' })
-    await db(env)
-      .insert(schema.attendance)
-      .values({ sessionId: SESSION_ID, userId: 'account:a2', intent: 'out' })
+    await player('00000000-0000-4000-8000-0000000000a1', {
+      reminders: true,
+      address: 'bea@example.com'
+    })
+    await player('00000000-0000-4000-8000-0000000000a2', {
+      reminders: true,
+      address: 'cy@example.com'
+    })
+    await db(env).insert(schema.attendance).values({
+      sessionId: SESSION_ID,
+      userId: '00000000-0000-4000-8000-0000000000a2',
+      intent: 'out'
+    })
     const soon = Math.floor(Date.now() / 1000) + 3600
     // Midday for the reader, whenever this runs, so an hour from now is still today.
     const ahead = 12 - new Date().getUTCHours()
-    await env.DB.prepare("UPDATE users SET timezone = ? WHERE discord_id = 'account:a1'")
+    await env.DB.prepare(
+      "UPDATE users SET timezone = ? WHERE discord_id = '00000000-0000-4000-8000-0000000000a1'"
+    )
       .bind(`Etc/GMT${ahead > 0 ? '-' : '+'}${Math.abs(ahead)}`) // the sign is the zone's, reversed
       .run()
     await env.DB.prepare(
@@ -214,8 +254,14 @@ describe("a running campaign's day-of reminder", () => {
 })
 
 it('goes by the campaign’s clock, and still reaches everybody, when a zone cannot be read', async () => {
-  await player('account:ana', { reminders: true, address: 'ana@example.com' })
-  await player('account:bo', { reminders: true, address: 'bo@example.com' })
+  await player('00000000-0000-4000-8000-00000000000a', {
+    reminders: true,
+    address: 'ana@example.com'
+  })
+  await player('00000000-0000-4000-8000-00000000000b', {
+    reminders: true,
+    address: 'bo@example.com'
+  })
   const real = bindings()
   let failed = 0
   const DB = new Proxy(real.DB, {
@@ -235,56 +281,71 @@ it('goes by the campaign’s clock, and still reaches everybody, when a zone can
 
 describe('the Inbox asks too', () => {
   it("shows a running campaign's session from its day-of reminder until it starts", async () => {
-    await player('account:a1', { reminders: false })
+    await player('00000000-0000-4000-8000-0000000000a1', { reminders: false })
     const dayBefore = await inboxOf(
       bindings(),
-      'account:a1',
+      '00000000-0000-4000-8000-0000000000a1',
       new Date((STARTS_AT - 24 * 3600) * 1000)
     )
     expect(dayBefore.items.filter(item => item.kind === 'answer')).toEqual([])
 
     const now = new Date((STARTS_AT - 2 * 3600) * 1000)
-    const inbox = await inboxOf(bindings(), 'account:a1', now)
+    const inbox = await inboxOf(bindings(), '00000000-0000-4000-8000-0000000000a1', now)
     expect(inbox.items.filter(item => item.kind === 'answer')).toMatchObject([
       { id: `answer:${SESSION_ID}`, session: { id: SESSION_ID, startsAt: STARTS_AT }, intent: null }
     ])
 
-    await db(env)
-      .insert(schema.attendance)
-      .values({ sessionId: SESSION_ID, userId: 'account:a1', intent: 'out' })
-    const answered = await inboxOf(bindings(), 'account:a1', now)
+    await db(env).insert(schema.attendance).values({
+      sessionId: SESSION_ID,
+      userId: '00000000-0000-4000-8000-0000000000a1',
+      intent: 'out'
+    })
+    const answered = await inboxOf(bindings(), '00000000-0000-4000-8000-0000000000a1', now)
     expect(answered.items.filter(item => item.kind === 'answer')).toEqual([])
   })
 
   it('keeps it for a yes, to back out on the day', async () => {
-    await player('account:a1', { reminders: false })
-    await db(env)
-      .insert(schema.attendance)
-      .values({ sessionId: SESSION_ID, userId: 'account:a1', intent: 'in' })
-    const inbox = await inboxOf(bindings(), 'account:a1', new Date((STARTS_AT - 3600) * 1000))
+    await player('00000000-0000-4000-8000-0000000000a1', { reminders: false })
+    await db(env).insert(schema.attendance).values({
+      sessionId: SESSION_ID,
+      userId: '00000000-0000-4000-8000-0000000000a1',
+      intent: 'in'
+    })
+    const inbox = await inboxOf(
+      bindings(),
+      '00000000-0000-4000-8000-0000000000a1',
+      new Date((STARTS_AT - 3600) * 1000)
+    )
     expect(inbox.items.filter(item => item.kind === 'answer')).toMatchObject([
       { intent: 'in', countedIn: true }
     ])
   })
 
   it('not while the evening is on hold', async () => {
-    await player('account:a1', { reminders: true, address: 'bea@example.com' })
+    await player('00000000-0000-4000-8000-0000000000a1', {
+      reminders: true,
+      address: 'bea@example.com'
+    })
     await env.DB.prepare("UPDATE sessions SET state = 'JEOPARDY'").run()
-    const held = await inboxOf(bindings(), 'account:a1', new Date((STARTS_AT - 3600) * 1000))
+    const held = await inboxOf(
+      bindings(),
+      '00000000-0000-4000-8000-0000000000a1',
+      new Date((STARTS_AT - 3600) * 1000)
+    )
     expect(held.items.filter(item => item.kind === 'answer')).toEqual([])
     expect(await emailDayOf(bindings(), await target())).toEqual([])
     expect(emails).toHaveLength(0)
   })
 
   it('never on a locked night, nor for a test campaign', async () => {
-    await player('account:a1', { reminders: false })
+    await player('00000000-0000-4000-8000-0000000000a1', { reminders: false })
     const at = new Date((STARTS_AT - 3600) * 1000)
     await env.DB.prepare('UPDATE campaigns SET staging = 1').run()
-    const staged = await inboxOf(bindings(), 'account:a1', at)
+    const staged = await inboxOf(bindings(), '00000000-0000-4000-8000-0000000000a1', at)
     expect(staged.items.filter(item => item.kind === 'answer')).toEqual([])
     await env.DB.prepare('UPDATE campaigns SET staging = 0').run()
     await env.DB.prepare("UPDATE sessions SET state = 'LOCKED'").run()
-    const locked = await inboxOf(bindings(), 'account:a1', at)
+    const locked = await inboxOf(bindings(), '00000000-0000-4000-8000-0000000000a1', at)
     expect(locked.items.filter(item => item.kind === 'answer')).toEqual([])
   })
 })

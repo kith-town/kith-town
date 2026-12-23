@@ -212,7 +212,7 @@ describe('reads, as the person the site names', () => {
     await db(env)
       .insert(schema.users)
       .values({
-        ...bothIds(MAIL),
+        ...bothIds(MAIL_ACCOUNT),
         globalName: 'Mail',
         feedToken: 't-mail',
         dmState: 'closed',
@@ -220,10 +220,10 @@ describe('reads, as the person the site names', () => {
       })
     await db(env)
       .insert(schema.campaignMembers)
-      .values({ campaignId: 'quiet', userId: MAIL, role: 'player' })
+      .values({ campaignId: 'quiet', userId: MAIL_ACCOUNT, role: 'player' })
     const res = await call('/me', { viewer: MAIL })
     expect(res.status).toBe(200)
-    expect(await res.json()).toMatchObject({ user: { id: MAIL, name: 'Mail' } })
+    expect(await res.json()).toMatchObject({ user: { id: MAIL_ACCOUNT, name: 'Mail' } })
     expect((await call('/campaigns/quiet', { viewer: MAIL })).status).toBe(200)
   })
 

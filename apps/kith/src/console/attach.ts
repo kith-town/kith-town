@@ -215,7 +215,7 @@ export async function signInsOf(
   const row = await env.DB.prepare(
     `select a.account_id as account, a.discord_id is not null as born,
        exists (select 1 from users u where u.discord_user_id = a.linked_discord_id
-         and u.discord_id in ('${STAND_IN}' || a.account_id, a.account_id)) as linked,
+         and u.discord_id = a.account_id) as linked,
        a.google_id is not null as google, a.password_hash is not null as password,
        exists (select 1 from ${accounts} b where b.linked_discord_id = a.discord_id) as elsewhere
      from ${sessions} s join ${accounts} a on a.account_id = s.account_id

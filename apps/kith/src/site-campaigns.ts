@@ -25,15 +25,7 @@ import type { Env } from './env.ts'
 import { HAND_OFF_SITES } from './hand-off-sites.ts'
 import type { PersonId } from './people.ts'
 import { siteNamesOf } from './site-names.ts'
-import {
-  KITH_ID,
-  lacksMethod,
-  SITE_IDS,
-  SITES,
-  type Site,
-  TAKES_WITHOUT_DISCORD,
-  withTimeout
-} from './sites.ts'
+import { KITH_ID, lacksMethod, SITE_IDS, SITES, type Site, withTimeout } from './sites.ts'
 
 /** The circle a GM's site tables go in. */
 const MY_CAMPAIGNS = 'My campaigns'
@@ -190,7 +182,7 @@ async function heldByASite(env: Env, campaignId: string, gm: string): Promise<bo
       try {
         const bound = SITES[site].binding(env)
         if (bound === undefined) return false
-        const names = await siteNamesOf(env, gm, TAKES_WITHOUT_DISCORD.has(site))
+        const names = await siteNamesOf(env, gm)
         const [answer, linked] = await withTimeout(
           Promise.all([
             bound.seated({ ...names, kithCampaignId: campaignId }),

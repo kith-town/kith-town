@@ -108,7 +108,7 @@ export async function alsoMakeOn(
     // The site's work and keeping its page here, as one: finished after the answer if slow.
     const work = (async (): Promise<AlsoMade> => {
       const answer = await bound.provision({
-        ...(await siteNamesOf(env, actor, TAKES_WITHOUT_DISCORD.has(site))),
+        ...(await siteNamesOf(env, actor)),
         ...(user?.username ? { username: user.username } : {}),
         name: user?.globalName ?? user?.username ?? '',
         avatarUrl: avatarUrl(user?.discordId ?? null, user?.avatar ?? null),
@@ -187,7 +187,7 @@ export async function siteSays(
   try {
     const answer = await withTimeout(
       bound.seated({
-        ...(await siteNamesOf(env, person, TAKES_WITHOUT_DISCORD.has(site))),
+        ...(await siteNamesOf(env, person)),
         kithCampaignId: campaignId
       })
     )
@@ -239,12 +239,10 @@ export async function siteAccounts(env: Env, person: PersonId): Promise<SiteAcco
       const unreachable = { site, name, unreachable: true } as const
       const bound = binding(env)
       if (bound === undefined) return unreachable
-      const names = await siteNamesOf(env, person, TAKES_WITHOUT_DISCORD.has(site)).catch(
-        (error: unknown) => {
-          console.error('site names not read', error)
-          return null
-        }
-      )
+      const names = await siteNamesOf(env, person).catch((error: unknown) => {
+        console.error('site names not read', error)
+        return null
+      })
       if (names === null) return unreachable
       try {
         const answer = await withTimeout(bound.account(names), ACCOUNT_TIMEOUT_MS)

@@ -2,7 +2,7 @@ import { FIRST_CIRCLE_ID } from '../db/schema.ts'
 import type { Env } from '../env.ts'
 import { discordOf } from '../db/users.ts'
 import { HELD } from '../jobs/held.ts'
-import { accountIdIn, type PersonId } from '../people.ts'
+import type { PersonId } from '../people.ts'
 
 /**
  * Deleting a Kith.town account switches it off (Jrvs, Dec 22): nothing Kith
@@ -14,7 +14,7 @@ import { accountIdIn, type PersonId } from '../people.ts'
 export async function switchOff(env: Env, person: PersonId, now: Date): Promise<void> {
   const accounts = `SELECT account_id FROM sign_in_accounts
     WHERE (?1 IS NULL AND account_id = ?2) OR discord_id = ?1 OR linked_discord_id = ?1`
-  const whose = [await discordOf(env, person), accountIdIn(person)] as const
+  const whose = [await discordOf(env, person), person] as const
   await env.DB.batch([
     env.DB.prepare('UPDATE users SET off_at = coalesce(off_at, ?2) WHERE discord_id = ?1').bind(
       person,

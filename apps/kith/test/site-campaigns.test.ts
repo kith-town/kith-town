@@ -181,7 +181,7 @@ describe('POST /v1/site-campaigns through the gateway', () => {
     expect(res.status).toBe(201)
     const { campaignId } = (await res.json()) as { campaignId: string }
     expect(asked).toEqual([
-      { discordId: GM, aliases: [], gameId: 'g-9', kithCampaignId: campaignId }
+      { accountId: `acc-${GM}`, discordId: GM, gameId: 'g-9', kithCampaignId: campaignId }
     ])
     expect((await campaign(campaignId))?.visibility).toBe('members')
     const again = await post({ siteCampaignId: 'g-9', name: 'The Salt Road' })
@@ -373,7 +373,9 @@ describe('a table the GM already has on Kith', () => {
     const res = await post({ siteCampaignId: 'g-9', name: 'The Salt Road', campaignId: 'mine' })
     expect(res.status).toBe(201)
     expect(await res.json()).toEqual({ campaignId: 'mine' })
-    expect(asked).toEqual([{ discordId: GM, aliases: [], gameId: 'g-9', kithCampaignId: 'mine' }])
+    expect(asked).toEqual([
+      { accountId: `acc-${GM}`, discordId: GM, gameId: 'g-9', kithCampaignId: 'mine' }
+    ])
     await drainJobs(sites())
     expect(seated).toEqual([OTHER])
     expect(await db(env).select().from(schema.campaigns).all()).toHaveLength(1)
