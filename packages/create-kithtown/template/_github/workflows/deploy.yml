@@ -28,7 +28,7 @@ jobs:
       deployments: read
     with:
       name: "{{worker}}"
-      # The D1 migrations, then `wrangler deploy` from apps/web.
+      # The D1 migrations, then `cf deploy` from apps/web.
       build: WORKERS_CI_BRANCH="$BRANCH" WORKERS_CI_COMMIT_SHA="$SHA" bun tools/workers-builds.ts build
       run: WORKERS_CI_BRANCH="$BRANCH" bun tools/workers-builds.ts deploy
       op-environment-id: ${{ vars.OP_ENVIRONMENT_ID }}
@@ -49,7 +49,7 @@ jobs:
       name: "{{worker}}-discord-bot"
       environment: "{{worker}}-discord-bot"
       paths: '^(apps/discord-bot/|packages/|tools/|bun\.lock$|bunfig\.toml$|package\.json$|tsconfig\.json$|\.bun-version$|\.github/workflows/deploy\.yml$)'
-      # `wrangler deploy` from apps/discord-bot. To register the slash commands too, put the
+      # `cf deploy` from apps/discord-bot. To register the slash commands too, put the
       # Discord application's client in the 1Password Environment as {{keyPrefix}}_DISCORD_CLIENT_ID
       # and {{keyPrefix}}_DISCORD_CLIENT_SECRET, then use these two lines instead of `run`:
       #   run: DISCORD_CLIENT_ID="${{keyPrefix}}_DISCORD_CLIENT_ID" DISCORD_CLIENT_SECRET="${{keyPrefix}}_DISCORD_CLIENT_SECRET" WORKERS_CI_BRANCH="$BRANCH" bun tools/workers-builds.ts deploy-bot

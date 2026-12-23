@@ -4,12 +4,11 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev",
+    "dev": "cf dev",
     "typecheck": "tsc --noEmit",
     "test": "bun test tests",
-    "types": "wrangler types --strict-vars=false --include-runtime=false",
     "register": "bun src/register.ts",
-    "deploy": "wrangler deploy"
+    "deploy": "cf deploy --mode production"
   },
   "dependencies": {
     "@discordjs/builders": "1.15.0",
@@ -17,6 +16,7 @@
     "game-reference": "workspace:*"
   },
   "devDependencies": {
-    "discord-api-types": "0.38.62"
+    "discord-api-types": "0.38.62",
+    "wrangler": "4.171.0"
   }
 }

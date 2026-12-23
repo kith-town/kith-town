@@ -5,6 +5,7 @@ yarn.lock
 pnpm-lock.yaml
 dist
 .astro
+.cloudflare
 .wrangler
 .dev.vars
 *.local

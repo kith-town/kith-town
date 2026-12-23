@@ -53,7 +53,6 @@ repo, a PR body, an issue or a commit message unless the licence allows it.
 ```bash
 bun install          # also installs the git hooks
 bun run dev          # the site and its Worker, with a local D1
-bun run types        # after a wrangler.jsonc change: each Worker's Env types
 bun run check        # every gate (gates.config.ts); CI runs the same
 bun run check --fast # pre-push
 ```

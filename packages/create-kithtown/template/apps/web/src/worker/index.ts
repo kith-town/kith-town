@@ -1,5 +1,5 @@
 /**
- * The site's Worker (`wrangler.jsonc`'s `main`): the browser's error reports,
+ * The site's Worker (`cloudflare.config.ts`'s `entrypoint`): the browser's error reports,
  * then Astro, through the Cloudflare adapter, for the pages marked
  * `prerender = false`. Anything else a Worker exports (a Durable Object, an
  * entrypoint for the bot) goes here.

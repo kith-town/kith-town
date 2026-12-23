@@ -10,8 +10,11 @@
 import { type Auth, createAuth } from 'kithtown/worker/auth'
 import { d1Sql } from 'kithtown/worker/d1'
 
-/** The bindings (`worker-configuration.d.ts`) and the secrets, which wrangler can't see. */
-export type SiteEnv = Env & {
+/** The Worker's bindings and secrets (`cloudflare.config.ts`), as its routes read them. */
+export interface SiteEnv {
+  readonly ASSETS: Fetcher
+  readonly SHARED: D1Database
+  readonly ERROR_REPORT_LIMIT: RateLimit
   /** The Discord application's OAuth client. Unset, sign-in answers 503. */
   readonly DISCORD_CLIENT_ID?: string
   readonly DISCORD_CLIENT_SECRET?: string
