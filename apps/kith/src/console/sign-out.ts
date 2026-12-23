@@ -3,8 +3,8 @@ import type { Env } from '../env.ts'
 import type { PersonId } from '../people.ts'
 import { HAND_OFF_SITE_NAMES, HAND_OFF_SITES } from '../hand-off-sites.ts'
 import { clear, SESSION_COOKIE } from './cookies.ts'
-import { signOutPage } from './login-link-page.ts'
-import { endSession } from './session.ts'
+import { endSession, sessionFrom } from './session.ts'
+import { signOutPage } from './sign-out-page.ts'
 
 /**
  * Where a game site sends the browser once it has signed somebody out there:
@@ -66,20 +66,21 @@ export function signOutRoutes(app: Hono<{ Bindings: Env; Variables: { userId: Pe
     const back = backTo(site, c.req.query('to'))
     if (site === undefined || back === undefined) return c.redirect('/', 302)
     c.header('cache-control', 'no-store')
-    // Only the site itself signs anyone out unasked. From anywhere else (a
-    // stranger's link, a browser that sends no referrer) the visitor is asked.
-    if (originOf(c.req.header('referer')) !== back.origin)
-      return c.html(
-        signOutPage({
-          site: HAND_OFF_SITE_NAMES[site] ?? 'the site',
-          action: `${SIGN_OUT_FROM_SITE}?${new URLSearchParams({ for: site, to: `${back.pathname}${back.search}${back.hash}` })}`,
-          stay: back.href
-        })
-      )
-    await closeEarlier(c.env, c.req.header('cookie'))
-    c.header('set-cookie', clear(SESSION_COOKIE))
-    c.header('clear-site-data', FORGET)
-    return c.redirect(back.href, 302)
+    // Only the site itself signs anyone out unasked, and then only once the page has seen
+    // that no writing is lost by it. From anywhere else (a stranger's link, a browser that
+    // sends no referrer) the visitor is always asked.
+    const session = await sessionFrom(c.env, c.req.header('cookie'), new Date()).catch(
+      () => undefined
+    )
+    return c.html(
+      signOutPage({
+        site: HAND_OFF_SITE_NAMES[site] ?? 'the site',
+        action: `${SIGN_OUT_FROM_SITE}?${new URLSearchParams({ for: site, to: `${back.pathname}${back.search}${back.hash}` })}`,
+        stay: back.href,
+        sent: originOf(c.req.header('referer')) === back.origin,
+        person: session?.userId
+      })
+    )
   })
 
   app.post(SIGN_OUT_FROM_SITE, async c => {

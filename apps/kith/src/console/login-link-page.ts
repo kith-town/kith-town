@@ -39,20 +39,7 @@ ${GET_JARVIS}`
   return shell(body)
 }
 
-/** Asks before a game site's sign-out ends the Kith.town session too (`src/console/sign-out.ts`). */
-export function signOutPage(ask: { site: string; action: string; stay: string }): string {
-  return shell(
-    `<h1>Sign out of Kith.town too?</h1>
-<p>You signed out of ${escapeHtml(ask.site)}. This browser may still be signed in on Kith.town, which can sign you back in there.</p>
-<form method="post" action="${escapeHtml(ask.action)}">
-  <button type="submit">Sign out</button>
-</form>
-<p><a href="${escapeHtml(ask.stay)}">Go back to ${escapeHtml(ask.site)}</a></p>`,
-    'Sign out of Kith.town'
-  )
-}
-
-function shell(body: string, title = 'Sign in to Kith.town'): string {
+export function shell(body: string, title = 'Sign in to Kith.town'): string {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -66,6 +53,8 @@ function shell(body: string, title = 'Sign in to Kith.town'): string {
     font: 17px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
   main { max-width: 26rem; padding: 2rem 1.5rem; text-align: center; }
   h1 { font-size: 1.6rem; margin: 0 0 .75rem; }
+  textarea { box-sizing: border-box; width: 100%; margin: 0 0 .75rem; padding: .6rem; font: inherit; font-size: .9rem;
+    background: #241a14; color: inherit; border: 1px solid #6b5a4e; border-radius: 8px; }
   .muted { color: #c4b8ad; font-size: .9rem; }
   a { color: #ff9a66; }
   button { margin: 1rem 0; font: inherit; font-weight: 600; padding: .8rem 2.2rem; border: 0; border-radius: 8px;
@@ -76,6 +65,6 @@ function shell(body: string, title = 'Sign in to Kith.town'): string {
 </html>`
 }
 
-function escapeHtml(s: string): string {
+export function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`)
 }

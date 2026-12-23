@@ -114,6 +114,47 @@ async function whoOnSu(session: string): Promise<SessionAnswer | null> {
   return res.status === 200 ? ((await res.json()) as SessionAnswer) : null
 }
 
+describe('a "Sign in" button while the trusted site is away', () => {
+  const press = async (well: () => Promise<Response>, ownSignIn?: string) => {
+    ;(globalThis.fetch as unknown as { mockImplementation(f: unknown): void }).mockImplementation(
+      async (input: string | URL) => {
+        asked.push(String(input))
+        return well()
+      }
+    )
+    const handOff = { self: 'su', sites: SITES, ...ON, health: '/healthz', ownSignIn }
+    const { config } = site('su', SU, { handOff, failedMark: 'm=failed', awayMark: 'm=away' })
+    return answer(config, `${SU}/auth/hand-off/?from=kith&sign-in=1&to=%2Fbuild%2F`)
+  }
+  let asked: string[]
+  beforeEach(() => {
+    asked = []
+  })
+
+  test('is sent there when it is well', async () => {
+    const res = await press(async () => Response.json({ ok: true }))
+    expect(asked).toEqual([`${KITH}/healthz`])
+    expect(location(res)).toStartWith(`${KITH}/auth/hand-off/`)
+    expect(cookieNamed(res, 'm')).toBe('')
+  })
+
+  test.each([
+    ['answers with an error', async () => new Response('', { status: 503 })],
+    ['does not answer', () => Promise.reject(new TypeError('gone'))]
+  ])('stays here, told so, when it %s', async (_, well) => {
+    const res = await press(well)
+    expect(location(res)).toBe('/build/')
+    expect(cookies(res)).toEqual(['m=away'])
+    expect(location(await press(well, '/sign-in/'))).toBe('/sign-in/?to=%2Fbuild%2F')
+  })
+
+  test('is told nothing of it any more once signed in, though the marks are two cookies', async () => {
+    su = { ...su, failedMark: 'm=failed', awayMark: 'kith=away' }
+    const { back } = await handedOff(await signedInOnKith(), '/build/', '1')
+    expect(cookies(back)).toEqual(expect.arrayContaining(['m=', 'kith=']))
+  })
+})
+
 describe('handing a signed-in visitor on to a sibling site', () => {
   test('a link from Kith lands on SU signed in, on the page it named', async () => {
     const { leave, give, back } = await handedOff(await signedInOnKith())

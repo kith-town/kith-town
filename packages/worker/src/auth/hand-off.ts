@@ -35,6 +35,7 @@ import {
   TOKEN,
   httpsUrl,
   isWaiting,
+  isWell,
   siblingAt,
   signInAsk
 } from './auth-shared'
@@ -81,6 +82,13 @@ export async function leaveForSibling(c: AuthCtx, request: Request, url: URL): P
   const ask: SignInAsk | null =
     asked === '1' && c.config.handOff.ownSignIn !== undefined ? 'here' : asked
   const signIn = ask !== null
+  // Never sent to a page that can't answer: said here instead.
+  const { health, ownSignIn } = c.config.handOff
+  if (signIn && health !== undefined && !(await isWell(new URL(health, sibling.origin), from))) {
+    const away = failed(c, url, true, c.config.awayMark)
+    if (ownSignIn === undefined) return redirect(to, away)
+    return redirect(`${sitePath(ownSignIn, c.frontDoor)}?${new URLSearchParams({ to })}`, away)
+  }
   if (ask !== null) sibling.searchParams.set('sign-in', ask)
   const saved: HandOffCookie = {
     state,

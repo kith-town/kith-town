@@ -8,6 +8,8 @@ import type { Env } from '../env.ts'
  */
 export async function health(c: Context<{ Bindings: Env }>): Promise<Response> {
   const environment = c.env.ENVIRONMENT
+  // Read by a game site's page too, before it sends somebody here (`/auth/sign-out-from/`).
+  c.header('Access-Control-Allow-Origin', '*')
   try {
     await c.env.DB.prepare('SELECT 1').first()
     return c.json({ ok: true, environment })

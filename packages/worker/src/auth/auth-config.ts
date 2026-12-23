@@ -225,6 +225,14 @@ export interface HandOffConfig {
    */
   ownSignIn?: string | undefined
   /**
+   * On a site that takes hand-offs: a path on the trusted site that answers
+   * well while it works (`/healthz`). A "Sign in" button then asks it before
+   * the visitor is sent there; while it doesn't, they stay on this site, on
+   * `ownSignIn` where there is one, told by {@link AuthConfig.awayMark}. Unset,
+   * they are sent there unasked.
+   */
+  health?: string | undefined
+  /**
    * On a site that takes hand-offs: how its Worker reaches the trusted site's
    * {@link Auth.relay}, over a service binding (`env.KITH.fetch`). With it the
    * site answers its own sign-in routes (`paths.relay`) for an account kept
@@ -316,6 +324,8 @@ export interface AuthConfig {
    * holding `name=value`, e.g. `signin=failed`. Unset, nothing is marked.
    */
   failedMark?: string | undefined
+  /** As `failedMark`, for a sign-in not started since the trusted site is away (`handOff.health`). Unset, `failedMark`. */
+  awayMark?: string | undefined
   /**
    * Deletes everything the site keeps for the account before its sign-in
    * goes: `null` once done, or the answer that refuses the deletion.
