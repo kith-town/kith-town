@@ -1,5 +1,13 @@
 # @kithtown/ui
 
+## 3.15.1
+
+### Patch Changes
+
+- [#495](https://github.com/kith-town/kith-town/pull/495) [`e5dd5cd`](https://github.com/kith-town/kith-town/commit/e5dd5cdcde21da4dd29de51722948efced59257e) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `<st-campaign-card variant="member">` keeps its colours in a browser without `light-dark()` (Safari before 17.5, Chrome before 123): it is dark there, as it was before it followed the page's mode.
+- Updated dependencies []:
+  - @kithtown/core@3.15.1
+
 ## 3.15.0
 
 ### Minor Changes

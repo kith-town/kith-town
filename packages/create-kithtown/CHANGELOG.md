@@ -1,5 +1,9 @@
 # create-kithtown
 
+## 3.15.1
+
+No changes in this release.
+
 ## 3.15.0
 
 ### Minor Changes
