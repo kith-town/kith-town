@@ -2482,6 +2482,121 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/campaigns/{id}/sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a campaign you have here on a game site too, with your account there
+         * @description It is linked there to this one, its page there becomes one of its links, and its players get a seat there. A site that refuses, or can’t be reached, changes nothing here.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        site: "salvageunion" | "duality-town";
+                    };
+                };
+            };
+            responses: {
+                /** @description Its page there, or why it isn’t made there */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {string} */
+                            site: "salvageunion" | "duality-town";
+                            url: string;
+                        } | {
+                            /** @enum {string} */
+                            site: "salvageunion" | "duality-town";
+                            refusal: string;
+                            /**
+                             * @description It is still being made there, and will be linked by itself.
+                             * @enum {boolean}
+                             */
+                            slow?: true;
+                        };
+                    };
+                };
+                /** @description Not a game site Kith.town knows */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not sent from Kith.town */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not a campaign you run */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not its GM; or it is a test, has concluded or is on a game site already */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not JSON */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/campaigns/{id}/members": {
         parameters: {
             query?: never;
@@ -4940,6 +5055,11 @@ export type paths = {
                                 /** @enum {string} */
                                 site: "salvageunion" | "duality-town";
                                 refusal: string;
+                                /**
+                                 * @description It is still being made there, and will be linked by itself.
+                                 * @enum {boolean}
+                                 */
+                                slow?: true;
                             };
                         };
                     };
@@ -10189,6 +10309,10 @@ export type components = {
             channelUrl: string | null;
             /** @description A test campaign: it posts only to the Staging channels. */
             staging: boolean;
+            /** @description The game site it is being made on just now: `salvageunion` or `duality-town`. */
+            makingOn: string | null;
+            /** @description Whether you may make it on a game site too: you are its GM, and Kith.town knows of no game site it is on. */
+            canMakeOn: boolean;
             /** @description Whether you run its circle, and so may change its Discord channels, role and test flag. */
             runsCircle: boolean;
             /** @description Its circle’s games, to pick from. */

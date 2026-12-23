@@ -6,6 +6,8 @@ export interface CampaignCardData {
   readonly name: string
   /** RUNNING, or FORMING (still finding its table). */
   readonly state: 'RUNNING' | 'FORMING'
+  /** It has concluded, for good: the member card says so, and offers nothing to set up. */
+  readonly concluded?: boolean | undefined
   /** Takes signups right now. */
   readonly open: boolean
   /** The game it plays: "Daggerheart". */

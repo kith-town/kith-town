@@ -77,6 +77,8 @@ export interface ManagedTable {
   readonly runs: boolean
   /** Whether the person schedules it: its GM, or whoever runs its circle. */
   readonly gm: boolean
+  /** Whether it has concluded, for good: nothing is next, whatever is still on its calendar. */
+  readonly concluded: boolean
   /** The session being played now, else the next still to play; `null` when there is none. */
   readonly next: AgendaEntry | null
   /** Sessions called off before `next` (all of them when there is none), soonest first. */
@@ -124,10 +126,13 @@ export async function readManagedTable(
     return REFUSED.has(code) ? 'refused' : 'away'
   }
   const { campaign, sessions } = read
-  const coming = sessions.upcoming.filter(session => !OVER.has(session.state))
+  const concluded = campaign.listing.state === 'CONCLUDED'
+  // Concluding leaves the sessions it still had on the calendar as they are.
+  const upcoming = concluded ? [] : sessions.upcoming
+  const coming = upcoming.filter(session => !OVER.has(session.state))
   // Kith lets the same people name a campaign's sessions as schedule them.
   const gm = campaign.canEdit || campaign.canName
-  const next = sessions.underway ?? coming.shift() ?? null
+  const next = (concluded ? null : sessions.underway) ?? coming.shift() ?? null
   return {
     campaignId: campaign.id,
     name: campaign.listing.name,
@@ -137,8 +142,9 @@ export async function readManagedTable(
     member: campaign.member,
     runs: campaign.canEdit,
     gm,
+    concluded,
     next,
-    calledOff: sessions.upcoming.filter(
+    calledOff: upcoming.filter(
       session =>
         session.state === 'CANCELLED' && (next === null || session.startsAt < next.startsAt)
     ),

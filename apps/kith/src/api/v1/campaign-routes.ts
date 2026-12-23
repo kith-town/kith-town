@@ -25,6 +25,8 @@ import { circleToRun } from './circle-routes.ts'
 import { ADDED_TITLE_MAX, addSession, usualMinutes } from '../../sessions/add.ts'
 import { placesFor, type Places } from '../../sessions/places.ts'
 import type { Place } from '../../sessions/add.ts'
+import { tablesToLink } from '../../site-campaigns.ts'
+import { makingOn } from '../../site-making.ts'
 import { MoveRefused, moveTable } from '../../circles/move.ts'
 
 /**
@@ -376,6 +378,8 @@ export async function planOf(
     discordChannelId: campaign.discordChannelId,
     discordRoleId: campaign.discordRoleId,
     discordVoiceChannelId: campaign.discordVoiceChannelId,
+    makingOn: await makingOn(env, campaign.id),
+    canMakeOn: (await tablesToLink(env, userId, campaign.id)).length > 0,
     // What the form shows is the site's flag; the write asks afresh (`runsCircle`).
     runsCircle: await organiserSeenIn(env, userId, circleId),
     games: games

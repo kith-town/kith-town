@@ -53,3 +53,37 @@ export const schedule = {
       description: 'Its regular sessions, to say what a new regular day would do to them.'
     })
 }
+
+/** What a campaign's plan says is coming up. */
+export const comingUp = {
+  upcoming: z.array(
+    z.object({
+      sessionId: z.string(),
+      title: z.string(),
+      startsAt: z.number().int(),
+      endsAt: z.number().int(),
+      day: z.string(),
+      dayLabel: z.string(),
+      state: z.string(),
+      inJeopardy: z.boolean()
+    })
+  ),
+  calledOff: z
+    .array(z.object({ sessionId: z.string(), title: z.string(), startsAt: z.number().int() }))
+    .openapi({ description: 'Sessions to come that were called off, which can go back on.' }),
+  upcomingNote: z
+    .string()
+    .nullable()
+    .openapi({ description: 'Why nothing is coming up, in words, or null when something is.' })
+}
+
+/** Whether it can go on a game site too: the part of `CampaignPlan` the Settings tab offers that from. */
+export const makeOn = {
+  makingOn: z.string().nullable().openapi({
+    description: 'The game site it is being made on just now: `salvageunion` or `duality-town`.'
+  }),
+  canMakeOn: z.boolean().openapi({
+    description:
+      'Whether you may make it on a game site too: you are its GM, and Kith.town knows of no game site it is on.'
+  })
+}

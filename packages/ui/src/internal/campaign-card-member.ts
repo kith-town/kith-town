@@ -14,6 +14,8 @@ export interface MemberTable {
   readonly name: string
   readonly url: string
   readonly runs: boolean
+  /** Whether it has concluded; left out, it is still going. */
+  readonly concluded?: boolean | undefined
   /** Whether they are its GM; left out, `runs` says. */
   readonly gm?: boolean | undefined
   /** Whether they have a seat at it. */
@@ -68,6 +70,7 @@ export function memberCampaign(table: MemberTable): CampaignCardData {
     slug: table.campaignId,
     name: table.name,
     state: 'RUNNING',
+    concluded: table.concluded,
     open: false,
     system: null,
     tagline: null,

@@ -45,6 +45,7 @@ declare module 'svelte/elements' {
       readonly closed?: boolean | undefined
       readonly 'session-label'?: string | undefined
       readonly 'nothing-label'?: string | undefined
+      readonly 'concluded-label'?: string | undefined
       readonly 'set-up-label'?: string | undefined
       readonly 'who-label'?: string | undefined
       readonly 'answer-label'?: string | undefined

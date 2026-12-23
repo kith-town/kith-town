@@ -2650,6 +2650,17 @@
             "type": "boolean",
             "description": "A test campaign: it posts only to the Staging channels."
           },
+          "makingOn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The game site it is being made on just now: `salvageunion` or `duality-town`."
+          },
+          "canMakeOn": {
+            "type": "boolean",
+            "description": "Whether you may make it on a game site too: you are its GM, and Kith.town knows of no game site it is on."
+          },
           "runsCircle": {
             "type": "boolean",
             "description": "Whether you run its circle, and so may change its Discord channels, role and test flag."
@@ -2779,6 +2790,8 @@
           "discordVoiceChannelId",
           "channelUrl",
           "staging",
+          "makingOn",
+          "canMakeOn",
           "runsCircle",
           "games",
           "upcoming",
@@ -8132,6 +8145,165 @@
         }
       }
     },
+    "/campaigns/{id}/sites": {
+      "post": {
+        "summary": "Make a campaign you have here on a game site too, with your account there",
+        "description": "It is linked there to this one, its page there becomes one of its links, and its players get a seat there. A site that refuses, or can’t be reached, changes nothing here.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "site": {
+                    "type": "string",
+                    "enum": [
+                      "salvageunion",
+                      "duality-town"
+                    ]
+                  }
+                },
+                "required": [
+                  "site"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Its page there, or why it isn’t made there",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "site": {
+                          "type": "string",
+                          "enum": [
+                            "salvageunion",
+                            "duality-town"
+                          ]
+                        },
+                        "url": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "site",
+                        "url"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "site": {
+                          "type": "string",
+                          "enum": [
+                            "salvageunion",
+                            "duality-town"
+                          ]
+                        },
+                        "refusal": {
+                          "type": "string"
+                        },
+                        "slow": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ],
+                          "description": "It is still being made there, and will be linked by itself."
+                        }
+                      },
+                      "required": [
+                        "site",
+                        "refusal"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a game site Kith.town knows",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not sent from Kith.town",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a campaign you run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not its GM; or it is a test, has concluded or is on a game site already",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Not JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/campaigns/{id}/members": {
       "get": {
         "summary": "Who is in a campaign you run, as GM or player",
@@ -10948,6 +11120,13 @@
                             },
                             "refusal": {
                               "type": "string"
+                            },
+                            "slow": {
+                              "type": "boolean",
+                              "enum": [
+                                true
+                              ],
+                              "description": "It is still being made there, and will be linked by itself."
                             }
                           },
                           "required": [

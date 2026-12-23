@@ -16,6 +16,12 @@ export const PLACE_JOB = 'campaign.place'
  */
 export type PlaceChange = 'counted' | 'gaveUp'
 
+/**
+ * What a place job is for: a change to the place, or `linked` when that stands and only
+ * the campaign's game site is new, so nothing but their seat there is to follow.
+ */
+export type PlaceNews = PlaceChange | 'linked'
+
 const placeJobId = (userId: PersonId, campaignId: string, change: PlaceChange) =>
   `${PLACE_JOB}:${change}:${userId}:${campaignId}`
 

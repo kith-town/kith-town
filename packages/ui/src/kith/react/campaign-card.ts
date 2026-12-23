@@ -46,6 +46,7 @@ export interface CampaignCardProps {
   readonly closed?: boolean | undefined
   readonly sessionLabel?: string | undefined
   readonly nothingLabel?: string | undefined
+  readonly concludedLabel?: string | undefined
   readonly setUpLabel?: string | undefined
   readonly whoLabel?: string | undefined
   readonly answerLabel?: string | undefined
