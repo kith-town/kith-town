@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from 'bun:test'
-import type { CampaignCardData, MemberTable, StCampaignCard } from '../src/kith/campaign-card'
-import { memberCampaign } from '../src/kith/campaign-card'
+import { StCampaignCard, memberCampaign } from '../src/kith/campaign-card'
+import type { CampaignCardData, MemberTable } from '../src/kith/campaign-card'
+import { LANTERN } from '../src/lantern'
 import { renderElement } from '../src/ssr'
 
 afterEach(() => {
@@ -307,38 +308,33 @@ describe('st-campaign-card', () => {
     expect(root(card).querySelector('section')).toBeNull()
   })
 
-  test('member: folds to its header and one line, and says so', async () => {
-    const card = await mount(MEMBER, 'variant="member"')
-    const toggles: boolean[] = []
-    card.addEventListener('st-toggle', event => {
-      toggles.push((event as CustomEvent<{ open: boolean }>).detail.open)
-    })
-    const toggle = root(card).querySelector<HTMLButtonElement>('.toggle')
-    expect(toggle?.getAttribute('aria-expanded')).toBe('true')
-    expect(root(card).querySelector('.peek')?.hasAttribute('hidden')).toBe(true)
-    toggle?.click()
-    await card.updateComplete
-    expect(toggles).toEqual([false])
-    expect(toggle?.getAttribute('aria-expanded')).toBe('false')
-    expect(toggle?.getAttribute('aria-label')).toBe('Show Kith.town')
-    expect(root(card).querySelector('.body')?.hasAttribute('hidden')).toBe(true)
-    const peek = root(card).querySelector('.peek')
-    expect(peek?.hasAttribute('hidden')).toBe(false)
-    expect(peek?.textContent).toContain('Next game')
-    expect(peek?.querySelector('.chip.in')?.textContent).toBe('In')
-    expect(card.hasAttribute('closed')).toBe(true)
+  test('member: always open, with the button to Kith.town in its header', async () => {
+    const shadow = root(await mount(MEMBER, 'variant="member"'))
+    expect(shadow.querySelector('[aria-expanded]')).toBeNull()
+    expect(shadow.querySelector('.body')?.hasAttribute('hidden')).toBe(false)
+    expect(shadow.querySelector('header a.go')).not.toBeNull()
+    expect(shadow.querySelectorAll('.beside > .column')).toHaveLength(2)
   })
 
-  test('member: starts folded when the site says closed, on the server too', async () => {
-    const card = await mount(MEMBER, 'variant="member" closed')
-    expect(root(card).querySelector('.body')?.hasAttribute('hidden')).toBe(true)
+  test('member: one column when nothing goes beside the next session', async () => {
+    const { channel: _, upcoming: __, ...alone } = MEMBER
+    const shadow = root(await mount(alone, 'variant="member"'))
+    expect(shadow.querySelector('.beside')).toBeNull()
+    expect(shadow.querySelectorAll('.column')).toHaveLength(1)
+  })
+
+  test("member: Lantern's colours, light or dark with the page", () => {
+    const css = [StCampaignCard.styles].flat(3).map(String).join('')
+    expect(css).toContain(`--_raised: light-dark(${LANTERN.light.raised}, ${LANTERN.dark.raised});`)
+    // Its own color-scheme would hold it to one mode whatever the page's.
+    expect(css).not.toContain('color-scheme')
+  })
+
+  test("member: on the server, times are UTC and say so: it knows no reader's zone", async () => {
     const html = await renderElement('st-campaign-card', {
       variant: 'member',
-      closed: true,
       campaign: JSON.stringify(MEMBER)
     })
-    expect(html).toMatch(/class="body"[^>]*hidden/)
-    // The server knows no reader's zone: its times are UTC, and say so.
     expect(html).toContain('11:00 PM UTC')
   })
 

@@ -42,7 +42,6 @@ declare module 'svelte/elements' {
       readonly 'gm-label'?: string | undefined
       readonly 'player-label'?: string | undefined
       readonly 'players-label'?: string | undefined
-      readonly closed?: boolean | undefined
       readonly 'session-label'?: string | undefined
       readonly 'nothing-label'?: string | undefined
       readonly 'concluded-label'?: string | undefined
@@ -60,8 +59,6 @@ declare module 'svelte/elements' {
       readonly 'recap-label'?: string | undefined
       readonly 'kith-label'?: string | undefined
       readonly 'schedule-label'?: string | undefined
-      readonly 'expand-label'?: string | undefined
-      readonly 'collapse-label'?: string | undefined
       readonly waiting?: CampaignCardWaiting | undefined
       readonly 'now-label'?: string | undefined
       readonly 'locked-label'?: string | undefined
@@ -79,8 +76,6 @@ declare module 'svelte/elements' {
       readonly 'reminders-href'?: string | undefined
       /** Member variant: the reader picked an answer; save it and hand back `campaign` with it. */
       readonly 'onst-answer'?: (event: CustomEvent<CampaignCardAnswerDetail>) => void
-      /** Member variant: opened or closed. */
-      readonly 'onst-toggle'?: (event: CustomEvent<{ readonly open: boolean }>) => void
     }
     'st-campaign': Base & {
       readonly 'rail-label'?: string | undefined

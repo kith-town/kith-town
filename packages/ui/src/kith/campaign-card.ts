@@ -12,15 +12,16 @@
 // shape (`/api/v1/directory/campaigns`), which names no people.
 //
 // `variant` is `public` (the default, this card) or `member`: the Kith.town
-// section that leads a campaign's home (its Overview tab, the first thing in
-// its main column) on every game site, for the people on its table. It is not a
-// link but a collapsible panel in Kith.town's own Lantern colours, whatever the
-// site's theme: the next session and who's coming (with the reader's In / Maybe
-// / Out, fired as `st-answer` for the site to save and hand back), the Discord
-// channel, the sessions after it, the last recap and a button to the campaign
-// on Kith.town. Its data is the same `campaign`, with the optional member
-// fields filled in; a site's own extras go in its `member` slot, above that
-// button. The words are the site's (`open-label`, `next-label`, …).
+// page that fills a campaign's Kith.town tab on every game site, for the people
+// on its table. It is not a link, and it never folds. It wears Kith.town's own
+// Lantern colours, whatever the site's theme, light or dark as the page's
+// `color-scheme` is: a header with the button to the campaign on Kith.town, the
+// next session and who's coming (with the reader's In / Maybe / Out, fired as
+// `st-answer` for the site to save and hand back) over the last recap, and
+// beside them, where there is room, the sessions after it and the Discord
+// channel. Its data is the same `campaign`, with the optional member fields
+// filled in; a site's own extras go in its `member` slot, under the recap. The words
+// are the site's (`open-label`, `next-label`, …).
 import { KITH_ACCOUNT_URL } from '@kithtown/core/kith'
 import { css, html, nothing, svg } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
@@ -97,7 +98,6 @@ export class StCampaignCard extends StElement {
     playerLabel: { type: String, attribute: 'player-label' },
     playersLabel: { type: String, attribute: 'players-label' },
     waiting: { type: String },
-    closed: { type: Boolean, reflect: true },
     sessionLabel: { type: String, attribute: 'session-label' },
     nothingLabel: { type: String, attribute: 'nothing-label' },
     concludedLabel: { type: String, attribute: 'concluded-label' },
@@ -115,8 +115,6 @@ export class StCampaignCard extends StElement {
     recapLabel: { type: String, attribute: 'recap-label' },
     kithLabel: { type: String, attribute: 'kith-label' },
     scheduleLabel: { type: String, attribute: 'schedule-label' },
-    expandLabel: { type: String, attribute: 'expand-label' },
-    collapseLabel: { type: String, attribute: 'collapse-label' },
     nowLabel: { type: String, attribute: 'now-label' },
     lockedLabel: { type: String, attribute: 'locked-label' },
     holdLabel: { type: String, attribute: 'hold-label' },
@@ -165,13 +163,8 @@ export class StCampaignCard extends StElement {
   declare playerLabel: string
   declare playersLabel: string
 
-  // The member variant's state and words.
+  // The member variant's words.
 
-  /**
-   * Member variant: folded to its header and one line (it starts open). The
-   * reader's toggle fires `st-toggle` with `{ open }`.
-   */
-  declare closed: boolean
   /** Before a session's number: "Session 12". */
   declare sessionLabel: string
   /** When no session is on the calendar. */
@@ -203,9 +196,6 @@ export class StCampaignCard extends StElement {
   declare kithLabel: string
   /** That button for a GM with nothing scheduled. */
   declare scheduleLabel: string
-  /** The toggle's name, closed and open. */
-  declare expandLabel: string
-  declare collapseLabel: string
   /**
    * Member variant, with no `campaign`: why there is none, so the section keeps
    * its place and says so. A `campaign` always wins.
@@ -250,7 +240,6 @@ export class StCampaignCard extends StElement {
     this.gmLabel = 'Run by'
     this.playerLabel = 'player'
     this.playersLabel = 'players'
-    this.closed = false
     this.sessionLabel = 'Session'
     this.nothingLabel = 'Nothing scheduled yet'
     this.concludedLabel = 'This campaign has concluded.'
@@ -269,8 +258,6 @@ export class StCampaignCard extends StElement {
     this.recapLabel = 'Last recap'
     this.kithLabel = 'Open on Kith.town'
     this.scheduleLabel = 'Schedule it on Kith.town'
-    this.expandLabel = 'Show Kith.town'
-    this.collapseLabel = 'Hide Kith.town'
     this.nowLabel = 'On now'
     this.lockedLabel = 'Locked in. Answers are closed.'
     this.holdLabel = 'On hold. It may move or be called off.'
@@ -350,75 +337,21 @@ export class StCampaignCard extends StElement {
     </section>`
   }
 
-  /** The Kith section: a panel, not a link, that folds to its header and one line. */
+  /** The Kith page: its header, then the next session and the recap beside what is coming up. */
   #member(game: CampaignCardData): TemplateResult {
-    const open = !this.closed
     const answer = game.answer
     const canAnswer = game.answer !== undefined && game.next !== null
-    const said = game.next === null ? null : canAnswer ? answer : game.said
     const gm = game.role === 'gm'
     const go = gm && game.next === null && !game.concluded ? this.scheduleLabel : this.kithLabel
+    const coming = this.#coming(game)
+    const channel = this.#channel(game, gm)
+    const aside = coming !== nothing || channel !== nothing
     return html`<section part="card" aria-label=${`Kith.town: ${game.name}`}>
       <header part="head">
         ${stampMark()}
         <span class="title"
           ><span class="kith">Kith.town</span><span class="table" part="name">${game.name}</span></span
         >
-        <button
-          type="button"
-          class="toggle"
-          part="toggle"
-          aria-expanded=${open ? 'true' : 'false'}
-          aria-label=${open ? this.collapseLabel : this.expandLabel}
-          @click=${this.#toggle}
-        >
-          ${svg`<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>`}
-        </button>
-      </header>
-      <div class="peek" part="peek" ?hidden=${open}>
-        <span
-          >${
-            game.next === null
-              ? this.#none(game)
-              : html`${this.#nextWord(game)}: <strong>${when(game.next, this.timeZone)}</strong>`
-          }</span
-        >
-        ${
-          said
-            ? html`<span class=${`chip ${said}`} part="chip">${this.#word(said)}</span>`
-            : nothing
-        }
-      </div>
-      <div class="body" part="body" ?hidden=${!open}>
-        ${this.#next(game, canAnswer, answer ?? null)} ${this.#channel(game, gm)}
-        ${
-          game.upcoming && game.upcoming.length > 0
-            ? html`<div class="group" part="coming">
-                <span class="label">${this.comingLabel}</span>
-                <ul class="dates">
-                  ${game.upcoming.map(
-                    at =>
-                      html`<li><span>${sessionDay(at, this.timeZone)}</span><span class="muted">${time(at, this.timeZone)}</span></li>`
-                  )}
-                </ul>
-              </div>`
-            : nothing
-        }
-        ${
-          game.recap
-            ? html`<div class="group" part="recap">
-                <span class="label"
-                  >${this.recapLabel}${
-                    game.recap.session != null
-                      ? ` · ${this.sessionLabel} ${game.recap.session}`
-                      : ''
-                  }</span
-                >
-                <p class="recap">${game.recap.text}</p>
-              </div>`
-            : nothing
-        }
-        <slot name="member"></slot>
         <a
           class="go"
           part="go"
@@ -427,8 +360,41 @@ export class StCampaignCard extends StElement {
           rel=${relFor(undefined, this.target) ?? nothing}
           >${go}${svg`<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3h8v8M13 3 4 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>`}</a
         >
+      </header>
+      <div class=${aside ? 'body beside' : 'body'} part="body">
+        <div class="column">
+          ${this.#next(game, canAnswer, answer ?? null)} ${this.#recap(game)}
+          <slot name="member"></slot>
+        </div>
+        ${aside ? html`<div class="column">${coming} ${channel}</div>` : nothing}
       </div>
     </section>`
+  }
+
+  /** The sessions after the next one. */
+  #coming(game: CampaignCardData): TemplateResult | typeof nothing {
+    if (!game.upcoming || game.upcoming.length === 0) return nothing
+    return html`<div class="panel" part="coming">
+      <span class="label">${this.comingLabel}</span>
+      <ul class="dates">
+        ${game.upcoming.map(
+          at =>
+            html`<li><span>${sessionDay(at, this.timeZone)}</span><span class="muted">${time(at, this.timeZone)}</span></li>`
+        )}
+      </ul>
+    </div>`
+  }
+
+  #recap({ recap }: CampaignCardData): TemplateResult | typeof nothing {
+    if (!recap) return nothing
+    return html`<div class="panel" part="recap">
+      <span class="label"
+        >${this.recapLabel}${
+          recap.session != null ? ` · ${this.sessionLabel} ${recap.session}` : ''
+        }</span
+      >
+      <p class="recap">${recap.text}</p>
+    </div>`
   }
 
   #none(game: CampaignCardData): string {
@@ -540,7 +506,7 @@ export class StCampaignCard extends StElement {
     if (!channel) {
       // With no channel of its own a reminder may reach nobody, so whoever sits here is offered email.
       if (game.concluded || channel === undefined || (!gm && !game.seated)) return nothing
-      return html`<div class="group" part="channel">
+      return html`<div class="panel" part="channel">
         ${
           gm
             ? html`<span class="label">${this.channelLabel}</span>
@@ -553,7 +519,7 @@ export class StCampaignCard extends StElement {
       </div>`
     }
     const url = safeUrl(channel.url)
-    return html`<div class="group" part="channel">
+    return html`<div class="panel" part="channel">
       <span class="label">${this.channelLabel}</span>
       <div class="channel">
         ${svg`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h15M4 15h15M10 3 8 21M16 3l-2 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg>`}
@@ -575,11 +541,6 @@ export class StCampaignCard extends StElement {
 
   #word(answer: CampaignCardAnswer): string {
     return answer === 'in' ? this.inLabel : answer === 'maybe' ? this.maybeLabel : this.outLabel
-  }
-
-  #toggle(): void {
-    this.closed = !this.closed
-    emit(this, 'st-toggle', { open: !this.closed }, false, false)
   }
 
   /**

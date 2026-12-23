@@ -1,7 +1,7 @@
 // Lantern: Kith.town's colours and type ("Lantern, hotter" in brand/README.md),
 // as the kit's --st-* roles, dark and light. The one source: `themes/lantern.css`
 // is written from it (`bun scripts/lantern-css.ts`, held by a test), the Kith
-// section a game site shows wears its dark roles, and an app that draws in
+// section a game site shows wears it, and an app that draws in
 // Lantern outside CSS (a link preview image) reads the values here.
 
 /** One mode of Lantern: every --st-* colour role, plus the few Lantern adds. */

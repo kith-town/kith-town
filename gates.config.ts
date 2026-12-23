@@ -90,7 +90,6 @@ export default defineGates({
         'packages/astro/src/sw.ts': 714,
         'packages/core/src/search.ts': 1101,
         'packages/ui/src/dialog.ts': 719,
-        'packages/ui/src/kith/campaign-card.ts': 638,
         'packages/ui/src/live.ts': 796,
         'packages/worker/src/auth/store.ts': 810
       },

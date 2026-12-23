@@ -108,6 +108,6 @@ export interface CampaignCardChannel {
 
 export interface CampaignCardRecap {
   readonly session?: number | null | undefined
-  /** Plain text; the card shows its first three lines. */
+  /** Plain text, shown whole. */
   readonly text: string
 }

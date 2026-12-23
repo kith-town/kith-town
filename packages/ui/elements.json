@@ -334,10 +334,6 @@
         "attribute": "players-label"
       },
       {
-        "name": "closed",
-        "type": "boolean"
-      },
-      {
         "name": "sessionLabel",
         "type": "string",
         "attribute": "session-label"
@@ -423,16 +419,6 @@
         "attribute": "schedule-label"
       },
       {
-        "name": "expandLabel",
-        "type": "string",
-        "attribute": "expand-label"
-      },
-      {
-        "name": "collapseLabel",
-        "type": "string",
-        "attribute": "collapse-label"
-      },
-      {
         "name": "waiting",
         "type": "CampaignCardWaiting"
       },
@@ -513,12 +499,6 @@
         "event": "st-answer",
         "type": "CustomEvent<CampaignCardAnswerDetail>",
         "doc": "Member variant: the reader picked an answer; save it and hand back `campaign` with it."
-      },
-      {
-        "name": "onStToggle",
-        "event": "st-toggle",
-        "type": "CustomEvent<{ readonly open: boolean }>",
-        "doc": "Member variant: opened or closed."
       },
       {
         "name": "onClick",
