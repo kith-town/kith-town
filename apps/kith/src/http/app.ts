@@ -682,7 +682,7 @@ export function createApp() {
     return back(await connectServer(c.env, asked.circleId, server.id, session.userId))
   })
 
-  // Signing out here, and from a game site (src/console/sign-out.ts).
+  // Signing out here (src/console/sign-out.ts).
   signOutRoutes(app)
 
   /**

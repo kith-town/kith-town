@@ -1,5 +1,4 @@
 import { expect, test, type Page } from '@playwright/test'
-import { signOutPage } from '../src/console/sign-out-page'
 import { CAMPAIGN_HOME } from './campaign-home'
 import { me, plan, tables } from './lantern'
 import { SIGNED_IN, failed, standIn } from './stand-in'
@@ -210,27 +209,6 @@ test('a pitch saved after its tab was left isn’t offered again', async ({ page
   await page.getByRole('link', { name: 'Page', exact: true }).click()
   await expect(page.getByLabel('The pitch (Markdown)')).toHaveValue('Mine')
   await expect(page.getByText(HERE)).toHaveCount(0)
-})
-
-test('signing out from a game site shows the words themselves', async ({ page }) => {
-  await standIn(page, answers())
-  await page.goto('/tables/lantern/page')
-  await page.getByLabel('The pitch (Markdown)').fill('A new pitch')
-  await page.goto('/tables/lantern/surveys')
-  await page.getByLabel('Title').fill('Session zero')
-  await page.getByLabel('Question 1', { exact: true }).fill('Lines?')
-  await page.goto('/games/lantern-road')
-  await page.getByRole('textbox', { name: 'Your suggestion' }).fill('More lamps')
-  const person = SIGNED_IN.user.id
-  const html = signOutPage({ site: 'A site', action: '/', stay: '/', sent: true, person })
-  await page.route('**/leaving', route => route.fulfill({ contentType: 'text/html', body: html }))
-  await page.goto('/leaving')
-  const words = page.getByRole('textbox', { name: 'Writing not saved yet' })
-  await expect(words).toHaveCount(3)
-  const shown = await page.evaluate(
-    "[...document.querySelectorAll('textarea')].map(box => box.value).sort()"
-  )
-  expect(shown).toEqual(['A new pitch', 'More lamps', 'Session zero\n\nLines?'])
 })
 
 test('a survey sent in one tab goes from another that had it', async ({ page, context }) => {

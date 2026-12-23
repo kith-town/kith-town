@@ -1,4 +1,3 @@
-import { DRAFT_PREFIX as PREFIX } from '../../src/drafts-kept.ts'
 import type { Visibility } from './api.ts'
 
 /**
@@ -19,6 +18,9 @@ type Writing = Omit<PageDraft, 'updatedAt'>
 /** Whether two hold the same writing: nothing to keep, then. Kith trims a title as it saves it. */
 export const sameWriting = (a: Writing, b: Writing) =>
   a.title.trim() === b.title.trim() && a.body === b.body && a.visibility === b.visibility
+
+/** What everything kept here is under: `<prefix><person>/<page…>`, each part encoded. */
+const PREFIX = 'kith.draft:'
 
 export const draftKey = (userId: string, ...page: string[]): string =>
   PREFIX + [userId, ...page].map(encodeURIComponent).join('/')
