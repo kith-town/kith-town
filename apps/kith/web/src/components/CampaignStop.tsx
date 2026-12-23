@@ -3,6 +3,7 @@ import { useRouterState } from '@tanstack/react-router'
 import { Button } from '@kithtown/ui/react/button'
 import { StopNotice } from '@kithtown/ui/react/stop-notice'
 import { StopSign } from '@kithtown/ui/react/stop-sign'
+import { Afloat } from './Afloat.tsx'
 import { refused, useResume, useStop, useStopSign } from '../stop-sign.ts'
 
 /**
@@ -85,12 +86,14 @@ function GameStop({ slug }: { slug: string }) {
           </p>
         </div>
       ) : null}
-      <StopSign
-        game={data?.name}
-        runs={data?.tellsGm === false}
-        busy={press.isPending}
-        onStStop={() => press.mutate()}
-      />
+      <Afloat>
+        <StopSign
+          game={data?.name}
+          runs={data?.tellsGm === false}
+          busy={press.isPending}
+          onStStop={() => press.mutate()}
+        />
+      </Afloat>
     </>
   )
 }

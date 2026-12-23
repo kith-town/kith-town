@@ -66,6 +66,10 @@ test('pressed by a player, it pauses the page until they resume', async ({ page 
   // In view wherever the page is scrolled to.
   await page.mouse.wheel(0, 5000)
   await expect(pause).toBeInViewport()
+  // At the page's end it rests over the footer, never on it.
+  const box = await sign.boundingBox()
+  const foot = await page.locator('st-footer').boundingBox()
+  expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(foot?.y ?? 0)
   await page.getByRole('button', { name: 'Resume play' }).click()
   await expect(pause).toBeHidden()
 })

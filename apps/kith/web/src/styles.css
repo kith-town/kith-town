@@ -1695,9 +1695,33 @@ html.no-scroll body {
   justify-content: space-between;
   gap: 8px;
 }
-/* Room under the footer, so the stop sign never sits on its stamp or the last panel. */
-body:has(st-stop-sign) st-footer.site-footer::part(footer) {
-  padding-bottom: calc(96px + env(safe-area-inset-bottom));
+/* What floats over a page hangs from a strip of no height before the footer: it keeps to the
+   window's foot and comes to rest over the footer, never on it, on every site in the family. */
+.afloat {
+  position: sticky;
+  bottom: 0;
+  z-index: 30;
+  height: 0;
+}
+.afloat st-stop-sign {
+  position: absolute;
+}
+:root:has(st-stop-sign) {
+  --stop-room: calc(88px + env(safe-area-inset-bottom));
+  /* What the keyboard reaches scrolls clear of the button. */
+  scroll-padding-bottom: var(--stop-room);
+}
+/* It stands over the last of whatever is at the left. */
+body:has(st-stop-sign) .halves-main {
+  padding-block-end: var(--stop-room);
+}
+@media (min-width: 960px) {
+  body:has(st-stop-sign) .halves:not(.whole) .halves-main {
+    padding-block-end: 48px;
+  }
+  body:has(st-stop-sign) .halves:not(.whole) .halves-side {
+    padding-block-end: calc(var(--stop-room) - 28px);
+  }
 }
 
 /* Nothing said yet takes no room. */
@@ -1841,7 +1865,7 @@ p[role='status']:empty {
   /* biome-ignore lint/suspicious/noDuplicateProperties: 100vh above is the fallback where dvh is unknown */
   min-height: 100dvh;
 }
-#root > :not(st-stop-sign, dialog, .skip-link) {
+#root > :not(dialog, .skip-link) {
   width: 100%;
   flex-shrink: 0;
 }
