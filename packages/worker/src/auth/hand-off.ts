@@ -4,12 +4,10 @@ import { json, readCookie, redirect, setCookie, sitePath } from '../http'
 import { reportError } from '../errors/server'
 import { base64urlJson, fromBase64urlJson, sha256Hex } from './crypto'
 import { sameText } from './password'
-import type { Account, Session } from './store'
 import {
   accountById,
   accountIdOf,
   accountIdOfCentral,
-  issuePass,
   redeemPass,
   refreshProfile,
   saveTiedAccount,
@@ -17,10 +15,17 @@ import {
   waitingFor,
   linkedAccountIdOf,
   forgetAccount,
-  readSession,
   SESSION_MS
 } from './store'
-import { discordClient, failed, handOffCookie, missingColumn, openFresh } from './core'
+import {
+  backHere,
+  discordClient,
+  failed,
+  handOffCookie,
+  missingColumn,
+  openFresh,
+  signedInHere
+} from './core'
 import type { HandOffProfile } from './auth-config'
 import {
   ACCOUNT,
@@ -40,12 +45,7 @@ import {
   signInAsk
 } from './auth-shared'
 import type { AuthCtx } from './context'
-
-/** Whether the request's cookie names a live session here. Renews nothing. */
-export async function signedInHere(c: AuthCtx, request: Request): Promise<Session | null> {
-  const raw = readCookie(request, c.sessionCookie)
-  return raw ? await readSession(c.config.sql, raw, c.now(), false, c.tables) : null
-}
+import { giveHandOff } from './give'
 
 /** `GET hand-off`: whichever step the query names. */
 export function handOffGet(c: AuthCtx, request: Request, url: URL): Promise<Response> {
@@ -58,6 +58,10 @@ export function handOffGet(c: AuthCtx, request: Request, url: URL): Promise<Resp
 /**
  * Step 1, on the site the link goes to: `?from=<sibling>&to=<path>`. Signed in
  * here already, or from a sibling this site does not list: straight to `to`.
+ *
+ * After signing out here (`leftCookie`), a session still open on the sibling
+ * signs nobody back in: a link lands signed out, and the Sign in button opens
+ * `ownSignIn`, where they choose the account.
  */
 export async function leaveForSibling(c: AuthCtx, request: Request, url: URL): Promise<Response> {
   const to = sitePath(url.searchParams.get('to'), c.frontDoor)
@@ -71,6 +75,15 @@ export async function leaveForSibling(c: AuthCtx, request: Request, url: URL): P
   )
     return redirect(to)
   if ((await signedInHere(c, request)) !== null) return redirect(to)
+  const asked = signInAsk(url.searchParams.get('sign-in'))
+  const { health, ownSignIn } = c.config.handOff
+  const ownPage = `${sitePath(ownSignIn, c.frontDoor)}?${new URLSearchParams({ to })}`
+  if (readCookie(request, c.leftCookie)) {
+    if (asked === null) return redirect(to)
+    if (asked === '1' && ownSignIn !== undefined) return redirect(ownPage)
+    // They left as somebody: the provider asks who, not only takes whoever it knows.
+    sibling.searchParams.set('choose', '1')
+  }
   const state = generateState()
   const verifier = generateCodeVerifier()
   sibling.searchParams.set('for', c.config.handOff.self)
@@ -78,16 +91,13 @@ export async function leaveForSibling(c: AuthCtx, request: Request, url: URL): P
   sibling.searchParams.set('challenge', await sha256Hex(verifier))
   // A "Sign in with" button, not a link: a sibling may ask the visitor to sign in.
   // With its own sign-in page, this site signs them in itself when they are not there.
-  const asked = signInAsk(url.searchParams.get('sign-in'))
-  const ask: SignInAsk | null =
-    asked === '1' && c.config.handOff.ownSignIn !== undefined ? 'here' : asked
+  const ask: SignInAsk | null = asked === '1' && ownSignIn !== undefined ? 'here' : asked
   const signIn = ask !== null
   // Never sent to a page that can't answer: said here instead.
-  const { health, ownSignIn } = c.config.handOff
   if (signIn && health !== undefined && !(await isWell(new URL(health, sibling.origin), from))) {
     const away = failed(c, url, true, c.config.awayMark)
     if (ownSignIn === undefined) return redirect(to, away)
-    return redirect(`${sitePath(ownSignIn, c.frontDoor)}?${new URLSearchParams({ to })}`, away)
+    return redirect(ownPage, away)
   }
   if (ask !== null) sibling.searchParams.set('sign-in', ask)
   const saved: HandOffCookie = {
@@ -113,82 +123,6 @@ export async function leaveForSibling(c: AuthCtx, request: Request, url: URL): P
 export async function dropPasses(c: AuthCtx, accountId: string): Promise<void> {
   if (!c.config.handOff) return
   await c.config.sql.run(`delete from ${c.tables.passes} where account_id = ?`, accountId)
-}
-
-/**
- * Step 2, on the site the visitor is signed in to: `?for=<sibling>&state&challenge`.
- * A pass for a Discord account, or an email account whose address is
- * confirmed, goes back to the sibling; anyone else goes back with `none`
- * (an unconfirmed address is anyone's to type). A sibling this site does not
- * list gets nothing.
- */
-/** Whether an account may be carried on to a sibling: not one waiting, nor an unconfirmed address. */
-export const passable = (_c: AuthCtx, a: Account): boolean => {
-  if (a.discordId !== null) return !isWaiting(a.discordId)
-  if (a.passwordEmail) return typeof a.emailVerifiedAt === 'number'
-  return true
-}
-
-export async function giveHandOff(c: AuthCtx, request: Request, url: URL): Promise<Response> {
-  const query = url.searchParams
-  const audience = query.get('for')
-  const back = siblingAt(c.config.handOff, audience, url)
-  const state = query.get('state') ?? ''
-  const challenge = query.get('challenge') ?? ''
-  if (back === null || audience === null || !NONCE.test(state) || !TOKEN.test(challenge))
-    return new Response('Not a hand-off this site gives', { status: 400 })
-  back.searchParams.set('from', c.config.handOff?.self ?? '')
-  back.searchParams.set('state', state)
-  // Echoed, so the sibling can say a button's sign-in failed even without its cookie.
-  const ask = signInAsk(query.get('sign-in'))
-  if (ask !== null) back.searchParams.set('sign-in', ask)
-  const found = await signedInHere(c, request)
-  if (found !== null && passable(c, found.account)) {
-    const code = await issuePass(
-      c.config.sql,
-      { accountId: found.account.accountId, audience, challenge },
-      c.now(),
-      c.tables
-    )
-    // Signed out meanwhile (a new password closes sessions, then spends passes): no pass.
-    if ((await signedInHere(c, request)) === null) {
-      await c.config.sql.run(`delete from ${c.tables.passes} where id = ?`, await sha256Hex(code))
-      back.searchParams.set('none', '1')
-      return redirect(back.href)
-    }
-    back.searchParams.set('code', code)
-  } else {
-    const page = c.config.handOff?.signInPage
-    if (found === null && page !== undefined && ask === '1') {
-      const resume = `${url.pathname}${url.search}`
-      return redirect(
-        `${sitePath(page, c.frontDoor)}?${new URLSearchParams({ site: audience, to: resume })}`
-      )
-    }
-    // The sibling's "Continue with Discord" or "with Google": straight to it
-    // and back here, once (`tried`), so a sign-in that fails cannot loop. An
-    // unconfirmed sign-up left signed in here does not stand in its way.
-    if ((ask === 'discord' || ask === 'google') && !query.has('tried')) {
-      const provider =
-        c.config.handOff?.providers?.[ask] ??
-        (ask === 'discord'
-          ? discordClient(c, url)
-            ? c.paths.signIn
-            : undefined
-          : c.config.google
-            ? c.paths.googleSignIn
-            : undefined)
-      if (provider !== undefined) {
-        const resume = new URL(url.href)
-        resume.searchParams.set('tried', '1')
-        return redirect(
-          `${sitePath(provider, c.frontDoor)}?${new URLSearchParams({ to: `${resume.pathname}${resume.search}` })}`
-        )
-      }
-    }
-    back.searchParams.set('none', '1')
-  }
-  return redirect(back.href)
 }
 
 export function readHandOff(c: AuthCtx, request: Request, state: string): HandOffCookie | null {
@@ -322,6 +256,7 @@ export async function arrive(c: AuthCtx, request: Request, url: URL): Promise<Re
     return redirect(to, [
       clear,
       ...failed(c, url, false),
+      ...backHere(c, request, url),
       setCookie(url, c.sessionCookie, token, SESSION_MS / 1000)
     ])
   } catch (err) {
