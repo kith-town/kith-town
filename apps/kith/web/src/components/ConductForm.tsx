@@ -21,7 +21,9 @@ export function ConductForm({
   /** Where the form is opened to write, and shut after: called on both ways out. */
   onDone?: () => void
 }) {
-  const [text, setText] = useState(saved)
+  // Null until somebody types, so what another GM saves meanwhile shows here.
+  const [typed, setTyped] = useState<string | null>(null)
+  const text = typed ?? saved
   const [kept, setKept] = useState(false)
   const changed = text.trim() !== saved.trim()
   return (
@@ -32,6 +34,7 @@ export function ConductForm({
         if (!changed || save.isPending) return
         save.mutate(text.trim(), {
           onSuccess: () => {
+            setTyped(null)
             setKept(true)
             onDone?.()
           }
@@ -46,9 +49,11 @@ export function ConductForm({
             value={text}
             maxLength={CONDUCT_MAX}
             rows={10}
+            // Nothing typed while it is on its way could be lost.
+            readOnly={save.isPending}
             onChange={e => {
               setKept(false)
-              setText(e.target.value)
+              setTyped(e.target.value)
             }}
           />
         </div>
@@ -77,7 +82,7 @@ export function ConductForm({
             Cancel
           </Button>
         ) : changed ? (
-          <Button onClick={() => setText(saved)} disabled={save.isPending}>
+          <Button onClick={() => setTyped(null)} disabled={save.isPending}>
             Undo changes
           </Button>
         ) : null}

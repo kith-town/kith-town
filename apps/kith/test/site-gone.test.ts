@@ -137,6 +137,13 @@ describe('a campaign deleted on its game site', () => {
     await env.DB.prepare('DELETE FROM links').run()
   })
 
+  it('asks when its GM wrote it a code of conduct', async () => {
+    await env.DB.prepare(
+      "INSERT INTO campaign_conduct (campaign_id, body) VALUES ('mine', 'Be kind.')"
+    ).run()
+    expect(await gone()).toBe('asked')
+  })
+
   it('is left alone for anybody who does not run it, or while the other site plays it', async () => {
     expect(await gone(PLAYER)).toBe('kept')
     elsewhere = GM

@@ -75,6 +75,16 @@ describe('codes of conduct', () => {
     expect((await call('GET', '/api/v1/homes/secret/conduct', await as(ZED))).status).toBe(404)
   })
 
+  it('are its GM’s to read and write, and no player’s, while it is hidden', async () => {
+    await addCampaign('test', { visibility: 'organisers' })
+    await addMember('test', GM, { role: 'gm' })
+    await addMember('test', ADA)
+    expect((await write('/campaigns/test/conduct', GM, 'Shh.')).status).toBe(200)
+    expect(await read('/homes/test/conduct', GM)).toEqual({ campaign: 'Shh.', gms: [] })
+    expect((await call('GET', '/api/v1/homes/test/conduct', await as(ADA))).status).toBe(404)
+    expect(await read('/me/conduct', ADA)).toEqual({ yours: null, playing: [] })
+  })
+
   it('are in their writer’s data, and go with it', async () => {
     await write('/me/conduct', GM, 'Be kind.')
     const data = await exportUserData(env, GM as PersonId, new Date())

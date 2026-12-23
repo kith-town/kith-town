@@ -4,7 +4,9 @@ import { db, schema } from '../db/index.ts'
 import { campaignConduct, personConduct } from '../db/conduct-tables.ts'
 import type { Env } from '../env.ts'
 import type { PersonId } from '../people.ts'
+import { listingFor } from './listings.ts'
 import { personFrom } from './people.ts'
+import type { Viewer } from './visibility.ts'
 
 /**
  * Codes of conduct (Jrvs, Dec 23): there is no site-wide one. Anybody may keep
@@ -120,8 +122,10 @@ export interface PlayedConduct extends CampaignConduct {
   name: string
 }
 
-/** Every campaign somebody plays in that has a code of conduct, but for their own. */
-export async function conductWherePlaying(env: Env, person: PersonId): Promise<PlayedConduct[]> {
+/** Every campaign the viewer plays in, and may see, that has a code of conduct, but for their own. */
+export async function conductWherePlaying(env: Env, viewer: Viewer): Promise<PlayedConduct[]> {
+  const person = viewer.userId
+  if (!person) return []
   const d = db(env)
   const { campaignMembers, campaigns } = schema
   const [seats, places] = await Promise.all([
@@ -148,5 +152,8 @@ export async function conductWherePlaying(env: Env, person: PersonId): Promise<P
       return { ...row, campaign, gms: gms.filter(gm => gm.id !== person) }
     })
   )
-  return all.filter(row => row.campaign !== null || row.gms.length > 0)
+  const written = all.filter(row => row.campaign !== null || row.gms.length > 0)
+  // A test or hidden campaign's page is not every player's to see, so nor is this.
+  const seen = await Promise.all(written.map(row => listingFor(env, 'campaign', row.slug, viewer)))
+  return written.filter((_, i) => seen[i] !== undefined)
 }

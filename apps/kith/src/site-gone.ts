@@ -169,6 +169,7 @@ const EMPTY = `NOT EXISTS (SELECT 1 FROM sessions WHERE campaign_id = ?1 AND sta
   AND NOT EXISTS (SELECT 1 FROM words WHERE collection = 'games' AND slug = ?1)
   AND NOT EXISTS (SELECT 1 FROM suggestions WHERE game_kind = 'campaign' AND game_id = ?1)
   AND NOT EXISTS (SELECT 1 FROM campaign_lines WHERE campaign_id = ?1)
+  AND NOT EXISTS (SELECT 1 FROM campaign_conduct WHERE campaign_id = ?1)
   AND NOT EXISTS (SELECT 1 FROM stop_signs WHERE game_kind = 'campaign' AND game_id = ?1)
   AND NOT EXISTS (SELECT 1 FROM audit_log WHERE target_type = 'campaign' AND target_id = ?1
     AND action = '${PICKED}')

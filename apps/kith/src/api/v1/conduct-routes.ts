@@ -1,4 +1,5 @@
 import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
+import type { Env } from '../../env.ts'
 import {
   CONDUCT_MAX,
   campaignConductOf,
@@ -8,6 +9,7 @@ import {
   putConduct
 } from '../../hub/conduct.ts'
 import { listingFor } from '../../hub/listings.ts'
+import type { PersonId } from '../../people.ts'
 import { Id, body, json, refusal, refuse, writeGuard, type V1Env } from './http.ts'
 import { campaignToRun } from './table-routes.ts'
 import { siteViewer } from './viewer.ts'
@@ -88,32 +90,35 @@ const putCampaignRoute = createRoute({
   }
 })
 
+const yoursNow = async (env: Env, userId: PersonId) => {
+  const [yours, playing] = await Promise.all([
+    conductOf(env, userId),
+    siteViewer(env, userId).then(viewer => conductWherePlaying(env, viewer))
+  ])
+  return { yours, playing }
+}
+
 export function conductRoutes(v1: OpenAPIHono<V1Env>) {
   v1.openapi(yoursRoute, async c => {
     const userId = c.get('userId')
     if (!userId) return refuse(c, 'unauthenticated', 'Sign in first.')
-    const [yours, playing] = await Promise.all([
-      conductOf(c.env, userId),
-      conductWherePlaying(c.env, userId)
-    ])
-    return c.json({ yours, playing }, 200)
+    return c.json(await yoursNow(c.env, userId), 200)
   })
 
   v1.openapi(putYoursRoute, async c => {
     const userId = c.get('userId')!
     await putConduct(c.env, userId, c.req.valid('json').body || null)
-    const [yours, playing] = await Promise.all([
-      conductOf(c.env, userId),
-      conductWherePlaying(c.env, userId)
-    ])
-    return c.json({ yours, playing }, 200)
+    return c.json(await yoursNow(c.env, userId), 200)
   })
 
   v1.openapi(homeRoute, async c => {
     const userId = c.get('userId')
     if (!userId) return refuse(c, 'unauthenticated', 'Sign in first.')
     const { slug } = c.req.valid('param')
-    const seen = await listingFor(c.env, 'campaign', slug, await siteViewer(c.env, userId))
+    // Its GMs write it, a hidden campaign's too, whose page may be its circle's GM's alone.
+    const seen =
+      (await listingFor(c.env, 'campaign', slug, await siteViewer(c.env, userId))) ??
+      (await campaignToRun(c.env, slug, userId))
     if (!seen) return refuse(c, 'not_found', 'No such campaign.')
     return c.json(await campaignConductOf(c.env, slug), 200)
   })
