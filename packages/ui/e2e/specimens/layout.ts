@@ -223,6 +223,7 @@ export const LAYOUT: Specimens = {
       }
     }
   ],
+  'st-rolling': [{ state: 'dice in the air', markup: html`<st-rolling></st-rolling>` }],
   'st-install-prompt': [
     {
       state: 'offered',

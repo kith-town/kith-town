@@ -1402,6 +1402,18 @@
     ]
   },
   {
+    "module": "rolling",
+    "name": "Rolling",
+    "tag": "st-rolling",
+    "props": [
+      {
+        "name": "label",
+        "type": "string"
+      }
+    ],
+    "events": []
+  },
+  {
     "module": "search",
     "name": "Search",
     "tag": "st-search",

@@ -1092,7 +1092,26 @@
         "default": "./dist/kith/vue/safety.js"
       }
     },
-    "./kith/astro/safety": "./astro/kith/Safety.astro"
+    "./kith/astro/safety": "./astro/kith/Safety.astro",
+    "./rolling": {
+      "import": {
+        "types": "./dist/rolling.d.ts",
+        "default": "./dist/rolling.js"
+      }
+    },
+    "./react/rolling": {
+      "import": {
+        "types": "./dist/react/rolling.d.ts",
+        "default": "./dist/react/rolling.js"
+      }
+    },
+    "./vue/rolling": {
+      "import": {
+        "types": "./dist/vue/rolling.d.ts",
+        "default": "./dist/vue/rolling.js"
+      }
+    },
+    "./astro/rolling": "./astro/Rolling.astro"
   },
   "scripts": {
     "build": "bun -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && bunup && bun scripts/tag-types.ts",

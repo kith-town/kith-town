@@ -254,6 +254,9 @@ declare module 'svelte/elements' {
       /** Its name when it has no words. */
       readonly 'aria-label'?: string | undefined
     }
+    'st-rolling': Base & {
+      readonly label?: string | undefined
+    }
     'st-search': Base & {
       readonly label?: string | undefined
       readonly placeholder?: string | undefined
