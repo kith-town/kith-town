@@ -214,8 +214,7 @@ const rsvpRoute = createRoute({
       z.object({
         intent: z.enum(['in', 'out', 'maybe']),
         session: orNull(Session).openapi({
-          description:
-            'Null when you may answer it but not read it back: a seat still held at the door, or a test game’s roster.'
+          description: 'Null when you may answer it but not read it back: a test game’s roster.'
         })
       }),
       'Your answer, saved, and the session with it'

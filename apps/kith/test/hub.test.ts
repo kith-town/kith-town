@@ -6,7 +6,8 @@ import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { createApp } from '../src/http/app.ts'
 import { canSee } from '../src/hub/visibility.ts'
-import { listingFor } from '../src/hub/listings.ts'
+import { listingFor, type Listing } from '../src/hub/listings.ts'
+import { joinForming } from '../src/campaigns/forming-signup.ts'
 import { rosterOf } from '../src/campaigns/roster.ts'
 import { learnBots } from '../src/campaigns/ghosts.ts'
 import { deleteUserData } from '../src/privacy/delete.ts'
@@ -42,6 +43,7 @@ beforeEach(async () => {
   for (const table of [
     'attendance',
     'signups',
+    'join_requests',
     'campaign_members',
     'sessions',
     'game_days',
@@ -236,27 +238,28 @@ describe('signing up from the site', () => {
     expect(await db(env).select().from(schema.signups).all()).toEqual([])
   })
 
-  it('seats the first, queues the next, and moves the queue up when a seat frees', async () => {
-    const first = await call('PUT', '/api/v1/campaigns/hollowmere/signup', await as('1001'), {
-      action: 'seat'
+  it('asks for a seat, seats the first let in, queues the next, and moves the queue up', async () => {
+    const path = '/api/v1/campaigns/hollowmere/signup'
+    const asked = await call('PUT', path, await as('1001'), { action: 'seat' })
+    expect(await asked.json()).toMatchObject({
+      outcome: 'asked',
+      listing: { taken: 0, mine: 'asked' }
     })
-    expect(await first.json()).toMatchObject({
-      outcome: 'seated',
-      listing: { taken: 1, mine: 'in' }
-    })
+    expect(await db(env).select().from(schema.signups).all()).toEqual([])
 
-    const second = await call('PUT', '/api/v1/campaigns/hollowmere/signup', await as('1002'), {
-      action: 'seat'
-    })
-    expect(await second.json()).toMatchObject({
-      outcome: 'waitlisted',
-      listing: { taken: 1, waitlist: 1, mine: 'waitlisted' }
-    })
+    const mine = async (who: string) => {
+      const res = await call('GET', '/api/v1/listings/campaign/hollowmere', await as(who))
+      return ((await res.json()) as { listing: Listing }).listing
+    }
+    await joinForming(env, 'hollowmere', '1001')
+    expect(await mine('1001')).toMatchObject({ taken: 1, mine: 'in' })
+    await joinForming(env, 'hollowmere', '1002')
+    expect(await mine('1002')).toMatchObject({ taken: 1, waitlist: 1, mine: 'waitlisted' })
 
-    await call('PUT', '/api/v1/campaigns/hollowmere/signup', await as('1001'), { action: 'out' })
-    const grace = await db(env).select().from(schema.signups).all()
-    expect(grace.find(s => s.userId === '1002')?.state).toBe('in')
-    expect(grace.find(s => s.userId === '1001')?.state).toBe('out')
+    await call('PUT', path, await as('1001'), { action: 'out' })
+    const rows = await db(env).select().from(schema.signups).all()
+    expect(rows.find(s => s.userId === '1002')?.state).toBe('in')
+    expect(rows.find(s => s.userId === '1001')?.state).toBe('out')
   })
 
   it('will not sign anybody up to a campaign they cannot see', async () => {
@@ -979,7 +982,7 @@ describe('the public campaigns feed', () => {
         slug: 'ember',
         name: 'Ember',
         state: 'RUNNING',
-        open: false,
+        open: true,
         system: 'Daggerheart',
         tagline: null,
         description: null,
@@ -1183,21 +1186,21 @@ describe("the site's writes under /api/v1", () => {
   type V1Error = { error: { code: string; message: string } }
   const earlier = Math.floor(Date.now() / 1000) - 14 * 86_400
 
-  it('signs up for a forming campaign, In as seat, and refuses the rest', async () => {
+  it('asks to join a forming campaign, and refuses the rest', async () => {
     const first = await call('PUT', '/api/v1/campaigns/hollowmere/signup', await as('1001'), {
       action: 'seat'
     })
     expect(first.status).toBe(200)
     expect(await first.json()).toMatchObject({
-      outcome: 'seated',
-      listing: { taken: 1, mine: 'in' }
+      outcome: 'asked',
+      listing: { taken: 0, mine: 'asked' }
     })
     const second = await call('PUT', '/api/v1/campaigns/hollowmere/signup', await as('1002'), {
-      action: 'seat'
+      action: 'interested'
     })
     expect(await second.json()).toMatchObject({
-      outcome: 'waitlisted',
-      listing: { waitlist: 1, mine: 'waitlisted' }
+      outcome: 'interested',
+      listing: { interested: 1, mine: 'interested' }
     })
 
     expect(
@@ -1226,14 +1229,14 @@ describe("the site's writes under /api/v1", () => {
       testEnv()
     )
     expect(foreign.status).toBe(403)
-    expect((await db(env).select().from(schema.signups).all()).map(r => r.userId).sort()).toEqual([
-      '1001',
-      '1002'
+    expect((await db(env).select().from(schema.signups).all()).map(r => r.userId)).toEqual(['1002'])
+    expect((await db(env).select().from(schema.joinRequests).all()).map(r => r.userId)).toEqual([
+      '1001'
     ])
   })
 
-  it('refuses a campaign that has stopped taking signups', async () => {
-    await env.DB.prepare(`UPDATE campaigns SET state = 'RUNNING' WHERE id = 'hollowmere'`).run()
+  it('refuses a campaign that is not accepting sign-ups', async () => {
+    await env.DB.prepare(`UPDATE campaigns SET accepting_signups = 0 WHERE id = 'hollowmere'`).run()
     const res = await call('PUT', '/api/v1/campaigns/hollowmere/signup', await as('1001'), {
       action: 'seat'
     })
@@ -1476,15 +1479,14 @@ describe("the hub, with every circle's campaigns (phase 14)", () => {
 describe('being on the roster of a campaign still forming', () => {
   it('moves the queue up when whoever held the seat runs it, is a bot, or is deleted', async () => {
     const d = db(env)
-    const path = '/api/v1/campaigns/hollowmere/signup'
     const stateOf = async (who: string) =>
       (await d.select().from(schema.signups).where(eq(schema.signups.userId, who)).get())?.state
     const queued = async () => {
       await d.delete(schema.signups)
       await d.delete(schema.campaignMembers)
       await d.delete(schema.auditLog)
-      await call('PUT', path, await as('1001'), { action: 'seat' })
-      await call('PUT', path, await as('1002'), { action: 'seat' })
+      await joinForming(env, 'hollowmere', '1001')
+      await joinForming(env, 'hollowmere', '1002')
       expect(await stateOf('1002')).toBe('waitlisted')
     }
 
@@ -1522,11 +1524,8 @@ describe('being on the roster of a campaign still forming', () => {
     expect((await rosterOf(env, 'hollowmere')).map(row => row.userId)).toEqual(['1001'])
 
     // Its one seat is theirs, so the next to sign up queues.
-    const next = await call('PUT', path, await as('1002'), { action: 'seat' })
-    expect(await next.json()).toMatchObject({
-      outcome: 'waitlisted',
-      listing: { taken: 1, waitlist: 1 }
-    })
+    expect(await joinForming(env, 'hollowmere', '1002')).toBe('waitlisted')
+    expect(await read('1002')).toMatchObject({ taken: 1, waitlist: 1 })
     // Taken off, their seat goes to whoever is next.
     await removeMember(env, 'hollowmere', '1001', '1003')
     expect(await read('1002')).toMatchObject({ taken: 1, waitlist: 0, mine: 'in' })

@@ -92,8 +92,6 @@ export function refused(c: Context<V1Env>, outcome: Refused) {
   switch (outcome.refused) {
     case 'closed':
       return refuse(c, 'conflict', outcome.message)
-    case 'door':
-      return refuse(c, 'forbidden', outcome.message)
     default:
       return refuse(c, 'not_found', outcome.message)
   }

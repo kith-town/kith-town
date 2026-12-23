@@ -17,10 +17,10 @@ export type Step =
   | 'signin.cancelled'
   | 'signin.failed'
   | 'signin.done'
+  | 'signup.asked'
   | 'signup.made'
   | 'door.let-in'
   | 'door.asked'
-  | 'door.turned-away'
   | 'door.invite-revoke-failed'
   | 'door.joined'
   | 'role.given'
@@ -67,7 +67,7 @@ export async function pruneFunnel(env: Env, now = Math.floor(Date.now() / 1000))
 export function campaignTarget(id: string): string {
   return `campaign:${id}`
 }
-/** A door event's circle: each circle has its own door. */
+/** A `door.` event's circle, whose server it is about: invited there, not able to be, arrived. */
 export function circleTarget(id: string): string {
   return `circle:${id}`
 }
@@ -108,13 +108,13 @@ const ORDER: Step[] = [
   'signin.cancelled',
   'signin.failed',
   'signin.done',
+  'signup.asked',
   'signup.made',
   'door.let-in',
   'door.asked',
   'door.joined',
   'role.given',
   'role.failed',
-  'door.turned-away',
   'door.invite-revoke-failed',
   'claim.noted',
   'claim.confirmed'

@@ -191,6 +191,8 @@ describe('GET /api/v1/openapi.json', () => {
     expect(doc.openapi).toBe('3.1.0')
     expect(Object.keys(doc.paths).sort()).toEqual([
       '/agenda',
+      '/asks/{id}',
+      '/asks/{id}/seen',
       '/campaigns',
       '/campaigns/{id}',
       '/campaigns/{id}/circle',
@@ -220,7 +222,6 @@ describe('GET /api/v1/openapi.json', () => {
       '/circles/{id}/campaigns',
       '/circles/{id}/changes',
       '/circles/{id}/connect',
-      '/circles/{id}/door',
       '/circles/{id}/games',
       '/circles/{id}/games/{gameId}',
       '/circles/{id}/games/{gameId}/catalog',
@@ -236,7 +237,6 @@ describe('GET /api/v1/openapi.json', () => {
       '/copy',
       '/directory/campaigns',
       '/directory/campaigns/{slug}',
-      '/door/{id}',
       '/feedback',
       '/games',
       '/homes',

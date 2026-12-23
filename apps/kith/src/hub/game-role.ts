@@ -3,22 +3,18 @@ import { and, eq, inArray } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { circleOf } from '../circles/index.ts'
-import { SETTING_KEYS, getSetting, requireGuildId } from '../db/settings.ts'
+import { SETTING_KEYS, getSetting } from '../db/settings.ts'
 import { throughGovernor } from '../discord/governor.ts'
 import { giveRoleTo } from '../discord/to-person.ts'
 import { asDiscordFailure, isMissingPermission } from '../discord/rest.ts'
 import type { ArmedJob } from '../jobs/arm.ts'
 
 /**
- * A campaign's Discord role, for somebody who signed up for it on the site,
- * or whom its invite link seated on a running table (already in the server).
- *
- * Jrvs, 2026-12-09: marking yourself In or Interested on a game should put you
- * in that game's corner of the Discord, with its role, and point you at its
- * scheduling channel. Somebody already in the server gets the role when they
- * sign up. Somebody who isn't waits at the door (server-door.ts) as before, and
- * gets it once they've been let in and have joined: an invite cannot carry a
- * role, so it is given when Kith sees them arrive.
+ * A campaign's Discord role, for somebody in it: let in by whoever runs it, or by
+ * its invite link. Somebody already in the server gets it then; anybody else is
+ * invited (server-invite.ts) and gets it when Kith sees them arrive, since an
+ * invite cannot carry a role. Never for being only Interested: having the role is
+ * being signed up (Jrvs, 2026-12-22).
  *
  * The role is given at those two moments only, never on a sweep or a repeat
  * click, so a GM who takes it off somebody is not overruled the next time Kith
@@ -39,7 +35,7 @@ export function roleJob(userId: PersonId, campaignId: string): ArmedJob {
 
 export type RoleOutcome =
   | 'given'
-  /** The campaign has no role linked: nothing to give, and nothing wrong. */
+  /** The campaign has no role linked, or its circle no server: nothing to give, and nothing wrong. */
   | 'no-role-linked'
   /** The campaign names a role Discord doesn't have any more. */
   | 'no-role'
@@ -59,6 +55,8 @@ export async function giveGameRole(
     .where(eq(schema.campaigns.id, campaignId))
     .get()
   if (!campaign?.roleId) return 'no-role-linked'
+  const guildId = await getSetting<string>(env, SETTING_KEYS.guildId, circleOf(campaign))
+  if (!guildId) return 'no-role-linked'
 
   // They may have un-signed up between the click and this job.
   const signup = await d
@@ -69,7 +67,7 @@ export async function giveGameRole(
         eq(schema.signups.targetType, 'campaign_forming'),
         eq(schema.signups.targetId, campaignId),
         eq(schema.signups.userId, userId),
-        inArray(schema.signups.state, ['in', 'waitlisted', 'interested'])
+        inArray(schema.signups.state, ['in', 'waitlisted'])
       )
     )
     .get()
@@ -89,14 +87,13 @@ export async function giveGameRole(
       .get())
   if (!seated) return 'not-signed-up'
 
-  const guildId = await requireGuildId(env, circleOf(campaign))
   const roleId = campaign.roleId
   try {
     await throughGovernor(env, guildId, () => giveRoleTo(env, guildId, userId, roleId))
     return 'given'
   } catch (error) {
     const failure = asDiscordFailure(error)
-    // Not in the server yet: the door gives it when they arrive.
+    // Not in the server yet: given when they arrive.
     if (failure?.code === 10007) return 'not-in-server'
     // The role was deleted in Discord and the campaign still names it.
     if (failure?.code === 10011) {

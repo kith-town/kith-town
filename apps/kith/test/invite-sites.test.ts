@@ -17,7 +17,6 @@ import { settlePlace } from '../src/campaigns/place.ts'
 import { mergePeople } from '../src/people-move.ts'
 import { drainJobs } from '../src/jobs/drain.ts'
 import { askSiteAgain, syncSites } from '../src/site-seats.ts'
-import { atTheDoor, checkLater } from '../src/hub/server-door.ts'
 import type { SeatInput, UnseatInput } from '../src/sites.ts'
 import { resetSettings } from './reset-settings.ts'
 import { as, caller, testEnv } from './helpers.ts'
@@ -610,18 +609,14 @@ describe('one invite path through Kith', () => {
       expect(await opens(other)).toBe(200)
     })
 
-    it('leaves alone a site they sit on when they only queued here, or were held', async () => {
+    it('leaves alone a site they sit on when they only queued here', async () => {
       await env.DB.prepare("UPDATE campaigns SET visibility = 'public' WHERE id = 'forming'").run()
       vouched = ['duality-town:forming:p-1']
-      for (const state of ['waitlisted', 'in'] as const) {
+      for (const state of ['waitlisted', 'interested'] as const) {
         await db(env).delete(schema.signups)
         await signUp('p-1')
         await db(env).update(schema.signups).set({ state })
         await db(env).delete(schema.jobs)
-        if (state === 'in')
-          await env.DB.prepare(
-            `INSERT INTO server_requests (user_id, circle_id, state) VALUES ('p-1', '${FIRST_CIRCLE_ID}', 'pending')`
-          ).run()
         await rearm(db(env), [placeJob('p-1' as PersonId, 'forming', 'counted')])
         await api('PUT', '/campaigns/forming/signup', await as('p-1'), { action: 'out' })
         await drainJobs(bindings())
@@ -667,20 +662,6 @@ describe('one invite path through Kith', () => {
       expect(seats).toEqual([])
       await drainJobs(bindings())
       expect(seats.map(s => s.site)).toEqual(['salvageunion', 'duality-town'])
-    })
-
-    it('takes off the sites somebody seated while Discord could not say they were outside', async () => {
-      await signUp('p-1')
-      await syncSites(bindings(), 'forming', 'p-1' as PersonId)
-      expect(seats.map(s => s.site)).toEqual(['salvageunion', 'duality-town'])
-      vouched = ['duality-town:forming:p-1']
-      // Outside after all, and since then at the door of another campaign of the circle.
-      await checkLater(env, 'p-1' as PersonId, FIRST_CIRCLE_ID)
-      await env.DB.prepare(
-        `INSERT INTO server_requests (user_id, circle_id, state) VALUES ('p-1', '${FIRST_CIRCLE_ID}', 'pending')`
-      ).run()
-      expect((await api('POST', '/campaigns/forming/leave', await as('p-1'), {})).status).toBe(200)
-      expect(unseats.map(u => u.site)).toEqual(['duality-town'])
     })
 
     it('leaves whoever runs the site’s campaign on it, and minds its GM about somebody never here', async () => {
@@ -1236,30 +1217,7 @@ describe('one invite path through Kith', () => {
     expect(seats.map(s => s.site)).toEqual(['salvageunion', 'duality-town'])
   })
 
-  it('waits to seat somebody let in until they are in the server', async () => {
-    await env.DB.prepare(
-      `INSERT INTO server_requests (user_id, circle_id, state) VALUES ('p-1', '${FIRST_CIRCLE_ID}', 'approved')`
-    ).run()
-    await db(env).insert(schema.signups).values({
-      targetType: 'campaign_forming',
-      targetId: 'hollowmere',
-      userId: 'p-1',
-      state: 'in'
-    })
-    await settlePlace(bindings(), { userId: 'p-1', campaignId: 'hollowmere' })
-    expect(await onKith('p-1')).toBeUndefined()
-    await env.DB.prepare("UPDATE server_requests SET state = 'declined', joined_at = 1").run()
-    await settlePlace(bindings(), { userId: 'p-1', campaignId: 'hollowmere' })
-    expect(await onKith('p-1')).toBeUndefined()
-    await env.DB.prepare("UPDATE server_requests SET state = 'approved'").run()
-    await settlePlace(bindings(), { userId: 'p-1', campaignId: 'hollowmere' })
-    expect(await onKith('p-1')).toEqual({ role: 'player' })
-  })
-
-  it('seats somebody let into the server after the campaign started without them', async () => {
-    await env.DB.prepare(
-      `INSERT INTO server_requests (user_id, circle_id, state) VALUES ('p-1', '${FIRST_CIRCLE_ID}', 'approved')`
-    ).run()
+  it('seats a signup that landed as the campaign started', async () => {
     await db(env).insert(schema.signups).values({
       targetType: 'campaign_forming',
       targetId: 'hollowmere',
@@ -1281,8 +1239,7 @@ describe('one invite path through Kith', () => {
     await db(env)
       .insert(schema.attendance)
       .values({ sessionId: 'tomorrow', userId: 'p-1', intent: 'out' })
-    await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
-    expect(await atTheDoor(bindings(), 'p-1' as never, FIRST_CIRCLE_ID)).toBe('member')
+    await rearm(db(env), [placeJob('p-1' as PersonId, 'hollowmere', 'counted')])
     await drainJobs(bindings())
     expect(await onKith('p-1')).toEqual({ role: 'player' })
     expect(seats.map(s => s.site).sort()).toEqual(['duality-town', 'salvageunion'])

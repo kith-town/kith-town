@@ -26,6 +26,8 @@ export interface CampaignPlan {
   dayOfHour: number | null
   circleDayOfHour: number
   playerDms: boolean
+  /** People may ask to join from its page. */
+  acceptingSignups: boolean
   /** Its public calendar feed: null unless it is public and not a test table. */
   publicFeed: string | null
   locationType: 'external' | 'voice'

@@ -22,8 +22,14 @@ export const playersOf = (members: RosterMember[]): RosterMember[] =>
 export interface RosterSignup {
   person: Person
   characterName: string | null
-  /** `held`: waiting to be let into its Discord server. */
-  state: 'in' | 'waitlisted' | 'interested' | 'held'
+  state: 'in' | 'waitlisted' | 'interested'
+}
+
+/** Somebody asking to join, until whoever runs it answers (`useAskAnswer`). */
+export interface RosterAsk {
+  id: string
+  person: Person
+  askedAt: number
 }
 
 export interface RosterList {
@@ -31,6 +37,11 @@ export interface RosterList {
   /** Which of its GMs is asked when a player can’t make it. */
   asks: string | null
   signups: RosterSignup[]
+  joining: RosterAsk[]
+  /** Every seat is taken. */
+  full: boolean
+  /** People may ask to join from its page. The invite link works either way. */
+  acceptingSignups: boolean
 }
 
 export const useRosterMembers = (id: string, enabled = true) =>
@@ -77,6 +88,31 @@ export function useRosterEdit(id: string) {
 function sessionsMoved(client: QueryClient) {
   for (const queryKey of [['agenda'], ['inbox'], ['session-plan']])
     void client.invalidateQueries({ queryKey })
+}
+
+/** Whether people may ask to join from the campaign's page. */
+export function useAccepting(id: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (acceptingSignups: boolean) =>
+      api<{ acceptingSignups: boolean }>(`/api/v1/campaigns/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        body: { acceptingSignups }
+      }),
+    onSuccess: ({ acceptingSignups }) => {
+      client.setQueryData<RosterList>(
+        ['roster-members', id],
+        now => now && { ...now, acceptingSignups }
+      )
+      for (const queryKey of [
+        ['campaign-plan', id],
+        ['listing', 'campaign', id],
+        ['home'],
+        ['homes']
+      ])
+        void client.invalidateQueries({ queryKey })
+    }
+  })
 }
 
 /** Make somebody a ghost at one of your tables, or bring them back, from People. */
@@ -136,7 +172,7 @@ export type InvitePreview = {
   /** What joining would do now. */
   joining: 'seat' | 'waitlist' | 'full'
   /** Your own place, when you have one already. */
-  mine: 'in' | 'held' | 'waitlisted' | null
+  mine: 'in' | 'waitlisted' | null
 }
 
 export const useInvite = (code: string) =>
@@ -151,7 +187,7 @@ export function useJoinInvite(code: string) {
   const client = useQueryClient()
   return useMutation({
     mutationFn: () =>
-      api<{ campaignId: string; outcome: 'seated' | 'waitlisted' | 'held' | 'already' }>(
+      api<{ campaignId: string; outcome: 'seated' | 'waitlisted' | 'already' }>(
         `/api/v1/invites/${encodeURIComponent(code)}`,
         {
           method: 'POST',
@@ -164,6 +200,7 @@ export function useJoinInvite(code: string) {
         ['home'],
         ['homes'],
         ['agenda'],
+        ['inbox'],
         ['me'],
         ['table', 'campaign', data.campaignId],
         ['listing', 'campaign', data.campaignId]

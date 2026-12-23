@@ -13,8 +13,9 @@ import type { Env } from '../../env.ts'
 import { avatarUrl } from '../../hub/people.ts'
 import { canAct } from '../../hub/visibility.ts'
 import { db, schema } from '../../db/index.ts'
-import { and, asc, eq, inArray, not } from 'drizzle-orm'
-import { placesAt, turnedAway } from '../../campaigns/claims.ts'
+import { and, asc, eq, inArray } from 'drizzle-orm'
+import { isFull } from '../../campaigns/forming-signup.ts'
+import { waitingAsks } from '../../campaigns/join-requests.ts'
 import { Id, body, json, keepAliveOf, refusal, refuse, writeGuard, type V1Env } from './http.ts'
 import { syncSitesAfter } from '../../site-seats.ts'
 import { RosterMembers } from './roster-schema.ts'
@@ -131,7 +132,19 @@ async function rosterOf(env: Env, campaignId: string) {
     .where(eq(schema.campaignMembers.campaignId, campaignId))
     .orderBy(schema.campaignMembers.joinedAt)
     .all()
+  const [asks, full, campaign] = await Promise.all([
+    waitingAsks(env, campaignId),
+    isFull(env, campaignId),
+    db(env)
+      .select({ accepting: schema.campaigns.acceptingSignups })
+      .from(schema.campaigns)
+      .where(eq(schema.campaigns.id, campaignId))
+      .get()
+  ])
   return RosterMembers.parse({
+    joining: asks.map(({ ask, person }) => ({ id: ask.id, person, askedAt: ask.askedAt })),
+    full,
+    acceptingSignups: campaign?.accepting === 1,
     asks: (await gmOf(env, campaignId)) ?? null,
     signups: await signedUp(env, campaignId, new Set(seated.map(row => row.userId))),
     members: rows.map(r => ({
@@ -151,7 +164,6 @@ async function rosterOf(env: Env, campaignId: string) {
 /**
  * Everybody signed up to a campaign still forming who isn't on its roster yet,
  * those with a place first, then the queue in its own order, then the interested.
- * Signed up In without a place (`hasPlace`) is somebody still at the server's door.
  */
 async function signedUp(env: Env, campaignId: string, onRoster: Set<PersonId>) {
   const { campaigns, signups, users } = schema
@@ -173,15 +185,12 @@ async function signedUp(env: Env, campaignId: string, onRoster: Set<PersonId>) {
         eq(signups.targetType, 'campaign_forming'),
         eq(signups.targetId, campaignId),
         eq(campaigns.state, 'FORMING'),
-        inArray(signups.state, ['in', 'waitlisted', 'interested']),
-        // Turned away at the server's door, they won't be seated.
-        not(turnedAway())
+        inArray(signups.state, ['in', 'waitlisted', 'interested'])
       )
     )
     .orderBy(asc(signups.position), asc(signups.createdAt), asc(signups.userId))
     .all()
-  const placed = new Set((await placesAt(env, [campaignId])).map(place => place.userId))
-  const order = ['in', 'held', 'waitlisted', 'interested']
+  const order = ['in', 'waitlisted', 'interested']
   return rows
     .filter(row => !onRoster.has(row.userId))
     .map(row => ({
@@ -191,7 +200,7 @@ async function signedUp(env: Env, campaignId: string, onRoster: Set<PersonId>) {
         avatarUrl: avatarUrl(row.discordId, row.avatar ?? null)
       },
       characterName: row.characterName,
-      state: row.state === 'in' && !placed.has(row.userId) ? ('held' as const) : row.state
+      state: row.state
     }))
     .sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state))
 }

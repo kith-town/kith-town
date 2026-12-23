@@ -1,0 +1,97 @@
+import { useState } from 'react'
+import { Button } from '@kithtown/ui/react/button'
+import type { StatusTone } from '@kithtown/ui/react/status'
+import { type InboxItem, useAskAnswer, usePlaceSeen } from '../inbox.ts'
+import { DeclineAsk } from './DeclineAsk.tsx'
+import { type EntryProps, refused } from './InboxEntry.tsx'
+import { ToTable } from './To.tsx'
+
+/** What an ask came to, or a seat off the waitlist. */
+export const ANSWERED: Record<
+  Extract<InboxItem, { kind: 'place' }>['place'],
+  { label: string; tone: StatusTone; heading: (name: string) => string; says: string }
+> = {
+  in: {
+    label: 'You’re in',
+    tone: 'brand',
+    heading: (name: string) => `You’re in ${name}`,
+    says: 'Its sessions show up on your Agenda.'
+  },
+  waitlisted: {
+    label: 'On the waitlist',
+    tone: 'warning',
+    heading: (name: string) => `You’re on the waitlist for ${name}`,
+    says: 'Its seats are full. You’re told when one opens up.'
+  },
+  declined: {
+    label: 'Not this time',
+    tone: 'neutral',
+    heading: (name: string) => `Not this time for ${name}`,
+    says: 'Whoever runs it can’t take you right now. An invite link from them still works.'
+  },
+  'left-out': {
+    label: 'No seat',
+    tone: 'neutral',
+    heading: (name: string) => `${name} started without a seat for you`,
+    says: 'None came up in time. If one opens, whoever runs it can still invite you.'
+  }
+}
+
+export function Ask({ item, shell, onDone }: EntryProps<'ask'>) {
+  const ask = useAskAnswer()
+  const [declining, setDeclining] = useState(false)
+  const answer = (value: 'let-in' | 'decline') => {
+    onDone(null)
+    ask.mutate(
+      { askId: item.askId, answer: value },
+      { onSuccess: result => onDone(result.message), onError: error => onDone(refused(error)) }
+    )
+  }
+  return shell(
+    `${item.person.name} asks to join ${item.table?.name ?? 'your campaign'}`,
+    item.full ? <>Every seat is taken.</> : <>Let them in and they’re a player in it.</>,
+    <>
+      <Button
+        slot="actions"
+        variant="primary"
+        disabled={ask.isPending}
+        onClick={() => answer('let-in')}
+      >
+        Let them in
+      </Button>
+      <Button slot="actions" disabled={ask.isPending} onClick={() => setDeclining(true)}>
+        Not this time
+      </Button>
+    </>,
+    <DeclineAsk
+      name={declining ? item.person.name : null}
+      onClose={() => setDeclining(false)}
+      onDecline={() => answer('decline')}
+    />
+  )
+}
+
+export function Place({ item, shell, onDone }: EntryProps<'place'>) {
+  const seen = usePlaceSeen()
+  const name = item.table?.name ?? 'the campaign'
+  return shell(
+    ANSWERED[item.place].heading(name),
+    ANSWERED[item.place].says,
+    <>
+      {item.table && (item.place === 'in' || item.place === 'waitlisted') ? (
+        <span slot="actions">
+          <ToTable kind="campaign" id={item.table.id} className="btn">
+            Open the campaign
+          </ToTable>
+        </span>
+      ) : null}
+      <Button
+        slot="actions"
+        disabled={seen.isPending}
+        onClick={() => seen.mutate(item.askId, { onError: error => onDone(refused(error)) })}
+      >
+        Got it
+      </Button>
+    </>
+  )
+}

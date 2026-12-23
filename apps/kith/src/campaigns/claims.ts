@@ -1,39 +1,22 @@
 import type { PersonId } from '../people.ts'
-import { and, asc, eq, inArray, not, sql, type SQL } from 'drizzle-orm'
+import { and, asc, eq, inArray, sql, type SQL } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { chunks } from '../db/chunks.ts'
 import { db, schema } from '../db/index.ts'
-import { FIRST_CIRCLE_ID } from '../db/schema.ts'
-import { rearm } from '../jobs/arm.ts'
-import { placeJob } from '../jobs/place.ts'
 import { seatedOnSites } from './seat-asks.ts'
 
-/** Asks Discord again about a signup it couldn't vouch for at the time. */
-export const CHECK_JOB = 'server-request.check'
-
 /**
- * Who has a place at a table that hasn't started: everybody signed up In.
+ * Who has a place at a table that hasn't started: everybody signed up In, in its
+ * Discord server or not.
  *
  * They are its players for anything held before it starts, which is a Session 0
  * its GM added by hand (`src/sessions/add.ts`), and its roster the moment it
- * does (`transition`). Somebody waitlisted isn't one of them, and nor is
- * somebody still waiting to be let into the server, or turned away: a roster
- * member who can't see Discord would count as "in" every week under the
- * unanimous rule. One who signed up after being turned away was in the server by
- * then, or `atTheDoor` would have refused them, unless Discord couldn't say and
- * that is still to be checked. The door is the campaign's circle's (one with no
- * circle is the first's), and somebody without Discord never waits at it.
+ * does (`transition`). Somebody waitlisted isn't one of them, nor somebody whose ask to
+ * join its GM hasn't answered (`join-requests.ts`), who has no signup yet.
  */
 export function hasPlace(): SQL | undefined {
-  const { signups, serverRequests, users } = schema
-  return and(
-    eq(signups.targetType, 'campaign_forming'),
-    eq(signups.state, 'in'),
-    sql`NOT EXISTS (SELECT 1 FROM ${serverRequests} WHERE ${atTheirDoor()}
-        AND ${serverRequests.state} = 'pending' AND EXISTS (SELECT 1 FROM ${users}
-          WHERE ${users.id} = ${signups.userId} AND ${users.discordId} IS NOT NULL))`,
-    not(turnedAway())
-  )
+  const { signups } = schema
+  return and(eq(signups.targetType, 'campaign_forming'), eq(signups.state, 'in'))
 }
 
 /**
@@ -53,24 +36,6 @@ export function signedUpTo(
       .filter(claim => claim.state === 'in' && !onRoster.has(claim.userId))
       .map(claim => claim.userId)
   ])
-}
-
-/** The request a signup waits on, at the server's door of its campaign's circle. */
-function atTheirDoor(): SQL {
-  const { signups, serverRequests, campaigns } = schema
-  return sql`${serverRequests.userId} = ${signups.userId}
-    AND ${serverRequests.circleId} = (SELECT coalesce(c.circle_id, ${FIRST_CIRCLE_ID}) FROM ${campaigns} c WHERE c.id = ${signups.targetId})`
-}
-
-/** A signup, In or waitlisted, of somebody told "Not this time" since (`hasPlace` says when that counts). */
-export function turnedAway(): SQL {
-  const { signups, serverRequests, jobs } = schema
-  return sql`EXISTS (SELECT 1 FROM ${serverRequests} WHERE ${atTheirDoor()}
-    AND ${serverRequests.state} = 'declined' AND (
-      ${signups.updatedAt} <= coalesce(${serverRequests.decidedAt}, ${signups.updatedAt})
-      OR EXISTS (SELECT 1 FROM ${jobs} WHERE ${jobs.kind} = ${CHECK_JOB} AND ${jobs.state} <> 'done'
-        AND json_extract(${jobs.payload}, '$.userId') = ${signups.userId}
-        AND json_extract(${jobs.payload}, '$.circleId') = ${serverRequests.circleId})))`
 }
 
 /**
@@ -138,9 +103,7 @@ export async function isAtTable(env: Env, campaignId: string, userId: PersonId):
 
 /**
  * Whether its linked game sites may seat them because of their place here: they are at
- * the table, or were asked to while they were (somebody signed up while Discord couldn't
- * say whether they are in the server counts until it can). One held at its door from the
- * start never counted: whatever seat they have on a site is that site's own.
+ * the table, or were asked to while they were.
  */
 export const toldOnSites = async (env: Env, campaignId: string, userId: PersonId) =>
   (await isAtTable(env, campaignId, userId)) || (await seatedOnSites(env, campaignId, userId))
@@ -176,44 +139,4 @@ export async function isGhostAt(env: Env, campaignId: string, userId: PersonId):
     .where(and(eq(campaignMembers.campaignId, campaignId), eq(campaignMembers.userId, userId)))
     .get()
   return row?.ghost === 1
-}
-
-/**
- * Discord has said somebody turned away here is in the server after all, so
- * what they hold here counts from now (`hasPlace`), as if signed up again.
- */
-export async function vouchFor(env: Env, userId: PersonId, circleId: string): Promise<void> {
-  const { signups, campaigns } = schema
-  const d = db(env)
-  const held = await d
-    .select({ campaignId: signups.targetId })
-    .from(signups)
-    .where(
-      and(
-        eq(signups.userId, userId),
-        eq(signups.targetType, 'campaign_forming'),
-        eq(signups.state, 'in'),
-        // Only what did not count before: a place that did is no news to a linked game site.
-        not(hasPlace()!),
-        sql`${signups.targetId} IN (SELECT id FROM ${campaigns}
-          WHERE coalesce(${campaigns.circleId}, ${FIRST_CIRCLE_ID}) = ${circleId})`
-      )
-    )
-    .all()
-  if (held.length === 0) return
-  const ids = held.map(({ campaignId }) => campaignId)
-  await d
-    .update(signups)
-    .set({ updatedAt: sql`(unixepoch())` })
-    .where(
-      and(
-        eq(signups.userId, userId),
-        eq(signups.targetType, 'campaign_forming'),
-        inArray(signups.targetId, ids)
-      )
-    )
-  await rearm(
-    d,
-    ids.map(id => placeJob(userId, id, 'counted'))
-  )
 }

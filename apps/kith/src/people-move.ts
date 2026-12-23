@@ -20,6 +20,8 @@ export const PERSON_COLUMNS: readonly (readonly [table: string, column: string])
   ['session_logs', 'author'],
   ['server_requests', 'user_id'],
   ['server_requests', 'decided_by'],
+  ['join_requests', 'user_id'],
+  ['join_requests', 'decided_by'],
   ['interest_claims', 'confirmed_by'],
   ['funnel_events', 'user_id'],
   ['audit_log', 'actor_user_id'],
@@ -128,7 +130,7 @@ export async function mergePeople(
  */
 export function renamePerson(env: Env, from: PersonId, to: PersonId): D1PreparedStatement[] {
   // In a ledger key or label the id is one part between colons, or the start
-  // of one: a door's key is `<person>.<circle>` (`src/hub/door-key.ts`).
+  // of one: a server invite's key is `<person>.<circle>` (`src/jobs/invite.ts`).
   const renamed = (column: string) => {
     const swapped = `replace(replace(':' || ${column} || ':', ':' || ?2 || ':', ':' || ?1 || ':'), ':' || ?2 || '.', ':' || ?1 || '.')`
     return `substr(${swapped}, 2, length(${swapped}) - 2)`

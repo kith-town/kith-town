@@ -362,6 +362,7 @@ describe('the stop sign, shared by every site', () => {
   })
 
   it('is there for somebody whose place is a signup', async () => {
+    await env.DB.prepare("UPDATE campaigns SET state = 'FORMING' WHERE id = 'umbra'").run()
     await env.DB.prepare('DELETE FROM campaign_members WHERE user_id = ?').bind(BO).run()
     await env.DB.prepare(
       "INSERT INTO signups (target_type, target_id, user_id, state) VALUES ('campaign_forming', 'umbra', ?, 'in')"

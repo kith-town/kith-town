@@ -7,7 +7,6 @@ import { InboxItem as Item } from '@kithtown/ui/react/inbox-item'
 import { Status, type StatusTone } from '@kithtown/ui/react/status'
 import { api, useAgenda, useCircles, useIntent } from '../api.ts'
 import {
-  useDoor,
   useGmCall,
   useInbox,
   useNewsRead,
@@ -19,6 +18,8 @@ import { NewsWords, newsTitle } from '../components/NewsWords.tsx'
 import { ago, isoDay, listed, onDay, stamp } from '../format.ts'
 import { needsAnswer } from '../components/AgendaRow.tsx'
 import { GetJarvis } from '../components/GetJarvis.tsx'
+import { type EntryProps, refused } from '../components/InboxEntry.tsx'
+import { ANSWERED, Ask, Place } from '../components/InboxJoining.tsx'
 import { InboxPoll } from '../components/InboxPoll.tsx'
 import { ToTable } from '../components/To.tsx'
 
@@ -99,10 +100,11 @@ export function Inbox() {
   )
 }
 
-const KIND: Record<InboxItem['kind'], { label: string; tone: StatusTone }> = {
+const KIND: Record<Exclude<InboxItem['kind'], 'place'>, { label: string; tone: StatusTone }> = {
   'on-hold': { label: 'On hold', tone: 'danger' },
   short: { label: 'Short of players', tone: 'warning' },
-  door: { label: 'At the door', tone: 'warning' },
+  ask: { label: 'Asking to join', tone: 'warning' },
+  'server-invite': { label: 'Discord invite', tone: 'brand' },
   poll: { label: 'Date poll', tone: 'warning' },
   recap: { label: 'Recap', tone: 'brand' },
   answer: { label: 'Today', tone: 'warning' },
@@ -122,7 +124,7 @@ function InboxEntry({
   circle: string | null
   onDone: (words: ReactNode) => void
 }) {
-  const kind = KIND[item.kind]
+  const kind = item.kind === 'place' ? ANSWERED[item.place] : KIND[item.kind]
   const source = [item.table?.name, circle].filter(Boolean).join(' · ')
 
   const dayOnly = item.kind === 'suggestion' && item.dayOnly
@@ -167,8 +169,21 @@ function InboxEntry({
           </span>
         ) : null
       )
-    case 'door':
-      return <Door item={item} shell={shell} onDone={onDone} />
+    case 'ask':
+      return <Ask item={item} shell={shell} onDone={onDone} />
+    case 'place':
+      return <Place item={item} shell={shell} onDone={onDone} />
+    case 'server-invite':
+      return shell(
+        `Join ${item.circle} on Discord`,
+        <>
+          Your campaign there has a Discord server. This invite is yours alone, and goes from here a
+          little after you use it.
+        </>,
+        <Button slot="actions" variant="primary" href={item.url} target="_blank">
+          Join the server
+        </Button>
+      )
     case 'poll':
       return (
         <InboxPoll
@@ -218,25 +233,6 @@ function InboxEntry({
         </Button>
       )
   }
-}
-
-/**
- * A refusal, shown at the foot of the screen: the inbox is read again after it (it may have
- * been answered elsewhere), and the item may leave with any words beside it.
- */
-const refused = (error: Error): ReactNode => <span className="inbox-error">{error.message}</span>
-
-type Shell = (
-  heading: string,
-  detail: ReactNode,
-  actions?: ReactNode,
-  below?: ReactNode
-) => ReactNode
-type Of<K extends InboxItem['kind']> = Extract<InboxItem, { kind: K }>
-interface EntryProps<K extends InboxItem['kind']> {
-  item: Of<K>
-  shell: Shell
-  onDone: (words: ReactNode) => void
 }
 
 function OnHold({ item, shell, onDone }: EntryProps<'on-hold'>) {
@@ -296,76 +292,6 @@ function OnHold({ item, shell, onDone }: EntryProps<'on-hold'>) {
         setConfirming(null)
       }}
       onStCancel={() => setConfirming(null)}
-    />
-  )
-}
-
-function Door({ item, shell, onDone }: EntryProps<'door'>) {
-  const door = useDoor()
-  const [confirming, setConfirming] = useState(false)
-  const answer = (value: 'let-in' | 'turn-away') => {
-    onDone(null)
-    door.mutate(
-      { userId: item.person.id, circleId: item.circleId, answer: value },
-      {
-        onSuccess: result =>
-          onDone(
-            result.outcome === 'turned-away' ? (
-              `${item.person.name} was turned away.${
-                result.kept.length > 0
-                  ? ` They keep their place at ${result.kept.join(', ')}, which had already started.`
-                  : ''
-              }`
-            ) : result.inviteUrl ? (
-              <>
-                {item.person.name} is let in. If their DMs are closed, pass on their invite:{' '}
-                <a href={result.inviteUrl}>{result.inviteUrl}</a>
-              </>
-            ) : (
-              `${item.person.name} is let in.`
-            )
-          ),
-        onError: error => onDone(refused(error))
-      }
-    )
-  }
-  return shell(
-    `${item.person.name} is waiting to be let in`,
-    <>
-      {item.tables.length > 0
-        ? `Signed up to ${item.tables.join(', ')}.`
-        : 'Not signed up to a game yet.'}
-    </>,
-    <>
-      <Button
-        slot="actions"
-        variant="primary"
-        disabled={door.isPending}
-        onClick={() => answer('let-in')}
-      >
-        Let them in
-      </Button>
-      <Button
-        slot="actions"
-        variant="danger"
-        disabled={door.isPending}
-        onClick={() => setConfirming(true)}
-      >
-        Turn them away
-      </Button>
-    </>,
-    <Confirm
-      open={confirming}
-      heading={`Turn ${item.person.name} away?`}
-      message="Their signups stay on hold, and they don’t get into the server."
-      confirmLabel="Turn them away"
-      cancelLabel="Keep them waiting"
-      danger
-      onStConfirm={() => {
-        setConfirming(false)
-        answer('turn-away')
-      }}
-      onStCancel={() => setConfirming(false)}
     />
   )
 }

@@ -7,7 +7,7 @@ import { type CampaignHome, api, useMe } from '../api.ts'
 /**
  * A player gives up their own seat, asked once first: it goes here and on
  * every game site the campaign is linked to. Nothing for anybody without one,
- * once it has ended, or where its open signup already has a way out of its own.
+ * once it has ended, or while it is forming, when its signup has a way out of its own.
  */
 export function LeaveCampaign({ home }: { home: CampaignHome }) {
   const { listing, roster } = home
@@ -16,8 +16,9 @@ export function LeaveCampaign({ home }: { home: CampaignHome }) {
   // Whoever runs it may hold a signup from when they were a player: they have no seat to leave.
   const runs =
     myId !== undefined && roster.some(({ role, person }) => role === 'gm' && person?.id === myId)
-  const signedUp = listing.mine !== null && !listing.open && !runs
-  const seated = roster.some(seat => seat.mine && !(seat.signup && listing.open)) || signedUp
+  const forming = listing.state === 'FORMING'
+  const signedUp = listing.mine === 'in' && !forming && !runs
+  const seated = roster.some(seat => seat.mine && !(seat.signup && forming)) || signedUp
   if (!seated || listing.state === 'CONCLUDED') return null
   return <Leave id={listing.id} name={listing.name} />
 }

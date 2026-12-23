@@ -16,25 +16,36 @@ import { Button } from '@kithtown/ui/react/button'
 const MINE: Record<NonNullable<Listing['mine']>, string> = {
   in: 'You’re in',
   waitlisted: 'You’re on the waitlist',
-  interested: 'You’re interested'
+  interested: 'You’re interested',
+  asked: 'You’ve asked to join',
+  declined: 'Not this time'
+}
+
+/** What a place, or the lack of one yet, means for them. */
+const NOTE: Partial<typeof MINE> = {
+  waitlisted: 'Its seats are full. You’re told when one opens up.',
+  interested: 'Whoever runs it can see you’re interested. You don’t have a seat.',
+  asked: 'Whoever runs it answers, and you’re told when they do.',
+  declined: 'Whoever runs it can’t take you right now. An invite link from them still works.'
 }
 
 /**
- * The one control for joining a table, used on cards and on a game's page.
- * Signed out, "I Want To Play" and "Interested" are the sign-in buttons, and
- * one press is the whole thing: sign-in brings you back to this page and the
- * signup you pressed is made for you. Anybody not in the Kith server is let
- * straight in and shown the invite.
+ * The one control for joining a campaign, used on cards and on a game's page.
+ * "I Want To Play" asks whoever runs it for a seat (Jrvs, 2026-12-22: people ask
+ * to join, and it is approved), and says so until they answer. "Interested" asks for
+ * nothing: it lets them know, while the campaign is forming. Signed out, both are the
+ * sign-in buttons, and one press is the whole thing: sign-in brings you back to this
+ * page and what you pressed is done for you.
  *
- * Every signup is In or Interested. To change one, you un-sign up and sign up
- * again. Somebody who isn't in the Kith server yet still signs up: their place
- * is held until they're let in, and then this shows their invite.
+ * Whoever is in it is shown the invite to its Discord server until they're there.
  */
 export function SignupButtons({ listing, big = false }: { listing: Listing; big?: boolean }) {
   const me = useMe().data
   const signup = useSignup(listing)
   const bigClass = big ? 'big' : ''
+  const forming = listing.state === 'FORMING'
   const full = listing.capacity !== null && listing.taken >= listing.capacity
+  const takes = listing.open
 
   // Back from Discord with a signup riding along for this listing: make it,
   // once. Read from the address once, since it is cleared straight after.
@@ -57,13 +68,24 @@ export function SignupButtons({ listing, big = false }: { listing: Listing; big?
   useEffect(() => {
     if (!intent || !me || finished.current) return
     finished.current = true
-    if (me.signedIn && listing.open && !listing.mine) signup.mutate(intent)
+    if (me.signedIn && takes && !listing.mine) signup.mutate(intent)
     clearSignupParams()
-  }, [intent, me, listing.open, listing.mine, signup])
+  }, [intent, me, takes, listing.mine, signup])
 
-  if (!listing.open) return <span className="pill">Not taking signups</span>
+  const closed = (
+    <span className="pill">{full && !forming ? 'Full' : 'Not accepting sign-ups'}</span>
+  )
+  const play = full ? 'I Want To Play (join the waitlist)' : 'I Want To Play'
+  const what = (
+    <p className="muted signup-note">
+      {forming
+        ? 'I Want To Play asks for a seat. Interested doesn’t: it just lets the GM know.'
+        : 'Whoever runs it answers.'}
+    </p>
+  )
 
   if (!me?.signedIn) {
+    if (!takes) return closed
     return (
       <div className="stack" style={{ gap: 8 }}>
         <div className="row">
@@ -73,17 +95,20 @@ export function SignupButtons({ listing, big = false }: { listing: Listing; big?
             href={signUpThroughSignIn(listing, 'in')}
             onClick={() => noteLeftForSignIn(listing)}
           >
-            {full ? 'I Want To Play (join the waitlist)' : 'I Want To Play'}
+            {play}
           </Button>
-          <Button
-            className={bigClass}
-            href={signUpThroughSignIn(listing, 'interested')}
-            onClick={() => noteLeftForSignIn(listing)}
-          >
-            Interested
-          </Button>
+          {forming ? (
+            <Button
+              className={bigClass}
+              href={signUpThroughSignIn(listing, 'interested')}
+              onClick={() => noteLeftForSignIn(listing)}
+            >
+              Interested
+            </Button>
+          ) : null}
         </div>
-        {fellOff ? <InterestByName listing={listing} /> : null}
+        {what}
+        {fellOff && forming ? <InterestByName listing={listing} /> : null}
       </div>
     )
   }
@@ -94,42 +119,50 @@ export function SignupButtons({ listing, big = false }: { listing: Listing; big?
       <GetJarvis />
     </div>
   ) : null
-  // The table's own circle's invite: the session's is the first circle's, which may be another server.
-  const inviteUrl = listing.invite
-  const invite = inviteUrl ? (
-    <Button variant="primary" className={bigClass} href={inviteUrl} target="_blank">
-      Join the game’s Discord server
-    </Button>
+  // Its own circle's invite: the session's is the first circle's, which may be another server.
+  const invite = listing.invite ? (
+    <>
+      <p className="muted signup-note">
+        It plays on Discord too. Join its server and you’ll get its channel.
+      </p>
+      <Button variant="primary" className={bigClass} href={listing.invite} target="_blank">
+        Join the game’s Discord server
+      </Button>
+    </>
   ) : null
-  const busy = signup.isPending && intent ? <p className="muted">Signing you up…</p> : null
+  const busy = signup.isPending && intent ? <p className="muted">Asking…</p> : null
+  const ask = (
+    <Button
+      variant="primary"
+      className={bigClass}
+      disabled={signup.isPending}
+      onClick={() => signup.mutate('in')}
+    >
+      {play}
+    </Button>
+  )
 
   if (listing.mine) {
+    const { mine } = listing
     return (
       <div className="stack" style={{ gap: 8 }}>
         <div className="row">
-          <span className="pill in">{MINE[listing.mine]}</span>
-          <Button
-            className={bigClass}
-            disabled={signup.isPending}
-            onClick={() => signup.mutate('out')}
-          >
-            Un-sign up
-          </Button>
+          <span className={mine === 'in' ? 'pill in' : 'pill'}>{MINE[mine]}</span>
+          {mine === 'interested' && takes ? ask : null}
+          {/* Once it runs, a seat is given up below its roster, asked once first. */}
+          {mine === 'declined' || (mine === 'in' && !forming) ? null : (
+            <Button
+              className={bigClass}
+              disabled={signup.isPending}
+              onClick={() => signup.mutate('out')}
+            >
+              {mine === 'asked' ? 'Never mind' : 'Un-sign up'}
+            </Button>
+          )}
         </div>
         {busy}
-        {listing.held ? (
-          <p className="muted">
-            Your spot is saved. You’ll be signed up once you’re let into the game’s Discord server.
-          </p>
-        ) : null}
-        {invite ? (
-          <>
-            <p className="muted">
-              You’re in. Join the game’s Discord server and you’ll get its channel.
-            </p>
-            {invite}
-          </>
-        ) : null}
+        {NOTE[mine] ? <p className="muted signup-note">{NOTE[mine]}</p> : null}
+        {invite}
         {listing.channelUrl ? (
           <Button className={bigClass} href={listing.channelUrl} target="_blank">
             Go to the game’s scheduling channel
@@ -140,27 +173,22 @@ export function SignupButtons({ listing, big = false }: { listing: Listing; big?
     )
   }
 
+  if (!takes) return closed
   return (
     <div className="stack" style={{ gap: 8 }}>
       <div className="row">
-        <Button
-          variant="primary"
-          className={bigClass}
-          disabled={signup.isPending}
-          onClick={() => signup.mutate('in')}
-        >
-          {full ? 'I Want To Play (join the waitlist)' : 'I Want To Play'}
-        </Button>
-        <Button
-          className={bigClass}
-          disabled={signup.isPending}
-          onClick={() => signup.mutate('interested')}
-        >
-          Interested
-        </Button>
+        {ask}
+        {forming ? (
+          <Button
+            className={bigClass}
+            disabled={signup.isPending}
+            onClick={() => signup.mutate('interested')}
+          >
+            Interested
+          </Button>
+        ) : null}
       </div>
-      {busy}
-      {invite}
+      {busy ?? what}
       {error}
     </div>
   )

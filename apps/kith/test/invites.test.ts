@@ -188,16 +188,6 @@ describe("a campaign's invite link", () => {
     expect(await facts()).toMatchObject({ seatsLeft: 0, joining: 'waitlist' })
     expect(await facts('owner-1')).toMatchObject({ mine: 'in' })
     expect(await facts('new-1')).toMatchObject({ mine: 'waitlisted' })
-    // Still at the server's door, their place is only held.
-    await db(env)
-      .insert(schema.serverRequests)
-      .values({ userId: 'owner-1', circleId: FIRST_CIRCLE_ID, state: 'pending' })
-    expect(await facts('owner-1')).toMatchObject({ mine: 'held' })
-    // Turned away, pressing Join is what tells them.
-    await env.DB.prepare(
-      "UPDATE server_requests SET state = 'declined', decided_at = 4000000000"
-    ).run()
-    expect(await facts('owner-1')).toMatchObject({ mine: null })
   })
 
   it('seats whoever follows it as a player, once', async () => {
@@ -335,60 +325,6 @@ describe("a campaign's invite link", () => {
     expect(await seat('new-1')).toBeUndefined()
   })
 
-  it('says waitlist to somebody waiting for a seat, though they wait at the server’s door too', async () => {
-    // One seat is its player's already, so one is left.
-    await env.DB.prepare(
-      "UPDATE campaigns SET state = 'FORMING', capacity = 2 WHERE id = 'hollowmere'"
-    ).run()
-    await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
-    globalThis.fetch = (async () =>
-      Response.json({ code: 10007, message: 'Unknown Member' }, { status: 404 })) as typeof fetch
-    const { code } = await linkFor('gm-1')
-    const press = async (who: string) =>
-      (
-        (await (await api('POST', `/invites/${code}`, await as(who), {})).json()) as {
-          outcome: string
-        }
-      ).outcome
-    expect([await press('new-1'), await press('new-1')]).toEqual(['held', 'held'])
-    expect([await press('owner-1'), await press('owner-1')]).toEqual(['waitlisted', 'waitlisted'])
-    // Turned away before they queued, they are in the queue all the same; turned away since, they aren't.
-    const mine = async () =>
-      (
-        (await (await api('GET', `/invites/${code}`, await as('owner-1'))).json()) as {
-          mine: string | null
-        }
-      ).mine
-    const now = Math.floor(Date.now() / 1000)
-    const declined = (decidedAt: number) =>
-      db(env)
-        .update(schema.serverRequests)
-        .set({ state: 'declined', decidedAt })
-        .where(eq(schema.serverRequests.userId, 'owner-1'))
-    await env.DB.prepare('DELETE FROM jobs').run()
-    await declined(now - 3600)
-    expect(await mine()).toBe('waitlisted')
-    await declined(now + 60)
-    expect(await mine()).toBeNull()
-  })
-
-  it('seats nobody the circle’s server turned away', async () => {
-    await env.DB.prepare("UPDATE campaigns SET state = 'FORMING' WHERE id = 'hollowmere'").run()
-    // Not in the server: Discord knows no such member.
-    globalThis.fetch = (async () =>
-      Response.json({ code: 10007, message: 'Unknown Member' }, { status: 404 })) as typeof fetch
-    await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
-    await db(env)
-      .insert(schema.serverRequests)
-      .values({ userId: 'new-1', circleId: FIRST_CIRCLE_ID, state: 'declined' })
-    const { code } = await linkFor('gm-1')
-    expect((await api('POST', `/invites/${code}`, await as('new-1'), {})).status).toBe(409)
-    expect(await db(env).select().from(schema.signups).all()).toEqual([])
-    await env.DB.prepare("UPDATE campaigns SET state = 'RUNNING' WHERE id = 'hollowmere'").run()
-    expect((await api('POST', `/invites/${code}`, await as('new-1'), {})).status).toBe(409)
-    expect(await seat('new-1')).toBeUndefined()
-  })
-
   it('arms the game’s Discord role for a player an invite seats on a running campaign', async () => {
     const { code } = await linkFor('gm-1')
     await api('POST', `/invites/${code}`, await as('new-1'), {})
@@ -398,42 +334,6 @@ describe("a campaign's invite link", () => {
       .where(eq(schema.jobs.kind, ROLE_JOB))
       .all()
     expect(jobs.map(j => j.payload)).toContainEqual({ userId: 'new-1', campaignId: 'hollowmere' })
-  })
-
-  it('seats somebody turned away once who is in the server since', async () => {
-    globalThis.fetch = (async () =>
-      Response.json({ user: { id: 'new-1' }, roles: [] })) as typeof fetch
-    await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
-    await db(env)
-      .insert(schema.serverRequests)
-      .values({ userId: 'new-1', circleId: FIRST_CIRCLE_ID, state: 'declined' })
-    const { code } = await linkFor('gm-1')
-    expect((await api('POST', `/invites/${code}`, await as('new-1'), {})).status).toBe(200)
-    expect(await seat('new-1')).toBeDefined()
-  })
-
-  it('seats nobody on a running campaign while Discord can’t say whether they’re in its server', async () => {
-    globalThis.fetch = (async () => new Response('down', { status: 500 })) as typeof fetch
-    await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
-    const { code } = await linkFor('gm-1')
-    const res = await api('POST', `/invites/${code}`, await as('new-1'), {})
-    expect(res.status).toBe(409)
-    expect(JSON.stringify(await res.json())).toContain('Try again in a minute')
-    expect(await seat('new-1')).toBeUndefined()
-  })
-
-  it('seats nobody on a running campaign while they still wait at the server’s door', async () => {
-    globalThis.fetch = (async () =>
-      Response.json({ code: 10007, message: 'Unknown Member' }, { status: 404 })) as typeof fetch
-    await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
-    await db(env)
-      .insert(schema.serverRequests)
-      .values({ userId: 'new-1', circleId: FIRST_CIRCLE_ID, state: 'pending' })
-    const { code } = await linkFor('gm-1')
-    const res = await api('POST', `/invites/${code}`, await as('new-1'), {})
-    expect(res.status).toBe(409)
-    expect(JSON.stringify(await res.json())).toContain('follow the link again')
-    expect(await seat('new-1')).toBeUndefined()
   })
 
   it('is only on kith.town’s own door', () => {

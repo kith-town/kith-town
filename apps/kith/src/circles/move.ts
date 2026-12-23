@@ -20,9 +20,8 @@ import { FIRST_CIRCLE_ID, circleOf } from './index.ts'
  * pages, links) is the table's own and goes with it, and the rows that name
  * their circle beside the table's (its words, its surveys) move with it.
  *
- * Not once anybody but its GMs has signed up or has a seat: they came in
- * through the old server's door (`isProvisional`, per circle) and have its
- * role, and would be nobody in the new server. A table is moved while it is
+ * Not once anybody but its GMs has signed up or has a seat: they were invited
+ * to the old server and have its role, and would be nobody in the new one. A table is moved while it is
  * still being set up: made in the wrong circle, or put in one by a back-port.
  *
  * The caller has checked that `actor` may run both circles (`canAct`).
@@ -90,6 +89,7 @@ export async function moveTable(
           sql`NOT EXISTS (SELECT 1 FROM sessions WHERE campaign_id = ${campaignId})`,
           sql`NOT EXISTS (SELECT 1 FROM date_polls WHERE campaign_id = ${campaignId})`,
           sql`NOT EXISTS (SELECT 1 FROM signups WHERE target_type = 'campaign_forming' AND target_id = ${campaignId} AND state <> 'out')`,
+          sql`NOT EXISTS (SELECT 1 FROM join_requests WHERE campaign_id = ${campaignId} AND state = 'pending')`,
           sql`NOT EXISTS (SELECT 1 FROM interest_claims WHERE target_type = 'campaign_forming' AND target_id = ${campaignId})`,
           sql`NOT EXISTS (SELECT 1 FROM campaign_members WHERE campaign_id = ${campaignId} AND role <> 'gm')`
         )
@@ -131,7 +131,7 @@ const PEOPLE =
 /** Anybody on it but its GMs: a live signup, a name left as interested, or a roster seat. */
 async function hasPlayers(env: Env, campaignId: string): Promise<boolean> {
   const d = db(env)
-  const [signup, seat, claim] = await Promise.all([
+  const [signup, seat, ask, claim] = await Promise.all([
     d
       .select({ userId: schema.signups.userId })
       .from(schema.signups)
@@ -154,6 +154,16 @@ async function hasPlayers(env: Env, campaignId: string): Promise<boolean> {
       )
       .get(),
     d
+      .select({ id: schema.joinRequests.id })
+      .from(schema.joinRequests)
+      .where(
+        and(
+          eq(schema.joinRequests.campaignId, campaignId),
+          eq(schema.joinRequests.state, 'pending')
+        )
+      )
+      .get(),
+    d
       .select({ id: schema.interestClaims.id })
       .from(schema.interestClaims)
       .where(
@@ -164,5 +174,5 @@ async function hasPlayers(env: Env, campaignId: string): Promise<boolean> {
       )
       .get()
   ])
-  return signup !== undefined || seat !== undefined || claim !== undefined
+  return signup !== undefined || seat !== undefined || ask !== undefined || claim !== undefined
 }

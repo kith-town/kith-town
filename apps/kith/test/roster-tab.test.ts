@@ -147,16 +147,6 @@ describe("a campaign's Party tab", () => {
         claim('gone-1', 'out')
       ])
     expect(await signedUp()).toEqual(['owner-2:in', 'owner-1:interested'])
-    // Told "Not this time" at the server's door since: nobody to wait for.
-    const later = Math.floor(Date.now() / 1000) + 60
-    await db(env).insert(schema.serverRequests).values({
-      userId: 'owner-2',
-      circleId: FIRST_CIRCLE_ID,
-      state: 'declined',
-      decidedAt: later
-    })
-    expect(await signedUp()).toEqual(['owner-1:interested'])
-    await db(env).delete(schema.serverRequests)
     await api('POST', '/campaigns/hollowmere/transition', await as('gm-1'), { to: 'RUNNING' })
     expect(await signedUp()).toEqual([])
   })

@@ -72,6 +72,8 @@ export interface CampaignInput {
   dayOfHour?: number | null
   /** Whether its players are DMed too (`src/attendance/player-dm.ts`). */
   playerDms?: boolean
+  /** Whether people may ask to join from its page. On by default. */
+  acceptingSignups?: boolean
 }
 
 export class InvalidCampaign extends Error {
@@ -205,7 +207,7 @@ export async function createCampaign(
   ])
 
   // FORMING by default, and nobody gets to skip that here: starting a campaign
-  // is what closes its roster, and it goes through `transition`.
+  // is what seats whoever signed up, and it goes through `transition`.
   return id
 }
 
@@ -553,7 +555,8 @@ const WRITABLE = [
   'autoResolvePolls',
   'staging',
   'dayOfHour',
-  'playerDms'
+  'playerDms',
+  'acceptingSignups'
 ] as const
 
 type CampaignColumns = Partial<typeof schema.campaigns.$inferInsert>
@@ -565,7 +568,10 @@ function columns(input: Partial<CampaignInput>): CampaignColumns {
     // The console sends a checkbox; the column is an integer, like every other
     // boolean in this schema.
     ;(out as Record<string, unknown>)[field] =
-      field === 'autoResolvePolls' || field === 'staging' || field === 'playerDms'
+      field === 'autoResolvePolls' ||
+      field === 'staging' ||
+      field === 'playerDms' ||
+      field === 'acceptingSignups'
         ? input[field]
           ? 1
           : 0

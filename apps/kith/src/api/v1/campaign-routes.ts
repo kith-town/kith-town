@@ -93,6 +93,9 @@ const CampaignEdit = z
       description:
         'DM its players the day-of reminder, a date poll and a recap, as well as the channel.'
     }),
+    acceptingSignups: z.boolean().optional().openapi({
+      description: 'Whether people may ask to join from its page. An invite link works either way.'
+    }),
     locationType: z.enum(['external', 'voice']).optional(),
     usualPlace: z.string().trim().max(100).nullable().optional().openapi({
       description:
@@ -338,6 +341,7 @@ export async function planOf(
       circleId
     ),
     playerDms: campaign.playerDms === 1,
+    acceptingSignups: campaign.acceptingSignups === 1,
     publicFeed:
       campaign.visibility === 'public' && campaign.staging === 0
         ? `${CURRENT_ORIGIN}/ics/table/${campaign.id}.ics`

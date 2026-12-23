@@ -24,9 +24,9 @@ export const HOW_TO: HowTo = {
     {
       slug: 'join-a-campaign',
       title: 'Join a campaign',
-      summary: 'What an invite does, and what a waitlist means.',
+      summary: 'What an invite does, how to ask to join, and what a waitlist means.',
       group: 'playing',
-      lede: 'Your GM sends you a link. Open it, sign in, and you have a seat.',
+      lede: 'Your GM sends you a link. Open it, sign in, and you have a seat. Nobody has to approve it.',
       steps: [
         { title: 'Open the link.', text: 'It says whose campaign it is before you join.' },
         {
@@ -40,8 +40,8 @@ export const HOW_TO: HowTo = {
       ],
       notes: [
         '**No seats left?** If the campaign hasn’t started, you go on its waitlist. If it’s already running, ask your GM to make room.',
-        '**Does it use Discord?** You may need to join its server first. If the invite turns you away, join the server and open it again.',
-        '**No link?** Some campaigns are public, and listed here once you’re signed in. “I Want To Play” on a campaign’s page takes a seat. “Interested” doesn’t: it just lets the GM know.'
+        '**Does it use Discord?** Once you’re in the campaign, an invite to its server waits in your Inbox and on the campaign’s page. If you add Discord to your account later, you get it then.',
+        '**No link?** Some campaigns are public, and listed here once you’re signed in. “I Want To Play” on a campaign’s page asks its GM for a seat, and you’re told when they answer. “Interested” doesn’t: it just lets the GM know.'
       ],
       action: { label: 'Open your Agenda', href: '/agenda' }
     },
@@ -112,7 +112,11 @@ export const HOW_TO: HowTo = {
         },
         {
           title: 'Send your players the invite link.',
-          text: 'It’s on the campaign’s Party tab. Everyone who opens it and joins takes a seat.'
+          text: 'It’s on the campaign’s Party tab. Everyone who opens it and joins takes a seat, with nothing for you to approve.'
+        },
+        {
+          title: 'Or let people ask.',
+          text: 'Change who can see the campaign to “Anyone” in Settings, and people can ask to join from its page. You say yes or no in your Inbox. The switch on the Party tab turns sign-ups on and off, whenever you like.'
         },
         {
           title: 'Set the regular time, then press “Start it”.',
@@ -172,6 +176,7 @@ export const HOW_TO: HowTo = {
         }
       ],
       notes: [
+        '**Your players get an invite:** once your circle has a server, everyone in one of its campaigns who has Discord on their account is invited to it.',
         '**To connect:** open Campaigns, then Circle settings, and press “Connect a Discord server”. You need permission to add a bot to that server.'
       ],
       action: { label: 'Open Campaigns', href: '/tables' }

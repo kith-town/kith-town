@@ -6,14 +6,14 @@ import { placeJob } from '../jobs/place.ts'
 import type { PersonId } from '../people.ts'
 import type { Site } from '../sites.ts'
 import { toldOnSites } from './claims.ts'
-import { leaveForming } from './forming-signup.ts'
+import { forgetPlace, leaveForming } from './forming-signup.ts'
 import { giveUpSignup, LastGm, removeMember } from './roster-write.ts'
 import { comesOff, keptOff, takenOff } from './seat-record.ts'
 import { dropLostAnswers, settleUpcoming } from './starting.ts'
 
 /**
- * `left`; `unqueued` for one whose place never counted (queued, Interested, or held at the
- * server's door), so no game site is told; `not-there` when they held no place; `runs` for whoever runs the
+ * `left`; `unqueued` for one whose place never counted (queued or Interested), so no
+ * game site is told; `not-there` when they held no place; `runs` for whoever runs the
  * table, who hands it on or ends it instead; `ended` for one that is over,
  * whose roster is its record.
  */
@@ -79,6 +79,7 @@ export async function leaveTable(
     // A running table counts a guest's answer too, so theirs go here when no seat takes them.
     await d.batch([
       giveUpSignup(d, campaignId, userId),
+      forgetPlace(d, campaignId, userId),
       ...(seat || !comesOffIt
         ? []
         : await comesOff(env, d, campaignId, userId, { actor, via }, { signup: claim.state })),

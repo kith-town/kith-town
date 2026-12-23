@@ -9,7 +9,7 @@ import { pollView } from './rows.ts'
 import type { Interaction } from '../discord/types.ts'
 import type { MessagePayload } from '../attendance/render.ts'
 import { type Actor, actingPerson } from '../db/users.ts'
-import { lacksPlaceNow } from '../hub/place.ts'
+import { isWithoutPlace } from '../campaigns/claims.ts'
 import { isFormingPoll } from './anchor.ts'
 import type { PersonId } from '../people.ts'
 
@@ -43,7 +43,7 @@ export async function answerPoll(
   // A Session 0's post reaches the waitlist too, whose days don't decide when it is.
   if (poll.targetSessionId && poll.campaignId && (await isFormingPoll(env, poll.campaignId))) {
     const campaign = { id: poll.campaignId, state: 'FORMING' }
-    if (await lacksPlaceNow(env, campaign, await actingPerson(env, actor)))
+    if (await isWithoutPlace(env, campaign, await actingPerson(env, actor)))
       return { ok: false, reason: 'not-at-table' }
   }
 

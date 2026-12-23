@@ -1261,6 +1261,11 @@ label.row:has(> input:is([type='checkbox'], [type='radio'])) {
   justify-content: space-between;
   width: 100%;
 }
+.signup-note {
+  max-width: 44ch;
+  margin: 0;
+  font-size: 13px;
+}
 .hero-way-in {
   gap: 12px;
   margin-left: auto;

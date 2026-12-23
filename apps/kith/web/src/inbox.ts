@@ -34,7 +34,15 @@ export type InboxItem =
       saidIn: number
       required: number
     })
-  | (InboxBase & { kind: 'door'; person: Person; tables: string[] })
+  /** Somebody asks to join a campaign you run. */
+  | (InboxBase & { kind: 'ask'; askId: string; person: Person; full: boolean })
+  /** The answer to your ask to join a campaign, or a seat that came up for you. */
+  | (InboxBase & {
+      kind: 'place'
+      askId: string
+      place: 'in' | 'waitlisted' | 'declined' | 'left-out'
+    })
+  | (InboxBase & { kind: 'server-invite'; circle: string; url: string })
   | (InboxBase & {
       kind: 'poll'
       pollId: string
@@ -178,29 +186,30 @@ export function usePollSettle() {
   })
 }
 
-/** What answering at the door did. `kept` names the tables that had stopped taking changes, so keep a turned-away place. */
-export interface DoorAnswer {
-  outcome: 'let-in' | 'turned-away' | 'unchanged'
-  inviteUrl: string | null
-  kept: string[]
+/** Somebody asking to join a campaign you run: let them in, or not this time. */
+export function useAskAnswer() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ askId, answer }: { askId: string; answer: 'let-in' | 'decline' }) =>
+      api<{ outcome: 'let-in' | 'declined'; message: string }>(
+        `/api/v1/asks/${encodeURIComponent(askId)}`,
+        { method: 'PUT', body: { answer } }
+      ),
+    // A new player changes the roster, its sessions' counts and its page: all of it again.
+    onSettled: () => {
+      void client.invalidateQueries()
+    }
+  })
 }
 
-/** Somebody at the door: let them into the server, or turn them away. */
-export function useDoor() {
+/** "Got it", to a place you were given. */
+export function usePlaceSeen() {
   const refresh = useInboxRefresh()
   return useMutation({
-    mutationFn: ({
-      userId,
-      circleId,
-      answer
-    }: {
-      userId: string
-      circleId: string
-      answer: 'let-in' | 'turn-away'
-    }) =>
-      api<DoorAnswer>(`/api/v1/door/${encodeURIComponent(userId)}`, {
-        method: 'PUT',
-        body: { answer, circleId }
+    mutationFn: (askId: string) =>
+      api<{ seen: true }>(`/api/v1/asks/${encodeURIComponent(askId)}/seen`, {
+        method: 'POST',
+        body: {}
       }),
     onSettled: refresh
   })

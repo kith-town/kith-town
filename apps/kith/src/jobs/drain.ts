@@ -1,4 +1,5 @@
-import { CHECK_JOB, vouchFor } from '../campaigns/claims.ts'
+import { ANSWER_JOB, ASK_JOB, type Answered } from '../campaigns/join-requests.ts'
+import { dmPlace, tellAsk } from '../notify/join-news.ts'
 import { currentPerson, discordOf } from '../db/users.ts'
 import type { PersonId } from '../people.ts'
 import { and, lte } from 'drizzle-orm'
@@ -39,14 +40,8 @@ import { APPLY_JOB, type ApplyPayload } from '../polls/apply-job.ts'
 import { SYNC_JOB, runSync } from '../google/sync.ts'
 import { isResting, loadProjectionTarget, targetCircle } from '../projection/target.ts'
 import { dmOnce, runnerOf } from '../discord/admin-dm.ts'
-import {
-  ASK_JOB,
-  WATCH_JOB,
-  atTheDoor,
-  giveBackPlaces,
-  postAsk,
-  watchForJoin
-} from '../hub/server-door.ts'
+import { WATCH_JOB, inviteToServer, watchForJoin } from '../hub/server-invite.ts'
+import { INVITE_JOB } from './invite.ts'
 import { CONFIRM_JOB, TELL_JOB, confirmClaimsNow, tellAboutClaim } from '../hub/interest-claims.ts'
 import { roleOutcome } from '../obs/role-alert.ts'
 import { ROLE_JOB, giveGameRole } from '../hub/game-role.ts'
@@ -468,17 +463,10 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
     case NEWS_JOB:
       return emailNews(env, job.payload as News, job.attempts)
 
-    /** Somebody not in the server signed up: ask an organiser to let them in. */
-    case ASK_JOB: {
-      // A job armed before doors were per circle names none: it is the first circle's.
-      const { userId, circleId = HOME_CIRCLE } = job.payload as {
-        userId?: PersonId
-        circleId?: string
-      }
-      if (!userId) throw new Error(`${ASK_JOB} job ${job.id} has no userId`)
-      await postAsk(env, await currentPerson(env, userId), circleId)
+    /** Armed before December 2026, when somebody waited at the server's door: nobody does now. */
+    case 'server-request.ask':
+    case 'server-request.check':
       return
-    }
 
     /** A recap just written: post it in its session's thread. */
     case RECAP_POST_JOB: {
@@ -539,18 +527,26 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
       return
     }
 
-    /** A signup Discord couldn't vouch for at the time: ask whether they're in now. */
-    case CHECK_JOB: {
-      const { userId, circleId = HOME_CIRCLE } = job.payload as {
-        userId?: PersonId
-        circleId?: string
-      }
-      if (!userId) throw new Error(`${CHECK_JOB} job ${job.id} has no userId`)
-      const person = await currentPerson(env, userId)
-      // Turned away before, and still not in: the signup would have been refused.
-      const standing = await atTheDoor(env, person, circleId)
-      if (standing === 'declined') await giveBackPlaces(env, person, circleId)
-      if (standing === 'member') await vouchFor(env, person, circleId)
+    /** Somebody asks to join a campaign: tell whoever answers it. */
+    case ASK_JOB: {
+      const { askId } = job.payload as { askId?: string }
+      if (!askId) throw new Error(`${ASK_JOB} job ${job.id} has no askId`)
+      return tellAsk(env, askId)
+    }
+
+    /** Their ask was answered, or a seat came up for them: tell them. */
+    case ANSWER_JOB: {
+      const { askId, place } = job.payload as { askId?: string; place?: Answered }
+      if (!askId || !place) throw new Error(`${ANSWER_JOB} job ${job.id} has no askId or place`)
+      return dmPlace(env, { askId, place })
+    }
+
+    /** Somebody in a campaign, or out of one: their invite to its circle's Discord server. */
+    case INVITE_JOB: {
+      const { userId, circleId } = job.payload as { userId?: PersonId; circleId?: string }
+      if (!userId || !circleId)
+        throw new Error(`${INVITE_JOB} job ${job.id} has no userId or circleId`)
+      await inviteToServer(env, await currentPerson(env, userId), circleId)
       return
     }
 

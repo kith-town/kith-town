@@ -31,7 +31,7 @@ import {
 import { SITE_IDS } from '../../sites.ts'
 import { Listing, orNull } from './schemas.ts'
 import { freshViewerIn, viewerIn } from './viewer.ts'
-import { actorOf, signUpForming } from './writes.ts'
+import { NOT_ACCEPTING, actorOf, signUp } from './writes.ts'
 
 /**
  * kith.town's own writes under `/v1` (p10/6): the rest of what the site's
@@ -52,7 +52,7 @@ const signupRoute = createRoute({
   path: '/campaigns/{id}/signup',
   middleware: [writeGuard] as const,
   summary:
-    'Sign up for a campaign that is forming (In, waitlist or Interested), or give the place back',
+    'Ask to join a campaign accepting sign-ups (seat or waitlist: its GM answers), say you’re Interested, or give any of it back',
   request: {
     params: Id,
     ...body(z.object({ action: z.enum(['seat', 'waitlist', 'interested', 'out']) }))
@@ -64,6 +64,7 @@ const signupRoute = createRoute({
           'seated',
           'waitlisted',
           'interested',
+          'asked',
           'unchanged',
           'withdrawn',
           'not-claimed'
@@ -75,7 +76,7 @@ const signupRoute = createRoute({
     400: refusal('A malformed request'),
     ...Signed,
     404: refusal('Not one you can see'),
-    409: refusal('It has stopped taking signups')
+    409: refusal('It isn’t accepting sign-ups, is full, or its GM said not this time')
   }
 })
 
@@ -91,7 +92,7 @@ const interestRoute = createRoute({
     400: refusal('Not a Discord username'),
     403: refusal('Not from this origin'),
     404: refusal('Not a public listing'),
-    409: refusal('It has stopped taking signups'),
+    409: refusal('It isn’t accepting sign-ups'),
     415: refusal('Not JSON'),
     429: refusal('Kith.town is not taking names for this right now')
   }
@@ -335,7 +336,7 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
     if (!actor) return refuse(c, 'unauthenticated', 'Sign in first.')
     const { id } = c.req.valid('param')
     const writer = await freshViewerIn(c.env, actor.person, await circleOfCampaign(c.env, id))
-    const outcome = await signUpForming(c.env, id, actor, c.req.valid('json').action, writer)
+    const outcome = await signUp(c.env, id, actor, c.req.valid('json').action, writer)
     if ('refused' in outcome) return refused(c, outcome)
     return c.json(
       {
@@ -351,7 +352,7 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
     const listing = await listingFor(c.env, 'campaign', id, ANONYMOUS)
     if (!listing)
       return refuse(c, 'not_found', 'Kith.town has no listing here, or it is not public.')
-    if (!listing.open) return refuse(c, 'conflict', 'That has stopped taking signups.')
+    if (!listing.open) return refuse(c, 'conflict', NOT_ACCEPTING)
     const username = normaliseUsername(c.req.valid('json').username)
     if (!username) {
       return refuse(

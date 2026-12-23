@@ -2,7 +2,7 @@ import { env } from 'cloudflare:test'
 import { asc, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Env, OutboxMessage } from '../src/env.ts'
-import { answerSession, signUpForming } from '../src/api/v1/writes.ts'
+import { answerSession, signUp } from '../src/api/v1/writes.ts'
 import { viewerIn } from '../src/api/v1/viewer.ts'
 import { assumeAttendance } from '../src/attendance/assume.ts'
 import { HELL_YEAH, renderDayOfPost } from '../src/attendance/render.ts'
@@ -11,7 +11,6 @@ import { attendanceRows } from '../src/attendance/rows.ts'
 import { dmPlayers } from '../src/attendance/player-dm.ts'
 import { joinForming, leaveForming } from '../src/campaigns/forming-signup.ts'
 import { putMember, removeMember } from '../src/campaigns/roster-write.ts'
-import { isPlayingIn } from '../src/hub/membership.ts'
 import { transition } from '../src/campaigns/lifecycle.ts'
 import { materialiseHorizon } from '../src/campaigns/materialise.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
@@ -45,7 +44,7 @@ import { addCampaign, addMember, addPerson } from './rows.ts'
  */
 const DAY = 24 * 3600
 const now = () => Math.floor(Date.now() / 1000)
-const NOT_AT_TABLE = ['waits', 'door', 'shut', 'stranger']
+const NOT_AT_TABLE = ['waits', 'stranger']
 
 const campaign = async () =>
   (await db(env).select().from(schema.campaigns).where(eq(schema.campaigns.id, 'umbra')).get())!
@@ -99,9 +98,7 @@ beforeEach(async () => {
   await addMember('umbra', 'gm', { role: 'gm' })
   for (const [userId, state] of [
     ['ada', 'in'],
-    ['waits', 'waitlisted'],
-    ['door', 'in'],
-    ['shut', 'in']
+    ['waits', 'waitlisted']
   ] as const) {
     await addPerson(userId)
     await db(env)
@@ -109,11 +106,6 @@ beforeEach(async () => {
       .values({ targetType: 'campaign_forming', targetId: 'umbra', userId, state })
   }
   await addPerson('stranger')
-  for (const [userId, state] of [
-    ['door', 'pending'],
-    ['shut', 'declined']
-  ] as const)
-    await db(env).insert(schema.serverRequests).values({ userId, circleId: FIRST_CIRCLE_ID, state })
 })
 
 describe('a Session 0 before the table starts', () => {
@@ -375,8 +367,9 @@ describe('a Session 0 before the table starts', () => {
     const [date] = await db(env).select().from(schema.pollDates).all()
     await db(env).insert(schema.pollResponses).values({ pollDateId: date!.id, userId: 'ada' })
     await db(env)
-      .insert(schema.serverRequests)
-      .values({ userId: 'ada', circleId: FIRST_CIRCLE_ID, state: 'pending' })
+      .update(schema.signups)
+      .set({ state: 'interested' })
+      .where(eq(schema.signups.userId, 'ada'))
     await db(env)
       .update(schema.users)
       .set({ discordId: '900' as DiscordId })
@@ -502,13 +495,6 @@ describe('a Session 0 before the table starts', () => {
     expect(answers.map(row => row.userId)).toEqual(['ada'])
   })
 
-  it('keeps the calendar of somebody let in after the table started', async () => {
-    await sessionZero()
-    await transition(env, 'umbra', 'RUNNING', 'gm')
-    await db(env).delete(schema.campaignMembers).where(eq(schema.campaignMembers.userId, 'ada'))
-    expect(await isPlayingIn(env, 'campaign', 'umbra', 'ada')).toBe(true)
-  })
-
   it('stays on once locked, whoever is out, when the table starts', async () => {
     const id = await sessionZero()
     await answerSession(env, id, { person: 'ada' }, 'out')
@@ -580,7 +566,7 @@ describe('a Session 0 before the table starts', () => {
 
   it('takes no signup from its own GM, who would use up a seat', async () => {
     const viewer = { userId: 'gm', organiser: true }
-    expect(await signUpForming(env, 'umbra', { person: 'gm' }, 'seat', viewer)).toMatchObject({
+    expect(await signUp(env, 'umbra', { person: 'gm' }, 'seat', viewer)).toMatchObject({
       refused: 'closed',
       message: 'You’re already on this campaign’s roster, so there’s nothing to sign up for.'
     })

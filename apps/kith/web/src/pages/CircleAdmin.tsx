@@ -5,16 +5,13 @@ import {
   ApiError,
   useCircleChanges,
   useCirclePeople,
-  useCircleDoor,
   useCircleSettingEdit,
   useCircleSettings,
   useCircleSignups,
   useCircleStaging,
   useCircles,
   useConnectServer,
-  useDoorAnswer,
-  type CircleSetting,
-  type DoorEntry
+  type CircleSetting
 } from '../api.ts'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { PersonPick, ServerSelect } from '../components/ServerPick.tsx'
@@ -358,59 +355,30 @@ const STEP: Record<string, string> = {
   'signin.failed': 'Sign-in failed',
   'signin.done': 'Signed in',
   'signup.made': 'Signed up',
-  'door.let-in': 'Let in',
-  'door.asked': 'Asked about',
+  'signup.asked': 'Asked to join',
+  'door.let-in': 'Invited to the server',
+  'door.asked': 'Invite Kith.town couldn’t make',
   'door.joined': 'Joined the server',
   'role.given': 'Given a campaign’s role',
   'role.failed': 'Role Kith.town couldn’t give',
-  'door.turned-away': 'Turned away',
   'door.invite-revoke-failed': 'Invite Kith.town couldn’t revoke',
   'claim.noted': 'Name typed',
   'claim.confirmed': 'Name confirmed'
 }
 
-/** A circle's Sign-ups tab: its door, and where people get stuck on the way in. */
+/** A circle's Sign-ups tab: how people come in, and where they get stuck on the way. */
 export function CircleSignupsTab() {
   const { id } = useParams({ from: '/shell/dashboard/circles/$id/signups' })
-  const door = useCircleDoor(id)
   const funnel = useCircleSignups(id)
-  const answer = useDoorAnswer(id)
-  const noDoor = door.error instanceof ApiError && door.error.status === 404
+  const notHere = funnel.error instanceof ApiError && funnel.error.status === 404
   return (
     <CircleFrame id={id}>
-      {noDoor ? <p className="empty">{door.error?.message}</p> : null}
-      {door.isError && !noDoor ? (
+      {notHere ? <p className="empty">{funnel.error?.message}</p> : null}
+      {funnel.isError && !notHere ? (
         <div className="notice error">
-          <p>{door.error.message}</p>
+          <p>{funnel.error.message}</p>
           <GetJarvis />
         </div>
-      ) : null}
-      {answer.isError ? (
-        <p className="notice error" role="alert">
-          {answer.error.message}
-        </p>
-      ) : null}
-      {door.data ? (
-        <section className="panel">
-          <div className="panel-head label">
-            <span>At the door</span>
-          </div>
-          <div className="panel-body stack" style={{ gap: 12 }}>
-            {door.data.rows.length === 0 ? (
-              <p className="empty">Nobody’s waiting to get into its server.</p>
-            ) : null}
-            <ul className="people-list roster-list">
-              {door.data.rows.map(row => (
-                <DoorRow
-                  key={row.person.id}
-                  row={row}
-                  busy={answer.isPending}
-                  answer={a => answer.mutate({ userId: row.person.id, answer: a })}
-                />
-              ))}
-            </ul>
-          </div>
-        </section>
       ) : null}
       {funnel.data ? (
         <section className="panel">
@@ -434,7 +402,7 @@ export function CircleSignupsTab() {
             ) : null}
             {funnel.data.notJoined.length ? (
               <p className="muted" style={{ fontSize: 13 }}>
-                Let in and not in the server two days on:{' '}
+                Invited and not in the server two days on:{' '}
                 {funnel.data.notJoined.map(n => n.person.name).join(', ')}.
               </p>
             ) : null}
@@ -453,55 +421,5 @@ export function CircleSignupsTab() {
         </section>
       ) : null}
     </CircleFrame>
-  )
-}
-
-const STANDING: Record<DoorEntry['state'], string> = {
-  pending: 'Waiting',
-  approved: 'Let in, not joined yet',
-  declined: 'Turned away'
-}
-
-function DoorRow({
-  row,
-  busy,
-  answer
-}: {
-  row: DoorEntry
-  busy: boolean
-  answer: (a: 'let-in' | 'turn-away') => void
-}) {
-  return (
-    <li>
-      <span className="stack" style={{ gap: 2, flex: '1 1 auto' }}>
-        <strong>{row.person.name}</strong>
-        <span className="muted" style={{ fontSize: 13 }}>
-          {STANDING[row.state]} · asked {stamp(row.askedAt)}
-          {row.signups.length ? ` · ${row.signups.map(s => s.name).join(', ')}` : ''}
-        </span>
-        {row.invite ? (
-          <a href={row.invite} style={{ fontSize: 13 }}>
-            {row.invite}
-          </a>
-        ) : null}
-      </span>
-      <span className="row">
-        {row.state === 'pending' ? (
-          <>
-            <Button type="button" disabled={busy} onClick={() => answer('let-in')}>
-              Let them in
-            </Button>
-            <Button
-              type="button"
-              variant="quiet"
-              disabled={busy}
-              onClick={() => answer('turn-away')}
-            >
-              Turn away
-            </Button>
-          </>
-        ) : null}
-      </span>
-    </li>
   )
 }

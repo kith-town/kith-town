@@ -6,6 +6,7 @@ import { db, schema } from '../db/index.ts'
 import { mintId } from '../db/ids.ts'
 import { slugify } from '../db/seed-sql.ts'
 import { SETTING_KEYS, setSetting, settingWrites } from '../db/settings.ts'
+import { inviteEverybody } from '../hub/server-invite.ts'
 import { sign, verify } from '../console/cookies.ts'
 
 /**
@@ -28,7 +29,7 @@ export const MAX_OWNED_CIRCLES = 20
 
 /** What the bot needs, and nothing more: see each bit below. */
 export const BOT_PERMISSIONS = [
-  1n << 0n, // CREATE_INSTANT_INVITE: the door's invites
+  1n << 0n, // CREATE_INSTANT_INVITE: invites for whoever is in a campaign
   1n << 4n, // MANAGE_CHANNELS: taking back an invite Kith made
   1n << 10n, // VIEW_CHANNEL
   1n << 11n, // SEND_MESSAGES: posts, polls, reminders
@@ -211,5 +212,7 @@ export async function connectServer(
     targetId: circleId,
     detail: { guildId }
   })
+  // Whoever is in its campaigns already is invited to it.
+  await inviteEverybody(env, circleId)
   return 'connected'
 }

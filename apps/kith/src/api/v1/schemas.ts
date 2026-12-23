@@ -93,7 +93,9 @@ export const Listing = z
     name: z.string(),
     state: z.string(),
     visibility: Visibility,
-    open: z.boolean().openapi({ description: 'Takes signups: a FORMING campaign.' }),
+    open: z
+      .boolean()
+      .openapi({ description: 'Accepting signups: people may ask to join it from its page.' }),
     game: z
       .object({ id: z.string(), name: z.string(), category: z.enum(['ttrpg', 'board']) })
       .nullable(),
@@ -114,12 +116,16 @@ export const Listing = z
       intervalWeeks: z.number().int().nullable()
     }),
     where: z.string().nullable(),
-    mine: z.enum(['in', 'waitlisted', 'interested']).nullable(),
+    mine: z.enum(['in', 'waitlisted', 'interested', 'asked', 'declined']).nullable().openapi({
+      description:
+        'Where you stand: asked is waiting for its GM to answer, declined is that they said not this time.'
+    }),
     held: z
       .boolean()
-      .openapi({ description: 'Your signup waits until you’re let into the server.' }),
+      .openapi({ description: 'Always false: no signup waits on a Discord server any more.' }),
     invite: z.string().nullable().openapi({
-      description: 'Your invite to the campaign’s server: signed up, let in, and not there yet.'
+      description:
+        'Your invite to its circle’s Discord server, while you play in the campaign and aren’t there yet.'
     }),
     channelUrl: z.string().nullable(),
     circle: z
@@ -470,6 +476,9 @@ export const CampaignPlan = z
     playerDms: z.boolean().openapi({
       description: 'Its players are DMed the day-of reminder, a date poll and a recap.'
     }),
+    acceptingSignups: z.boolean().openapi({
+      description: 'People may ask to join from its page. An invite link works either way.'
+    }),
     publicFeed: z.string().nullable().openapi({
       description: 'Its public calendar feed, for a public campaign that is not a test.'
     }),
@@ -640,25 +649,6 @@ export const CircleChange = z
     line: z.string().openapi({ description: 'The change in one line, in the circle’s time.' })
   })
   .openapi('CircleChange')
-
-const Held = z.object({
-  kind: z.literal('campaign'),
-  id: z.string(),
-  name: z.string(),
-  state: z.enum(['in', 'waitlisted', 'interested'])
-})
-
-/** Somebody at a circle's door. Mirrors `DoorRow` in src/hub/server-door.ts. */
-export const DoorEntry = z
-  .object({
-    person: Person,
-    state: z.enum(['pending', 'approved', 'declined']),
-    askedAt: z.number().int(),
-    decidedAt: z.number().int().nullable(),
-    invite: z.string().nullable(),
-    signups: z.array(Held)
-  })
-  .openapi('DoorEntry')
 
 /** Where people get stuck on the way in. Mirrors `FunnelView` in src/obs/funnel.ts, with views by page. */
 export const SignupFunnel = z

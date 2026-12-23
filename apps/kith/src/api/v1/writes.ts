@@ -3,16 +3,15 @@ import { and, eq } from 'drizzle-orm'
 import type { Env } from '../../env.ts'
 import { db, schema } from '../../db/index.ts'
 import { listingFor, type Listing } from '../../hub/listings.ts'
-import type { Viewer } from '../../hub/visibility.ts'
-import { atTheDoor, checkLater, isProvisional } from '../../hub/server-door.ts'
+import { canAct, type Viewer } from '../../hub/visibility.ts'
 import { loadProjectionTarget } from '../../projection/target.ts'
 import { takesIntent } from '../../sessions/takes-intent.ts'
 import { campaignTarget, track } from '../../obs/funnel.ts'
-import { INVITE_REFUSALS } from '../../campaigns/invites.ts'
+import { INVITE_REFUSALS, joinAsPlayer } from '../../campaigns/invites.ts'
+import { askToJoin, withdrawAsk } from '../../campaigns/join-requests.ts'
 import { leaveTable } from '../../campaigns/leave.ts'
 import { keptOff } from '../../campaigns/seat-record.ts'
 import { joinForming, leaveForming, type FormingOutcome } from '../../campaigns/forming-signup.ts'
-import { rearm } from '../../jobs/arm.ts'
 import {
   isAtTable,
   isGhostAt,
@@ -21,11 +20,9 @@ import {
   NOT_PLAYING,
   ON_ROSTER
 } from '../../campaigns/claims.ts'
-import { roleJob } from '../../hub/game-role.ts'
 import { answerPoll } from '../../polls/respond.ts'
 import { pollAccess } from './polls.ts'
 import { freshViewerIn } from './viewer.ts'
-import { circleOfCampaign } from '../../circles/index.ts'
 
 /**
  * The writes a player makes with a button, as one set of functions every door
@@ -41,7 +38,6 @@ export type Refused =
   | { refused: 'unknown'; message: string }
   | { refused: 'not-yours'; message: string }
   | { refused: 'closed'; message: string }
-  | { refused: 'door'; message: string }
 
 /** A signed-in person as the locks take them. Undefined when Kith has no row for them. */
 export async function actorOf(
@@ -88,62 +84,85 @@ export async function answerSession(
 }
 
 /**
- * Sign up to a campaign still forming: a seat (`seat`; on a full table that is
- * the waitlist), the waitlist, Interested, or out again. A newly signed-up
- * player who is in the server is given the game's role; one waiting at the
- * door gets it when they arrive. A repeat click changes nothing and gives
- * nothing, so a role a GM took off stays off.
+ * Sign up to a campaign accepting signups. `seat` and `waitlist` ask to play in it,
+ * for whoever runs it to answer (`askToJoin`); somebody who runs it themselves is in
+ * at once. `interested` needs no answer and gives nothing: no seat, no role, nothing
+ * only its people see. `out` gives any of it back.
  */
-export async function signUpForming(
+export async function signUp(
   env: Env,
   campaignId: string,
   actor: { person: PersonId },
   action: 'seat' | 'waitlist' | 'interested' | 'out',
   viewer: Viewer
-): Promise<
-  | {
-      ok: true
-      outcome: Exclude<FormingOutcome, 'not-forming' | 'no-such-campaign'>
-      listing: Listing | undefined
-    }
-  | Refused
-> {
+): Promise<{ ok: true; outcome: SignUpOutcome; listing: Listing | undefined } | Refused> {
+  const person = actor.person
+  const done = async (outcome: SignUpOutcome) => ({
+    ok: true as const,
+    outcome,
+    listing: await listingFor(env, 'campaign', campaignId, viewer)
+  })
+  if (action === 'out') {
+    // Theirs to take back even where the campaign is out of their sight since.
+    const asked = await withdrawAsk(env, campaignId, person)
+    const outcome = await unSignUp(env, campaignId, person)
+    if (asked || outcome === 'withdrawn') return done('withdrawn')
+    if (outcome === 'not-forming') return { refused: 'closed', message: LEAVE_ELSEWHERE }
+    const left = await done('not-claimed')
+    return left.listing ? left : { refused: 'unknown', message: NO_LISTING }
+  }
+
   // Visibility first: a campaign you cannot see is not one you can join.
   const listing = await listingFor(env, 'campaign', campaignId, viewer)
-  if (!listing)
-    return { refused: 'unknown', message: 'Kith.town has no listing here, or it is not public.' }
-  if (action !== 'out') {
-    if (!listing.open)
-      return { refused: 'closed', message: 'That campaign has stopped taking signups.' }
-    if (!listing.mine && (await isOnRoster(env, campaignId, actor.person)))
-      return { refused: 'closed', message: ON_ROSTER }
-    // Somebody whoever runs it took off doesn't put themselves back, here as by an invite:
-    // nor is the server's door asked for them.
-    if (await keptOff(env, campaignId, actor.person))
-      return { refused: 'closed', message: INVITE_REFUSALS.removed }
-    const refused = await doorRefusal(env, actor.person, await circleOfCampaign(env, campaignId))
-    if (refused) return refused
+  if (!listing) return { refused: 'unknown', message: NO_LISTING }
+  if (listing.mine === 'in' || listing.mine === 'waitlisted') return done('unchanged')
+  if (listing.state === 'RUNNING' && listing.capacity !== null && listing.taken >= listing.capacity)
+    return { refused: 'closed', message: INVITE_REFUSALS.full }
+  if (!listing.open) return { refused: 'closed', message: NOT_ACCEPTING }
+  if (await isOnRoster(env, campaignId, person)) return { refused: 'closed', message: ON_ROSTER }
+  // Somebody whoever runs it took off doesn't put themselves back, here as by an invite.
+  if (await keptOff(env, campaignId, person))
+    return { refused: 'closed', message: INVITE_REFUSALS.removed }
+  if (action === 'interested') {
+    const outcome = await joinForming(env, campaignId, person, 'interested')
+    if (outcome === 'not-forming')
+      return {
+        refused: 'closed',
+        message: 'That campaign has started. Ask to join it if you’d like to play.'
+      }
+    if (outcome === 'no-such-campaign') return { refused: 'unknown', message: NO_LISTING }
+    if (outcome === 'interested')
+      await track(env, 'signup.made', {
+        userId: person,
+        target: campaignTarget(campaignId),
+        detail: outcome
+      })
+    return done(outcome)
   }
-  const outcome =
-    action === 'out'
-      ? await unSignUp(env, campaignId, actor.person)
-      : await joinForming(env, campaignId, actor.person, action)
-  if (outcome === 'not-forming')
-    return { refused: 'closed', message: 'That campaign has stopped taking signups.' }
-  if (outcome === 'no-such-campaign')
-    return { refused: 'unknown', message: 'Kith.town has no listing here, or it is not public.' }
-  const joined = outcome === 'seated' || outcome === 'waitlisted' || outcome === 'interested'
-  if (joined) {
-    await track(env, 'signup.made', {
-      userId: actor.person,
-      target: campaignTarget(campaignId),
-      detail: outcome
-    })
-    if (!(await isProvisional(env, actor.person, await circleOfCampaign(env, campaignId))))
-      await rearm(db(env), [roleJob(actor.person, campaignId)])
+  // Whoever runs its circle has nobody to ask.
+  if (await canAct(env, person, { circleId: listing.circle.id, campaignId })) {
+    const joined = await joinAsPlayer(env, { campaignId, state: listing.state }, person)
+    if (!joined.ok) return { refused: 'closed', message: INVITE_REFUSALS[joined.why] }
+    return done(joined.outcome === 'already' ? 'unchanged' : joined.outcome)
   }
-  return { ok: true, outcome, listing: await listingFor(env, 'campaign', campaignId, viewer) }
+  const asked = await askToJoin(env, campaignId, person)
+  return asked === 'declined' ? { refused: 'closed', message: NOT_THIS_TIME } : done(asked)
 }
+
+export type SignUpOutcome =
+  | 'seated'
+  | 'waitlisted'
+  | 'interested'
+  | 'asked'
+  | 'unchanged'
+  | 'withdrawn'
+  | 'not-claimed'
+
+const NO_LISTING = 'Kith.town has no listing here, or it is not public.'
+export const NOT_ACCEPTING = 'That campaign isn’t accepting sign-ups right now.'
+const LEAVE_ELSEWHERE = 'That campaign has started. Leave it from its page instead.'
+const NOT_THIS_TIME =
+  'Whoever runs that campaign said not this time. If they send you an invite link, it still works.'
 
 /** Out again: off its roster too, for a player on it, since that is being signed up as well. */
 async function unSignUp(env: Env, campaignId: string, person: PersonId): Promise<FormingOutcome> {
@@ -152,7 +171,13 @@ async function unSignUp(env: Env, campaignId: string, person: PersonId): Promise
     .from(schema.campaigns)
     .where(eq(schema.campaigns.id, campaignId))
     .get()
-  if (campaign?.state === 'FORMING' && (await isOnRoster(env, campaignId, person))) {
+  const seated = await isOnRoster(env, campaignId, person)
+  // Left on the waitlist, or Interested, when it started: they have no seat, so nothing to ask first.
+  if (campaign?.state === 'RUNNING' && !seated) {
+    const left = await leaveTable(env, campaignId, person, { actor: person })
+    return left === 'not-there' ? 'not-claimed' : 'withdrawn'
+  }
+  if (campaign?.state === 'FORMING' && seated) {
     const left = await leaveTable(env, campaignId, person, { actor: person })
     // Whoever runs it stays on it, and gives up only a signup from when they played.
     if (left !== 'runs') return 'withdrawn'
@@ -180,30 +205,4 @@ export async function answerDates(
       : { refused: 'unknown', message: 'Kith.town does not know that poll.' }
   }
   return { ok: true }
-}
-
-/** "Not this time" at the server door, or nothing; Discord failing asks again later rather than refusing. */
-export async function doorRefusal(
-  env: Env,
-  userId: PersonId,
-  circleId: string
-): Promise<Refused | undefined> {
-  let standing: Awaited<ReturnType<typeof atTheDoor>>
-  try {
-    standing = await atTheDoor(env, userId, circleId)
-  } catch (error) {
-    // Discord being slow must not cost a member their seat. The signup goes
-    // ahead, and a job asks again in a minute.
-    console.warn('server membership check failed; checking again later', error)
-    await checkLater(env, userId, circleId)
-    return undefined
-  }
-  if (standing === 'declined') {
-    return {
-      refused: 'door',
-      message:
-        'Kith.town can’t sign you up here, because you haven’t been let into the Kith.town server.'
-    }
-  }
-  return undefined
 }

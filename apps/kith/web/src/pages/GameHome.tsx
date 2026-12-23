@@ -24,7 +24,6 @@ import { cadence, dayHeading, dayOf, inDays, stamp } from '../format.ts'
 import { LinkRow, VIS_LABEL } from './Table.tsx'
 import { Markdown } from '../markdown.tsx'
 import { TableMotif } from '../components/TableMotif.tsx'
-import { ListingEditor } from '../components/ListingEditor.tsx'
 import { GameMarks } from '../components/GameMarks.tsx'
 import { StillSlide } from './Landing.tsx'
 import { Header } from '../components/Header.tsx'
@@ -98,7 +97,7 @@ const BLANK = {
  * still: what the game is, who runs it, and the way in, nothing about who
  * plays or when.
  * This is also what a game's join link shows: there is no separate splash. If
- * the game is taking signups, "I Want To Play" is on it; if not, nothing is.
+ * the game is accepting signups, "I Want To Play" is on it; if not, nothing is.
  */
 function PublicGame({ home }: { home: HomeBase }) {
   return <PublicSlide listing={home.listing} />
@@ -231,15 +230,18 @@ function CampaignBase({ home }: { home: CampaignHome }) {
   const { next, off } = nextOn(upcoming)
   const viewer = useMe().data
   const me = viewer?.signedIn ? viewer.user.id : undefined
-  // Its GM, or anybody already on the roster, has no seat to ask for. A seat's own mark is a player's only.
-  const seated = roster.some(seat => seat.mine || (seat.role === 'gm' && seat.person?.id === me))
+  // Its GM has no seat to ask for: theirs is the way to run it. A seat's own mark is a player's only.
+  const runs = roster.some(seat => seat.role === 'gm' && seat.person?.id === me)
+  const forming = listing.state === 'FORMING'
   // In the game, a place in one still forming too: whose lines and veils they are (`isPlayingIn`).
-  const plays =
-    roster.some(
-      seat => (seat.mine && !seat.signup) || (seat.role === 'gm' && seat.person?.id === me)
-    ) ||
-    (listing.mine === 'in' && !listing.held)
-  const signsUp = listing.open && (listing.mine !== null || !seated)
+  const plays = runs || roster.some(seat => seat.mine && !seat.signup) || listing.mine === 'in'
+  // Once it runs, a player has their seat on the roster: here is only what is left to do.
+  const wayIn =
+    listing.state === 'CONCLUDED'
+      ? false
+      : listing.mine === 'in' && !forming
+        ? listing.invite !== null
+        : listing.mine !== null || listing.open
   const kind = 'campaign'
   const id = listing.id
   const days = new Map<string, Row[]>()
@@ -265,7 +267,15 @@ function CampaignBase({ home }: { home: CampaignHome }) {
           listing.where === 'voice' ? 'Voice' : listing.where,
           groupChip(listing)
         ].filter((c): c is string => Boolean(c))}
-        actions={signsUp ? <SignupButtons listing={listing} big /> : null}
+        actions={
+          runs ? (
+            <Button variant="primary" className="big" href={`/tables/${encodeURIComponent(id)}`}>
+              Run it
+            </Button>
+          ) : wayIn ? (
+            <SignupButtons listing={listing} big />
+          ) : null
+        }
       >
         <CalledOff off={off} last={!next} />
         {next ? <NextUp row={next} campaign={listing.name} /> : null}
@@ -345,9 +355,11 @@ function CampaignBase({ home }: { home: CampaignHome }) {
               links={links}
               title={listing.state === 'FORMING' ? 'Signed up so far' : 'Roster'}
               empty={
-                listing.state === 'FORMING'
-                  ? 'Nobody’s signed up yet. Be the first.'
-                  : 'No roster yet.'
+                !forming
+                  ? 'No roster yet.'
+                  : canEdit || runs || !listing.open
+                    ? 'Nobody’s signed up yet.'
+                    : 'Nobody’s signed up yet. Be the first.'
               }
             >
               <LeaveCampaign home={home} />
@@ -371,7 +383,6 @@ function CampaignBase({ home }: { home: CampaignHome }) {
           </aside>
         </div>
         <EditPageLink id={listing.id} maybe={canEdit || member} />
-        {canEdit ? <ListingEditor listing={listing} /> : null}
       </main>
     </>
   )

@@ -12,6 +12,7 @@ import { person, users } from './people-tables.ts'
 import type { SurveyQuestion } from './survey-tables.ts'
 
 export { feedAliases, personIds, users } from './people-tables.ts'
+export { auditLog, funnelEvents } from './record-tables.ts'
 export { GAME_KINDS, stopSigns, suggestions } from './safety-tables.ts'
 export * from './site-tables.ts'
 export { pageViews } from './visit-tables.ts'
@@ -312,6 +313,12 @@ export const campaigns = sqliteTable(
      * The GM's call, per table; each player may still say no on Account.
      */
     playerDms: integer('player_dms').notNull().default(0),
+    /**
+     * Whether people may ask to join from its page (`join_requests`). Its GM's to
+     * switch at any time: starting it changes nothing (Jrvs, 2026-12-22). An invite
+     * link works either way.
+     */
+    acceptingSignups: integer('accepting_signups').notNull().default(1),
     /**
      * The listing: what the site's games hub, home base and splash pages say about it.
      * All optional, all organiser-written. `visibility` defaults to `members`, so
@@ -704,18 +711,16 @@ export const signups = sqliteTable(
 )
 
 /**
- * Somebody who signed up from the site but is not in the Kith Discord server.
+ * Somebody's way into a circle's Discord server: the invite Kith made for them
+ * once they were in one of its campaigns, and whether they have used it
+ * (`src/hub/server-invite.ts`). One row per person and circle. It decides
+ * nothing: their seat is theirs whether or not they ever join the server.
  *
- * One row per person and circle, not per signup: the question an organiser
- * answers is "may this person into this circle's server", and every signup
- * they hold in that circle waits on that one answer. While the row is `pending` their signups are written and hold
- * their places, but they are provisional: `isProvisional` in
- * `src/hub/server-door.ts` is the only reader of that fact.
- *
- * `approved` mints a single-use invite (bot token, `CREATE_INSTANT_INVITE`)
- * which the site shows to that person alone. The console's OAuth scope stays
- * `identify`, so Kith cannot add them to the server itself and never asks to.
- * `declined` gives their places back. Nothing here deletes a row.
+ * The invite is single-use (bot token, `CREATE_INSTANT_INVITE`) and shown to
+ * that person alone. The sign-in's OAuth scope stays `identify`, so Kith can't
+ * add them to the server itself and never asks to. `pending`, `declined` and
+ * `discord_message_id` are from before December 2026, when somebody was let in at the
+ * server's door rather than at the campaign (`join_requests`); nothing writes them now.
  */
 export const serverRequests = sqliteTable(
   'server_requests',
@@ -723,7 +728,7 @@ export const serverRequests = sqliteTable(
     userId: person('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    /** Whose server the door opens on. Every request before phase 11 was the first circle's. */
+    /** Whose server. */
     circleId: text('circle_id')
       .notNull()
       .default(FIRST_CIRCLE_ID)
@@ -735,17 +740,55 @@ export const serverRequests = sqliteTable(
     inviteCode: text('invite_code'),
     /** Unix seconds; when the invite stops working. */
     inviteExpiresAt: integer('invite_expires_at'),
-    /** The approvals post in Discord. Recorded, then forgotten — messages are send-only. */
+    /** No longer written. */
     discordMessageId: text('discord_message_id'),
-    /** Who said yes or no. Null while pending. */
+    /** Null: Kith invites them itself. Somebody's on an older row. */
     decidedBy: person('decided_by'),
+    /** When they were first invited. */
     decidedAt: integer('decided_at'),
-    /** When Kith first saw them in the server after approval. */
+    /** When Kith first saw them in the server after that. */
     joinedAt: integer('joined_at'),
     createdAt: integer('created_at').notNull().default(now),
     updatedAt: integer('updated_at').notNull().default(now)
   },
   t => [primaryKey({ columns: [t.userId, t.circleId] })]
+)
+
+/**
+ * Somebody asking to play in a campaign, for whoever runs it to answer
+ * (`src/campaigns/join-requests.ts`). An invite link needs no asking and leaves no
+ * row. One per person and campaign: asked again after an answer or another day,
+ * the row gets a new id, so the GM is asked again too.
+ *
+ * It also keeps what they are still to be told of the answer: `place` is the place
+ * they were last given (a seat, or the waitlist, which a seat or `left-out` follows), and
+ * `seenAt` is when they said "Got it". Somebody an invite put on a waitlist has a row
+ * for that alone.
+ */
+export const joinRequests = sqliteTable(
+  'join_requests',
+  {
+    id: text('id').primaryKey(),
+    campaignId: text('campaign_id')
+      .notNull()
+      .references(() => campaigns.id, { onDelete: 'cascade' }),
+    userId: person('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    state: text('state', { enum: ['pending', 'approved', 'declined'] })
+      .notNull()
+      .default('pending'),
+    askedAt: integer('asked_at').notNull().default(now),
+    decidedAt: integer('decided_at'),
+    /** Who answered. Null while it waits, or when an invite got them in first. */
+    decidedBy: person('decided_by').references(() => users.id, { onDelete: 'set null' }),
+    place: text('place', { enum: ['in', 'waitlisted', 'left-out'] }),
+    seenAt: integer('seen_at')
+  },
+  t => [
+    uniqueIndex('join_requests_one').on(t.campaignId, t.userId),
+    index('join_requests_user').on(t.userId)
+  ]
 )
 
 /**
@@ -775,65 +818,6 @@ export const interestClaims = sqliteTable(
     uniqueIndex('interest_claims_once').on(t.targetType, t.targetId, t.username),
     index('interest_claims_username_idx').on(t.username)
   ]
-)
-
-/**
- * The way in, step by step: sign-in started, finished or abandoned; a signup
- * made; somebody let into the server, arrived, given their game's role; a
- * typed name left and confirmed. Jrvs, 2026-12-09: "make sure we have
- * observability" on signing up and signing in, so it's plain where people get
- * stuck. Read by the console's Sign-ups panel; kept 90 days.
- *
- * Not the audit log: that is what people decided. This is what happened to
- * somebody on their way in, including the things that went wrong.
- */
-export const funnelEvents = sqliteTable(
-  'funnel_events',
-  {
-    id: text('id').primaryKey(),
-    at: integer('at').notNull().default(now),
-    /** Null before Kith knows who it is (a sign-in started, a typed name). */
-    userId: person('user_id').references(() => users.id, { onDelete: 'cascade' }),
-    step: text('step').notNull(),
-    /** What it was about, as `campaign:<id>` or `game-day:<id>`, when it was about one. */
-    target: text('target'),
-    /** Anything else worth reading later, e.g. why it failed. */
-    detail: text('detail')
-  },
-  t => [index('funnel_events_at_idx').on(t.at), index('funnel_events_user_idx').on(t.userId, t.at)]
-)
-
-/**
- * Who changed what.
- *
- * Written by the domain functions rather than by the console routes, so a change
- * the bot makes is recorded exactly like one a person makes — which is the only
- * way the log can be read as what actually happened rather than as what happened
- * to go through the web.
- *
- * It stores ids and a JSON diff, never a rendered sentence: the question it
- * answers is "who changed this, and to what", and a sentence written today is
- * unreadable after the next rename.
- */
-export const auditLog = sqliteTable(
-  'audit_log',
-  {
-    id: text('id').primaryKey(),
-    /**
-     * Null is the clock. The materialiser and the reminders act on nobody's
-     * behalf, and saying so is more honest than attributing them to whoever
-     * happened to create the campaign.
-     */
-    actorUserId: person('actor_user_id').references(() => users.id, { onDelete: 'set null' }),
-    /** `campaign.start`, `member.remove` — the domain function's own name for it. */
-    action: text('action').notNull(),
-    targetType: text('target_type').notNull(),
-    targetId: text('target_id').notNull(),
-    /** `{ before, after }`, or whatever the action needs to be legible later. */
-    detail: text('detail', { mode: 'json' }),
-    createdAt: integer('created_at').notNull().default(now)
-  },
-  t => [index('audit_target_idx').on(t.targetType, t.targetId, t.createdAt)]
 )
 
 /**

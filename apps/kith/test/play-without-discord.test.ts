@@ -2,6 +2,7 @@ import { env } from 'cloudflare:test'
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
+import { answerAsk } from '../src/campaigns/join-requests.ts'
 import { createApp } from '../src/http/app.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
@@ -149,7 +150,7 @@ describe('playing without Discord', () => {
     expect(discord.filter(line => line.includes(person))).toEqual([])
   })
 
-  it('signs up for a forming campaign with no server door to wait at', async () => {
+  it('asks to join a forming campaign, and is let in, with no server to be invited to', async () => {
     const { cookie, person } = await bea()
     await env.DB.prepare(
       `UPDATE campaigns SET state = 'FORMING', visibility = 'public' WHERE id = ?`
@@ -162,8 +163,19 @@ describe('playing without Discord', () => {
       body: { action: 'seat' }
     })
     expect(signup.status).toBe(200)
-    expect(((await signup.json()) as { outcome: string }).outcome).toBe('seated')
-    // Nobody is asked to let them into a server they can't join.
+    expect(((await signup.json()) as { outcome: string }).outcome).toBe('asked')
+    const ask = await db(env).select().from(schema.joinRequests).get()
+    const { userId: gm } = (await db(env)
+      .select({ userId: schema.campaignMembers.userId })
+      .from(schema.campaignMembers)
+      .where(eq(schema.campaignMembers.role, 'gm'))
+      .get())!
+    expect(await answerAsk(bindings(), ask!.id, 'let-in', gm)).toEqual({
+      outcome: 'let-in',
+      place: 'in'
+    })
+    await drainJobs(bindings())
+    // Without a Discord there is no server to invite them to, and nothing is said of one.
     expect(await db(env).select().from(schema.serverRequests).all()).toEqual([])
     await drainJobs(bindings())
     expect(discord.filter(line => line.includes(person))).toEqual([])

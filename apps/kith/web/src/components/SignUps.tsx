@@ -1,0 +1,199 @@
+import { useState } from 'react'
+import { Link } from '@tanstack/react-router'
+import { Button } from '@kithtown/ui/react/button'
+import { Switch } from '@kithtown/ui/react/switch'
+import { useListing, type Person } from '../api.ts'
+import { ago } from '../format.ts'
+import { useAskAnswer } from '../inbox.ts'
+import { useAccepting, type RosterAsk, type RosterSignup } from '../roster.ts'
+import { DeclineAsk } from './DeclineAsk.tsx'
+
+/**
+ * How people come into a campaign, on its Party tab: whoever asks to join, each
+ * with their answer, and the one switch for whether its page takes asks at all.
+ */
+
+function Face({ person, as = null }: { person: Person; as?: string | null }) {
+  return (
+    <span className="person">
+      {person.avatarUrl ? <img src={person.avatarUrl} alt="" width={28} height={28} /> : null}
+      <span>
+        {person.name}
+        {as ? <span className="muted"> as {as}</span> : null}
+      </span>
+    </span>
+  )
+}
+
+/** Who asks to join. Nothing at all while nobody does. */
+export function Asking({
+  asks,
+  full,
+  forming
+}: {
+  asks: RosterAsk[]
+  full: boolean
+  forming: boolean
+}) {
+  const answer = useAskAnswer()
+  const [declining, setDeclining] = useState<RosterAsk | null>(null)
+  const said = answer.data?.message
+  if (!asks.length && !said && !answer.isError) return null
+  return (
+    <section className="panel">
+      <h2 className="panel-head label">
+        <span>Asking to join</span>
+        <span className="num">{asks.length}</span>
+      </h2>
+      <div className="panel-body stack" style={{ gap: 8 }}>
+        {asks.length ? (
+          <ul className="people-list">
+            {asks.map(ask => (
+              <li key={ask.id}>
+                <span className="stack" style={{ gap: 2 }}>
+                  <Face person={ask.person} />
+                  <span className="muted" style={{ fontSize: 13 }}>
+                    Asked {ago(ask.askedAt)}
+                  </span>
+                </span>
+                <span className="row" style={{ gap: 8 }}>
+                  <Button
+                    variant="primary"
+                    disabled={answer.isPending}
+                    onClick={() => answer.mutate({ askId: ask.id, answer: 'let-in' })}
+                  >
+                    Let them in
+                  </Button>
+                  <Button disabled={answer.isPending} onClick={() => setDeclining(ask)}>
+                    Not this time
+                  </Button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {asks.length && full ? (
+          <p className="muted" style={{ fontSize: 13 }}>
+            {forming
+              ? 'Every seat is taken, so letting somebody in puts them on the waitlist.'
+              : 'Every seat is taken. Raise the most it seats on Settings to let somebody in.'}
+          </p>
+        ) : null}
+        {answer.isError ? (
+          <p className="notice error" role="alert">
+            {answer.error.message}
+          </p>
+        ) : null}
+        <p className="muted" role="status">
+          {said ?? ''}
+        </p>
+      </div>
+      <DeclineAsk
+        name={declining?.person.name ?? null}
+        onClose={() => setDeclining(null)}
+        onDecline={() => {
+          if (declining) answer.mutate({ askId: declining.id, answer: 'decline' })
+        }}
+      />
+    </section>
+  )
+}
+
+const GROUPS = [
+  ['in', 'Signed up'],
+  ['waitlisted', 'On the waitlist'],
+  ['interested', 'Interested']
+] as const
+
+/**
+ * The switch, and who has signed up while it forms. Its players on the roster count
+ * as signed up, and are edited there; the others join it when it starts.
+ */
+export function SignUps({
+  id,
+  accepting,
+  forming,
+  players,
+  signups,
+  link
+}: {
+  id: string
+  accepting: boolean
+  forming: boolean
+  players: number
+  signups: RosterSignup[]
+  /** Whether it has an invite link: a test campaign has none. */
+  link: boolean
+}) {
+  const change = useAccepting(id)
+  const listing = useListing('campaign', id).data?.listing
+  const on = change.isPending ? change.variables : accepting
+  const placed = players + signups.filter(s => s.state === 'in').length
+  return (
+    <section className="panel">
+      <h2 className="panel-head label">
+        <span>Sign-ups</span>
+        {forming ? <span className="num">{placed}</span> : null}
+      </h2>
+      <div className="panel-body stack" style={{ gap: 12 }}>
+        <Switch
+          checked={on}
+          disabled={change.isPending}
+          onChange={event => {
+            // Kept once it is saved: until then the switch shows what was asked for.
+            event.preventDefault()
+            change.mutate(!accepting)
+          }}
+        >
+          {on ? 'Accepting sign-ups' : 'Not accepting sign-ups'}
+        </Switch>
+        {change.isError ? (
+          <p className="notice error" role="alert">
+            {change.error.message}
+          </p>
+        ) : null}
+        <p className="muted" style={{ fontSize: 13 }}>
+          {!on ? (
+            <>Nobody can ask to join.{link ? ' Your invite link still works.' : ''}</>
+          ) : listing && listing.visibility !== 'public' ? (
+            <>
+              {link ? 'Only people with your invite link can join. ' : ''}To let anyone ask, change
+              who can see it in{' '}
+              <Link to="/tables/$id/campaign" params={{ id }}>
+                Settings
+              </Link>
+              .
+            </>
+          ) : (
+            <>People ask to join from its page, and you say yes or no.</>
+          )}
+        </p>
+        {GROUPS.map(([state, words]) => {
+          const people = signups.filter(s => s.state === state)
+          return people.length ? (
+            <div key={state} className="stack" style={{ gap: 6 }}>
+              <h3 className="label">{words}</h3>
+              <ul className="people-list">
+                {people.map(s => (
+                  <li key={s.person.id}>
+                    <Face person={s.person} as={s.characterName} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null
+        })}
+        {signups.some(s => s.state === 'in') ? (
+          <p className="muted" style={{ fontSize: 13 }}>
+            Everybody signed up joins as a player when you start it, on Sessions.
+          </p>
+        ) : null}
+        {forming && !players && !signups.length ? (
+          <p className="empty">
+            Nobody’s signed up yet.{link ? ' Send them the invite link.' : ''}
+          </p>
+        ) : null}
+      </div>
+    </section>
+  )
+}

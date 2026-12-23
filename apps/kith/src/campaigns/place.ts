@@ -1,22 +1,26 @@
-import { and, eq, sql } from 'drizzle-orm'
-import { FIRST_CIRCLE_ID } from '../circles/index.ts'
+import { and, eq } from 'drizzle-orm'
+import { circleOfCampaign } from '../circles/index.ts'
 import { currentPerson } from '../db/users.ts'
 import { db, schema } from '../db/index.ts'
 import type { Env } from '../env.ts'
+import { inviteJob } from '../jobs/invite.ts'
+import { rearm } from '../jobs/arm.ts'
 import type { PlaceChange } from '../jobs/place.ts'
 import type { PersonId } from '../people.ts'
 import { syncSites } from '../site-seats.ts'
 import { hasPlace } from './claims.ts'
 import { takeRosterSeat } from './invites.ts'
+import { placeSettled } from './join-requests.ts'
 import { lastSeatChange } from './seat-record.ts'
 import { settleUpcoming } from './starting.ts'
 
 /**
- * What follows from somebody's place at a campaign (`PLACE_JOB`). One held
- * while they were outside its Discord server, at a campaign that has started
- * without them, is a seat on its roster now, as it would have been when it
- * started: not past its seats, and not for somebody taken off since. Then its
- * linked game sites have them, or don't, as Kith does.
+ * What follows from somebody's place at a campaign (`PLACE_JOB`), taken or given up. A
+ * signup that landed as it started is a seat on its roster: not past its seats,
+ * and not for somebody taken off since. An ask of theirs is answered, and a seat
+ * off the waitlist is news to them. They are invited to its circle's Discord server, or an
+ * invite they never used is taken back. Then its linked game sites have them, or
+ * don't, as Kith does.
  */
 export async function settlePlace(env: Env, payload: Record<string, unknown>): Promise<void> {
   const { campaignId, change, ...named } = payload as {
@@ -26,25 +30,12 @@ export async function settlePlace(env: Env, payload: Record<string, unknown>): P
   }
   if (!named.userId || !campaignId) throw new Error('a place names a person and a campaign')
   const userId = await currentPerson(env, named.userId)
-  const { campaigns, serverRequests, signups } = schema
+  const { campaigns, signups } = schema
   const held = await db(env)
     .select({ state: campaigns.state })
     .from(campaigns)
     .innerJoin(signups, and(eq(signups.targetId, campaigns.id), eq(signups.userId, userId)))
-    // Not for one still waiting at the server's door; nor let in and not there yet, who can't
-    // see its channel and would count as "in" every week (`joinAsPlayer`); nor turned away,
-    // however they got in since: a game under way is not one they are put on unasked.
-    .where(
-      and(
-        eq(campaigns.id, campaignId),
-        hasPlace(),
-        sql`NOT EXISTS (SELECT 1 FROM ${serverRequests}
-          WHERE ${serverRequests.userId} = ${userId}
-            AND (${serverRequests.state} = 'declined'
-              OR ${serverRequests.state} = 'approved' AND ${serverRequests.joinedAt} IS NULL)
-            AND ${serverRequests.circleId} = coalesce(${campaigns.circleId}, ${FIRST_CIRCLE_ID}))`
-      )
-    )
+    .where(and(eq(campaigns.id, campaignId), hasPlace()))
     .get()
   if (held && held.state !== 'FORMING' && held.state !== 'CONCLUDED') {
     const last = await lastSeatChange(env, campaignId, userId)
@@ -56,5 +47,7 @@ export async function settlePlace(env: Env, payload: Record<string, unknown>): P
       // What they said about sessions to come, as a guest, counts now.
       await settleUpcoming(env, campaignId, 'leave')
   }
+  await placeSettled(env, campaignId, userId)
+  await rearm(db(env), [inviteJob(userId, await circleOfCampaign(env, campaignId))])
   await syncSites(env, campaignId, userId, { change })
 }

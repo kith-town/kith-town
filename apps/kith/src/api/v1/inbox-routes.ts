@@ -1,15 +1,12 @@
-import type { PersonId } from '../../people.ts'
 import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
-import type { HeldSignup } from '../../hub/held-signups.ts'
-import { letIn, namedFor, requestOf, turnAway } from '../../hub/server-door.ts'
-import { HOME_CIRCLE } from '../../circles/index.ts'
+import { answerAsk, askById, seePlace } from '../../campaigns/join-requests.ts'
 import { writeRecap } from '../../logs/recap.ts'
 import { answerGone } from '../../site-gone.ts'
 import { loadProjectionTarget } from '../../projection/target.ts'
 import { decide, siteDecisionWords } from '../../sessions/gm-call.ts'
-import type { Env } from '../../env.ts'
+import { answerWords } from '../../notify/join-news.ts'
 import { Id, body, json, refusal, refuse, writeGuard, type V1Env } from './http.ts'
-import { inboxOf, markSuggestionFor, mayAnswerDoor } from './inbox.ts'
+import { inboxOf, markSuggestionFor } from './inbox.ts'
 import { readSessionNews } from './inbox-news.ts'
 import { Inbox } from './inbox-schemas.ts'
 
@@ -60,45 +57,40 @@ const gmCallRoute = createRoute({
   }
 })
 
-const doorRoute = createRoute({
+const Answered = z.object({
+  outcome: z.enum(['let-in', 'declined']),
+  place: z.enum(['in', 'waitlisted']).nullable(),
+  message: z.string()
+})
+
+const askRoute = createRoute({
   method: 'put',
-  path: '/door/{id}',
+  path: '/asks/{id}',
   middleware: [writeGuard] as const,
-  summary: 'Let somebody waiting at the door into the server, or turn them away',
-  request: {
-    params: Id,
-    ...body(
-      z.object({
-        answer: z.enum(['let-in', 'turn-away']),
-        circleId: z
-          .string()
-          .min(1)
-          .max(80)
-          .optional()
-          .openapi({ description: 'Whose server’s door: the first circle’s when left out.' })
-      })
-    )
-  },
+  summary: 'Let somebody who asked to join your campaign in, or say not this time',
+  request: { params: Id, ...body(z.object({ answer: z.enum(['let-in', 'decline']) })) },
   responses: {
-    200: json(
-      z.object({
-        outcome: z.enum(['let-in', 'turned-away', 'unchanged']),
-        inviteUrl: z
-          .string()
-          .nullable()
-          .openapi({ description: 'Their invite, to pass on by hand when their DMs are closed.' }),
-        kept: z.array(z.string()).openapi({
-          description:
-            'Turned away: the campaigns, by name, that had stopped taking changes and so keep their place.'
-        })
-      }),
-      'Answered'
-    ),
+    200: json(Answered, 'Answered'),
     400: refusal('Not an answer'),
     401: refusal('Not signed in'),
     403: refusal('Not sent from Kith.town'),
     404: refusal('Nobody waiting that you may answer'),
-    409: refusal('Answered already, Discord would not make an invite, or they are already in'),
+    409: refusal('Answered already, or its campaign is full or over'),
+    415: refusal('Not JSON')
+  }
+})
+
+const seenRoute = createRoute({
+  method: 'post',
+  path: '/asks/{id}/seen',
+  middleware: [writeGuard] as const,
+  summary: 'Got it: the answer to your ask to join leaves your Inbox',
+  request: { params: Id },
+  responses: {
+    200: json(z.object({ seen: z.literal(true) }), 'Gone from your Inbox'),
+    401: refusal('Not signed in'),
+    403: refusal('Not sent from Kith.town'),
+    404: refusal('Nothing of yours'),
     415: refusal('Not JSON')
   }
 })
@@ -207,51 +199,29 @@ export function inboxRoutes(v1: OpenAPIHono<V1Env>): void {
     return refuse(c, 'conflict', message)
   })
 
-  v1.openapi(doorRoute, async c => {
-    const userId = c.get('userId')!
+  v1.openapi(askRoute, async c => {
     const { id } = c.req.valid('param')
-    const { answer, circleId = HOME_CIRCLE } = c.req.valid('json')
-    if (!(await mayAnswerDoor(c.env, userId, id, circleId)))
-      return refuse(c, 'not_found', 'Nobody by that id is waiting.')
-    // Answered already, maybe by somebody else from their own inbox or DM:
-    // say so rather than overturn it, as the DM's buttons do. Kith letting
-    // somebody in as they signed up is not an answer, so it can still be
-    // turned away.
-    const standing = await requestOf(c.env, id, circleId)
-    const kithLetIn =
-      standing?.state === 'approved' && standing.decidedBy === null && answer === 'turn-away'
-    if (standing && standing.state !== 'pending' && !kithLetIn) {
-      return refuse(
-        c,
-        'conflict',
-        standing.state === 'approved'
-          ? 'They have already been let in.'
-          : 'They have already been turned away.'
-      )
-    }
-    const decision =
-      answer === 'let-in'
-        ? await letIn(c.env, id, circleId, userId)
-        : await turnAway(c.env, id, circleId, userId)
-    switch (decision.outcome) {
-      case 'no-such-request':
+    const facts = await askById(c.env, id)
+    const result = await answerAsk(c.env, id, c.req.valid('json').answer, c.get('userId')!)
+    const message = answerWords(result, facts?.person.name ?? 'Somebody')
+    switch (result.outcome) {
+      case 'let-in':
+        return c.json({ outcome: result.outcome, place: result.place, message }, 200)
+      case 'declined':
+        return c.json({ outcome: result.outcome, place: null, message }, 200)
+      // Somebody else's campaign and no ask answer the same, as on every read.
+      case 'gone':
+      case 'not-yours':
         return refuse(c, 'not_found', 'Nobody by that id is waiting.')
-      case 'no-invite':
-        return refuse(c, 'conflict', decision.reason)
-      case 'already-joined':
-        return refuse(c, 'conflict', 'They’re already in the server.')
-      case 'turned-away':
-        return c.json(
-          {
-            outcome: decision.outcome,
-            inviteUrl: null,
-            kept: await keptNames(c.env, c.get('userId')!, decision.kept)
-          },
-          200
-        )
       default:
-        return c.json({ outcome: decision.outcome, inviteUrl: decision.inviteUrl, kept: [] }, 200)
+        return refuse(c, 'conflict', message)
     }
+  })
+
+  v1.openapi(seenRoute, async c => {
+    if (!(await seePlace(c.env, c.req.valid('param').id, c.get('userId')!)))
+      return refuse(c, 'not_found', 'Nothing of yours by that id.')
+    return c.json({ seen: true as const }, 200)
   })
 
   v1.openapi(recapRoute, async c => {
@@ -285,19 +255,4 @@ export function inboxRoutes(v1: OpenAPIHono<V1Env>): void {
     if (!found) return refuse(c, 'not_found', 'No such suggestion.')
     return c.json({ read }, 200)
   })
-}
-
-/**
- * The turned-away person's kept places, named for whoever answered. The
- * decline is already saved by now, so failing to name them is not a failed
- * answer: they are counted instead.
- */
-async function keptNames(env: Env, deciderId: PersonId, kept: HeldSignup[]): Promise<string[]> {
-  try {
-    return await namedFor(env, deciderId, kept)
-  } catch (error) {
-    console.error('couldn’t name the places a turned-away person keeps', error)
-    if (kept.length === 0) return []
-    return [kept.length === 1 ? 'one campaign' : `${kept.length} campaigns`]
-  }
 }

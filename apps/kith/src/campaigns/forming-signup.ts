@@ -3,6 +3,8 @@ import { and, eq, gt, inArray, isNotNull, notExists, or, sql } from 'drizzle-orm
 import type { Env } from '../env.ts'
 import { type Db, db, schema } from '../db/index.ts'
 import { unreadNews } from '../db/news-table.ts'
+import { circleOf } from '../circles/index.ts'
+import { inviteJob } from '../jobs/invite.ts'
 import { rearmStatement } from '../jobs/arm.ts'
 import { placeJob, placeJobsOf } from '../jobs/place.ts'
 import { toldOnSites } from './claims.ts'
@@ -167,12 +169,30 @@ export async function leaveForming(
         and(eq(pollResponses.userId, userId), inArray(pollResponses.pollDateId, moving), notSeated)
       ),
     ...recorded,
+    forgetPlace(d, campaignId, userId),
     // Off its linked game sites too, for one who had a seat.
-    ...(told ? [rearmStatement(d, [placeJob(userId, campaignId, 'gaveUp')])] : []),
+    ...(told
+      ? [rearmStatement(d, [placeJob(userId, campaignId, 'gaveUp')])]
+      : // Out of the queue: an invite to the server goes if this was all they had there.
+        existing.state === 'waitlisted'
+        ? [rearmStatement(d, [inviteJob(userId, circleOf(campaign))])]
+        : []),
     ...(existing.state === 'in' && campaign.capacity !== null ? nextInQueue(d, campaignId) : [])
   ])
   return 'withdrawn'
 }
+
+/** For the batch that takes somebody off: they are not to be told of a place they no longer have. */
+export const forgetPlace = (d: Db, campaignId: string, userId: PersonId) =>
+  d
+    .delete(schema.joinRequests)
+    .where(
+      and(
+        eq(schema.joinRequests.campaignId, campaignId),
+        eq(schema.joinRequests.userId, userId),
+        eq(schema.joinRequests.state, 'approved')
+      )
+    )
 
 /**
  * A seat came free at a forming table, so one person comes off its queue, in arrival order,
@@ -198,7 +218,11 @@ export function nextInQueue(d: Db, campaignId: string) {
 
 function formingCampaign(env: Env, campaignId: string) {
   return db(env)
-    .select({ state: schema.campaigns.state, capacity: schema.campaigns.capacity })
+    .select({
+      state: schema.campaigns.state,
+      capacity: schema.campaigns.capacity,
+      circleId: schema.campaigns.circleId
+    })
     .from(schema.campaigns)
     .where(eq(schema.campaigns.id, campaignId))
     .get()
@@ -224,6 +248,19 @@ function seatedCount(campaignId: string) {
      WHERE c.target_type = ${TARGET} AND c.target_id = ${campaignId} AND c.state = 'in'
        AND NOT EXISTS (SELECT 1 FROM campaign_members m
          WHERE m.campaign_id = c.target_id AND m.user_id = c.user_id)))`
+}
+
+/** Whether every seat is taken, as somebody joining would find it: a campaign with no limit never is. */
+export async function isFull(env: Env, campaignId: string): Promise<boolean> {
+  const row = await db(env)
+    .select({
+      full: sql<number>`${schema.campaigns.capacity} IS NOT NULL
+        AND ${seatedCount(campaignId)} >= ${schema.campaigns.capacity}`
+    })
+    .from(schema.campaigns)
+    .where(eq(schema.campaigns.id, campaignId))
+    .get()
+  return row?.full === 1
 }
 
 function seatOrQueue(campaignId: string, capacity: number | null) {

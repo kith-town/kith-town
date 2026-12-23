@@ -2,12 +2,7 @@ import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
-import {
-  IllegalTransition,
-  isForming,
-  transition,
-  type CampaignState
-} from '../src/campaigns/lifecycle.ts'
+import { IllegalTransition, transition, type CampaignState } from '../src/campaigns/lifecycle.ts'
 import { bothIds } from './rows.ts'
 
 /**
@@ -211,12 +206,5 @@ describe('starting a campaign closes its roster', () => {
 
     expect(result.membersAdded).toBe(0)
     expect(await db(env).select().from(schema.campaignMembers).all()).toHaveLength(0)
-  })
-
-  it('knows which campaigns are still taking signups', () => {
-    expect(isForming({ state: 'FORMING' })).toBe(true)
-    for (const state of ['RUNNING', 'HIATUS', 'CONCLUDED'] as CampaignState[]) {
-      expect(isForming({ state })).toBe(false)
-    }
   })
 })

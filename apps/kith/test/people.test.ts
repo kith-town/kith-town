@@ -165,12 +165,6 @@ describe('People', () => {
       characters: ['Moss'],
       played: 0
     })
-    // Still at the server's door: no place there, so starting it wouldn't seat them.
-    await env.DB.prepare(
-      `INSERT INTO server_requests (user_id, circle_id, state) SELECT user_id, '${FIRST_CIRCLE_ID}', 'pending' FROM signups WHERE position = 2`
-    ).run()
-    const { people: later } = (await (await people(GM)).json()) as { people: Row[] }
-    expect(later.map(r => r.person.name)).toEqual(['Ada', 'Gale'])
   })
 
   it('is empty for somebody who runs nothing', async () => {
