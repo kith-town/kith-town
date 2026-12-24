@@ -238,6 +238,15 @@ export async function removeLink(env: Env, linkId: string, actor: PersonId): Pro
   return true
 }
 
+/** A campaign's own tabs, at the addresses its pages share: `/games/<id>/party`. */
+export const TAB_NAMES: ReadonlySet<string> = new Set([
+  'overview',
+  'party',
+  'sessions',
+  'surveys',
+  'settings'
+])
+
 export async function putPage(
   env: Env,
   kind: Kind,
@@ -249,6 +258,7 @@ export async function putPage(
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 60) {
     throw new InvalidKnowledge('the page’s address is lowercase words joined by hyphens')
   }
+  if (TAB_NAMES.has(slug)) throw new InvalidKnowledge('a campaign’s tab has that address')
   const title = requiredText(input.title, 'title', 120)
   const body = typeof input.body === 'string' ? input.body : ''
   if (body.length > 50_000) throw new InvalidKnowledge('a page is at most 50,000 characters')

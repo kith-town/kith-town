@@ -15,17 +15,20 @@ export const SIGNED_IN = {
 
 type Answer = object | ((route: Route) => unknown)
 
+/** The Worker reads a campaign's name to serve its page, and the specs' own D1 is empty: the plain page. */
+export const plainPages = (page: Page): Promise<unknown> =>
+  page.route('**/games/**', async route => {
+    if (!route.request().isNavigationRequest()) return route.continue()
+    const plain = await route.fetch({ url: new URL('/', route.request().url()).href })
+    return route.fulfill({ response: plain })
+  })
+
 /**
  * Answers `/api/v1` from a list keyed `GET /path`, for the pages and failures
  * a signed-out visitor to the real Worker can't reach. A path not listed is a 404.
  */
 export async function standIn(page: Page, answers: Record<string, Answer>): Promise<void> {
-  // The Worker reads a game's name to serve its page, and the specs' own D1 is empty: the plain page.
-  await page.route('**/games/**', async route => {
-    if (!route.request().isNavigationRequest()) return route.continue()
-    const plain = await route.fetch({ url: new URL('/', route.request().url()).href })
-    return route.fulfill({ response: plain })
-  })
+  await plainPages(page)
   await page.route('**/api/v1/**', route => {
     const request = route.request()
     const path = new URL(request.url()).pathname.replace('/api/v1', '')

@@ -382,7 +382,7 @@ const wordLink = z.string().nullable()
 
 /**
  * A table's own words, as its page shows them: written by whoever runs it, in
- * the dashboard's Page tab. Never the site's own copy.
+ * its Settings. Never the site's own copy.
  */
 export const GameWords = z
   .object({
@@ -490,7 +490,7 @@ export const CampaignPlan = z
   .openapi('CampaignPlan')
 export type CampaignPlan = z.infer<typeof CampaignPlan>
 
-/** A table's record, for its Record tab: what it has played, who keeps coming, its open polls. */
+/** A table's record, for its Sessions and Party tabs: what it has played, who keeps coming, its open polls. */
 export const CampaignRecord = z
   .object({
     sessions: z.array(

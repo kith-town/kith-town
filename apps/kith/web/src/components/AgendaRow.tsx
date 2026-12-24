@@ -251,8 +251,8 @@ export function AgendaRow({
           // Where its GM moves it, locks it or calls it off.
           <Link
             className="pill lead"
-            to="/tables/$id/sessions/$sessionId"
-            params={{ id: row.campaignId, sessionId: row.sessionId }}
+            to="/games/$slug/sessions/$sessionId"
+            params={{ slug: row.campaignId, sessionId: row.sessionId }}
           >
             You run it
           </Link>

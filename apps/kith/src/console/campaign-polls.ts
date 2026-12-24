@@ -13,7 +13,7 @@ import { circleOf } from '../circles/index.ts'
  * This is phase 4's surface arriving in the console rather than more of the
  * campaign itself, which is why it forks off `p6/5` instead of extending it.
  *
- * It lists, and never settles. The Record tab and the Inbox settle a poll from
+ * It lists, and never settles. The Sessions tab and the Inbox settle a poll from
  * this list through `settlePoll` (`src/polls/settle.ts`), which takes the same
  * lock as the post's Canonise, so a date is never chosen twice.
  *

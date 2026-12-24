@@ -160,7 +160,7 @@ function KnowledgePage({
           {data.updatedBy ? ` by ${data.updatedBy.name}` : ''}
         </p>
       }
-      // A page that came from EmDash is edited in the dashboard's Page tab, once it lands.
+      // A page that came from EmDash is edited in its campaign's Settings, once it lands.
       actions={
         canEdit && !inCms ? (
           <Button ref={opener()} onClick={() => setEditing(true)}>

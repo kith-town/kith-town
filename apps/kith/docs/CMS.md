@@ -38,7 +38,7 @@ the old `sections` rows are still in D1, and nothing reads them.
 
 **A table's words are written in the dashboard.** A new campaign gets its D1
 row when it is created, and no `words` entry: its page shows D1's name and
-its own pages until somebody saves its Page tab.
+its own pages until somebody saves them in its Settings.
 
 **A character belongs to a game and a player.** `game` is the game's slug and
 `player` is the player's Discord username or user id. A player can write
@@ -59,13 +59,13 @@ in D1 by hand shows within that.
 **Codes of conduct are the people's.** There is no site-wide one (Jrvs, 23
 December 2026). A person's own is in `person_conduct`, written at `/coc` and shown
 on every campaign they GM; a campaign's own is in `campaign_conduct`, written on
-its Page tab. Neither is in `words`: one belongs to a person, not a circle.
+its Settings. Neither is in `words`: one belongs to a person, not a circle.
 `src/hub/conduct.ts`.
 
 ## Editing
 
 A table's page (its tagline, the game it plays, its pitch, image, crest and
-sound) is edited in the dashboard's Page tab, `/tables/<id>/page`, by whoever
+sound) is edited in its Settings, `/games/<id>/settings`, by whoever
 may act on the campaign (`canAct`: its GMs and whoever runs its circle). It
 writes the `games` entry whose slug is the campaign's id
 (`src/cms/game-words.ts`): the pitch as Markdown (an imported entry's Portable

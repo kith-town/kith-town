@@ -63,7 +63,7 @@ test('who came is ticked on the session’s own page', async ({ page }) => {
       return route.fulfill({ json: { came: pressed.came } })
     }
   })
-  await page.goto('/tables/lantern/sessions/s3')
+  await page.goto('/games/lantern/sessions/s3')
   const main = page.locator('main')
   await expect(main).toContainText('Who came')
   await expect(main).not.toContainText('Who’s coming')
@@ -102,7 +102,7 @@ test('a recap is written on the session’s page, kept while unsaved, and put ri
       return route.fulfill({ json: { body: 'x' } })
     }
   })
-  await page.goto('/tables/lantern/sessions/s3')
+  await page.goto('/games/lantern/sessions/s3')
   const main = page.locator('main')
   await main.getByRole('button', { name: 'Write the recap' }).click()
   await main.getByLabel('What happened').fill('The lamp went out.')
@@ -178,7 +178,7 @@ test('players read a recap under its past session', async ({ page }) => {
       }
     }
   })
-  await page.goto('/games/lantern-road')
+  await page.goto('/games/lantern-road/sessions')
   const past = page.locator('#past')
   await expect(past).toContainText('Session 3')
   await expect(past).not.toContainText('No name yet')

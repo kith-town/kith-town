@@ -52,7 +52,7 @@ const ember = row('ember', 'The Ember Court', {
 })
 const agenda = (rows: object[]) => ({ asOf: NEXT - 3 * 86_400, rows })
 
-test('the agenda asks only where a yes is needed', async ({ page, isMobile }) => {
+test('the agenda asks only where a yes is needed', async ({ page }) => {
   await standIn(page, {
     'GET /session': SIGNED_IN,
     'GET /me': me,
@@ -72,9 +72,6 @@ test('the agenda asks only where a yes is needed', async ({ page, isMobile }) =>
   await expect(
     page.getByText('In The Lantern Road you’re down as coming unless you say you can’t.')
   ).toBeVisible()
-  // A phone's Agenda has them in its list alone.
-  const asked = page.locator('.side-box').filter({ hasText: 'Needs your answer' })
-  await expect(asked.getByRole('link')).toHaveText(isMobile ? [] : ['The Ember Court, session 5'])
 })
 
 test('with every campaign counting silence as coming, nothing needs an answer', async ({
@@ -207,7 +204,7 @@ test('Party holds still where there is no server to search and no invite link', 
     'GET /campaigns/lantern/invite': refuse(409, 'conflict'),
     'GET /circles/a/server': refuse(404, 'not_found')
   })
-  await page.goto('/tables/lantern/roster')
+  await page.goto('/games/lantern/party')
   const box = page.getByLabel("Ada's character")
   await box.fill('Wren')
   await page.waitForTimeout(500)
@@ -271,7 +268,7 @@ test('a forming campaign’s own GM isn’t asked to sign up for a seat', async 
     ],
     upcoming: [],
     past: [],
-    canName: false,
+    canName: gm === 'person-1',
     calendarUrl: null,
     links: [],
     pages: []
@@ -290,6 +287,6 @@ test('a forming campaign’s own GM isn’t asked to sign up for a seat', async 
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('The Lantern Road')
     await expect(play).toHaveCount(buttons)
     // Theirs is the way to run it.
-    await expect(page.getByRole('link', { name: 'Run it' })).toHaveCount(1 - buttons)
+    await expect(page.getByRole('link', { name: 'Settings' })).toHaveCount(1 - buttons)
   }
 })

@@ -132,7 +132,7 @@ const FIELDS: Omit<SettingField, 'value' | 'fallback'>[] = [
     key: SETTING_KEYS.dayOfHour,
     label: 'Day-of reminder hour',
     kind: 'number',
-    help: 'The hour (1 to 23, in the campaign’s time zone) a campaign’s reminder goes up in its channel on the day. A campaign can set its own on its Reminders tab.',
+    help: 'The hour (1 to 23, in the campaign’s time zone) a campaign’s reminder goes up in its channel on the day. A campaign can set its own in its Settings.',
     max: 23,
     caveat: 'Reminders not yet sent move to the new hour.',
     writable: true

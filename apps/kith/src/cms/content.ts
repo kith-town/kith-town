@@ -78,7 +78,7 @@ export interface CmsGame {
   summary?: string | undefined
   /**
    * The pitch as Markdown. EmDash wrote Portable Text; the dashboard's Table
-   * Page tab writes Markdown, which is what the site renders.
+   * Settings write Markdown, which is what the site renders.
    */
   pitch: string
   heroUrl?: string | undefined
@@ -88,7 +88,7 @@ export interface CmsGame {
   /** What the entry says it is, if it says: an imported entry may not. */
   declared: 'campaign' | 'board_game' | undefined
   /**
-   * Written by a campaign's Page tab: the campaign's words, whole, and
+   * Written in a campaign's Settings: the campaign's words, whole, and
    * never a catalog game's, though a game's id may be the same slug.
    */
   fromTablePage: boolean
@@ -122,7 +122,7 @@ export function toGame(e: CmsEntry): CmsGame | null {
 }
 
 /**
- * A catalog game's own words: never a campaign's Page tab, which shares the
+ * A catalog game's own words: never a campaign's, which share the
  * collection and may share a game's id.
  */
 export async function catalogWords(env: Env, slug: string): Promise<CmsGame | undefined> {

@@ -24,7 +24,7 @@ for (const [state, button, says] of [
         return route.fulfill({ json: { ok: true, membersAdded: 0, plan: { ...running, state } } })
       }
     })
-    await page.goto('/tables/lantern')
+    await page.goto('/games/lantern/settings')
     await page.getByRole('button', { name: button }).click()
     const ask = page.locator('st-dialog[open]')
     await expect(ask).toContainText(says)
@@ -42,7 +42,7 @@ for (const canEdit of [true, false])
     await standIn(page, {
       'GET /session': SIGNED_IN,
       'GET /me': me,
-      'GET /homes/lantern-road': { asOf: 0, home: { ...CAMPAIGN_HOME, canEdit } }
+      'GET /homes/lantern-road': { asOf: 0, home: { ...CAMPAIGN_HOME, canEdit, canName: canEdit } }
     })
     await page.goto('/games/lantern-road')
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
@@ -56,7 +56,7 @@ test('titles that differ only in a mark have their own addresses', async ({ page
   await standIn(page, {
     'GET /session': SIGNED_IN,
     'GET /me': me,
-    'GET /homes/lantern-road': { asOf: 0, home: { ...CAMPAIGN_HOME, canEdit: true } }
+    'GET /homes/lantern-road': { asOf: 0, home: { ...CAMPAIGN_HOME, canEdit: true, canName: true } }
   })
   await page.goto('/games/lantern-road')
   await page.getByRole('button', { name: 'Write a page' }).click()
@@ -76,7 +76,10 @@ for (const [title, address] of [
     await standIn(page, {
       'GET /session': SIGNED_IN,
       'GET /me': me,
-      'GET /homes/lantern-road': { asOf: 0, home: { ...CAMPAIGN_HOME, canEdit: true } }
+      'GET /homes/lantern-road': {
+        asOf: 0,
+        home: { ...CAMPAIGN_HOME, canEdit: true, canName: true }
+      }
     })
     await page.goto('/games/lantern-road')
     await page.getByRole('button', { name: 'Write a page' }).click()

@@ -109,7 +109,7 @@ test('Party lists who asks to join, and a no is asked once first', async ({ page
     ...partyPage(),
     'PUT /asks/ask-1': { outcome: 'declined', place: null, message: 'You said not this time.' }
   })
-  await page.goto('/tables/lantern/roster')
+  await page.goto('/games/lantern/party')
   const asking = page.locator('section', {
     has: page.getByRole('heading', { name: 'Asking to join' })
   })
@@ -129,7 +129,7 @@ test('one switch says whether the campaign accepts sign-ups', async ({ page }) =
     ...partyPage({ joining: [] }),
     'PATCH /campaigns/lantern': { acceptingSignups: false }
   })
-  await page.goto('/tables/lantern/roster')
+  await page.goto('/games/lantern/party')
   const toggle = page.getByRole('switch')
   await expect(toggle).toHaveAccessibleName('Accepting sign-ups')
   await expect(toggle).toBeChecked()
@@ -150,7 +150,7 @@ test('somebody signed up can be taken off before it starts', async ({ page }) =>
       return route.fulfill({ json: party({ joining: [], signups: [] }) })
     }
   })
-  await page.goto('/tables/lantern/roster')
+  await page.goto('/games/lantern/party')
   const off = page.getByRole('button', { name: 'Take off Wren' })
   // Somebody only interested holds no place to be taken off.
   await expect(page.getByRole('button', { name: 'Take off Eli' })).toHaveCount(0)

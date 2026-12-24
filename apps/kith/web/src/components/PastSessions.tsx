@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { onDay } from '../format.ts'
+import { Link } from '@tanstack/react-router'
+import type { CampaignRecord } from '../api.ts'
+import { onDay, span } from '../format.ts'
 import { useNameSession, type PastSession } from '../past.ts'
 import { Button } from '@kithtown/ui/react/button'
 import { SubmitButton } from './SubmitButton.tsx'
@@ -11,11 +13,23 @@ const FIRST = 8
 
 /**
  * A campaign's past sessions, newest first, each with its episode name when it
- * has one. The GM or an organiser can name one, or rename it, after the fact.
+ * has one. The GM or an organiser can name one, or rename it, after the fact, and has its `record`:
+ * who came to each, which opens the session itself.
  */
-export function PastSessions({ past, canName }: { past: PastSession[]; canName: boolean }) {
+export function PastSessions({
+  id,
+  past,
+  canName,
+  record
+}: {
+  id: string
+  past: PastSession[]
+  canName: boolean
+  record?: CampaignRecord | undefined
+}) {
   const [all, setAll] = useState(false)
-  if (past.length === 0) return null
+  if (past.length === 0) return record?.note ? <p className="muted">{record.note}</p> : null
+  const came = new Map(record?.sessions.map(session => [session.sessionId, session]))
   const shown = all ? past : past.slice(0, FIRST)
   return (
     <section className="panel" id="past">
@@ -25,7 +39,13 @@ export function PastSessions({ past, canName }: { past: PastSession[]; canName: 
       </div>
       <ol className="past-sessions">
         {shown.map(session => (
-          <PastRow key={session.sessionId} session={session} canName={canName} />
+          <PastRow
+            key={session.sessionId}
+            id={id}
+            session={session}
+            canName={canName}
+            played={came.get(session.sessionId)}
+          />
         ))}
       </ol>
       {past.length > FIRST ? (
@@ -35,11 +55,35 @@ export function PastSessions({ past, canName }: { past: PastSession[]; canName: 
           </Button>
         </div>
       ) : null}
+      {record ? <p className="panel-body muted">{scheduleLine(record.schedule)}</p> : null}
     </section>
   )
 }
 
-function PastRow({ session, canName }: { session: PastSession; canName: boolean }) {
+/** How its sessions have moved and confirmed, each number beside what it counts. */
+function scheduleLine(schedule: CampaignRecord['schedule']): string {
+  const most = schedule.mostRescheduled
+  const moved = most
+    ? `Moved most: ${most.number === null ? 'one session' : `session ${most.number}`}, ${most.moves} ${most.moves === 1 ? 'time' : 'times'}.`
+    : 'Nothing’s been moved.'
+  const lead =
+    schedule.averageLeadSeconds === null
+      ? 'No session has confirmed yet.'
+      : `Sessions confirm about ${span(schedule.averageLeadSeconds)} after they’re made, over ${schedule.confirmed} ${schedule.confirmed === 1 ? 'session' : 'sessions'}.`
+  return `${moved} ${lead}`
+}
+
+function PastRow({
+  id,
+  session,
+  canName,
+  played
+}: {
+  id: string
+  session: PastSession
+  canName: boolean
+  played: CampaignRecord['sessions'][number] | undefined
+}) {
   const [editing, setEditing] = useState(false)
   const { opener, opened } = useOpening(editing)
   const [draft, setDraft] = useState(session.title ?? '')
@@ -96,7 +140,25 @@ function PastRow({ session, canName }: { session: PastSession; canName: boolean 
   return (
     <li className="past-session">
       <span className="num muted past-date">{onDay(session.startsAt)}</span>
-      <span className="past-title">{title}</span>
+      <span className="past-title">
+        {played ? (
+          <>
+            <Link
+              to="/games/$slug/sessions/$sessionId"
+              params={{ slug: id, sessionId: session.sessionId }}
+            >
+              {title}
+            </Link>
+            <span className="muted num">
+              {' '}
+              · {played.came} came{played.missed ? `, ${played.missed} didn’t` : ''}
+              {played.unrecorded ? `, ${played.unrecorded} not written down` : ''}
+            </span>
+          </>
+        ) : (
+          title
+        )}
+      </span>
       {session.recaps.length ? (
         <Button
           className="past-name"

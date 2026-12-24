@@ -80,7 +80,7 @@ test('calling the next session off says what comes after it, and lists it to put
       return route.fulfill({ json: { outcome: 'cancelled' } })
     }
   })
-  await page.goto('/tables/lantern')
+  await page.goto('/games/lantern/sessions')
   await page.getByRole('button', { name: 'Call it off' }).click()
   const ask = page.locator('st-confirm[open]')
   await expect(ask).toContainText(/Call off Session 4, .+\?/)
@@ -121,7 +121,7 @@ test('one held up by somebody can be played without them', async ({ page }) => {
       return route.fulfill({ json: { outcome: 'playing' } })
     }
   })
-  await page.goto('/tables/lantern/sessions/s4')
+  await page.goto('/games/lantern/sessions/s4')
   await expect(page.locator('main')).toContainText(
     'Cleo can’t make it, so it’s on hold until you decide.'
   )
@@ -148,7 +148,7 @@ test('its date poll can be stopped, and it stays where it is', async ({ page }) 
       return route.fulfill({ json: { outcome: 'kept' } })
     }
   })
-  await page.goto('/tables/lantern/sessions/s4')
+  await page.goto('/games/lantern/sessions/s4')
   await page.getByRole('button', { name: 'Stop this poll' }).click()
   const ask = page.locator('st-confirm[open]')
   await expect(ask).toContainText(/Session 4 stays on .+\./)
@@ -171,7 +171,7 @@ test('one whose player came back in while a date poll is open can be played as p
       can: { ...session(4, WEEK).can, poll: false, playWithout: true }
     })
   })
-  await page.goto('/tables/lantern/sessions/s4')
+  await page.goto('/games/lantern/sessions/s4')
   await page.getByRole('button', { name: 'Play as planned' }).click()
   const ask = page.locator('st-confirm[open]')
   await expect(ask).toContainText('Play it as planned?')

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-/** First on every page: past the header and the dashboard's side and tabs, to what the page is about. */
+/** First on every page: past the header, a page's side and its tabs, to what the page is about. */
 export function SkipLink() {
   const [on, setOn] = useState(false)
   return (
@@ -10,7 +10,7 @@ export function SkipLink() {
       onFocus={() => setOn(true)}
       onBlur={() => setOn(false)}
       onClick={() => {
-        // A dashboard page is past its side and tabs, inside the main.
+        // A split page is past its side and tabs, inside the main.
         const content =
           document.querySelector<HTMLElement>('.halves-main') ??
           document.querySelector<HTMLElement>('main')

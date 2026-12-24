@@ -1,34 +1,52 @@
-import { useState, type FormEvent } from 'react'
-import { useParams } from '@tanstack/react-router'
+import { useState, type FormEvent, type ReactNode } from 'react'
+import { Link, useParams } from '@tanstack/react-router'
 import { useAnswerSurvey, useMySurvey, type MySurvey } from '../api.ts'
 import { SafetyCredits } from '../components/SafetyCredits.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { stamp } from '../format.ts'
 import { usePageTitle } from '../title.ts'
-import { Ghosts } from '../components/Ghosts.tsx'
+import { GhostMain, GhostName, Ghosts } from '../components/Ghosts.tsx'
 import { useTogether } from '../together.ts'
 import { Failed, Unloaded } from '../components/Notice.tsx'
+import { SplitPage } from '../components/SplitPage.tsx'
 
 /** A survey your GM sent you: answered here, read only by whoever runs the table. */
 export function SurveyPage() {
-  const { id } = useParams({ from: '/shell/dashboard/surveys/$id' })
+  const { id } = useParams({ from: '/shell/surveys/$id' })
   const survey = useMySurvey(id)
   usePageTitle(survey.data?.title)
   const together = useTogether(id)
   return (
-    <div className="stack halves-main" {...together}>
-      <Ghosts when={together} of="words" />
-      <div className="page-head">
-        <div className="stack" style={{ gap: 4 }}>
-          {survey.data ? <span className="muted">{survey.data.table}</span> : null}
-          <h1>{survey.data?.title ?? 'Survey'}</h1>
-        </div>
+    <SurveyFrame name={survey.isPending ? <GhostName /> : (survey.data?.title ?? 'Survey')}>
+      <div className="stack halves-main" {...together}>
+        <Ghosts when={together} of="words" />
+        {survey.data ? <p className="muted">From {survey.data.table}</p> : null}
+        <Unloaded what="This survey" query={survey} />
+        {survey.data ? <Answers key={id} survey={survey.data} /> : null}
       </div>
-      <Unloaded what="This survey" query={survey} />
-      {survey.data ? <Answers key={id} survey={survey.data} /> : null}
-    </div>
+    </SurveyFrame>
   )
 }
+
+const SurveyFrame = ({ name, children }: { name: ReactNode; children: ReactNode }) => (
+  <SplitPage
+    over={
+      <Link to="/inbox" className="halves-back">
+        Inbox
+      </Link>
+    }
+    name={name}
+  >
+    {children}
+  </SplitPage>
+)
+
+/** A survey before its answers. */
+export const SurveyBlank = () => (
+  <SurveyFrame name={<GhostName />}>
+    <GhostMain of="words" />
+  </SurveyFrame>
+)
 
 function Answers({ survey }: { survey: MySurvey }) {
   const answer = useAnswerSurvey(survey.id)

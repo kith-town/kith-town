@@ -1,9 +1,16 @@
-import { useParams, useRouterState } from '@tanstack/react-router'
+import type { ReactNode } from 'react'
+import { useRouterState } from '@tanstack/react-router'
 import type { useMe } from '../api.ts'
 import { HomeBlank } from '../pages/Home.tsx'
-import { CampaignBlank } from '../pages/TablePage.tsx'
+import { AccountBlank } from '../pages/Account.tsx'
+import { AgendaBlank } from '../pages/Agenda.tsx'
+import { CampaignBlank } from '../pages/Campaign.tsx'
+import { GamesBlank } from '../pages/Games.tsx'
+import { InboxBlank } from '../pages/Inbox.tsx'
+import { PeopleBlank } from '../pages/People.tsx'
+import { PosterBlank } from '../pages/Poster.tsx'
+import { SurveyBlank } from '../pages/SurveyPage.tsx'
 import { accountWidth } from '../was-signed-in.ts'
-import { DashboardBlank } from './Dashboard.tsx'
 import { Header } from './Header.tsx'
 import { SplitBlank } from './SplitPage.tsx'
 import { NobodyHere } from './Stage.tsx'
@@ -13,17 +20,34 @@ export function unreached(me: ReturnType<typeof useMe>): boolean {
   return me.data === undefined && me.errorUpdateCount > 0
 }
 
+/** The pages that stand under their own names from the first frame. */
+const PAGES: Record<string, () => ReactNode> = {
+  '': HomeBlank,
+  agenda: AgendaBlank,
+  games: GamesBlank,
+  inbox: InboxBlank,
+  people: PeopleBlank,
+  account: AccountBlank,
+  surveys: SurveyBlank
+}
+const TABS = ['', 'party', 'sessions', 'surveys', 'settings']
+
+/** Whether this address is one of a campaign's own, now or before each had one page. */
+const onCampaign = (path: string) => {
+  const [, at, id, tab = ''] = path.split('/')
+  return id ? at === 'tables' || (at === 'games' && TABS.includes(tab)) : false
+}
+
 /** The page at this address as it stands before its answers, for whoever was signed in here last. */
 function Blank() {
   const path = useRouterState({ select: state => state.location.pathname })
-  const { id } = useParams({ strict: false })
-  if (id && path.startsWith('/tables/')) return <CampaignBlank id={id} />
-  if (path === '/') return <HomeBlank />
-  if (/^\/(?:inbox|agenda|tables|people|account|surveys)(?:\/|$)/.test(path))
-    return <DashboardBlank />
+  if (onCampaign(path)) return <CampaignBlank />
+  const [, at = '', under] = path.split('/')
+  const Page = under && at !== 'surveys' ? undefined : PAGES[at]
+  if (Page) return <Page />
   return (
     <SplitBlank
-      beside={/^\/(?:games|coc|changelog|circles)(?:\/|$)/.test(path)}
+      beside={/^\/(?:games|changelog|circles)(?:\/|$)/.test(path)}
       tabbed={path.startsWith('/circles/')}
     />
   )
@@ -36,12 +60,18 @@ function Blank() {
  * the trying, and the page opens at the address it was asked for.
  */
 export function Unreached({ me }: { me: ReturnType<typeof useMe> }) {
+  const path = useRouterState({ select: state => state.location.pathname })
   if (!unreached(me))
     return accountWidth() === null ? (
-      <>
-        <Header />
-        <main className="page" aria-busy="true" />
-      </>
+      // Signed out, a campaign's page is its poster.
+      path.startsWith('/games/') && onCampaign(path) ? (
+        <PosterBlank />
+      ) : (
+        <>
+          <Header />
+          <main className="page" aria-busy="true" />
+        </>
+      )
     ) : (
       <>
         <Header coal />

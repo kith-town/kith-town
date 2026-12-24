@@ -421,15 +421,6 @@ img {
 .show[aria-busy='true']:empty::after {
   margin: auto;
 }
-/* A page still waiting on its first answers (@kithtown/ui/held.css): its head and its tabs stand too,
-   with the head's own answers unseen, and ghosts hold the rest's room (Ghosts.tsx). */
-[data-waiting='held'] > :is(.page-head, .table-tabs) {
-  visibility: visible;
-  order: 0;
-}
-[data-waiting='held'] > .page-head > :not(h1, .st-stands) {
-  visibility: hidden;
-}
 /* Where nobody has said yet who is reading: hidden the same, and for as long at most. */
 body:has(.nobody-yet) st-footer.site-footer,
 body:has(main[aria-busy='true']:empty) st-footer.site-footer,
@@ -451,12 +442,6 @@ st-footer.site-footer.waiting {
 }
 .ghost-box.as-line {
   --st-ghost-height: 16px;
-}
-@media (pointer: coarse) {
-  /* The kit's switches are this tall for a thumb. */
-  .ghost-box.as-switch {
-    --st-ghost-height: 52px;
-  }
 }
 .ghost-card,
 .ghost-row {
@@ -490,13 +475,6 @@ st-footer.site-footer.waiting {
   to {
     visibility: visible;
   }
-}
-.page-head {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-  justify-content: space-between;
-  align-items: flex-end;
 }
 .stack {
   display: flex;
@@ -745,6 +723,9 @@ st-segmented::part(option) {
 .row-answer::part(control) {
   min-width: 105px;
 }
+.row-answer[size='md']::part(control) {
+  min-width: 124px;
+}
 /* On a phone: a finger's size, and at the row's end, as the stop sign floats at the left. */
 @media (max-width: 640px) {
   .panel-row > .segmented {
@@ -865,7 +846,6 @@ st-segmented::part(option) {
 }
 .privacy-words h2 {
   margin-top: 16px;
-  scroll-margin-top: 16px;
 }
 .privacy-words :is(ul, ol) {
   margin: 0;
@@ -1020,7 +1000,7 @@ label.row:has(> input:is([type='checkbox'], [type='radio'])) {
   text-shadow: none;
 }
 /* The picture is shown whole, so the words carry their own soft shadow, and controls keep their own faces. */
-.show-slide-words :is(.btn, st-button, .chip, .pill) {
+.show-slide-words :is(.btn, st-button, .pill) {
   text-shadow: none;
 }
 .show-slide-words > .label {
@@ -1094,12 +1074,6 @@ label.row:has(> input:is([type='checkbox'], [type='radio'])) {
   mask-image: var(--fade-x), var(--fade-y);
   mask-composite: intersect;
 }
-.section-title {
-  font-family: var(--font-head);
-  font-size: clamp(26px, 4vw, 36px);
-  font-weight: 800;
-  letter-spacing: -0.03em;
-}
 .roster {
   width: 100%;
   border-collapse: collapse;
@@ -1155,15 +1129,6 @@ label.row:has(> input:is([type='checkbox'], [type='radio'])) {
   border-radius: 50%;
   object-fit: cover;
   background: var(--raised);
-}
-.chip {
-  padding: 8px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--panel);
-  font-family: var(--font-small);
-  font-size: 13px;
-  font-weight: 500;
 }
 
 /* Prose (knowledge pages) */
@@ -1238,12 +1203,6 @@ label.row:has(> input:is([type='checkbox'], [type='radio'])) {
   margin-top: 0;
 }
 
-/* The game system: a small label, not a button. */
-.chip.system {
-  padding: 2px 8px;
-  border-color: var(--border-strong);
-  font-size: 12px;
-}
 .signup-note {
   max-width: 44ch;
   margin: 0;
@@ -2065,7 +2024,7 @@ body:has(.show) st-footer.site-footer {
   display: none;
 }
 
-/* How many things wait: a small ember count, beside the dashboard's Inbox and the header's. */
+/* How many things wait: a small ember count, beside the header's Inbox. */
 .dash-count {
   display: inline-flex;
   align-items: center;
@@ -2081,8 +2040,7 @@ body:has(.show) st-footer.site-footer {
   font-weight: 700;
 }
 /* In a line of links it sits over its link's corner, out of the line, so it moves nothing as it comes and goes. */
-.site-nav a,
-.table-tabs a {
+.site-nav a {
   position: relative;
 }
 .site-nav .dash-count {
@@ -2098,15 +2056,6 @@ body:has(.show) st-footer.site-footer {
   .site-nav .dash-count {
     top: 1px;
   }
-}
-.table-tabs .dash-count {
-  position: absolute;
-  top: 3px;
-  right: 0;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
-  font-size: 12px;
 }
 
 /* The inbox: one card a thing waiting, and anything it opens just under it. */
@@ -2207,7 +2156,7 @@ a.month-session:hover {
   }
 }
 
-/* The dashboard's Tables: one row a table you run. */
+/* The campaigns you run, one a row. */
 .table-list {
   display: flex;
   flex-direction: column;
@@ -2376,7 +2325,7 @@ a.month-session:hover {
  */
 :root {
   /* The split view's side. */
-  --side: 21.5rem;
+  --side: 17rem;
   /* Coal in either mode; in the dark it goes deeper, so the page beside it is a shade up. */
   --coal: #17100b;
 }
@@ -2429,6 +2378,9 @@ a.month-session:hover {
   background: var(--paper);
   /* Out to the window's edges, whatever the frame leaves. */
   border-image: linear-gradient(var(--paper) 0 0) fill 0 / 0 / 0 100vw;
+}
+.halves-main :is([id], section) {
+  scroll-margin-top: 16px;
 }
 .halves-main {
   gap: 28px;
@@ -2506,21 +2458,6 @@ a.month-session:hover {
 .halves-side > .panel {
   border: 0;
 }
-.side-list {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.side-list li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0 12px;
-  min-height: 34px;
-}
 .side-box .when {
   font-size: 20px;
   line-height: 1.25;
@@ -2535,17 +2472,25 @@ a.month-session:hover {
   object-fit: cover;
   border-radius: var(--radius-lg);
 }
-/* The box says when; the row says which, and takes the answer. */
-.next-up > .panel-row {
-  padding: 4px 0 0;
+.next-session {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
-.next-up > .panel-row > .num:first-child {
-  display: none;
+/* A recap's first lines: the rest is on Sessions. */
+.last-recap {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 8;
+  overflow: hidden;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
-.side-more {
-  align-self: flex-start;
-  margin-top: 4px;
-  font-size: 14px;
+/* One of the parts Settings has, each a few panels. */
+.tab-part {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
 }
 /* A page of words, to a line's comfortable length. */
 .reading > * {
@@ -2566,7 +2511,7 @@ a.month-session:hover {
   margin-bottom: 2px;
   font-size: 16px;
 }
-.side-nav a {
+.side-nav :is(a, button, .none) {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2575,20 +2520,23 @@ a.month-session:hover {
   margin-inline: -12px;
   border-radius: var(--radius);
   color: var(--muted);
+  text-align: start;
   text-decoration: none;
 }
-.side-nav a:hover {
+.side-nav button {
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+.side-nav :is(a, button):hover {
   color: var(--text);
   background: var(--panel);
 }
-.side-nav a[aria-current='page'] {
+.side-nav a[aria-current] {
   color: var(--text);
   background: var(--panel);
   font-weight: 600;
-}
-.side-note {
-  flex-basis: 100%;
-  font-size: 13px;
 }
 .table-tabs {
   display: flex;
@@ -2627,7 +2575,7 @@ a.month-session:hover {
   outline-offset: -3px;
 }
 /* The row fades out where there are more links (LinkRow.tsx says where). */
-.table-tabs[data-more] {
+:is(.table-tabs, .side-row)[data-more] {
   --fade-start: 0px;
   --fade-end: 0px;
   mask-image: linear-gradient(
@@ -2638,10 +2586,10 @@ a.month-session:hover {
     transparent
   );
 }
-.table-tabs[data-more~='start'] {
+:is(.table-tabs, .side-row)[data-more~='start'] {
   --fade-start: 48px;
 }
-.table-tabs[data-more~='end'] {
+:is(.table-tabs, .side-row)[data-more~='end'] {
   --fade-end: 48px;
 }
 @media (max-width: 959.98px) {
@@ -2678,6 +2626,51 @@ a.month-session:hover {
   .beside-only {
     display: none;
   }
+  /* Nothing of it stands here: the open tab runs into the page. */
+  .halves:has(> st-split > .halves-side):not(:has(.halves-side > :not(.beside-only)))
+    > st-split::part(side) {
+    display: none;
+  }
+  /* The page's own parts, in one row to the window's edges that scrolls sideways. */
+  .side-row,
+  .side-row > div {
+    flex-direction: row;
+    gap: 8px;
+  }
+  .side-row.side-row {
+    gap: 8px;
+    margin-inline: calc(-1 * var(--gutter));
+    padding: 2px var(--gutter);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .side-row h2 {
+    display: none;
+  }
+  .side-row :is(a, button, .none) {
+    flex: none;
+    gap: 6px;
+    min-height: 44px;
+    margin-inline: 0;
+    padding: 0 14px;
+    border: 1px solid var(--rule);
+    white-space: nowrap;
+  }
+  .side-row a:focus-visible {
+    outline-offset: -3px;
+  }
+  /* The room that row takes, before it is known. */
+  .side-room {
+    height: 48px;
+  }
+  /* Five tabs fit a phone's width: only the narrowest scrolls. */
+  .campaign-tabs {
+    gap: 0;
+  }
+  .campaign-tabs a {
+    padding: 0 9px;
+  }
   .halves-main {
     padding-block-start: 4px;
   }
@@ -2702,8 +2695,12 @@ a.month-session:hover {
   .halves .st-how-to-topic {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* Listed in full: nothing is past its edge. */
+  .side-row[data-more] {
+    mask-image: none;
+  }
   .halves .st-how-to-topic > nav,
-  .stacked-only {
+  .halves .privacy-words > nav {
     display: none;
   }
 }
@@ -3069,7 +3066,7 @@ st-sign-in [part='switch'] + [part='switch']::before {
   border-radius: 50%;
 }
 
-/* A campaign's embed code on its Page tab. */
+/* A campaign's embed code in its Settings. */
 .embed-code {
   width: 100%;
   font: 12px var(--font-mono);

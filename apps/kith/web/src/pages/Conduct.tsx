@@ -18,11 +18,7 @@ export function Conduct() {
   const conduct = useYourConduct()
   const together = useTogether()
   return (
-    <SplitPage
-      name="Your code of conduct"
-      sideLabel="About it"
-      side={<p className="side-line">How you like to play, for the campaigns you run.</p>}
-    >
+    <SplitPage name="Your code of conduct">
       <div className="stack halves-main" {...together}>
         <Ghosts when={together} of="words" />
         <Unloaded what="Your code of conduct" query={conduct} />
@@ -41,8 +37,8 @@ function Yours({ body }: { body: string | null }) {
       <h2 className="panel-head label">Yours</h2>
       <div ref={opened} className="panel-body stack">
         <p className="muted">
-          Every campaign you run shows it. For one campaign alone, write that campaign’s own on its
-          Page tab.
+          How you like to play. Every campaign you run shows it. For one campaign alone, write that
+          campaign’s own in its Settings.
         </p>
         {writing ? (
           <ConductForm

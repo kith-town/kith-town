@@ -53,7 +53,7 @@ export function circleHour(env: Env, circleId: string): Promise<number> {
 
 /**
  * When the day-of reminder of a session starting at a given time goes: its
- * table's own hour (its Reminders tab), or its circle's. The settings are read
+ * table's own hour (in its Settings), or its circle's. The settings are read
  * once, so a table with a season of sessions is not a season of reads.
  */
 export async function dayOfClock(

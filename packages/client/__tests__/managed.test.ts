@@ -60,13 +60,17 @@ describe('kithCampaignId', () => {
     expect(kithCampaignId('https://kith.town/table/campaign/c1')).toBe('c1')
     expect(kithCampaignId(' https://kith.town/table/campaign/c1/lore ')).toBe('c1')
     expect(kithCampaignId('c1')).toBe('c1')
+    expect(kithCampaignId('https://kith.town/games/c1')).toBe('c1')
+    expect(kithCampaignId('https://kith.town/games/c1/settings#game-site')).toBe('c1')
+    expect(kithCampaignId('https://kith.town/tables/c1/roster')).toBe('c1')
     expect(kithCampaignId('kith.town/table/campaign/c1')).toBe('c1')
     expect(kithCampaignId('https://www.kith.town/table/campaign/c1')).toBe('c1')
   })
 
   test('refuses another site, another kind of page, and nonsense', () => {
     expect(kithCampaignId('https://kith.example/table/campaign/c1')).toBeUndefined()
-    expect(kithCampaignId('https://kith.town/games/hollow')).toBeUndefined()
+    expect(kithCampaignId('https://kith.town/games')).toBeUndefined()
+    expect(kithCampaignId('https://kith.town/surveys/c1')).toBeUndefined()
     expect(kithCampaignId('https://kith.town/table/campaign/a%2Fb')).toBeUndefined()
     expect(kithCampaignId('two words')).toBeUndefined()
     expect(kithCampaignId('https://kith.town/tables/%E0')).toBeUndefined()

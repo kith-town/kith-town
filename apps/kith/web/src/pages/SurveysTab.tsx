@@ -1,4 +1,4 @@
-import { useParams } from '@tanstack/react-router'
+import { useCampaign } from '../campaign.ts'
 import { useCloseSurvey, useTableSurveys, type TableSurveys } from '../api.ts'
 import { NewSurveyForm } from '../components/NewSurveyForm.tsx'
 import { onDay } from '../format.ts'
@@ -12,7 +12,7 @@ import { Failed, Unloaded } from '../components/Notice.tsx'
  * privately; the answers are read here, by whoever runs the table, and nowhere else.
  */
 export function SurveysTab() {
-  const { id } = useParams({ from: '/shell/dashboard/campaign/tables/$id/surveys' })
+  const { slug: id } = useCampaign()
   const surveys = useTableSurveys(id)
   const kept = useDraftKey('survey', id)
   return (

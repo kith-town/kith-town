@@ -10,7 +10,7 @@ import {
 } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { noteCameFrom } from './came-from.ts'
-import { useRouteTitle } from './title.ts'
+import { arrived, firstPage, useRouteTitle } from './title.ts'
 import { showTimesIn } from './zone.ts'
 import { CampaignStop } from './components/CampaignStop.tsx'
 import { Header } from './components/Header.tsx'
@@ -21,7 +21,12 @@ import { SiteFooter } from './components/SiteFooter.tsx'
 import { Unreached, unreached } from './components/Unreached.tsx'
 import { Home } from './pages/Home.tsx'
 import { Games } from './pages/Games.tsx'
-import { GameHome } from './pages/GameHome.tsx'
+import { CampaignFrame } from './pages/Campaign.tsx'
+import { Moved } from './pages/Moved.tsx'
+import { Overview } from './pages/Overview.tsx'
+import { PartyTab } from './pages/PartyTab.tsx'
+import { SessionsTab } from './pages/SessionsTab.tsx'
+import { SettingsTab } from './pages/SettingsTab.tsx'
 import { Join } from './pages/Join.tsx'
 import { Invite } from './pages/Invite.tsx'
 import { Feedback } from './pages/Feedback.tsx'
@@ -33,7 +38,6 @@ import { Table } from './pages/Table.tsx'
 import { CirclePublic } from './pages/CirclePublic.tsx'
 import { Front as PublicFront } from './pages/Front.tsx'
 import { People } from './pages/People.tsx'
-import { RemindersTab } from './pages/RemindersTab.tsx'
 import { SurveysTab } from './pages/SurveysTab.tsx'
 import { SurveyPage } from './pages/SurveyPage.tsx'
 import { GameKnowledgePage, TableKnowledgePage } from './pages/KnowledgePage.tsx'
@@ -43,37 +47,45 @@ import { HowToTopicPage, HowToUse } from './pages/HowToUse.tsx'
 import { WhatsNew } from './pages/WhatsNew.tsx'
 import { About } from './pages/About.tsx'
 import { Conduct } from './pages/Conduct.tsx'
-import { Dashboard } from './components/Dashboard.tsx'
 import { Inbox } from './pages/Inbox.tsx'
-import { Tables } from './pages/Tables.tsx'
 import { CircleGamesTab } from './pages/CirclePage.tsx'
 import { SessionTab } from './pages/SessionTab.tsx'
 import { CircleChangesTab, CircleSettingsTab, CircleSignupsTab } from './pages/CircleAdmin.tsx'
-import { TableFrame, TablePage } from './pages/TablePage.tsx'
-import { TableSessions } from './pages/TableSessions.tsx'
-import { CampaignTab } from './pages/CampaignTab.tsx'
-import { RosterTab } from './pages/RosterTab.tsx'
-import { RecordTab } from './pages/RecordTab.tsx'
 import { farewell } from './farewell.ts'
 import { signInHref } from './signin.ts'
 import { SignInPage } from './pages/SignIn.tsx'
 import { SignedIn } from './pages/SignedIn.tsx'
 
+/** The pages anybody may open, which show somebody signed out what is theirs to see. */
+const OPEN: readonly string[] = [
+  '/shell/',
+  '/shell/games/$slug/',
+  '/shell/games/$slug/party',
+  '/shell/games/$slug/sessions'
+]
+
 /**
- * Every page here wears the site header, and every one of them is for people
- * who have signed in. Signed out, the only pages are the front page, the
- * slideshow, a circle's public page and each game's own page, as somebody not
- * on it sees it. A page under a game goes to the game's own, the list of games
- * to the front page, and anything else asks them to sign in and comes back to it.
+ * Every page here wears the site header, and is for people who have signed in. Signed out, the
+ * only ones are the front page and each campaign's own, as somebody not in it sees it (`OPEN`),
+ * which bring a header of their own. A page under a campaign goes to the campaign's own, the list
+ * of campaigns to the front page, and anything else asks them to sign in and comes back to it.
  */
 function Shell() {
   const me = useMe()
+  // The page that is drawn, not the address: that changes first, with the last page still up.
+  const route = useRouterState({ select: state => state.matches.at(-1)?.routeId ?? '' })
+  const path = useRouterState({ select: state => state.matches.at(-1)?.pathname ?? '' })
+  // A GM looking at their campaign as a stranger sees all of a stranger's page.
+  const poster = useRouterState({
+    select: state =>
+      state.matches.some(m => m.routeId === '/shell/games/$slug' && m.search.as === 'stranger')
+  })
   // Not known is not signed out: it keeps the address.
   if (!me.data) return <Unreached me={me} />
-  if (!me.data.signedIn) return <PublicOnly />
+  if (!me.data.signedIn) return OPEN.includes(route) ? <Outlet /> : <PublicOnly key={path} />
   return (
     <>
-      <Header coal />
+      {poster ? null : <Header coal />}
       <Outlet />
     </>
   )
@@ -82,10 +94,18 @@ function Shell() {
 function PublicOnly() {
   // Read once: while the redirect below is under way the router's location is
   // already the target, and reading it again would send it on to "/".
-  const [path] = useState(() => window.location.pathname)
-  const game = path.match(/^\/(?:games|table\/campaign)\/([^/]+)/)
+  const [[path, search]] = useState((): [string, string] => [
+    window.location.pathname,
+    window.location.search
+  ])
+  // What only its GM opens is asked for by its GM: they sign in and are back at it.
+  const gms = /^\/games\/[^/]+\/(?:surveys|settings|sessions\/[^/]+)\/?$/.test(path)
+  const game = gms ? null : path.match(/^\/(?:games|table\/campaign)\/([^/]+)/)
   if (game)
     return <Navigate to="/games/$slug" params={{ slug: decodeURIComponent(game[1]!) }} replace />
+  // So is the list of those you run.
+  const run = new URLSearchParams(search).get('show') === 'run' && farewell() === null
+  if (run) return <AskToSignIn />
   // Deleting one's data signs out on the spot: the front page says goodbye.
   if (/^\/(?:games|find)\/?$/.test(path) || farewell() !== null) return <Navigate to="/" replace />
   return <AskToSignIn />
@@ -127,24 +147,10 @@ const rootRoute = createRootRoute({
 })
 const shell = createRoute({ getParentRoute: () => rootRoute, id: 'shell', component: Shell })
 
-/**
- * The front page. Signed out, it says what Kith is and starts a circle (the
- * slideshow of Kith's own games is at /slideshow). Signed in, it is the usual
- * home with the site header.
- */
-function Front() {
-  const me = useMe()
-  if (!me.data) return <Unreached me={me} />
-  if (!me.data.signedIn) return <PublicFront />
-  return (
-    <>
-      <Header coal />
-      <Home />
-    </>
-  )
-}
+/** The front page. Signed out, it says what Kith.town is. Signed in, it is their Home. */
+const Front = () => (useMe().data?.signedIn ? <Home /> : <PublicFront />)
 
-const home = createRoute({ getParentRoute: () => rootRoute, path: '/', component: Front })
+const home = createRoute({ getParentRoute: () => shell, path: '/', component: Front })
 /** There is no searching for a game any more: the games are the hub. Old links land there. */
 const find = createRoute({
   getParentRoute: () => shell,
@@ -153,19 +159,85 @@ const find = createRoute({
     throw redirect({ to: '/games', replace: true })
   }
 })
+/** The lists on Campaigns. */
+export type Show = 'yours' | 'run' | 'others' | 'concluded'
+const SHOWS: readonly unknown[] = ['yours', 'run', 'others', 'concluded'] satisfies Show[]
+
+/**
+ * Which campaigns, and what brought somebody there: `gone`, a page that isn't there for them. For
+ * those you run, the circle a new one goes in; `new`, a new circle first; `connect`, a server link
+ * that ran out.
+ */
+export interface GamesSearch {
+  show?: Show
+  gone?: true
+  circle?: string
+  new?: true
+  connect?: 'expired'
+}
+const runSearch = (search: Record<string, unknown>): Omit<GamesSearch, 'show' | 'gone'> => ({
+  ...(typeof search.circle === 'string' || typeof search.circle === 'number'
+    ? { circle: String(search.circle) }
+    : {}),
+  ...('new' in search ? { new: true as const } : {}),
+  ...(search.connect === 'expired' ? { connect: 'expired' as const } : {})
+})
 const games = createRoute({
   getParentRoute: () => shell,
   path: '/games',
   component: Games,
-  validateSearch: (search: Record<string, unknown>): { gone?: true } =>
-    search.gone === true ? { gone: true } : {},
+  validateSearch: (search: Record<string, unknown>): GamesSearch => ({
+    ...(SHOWS.includes(search.show) ? { show: search.show as Show } : {}),
+    ...(search.gone === true ? { gone: true } : {}),
+    ...runSearch(search)
+  }),
   staticData: { title: 'Campaigns' }
 })
-/** A home base is full screen at the top, so it brings its own header. */
-const gameHome = createRoute({
-  getParentRoute: () => rootRoute,
+
+/** A campaign: its head and tabs stay on the page while its tabs change under them. */
+const campaign = createRoute({
+  getParentRoute: () => shell,
   path: '/games/$slug',
-  component: GameHome
+  component: CampaignFrame,
+  // Its GM looks at it as somebody not in it would.
+  validateSearch: (search: Record<string, unknown>): { as?: 'stranger' } =>
+    search.as === 'stranger' ? { as: 'stranger' } : {}
+})
+const overview = createRoute({
+  getParentRoute: () => campaign,
+  path: '/',
+  component: Overview,
+  staticData: { title: 'Campaign' }
+})
+const party = createRoute({
+  getParentRoute: () => campaign,
+  path: '/party',
+  component: PartyTab,
+  staticData: { title: 'Party' }
+})
+const sessions = createRoute({
+  getParentRoute: () => campaign,
+  path: '/sessions',
+  component: SessionsTab,
+  staticData: { title: 'Sessions' }
+})
+const session = createRoute({
+  getParentRoute: () => campaign,
+  path: '/sessions/$sessionId',
+  component: SessionTab,
+  staticData: { title: 'Session' }
+})
+const surveys = createRoute({
+  getParentRoute: () => campaign,
+  path: '/surveys',
+  component: SurveysTab,
+  staticData: { title: 'Surveys' }
+})
+const settings = createRoute({
+  getParentRoute: () => campaign,
+  path: '/settings',
+  component: SettingsTab,
+  staticData: { title: 'Settings' }
 })
 
 /** A new page arrives with the title typed on the home base. */
@@ -178,14 +250,8 @@ const gamePage = createRoute({
   component: GameKnowledgePage,
   validateSearch: titleSearch
 })
-/** The signed-in frame: the dashboard's pages, side by side under the site header. */
-const dashboard = createRoute({
-  getParentRoute: () => shell,
-  id: 'dashboard',
-  component: Dashboard
-})
 const inbox = createRoute({
-  getParentRoute: () => dashboard,
+  getParentRoute: () => shell,
   path: '/inbox',
   component: Inbox,
   staticData: { title: 'Inbox' }
@@ -195,145 +261,94 @@ const inbox = createRoute({
 export interface AgendaSearch {
   view?: 'list' | 'month'
   month?: string
+  /** Everything you can see, not your campaigns alone. */
+  all?: true
 }
 const agendaSearch = (search: Record<string, unknown>): AgendaSearch => ({
   ...(search.view === 'month' ? { view: 'month' as const } : {}),
   ...(typeof search.month === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(search.month)
     ? { month: search.month }
-    : {})
+    : {}),
+  ...(search.all === true ? { all: true as const } : {})
 })
 const agenda = createRoute({
-  getParentRoute: () => dashboard,
+  getParentRoute: () => shell,
   path: '/agenda',
   component: Agenda,
   staticData: { title: 'Agenda' },
   validateSearch: agendaSearch
 })
-/** The circle a new campaign goes in; `new`, a new circle first; `connect`, a server link that ran out. */
-export interface TablesSearch {
-  circle?: string
-  new?: true
-  connect?: 'expired'
-}
-const tablesSearch = (search: Record<string, unknown>): TablesSearch => ({
-  ...(typeof search.circle === 'string' || typeof search.circle === 'number'
-    ? { circle: String(search.circle) }
-    : {}),
-  ...('new' in search ? { new: true as const } : {}),
-  ...(search.connect === 'expired' ? { connect: 'expired' as const } : {})
-})
-/** The tables you run, and each one's tabs: what its page says first. */
+/** Where whoever runs a campaign worked on it, before each had one page: every old link goes on from here. */
 const tables = createRoute({
-  getParentRoute: () => dashboard,
+  getParentRoute: () => shell,
   path: '/tables',
-  component: Tables,
-  staticData: { title: 'Campaigns' },
-  validateSearch: tablesSearch
+  validateSearch: runSearch,
+  beforeLoad: ({ search }) => {
+    throw redirect({ to: '/games', search: { show: 'run', ...search }, replace: true })
+  }
 })
-/** Everybody at the tables you run. */
+const moved = createRoute({
+  getParentRoute: () => shell,
+  path: '/tables/$id',
+  component: Moved,
+  staticData: { title: 'Campaign' }
+})
+const movedTab = createRoute({
+  getParentRoute: () => shell,
+  path: '/tables/$id/$',
+  component: Moved,
+  staticData: { title: 'Campaign' }
+})
+/** Everybody in the campaigns you run. */
 const people = createRoute({
-  getParentRoute: () => dashboard,
+  getParentRoute: () => shell,
   path: '/people',
   component: People,
   staticData: { title: 'People' }
 })
-/** A campaign you run: its head and tabs stay on the page while its tabs change under them. */
-const campaign = createRoute({
-  getParentRoute: () => dashboard,
-  id: 'campaign',
-  component: TableFrame
-})
-const tableSessions = createRoute({
-  getParentRoute: () => campaign,
-  path: '/tables/$id',
-  component: TableSessions,
-  staticData: { title: 'Campaign' }
-})
-const tablePage = createRoute({
-  getParentRoute: () => campaign,
-  path: '/tables/$id/page',
-  component: TablePage,
-  staticData: { title: 'Campaign' }
-})
-const campaignTab = createRoute({
-  getParentRoute: () => campaign,
-  path: '/tables/$id/campaign',
-  component: CampaignTab,
-  staticData: { title: 'Campaign' }
-})
-const rosterTab = createRoute({
-  getParentRoute: () => campaign,
-  path: '/tables/$id/roster',
-  component: RosterTab,
-  staticData: { title: 'Campaign' }
-})
-const recordTab = createRoute({
-  getParentRoute: () => campaign,
-  path: '/tables/$id/record',
-  component: RecordTab,
-  staticData: { title: 'Campaign' }
-})
-const remindersTab = createRoute({
-  getParentRoute: () => campaign,
-  path: '/tables/$id/reminders',
-  component: RemindersTab,
-  staticData: { title: 'Campaign' }
-})
-const surveysTab = createRoute({
-  getParentRoute: () => campaign,
-  path: '/tables/$id/surveys',
-  component: SurveysTab,
-  staticData: { title: 'Campaign' }
-})
 /** A survey your GM sent you, from the Inbox or the DM. */
 const survey = createRoute({
-  getParentRoute: () => dashboard,
+  getParentRoute: () => shell,
   path: '/surveys/$id',
   component: SurveyPage,
   staticData: { title: 'Survey' }
 })
-const sessionTab = createRoute({
-  getParentRoute: () => campaign,
-  path: '/tables/$id/sessions/$sessionId',
-  component: SessionTab,
-  staticData: { title: 'Campaign' }
-})
-/** Circles had a tab of their own: its old addresses open Campaigns, and a circle's its settings. */
+/** Circles had a tab of their own: its old address opens Campaigns, and a circle's its settings. */
 const circles = createRoute({
-  getParentRoute: () => dashboard,
+  getParentRoute: () => shell,
   path: '/circles',
-  validateSearch: tablesSearch,
+  validateSearch: runSearch,
   beforeLoad: ({ search }) => {
-    throw redirect({ to: '/tables', search, replace: true })
+    throw redirect({ to: '/games', search: { show: 'run', ...search }, replace: true })
   }
 })
 const circlePage = createRoute({
-  getParentRoute: () => dashboard,
+  getParentRoute: () => shell,
   path: '/circles/$id',
   beforeLoad: ({ params }) => {
     throw redirect({ to: '/circles/$id/settings', params, replace: true })
   }
 })
 const circleGames = createRoute({
-  getParentRoute: () => dashboard,
+  getParentRoute: () => shell,
   path: '/circles/$id/games',
   component: CircleGamesTab,
   staticData: { title: 'Circle' }
 })
 const circleSettings = createRoute({
-  getParentRoute: () => dashboard,
+  getParentRoute: () => shell,
   path: '/circles/$id/settings',
   component: CircleSettingsTab,
   staticData: { title: 'Circle' }
 })
 const circleChanges = createRoute({
-  getParentRoute: () => dashboard,
+  getParentRoute: () => shell,
   path: '/circles/$id/changes',
   component: CircleChangesTab,
   staticData: { title: 'Circle' }
 })
 const circleSignups = createRoute({
-  getParentRoute: () => dashboard,
+  getParentRoute: () => shell,
   path: '/circles/$id/signups',
   component: CircleSignupsTab,
   staticData: { title: 'Circle' }
@@ -359,9 +374,9 @@ const rules = createRoute({
     throw redirect({ to: '/coc', replace: true })
   }
 })
-/** Your account. `/profile` was its address before the dashboard: it still answers. */
+/** Your account. `/profile` was its address before: it still answers. */
 const account = createRoute({
-  getParentRoute: () => dashboard,
+  getParentRoute: () => shell,
   path: '/account',
   component: Account,
   staticData: { title: 'Your account' }
@@ -385,7 +400,7 @@ const knowledge = createRoute({
   validateSearch: titleSearch
 })
 
-/** The slideshow of Kith's own games, for anyone; signed in, the header links here. */
+/** The slideshow of Kith's own games, for anyone; About links here. */
 const slideshow = createRoute({
   getParentRoute: () => rootRoute,
   path: '/slideshow',
@@ -492,33 +507,25 @@ const signedIn = createRoute({
 
 const routeTree = rootRoute.addChildren([
   shell.addChildren([
+    home,
     find,
     games,
+    campaign.addChildren([overview, party, sessions, session, surveys, settings]),
     gamePage,
-    dashboard.addChildren([
-      inbox,
-      agenda,
-      tables,
-      people,
-      campaign.addChildren([
-        tableSessions,
-        tablePage,
-        campaignTab,
-        rosterTab,
-        recordTab,
-        remindersTab,
-        surveysTab,
-        sessionTab
-      ]),
-      survey,
-      circles,
-      circlePage,
-      circleSettings,
-      circleGames,
-      circleChanges,
-      circleSignups,
-      account
-    ]),
+    inbox,
+    agenda,
+    tables,
+    moved,
+    movedTab,
+    people,
+    survey,
+    circles,
+    circlePage,
+    circleSettings,
+    circleGames,
+    circleChanges,
+    circleSignups,
+    account,
     coc,
     whatsNew,
     rules,
@@ -526,9 +533,7 @@ const routeTree = rootRoute.addChildren([
     table,
     knowledge
   ]),
-  home,
   slideshow,
-  gameHome,
   circlePublic,
   aboutPage,
   privacyPage,
@@ -543,9 +548,17 @@ const routeTree = rootRoute.addChildren([
 
 export const router = createRouter({ routeTree, defaultPreload: 'intent' })
 
+/** Whether anybody has done anything on this page yet. */
+let touched = false
+for (const act of ['pointerdown', 'keydown', 'click'])
+  addEventListener(act, () => (touched = true), { capture: true, once: true })
+
 router.subscribe('onResolved', ({ fromLocation, toLocation }) => {
   noteCameFrom(fromLocation?.pathname)
   sendView(toLocation.pathname)
+  // An old address goes on to its new one by itself: that is still the first page.
+  if (!fromLocation || !touched) firstPage()
+  else if (fromLocation.href !== toLocation.href) arrived()
 })
 
 declare module '@tanstack/react-router' {

@@ -14,8 +14,8 @@ const KITH_HOSTS: ReadonlySet<string> = new Set([
 
 /**
  * The Kith campaign a pasted link names, for a game site's "Run on Kith" box:
- * `https://kith.town/table/campaign/<id>` (or `/tables/<id>`, with or without a page after it, the
- * `https://` or the `www.`), or the bare id. Anything else is `undefined`.
+ * `https://kith.town/games/<id>` (or its older `/tables/<id>` and `/table/campaign/<id>`, with or
+ * without a page after it, the `https://` or the `www.`), or the bare id. Anything else is `undefined`.
  */
 export function kithCampaignId(link: string): string | undefined {
   const text = link.trim()
@@ -28,7 +28,7 @@ export function kithCampaignId(link: string): string | undefined {
   }
   if (!/^https?:$/.test(url.protocol) || !KITH_HOSTS.has(url.hostname) || url.port !== '')
     return undefined
-  const match = /^\/(?:table\/campaign|tables)\/([^/]+)/.exec(url.pathname)
+  const match = /^\/(?:games|tables|table\/campaign)\/([^/]+)/.exec(url.pathname)
   // As it stands: no id has a character an address would escape.
   const id = match?.[1]
   return id !== undefined && CAMPAIGN_ID.test(id) ? id : undefined

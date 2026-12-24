@@ -19,7 +19,7 @@ export function siteDecisionWords(
     case 'asking':
       return `The table is asked about ${daysOf(result.days)} for ${title}, each in their inbox. You settle it from yours.`
     case 'poll-open':
-      return `A date poll for ${title} is already open. Settle it on the campaign’s Record tab, or in your inbox once the answers are in.`
+      return `A date poll for ${title} is already open. Settle it on the campaign’s Sessions tab, or in your inbox once the answers are in.`
     case 'no-dates':
       return `Kith.town’s out of evenings to offer for ${title}. Open a date poll with your own on its Sessions tab, or call it off.`
     default:
@@ -65,7 +65,7 @@ export function decisionWords(
     case 'counting':
       return `${title} needs enough people to say yes now, so one person out doesn’t decide it. Nothing changed.`
     case 'poll-open':
-      return `A date poll for ${title} is already open. Settle it on the campaign’s Record tab on Kith.town, or in your inbox there.`
+      return `A date poll for ${title} is already open. Settle it on the campaign’s Sessions tab on Kith.town, or in your inbox there.`
     case 'locked':
       return `${title} is locked, so there’s no moving it now. You can still call it off.`
     case 'no-dates':

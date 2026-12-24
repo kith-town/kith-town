@@ -68,7 +68,7 @@ export async function campaignCard(
     .where(eq(schema.campaigns.id, campaignId))
     .get()
   if (!campaign) return { kind: 'not-yours' }
-  // The table's own words, as the site's card reads them: the Page tab wins.
+  // The table's own words, as the site's card reads them: its Settings win.
   const words = await gameWordsOf(env, campaign)
   const home = campaign.discordChannelId
   const ownChannel = home !== null && channels.includes(home)

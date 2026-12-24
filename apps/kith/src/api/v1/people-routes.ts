@@ -12,7 +12,7 @@ import { placesAt } from '../../campaigns/claims.ts'
 import { learnBots } from '../../campaigns/ghosts.ts'
 
 /**
- * Everybody at the tables you run (the dashboard's People page): which of
+ * Everybody at the tables you run (the People page): which of
  * your tables they sit at, or have signed up to while it forms, how often they came, when they last said they
  * couldn't, whether the bot can DM them, and who they play. Only the tables
  * `tablesOf` says you run count, so a person's other tables never show.
@@ -138,7 +138,7 @@ export async function peopleOf(env: Env, userId: PersonId, now: Date): Promise<P
     ]
   })
 
-  // The Record tab's counts (`flakeFor`), for every table at once: played sessions
+  // The Party tab's counts (`flakeFor`), for every table at once: played sessions
   // since each person joined that table, with a register row written for them.
   const counted = await d
     .select({

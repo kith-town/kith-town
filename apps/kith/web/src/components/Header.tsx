@@ -10,10 +10,19 @@ import { Button } from '@kithtown/ui/react/button'
 import { ThemeToggle } from '@kithtown/ui/react/theme-toggle'
 import { MODE } from '../mode-options.ts'
 import { accountWidth, keepAccountWidth } from '../was-signed-in.ts'
-import { InboxCount } from './Dashboard.tsx'
 import { FillZones, TellZone } from './FillZones.tsx'
+import { InboxCount } from './InboxCount.tsx'
 import { ModeArt } from './ModeArt.tsx'
 import { Failed } from './Notice.tsx'
+
+/** The menu, and the addresses each of its pages stands over. */
+const MENU = [
+  { to: '/', label: 'Home', over: /^\/$/ },
+  { to: '/agenda', label: 'Agenda', over: /^\/agenda/ },
+  // A GM's old addresses are under /tables: the menu is right on the way to the new one.
+  { to: '/games', label: 'Campaigns', over: /^\/(?:games|people|circles|tables|table)(?:\/|$)/ },
+  { to: '/inbox', label: 'Inbox', over: /^\/(?:inbox|surveys)/ }
+] as const
 
 let watching: ResizeObserver | undefined
 /** Keeps the account button's width as it changes: its picture and a longer name land late. */
@@ -52,15 +61,11 @@ export function Header({
   // Until Kith says who is here, the header is drawn for whoever was here last, their own part of it unseen.
   const held = me ? null : accountWidth()
   const signedIn = me ? me.signedIn : held !== null
-  // The header goes between Kith's parts; the dashboard's own side list goes
-  // around the dashboard. So the header has one Dashboard link, current on
-  // every dashboard page, with the inbox count beside it.
   const inbox = useInbox(me?.signedIn === true)
   const leave = useMutation({ mutationFn: () => signOut('/console/logout') })
   const waiting = waitingIn(inbox.data?.items ?? [])
-  const inDashboard = useRouterState({
-    select: state => state.matches.some(match => match.routeId.startsWith('/shell/dashboard'))
-  })
+  // The page that is drawn, not the address: that changes first, with the last page still up.
+  const page = useRouterState({ select: state => state.matches.at(-1)?.pathname ?? '' })
   const path = useRouterState({ select: state => state.resolvedLocation?.pathname })
   const nobody = me?.signedIn === false
   useEffect(() => {
@@ -86,16 +91,17 @@ export function Header({
       {/* Signed out, there is no app to get around: only the front page and the game pages. */}
       {signedIn ? (
         <nav aria-label="Main" className="site-nav">
-          <Link to="/games" activeProps={{ 'aria-current': 'page' }}>
-            Campaigns
-          </Link>
-          <Link to="/inbox" {...(inDashboard ? { 'aria-current': 'page' as const } : {})}>
-            Dashboard
-            <InboxCount waiting={waiting} />
-          </Link>
-          <Link to="/slideshow" activeProps={{ 'aria-current': 'page' }}>
-            Slideshow
-          </Link>
+          {MENU.map(({ to, label, over: mine }) => (
+            <Link
+              key={to}
+              to={to}
+              activeOptions={{ exact: true }}
+              {...(mine.test(page) ? { 'aria-current': 'page' as const } : {})}
+            >
+              {label}
+              {to === '/inbox' ? <InboxCount waiting={waiting} /> : null}
+            </Link>
+          ))}
         </nav>
       ) : (
         // Holds the room the links would, so sign-in sits at the far end.
