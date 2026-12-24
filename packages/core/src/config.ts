@@ -122,10 +122,3 @@ export function defineGame<const T extends GameConfig>(config: T): T {
   if (problems.length > 0) throw new GameConfigError(config.id, problems)
   return config
 }
-
-/** The newest edition, which a site serves at `/latest/`. */
-export function currentEdition(config: GameConfig): Edition {
-  const edition = config.editions.at(-1)
-  if (!edition) throw new GameConfigError(config.id, ['editions is empty'])
-  return edition
-}

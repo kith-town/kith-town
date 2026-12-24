@@ -1,9 +1,15 @@
 ---
-import Head from '@kithtown/astro/head'
+import { speculationRulesScript } from '@kithtown/astro/head-tags'
+
+const rules = speculationRulesScript({ exclude: ['/api/*'] })
 ---
 <html lang="en">
   <head>
-    <Head title="Lantern Hollow" description="An invented game." site="https://lantern.example" path="/" image="/og/site.png" breadcrumbs={[{ name: "Home", path: "/" }]} speculation={{ exclude: ["/api/*"] }} />
+    <title>Lantern Hollow</title>
+    <meta name="description" content="An invented game." />
+    <link rel="canonical" href="https://lantern.example/" />
+    <meta property="og:image" content="https://lantern.example/og/site.png" />
+    <Fragment set:html={rules} />
     <link rel="sitemap" href="/sitemap-index.xml" />
     <style>body { color: black; }</style>
   </head>

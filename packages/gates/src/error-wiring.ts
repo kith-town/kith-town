@@ -11,7 +11,11 @@
  * call that is commented out does not count.
  */
 
-import { ERROR_REPORT_PATH } from './server'
+/**
+ * Where the browser posts its reports, as `@kithtown/worker/errors` names it. Written out, so the
+ * gates need no server package; `scripts/kit-usage.test.ts` holds the two equal.
+ */
+export const ERROR_REPORT_PATH = '/__errors'
 
 /** The slice of a `wrangler.jsonc` the check reads. */
 export interface WranglerObservability {

@@ -16,7 +16,7 @@
 // saves first calls preventDefault(), the answer goes back, and the page sets
 // `value` once the save lands. Left alone, the pressed answer stays, so a
 // page can show it while its write is in flight and set `value` after.
-// A React or Vue page that holds the answer in its own state cancels every
+// A React page that holds the answer in its own state cancels every
 // `st-change` and passes `value` from that state: the wrappers write `value`
 // only when it changes, so a value the element moved itself is not put back.
 // Copy writes `url` with `navigator.clipboard` (or the `writeText` property)

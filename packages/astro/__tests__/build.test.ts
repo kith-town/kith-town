@@ -5,7 +5,8 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { agentUseSection } from '@kithtown/api'
 import { build } from 'astro'
-import kithtown, { BuildRefusal, type KithTownOptions, scriptHash } from '../src'
+import kithtown, { BuildRefusal, type KithTownOptions } from '../src'
+import { scriptHash } from '../src/headers'
 import { game } from './game'
 
 // No telemetry from a test build.

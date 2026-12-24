@@ -1,9 +1,11 @@
+import { parseJson } from '../src/d1/sql'
+import { sitePath } from '../src/http'
 import { expect, test } from 'bun:test'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { json, sitePath } from '../src'
-import { d1Sql, parseJson } from '../src/d1'
+import { json } from '../src'
+import { d1Sql } from '../src/d1'
 import { testDatabase } from '../src/d1/testing'
 
 test('the harness serves Sql and D1 over one database', async () => {

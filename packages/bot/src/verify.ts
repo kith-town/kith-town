@@ -8,7 +8,7 @@ export const SIGNATURE_HEADER = 'x-signature-ed25519'
 export const TIMESTAMP_HEADER = 'x-signature-timestamp'
 
 /** How far a request's timestamp may be from the clock, either way. */
-export const TIMESTAMP_WINDOW_SECONDS: number = 5 * 60
+const TIMESTAMP_WINDOW_SECONDS: number = 5 * 60
 
 /** Ed25519 signatures are 64 bytes; public keys 32. */
 const SIGNATURE_BYTES = 64

@@ -1,8 +1,10 @@
+import { codeOf } from '../src/observability'
+import { observabilityProblems } from '../src/observability'
 import { describe, expect, test } from 'bun:test'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { type CheckContext, codeOf, observability, observabilityProblems } from '../src/index'
+import { type CheckContext, observability } from '../src/index'
 
 function tree(files: Record<string, string>): string {
   const root = mkdtempSync(join(tmpdir(), 'gates-observability-'))

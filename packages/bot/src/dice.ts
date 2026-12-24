@@ -137,11 +137,3 @@ export function rollNotation(
     steps: result.rolls.flatMap(r => r.description)
   }
 }
-
-/** One die with this many sides. Throws a RangeError for anything but a whole number of 1 or more. */
-export function rollDie(sides: number, randomFn?: RandomFn): number {
-  if (!Number.isSafeInteger(sides) || sides < 1) {
-    throw new RangeError(`A die needs a whole number of sides, not ${sides}`)
-  }
-  return (randomFn ? roll({ sides }, { randomFn }) : roll({ sides })).total
-}

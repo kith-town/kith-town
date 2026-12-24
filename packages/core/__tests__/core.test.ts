@@ -1,17 +1,8 @@
+import { slugify } from '../src/slug'
+import { GameConfigError, isWebRules } from '../src/config'
+import { isSource } from '../src/source'
 import { describe, expect, test } from 'bun:test'
-import {
-  createRegistry,
-  currentEdition,
-  defineGame,
-  entityPath,
-  formatCitation,
-  GameConfigError,
-  type GameConfig,
-  isSlug,
-  isSource,
-  isWebRules,
-  slugify
-} from '../src/index'
+import { defineGame, entityPath, formatCitation, type GameConfig, isSlug } from '../src/index'
 
 const game = {
   id: 'example-game',
@@ -68,9 +59,8 @@ describe('slugs', () => {
 })
 
 describe('game config', () => {
-  test('accepts a valid config and finds the current edition', () => {
+  test('accepts a valid config', () => {
     expect(defineGame(game)).toBe(game)
-    expect(currentEdition(game).version).toBe('1.1')
   })
   test('reports every problem at once', () => {
     const bad = {
@@ -102,39 +92,5 @@ describe('game config', () => {
     expect(() => defineGame({ ...game, rules: { web: 'not a url' } })).toThrow(
       'rules.web "not a url" is not a URL'
     )
-  })
-})
-
-describe('registry', () => {
-  const registry = createRegistry([
-    {
-      id: 'salvage-union',
-      name: 'Salvage Union',
-      site: 'https://salvageunion.io',
-      aliases: ['SU']
-    },
-    { id: 'daggerheart', name: 'Daggerheart', site: 'https://duality.town', aliases: ['DH'] },
-    { id: 'blades-in-the-dark', name: 'Blades in the Dark' }
-  ])
-  test('lists by name and gets by id', () => {
-    expect(registry.list().map(entry => entry.id)).toEqual([
-      'blades-in-the-dark',
-      'daggerheart',
-      'salvage-union'
-    ])
-    expect(registry.get('daggerheart')?.name).toBe('Daggerheart')
-  })
-  test('searches names first, then words and aliases', () => {
-    expect(registry.search('sal').map(entry => entry.id)).toEqual(['salvage-union'])
-    expect(registry.search('dark').map(entry => entry.id)).toEqual(['blades-in-the-dark'])
-    expect(registry.search('dh').map(entry => entry.id)).toEqual(['daggerheart'])
-  })
-  test('refuses duplicate ids', () => {
-    expect(() =>
-      createRegistry([
-        { id: 'a', name: 'A' },
-        { id: 'a', name: 'B' }
-      ])
-    ).toThrow(TypeError)
   })
 })

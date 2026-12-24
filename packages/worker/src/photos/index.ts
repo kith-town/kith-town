@@ -18,7 +18,7 @@
 import { reportError } from '../errors/server'
 
 /** The types a picture may be, each with the extension its key takes. */
-export const PHOTO_TYPES: Readonly<Record<string, string>> = {
+const PHOTO_TYPES: Readonly<Record<string, string>> = {
   'image/webp': 'webp',
   'image/jpeg': 'jpg',
   'image/png': 'png'
@@ -28,7 +28,7 @@ export const PHOTO_TYPES: Readonly<Record<string, string>> = {
 export const PHOTO_KEY: RegExp = /^[0-9a-f-]{36}\.(?:webp|jpg|png)$/
 
 /** A file whose address is never reused: any cache may keep it for a year. */
-export const IMMUTABLE = 'public, max-age=31536000, immutable'
+const IMMUTABLE = 'public, max-age=31536000, immutable'
 
 /** The slice of an R2 binding uploads and serving use, so tests can stand in for it. */
 export interface PhotoBucket {

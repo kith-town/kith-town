@@ -342,6 +342,128 @@
     padding: 1rem;
   }
 
+  /* A row that wraps: buttons, links. */
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  /* An entry as a card: the specimen's, and each package's, which opens. */
+  .card {
+    background: var(--st-raised);
+    color: var(--st-ink);
+    border: 1px solid var(--st-line);
+    border-radius: var(--st-radius-lg);
+    overflow: hidden;
+  }
+
+  .card[open],
+  article.card {
+    border-color: var(--st-line-strong);
+  }
+
+  .card-head {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-block-size: 44px;
+    padding: 0.5rem 1rem;
+  }
+
+  summary.card-head {
+    cursor: pointer;
+    list-style: none;
+  }
+
+  summary.card-head::-webkit-details-marker {
+    display: none;
+  }
+
+  summary.card-head:hover {
+    background: var(--st-sunken);
+  }
+
+  summary.card-head:focus-visible {
+    outline-offset: -2px;
+  }
+
+  summary.card-head::after {
+    content: '';
+    flex: none;
+    inline-size: 0.6rem;
+    block-size: 0.6rem;
+    border: solid var(--st-ink-subtle);
+    border-width: 0 2px 2px 0;
+    rotate: 45deg;
+    translate: 0 -2px;
+  }
+
+  .card[open] > summary.card-head::after {
+    rotate: 225deg;
+    translate: 0 2px;
+  }
+
+  .card-title {
+    display: grid;
+    flex: 1;
+    min-inline-size: 0;
+  }
+
+  .card-name {
+    font: 700 1rem / 1.25 var(--st-font-display);
+  }
+
+  .card-kicker {
+    color: var(--st-ink-subtle);
+    font-size: 0.875rem;
+  }
+
+  .card-body {
+    display: grid;
+    gap: 0.75rem;
+    min-inline-size: 0;
+    padding: 0.75rem 1rem 1rem;
+    border-block-start: 1px solid var(--st-line);
+  }
+
+  .card-body > * {
+    min-inline-size: 0;
+    margin: 0;
+  }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+    gap: 0.5rem;
+  }
+
+  .stats > div {
+    display: grid;
+    gap: 2px;
+    padding: 0.5rem 0.75rem;
+    background: var(--st-sunken);
+    border: 1px solid var(--st-line);
+    border-radius: var(--st-radius);
+  }
+
+  .stats dt {
+    color: var(--st-ink-subtle);
+    font: 600 0.75rem / 1.2 var(--st-font-body);
+  }
+
+  .stats dd {
+    margin: 0;
+    font: 700 1.25rem / 1.2 var(--st-font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .docs {
+    display: grid;
+    gap: 0.5rem;
+  }
+
   /* The map: three layers, each a row of package tiles. */
   .layers {
     display: grid;

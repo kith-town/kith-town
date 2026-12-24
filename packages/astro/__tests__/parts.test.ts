@@ -6,35 +6,43 @@ import { pathToFileURL } from 'node:url'
 import { agentUseSection } from '@kithtown/api'
 import type { AstroIntegrationLogger } from 'astro'
 import kithtown, {
-  ALWAYS_EXCLUDED,
   BuildRefusal,
   type BuiltPage,
   contentType,
   deadLinks,
+  readBuild,
+  redirectsFile,
+  refusals,
+  type SiteFacts,
+  sitemapFilter,
+  servedPath,
+  uuidLinks,
+  llmsFile,
+  sitemapUrls
+} from '../src'
+import {
+  collectFiles,
+  filePathProblems,
+  pathProblem,
+  reusable,
+  writeFiles,
+  writePreviews
+} from '../src/files'
+import { componentEmbedScript } from '../src/head-tags'
+import { redirectProblems } from '../src/redirects'
+import {
   headProblems,
   homeProblems,
   linksIn,
   missingHead,
   notFoundProblems,
-  pathProblem,
-  readBuild,
-  redirectProblems,
-  redirectsFile,
   redirectTargetProblems,
-  refusals,
   routeOfFile,
-  type SiteFacts,
-  sitemapFilter,
-  servedPath,
   sitePath,
   srcsetUrls,
-  uuidLinks,
-  withoutBase,
-  llmsFile,
-  sitemapUrls
-} from '../src'
-import { collectFiles, filePathProblems, reusable, writeFiles, writePreviews } from '../src/files'
-import { componentEmbedScript, headTags, renderHead } from '../src/head-tags'
+  withoutBase
+} from '../src/refusals'
+import { ALWAYS_EXCLUDED } from '../src/sitemap'
 import { game } from './game'
 
 const page = (route: string, body: string, head = '<title>A page</title>'): BuiltPage => ({
@@ -311,50 +319,6 @@ describe('page heads', () => {
     )
     expect(() => componentEmbedScript('not json')).toThrow()
   })
-
-  test('tags for a page, with absolute URLs and escaped values', () => {
-    const html = renderHead(
-      headTags({
-        title: 'Fire & "Ice"',
-        description: 'A <spell>.',
-        site: 'https://lantern.example/',
-        path: '/spells/fire/',
-        image: '/og/spells/fire.png',
-        imageAlt: 'A card',
-        siteName: 'Lantern Hollow'
-      })
-    )
-    expect(html).toBe(
-      [
-        '<title>Fire &amp; &quot;Ice&quot;</title>',
-        '<link rel="canonical" href="https://lantern.example/spells/fire/">',
-        '<meta name="description" content="A &lt;spell&gt;.">',
-        '<meta property="og:type" content="website">',
-        '<meta property="og:url" content="https://lantern.example/spells/fire/">',
-        '<meta property="og:title" content="Fire &amp; &quot;Ice&quot;">',
-        '<meta property="og:site_name" content="Lantern Hollow">',
-        '<meta property="og:description" content="A &lt;spell&gt;.">',
-        '<meta property="og:image" content="https://lantern.example/og/spells/fire.png">',
-        '<meta property="og:image:alt" content="A card">',
-        '<meta name="twitter:card" content="summary_large_image">'
-      ].join('\n')
-    )
-    const bare = headTags({
-      title: 'T',
-      site: 'https://lantern.example',
-      path: '/x/',
-      noindex: true
-    })
-    expect(bare.map(t => t.attrs.name ?? t.attrs.property ?? t.tag)).toEqual([
-      'title',
-      'link',
-      'robots',
-      'og:type',
-      'og:url',
-      'og:title',
-      'twitter:card'
-    ])
-  })
 })
 
 describe('review fixes', () => {
@@ -444,15 +408,6 @@ describe('review fixes', () => {
     const keep = sitemapFilter()
     expect(keep('https://lantern.example/errata/2.0a/')).toBe(true)
     expect(keep('https://lantern.example/data.json')).toBe(false)
-  })
-
-  test('a head on a site with a path still writes the page path on the origin', () => {
-    const [, canonical] = headTags({
-      title: 'T',
-      site: 'https://x.example/srd/',
-      path: '/srd/spells/'
-    })
-    expect(canonical?.attrs.href).toBe('https://x.example/srd/spells/')
   })
 })
 
@@ -622,18 +577,6 @@ describe('fourth review', () => {
       linksIn('<img srcset="/a-1x.webp 1x, /a-2x.webp 2x"><video poster="/p.jpg"></video>')
     ).toEqual(['/a-1x.webp', '/a-2x.webp', '/p.jpg'])
   })
-
-  test('a relative preview image is relative to the page', () => {
-    const tags = headTags({
-      title: 'T',
-      site: 'https://x.example',
-      path: '/srd/spells/',
-      image: 'og.png'
-    })
-    expect(tags.find(t => t.attrs.property === 'og:image')?.attrs.content).toBe(
-      'https://x.example/srd/spells/og.png'
-    )
-  })
 })
 
 describe('fifth review', () => {
@@ -641,15 +584,6 @@ describe('fifth review', () => {
     expect(srcsetUrls('/a.png 1x,/b.png 2x')).toEqual(['/a.png', '/b.png'])
     expect(srcsetUrls('/a.png, /b.png')).toEqual(['/a.png', '/b.png'])
     expect(srcsetUrls(' /a.png 480w, /b.png 800w ')).toEqual(['/a.png', '/b.png'])
-  })
-
-  test('a request path starting // stays on the site', () => {
-    const [, canonical] = headTags({
-      title: 'T',
-      site: 'https://x.example',
-      path: '//evil.example/x'
-    })
-    expect(canonical?.attrs.href).toBe('https://x.example/evil.example/x')
   })
 
   test('the sitemap compares decoded paths with the files', () => {

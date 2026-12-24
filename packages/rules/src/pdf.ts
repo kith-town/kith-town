@@ -252,11 +252,6 @@ export function readPdf(bytes: Uint8Array, options: PdfOptions = {}): PdfLine[][
   return pages
 }
 
-/** All of a line's text. */
-export function lineText(line: PdfLine): string {
-  return line.runs.map(r => r.text).join('')
-}
-
 /** Lines of one paragraph to one run list: a hyphen or dash at a line end joins without a space. */
 export function joinLines(lines: readonly PdfLine[]): PdfRun[] {
   const runs: PdfRun[] = []

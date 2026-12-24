@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { changelogFeed, changelogFromLog, changelogItemHtml, readChangelog } from '../src/changelog'
+import { changelogFromLog, changelogItemHtml, readChangelog } from '../src/changelog'
 
 const REPO = 'https://github.com/example/site'
 
@@ -49,7 +49,7 @@ describe('changelogFromLog', () => {
   })
 })
 
-test('with times, each day carries its latest change, and the feed says so', () => {
+test('with times, each day carries its latest change', () => {
   const entries = changelogFromLog(
     [
       '2026-12-16T18:00:00-05:00\tfix(web): b (#2)',
@@ -60,8 +60,6 @@ test('with times, each day carries its latest change, and the feed says so', () 
   expect(entries).toEqual([
     { date: '2026-12-16', items: ['b', 'a'], updated: '2026-12-16T23:00:00.000Z' }
   ])
-  const feed = changelogFeed(entries, { site: 'https://x.town', title: 't', author: 'a' })
-  expect(feed.match(/<updated>2026-12-16T23:00:00.000Z<\/updated>/g)).toHaveLength(2)
 })
 
 test('a time is read as UTC: its day and updated agree across time zones', () => {
@@ -81,28 +79,6 @@ test('readChangelog answers an empty list outside a repository', () => {
 
 test('readChangelog reads this repository', () => {
   expect(Array.isArray(readChangelog(import.meta.dir))).toBe(true)
-})
-
-describe('changelogFeed', () => {
-  test('one Atom entry a day, linking its heading, items escaped', () => {
-    const feed = changelogFeed(
-      [{ date: '2026-12-16', items: [`a <b> & c ([#1](${REPO}/pull/1))`] }],
-      { site: 'https://example.town', title: 'Changelog · Example', author: 'Example' }
-    )
-    expect(feed).toStartWith('<?xml version="1.0" encoding="utf-8"?>')
-    expect(feed).toContain('<id>https://example.town/changelog/</id>')
-    expect(feed).toContain('href="https://example.town/changelog.xml"')
-    expect(feed).toContain('<updated>2026-12-16T00:00:00Z</updated>')
-    expect(feed).toContain('<link href="https://example.town/changelog/#2026-12-16"/>')
-    expect(feed).toContain('a &amp;lt;b&amp;gt; &amp;amp; c')
-    expect(feed).not.toContain('<subtitle>')
-  })
-
-  test('an empty changelog is still a valid feed', () => {
-    expect(changelogFeed([], { site: 'https://x.town', title: 't', author: 'a' })).toContain(
-      '<updated>1970-01-01T00:00:00Z</updated>'
-    )
-  })
 })
 
 test('changelogItemHtml links https links and escapes the rest', () => {

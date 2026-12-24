@@ -89,7 +89,7 @@ export const signedInAs = async (
   to: unknown
 ): Promise<Response> =>
   json({ to: sitePath(typeof to === 'string' ? to : null, c.frontDoor) }, 200, [
-    sessionSet(c, request, url, token, SESSION_MS / 1000),
+    sessionSet(c, url, token, SESSION_MS / 1000),
     ...backHere(c, request, url),
     ...(await freshSet(c, url, accountId))
   ])
@@ -539,7 +539,7 @@ export async function changePassword(
   await c.config.sql.run(`delete from ${c.tables.sessions} where account_id = ?`, accountId)
   const token = await openSession(c.config.sql, accountId, at, c.tables)
   const headers = new Headers({ 'cache-control': 'no-store' })
-  headers.append('set-cookie', sessionSet(c, request, url, token, SESSION_MS / 1000))
+  headers.append('set-cookie', sessionSet(c, url, token, SESSION_MS / 1000))
   // The current password was just given: as recent a sign-in as any.
   for (const cookie of await freshSet(c, url, accountId)) headers.append('set-cookie', cookie)
   return new Response(null, { status: 204, headers })

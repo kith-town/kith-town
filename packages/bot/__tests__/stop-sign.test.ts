@@ -1,5 +1,7 @@
+import { stopSignWords } from '../src/stop-sign'
+import { stopSignContent } from '../src/stop-sign'
+import { stopResumedContent } from '../src/stop-sign'
 import { describe, expect, test } from 'bun:test'
-import { stopResumedContent, stopSignContent, stopSignWords } from '../src/index'
 
 describe('stopSignWords', () => {
   test('names the game, never who pressed it, and asks no reason', () => {

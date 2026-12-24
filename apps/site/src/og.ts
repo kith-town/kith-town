@@ -9,7 +9,7 @@ import {
   type PreviewFont,
   type PreviewNode
 } from '@kithtown/astro/og'
-import { LANTERN } from '@kithtown/ui/lantern'
+import { lanternDark } from './lantern.ts'
 
 /** Where the image is served, and what the page heads name. */
 export const OG_PATH = '/og/site.png'
@@ -18,15 +18,15 @@ export const OG_PATH = '/og/site.png'
 export const TAGLINE =
   'Tools for tables: rules pages, dice, a Discord bot and the server behind them, in one open-source TypeScript framework.'
 
-const L = LANTERN.dark
+const role = (name: string): string => lanternDark(`--st-${name}`)
 const C = {
-  ground: L.ground,
-  raised: L.raised,
-  line: L.line,
-  ink: L.ink,
-  muted: L.inkMuted,
-  brand: L.brand,
-  onBrand: L.onBrand
+  ground: role('ground'),
+  raised: role('raised'),
+  line: role('line'),
+  ink: role('ink'),
+  muted: role('ink-muted'),
+  brand: role('brand'),
+  onBrand: role('on-brand')
 } as const
 
 const MARK = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M16.00 32.00A16 16 0 1 1 48.00 32.00A16 16 0 1 1 16.00 32.00ZM19.50 32.00A12.5 12.5 0 1 0 44.50 32.00A12.5 12.5 0 1 0 19.50 32.00ZM26.50 8.50A5.5 5.5 0 1 1 37.50 8.50A5.5 5.5 0 1 1 26.50 8.50ZM47.35 20.25A5 5 0 1 1 57.35 20.25A5 5 0 1 1 47.35 20.25ZM47.35 43.75A5 5 0 1 1 57.35 43.75A5 5 0 1 1 47.35 43.75ZM27.00 55.50A5 5 0 1 1 37.00 55.50A5 5 0 1 1 27.00 55.50ZM6.65 43.75A5 5 0 1 1 16.65 43.75A5 5 0 1 1 6.65 43.75ZM6.65 20.25A5 5 0 1 1 16.65 20.25A5 5 0 1 1 6.65 20.25Z" fill="${C.brand}" fill-rule="evenodd"/></svg>`

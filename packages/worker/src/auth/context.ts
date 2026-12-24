@@ -45,7 +45,6 @@ export function authContext(config: AuthConfig): AuthCtx {
     ...given,
     exportAccount:
       given.exportAccount ?? (config.exportAccount ? AUTH_PATHS.exportAccount : undefined),
-    activity: given.activity ?? (config.activity ? AUTH_PATHS.activity : undefined),
     testSignIn: given.testSignIn ?? (config.testSignIn ? AUTH_PATHS.testSignIn : undefined),
     ...Object.fromEntries(
       PASSWORD_ROUTES.map(name => [

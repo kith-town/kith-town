@@ -1,6 +1,6 @@
 {
   "name": "@kithtown/ui",
-  "description": "The SRD sites' shared UI as Lit web components, themed per site through --st-* role tokens, with React, Vue, Svelte and Astro wrappers",
+  "description": "The SRD sites' shared UI as Lit web components, themed per site through --st-* role tokens, with React, Svelte and Astro wrappers",
   "version": "3.15.1",
   "type": "module",
   "license": "MIT",
@@ -55,12 +55,6 @@
         "default": "./dist/citation.js"
       }
     },
-    "./cluster": {
-      "import": {
-        "types": "./dist/cluster.d.ts",
-        "default": "./dist/cluster.js"
-      }
-    },
     "./confirm": {
       "import": {
         "types": "./dist/confirm.d.ts",
@@ -83,12 +77,6 @@
       "import": {
         "types": "./dist/discord-reply.d.ts",
         "default": "./dist/discord-reply.js"
-      }
-    },
-    "./entity-card": {
-      "import": {
-        "types": "./dist/entity-card.d.ts",
-        "default": "./dist/entity-card.js"
       }
     },
     "./field": {
@@ -175,22 +163,10 @@
         "default": "./dist/radio.js"
       }
     },
-    "./radio-group": {
-      "import": {
-        "types": "./dist/radio-group.d.ts",
-        "default": "./dist/radio-group.js"
-      }
-    },
     "./status": {
       "import": {
         "types": "./dist/status.d.ts",
         "default": "./dist/status.js"
-      }
-    },
-    "./lantern": {
-      "import": {
-        "types": "./dist/lantern.d.ts",
-        "default": "./dist/lantern.js"
       }
     },
     "./react/account-menu": {
@@ -229,12 +205,6 @@
         "default": "./dist/react/citation.js"
       }
     },
-    "./react/cluster": {
-      "import": {
-        "types": "./dist/react/cluster.d.ts",
-        "default": "./dist/react/cluster.js"
-      }
-    },
     "./react/confirm": {
       "import": {
         "types": "./dist/react/confirm.d.ts",
@@ -257,12 +227,6 @@
       "import": {
         "types": "./dist/react/discord-reply.d.ts",
         "default": "./dist/react/discord-reply.js"
-      }
-    },
-    "./react/entity-card": {
-      "import": {
-        "types": "./dist/react/entity-card.d.ts",
-        "default": "./dist/react/entity-card.js"
       }
     },
     "./react/field": {
@@ -349,12 +313,6 @@
         "default": "./dist/react/radio.js"
       }
     },
-    "./react/radio-group": {
-      "import": {
-        "types": "./dist/react/radio-group.d.ts",
-        "default": "./dist/react/radio-group.js"
-      }
-    },
     "./react/search": {
       "import": {
         "types": "./dist/react/search.d.ts",
@@ -365,18 +323,6 @@
       "import": {
         "types": "./dist/react/segmented.d.ts",
         "default": "./dist/react/segmented.js"
-      }
-    },
-    "./react/stack": {
-      "import": {
-        "types": "./dist/react/stack.d.ts",
-        "default": "./dist/react/stack.js"
-      }
-    },
-    "./react/stat-block": {
-      "import": {
-        "types": "./dist/react/stat-block.d.ts",
-        "default": "./dist/react/stat-block.js"
       }
     },
     "./react/state": {
@@ -469,18 +415,6 @@
         "default": "./dist/kith/ssr.js"
       }
     },
-    "./stack": {
-      "import": {
-        "types": "./dist/stack.d.ts",
-        "default": "./dist/stack.js"
-      }
-    },
-    "./stat-block": {
-      "import": {
-        "types": "./dist/stat-block.d.ts",
-        "default": "./dist/stat-block.js"
-      }
-    },
     "./state": {
       "import": {
         "types": "./dist/state.d.ts",
@@ -547,258 +481,10 @@
         "default": "./dist/tooltip.js"
       }
     },
-    "./vue/account-menu": {
-      "import": {
-        "types": "./dist/vue/account-menu.d.ts",
-        "default": "./dist/vue/account-menu.js"
-      }
-    },
-    "./vue/backup-tools": {
-      "import": {
-        "types": "./dist/vue/backup-tools.d.ts",
-        "default": "./dist/vue/backup-tools.js"
-      }
-    },
-    "./vue/box": {
-      "import": {
-        "types": "./dist/vue/box.d.ts",
-        "default": "./dist/vue/box.js"
-      }
-    },
-    "./vue/button": {
-      "import": {
-        "types": "./dist/vue/button.d.ts",
-        "default": "./dist/vue/button.js"
-      }
-    },
-    "./vue/checkbox": {
-      "import": {
-        "types": "./dist/vue/checkbox.d.ts",
-        "default": "./dist/vue/checkbox.js"
-      }
-    },
-    "./vue/citation": {
-      "import": {
-        "types": "./dist/vue/citation.d.ts",
-        "default": "./dist/vue/citation.js"
-      }
-    },
-    "./vue/cluster": {
-      "import": {
-        "types": "./dist/vue/cluster.d.ts",
-        "default": "./dist/vue/cluster.js"
-      }
-    },
-    "./vue/confirm": {
-      "import": {
-        "types": "./dist/vue/confirm.d.ts",
-        "default": "./dist/vue/confirm.js"
-      }
-    },
-    "./vue/data-table": {
-      "import": {
-        "types": "./dist/vue/data-table.d.ts",
-        "default": "./dist/vue/data-table.js"
-      }
-    },
-    "./vue/dialog": {
-      "import": {
-        "types": "./dist/vue/dialog.d.ts",
-        "default": "./dist/vue/dialog.js"
-      }
-    },
-    "./vue/discord-reply": {
-      "import": {
-        "types": "./dist/vue/discord-reply.d.ts",
-        "default": "./dist/vue/discord-reply.js"
-      }
-    },
-    "./vue/entity-card": {
-      "import": {
-        "types": "./dist/vue/entity-card.d.ts",
-        "default": "./dist/vue/entity-card.js"
-      }
-    },
-    "./vue/field": {
-      "import": {
-        "types": "./dist/vue/field.d.ts",
-        "default": "./dist/vue/field.js"
-      }
-    },
-    "./vue/select": {
-      "import": {
-        "types": "./dist/vue/select.d.ts",
-        "default": "./dist/vue/select.js"
-      }
-    },
-    "./vue/footer": {
-      "import": {
-        "types": "./dist/vue/footer.d.ts",
-        "default": "./dist/vue/footer.js"
-      }
-    },
-    "./vue/inbox-item": {
-      "import": {
-        "types": "./dist/vue/inbox-item.d.ts",
-        "default": "./dist/vue/inbox-item.js"
-      }
-    },
-    "./vue/install-prompt": {
-      "import": {
-        "types": "./dist/vue/install-prompt.d.ts",
-        "default": "./dist/vue/install-prompt.js"
-      }
-    },
-    "./vue/jrvs-works-stamp": {
-      "import": {
-        "types": "./dist/vue/jrvs-works-stamp.d.ts",
-        "default": "./dist/vue/jrvs-works-stamp.js"
-      }
-    },
-    "./vue/kithtown-stamp": {
-      "import": {
-        "types": "./dist/vue/kithtown-stamp.d.ts",
-        "default": "./dist/vue/kithtown-stamp.js"
-      }
-    },
-    "./vue/tip-jar": {
-      "import": {
-        "types": "./dist/vue/tip-jar.d.ts",
-        "default": "./dist/vue/tip-jar.js"
-      }
-    },
-    "./vue/month": {
-      "import": {
-        "types": "./dist/vue/month.d.ts",
-        "default": "./dist/vue/month.js"
-      }
-    },
-    "./vue/note": {
-      "import": {
-        "types": "./dist/vue/note.d.ts",
-        "default": "./dist/vue/note.js"
-      }
-    },
-    "./vue/page": {
-      "import": {
-        "types": "./dist/vue/page.d.ts",
-        "default": "./dist/vue/page.js"
-      }
-    },
-    "./vue/popover": {
-      "import": {
-        "types": "./dist/vue/popover.d.ts",
-        "default": "./dist/vue/popover.js"
-      }
-    },
-    "./vue/prose": {
-      "import": {
-        "types": "./dist/vue/prose.d.ts",
-        "default": "./dist/vue/prose.js"
-      }
-    },
-    "./vue/radio": {
-      "import": {
-        "types": "./dist/vue/radio.d.ts",
-        "default": "./dist/vue/radio.js"
-      }
-    },
-    "./vue/radio-group": {
-      "import": {
-        "types": "./dist/vue/radio-group.d.ts",
-        "default": "./dist/vue/radio-group.js"
-      }
-    },
-    "./vue/search": {
-      "import": {
-        "types": "./dist/vue/search.d.ts",
-        "default": "./dist/vue/search.js"
-      }
-    },
-    "./vue/segmented": {
-      "import": {
-        "types": "./dist/vue/segmented.d.ts",
-        "default": "./dist/vue/segmented.js"
-      }
-    },
-    "./vue/stack": {
-      "import": {
-        "types": "./dist/vue/stack.d.ts",
-        "default": "./dist/vue/stack.js"
-      }
-    },
-    "./vue/stat-block": {
-      "import": {
-        "types": "./dist/vue/stat-block.d.ts",
-        "default": "./dist/vue/stat-block.js"
-      }
-    },
-    "./vue/state": {
-      "import": {
-        "types": "./dist/vue/state.d.ts",
-        "default": "./dist/vue/state.js"
-      }
-    },
-    "./vue/status": {
-      "import": {
-        "types": "./dist/vue/status.d.ts",
-        "default": "./dist/vue/status.js"
-      }
-    },
-    "./vue/switch": {
-      "import": {
-        "types": "./dist/vue/switch.d.ts",
-        "default": "./dist/vue/switch.js"
-      }
-    },
-    "./vue/tab": {
-      "import": {
-        "types": "./dist/vue/tab.d.ts",
-        "default": "./dist/vue/tab.js"
-      }
-    },
-    "./vue/tab-list": {
-      "import": {
-        "types": "./dist/vue/tab-list.d.ts",
-        "default": "./dist/vue/tab-list.js"
-      }
-    },
-    "./vue/tab-panel": {
-      "import": {
-        "types": "./dist/vue/tab-panel.d.ts",
-        "default": "./dist/vue/tab-panel.js"
-      }
-    },
-    "./vue/tabs": {
-      "import": {
-        "types": "./dist/vue/tabs.d.ts",
-        "default": "./dist/vue/tabs.js"
-      }
-    },
-    "./vue/theme-toggle": {
-      "import": {
-        "types": "./dist/vue/theme-toggle.d.ts",
-        "default": "./dist/vue/theme-toggle.js"
-      }
-    },
-    "./vue/toaster": {
-      "import": {
-        "types": "./dist/vue/toaster.d.ts",
-        "default": "./dist/vue/toaster.js"
-      }
-    },
-    "./vue/tooltip": {
-      "import": {
-        "types": "./dist/vue/tooltip.d.ts",
-        "default": "./dist/vue/tooltip.js"
-      }
-    },
     "./astro/box": "./astro/Box.astro",
     "./astro/data-table": "./astro/DataTable.astro",
     "./astro/inbox-item": "./astro/InboxItem.astro",
     "./astro/month": "./astro/Month.astro",
-    "./astro/stack": "./astro/Stack.astro",
-    "./astro/cluster": "./astro/Cluster.astro",
     "./astro/page": "./astro/Page.astro",
     "./astro/button": "./astro/Button.astro",
     "./astro/field": "./astro/Field.astro",
@@ -815,8 +501,6 @@
     "./astro/popover": "./astro/Popover.astro",
     "./astro/toaster": "./astro/Toaster.astro",
     "./astro/state": "./astro/State.astro",
-    "./astro/entity-card": "./astro/EntityCard.astro",
-    "./astro/stat-block": "./astro/StatBlock.astro",
     "./astro/citation": "./astro/Citation.astro",
     "./astro/search": "./astro/Search.astro",
     "./astro/prose": "./astro/Prose.astro",
@@ -833,7 +517,6 @@
     "./astro/backup-tools": "./astro/BackupTools.astro",
     "./astro/checkbox": "./astro/Checkbox.astro",
     "./astro/radio": "./astro/Radio.astro",
-    "./astro/radio-group": "./astro/RadioGroup.astro",
     "./data-table.css": "./css/data-table.css",
     "./themes/sage.css": "./themes/sage.css",
     "./themes/lantern.css": "./themes/lantern.css",
@@ -858,51 +541,7 @@
         "default": "./dist/react/sheet.js"
       }
     },
-    "./vue/sheet": {
-      "import": {
-        "types": "./dist/vue/sheet.d.ts",
-        "default": "./dist/vue/sheet.js"
-      }
-    },
     "./astro/sheet": "./astro/Sheet.astro",
-    "./stat-row": {
-      "import": {
-        "types": "./dist/stat-row.d.ts",
-        "default": "./dist/stat-row.js"
-      }
-    },
-    "./react/stat-row": {
-      "import": {
-        "types": "./dist/react/stat-row.d.ts",
-        "default": "./dist/react/stat-row.js"
-      }
-    },
-    "./vue/stat-row": {
-      "import": {
-        "types": "./dist/vue/stat-row.d.ts",
-        "default": "./dist/vue/stat-row.js"
-      }
-    },
-    "./astro/stat-row": "./astro/StatRow.astro",
-    "./sheet-columns": {
-      "import": {
-        "types": "./dist/sheet-columns.d.ts",
-        "default": "./dist/sheet-columns.js"
-      }
-    },
-    "./react/sheet-columns": {
-      "import": {
-        "types": "./dist/react/sheet-columns.d.ts",
-        "default": "./dist/react/sheet-columns.js"
-      }
-    },
-    "./vue/sheet-columns": {
-      "import": {
-        "types": "./dist/vue/sheet-columns.d.ts",
-        "default": "./dist/vue/sheet-columns.js"
-      }
-    },
-    "./astro/sheet-columns": "./astro/SheetColumns.astro",
     "./share": {
       "import": {
         "types": "./dist/share.d.ts",
@@ -915,32 +554,7 @@
         "default": "./dist/react/share.js"
       }
     },
-    "./vue/share": {
-      "import": {
-        "types": "./dist/vue/share.d.ts",
-        "default": "./dist/vue/share.js"
-      }
-    },
     "./astro/share": "./astro/Share.astro",
-    "./live": {
-      "import": {
-        "types": "./dist/live.d.ts",
-        "default": "./dist/live.js"
-      }
-    },
-    "./react/live": {
-      "import": {
-        "types": "./dist/react/live.d.ts",
-        "default": "./dist/react/live.js"
-      }
-    },
-    "./vue/live": {
-      "import": {
-        "types": "./dist/vue/live.d.ts",
-        "default": "./dist/vue/live.js"
-      }
-    },
-    "./astro/live": "./astro/Live.astro",
     "./kith/campaign-card": {
       "import": {
         "types": "./dist/kith/campaign-card.d.ts",
@@ -951,12 +565,6 @@
       "import": {
         "types": "./dist/kith/react/campaign-card.d.ts",
         "default": "./dist/kith/react/campaign-card.js"
-      }
-    },
-    "./kith/vue/campaign-card": {
-      "import": {
-        "types": "./dist/kith/vue/campaign-card.d.ts",
-        "default": "./dist/kith/vue/campaign-card.js"
       }
     },
     "./kith/astro/campaign-card": "./astro/kith/CampaignCard.astro",
@@ -972,12 +580,6 @@
         "default": "./dist/kith/react/campaign.js"
       }
     },
-    "./kith/vue/campaign": {
-      "import": {
-        "types": "./dist/kith/vue/campaign.d.ts",
-        "default": "./dist/kith/vue/campaign.js"
-      }
-    },
     "./kith/astro/campaign": "./astro/kith/Campaign.astro",
     "./kith/managed-by": {
       "import": {
@@ -989,12 +591,6 @@
       "import": {
         "types": "./dist/kith/react/managed-by.d.ts",
         "default": "./dist/kith/react/managed-by.js"
-      }
-    },
-    "./kith/vue/managed-by": {
-      "import": {
-        "types": "./dist/kith/vue/managed-by.d.ts",
-        "default": "./dist/kith/vue/managed-by.js"
       }
     },
     "./kith/astro/managed-by": "./astro/kith/ManagedBy.astro",
@@ -1010,12 +606,6 @@
         "default": "./dist/kith/react/sign-in.js"
       }
     },
-    "./kith/vue/sign-in": {
-      "import": {
-        "types": "./dist/kith/vue/sign-in.d.ts",
-        "default": "./dist/kith/vue/sign-in.js"
-      }
-    },
     "./kith/astro/sign-in": "./astro/kith/SignIn.astro",
     "./kith/link-dialog": {
       "import": {
@@ -1027,12 +617,6 @@
       "import": {
         "types": "./dist/kith/react/link-dialog.d.ts",
         "default": "./dist/kith/react/link-dialog.js"
-      }
-    },
-    "./kith/vue/link-dialog": {
-      "import": {
-        "types": "./dist/kith/vue/link-dialog.d.ts",
-        "default": "./dist/kith/vue/link-dialog.js"
       }
     },
     "./kith/astro/link-dialog": "./astro/kith/LinkDialog.astro",
@@ -1048,12 +632,6 @@
         "default": "./dist/react/stop-notice.js"
       }
     },
-    "./vue/stop-notice": {
-      "import": {
-        "types": "./dist/vue/stop-notice.d.ts",
-        "default": "./dist/vue/stop-notice.js"
-      }
-    },
     "./astro/stop-notice": "./astro/StopNotice.astro",
     "./stop-sign": {
       "import": {
@@ -1065,12 +643,6 @@
       "import": {
         "types": "./dist/react/stop-sign.d.ts",
         "default": "./dist/react/stop-sign.js"
-      }
-    },
-    "./vue/stop-sign": {
-      "import": {
-        "types": "./dist/vue/stop-sign.d.ts",
-        "default": "./dist/vue/stop-sign.js"
       }
     },
     "./astro/stop-sign": "./astro/StopSign.astro",
@@ -1086,12 +658,6 @@
         "default": "./dist/kith/react/safety.js"
       }
     },
-    "./kith/vue/safety": {
-      "import": {
-        "types": "./dist/kith/vue/safety.d.ts",
-        "default": "./dist/kith/vue/safety.js"
-      }
-    },
     "./kith/astro/safety": "./astro/kith/Safety.astro",
     "./rolling": {
       "import": {
@@ -1103,12 +669,6 @@
       "import": {
         "types": "./dist/react/rolling.d.ts",
         "default": "./dist/react/rolling.js"
-      }
-    },
-    "./vue/rolling": {
-      "import": {
-        "types": "./dist/vue/rolling.d.ts",
-        "default": "./dist/vue/rolling.js"
       }
     },
     "./astro/rolling": "./astro/Rolling.astro"
@@ -1127,8 +687,7 @@
     "@lit-labs/ssr": ">=3",
     "astro": ">=5",
     "react": ">=18",
-    "svelte": ">=5",
-    "vue": ">=3.3"
+    "svelte": ">=5"
   },
   "peerDependenciesMeta": {
     "@lit-labs/ssr": {
@@ -1141,9 +700,6 @@
       "optional": true
     },
     "svelte": {
-      "optional": true
-    },
-    "vue": {
       "optional": true
     }
   },
@@ -1158,8 +714,7 @@
     "jrvs-works-ci": "github:alxjrvs/ci#v1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "svelte": "5.60.0",
-    "vue": "3.5.46"
+    "svelte": "5.60.0"
   },
   "publishConfig": {
     "access": "public",

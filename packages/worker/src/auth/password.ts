@@ -156,11 +156,6 @@ export async function useLink(
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-/** Every link of this kind the account has, gone: a password set some other way spends them. */
-export async function dropLinks(sql: Sql, accountId: string, kind: LinkKind): Promise<void> {
-  await sql.run('delete from sign_in_tokens where account_id = ? and kind = ?', accountId, kind)
-}
-
 /** One rate limit: at most `max` in each window of `windowMs`. */
 export interface Limit {
   max: number

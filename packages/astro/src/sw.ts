@@ -147,11 +147,7 @@ export interface WorkerScope {
 }
 
 /** The worker: wires `sw`'s events. Written into `/sw.js` by {@link serviceWorkerSource}. */
-export function serviceWorker(
-  sw: WorkerScope,
-  config: WorkerConfig,
-  strategyFor: StrategyFor
-): void {
+function serviceWorker(sw: WorkerScope, config: WorkerConfig, strategyFor: StrategyFor): void {
   const origin = sw.location.origin
   const SHELL = `${config.prefix}-shell-${config.version}`
   const PAGES = `${config.prefix}-pages-v1`
@@ -651,7 +647,7 @@ export function serviceWorkerSource(options: ServiceWorkerSourceOptions): string
 const ASSETS_PATH = /^(\/[\w.@~-]+)+\/$/
 
 /** What {@link precacheFiles} takes. */
-export interface PrecacheFilesOptions {
+interface PrecacheFilesOptions {
   /**
    * Files to list, by their path from `dir` (`_astro/app.1a2b.js`). Default: the hashed scripts
    * and styles in `_astro/`, and its Latin WOFF2 fonts (the ones an English page loads). Only list files whose name carries their hash: they are
@@ -673,6 +669,7 @@ export interface PrecacheFilesOptions {
  * site paths (`/_astro/app.1a2b.js`), sorted. Build-time only (it reads the disk): call it once
  * the client files are written, from an `astro:build:done` hook that writes `/sw.js` with
  * {@link serviceWorkerSource}.
+ * @internal
  */
 export async function precacheFiles(
   dir: string,

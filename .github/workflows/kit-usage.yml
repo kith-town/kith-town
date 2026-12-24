@@ -1,5 +1,6 @@
-# Weekly: the kit pieces no site uses (scripts/kit-usage.ts), kept in one open
-# issue labelled `kit-usage`, which closes once every piece has a use. A piece
+# Weekly: the kit pieces no site uses and the exports nothing imports
+# (scripts/kit-usage.ts), kept in one open issue labelled `kit-usage`, which
+# closes once both lists are empty. A piece
 # ships with its first use (AGENTS.md); this catches the ones that never got one.
 name: Kit usage
 
@@ -29,12 +30,12 @@ jobs:
         with:
           script: |
             const fs = require('node:fs')
-            const { pieces, unused, skipped } = JSON.parse(fs.readFileSync('kit-usage.json', 'utf8'))
+            const { pieces, unused, exports, skipped } = JSON.parse(fs.readFileSync('kit-usage.json', 'utf8'))
             const { owner, repo } = context.repo
             const label = 'kit-usage'
-            const title = 'Kit pieces no site uses'
+            const title = 'Kit pieces and exports no site uses'
             const open = await github.paginate(github.rest.issues.listForRepo, { owner, repo, state: 'open', labels: label })
-            if (unused.length === 0) {
+            if (unused.length === 0 && exports.unused.length === 0) {
               for (const issue of open) await github.rest.issues.update({ owner, repo, issue_number: issue.number, state: 'closed' })
               return
             }
@@ -44,8 +45,12 @@ jobs:
               '',
               ...unused.map(name => `- [ ] \`${name}\``),
               '',
+              `${exports.unused.length} of ${exports.total} exports have no importer. Stop exporting each, or mark it \`@internal\` when only the kit's tests need it.`,
+              '',
+              ...exports.unused.map(name => `- [ ] \`${name}\``),
+              '',
               ...(skipped.length > 0 ? [`Left out this week (could not clone): ${skipped.join(', ')}`, ''] : []),
               `Updated weekly. Last run: ${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`
             ].join('\n')
-            if (open.length > 0) await github.rest.issues.update({ owner, repo, issue_number: open[0].number, body })
+            if (open.length > 0) await github.rest.issues.update({ owner, repo, issue_number: open[0].number, title, body })
             else await github.rest.issues.create({ owner, repo, title, body, labels: [label] })

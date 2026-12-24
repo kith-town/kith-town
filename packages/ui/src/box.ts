@@ -1,6 +1,6 @@
 // <st-box>: the kit's one surface. A bordered panel on the raised colour, with
 // an optional label tab on top (the "box label" both SRD sites draw). Use it
-// for everything that is not an SRD entity; entities use <st-entity-card>.
+// for everything that is not an SRD entity; a site draws its entities itself.
 //
 // With `native`, the site's own panel goes in the slot (or the host wears the
 // site's own classes) and the element draws nothing: no border, ground, ink,

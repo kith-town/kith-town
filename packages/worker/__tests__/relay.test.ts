@@ -1,12 +1,7 @@
+import { RELAY_CALLER_HEADER } from '../src/auth/auth-config'
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import type { AuthConfig, AuthMail, RelayRoute, SessionAnswer } from '../src/auth'
-import {
-  accountIdOfAttached,
-  AUTH_PATHS,
-  createAuth,
-  openSession,
-  RELAY_CALLER_HEADER
-} from '../src/auth'
+import { accountIdOfAttached, AUTH_PATHS, createAuth, openSession } from '../src/auth'
 import {
   HAND_OFF_SQL,
   HAND_OFF_TIE_SQL,
@@ -436,7 +431,7 @@ describe('Kith.town going quiet', () => {
   })
 })
 
-describe('a game site’s own Discord sign-in (its Activity)', () => {
+describe('a game site’s own Discord sign-in', () => {
   const DISCORD = '123456789012345678'
   const kithRow = (sql: string, ...bindings: string[]) =>
     (kith.sql as ReturnType<typeof testDatabase>).sqlite.run(sql, bindings)

@@ -16,7 +16,10 @@ export interface CountOptions {
   base?: string
 }
 
-/** Whether this browser asked not to be tracked. */
+/**
+ * Whether this browser asked not to be tracked.
+ * @internal
+ */
 export function optedOut(nav: Navigator | undefined = globalThis.navigator): boolean {
   if (nav === undefined) return true
   const n = nav as Navigator & { globalPrivacyControl?: boolean }
@@ -36,16 +39,11 @@ function send(body: Record<string, string>, options: CountOptions): void {
 }
 
 /** Count one view of `path` (default this page's path, never its query or hash). */
-export function countView(
+function countView(
   path: string = globalThis.location?.pathname ?? '/',
   options: CountOptions = {}
 ): void {
   send({ path }, options)
-}
-
-/** Count a named event (`sheet-saved`) on this page. */
-export function countEvent(event: string, options: CountOptions = {}): void {
-  send({ event, path: globalThis.location?.pathname ?? '/' }, options)
 }
 
 /**

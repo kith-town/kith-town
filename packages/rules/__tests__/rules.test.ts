@@ -1,26 +1,13 @@
+import { fold } from '../src/fold'
+import { collapseSpace, joinWraps } from '../src/fold'
+import { extractRules, extractTargets, manifestTargets, unlistedTarget } from '../src/extract'
+import { findHits, joinBrokenHyphens, formatHit, snippets, termPattern } from '../src/find'
+import { splitPages, withPageMarkers } from '../src/pages'
 import { describe, expect, test } from 'bun:test'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import {
-  collapseSpace,
-  extractRules,
-  extractTargets,
-  manifestTargets,
-  unlistedTarget,
-  findExtractDir,
-  findHits,
-  joinBrokenHyphens,
-  fold,
-  formatHit,
-  joinWraps,
-  pickLatest,
-  runFind,
-  snippets,
-  splitPages,
-  termPattern,
-  withPageMarkers
-} from '../src/index'
+import { findExtractDir, runFind } from '../src/index'
 
 // An invented game, "Lantern Hollow": no real rules text anywhere in these tests.
 const CORE = [
@@ -129,37 +116,6 @@ describe('search', () => {
     expect(findHits([{ label: 'Core', text: CORE }], 'ember di').map(hit => hit.page)).toEqual([
       2, 3
     ])
-  })
-})
-
-describe('books', () => {
-  test('pickLatest takes the newest edition by numeric collation', () => {
-    const core = { id: 'Core', file: /^lantern hollow core/i }
-    const zine = { id: 'Zine', file: /^moth zine/i }
-    const picked = pickLatest(
-      [core, zine],
-      ['Lantern Hollow Core 2.9.txt', 'Lantern Hollow Core 2.10.txt', 'notes.txt']
-    )
-    expect(picked.get(core)).toBe('Lantern Hollow Core 2.10.txt')
-    expect(picked.has(zine)).toBe(false)
-  })
-  test('pickLatest ranks a numbered edition above an unnumbered file', () => {
-    const core = { id: 'Core', file: /^core( \d|\.txt)/i }
-    expect(pickLatest([core], ['Core.txt', 'Core 2.10.txt']).get(core)).toBe('Core 2.10.txt')
-    expect(pickLatest([core], ['Core 2.0.txt', 'Core 2.0a.txt']).get(core)).toBe('Core 2.0a.txt')
-    expect(pickLatest([core], ['Core 2.0a (2024).txt', 'Core 2.1 (2023).txt']).get(core)).toBe(
-      'Core 2.1 (2023).txt'
-    )
-    expect(pickLatest([core], ['Core (2023).txt', 'Core 2.0.txt']).get(core)).toBe('Core 2.0.txt')
-    expect(pickLatest([core], ['Core 2.9', 'Core 2.10']).get(core)).toBe('Core 2.10')
-    expect(pickLatest([core], ['Core 2.0.txt', 'Core 3d6 Edition 1.txt']).get(core)).toBe(
-      'Core 2.0.txt'
-    )
-  })
-  test('pickLatest reads underscore names and ignores a global flag', () => {
-    const srd = { id: 'SRD', file: /^LH_SRD/gi }
-    const files = ['LH_SRD_2_2026_08_25.txt', 'LH_SRD_3_2027_01_10.txt']
-    expect(pickLatest([srd], files).get(srd)).toBe('LH_SRD_3_2027_01_10.txt')
   })
 })
 

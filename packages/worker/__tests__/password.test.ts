@@ -1,15 +1,13 @@
-import { beforeEach, describe, expect, spyOn, test } from 'bun:test'
-import type { AuthConfig, AuthMail, SessionAnswer } from '../src/auth'
 import {
-  AUTH_PATHS,
   checkPassword,
-  createAuth,
   hashPassword,
-  isDiscordId,
   LIMITS,
   normalEmail,
   passwordProblem
-} from '../src/auth'
+} from '../src/auth/password'
+import { beforeEach, describe, expect, spyOn, test } from 'bun:test'
+import type { AuthConfig, AuthMail, SessionAnswer } from '../src/auth'
+import { AUTH_PATHS, createAuth, isDiscordId } from '../src/auth'
 import { PASSWORD_SIGN_IN_SQL, passwordSignInSql, SIGN_IN_SQL } from '../src/d1'
 import { testDatabase } from '../src/d1/testing'
 

@@ -18,11 +18,6 @@
  *
  * Opt-ins a site turns on in {@link AuthConfig}:
  *
- *   - `activity`: a Discord Activity's frame signs in through `GET activity`
- *     (the client id) and `POST activity {code}` (the Embedded App SDK's code
- *     traded for a session and Discord's access token). Discord shows the frame
- *     on discord.com, so its cookies are partitioned (CHIPS), and its POSTs
- *     count as the site's own.
  *   - `callbackOrigin` with `previewSuffix`: a preview build's round trip comes
  *     back through the one callback Discord lists, which hands the code on to
  *     the preview named in the state. The state is the browser's to write, so
@@ -62,24 +57,15 @@
  *
  * The parts, each taking the site's {@link AuthCtx} (`./context.ts`) first:
  * `./core.ts` (sessions, Discord's round trip, attaching), `./routes.ts` (the
- * session routes, the Activity, test sign-in), `./password-routes.ts`,
+ * session routes, test sign-in), `./password-routes.ts`,
  * `./hand-off.ts`, `./relay.ts` and `./google.ts`. Types and paths are in
  * `./auth-config.ts`; the constants and pure helpers in `./auth-shared.ts`.
  */
 
 import { readCookie, sameOrigin } from '../http'
 import { readSession } from './store'
-import { fromPage, fromSite, identityFor, signIn } from './core'
-import {
-  activityClient,
-  activityToken,
-  callback,
-  deleteAccount,
-  exportAccount,
-  session,
-  signOut,
-  testSignIn
-} from './routes'
+import { fromPage, identityFor, signIn } from './core'
+import { callback, deleteAccount, exportAccount, session, signOut, testSignIn } from './routes'
 import {
   changePassword,
   forgotPassword,
@@ -111,15 +97,9 @@ export function createAuth(config: AuthConfig): Auth {
       const post = request.method === 'POST'
       const postOnly = (allow = 'POST'): Response =>
         new Response('Method Not Allowed', { status: 405, headers: { allow } })
-      // The password routes answer this site's own pages only: through the
-      // Activity's frame every player may arrive from Discord's one address,
-      // and would share each rate limit. The Activity signs in with Discord.
+      // A write is answered only from this site's own pages.
       const ownPage = (run: () => Promise<Response>): Promise<Response> =>
         sameOrigin(request, url)
-          ? run()
-          : Promise.resolve(new Response('Forbidden', { status: 403 }))
-      const guarded = (run: () => Promise<Response>): Promise<Response> =>
-        fromSite(c, request, url)
           ? run()
           : Promise.resolve(new Response('Forbidden', { status: 403 }))
       // HEAD and OPTIONS stay the site's to answer, on every path.
@@ -139,22 +119,18 @@ export function createAuth(config: AuthConfig): Auth {
         case 'session':
           return get ? session(c, request, url) : null
         case 'signOut':
-          return post ? guarded(() => signOut(c, request, url)) : postOnly()
+          return post ? ownPage(() => signOut(c, request, url)) : postOnly()
         case 'deleteAccount':
-          return post ? guarded(() => deleteAccount(c, request, url)) : postOnly()
+          return post ? ownPage(() => deleteAccount(c, request, url)) : postOnly()
         case 'exportAccount':
           if (!c.config.exportAccount) return null
           if (!get) return postOnly('GET')
           return fromPage(c, request)
             ? exportAccount(c, request)
             : new Response('Forbidden', { status: 403 })
-        case 'activity':
-          if (!c.config.activity) return null
-          if (get) return activityClient(c)
-          return post ? guarded(() => activityToken(c, request)) : postOnly('GET, POST')
         case 'testSignIn':
           if (!c.config.testSignIn) return null
-          return post ? guarded(() => testSignIn(c, request, url)) : postOnly()
+          return post ? ownPage(() => testSignIn(c, request, url)) : postOnly()
         case 'signUp':
           if (!c.config.password) return null
           return post ? ownPage(() => signUp(c, request, url, ctx)) : postOnly()
@@ -172,7 +148,7 @@ export function createAuth(config: AuthConfig): Auth {
           return post ? ownPage(() => verifyEmail(c, request)) : postOnly()
         case 'detach':
           if (!c.config.password && !c.config.google) return null
-          return post ? guarded(() => detach(c, request)) : postOnly()
+          return post ? ownPage(() => detach(c, request)) : postOnly()
         case 'googleSignIn':
           if (!c.config.google) return null
           return get ? googleSignIn(c, url) : null

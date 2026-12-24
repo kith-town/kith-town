@@ -51,7 +51,10 @@ export interface FeedbackDeskOptions {
   dailyLimit?: number
 }
 
-/** A note's bounds and the desk's defaults. */
+/**
+ * A note's bounds and the desk's defaults.
+ * @internal
+ */
 export const FEEDBACK_DEFAULTS = { min: 10, max: 2000, dailyLimit: 5 } as const
 
 /** The feedback table, for a site's migrations. */
@@ -110,7 +113,7 @@ function quoteNote(text: string): string {
 }
 
 /** The issue a note becomes: title, body, labels. */
-export function feedbackIssue(
+function feedbackIssue(
   note: Pick<FeedbackNote, 'kind' | 'source' | 'text' | 'page'>,
   sources: Readonly<Record<string, string>>
 ): { title: string; body: string; labels: string[] } {

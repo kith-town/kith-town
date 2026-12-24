@@ -1,8 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test'
 import type { LitElement } from 'lit'
 import '../src/sheet'
-import '../src/sheet-columns'
-import '../src/stat-row'
 import type { StSheet } from '../src/sheet'
 
 afterEach(() => {
@@ -35,8 +33,7 @@ describe('st-sheet', () => {
 
   test('holds the stat rows under the band and a bar that shows only when compact', async () => {
     const sheet = await mount<StSheet>(
-      '<st-sheet><st-stat-row slot="stats" label="Traits"><span>Agility</span></st-stat-row>' +
-        '<div slot="bar">HP 2/6</div><p>Page</p></st-sheet>'
+      '<st-sheet><p slot="stats">Agility</p>' + '<div slot="bar">HP 2/6</div><p>Page</p></st-sheet>'
     )
     const root = shadow(sheet)
     const bar = root.querySelector('[part="bar"]')
@@ -100,7 +97,7 @@ describe('st-sheet', () => {
 
   test('turns compact once its stat rows scroll above the bar line, also after a move', async () => {
     const sheet = await mount<StSheet>(
-      '<st-sheet><st-stat-row slot="stats"><span>HP</span></st-stat-row><div slot="bar">HP</div><p>Page</p></st-sheet>'
+      '<st-sheet><p slot="stats">HP</p><div slot="bar">HP</div><p>Page</p></st-sheet>'
     )
     const stats = shadow(sheet).querySelector('[part="stats"]') as HTMLElement
     const holder = shadow(sheet).querySelector('.bar-holder') as HTMLElement
@@ -139,7 +136,7 @@ describe('st-sheet', () => {
 
   test('stays open while the sheet is not laid out', async () => {
     const sheet = await mount<StSheet>(
-      '<st-sheet><st-stat-row slot="stats"><span>HP</span></st-stat-row><div slot="bar">HP</div></st-sheet>'
+      '<st-sheet><p slot="stats">HP</p><div slot="bar">HP</div></st-sheet>'
     )
     const stats = shadow(sheet).querySelector('[part="stats"]') as HTMLElement
     stats.getBoundingClientRect = () => ({ bottom: 0, width: 0, height: 0 }) as DOMRect
@@ -149,9 +146,7 @@ describe('st-sheet', () => {
   })
 
   test('never turns compact without a bar', async () => {
-    const sheet = await mount<StSheet>(
-      '<st-sheet><st-stat-row slot="stats"><span>HP</span></st-stat-row><p>Page</p></st-sheet>'
-    )
+    const sheet = await mount<StSheet>('<st-sheet><p slot="stats">HP</p><p>Page</p></st-sheet>')
     const stats = shadow(sheet).querySelector('[part="stats"]') as HTMLElement
     stats.getBoundingClientRect = () => ({ bottom: -50, width: 300, height: 60 }) as DOMRect
     const mark = shadow(sheet).querySelector('.bar-mark') as HTMLElement
@@ -190,40 +185,12 @@ describe('st-sheet', () => {
   })
 })
 
-describe('st-stat-row', () => {
-  test('is a named group of cells with its buttons at the end', async () => {
-    const row = await mount(
-      '<st-stat-row label="Trackers"><span>HP</span><span>Stress</span><span slot="end"><button title="2d12">Roll</button></span></st-stat-row>'
-    )
-    const root = shadow(row)
-    const strip = root.querySelector('[part="row"]')
-    expect(strip?.getAttribute('role')).toBe('group')
-    expect(strip?.getAttribute('aria-label')).toBe('Trackers')
-    expect(root.querySelector('[part="end"]')?.hasAttribute('hidden')).toBe(false)
-  })
-
-  test('without a label or buttons it is a plain row', async () => {
-    const row = await mount('<st-stat-row tiles><span>Agility</span></st-stat-row>')
-    const root = shadow(row)
-    expect(root.querySelector('[part="row"]')?.getAttribute('role')).toBe('presentation')
-    expect(root.querySelector('[part="end"]')?.hasAttribute('hidden')).toBe(true)
-    expect(row.hasAttribute('tiles')).toBe(true)
-  })
-})
-
-describe('st-sheet-columns', () => {
-  test('lays every child out as a column', async () => {
-    const cols = await mount('<st-sheet-columns><div>A</div><div>B</div></st-sheet-columns>')
-    expect(shadow(cols).querySelector('[part="columns"] slot')).not.toBeNull()
-  })
-})
-
 test('st-sheet hears a scroll box inside a shadow root', async () => {
   const host = document.createElement('div')
   document.body.append(host)
   const root = host.attachShadow({ mode: 'open' })
   root.innerHTML =
-    '<div class="box"><st-sheet><st-stat-row slot="stats"><span>HP</span></st-stat-row><div slot="bar">HP</div></st-sheet></div>'
+    '<div class="box"><st-sheet><p slot="stats">HP</p><div slot="bar">HP</div></st-sheet></div>'
   const sheet = root.querySelector('st-sheet') as StSheet
   await sheet.updateComplete
   const inner = shadow(sheet)

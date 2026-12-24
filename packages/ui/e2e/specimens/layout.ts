@@ -59,15 +59,6 @@ export const LAYOUT: Specimens = {
       )}`
     }
   ],
-  'st-stack': [
-    { state: 'filled', markup: html`<st-stack gap="3"><p>One</p><p>Two</p></st-stack>` }
-  ],
-  'st-cluster': [
-    {
-      state: 'filled',
-      markup: html`<st-cluster gap="2" justify="between"><a href="#1">One</a><a href="#2">Two</a></st-cluster>`
-    }
-  ],
   'st-sheet': [
     {
       state: 'every region',
@@ -75,9 +66,9 @@ export const LAYOUT: Specimens = {
         <h2 slot="head">Wren Ashby</h2>
         <nav slot="pages" aria-label="Sheet pages"><a href="#sheet">Sheet</a> <a href="#log">Log</a></nav>
         <st-button slot="actions">Share</st-button>
-        <st-stat-row slot="stats" label="Traits"><span>Grit 3</span><span>Wick 2</span></st-stat-row>
+        <p slot="stats">Grit 3, Wick 2</p>
         <div slot="bar">Grit 3, Wick 2</div>
-        <st-sheet-columns><section><h3>Gear</h3><p>A long knife.</p></section></st-sheet-columns>
+        <section><h3>Gear</h3><p>A long knife.</p></section>
         <section slot="rail"><h3>Party</h3><p>Rook is here.</p></section>
       </st-sheet>`
     },
@@ -87,7 +78,7 @@ export const LAYOUT: Specimens = {
         <h2 slot="head">Wren Ashby</h2>
         <nav slot="pages" aria-label="Sheet pages"><a href="#play">Play</a> <a href="#story">Story</a></nav>
         <st-button slot="actions">Share</st-button>
-        <st-stat-row slot="stats" label="Traits"><span>Grit 3</span><span>Wick 2</span></st-stat-row>
+        <p slot="stats">Grit 3, Wick 2</p>
         <st-button slot="stats">Rest</st-button>
         <st-button slot="stats" variant="primary">Mark a wound</st-button>
         <st-button slot="stats" variant="danger">Clear the sheet</st-button>
@@ -105,46 +96,6 @@ export const LAYOUT: Specimens = {
         <st-button slot="stats" variant="primary">Rest</st-button>
         <p>Rook owes Wren a light.</p>
       </st-sheet>`
-    }
-  ],
-  'st-sheet-columns': [
-    {
-      state: 'two sections',
-      markup: html`<st-sheet-columns>
-        <section><h2>Gear</h2><p>A long knife.</p></section>
-        <section><h2>Bonds</h2><p>Rook owes Wren a light.</p></section>
-      </st-sheet-columns>`
-    }
-  ],
-  'st-stat-row': [
-    {
-      state: 'a strip and tiles',
-      markup: html`<st-stat-row label="Trackers">
-          <span>Grit 3</span><span>Dread 1</span>
-          <button slot="end" type="button" title="2d6">Roll</button>
-        </st-stat-row>
-        <st-stat-row label="Traits" tiles><span>Wick 2</span><span>Ward +1</span></st-stat-row>`
-    }
-  ],
-  'st-live': [
-    {
-      state: 'playing',
-      markup: html`<st-live main-label="Opposition" side-label="Table" bottom-label="Feed" waiting="bottom" waiting-label="New roll">
-        <div slot="bar">The Drowned Lantern</div>
-        <div slot="strip">Rook is away tonight.</div>
-        <div slot="pinned">Grit 3</div>
-        <section><h2>Opposition</h2><p>Two ember moths.</p></section>
-        <section slot="side"><h2>Table</h2><p>Three of four here.</p></section>
-        <section slot="bottom"><h2>Feed</h2><p>Wren rolled 9.</p></section>
-        <div slot="foot">Live</div>
-      </st-live>`
-    },
-    {
-      state: 'flat on the table',
-      markup: html`<st-live mode="table">
-        <section>Opposition</section>
-        <div slot="focus"><h2>Grit</h2><p>3</p></div>
-      </st-live>`
     }
   ],
   'st-state': (['empty', 'loading', 'not-found', 'offline', 'sign-in-unavailable'] as const).map(

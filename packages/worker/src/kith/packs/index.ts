@@ -128,7 +128,10 @@ export interface PackShelf {
   forget(ownerId: string, packIds?: readonly string[]): D1Statement[]
 }
 
-/** The shelf's defaults. */
+/**
+ * The shelf's defaults.
+ * @internal
+ */
 export const PACK_SHELF_DEFAULTS: {
   tables: PackShelfTables
   key: string

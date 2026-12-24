@@ -33,7 +33,7 @@ The Kith Framework holds code only: never game text, art or rules. Each site bri
 | [`@kithtown/worker`](packages/worker) | The server half of a site: Discord sign-in, D1 helpers and a test harness, backups and share links, live tables, error reporting | new |
 | [`@kithtown/astro`](packages/astro) | The Astro integration: `/api/info.json`, llms.txt and dataset files, link previews, the sitemap, redirects, build refusals and page heads | new |
 | [`@kithtown/client`](packages/client) | Kith's `/v1` API for other products: its OpenAPI file, the type of every answer, and a typed client | new |
-| [`@kithtown/ui`](packages/ui) | The shared UI as Lit web components with React, Vue and Astro wrappers and Svelte types, themed per site through `--st-*` roles; the Sage theme | new |
+| [`@kithtown/ui`](packages/ui) | The shared UI as Lit web components with React and Astro wrappers and Svelte types, themed per site through `--st-*` roles; the Sage theme | new |
 
 `@kithtown/client` grows in Stage 2 into the whole Kith table integration (the gateway and managed tables).
 

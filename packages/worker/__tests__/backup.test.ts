@@ -1,3 +1,4 @@
+import { shareToken } from '../src/backup/shares'
 import { describe, expect, test } from 'bun:test'
 import {
   backupFileName,
@@ -6,8 +7,6 @@ import {
   ImportError,
   isShareToken,
   parseBackupText,
-  planImport,
-  shareToken,
   sharesSql
 } from '../src/backup'
 import { seedAccounts, testDatabase } from '../src/d1/testing'
@@ -82,70 +81,6 @@ describe('backup files', () => {
     const at = new Date(2026, 11, 7, 23, 30)
     expect(backupFileName('Wrén the Bold!', at)).toBe('wren-the-bold-2026-12-07.json')
     expect(backupFileName('***', at)).toBe('export-2026-12-07.json')
-  })
-})
-
-describe('merging an import', () => {
-  type Entry = { id: string; name: string; links?: string[] }
-  const options = {
-    idOf: (e: Entry) => e.id,
-    withId: (e: Entry, id: string) => ({ ...e, id }),
-    newId: (() => {
-      let n = 0
-      return () => `new-${++n}`
-    })()
-  }
-
-  test('skips what is already kept, renames a taken id, keeps the rest', () => {
-    const existing: Entry[] = [
-      { id: 'a', name: 'Wren' },
-      { id: 'b', name: 'Moss' }
-    ]
-    const plan = planImport(
-      existing,
-      [
-        { name: 'Wren', id: 'x' },
-        { id: 'b', name: 'Fern' },
-        { id: 'c', name: 'Ash' }
-      ],
-      options
-    )
-    expect(plan.skipped).toBe(1)
-    expect(plan.create).toEqual([
-      { id: 'new-1', name: 'Fern' },
-      { id: 'c', name: 'Ash' }
-    ])
-    expect([...plan.remap]).toEqual([
-      ['x', 'a'],
-      ['b', 'new-1']
-    ])
-  })
-
-  test('two different entries under one id: links to that id still mean the first', () => {
-    const plan = planImport<Entry>(
-      [],
-      [
-        { id: 'a', name: 'X' },
-        { id: 'a', name: 'Y' }
-      ],
-      options
-    )
-    expect(plan.create.map(e => e.name)).toEqual(['X', 'Y'])
-    expect(plan.create[0]?.id).toBe('a')
-    expect(plan.remap.size).toBe(0)
-  })
-
-  test('the same entry twice in one file is made once', () => {
-    const plan = planImport<Entry>(
-      [],
-      [
-        { id: 'a', name: 'Wren' },
-        { id: 'a', name: 'Wren' }
-      ],
-      options
-    )
-    expect(plan.create).toHaveLength(1)
-    expect(plan.skipped).toBe(1)
   })
 })
 

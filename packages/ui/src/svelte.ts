@@ -17,7 +17,6 @@ import type { DiscordReplySample } from './discord-reply'
 import type { FieldType } from './field'
 import type { StampVariant } from './jrvs-works-stamp'
 import type { StInstallEvent } from './install-prompt'
-import type { LiveMode, LiveTab, StLiveOpenEvent } from './live'
 import type { NoteTone } from './note'
 import type { PageWidth } from './page'
 import type { StToggleEvent } from './popover'
@@ -31,7 +30,6 @@ import type {
 import type { SegmentedOption } from './segmented'
 import type { SelectOption } from './select'
 import type { ShareChoice, ShareVisibility, StShareChangeEvent } from './share'
-import type { Stat } from './stat-block'
 import type { StateKind } from './state'
 import type { StatusTone } from './status'
 import type { StopSignGame, StStopEvent } from './stop-sign'
@@ -113,12 +111,6 @@ declare module 'svelte/elements' {
       readonly printings?: number | undefined
       readonly separator?: string | undefined
     }
-    'st-cluster': Base & {
-      readonly gap?: Space | undefined
-      readonly justify?: 'start' | 'center' | 'end' | 'between' | undefined
-      readonly align?: 'center' | 'start' | 'baseline' | undefined
-      readonly nowrap?: boolean | undefined
-    }
     'st-confirm': Base & {
       readonly open?: boolean | undefined
       readonly heading?: string | undefined
@@ -148,15 +140,6 @@ declare module 'svelte/elements' {
       readonly author?: string | undefined
       readonly avatar?: string | undefined
       readonly tag?: string | undefined
-    }
-    'st-entity-card': Base & {
-      readonly name?: string | undefined
-      readonly kicker?: string | undefined
-      readonly href?: string | undefined
-      readonly open?: boolean | undefined
-      readonly 'link-label'?: string | undefined
-      readonly expandable?: boolean | undefined
-      readonly 'onst-toggle'?: (event: CustomEvent<{ readonly open: boolean }>) => void
     }
     'st-field': Base & {
       readonly label?: string | undefined
@@ -197,18 +180,6 @@ declare module 'svelte/elements' {
       readonly target?: string | undefined
       readonly 'mark-only'?: boolean | undefined
     }
-    'st-live': Base & {
-      readonly open?: LiveTab | undefined
-      readonly mode?: LiveMode | undefined
-      readonly 'main-label'?: string | undefined
-      readonly 'side-label'?: string | undefined
-      readonly 'bottom-label'?: string | undefined
-      readonly 'tabs-label'?: string | undefined
-      readonly 'tab-order'?: string | undefined
-      readonly waiting?: string | undefined
-      readonly 'waiting-label'?: string | undefined
-      readonly 'onst-live-open'?: (event: StLiveOpenEvent) => void
-    }
     'st-month': Base & {
       readonly month?: string | undefined
       readonly today?: string | undefined
@@ -237,22 +208,8 @@ declare module 'svelte/elements' {
       readonly 'onst-toggle'?: (event: StToggleEvent) => void
     }
     'st-prose': Base
-    'st-radio-group': Base & {
-      readonly name?: string | undefined
-      readonly value?: string | undefined
-      readonly label?: string | undefined
-      readonly required?: boolean | undefined
-      readonly disabled?: boolean | undefined
-      readonly inline?: boolean | undefined
-      readonly 'aria-label'?: string | undefined
-    }
     'st-radio': Base & {
-      readonly value?: string | undefined
-      readonly checked?: boolean | undefined
-      readonly disabled?: boolean | undefined
       readonly native?: boolean | undefined
-      /** Its name when it has no words. */
-      readonly 'aria-label'?: string | undefined
     }
     'st-rolling': Base & {
       readonly label?: string | undefined
@@ -312,23 +269,9 @@ declare module 'svelte/elements' {
       readonly writeText?: ((text: string) => Promise<void>) | undefined
       readonly 'onst-change'?: (event: StShareChangeEvent) => void
     }
-    'st-sheet-columns': Base
     'st-sheet': Base & {
       readonly 'rail-label'?: string | undefined
       readonly halves?: boolean | undefined
-    }
-    'st-stack': Base & {
-      readonly gap?: Space | undefined
-      readonly align?: 'start' | 'center' | 'end' | undefined
-    }
-    'st-stat-block': Base & {
-      readonly stats?: readonly Stat[] | undefined
-      readonly label?: string | undefined
-      readonly inline?: boolean | undefined
-    }
-    'st-stat-row': Base & {
-      readonly label?: string | undefined
-      readonly tiles?: boolean | undefined
     }
     'st-state': Base & {
       readonly kind?: StateKind | undefined

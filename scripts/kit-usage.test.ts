@@ -1,8 +1,17 @@
 import { expect, test } from 'bun:test'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { readKitSources, readSources, subpathPieces, uiPieces, unusedPieces } from './kit-usage'
+import {
+  exportedValues,
+  kitExports,
+  readKitSources,
+  readSources,
+  subpathPieces,
+  uiPieces,
+  unusedExports,
+  unusedPieces
+} from './kit-usage'
 
 test('subpathPieces leaves out the root, package.json, assets and UI', () => {
   expect(
@@ -82,19 +91,84 @@ test("a subpath another kit package imports is in use, but kithtown's re-export 
   const packages = mkdtempSync(join(tmpdir(), 'kit-packages-'))
   try {
     for (const [name, code] of [
-      ['gates', "import { wranglerProblems } from '@kithtown/worker/errors/check'"],
+      ['gates', "import { reportError } from '@kithtown/worker/errors'"],
       ['kithtown', "export * from '@kithtown/worker/usage'"]
     ] as const) {
       mkdirSync(join(packages, name, 'src'), { recursive: true })
       writeFileSync(join(packages, name, 'src', 'index.ts'), code)
     }
     expect(
-      unusedPieces(
-        subpathPieces(['./worker/errors/check', './worker/usage']),
-        readKitSources(packages)
-      )
+      unusedPieces(subpathPieces(['./worker/errors', './worker/usage']), readKitSources(packages))
     ).toEqual(['worker/usage'])
   } finally {
     rmSync(packages, { recursive: true, force: true })
   }
+})
+
+test('exportedValues reads values, not types, schema constants or @internal ones', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kit-exports-'))
+  try {
+    writeFileSync(
+      join(dir, 'index.ts'),
+      `export * from './more'
+export type { Lamp } from './lamp'
+export interface Wick { lit: boolean }
+export const LAMP_SQL = 'CREATE TABLE lamps (id TEXT)'
+/**
+ * For the tests.
+ *
+ * @internal
+ */
+export const LIMIT = 3
+/** Lights it. */
+export function light(): void {}
+export function douse(): void {}
+`
+    )
+    writeFileSync(join(dir, 'more.ts'), 'export const trim = 1\n')
+    expect(exportedValues(join(dir, 'index.ts')).sort()).toEqual(['douse', 'light', 'trim'])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('an export is used when a source imports it by name, from any path that has it', () => {
+  const exports = [
+    { subpath: 'bot', name: 'readInt' },
+    { subpath: 'bot/custom-id', name: 'readInt' },
+    { subpath: 'bot', name: 'light' },
+    { subpath: 'core', name: 'defineGame' },
+    { subpath: 'core', name: 'slug' },
+    { subpath: 'worker/d1', name: 'd1Sql' },
+    { subpath: 'kith/worker', name: 'kithNames' },
+    { subpath: 'worker/usage', name: 'handleUsage' }
+  ]
+  const sources = [
+    "import {\n  type Bot,\n  readInt as int\n} from 'kithtown/bot'",
+    "import { defineGame } from 'kithtown'",
+    "const slug = 1\nimport { light } from './lamp'",
+    "const { d1Sql } = await import('@kithtown/worker/d1')",
+    "import { kithNames } from '@kithtown/worker/kith'"
+  ]
+  expect(unusedExports(exports, sources)).toEqual([
+    'bot: light',
+    'core: slug',
+    'worker/usage: handleUsage'
+  ])
+})
+
+test("kitExports names this kit's own exports by their kithtown subpath", () => {
+  const found = kitExports(join(import.meta.dir, '../packages')).map(e => `${e.subpath}: ${e.name}`)
+  expect(found).toContain('core: defineGame')
+  expect(found).toContain('worker/auth: createAuth')
+  expect(found).toContain('kith/worker: siteGateway')
+})
+
+test('the gates and the Worker name one error report path', () => {
+  const path = (file: string): string | undefined =>
+    /ERROR_REPORT_PATH(?:: string)? = '([^']+)'/.exec(
+      readFileSync(join(import.meta.dir, '../packages', file), 'utf8')
+    )?.[1]
+  expect(path('gates/src/error-wiring.ts')).toBeDefined()
+  expect(path('gates/src/error-wiring.ts')).toBe(path('worker/src/errors/server.ts'))
 })

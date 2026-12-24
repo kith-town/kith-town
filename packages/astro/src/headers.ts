@@ -13,7 +13,10 @@
 
 import { createHash } from 'node:crypto'
 
-/** The headers every page of every site sends. No CSP: that one is each site's own. */
+/**
+ * The headers every page of every site sends. No CSP: that one is each site's own.
+ * @internal
+ */
 export const BASELINE_HEADERS: Readonly<Record<string, string>> = {
   'Strict-Transport-Security': 'max-age=63072000; includeSubDomains',
   'X-Content-Type-Options': 'nosniff',
@@ -62,7 +65,10 @@ function rulesOf(lines: readonly string[]): Rule[] {
   return rules
 }
 
-/** The lower-cased names the site's own `/*` rules set. */
+/**
+ * The lower-cased names the site's own `/*` rules set.
+ * @internal
+ */
 export function siteWideHeaders(text: string): Set<string> {
   return new Set(
     rulesOf(text.replace(/\r\n/g, '\n').split('\n'))
@@ -88,7 +94,10 @@ export function ruleCount(text: string): number {
 /** Cloudflare's cap on `_headers` rules. */
 export const MAX_HEADER_RULES = 100
 
-/** The baseline with a site's changes, in the baseline's order then the site's additions. */
+/**
+ * The baseline with a site's changes, in the baseline's order then the site's additions.
+ * @internal
+ */
 export function baselineWith(changes: BaselineChanges = {}): Record<string, string> {
   const out: Record<string, string> = {}
   const changed = new Map(
@@ -195,7 +204,10 @@ export function executableInlineScripts(html: string): string[] {
   )
 }
 
-/** A script body's CSP source: `'sha256-…'`, the base64 SHA-256 of its UTF-8 text. */
+/**
+ * A script body's CSP source: `'sha256-…'`, the base64 SHA-256 of its UTF-8 text.
+ * @internal
+ */
 export function scriptHash(body: string): string {
   return `'sha256-${createHash('sha256').update(body, 'utf8').digest('base64')}'`
 }
@@ -210,6 +222,7 @@ const SCRIPT_DIRECTIVES = new Set(['script-src', 'script-src-elem'])
  * to go; when a policy limits scripts with `default-src` alone; and when one keeps
  * `'unsafe-inline'`, which a browser ignores once a hash is listed, so every inline script the
  * build did not hash would stop running.
+ * @internal
  */
 export function withScriptHashes(headers: string, hashes: readonly string[]): string {
   const sorted = [...new Set(hashes)].sort()
@@ -263,12 +276,16 @@ export interface CspOptions {
   readonly maxInlineScripts?: number
 }
 
-/** The default `maxInlineScripts`. */
+/**
+ * The default `maxInlineScripts`.
+ * @internal
+ */
 export const MAX_INLINE_SCRIPTS = 12
 
 /**
  * The distinct executable inline scripts across `pages`' HTML, and any problem: more than
  * `max` of them.
+ * @internal
  */
 export function inlineScriptsOf(
   pages: readonly string[],

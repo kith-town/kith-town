@@ -1,5 +1,6 @@
+import { DICE_LIMITS, notationProblem } from '../src/dice'
 import { describe, expect, test } from 'bun:test'
-import { DICE_LIMITS, type DiceResult, notationProblem, rollDie, rollNotation } from '../src/index'
+import { type DiceResult, rollNotation } from '../src/index'
 
 /** The roll, failing the test when it was refused. */
 function rolled(notation: string, randomFn?: () => number): DiceResult {
@@ -105,18 +106,4 @@ describe('rollNotation', () => {
     })
     expect(rollNotation('100d1000*999999999999', { randomFn: high })).toHaveProperty('problem')
   })
-})
-
-test('rollDie refuses a die with no whole sides', () => {
-  expect(() => rollDie(0)).toThrow(RangeError)
-  expect(() => rollDie(1.5)).toThrow(RangeError)
-})
-
-test('rollDie stays on the die', () => {
-  expect(rollDie(20, high)).toBe(20)
-  for (let i = 0; i < 50; i++) {
-    const n = rollDie(12)
-    expect(n).toBeGreaterThanOrEqual(1)
-    expect(n).toBeLessThanOrEqual(12)
-  }
 })

@@ -1,23 +1,14 @@
+import { workspaces } from '../src/repo'
+import { gatesConfigProblems, runChecks, runGates } from '../src/registry'
+import { lineCount, listedPaths } from '../src/repo'
+import { sizedFiles, sizeProblems } from '../src/file-size'
+import { testLayoutProblems } from '../src/test-layout'
 import { describe, expect, test } from 'bun:test'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import {
-  type CheckContext,
-  defineGates,
-  fileSize,
-  gatesConfigProblems,
-  lineCount,
-  listedPaths,
-  runChecks,
-  runGates,
-  sizedFiles,
-  sizeProblems,
-  testLayout,
-  testLayoutProblems,
-  workspaces
-} from '../src/index'
+import { type CheckContext, defineGates, fileSize, testLayout } from '../src/index'
 
 /** A temp folder holding `files` (path to text). */
 function tree(files: Record<string, string>): string {

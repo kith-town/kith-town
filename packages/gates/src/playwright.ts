@@ -1,7 +1,6 @@
 /// <reference lib="dom" />
 
-import type { BundleBudget, BundleTotals } from './budget'
-import { bundleFindings } from './budget'
+import type { BundleTotals } from './budget'
 
 /**
  * The Kith.town half of a site's Playwright specs: what every kit site agrees
@@ -14,8 +13,8 @@ import { bundleFindings } from './budget'
  * - `needlessScroll`: the No needless scrolling rule (Jrvs), measured: a page
  *   scrolls only when its content demands it, and the footer sits in the flow
  *   at the foot of a short page, never fixed;
- * - `bundleBudget` and `timingBudget`: what a page may load and how long it
- *   may take, per site, measured in the browser against a production build.
+ * - `bundleTotals`: the JavaScript a page has loaded, measured in the browser
+ *   against a production build.
  *
  * ```ts
  * import { kitSettled, needlessScroll } from '@kithtown/gates/playwright'
@@ -50,7 +49,7 @@ export interface IslandState {
 }
 
 /** What `kitSettled` reads off the page each poll. */
-export interface SettleState {
+interface SettleState {
   ready: boolean
   islands: IslandState[]
   skeleton: boolean
@@ -75,7 +74,10 @@ function due(island: IslandState): boolean {
   }
 }
 
-/** Why the page is not yet what a reader sees, or '' once it is. */
+/**
+ * Why the page is not yet what a reader sees, or '' once it is.
+ * @internal
+ */
 export function unsettledReason(state: SettleState): string {
   if (!state.ready) return 'the document is still loading'
   const waiting = state.islands
@@ -159,7 +161,7 @@ export interface NeedlessScrollOptions {
   /**
    * The empty height, in pixels, that a page may leave above its footer. Left out, that is 160,
    * but only 48 where the rest is what makes the page scroll. `false` is for a page that fills
-   * the window by design, such as `st-live` with nothing in it: its footer is still held.
+   * the window by design, such as an empty map: its footer is still held.
    */
   room?: number | false
 }
@@ -169,7 +171,10 @@ const PAGE_ROOM = 160
 /** The padding a page or a footer may have under its content, in pixels, where that is what makes it scroll. */
 const PAGE_FOOT = 48
 
-/** Each way the page breaks the rule, or [] when it holds. 1px of rounding is allowed. */
+/**
+ * Each way the page breaks the rule, or [] when it holds. 1px of rounding is allowed.
+ * @internal
+ */
 export function needlessScrollFindings(
   state: ScrollState,
   { room }: NeedlessScrollOptions = {}
@@ -393,7 +398,7 @@ export async function needlessScroll(
 }
 
 /** One script the page fetched: its URL and its uncompressed size. */
-export interface ScriptEntry {
+interface ScriptEntry {
   name: string
   size: number
 }
@@ -413,10 +418,11 @@ function readScriptEntries(): ScriptEntry[] {
 }
 
 /** Where a site's built chunks live. Astro's default: `/_astro/`. */
-export const ASTRO_ASSETS = '/_astro/'
+const ASTRO_ASSETS = '/_astro/'
 
 /**
  * The totals of `entries` under `prefix` (same-origin `.js` only), each chunk counted once.
+ * @internal
  */
 export function totalsOf(
   entries: readonly ScriptEntry[],
@@ -450,78 +456,4 @@ export async function bundleTotals(
   return totalsOf(await page.evaluate(readScriptEntries, undefined), prefix)
 }
 
-/** The bundle budget's findings for the page as it stands: [] when it holds. */
-export async function bundleBudget(
-  page: KitPage,
-  budget: BundleBudget & { prefix?: string }
-): Promise<string[]> {
-  const { prefix, ...limits } = budget
-  return bundleFindings(await bundleTotals(page, prefix ? { prefix } : {}), limits)
-}
-
-/** A page load's timings, in milliseconds from the navigation's start. */
-export interface PageTimings {
-  /** The first byte of the document. */
-  ttfb: number
-  /** `DOMContentLoaded` done. */
-  domContentLoaded: number
-  /** `load` done. */
-  load: number
-  /** The largest contentful paint so far, or null where the browser reports none. */
-  lcp: number | null
-}
-
-/** Reads `PageTimings` in the page. */
-async function readTimings(): Promise<PageTimings> {
-  const nav = performance.getEntriesByType('navigation')[0] as
-    | PerformanceNavigationTiming
-    | undefined
-  // LCP entries reach only an observer: a buffered one hands over those already recorded.
-  const lcp = await new Promise<number | null>(resolve => {
-    try {
-      new PerformanceObserver(list => resolve(list.getEntries().at(-1)?.startTime ?? null)).observe(
-        {
-          type: 'largest-contentful-paint',
-          buffered: true
-        }
-      )
-      setTimeout(() => resolve(null), 100)
-    } catch {
-      resolve(null)
-    }
-  })
-  return {
-    ttfb: nav?.responseStart ?? 0,
-    domContentLoaded: nav?.domContentLoadedEventEnd ?? 0,
-    load: nav?.loadEventEnd ?? 0,
-    lcp
-  }
-}
-
-/** The page load's timings. Read them after `load` (`kitSettled` waits for it). */
-export async function pageTimings(page: KitPage): Promise<PageTimings> {
-  return page.evaluate(readTimings, undefined)
-}
-
-/** The most each timing may take, in ms. Every limit is optional. */
-export type TimingBudget = { [K in keyof PageTimings]?: number }
-
-/** Each timing over its budget, or [] when all hold. An LCP the browser never reported is not one. */
-export function timingFindings(timings: PageTimings, budget: TimingBudget): string[] {
-  const found: string[] = []
-  for (const key of ['ttfb', 'domContentLoaded', 'load', 'lcp'] as const) {
-    const limit = budget[key]
-    const value = timings[key]
-    if (limit !== undefined && value !== null && value > limit)
-      found.push(`${key} took ${Math.round(value)} ms, over the ${limit} ms budget`)
-  }
-  return found
-}
-
-/** The timing budget's findings for the page as it loaded: [] when it holds. */
-export async function timingBudget(page: KitPage, budget: TimingBudget): Promise<string[]> {
-  return timingFindings(await pageTimings(page), budget)
-}
-
 export type { BundleBudget, BundleTotals } from './budget'
-export { bundleFindings } from './budget'

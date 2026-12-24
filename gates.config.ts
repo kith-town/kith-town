@@ -91,11 +91,10 @@ const CHECKS: readonly CheckSpec[] = [
       'apps/kith/src/discord/interactions.ts': 967,
       'apps/kith/src/http/app.ts': 781,
       'apps/kith/web/src/api.ts': 918,
-      'packages/astro/src/index.ts': 753,
-      'packages/astro/src/sw.ts': 714,
+      'packages/astro/src/index.ts': 729,
+      'packages/astro/src/sw.ts': 711,
       'packages/core/src/search.ts': 1101,
       'packages/ui/src/dialog.ts': 719,
-      'packages/ui/src/live.ts': 796,
       'packages/worker/src/auth/store.ts': 810
     },
     // Kith's API client is generated from its OpenAPI document.

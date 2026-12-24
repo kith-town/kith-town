@@ -52,11 +52,8 @@ describe('server rendering', () => {
   })
 
   test('renderElement does not render already-rendered content a second time', async () => {
-    const card = await renderElement('st-entity-card', {
-      name: 'Tinker',
-      href: '/callings/tinker/'
-    })
-    const out = await renderElement('st-box', {}, card)
+    const line = await renderElement('st-citation', { book: 'SRD 2.0', page: 12 })
+    const out = await renderElement('st-box', {}, line)
     expect(out.match(/shadowrootmode/g)?.length).toBe(2)
   })
 
@@ -76,11 +73,11 @@ describe('server rendering', () => {
 
   test('renderElement renders one element with its content', async () => {
     const out = await renderElement(
-      'st-stat-block',
-      { stats: [{ label: 'HP', value: 6 }] },
+      'st-segmented',
+      { options: [{ value: 'day', label: 'Day' }] },
       '<p>More</p>'
     )
-    expect(out).toContain('<dt part="stat-label"><!--lit-part-->HP<!--/lit-part--></dt>')
+    expect(out).toContain('Day')
     expect(out).toContain('<p>More</p>')
   })
 
@@ -155,30 +152,5 @@ describe('sheet pieces on the server', () => {
     expect(sheet).toMatch(/<aside[^>]*hidden/)
     expect(sheet).toMatch(/part="stats"[^>]*hidden/)
     expect(sheet).not.toMatch(/part="pages"[^>]*hidden/)
-    const row = await renderElement('st-stat-row', { slots: 'default' }, '<span>HP</span>')
-    expect(row).toMatch(/part="end"[^>]*hidden/)
-  })
-})
-
-describe('the live dashboard on the server', () => {
-  test('the slots attribute hides the regions and parts it was given nothing for', async () => {
-    const live = await renderElement('st-live', { slots: 'default bar side' }, '<p>Main</p>')
-    expect(live).toMatch(/part="bottom"[^>]*hidden/)
-    expect(live).not.toMatch(/part="side"[^>]*hidden/)
-    expect(live).toMatch(/part="strip"[^>]*hidden/)
-    expect(live).not.toMatch(/part="bar"[^>]*hidden/)
-  })
-})
-
-describe('the live dashboard on the server, tabs', () => {
-  test('draws its own tabs unless the slots name a site tab row', async () => {
-    const plain = await renderElement(
-      'st-live',
-      {},
-      '<p>Main</p><section slot="side">Seats</section>'
-    )
-    expect(plain).toContain('role="tab"')
-    const own = await renderElement('st-live', { slots: 'default side tabs' }, '<p>Main</p>')
-    expect(own).not.toContain('role="tab"')
   })
 })

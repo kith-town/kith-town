@@ -12,8 +12,6 @@ export interface AuthPaths {
   deleteAccount: string
   /** The account's data as a file ({@link AccountExport}); unnamed, `AUTH_PATHS.exportAccount`. */
   exportAccount?: string | undefined
-  /** The Discord Activity's sign-in (`AuthConfig.activity`); unnamed, `AUTH_PATHS.activity`. */
-  activity?: string | undefined
   /** The test seam (`AuthConfig.testSignIn`); unnamed, `AUTH_PATHS.testSignIn`. */
   testSignIn?: string | undefined
   /** Email-and-password sign-in's routes (`AuthConfig.password`); unnamed, `AUTH_PATHS`'s. */
@@ -46,7 +44,6 @@ export const AUTH_PATHS: AuthPaths = {
   signOut: '/auth/sign-out/',
   deleteAccount: '/auth/delete-account/',
   exportAccount: '/auth/export-account/',
-  activity: '/auth/activity/',
   testSignIn: '/auth/test-sign-in/',
   signUp: '/auth/sign-up/',
   passwordSignIn: '/auth/password/sign-in/',
@@ -344,8 +341,6 @@ export interface AuthConfig {
    * claimed by someone else before its owner first signs in.
    */
   claimWaiting?: boolean | undefined
-  /** Sign-in from the Discord Activity's frame (`paths.activity`). Needs `discord`. */
-  activity?: boolean | undefined
   /**
    * Whose callback Discord returns to (`AUTH_CALLBACK_ORIGIN`), when it is not
    * this origin's: a preview build's round trip goes through it.

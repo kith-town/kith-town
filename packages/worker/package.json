@@ -97,30 +97,6 @@
         "default": "./dist/errors/browser.js"
       }
     },
-    "./errors/check": {
-      "import": {
-        "types": "./dist/errors/check.d.ts",
-        "default": "./dist/errors/check.js"
-      }
-    },
-    "./activity": {
-      "import": {
-        "types": "./dist/activity/index.d.ts",
-        "default": "./dist/activity/index.js"
-      }
-    },
-    "./activity/browser": {
-      "import": {
-        "types": "./dist/activity/browser.d.ts",
-        "default": "./dist/activity/browser.js"
-      }
-    },
-    "./activity/mappings": {
-      "import": {
-        "types": "./dist/activity/mappings.d.ts",
-        "default": "./dist/activity/mappings.js"
-      }
-    },
     "./kith": {
       "import": {
         "types": "./dist/kith/index.d.ts",

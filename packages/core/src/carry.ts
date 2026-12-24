@@ -1,19 +1,8 @@
 /**
- * Things carried whole in a link: a character in Vellum's `?c=`, a pack or a
- * crew in a scoundrel.town `#fragment`. The value is JSON, UTF-8 encoded and
- * written as base64url (no `=` padding), so it never needs a server.
- *
- * Two forms, one reader:
- *
- * - **plain** ({@link encodeLinkCode}): the JSON's bytes as they are.
- *   Synchronous, so an app can read it before its first render.
- * - **packed** ({@link packLinkCode}): the bytes deflated first
- *   (`deflate-raw`), for big values such as a whole game pack. Asynchronous,
- *   since `CompressionStream` is.
- *
- * {@link unpackLinkCode} reads either, so a link made in one form keeps
- * working if a site moves to the other. {@link decodeLinkCode} reads plain
- * codes only, synchronously.
+ * Things carried whole in a link: a character in Vellum's `?c=`. The value is
+ * JSON, UTF-8 encoded and written as base64url (no `=` padding), so it never
+ * needs a server. {@link encodeLinkCode} and {@link decodeLinkCode} are
+ * synchronous, so an app can read a link before its first render.
  *
  * Imports nothing, so a Discord bot or a browser bundle can read it.
  */
@@ -47,40 +36,6 @@ function readJson(bytes: Uint8Array): unknown {
   }
 }
 
-/** The most bytes a packed code may inflate to: a link is never this big honestly. */
-export const MAX_UNPACKED_BYTES: number = 4 * 1024 * 1024
-
-/**
- * Run `bytes` through a (de)compression stream. Undefined once the output
- * passes `limit` bytes, so a small hostile link cannot inflate to gigabytes.
- */
-async function pipe(
-  bytes: Uint8Array,
-  stream: CompressionStream | DecompressionStream,
-  limit = Number.POSITIVE_INFINITY
-): Promise<Uint8Array | undefined> {
-  const reader = new Blob([new Uint8Array(bytes)]).stream().pipeThrough(stream).getReader()
-  const chunks: Uint8Array[] = []
-  let size = 0
-  for (;;) {
-    const { done, value } = await reader.read()
-    if (done) break
-    size += value.byteLength
-    if (size > limit) {
-      await reader.cancel()
-      return undefined
-    }
-    chunks.push(value)
-  }
-  const out = new Uint8Array(size)
-  let at = 0
-  for (const chunk of chunks) {
-    out.set(chunk, at)
-    at += chunk.byteLength
-  }
-  return out
-}
-
 /** A JSON value as a plain link code: `{"a":1}` is `eyJhIjoxfQ`. */
 export function encodeLinkCode(value: unknown): string {
   return toBase64Url(new TextEncoder().encode(JSON.stringify(value)))
@@ -94,30 +49,6 @@ export function encodeLinkCode(value: unknown): string {
 export function decodeLinkCode(code: string): unknown {
   const bytes = fromBase64Url(code)
   return bytes ? readJson(bytes) : undefined
-}
-
-/** A JSON value as a packed (deflated) link code, for big values. */
-export async function packLinkCode(value: unknown): Promise<string> {
-  const json = new TextEncoder().encode(JSON.stringify(value))
-  return toBase64Url((await pipe(json, new CompressionStream('deflate-raw'))) ?? new Uint8Array())
-}
-
-/**
- * Read a link code of either form back: plain first, then packed. Undefined
- * when it is neither, or when it would inflate past {@link MAX_UNPACKED_BYTES}.
- * As with {@link decodeLinkCode}, check the shape.
- */
-export async function unpackLinkCode(code: string): Promise<unknown> {
-  const bytes = fromBase64Url(code)
-  if (!bytes) return undefined
-  const plain = readJson(bytes)
-  if (plain !== undefined) return plain
-  try {
-    const json = await pipe(bytes, new DecompressionStream('deflate-raw'), MAX_UNPACKED_BYTES)
-    return json ? readJson(json) : undefined
-  } catch {
-    return undefined
-  }
 }
 
 /** Where Vellum, the stream HUD, opens a character: its app's address. */

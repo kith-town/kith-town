@@ -2,24 +2,23 @@
 
 The SRD sites' shared UI as Lit web components. Every site keeps its own look:
 the elements read only the `--st-*` role tokens, and each site fills those from
-its own theme. Lit first; React, Vue and Astro get thin wrappers, Svelte gets
+its own theme. Lit first; React and Astro get thin wrappers, Svelte gets
 types, and `@kithtown/ui/ssr` renders any of it on the server with Declarative
 Shadow DOM (in Node, Bun or Deno: an Astro build, or a Node server). No game text lives here: the game fills every field.
 
 ## Use
 
 ```ts
-import '@kithtown/ui/entity-card'           // defines <st-entity-card>
-import { EntityCard } from '@kithtown/ui/react/entity-card'
-import { EntityCard } from '@kithtown/ui/vue/entity-card'
-import EntityCard from '@kithtown/ui/astro/entity-card'
+import '@kithtown/ui/citation'              // defines <st-citation>
+import { Citation } from '@kithtown/ui/react/citation'
+import Citation from '@kithtown/ui/astro/citation'
 import type {} from '@kithtown/ui/svelte'   // tag types for Svelte markup
 ```
 
 One subpath per element (lodash style), no root entry, so a page bundles only
-what it imports. React, Vue and Astro have one wrapper per element. Svelte has
+what it imports. React and Astro have one wrapper per element. Svelte has
 one entry, `@kithtown/ui/svelte`, because Svelte 5 uses a custom element as it
-is: it needs the tags' types and nothing to run. Lit is a dependency; React, Vue, Svelte, Astro and
+is: it needs the tags' types and nothing to run. Lit is a dependency; React, Svelte, Astro and
 `@lit-labs/ssr` are optional peers. The Astro wrappers render on the server, so
 an Astro site installs `@lit-labs/ssr` too.
 
@@ -27,15 +26,14 @@ an Astro site installs `@lit-labs/ssr` too.
 
 | Group | Elements |
 | --- | --- |
-| Layout | `st-page` (shell: header, main column, footer), `st-box`, `st-stack`, `st-cluster` |
-| Controls | `st-button`, `st-field`, `st-select` (one of a list; its choices are `options`), `st-checkbox`, `st-radio-group` + `st-radio`, `st-switch`, `st-tabs` + `st-tab-panel` (+ `st-tab-list`, + `st-tab`), `st-segmented` (`multiple` for any number; no `options` to group the site's own pressed buttons), `st-theme-toggle` (+ `themeHeadScript()`), `st-tooltip` |
+| Layout | `st-page` (shell: header, main column, footer), `st-box` |
+| Controls | `st-button`, `st-field`, `st-select` (one of a list; its choices are `options`), `st-checkbox`, `st-radio` (always `native`), `st-switch`, `st-tabs` + `st-tab-panel` (+ `st-tab-list`, + `st-tab`), `st-segmented` (`multiple` for any number; no `options` to group the site's own pressed buttons), `st-theme-toggle` (+ `themeHeadScript()`), `st-tooltip` |
 | Overlays | `st-dialog`, `st-confirm` (+ `confirmDialog()`), `st-popover`, `st-toaster` (+ `toast()`), `st-rolling` (+ `rolling()`) |
 | States | `st-state`: `empty`, `loading`, `not-found`, `offline`, `sign-in-unavailable`; `st-status` (a state in a word with a dot in its tone: `success`, `warning`, `danger`, `brand`) |
-| Character sheets | `st-sheet` (the layout every sheet shares: `head` with the sheet's `pages` (Sheet, Story, Log, as links) to its right and `actions` at the end of the band; one or two `stats` rows under it that fold into the sticky `bar` once they scroll away (the host gets `compact`); the page; and a `rail` (At the table) beside it on a wide screen, under it on a narrow one; a player's own sheet and the campaign's are this one layout, the campaign's adding the Party at the head of the rail; `halves` draws the split view instead: `stats` as a side half that stays in view, `pages` in the header over the page, stacked on a phone, its colours and width set with `--st-side-ground`, `--st-side-ink`, `--st-side` and their like), `st-stat-row` (one row of stats: cells on one strip split by rules, buttons such as Undo and Roll in `end`; `tiles` for cells drawn as separate tiles), `st-sheet-columns` (the Sheet page's sections side by side, each a stack of its own, wrapping to one column on a phone: no tabs inside the page). Every roll button says Roll; its tooltip names the dice. |
+| Character sheets | `st-sheet` (the layout every sheet shares: `head` with the sheet's `pages` (Sheet, Story, Log, as links) to its right and `actions` at the end of the band; one or two `stats` rows under it that fold into the sticky `bar` once they scroll away (the host gets `compact`); the page; and a `rail` (At the table) beside it on a wide screen, under it on a narrow one; a player's own sheet and the campaign's are this one layout, the campaign's adding the Party at the head of the rail; `halves` draws the split view instead: `stats` as a side half that stays in view, `pages` in the header over the page, stacked on a phone, its colours and width set with `--st-side-ground`, `--st-side-ink`, `--st-side` and their like). Every roll button says Roll; its tooltip names the dice. |
 | Safety | `st-stop-sign` (the red button floating at the lower left of every page of a campaign, on every site; it asks once, then fires `st-stop`; `games` where a page is about more than one campaign, `runs` for the GM's own page, `unavailable` while a press can't be sent, `x-card` on both where the site calls it the X Card, `--st-stop-sign-lift` to raise it over a bar at the foot), `st-stop-notice` (the pause while it is up; `by`, on the GM's page only, waits to be asked for; `st-resume` takes it down). Both run through Kith.town: `kithtown/kith/worker` has a site's side |
-| Live play | `st-live` (the live dashboard every site shares, the screen a table plays from: a thin `bar` and a `strip` of notices on top, the main area (default slot) with the `side` column to its right and the `bottom` row under both, each `bottom` child one cell, the group centred under `--st-live-main-max`, and a `foot`; on a narrow screen the main area fills the screen and the regions become tabs at the foot, named by `main-label`, `side-label`, `bottom-label`, with `pinned` above them; `open` and `st-live-open`; a region's children with `data-live-tab` (and `data-live-name`) become their own phone tabs, ordered by `tab-order`; a site with its own tab row puts it in the `tabs` slot; `waiting` puts a dot on a tab; `mode="table"` swaps the regions for the `focus` slot and keeps the screen awake). The host takes the window below its own top (or `--st-live-height`), a whole screen like an app (`foot` is a status line that gives way to the tabs on a phone, not the site footer); call `refit()` when something above it changes without a resize. `--st-live-inset-top`, `-right`, `-bottom` and `-left` keep the whole frame clear of chrome drawn over it (a Discord Activity's safe areas). |
 | Records | `st-data-table` (light DOM around the site's `<table>`; also `@kithtown/ui/data-table.css`; a header with `data-sort` of `text`, `number` or `date` sorts its column, a cell's `data-value` sorts in place of its text), `st-inbox-item` (one thing waiting on someone: status, source and time, a heading, a line of facts, its buttons), `st-month` (a month as a calendar; each day is a slot named by its ISO date) |
-| Reference | `st-entity-card` (header-only row that expands), `st-stat-block`, `st-citation` ("SRD 2.0 p.12", or with `printings` a line of them: "Core p.12 // Errata p.3") |
+| Reference | `st-citation` ("SRD 2.0 p.12", or with `printings` a line of them: "Core p.12 // Errata p.3") |
 | Search | `st-search` (combobox; `variant="hero"` for the landing box) |
 | Sharing | `st-share` (who can see one thing a player shares, as radios over the core's `Visibility`, the answers and words the site's own; its link answer opens onto the address and a Copy button, with `qr` and `aside` slots beside them; `st-change` is cancelable so a page can save first) |
 | Prose | `st-prose` (light DOM; also `@kithtown/ui/prose.css`), `st-note` (errata, notes, warnings; `inline` for one line with a tag) |
@@ -47,7 +45,7 @@ an Astro site installs `@lit-labs/ssr` too.
 
 The kit never needs Kith.town, so what belongs to it is an area a site opts
 into by importing it: `@kithtown/ui/kith/campaign-card`, and its wrappers at
-`@kithtown/ui/kith/react/…`, `kith/vue/…` and `kith/astro/…`. From `kithtown`
+`@kithtown/ui/kith/react/…` and `kith/astro/…`. From `kithtown`
 the area is `kithtown/kith/ui/…`, beside `kithtown/kith/worker` and
 `kithtown/kith/core`. A page that server-renders one of these elements itself
 uses `@kithtown/ui/kith/ssr` in place of `@kithtown/ui/ssr`, and Svelte's types
@@ -93,10 +91,8 @@ height, a plain block on paper), so it needs no script.
 site's own label and `<input>` (or `<textarea>`, `<select>`) go in the slot and
 stay in the page, the host draws nothing and joins no form, and the browser
 groups native radios by `name`. Their kit look is `@kithtown/ui/field.css` and
-`@kithtown/ui/choice.css`, every selector in `:where()`. Drawn by the kit,
-`st-radio`s sit in an `st-radio-group`, which is the radiogroup: it holds the
-`value`, joins the form under its `name`, moves the choice with the arrow keys
-and fires `change`.
+`@kithtown/ui/choice.css`, every selector in `:where()`. `st-radio` comes only
+this way.
 
 Tabs drawn by `st-tabs` live in its shadow root, so a panel cannot name its
 tab by id. Where a screen reader must follow that link (`aria-labelledby`,
@@ -108,7 +104,7 @@ no `st-tab-panel` stand alone: the page shows its own regions (each tab's own
 
 Events are `st-*` (`st-change`, `st-select`, `st-close`, …), bubbling and
 composed, except `st-toggle`, which stays on the element that opened or closed
-so a card never hears a nested card. Form controls also fire `change`, take
+so a parent never hears a nested one. Form controls also fire `change`, take
 part in the form around them under their `name`, and follow a disabled
 fieldset.
 

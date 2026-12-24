@@ -98,7 +98,7 @@ function loadEngines(): Promise<{ satori: Satori; resvg: Resvg }> {
 }
 
 /** An SVG as PNG bytes, `width` wide, rasterised off the main thread. */
-export async function rasterise(svg: string, width: number): Promise<Uint8Array> {
+async function rasterise(svg: string, width: number): Promise<Uint8Array> {
   const { resvg } = await loadEngines()
   const image = await resvg.renderAsync(svg, { fitTo: { mode: 'width', value: width } })
   return image.asPng()
@@ -137,20 +137,6 @@ export function previewRenderer<P>(
     })
     return rasterise(svg, width)
   }
-}
-
-/** A site's previews for the integration: every path and what it shows, drawn with its template. */
-export function linkPreviews<P>(options: {
-  /** Every preview: its served path (`/og/spells/fireball.png`) and what it shows. */
-  readonly list: () => Iterable<readonly [path: string, preview: P]>
-  readonly template: PreviewTemplate<P>
-  /** How many are drawn at once in a build. Default 8. */
-  readonly concurrency?: number
-}): Previews<P> {
-  const previews: Previews<P> = { list: options.list, render: previewRenderer(options.template) }
-  return options.concurrency === undefined
-    ? previews
-    : { ...previews, concurrency: options.concurrency }
 }
 
 /** The part of a Playwright (or Puppeteer-like) page `pageShots` uses. */

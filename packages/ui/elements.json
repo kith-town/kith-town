@@ -603,33 +603,6 @@
     "events": []
   },
   {
-    "module": "cluster",
-    "name": "Cluster",
-    "tag": "st-cluster",
-    "types": {
-      "cluster": ["Space"]
-    },
-    "props": [
-      {
-        "name": "gap",
-        "type": "Space"
-      },
-      {
-        "name": "justify",
-        "type": "'start' | 'center' | 'end' | 'between'"
-      },
-      {
-        "name": "align",
-        "type": "'center' | 'start' | 'baseline'"
-      },
-      {
-        "name": "nowrap",
-        "type": "boolean"
-      }
-    ],
-    "events": []
-  },
-  {
     "module": "confirm",
     "name": "Confirm",
     "tag": "st-confirm",
@@ -772,46 +745,6 @@
       }
     ],
     "events": []
-  },
-  {
-    "module": "entity-card",
-    "name": "EntityCard",
-    "tag": "st-entity-card",
-    "astro": "custom",
-    "props": [
-      {
-        "name": "name",
-        "type": "string"
-      },
-      {
-        "name": "kicker",
-        "type": "string"
-      },
-      {
-        "name": "href",
-        "type": "string"
-      },
-      {
-        "name": "open",
-        "type": "boolean"
-      },
-      {
-        "name": "linkLabel",
-        "type": "string",
-        "attribute": "link-label"
-      },
-      {
-        "name": "expandable",
-        "type": "boolean"
-      }
-    ],
-    "events": [
-      {
-        "name": "onStToggle",
-        "event": "st-toggle",
-        "type": "CustomEvent<{ readonly open: boolean }>"
-      }
-    ]
   },
   {
     "module": "field",
@@ -997,69 +930,6 @@
       }
     ],
     "events": []
-  },
-  {
-    "module": "live",
-    "name": "Live",
-    "tag": "st-live",
-    "astro": "custom",
-    "types": {
-      "live": ["LiveMode", "LiveTab", "StLiveOpenEvent"]
-    },
-    "reexports": {
-      "live": ["LiveMode", "LiveRegion", "LiveTab", "StLiveOpenEvent"]
-    },
-    "props": [
-      {
-        "name": "open",
-        "type": "LiveTab"
-      },
-      {
-        "name": "mode",
-        "type": "LiveMode"
-      },
-      {
-        "name": "mainLabel",
-        "type": "string",
-        "attribute": "main-label"
-      },
-      {
-        "name": "sideLabel",
-        "type": "string",
-        "attribute": "side-label"
-      },
-      {
-        "name": "bottomLabel",
-        "type": "string",
-        "attribute": "bottom-label"
-      },
-      {
-        "name": "tabsLabel",
-        "type": "string",
-        "attribute": "tabs-label"
-      },
-      {
-        "name": "tabOrder",
-        "type": "string",
-        "attribute": "tab-order"
-      },
-      {
-        "name": "waiting",
-        "type": "string"
-      },
-      {
-        "name": "waitingLabel",
-        "type": "string",
-        "attribute": "waiting-label"
-      }
-    ],
-    "events": [
-      {
-        "name": "onStLiveOpen",
-        "event": "st-live-open",
-        "type": "StLiveOpenEvent"
-      }
-    ]
   },
   {
     "module": "kith/safety",
@@ -1314,92 +1184,16 @@
     "events": []
   },
   {
-    "module": "radio-group",
-    "name": "RadioGroup",
-    "tag": "st-radio-group",
-    "props": [
-      {
-        "name": "name",
-        "type": "string"
-      },
-      {
-        "name": "value",
-        "type": "string"
-      },
-      {
-        "name": "label",
-        "type": "string"
-      },
-      {
-        "name": "required",
-        "type": "boolean"
-      },
-      {
-        "name": "disabled",
-        "type": "boolean"
-      },
-      {
-        "name": "inline",
-        "type": "boolean"
-      },
-      {
-        "name": "aria-label",
-        "type": "string"
-      }
-    ],
-    "events": [
-      {
-        "name": "onInput",
-        "event": "input",
-        "type": "Event"
-      },
-      {
-        "name": "onChange",
-        "event": "change",
-        "type": "Event"
-      }
-    ]
-  },
-  {
     "module": "radio",
     "name": "Radio",
     "tag": "st-radio",
     "props": [
       {
-        "name": "value",
-        "type": "string"
-      },
-      {
-        "name": "checked",
-        "type": "boolean"
-      },
-      {
-        "name": "disabled",
-        "type": "boolean"
-      },
-      {
         "name": "native",
         "type": "boolean"
-      },
-      {
-        "name": "aria-label",
-        "type": "string",
-        "doc": "Its name when it has no words."
       }
     ],
-    "events": [
-      {
-        "name": "onInput",
-        "event": "input",
-        "type": "Event",
-        "doc": "A radio outside a group: it checked itself."
-      },
-      {
-        "name": "onChange",
-        "event": "change",
-        "type": "Event"
-      }
-    ]
+    "events": []
   },
   {
     "module": "rolling",
@@ -1675,14 +1469,6 @@
     ]
   },
   {
-    "module": "sheet-columns",
-    "name": "SheetColumns",
-    "tag": "st-sheet-columns",
-    "astro": "custom",
-    "props": [],
-    "events": []
-  },
-  {
     "module": "sheet",
     "name": "Sheet",
     "tag": "st-sheet",
@@ -1775,66 +1561,6 @@
         "doc": "Before it goes to `to` after a sign-in; cancel it to go yourself."
       }
     ]
-  },
-  {
-    "module": "stack",
-    "name": "Stack",
-    "tag": "st-stack",
-    "types": {
-      "stack": ["Space"]
-    },
-    "props": [
-      {
-        "name": "gap",
-        "type": "Space"
-      },
-      {
-        "name": "align",
-        "type": "'start' | 'center' | 'end'"
-      }
-    ],
-    "events": []
-  },
-  {
-    "module": "stat-block",
-    "name": "StatBlock",
-    "tag": "st-stat-block",
-    "types": {
-      "stat-block": ["Stat"]
-    },
-    "reexportTypes": true,
-    "props": [
-      {
-        "name": "stats",
-        "type": "readonly Stat[]"
-      },
-      {
-        "name": "label",
-        "type": "string"
-      },
-      {
-        "name": "inline",
-        "type": "boolean"
-      }
-    ],
-    "events": []
-  },
-  {
-    "module": "stat-row",
-    "name": "StatRow",
-    "tag": "st-stat-row",
-    "astro": "custom",
-    "props": [
-      {
-        "name": "label",
-        "type": "string"
-      },
-      {
-        "name": "tiles",
-        "type": "boolean"
-      }
-    ],
-    "events": []
   },
   {
     "module": "state",

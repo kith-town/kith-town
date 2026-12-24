@@ -7,7 +7,7 @@
 // The topic every site shares is `stopSignTopic`; Kith.town's side is in ./kith.
 
 /** Who a topic is for. The section lists its topics under these, in this order. */
-export const HOW_TO_GROUPS = ['playing', 'running', 'everyone'] as const
+const HOW_TO_GROUPS = ['playing', 'running', 'everyone'] as const
 export type HowToGroup = (typeof HOW_TO_GROUPS)[number]
 
 /**
@@ -179,7 +179,7 @@ export function howToProblems(howTo: HowTo): string[] {
   return problems
 }
 
-export interface StopSignTopicOptions {
+interface StopSignTopicOptions {
   /** What the site calls who runs the game: "GM", "Mediator". */
   readonly gm: string
   /** The sign's name as the site writes it: "stop sign", "Stop Sign". */

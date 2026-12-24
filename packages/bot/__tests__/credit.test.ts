@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { ROLLS_BY_RANDSUM, botFooter, familyCredit, sourceField } from '../src/index'
+import { botFooter, sourceField } from '../src/index'
 
 describe('botFooter', () => {
   test('names the site that summoned the bot, then Rolls by RANDSUM', () => {
@@ -25,12 +25,6 @@ describe('botFooter', () => {
 describe('sourceField', () => {
   test('labels the citation as its own field', () => {
     expect(sourceField('Core Book p.12')).toBe('**Source** Core Book p.12')
-  })
-})
-
-describe('familyCredit (deprecated)', () => {
-  test('still credits RANDSUM on a card that rolls', () => {
-    expect(familyCredit()).toContain(ROLLS_BY_RANDSUM)
   })
 })
 

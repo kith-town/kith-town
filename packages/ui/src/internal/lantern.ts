@@ -1,4 +1,4 @@
-// Kith.town's own colours and type (its Lantern theme, `../lantern.ts`), as
+// Kith.town's own colours and type (its Lantern theme, `./lantern-roles.ts`), as
 // values for the private `--_*` roles. The Kith section a game site shows
 // (`<st-campaign-card variant="member">`) wears these whatever the site's
 // theme, so it reads as Kith's, and in the mode the page is in: `light-dark()`
@@ -6,8 +6,8 @@
 // sets. Not a public entry.
 import type { CSSResult } from 'lit'
 import { unsafeCSS } from 'lit'
-import { LANTERN } from '../lantern'
-import type { LanternRoles } from '../lantern'
+import { LANTERN } from './lantern-roles'
+import type { LanternRoles } from './lantern-roles'
 
 /** Each private role and the Lantern colour it takes. */
 const ROLES: Readonly<Record<string, keyof LanternRoles>> = {

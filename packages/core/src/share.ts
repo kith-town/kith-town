@@ -21,14 +21,6 @@
 /** Who can see a shared thing: only its owner, its group (a game's crew), or anyone with the link. */
 export type Visibility = 'private' | 'game' | 'link'
 
-/** Every {@link Visibility}, narrowest first. */
-export const VISIBILITIES: readonly Visibility[] = ['private', 'game', 'link']
-
-/** Whether `value` is a {@link Visibility}. */
-export function isVisibility(value: unknown): value is Visibility {
-  return value === 'private' || value === 'game' || value === 'link'
-}
-
 /**
  * A thing's visibility from its Public flag and whether its group can read
  * it: Public wins, then the group, then only its owner.

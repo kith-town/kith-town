@@ -143,9 +143,6 @@ export function toComponentsV2(container: V2Container): V2Json {
  */
 export const COMPONENT_EMBED_MAX_BYTES = 3000
 
-/** The `id` of the `<script>` Discord reads a page's Component Embed from. */
-export const COMPONENT_EMBED_ID = 'discord:component-embed'
-
 /** A block with what only a bot can answer (action buttons, menus) taken out. */
 function linksOnly(block: V2Block): V2Block[] {
   switch (block.kind) {

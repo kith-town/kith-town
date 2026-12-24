@@ -4,12 +4,12 @@ import { join } from 'node:path'
 import { ENTRIES } from '../scripts/entries'
 import pkg from '../package.json'
 
-// Every file directly in src/, src/react/ and src/vue/, and the same three under
+// Every file directly in src/, src/react/, and the same two under
 // src/kith/ (Kith.town's own pieces, the opt-in area), is a public entry with its
 // own subpath (lodash style); src/internal/ is not. There is no root entry.
 const ROOT = join(import.meta.dir, '..')
 const SRC = join(ROOT, 'src')
-const entries = ['', 'react/', 'vue/', 'kith/', 'kith/react/', 'kith/vue/']
+const entries = ['', 'react/', 'kith/', 'kith/react/']
   .flatMap(dir =>
     readdirSync(join(SRC, dir))
       .filter(file => file.endsWith('.ts'))
@@ -19,8 +19,7 @@ const entries = ['', 'react/', 'vue/', 'kith/', 'kith/react/', 'kith/vue/']
 
 const elements = entries.filter(
   entry =>
-    !/(react|vue)\//.test(entry) &&
-    /\bdefine\('st-/.test(readFileSync(join(SRC, `${entry}.ts`), 'utf8'))
+    !/react\//.test(entry) && /\bdefine\('st-/.test(readFileSync(join(SRC, `${entry}.ts`), 'utf8'))
 )
 
 /** `kith/` for one of Kith.town's own entries, else nothing. */
@@ -47,12 +46,11 @@ describe('entries', () => {
     expect(built).toEqual(entries)
   })
 
-  // Lit first, then a wrapper for each framework: every element has a React,
-  // a Vue and an Astro component (Svelte needs only the types in svelte.ts).
-  test('every element has React, Vue and Astro wrappers and Svelte types', () => {
+  // Lit first, then a wrapper for each framework: every element has a React
+  // and an Astro component (Svelte needs only the types in svelte.ts).
+  test('every element has React and Astro wrappers and Svelte types', () => {
     expect(elements.length).toBeGreaterThan(20)
     expect(elements.filter(entry => entries.includes(wrapperOf('react', entry)))).toEqual(elements)
-    expect(elements.filter(entry => entries.includes(wrapperOf('vue', entry)))).toEqual(elements)
     const astro = Object.keys(pkg.exports)
       .filter(key => /^\.\/(kith\/)?astro\//.test(key))
       .map(key => key.slice(2))

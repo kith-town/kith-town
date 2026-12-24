@@ -16,18 +16,7 @@
  * process.exit(run(process.argv.slice(2), process.env, nodeShell(ROOT)))
  * ```
  *
- * Or a table of the site's own:
- *
- * ```ts
- * // tools/workers-builds.ts
- * import { onlyOn, branchOf, nodeShell, workersBuilds } from '@kithtown/gates/workers-builds'
- *
- * const sh = nodeShell(ROOT)
- * const run = workersBuilds({
- *   deploy: (env, sh) => { onlyOn(branchOf(env, sh), 'main', true, 'deploy'); sh.run(['bunx', 'wrangler', 'deploy'], { cwd: WEB }) }
- * }, { script: 'bun tools/workers-builds.ts' })
- * process.exit(run(process.argv.slice(2), process.env, sh))
- * ```
+ * A site whose builds need more hands `workersBuilds` its own table.
  */
 
 import { spawnSync } from 'node:child_process'
@@ -95,7 +84,7 @@ export function branchOf(env: BuildEnv, sh: Shell): string {
 }
 
 /** The commit being built: Workers Builds names it (`WORKERS_CI_COMMIT_SHA`), else git does. */
-export function commitOf(env: BuildEnv, sh: Shell): string {
+function commitOf(env: BuildEnv, sh: Shell): string {
   return env.WORKERS_CI_COMMIT_SHA || git(sh, ['rev-parse', 'HEAD'])
 }
 
@@ -116,6 +105,7 @@ export function onlyOn(branch: string, production: string, want: boolean, what: 
  * renames every deploy in a build to that build's Worker
  * (`WRANGLER_CI_OVERRIDE_NAME`, or `CLOUDFLARE_CI_OVERRIDE_WORKER_NAME` for cf), so a bot deployed from the site's build
  * would replace the site.
+ * @internal
  */
 export function refuseOtherBuild(env: BuildEnv, worker: string, what: string): void {
   const building = env.WRANGLER_CI_OVERRIDE_NAME || env.CLOUDFLARE_CI_OVERRIDE_WORKER_NAME
@@ -128,6 +118,7 @@ export function refuseOtherBuild(env: BuildEnv, worker: string, what: string): v
  * A branch's Preview name: a DNS label, so `<name>-<worker>.<subdomain>` is
  * its host and the build can link to it before it exists. A label holds 63
  * characters, less the `-<worker>` after it.
+ * @internal
  */
 export function previewName(branch: string, worker: string): string {
   const room = 63 - `-${worker}`.length
@@ -142,17 +133,26 @@ export function previewName(branch: string, worker: string): string {
   return name
 }
 
-/** Where a Preview answers: `https://<name>-<worker>.<subdomain>` (subdomain like `you.workers.dev`). */
+/**
+ * Where a Preview answers: `https://<name>-<worker>.<subdomain>` (subdomain like `you.workers.dev`).
+ * @internal
+ */
 export function previewOrigin(name: string, worker: string, subdomain: string): string {
   return `https://${name}-${worker}.${subdomain}`
 }
 
-/** The names in `wrangler … secret list --json` output, sorted. */
+/**
+ * The names in `wrangler … secret list --json` output, sorted.
+ * @internal
+ */
 export function secretNames(json: string): string[] {
   return (JSON.parse(json) as { name: string }[]).map(s => s.name).sort()
 }
 
-/** The URL a `wrangler preview` output file (`WRANGLER_OUTPUT_FILE_PATH`) reports, without its trailing slash. */
+/**
+ * The URL a `wrangler preview` output file (`WRANGLER_OUTPUT_FILE_PATH`) reports, without its trailing slash.
+ * @internal
+ */
 export function previewUrlOf(ndjson: string): string | null {
   let url: string | null = null
   for (const line of ndjson.split('\n')) {
@@ -164,7 +164,7 @@ export function previewUrlOf(ndjson: string): string | null {
   return url
 }
 
-export interface PreviewOptions {
+interface PreviewOptions {
   /** The Preview's name (`previewName`). */
   name: string
   /** The commit, for the Preview's message (`<name>@<sha>`). */
@@ -180,6 +180,7 @@ export interface PreviewOptions {
  * A Preview copies the base config's secrets when it is made, never after,
  * so one that lacks a secret the base has is deleted and made again first.
  * Throws when the Preview answers anywhere but `origin`.
+ * @internal
  */
 export function deployPreview(sh: Shell, opts: PreviewOptions): string {
   const { name, cwd } = opts
@@ -402,9 +403,12 @@ export interface DeployPresetOptions {
 /** Where a cf build writes the Worker it built, in the Worker's folder. */
 const CF_OUTPUT = '.cloudflare/output/v1/workers/default'
 /** The Worker's config in a cf build. */
-export const CF_BUILT_CONFIG: string = `${CF_OUTPUT}/worker.config.json`
+const CF_BUILT_CONFIG: string = `${CF_OUTPUT}/worker.config.json`
 
-/** The variables the site's build reads: its commit and, off production with Previews, its origin. */
+/**
+ * The variables the site's build reads: its commit and, off production with Previews, its origin.
+ * @internal
+ */
 export function deployBuildEnv(
   options: DeployPresetOptions,
   branch: string,

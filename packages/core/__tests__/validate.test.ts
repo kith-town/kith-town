@@ -7,9 +7,7 @@ import {
   findSlugCollisions,
   formatDiagnostics,
   groupByCheck,
-  type StandardSchemaV1,
-  selectChecks,
-  validateCollections
+  selectChecks
 } from '../src/index'
 
 // An invented game, "Lantern Hollow".
@@ -109,27 +107,5 @@ describe('dataset checks', () => {
     expect(formatDiagnostics(diagnostics)).toBe(
       '✗ ids (2)\n  a [0]: one\n  b [1]: three\n✗ slugs (1)\n  a: two'
     )
-  })
-
-  test('validateCollections takes any Standard Schema', async () => {
-    const named: StandardSchemaV1 = {
-      '~standard': {
-        version: 1,
-        vendor: 'test',
-        validate: value =>
-          typeof (value as { name?: unknown }).name === 'string'
-            ? { value }
-            : { issues: [{ message: 'name is required', path: [{ key: 'name' }] }] }
-      }
-    }
-    const found = await validateCollections(
-      { wardens: [{ name: 'A' }, {}], extra: [] },
-      { wardens: named, missing: named }
-    )
-    expect(found.map(d => `${d.file}${d.path}: ${d.message}`)).toEqual([
-      'extra: no schema for this collection',
-      'wardens[1].name: name is required',
-      'missing: no data for this schema'
-    ])
   })
 })
