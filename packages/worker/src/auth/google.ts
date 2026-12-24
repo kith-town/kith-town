@@ -116,11 +116,23 @@ export async function googleCallback(c: AuthCtx, request: Request, url: URL): Pr
     if (typeof claims.sub !== 'string' || claims.sub === '')
       throw new Error('Google gave no subject')
     const googleId = claims.sub
-    if (link)
-      return redirect(to, [
-        clear,
-        linked(c, url, await attachTo(c, request, 'google_id', googleId))
-      ])
+    const email =
+      claims.email_verified === true && typeof claims.email === 'string'
+        ? claims.email.toLowerCase()
+        : null
+    if (link) {
+      const outcome = await attachTo(c, request, 'google_id', googleId)
+      // An account with no address yet takes the one Google confirmed.
+      if (outcome === 'attached' && email !== null)
+        await c.config.sql
+          .run(
+            `update ${c.tables.accounts} set email = coalesce(email, ?) where google_id = ?`,
+            email,
+            googleId
+          )
+          .catch(err => reportError(err, { step: 'attach-google-email' }))
+      return redirect(to, [clear, linked(c, url, outcome)])
+    }
     const at = c.now()
     const known = await googleAccountIdOf(c.config.sql, googleId, c.tables)
     const save = (accountId: string) =>
@@ -131,10 +143,7 @@ export async function googleCallback(c: AuthCtx, request: Request, url: URL): Pr
           googleId,
           name: typeof claims.name === 'string' && claims.name ? claims.name.slice(0, 64) : null,
           avatarUrl: httpsUrl(claims.picture),
-          email:
-            claims.email_verified === true && typeof claims.email === 'string'
-              ? claims.email.toLowerCase()
-              : null
+          email
         },
         at,
         c.tables
@@ -145,9 +154,9 @@ export async function googleCallback(c: AuthCtx, request: Request, url: URL): Pr
     const attached =
       own !== null &&
       (own.discordId !== null ||
-        Boolean(own.passwordEmail) ||
         Boolean(own.testEmail) ||
-        (own.avatarUrl !== null && !isGooglePicture(own.avatarUrl)))
+        // A Google account keeps following Google's picture once it adds an email and password.
+        (own.avatarUrl === null ? Boolean(own.passwordEmail) : !isGooglePicture(own.avatarUrl)))
     let accountId = known ?? crypto.randomUUID()
     try {
       if (!attached) await save(accountId)

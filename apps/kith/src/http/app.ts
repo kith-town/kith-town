@@ -29,6 +29,7 @@ import {
   MERGE_COOKIE,
   attachCookie,
   attachDiscord,
+  freshCookie,
   join,
   mergeCookie,
   readMergeCookie,
@@ -49,6 +50,7 @@ import { errorPage, loginLinkPage } from '../console/login-link-page.ts'
 import { closeEarlier, signOutRoutes } from '../console/sign-out.ts'
 import {
   HAND_OFF_PATH,
+  googleOffered,
   KIT_AUTH_PATHS,
   kithAuth,
   SIGN_IN_METHODS_PATH,
@@ -314,12 +316,7 @@ export function createApp() {
    */
   /** Which sign-ins the shared sign-in page offers: Google only once its client is set. */
   app.get(SIGN_IN_METHODS_PATH, c =>
-    c.json({
-      methods:
-        c.env.GOOGLE_SIGN_IN_CLIENT_ID && c.env.GOOGLE_SIGN_IN_CLIENT_SECRET
-          ? 'email google discord'
-          : 'email discord'
-    })
+    c.json({ methods: googleOffered(c.env) ? 'email google discord' : 'email discord' })
   )
 
   app.on(['GET', 'POST'], KIT_AUTH_PATHS, async c => {
@@ -352,11 +349,11 @@ export function createApp() {
       return c.html(
         errorPage(
           'Sign in with your email or Google first',
-          'Then attach Discord from your Account page.'
+          'Then link Discord from your Account page.'
         ),
         409
       )
-    // Account's "Attach Discord": the sign-in that follows attaches, not switches.
+    // Account's "Link Discord": the sign-in that follows attaches, not switches.
     // Only for somebody who signed in just now; anybody else signs in first
     // and comes back here, or (attached already) goes back to Account.
     if (c.req.query('attach')) {
@@ -498,8 +495,8 @@ export function createApp() {
           c.header('set-cookie', clear(NEXT_COOKIE), { append: true })
           return c.html(
             errorPage(
-              'Sign in again to attach Discord',
-              'Your Kith.town sign-in ended on the way. Sign in, then attach Discord from Account.'
+              'Sign in again to link Discord',
+              'Your Kith.town sign-in ended on the way. Sign in, then link Discord from Account.'
             ),
             409
           )
@@ -514,7 +511,7 @@ export function createApp() {
           return c.html(
             errorPage(
               'That Discord is on another account',
-              'Another Kith account attached it first. Sign in with that Discord to use it.'
+              'Another Kith.town account linked it first. Sign in with that Discord to use it.'
             ),
             409
           )
@@ -562,6 +559,8 @@ export function createApp() {
       }
       await closeEarlier(c.env, c.req.header('cookie'))
       c.header('set-cookie', kitSessionCookie(opened), { append: true })
+      const fresh = await freshCookie(c.env, opened, new Date())
+      if (fresh) c.header('set-cookie', fresh, { append: true })
       await track(c.env, 'signin.done', { userId: person, detail: 'discord' })
       const next = nextFromCookie(readCookie(c.req.header('cookie'), NEXT_COOKIE))
       await afterSignIn(c, person, next)

@@ -69,7 +69,7 @@ const ownerOf = async (circleId: string) =>
 /** Whom Kith holds under Ada's Discord. */
 const adaIs = () => personOfDiscord(env, '1001' as DiscordId)
 
-/** Kith's Discord sign-in coming back, from Account's Attach Discord or not. */
+/** Kith's Discord sign-in coming back, from Account's Link Discord or not. */
 const callback = (cookie = '', attach = true) =>
   call('/console/callback?code=c1&state=s1', {
     cookie: [`${STATE_COOKIE}=s1`, attach ? `${ATTACH_COOKIE}=1` : '', cookie]
@@ -234,7 +234,12 @@ describe('attaching Discord to an account born by email', () => {
 
   const detach = (cookie: string, method = 'discord') =>
     call('/console/me/sign-ins/detach', { method: 'POST', cookie, body: { method } })
-  const signIns = async (cookie: string) => (await call('/console/me/sign-ins', { cookie })).json()
+  const signIns = async (cookie: string) => {
+    const { attached, elsewhere } = (await (
+      await call('/console/me/sign-ins', { cookie })
+    ).json()) as { attached: string[]; elsewhere: boolean }
+    return { attached, elsewhere }
+  }
 
   it('takes the Discord off again, which then signs in as somebody apart', async () => {
     me = { id: '1001', username: 'ada', global_name: null }

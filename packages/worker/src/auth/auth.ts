@@ -66,6 +66,7 @@ import { readCookie, sameOrigin } from '../http'
 import { readSession } from './store'
 import { fromPage, identityFor, signIn } from './core'
 import { callback, deleteAccount, exportAccount, session, signOut, testSignIn } from './routes'
+import { addEmail, addPassword } from './add-password'
 import {
   changePassword,
   forgotPassword,
@@ -158,6 +159,12 @@ export function createAuth(config: AuthConfig): Auth {
         case 'changePassword':
           if (!c.config.password) return null
           return post ? ownPage(() => changePassword(c, request, url, ctx)) : postOnly()
+        case 'addEmail':
+          if (!c.config.password) return null
+          return post ? ownPage(() => addEmail(c, request, url, ctx)) : postOnly()
+        case 'addPassword':
+          if (!c.config.password) return null
+          return post ? ownPage(() => addPassword(c, request)) : postOnly()
         case 'handOff':
           if (!c.config.handOff) return null
           // A site that takes hand-offs from the central site gives none: it

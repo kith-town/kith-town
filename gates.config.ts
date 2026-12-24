@@ -91,7 +91,7 @@ const CHECKS: readonly CheckSpec[] = [
       'apps/kith/src/api/v1/schemas.ts': 647,
       'apps/kith/src/db/schema.ts': 1379,
       'apps/kith/src/discord/interactions.ts': 967,
-      'apps/kith/src/http/app.ts': 781,
+      'apps/kith/src/http/app.ts': 780,
       'apps/kith/web/src/api.ts': 634,
       'packages/astro/src/index.ts': 729,
       'packages/astro/src/sw.ts': 711,

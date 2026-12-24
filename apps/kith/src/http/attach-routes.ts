@@ -11,12 +11,17 @@ import {
 import { clear } from '../console/cookies.ts'
 import { getUser, personOfDiscord } from '../db/users.ts'
 import { settleCampaigns } from '../privacy/switch-off.ts'
+import { googleOffered, SIGN_IN_PAGE } from '../console/hand-off.ts'
 import type { Env } from '../env.ts'
 import { confirmClaimsFor } from '../hub/interest-claims.ts'
+import { AUTH_PATHS } from '@kithtown/worker/auth'
 import { track } from '../obs/funnel.ts'
 import type { PersonId } from '../people.ts'
 
 type App = { Bindings: Env; Variables: { userId: PersonId } }
+
+/** Where Account's "Link Google" goes. */
+const LINK_GOOGLE_PATH = '/console/link/google'
 
 /** Account's own routes for a Discord or Google attached beside another sign-in. */
 export function attachRoutes(
@@ -24,7 +29,7 @@ export function attachRoutes(
   afterSignIn: (c: Context<App>, person: PersonId) => Promise<void>
 ): void {
   /**
-   * The merge offered after "Attach Discord" found Kith already knew that
+   * The merge offered after "Link Discord" found Kith already knew that
    * Discord as somebody: who, for Account to ask; then the yes. Only for the
    * account the offer was made to, signed in, within its ten minutes.
    */
@@ -48,7 +53,7 @@ export function attachRoutes(
     const offer = await readMergeCookie(c.env, cookies, now)
     const account = await standInAccountOf(c.env, cookies, now)
     if (!offer || offer.accountId !== account)
-      return c.json({ error: 'That offer ran out. Attach Discord again.' }, 409)
+      return c.json({ error: 'That offer ran out. Link Discord again.' }, 409)
     const answer = (await c.req.json<{ merge?: unknown }>().catch(() => ({}))) as {
       merge?: unknown
     }
@@ -57,7 +62,7 @@ export function attachRoutes(
     if (!(await getUser(c.env, await personOfDiscord(c.env, offer.discordId))))
       return c.json({ error: 'That Discord is no longer on Kith.' }, 409)
     if ((await join(c.env, offer.accountId, offer.discordId, true)) !== 'attached')
-      return c.json({ error: 'Another account attached that Discord first.' }, 409)
+      return c.json({ error: 'Another account linked that Discord first.' }, 409)
     const person = await personOfDiscord(c.env, offer.discordId)
     await track(c.env, 'signin.done', { userId: person, detail: 'attach:merged' })
     const merged = await getUser(c.env, person)
@@ -73,11 +78,39 @@ export function attachRoutes(
     return c.json({ merged: true })
   })
 
-  /** What is attached and can come off, for Account's "Other ways you sign in". */
+  /** How they sign in, what can come off and what can be linked, for Account's "How you sign in". */
   app.get('/console/me/sign-ins', async c => {
-    const who = await signInsOf(c.env, c.req.header('cookie'), new Date())
+    const now = new Date()
+    const cookies = c.req.header('cookie')
+    const who = await signInsOf(c.env, cookies, now)
     if (!who) return c.json({ error: 'Not signed in. Sign in on the front page.' }, 401)
-    return c.json({ attached: who.attached, elsewhere: who.elsewhere })
+    return c.json({
+      attached: who.attached,
+      elsewhere: who.elsewhere,
+      has: who.has,
+      own: who.own,
+      fresh: await signedInJustNow(c.env, cookies, who.account, now),
+      google: googleOffered(c.env)
+    })
+  })
+
+  /**
+   * Account's "Link Google": the kit's Google sign-in, which attaches to the
+   * account signed in (`link=1`) and says how it went in `kith_linked`. Only
+   * for somebody who signed in just now, as the kit asks once they are back;
+   * anybody else signs in first, by a way the account already has.
+   */
+  app.get(LINK_GOOGLE_PATH, async c => {
+    const now = new Date()
+    const cookies = c.req.header('cookie')
+    const who = await signInsOf(c.env, cookies, now)
+    if (who && (who.has.google || !googleOffered(c.env))) return c.redirect('/account', 302)
+    if (!who || !(await signedInJustNow(c.env, cookies, who.account, now))) {
+      const query = new URLSearchParams({ to: LINK_GOOGLE_PATH, ...(who ? { with: who.own } : {}) })
+      return c.redirect(`${SIGN_IN_PAGE}?${query}`, 302)
+    }
+    const query = new URLSearchParams({ link: '1', to: '/account' })
+    return c.redirect(`${AUTH_PATHS.googleSignIn}?${query}`, 302)
   })
 
   /**
@@ -91,10 +124,7 @@ export function attachRoutes(
     const who = await signInsOf(c.env, cookies, now)
     if (!who) return c.json({ error: 'Not signed in. Sign in on the front page.' }, 401)
     if (!(await signedInJustNow(c.env, cookies, who.account, now)))
-      return c.json(
-        { error: 'Sign in again with your email or Google to change how you sign in.' },
-        403
-      )
+      return c.json({ error: 'Sign in again to change how you sign in.' }, 403)
     const { method } = (await c.req.json<{ method?: unknown }>().catch(() => ({}))) as {
       method?: unknown
     }

@@ -9,6 +9,7 @@ export interface SignInPaths {
   readonly forgotPassword: string
   readonly resetPassword: string
   readonly verifyEmail: string
+  readonly addPassword: string
 }
 
 /** `createAuth`'s own paths, which a site keeps unless it moved them. */
@@ -19,5 +20,6 @@ export const SIGN_IN_PATHS: SignInPaths = {
   signUp: '/auth/sign-up/',
   forgotPassword: '/auth/password/forgot/',
   resetPassword: '/auth/password/reset/',
-  verifyEmail: '/auth/email/verify/'
+  verifyEmail: '/auth/email/verify/',
+  addPassword: '/auth/password/add/'
 }

@@ -110,10 +110,25 @@ export const useSiteAccounts = () =>
 
 export type SignInMethod = 'discord' | 'google'
 
+/** `/console/me/sign-ins` (`signInsOf` in src/console/attach.ts). */
+interface SignIns {
+  /** What can come off. */
+  attached: SignInMethod[]
+  /** Their Discord is linked to another account of theirs too, whose ways in are changed there. */
+  elsewhere: boolean
+  has: { discord: boolean; google: boolean; email: string | null }
+  /** The ways in that may change the others, for signing in again. */
+  own: string
+  /** Signed in within ten minutes, as changing any asks for. */
+  fresh: boolean
+  /** Whether Google can be linked here. */
+  google: boolean
+}
+
 export const useSignIns = () =>
   useQuery({
     queryKey: ['sign-ins'],
-    queryFn: () => api<{ attached: SignInMethod[]; elsewhere: boolean }>('/console/me/sign-ins'),
+    queryFn: () => api<SignIns>('/console/me/sign-ins'),
     retry: false
   })
 

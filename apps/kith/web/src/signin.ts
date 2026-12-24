@@ -15,7 +15,7 @@ export function signUpHref(next: string = currentPath()): string {
 
 /** The pages that sign somebody in: never where a sign-in comes back to. */
 const SIGN_IN_PAGES =
-  /^\/(sign-in|sign-up|forgot-password|reset-password|verify-email|signed-in)\/?$/
+  /^\/(sign-in|sign-up|forgot-password|reset-password|verify-email|add-password|signed-in)\/?$/
 
 function onSignInPage(): boolean {
   return typeof window !== 'undefined' && SIGN_IN_PAGES.test(window.location.pathname)
@@ -32,7 +32,7 @@ function currentPath(): string {
 }
 
 /** Something the address of a sign-in page carries. */
-export const signInQuery = (name: 'to' | 'site'): string | null =>
+export const signInQuery = (name: 'to' | 'site' | 'with'): string | null =>
   new URLSearchParams(window.location.search).get(name)
 
 /** The game site a sign-in page was opened for (`?site=`), kept from one to the next. */
