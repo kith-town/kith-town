@@ -7,7 +7,7 @@
     "dev": "cf d1 migrations apply $(bun -p \"require('./database').DATABASE.id\") --dir migrations --local && astro dev",
     "build": "astro build",
     "preview": "astro build --mode development && astro preview",
-    "typecheck": "astro sync && tsc --noEmit",
+    "typecheck": "astro sync && bun check --no-script",
     "test": "bun test tests",
     "deploy": "cf deploy --mode production"
   },

@@ -25,12 +25,12 @@
   },
   "engines": {
     "node": ">=22.14",
-    "bun": ">=1.4.4"
+    "bun": ">=1.5.0"
   },
   "scripts": {
     "build": "bun run --filter '@kithtown/*' build && bun run --filter kithtown --filter create-kithtown build",
     "test": "bun run --filter '@kithtown/*' --filter kithtown --filter create-kithtown test && bun test ./scripts/kit-usage.test.ts ./scripts/tidy-changelogs.test.ts ./scripts/smoke-kith.test.ts",
-    "typecheck": "bun run --filter '@kithtown/*' --filter kithtown --filter create-kithtown typecheck && bun run --filter dev.kith.town typecheck && tsc --noEmit -p scripts",
+    "typecheck": "bun run --filter '@kithtown/*' --filter kithtown --filter create-kithtown typecheck && bun run --filter dev.kith.town typecheck && bun check --no-script -p scripts",
     "lint": "biome lint .",
     "format": "biome format --write .",
     "check": "bun packages/gates/src/bin.ts --jobs=1",

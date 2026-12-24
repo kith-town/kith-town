@@ -977,7 +977,7 @@
     "build": "bun scripts/build.ts",
     "exports": "bun scripts/build.ts --exports",
     "test": "bun test",
-    "typecheck": "tsc --noEmit -p ."
+    "typecheck": "bun check --no-script -p ."
   },
   "publishConfig": {
     "access": "public",

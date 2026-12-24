@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "bun run --filter kithtown-storybook build && astro dev",
     "build": "bun run --filter kithtown-storybook build && astro build",
-    "typecheck": "tsc --noEmit -p .",
+    "typecheck": "bun check --no-script -p .",
     "deploy": "wrangler deploy"
   },
   "dependencies": {
