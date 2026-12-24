@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useInterestClaim, type Listing } from '../api.ts'
 import { GetJarvis } from './GetJarvis.tsx'
+import { useMissing } from '../missing.tsx'
 import { SubmitButton } from './SubmitButton.tsx'
 
 /**
@@ -12,6 +13,8 @@ import { SubmitButton } from './SubmitButton.tsx'
 export function InterestByName({ listing }: { listing: Pick<Listing, 'kind' | 'id'> }) {
   const claim = useInterestClaim(listing)
   const [name, setName] = useState('')
+  const field = `interest-${listing.kind}-${listing.id}`
+  const needs = useMissing({ [field]: !name.trim() && 'Type your Discord username.' })
 
   if (claim.isSuccess) {
     return (
@@ -24,17 +27,18 @@ export function InterestByName({ listing }: { listing: Pick<Listing, 'kind' | 'i
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    if (name.trim()) claim.mutate(name)
+    if (needs.ready()) claim.mutate(name)
   }
 
   return (
     <form className="notice interest-by-name" onSubmit={submit}>
-      <label htmlFor={`interest-${listing.kind}-${listing.id}`}>
+      <label htmlFor={field}>
         Didn’t finish signing in? Leave your Discord username and we’ll mark you Interested.
       </label>
       <div className="interest-by-name-row">
         <input
-          id={`interest-${listing.kind}-${listing.id}`}
+          id={field}
+          {...needs.mark(field)}
           type="text"
           inputMode="text"
           autoComplete="username"
@@ -45,10 +49,9 @@ export function InterestByName({ listing }: { listing: Pick<Listing, 'kind' | 'i
           value={name}
           onChange={event => setName(event.target.value)}
         />
-        <SubmitButton sending={claim.isPending} disabled={!name.trim()}>
-          Mark me
-        </SubmitButton>
+        <SubmitButton sending={claim.isPending}>Mark me</SubmitButton>
       </div>
+      {needs.say(field)}
       {claim.error ? (
         <>
           <p className="error-text">{claim.error.message}</p>

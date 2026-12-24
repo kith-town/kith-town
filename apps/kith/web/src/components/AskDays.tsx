@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Button } from '@kithtown/ui/react/button'
 import { dayOf, fullWhen } from '../format.ts'
 import { type DaysToOffer, useDaysToOffer } from '../inbox.ts'
-import { type Day, DayRows, MAX_DAYS, nextKey } from './DayRows.tsx'
+import { useMissing } from '../missing.tsx'
+import { type Day, DayRows, daysMissing, MAX_DAYS, nextKey } from './DayRows.tsx'
 import { hoursAt, spanOf } from './HoursFields.tsx'
 import { SubmitButton } from './SubmitButton.tsx'
 import { SendButton } from './SendButton.tsx'
@@ -86,7 +87,19 @@ function Days({
     (slot, i, all) =>
       i === all.findIndex(o => o.startsAt === slot.startsAt && o.endsAt === slot.endsAt)
   )
-  const ready = slots.length > 0 && !spans.includes(null) && slots.length <= MAX_DAYS
+  // By the row, not by the day: two alike count once, until one of them changes.
+  const rows = suggested.filter(day => !off.includes(day.startsAt)).length + added.length
+  // Under the suggested days, on the first of them: with none suggested there is always a row to fill.
+  const ticks = `ask-${id}-ticks`
+  const needs = useMissing({
+    [ticks]:
+      slots.length > MAX_DAYS
+        ? `Ask about ${MAX_DAYS} days at most.`
+        : suggested.length > 0 &&
+          slots.length + added.length === 0 &&
+          'Tick a day, or add one of your own.',
+    ...daysMissing(`ask-${id}`, added)
+  })
   const note = (slot: Slot | null) => {
     const said = slot && clash(slot, others)
     return said ? <span className="muted">{said}</span> : null
@@ -97,16 +110,17 @@ function Days({
       style={{ gap: 8 }}
       onSubmit={event => {
         event.preventDefault()
-        if (ready) onAsk(slots)
+        if (needs.ready()) onAsk(slots)
       }}
     >
       {suggested.length > 0 ? (
         <fieldset className="poll-dates">
           <legend>Which days might work?</legend>
-          {suggested.map(day => (
+          {suggested.map((day, i) => (
             <label key={day.startsAt} className="check">
               <input
                 type="checkbox"
+                {...(i === 0 ? { id: ticks, ...needs.mark(ticks) } : {})}
                 checked={!off.includes(day.startsAt)}
                 onChange={event =>
                   setOff(
@@ -122,6 +136,7 @@ function Days({
               </span>
             </label>
           ))}
+          {needs.say(ticks)}
         </fieldset>
       ) : (
         <p className="label">Which days might work?</p>
@@ -131,14 +146,15 @@ function Days({
         days={added}
         usualMinutes={minutes}
         few={suggested.length === 0 ? 1 : 0}
+        needs={needs}
         note={day => note(spanOf(day))}
         onChange={setAdded}
       />
       <div className="row">
-        <SubmitButton variant="primary" sending={busy} disabled={!ready}>
+        <SubmitButton variant="primary" sending={busy}>
           Ask the party
         </SubmitButton>
-        {slots.length < MAX_DAYS ? (
+        {rows < MAX_DAYS ? (
           <SendButton
             type="button"
             sending={busy}

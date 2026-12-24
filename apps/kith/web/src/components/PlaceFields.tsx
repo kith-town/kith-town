@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import type { CampaignPlan } from '../api.ts'
+import type { Missing, Needs } from '../missing.tsx'
 import { useSessionPlaces } from '../places.ts'
 
 /** Where a session meets, as the API takes it: neither for its campaign's usual place. */
@@ -31,7 +32,13 @@ export function usePlaceFields({
   /** Starts each field's id. */
   id: string
   now?: { voiceChannelId: string | null; location: string | null; own: boolean }
-}): { place: PlaceSaid; changed: boolean; reset: () => void; fields: ReactNode } {
+}): {
+  place: PlaceSaid
+  changed: boolean
+  missing: Missing
+  reset: () => void
+  fields: (needs: Needs) => ReactNode
+} {
   const places = useSessionPlaces(plan.id)
   const [picked, setPicked] = useState(UNTOUCHED)
   // A voice campaign plays in its own channel unless somebody says otherwise.
@@ -75,8 +82,17 @@ export function usePlaceFields({
   return {
     place,
     changed: place.location !== was.location || place.voiceChannelId !== was.voiceChannelId,
+    // A voice campaign has a usual channel, so somewhere else says where.
+    missing: {
+      [`${id}-location`]:
+        asks &&
+        !placed &&
+        usual !== null &&
+        !(picked.location ?? wordsNow).trim() &&
+        'Say where it is.'
+    },
     reset: () => setPicked(UNTOUCHED),
-    fields: (
+    fields: needs => (
       <>
         {channels.length ? (
           <div className="field" style={{ flex: '1 1 200px' }}>
@@ -102,11 +118,12 @@ export function usePlaceFields({
               id={`${id}-location`}
               value={picked.location ?? wordsNow}
               maxLength={100}
-              required={usual !== null}
+              {...needs.mark(`${id}-location`)}
               placeholder={usual === null ? (plan.usualPlace ?? undefined) : undefined}
               // Typed before the channels were read, it is still somewhere else.
               onChange={e => setPicked({ location: e.target.value, where: ELSEWHERE })}
             />
+            {needs.say(`${id}-location`)}
           </div>
         ) : null}
       </>

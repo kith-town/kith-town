@@ -6,7 +6,8 @@ import { CALL_OFF, callOffAsk } from '../call-off.ts'
 import { outOf, useSessionAct, type SessionAct, type SessionPlan } from '../session.ts'
 import { comingDay, listed } from '../format.ts'
 import { ChangeSession } from './ChangeSession.tsx'
-import { type Day, DayRows, MAX_DAYS, nextKey } from './DayRows.tsx'
+import { useMissing } from '../missing.tsx'
+import { type Day, DayRows, daysMissing, MAX_DAYS, nextKey } from './DayRows.tsx'
 import { hoursAt, spanOf } from './HoursFields.tsx'
 import { Failed } from './Notice.tsx'
 import { SendButton } from './SendButton.tsx'
@@ -272,23 +273,29 @@ function PollForm({
   })
   const [days, setDays] = useState(() => [blank(0)])
   const slots = days.map(spanOf).filter(span => span !== null)
+  const needs = useMissing(daysMissing('poll', days))
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    if (slots.length === days.length) open(slots, () => setDays([blank(0)]))
+    if (needs.ready()) open(slots, () => setDays([blank(0)]))
   }
   return (
     <form className="stack" style={{ gap: 8 }} onSubmit={submit}>
       <p className="label">Ask the party for a day: the ones that might work</p>
-      <DayRows id="poll" days={days} usualMinutes={usualMinutes} few={1} onChange={setDays} />
+      <DayRows
+        id="poll"
+        days={days}
+        usualMinutes={usualMinutes}
+        few={1}
+        needs={needs}
+        onChange={setDays}
+      />
       <div className="row">
         {days.length < MAX_DAYS ? (
           <Button type="button" onClick={() => setDays(all => [...all, blank(nextKey(all))])}>
             Add another day
           </Button>
         ) : null}
-        <SubmitButton sending={busy} disabled={slots.length < days.length}>
-          Ask the party
-        </SubmitButton>
+        <SubmitButton sending={busy}>Ask the party</SubmitButton>
       </div>
       {refused ? <Failed>{refused}</Failed> : null}
     </form>

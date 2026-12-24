@@ -1,6 +1,5 @@
-import { useEffect, useRef } from 'react'
-import { focusWords } from '@kithtown/ui/focus'
 import { SaveBar, type SaveState } from '@kithtown/ui/react/save-bar'
+import { useKeepsPlace } from '../said.ts'
 import { SendButton } from './SendButton.tsx'
 import { SubmitButton } from './SubmitButton.tsx'
 
@@ -38,8 +37,9 @@ export function SaveRow({
   disabled?: boolean
   onDiscard: () => void
 }) {
-  const bar = useRef<HTMLElement>(null)
   const open = changed.length > 0 || saving
+  // The buttons go once there is nothing to save: the keyboard stays where they were.
+  const bar = useKeepsPlace<HTMLElement>(open)
   const state: SaveState = saving
     ? 'saving'
     : open
@@ -49,12 +49,6 @@ export function SaveRow({
       : saved
         ? 'saved'
         : 'idle'
-  // The buttons go once there is nothing to save: the keyboard stays where they were.
-  const was = useRef(open)
-  useEffect(() => {
-    if (was.current && !open && document.activeElement === document.body) focusWords(bar.current)
-    was.current = open
-  }, [open])
   return (
     <SaveBar
       ref={bar}

@@ -6,6 +6,7 @@ import { Button } from '@kithtown/ui/react/button'
 import { cardArt } from '../art.ts'
 import { CampaignThumb } from '../components/CampaignThumb.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
+import { useMissing } from '../missing.tsx'
 import { StartCircle, useCirclesIRun } from './CirclePage.tsx'
 import { Failed, Unloaded } from '../components/Notice.tsx'
 
@@ -132,10 +133,11 @@ function MakeTable({ circles, asked }: { circles: Circle[]; asked: string | unde
   /** A table made here that its game site refused or couldn't be reached for: said, not skipped past. */
   const [notThere, setNotThere] = useState<{ id: string; refusal: string } | null>(null)
   const make = useMakeTable(circleId)
+  const needs = useMissing({ 'make-name': !name.trim() && 'Give it a name.' })
   const navigate = useNavigate()
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    if (!name.trim()) return
+    if (!needs.ready()) return
     setNotThere(null)
     make.mutate(
       { name: name.trim(), ...(gameId ? { gameId } : {}), ...(alsoOn ? { alsoOn } : {}) },
@@ -192,8 +194,10 @@ function MakeTable({ circles, asked }: { circles: Circle[]; asked: string | unde
               id="make-name"
               value={name}
               maxLength={100}
+              {...needs.mark('make-name')}
               onChange={e => setName(e.target.value)}
             />
+            {needs.say('make-name')}
           </div>
           <div className="field" style={{ flex: '1 1 160px' }}>
             <label htmlFor="make-game">Game system</label>
@@ -221,9 +225,7 @@ function MakeTable({ circles, asked }: { circles: Circle[]; asked: string | unde
               ))}
             </select>
           </div>
-          <SubmitButton sending={make.isPending} disabled={!name.trim()}>
-            Create campaign
-          </SubmitButton>
+          <SubmitButton sending={make.isPending}>Create campaign</SubmitButton>
         </div>
         {games.data?.length === 0 ? (
           <p className="muted" style={{ fontSize: 13 }}>

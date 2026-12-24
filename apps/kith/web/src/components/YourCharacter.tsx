@@ -8,6 +8,7 @@ import {
 } from '../../../src/hand-off-sites.ts'
 import { type TableLink, useCharacter } from '../api.ts'
 import type { Seat } from '../api.ts'
+import { useMissing } from '../missing.tsx'
 import { SubmitButton } from './SubmitButton.tsx'
 import { SendButton } from './SendButton.tsx'
 import { useOpening } from '../opening.ts'
@@ -37,6 +38,7 @@ export function YourCharacter({
   const [sheetUrl, setSheetUrl] = useState(seat.sheetUrl ?? '')
   const [saved, setSaved] = useState(false)
   const { opener, opened } = useOpening(open)
+  const needs = useMissing({ 'character-name': !name.trim() && 'Give it a name.' })
 
   const takeOff = (
     <SendButton
@@ -82,6 +84,7 @@ export function YourCharacter({
               setName(seat.character ?? '')
               setSheetUrl(seat.sheetUrl ?? '')
               setSaved(false)
+              needs.reset()
               setOpen(true)
             }}
           >
@@ -99,7 +102,7 @@ export function YourCharacter({
       className="panel-body character-form"
       onSubmit={e => {
         e.preventDefault()
-        if (!name.trim()) return
+        if (!needs.ready()) return
         save.mutate(
           { name: name.trim(), sheetUrl: sheetUrl.trim() },
           {
@@ -118,10 +121,11 @@ export function YourCharacter({
           id="character-name"
           value={name}
           maxLength={80}
-          required
+          {...needs.mark('character-name')}
           autoComplete="off"
           onChange={e => setName(e.target.value)}
         />
+        {needs.say('character-name')}
       </div>
       <div className="field">
         <label htmlFor="character-sheet">Link to your character sheet (optional)</label>
@@ -138,7 +142,7 @@ export function YourCharacter({
       </div>
       {save.error ? <Failed>{save.error.message}</Failed> : null}
       <div className="row">
-        <SubmitButton variant="primary" sending={save.isPending} disabled={!name.trim()}>
+        <SubmitButton variant="primary" sending={save.isPending}>
           Save character
         </SubmitButton>
         <Button onClick={() => setOpen(false)}>Cancel</Button>

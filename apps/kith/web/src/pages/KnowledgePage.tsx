@@ -25,6 +25,7 @@ import { shortDate } from '../format.ts'
 import { Button } from '@kithtown/ui/react/button'
 import { Confirm } from '@kithtown/ui/react/confirm'
 import { SubmitButton } from '../components/SubmitButton.tsx'
+import { useMissing } from '../missing.tsx'
 import { Segmented } from '@kithtown/ui/react/segmented'
 import { SendButton } from '../components/SendButton.tsx'
 import { useOpening } from '../opening.ts'
@@ -254,12 +255,13 @@ function PageEditor({
         () => {} // Said below.
       )
 
+  const needs = useMissing({ 'pe-title': !title.trim() && 'Give it a title.' })
   return (
     <form
       className="stack"
       onSubmit={event => {
         event.preventDefault()
-        save()
+        if (needs.ready()) save()
       }}
     >
       {left ? (
@@ -277,12 +279,13 @@ function PageEditor({
           <label htmlFor="pe-title">Title</label>
           <input
             id="pe-title"
-            required
+            {...needs.mark('pe-title')}
             maxLength={120}
             value={title}
             readOnly={edits.putPage.isPending}
             onChange={e => setTitle(e.target.value)}
           />
+          {needs.say('pe-title')}
         </div>
         <div className="field">
           <label htmlFor="pe-vis">Who can read the page</label>

@@ -46,6 +46,20 @@ export function useListPlace<T extends HTMLElement>(count: number, otherwise = '
   return { list, going }
 }
 
+/**
+ * A button that shows only while there is something to save goes once it is saved, and takes the
+ * keyboard's place with it: that moves to what `ref` holds, the words that say so.
+ */
+export function useKeepsPlace<T extends HTMLElement>(shown: boolean) {
+  const ref = useRef<T>(null)
+  const was = useRef(shown)
+  useEffect(() => {
+    if (was.current && !shown && document.activeElement === document.body) focusWords(ref.current)
+    was.current = shown
+  }, [shown])
+  return ref
+}
+
 /** Puts something on the clipboard, and says so for two seconds. */
 export function useCopy(): [boolean, (text: string) => void] {
   const [copied, setCopied] = useState(false)

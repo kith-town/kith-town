@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useCampaignPlan, type CampaignPlan } from '../api.ts'
 import { comingDay, listed, time } from '../format.ts'
+import { hoursMissing, useMissing } from '../missing.tsx'
 import { outOf, type SessionChange, type SessionPlan } from '../session.ts'
 import { HoursFields, hoursAt, lengthOf, spanOf, type Hours } from './HoursFields.tsx'
 import { OverlapAsk, overlapping } from './Overlap.tsx'
@@ -67,6 +68,9 @@ function ChangeForm({ session, busy, refused, send, close, plan }: Props & { pla
   const span = typed && sameStart ? { startsAt: session.startsAt, endsAt: typed.endsAt } : typed
   const redated = span !== null && span.startsAt !== session.startsAt
   const changed = redated || (span !== null && span.endsAt !== session.endsAt) || where.changed
+  // Emptied is something to put right, not nothing to save.
+  const unsaved = changed || span === null || Object.values(where.missing).some(Boolean)
+  const needs = useMissing({ ...hoursMissing('ch', hours), ...where.missing })
   const out = listed(outOf(session))
   const go = () => {
     if (!span) return
@@ -85,7 +89,7 @@ function ChangeForm({ session, busy, refused, send, close, plan }: Props & { pla
   }
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    if (!span || !changed) return
+    if (!unsaved || !needs.ready() || !span) return
     const other = overlapping(plan, span, session.sessionId)
     // One it already overlapped isn't news when only its place changes.
     if (other && (redated || span.endsAt !== session.endsAt)) setAsking(other)
@@ -105,12 +109,13 @@ function ChangeForm({ session, busy, refused, send, close, plan }: Props & { pla
           value={hours}
           usualMinutes={usualMinutes}
           startStays={locked}
+          needs={needs}
           onChange={to => {
             setTouched(true)
             setHours(to)
           }}
         />
-        {where.fields}
+        {where.fields(needs)}
       </div>
       {locked ? (
         <p className="muted">It’s locked in, so its day and start stay as they are.</p>
@@ -133,9 +138,11 @@ function ChangeForm({ session, busy, refused, send, close, plan }: Props & { pla
       ) : null}
       {refused ? <Failed>{refused}</Failed> : null}
       <div className="row">
-        <SubmitButton sending={busy} disabled={!changed}>
-          {session.tellsDiscord ? 'Change session and tell the party' : 'Change session'}
-        </SubmitButton>
+        {unsaved ? (
+          <SubmitButton sending={busy}>
+            {session.tellsDiscord ? 'Change session and tell the party' : 'Change session'}
+          </SubmitButton>
+        ) : null}
         <SendButton type="button" sending={busy} onClick={close}>
           Cancel
         </SendButton>

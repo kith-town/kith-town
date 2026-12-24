@@ -6,6 +6,7 @@ import { FIRST_CIRCLE_ID } from '../../../src/circles/first.ts'
 import { useCircleSignups } from '../circle-log.ts'
 import { CircleGames } from '../components/CircleGames.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
+import { useMissing } from '../missing.tsx'
 import { LinkRow } from '../components/LinkRow.tsx'
 import { SplitBlank, SplitPage } from '../components/SplitPage.tsx'
 import { Ghosts } from '../components/Ghosts.tsx'
@@ -45,9 +46,10 @@ export function StartCircle() {
   const make = useMakeCircle()
   const navigate = useNavigate()
   const [name, setName] = useState('')
+  const needs = useMissing({ 'circle-name': !name.trim() && 'Give it a name.' })
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    if (!name.trim()) return
+    if (!needs.ready()) return
     make.mutate(
       { name: name.trim(), timezone: browserZone() },
       {
@@ -71,12 +73,15 @@ export function StartCircle() {
             value={name}
             maxLength={80}
             placeholder="Your group’s name"
+            id="circle-name"
             aria-label="Circle name"
+            {...needs.mark('circle-name')}
             onChange={e => setName(e.currentTarget.value)}
           />
-          <SubmitButton variant="primary" sending={make.isPending} disabled={!name.trim()}>
+          <SubmitButton variant="primary" sending={make.isPending}>
             Create circle
           </SubmitButton>
+          {needs.say('circle-name')}
         </div>
         {make.error ? <Failed>{make.error.message}</Failed> : null}
       </form>

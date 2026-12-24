@@ -3704,3 +3704,34 @@ st-menu > [data-danger] {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* What a field still needs, under it, once its form's button was pressed (missing.tsx). */
+.missing {
+  margin: 0;
+  color: var(--out);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+}
+:where(input, select, textarea)[aria-invalid='true'] {
+  border-color: var(--out);
+  box-shadow: 0 0 0 1px var(--out);
+}
+/* The rest of the row keeps in line with the boxes, not with the words under one. */
+.row:has(> .field > .missing) > :not(:has(> .missing)) {
+  margin-bottom: 24px;
+}
+/* One field and its button: the words keep to the field, also where the button goes under it. */
+.row > .missing {
+  flex: 1 0 100%;
+}
+@media (max-width: 640px) {
+  .row:has(> .missing) > st-button {
+    order: 1;
+  }
+  /* Down a phone only the short pickers still share a line. */
+  .row:has(> .field > .missing)
+    > :not(:has(> .missing), :has(> input:is([type='date'], [type='time']))) {
+    margin-bottom: 0;
+  }
+}

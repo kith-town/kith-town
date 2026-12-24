@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Button } from '@kithtown/ui/react/button'
 import { Confirm } from '@kithtown/ui/react/confirm'
 import { useCircleGameEdit, useCircleGames, type CircleGame, type CircleGameInput } from '../api.ts'
+import { useMissing } from '../missing.tsx'
 import { SubmitButton } from './SubmitButton.tsx'
 import { SendButton } from './SendButton.tsx'
 import { Failed, Unloaded } from './Notice.tsx'
@@ -75,16 +76,17 @@ export function CircleGames({ circleId }: { circleId: string }) {
                     >
                       Edit
                     </SendButton>
-                    <SendButton
-                      type="button"
-                      variant="quiet"
-                      sending={edit.isPending}
-                      disabled={game.tables.length > 0}
-                      label={`Delete ${game.name}`}
-                      onClick={() => setDeleting(game)}
-                    >
-                      Delete
-                    </SendButton>
+                    {game.tables.length ? null : (
+                      <SendButton
+                        type="button"
+                        variant="quiet"
+                        sending={edit.isPending}
+                        label={`Delete ${game.name}`}
+                        onClick={() => setDeleting(game)}
+                      >
+                        Delete
+                      </SendButton>
+                    )}
                   </span>
                 </li>
               )
@@ -152,9 +154,10 @@ function GameForm({
     game?.defaultDurationMinutes ? String(game.defaultDurationMinutes / 60) : ''
   )
   const id = game?.id ?? 'new'
+  const needs = useMissing({ [`game-name-${id}`]: !name.trim() && 'Give it a name.' })
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    if (!name.trim()) return
+    if (!needs.ready()) return
     const length = number(hours)
     save(
       {
@@ -180,8 +183,10 @@ function GameForm({
           id={`game-name-${id}`}
           value={name}
           maxLength={100}
+          {...needs.mark(`game-name-${id}`)}
           onChange={e => setName(e.target.value)}
         />
+        {needs.say(`game-name-${id}`)}
       </div>
       <div className="field" style={{ flex: '1 1 80px' }}>
         <label htmlFor={`game-min-${id}`}>Fewest</label>
@@ -217,9 +222,7 @@ function GameForm({
           onChange={e => setHours(e.target.value)}
         />
       </div>
-      <SubmitButton sending={busy} disabled={!name.trim()}>
-        {label}
-      </SubmitButton>
+      <SubmitButton sending={busy}>{label}</SubmitButton>
       {onCancel ? (
         <Button type="button" variant="quiet" onClick={onCancel}>
           Cancel

@@ -3,6 +3,7 @@ import { Button } from '@kithtown/ui/react/button'
 import { ApiError } from '../api.ts'
 import { type Lines, useLineEdits, useLines } from '../lines.ts'
 import { SafetyCreditLine } from './SafetyCreditLine.tsx'
+import { useMissing } from '../missing.tsx'
 import { SubmitButton } from './SubmitButton.tsx'
 import { Removable } from './Removable.tsx'
 import { Failed } from './Notice.tsx'
@@ -44,6 +45,7 @@ function List({ slug, data }: { slug: string; data: Lines }) {
   const { add, remove } = useLineEdits(slug)
   const [kind, setKind] = useState<'line' | 'veil'>('line')
   const [body, setBody] = useState('')
+  const needs = useMissing({ 'line-body': !body.trim() && 'Write the subject first.' })
   // Shut until somebody has one to add, so the page stays short.
   const [open, setOpen] = useState(false)
   const failed = add.error ?? remove.error
@@ -90,22 +92,36 @@ function List({ slug, data }: { slug: string; data: Lines }) {
       {failed ? <Failed>{failed.message}</Failed> : null}
       {!open ? (
         <div className="row">
-          <Button onClick={() => setOpen(true)}>Add a line or a veil</Button>
+          <Button
+            onClick={() => {
+              needs.reset()
+              setOpen(true)
+            }}
+          >
+            Add a line or a veil
+          </Button>
         </div>
       ) : (
         <form
           className="stack"
           onSubmit={e => {
             e.preventDefault()
-            if (!body.trim() || add.isPending) return
+            if (add.isPending || !needs.ready()) return
             remove.reset()
             add.mutate({ kind, body: body.trim() }, { onSuccess: () => setBody('') })
           }}
         >
-          <label className="field" style={{ flex: 'none' }}>
-            <span>Add a subject</span>
-            <input value={body} maxLength={200} onChange={e => setBody(e.target.value)} />
-          </label>
+          <div className="field" style={{ flex: 'none' }}>
+            <label htmlFor="line-body">Add a subject</label>
+            <input
+              id="line-body"
+              value={body}
+              maxLength={200}
+              {...needs.mark('line-body')}
+              onChange={e => setBody(e.target.value)}
+            />
+            {needs.say('line-body')}
+          </div>
           <fieldset className="row" style={{ gap: 16, border: 0, margin: 0, padding: 0 }}>
             <legend className="visually-hidden">Line or veil</legend>
             {KINDS.map(one => (
@@ -126,7 +142,7 @@ function List({ slug, data }: { slug: string; data: Lines }) {
             {data.mayRemove ? '' : ' To take one off, ask your GM.'}
           </p>
           <div className="row">
-            <SubmitButton variant="primary" sending={add.isPending} disabled={!body.trim()}>
+            <SubmitButton variant="primary" sending={add.isPending}>
               Add {kind}
             </SubmitButton>
             <Button onClick={() => setOpen(false)}>Done</Button>

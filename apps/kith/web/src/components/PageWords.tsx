@@ -201,9 +201,17 @@ function MediaField({
             }}
           />
         </label>
-        <Button disabled={!value} onClick={() => onChange('')}>
-          Remove
-        </Button>
+        {value ? (
+          <Button
+            onClick={() => {
+              onChange('')
+              // The button goes with it.
+              document.getElementById(`tw-${field}`)?.focus()
+            }}
+          >
+            Remove
+          </Button>
+        ) : null}
       </div>
       {image ? <img className="media-preview" src={value} alt="" /> : null}
       {error ? <Failed>{error}</Failed> : null}

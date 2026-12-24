@@ -17,7 +17,8 @@ export function ServerSelect({
   value,
   onChange,
   what,
-  blank = 'Not set'
+  blank = 'Not set',
+  describedBy
 }: {
   circleId: string | undefined
   id: string
@@ -25,6 +26,8 @@ export function ServerSelect({
   onChange: (value: string) => void
   what: 'channel' | 'voice' | 'role'
   blank?: string
+  /** The id of what is said under it. */
+  describedBy?: string | undefined
 }) {
   const parts = useServerParts(circleId)
   const data = parts.data
@@ -33,6 +36,7 @@ export function ServerSelect({
       <input
         id={id}
         value={value}
+        aria-describedby={describedBy}
         inputMode="numeric"
         placeholder={
           parts.isLoading
@@ -53,7 +57,12 @@ export function ServerSelect({
           .map(c => ({ id: c.id, label: what === 'voice' ? c.name : `#${c.name}` }))
   const known = value === '' || options.some(o => o.id === value)
   return (
-    <select id={id} value={value} onChange={e => onChange(e.target.value)}>
+    <select
+      id={id}
+      value={value}
+      aria-describedby={describedBy}
+      onChange={e => onChange(e.target.value)}
+    >
       <option value="">{blank}</option>
       {known ? null : (
         <option value={value}>

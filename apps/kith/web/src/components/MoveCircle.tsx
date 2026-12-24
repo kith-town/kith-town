@@ -3,6 +3,7 @@ import { Confirm } from '@kithtown/ui/react/confirm'
 import { useCampaignMove, type CampaignPlan } from '../api.ts'
 import { useCirclesIRun } from '../pages/CirclePage.tsx'
 import { Failed } from './Notice.tsx'
+import { useMissing } from '../missing.tsx'
 import { SendButton } from './SendButton.tsx'
 
 /**
@@ -19,8 +20,9 @@ export function MoveCircle({ plan }: { plan: CampaignPlan }) {
   const [to, setTo] = useState('')
   const [asking, setAsking] = useState(false)
   const [said, setSaid] = useState<string | null>(null)
-  if (!others.length) return null
   const picked = others.find(c => c.id === to)
+  const needs = useMissing({ 'move-circle': !picked && 'Pick a circle to move it to.' })
+  if (!others.length) return null
   return (
     <section className="panel">
       <div className="panel-head label">
@@ -36,7 +38,9 @@ export function MoveCircle({ plan }: { plan: CampaignPlan }) {
         </p>
         <div className="row">
           <select
+            id="move-circle"
             aria-label="Move campaign to"
+            {...needs.mark('move-circle')}
             value={to}
             onChange={e => {
               setTo(e.target.value)
@@ -50,9 +54,10 @@ export function MoveCircle({ plan }: { plan: CampaignPlan }) {
               </option>
             ))}
           </select>
-          <SendButton sending={move.isPending} disabled={!picked} onClick={() => setAsking(true)}>
+          <SendButton sending={move.isPending} onClick={() => needs.ready() && setAsking(true)}>
             Move it
           </SendButton>
+          {needs.say('move-circle')}
         </div>
         {move.error ? <Failed>{move.error.message}</Failed> : null}
       </div>

@@ -5,6 +5,7 @@ import {
   wallClockOf
 } from '../../../src/campaigns/recurrence.ts'
 import type { CampaignPlan } from '../api.ts'
+import type { Needs } from '../missing.tsx'
 import { knowsZone, shownZone, zoneName } from '../zone.ts'
 
 /**
@@ -98,7 +99,7 @@ export function HoursFields({
   onChange,
   dayLabel = 'Day',
   startsLabel,
-  required = true,
+  needs,
   startStays = false
 }: {
   id: string
@@ -108,7 +109,8 @@ export function HoursFields({
   dayLabel?: string
   /** In place of "Starts, your time". */
   startsLabel?: string
-  required?: boolean
+  /** Marks what is missing (`hoursMissing`). */
+  needs: Needs
   /** Only its closing time can change. */
   startStays?: boolean
 }) {
@@ -122,10 +124,11 @@ export function HoursFields({
           id={`${id}-day`}
           type="date"
           value={day}
-          required={required}
+          {...needs.mark(`${id}-day`)}
           disabled={startStays}
           onChange={e => onChange({ ...hours, day: e.target.value })}
         />
+        {needs.say(`${id}-day`)}
       </div>
       <div className="field" style={{ flex: '0 1 150px' }}>
         <label htmlFor={`${id}-starts`}>
@@ -136,10 +139,11 @@ export function HoursFields({
           id={`${id}-starts`}
           type="time"
           value={starts}
-          required={required}
+          {...needs.mark(`${id}-starts`)}
           disabled={startStays}
           onChange={e => onChange(startingAt(hours, e.target.value, usualMinutes))}
         />
+        {needs.say(`${id}-starts`)}
       </div>
       <div className="field" style={{ flex: '0 1 150px' }}>
         <label htmlFor={`${id}-ends`}>{overnight(hours) ? 'Ends, next day' : 'Ends'}</label>
@@ -147,9 +151,10 @@ export function HoursFields({
           id={`${id}-ends`}
           type="time"
           value={ends}
-          required={required}
+          {...needs.mark(`${id}-ends`)}
           onChange={e => onChange({ ...hours, ends: e.target.value })}
         />
+        {needs.say(`${id}-ends`)}
       </div>
     </>
   )

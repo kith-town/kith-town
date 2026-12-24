@@ -5,6 +5,7 @@ import { readText } from '../drafts.ts'
 import { land, useDraftKey, useKeeping, useLanding } from '../kept-edit.ts'
 import { SafetyCreditLine } from './SafetyCreditLine.tsx'
 import { StillHere } from './StillHere.tsx'
+import { useMissing } from '../missing.tsx'
 import { SubmitButton } from './SubmitButton.tsx'
 import { Failed } from './Notice.tsx'
 
@@ -28,6 +29,7 @@ function Box({ slug, kept }: { slug: string; kept: string }) {
   if (here && !text) setHere(false)
   const [anonymous, setAnonymous] = useState(true)
   const [left, setLeft] = useState<'named' | 'anonymous' | null>(null)
+  const needs = useMissing({ suggestion: !text.trim() && 'Write your suggestion first.' })
 
   return (
     <section className="panel" id="suggestions">
@@ -37,7 +39,7 @@ function Box({ slug, kept }: { slug: string; kept: string }) {
         onSubmit={e => {
           e.preventDefault()
           const body = text.trim()
-          if (!body) return
+          if (!needs.ready()) return
           suggest
             .mutateAsync(
               { body, anonymous },
@@ -53,9 +55,13 @@ function Box({ slug, kept }: { slug: string; kept: string }) {
           Something you loved, or something you’d like to see next? Only the GM reads these.
         </p>
         <StillHere left={here ? { discard: () => setText('') } : null} busy={busy} />
-        <label className="field" style={{ flex: 'none' }}>
-          <span className="visually-hidden">Your suggestion</span>
+        <div className="field" style={{ flex: 'none' }}>
+          <label className="visually-hidden" htmlFor="suggestion">
+            Your suggestion
+          </label>
           <textarea
+            id="suggestion"
+            {...needs.mark('suggestion')}
             value={text}
             maxLength={2000}
             readOnly={busy}
@@ -64,7 +70,8 @@ function Box({ slug, kept }: { slug: string; kept: string }) {
               setLeft(null)
             }}
           />
-        </label>
+          {needs.say('suggestion')}
+        </div>
         <label className="row" style={{ gap: 8 }}>
           <input
             type="checkbox"
@@ -88,7 +95,7 @@ function Box({ slug, kept }: { slug: string; kept: string }) {
           </p>
         ) : null}
         <div className="row">
-          <SubmitButton variant="primary" sending={busy} disabled={!text.trim()}>
+          <SubmitButton variant="primary" sending={busy}>
             {busy ? 'Leaving it…' : 'Leave a suggestion'}
           </SubmitButton>
         </div>

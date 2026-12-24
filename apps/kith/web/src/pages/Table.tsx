@@ -6,6 +6,7 @@ import { ToPage } from '../components/To.tsx'
 import { Button } from '@kithtown/ui/react/button'
 import { Removable } from '../components/Removable.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
+import { useMissing } from '../missing.tsx'
 import { throughHandOff } from '../../../src/hand-off-sites.ts'
 import { Failed } from '../components/Notice.tsx'
 
@@ -86,8 +87,13 @@ export function NewLink({
   const [url, setUrl] = useState('')
   const [linkKind, setLinkKind] = useState('other')
   const [visibility, setVisibility] = useState<Visibility>('members')
+  const needs = useMissing({
+    'nl-label': !label.trim() && 'Give it a label.',
+    'nl-url': !url.trim() && 'Paste its address.'
+  })
   const submit = (event: FormEvent) => {
     event.preventDefault()
+    if (!needs.ready()) return
     edits.addLink.mutate(
       { label, url, kind: linkKind, visibility },
       {
@@ -102,7 +108,14 @@ export function NewLink({
   if (!open)
     return (
       <div className="panel-body row">
-        <Button onClick={() => setOpen(true)}>Add a link</Button>
+        <Button
+          onClick={() => {
+            needs.reset()
+            setOpen(true)
+          }}
+        >
+          Add a link
+        </Button>
       </div>
     )
   return (
@@ -112,15 +125,23 @@ export function NewLink({
         <label htmlFor="nl-label">Label</label>
         <input
           id="nl-label"
-          required
+          {...needs.mark('nl-label')}
           maxLength={80}
           value={label}
           onChange={e => setLabel(e.target.value)}
         />
+        {needs.say('nl-label')}
       </div>
       <div className="field">
         <label htmlFor="nl-url">URL (https)</label>
-        <input id="nl-url" type="url" required value={url} onChange={e => setUrl(e.target.value)} />
+        <input
+          id="nl-url"
+          type="url"
+          value={url}
+          {...needs.mark('nl-url')}
+          onChange={e => setUrl(e.target.value)}
+        />
+        {needs.say('nl-url')}
       </div>
       <div className="row">
         <div className="field">
