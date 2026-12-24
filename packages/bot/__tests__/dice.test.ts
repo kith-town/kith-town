@@ -18,6 +18,22 @@ describe('notationProblem', () => {
     expect(notationProblem('4d6Lx6')).toBeNull()
   })
 
+  test('reads Foundry’s spellings', () => {
+    expect(notationProblem('2d20kh1')).toBeNull()
+    expect(notationProblem('4d6dl1')).toBeNull()
+    expect(notationProblem('3d6x')).toBeNull()
+    expect(rolled('2d20kh1', high).dropped).toEqual([[20]])
+  })
+
+  test('wants arithmetic last, after every modifier', () => {
+    expect(notationProblem('4d6L+2')).toBeNull()
+    expect(notationProblem('1d20+1d6')).toBeNull()
+    for (const notation of ['4d6+2L', '5d10+2S{7}', '1d20-1H', '3d6*2!']) {
+      expect(notationProblem(notation)).toContain('last')
+    }
+    expect(notationProblem('2d6+')).toContain('dice notation')
+  })
+
   test('names what is wrong', () => {
     expect(notationProblem('fireball')).toContain('dice notation')
     expect(notationProblem(`${'1d6+'.repeat(10)}1`)).toContain('characters')
@@ -45,6 +61,7 @@ describe('notationProblem', () => {
   test('refuses conditional explodes and named faces', () => {
     expect(notationProblem('100d6!{>0}')).toContain('top face')
     expect(notationProblem('100d6!!{>0}')).toContain('top face')
+    expect(notationProblem('100d6x>1')).toContain('top face')
     expect(notationProblem('3d{a,b,c}')).toContain('numbered')
   })
 
@@ -86,7 +103,7 @@ describe('rollNotation', () => {
     expect(rollNotation('3d6!', { limits: tight, randomFn: high })).toEqual({
       problem: 'That roll grew past 5 dice.'
     })
-    expect(rollNotation('2d6*99999999*99999999', { randomFn: high })).toHaveProperty('problem')
+    expect(rollNotation('100d1000*999999999999', { randomFn: high })).toHaveProperty('problem')
   })
 })
 
