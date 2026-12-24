@@ -460,6 +460,7 @@ test('I can’t make it changes the button’s words and moves nothing', async (
       rule: 'unanimous',
       required: null,
       saidIn: 0,
+      saidOut: 0,
       roster: 4,
       met: true,
       confirmed: false,
@@ -490,7 +491,7 @@ test('I can’t make it changes the button’s words and moves nothing', async (
       logoUrl: null,
       system: null,
       soundUrl: null,
-      lead: null,
+      lead: { id: 'm', name: 'Morgan', avatarUrl: null },
       capacity: 5,
       taken: 4,
       waitlist: 0,
@@ -521,13 +522,18 @@ test('I can’t make it changes the button’s words and moves nothing', async (
   release()
   await page.goto('/games/lantern-road')
   const next = page.locator('.halves-main section').filter({ hasText: 'Next session' })
-  const parts = [page.getByRole('heading', { level: 1 }), next, next.locator('st-button')]
+  const after = page.locator('.halves-main section').filter({ hasText: 'Upcoming sessions' })
+  const parts = [page.getByRole('heading', { level: 1 }), next, next.locator('st-button'), after]
   await expect(next.getByText('I can’t make it')).toBeVisible()
   const before = await places(...parts)
+  await expect(next.getByText('You’re down as coming')).toBeVisible()
   Object.assign(row, { myIntent: 'out', inJeopardy: true, state: 'JEOPARDY' })
+  row.quorum.saidOut = 1
   await next.locator('st-button').click()
-  await expect(next.getByText('Actually, I can')).toBeVisible()
+  await expect(next.getByText('I can make it')).toBeVisible()
   await expect(next.getByText('You can’t make it')).toBeVisible()
+  await expect(next.getByText('Morgan knows, and will decide')).toBeVisible()
+  await expect(next.getByText('You’re down as coming')).toBeHidden()
   expect(await places(...parts)).toEqual(before)
 })
 

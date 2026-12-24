@@ -3289,6 +3289,18 @@ st-sign-in [part='switch'] + [part='switch']::before {
   resize: vertical;
 }
 
+/* Two lines in one place, one of them shown: as tall as the taller, so going from one to the other moves nothing. */
+.either {
+  display: grid;
+}
+.either > p {
+  grid-area: 1 / 1;
+}
+.either > [hidden] {
+  display: block;
+  visibility: hidden;
+}
+
 /* A session's day on its own page: this is a scheduling site, so the date is the loud part. */
 .when {
   font-family: var(--font-head);

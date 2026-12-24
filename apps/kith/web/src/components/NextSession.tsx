@@ -5,8 +5,10 @@ import {
   NOT_PLAYING,
   countedTally,
   holdLine,
+  outLine,
   silenceIsYes,
   outWords,
+  standLine,
   statusOf,
   takesAnswers
 } from './AgendaRow.tsx'
@@ -18,10 +20,13 @@ import { TallySquares } from './Squares.tsx'
 export function NextSession({
   row,
   campaign,
+  gm,
   within = false
 }: {
   row: Row
   campaign: string | undefined
+  /** Who runs it, to say who hears of an answer. */
+  gm?: string | undefined
   /** On its campaign's own page, where whoever runs it knows they do. */
   within?: boolean
 }) {
@@ -31,10 +36,12 @@ export function NextSession({
   const where = [session, row.location].filter(Boolean).join(', ')
   const yours = row.role === 'gm' && !within
   const silenceIsIn = silenceIsYes(row)
-  const out = silenceIsIn && row.canAnswer && row.myIntent === 'out'
-  const held = holdLine(row) ?? (out ? 'You can’t make it' : null)
+  const out = row.myIntent === 'out'
+  const answers = row.canAnswer && takesAnswers(row)
+  // For whoever is in it with nothing to press: a passer-by sees that it's on hold, and no more.
+  const why = !answers && silenceIsIn && row.role ? holdLine(row) : null
   const tally = countedTally(row)
-  const others = outWords(row, { others: true })
+  const whoIsOut = outWords(row)
   const count = [
     `${tally.in} in`,
     tally.maybe ? `${tally.maybe} maybe` : null,
@@ -59,21 +66,25 @@ export function NextSession({
       <div className="row" style={{ gap: 10, minHeight: 22 }}>
         <TallySquares tally={tally} />
         {silenceIsIn ? (
-          others && <span className="session-out">{others}</span>
+          whoIsOut && <span className="session-out">{whoIsOut}</span>
         ) : (
           <span aria-hidden="true">{count}</span>
         )}
         {status ? <span className={`pill ${status.tone}`}>{status.label}</span> : null}
       </div>
-      {/* Beside the button, so what pressing it says moves nothing below. */}
-      {held || (row.canAnswer && takesAnswers(row)) ? (
-        <div className="row" style={{ gap: 12 }}>
-          {row.canAnswer && takesAnswers(row) ? (
-            <Answers row={row} intent={intent} simple={silenceIsIn} size="md" />
-          ) : null}
-          {held ? <p className="muted">{held}</p> : null}
+      {answers ? (
+        <div className="row">
+          <Answers row={row} intent={intent} simple={silenceIsIn} size="md" />
         </div>
       ) : null}
+      {/* Both lines keep their room, so pressing the button changes the words and moves nothing. */}
+      {answers && silenceIsIn ? (
+        <div className="either muted">
+          <p hidden={out}>{standLine(row)}</p>
+          <p hidden={!out}>{outLine(row, gm)}</p>
+        </div>
+      ) : null}
+      {why ? <p className="muted">{why}</p> : null}
       {row.ghost && row.state !== 'CANCELLED' ? <p className="muted">{NOT_PLAYING}</p> : null}
       {intent.error ? (
         <Failed>

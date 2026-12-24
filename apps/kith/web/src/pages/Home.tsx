@@ -62,7 +62,11 @@ export function Home() {
             <section className="next-session">
               <NextArt url={cardArt(campaignOf(next)?.imageUrl ?? null)} />
               <div className="side-box">
-                <NextSession row={next} campaign={campaignOf(next)?.name} />
+                <NextSession
+                  row={next}
+                  campaign={campaignOf(next)?.name}
+                  gm={campaignOf(next)?.lead?.name}
+                />
               </div>
             </section>
           ) : asked.length ? null : (
