@@ -1,6 +1,7 @@
 import type { Env } from '../env.ts'
 import { socialCard, type SocialCard } from '../hub/social-card.ts'
 import { CARD_CUT, servedCut } from '../cms/media-cuts.ts'
+import { ORIGIN } from '../origins.ts'
 
 /**
  * A game's link preview (src/hub/social-card.ts), written into the page its
@@ -57,6 +58,10 @@ function rewrite(site: Response, card: SocialCard, url: URL): Response {
     .on('title', { element: el => void el.setInnerContent(tabTitle(card.title)) })
     .on('meta[property="og:type"]', set('article'))
     .on('meta[property="og:url"]', set(page))
+    .on('link[rel="canonical"]', {
+      // kith.town's, also where the page is asked for at the Worker's workers.dev address.
+      element: el => void el.setAttribute('href', `${ORIGIN}${url.pathname.replace(/\/$/, '')}`)
+    })
     .on('meta[property="og:title"]', set(card.title))
     .on('meta[name="twitter:title"]', set(card.title))
     .on('meta[property="og:image"]', set(image))
