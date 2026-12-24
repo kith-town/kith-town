@@ -545,6 +545,13 @@
               null
             ],
             "description": "Your seat in the campaign; null on a row you only see."
+          },
+          "out": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The names of the others who can’t make it, on a campaign you run. Left out elsewhere."
           }
         },
         "required": [
@@ -1446,6 +1453,10 @@
               },
               "roster": {
                 "type": "integer"
+              },
+              "tellsDiscord": {
+                "type": "boolean",
+                "description": "What you decide is said in the campaign’s Discord channel, as it has one."
               }
             },
             "required": [
@@ -1458,7 +1469,8 @@
               "out",
               "outKey",
               "saidIn",
-              "roster"
+              "roster",
+              "tellsDiscord"
             ]
           },
           {
@@ -2538,6 +2550,67 @@
               "author",
               "dayOnly"
             ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "lines"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "description": "Stable for as long as the item waits: kind and what it is about."
+              },
+              "at": {
+                "type": "integer",
+                "description": "When it started waiting, unix seconds."
+              },
+              "circleId": {
+                "type": "string"
+              },
+              "table": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "game": {
+                "type": "string"
+              },
+              "suggestionId": {
+                "type": "string",
+                "description": "Marked read as a suggestion is, with any others like it."
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "at",
+              "circleId",
+              "table",
+              "game",
+              "suggestionId"
+            ],
+            "description": "A campaign you run has a new line or veil. Never who added it, or what it says, and only its day is known."
           }
         ]
       },
@@ -5363,6 +5436,9 @@
           "mine": {
             "type": "boolean"
           },
+          "runs": {
+            "type": "boolean"
+          },
           "open": {
             "type": "boolean"
           }
@@ -5383,6 +5459,7 @@
           "capacity",
           "next",
           "mine",
+          "runs",
           "open"
         ]
       },
@@ -5504,6 +5581,69 @@
           "calendarUrl",
           "links",
           "pages"
+        ]
+      },
+      "PastAgenda": {
+        "type": "object",
+        "properties": {
+          "asOf": {
+            "type": "integer"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PastEntry"
+            }
+          },
+          "earlier": {
+            "type": "boolean",
+            "description": "Something was played before these, too."
+          }
+        },
+        "required": [
+          "asOf",
+          "rows",
+          "earlier"
+        ]
+      },
+      "PastEntry": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "startsAt": {
+            "type": "integer"
+          },
+          "campaignId": {
+            "type": "string"
+          },
+          "campaignName": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "gm",
+              "player"
+            ]
+          },
+          "recap": {
+            "type": "boolean",
+            "description": "Somebody wrote it up."
+          }
+        },
+        "required": [
+          "sessionId",
+          "title",
+          "startsAt",
+          "campaignId",
+          "campaignName",
+          "role",
+          "recap"
         ]
       },
       "PublicCampaign": {
@@ -15979,6 +16119,67 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Agenda"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/agenda/past": {
+      "get": {
+        "summary": "What your own campaigns have played between two moments, a month at most",
+        "parameters": [
+          {
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "required": false,
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "required": false,
+            "name": "to",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The sessions, oldest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PastAgenda"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No such stretch of time, or more than a month",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }

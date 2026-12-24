@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { useCampaignPlan, type AgendaRow as Row, type CampaignHome } from '../api.ts'
 import { meets, useCampaign } from '../campaign.ts'
-import { CalledOff, nextOn, silenceIsYes, statusOf } from '../components/AgendaRow.tsx'
+import { AgendaRow, CalledOff, nextOn } from '../components/AgendaRow.tsx'
 import { CampaignConduct } from '../components/CampaignConduct.tsx'
 import { GameMarks } from '../components/GameMarks.tsx'
 import { Lifecycle } from '../components/Lifecycle.tsx'
@@ -13,7 +13,7 @@ import { RosterRows } from '../components/Roster.tsx'
 import { SuggestionBox } from '../components/Safety.tsx'
 import { type Said, SaidNotice, SessionMoves } from '../components/SessionMoves.tsx'
 import { ToPage } from '../components/To.tsx'
-import { comingDay, onDay, sessionOf, time } from '../format.ts'
+import { onDay } from '../format.ts'
 import { Markdown } from '../markdown.tsx'
 import { useSessionPlan, type SessionPlan } from '../session.ts'
 import { RunBy } from './Poster.tsx'
@@ -168,7 +168,7 @@ function LastTime({ home }: { home: CampaignHome }) {
 }
 
 function After({ rows, home, runs }: { rows: Row[]; home: CampaignHome; runs: boolean }) {
-  const slug = home.listing.id
+  const { id: slug, name } = home.listing
   return (
     <section className="panel">
       <div className="panel-head label">
@@ -177,45 +177,10 @@ function After({ rows, home, runs }: { rows: Row[]; home: CampaignHome; runs: bo
           All sessions
         </Link>
       </div>
-      <div className="panel-body">
-        {rows.length ? (
-          <ul className="plan-list">
-            {rows.slice(0, AFTER).map(row => {
-              const what = [
-                sessionOf(row.title, home.listing.name) ?? row.title,
-                time(row.startsAt)
-              ]
-              const status = statusOf(row)
-              const asks = row.canAnswer && !silenceIsYes(row) && row.myIntent === null
-              return (
-                <li key={row.sessionId}>
-                  {runs ? (
-                    <Link
-                      to="/games/$slug/sessions/$sessionId"
-                      params={{ slug, sessionId: row.sessionId }}
-                    >
-                      <strong>{comingDay(row.startsAt)}</strong>
-                    </Link>
-                  ) : (
-                    <strong>{comingDay(row.startsAt)}</strong>
-                  )}
-                  <span className="muted">
-                    {[
-                      what.join(', '),
-                      status.tone === 'in' ? null : status.tone ? status.label : null,
-                      asks ? 'You haven’t answered' : null
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </span>
-                </li>
-              )
-            })}
-          </ul>
-        ) : (
-          <p className="muted">Nothing else on the calendar yet.</p>
-        )}
-      </div>
+      {rows.slice(0, AFTER).map(row => (
+        <AgendaRow key={row.sessionId} row={row} within={name} opens={runs} />
+      ))}
+      {rows.length ? null : <p className="panel-body muted">Nothing else on the calendar yet.</p>}
     </section>
   )
 }

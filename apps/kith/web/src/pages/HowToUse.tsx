@@ -2,7 +2,9 @@ import { howToIndexHtml, howToTopic, howToTopicHtml } from '@kithtown/core/how-t
 import { Link, useNavigate, useParams } from '@tanstack/react-router'
 import type { MouseEvent } from 'react'
 import { HOW_TO } from '../../../src/how-to.ts'
+import { useMe } from '../api.ts'
 import { Header } from '../components/Header.tsx'
+import { signUpHref } from '../signin.ts'
 import { usePageTitle } from '../title.ts'
 import { NotFoundPage } from './NotFound.tsx'
 import { SplitPage } from '../components/SplitPage.tsx'
@@ -22,9 +24,20 @@ export function HowToUse() {
   )
 }
 
+/** The same for somebody signed out, whose way in is an account: they have no Agenda to open. */
+const FOR_A_STRANGER: typeof HOW_TO = {
+  ...HOW_TO,
+  topics: HOW_TO.topics.map(topic =>
+    topic.slug === 'join-a-campaign'
+      ? { ...topic, action: { label: 'Create an account', href: signUpHref('/') } }
+      : topic
+  )
+}
+
 /** One topic of it. */
 export function HowToTopicPage() {
   const { topic: slug } = useParams({ from: '/how-to-use/$topic' })
+  const signedIn = useMe().data?.signedIn
   const topic = howToTopic(HOW_TO, slug)
   usePageTitle(topic?.title)
   if (!topic) return <NotFoundPage />
@@ -42,7 +55,7 @@ export function HowToTopicPage() {
         side={<Topics />}
       >
         <div className="stack halves-main reading">
-          <Words html={howToTopicHtml(HOW_TO, slug)} />
+          <Words html={howToTopicHtml(signedIn === false ? FOR_A_STRANGER : HOW_TO, slug)} />
         </div>
       </SplitPage>
     </>

@@ -1,20 +1,15 @@
 import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import {
-  useCampaignPlan,
-  useCampaignRecord,
-  type AgendaRow as Row,
-  type CampaignHome
-} from '../api.ts'
+import { useCampaignPlan, useCampaignRecord, type CampaignHome } from '../api.ts'
 import { useCampaign } from '../campaign.ts'
 import { AddSession } from '../components/AddSession.tsx'
-import { AgendaRow } from '../components/AgendaRow.tsx'
+import { AgendaRow, nextOn } from '../components/AgendaRow.tsx'
 import { ComingUp } from '../components/ComingUp.tsx'
 import { Unloaded } from '../components/Notice.tsx'
 import { OpenPolls } from '../components/OpenPolls.tsx'
 import { PastSessions } from '../components/PastSessions.tsx'
 import { SaidNotice, type Said } from '../components/SessionMoves.tsx'
-import { comingDay, dayHeading, dayOf, inDays, sessionOf } from '../format.ts'
+import { comingDay, sessionOf } from '../format.ts'
 import { useSessionPlan } from '../session.ts'
 import { SessionBody } from './SessionTab.tsx'
 
@@ -32,33 +27,22 @@ export function SessionsTab() {
 }
 
 function Coming({ home }: { home: CampaignHome }) {
-  const days = new Map<string, Row[]>()
-  for (const row of home.upcoming) {
-    const day = dayOf(row.startsAt)
-    days.set(day, [...(days.get(day) ?? []), row])
-  }
+  const { next } = nextOn(home.upcoming)
   return (
     <section className="panel">
       <div className="panel-head label">
         <h2>Coming up</h2>
         <Link to="/agenda">Your agenda</Link>
       </div>
-      {days.size === 0 ? (
+      {home.upcoming.length === 0 ? (
         <p className="panel-body muted">
           {home.listing.state === 'FORMING'
             ? 'Sessions go on the calendar once the campaign starts.'
             : 'Nothing on the calendar yet.'}
         </p>
       ) : (
-        [...days.entries()].map(([day, list]) => (
-          <div key={day}>
-            <h3 className="label" style={{ padding: '10px 16px 0' }}>
-              {dayHeading(day)}, {inDays(list[0]!.startsAt)}
-            </h3>
-            {list.map(row => (
-              <AgendaRow key={row.sessionId} row={row} within={home.listing.name} />
-            ))}
-          </div>
+        home.upcoming.map(row => (
+          <AgendaRow key={row.sessionId} row={row} within={home.listing.name} near={row === next} />
         ))
       )}
     </section>
@@ -115,7 +99,7 @@ function Run({ id, home }: { id: string; home: CampaignHome | undefined }) {
             />
           ) : null}
           {/* The next session is listed with the rest when its own panel can't show it. */}
-          <ComingUp plan={plan.data} skip={nextPlan.data ? 1 : 0} />
+          <ComingUp plan={plan.data} rows={home?.upcoming ?? []} skip={nextPlan.data ? 1 : 0} />
           <AddSession plan={plan.data} />
           <PastSessions id={id} past={past} canName={home?.canName ?? true} record={record.data} />
         </>

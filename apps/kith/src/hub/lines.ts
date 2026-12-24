@@ -2,8 +2,8 @@ import { and, eq, sql } from 'drizzle-orm'
 import { db } from '../db/index.ts'
 import { campaignLines } from '../db/line-table.ts'
 import type { Env } from '../env.ts'
-import { ORIGIN } from '../origins.ts'
 import type { PersonId } from '../people.ts'
+import { lineNote, readLineNotes } from './line-note.ts'
 import type { GameRef } from './safety.ts'
 import { suggestionStatements } from './suggestions.ts'
 
@@ -65,15 +65,7 @@ export async function addLine(
         set: { kind: 'line' },
         setWhere: sql`excluded.kind = 'line'`
       }),
-    ...suggestionStatements(
-      env,
-      crypto.randomUUID(),
-      game,
-      person,
-      // Never the words: a suggestion is read by more people, and doors, than the list is.
-      `There’s a new entry in this campaign’s lines and veils: ${ORIGIN}/games/${game.id}#lines`,
-      true
-    )
+    ...suggestionStatements(env, crypto.randomUUID(), game, person, lineNote(game.id), true)
   ])
   return 'added'
 }
@@ -84,5 +76,7 @@ export async function removeLine(env: Env, campaignId: string, id: string): Prom
     .delete(campaignLines)
     .where(and(eq(campaignLines.id, id), eq(campaignLines.campaignId, campaignId)))
     .returning({ id: campaignLines.id })
+  // Whoever takes one off has read the list, so nothing on it is news any more.
+  if (gone.length > 0) await readLineNotes(env, campaignId)
   return gone.length > 0
 }

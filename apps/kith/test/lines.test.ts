@@ -115,6 +115,37 @@ describe('lines and veils', () => {
     expect(await gone.json()).toEqual({ lines: [], mayRemove: true })
   })
 
+  it('wait in the GM’s Inbox as one thing of their own, until the list is opened', async () => {
+    const waiting = async (who: string) =>
+      ((await (await call('GET', '/api/v1/me/inbox', await as(who))).json()) as { items: Lines[] })
+        .items
+    type Lines = { kind: string; suggestionId: string }
+    for (const body of ['Spiders', 'Wounds'])
+      await call('POST', AT, await as('1001'), { kind: 'line', body })
+    const [item, ...rest] = await waiting('1004')
+    expect(rest).toEqual([])
+    expect(item).toMatchObject({ kind: 'lines', table: { id: 'umbra' } })
+    expect(JSON.stringify(item)).not.toMatch(/spiders|wounds|ada/i)
+    expect(await waiting('1001')).toEqual([])
+    // The circle's owner runs it too, but isn't in it: the list isn't theirs to open.
+    expect(await waiting('1003')).toEqual([])
+    await call('PUT', `/api/v1/suggestions/${item!.suggestionId}`, await as('1004'), { read: true })
+    expect(await waiting('1004')).toEqual([])
+    expect((await suggestions()).every(row => row.readAt !== null)).toBe(true)
+  })
+
+  it('leave the Inbox once one is taken off, and a suggestion in the same box stays', async () => {
+    await call('POST', AT, await as('1001'), { kind: 'line', body: 'Spiders' })
+    await call('POST', '/api/v1/homes/umbra/suggestions', await as('1001'), {
+      body: 'More maps.',
+      anonymous: true
+    })
+    const { lines } = (await list('1004')) as { lines: { id: string }[] }
+    await call('DELETE', `${AT}/${lines[0]!.id}`, await as('1004'), {})
+    const left = (await suggestions()).filter(row => row.readAt === null)
+    expect(left).toMatchObject([{ body: 'More maps.' }])
+  })
+
   it('go with their campaign', async () => {
     await call('POST', AT, await as('1001'), { kind: 'line', body: 'Spiders' })
     await env.DB.prepare('DELETE FROM campaigns').run()

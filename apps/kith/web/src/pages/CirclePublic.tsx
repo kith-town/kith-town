@@ -3,7 +3,7 @@ import { ApiError, useCirclePublicPage, useMe } from '../api.ts'
 import { signInHref } from '../signin.ts'
 import { usePageTitle } from '../title.ts'
 import { Header } from '../components/Header.tsx'
-import { GameCard } from './Games.tsx'
+import { GameGrid } from './Games.tsx'
 import { NotFoundPage } from './NotFound.tsx'
 import { SplitPage } from '../components/SplitPage.tsx'
 import { Unloaded } from '../components/Notice.tsx'
@@ -53,13 +53,7 @@ export function CirclePublic() {
                   ) : null}
                 </p>
               ) : null}
-              {live.length ? (
-                <div className="grid">
-                  {live.map(game => (
-                    <GameCard key={game.slug} game={game} />
-                  ))}
-                </div>
-              ) : null}
+              {live.length ? <GameGrid games={live} /> : null}
               {data.hidden > 0 && data.games.length > 0 ? (
                 <p className="muted">
                   {data.hidden === 1
@@ -71,11 +65,7 @@ export function CirclePublic() {
               {done.length ? (
                 <section className="stack" style={{ gap: 16 }}>
                   <h2>Concluded</h2>
-                  <div className="grid">
-                    {done.map(game => (
-                      <GameCard key={game.slug} game={game} />
-                    ))}
-                  </div>
+                  <GameGrid games={done} />
                 </section>
               ) : null}
             </>

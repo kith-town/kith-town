@@ -6,6 +6,7 @@ import { db, schema } from '../../db/index.ts'
 import { and, eq, isNull, ne, or } from 'drizzle-orm'
 import { SITE_COPY } from '../../site-copy.ts'
 import { agendaFor } from '../../hub/agenda.ts'
+import { pastAgenda } from '../../hub/past-agenda.ts'
 import { catalog } from '../../hub/catalog.ts'
 import { gamesFor, homeBase } from '../../hub/home-base.ts'
 import { linksFor, pageFor, pagesFor } from '../../hub/knowledge.ts'
@@ -31,6 +32,7 @@ import {
   PublicCampaign,
   TableView
 } from './schemas.ts'
+import { PastAgenda } from './agenda-schema.ts'
 import { SiteSession } from './session-schema.ts'
 
 /**
@@ -167,6 +169,27 @@ const publicAgendaRoute = createRoute({
     "The next six weeks: every session anybody may see (public, the default), or only your own campaigns' (mine)",
   request: { query: z.object({ scope: z.enum(['public', 'mine']).optional() }) },
   responses: { 200: json(Agenda, 'The agenda') }
+})
+
+/** The longest stretch of the past one request reads: a month, with room for a change of clocks. */
+const PAST_SECONDS = 32 * 86_400
+
+const pastAgendaRoute = createRoute({
+  method: 'get',
+  path: '/agenda/past',
+  summary: 'What your own campaigns have played between two moments, a month at most',
+  request: {
+    query: z
+      .object({ from: z.coerce.number().int(), to: z.coerce.number().int() })
+      .refine(({ from, to }) => from < to && to - from <= PAST_SECONDS, {
+        message: 'Ask for a month at most.'
+      })
+  },
+  responses: {
+    200: json(PastAgenda, 'The sessions, oldest first'),
+    400: refusal('No such stretch of time, or more than a month'),
+    401: refusal('Not signed in')
+  }
 })
 
 const directoryRoute = createRoute({
@@ -348,6 +371,16 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
       new Date()
     )
     return c.json(Agenda.parse(agenda), 200)
+  })
+
+  v1.openapi(pastAgendaRoute, async c => {
+    const person = c.get('userId')
+    if (!person) return refuse(c, 'unauthenticated', 'Sign in first.')
+    const { from, to } = c.req.valid('query')
+    return c.json(
+      { asOf: unixNow(), ...(await pastAgenda(c.env, person, from, to, new Date())) },
+      200
+    )
   })
 
   /**

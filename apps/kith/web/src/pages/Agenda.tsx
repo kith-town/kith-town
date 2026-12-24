@@ -1,13 +1,11 @@
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useAgenda, useCircles, type AgendaRow as Row } from '../api.ts'
-import { AgendaRow, silenceIsYes, statusOf } from '../components/AgendaRow.tsx'
-import { dayHeading, dayOf, inDays, isoDay, listed, time } from '../format.ts'
+import { AgendaMonth } from '../components/AgendaMonth.tsx'
+import { AgendaRow, nextOn, silenceIsYes } from '../components/AgendaRow.tsx'
+import { dayOf, listed, monthName } from '../format.ts'
 import { GhostBox, GhostMain, Ghosts } from '../components/Ghosts.tsx'
 import { useTogether } from '../together.ts'
-import { ToTable } from '../components/To.tsx'
-import { Button } from '@kithtown/ui/react/button'
-import { Month } from '@kithtown/ui/react/month'
 import { Segmented } from '@kithtown/ui/react/segmented'
 import { Unloaded } from '../components/Notice.tsx'
 import { Counted, SideNav } from '../components/SideNav.tsx'
@@ -36,12 +34,6 @@ export function silenceLine(rows: Row[]): string | null {
   const where = yours.some(row => !silenceIsYes(row)) ? `In ${listed(names)} you’re` : 'You’re'
   return `${where} down as coming unless you say you can’t.`
 }
-
-/**
- * How far ahead the agenda reads (src/hub/agenda.ts), so the month view does
- * not offer a month that is only unread. The rows' own days widen it either way.
- */
-const HORIZON_DAYS = 42
 
 const picked = <T extends string>(event: Event) =>
   (event.currentTarget as HTMLElement & { value: T }).value
@@ -91,7 +83,7 @@ export function Agenda() {
         ) : null}
         {silence ? <p className="muted">{silence}</p> : null}
         {view === 'month' ? (
-          <MonthView
+          <AgendaMonth
             rows={rows}
             circleName={circleName}
             month={search.month}
@@ -167,12 +159,6 @@ function AgendaFrame({ rows, children }: { rows: Row[]; children: ReactNode }) {
   )
 }
 
-/** "December", of "2026-12": the agenda reads six weeks ahead, so no two share a name. */
-const monthName = (month: string) =>
-  new Intl.DateTimeFormat('en-US', { month: 'long', timeZone: 'UTC' }).format(
-    new Date(`${month}-01T12:00:00Z`)
-  )
-
 /** The agenda before its answers. */
 export const AgendaBlank = () => (
   <AgendaFrame rows={[]}>
@@ -191,26 +177,28 @@ function ListView({
   rows: Row[]
   circleName: (id: string) => string | null
 }) {
-  const days = new Map<string, Row[]>()
+  const months = new Map<string, Row[]>()
   for (const row of rows) {
-    const day = dayOf(row.startsAt)
-    days.set(day, [...(days.get(day) ?? []), row])
+    const month = dayOf(row.startsAt).slice(0, 7)
+    months.set(month, [...(months.get(month) ?? []), row])
   }
+  const next = nextOn(rows).next
   return (
     <>
-      {[...days.entries()].map(([day, list], i, all) => (
-        <section
-          key={day}
-          className="panel"
-          // The first of its month, for the side's way there.
-          id={all[i - 1]?.[0].startsWith(day.slice(0, 7)) ? undefined : day.slice(0, 7)}
-        >
-          <h2 className="panel-head label">
-            {dayHeading(day)}, {inDays(list[0]!.startsAt)}
-          </h2>
-          {list.map(row => (
-            <AgendaRow key={row.sessionId} row={row} circle={circleName(row.circleId)} />
-          ))}
+      {[...months.entries()].map(([month, list]) => (
+        <section key={month} className="stack month-group" id={month}>
+          <h2 className="label">{monthName(month)}</h2>
+          <div className="panel">
+            {list.map(row => (
+              <AgendaRow
+                key={row.sessionId}
+                row={row}
+                circle={circleName(row.circleId)}
+                monthly
+                near={row === next}
+              />
+            ))}
+          </div>
         </section>
       ))}
       {rows.length ? (
@@ -234,107 +222,5 @@ function ListView({
         </p>
       ) : null}
     </>
-  )
-}
-
-/** "2026-12" plus `by` months. */
-function shiftMonth(month: string, by: number): string {
-  const [year, index] = month.split('-').map(Number) as [number, number]
-  return new Date(Date.UTC(year, index - 1 + by, 1)).toISOString().slice(0, 7)
-}
-
-/**
- * The agenda a month at a time. The agenda reads six weeks ahead, so the
- * months on offer run from this one to the one the horizon ends in: a month
- * past it would look empty when it is only unread.
- */
-function MonthView({
-  rows,
-  circleName,
-  month,
-  onMonth
-}: {
-  rows: Row[]
-  circleName: (id: string) => string | null
-  month: string | undefined
-  onMonth: (month: string) => void
-}) {
-  const now = new Date()
-  const today = isoDay(now)
-  const days = rows.map(row => dayOf(row.startsAt).slice(0, 7)).sort()
-  const horizon = isoDay(new Date(now.getTime() + HORIZON_DAYS * 86_400_000)).slice(0, 7)
-  const first = [today.slice(0, 7), ...days.slice(0, 1)].sort()[0]!
-  const last = [horizon, ...days.slice(-1)].sort().at(-1)!
-  // The router keeps a search key it did not validate, so a month that is no month is checked here too.
-  const real = month !== undefined && /^\d{4}-(0[1-9]|1[0-2])$/.test(month)
-  const shown = real && month >= first && month <= last ? month : first
-  const inMonth = rows.filter(row => dayOf(row.startsAt).startsWith(shown))
-  const [day, setDay] = useState<string>()
-  // A day pressed in another month is no longer the one shown.
-  const pickedDay = day?.startsWith(shown) ? day : undefined
-  const inList = pickedDay ? inMonth.filter(row => dayOf(row.startsAt) === pickedDay) : inMonth
-  return (
-    <section className="stack agenda-month" aria-label="Month">
-      <div className="row" style={{ justifyContent: 'space-between' }}>
-        <Button size="sm" disabled={shown <= first} onClick={() => onMonth(shiftMonth(shown, -1))}>
-          Earlier month
-        </Button>
-        <span className="muted" style={{ fontSize: 13 }}>
-          {inMonth.length === 0
-            ? 'Nothing this month in the next six weeks.'
-            : `${inMonth.length} ${inMonth.length === 1 ? 'session' : 'sessions'}`}
-        </span>
-        <Button size="sm" disabled={shown >= last} onClick={() => onMonth(shiftMonth(shown, 1))}>
-          Later month
-        </Button>
-      </div>
-      <Month
-        month={shown}
-        today={today}
-        picked={pickedDay}
-        onStPick={event => setDay(event.detail.date === pickedDay ? undefined : event.detail.date)}
-      >
-        {inMonth.map(row => {
-          const status = statusOf(row)
-          const label = `${time(row.startsAt)} ${row.title}, ${status.label.toLowerCase()}${row.role === 'gm' ? ', you run it' : ''}`
-          const words = (
-            <>
-              <span className="num">{time(row.startsAt)}</span> {row.title}
-            </>
-          )
-          const className = `month-session ${status.tone}${row.role === 'gm' ? ' gm' : ''}`
-          return row.campaignId ? (
-            <ToTable
-              key={row.sessionId}
-              slot={dayOf(row.startsAt)}
-              kind="campaign"
-              id={row.campaignId}
-              className={className}
-            >
-              <span className="visually-hidden">{label}</span>
-              <span aria-hidden="true">{words}</span>
-            </ToTable>
-          ) : (
-            <span key={row.sessionId} slot={dayOf(row.startsAt)} className={className}>
-              <span className="visually-hidden">{label}</span>
-              <span aria-hidden="true">{words}</span>
-            </span>
-          )
-        })}
-      </Month>
-      {inMonth.length > 0 ? (
-        <div className="panel month-list" style={{ flexDirection: 'column' }} aria-live="polite">
-          {inList.length === 0 ? <p className="empty">Nothing on this day.</p> : null}
-          {inList.map(row => (
-            <AgendaRow
-              key={row.sessionId}
-              row={row}
-              circle={circleName(row.circleId)}
-              tally={false}
-            />
-          ))}
-        </div>
-      ) : null}
-    </section>
   )
 }

@@ -121,6 +121,8 @@ export interface GameSummary {
   next: number | null
   /** The viewer is on it: roster or signup. */
   mine: boolean
+  /** The viewer is a GM of it. */
+  runs: boolean
   /** Takes signups right now: a FORMING campaign. */
   open: boolean
 }
@@ -399,6 +401,15 @@ export async function gamesFor(
     .from(schema.campaigns)
     .orderBy(asc(schema.campaigns.name))
     .all()
+  const { campaignMembers } = schema
+  const gmSeats = viewer.userId
+    ? await d
+        .select({ id: campaignMembers.campaignId })
+        .from(campaignMembers)
+        .where(and(eq(campaignMembers.userId, viewer.userId), eq(campaignMembers.role, 'gm')))
+        .all()
+    : []
+  const runs = new Set(gmSeats.map(seat => seat.id))
   // One circle's games, for its public page; every circle's otherwise.
   for (const { id } of campaignIds.filter(
     row => circleId === undefined || circleOf(row) === circleId
@@ -423,6 +434,7 @@ export async function gamesFor(
       capacity: listing.capacity,
       next: nextFor(id),
       mine,
+      runs: runs.has(id),
       open: listing.open
     })
   }

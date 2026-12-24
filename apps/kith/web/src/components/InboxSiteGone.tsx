@@ -28,12 +28,7 @@ export function SiteGone({ item, shell, onDone }: EntryProps<'site-gone'>) {
       here, which takes its {item.site} characters off its seats.
     </>,
     <>
-      <SendButton
-        slot="actions"
-        variant="primary"
-        sending={answer.isPending}
-        onClick={() => setConfirming(true)}
-      >
+      <SendButton slot="actions" sending={answer.isPending} onClick={() => setConfirming(true)}>
         Conclude it
       </SendButton>
       <SendButton slot="actions" sending={answer.isPending} onClick={() => answer.mutate('keep')}>

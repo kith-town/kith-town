@@ -13,6 +13,10 @@ export interface CampaignRowProps {
   readonly formingLabel?: string | undefined
   readonly breakLabel?: string | undefined
   readonly endedLabel?: string | undefined
+  readonly gmLabel?: string | undefined
+  readonly onClick?: ((event: MouseEvent) => void) | undefined
 }
 
-export const CampaignRow: Wrapper<CampaignRowProps> = wrap<CampaignRowProps>('st-campaign-row')
+export const CampaignRow: Wrapper<CampaignRowProps> = wrap<CampaignRowProps>('st-campaign-row', {
+  onClick: 'click'
+})

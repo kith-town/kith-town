@@ -3,18 +3,17 @@ import { useParams } from '@tanstack/react-router'
 import { outOf, useSessionPlan, type SessionPlan } from '../session.ts'
 import { Recaps, WhoCame } from '../components/PlayedSession.tsx'
 import { holdingUp, type Said, SaidNotice, SessionMoves } from '../components/SessionMoves.tsx'
-import { listed, onDay, time } from '../format.ts'
+import { fullWhen, listed } from '../format.ts'
 import { Failed, Unloaded } from '../components/Notice.tsx'
 import { Refused } from '../components/Refused.tsx'
 import { useIntent } from '../api.ts'
 import { useCampaign } from '../campaign.ts'
 import { Answers, silenceIsYes, takesAnswers } from '../components/AgendaRow.tsx'
 
+/** How it stands, where that isn't the usual: simply on. */
 const STATE: Record<string, string> = {
-  SCHEDULED: 'Scheduled',
-  CONFIRMED: 'On',
   JEOPARDY: 'On hold',
-  LOCKED: 'On',
+  LOCKED: 'Locked',
   PLAYED: 'Played',
   CANCELLED: 'Called off'
 }
@@ -106,16 +105,13 @@ export function SessionBody({
     <>
       <section className="panel">
         <div className="panel-head label">
-          <h2>{plan.title}</h2>
-          <span className="muted">{STATE[plan.state] ?? plan.state}</span>
+          <h2>{plan.name}</h2>
+          <span className="muted">{STATE[plan.state]}</span>
         </div>
         <div className="panel-body stack" style={{ gap: 12 }}>
           <div>
-            <p className="when">{onDay(plan.startsAt)}</p>
-            <p className="num">
-              {time(plan.startsAt)} to {time(plan.endsAt)}
-              {plan.location ? ` at ${plan.location}` : ''}
-            </p>
+            <p className="when">{fullWhen(plan.startsAt, plan.endsAt)}</p>
+            {plan.location ? <p>{plan.location}</p> : null}
           </div>
           <p className="muted" style={{ fontSize: 13 }}>
             {standing(plan)}

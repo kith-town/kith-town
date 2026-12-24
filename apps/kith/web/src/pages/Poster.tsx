@@ -14,7 +14,8 @@ const BLANK = {
   players: 0,
   capacity: null,
   next: null,
-  mine: false
+  mine: false,
+  runs: false
 } as const
 
 /** A listing as a slide: what it is and who runs it, with nothing about who plays. */

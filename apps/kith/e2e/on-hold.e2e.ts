@@ -19,12 +19,19 @@ for (const [name, over, says] of [
     await standIn(page, {
       'GET /session': SIGNED_IN,
       'GET /me': me,
+      'GET /me/tables': { tables: [] },
       'GET /agenda': { asOf: NOW, rows: [row(4, WEEK, { ...held, ...over })] }
     })
+    await page.goto('/')
+    const next = page.locator('.next-session')
+    await expect(next).toContainText(says)
+    await expect(next).toContainText('On hold')
+    // Its row in the Agenda is marked, and says no more than who.
     await page.goto('/agenda')
-    const only = page.locator('.halves-main article.panel-row')
-    await expect(only).toContainText(says)
+    const only = page.locator('.halves-main article.session-row')
     await expect(only).toContainText('On hold')
+    await expect(only).toContainText('can’t make it')
+    await expect(only).not.toContainText('decide')
   })
 }
 
@@ -41,7 +48,9 @@ test('a home page leads with the next session that is on, under the one called o
     }
   })
   await page.goto('/')
-  await expect(page.locator('main')).toContainText(/Session 4, .+, is called off\./)
+  await expect(page.locator('main')).toContainText(
+    /Session 4 of The Lantern Road, .+, is called off\./
+  )
   await expect(page.locator('main')).not.toContainText('Nothing else on the calendar')
   await expect(page.locator('main')).toContainText('Session 5')
 })
@@ -81,16 +90,18 @@ test('calling the next session off says what comes after it, and lists it to put
     }
   })
   await page.goto('/games/lantern/sessions')
-  await page.getByRole('button', { name: 'Call it off' }).click()
+  await page.getByRole('button', { name: 'Call off session' }).click()
   const ask = page.locator('st-confirm[open]')
   await expect(ask).toContainText(/Call off Session 4, .+\?/)
-  await ask.getByRole('button', { name: 'Call it off' }).click()
+  await expect(ask).toContainText('put it back')
+  await expect(ask.getByRole('button', { name: 'Keep session' })).toBeVisible()
+  await ask.getByRole('button', { name: 'Call off session' }).click()
   const said = page.locator('main').getByRole('status').filter({ hasText: 'is called off' })
   await expect(said).toContainText(
     /Session 4 is called off\. The table will be told in Discord\. Next up: Session 5, .+\./
   )
   await expect(said).toBeFocused()
-  await expect(page.locator('.plan-list li').filter({ hasText: 'Called off' })).toContainText(
+  await expect(page.locator('.session-row').filter({ hasText: 'Called off' })).toContainText(
     'Session 4'
   )
 })
@@ -204,7 +215,7 @@ test('the Inbox asks a GM all three ways out', async ({ page }) => {
   })
   await page.goto('/inbox')
   await expect(page.locator('main')).toContainText('Cleo and Sam can’t make')
-  for (const name of ['Play without them', 'Find another date', 'Call it off'])
+  for (const name of ['Play without them', 'Find another date', 'Call off session'])
     await expect(page.locator('main').getByRole('button', { name })).toBeVisible()
   await page.locator('main').getByRole('button', { name: 'Play without them' }).click()
   await expect(page.getByRole('dialog')).toContainText('Play without Cleo and Sam?')

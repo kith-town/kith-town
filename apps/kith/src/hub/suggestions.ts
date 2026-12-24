@@ -6,6 +6,7 @@ import { escapeMarkdown } from '../discord/markdown.ts'
 import type { Env } from '../env.ts'
 import { rearmStatement } from '../jobs/arm.ts'
 import { ORIGIN } from '../origins.ts'
+import { isLineNote, linesUrl, readLineNotes } from './line-note.ts'
 import { type GameRef, gameNamed } from './safety.ts'
 
 /** The suggestion box on a game's home base: words for whoever runs it, with a name or without. */
@@ -84,6 +85,7 @@ export async function notifySuggestion(env: Env, id: string): Promise<void> {
   const from = author
     ? escapeMarkdown(author.globalName ?? author.username ?? 'Somebody')
     : 'Somebody, anonymously,'
+  const lines = isLineNote(row)
   const quoted = row.body
     .split('\n')
     .map(line => `> ${escapeMarkdown(line)}`)
@@ -94,14 +96,16 @@ export async function notifySuggestion(env: Env, id: string): Promise<void> {
     targetId: `suggestion:${id}`,
     label: 'dm',
     payload: {
-      content: [
-        `**Suggestion box, ${escapeMarkdown(name)}.** ${from} left this:`,
-        quoted,
-        '',
-        `-# All of them: ${ORIGIN}/inbox`
-      ]
-        .join('\n')
-        .slice(0, 2000),
+      content: lines
+        ? `**New line or veil in ${escapeMarkdown(name)}.** Open the list: ${linesUrl(row.gameId)}`
+        : [
+            `**Suggestion box, ${escapeMarkdown(name)}.** ${from} left this:`,
+            quoted,
+            '',
+            `-# All of them: ${ORIGIN}/inbox`
+          ]
+            .join('\n')
+            .slice(0, 2000),
       components: [],
       allowed_mentions: { parse: [], roles: [] }
     }
@@ -123,11 +127,7 @@ export async function markSuggestion(
   actorId: PersonId
 ): Promise<boolean> {
   const d = db(env)
-  const found = await d
-    .select({ id: schema.suggestions.id })
-    .from(schema.suggestions)
-    .where(eq(schema.suggestions.id, id))
-    .get()
+  const found = await d.select().from(schema.suggestions).where(eq(schema.suggestions.id, id)).get()
   if (!found) return false
   await d.batch([
     d
@@ -143,5 +143,6 @@ export async function markSuggestion(
       detail: {}
     })
   ])
+  if (read && isLineNote(found)) await readLineNotes(env, found.gameId)
   return true
 }

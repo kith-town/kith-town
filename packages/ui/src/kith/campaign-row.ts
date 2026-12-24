@@ -1,11 +1,12 @@
 // <st-campaign-row>: a campaign its reader is in, as one row of a list of
 // them: a small square picture, its name, when it meets next (or how it
-// stands), the game it plays and its seats. The whole row is a link.
+// stands), the game it plays and its seats, and a mark where its reader runs
+// it (`role: 'gm'`). The whole row is a link.
 //
 //   <st-campaign-row .campaign=${campaign}></st-campaign-row>
 //
 // `campaign` is what `<st-campaign-card>` takes; for a campaign the reader
-// does not know yet, that card. Parts: row, picture, name, next, system, seats.
+// does not know yet, that card. Parts: row, picture, name, next, system, gm, seats.
 import { css, html, nothing } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
 import type { CampaignCardData } from '../internal/campaign-card-data'
@@ -72,6 +73,13 @@ export class StCampaignRow extends StElement {
       .system {
         color: var(--_ink-muted);
       }
+      .gm {
+        color: var(--_accent);
+        font-weight: 600;
+      }
+      .system + .gm {
+        margin-inline-start: var(--_space-2);
+      }
       .seats {
         display: flex;
         flex-wrap: wrap;
@@ -110,7 +118,8 @@ export class StCampaignRow extends StElement {
     runningLabel: { type: String, attribute: 'running-label' },
     formingLabel: { type: String, attribute: 'forming-label' },
     breakLabel: { type: String, attribute: 'break-label' },
-    endedLabel: { type: String, attribute: 'ended-label' }
+    endedLabel: { type: String, attribute: 'ended-label' },
+    gmLabel: { type: String, attribute: 'gm-label' }
   }
 
   /** The campaign. Without one the row draws nothing. */
@@ -124,6 +133,8 @@ export class StCampaignRow extends StElement {
   declare formingLabel: string
   declare breakLabel: string
   declare endedLabel: string
+  /** Marks one its reader runs. */
+  declare gmLabel: string
 
   constructor() {
     super()
@@ -131,6 +142,7 @@ export class StCampaignRow extends StElement {
     this.formingLabel = 'Forming'
     this.breakLabel = 'On a break'
     this.endedLabel = 'Concluded'
+    this.gmLabel = 'GM'
   }
 
   #stands(game: CampaignCardData): string {
@@ -157,7 +169,17 @@ export class StCampaignRow extends StElement {
       <span class="words">
         <h3 part="name">${game.name}</h3>
         <span class="next" part="next">${this.#stands(game)}</span>
-        ${game.system ? html`<span class="system" part="system">${game.system}</span>` : nothing}
+        ${
+          game.system || game.role === 'gm'
+            ? html`<span
+                >${game.system ? html`<span class="system" part="system">${game.system}</span>` : nothing}${
+                  game.role === 'gm'
+                    ? html`<span class="gm" part="gm">${this.gmLabel}</span>`
+                    : nothing
+                }</span
+              >`
+            : nothing
+        }
       </span>
       ${
         capacity === null

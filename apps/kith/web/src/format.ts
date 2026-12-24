@@ -29,16 +29,38 @@ const clockUtc = new Intl.DateTimeFormat(undefined, {
   timeZone: 'UTC'
 })
 const weekdayLong = inZone({ weekday: 'long' })
-const dayLong = new Intl.DateTimeFormat(undefined, {
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long',
-  timeZone: 'UTC'
-})
+const weekdayShort = inZone({ weekday: 'short' })
 
+/** A day and an hour in a list or a sentence: "Fri, Jan 1, 7:00 PM". */
 export function stamp(unix: number): string {
   const d = new Date(unix * 1000)
-  return `${dayShort.format(d)} at ${clock.format(d)}`
+  return `${dayShort.format(d)}, ${clock.format(d)}`
+}
+
+/** A dash with nothing to break the line at after it. */
+const RANGE = '–\u2060'
+
+/**
+ * All there is to say about when: "Friday, January 1, 7:00–11:00 PM EST". For a session's own page
+ * and the dates of a poll, where somebody decides by it.
+ */
+export function fullWhen(startsAt: number, endsAt?: number): string {
+  const zone = { timeZone: shownZone() }
+  const start = new Date(startsAt * 1000)
+  const thisYear = dayOf(startsAt).slice(0, 4) === isoDay(new Date()).slice(0, 4)
+  const day = new Intl.DateTimeFormat(undefined, {
+    ...{ weekday: 'long', day: 'numeric', month: 'long', ...zone },
+    ...(thisYear ? {} : { year: 'numeric' })
+  }).format(start)
+  const hours = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', ...zone })
+  // A range past midnight would say both days again.
+  const until =
+    endsAt === undefined
+      ? hours.format(start)
+      : dayOf(startsAt) === dayOf(endsAt)
+        ? hours.formatRange(start, new Date(endsAt * 1000)).replace(/\s*–\s*/, RANGE)
+        : `${hours.format(start)}${RANGE}${hours.format(new Date(endsAt * 1000))}`
+  return `${day}, ${until} ${zoneShort(startsAt)}`
 }
 
 /** When a session starts, as somebody would say it: "Today, 7:00 PM", "Tomorrow, 7:00 PM", then "Fri, Dec 25, 7:00 PM". */
@@ -55,9 +77,18 @@ export function sessionOf(title: string, campaign: string): string | null {
   return title.startsWith(start) ? title.slice(start.length) : null
 }
 
-/** A day's heading from its `YYYY-MM-DD` (`dayOf`): "Tuesday, December 22". */
-export function dayHeading(day: string): string {
-  return dayLong.format(new Date(`${day}T00:00:00Z`))
+/** A session in a sentence: "Session 4 of The Ember Court", or its own title where it has no other. */
+export function spoken(title: string, campaign: string | null | undefined): string {
+  const session = campaign ? sessionOf(title, campaign) : null
+  return session ? `${session} of ${campaign}` : title
+}
+
+/** "December", of "2026-12". */
+export function monthName(month: string): string {
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'long',
+    timeZone: 'UTC'
+  }).format(new Date(`${month}-01T12:00:00Z`))
 }
 
 /** An hour of the day, 0 to 23, as the reader's clock writes it: "9:00 AM", or "09:00". */
@@ -77,9 +108,15 @@ export function comingDay(unix: number): string {
   return dayShort.format(new Date(unix * 1000))
 }
 
-/** A day in history, with its year: "Mon, 5 Oct 2026". */
+/** A day under its month's heading: "Wed 23". */
+export function dayInMonth(unix: number): string {
+  return `${weekdayShort.format(new Date(unix * 1000))} ${Number(dayOf(unix).slice(8))}`
+}
+
+/** A day in history: "Fri, Dec 18", with its year only once that isn't this one. */
 export function onDay(unix: number, zone?: string): string {
-  return dayMonthYear.format(new Date(unix * 1000), zone)
+  const thisYear = dayOf(unix).slice(0, 4) === isoDay(new Date()).slice(0, 4)
+  return (thisYear ? dayShort : dayMonthYear).format(new Date(unix * 1000), zone)
 }
 
 export function time(unix: number, zone?: string): string {
@@ -185,14 +222,6 @@ export function cadence(
 export function leadChip(game: Pick<GameSummary, 'kind' | 'lead'>): string | null {
   if (!game.lead) return null
   return `GM: ${game.lead.name}`
-}
-
-/** A span of seconds the way somebody would say it: minutes, hours, or days. */
-export function span(seconds: number): string {
-  const h = seconds / 3600
-  if (h < 1) return `${Math.round(seconds / 60)} minutes`
-  if (h < 48) return `${Math.round(h)} hours`
-  return `${Math.round(h / 24)} days`
 }
 
 const and = new Intl.ListFormat('en', { type: 'conjunction' })

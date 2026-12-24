@@ -12,6 +12,7 @@ import { RESCHEDULE_JOB } from '../../polls/reschedule.ts'
 import { isFull } from '../../campaigns/forming-signup.ts'
 import { mayAnswer, newPlaces, waitingAsks } from '../../campaigns/join-requests.ts'
 import { gmOf, isGm } from '../../campaigns/roster.ts'
+import { tellsDiscord } from '../../attendance/thread.ts'
 import { attendanceRows } from '../../attendance/rows.ts'
 import { outKey } from '../../attendance/out-key.ts'
 import { quorumOf } from '../../attendance/quorum.ts'
@@ -19,6 +20,8 @@ import { gmAnswered } from '../../sessions/gm-answered.ts'
 import { isResting, sessionTitle, type ProjectionTarget } from '../../projection/target.ts'
 import { waitingInvites } from '../../hub/server-invite.ts'
 import { alertPlace } from '../../hub/alert-place.ts'
+import { isLineNote } from '../../hub/line-note.ts'
+import { isPlayingIn } from '../../hub/membership.ts'
 import type { GameKind } from '../../hub/safety.ts'
 import { gmsOf } from '../../hub/stop-now.ts'
 import { markSuggestion } from '../../hub/suggestions.ts'
@@ -28,6 +31,7 @@ import { goneFromSites } from '../../site-gone.ts'
 import { surveysWaitingOn } from '../../surveys/index.ts'
 import type { Inbox, InboxItem } from './inbox-schemas.ts'
 import { accountsOff } from './inbox-account-off.ts'
+import { type Note, noteItems } from './inbox-notes.ts'
 import { pollsWaiting } from './inbox-polls.ts'
 import { sessionNews } from './inbox-news.ts'
 
@@ -243,7 +247,8 @@ async function onHold(env: Env, userId: PersonId, seconds: number): Promise<Item
       out: names,
       outKey: outKey(verdict.vetoes),
       saidIn: verdict.saidIn,
-      roster: verdict.roster
+      roster: verdict.roster,
+      tellsDiscord: await tellsDiscord(env, target)
     })
   }
   return out
@@ -560,24 +565,15 @@ async function safety(
       }
     })
   }
+  const read: Note[] = []
   for (const { note, user } of notes) {
     const game = games.get(`${note.gameKind}:${note.gameId}`)
     if (!game || !(await hearsAbout(env, userId, game, acts))) continue
-    out.push({
-      kind: 'suggestion',
-      id: `suggestion:${note.id}`,
-      // Midnight of the day for an anonymous one: its order says nothing more.
-      at: note.createdAt,
-      circleId: game.circleId,
-      table: game.campaignId ? { id: game.campaignId, name: game.name } : null,
-      game: game.name,
-      suggestionId: note.id,
-      body: note.body,
-      author: user ? personFrom(user) : null,
-      dayOnly: note.authorUserId === null
-    })
+    // The list is for the people in the campaign: nobody else can open it, nor clears its news.
+    if (isLineNote(note) && !(await isPlayingIn(env, 'campaign', note.gameId, userId))) continue
+    read.push({ note, user, game })
   }
-  return out
+  return [...out, ...noteItems(read)]
 }
 
 /** Mark a suggestion read or new again, for somebody who may act on its game. False when it isn't theirs or doesn't exist. */

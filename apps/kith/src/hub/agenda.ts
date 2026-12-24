@@ -1,11 +1,13 @@
 import { and, eq, inArray } from 'drizzle-orm'
 import type { Env } from '../env.ts'
+import type { PersonId } from '../people.ts'
 import { chunks } from '../db/chunks.ts'
 import { db, schema } from '../db/index.ts'
 import { circleZone } from '../campaigns/clock.ts'
 import { agendaBetween, windowAround, type AgendaOf, type AgendaRow } from '../console/agenda.ts'
 import { takesIntent } from '../sessions/takes-intent.ts'
 import { canSee, runsCircle, type Viewer } from './visibility.ts'
+import { personFrom } from './people.ts'
 import { placesOf } from '../campaigns/claims.ts'
 import { siteVisibility } from '../projection/staging.ts'
 import { HOME_CIRCLE, circleOf } from '../circles/index.ts'
@@ -17,7 +19,7 @@ import { HOME_CIRCLE, circleOf } from '../circles/index.ts'
  * only decides which rows a person sees and adds their own answer. `mine` is a
  * roster seat on the campaign, or a place while it forms. `public` adds what is listed for anyone.
  */
-export interface HubAgendaRow extends AgendaRow {
+export interface HubAgendaRow extends Omit<AgendaRow, 'out'> {
   mine: boolean
   /** Whether they can say In / Maybe / Out: down to play, and the session still takes answers. */
   canAnswer: boolean
@@ -31,6 +33,8 @@ export interface HubAgendaRow extends AgendaRow {
   circleId: string
   /** Their seat at the table: running it, playing, or none (a public row). */
   role: 'gm' | 'player' | null
+  /** The names of the others who can't make it, for whoever runs it; left out for anybody else. */
+  out?: string[]
 }
 
 export async function agendaFor(
@@ -123,8 +127,13 @@ export async function agendaFor(
     })
   }
 
+  const names = await namesOf(
+    env,
+    agenda.rows.filter(r => myCampaigns.get(r.campaignId ?? '') === 'gm').flatMap(r => r.out)
+  )
+
   const rows: HubAgendaRow[] = []
-  for (const row of agenda.rows) {
+  for (const { out, ...row } of agenda.rows) {
     if (!row.campaignId) continue
     const mine = myCampaigns.has(row.campaignId)
     const ghost = ghostAt.has(row.campaignId)
@@ -135,6 +144,7 @@ export async function agendaFor(
         : mine || canSee(vis, viewer, mine, circles.get(row.campaignId) ?? HOME_CIRCLE)
     if (!wanted) continue
     const circleId = circles.get(row.campaignId) ?? HOME_CIRCLE
+    const role = myCampaigns.get(row.campaignId) ?? null
     rows.push({
       ...row,
       // Where it meets can be somebody's home: only for its table and whoever runs its circle.
@@ -144,10 +154,22 @@ export async function agendaFor(
       ghost,
       ...(intents.get(row.sessionId) ?? { myIntent: null, excused: false }),
       circleId,
-      role: myCampaigns.get(row.campaignId) ?? null
+      role,
+      ...(role === 'gm'
+        ? { out: out.filter(id => id !== userId).map(id => names.get(id) ?? 'Someone') }
+        : {})
     })
   }
   return { asOf: agenda.asOf, rows }
+}
+
+async function namesOf(env: Env, ids: PersonId[]): Promise<Map<PersonId, string>> {
+  const people = await Promise.all(
+    chunks([...new Set(ids)]).map(some =>
+      db(env).select().from(schema.users).where(inArray(schema.users.id, some)).all()
+    )
+  )
+  return new Map(people.flat().map(user => [user.id, personFrom(user).name]))
 }
 
 function unique(ids: (string | null)[]): string[] {

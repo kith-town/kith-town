@@ -3,7 +3,7 @@ import { asc, eq } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { SETTING_KEYS, getSetting } from '../db/settings.ts'
-import { destinationFor } from '../attendance/thread.ts'
+import { tellsDiscord } from '../attendance/thread.ts'
 import { attendanceRows } from '../attendance/rows.ts'
 import { PLACEHOLDER_LOCATION, placeholderLocation } from '../campaigns/materialise.ts'
 import { quorumOf, type Quorum } from '../attendance/quorum.ts'
@@ -149,7 +149,7 @@ export async function sessionDetail(
     sync: syncStateOf(link),
     logs: await logsForSession(env, sessionId),
     resting: isResting(target),
-    tellsDiscord: Boolean(guildId && (await destinationFor(env, target)))
+    tellsDiscord: await tellsDiscord(env, target)
   }
 }
 

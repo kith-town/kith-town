@@ -89,6 +89,7 @@ declare module 'svelte/elements' {
       readonly 'forming-label'?: string | undefined
       readonly 'break-label'?: string | undefined
       readonly 'ended-label'?: string | undefined
+      readonly 'gm-label'?: string | undefined
     }
     'st-campaign': Base & {
       readonly 'rail-label'?: string | undefined

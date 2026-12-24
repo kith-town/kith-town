@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { usePollSettle } from '../inbox.ts'
-import { stamp } from '../format.ts'
+import { fullWhen, stamp } from '../format.ts'
 import { SubmitButton } from './SubmitButton.tsx'
 import { SendButton } from './SendButton.tsx'
 import { Failed } from './Notice.tsx'
@@ -100,7 +100,7 @@ export function PollSettle({
               checked={picked === date.id}
               onChange={() => setPicked(date.id)}
             />
-            <span>{stamp(date.startsAt)}</span>
+            <span>{fullWhen(date.startsAt)}</span>
             <span className="muted num">
               {date.yes} of {roster} can
             </span>

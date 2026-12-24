@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Button } from '@kithtown/ui/react/button'
 import { type InboxItem, usePollAnswer } from '../inbox.ts'
-import { stamp } from '../format.ts'
+import { fullWhen, spoken, stamp } from '../format.ts'
 import { PollSettle } from './PollSettle.tsx'
 import { StopPoll } from './StopPoll.tsx'
 import { SubmitButton } from './SubmitButton.tsx'
@@ -33,7 +33,7 @@ export function InboxPoll({
   const close = () => setOpen(null)
   return shell(
     item.session
-      ? `${item.session.title} needs a new date`
+      ? `${spoken(item.session.title, item.table?.name)} needs a new date`
       : `When can ${name} play its first session?`,
     <>
       {item.session ? `It was ${stamp(item.session.startsAt)}. ` : null}
@@ -158,7 +158,7 @@ function Dates({
                 )
               }
             />
-            <span>{stamp(date.startsAt)}</span>
+            <span>{fullWhen(date.startsAt)}</span>
             <span className="muted num">
               {date.yes} of {item.roster} can
             </span>

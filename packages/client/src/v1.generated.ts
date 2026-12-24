@@ -8689,6 +8689,63 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/agenda/past": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What your own campaigns have played between two moments, a month at most */
+        get: {
+            parameters: {
+                query?: {
+                    from?: number | null;
+                    to?: number | null;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The sessions, oldest first */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PastAgenda"];
+                    };
+                };
+                /** @description No such stretch of time, or more than a month */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/directory/campaigns": {
         parameters: {
             query?: never;
@@ -10375,6 +10432,8 @@ export type components = {
              * @enum {string|null}
              */
             role: "gm" | "player" | null;
+            /** @description The names of the others who can’t make it, on a campaign you run. Left out elsewhere. */
+            out?: string[];
         };
         Quorum: {
             /** @enum {string} */
@@ -10580,6 +10639,8 @@ export type components = {
             outKey: string;
             saidIn: number;
             roster: number;
+            /** @description What you decide is said in the campaign’s Discord channel, as it has one. */
+            tellsDiscord: boolean;
         } | {
             /** @enum {string} */
             kind: "short";
@@ -10845,6 +10906,21 @@ export type components = {
             author: components["schemas"]["Person"] | null;
             /** @description Only the day is known: an anonymous one. */
             dayOnly: boolean;
+        } | {
+            /** @enum {string} */
+            kind: "lines";
+            /** @description Stable for as long as the item waits: kind and what it is about. */
+            id: string;
+            /** @description When it started waiting, unix seconds. */
+            at: number;
+            circleId: string;
+            table: {
+                id: string;
+                name: string;
+            } | null;
+            game: string;
+            /** @description Marked read as a suggestion is, with any others like it. */
+            suggestionId: string;
         };
         DaysToOffer: {
             suggested: {
@@ -11537,6 +11613,7 @@ export type components = {
             capacity: number | null;
             next: number | null;
             mine: boolean;
+            runs: boolean;
             open: boolean;
         };
         CirclePage: {
@@ -11562,6 +11639,23 @@ export type components = {
             calendarUrl: string | null;
             links: components["schemas"]["TableLink"][];
             pages: components["schemas"]["PageSummary"][];
+        };
+        PastAgenda: {
+            asOf: number;
+            rows: components["schemas"]["PastEntry"][];
+            /** @description Something was played before these, too. */
+            earlier: boolean;
+        };
+        PastEntry: {
+            sessionId: string;
+            title: string;
+            startsAt: number;
+            campaignId: string;
+            campaignName: string;
+            /** @enum {string} */
+            role: "gm" | "player";
+            /** @description Somebody wrote it up. */
+            recap: boolean;
         };
         PublicCampaign: {
             slug: string;

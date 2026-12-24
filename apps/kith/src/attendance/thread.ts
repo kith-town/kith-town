@@ -1,7 +1,7 @@
 import { eq, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
-import { requireGuildId } from '../db/settings.ts'
+import { SETTING_KEYS, getSetting, requireGuildId } from '../db/settings.ts'
 import { throughGovernor } from '../discord/governor.ts'
 import {
   isThreadAlreadyStarted,
@@ -156,6 +156,12 @@ export async function destinationFor(
   target: ProjectionTarget
 ): Promise<string | undefined> {
   return target.session.threadId ?? (await channelOf(env, target))
+}
+
+/** Whether what happens to it is said in Discord at all: its circle has a server, and it a channel there. */
+export async function tellsDiscord(env: Env, target: ProjectionTarget): Promise<boolean> {
+  const guildId = await getSetting<string>(env, SETTING_KEYS.guildId, targetCircle(target))
+  return Boolean(guildId && (await destinationFor(env, target)))
 }
 
 /**
