@@ -7,6 +7,7 @@ import {
   type Visibility
 } from '../api.ts'
 import { SubmitButton } from './SubmitButton.tsx'
+import { Failed } from './Notice.tsx'
 
 /** Who can see a campaign's page, on its Settings tab: anyone, before strangers can ask to join. */
 export function WhoCanSee({ plan }: { plan: CampaignPlan }) {
@@ -50,7 +51,7 @@ function Editor({ listing, runsCircle }: { listing: Listing; runsCircle: boolean
             Save
           </SubmitButton>
         </div>
-        {edit.error ? <p className="notice error">{edit.error.message}</p> : null}
+        {edit.error ? <Failed>{edit.error.message}</Failed> : null}
         <p className="muted" style={{ fontSize: 13 }}>
           People can only ask to join a campaign they can see. Your invite link works either way.
         </p>

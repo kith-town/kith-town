@@ -5,11 +5,11 @@ import { AgendaRow, silenceIsYes, statusOf } from '../components/AgendaRow.tsx'
 import { dayHeading, dayOf, inDays, isoDay, listed, time } from '../format.ts'
 import { useTogether } from '../together.ts'
 import { signInHref } from '../signin.ts'
-import { GetJarvis } from '../components/GetJarvis.tsx'
 import { ToTable } from '../components/To.tsx'
 import { Button } from '@kithtown/ui/react/button'
 import { Month } from '@kithtown/ui/react/month'
 import { Segmented } from '@kithtown/ui/react/segmented'
+import { Unloaded } from '../components/Notice.tsx'
 
 const SCOPES = [
   { value: 'mine', label: 'Your campaigns' },
@@ -90,12 +90,7 @@ export function Agenda() {
         ) : null}
       </div>
 
-      {agenda.isError ? (
-        <div className="notice error">
-          <p>{agenda.error.message}</p>
-          <GetJarvis />
-        </div>
-      ) : null}
+      <Unloaded what="Your agenda" query={agenda} />
       {agenda.isSuccess && !agenda.isPlaceholderData && rows.length === 0 && view === 'list' ? (
         <p className="empty">
           {effective === 'mine'

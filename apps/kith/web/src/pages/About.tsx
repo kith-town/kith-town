@@ -5,6 +5,7 @@ import { Header } from '../components/Header.tsx'
 import { SafetyCreditLine } from '../components/SafetyCreditLine.tsx'
 import { useHeldWhile } from '../together.ts'
 import { SplitPage } from '../components/SplitPage.tsx'
+import { Failed } from '../components/Notice.tsx'
 
 /** One run of a paragraph, as `/about.json` ships it (`AboutRun` in @kithtown/core). */
 type Run = { kind: 'text'; text: string } | { kind: 'link'; text: string; href: string }
@@ -45,7 +46,7 @@ export function About() {
         }
       >
         <div className="stack halves-main reading" {...together}>
-          {about.error ? <p className="notice error">{about.error.message}</p> : null}
+          {about.error ? <Failed>{about.error.message}</Failed> : null}
           {about.data ? (
             <section>
               <h2>{about.data.heading}</h2>

@@ -3,11 +3,11 @@ import { useParams } from '@tanstack/react-router'
 import { useCampaignPlan } from '../api.ts'
 import { comingDay, sessionOf } from '../format.ts'
 import { useSessionPlan } from '../session.ts'
-import { GetJarvis } from '../components/GetJarvis.tsx'
 import { AddSession } from '../components/AddSession.tsx'
 import { Lifecycle } from '../components/Lifecycle.tsx'
 import { ComingUp } from './CampaignTab.tsx'
 import { SaidNotice, SessionBody, type Said } from './SessionTab.tsx'
+import { Unloaded } from '../components/Notice.tsx'
 
 /**
  * A table's front in the dashboard, the tab it opens on: its next session with
@@ -26,12 +26,7 @@ export function TableSessions() {
   const after = said?.off && next && next.sessionId !== said.plan.sessionId ? next : null
   return (
     <>
-      {plan.isError ? (
-        <div className="notice error">
-          <p>{plan.error.message}</p>
-          <GetJarvis />
-        </div>
-      ) : null}
+      <Unloaded what="This campaign" query={plan} />
       {plan.data ? (
         <>
           <SaidNotice
@@ -42,7 +37,7 @@ export function TableSessions() {
                 : ''
             }
           />
-          {nextPlan.isError ? <p className="notice error">{nextPlan.error.message}</p> : null}
+          <Unloaded what="The next session" query={nextPlan} />
           {/* Keyed by the session, so its forms start afresh when another session becomes next. */}
           {nextPlan.data ? (
             <SessionBody

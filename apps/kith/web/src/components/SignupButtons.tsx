@@ -13,6 +13,7 @@ import { InterestByName } from './InterestByName.tsx'
 import { GetJarvis } from './GetJarvis.tsx'
 import { Button } from '@kithtown/ui/react/button'
 import { SendButton } from './SendButton.tsx'
+import { Failed } from './Notice.tsx'
 
 const MINE: Record<NonNullable<Listing['mine']>, string> = {
   in: 'You’re in',
@@ -115,10 +116,10 @@ export function SignupButtons({ listing, big = false }: { listing: Listing; big?
   }
 
   const error = signup.error ? (
-    <div className="notice error">
+    <Failed>
       <p>{signup.error.message}</p>
       <GetJarvis />
-    </div>
+    </Failed>
   ) : null
   // Its own circle's invite: the session's is the first circle's, which may be another server.
   const invite = listing.invite ? (

@@ -13,6 +13,8 @@ export interface StopSignProps {
   readonly xCard?: boolean | undefined
   /** For a page about somebody in more than one campaign: the question asks which. */
   readonly games?: readonly StopSignGame[] | undefined
+  /** On a phone or tablet it stands in a strip of its own along the window's foot. */
+  readonly strip?: boolean | undefined
   /** The reader runs the campaign: there is no GM to be told. */
   readonly runs?: boolean | undefined
   /** What the game calls whoever runs it. Default "GM". */

@@ -874,6 +874,35 @@ st-segmented::part(option) {
   background: var(--deep);
   transition: border-color 160ms ease;
 }
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+/* A finger's room on a touch screen, and type big enough that an iPhone doesn't zoom in on a field. */
+@media (pointer: coarse) {
+  :where(
+    input:not([type='checkbox'], [type='radio'], [type='file'], [type='range'], [part]),
+    select:not([part]),
+    textarea:not([part])
+  ) {
+    font-size: 16px;
+  }
+  st-button[size='sm']::part(control),
+  st-segmented::part(option),
+  .site-nav a,
+  .game-marks .btn {
+    min-height: 44px;
+  }
+  .game-marks .btn.calendar {
+    width: 44px;
+  }
+  .halves-back {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-block: -13px;
+  }
+}
 /* The arrow is ours, clear of the edge; a list box (multiple, or a size) has none. */
 select:not([part], [multiple], [size]) {
   appearance: none;
@@ -1245,14 +1274,17 @@ label.row:has(> input:is([type='checkbox'], [type='radio'])) {
 }
 
 /*
- * The landing, for someone not signed in: one screen tall and never scrolls.
+ * The landing, for someone not signed in: one screen tall, and it scrolls only in a window too
+ * short for it (below).
  * Each game fills it in turn, its art behind, its name at the bottom left,
  * and the way in along the bottom edge.
  */
-html.no-scroll,
-html.no-scroll body {
-  overflow: hidden;
-  height: 100%;
+@media (min-height: 560.02px) {
+  html.no-scroll,
+  html.no-scroll body {
+    overflow: hidden;
+    height: 100%;
+  }
 }
 .show {
   /* Its words start where the header's do on every other page; only the art runs wide. */
@@ -1300,6 +1332,7 @@ html.no-scroll body {
     0 1px 3px #000c,
     0 2px 12px #0008;
 }
+.show-main:has(.show-slides),
 .show-slides {
   position: absolute;
   inset: 0;
@@ -1637,20 +1670,6 @@ html.no-scroll body {
   }
 }
 
-/* Very short screens (a phone on its side): the words shrink before anything scrolls. */
-@media (max-height: 520px) {
-  .show-slide-words {
-    gap: 8px;
-    padding-bottom: 84px;
-  }
-  .show-slide-words h1 {
-    font-size: clamp(32px, 7vh, 56px);
-  }
-  .show-pitch {
-    display: none;
-  }
-}
-
 /*
  * On a slide with art, the words' bottom spacing moves outside the card (a
  * margin), and the card's padding leaves room for its fade: its solid part
@@ -1668,12 +1687,55 @@ html.no-scroll body {
     margin-bottom: 200px;
   }
 }
-@media (max-height: 520px) {
-  .show-slide .words-card {
-    --feather: 64px;
-    --bleed: 48px;
-    padding: 20px 24px 20px 32px;
-    margin-bottom: 64px;
+/*
+ * A short window (a phone on its side, or any window zoomed in) can't hold it all: the page
+ * scrolls like any other, the bar in the flow under the words, so none of them is out of reach.
+ */
+@media (max-height: 560px) {
+  .show {
+    height: auto;
+    min-height: 100vh;
+    /* biome-ignore lint/suspicious/noDuplicateProperties: the older unit first, for a browser without dvh */
+    min-height: 100dvh;
+    overflow: clip;
+  }
+  .show-main:has(.show-slides),
+  .show-slides {
+    position: static;
+    overflow: visible;
+  }
+  .show-main {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+  }
+  .show-slides {
+    flex: 1 0 auto;
+    display: grid;
+  }
+  .show-slide,
+  .show-slide[data-motion] {
+    position: relative;
+    animation: none;
+  }
+  .show-slide:not([data-current]) {
+    display: none;
+  }
+  .show-slide .show-slide-words {
+    gap: 12px;
+    padding: 16px 32px 24px var(--show-edge);
+    margin-bottom: 0;
+    overflow: visible;
+  }
+  .show-slide-words h1 {
+    font-size: clamp(32px, 7vw, 56px);
+    overflow-wrap: break-word;
+  }
+  .show-pitch {
+    display: block;
+  }
+  .show-bottom {
+    position: relative;
   }
 }
 
@@ -1703,10 +1765,16 @@ html.no-scroll body {
   z-index: 30;
   height: 0;
 }
+.afloat {
+  --st-stop-strip-ground: var(--coal);
+  --st-stop-strip-line: #3a2b21;
+}
 .afloat st-stop-sign {
   position: absolute;
 }
 :root:has(st-stop-sign) {
+  /* The strip's height: the kit draws it, and the page keeps its room. */
+  --st-stop-strip: 56px;
   --stop-room: calc(88px + env(safe-area-inset-bottom));
   /* What the keyboard reaches scrolls clear of the button. */
   scroll-padding-bottom: var(--stop-room);
@@ -1715,12 +1783,38 @@ html.no-scroll body {
 body:has(st-stop-sign) .halves-main {
   padding-block-end: var(--stop-room);
 }
+/*
+ * On a phone or a tablet the sign has a strip of solid ground (the kit's `strip`, at the same
+ * sizes of window), as a second header at the foot: it takes its own room before the footer, so
+ * nothing on the page is ever under it.
+ */
+@media (max-width: 959.98px) and (min-height: 480px) {
+  :root:has(st-stop-sign) {
+    --stop-room: calc(var(--st-stop-strip) + env(safe-area-inset-bottom));
+  }
+  .afloat:has(st-stop-sign) {
+    height: var(--stop-room);
+  }
+  body:has(st-stop-sign) .halves-main {
+    padding-block-end: 48px;
+  }
+}
 @media (min-width: 960px) {
   body:has(st-stop-sign) .halves:not(.whole) .halves-main {
     padding-block-end: 48px;
   }
   body:has(st-stop-sign) .halves:not(.whole) .halves-side {
     padding-block-end: calc(var(--stop-room) - 28px);
+  }
+  /* The coal closes under the sign, so the side's words pass out of sight above it, never behind it. */
+  body:has(.halves:not(.whole)) .afloat:has(st-stop-sign)::before {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: calc(max(0px, 50% - var(--frame) / 2 - var(--gutter)) + var(--gutter) + var(--side));
+    height: var(--stop-room);
+    background: linear-gradient(transparent, var(--coal) 12px);
   }
 }
 
@@ -2226,13 +2320,26 @@ a.month-session:hover {
 }
 .panel fieldset {
   margin: 0;
-  padding: 12px 0 0;
+  padding: 0;
   border: 0;
-  border-top: 1px solid var(--border);
   min-width: 0;
 }
 .panel fieldset > legend {
   padding: 0 0 8px;
+}
+/* A way to leave Kith.town: what it does, and its button beside it. */
+.leave-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  align-items: center;
+  justify-content: space-between;
+}
+.leave-row > div {
+  flex: 1 1 20rem;
+}
+.leave-row p {
+  margin: 2px 0 0;
 }
 /*
  * The split view (SplitPage.tsx, the kit's `<st-campaign halves>`): coal across the top and down
@@ -2240,6 +2347,8 @@ a.month-session:hover {
  * frame; the colour of each runs on to the window's edge.
  */
 :root {
+  /* The split view's side. */
+  --side: 21.5rem;
   /* Coal in either mode; in the dark it goes deeper, so the page beside it is a shade up. */
   --coal: #17100b;
 }
@@ -2277,7 +2386,7 @@ a.month-session:hover {
   --paper: #1c130e;
 }
 .halves > st-campaign {
-  --st-side: 21.5rem;
+  --st-side: var(--side);
   --st-side-padding: 0 0 28px;
   --st-side-ground: transparent;
   --st-side-top: 20px;
@@ -2646,7 +2755,7 @@ a.month-session:hover {
 
 /*
  * The front page a stranger sees, one screen: the words on a frosted card and
- * the campaigns drifting behind them right to left (Jrvs 2026-12-16), all over
+ * the campaigns standing behind them, all over
  * the shared-seats lattice. With no campaigns to show, the lit table sits
  * beside the words instead.
  */
@@ -2695,8 +2804,8 @@ a.month-session:hover {
   max-width: 520px;
   color: var(--muted);
 }
-/* Lanes packed edge to edge down the whole stage (as many as it takes, Front.tsx), centred so the spare is cut evenly top and bottom; faded at both sides; each is its cards twice, moved half its width and started over. */
-.front-drift {
+/* Lanes packed edge to edge down the whole stage (as many as it takes, Front.tsx), centred so the spare is cut evenly top and bottom; faded at both sides. */
+.front-lanes {
   position: absolute;
   inset: 0;
   z-index: 0;
@@ -2708,15 +2817,15 @@ a.month-session:hover {
   mask-image: linear-gradient(90deg, transparent 0, #000 18%, #000 82%, transparent 100%);
 }
 .front-lane {
+  flex: none;
   display: flex;
   gap: 22px;
   width: max-content;
-  animation: front-drift var(--drift-time, 100s) linear infinite;
 }
-.front-lane {
-  flex: none;
+/* Every other lane starts further left, so the cards never stand in columns. */
+.front-lane:nth-child(even) {
+  transform: translateX(-160px);
 }
-/* Each card plus its gap, so half the lane is exactly one copy. */
 .front-lane > .front-card {
   position: relative;
   flex: none;
@@ -2735,23 +2844,9 @@ a.month-session:hover {
 .front-lane:nth-child(3n + 2) .front-card::after {
   opacity: 0.62;
 }
-@keyframes front-drift {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(calc(-50% - 11px));
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .squares > * {
     transition: none;
-  }
-  .front-lane {
-    animation: none;
-  }
-  .front-lane:nth-child(even) {
-    transform: translateX(-160px);
   }
 }
 /*
@@ -2971,4 +3066,49 @@ st-sign-in [part='switch'] + [part='switch']::before {
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+/*
+ * Windows high contrast drops grounds and shadows, which is all that marks the open link, the
+ * answer given and the seats filled: there they get a border or a ground the mode keeps.
+ */
+@media (forced-colors: active) {
+  :is(.site-nav a, .header-how-to, .table-tabs a, .side-nav a, .halves-side a):is(
+    [aria-current='page'],
+    .active
+  ) {
+    border: 2px solid Highlight;
+    border-bottom-width: 4px;
+  }
+  .segmented st-button[pressed]::part(control) {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .squares > span {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background: Canvas;
+  }
+  .squares > .in {
+    background: CanvasText;
+  }
+  .squares > .maybe {
+    background: linear-gradient(to top, CanvasText 50%, Canvas 50%);
+  }
+  .squares > .out {
+    background:
+      linear-gradient(45deg, transparent 42%, CanvasText 42% 58%, transparent 58%),
+      linear-gradient(-45deg, Canvas 42%, CanvasText 42% 58%, Canvas 58%);
+  }
+  /* The page's ground is painted as a picture, which a chosen palette doesn't reach. */
+  .halves > st-campaign::part(body) {
+    border-image: none;
+  }
+  /* A picture keeps its colours, so it keeps the ground they were drawn for. */
+  .wordmark {
+    forced-color-adjust: none;
+    padding-inline: 8px;
+    background: var(--page);
+  }
 }

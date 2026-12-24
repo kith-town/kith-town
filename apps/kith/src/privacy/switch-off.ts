@@ -9,7 +9,7 @@ import type { PersonId } from '../people.ts'
  * holds is erased, and the accounts on the game sites stay. The person is
  * signed out everywhere, nothing reaches them, and the campaigns nobody else
  * can run are hidden from everybody. Signing in on Kith.town again puts it all
- * back ({@link switchOn}). Erasing is Delete my data (`privacy/delete.ts`).
+ * back ({@link switchOn}). Erasing is Delete permanently (`privacy/delete.ts`).
  */
 export async function switchOff(env: Env, person: PersonId, now: Date): Promise<void> {
   const accounts = `SELECT account_id FROM sign_in_accounts

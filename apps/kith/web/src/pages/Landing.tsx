@@ -15,7 +15,7 @@ import { KithTownStamp } from '@kithtown/ui/react/kithtown-stamp'
 const HOLD_MS = 7000
 
 /**
- * The front door for someone who has not signed in: one screen, no scrolling,
+ * The front door for someone who has not signed in: one screen,
  * each game in turn with its own art, and a way in at the bottom.
  *
  * It shows what the hub shows a stranger, nothing more: the games are read
@@ -55,7 +55,7 @@ function Top({ about }: { about: boolean }) {
       <Link to="/" className="wordmark words-card" aria-label="Kith.town">
         <img src="/brand/kith-wordmark-small-line-coal.svg" alt="" height="30" />
       </Link>
-      {about ? <p className="show-about words-card">An invite-only bunch of gamers.</p> : null}
+      {about ? <p className="show-about words-card">Campaigns on Kith.town</p> : null}
     </header>
   )
 }
@@ -64,13 +64,15 @@ function Top({ about }: { about: boolean }) {
 function Empty() {
   return (
     <>
-      <img className="show-mark" src={LIT_TABLE_COAL} alt="" aria-hidden="true" />
-      <div className="show-slide-words" style={{ position: 'relative' }}>
-        <h1>An invite-only bunch of gamers.</h1>
-        <p className="show-tagline">
-          Most campaigns only show to the folks playing in them. Nothing personal.
-        </p>
-      </div>
+      <main>
+        <img className="show-mark" src={LIT_TABLE_COAL} alt="" aria-hidden="true" />
+        <div className="show-slide-words" style={{ position: 'relative' }}>
+          <h1>Campaigns on Kith.town</h1>
+          <p className="show-tagline">
+            Most campaigns only show to the folks playing in them. Nothing personal.
+          </p>
+        </div>
+      </main>
       <Footer />
     </>
   )
@@ -131,48 +133,50 @@ function Slides({ slides }: { slides: GameSummary[] }) {
 
   return (
     <>
-      <section
-        className="show-slides"
-        aria-roledescription="carousel"
-        aria-label="The games"
-        onFocus={e => {
-          // Keyboard focus only: a click focuses too, and would hold it for good.
-          if (e.target instanceof HTMLElement && e.target.matches(':focus-visible')) setHeld(true)
-        }}
-        onBlur={e => {
-          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHeld(false)
-        }}
-        onTouchStart={e => {
-          touch.current = e.touches[0]?.clientX ?? null
-        }}
-        onTouchEnd={e => {
-          const from = touch.current
-          const to = e.changedTouches[0]?.clientX
-          touch.current = null
-          if (from === null || to === undefined || Math.abs(to - from) < 40) return
-          go(to < from ? 1 : -1)
-        }}
-      >
-        {slides.map((game, i) => (
-          <Slide
-            key={`${game.kind}:${game.slug}`}
-            game={game}
-            current={i === index}
-            motion={
-              i === index && turn.from !== null
-                ? turn.dir > 0
-                  ? 'in-next'
-                  : 'in-prev'
-                : i === turn.from
+      <main className="show-main">
+        <section
+          className="show-slides"
+          aria-roledescription="carousel"
+          aria-label="The games"
+          onFocus={e => {
+            // Keyboard focus only: a click focuses too, and would hold it for good.
+            if (e.target instanceof HTMLElement && e.target.matches(':focus-visible')) setHeld(true)
+          }}
+          onBlur={e => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHeld(false)
+          }}
+          onTouchStart={e => {
+            touch.current = e.touches[0]?.clientX ?? null
+          }}
+          onTouchEnd={e => {
+            const from = touch.current
+            const to = e.changedTouches[0]?.clientX
+            touch.current = null
+            if (from === null || to === undefined || Math.abs(to - from) < 40) return
+            go(to < from ? 1 : -1)
+          }}
+        >
+          {slides.map((game, i) => (
+            <Slide
+              key={`${game.kind}:${game.slug}`}
+              game={game}
+              current={i === index}
+              motion={
+                i === index && turn.from !== null
                   ? turn.dir > 0
-                    ? 'out-next'
-                    : 'out-prev'
-                  : undefined
-            }
-            position={`${i + 1} of ${count}`}
-          />
-        ))}
-      </section>
+                    ? 'in-next'
+                    : 'in-prev'
+                  : i === turn.from
+                    ? turn.dir > 0
+                      ? 'out-next'
+                      : 'out-prev'
+                    : undefined
+              }
+              position={`${i + 1} of ${count}`}
+            />
+          ))}
+        </section>
+      </main>
       <Footer
         marks={
           slides[index] ? (
@@ -235,9 +239,11 @@ export function StillSlide({
   return (
     <div className="show" data-st-mode="dark">
       <Top about={false} />
-      <section className="show-slides">
-        <Slide game={game} current still position="" facts={facts} />
-      </section>
+      <main className="show-main">
+        <section className="show-slides">
+          <Slide game={game} current still position="" facts={facts} />
+        </section>
+      </main>
       <Footer action={action} hint={false} marks={<GameChips game={game} />} />
     </div>
   )
@@ -378,7 +384,7 @@ function Footer({
   )
 }
 
-/** The landing is one screen: the page under it must not scroll while it is up. */
+/** The landing is one screen: the page under it doesn't scroll while it is up, unless the window is too short for it (styles.css). */
 function useNoScroll() {
   useEffect(() => {
     const root = document.documentElement

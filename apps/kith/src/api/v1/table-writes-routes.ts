@@ -163,7 +163,7 @@ const catalogRoute = createRoute({
   }
 })
 
-const NOT_YOURS = 'Kith.town has no campaign here that you run.'
+const NOT_YOURS = 'You don’t run this campaign, or it’s gone.'
 
 function invalid(c: Context<V1Env>, error: unknown) {
   if (error instanceof InvalidKnowledge || error instanceof InvalidListing)
@@ -317,7 +317,7 @@ export function tableWritesRoutes(v1: OpenAPIHono<V1Env>) {
     const userId = c.get('userId')!
     const { id, gameId } = c.req.valid('param')
     const circleId = await circleToRun(c.env, id, userId)
-    if (!circleId) return refuse(c, 'not_found', 'Kith.town has no circle here that you run.')
+    if (!circleId) return refuse(c, 'not_found', 'You don’t run this circle, or it’s gone.')
     const game = await db(c.env)
       .select({ circleId: schema.games.circleId })
       .from(schema.games)

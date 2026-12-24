@@ -80,7 +80,7 @@ export function tokenRoutes(v1: OpenAPIHono<V1Env>) {
     if (refused) return refused
     const userId = c.get('userId')!
     if (!(await revokeToken(c.env, userId, c.req.valid('param').id)))
-      return refuse(c, 'not_found', 'No such token.')
+      return refuse(c, 'not_found', 'That token is already revoked.')
     return c.json({ tokens: await tokensOf(c.env, userId) }, 200)
   })
 }

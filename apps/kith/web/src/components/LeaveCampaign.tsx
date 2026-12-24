@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Confirm } from '@kithtown/ui/react/confirm'
 import { type CampaignHome, api, useMe } from '../api.ts'
 import { SendButton } from './SendButton.tsx'
+import { Failed } from './Notice.tsx'
 
 /**
  * A player gives up their own seat, asked once first: it goes here and on
@@ -42,11 +43,7 @@ function Leave({ id, name }: { id: string; name: string }) {
           Leave this campaign
         </SendButton>
       </div>
-      {leave.error ? (
-        <p className="notice error" role="alert">
-          {leave.error.message}
-        </p>
-      ) : null}
+      {leave.error ? <Failed>{leave.error.message}</Failed> : null}
       <Confirm
         open={asking}
         heading={`Leave ${name}?`}

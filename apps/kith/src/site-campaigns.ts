@@ -331,7 +331,7 @@ async function pickedTable(
             state: sql<'waiting'>`'waiting'`.as('state'),
             refusal: sql<null>`NULL`.as('refusal'),
             // Theirs and in use already: never shown afresh, and never taken for a table nobody
-            // saw, which Delete my data deletes whole (`src/privacy/delete.ts`).
+            // saw, which Delete permanently deletes whole (`src/privacy/delete.ts`).
             uncoveredAt: sql<number>`unixepoch()`.as('uncovered_at'),
             claimedAt: sql<null>`NULL`.as('claimed_at'),
             createdAt: sql<number>`unixepoch()`.as('created_at'),

@@ -214,6 +214,11 @@
         "type": "string"
       },
       {
+        "name": "expanded",
+        "type": "boolean",
+        "doc": "Says whether what it opens is open; for a button that shows and hides something."
+      },
+      {
         "name": "native",
         "type": "boolean",
         "doc": "The control is the native <button> or <a> passed as the child."
@@ -1675,6 +1680,11 @@
         "type": "readonly StopSignGame[]",
         "astro": false,
         "doc": "For a page about somebody in more than one campaign: the question asks which."
+      },
+      {
+        "name": "strip",
+        "type": "boolean",
+        "doc": "On a phone or tablet it stands in a strip of its own along the window's foot."
       },
       {
         "name": "runs",

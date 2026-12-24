@@ -4,7 +4,7 @@ import { api } from './api.ts'
 
 /**
  * The campaigns Kith shows the world (running or signing up, no names), as
- * their campaign cards: the front page drifts these behind its words.
+ * their campaign cards: the front page stands these behind its words.
  */
 export const useDirectory = () =>
   useQuery({

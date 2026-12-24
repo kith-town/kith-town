@@ -15,9 +15,9 @@ import {
 import { PersonPick } from '../components/ServerPick.tsx'
 import { Asking, SignUps } from '../components/SignUps.tsx'
 import { useServerParts } from '../places.ts'
-import { GetJarvis } from '../components/GetJarvis.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { SendButton } from '../components/SendButton.tsx'
+import { Failed, Unloaded } from '../components/Notice.tsx'
 
 /**
  * A table's Party tab: who asks to join, who is on it, as GM or player, and the
@@ -54,17 +54,8 @@ export function RosterTab() {
 
   return (
     <>
-      {members.isError ? (
-        <div className="notice error">
-          <p>{members.error.message}</p>
-          <GetJarvis />
-        </div>
-      ) : null}
-      {edit.isError ? (
-        <div className="notice error" role="alert">
-          <p>{edit.error.message}</p>
-        </div>
-      ) : null}
+      <Unloaded what="The party" query={members} />
+      {edit.isError ? <Failed>{edit.error.message}</Failed> : null}
       {members.data && settled ? (
         <Asking asks={members.data.joining} full={members.data.full} forming={forming} />
       ) : null}
@@ -206,11 +197,17 @@ function Row({
             type="button"
             sending={busy}
             style={member.role === 'player' ? undefined : { visibility: 'hidden' }}
+            label={`Ghost: ${member.person.name}`}
             onClick={() => save({ ghost: true })}
           >
             Ghost
           </SendButton>
-          <SendButton type="button" sending={busy} onClick={remove}>
+          <SendButton
+            type="button"
+            label={`Take off ${member.person.name}`}
+            sending={busy}
+            onClick={remove}
+          >
             Take off
           </SendButton>
         </span>
@@ -322,12 +319,8 @@ function InvitePanel({ id, link }: { id: string; link: ReturnType<typeof useInvi
     <section className="panel">
       <h2 className="panel-head label">Invite link</h2>
       <div className="panel-body stack" style={{ gap: 8 }}>
-        {link.isError ? <p className="notice error">{link.error.message}</p> : null}
-        {reset.isError ? (
-          <p className="notice error" role="alert">
-            {reset.error.message}
-          </p>
-        ) : null}
+        <Unloaded what="The invite link" query={link} />
+        {reset.isError ? <Failed>{reset.error.message}</Failed> : null}
         {link.data ? (
           <>
             <div className="row">

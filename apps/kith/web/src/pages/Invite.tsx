@@ -4,13 +4,13 @@ import { useMe } from '../api.ts'
 import { useInvite, useJoinInvite, type InvitePreview } from '../roster.ts'
 import { Header } from '../components/Header.tsx'
 import { EmailMe } from '../components/EmailMe.tsx'
-import { GetJarvis } from '../components/GetJarvis.tsx'
 import { Unreached } from '../components/Unreached.tsx'
 import { cadence } from '../format.ts'
 import { signInHref } from '../signin.ts'
 import { usePageTitle } from '../title.ts'
 import { SendButton } from '../components/SendButton.tsx'
 import { SplitPage } from '../components/SplitPage.tsx'
+import { Failed, Unloaded } from '../components/Notice.tsx'
 
 /** What joining did, in words. */
 const JOINED = {
@@ -52,7 +52,8 @@ export function Invite() {
   usePageTitle(invite.data ? `Join ${invite.data.campaign.name}` : undefined)
 
   if (!me.data) return <Unreached me={me} />
-  if (invite.isPending) return null
+  const failed = !invite.data && invite.errorUpdateCount > 0
+  if (invite.isPending && !failed) return null
 
   return (
     <>
@@ -63,11 +64,8 @@ export function Invite() {
         }
       >
         <div className="stack halves-main">
-          {invite.isError && !invite.data ? (
-            <>
-              <p className="muted">{invite.error.message}</p>
-              <GetJarvis />
-            </>
+          {failed || !invite.data ? (
+            <Unloaded what="This invite" query={invite} />
           ) : join.data ? (
             <>
               <p>{JOINED[join.data.outcome]}</p>
@@ -134,11 +132,7 @@ function Preview({
           ? 'Its seats are full, so joining puts you on its waitlist.'
           : 'Joining puts you on its roster as a player, and on its campaign on any game site it is linked to.'}
       </p>
-      {join.isError ? (
-        <p className="notice error" role="alert">
-          {join.error.message}
-        </p>
-      ) : null}
+      {join.isError ? <Failed>{join.error.message}</Failed> : null}
       {signedIn ? (
         <SendButton
           variant="primary"

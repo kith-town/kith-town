@@ -13,7 +13,6 @@ import {
   useConnectServer,
   type CircleSetting
 } from '../api.ts'
-import { GetJarvis } from '../components/GetJarvis.tsx'
 import { PersonPick, ServerSelect } from '../components/ServerPick.tsx'
 import { ZoneSelect } from '../components/ZoneSelect.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
@@ -21,6 +20,7 @@ import { onDay, stamp } from '../format.ts'
 import { zoneName } from '../zone.ts'
 import { CircleFrame } from './CirclePage.tsx'
 import { SendButton } from '../components/SendButton.tsx'
+import { Failed, Unloaded } from '../components/Notice.tsx'
 
 /** What a GM sets up a circle with; the rest are folded away under them. */
 const EVERYDAY = new Set([
@@ -36,9 +36,12 @@ type Outcome = 'saved' | { refused: string } | null
 /** What came of saving a setting, beside it. */
 function Said({ id, outcome }: { id: string; outcome: Outcome }) {
   return (
-    <p id={id} role="status" className={outcome && outcome !== 'saved' ? 'notice error' : 'muted'}>
-      {outcome === 'saved' ? 'Saved.' : outcome?.refused}
-    </p>
+    <div id={id}>
+      <p role="status" className="muted">
+        {outcome === 'saved' ? 'Saved.' : null}
+      </p>
+      {outcome && outcome !== 'saved' ? <Failed>{outcome.refused}</Failed> : null}
+    </div>
   )
 }
 
@@ -78,12 +81,7 @@ function SettingsBody({ id }: { id: string }) {
   return (
     <CircleFrame id={id}>
       <ConnectServer id={id} />
-      {settings.isError ? (
-        <div className="notice error">
-          <p>{settings.error.message}</p>
-          <GetJarvis />
-        </div>
-      ) : null}
+      <Unloaded what="This circle’s settings" query={settings} />
       {settings.data ? (
         <section className="panel">
           <div className="panel-head label">
@@ -135,11 +133,10 @@ function ConnectServer({ id }: { id: string }) {
   const said = outcome ? CONNECTED[outcome] : undefined
   return (
     <>
-      {said ? (
-        <p
-          className={said.error ? 'notice error' : 'notice'}
-          role={said.error ? 'alert' : 'status'}
-        >
+      {said?.error ? (
+        <Failed>{said.text}</Failed>
+      ) : said ? (
+        <p className="notice" role="status">
           {said.text}
         </p>
       ) : null}
@@ -163,11 +160,7 @@ function ConnectServer({ id }: { id: string }) {
                 Connect a Discord server
               </SendButton>
             </div>
-            {connect.error ? (
-              <p className="notice error" role="alert">
-                {connect.error.message}
-              </p>
-            ) : null}
+            {connect.error ? <Failed>{connect.error.message}</Failed> : null}
           </div>
         </section>
       ) : null}
@@ -208,11 +201,7 @@ function TestCircle({ id }: { id: string }) {
           scheduling channel when it has none. Turning it off makes them all real again. It can only
           change before any of its campaigns has something scheduled.
         </p>
-        {staging.error ? (
-          <p className="notice error" role="alert">
-            {staging.error.message}
-          </p>
-        ) : null}
+        {staging.error ? <Failed>{staging.error.message}</Failed> : null}
       </div>
     </section>
   )
@@ -362,12 +351,7 @@ export function CircleChangesTab() {
   const rows = changes.data?.pages.flatMap(page => page.rows) ?? []
   return (
     <CircleFrame id={id}>
-      {changes.isError ? (
-        <div className="notice error">
-          <p>{changes.error.message}</p>
-          <GetJarvis />
-        </div>
-      ) : null}
+      <Unloaded what="This circle’s changes" query={changes} />
       {changes.isSuccess && rows.length === 0 ? (
         <p className="empty">Nothing’s changed in it yet.</p>
       ) : null}
@@ -425,12 +409,7 @@ export function CircleSignupsTab() {
   return (
     <CircleFrame id={id}>
       {notHere ? <p className="empty">{funnel.error?.message}</p> : null}
-      {funnel.isError && !notHere ? (
-        <div className="notice error">
-          <p>{funnel.error.message}</p>
-          <GetJarvis />
-        </div>
-      ) : null}
+      {notHere ? null : <Unloaded what="This circle’s sign-ups" query={funnel} />}
       {funnel.data ? (
         <section className="panel">
           <div className="panel-head label">

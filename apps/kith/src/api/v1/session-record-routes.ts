@@ -78,7 +78,8 @@ export function sessionRecordRoutes(v1: OpenAPIHono<V1Env>) {
     const outcome = await lock.markCame({ sessionId: id, userId: userId as never, came })
     if (outcome === 'not-played')
       return refuse(c, 'conflict', 'That session hasn’t been played, or never happened.')
-    if (outcome === 'nobody') return refuse(c, 'not_found', 'Nobody by that id was on it.')
+    if (outcome === 'nobody')
+      return refuse(c, 'not_found', 'They weren’t on that session’s roster.')
     return c.json({ came }, 200)
   })
 
@@ -98,12 +99,12 @@ export function sessionRecordRoutes(v1: OpenAPIHono<V1Env>) {
         'conflict',
         'Discord has only part of it, and the rest is still being sent. You can change it once that’s done. If Discord keeps refusing it, that can take two days.'
       )
-    return refuse(c, 'not_found', 'Kith.town has no recap here that you wrote.')
+    return refuse(c, 'not_found', 'You didn’t write this recap, or it’s gone.')
   })
 
   v1.openapi(noRecapRoute, async c => {
     if (!(await waiveRecap(c.env, c.req.valid('param').id, c.get('userId')!)))
-      return refuse(c, 'not_found', 'No such session.')
+      return refuse(c, 'not_found', 'This session isn’t yours to see, or it’s gone.')
     return c.json({ asked: false as const }, 200)
   })
 }

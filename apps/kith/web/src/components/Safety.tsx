@@ -6,6 +6,7 @@ import { land, useDraftKey, useKeeping, useLanding } from '../kept-edit.ts'
 import { SafetyCreditLine } from './SafetyCreditLine.tsx'
 import { StillHere } from './StillHere.tsx'
 import { SubmitButton } from './SubmitButton.tsx'
+import { Failed } from './Notice.tsx'
 
 /** The suggestion box: words for the organiser, with your name or without it. Nothing goes to Discord. */
 export function SuggestionBox({ slug }: { slug: string }) {
@@ -80,7 +81,7 @@ function Box({ slug, kept }: { slug: string; kept: string }) {
         <p className="muted" style={{ margin: 0, fontSize: 13 }}>
           Based on <SafetyCreditLine id="stars-and-wishes" />.
         </p>
-        {suggest.error ? <p className="notice error">{suggest.error.message}</p> : null}
+        {suggest.error ? <Failed>{suggest.error.message}</Failed> : null}
         {left ? (
           <p className="notice">
             Thanks. It’s in the box{left === 'anonymous' ? ', with no name on it' : ''}.

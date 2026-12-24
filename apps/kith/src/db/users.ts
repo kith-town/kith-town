@@ -10,7 +10,7 @@ import type { InteractionUser } from '../discord/types.ts'
  * they were born with there, where they have one, or a new one, which their
  * account takes when they sign in (`kithAccount`). Whatever is written down
  * under the Discord id itself becomes theirs in the same batch: what outlived
- * a Delete my data (`src/privacy/delete.ts`), or was named by it before Kith
+ * a Delete permanently (`src/privacy/delete.ts`), or was named by it before Kith
  * had anybody to name.
  */
 async function newPerson(env: Env, discordId: DiscordId): Promise<PersonId> {

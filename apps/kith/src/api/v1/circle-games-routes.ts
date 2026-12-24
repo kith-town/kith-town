@@ -148,7 +148,7 @@ const deleteGameRoute = createRoute({
   }
 })
 
-const NOT_YOURS = 'Kith.town has no circle here that you run.'
+const NOT_YOURS = 'You don’t run this circle, or it’s gone.'
 
 async function gamesOf(env: Env, circleId: string) {
   const rows = await gameRows(env, circleId)

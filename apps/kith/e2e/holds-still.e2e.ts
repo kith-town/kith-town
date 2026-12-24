@@ -80,7 +80,7 @@ test('the front page’s words stay put when the campaigns arrive', async ({ pag
   await words[1]?.waitFor()
   const before = await places(...words)
   release()
-  await page.locator('.front-drift').waitFor()
+  await page.locator('.front-lanes').waitFor()
   expect(await places(...words)).toEqual(before)
 })
 
@@ -416,7 +416,7 @@ test('Account draws its panels together', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Your account' })).toBeVisible()
   await expect(page.locator('main .panel')).toHaveCount(0)
   release()
-  await expect(page.getByRole('heading', { name: 'You and Kith.town' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Leave Kith.town' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'API tokens' })).toBeVisible()
 })
 

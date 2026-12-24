@@ -185,8 +185,8 @@ const answerRoute = createRoute({
   }
 })
 
-const NOT_YOURS = 'Kith.town has no campaign here that you run.'
-const NOT_ASKED = 'Kith.town has no survey here for you.'
+const NOT_YOURS = 'You don’t run this campaign, or it’s gone.'
+const NOT_ASKED = 'This survey isn’t yours to answer, or it’s gone.'
 
 async function tableSurveys(env: V1Env['Bindings'], campaignId: string) {
   const { surveys, players } = await surveysOf(env, campaignId)
@@ -258,7 +258,7 @@ export function surveyRoutes(v1: OpenAPIHono<V1Env>) {
       .get()
     const campaign = survey ? await campaignToRun(c.env, survey.campaignId, actor) : undefined
     if (!survey || !campaign)
-      return refuse(c, 'not_found', 'Kith.town has no survey here of a campaign you run.')
+      return refuse(c, 'not_found', 'You don’t run this survey’s campaign, or it’s gone.')
     await closeSurvey(c.env, survey.id, actor)
     return c.json(await tableSurveys(c.env, campaign.id), 200)
   })

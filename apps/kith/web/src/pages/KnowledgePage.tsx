@@ -21,7 +21,6 @@ import { Markdown } from '../markdown.tsx'
 import { ToTable } from '../components/To.tsx'
 import { useGameApp } from '../pwa.ts'
 import { usePageTitle } from '../title.ts'
-import { GetJarvis } from '../components/GetJarvis.tsx'
 import { shortDate } from '../format.ts'
 import { Button } from '@kithtown/ui/react/button'
 import { Confirm } from '@kithtown/ui/react/confirm'
@@ -30,6 +29,7 @@ import { Segmented } from '@kithtown/ui/react/segmented'
 import { SendButton } from '../components/SendButton.tsx'
 import { useOpening } from '../opening.ts'
 import { SplitBlank, SplitPage } from '../components/SplitPage.tsx'
+import { Failed, Unloaded } from '../components/Notice.tsx'
 
 const MODES = [
   { value: 'write', label: 'Write' },
@@ -105,7 +105,9 @@ function KnowledgePage({
     </ToTable>
   )
 
-  if (page.isPending || table.isPending) return <SplitBlank />
+  // It said why it didn't load, and still does while it is asked again.
+  const failed = page.isError || (!page.data && page.errorUpdateCount > 0 && !editing)
+  if ((page.isPending && !failed) || table.isPending) return <SplitBlank />
 
   if (editing) {
     return (
@@ -132,12 +134,15 @@ function KnowledgePage({
     )
   }
 
-  if (page.isError) {
+  const refused = page.error instanceof ApiError && page.error.status < 500
+  if (failed || !page.data) {
     return (
-      <SplitPage over={back} name="Nothing here">
+      <SplitPage
+        over={back}
+        name={refused ? 'You can’t open this page' : 'Kith.town couldn’t load this page'}
+      >
         <div className="stack halves-main">
-          <p className="muted">{page.error.message}</p>
-          <GetJarvis />
+          <Unloaded what="This page" query={page} />
         </div>
       </SplitPage>
     )
@@ -324,11 +329,9 @@ function PageEditor({
           />
         </div>
       )}
-      {edits.putPage.error ? <p className="notice error">{edits.putPage.error.message}</p> : null}
+      {edits.putPage.error ? <Failed>{edits.putPage.error.message}</Failed> : null}
       {edits.removePage.error ? (
-        <p className="notice error" role="alert">
-          The page wasn’t deleted. {edits.removePage.error.message}
-        </p>
+        <Failed>The page wasn’t deleted. {edits.removePage.error.message}</Failed>
       ) : null}
       <div className="row">
         <SubmitButton variant="primary" sending={edits.putPage.isPending}>

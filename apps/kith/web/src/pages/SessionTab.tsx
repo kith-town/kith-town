@@ -11,13 +11,13 @@ import {
 } from '../session.ts'
 import { ChangeSession } from '../components/ChangeSession.tsx'
 import { type Day, DayRows, MAX_DAYS, nextKey } from '../components/DayRows.tsx'
-import { GetJarvis } from '../components/GetJarvis.tsx'
 import { hoursAt, spanOf } from '../components/HoursFields.tsx'
 import { Recaps, WhoCame } from '../components/PlayedSession.tsx'
 import { StopPoll } from '../components/StopPoll.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { comingDay, listed, onDay, stamp, time } from '../format.ts'
 import { SendButton } from '../components/SendButton.tsx'
+import { Failed, Unloaded } from '../components/Notice.tsx'
 
 const STATE: Record<string, string> = {
   SCHEDULED: 'Scheduled',
@@ -116,12 +116,7 @@ export function SessionTab() {
   return (
     <>
       <SaidNotice said={last?.plan.sessionId === sessionId ? last : null} />
-      {plan.isError ? (
-        <div className="notice error">
-          <p>{plan.error.message}</p>
-          <GetJarvis />
-        </div>
-      ) : null}
+      <Unloaded what="This session" query={plan} />
       {plan.data ? (
         <SessionBody
           key={plan.data.sessionId}
@@ -220,9 +215,7 @@ export function SessionBody({
               : ''}
           </p>
           {act.isError && !pollRefused && !changeRefused ? (
-            <p className="notice error" role="alert">
-              {act.error.message}
-            </p>
+            <Failed>{act.error.message}</Failed>
           ) : null}
           <div className="row">
             {plan.can.playWithout ? (
@@ -248,7 +241,7 @@ export function SessionBody({
             {changes ? (
               <SendButton
                 type="button"
-                aria-expanded={changing}
+                expanded={changing}
                 sending={act.isPending}
                 onClick={() => setChanging(open => !open)}
               >
@@ -411,11 +404,7 @@ function PollForm({
           Ask the table
         </SubmitButton>
       </div>
-      {refused ? (
-        <p className="notice error" role="alert">
-          {refused}
-        </p>
-      ) : null}
+      {refused ? <Failed>{refused}</Failed> : null}
     </form>
   )
 }

@@ -4,6 +4,7 @@ import { stamp } from '../format.ts'
 import { type SessionPlan, useCame } from '../session.ts'
 import { RecapForm } from './RecapForm.tsx'
 import { useOpening } from '../opening.ts'
+import { Failed } from './Notice.tsx'
 
 /** Who came to a session that has been played: a tick for each person, saved as it is pressed. */
 export function WhoCame({ plan }: { plan: SessionPlan }) {
@@ -42,9 +43,9 @@ export function WhoCame({ plan }: { plan: SessionPlan }) {
         ) : null}
         {asked.map(r =>
           refused[r.userId] ? (
-            <p key={r.userId} className="notice error" role="alert">
+            <Failed key={r.userId}>
               {r.name}: {refused[r.userId]}
-            </p>
+            </Failed>
           ) : null
         )}
         {asked.length ? (

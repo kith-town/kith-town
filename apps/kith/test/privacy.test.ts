@@ -54,7 +54,7 @@ describe('the privacy policy page', () => {
     const html = await res.text()
     expect(html).toMatch(/Privacy at Kith.town/)
     // The things Discord's terms require it to name.
-    for (const stored of [/Discord user id/, /feed token/i, /Delete my data/]) {
+    for (const stored of [/Discord user id/, /feed token/i, /Delete account permanently/]) {
       expect(html).toMatch(stored)
     }
   })
@@ -114,7 +114,7 @@ describe('delete-my-data', () => {
 
     const confirm = await click(encodeCustomId({ action: 'privacy', arg: 'delete' }))
     expect(confirm.type).toBe(InteractionResponseType.UPDATE_MESSAGE)
-    expect(confirm.data.content).toMatch(/no undo/)
+    expect(confirm.data.content).toMatch(/can’t be undone/)
     expect(await userCount('1001')).toBe(1)
 
     const kept = await click(encodeCustomId({ action: 'privacy', arg: 'cancel' }))

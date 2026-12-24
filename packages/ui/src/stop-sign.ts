@@ -10,6 +10,14 @@
 //
 // It floats in the lower left, clear of a sheet's own buttons in the lower
 // right. `--st-stop-sign-lift` raises it over a bar at the page's foot.
+//
+// With `strip`, a phone or tablet gives it solid ground of its own instead: a
+// strip along the window's foot, `--st-stop-strip` tall (3.5rem) plus the safe
+// area, so nothing is read or pressed under it. The page keeps that much room
+// at its end and in its `scroll-padding`. A window too short to spare it
+// (under 30rem, or zoomed in) keeps the floating button. The strip's colours
+// are `--st-stop-strip-ground` and `--st-stop-strip-line`. What a page puts in its
+// `tools` slot stands at the strip's right end, and shows only there.
 import { css, html, nothing } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, PropertyValues, TemplateResult } from 'lit'
 import { StElement, define, emit } from './internal/element'
@@ -121,6 +129,39 @@ export class StStopSign extends StElement {
       .credit a {
         color: inherit;
       }
+      slot[name='tools'] {
+        display: none;
+      }
+      @media screen and (width < 60rem) and (height >= 30rem) {
+        :host([strip]) {
+          inset-inline: 0;
+          inset-block-end: 0;
+          box-sizing: border-box;
+          display: flex;
+          align-items: center;
+          block-size: calc(var(--st-stop-strip, 3.5rem) + env(safe-area-inset-bottom));
+          padding-block-end: env(safe-area-inset-bottom);
+          padding-inline: max(1rem, env(safe-area-inset-left))
+            max(1rem, env(safe-area-inset-right));
+          border-block-start: 1px solid var(--st-stop-strip-line, var(--_line));
+          background: var(--st-stop-strip-ground, var(--_raised));
+        }
+        :host([strip]) button {
+          inline-size: 2.75rem;
+          block-size: 2.75rem;
+          box-shadow: none;
+        }
+        :host([strip]) slot[name='tools'] {
+          display: flex;
+          align-items: center;
+          gap: var(--_space-2);
+          margin-inline-start: auto;
+        }
+        :host([strip]) svg {
+          inline-size: 2rem;
+          block-size: 2rem;
+        }
+      }
       @media print {
         :host {
           display: none;
@@ -133,6 +174,7 @@ export class StStopSign extends StElement {
     game: { type: String },
     xCard: { type: Boolean, attribute: 'x-card' },
     games: { attribute: false },
+    strip: { type: Boolean, reflect: true },
     runs: { type: Boolean },
     runner: { type: String },
     unavailable: { type: String },
@@ -147,6 +189,8 @@ export class StStopSign extends StElement {
   declare xCard: boolean
   /** For a page about somebody in more than one campaign: which to stop is part of the question. */
   declare games: readonly StopSignGame[] | undefined
+  /** On a phone or tablet it stands in a strip of its own along the window's foot. */
+  declare strip: boolean
   /** Whoever is looking runs the campaign themselves: there is no GM to be told. */
   declare runs: boolean
   /** What the game calls whoever runs it. Defaults to "GM". */
@@ -162,6 +206,7 @@ export class StStopSign extends StElement {
   constructor() {
     super()
     this.xCard = false
+    this.strip = false
     this.runs = false
     this.runner = 'GM'
     this.busy = false
@@ -206,6 +251,7 @@ export class StStopSign extends StElement {
       >
         ${this.xCard ? CARD : OCTAGON}
       </button>
+      <slot name="tools"></slot>
       <st-confirm
         .open=${this.asking}
         heading=${this.unavailable ? `The ${the} can’t be sent` : `Press the ${the}?`}

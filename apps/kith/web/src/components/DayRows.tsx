@@ -47,6 +47,7 @@ export function DayRows({
         {days.length > few ? (
           <Button
             type="button"
+            label={`Take off day ${i + 1}`}
             onClick={() => onChange(all => all.filter(one => one.key !== day.key))}
           >
             Take off

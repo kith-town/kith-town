@@ -4,6 +4,7 @@ import { CONDUCT_MAX, useCampaignConduct, useSaveCampaignConduct } from '../cond
 import { Markdown } from '../markdown.tsx'
 import { SubmitButton } from './SubmitButton.tsx'
 import { SendButton } from './SendButton.tsx'
+import { Failed, Unloaded } from './Notice.tsx'
 
 /** Writes one code of conduct, in Markdown, beside how it will read. Saving it empty takes it away. */
 export function ConductForm({
@@ -68,11 +69,7 @@ export function ConductForm({
           </div>
         </div>
       </div>
-      {save.error ? (
-        <p className="notice error" role="alert">
-          {save.error.message}
-        </p>
-      ) : null}
+      {save.error ? <Failed>{save.error.message}</Failed> : null}
       <div className="row">
         <SubmitButton variant="primary" sending={save.isPending} disabled={!changed}>
           Save
@@ -111,9 +108,9 @@ export function CampaignConductForm({ id }: { id: string }) {
             saved={conduct.data.campaign ?? ''}
             save={save}
           />
-        ) : conduct.isError ? (
-          <p className="notice error">{conduct.error.message}</p>
-        ) : null}
+        ) : (
+          <Unloaded what="This campaign’s code of conduct" query={conduct} />
+        )}
       </div>
     </section>
   )

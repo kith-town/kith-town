@@ -1,12 +1,5 @@
 import { shownZone } from '../zone.ts'
-import {
-  type CSSProperties,
-  type RefObject,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState
-} from 'react'
+import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { Button } from '@kithtown/ui/react/button'
 import { CampaignCard } from '@kithtown/ui/kith/react/campaign-card'
@@ -24,13 +17,13 @@ const HOME_CIRCLE_SLUG = 'kith'
 /**
  * The front page for somebody who has not signed in: what Kith is, a way to
  * run a campaign (sign in, name a circle, make it there), and Kith's
- * own tables. Behind the words, the campaigns Kith shows the world drift by
+ * own tables. Behind the words stand the campaigns Kith shows the world,
  * as their campaign cards, over the shared-seats lattice.
  * The slideshow of Kith's own tables is at `/slideshow`.
  */
 export function Front() {
   const copy = SITE_COPY.front
-  // Shown once, after "Delete my data": leaving the page drops it.
+  // Shown once, after deactivating or deleting an account: leaving the page drops it.
   const [said] = useState(farewell)
   useEffect(() => clearFarewell, [])
   const directory = useDirectory()
@@ -40,7 +33,7 @@ export function Front() {
       <Header />
       <div className="front-stage seats-ground">
         {campaigns.length > 0 ? (
-          <Drift campaigns={campaigns} />
+          <Lanes campaigns={campaigns} />
         ) : directory.isSuccess ? (
           <ModeArt name="kith-mark" className="lit-seat" />
         ) : null}
@@ -88,36 +81,26 @@ const CARD_WIDTH = 300
 const GAP = 22
 /** A card's height at that width, near enough, until a real lane is measured. */
 const LANE_HEIGHT = 244
-/** Cards per copy of a lane at least, however few campaigns there are. */
+/** Cards in a lane at least, however few campaigns there are. */
 const PER_LANE = 8
-/** Seconds each card takes to slide its own width, in the quickest lane. */
-const SECONDS_PER_CARD = 13
-/** Each lane's pace, in turn, so neighbouring lanes never line up. */
-const PACES = [1, 1.45, 1.2] as const
 
 /**
- * Lanes of campaign cards sliding right to left behind the words, packed edge
- * to edge down the whole screen however tall or wide it is, fading in at the
- * right edge and out at the left (styles.css). Each lane is its cards twice
- * over, moved half its width and started again, so it never ends. Decoration
+ * Lanes of campaign cards behind the words, packed edge to edge down the whole
+ * screen however tall or wide it is, fading out at both sides (styles.css). They
+ * stand still: nothing here moves without a way to stop it (WCAG 2.2.2). Decoration
  * only: it is inert and hidden from screen readers, since every campaign in it
- * is a click away on its own page. Someone who asked their system for less
- * motion gets the cards standing still.
+ * is a click away on its own page.
  */
-function Drift({ campaigns }: { campaigns: CampaignCardData[] }) {
+function Lanes({ campaigns }: { campaigns: CampaignCardData[] }) {
   const [ref, { lanes, perLane }] = useLaneFit()
   return (
-    <div ref={ref} className="front-drift" aria-hidden="true" inert>
+    <div ref={ref} className="front-lanes" aria-hidden="true" inert>
       {Array.from({ length: lanes }, (_, lane) => {
-        const pace = PACES[lane % PACES.length] ?? 1
         const cards = laneOf(campaigns, lane, lanes, perLane)
-        const style = {
-          '--drift-time': `${Math.round(cards.length * SECONDS_PER_CARD * pace)}s`
-        } as CSSProperties
         return (
           // biome-ignore lint/suspicious/noArrayIndexKey: lanes are positions
-          <div key={lane} className="front-lane" style={style}>
-            {[...cards, ...cards].map((campaign, i) => (
+          <div key={lane} className="front-lane">
+            {cards.map((campaign, i) => (
               <CampaignCard
                 // biome-ignore lint/suspicious/noArrayIndexKey: a campaign may appear more than once in a lane
                 key={`${campaign.slug}:${i}`}
@@ -135,7 +118,7 @@ function Drift({ campaigns }: { campaigns: CampaignCardData[] }) {
 
 type LaneFit = { lanes: number; perLane: number }
 
-/** How many lanes cover a stage this size top to bottom (one spare, cut in half at each edge), and how many cards make one copy of a lane wider than it. */
+/** How many lanes cover a stage this size top to bottom (one spare, cut in half at each edge), and how many cards make a lane wider than it. */
 function fit(width: number, height: number, laneHeight: number): LaneFit {
   return {
     lanes: Math.max(3, Math.ceil(height / (laneHeight + GAP)) + 1),
@@ -143,7 +126,7 @@ function fit(width: number, height: number, laneHeight: number): LaneFit {
   }
 }
 
-/** The lane fit for the drift's own box, measured (with a real lane's height once one is drawn) and kept up to date as it changes size. */
+/** The lane fit for the lanes' own box, measured (with a real lane's height once one is drawn) and kept up to date as it changes size. */
 function useLaneFit(): [RefObject<HTMLDivElement | null>, LaneFit] {
   const ref = useRef<HTMLDivElement>(null)
   const [now, setNow] = useState(() =>
@@ -170,7 +153,7 @@ function useLaneFit(): [RefObject<HTMLDivElement | null>, LaneFit] {
   return [ref, now]
 }
 
-/** One copy of a lane: the campaigns from a different starting point per lane, repeated to fill it. */
+/** A lane: the campaigns from a different starting point per lane, repeated to fill it. */
 function laneOf(
   campaigns: CampaignCardData[],
   lane: number,

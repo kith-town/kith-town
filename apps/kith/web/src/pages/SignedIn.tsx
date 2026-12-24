@@ -8,6 +8,7 @@ import { Header } from '../components/Header.tsx'
 import { clearDrafts } from '../drafts.ts'
 import { signOut } from '../sign-out.ts'
 import { SendButton } from '../components/SendButton.tsx'
+import { Failed, Unloaded } from '../components/Notice.tsx'
 
 /** The kit's `GET /auth/session/` (`SessionAnswer` in @kithtown/worker/auth), the fields read. */
 interface Session {
@@ -75,14 +76,14 @@ function SignedInBody() {
     setNote(answer?.errorMessage ?? `Kith.town answered ${response.status}.`)
   }
 
-  if (session.isPending) return <main className="page" aria-busy="true" />
   // One read before stands while a later read fails.
-  if (session.isLoadingError)
+  if (session.data === undefined && session.errorUpdateCount > 0)
     return (
       <main className="page">
-        <p className="notice error">{session.error.message}</p>
+        <Unloaded what="Your sign-in" query={session} />
       </main>
     )
+  if (session.isPending) return <main className="page" aria-busy="true" />
   if (!session.data)
     return (
       <main className="page">
@@ -128,8 +129,8 @@ function SignedInBody() {
       ) : null}
       {off ? (
         <p className="notice" role="status">
-          You deleted your Kith.town account, so it is switched off. To bring it back, sign out,
-          then sign in to Kith.town.
+          Your Kith.town account is deactivated. To bring it back, sign out, then sign in to
+          Kith.town.
         </p>
       ) : null}
       {waiting ? null : (
@@ -163,11 +164,7 @@ function SignedInBody() {
           Sign out
         </SendButton>
       </p>
-      {leave.error ? (
-        <p className="notice error" role="alert">
-          {leave.error.message}
-        </p>
-      ) : null}
+      {leave.error ? <Failed>{leave.error.message}</Failed> : null}
       {waiting ? null : (
         <p>
           <Button variant="secondary" href="/auth/export-account/">

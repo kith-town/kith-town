@@ -245,6 +245,12 @@ export class StAccountMenu extends StElement {
       )
         event.preventDefault()
     })
+    // Tabbed on past the last row: a menu left open covers what the keyboard is on. No
+    // relatedTarget is the window losing focus, or a press on nothing, which `#outside` hears.
+    this.addEventListener('focusout', event => {
+      if (this.native || !this.open || !(event.relatedTarget instanceof Node)) return
+      if (event.relatedTarget !== this && !this.contains(event.relatedTarget)) this.open = false
+    })
     this.addEventListener('keydown', event => {
       if (this.native) {
         this.#nativeKey(event)

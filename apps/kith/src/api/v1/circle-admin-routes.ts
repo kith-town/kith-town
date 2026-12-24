@@ -98,7 +98,7 @@ const signupsRoute = createRoute({
   }
 })
 
-const NOT_YOURS = 'Kith.town has no circle here that you run.'
+const NOT_YOURS = 'You don’t run this circle, or it’s gone.'
 const NO_FUNNEL = 'This circle’s sign-ups aren’t counted apart yet, so it has no funnel of its own.'
 
 async function settingsOf(env: Env, circleId: string) {

@@ -14,7 +14,6 @@ import {
   type GameWords
 } from '../api.ts'
 import { CampaignConductForm } from '../components/ConductForm.tsx'
-import { GetJarvis } from '../components/GetJarvis.tsx'
 import { StillHere } from '../components/StillHere.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { Markdown } from '../markdown.tsx'
@@ -30,6 +29,7 @@ import { useDraftKey, useKeptEdit } from '../kept-edit.ts'
 import { useHeldWhile, useTogetherInside } from '../together.ts'
 import { usePageTitle } from '../title.ts'
 import { SendButton } from '../components/SendButton.tsx'
+import { Failed, Unloaded } from '../components/Notice.tsx'
 
 /**
  * One table you run, in the dashboard. Its tabs are what you can change about
@@ -45,12 +45,7 @@ export function TablePage() {
 
   return (
     <>
-      {words.isError ? (
-        <div className="notice error">
-          <p>{words.error.message}</p>
-          <GetJarvis />
-        </div>
-      ) : null}
+      <Unloaded what="This campaign’s page" query={words} />
       {/* Keyed by the table, so moving to another one starts its form afresh. */}
       {words.data ? <WordsForm key={kept} id={id} kept={kept} words={words.data} /> : null}
       {plan.data ? <WhoCanSee key={`seen-${id}`} plan={plan.data} /> : null}
@@ -101,15 +96,10 @@ export function TableFrame() {
   if (missing && plan.error instanceof ApiError && plan.error.status === 404)
     return <Navigate to="/games/$slug" params={{ slug: id }} replace />
   if (missing && !plan.data)
-    return plan.error ? (
+    return plan.errorUpdateCount > 0 ? (
       <SplitPage name="Kith.town couldn’t load this campaign">
         <div className="stack halves-main">
-          <p className="notice error">{plan.error.message}</p>
-          <div className="row">
-            <Button variant="primary" onClick={() => void plan.refetch()}>
-              Try again
-            </Button>
-          </div>
+          <Unloaded what="This campaign" query={plan} />
         </div>
       </SplitPage>
     ) : (
@@ -343,7 +333,7 @@ function WordsForm({ id, kept, words }: { id: string; kept: string; words: GameW
           value={draft.soundUrl}
           onChange={set('soundUrl')}
         />
-        {edit.error ? <p className="notice error">{edit.error.message}</p> : null}
+        {edit.error ? <Failed>{edit.error.message}</Failed> : null}
         <div className="row">
           <SubmitButton variant="primary" sending={busy} disabled={changed.length === 0}>
             Save
@@ -417,13 +407,13 @@ function MediaField({
         </Button>
       </div>
       {image ? <img className="media-preview" src={value} alt="" /> : null}
-      {error ? <p className="notice error">{error}</p> : null}
+      {error ? <Failed>{error}</Failed> : null}
     </div>
   )
 }
 
 /**
- * The campaign's card, as kith.town's front page drifts it by and as anybody
+ * The campaign's card, as kith.town's front page shows it and as anybody
  * may put it on their own site, with the code to do that. Only a campaign Kith
  * shows the world (public, running or signing up) has one.
  */
@@ -480,16 +470,13 @@ function Embed({ id }: { id: string }) {
               </div>
             </div>
           </>
-        ) : card.isPending ? null : none ? (
+        ) : card.isPending && card.errorUpdateCount === 0 ? null : none ? (
           <p className="muted">
             Only a public campaign that’s running or signing up gets a card. Choose “Anyone” under
             Who can see it, above, and it shows up here.
           </p>
         ) : (
-          <div className="notice error">
-            <p>{card.error?.message ?? 'Kith.town couldn’t load its card.'}</p>
-            <GetJarvis />
-          </div>
+          <Unloaded what="Its card" query={card} />
         )}
       </div>
     </section>

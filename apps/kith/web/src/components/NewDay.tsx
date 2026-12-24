@@ -6,6 +6,7 @@ import type { CampaignEdit, CampaignPlan } from '../api.ts'
 import { cadence, comingDay, onDay, time, weekday } from '../format.ts'
 import { knowsZone, shownZone, zoneName } from '../zone.ts'
 import { SendButton } from './SendButton.tsx'
+import { Failed } from './Notice.tsx'
 
 /** What saving a new regular day would do to the sessions already made: null when it leaves none behind. */
 export interface DayChange {
@@ -143,11 +144,7 @@ export function NewDay({
               : ', and whoever turned email on gets one email'}
             . If you leave them, the new day starts {onDay(body.after)}.
           </p>
-          {refused ? (
-            <p className="notice error" role="alert">
-              {refused}
-            </p>
-          ) : null}
+          {refused ? <Failed>{refused}</Failed> : null}
         </div>
       ) : null}
       <SendButton slot="actions" sending={busy} onClick={onClose}>

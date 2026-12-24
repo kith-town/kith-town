@@ -39,7 +39,7 @@ export function pollSettleRoutes(v1: OpenAPIHono<V1Env>): void {
     })
     switch (outcome) {
       case 'unknown':
-        return refuse(c, 'not_found', 'Kith.town has no poll here that you run.')
+        return refuse(c, 'not_found', 'You don’t run this poll, or it’s gone.')
       case 'no-date':
         return refuse(c, 'invalid', 'That isn’t one of its dates.')
       case 'already':

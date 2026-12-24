@@ -6,6 +6,7 @@ import { HoursFields, NO_HOURS, spanOf, type Hours } from './HoursFields.tsx'
 import { OverlapAsk, overlapping } from './Overlap.tsx'
 import { usePlaceFields, type PlaceSaid } from './PlaceFields.tsx'
 import { SubmitButton } from './SubmitButton.tsx'
+import { Failed } from './Notice.tsx'
 
 /** One session added by hand. Mirrors `POST /campaigns/{id}/sessions` in src/api/v1/campaign-routes.ts. */
 interface NewSession extends PlaceSaid {
@@ -124,11 +125,7 @@ export function AddSession({ plan }: { plan: CampaignPlan }) {
             />
             {where.fields}
           </div>
-          {add.error ? (
-            <p className="notice error" role="alert">
-              {add.error.message}
-            </p>
-          ) : null}
+          {add.error ? <Failed>{add.error.message}</Failed> : null}
           <div className="row">
             <SubmitButton sending={add.isPending} disabled={!span}>
               Add it

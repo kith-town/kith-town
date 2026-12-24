@@ -119,14 +119,14 @@ export function conductRoutes(v1: OpenAPIHono<V1Env>) {
     const seen =
       (await listingFor(c.env, 'campaign', slug, await siteViewer(c.env, userId))) ??
       (await campaignToRun(c.env, slug, userId))
-    if (!seen) return refuse(c, 'not_found', 'No such campaign.')
+    if (!seen) return refuse(c, 'not_found', 'This campaign isn’t yours to see, or it’s gone.')
     return c.json(await campaignConductOf(c.env, slug), 200)
   })
 
   v1.openapi(putCampaignRoute, async c => {
     const userId = c.get('userId')!
     const campaign = await campaignToRun(c.env, c.req.valid('param').id, userId)
-    if (!campaign) return refuse(c, 'not_found', 'Kith.town has no campaign here that you run.')
+    if (!campaign) return refuse(c, 'not_found', 'You don’t run this campaign, or it’s gone.')
     await putCampaignConduct(c.env, campaign.id, c.req.valid('json').body || null, userId)
     return c.json(await campaignConductOf(c.env, campaign.id), 200)
   })

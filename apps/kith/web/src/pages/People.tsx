@@ -6,8 +6,8 @@ import { useTogether } from '../together.ts'
 import { usePeople, type PersonAtYourTables } from '../people.ts'
 import { useGhostEdit } from '../roster.ts'
 import { initials, onDay } from '../format.ts'
-import { GetJarvis } from '../components/GetJarvis.tsx'
 import { SendButton } from '../components/SendButton.tsx'
+import { Failed, Unloaded } from '../components/Notice.tsx'
 
 const DMS: Record<
   PersonAtYourTables['dms'],
@@ -57,17 +57,8 @@ export function People() {
           />
         </div>
       ) : null}
-      {people.isError ? (
-        <div className="notice error">
-          <p>{people.error.message}</p>
-          <GetJarvis />
-        </div>
-      ) : null}
-      {ghost.isError ? (
-        <div className="notice error" role="alert">
-          <p>{ghost.error.message}</p>
-        </div>
-      ) : null}
+      <Unloaded what="The people in your circles" query={people} />
+      {ghost.isError ? <Failed>{ghost.error.message}</Failed> : null}
       {people.isSuccess && people.data.length === 0 ? (
         <p className="empty">Nobody is in a campaign you run yet.</p>
       ) : null}

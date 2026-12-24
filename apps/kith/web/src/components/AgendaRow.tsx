@@ -5,6 +5,7 @@ import { Refused } from './Refused.tsx'
 import { TallySquares } from './Squares.tsx'
 import { ToTable } from './To.tsx'
 import { SendButton } from './SendButton.tsx'
+import { Failed } from './Notice.tsx'
 
 export function statusOf(row: Row): { label: string; tone: string } {
   if (row.state === 'CANCELLED') return { label: 'Called off', tone: 'out' }
@@ -137,13 +138,18 @@ export function Answers({
           className="row-answer"
           size={size}
           sending={intent.isPending}
+          label={`${out ? 'Actually, I can' : 'I can’t make it'}: ${row.title}, ${comingDay(row.startsAt)}`}
           onClick={() => choose(out ? 'in' : 'out')}
         >
           {out ? 'Actually, I can' : 'I can’t make it'}
         </SendButton>
       ) : (
         // biome-ignore lint/a11y/useSemanticElements: a row of buttons, styled as one segmented control; a fieldset would add a legend and its own box
-        <div className="segmented" role="group" aria-label={`Your answer for ${row.title}`}>
+        <div
+          className="segmented"
+          role="group"
+          aria-label={`Your answer for ${row.title}, ${comingDay(row.startsAt)}`}
+        >
           {(['in', 'maybe', 'out'] as const).map(value => (
             <SendButton
               key={value}
@@ -259,9 +265,9 @@ export function AgendaRow({
         <Answers row={row} intent={intent} simple={simple} />
       ) : null}
       {intent.error ? (
-        <p className="notice error" role="alert" style={{ flex: '1 1 100%' }}>
+        <Failed style={{ flex: '1 1 100%' }}>
           <Refused error={intent.error} />
-        </p>
+        </Failed>
       ) : null}
     </article>
   )

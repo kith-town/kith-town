@@ -47,6 +47,11 @@ test('an answer that is not JSON is said in words', async ({ page }) => {
   })
   await page.goto('/invite/abcdefghijklmnop')
   await expect(page.getByRole('heading', { name: /doesn’t open/ })).toBeVisible()
-  await expect(page.getByText('Kith.town couldn’t answer that.')).toBeVisible()
+  await expect(page.getByText('This invite didn’t load.')).toBeVisible()
   await expect(page.getByText('Unexpected token')).toHaveCount(0)
+  // Asked again, it stays, keeps the keyboard, and then says who to write to.
+  const again = page.getByRole('button', { name: /^Try again/ })
+  await again.click()
+  await expect(page.getByRole('link', { name: /@kith\.town/ })).toBeVisible()
+  await expect(again).toBeFocused()
 })

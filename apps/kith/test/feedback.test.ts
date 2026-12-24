@@ -51,7 +51,7 @@ describe('POST /api/v1/feedback', () => {
     expect(await notes()).toHaveLength(5)
   })
 
-  it('leaves with Delete my data', async () => {
+  it('leaves with Delete permanently', async () => {
     await send({ text: 'An idea for the dashboard.' }, await as('1001'))
     const receipt = await deleteUserData(bindings(), '1001')
     expect(receipt.removed.feedback).toBe(1)

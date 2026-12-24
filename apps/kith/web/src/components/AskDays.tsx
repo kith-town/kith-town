@@ -6,6 +6,7 @@ import { type Day, DayRows, MAX_DAYS, nextKey } from './DayRows.tsx'
 import { hoursAt, spanOf } from './HoursFields.tsx'
 import { SubmitButton } from './SubmitButton.tsx'
 import { SendButton } from './SendButton.tsx'
+import { Unloaded } from './Notice.tsx'
 
 interface Slot {
   startsAt: number
@@ -44,9 +45,13 @@ export function AskDays({
         <Days offer={offer.data} session={session} busy={busy} onAsk={onAsk} onClose={onClose} />
       ) : (
         <>
-          <p className={offer.error ? 'notice error' : 'muted'} role="status">
-            {offer.error?.message ?? 'Looking for the next few evenings.'}
-          </p>
+          {offer.errorUpdateCount > 0 ? (
+            <Unloaded what="The next few evenings" query={offer} />
+          ) : (
+            <p className="muted" role="status">
+              Looking for the next few evenings.
+            </p>
+          )}
           <div className="row">
             <Button onClick={onClose}>Not now</Button>
           </div>

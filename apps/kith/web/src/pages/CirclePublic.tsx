@@ -3,10 +3,10 @@ import { ApiError, useCirclePublicPage, useMe } from '../api.ts'
 import { signInHref } from '../signin.ts'
 import { usePageTitle } from '../title.ts'
 import { Header } from '../components/Header.tsx'
-import { GetJarvis } from '../components/GetJarvis.tsx'
 import { GameCard } from './Games.tsx'
 import { NotFoundPage } from './NotFound.tsx'
 import { SplitPage } from '../components/SplitPage.tsx'
+import { Unloaded } from '../components/Notice.tsx'
 
 /**
  * A circle's public page, `/c/<slug>`: its name and the tables of it you may
@@ -18,13 +18,8 @@ export function CirclePublic() {
   const circle = useCirclePublicPage(slug)
   const me = useMe().data
   usePageTitle(circle.data?.name)
-  if (circle.isError) {
-    return circle.error instanceof ApiError && circle.error.status === 404 ? (
-      <NotFoundPage />
-    ) : (
-      <Broken message={circle.error.message} />
-    )
-  }
+  if (circle.error instanceof ApiError && circle.error.status === 404) return <NotFoundPage />
+  if (circle.data === undefined && circle.errorUpdateCount > 0) return <Broken circle={circle} />
   const data = circle.data
   const live = data?.games.filter(g => g.state !== 'CONCLUDED') ?? []
   const done = data?.games.filter(g => g.state === 'CONCLUDED') ?? []
@@ -91,16 +86,13 @@ export function CirclePublic() {
   )
 }
 
-function Broken({ message }: { message: string }) {
+function Broken({ circle }: { circle: ReturnType<typeof useCirclePublicPage> }) {
   return (
     <>
       <Header coal />
       <SplitPage name="Kith.town couldn’t load this circle">
         <div className="stack halves-main">
-          <div className="notice error">
-            <p>{message}</p>
-            <GetJarvis />
-          </div>
+          <Unloaded what="This circle" query={circle} />
         </div>
       </SplitPage>
     </>

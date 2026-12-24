@@ -153,7 +153,7 @@ describe('attaching Discord to an account born by email', () => {
     expect(await personOf(again)).toBe(bea.person)
   })
 
-  it('can be DMed once attached, and the kit takes them to Delete my data', async () => {
+  it('can be DMed once attached, and the kit takes them to Delete permanently', async () => {
     const bea = await signUp()
     await callback(bea.cookie)
     const row = await env.DB.prepare('SELECT dm_state AS dm FROM users WHERE discord_id = ?')
@@ -560,7 +560,7 @@ describe('attaching Discord to an account born by email', () => {
     ).all<{ id: string }>()
     expect(emailed.results).toEqual([{ id: `email:message:s1:day-of:1:${bea.person}` }])
 
-    // One person, so Delete my data takes both ways in.
+    // One person, so Delete permanently takes both ways in.
     const deleted = await call('/console/me/delete', { method: 'POST', cookie: bea.cookie })
     expect(deleted.status).toBe(200)
     const left = await env.DB.prepare('SELECT count(*) AS n FROM sign_in_accounts').first<{

@@ -3,6 +3,7 @@ import { Confirm } from '@kithtown/ui/react/confirm'
 import { stamp } from '../format.ts'
 import { usePollSettle } from '../inbox.ts'
 import { SendButton } from './SendButton.tsx'
+import { Failed } from './Notice.tsx'
 
 /** Ends a date poll with no date picked: its session stays where it is. */
 export function StopPoll({
@@ -48,11 +49,7 @@ export function StopPoll({
         }}
         onStCancel={() => setAsking(false)}
       />
-      {settle.error && !onRefused ? (
-        <p className="notice error" role="alert">
-          {settle.error.message}
-        </p>
-      ) : null}
+      {settle.error && !onRefused ? <Failed>{settle.error.message}</Failed> : null}
     </>
   )
 }

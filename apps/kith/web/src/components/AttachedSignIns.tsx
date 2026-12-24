@@ -5,6 +5,7 @@ import { Confirm } from '@kithtown/ui/react/confirm'
 import { type SignInMethod as Method, useSignIns } from '../account.ts'
 import { ApiError, api } from '../api.ts'
 import { SendButton } from './SendButton.tsx'
+import { Failed } from './Notice.tsx'
 
 /**
  * Attach Discord, for an account born by email or Google: Kith's own Discord
@@ -83,7 +84,7 @@ export function AttachDiscord() {
         {answer.data && !answer.data.merged ? (
           <p className="muted">Kept apart. Attach Discord again any time.</p>
         ) : null}
-        {answer.error ? <p className="notice error">{answer.error.message}</p> : null}
+        {answer.error ? <Failed>{answer.error.message}</Failed> : null}
       </div>
     </section>
   )
@@ -146,12 +147,12 @@ export function AttachedSignIns() {
           </p>
         ) : null}
         {detach.error ? (
-          <p className="notice error">
+          <Failed>
             {detach.error.message}{' '}
             {detach.error instanceof ApiError && detach.error.status === 403 ? (
               <a href={again}>Sign in</a>
             ) : null}
-          </p>
+          </Failed>
         ) : null}
       </div>
       <Confirm

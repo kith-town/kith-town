@@ -19,6 +19,8 @@ export interface ButtonProps {
   readonly disabled?: boolean | undefined
   readonly busy?: boolean | undefined
   readonly label?: string | undefined
+  /** Says whether what it opens is open; for a button that shows and hides something. */
+  readonly expanded?: boolean | undefined
   /** The control is the native <button> or <a> passed as the child. */
   readonly native?: boolean | undefined
   readonly onClick?: ((event: MouseEvent) => void) | undefined

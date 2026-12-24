@@ -138,7 +138,7 @@ export const InboxItem = z
       })
       .openapi({
         description:
-          'A player of a campaign you run deleted their Kith.town account lately, and still has their seat.'
+          'A player of a campaign you run deactivated their Kith.town account lately, and still has their seat.'
       }),
     z
       .object({

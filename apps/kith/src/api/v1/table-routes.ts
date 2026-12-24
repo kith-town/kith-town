@@ -198,7 +198,7 @@ export async function campaignToRun(env: Env, id: string, userId: PersonId | und
   return may ? campaign : undefined
 }
 
-const NOT_YOURS = 'Kith.town has no campaign here that you run.'
+const NOT_YOURS = 'You don’t run this campaign, or it’s gone.'
 
 export function tableRoutes(v1: OpenAPIHono<V1Env>) {
   v1.openapi(tablesRoute, async c => {
@@ -244,7 +244,9 @@ export function tableRoutes(v1: OpenAPIHono<V1Env>) {
       const url = await upload(c.env, type, await c.req.arrayBuffer(), userId, campaign.id)
       if (!url)
         return c.json(
-          { error: { code: 'internal' as const, message: 'Kith.town has nowhere to keep files.' } },
+          {
+            error: { code: 'internal' as const, message: 'Kith.town can’t keep files right now.' }
+          },
           503
         )
       return c.json({ url }, 201)

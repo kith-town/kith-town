@@ -5,10 +5,10 @@ import { GAME_SITES, type GameSite, useMakeTable } from '../make-on.ts'
 import { Button } from '@kithtown/ui/react/button'
 import { cardArt } from '../art.ts'
 import { CampaignThumb } from '../components/CampaignThumb.tsx'
-import { GetJarvis } from '../components/GetJarvis.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { useTogether } from '../together.ts'
 import { StartCircle, useCirclesIRun } from './CirclePage.tsx'
+import { Failed, Unloaded } from '../components/Notice.tsx'
 
 const STATE: Record<TableToRun['state'], string> = {
   RUNNING: 'Running',
@@ -25,7 +25,7 @@ const STATE: Record<TableToRun['state'], string> = {
 export function Tables() {
   const tables = useMyTables()
   const rows = tables.data ?? []
-  const { circles, loaded, error } = useCirclesIRun()
+  const { circles, loaded, error, query } = useCirclesIRun()
   const search = useSearch({ from: '/shell/dashboard/tables' })
   const starting = search.new === true || (loaded && !error && circles.length === 0)
   const homes = useHomes().data?.games ?? []
@@ -36,17 +36,13 @@ export function Tables() {
     <div className="stack halves-main" {...together}>
       <h1 className="visually-hidden">Campaigns you run</h1>
       {search.connect ? (
-        <p className="notice error" role="alert">
+        <Failed>
           That server link expired, or it was somebody else’s. Start again from the circle’s
           settings.
-        </p>
+        </Failed>
       ) : null}
-      {tables.error || error ? (
-        <div className="notice error">
-          <p>{(tables.error ?? error)?.message}</p>
-          <GetJarvis />
-        </div>
-      ) : null}
+      <Unloaded what="Your campaigns" query={tables} />
+      {query.data ? null : <Unloaded what="Your circles" query={query} />}
       {tables.isSuccess && rows.length === 0 ? (
         <p className="empty">
           You don’t run a campaign yet.{' '}
@@ -161,11 +157,7 @@ function MakeTable({ circles, asked }: { circles: Circle[]; asked: string | unde
         <h2>Make a campaign</h2>
       </div>
       <form className="panel-body stack" style={{ gap: 12 }} onSubmit={submit}>
-        {make.isError ? (
-          <p className="notice error" role="alert">
-            {make.error.message}
-          </p>
-        ) : null}
+        {make.isError ? <Failed>{make.error.message}</Failed> : null}
         {notThere ? (
           <p className="notice" role="status">
             {notThere.refusal}{' '}

@@ -4,6 +4,7 @@ import { useCancelSession, type AgendaRow as Row } from '../api.ts'
 import { comingDay, sessionOf } from '../format.ts'
 import { SendButton } from './SendButton.tsx'
 import { useOpening } from '../opening.ts'
+import { Failed } from './Notice.tsx'
 
 /** Organisers only: call off one session, the same cancel the console makes. */
 export function CancelSession({ row }: { row: Row }) {
@@ -32,15 +33,16 @@ export function CancelSession({ row }: { row: Row }) {
           </Button>
         </>
       ) : (
-        <Button ref={opener()} size="sm" onClick={() => setAsking(true)}>
+        <Button
+          ref={opener()}
+          size="sm"
+          label={`Call it off: ${name}, ${comingDay(row.startsAt)}`}
+          onClick={() => setAsking(true)}
+        >
           Call it off
         </Button>
       )}
-      {cancel.error ? (
-        <p className="notice error" style={{ flex: '1 1 100%' }}>
-          {cancel.error.message}
-        </p>
-      ) : null}
+      {cancel.error ? <Failed style={{ flex: '1 1 100%' }}>{cancel.error.message}</Failed> : null}
     </div>
   )
 }

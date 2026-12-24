@@ -329,7 +329,7 @@ export function v1Routes(door: V1Door = SITE_DOOR) {
     if (!userId) return refuse(c, 'unauthenticated', 'Sign in first.')
     const circle = await circleFor(c.env, c.req.valid('param').id, userId)
     // Somebody else's circle and no circle at all answer the same.
-    if (!circle) return refuse(c, 'not_found', 'No such circle.')
+    if (!circle) return refuse(c, 'not_found', 'This circle is gone.')
     return c.json(circle, 200)
   })
 
@@ -353,7 +353,7 @@ export function v1Routes(door: V1Door = SITE_DOOR) {
       origin(c),
       new Date()
     )
-    if (!campaign) return refuse(c, 'not_found', 'No such campaign.')
+    if (!campaign) return refuse(c, 'not_found', 'This campaign isn’t yours to see, or it’s gone.')
     return c.json(campaign, 200)
   })
 
@@ -365,7 +365,7 @@ export function v1Routes(door: V1Door = SITE_DOOR) {
       origin(c),
       new Date()
     )
-    if (!roster) return refuse(c, 'not_found', 'No such campaign.')
+    if (!roster) return refuse(c, 'not_found', 'This campaign isn’t yours to see, or it’s gone.')
     return c.json({ roster }, 200)
   })
 
@@ -377,7 +377,7 @@ export function v1Routes(door: V1Door = SITE_DOOR) {
       origin(c),
       new Date()
     )
-    if (!sessions) return refuse(c, 'not_found', 'No such campaign.')
+    if (!sessions) return refuse(c, 'not_found', 'This campaign isn’t yours to see, or it’s gone.')
     return c.json(sessions, 200)
   })
 
@@ -389,7 +389,7 @@ export function v1Routes(door: V1Door = SITE_DOOR) {
       origin(c),
       new Date()
     )
-    if (!table) return refuse(c, 'not_found', 'No such campaign.')
+    if (!table) return refuse(c, 'not_found', 'This campaign isn’t yours to see, or it’s gone.')
     return c.json(table, 200)
   })
 
@@ -397,13 +397,13 @@ export function v1Routes(door: V1Door = SITE_DOOR) {
     const userId = c.get('userId')
     if (!userId) return refuse(c, 'unauthenticated', 'Sign in first.')
     const session = await sessionOf(c.env, c.req.valid('param').id, userId)
-    if (!session) return refuse(c, 'not_found', 'No such session.')
+    if (!session) return refuse(c, 'not_found', 'This session isn’t yours to see, or it’s gone.')
     return c.json(session, 200)
   })
 
   v1.openapi(pollRoute, async c => {
     const poll = await pollOf(c.env, c.req.valid('param').id, c.get('userId'))
-    if (!poll) return refuse(c, 'not_found', 'No such poll.')
+    if (!poll) return refuse(c, 'not_found', 'This poll isn’t yours to see, or it’s gone.')
     return c.json(poll, 200)
   })
 
@@ -425,7 +425,7 @@ export function v1Routes(door: V1Door = SITE_DOOR) {
     const outcome = await answerDates(c.env, id, actor, c.req.valid('json').dates)
     if ('refused' in outcome) return refused(c, outcome)
     const poll = await pollOf(c.env, id, actor.person)
-    if (!poll) return refuse(c, 'not_found', 'No such poll.')
+    if (!poll) return refuse(c, 'not_found', 'This poll isn’t yours to see, or it’s gone.')
     return c.json(poll, 200)
   })
 

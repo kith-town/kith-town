@@ -13,6 +13,7 @@ import { accountWidth, keepAccountWidth } from '../was-signed-in.ts'
 import { InboxCount } from './Dashboard.tsx'
 import { FillZones, TellZone } from './FillZones.tsx'
 import { ModeArt } from './ModeArt.tsx'
+import { Failed } from './Notice.tsx'
 
 let watching: ResizeObserver | undefined
 /** Keeps the account button's width as it changes: its picture and a longer name land late. */
@@ -136,11 +137,7 @@ export function Header({
           </Button>
         </span>
       ) : null}
-      {leave.error ? (
-        <p className="notice error" role="alert" style={{ flexBasis: '100%' }}>
-          {leave.error.message}
-        </p>
-      ) : null}
+      {leave.error ? <Failed style={{ flexBasis: '100%' }}>{leave.error.message}</Failed> : null}
     </header>
   )
 }

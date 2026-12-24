@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useCampaignPlan, type CampaignPlan } from '../api.ts'
 import { comingDay, listed, time } from '../format.ts'
 import { outOf, type SessionChange, type SessionPlan } from '../session.ts'
@@ -7,6 +7,7 @@ import { OverlapAsk, overlapping } from './Overlap.tsx'
 import { usePlaceFields } from './PlaceFields.tsx'
 import { SubmitButton } from './SubmitButton.tsx'
 import { SendButton } from './SendButton.tsx'
+import { Failed, Unloaded } from './Notice.tsx'
 
 interface Props {
   session: SessionPlan
@@ -19,7 +20,8 @@ interface Props {
 /** Another time or place, for a GM who knows it already: nothing to ask the table, only to tell it. */
 export function ChangeSession(props: Props) {
   const campaign = useCampaignPlan(props.session.campaignId ?? '')
-  if (campaign.isError) return <p className="notice error">{campaign.error.message}</p>
+  if (campaign.data === undefined && campaign.errorUpdateCount > 0)
+    return <Unloaded what="This campaign’s hours" query={campaign} />
   const { startsAt, endsAt } = props.session
   // Keyed by its times: moved by somebody else meanwhile, the form starts again from there.
   return campaign.data ? (
@@ -36,6 +38,11 @@ function ChangeForm({ session, busy, refused, send, close, plan }: Props & { pla
   }))
   const [hours, setHours] = useState<Hours>(first)
   const [touched, setTouched] = useState(false)
+  // Opened below its button, so the keyboard goes to the first field, once there is one.
+  const form = useRef<HTMLFormElement>(null)
+  useEffect(() => {
+    form.current?.querySelector<HTMLElement>('input, select')?.focus()
+  }, [])
   const [asking, setAsking] = useState<ReturnType<typeof overlapping>>(null)
   const where = usePlaceFields({
     plan,
@@ -85,7 +92,13 @@ function ChangeForm({ session, busy, refused, send, close, plan }: Props & { pla
     else go()
   }
   return (
-    <form className="stack" style={{ gap: 8 }} aria-label="Change time or place" onSubmit={submit}>
+    <form
+      ref={form}
+      className="stack"
+      style={{ gap: 8 }}
+      aria-label="Change time or place"
+      onSubmit={submit}
+    >
       <div className="row">
         <HoursFields
           id="ch"
@@ -118,11 +131,7 @@ function ChangeForm({ session, busy, refused, send, close, plan }: Props & { pla
       {redated && session.openPollIds.length ? (
         <p className="muted">The date poll closes.</p>
       ) : null}
-      {refused ? (
-        <p className="notice error" role="alert">
-          {refused}
-        </p>
-      ) : null}
+      {refused ? <Failed>{refused}</Failed> : null}
       <div className="row">
         <SubmitButton sending={busy} disabled={!changed}>
           {session.tellsDiscord ? 'Change it and tell the table' : 'Change it'}

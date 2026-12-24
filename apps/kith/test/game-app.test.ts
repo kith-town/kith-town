@@ -280,7 +280,7 @@ describe("a game's link preview", () => {
     for (const slug of ['test-rpg', 'test-ti', 'secret', 'nope']) {
       const html = await (await get(`/games/${slug}`, await as('1003'))).text()
       const tags = meta(html)
-      expect(tags['og:title']).toBe('Kith.town')
+      expect(tags['og:title']).toBe('Kith.town: scheduling for tabletop campaigns')
       expect(tags['og:image']).toBe('https://kith.town/og.png')
       // (The organiser's own <title> and home-screen name are theirs; a crawler never carries their cookie.)
       const preview = Object.entries(tags).filter(([k]) => /^(og:|twitter:|description$)/.test(k))

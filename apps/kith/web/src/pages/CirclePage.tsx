@@ -9,6 +9,7 @@ import { SplitBlank, SplitPage } from '../components/SplitPage.tsx'
 import { useTogetherInside } from '../together.ts'
 import { usePageTitle } from '../title.ts'
 import { browserZone } from '../zone.ts'
+import { Failed, Unloaded } from '../components/Notice.tsx'
 
 /** The circles you run: the ones you are the GM of, which are the ones you own. */
 export function useCirclesIRun(): {
@@ -18,6 +19,7 @@ export function useCirclesIRun(): {
   /** The latest read failed, whether or not an earlier list stands. */
   failed: Error | null
   retry: () => Promise<unknown>
+  query: ReturnType<typeof useCircles>
 } {
   const circles = useCircles()
   return {
@@ -26,7 +28,8 @@ export function useCirclesIRun(): {
     // Only when there is no list at all: one read before stands while a later read fails.
     error: circles.isLoadingError ? circles.error : null,
     failed: circles.error,
-    retry: circles.refetch
+    retry: circles.refetch,
+    query: circles
   }
 }
 
@@ -71,11 +74,7 @@ export function StartCircle() {
             Start it
           </SubmitButton>
         </div>
-        {make.error ? (
-          <p className="notice error" role="alert">
-            {make.error.message}
-          </p>
-        ) : null}
+        {make.error ? <Failed>{make.error.message}</Failed> : null}
       </form>
     </section>
   )
@@ -83,7 +82,7 @@ export function StartCircle() {
 
 /** A circle's head (its picker and name) and its tabs, around one tab's body. */
 export function CircleFrame({ id, children }: { id: string; children: ReactNode }) {
-  const { circles, loaded, failed: error, retry } = useCirclesIRun()
+  const { circles, loaded, failed: error, retry, query } = useCirclesIRun()
   const circle = circles.find(c => c.id === id)
   usePageTitle(circle?.name)
   // The head keeps its lines while the circles load: the picker's place is held for whoever runs more than one.
@@ -93,24 +92,21 @@ export function CircleFrame({ id, children }: { id: string; children: ReactNode 
   const together = useTogetherInside()
   // The list may be minutes old: it is read again before a circle missing from it is called somebody else's.
   const [asked, setAsked] = useState<string>()
-  const missing = loaded && !circle && !error
+  // Nothing was ever read: said so, also while it is asked again.
+  const stuck = query.data === undefined && query.errorUpdateCount > 0
+  const missing = loaded && !circle && !error && !stuck
   useEffect(() => {
     if (missing && asked !== id) void retry().then(() => setAsked(id))
   }, [missing, asked, id, retry])
   if (missing && asked !== id) return <SplitBlank />
-  if (loaded && !circle)
+  if (stuck || (loaded && !circle))
     return (
-      <SplitPage name={error ? 'Kith.town couldn’t load this circle' : 'Not a circle you run'}>
+      <SplitPage
+        name={error || stuck ? 'Kith.town couldn’t load this circle' : 'Not a circle you run'}
+      >
         <div className="stack halves-main">
-          {error ? (
-            <>
-              <p className="notice error">{error.message}</p>
-              <div className="row">
-                <Button variant="primary" onClick={() => void retry()}>
-                  Try again
-                </Button>
-              </div>
-            </>
+          {error || stuck ? (
+            <Unloaded what="This circle" query={query} />
           ) : (
             <p className="muted">
               If there is a circle here, only whoever started it can change it. Yours are under{' '}

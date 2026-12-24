@@ -61,8 +61,9 @@ export class StConfirm extends StElement {
     this.onRemoved?.()
   }
 
-  #answer(yes: boolean): void {
-    if (!this.open) return
+  #answer(yes: boolean, press?: MouseEvent): void {
+    // The second press of a double press on what opened it may land on a button: not an answer.
+    if (!this.open || (press?.detail ?? 0) > 1) return
     this.open = false
     emit(this, yes ? 'st-confirm' : 'st-cancel', null)
   }
@@ -78,8 +79,8 @@ export class StConfirm extends StElement {
     >
       ${this.message ? html`<p>${this.message}</p>` : ''}
       <slot></slot>
-      <st-button slot="actions" @click=${() => this.#answer(false)}>${this.cancelLabel}</st-button>
-      <st-button slot="actions" variant=${this.danger ? 'danger' : 'primary'} @click=${() => this.#answer(true)}
+      <st-button slot="actions" @click=${(event: MouseEvent) => this.#answer(false, event)}>${this.cancelLabel}</st-button>
+      <st-button slot="actions" variant=${this.danger ? 'danger' : 'primary'} @click=${(event: MouseEvent) => this.#answer(true, event)}
         >${this.confirmLabel}</st-button
       >
     </st-dialog>`

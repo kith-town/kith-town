@@ -88,6 +88,7 @@ function GameStop({ slug }: { slug: string }) {
       ) : null}
       <Afloat>
         <StopSign
+          strip
           game={data?.name}
           runs={data?.tellsGm === false}
           busy={press.isPending}
