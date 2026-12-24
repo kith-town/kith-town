@@ -37,7 +37,7 @@
 import { css, html } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
 import { StElement, define, slotFilled, hasSlotted, watchChildren } from '../internal/element'
-import { SideHeight, halvesStyles } from '../internal/halves'
+import { SideHeight, drawHalves, halvesStyles } from '../internal/halves'
 import { tokens } from '../internal/styles'
 
 export class StCampaign extends StElement {
@@ -152,19 +152,20 @@ export class StCampaign extends StElement {
   protected override render(): TemplateResult {
     const filled = (seen: boolean | undefined, name: string) => slotFilled(seen, this.slots, name)
     const rail = filled(this.hasRail, 'rail')
-    const actions = html`<div part="actions" ?hidden=${!filled(this.hasActions, 'actions')}><slot name="actions"></slot></div>`
     if (this.halves)
-      return html`<div class="halves ${rail ? 'has-side' : ''}" part="page">
-        <div part="head" ?hidden=${!filled(this.hasHead, 'head')}><slot name="head"></slot></div>
-        ${actions}
-        <div part="tabs" ?hidden=${!filled(this.hasTabs, 'tabs')}><slot name="tabs"></slot></div>
-        <aside class="side" part="rail" aria-label=${this.railLabel} ?hidden=${!rail}><div class="stay"><slot name="rail"></slot></div></aside>
-        <div class="light" part="body"><div class="column" part="main"><slot></slot></div></div>
-      </div>`
+      return drawHalves({
+        whole: 'page',
+        pages: 'tabs',
+        side: html`<aside class="side" part="rail" aria-label=${this.railLabel} ?hidden=${!rail}><div class="stay"><slot name="rail"></slot></div></aside>`,
+        hasSide: rail,
+        light: html`<div class="light" part="body"><div class="column" part="main"><slot></slot></div></div>`,
+        shown: name =>
+          filled({ head: this.hasHead, actions: this.hasActions, tabs: this.hasTabs }[name], name)
+      })
     return html`<div class="page" part="page">
       <div class="top" part="top">
       <div part="head" ?hidden=${!filled(this.hasHead, 'head')}><slot name="head"></slot></div>
-      ${actions}
+      <div part="actions" ?hidden=${!filled(this.hasActions, 'actions')}><slot name="actions"></slot></div>
       <div part="tabs" ?hidden=${!filled(this.hasTabs, 'tabs')}><slot name="tabs"></slot></div>
       </div>
       <div class="body ${rail ? 'has-rail' : ''}" part="body">

@@ -31,6 +31,8 @@ import type {
 import type { SegmentedOption } from './segmented'
 import type { SelectOption } from './select'
 import type { ShareChoice, ShareVisibility, StShareChangeEvent } from './share'
+import type { FirstStep, StStepEvent } from './first-steps'
+import type { StRenameEvent } from './edit-name'
 import type { StateKind } from './state'
 import type { StatusTone } from './status'
 import type { StopSignGame, StStopEvent } from './stop-sign'
@@ -285,6 +287,29 @@ declare module 'svelte/elements' {
     'st-sheet': Base & {
       readonly 'rail-label'?: string | undefined
       readonly halves?: boolean | undefined
+    }
+    'st-split': Base & {
+      readonly 'side-label'?: string | undefined
+      readonly 'side-waits'?: boolean | undefined
+    }
+    'st-first-steps': Base & {
+      readonly heading?: string | undefined
+      readonly steps?: readonly FirstStep[] | undefined
+      readonly 'done-label'?: string | undefined
+      /** A step without an `href` was pressed. */
+      readonly 'onst-step'?: (event: StStepEvent) => void
+    }
+    'st-edit-name': Base & {
+      readonly value?: string | undefined
+      readonly label?: string | undefined
+      readonly 'edit-label'?: string | undefined
+      readonly placeholder?: string | undefined
+      readonly 'max-length'?: number | undefined
+      readonly editable?: boolean | undefined
+      readonly busy?: boolean | undefined
+      readonly error?: string | undefined
+      /** The new name; cancel it to save first, then set `value` or `error`. */
+      readonly 'onst-rename'?: (event: StRenameEvent) => void
     }
     'st-state': Base & {
       readonly kind?: StateKind | undefined

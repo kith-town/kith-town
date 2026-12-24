@@ -1,11 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { api, type Person } from './api.ts'
+import type { Schemas } from './schemas.ts'
 
-/** The voice channels a session of a campaign may meet in, and the one that goes with it. Mirrors `SessionPlaces`. */
-export interface SessionPlaces {
-  channels: { id: string; name: string }[]
-  suggested: string | null
-}
+/** The voice channels a session of a campaign may meet in, and the one that goes with it. */
+export type SessionPlaces = Schemas['SessionPlaces']
 
 export const useSessionPlaces = (id: string) =>
   useQuery({
@@ -16,12 +14,7 @@ export const useSessionPlaces = (id: string) =>
   })
 
 /** A circle's server's channels and roles, for the pickers. `connected` false: no server yet, or Kith can't read it. */
-export interface ServerParts {
-  connected: boolean
-  channels: { id: string; name: string; voice: boolean }[]
-  /** `voiceChannelId` is the voice channel that goes with the role, when there is one. */
-  roles: { id: string; name: string; voiceChannelId: string | null }[]
-}
+export type ServerParts = Schemas['ServerParts']
 
 export function useServerParts(circleId: string | undefined) {
   return useQuery({

@@ -1,16 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from './api.ts'
+import type { Schemas } from './schemas.ts'
 
-/** Codes of conduct, in Markdown. Mirrors src/api/v1/conduct-routes.ts. */
-export interface CampaignConduct {
-  /** The campaign's own. */
-  campaign: string | null
-  /** Its GMs', each shown on every campaign they run. */
-  gms: { id: string; name: string; body: string }[]
-}
-export interface YourConduct {
-  yours: string | null
-}
+/** Codes of conduct, in Markdown. */
+export type CampaignConduct = Schemas['CampaignConduct']
+export type YourConduct = Schemas['YourConduct']
 
 export const CONDUCT_MAX = 8000
 const MINE = '/api/v1/me/conduct'

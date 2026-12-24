@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, type Me } from './api.ts'
+import type { Schemas } from './schemas.ts'
 
 /** What the Account page reads: one query a panel, and whether they have all answered. */
 
@@ -86,12 +87,7 @@ export const useFeeds = () =>
     retry: false
   })
 
-export interface ApiToken {
-  id: string
-  name: string
-  createdAt: number
-  lastUsedAt: number | null
-}
+export type ApiToken = Schemas['ApiToken']
 
 export const useTokens = () =>
   useQuery({

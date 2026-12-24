@@ -1,22 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { api, type Person } from './api.ts'
+import { api } from './api.ts'
+import type { Schemas } from './schemas.ts'
 
 /** What was written about a session. */
-export interface Recap {
-  author: Person
-  body: string
-  writtenAt: number
-}
+export type Recap = Schemas['Recap']
 
-/** A session already played. Mirrors `PastSession` in src/api/v1/schemas.ts. */
-export interface PastSession {
-  sessionId: string
-  number: number | null
-  startsAt: number
-  title: string | null
-  /** Oldest first; empty unless you sit in the campaign or run its circle. */
-  recaps: Recap[]
-}
+/** A session already played. */
+export type PastSession = Schemas['PastSession']
 
 /** The episode's name, given after the fact. */
 export function useNameSession() {

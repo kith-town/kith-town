@@ -59,6 +59,23 @@ export const LAYOUT: Specimens = {
       )}`
     }
   ],
+  'st-split': [
+    {
+      state: 'every region',
+      markup: html`<st-split side-label="About weapons">
+        <h1 slot="head">Weapons</h1>
+        <nav slot="tabs" aria-label="Weapons"><a href="#melee">Melee</a> <a href="#ranged">Ranged</a></nav>
+        <st-button slot="actions">Add one</st-button>
+        <p slot="side">Forty-two weapons, by <a href="#tier">tier</a>.</p>
+        <st-button slot="more">Clear the filters</st-button>
+        <p>A long knife, and a longer one.</p>
+      </st-split>`
+    },
+    {
+      state: 'the page alone',
+      markup: html`<st-split><h1 slot="head">Weapons</h1><p>None yet.</p></st-split>`
+    }
+  ],
   'st-sheet': [
     {
       state: 'every region',

@@ -24,6 +24,8 @@
  *     with a code the site turns into its own words;
  *   - {@link campaignCopyOf}, {@link linkAskOf}, {@link askKithChange} and {@link newestCopy}: the
  *     copy a site keeps of a linked campaign, and how it asks Kith to change one;
+ *   - {@link kithPicks}, {@link pickOnKith} and {@link KithStartRefusal}: starting a campaign that
+ *     Kith keeps, and why it can't be;
  *   - {@link kithSafety}: what a campaign's Safety tab reads and writes there.
  *
  * Unbound, away or refusing, Kith shows nothing and the site's game plays on.
@@ -80,6 +82,8 @@ export type { KithRefusalCode } from './refusal'
 export { KithRefusal } from './refusal'
 export { kithSafety, safetyChangeOf } from './safety'
 export type { SeatInput, UnseatInput } from './seats'
+export type { KithStartRefusalCode } from './start'
+export { KithStartRefusal, kithCampaignName, kithPicks, kithSaidNo, pickOnKith } from './start'
 export type { RenamedInput, ShownInput } from './told'
 export { KITH_CAMPAIGN_ID, renamedOf, shownOf } from './told'
 

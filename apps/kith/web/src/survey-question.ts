@@ -1,6 +1,6 @@
 import type { SafetyCredit } from '../../src/safety-credits.ts'
 
-/** A question as it is written. Mirrors `NewSurvey` in src/api/v1/survey-routes.ts. */
+/** A question as it is written. */
 export interface NewQuestion {
   prompt: string
   kind: 'text' | 'choice'
@@ -12,9 +12,4 @@ export interface NewQuestion {
 export interface NewSurvey {
   title: string
   questions: NewQuestion[]
-}
-
-/** One question of a survey sent. Mirrors `SurveyQuestion` there. */
-export interface SurveyQuestion extends NewQuestion {
-  id: string
 }

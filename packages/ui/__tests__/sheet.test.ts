@@ -52,7 +52,7 @@ describe('st-sheet', () => {
       '<st-sheet halves><h1 slot="head">Wren</h1><nav slot="pages"><a href="/c/1/">Play</a></nav>' +
         '<button slot="actions">Share</button><p slot="stats">Grit 3</p><p>Page</p></st-sheet>'
     )
-    const parts = [...(shadow(sheet).querySelector('.halves')?.children ?? [])]
+    const parts = [...shadow(sheet).querySelectorAll('.halves > [part], .name-row > [part]')]
     expect(parts.map(el => el.getAttribute('part'))).toEqual([
       'head',
       'actions',

@@ -421,6 +421,12 @@
         "default": "./dist/ssr.js"
       }
     },
+    "./kith/side": {
+      "import": {
+        "types": "./dist/kith/side.d.ts",
+        "default": "./dist/kith/side.js"
+      }
+    },
     "./kith/ssr": {
       "import": {
         "types": "./dist/kith/ssr.d.ts",
@@ -711,7 +717,72 @@
         "default": "./dist/react/ghost.js"
       }
     },
-    "./astro/ghost": "./astro/Ghost.astro"
+    "./astro/ghost": "./astro/Ghost.astro",
+    "./kith/tab": {
+      "import": {
+        "types": "./dist/kith/tab.d.ts",
+        "default": "./dist/kith/tab.js"
+      }
+    },
+    "./kith/react/tab": {
+      "import": {
+        "types": "./dist/kith/react/tab.d.ts",
+        "default": "./dist/kith/react/tab.js"
+      }
+    },
+    "./kith/astro/tab": "./astro/kith/KithTab.astro",
+    "./split": {
+      "import": {
+        "types": "./dist/split.d.ts",
+        "default": "./dist/split.js"
+      }
+    },
+    "./react/split": {
+      "import": {
+        "types": "./dist/react/split.d.ts",
+        "default": "./dist/react/split.js"
+      }
+    },
+    "./astro/split": "./astro/Split.astro",
+    "./kith/people": {
+      "import": {
+        "types": "./dist/kith/people.d.ts",
+        "default": "./dist/kith/people.js"
+      }
+    },
+    "./kith/react/people": {
+      "import": {
+        "types": "./dist/kith/react/people.d.ts",
+        "default": "./dist/kith/react/people.js"
+      }
+    },
+    "./kith/astro/people": "./astro/kith/CampaignPeople.astro",
+    "./first-steps": {
+      "import": {
+        "types": "./dist/first-steps.d.ts",
+        "default": "./dist/first-steps.js"
+      }
+    },
+    "./react/first-steps": {
+      "import": {
+        "types": "./dist/react/first-steps.d.ts",
+        "default": "./dist/react/first-steps.js"
+      }
+    },
+    "./astro/first-steps": "./astro/FirstSteps.astro",
+    "./edit-name": {
+      "import": {
+        "types": "./dist/edit-name.d.ts",
+        "default": "./dist/edit-name.js"
+      }
+    },
+    "./react/edit-name": {
+      "import": {
+        "types": "./dist/react/edit-name.d.ts",
+        "default": "./dist/react/edit-name.js"
+      }
+    },
+    "./astro/edit-name": "./astro/EditName.astro"
   },
   "scripts": {
     "build": "bun -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && bunup && bun scripts/tag-types.ts",

@@ -13,7 +13,7 @@ import {
   type AgendaRow as Row,
   type TableLink
 } from '../api.ts'
-import type { Seat } from '../seat.ts'
+import type { Seat } from '../api.ts'
 import { AgendaRow, CalledOff, nextOn } from '../components/AgendaRow.tsx'
 import { CampaignConduct } from '../components/CampaignConduct.tsx'
 import { CalendarLink } from '../components/CalendarLink.tsx'

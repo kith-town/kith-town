@@ -14,6 +14,7 @@ export const ENTRIES: string[] = [
     return [`src/${module}.ts`, `src/${area}react/${base}.ts`]
   }),
   'src/focus.ts',
+  'src/kith/side.ts',
   'src/kith/ssr.ts',
   'src/kith/svelte.ts',
   'src/say.ts',

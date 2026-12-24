@@ -2,7 +2,10 @@
 import type { CampaignSafety } from '../../src/kith/safety'
 import { html, nothing } from 'lit'
 import type { CampaignCardData } from '../../src/kith/campaign-card'
+import type { KithSide } from '../../src/kith/side'
+import { KithSideReader } from '../../src/kith/side'
 import type { DiscordReplySample } from '../../src/discord-reply'
+import type { StEditName } from '../../src/edit-name'
 import type { Specimens } from './specimen'
 
 const HOUR = 3_600_000
@@ -68,6 +71,43 @@ const SAFETY: CampaignSafety = {
       '# At this table\n\n- **Phones** away\n- Ask first: [how](https://kith.town/how-to-use)',
     gms: [{ name: 'Mira', body: 'Be kind.\n\n1. Listen\n2. Share the *spotlight*' }]
   }
+}
+
+/** A Kith.town tab's side that answers `side`, or fails. */
+const kithSide = (side: KithSide | Error): KithSideReader => {
+  const answer = () => (side instanceof Error ? Promise.reject(side) : Promise.resolve(side))
+  return new KithSideReader({ read: answer, answer, hide: answer })
+}
+const LINKED: KithSide = {
+  table: {
+    campaignId: 'salt-road-1',
+    name: 'The Salt Road',
+    url: 'https://example.test/t/salt-road',
+    runs: false,
+    member: true,
+    next: {
+      sessionId: 's1',
+      startsAt: NEXT / 1000,
+      canAnswer: true,
+      myIntent: null,
+      tally: { in: 2, maybe: 1, out: 0 }
+    },
+    channel: null,
+    recent: []
+  }
+}
+
+/** Types a new name that the page then can't save. */
+function notSaved(element: HTMLElement): void {
+  const name = element as StEditName
+  name.addEventListener('st-rename', event => event.preventDefault())
+  name.shadowRoot?.querySelector('button')?.click()
+  void name.updateComplete.then(() => {
+    const field = name.shadowRoot?.querySelector('input')
+    if (!field) throw new Error('st-edit-name opened no field')
+    field.value = 'The Salt Coast'
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+  })
 }
 
 export const RECORDS: Specimens = {
@@ -251,6 +291,69 @@ export const RECORDS: Specimens = {
     {
       state: 'the GM’s',
       markup: html`<st-safety runs .send=${() => Promise.resolve({ ...SAFETY, runs: true })}></st-safety>`
+    }
+  ],
+  'st-kith-tab': [
+    { state: 'before it is read', markup: html`<st-kith-tab></st-kith-tab>` },
+    { state: 'a player’s', markup: html`<st-kith-tab .reader=${kithSide(LINKED)}></st-kith-tab>` },
+    {
+      state: 'the GM’s',
+      markup: html`<st-kith-tab runs .reader=${kithSide(LINKED)}></st-kith-tab>`
+    },
+    {
+      state: 'hidden by its GM',
+      markup: html`<st-kith-tab runs .reader=${kithSide({ table: null, hidden: true })}></st-kith-tab>`
+    },
+    {
+      state: 'not on Kith.town yet',
+      markup: html`<st-kith-tab .reader=${kithSide({ table: null, why: 'setup' })}></st-kith-tab>`
+    },
+    {
+      state: 'not read',
+      markup: html`<st-kith-tab .reader=${kithSide(new Error('This page can’t reach the site just now.'))}></st-kith-tab>`
+    }
+  ],
+  'st-campaign-people': [
+    {
+      state: 'a full table, with its one button',
+      markup: html`<st-campaign-people .people=${[
+        { name: 'Mira Voss', runs: true },
+        { name: 'Tomas', detail: 'Oriel the Lamplighter', href: '#oriel' },
+        { name: 'Ada Grey', detail: 'No character yet' }
+      ]}><st-button slot="actions">Invite players</st-button></st-campaign-people>`
+    },
+    {
+      state: 'nobody in it yet, and not known yet',
+      markup: html`<st-campaign-people .people=${[{ name: 'Mira', runs: true }]}></st-campaign-people>
+        <st-campaign-people></st-campaign-people>`
+    }
+  ],
+  'st-first-steps': [
+    {
+      state: 'one done, one to follow, one to press, one that waits',
+      markup: html`<st-first-steps heading="You’re in" .steps=${[
+        { id: 'join', label: 'Join the campaign', done: true },
+        {
+          id: 'character',
+          label: 'Bring a character',
+          href: '#build',
+          detail: '2 of 4 players have one'
+        },
+        { id: 'invite', label: 'Invite players' },
+        { id: 'start', label: 'Your GM picks the first day', waits: true }
+      ]}>The Salt Road starts once everybody has a character.</st-first-steps>`
+    }
+  ],
+  'st-edit-name': [
+    {
+      state: 'to read, and to change',
+      markup: html`<h2><st-edit-name value="The Salt Road"></st-edit-name></h2>
+        <h2><st-edit-name value="The Salt Road" editable></st-edit-name></h2>`
+    },
+    {
+      state: 'open, not saved',
+      markup: html`<h2><st-edit-name value="The Salt Road" label="Campaign name" editable error="Kith.town isn’t answering just now."></st-edit-name></h2>`,
+      act: notSaved
     }
   ],
   'st-managed-by': [

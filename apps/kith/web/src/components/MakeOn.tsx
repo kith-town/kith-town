@@ -22,7 +22,7 @@ export function MakeOn({ plan }: { plan: CampaignPlan }) {
     const timer = setInterval(() => void refetch(), 5_000)
     return () => clearInterval(timer)
   }, [making, refetch])
-  const nameOf = (id: GameSite) => GAME_SITES.find(s => s.id === id)?.name
+  const nameOf = (id: string) => GAME_SITES.find(s => s.id === id)?.name
   if (!plan.canMakeOn && !making && !made) return null
   return (
     <section className="panel">

@@ -1,111 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, type Person } from './api.ts'
+import { api } from './api.ts'
+import type { Schemas } from './schemas.ts'
 
-interface InboxSession {
-  id: string
-  title: string
-  startsAt: number
-}
-
-interface InboxBase {
-  /** Stable for as long as the item waits. */
-  id: string
-  /** When it started waiting, unix seconds. */
-  at: number
-  circleId: string
-  table: { id: string; name: string } | null
-}
-
-/** One thing waiting on you. Mirrors `InboxItem` in src/api/v1/inbox-schemas.ts. */
-export type InboxItem =
-  | (InboxBase & {
-      kind: 'on-hold'
-      session: InboxSession
-      out: string[]
-      outKey: string
-      saidIn: number
-      roster: number
-    })
-  | (InboxBase & {
-      /** Too few have said yes for it to run, under a campaign's own number. */
-      kind: 'short'
-      session: InboxSession
-      silent: string[]
-      saidIn: number
-      required: number
-    })
-  /** Somebody asks to join a campaign you run. */
-  | (InboxBase & { kind: 'ask'; askId: string; person: Person; full: boolean })
-  /** The answer to your ask to join a campaign, or a seat that came up for you. */
-  | (InboxBase & {
-      kind: 'place'
-      askId: string
-      place: 'in' | 'waitlisted' | 'declined' | 'left-out'
-    })
-  | (InboxBase & { kind: 'server-invite'; circle: string; url: string })
-  | (InboxBase & {
-      kind: 'poll'
-      pollId: string
-      /** The session it would move; null when it finds the campaign its first day. */
-      session: InboxSession | null
-      closesAt: number | null
-      roster: number
-      dates: { id: string; startsAt: number; yes: number; mine: boolean; proposed: boolean }[]
-      /** You have answered, with dates or with none of them. */
-      answered: boolean
-      /** It has stopped taking answers, from anybody. */
-      over: boolean
-      /** It still takes your dates. */
-      asks: boolean
-      /** It is yours to settle, and a date leads or the answering is over. */
-      settles: boolean
-      /** No date can win any more, so settling it only closes it. */
-      closeOnly: boolean
-    })
-  | (InboxBase & { kind: 'recap'; session: InboxSession })
-  | (InboxBase & {
-      kind: 'answer'
-      session: InboxSession
-      intent: 'in' | 'maybe' | null
-      countedIn: boolean
-    })
-  | (InboxBase & {
-      /** A session still ahead moved, has another closing time or place, is off, or is back on. */
-      kind: 'news'
-      what: 'moved' | 'changed' | 'called-off' | 'back-on'
-      newsId: string
-      session: InboxSession
-      /** When it was, as you last knew it. */
-      from: number | null
-      /** When it ends and where it is, if that is new to you. */
-      endsAt: number | null
-      place: string | null
-      canAnswer: boolean
-    })
-  | (InboxBase & { kind: 'survey'; surveyId: string; title: string })
-  | (InboxBase & { kind: 'site-gone'; site: string })
-  /** A player's account was deleted lately, and their seat stays. */
-  | (InboxBase & { kind: 'account-off'; who: string; signedUp: boolean })
-  | (InboxBase & {
-      kind: 'stop-sign'
-      game: string
-      person: Person | null
-      delivery: {
-        channel: boolean
-        posted: boolean
-        unconfirmed: boolean
-        emailed: boolean
-        lastError: string | null
-      }
-    })
-  | (InboxBase & {
-      kind: 'suggestion'
-      game: string
-      suggestionId: string
-      body: string
-      author: Person | null
-      dayOnly: boolean
-    })
+/** One thing waiting on you. */
+export type InboxItem = Schemas['InboxItem']
 
 export const useInbox = (enabled = true) =>
   useQuery({
@@ -134,13 +32,8 @@ function useInboxRefresh() {
   }
 }
 
-/** The days to ask the table about, and what else you have on. Mirrors `DaysToOffer` in src/api/v1/inbox-routes.ts. */
-export interface DaysToOffer {
-  suggested: { startsAt: number; endsAt: number }[]
-  /** How long the session runs. */
-  minutes: number
-  busy: { name: string; startsAt: number; endsAt: number; runs: boolean }[]
-}
+/** The days to ask the table about, and what else you have on. */
+export type DaysToOffer = Schemas['DaysToOffer']
 
 export const useDaysToOffer = (sessionId: string, startsAt: number) =>
   useQuery({
