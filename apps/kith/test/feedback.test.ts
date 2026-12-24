@@ -6,9 +6,10 @@ import { publicPage, sweepFeedback } from '../src/feedback.ts'
 import { deleteUserData } from '../src/privacy/delete.ts'
 import { fakeDiscord } from './discord.ts'
 import { as, caller, testEnv } from './helpers.ts'
+import { emailInto, type SentEmail } from './outbox.ts'
 import { addPerson } from './rows.ts'
 
-/** Suggest or report: a signed-in note waits in D1 and is filed as a public issue with no name. */
+/** Suggest or report: a signed-in note waits in D1 and is emailed with no name. */
 const app = createApp()
 const discord = await fakeDiscord()
 
@@ -60,9 +61,23 @@ describe('POST /api/v1/feedback', () => {
 })
 
 describe('the sweep', () => {
-  it('without a token, notes wait', async () => {
+  it('emails a waiting note to feedback@kith.town, with no name on it', async () => {
     await send({ text: 'An idea for the dashboard.' }, await as('1001'))
-    expect(await sweepFeedback(bindings())).toMatchObject({ filed: 0 })
+    const sent: SentEmail[] = []
+    expect(await sweepFeedback({ ...bindings(), EMAIL: emailInto(() => sent) })).toMatchObject({
+      sent: 1
+    })
+    expect(sent).toMatchObject([
+      { to: 'feedback@kith.town', subject: 'Suggestion: An idea for the dashboard.' }
+    ])
+    expect(JSON.stringify(sent)).not.toMatch(/Ana|1001/)
+    expect(await notes()).toMatchObject([{ text: null, issue: 0 }])
+  })
+
+  it('without the email binding, notes wait', async () => {
+    await send({ text: 'An idea for the dashboard.' }, await as('1001'))
+    const { EMAIL: _, ...without } = bindings()
+    expect(await sweepFeedback(without)).toMatchObject({ sent: 0 })
     expect(await notes()).toHaveLength(1)
   })
 })

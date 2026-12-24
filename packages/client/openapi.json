@@ -17425,7 +17425,7 @@
     },
     "/feedback": {
       "post": {
-        "summary": "Suggest or report: { kind: suggestion | report, text, page? }, filed within the hour as a public GitHub issue with no name on it; five a day",
+        "summary": "Suggest or report: { kind: suggestion | report, text, page? }, emailed to Kith.town within the hour with no name on it; five a day",
         "requestBody": {
           "required": true,
           "content": {
@@ -17443,7 +17443,7 @@
         },
         "responses": {
           "200": {
-            "description": "Taken; filed within the hour",
+            "description": "Taken; sent within the hour",
             "content": {
               "application/json": {
                 "schema": {

@@ -30,11 +30,11 @@ export const apiTokens = sqliteTable(
 )
 
 /**
- * Suggest-or-report notes waiting to be filed as GitHub issues
+ * Suggest-or-report notes waiting to be emailed
  * (`@kithtown/worker/feedback`, src/feedback.ts). The kit's desk reads and
  * writes it in raw SQL, so its columns are the kit's `FEEDBACK_SQL`, name for
  * name. `sender` is a Discord id, kept for the five-a-day limit alone; the text
- * goes once filed and the row a day later.
+ * goes once sent (`issue` is then set) and the row a day later.
  */
 export const feedback = sqliteTable(
   'feedback',

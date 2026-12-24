@@ -82,11 +82,6 @@ export interface Env {
   GOOGLE_SERVICE_ACCOUNT_EMAIL: string
   GOOGLE_SERVICE_ACCOUNT_KEY: string
   CONSOLE_SESSION_SECRET: string
-  /**
-   * A GitHub token that may open issues on kith-town/kith-town, for the hourly
-   * feedback sweep (src/feedback.ts). Optional: without it notes wait a week, then go.
-   */
-  GITHUB_FEEDBACK_TOKEN?: string
 }
 
 /**
