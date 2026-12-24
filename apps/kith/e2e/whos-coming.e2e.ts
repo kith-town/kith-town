@@ -206,10 +206,15 @@ test('Party holds still where there is no server to search and no invite link', 
     'GET /circles/a/server': refuse(404, 'not_found')
   })
   await page.goto('/games/lantern/party')
-  const box = page.getByLabel("Ada's character")
+  await page.getByRole('button', { name: 'More for Ada' }).click()
+  await page.getByRole('button', { name: 'Add character' }).click()
+  const box = page.getByLabel('Ada’s character', { exact: true })
   await box.fill('Wren')
   await page.waitForTimeout(500)
   await expect(box).toHaveValue('Wren')
+  // Closed, the keyboard is back on what opened it.
+  await box.press('Escape')
+  await expect(page.getByRole('button', { name: 'More for Ada' })).toBeFocused()
   // Once each, and once more as the panels mount: never round and round.
   expect(asked).toBeLessThan(6)
 })

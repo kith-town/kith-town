@@ -289,7 +289,7 @@ function Row({
   const { person, characterName, role } = member
   const [editing, setEditing] = useState(false)
   const [character, setCharacter] = useState('')
-  const button = useRef<HTMLElement>(null)
+  const row = useRef<HTMLLIElement>(null)
   const box = useRef<HTMLInputElement>(null)
   useEffect(() => {
     if (editing) box.current?.focus()
@@ -301,14 +301,16 @@ function Row({
   // The box goes, so the keyboard is back on what opened it.
   const close = () => {
     setEditing(false)
-    requestAnimationFrame(() => button.current?.focus())
+    requestAnimationFrame(() =>
+      row.current?.querySelector<HTMLElement>('.short-row-acts :is(st-button, st-menu)')?.focus()
+    )
   }
   const gm = role === 'gm'
   const press = (act: () => void) => () => {
     if (!busy) act()
   }
   return (
-    <li>
+    <li ref={row}>
       <Face person={person} />
       <div className="short-row-words">
         <strong>{person.name}</strong>
@@ -349,7 +351,6 @@ function Row({
         <div className="short-row-acts">
           {gm && !characterName ? null : (
             <Button
-              ref={button}
               size="sm"
               label={`${characterName ? 'Edit' : 'Add'} character: ${person.name}`}
               onClick={open}
