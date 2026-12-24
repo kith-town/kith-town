@@ -67,6 +67,7 @@ export default defineGates({
 | Gate | Holds |
 |-|-|
 | `textFloor` | No text set under `min` pixels (12), in stylesheets, components and text tokens (`--st-text-sm`). |
+| `styleScale` | Every size of text is a step of the site's own scale, and with `spacing` and `corners` every gap and corner too. The scale is the site's: `text: { tokens: ['--text-ui', …], values, except }`. Reads stylesheets, a component's `<style>` and sizes written out in `style={{ … }}`; print has its own sizes. An `except` names a selector and says why, and fails once it excuses nothing. |
 | `fileSize` | No source file over `max` lines (600); a file already over is held at its size in `overBudget`, and an entry with slack fails. Tests and generated files are not held. |
 | `testLayout` | Every `*.test.ts(x)` sits in `__tests__/`, no other file `bun test` would run, and (with `script`) every workspace's `test` script is that one. |
 | `observability` | Browser errors reach Workers Issues: the module posts to `ERROR_REPORT_PATH`, every entry (a module, or an `.astro` file's scripts) calls the init, the Worker routes the report; with `headers`, the CSP lets it and Web Analytics through; with `wranglers` (a `wrangler.jsonc` or `cloudflare.config.ts` each), Logs, Issues and source maps are on. Reads TypeScript parsed, so it runs under Bun. |

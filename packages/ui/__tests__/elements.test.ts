@@ -855,6 +855,31 @@ describe('overlays', () => {
     expect(dialog.open).toBe(false)
   })
 
+  test('st-dialog names the step before and what it is for, and only asks to go back', async () => {
+    const dialog = await mount<StDialog>(
+      '<st-dialog heading="Trade" about="What Wren did before." back="Name" open>Body</st-dialog>'
+    )
+    const root = shadow(dialog)
+    expect(root.querySelector('dialog')?.getAttribute('aria-describedby')).toBe('about')
+    expect(root.querySelector('#about')?.textContent).toBe('What Wren did before.')
+    const back = nextEvent(dialog, 'st-back')
+    const way = root.querySelector<HTMLButtonElement>('.back')
+    way?.focus()
+    way?.click()
+    await back
+    const body = root.querySelector('.body') as HTMLElement
+    body.scrollTop = 40
+    expect(dialog.open).toBe(true)
+    dialog.back = undefined
+    dialog.about = undefined
+    await dialog.updateComplete
+    expect(root.querySelector('.back, #about')).toBeNull()
+    // The step it went back to starts at its top, with focus on its name.
+    expect(root.activeElement).toBe(root.querySelector('h2'))
+    expect(body.scrollTop).toBe(0)
+    expect(root.querySelector('dialog')?.hasAttribute('aria-describedby')).toBe(false)
+  })
+
   test('st-dialog follows a close the browser makes on its own', async () => {
     const dialog = await mount<StDialog>('<st-dialog heading="Rename" open>Body</st-dialog>')
     const closed = nextEvent<CustomEvent<{ reason: string }>>(dialog, 'st-close')

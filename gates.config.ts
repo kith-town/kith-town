@@ -13,6 +13,7 @@ import { docDrift } from './packages/gates/src/doc-drift'
 import { FILE_SIZE_DEFAULTS, fileSize } from './packages/gates/src/file-size'
 import { migrations } from './packages/gates/src/migrations'
 import { type CheckSpec, defineGates } from './packages/gates/src/registry'
+import { styleScale } from './packages/gates/src/style-scale'
 import { textFloor } from './packages/gates/src/text-floor'
 
 const FULL = ['full'] as const
@@ -105,6 +106,46 @@ const CHECKS: readonly CheckSpec[] = [
     profiles: ALL
   }),
   textFloor({ floor: 500, profiles: ALL }),
+  styleScale({
+    id: 'kith-scale',
+    guards: "Kith's pages use its six text sizes, its spacing scale and its corners",
+    fix: 'use the nearest step in apps/kith/web/src/styles.css',
+    text: {
+      tokens: ['meta', 'ui', 'title', 'date', 'page', 'display'].map(name => `--text-${name}`),
+      // Under 16px, an iPhone zooms the page in on a field.
+      values: ['max(16px, var(--text-ui))'],
+      except: [
+        { selector: /^\.(show-slide|poster)-words h1$/, why: 'a headline over art' },
+        { selector: '.front-words h1', why: 'the front page’s headline' }
+      ]
+    },
+    spacing: {
+      // The scale, and the hairlines under it that line a mark up with its text.
+      values: [1, 2, 3, 4, 8, 12, 16, 24, 32, 48].map(step => `${step}px`),
+      // Measured off something else on the page, not chosen: what each clears or lines up with.
+      except: [
+        { selector: '.account-menu', why: 'its button’s own inset' },
+        { selector: '.empty', why: 'the picture beside the words' },
+        { selector: '.halves-back', why: 'a tall target in a short line' },
+        { selector: 'select:not([part], [multiple], [size])', why: 'the arrow' },
+        { selector: '.check + .hint', why: 'the box above it' },
+        { selector: '.front-words', why: 'centered on the screen' },
+        { selector: '.privacy-words :is(ul, ol)', why: 'room for the list’s marks' },
+        {
+          selector: 'body:has(st-stop-sign) .halves:not(.whole) .halves-side',
+          why: 'the stop sign'
+        },
+        { selector: /^\.show-slide/, why: 'words over a picture clear its caption and buttons' }
+      ]
+    },
+    corners: {
+      tokens: ['--radius', '--radius-lg'],
+      values: ['50%', '99px', '3px', '4px']
+    },
+    source: /^apps\/kith\/web\/src\/(styles\.css|.*\.tsx)$/,
+    floor: 80,
+    profiles: ALL
+  }),
   {
     id: 'kith-e2e',
     guards: "Kith's public pages in Chromium: WCAG 2.2 AA (axe) and No needless scrolling",

@@ -766,7 +766,7 @@
     "tag": "st-dialog",
     "astro": "custom",
     "types": {
-      "dialog": ["StCloseEvent"]
+      "dialog": ["StCloseEvent", "StBackEvent"]
     },
     "reexportTypes": true,
     "props": [
@@ -777,6 +777,16 @@
       {
         "name": "heading",
         "type": "string"
+      },
+      {
+        "name": "about",
+        "type": "string",
+        "doc": "Under the heading: what it is for, in a line."
+      },
+      {
+        "name": "back",
+        "type": "string",
+        "doc": "The step before, by name: a button over the heading that fires `st-back`."
       },
       {
         "name": "size",
@@ -820,6 +830,11 @@
         "name": "onStClose",
         "event": "st-close",
         "type": "StCloseEvent"
+      },
+      {
+        "name": "onStBack",
+        "event": "st-back",
+        "type": "StBackEvent"
       }
     ]
   },

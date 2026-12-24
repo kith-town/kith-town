@@ -7,6 +7,10 @@ import { renderElement } from '../dist/ssr.js'
 interface Props {
   readonly open?: boolean | undefined
   readonly heading?: string | undefined
+  /** Under the heading: what it is for, in a line. */
+  readonly about?: string | undefined
+  /** The step before, by name: a button over the heading that fires `st-back`. */
+  readonly back?: string | undefined
   readonly size?: 'default' | 'wide' | undefined
   readonly closeLabel?: string | undefined
   readonly native?: boolean | undefined
