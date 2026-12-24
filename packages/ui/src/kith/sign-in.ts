@@ -12,10 +12,10 @@
 // switch, message, notice, error, views, view.
 //
 // `view` is what it shows: `sign-in` (the default), `sign-up`, `forgot`,
-// `reset` and `verify`. It moves between the first three in place, unless the
-// site gives each its own page (`sign-up-href`, `forgot-href`,
-// `sign-in-href`). `reset` and `verify` read `?token=` from the address,
-// as the emailed links carry it.
+// `reset`, `verify` and `add-password` (for an account made without one). It
+// moves between the first three in place, unless the site gives each its own
+// page (`sign-up-href`, `forgot-href`, `sign-in-href`). `reset`, `verify` and `add-password` read `?token=` from
+// the address, as the emailed links carry it.
 //
 // After any sign-in it goes to `to`: a path on this site, by default the
 // address's own `?to=`, else `/`. It fires `st-signed-in` with `{ to }` first;
@@ -37,19 +37,16 @@ import { StElement, define, emit } from '../internal/element'
 import { fieldProblems, hidePasswords, signInField } from '../internal/sign-in-field'
 import { SIGN_IN_PATHS } from '../internal/sign-in-paths'
 import type { SignInPaths } from '../internal/sign-in-paths'
+import { FROM_EMAIL, SIGNED_IN, submitWords, VIEWS, viewHeading } from '../internal/sign-in-views'
+import type { SignInView } from '../internal/sign-in-views'
 import { sitePathOf, withTo } from '../internal/site-path'
 import { tokens } from '../internal/styles'
 
 export { SIGN_IN_PATHS, sitePathOf }
-export type { SignInPaths }
-
-/** What <st-sign-in> shows. */
-export type SignInView = 'sign-in' | 'sign-up' | 'forgot' | 'reset' | 'verify'
+export type { SignInPaths, SignInView }
 
 /** A way in it can offer. */
 export type SignInMethod = 'email' | 'google' | 'discord'
-
-const VIEWS: readonly SignInView[] = ['sign-in', 'sign-up', 'forgot', 'reset', 'verify']
 
 type Status = { readonly tone: 'error' | 'ok'; readonly text: string } | null
 
@@ -230,7 +227,7 @@ export class StSignIn extends StElement {
       this.status =
         this.view === 'sign-in'
           ? null
-          : (this.view === 'reset' || this.view === 'verify') && this.#emailToken() === null
+          : FROM_EMAIL.includes(this.view) && this.#emailToken() === null
             ? StSignIn.#noToken
             : null
     }
@@ -340,9 +337,9 @@ export class StSignIn extends StElement {
               this.#path('signUp'),
               { name: data.name, email: data.email, password: data.password, to }
             ]
-          : this.view === 'reset'
+          : this.view === 'reset' || this.view === 'add-password'
             ? [
-                this.#path('resetPassword'),
+                this.#path(this.view === 'reset' ? 'resetPassword' : 'addPassword'),
                 { token: this.#emailToken(), password: data.password, to }
               ]
             : [
@@ -360,10 +357,19 @@ export class StSignIn extends StElement {
       if (!res.ok) {
         // A spent or expired link is forgotten, so a reload asks for a new one.
         if (this.view === 'reset' && res.status === 410) this.#keep(null)
-        this.status = { tone: 'error', text: await this.#problem(res) }
+        this.status = {
+          tone: 'error',
+          text:
+            this.view === 'add-password' && res.status === 401
+              ? 'Sign in to the account first: you’ll come back here to choose the password.'
+              : await this.#problem(res)
+        }
         return
       }
-      if (this.view === 'reset' || (this.view === 'sign-in' && this.#relayConfirm() !== null))
+      if (
+        FROM_EMAIL.includes(this.view) ||
+        (this.view === 'sign-in' && this.#relayConfirm() !== null)
+      )
         this.#keep(null)
       // Done, not signed in: a relayed sign-up to confirm, or a new password (its link spent).
       if (res.status === 202) {
@@ -416,8 +422,8 @@ export class StSignIn extends StElement {
     return event => {
       if (href) return
       event.preventDefault()
-      // Signing in to confirm an email comes back to this page to finish.
-      if (this.view === 'verify' && this.to === undefined) this.to = this.#thisPage()
+      // Signing in to finish what an email started comes back to this page.
+      if (SIGNED_IN.includes(this.view) && this.to === undefined) this.to = this.#thisPage()
       this.view = view
     }
   }
@@ -429,8 +435,8 @@ export class StSignIn extends StElement {
     part = 'switch'
   ): TemplateResult {
     const query = new URLSearchParams()
-    // Signing in to confirm an email comes back to this page to finish.
-    const to = this.view === 'verify' ? this.#thisPage() : this.destination
+    // Signing in to finish what an email started comes back to this page.
+    const to = SIGNED_IN.includes(this.view) ? this.#thisPage() : this.destination
     const site = this.#query('site')
     if (to !== null) query.set('to', to)
     if (site !== null) query.set('site', site)
@@ -475,9 +481,10 @@ export class StSignIn extends StElement {
 
   #form(): TemplateResult | typeof nothing {
     if (this.view === 'verify') return nothing
-    if (this.view === 'reset' && this.#emailToken() === null) return nothing
+    const setting = this.view === 'reset' || this.view === 'add-password'
+    if (setting && this.#emailToken() === null) return nothing
     const email = this.#offers('email')
-    if (!email && this.view !== 'reset') return nothing
+    if (!email && !setting) return nothing
     const fresh = { minlength: 8 }
     const field = (
       name: string,
@@ -496,21 +503,23 @@ export class StSignIn extends StElement {
           ]
         : this.view === 'forgot'
           ? [field('email', 'Email', 'email', 'email')]
-          : this.view === 'reset'
-            ? [field('password', 'New password', 'password', 'new-password', fresh)]
+          : setting
+            ? [
+                field(
+                  'password',
+                  this.view === 'reset' ? 'New password' : 'Password',
+                  'password',
+                  'new-password',
+                  fresh
+                )
+              ]
             : [
                 field('email', 'Email', 'email', 'username'),
                 field('password', 'Password', 'password', 'current-password')
               ]
     // Marked, and to sign in named, as the way in by email only beside another.
     const beside = this.#asks && (this.#offers('discord') || this.#offers('google'))
-    const submit = {
-      'sign-in': beside ? 'Sign in with email' : 'Sign in',
-      'sign-up': 'Create account',
-      forgot: 'Send the link',
-      reset: 'Set password',
-      verify: ''
-    }[this.view]
+    const submit = submitWords(this.view, beside)
     // POST even should the handler be missed, so a password never lands in an address.
     // Keyed by view: switching views draws new inputs, never carrying one's text into another.
     return html`${keyed(
@@ -536,7 +545,7 @@ export class StSignIn extends StElement {
         ${this.#switch('forgot', this.forgotHref, 'Forgot your password?')}
         ${this.heading ? nothing : this.#switch('sign-up', this.signUpHref, 'Create an account')}
       </p>`
-    if ((this.view === 'reset' || this.view === 'verify') && !this.verified && this.status !== null)
+    if (FROM_EMAIL.includes(this.view) && !this.verified && this.status !== null)
       return html`<p>${this.#switch('sign-in', this.signInHref, 'Sign in')}</p>`
     if (this.view === 'forgot' || (this.view === 'sign-up' && !this.heading))
       return html`<p>${this.#switch('sign-in', this.signInHref, 'Back to sign in')}</p>`
@@ -547,13 +556,7 @@ export class StSignIn extends StElement {
     // The server draws no form: it would work only once the script runs.
     if (typeof location === 'undefined') return html``
     const place = this.for ?? this.site
-    const heading = {
-      'sign-in': place ? `Sign in to ${place}` : 'Sign in',
-      'sign-up': place ? `Create your ${place} account` : 'Create an account',
-      forgot: 'Reset your password',
-      reset: 'Choose a new password',
-      verify: this.verified ? 'Email confirmed' : 'Confirming your email…'
-    }[this.view]
+    const heading = viewHeading(this.view, place, this.verified)
     return html`<h1 part="heading">${(this.#asks && this.heading) || heading}</h1>
       ${this.reason && this.#asks ? html`<p part="reason">${this.reason}</p>` : nothing}
       ${

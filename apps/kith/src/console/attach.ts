@@ -5,12 +5,12 @@ import { inviteEverywhere } from '../hub/server-invite.ts'
 import { failUnlessChanged, mergePeople, renamePerson } from '../people-move.ts'
 import { type DiscordId, type PersonId, personIdFor, STAND_IN } from '../people.ts'
 import { ensureUser, mintFeedToken, personOfDiscord } from '../db/users.ts'
-import { readCookie, SESSION_COOKIE, sign, verify } from './cookies.ts'
+import { mintState, readCookie, SESSION_COOKIE, sign, verify } from './cookies.ts'
 import { personOfAccount, SIGN_IN_TABLES } from './session.ts'
 import { sha256Hex } from '@kithtown/worker/auth'
 
 /**
- * Attaching Discord to an account born by email or Google (Account, "Attach
+ * Attaching Discord to an account born by email or Google (Account, "Link
  * Discord"), through Kith's own Discord sign-in. Either then signs in as the
  * same person, who stays who they were. When Kith already knows that Discord as
  * somebody (they signed in with it before), the two are merged only once they say so
@@ -72,6 +72,43 @@ export async function signedInJustNow(
     .bind(await sha256Hex(fresh), accountId, now.getTime())
     .first()
   return row !== null
+}
+
+/**
+ * The cookie that says so after a sign-in with Discord, which Kith answers
+ * itself, or undefined: only for the account's own Discord. One attached to an
+ * account born another way changes nothing of how it signs in (as `signInsOf`).
+ */
+export async function freshCookie(
+  env: Env,
+  session: string,
+  now: Date
+): Promise<string | undefined> {
+  const { accounts, sessions } = SIGN_IN_TABLES
+  // 32 bytes, as the kit's own.
+  const token = mintState() + mintState()
+  try {
+    // The account's spent ones go, so signing in again and again piles none up.
+    await env.DB.prepare(
+      `delete from sign_in_tokens where kind = 'fresh' and expires_at <= ?
+         and account_id = (select account_id from ${sessions} where id = ?)`
+    )
+      .bind(now.getTime(), await sha256Hex(session))
+      .run()
+    const made = await env.DB.prepare(
+      `insert into sign_in_tokens (id, account_id, kind, expires_at)
+       select ?, a.account_id, 'fresh', ? from ${sessions} s
+       join ${accounts} a on a.account_id = s.account_id
+       where s.id = ? and a.discord_id is not null returning id`
+    )
+      .bind(await sha256Hex(token), now.getTime() + SECONDS * 1000, await sha256Hex(session))
+      .first()
+    return made ? cookie(`${FRESH_COOKIE}=${token}`, SECONDS) : undefined
+  } catch (error) {
+    // The sign-in stands; only linking waits for the next one.
+    console.warn('sign-in: could not note it as just now', error)
+    return undefined
+  }
 }
 
 export type Attached = 'attached' | 'merge' | 'taken'
@@ -190,6 +227,10 @@ interface SignIns {
   attached: Method[]
   /** Signed in with a Discord attached to another account of theirs, where the others are managed. */
   elsewhere: boolean
+  /** Every way in it has: whether Discord and Google do, and the address its password goes with. */
+  has: { discord: boolean; google: boolean; email: string | null }
+  /** The ways in that may change the others (`freshCookie`), as the sign-in page's `methods`. */
+  own: string
 }
 
 /** How the account the cookie's session is of signs in, or undefined with nobody signed in. */
@@ -205,7 +246,9 @@ export async function signInsOf(
     `select a.account_id as account, a.discord_id is not null as born,
        exists (select 1 from users u where u.discord_user_id = a.linked_discord_id
          and u.discord_id = a.account_id) as linked,
+       a.linked_discord_id is not null as attached,
        a.google_id is not null as google, a.password_hash is not null as password,
+       a.password_email as email,
        exists (select 1 from ${accounts} b where b.linked_discord_id = a.discord_id) as elsewhere
      from ${sessions} s join ${accounts} a on a.account_id = s.account_id
      where s.id = ? and s.expires_at > ?`
@@ -215,8 +258,10 @@ export async function signInsOf(
       account: string
       born: number
       linked: number
+      attached: number
       google: number
       password: number
+      email: string | null
       elsewhere: number
     }>()
   const person = row && (await personOfAccount(env, row.account))
@@ -228,7 +273,17 @@ export async function signInsOf(
       ...(row.linked && (row.google || row.password) ? ['discord' as const] : []),
       ...(row.google && (row.born || row.password) ? ['google' as const] : [])
     ],
-    elsewhere: row.elsewhere === 1
+    elsewhere: row.elsewhere === 1,
+    has: {
+      discord: row.born === 1 || row.attached === 1,
+      google: row.google === 1,
+      email: row.password ? row.email : null
+    },
+    own: [
+      ...(row.password ? ['email'] : []),
+      ...(row.google ? ['google'] : []),
+      ...(row.born ? ['discord'] : [])
+    ].join(' ')
   }
 }
 
@@ -251,8 +306,10 @@ export async function detachSignIn(
   if (!who.attached.includes(method)) return false
   const [column, other] =
     method === 'discord' ? ['linked_discord_id', 'google_id'] : ['google_id', 'discord_id']
+  // Google's address goes with it: what is left is the one the account signs in with, if any.
+  const address = method === 'google' ? ', email = password_email' : ''
   const off = env.DB.prepare(
-    `update ${accounts} set ${column} = null, updated_at = ?
+    `update ${accounts} set ${column} = null${address}, updated_at = ?
      where account_id = ? and ${column} is not null
        and coalesce(${other}, password_hash) is not null`
   ).bind(now.getTime(), who.account)

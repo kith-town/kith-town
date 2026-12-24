@@ -6,7 +6,7 @@
  */
 
 import type { Sql } from '../d1/sql'
-import { randomToken, sha256Hex } from './crypto'
+import { base64urlJson, fromBase64urlJson, randomToken, sha256Hex } from './crypto'
 
 const encoder = new TextEncoder()
 
@@ -92,26 +92,30 @@ export function passwordProblem(password: unknown): string | null {
 }
 
 /** What a link in an email does. */
-export type LinkKind = 'reset' | 'verify'
+export type LinkKind = 'reset' | 'verify' | 'add'
 
 /** How long each link works. */
 export const LINK_MS: Record<LinkKind, number> = {
   reset: 60 * 60 * 1000,
-  verify: 7 * 24 * 60 * 60 * 1000
+  verify: 7 * 24 * 60 * 60 * 1000,
+  add: 60 * 60 * 1000
 }
 
 /**
  * A new link of this kind for the account: the token the email carries. Only
  * expired links go: one still live stays, so a stranger asking again never
  * spends the one in its owner's inbox (forgot's limits bound how many there are).
+ * An `add` link carries the address it was sent to, which its hash covers: the
+ * account takes that address only once the link is opened.
  */
 export async function openLink(
   sql: Sql,
   accountId: string,
   kind: LinkKind,
-  now: number
+  now: number,
+  address?: string
 ): Promise<string> {
-  const token = randomToken()
+  const token = address === undefined ? randomToken() : `${randomToken()}.${base64urlJson(address)}`
   await sql.run(
     'delete from sign_in_tokens where account_id = ? and expires_at <= ?',
     accountId,
@@ -127,6 +131,15 @@ export async function openLink(
   return token
 }
 
+/** The address an `add` link was sent to, or `null`. Trusted only once {@link useLink} took the link. */
+export function addressIn(token: unknown): string | null {
+  const [, address] = typeof token === 'string' ? token.split('.') : []
+  return address === undefined ? null : normalEmail(fromBase64urlJson(address))
+}
+
+/** A link's token: 32 random bytes in hex, then the address it carries, if any. */
+const LINK_TOKEN = /^[0-9a-f]{64}(?:\.[A-Za-z0-9_-]{1,1400})?$/
+
 /**
  * The account a live link of this kind names, used up: it works once. `null`
  * for one that is unknown, of the other kind, spent or expired.
@@ -139,7 +152,7 @@ export async function useLink(
   /** Only a link for this account; another's stays unspent. */
   accountId?: string
 ): Promise<string | null> {
-  if (typeof token !== 'string' || !/^[0-9a-f]{64}$/.test(token)) return null
+  if (typeof token !== 'string' || !LINK_TOKEN.test(token)) return null
   // Claimed in one statement, so two requests with the same link cannot both pass.
   const row = await sql.first<{ account_id: string }>(
     `delete from sign_in_tokens where id = ? and kind = ? and expires_at > ?
@@ -263,14 +276,26 @@ export function linkMail(
   link: string,
   keeper: string = site
 ): AuthMail {
-  const reset = kind === 'reset'
-  const subject = reset ? `Reset your ${site} password` : `Confirm your email for ${site}`
-  const lead = reset
-    ? `Someone asked to reset the password for your ${site} account. Open this link to choose a new one. It works once, for the next hour.`
-    : `Open this link to confirm this address for your ${site} account. It works for a week.`
-  const ignore = reset
-    ? `If it wasn’t you, ignore this email: your password stays as it is.`
-    : `If you didn’t make an account on ${site}, ignore this email.`
+  const { subject, lead, ignore, button } = {
+    reset: {
+      subject: `Reset your ${site} password`,
+      lead: `Someone asked to reset the password for your ${site} account. Open this link to choose a new one. It works once, for the next hour.`,
+      ignore: 'If it wasn’t you, ignore this email: your password stays as it is.',
+      button: 'Choose a new password'
+    },
+    verify: {
+      subject: `Confirm your email for ${site}`,
+      lead: `Open this link to confirm this address for your ${site} account. It works for a week.`,
+      ignore: `If you didn’t make an account on ${site}, ignore this email.`,
+      button: 'Confirm my email'
+    },
+    add: {
+      subject: `Add this email to your ${site} account`,
+      lead: `Someone asked to sign in to their ${site} account with this address and a password. Open this link in the browser you’re signed in with, and choose the password. It works once, for the next hour.`,
+      ignore: 'If it wasn’t you, ignore this email: nothing changes.',
+      button: 'Choose a password'
+    }
+  }[kind]
   const tail =
     keeper === site
       ? ignore
@@ -279,7 +304,7 @@ export function linkMail(
     to,
     subject,
     text: `${lead}\n\n${link}\n\n${tail}\n`,
-    html: `<p>${escapeHtml(lead)}</p><p><a href="${escapeHtml(link)}">${reset ? 'Choose a new password' : 'Confirm my email'}</a></p><p>${escapeHtml(tail)}</p>`
+    html: `<p>${escapeHtml(lead)}</p><p><a href="${escapeHtml(link)}">${button}</a></p><p>${escapeHtml(tail)}</p>`
   }
 }
 
@@ -346,6 +371,38 @@ export async function setPassword(
     now,
     accountId
   )
+}
+
+/**
+ * An address, confirmed by its link, and a password for an account with
+ * neither: `added`, `taken` where another account signs in with the address,
+ * or `has-one` where this one got its own meanwhile.
+ */
+export async function savePasswordOn(
+  sql: Sql,
+  accounts: string,
+  account: { accountId: string; email: string; hash: string },
+  now: number
+): Promise<'added' | 'taken' | 'has-one'> {
+  try {
+    const row = await sql.first<{ account_id: string }>(
+      `update ${accounts} set password_email = ?, password_hash = ?, email_verified_at = ?,
+         email = coalesce(email, ?), updated_at = ?
+       where account_id = ? and password_email is null and password_hash is null
+       returning account_id`,
+      account.email,
+      account.hash,
+      now,
+      account.email,
+      now,
+      account.accountId
+    )
+    return row === null ? 'has-one' : 'added'
+  } catch (error) {
+    // The unique index on the address refused. Anything else is real.
+    if (!/unique/i.test(String(error))) throw error
+    return 'taken'
+  }
 }
 
 /** The account's sign-in address confirmed (a link sent to it was opened), and now its `email`. */

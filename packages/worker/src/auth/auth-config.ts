@@ -21,6 +21,9 @@ export interface AuthPaths {
   resetPassword?: string | undefined
   verifyEmail?: string | undefined
   changePassword?: string | undefined
+  /** An email and password added to an account born without them: the link asked for, then the password set. */
+  addEmail?: string | undefined
+  addPassword?: string | undefined
   /** The hand-off between sibling sites (`AuthConfig.handOff`); unnamed, `AUTH_PATHS.handOff`. */
   handOff?: string | undefined
   /** Google sign-in (`AuthConfig.google`); unnamed, `AUTH_PATHS`'s. */
@@ -51,6 +54,8 @@ export const AUTH_PATHS: AuthPaths = {
   resetPassword: '/auth/password/reset/',
   verifyEmail: '/auth/email/verify/',
   changePassword: '/auth/password/change/',
+  addEmail: '/auth/email/add/',
+  addPassword: '/auth/password/add/',
   handOff: '/auth/hand-off/',
   googleSignIn: '/auth/google/sign-in/',
   googleCallback: '/auth/google/callback/',
@@ -85,13 +90,17 @@ export const PASSWORD_ROUTES: readonly (
   | 'resetPassword'
   | 'verifyEmail'
   | 'changePassword'
+  | 'addEmail'
+  | 'addPassword'
 )[] = [
   'signUp',
   'passwordSignIn',
   'forgotPassword',
   'resetPassword',
   'verifyEmail',
-  'changePassword'
+  'changePassword',
+  'addEmail',
+  'addPassword'
 ] as const satisfies readonly (keyof AuthPaths)[]
 
 /** Who a Worker route's caller is. The family's Identity contract. */
@@ -169,12 +178,17 @@ export interface PasswordConfig {
   /** Sends the reset and confirm emails. Unset, forgot-password answers 503 and no confirm email goes. */
   mail?: Mailer | undefined
   /**
-   * The site's own pages: the emails link to `reset` and `verify`, each
-   * reading `?token=` (default `/reset-password/` and `/verify-email/`).
+   * The site's own pages: the emails link to `reset`, `verify` and `add`, each
+   * reading `?token=` (default `/reset-password/`, `/verify-email/` and `/add-password/`).
    * `signIn` is no longer read: a new password takes no sign-in off.
    */
   pages?:
-    | { reset?: string | undefined; verify?: string | undefined; signIn?: string | undefined }
+    | {
+        reset?: string | undefined
+        verify?: string | undefined
+        add?: string | undefined
+        signIn?: string | undefined
+      }
     | undefined
 }
 

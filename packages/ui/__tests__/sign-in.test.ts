@@ -206,6 +206,32 @@ describe('st-sign-in', () => {
     expect(went).toEqual(['/app/'])
   })
 
+  test('add-password sets one from the emailed link, and signing in first comes back to it', async () => {
+    const el = await mount(
+      '<st-sign-in view="add-password" sign-in-href="/sign-in/"></st-sign-in>',
+      '/add-password/?token=abc.def&to=%2Faccount'
+    )
+    answer = () => Response.json({ errorMessage: 'Sign in' }, { status: 401 })
+    await submit(el, { password: 'a whole new one' })
+    expect(calls[0]).toEqual({
+      url: '/auth/password/add/',
+      body: { token: 'abc.def', password: 'a whole new one', to: '/account' }
+    })
+    expect(part(el, 'message')?.textContent).toContain('Sign in to the account first')
+    expect(part(el, 'switch')?.getAttribute('href')).toBe(
+      `/sign-in/?${new URLSearchParams({ to: '/add-password/?to=%2Faccount' })}`
+    )
+    // The link is kept for coming back.
+    const back = await mount(
+      '<st-sign-in view="add-password"></st-sign-in>',
+      '/add-password/?to=%2Faccount'
+    )
+    answer = () => Response.json({ to: '/account' })
+    await submit(back, { password: 'a whole new one' })
+    expect(calls[1]?.body.token).toBe('abc.def')
+    expect(went).toEqual(['/account'])
+  })
+
   test('verify confirms on arrival, and asks to sign in first when signed out', async () => {
     answer = () => new Response(null, { status: 204 })
     const ok = await mount('<st-sign-in view="verify"></st-sign-in>', '/verify-email/?token=t1')

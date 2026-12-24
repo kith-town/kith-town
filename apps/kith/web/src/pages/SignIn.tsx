@@ -32,25 +32,29 @@ export function SignInPage({ view }: { view: SignInView }) {
   const purpose = usePurpose(!wayIn)
   usePageTitle(purpose.heading)
   if (methods.isPending || purpose.waiting) return <Framed wayIn={wayIn} busy />
-  // Signing in again to attach Discord (Account): by the account's own way in,
-  // never Discord itself, which would be somebody else.
-  const attaching = (signInQuery('to') ?? '').startsWith('/console/login')
-  const offered = methods.data ?? 'email discord'
+  // Signing in again to change how they sign in (Account): by a way in the account
+  // has already, never the one being linked, which would be somebody else.
+  const to = signInQuery('to') ?? ''
+  const linking = to.startsWith('/console/login')
+    ? 'discord'
+    : to.startsWith('/console/link/google')
+      ? 'google'
+      : undefined
+  const own = signInQuery('with')?.split(' ')
+  const all = methods.data ?? 'email discord'
+  const offered =
+    all
+      .split(' ')
+      .filter(method => method !== linking && (!own || own.includes(method)))
+      .join(' ') || all
   return (
     <Framed wayIn={wayIn}>
       <SignIn
         view={view}
-        methods={
-          attaching
-            ? offered
-                .split(' ')
-                .filter(method => method !== 'discord')
-                .join(' ')
-            : offered
-        }
+        methods={offered}
         site="Kith.town"
         heading={purpose.heading}
-        reason={purpose.reason}
+        reason={own || linking ? 'Sign in again to change how you sign in.' : purpose.reason}
         // Come from a game site (`?site=`), the page reads as that game's.
         sites={HAND_OFF_SITE_NAMES}
         signInHref="/sign-in/"

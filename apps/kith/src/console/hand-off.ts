@@ -23,6 +23,10 @@ export const HAND_OFF_PATH = AUTH_PATHS.handOff ?? '/auth/hand-off/'
  */
 export const SIGN_IN_PAGE = '/sign-in/'
 
+/** Whether Google's client is set, so it can sign in or be linked. */
+export const googleOffered = (env: Env): boolean =>
+  Boolean(env.GOOGLE_SIGN_IN_CLIENT_ID && env.GOOGLE_SIGN_IN_CLIENT_SECRET)
+
 /** The sign-ins the shared sign-in page offers (`methods`), as JSON. */
 export const SIGN_IN_METHODS_PATH = '/auth/methods/'
 
@@ -38,6 +42,8 @@ export const KIT_AUTH_PATHS: string[] = (
     'resetPassword',
     'verifyEmail',
     'changePassword',
+    'addEmail',
+    'addPassword',
     'googleSignIn',
     'googleCallback',
     // For an account born by email or Google: who it is, signing out, and
@@ -58,6 +64,7 @@ export const KIT_AUTH_PATHS: string[] = (
 export const EMAIL_PAGES = {
   reset: '/reset-password/',
   verify: '/verify-email/',
+  add: '/add-password/',
   signIn: SIGN_IN_PAGE
 } as const
 

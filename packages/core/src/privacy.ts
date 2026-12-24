@@ -129,7 +129,7 @@ export interface AccountSettings {
 export function accountSettings(site: string, account: CentralAccount): AccountSettings {
   return {
     heading: 'Sign-in, email and notifications',
-    body: `You sign in to ${site} with your ${account.name} account. Your sign-ins (Discord, Google, email and password), the email ${account.name} may send you, reminders and where they reach you are set there, once, for every site. ${site} sends no email of its own.`,
+    body: `You sign in to ${site} with your ${account.name} account. There you can link Discord and Google, add an email and password, and choose the email and reminders you get, once, for every site. ${site} sends no email of its own.`,
     label: `Open your ${account.name} account`,
     href: account.url
   }

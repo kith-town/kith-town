@@ -18,7 +18,7 @@ import { api, useMe } from '../api.ts'
 import { initials, shortDate as day } from '../format.ts'
 import { Button } from '@kithtown/ui/react/button'
 import { Confirm } from '@kithtown/ui/react/confirm'
-import { AttachDiscord, AttachedSignIns } from '../components/AttachedSignIns.tsx'
+import { SignIns } from '../components/SignIns.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { useMissing } from '../missing.tsx'
 import { LeaveKith } from '../components/LeaveKith.tsx'
@@ -54,7 +54,7 @@ export function Account() {
     <AccountFrame discord={discord !== null}>
       <div className="stack halves-main" {...together}>
         <Ghosts when={together} />
-        <div id="sign-in" className="row st-stands gap-12">
+        <div className="row st-stands gap-12">
           <span className="avatar" style={{ width: 40, height: 40 }}>
             {user.avatarUrl ? <img src={user.avatarUrl} alt="" /> : initials(user.name)}
           </span>
@@ -68,9 +68,7 @@ export function Account() {
 
         {settled ? (
           <>
-            {discord ? null : <AttachDiscord />}
-            <EmailSignIn />
-            <AttachedSignIns />
+            <SignIns />
 
             <Times chosen={me.data.timezone ?? null} />
 
@@ -462,34 +460,6 @@ function SiteAccounts() {
   )
 }
 
-/**
- * Your email or Google sign-in, when you have one: the address, and the page
- * that confirms it, signs out of it or deletes it (`/signed-in`). A password is
- * changed by resetting it from the sign-in page.
- */
-function EmailSignIn() {
-  const choice = useEmailReminders()
-  const address = choice.data?.address
-  if (!address) return null
-  return (
-    <section className="panel">
-      <h2 className="panel-head label">Email or Google sign-in</h2>
-      <div className="panel-body stack gap-8">
-        <p>
-          You sign in as <strong>{address}</strong>.
-        </p>
-        <div className="row">
-          <Button href="/signed-in">Manage this sign-in</Button>
-        </div>
-        <p className="muted small">
-          Confirm the address, or delete this sign-in, on its own page. To change the password of an
-          email account, <a href="/forgot-password/">reset it</a>.
-        </p>
-      </div>
-    </section>
-  )
-}
-
 /** The time zone you see every time in: wherever you are, unless you choose one. */
 function Times({ chosen }: { chosen: string | null }) {
   const set = useSetTimezone()
@@ -549,7 +519,7 @@ function EmailReminders() {
         <p className="muted small">
           {address
             ? 'Your Inbox shows them too, with or without this.'
-            : 'Sign in with email or Google to get them by email. Your Inbox shows them either way.'}
+            : 'Link Google or add an email above to get them by email. Your Inbox shows them either way.'}
         </p>
         <p className="muted small">
           Besides these, Kith.town emails you only the confirm and reset links you ask for, and a

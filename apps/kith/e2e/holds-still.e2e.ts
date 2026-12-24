@@ -429,7 +429,14 @@ test('Account draws its panels together', async ({ page }) => {
     '/api/v1/session': SIGNED_IN,
     '/console/me/feeds': { links: [{ label: 'Everything', url: 'https://x.test/a' }], lag: '' },
     '/console/me/sites': { sites: [] },
-    '/console/me/sign-ins': { attached: ['google'], elsewhere: false },
+    '/console/me/sign-ins': {
+      attached: ['google'],
+      elsewhere: false,
+      has: { discord: true, google: true, email: null },
+      own: 'google discord',
+      fresh: true,
+      google: true
+    },
     '/api/v1/me/dms': { botDms: true },
     '/api/v1/me/email-reminders': { emailReminders: false, address: 'ash@example.test' },
     '/api/v1/me/tokens': { tokens: [] }

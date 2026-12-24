@@ -151,19 +151,24 @@ export async function sendLink(
 ): Promise<boolean> {
   const password = c.config.password
   if (!password?.mail) return false
-  const page = relayed
-    ? kind === 'reset'
-      ? relayed.pages.reset
-      : relayed.pages.signIn
-    : kind === 'reset'
-      ? (password.pages?.reset ?? '/reset-password/')
-      : (password.pages?.verify ?? '/verify-email/')
+  const own = {
+    reset: password.pages?.reset ?? '/reset-password/',
+    verify: password.pages?.verify ?? '/verify-email/',
+    add: password.pages?.add ?? '/add-password/'
+  }
+  const page = relayed ? (kind === 'reset' ? relayed.pages.reset : relayed.pages.signIn) : own[kind]
   const failed = (err: unknown): false => {
     reportError(err, { step: `password-${kind}-mail` })
     return false
   }
   try {
-    const token = await openLink(c.config.sql, accountId, kind, c.now())
+    const token = await openLink(
+      c.config.sql,
+      accountId,
+      kind,
+      c.now(),
+      kind === 'add' ? email : undefined
+    )
     const asked = typeof to === 'string' && to.length <= BACK_MAX ? pastVerify(c, to) : ''
     // Never into a hand-off half done: its cookie is this browser's, and gone within the half hour.
     const { handOff } = c.paths

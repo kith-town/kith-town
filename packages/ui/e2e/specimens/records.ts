@@ -133,7 +133,7 @@ export const RECORDS: Specimens = {
     }
   ],
   'st-sign-in': [
-    ...(['sign-in', 'sign-up', 'forgot', 'reset', 'verify'] as const).map(view => ({
+    ...(['sign-in', 'sign-up', 'forgot', 'reset', 'verify', 'add-password'] as const).map(view => ({
       state: view as string,
       markup: html`<st-sign-in view=${view} methods="email google discord" site="Lanternfall" token="t" reason=${view === 'sign-up' ? 'Sign up to join The Drowned Lantern.' : nothing}></st-sign-in>`
     })),

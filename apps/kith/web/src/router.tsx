@@ -489,7 +489,9 @@ const invite = createRoute({
 
 /**
  * The sign-in pages, open to everyone: sign in, create an account, forgot and
- * reset password, confirm an email. The emails link to the last two.
+ * reset password, confirm an email. The emails link to
+ * the last three; the last adds an email and password to an account made with
+ * Discord or Google.
  */
 const signInPages = (
   [
@@ -497,7 +499,8 @@ const signInPages = (
     ['/sign-up', 'sign-up', 'Create account'],
     ['/forgot-password', 'forgot', 'Forgot password'],
     ['/reset-password', 'reset', 'Reset password'],
-    ['/verify-email', 'verify', 'Confirm your email']
+    ['/verify-email', 'verify', 'Confirm your email'],
+    ['/add-password', 'add-password', 'Choose a password']
   ] as const
 ).map(([path, view, title]) =>
   createRoute({
