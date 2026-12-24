@@ -10,6 +10,7 @@ import { OpenPolls } from '../components/OpenPolls.tsx'
 import { PastSessions } from '../components/PastSessions.tsx'
 import { SaidNotice, type Said } from '../components/SessionMoves.tsx'
 import { comingDay, sessionOf } from '../format.ts'
+import { sessionZeros } from '../session-zero.ts'
 import { useSessionPlan } from '../session.ts'
 import { SessionBody } from './SessionTab.tsx'
 
@@ -35,11 +36,7 @@ function Coming({ home }: { home: CampaignHome }) {
         <Link to="/agenda">Your agenda</Link>
       </div>
       {home.upcoming.length === 0 ? (
-        <p className="panel-body muted">
-          {home.listing.state === 'FORMING'
-            ? 'Sessions go on the calendar once the campaign starts.'
-            : 'Nothing on the calendar yet.'}
-        </p>
+        <p className="panel-body muted">Nothing on the calendar yet.</p>
       ) : (
         home.upcoming.map(row => (
           <AgendaRow key={row.sessionId} row={row} within={home.listing.name} near={row === next} />
@@ -100,7 +97,7 @@ function Run({ id, home }: { id: string; home: CampaignHome | undefined }) {
           ) : null}
           {/* The next session is listed with the rest when its own panel can't show it. */}
           <ComingUp plan={plan.data} rows={home?.upcoming ?? []} skip={nextPlan.data ? 1 : 0} />
-          <AddSession plan={plan.data} />
+          <AddSession plan={plan.data} zeros={home ? sessionZeros(home).length : 0} />
           <PastSessions id={id} past={past} canName={home?.canName ?? true} record={record.data} />
         </>
       ) : null}

@@ -244,8 +244,8 @@ describe('moving it through its lifecycle', () => {
   })
 
   it('refuses an illegal move with the reason, not a stack trace', async () => {
-    expect(await refusal(transition(env, 'age-of-umbra', 'CONCLUDED', '1001'))).toContain(
-      'FORMING → CONCLUDED'
+    expect(await refusal(transition(env, 'age-of-umbra', 'HIATUS', '1001'))).toContain(
+      'FORMING → HIATUS'
     )
     expect(await campaign()).toMatchObject({ state: 'FORMING' })
   })
@@ -393,10 +393,10 @@ describe('an empty horizon, in words', () => {
     expect((await page())!.cadence.stated).toBe(false)
   })
 
-  it('says a forming campaign has not started, not that it has no cadence', async () => {
+  it('tells a campaign getting ready of its Session 0s and its regular time', async () => {
     await planned({ state: 'FORMING' })
 
-    expect((await page())!.upcomingNote).toContain('until the campaign starts')
+    expect((await page())!.upcomingNote).toContain('Add each Session 0 here')
   })
 
   it('says a hiatus is a hiatus', async () => {
@@ -459,7 +459,8 @@ describe('where the page says it may go', () => {
       .update(schema.campaigns)
       .set({ state: 'FORMING' })
       .where(eq(schema.campaigns.id, 'umbra'))
-    expect((await page())!.nextStates).toEqual(['RUNNING'])
+    // It starts by itself, so nobody is offered that.
+    expect((await page())!.nextStates).toEqual(['CONCLUDED'])
   })
 })
 

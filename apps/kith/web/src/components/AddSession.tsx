@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, type CampaignPlan } from '../api.ts'
+import { nextZeroName } from '../session-zero.ts'
 import { onDay, time } from '../format.ts'
 import { hoursMissing, useMissing } from '../missing.tsx'
 import { HoursFields, NO_HOURS, spanOf, type Hours } from './HoursFields.tsx'
@@ -30,6 +31,8 @@ function useAddSession(id: string) {
         ['listing', 'campaign', id],
         ['table', 'campaign', id],
         ['my-tables'],
+        // A first regular session puts everybody signed up on its roster.
+        ['roster-members', id],
         ['agenda'],
         ['games'],
         ['inbox'],
@@ -42,26 +45,37 @@ function useAddSession(id: string) {
 }
 
 interface Draft {
-  title: string
+  /** Null until they write one: what is offered then stands. */
+  title: string | null
   hours: Hours
 }
-const EMPTY: Draft = { title: '', hours: NO_HOURS }
+const EMPTY: Draft = { title: null, hours: NO_HOURS }
 
 /**
  * Add one session by hand: a Session 0, a special, or the next evening of a
  * table with no regular slot. Beside a slot it needs a name, since the slot
  * numbers its own; without one, an unnamed session is the next number.
  */
-export function AddSession({ plan }: { plan: CampaignPlan }) {
+export function AddSession({
+  plan,
+  zeros
+}: {
+  plan: CampaignPlan
+  /** How many Session 0s it has had, or has coming. */
+  zeros: number
+}) {
   const add = useAddSession(plan.id)
   const where = usePlaceFields({ plan, id: 'as' })
   const [asking, setAsking] = useState<ReturnType<typeof overlapping>>(null)
   const [draft, setDraft] = useState(EMPTY)
   const [said, setSaid] = useState<string | null>(null)
-  // Kith.town numbers the sessions of a slot, and none before the campaign starts.
-  const named = plan.cadence.stated || plan.state === 'FORMING'
+  // Kith.town numbers the sessions of a slot.
+  const named = plan.cadence.stated
+  // Before its regular sessions, one is a Session 0 unless its GM clears the name.
+  const zero = plan.state === 'FORMING'
+  const title = draft.title ?? (zero ? nextZeroName(zeros) : '')
   const needs = useMissing({
-    'as-title': named && !draft.title.trim() && 'Give it a name.',
+    'as-title': named && !title.trim() && 'Give it a name.',
     ...hoursMissing('as', draft.hours),
     ...where.missing
   })
@@ -78,7 +92,7 @@ export function AddSession({ plan }: { plan: CampaignPlan }) {
       {
         startsAt,
         durationMinutes: Math.round((endsAt - startsAt) / 60),
-        ...(draft.title.trim() ? { title: draft.title.trim() } : {}),
+        ...(title.trim() ? { title: title.trim() } : {}),
         ...where.place
       },
       {
@@ -107,7 +121,7 @@ export function AddSession({ plan }: { plan: CampaignPlan }) {
         <form className="panel-body stack gap-12" onSubmit={submit}>
           <p className="muted">
             {plan.state === 'FORMING'
-              ? 'A Session 0, before the campaign starts. Everybody signed up is asked to it.'
+              ? `Everybody signed up is asked to it. Add as many as you need. Clear the name to make it Session ${plan.firstSessionNumber}, the first regular one.`
               : plan.cadence.stated
                 ? 'A Session 0, a special or an extra evening. To replace a regular session, call it off first.'
                 : 'A Session 0, or whenever you next play. Leave the name empty to number it.'}
@@ -117,7 +131,7 @@ export function AddSession({ plan }: { plan: CampaignPlan }) {
               <label htmlFor="as-title">{named ? 'Name' : 'Name (empty: the next number)'}</label>
               <input
                 id="as-title"
-                value={draft.title}
+                value={title}
                 maxLength={60}
                 placeholder="Session 0"
                 {...needs.mark('as-title')}

@@ -7,7 +7,6 @@ import { mintId } from '../src/db/ids.ts'
 import { createApp } from '../src/http/app.ts'
 import { encodeCustomId } from '../src/discord/custom-id.ts'
 import { fakeDiscord } from './discord.ts'
-import { materialiseHorizon } from '../src/campaigns/materialise.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
 import { addCampaign, addPerson } from './rows.ts'
@@ -123,18 +122,13 @@ describe("a forming campaign's poll", () => {
     expect(await pollRow()).toMatchObject({ status: 'closed' })
   })
 
-  it('produces the sessions the anchor implies on the next materialiser run', async () => {
+  it('starts the campaign, with the sessions the anchor implies', async () => {
     await campaign('FORMING')
     await poll()
+    await setSetting(env, SETTING_KEYS.horizonSessions, 2, FIRST_CIRCLE_ID)
     await canoniseWith(dates[0]!)
 
-    await db(env)
-      .update(schema.campaigns)
-      .set({ state: 'RUNNING' })
-      .where(eq(schema.campaigns.id, 'new-thing'))
-    await setSetting(env, SETTING_KEYS.horizonSessions, 2, FIRST_CIRCLE_ID)
-
-    await materialiseHorizon(env, new Date('2026-09-14T12:00:00Z'))
+    expect(await campaignRow()).toMatchObject({ state: 'RUNNING' })
 
     const sessions = await db(env)
       .select()

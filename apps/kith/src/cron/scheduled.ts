@@ -5,6 +5,7 @@ import { tellStops } from '../hub/stop-now.ts'
 import { settleCampaigns } from '../privacy/switch-off.ts'
 import type { Env } from '../env.ts'
 import { drainJobs } from '../jobs/drain.ts'
+import { beginRegular } from '../campaigns/begin.ts'
 import { materialiseHorizon } from '../campaigns/materialise.ts'
 import { reconcileDiscordEvents } from '../discord/reconcile.ts'
 import { noGoogle } from '../google/calendar.ts'
@@ -71,6 +72,12 @@ export async function handleScheduled(event: ScheduledController, env: Env): Pro
           await settleCampaigns(env)
         } catch (error) {
           console.error('switch-off: settle failed', error)
+        }
+        // Then any whose first regular session couldn't start it at the time.
+        try {
+          await beginRegular(env)
+        } catch (error) {
+          console.error('begin: campaigns not started', error)
         }
         // Every RUNNING campaign with a cadence, out to the horizon. It inserts
         // and never updates, and the ids are derived, so running it twice in an

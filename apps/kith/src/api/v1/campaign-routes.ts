@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm'
 import { circleOf } from '../../circles/index.ts'
 import { claimedElsewhere } from '../../circles/discord-ids.ts'
 import { isProjectable } from '../../projection/target.ts'
+import { beginAfter } from '../../campaigns/begin.ts'
 import { IllegalTransition, transition } from '../../campaigns/lifecycle.ts'
 import { regularSessions } from '../../campaigns/regular-move.ts'
 import { InvalidCampaign, updateCampaign, type CampaignInput } from '../../campaigns/write.ts'
@@ -161,8 +162,9 @@ const transitionRoute = createRoute({
   method: 'post',
   path: '/campaigns/{id}/transition',
   middleware: [writeGuard] as const,
-  summary: 'Move a campaign along its life: start it, rest it, bring it back or conclude it',
-  description: 'Starting a forming campaign puts everybody signed up to it on its roster.',
+  summary: 'Move a campaign along its life: rest it, bring it back or conclude it',
+  description:
+    'A forming campaign starts by itself with its first regular session (a regular time, or a numbered session), which puts everybody signed up to it on its roster.',
   request: { params: Id, ...body(z.object({ to: STATE }).strict()) },
   responses: {
     200: json(
@@ -231,7 +233,7 @@ const addRoute = createRoute({
   path: '/campaigns/{id}/sessions',
   middleware: [writeGuard] as const,
   summary:
-    'Add one session to a campaign you run: a Session 0 (before it starts too), a special, an irregular evening',
+    'Add one session to a campaign you run: a Session 0 (as many as it takes), a special, an irregular evening',
   description:
     'Beside its regular ones, or instead of them. A named session takes no number; an unnamed one is the next number, in a campaign with no cadence only.',
   request: {
@@ -283,7 +285,7 @@ const NOT_ADDED = {
   'too-far': ['invalid', 'That’s more than a year away.'],
   'needs-name': [
     'invalid',
-    'Give it a name. A campaign numbers its regular sessions itself, once it has started.'
+    'Give it a name. A campaign with a regular time numbers its regular sessions itself.'
   ]
 } as const
 
@@ -393,6 +395,18 @@ function plan(c: Context<V1Env>, found: CampaignPlan | undefined) {
   return found ? c.json(found, 200) : refuse(c, 'not_found', NOT_YOURS)
 }
 
+/** Whoever joined its roster just now is at its linked game sites' campaigns too, at once. */
+function seatOnSites(c: Context<V1Env>, campaignId: string, joined: string[]) {
+  const keepAlive = keepAliveOf(c)
+  if (keepAlive) for (const player of joined) syncSitesAfter(c.env, campaignId, player, keepAlive)
+}
+
+/** Starts it, if what was just done gave it its first regular session (`beginAfter`). */
+async function begin(c: Context<V1Env>, campaignId: string, actor: PersonId) {
+  const begun = await beginAfter(c.env, campaignId, actor)
+  if (begun) seatOnSites(c, campaignId, begun.joined)
+}
+
 export function campaignRoutes(v1: OpenAPIHono<V1Env>) {
   v1.openapi(planRoute, async c => {
     const userId = c.get('userId')
@@ -464,6 +478,8 @@ export function campaignRoutes(v1: OpenAPIHono<V1Env>) {
       if (error instanceof InvalidCampaign) return refuse(c, 'invalid', error.message)
       throw error
     }
+    // Its first regular time starts it, and its signups are its players.
+    await begin(c, campaign.id, userId)
     // A new reminder hour, or time zone, moves every reminder not yet sent, now rather than on the next tick.
     // Only a table whose sessions go out has day-of reminders to move.
     if (
@@ -525,7 +541,11 @@ export function campaignRoutes(v1: OpenAPIHono<V1Env>) {
     })
     if (typeof place === 'string') return refuse(c, 'invalid', place)
     const added = await addSession(c.env, campaign, { ...input, ...place }, userId)
-    if (added.ok) return c.json({ id: added.sessionId }, 201)
+    if (added.ok) {
+      // So does a first session that counts as a number.
+      await begin(c, campaign.id, userId)
+      return c.json({ id: added.sessionId }, 201)
+    }
     const [code, message] = NOT_ADDED[added.why]
     return refuse(c, code, message)
   })
@@ -536,15 +556,12 @@ export function campaignRoutes(v1: OpenAPIHono<V1Env>) {
     if (!campaign) return refuse(c, 'not_found', NOT_YOURS)
     try {
       const moved = await transition(c.env, campaign.id, c.req.valid('json').to, userId)
-      // Its signups are its players now: on its linked game sites' campaigns too.
-      const keepAlive = keepAliveOf(c)
-      if (keepAlive)
-        for (const player of moved.joined) syncSitesAfter(c.env, campaign.id, player, keepAlive)
-      // Its sessions now, rather than on the hour: whoever pressed Start is looking for them.
+      seatOnSites(c, campaign.id, moved.joined)
+      // Its sessions now, rather than on the hour: whoever brought it back is looking for them.
       if (moved.changed && moved.to === 'RUNNING')
         // It has started whatever happens here: the hourly clock makes them if this can't.
         await materialiseHorizon(c.env, new Date(), campaign.id).catch((error: unknown) =>
-          console.error('making the sessions of a campaign that started', campaign.id, error)
+          console.error('making the sessions of a campaign brought back', campaign.id, error)
         )
       const now = await planOf(c.env, campaign.id, userId)
       if (!now) return refuse(c, 'not_found', NOT_YOURS)

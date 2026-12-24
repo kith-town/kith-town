@@ -56,7 +56,7 @@ export function pollSettleRoutes(v1: OpenAPIHono<V1Env>): void {
         return refuse(
           c,
           'conflict',
-          'The campaign has started already. Close the poll, and change its dates in its settings.'
+          'The campaign has its regular time already. Close the poll, and change the time in its settings.'
         )
       default:
         return c.json({ outcome }, 200)

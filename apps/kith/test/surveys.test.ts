@@ -72,6 +72,7 @@ beforeEach(async () => {
   for (const table of [
     'survey_answers',
     'surveys',
+    'signups',
     'jobs',
     'publications',
     'audit_log',
@@ -106,6 +107,23 @@ beforeEach(async () => {
 })
 
 describe('sending a survey', () => {
+  it('asks whoever has signed up before the campaign has regular sessions', async () => {
+    await db(env).update(schema.campaigns).set({ state: 'FORMING' })
+    await db(env).insert(schema.signups).values({
+      targetType: 'campaign_forming',
+      targetId: 'umbra',
+      userId: STRANGER,
+      state: 'in'
+    })
+    const { json, id } = await send()
+    expect(json.players).toBe(3)
+    expect((await call('GET', `/surveys/${id}`, STRANGER)).status).toBe(200)
+    const inbox = await (await call('GET', '/me/inbox', STRANGER)).text()
+    expect(inbox).toContain(id)
+    await dmSurvey(env, id)
+    expect(dms.map(dm => dm.to)).toContain(STRANGER)
+  })
+
   it('is for whoever runs the campaign, and asks each of its players', async () => {
     const { res, json, id } = await send()
     expect(res.status).toBe(201)

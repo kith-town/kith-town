@@ -79,7 +79,9 @@ describe('the campaign lifecycle', () => {
     ['RUNNING', 'HIATUS'],
     ['HIATUS', 'RUNNING'],
     ['RUNNING', 'CONCLUDED'],
-    ['HIATUS', 'CONCLUDED']
+    ['HIATUS', 'CONCLUDED'],
+    // One that never met regularly can end too.
+    ['FORMING', 'CONCLUDED']
   ]
 
   const ILLEGAL: [CampaignState, CampaignState][] = [
@@ -91,8 +93,7 @@ describe('the campaign lifecycle', () => {
     ['CONCLUDED', 'HIATUS'],
     ['CONCLUDED', 'FORMING'],
     // Forming is not paused; it has not started.
-    ['FORMING', 'HIATUS'],
-    ['FORMING', 'CONCLUDED']
+    ['FORMING', 'HIATUS']
   ]
 
   it.each(LEGAL)('moves %s → %s', async (from, to) => {

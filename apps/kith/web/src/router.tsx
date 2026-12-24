@@ -40,6 +40,7 @@ import { Front as PublicFront } from './pages/Front.tsx'
 import { People } from './pages/People.tsx'
 import { SurveysTab } from './pages/SurveysTab.tsx'
 import { SurveyPage } from './pages/SurveyPage.tsx'
+import { SurveyResults } from './pages/SurveyResults.tsx'
 import { GameKnowledgePage, TableKnowledgePage } from './pages/KnowledgePage.tsx'
 import { Broken, NotFoundPage } from './pages/NotFound.tsx'
 import { Privacy } from './pages/Privacy.tsx'
@@ -99,7 +100,7 @@ function PublicOnly() {
     window.location.search
   ])
   // What only its GM opens is asked for by its GM: they sign in and are back at it.
-  const gms = /^\/games\/[^/]+\/(?:surveys|settings|sessions\/[^/]+)\/?$/.test(path)
+  const gms = /^\/games\/[^/]+\/(?:surveys(?:\/[^/]+)?|settings|sessions\/[^/]+)\/?$/.test(path)
   const game = gms ? null : path.match(/^\/(?:games|table\/campaign)\/([^/]+)/)
   if (game)
     return <Navigate to="/games/$slug" params={{ slug: decodeURIComponent(game[1]!) }} replace />
@@ -238,6 +239,16 @@ const settings = createRoute({
   path: '/settings',
   component: SettingsTab,
   staticData: { title: 'Settings' }
+})
+
+/** One survey's answers, everybody's or one player's: a page of its own, not a tab. */
+const surveyResults = createRoute({
+  getParentRoute: () => shell,
+  path: '/games/$slug/surveys/$surveyId',
+  component: SurveyResults,
+  validateSearch: (search: Record<string, unknown>): { player?: string } =>
+    typeof search.player === 'string' ? { player: search.player } : {},
+  staticData: { title: 'Survey' }
 })
 
 /** A new page arrives with the title typed on the home base. */
@@ -511,6 +522,7 @@ const routeTree = rootRoute.addChildren([
     find,
     games,
     campaign.addChildren([overview, party, sessions, session, surveys, settings]),
+    surveyResults,
     gamePage,
     inbox,
     agenda,

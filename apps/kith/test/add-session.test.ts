@@ -10,6 +10,7 @@ import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { claimedElsewhere } from '../src/circles/discord-ids.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { instantOf, occurrencesFrom, wallClockOf } from '../src/campaigns/recurrence.ts'
+import { beginRegular } from '../src/campaigns/begin.ts'
 import { materialiseHorizon } from '../src/campaigns/materialise.ts'
 import { campaignPage } from '../src/console/campaign.ts'
 import { addSession } from '../src/sessions/add.ts'
@@ -590,6 +591,40 @@ describe('POST /campaigns/{id}/sessions', () => {
     const res = await post('gm-1', { startsAt: soon() })
     expect(res.status).toBe(409)
     expect(await res.text()).toContain('paused')
+  })
+})
+
+describe('a campaign with only its Session 0s so far', () => {
+  const at = (days: number) => Math.floor(Date.now() / 1000) + days * DAY
+  const state = async () =>
+    (await db(env).select().from(schema.campaigns).where(eq(schema.campaigns.id, 'umbra')).get())
+      ?.state
+
+  it('has as many as it needs, and starts with its first numbered session', async () => {
+    await make({ state: 'FORMING' })
+    await post('gm-1', { startsAt: at(3), title: 'Session 0' })
+    await post('gm-1', { startsAt: at(10), title: 'Session 0, part 2' })
+    expect(await state()).toBe('FORMING')
+    expect((await post('gm-1', { startsAt: at(17) })).status).toBe(201)
+    expect(await state()).toBe('RUNNING')
+    expect((await sessions()).map(r => [r.number, r.title])).toEqual([
+      [null, 'Session 0'],
+      [null, 'Session 0, part 2'],
+      [1, null]
+    ])
+  })
+
+  it('is started on the hour where it could not be at the time, and no other is', async () => {
+    await make({ state: 'FORMING' })
+    await post('gm-1', { startsAt: at(3), title: 'Session 0' })
+    await beginRegular(env)
+    expect(await state()).toBe('FORMING')
+    await db(env)
+      .update(schema.campaigns)
+      .set({ recurrenceAnchor: at(7), intervalWeeks: 2 })
+      .where(eq(schema.campaigns.id, 'umbra'))
+    await beginRegular(env)
+    expect(await state()).toBe('RUNNING')
   })
 })
 

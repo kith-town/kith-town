@@ -12,7 +12,7 @@ import { dayOfClock, dayOfJob } from '../attendance/day-of.ts'
 import { type ArmedJob, rearmStatement } from '../jobs/arm.ts'
 
 /**
- * `FORMING → RUNNING ⇄ HIATUS → CONCLUDED`, and nothing else.
+ * `FORMING → RUNNING ⇄ HIATUS → CONCLUDED`, or straight to its end, and nothing else.
  *
  * One function, one edge map, and an `audit_log` row written in the same batch
  * as the state change — so there is no way to move a campaign without leaving
@@ -31,7 +31,7 @@ import { type ArmedJob, rearmStatement } from '../jobs/arm.ts'
 export type CampaignState = (typeof schema.campaigns.$inferSelect)['state']
 
 const EDGES: Record<CampaignState, readonly CampaignState[]> = {
-  FORMING: ['RUNNING'],
+  FORMING: ['RUNNING', 'CONCLUDED'],
   RUNNING: ['HIATUS', 'CONCLUDED'],
   HIATUS: ['RUNNING', 'CONCLUDED'],
   CONCLUDED: []
@@ -90,8 +90,10 @@ export async function transition(
 
   // Who joins is read outside the batch, and written inside it: a roster half-converted
   // by a crash is worse than one read a moment before it was written.
-  const starting = to === 'RUNNING' && from === 'FORMING'
-  const joining = starting ? await accepted(env, campaignId) : []
+  // Whoever signed up is its party from then on, also where it ends before a regular session.
+  const formed = from === 'FORMING'
+  const starting = formed && to === 'RUNNING'
+  const joining = formed ? await accepted(env, campaignId) : []
   const firstEvening = starting ? await firstFreeEvening(env, campaign) : undefined
   // Who of them the roster doesn't hold yet: somebody already on it (a GM put
   // there by hand) stays as they are, below, and so isn't newly joined.
@@ -132,7 +134,7 @@ export async function transition(
     eq(claims.state, 'waitlisted')
   )
   const seated = sql`EXISTS (SELECT 1 FROM campaign_members m WHERE m.campaign_id = ${campaignId} AND m.user_id = ${claims.userId})`
-  const queued = starting
+  const queued = formed
     ? await d
         .select({ userId: claims.userId })
         .from(claims)
@@ -145,7 +147,7 @@ export async function transition(
         )
         .all()
     : []
-  // The queue ends as it starts: whoever was in it asks for a seat like anybody else.
+  // The queue ends as it starts or concludes: whoever was in it asks for a seat like anybody else.
   const unqueued = d
     .update(claims)
     .set({ state: 'out', updatedAt: sql`(unixepoch())` })
@@ -171,7 +173,7 @@ export async function transition(
       })
       .onConflictDoNothing()
   )
-  const cleared = starting ? [...remembered, unqueued, ...dropLostAnswers(env, campaignId)] : []
+  const cleared = formed ? [...remembered, unqueued, ...dropLostAnswers(env, campaignId)] : []
 
   // In the same batch, so a table can't stop with its sessions still announced.
   const newcomers = joining.map(signup => signup.userId).filter(userId => !onRoster.has(userId))

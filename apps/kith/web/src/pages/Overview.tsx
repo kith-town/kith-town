@@ -5,12 +5,13 @@ import { meets, useCampaign } from '../campaign.ts'
 import { AgendaRow, CalledOff, nextOn } from '../components/AgendaRow.tsx'
 import { CampaignConduct } from '../components/CampaignConduct.tsx'
 import { GameMarks } from '../components/GameMarks.tsx'
-import { Lifecycle } from '../components/Lifecycle.tsx'
+import { OnABreak } from '../components/Lifecycle.tsx'
 import { LinesAndVeils } from '../components/LinesAndVeils.tsx'
 import { NextSession } from '../components/NextSession.tsx'
 import { Unloaded } from '../components/Notice.tsx'
 import { RosterRows } from '../components/Roster.tsx'
 import { SuggestionBox } from '../components/Safety.tsx'
+import { SessionZeroChecklist } from '../components/SessionZeroChecklist.tsx'
 import { type Said, SaidNotice, SessionMoves } from '../components/SessionMoves.tsx'
 import { ToPage } from '../components/To.tsx'
 import { onDay } from '../format.ts'
@@ -50,7 +51,7 @@ function Home({ home, runs, plays }: { home: CampaignHome; runs: boolean; plays:
   return (
     <>
       <SaidNotice said={said} />
-      {runs && (forming || listing.state === 'HIATUS') ? <Where id={id} /> : null}
+      {runs && (forming || listing.state === 'HIATUS') ? <Where home={home} /> : null}
       {inIt ? null : about}
       <section className="panel">
         <div className="panel-head label">
@@ -71,13 +72,11 @@ function Home({ home, runs, plays }: { home: CampaignHome; runs: boolean; plays:
             />
           ) : off.length ? null : (
             <p className="muted">
-              {forming
-                ? 'Sessions go on the calendar once the campaign starts.'
-                : listing.state === 'HIATUS'
-                  ? 'The campaign is on a break.'
-                  : listing.state === 'CONCLUDED'
-                    ? 'The campaign has concluded.'
-                    : 'Nothing on the calendar yet.'}
+              {listing.state === 'HIATUS'
+                ? 'The campaign is on a break.'
+                : listing.state === 'CONCLUDED'
+                  ? 'The campaign has concluded.'
+                  : 'Nothing on the calendar yet.'}
             </p>
           )}
           {runs && next ? <Unloaded what="What you can do about it" query={read} /> : null}
@@ -103,7 +102,7 @@ function Home({ home, runs, plays }: { home: CampaignHome; runs: boolean; plays:
 
       <section className="panel">
         <div className="panel-head label">
-          <h2>{forming ? 'Signed up so far' : 'Party'}</h2>
+          <h2>Party</h2>
           <Link to="/games/$slug/party" params={{ slug: id }}>
             {runs ? 'Manage the party' : 'See the party'}
           </Link>
@@ -111,7 +110,7 @@ function Home({ home, runs, plays }: { home: CampaignHome; runs: boolean; plays:
         <RosterRows
           seats={roster}
           said={plan && whatTheySaid(plan)}
-          empty={forming ? 'Nobody’s signed up yet.' : 'Nobody’s in the party yet.'}
+          empty="Nobody’s in the party yet."
         />
       </section>
 
@@ -138,13 +137,16 @@ function whatTheySaid(plan: SessionPlan): ReadonlyMap<string, string> {
   )
 }
 
-/** Not started, or on a break: the way on from there stands first. */
-function Where({ id }: { id: string }) {
-  const plan = useCampaignPlan(id)
+/** Before its regular sessions, or on a break: what there is to do about it stands first. */
+function Where({ home }: { home: CampaignHome }) {
+  const plan = useCampaignPlan(home.listing.id)
   return (
     <>
       <Unloaded what="Where it stands" query={plan} />
-      {plan.data ? <Lifecycle plan={plan.data} /> : null}
+      {plan.data?.state === 'FORMING' ? (
+        <SessionZeroChecklist plan={plan.data} home={home} />
+      ) : null}
+      {plan.data?.state === 'HIATUS' ? <OnABreak plan={plan.data} /> : null}
     </>
   )
 }

@@ -35,7 +35,8 @@ Its first specification and older issues are in the archived
   `src/campaigns/join-requests.ts`) gives nothing until whoever runs the campaign lets
   them in: `answerAsk`, the one way, from the Inbox, the Party tab or the DM. An invite
   link needs no approval. The answer is told to them either way. `campaigns.accepting_signups` is the GM's one switch for asks,
-  and starting a campaign leaves it alone. A place never waits on Discord: it is what
+  and starting a campaign leaves it alone. Nobody starts one by hand (Jrvs, Dec 24): it starts
+  with its first regular session (`src/campaigns/begin.ts`). A place never waits on Discord: it is what
   arms the invite to the circle's server (`src/hub/server-invite.ts`), then, or once they
   attach a Discord or the circle connects a server. Interested gives nothing at all.
 - **A row knows its circle.** Every campaign, game and date poll names its

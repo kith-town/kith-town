@@ -92,7 +92,7 @@ describe("a campaign's Campaign tab", () => {
     expect(gm).toMatchObject({
       id: 'hollowmere',
       state: 'FORMING',
-      nextStates: ['RUNNING'],
+      nextStates: ['CONCLUDED'],
       runsCircle: false
     })
     expect(gm.games.map(g => g.id)).toEqual(['mothership'])
@@ -210,7 +210,16 @@ describe("a campaign's Campaign tab", () => {
     ).toBe(200)
   })
 
-  it("starts a forming campaign, moving its signups onto the roster, and refuses a move it can't make", async () => {
+  it("concludes one that never played regularly, and refuses a move it can't make", async () => {
+    const cookie = await as('gm-1')
+    const to = async (state: string) =>
+      (await api('POST', '/campaigns/hollowmere/transition', cookie, { to: state })).status
+    expect(await to('HIATUS')).toBe(409)
+    expect(await to('CONCLUDED')).toBe(200)
+    expect(await to('RUNNING')).toBe(409)
+  })
+
+  it('starts by itself with its first regular time, moving its signups onto the roster', async () => {
     await db(env)
       .insert(schema.signups)
       .values({
@@ -221,32 +230,15 @@ describe("a campaign's Campaign tab", () => {
       })
       .onConflictDoNothing()
     const cookie = await as('gm-1')
-    expect(
-      (await api('POST', '/campaigns/hollowmere/transition', cookie, { to: 'CONCLUDED' })).status
-    ).toBe(409)
-    const res = await api('POST', '/campaigns/hollowmere/transition', cookie, { to: 'RUNNING' })
-    expect(res.status).toBe(200)
-    const body = (await res.json()) as { changed: boolean; plan: Plan }
-    expect(body).toMatchObject({
-      changed: true,
-      plan: { state: 'RUNNING', nextStates: ['HIATUS', 'CONCLUDED'] }
-    })
-    expect(
-      (await api('POST', '/campaigns/hollowmere/transition', cookie, { to: 'RUNNING' })).status
-    ).toBe(200)
-  })
-
-  it('has its sessions as soon as it starts, and none before', async () => {
-    const cookie = await as('gm-1')
-    const week = 7 * 86_400
-    await api('PATCH', '/campaigns/hollowmere', cookie, {
-      recurrenceAnchor: Math.floor(Date.now() / 1000) + week,
+    const nextWeek = Math.floor(Date.now() / 1000) + 7 * 86_400
+    const res = await api('PATCH', '/campaigns/hollowmere', cookie, {
+      recurrenceAnchor: nextWeek,
       intervalWeeks: 1
     })
-    const before = await api('GET', '/campaigns/hollowmere/plan', cookie)
-    expect(((await before.json()) as { upcoming: unknown[] }).upcoming).toEqual([])
-    const res = await api('POST', '/campaigns/hollowmere/transition', cookie, { to: 'RUNNING' })
-    const { plan } = (await res.json()) as { plan: { upcoming: { startsAt: number }[] } }
+    expect(res.status).toBe(200)
+    const plan = (await res.json()) as Plan & { upcoming: unknown[] }
+    expect(plan).toMatchObject({ state: 'RUNNING', nextStates: ['HIATUS', 'CONCLUDED'] })
+    // Its sessions are there at once, and only its own.
     expect(plan.upcoming.length).toBeGreaterThan(1)
     const elsewhere = await db(env)
       .select()
@@ -254,6 +246,12 @@ describe("a campaign's Campaign tab", () => {
       .where(ne(schema.sessions.campaignId, 'hollowmere'))
       .all()
     expect(elsewhere).toEqual([])
+    const roster = await db(env)
+      .select({ who: schema.campaignMembers.userId })
+      .from(schema.campaignMembers)
+      .where(eq(schema.campaignMembers.campaignId, 'hollowmere'))
+      .all()
+    expect(roster.map(seat => seat.who)).toContain('owner-2')
   })
 
   it('is a write only from Kith itself', async () => {

@@ -129,7 +129,7 @@ export async function signUp(
     if (outcome === 'not-forming')
       return {
         refused: 'closed',
-        message: 'That campaign has started. Ask to join it if you’d like to play.'
+        message: 'That campaign plays regularly now. Ask to join it if you’d like to play.'
       }
     if (outcome === 'no-such-campaign') return { refused: 'unknown', message: NO_LISTING }
     if (outcome === 'interested')
@@ -155,7 +155,7 @@ export type SignUpOutcome =
 
 const NO_LISTING = 'This campaign isn’t public, or it’s gone.'
 export const NOT_ACCEPTING = 'That campaign isn’t accepting sign-ups right now.'
-const LEAVE_ELSEWHERE = 'That campaign has started. Leave it from its page instead.'
+const LEAVE_ELSEWHERE = 'You’re in that campaign’s party. Leave it from its page instead.'
 const NOT_THIS_TIME =
   'Whoever runs that campaign said not this time. If they send you an invite link, it still works.'
 

@@ -310,8 +310,6 @@ export async function answerGone(
     else await settled
     return true
   }
-  // One that met before it was started passes through RUNNING, the only way to its end.
-  if (row?.state === 'FORMING') await transition(env, campaignId, 'RUNNING', person)
   await transition(env, campaignId, 'CONCLUDED', person)
   // Over, so its dates still to come are off, and nobody is reminded of one or asked about it.
   const { results: toCome } = await env.DB.prepare(`SELECT id FROM sessions WHERE ${TO_COME}`)

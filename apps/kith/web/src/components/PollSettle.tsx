@@ -71,7 +71,7 @@ export function PollSettle({
         <p>
           {movesSession
             ? 'That session can’t move any more: it’s locked or over, or every date here has gone.'
-            : 'The campaign has started, so its first day is set.'}
+            : 'The campaign has its regular time already.'}
         </p>
         {failed}
         <div className="row">

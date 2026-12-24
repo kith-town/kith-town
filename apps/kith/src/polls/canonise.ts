@@ -16,6 +16,7 @@ import { RESCHEDULE_JOB, STILL_TO_OPEN } from './reschedule.ts'
 import { lockSession } from '../sessions/lifecycle.ts'
 import { APPLY_JOB, type ApplyPayload } from './apply-job.ts'
 import { carryOver } from './carry-over.ts'
+import { beginAfter } from '../campaigns/begin.ts'
 import { anchorFrom, isFormingPoll } from './anchor.ts'
 import type { PollView } from './render.ts'
 import type { Interaction } from '../discord/types.ts'
@@ -332,6 +333,8 @@ export async function applyOutcomes(
     throw error
   }
   if (poll.targetSessionId && won.length === 0) await settleUnmoved(env, poll.targetSessionId)
+  // Its first day, for a campaign that says how often it repeats: that is its regular time.
+  if (forming && won.length > 0 && poll.campaignId) await beginAfter(env, poll.campaignId, null)
 
   return pollView(env, pollId, new Date())
 }
