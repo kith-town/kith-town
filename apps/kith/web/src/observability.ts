@@ -18,9 +18,8 @@ import {
 } from '@kithtown/worker/errors/browser'
 
 const observability = createBrowserObservability({
-  // The browser abandoning its own view transition, and a wallet extension's
-  // injected `window.ethereum`: neither is Kith's to fix.
-  ignoreErrors: [...ABANDONED_VIEW_TRANSITIONS, 'window.ethereum']
+  // The browser abandoning its own view transition is not Kith's to fix.
+  ignoreErrors: ABANDONED_VIEW_TRANSITIONS
 })
 
 /** Starts reporting in a production build; call once, before the app renders. */

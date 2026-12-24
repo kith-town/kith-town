@@ -12,7 +12,8 @@
  * show every piece by design, do not. A UI element is used through any of its
  * entries (`ui/<el>`, `ui/react/<el>`, `ui/vue/<el>`, `ui/astro/<el>`) or its
  * tag (`<st-<el>`) in a site's own source. Kith.town's own pieces are the same
- * two kinds under `kith/`.
+ * two kinds under `kith/`. A subpath another kit package imports is in use too:
+ * dropping it would break that package.
  */
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
@@ -123,6 +124,15 @@ export function readSources(dir: string): string[] {
   return out
 }
 
+/** Every kit package's own source, but `kithtown`'s, which re-exports every piece. */
+export function readKitSources(packages: string): string[] {
+  return readdirSync(packages)
+    .filter(name => name !== 'kithtown')
+    .map(name => join(packages, name, 'src'))
+    .filter(existsSync)
+    .flatMap(readSources)
+}
+
 function main(): void {
   const args = process.argv.slice(2)
   const asJson = args.includes('--json')
@@ -160,12 +170,16 @@ function main(): void {
         }
       ).exports
     )
-    const pieces = [
-      ...subpathPieces(exportKeys),
+    const subpaths = subpathPieces(exportKeys)
+    const elements = [
       ...uiPieces(readdirSync(join(ROOT, 'packages/ui/src'))),
       ...uiPieces(readdirSync(join(ROOT, 'packages/ui/src/kith')), 'kith')
     ]
-    const unused = unusedPieces(pieces, sources)
+    const pieces = [...subpaths, ...elements]
+    const unused = [
+      ...unusedPieces(subpaths, [...sources, ...readKitSources(join(ROOT, 'packages'))]),
+      ...unusedPieces(elements, sources)
+    ]
     if (asJson) {
       console.log(JSON.stringify({ pieces: pieces.length, unused, skipped }))
       return

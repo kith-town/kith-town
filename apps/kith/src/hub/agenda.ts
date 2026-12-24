@@ -55,57 +55,72 @@ export async function agendaFor(
 
   const visibility = new Map<string, string>()
   const circles = new Map<string, string>()
-  for (const ids of chunks(campaignIds)) {
-    for (const row of await d
-      .select({
-        id: schema.campaigns.id,
-        visibility: schema.campaigns.visibility,
-        staging: schema.campaigns.staging,
-        circleId: schema.campaigns.circleId
-      })
-      .from(schema.campaigns)
-      .where(inArray(schema.campaigns.id, ids))
-      .all()) {
-      visibility.set(row.id, siteVisibility(row.visibility, row.staging))
-      circles.set(row.id, circleOf(row))
-    }
+  const { userId } = viewer
+  // None of the four needs another's answer, so they are asked at once.
+  const [campaigns, seats, places, answers] = await Promise.all([
+    Promise.all(
+      chunks(campaignIds).map(ids =>
+        d
+          .select({
+            id: schema.campaigns.id,
+            visibility: schema.campaigns.visibility,
+            staging: schema.campaigns.staging,
+            circleId: schema.campaigns.circleId
+          })
+          .from(schema.campaigns)
+          .where(inArray(schema.campaigns.id, ids))
+          .all()
+      )
+    ),
+    userId
+      ? d
+          .select({
+            id: schema.campaignMembers.campaignId,
+            role: schema.campaignMembers.role,
+            ghost: schema.campaignMembers.ghost
+          })
+          .from(schema.campaignMembers)
+          .where(eq(schema.campaignMembers.userId, userId))
+          .all()
+      : [],
+    userId ? placesOf(env, userId) : [],
+    userId
+      ? Promise.all(
+          chunks(agenda.rows.map(r => r.sessionId)).map(ids =>
+            d
+              .select({
+                sessionId: schema.attendance.sessionId,
+                intent: schema.attendance.intent,
+                excused: schema.attendance.excused
+              })
+              .from(schema.attendance)
+              .where(
+                and(eq(schema.attendance.userId, userId), inArray(schema.attendance.sessionId, ids))
+              )
+              .all()
+          )
+        )
+      : []
+  ])
+  for (const row of campaigns.flat()) {
+    visibility.set(row.id, siteVisibility(row.visibility, row.staging))
+    circles.set(row.id, circleOf(row))
   }
-  if (viewer.userId) {
-    const userId = viewer.userId
-    for (const row of await d
-      .select({
-        id: schema.campaignMembers.campaignId,
-        role: schema.campaignMembers.role,
-        ghost: schema.campaignMembers.ghost
-      })
-      .from(schema.campaignMembers)
-      .where(eq(schema.campaignMembers.userId, userId))
-      .all()) {
-      // A GM row wins over a player row for the same table.
-      if (myCampaigns.get(row.id) !== 'gm')
-        myCampaigns.set(row.id, row.role === 'gm' ? 'gm' : 'player')
-      if (row.ghost === 1) ghostAt.add(row.id)
-    }
-    // A place at a table still forming is a seat at its Session 0.
-    for (const { campaignId } of await placesOf(env, userId)) {
-      if (!myCampaigns.has(campaignId)) myCampaigns.set(campaignId, 'player')
-    }
-    for (const ids of chunks(agenda.rows.map(r => r.sessionId))) {
-      for (const row of await d
-        .select({
-          sessionId: schema.attendance.sessionId,
-          intent: schema.attendance.intent,
-          excused: schema.attendance.excused
-        })
-        .from(schema.attendance)
-        .where(and(eq(schema.attendance.userId, userId), inArray(schema.attendance.sessionId, ids)))
-        .all()) {
-        intents.set(row.sessionId, {
-          myIntent: row.intent,
-          excused: row.intent === 'out' && row.excused === 1
-        })
-      }
-    }
+  for (const row of seats) {
+    // A GM row wins over a player row for the same table.
+    if (myCampaigns.get(row.id) !== 'gm')
+      myCampaigns.set(row.id, row.role === 'gm' ? 'gm' : 'player')
+    if (row.ghost === 1) ghostAt.add(row.id)
+  }
+  // A place at a table still forming is a seat at its Session 0.
+  for (const { campaignId } of places) {
+    if (!myCampaigns.has(campaignId)) myCampaigns.set(campaignId, 'player')
+  }
+  for (const row of answers.flat()) {
+    intents.set(row.sessionId, {
+      myIntent: row.intent,
+      excused: row.intent === 'out' && row.excused === 1
+    })
   }
 
   const rows: HubAgendaRow[] = []

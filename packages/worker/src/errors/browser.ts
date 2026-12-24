@@ -148,7 +148,7 @@ export const ABANDONED_VIEW_TRANSITIONS: readonly string[] = [
  *   nothing in it to act on.
  * - **`__gCrWeb`**: Chrome on iOS's own injected script, reached for in a
  *   frame it was not injected into (`Can't find variable: __gCrWeb`).
- * - **`window.ethereum`**: Brave's built-in wallet on iOS runs
+ * - **`window.ethereum`**: a wallet's injected script. Brave's built-in wallet on iOS runs
  *   `window.ethereum.selectedAddress = undefined` as an inline script in every
  *   page, and it throws where the wallet object is missing. Its stack names
  *   only the page itself (`global code@https://example.com/:1:16`), so the
@@ -166,7 +166,7 @@ const BROWSER_NOISE = [
   'ResizeObserver loop',
   'NonError: Script error.',
   '__gCrWeb',
-  'window.ethereum.selectedAddress',
+  'window.ethereum',
   '__firefox__'
 ]
 
@@ -347,6 +347,10 @@ type PreloadErrorEvent = Event & { payload?: unknown }
  * A chunk that fails some other way (a `<script>` tag, a plain fetch) is not
  * covered.
  *
+ * Offline, it does nothing: the chunk is not gone, only out of reach, and a
+ * reload would swap an open page for the browser's own error page. The import
+ * rejects as any other does, and the one reload is kept for a real stale chunk.
+ *
  * Every field defaults to the browser's own; tests inject them.
  */
 export interface ChunkRecoveryDeps {
@@ -358,6 +362,8 @@ export interface ChunkRecoveryDeps {
   reload?: (() => void) | undefined
   /** Defaults to `Date.now`. */
   now?: (() => number) | undefined
+  /** Whether the browser has a network. Defaults to `navigator.onLine`. */
+  online?: (() => boolean) | undefined
 }
 
 /**
@@ -500,6 +506,8 @@ export function createBrowserObservability(
       const storage: Storage | undefined = deps.storage ?? sessionStorageOrNone()
       const reload = deps.reload ?? (() => globalThis.location.reload())
       const now = deps.now ?? Date.now
+      // Only a plain `false` is offline: where there is no answer, recovery goes on.
+      const online = deps.online ?? (() => globalThis.navigator?.onLine !== false)
       // Per document (`reloadScheduled`, above): once a reload is on its way,
       // every later chunk failure in this page is the same deploy skew.
       // Without it a page that fails several imports at once would report one
@@ -511,6 +519,7 @@ export function createBrowserObservability(
           event.preventDefault()
           return
         }
+        if (!online()) return
         const error = (event as PreloadErrorEvent).payload ?? event
         const at = now()
         const last = readLastReloadAt(storage)

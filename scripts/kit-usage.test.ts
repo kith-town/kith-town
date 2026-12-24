@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { readSources, subpathPieces, uiPieces, unusedPieces } from './kit-usage'
+import { readKitSources, readSources, subpathPieces, uiPieces, unusedPieces } from './kit-usage'
 
 test('subpathPieces leaves out the root, package.json, assets and UI', () => {
   expect(
@@ -75,5 +75,26 @@ test('a preset extended from biome.jsonc is a use', () => {
     expect(unusedPieces(subpathPieces(['./gates/biome']), readSources(site))).toEqual([])
   } finally {
     rmSync(site, { recursive: true, force: true })
+  }
+})
+
+test("a subpath another kit package imports is in use, but kithtown's re-export is not a use", () => {
+  const packages = mkdtempSync(join(tmpdir(), 'kit-packages-'))
+  try {
+    for (const [name, code] of [
+      ['gates', "import { wranglerProblems } from '@kithtown/worker/errors/check'"],
+      ['kithtown', "export * from '@kithtown/worker/usage'"]
+    ] as const) {
+      mkdirSync(join(packages, name, 'src'), { recursive: true })
+      writeFileSync(join(packages, name, 'src', 'index.ts'), code)
+    }
+    expect(
+      unusedPieces(
+        subpathPieces(['./worker/errors/check', './worker/usage']),
+        readKitSources(packages)
+      )
+    ).toEqual(['worker/usage'])
+  } finally {
+    rmSync(packages, { recursive: true, force: true })
   }
 })

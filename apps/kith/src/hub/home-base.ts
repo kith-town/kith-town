@@ -11,7 +11,6 @@ import { personFrom, type Person } from './people.ts'
 import { canAct, runsCircle, type Viewer } from './visibility.ts'
 import { SITE_IDS, type Site } from '../sites.ts'
 import { charactersFor, type CmsCharacter } from '../cms/content.ts'
-import { circleOfCampaign } from '../circles/index.ts'
 
 /**
  * Every game's home base, at `/games/<slug>`.
@@ -165,9 +164,13 @@ async function calendarUrlFor(
  * a role on every page view. The site's cached organiser flag stands in for
  * the role on `HOME_CIRCLE`'s campaigns.
  */
-async function mayName(env: Env, campaignId: string, viewer: Viewer): Promise<boolean> {
+async function mayName(
+  env: Env,
+  campaignId: string,
+  circleId: string,
+  viewer: Viewer
+): Promise<boolean> {
   if (!viewer.userId) return false
-  const circleId = await circleOfCampaign(env, campaignId)
   if (runsCircle(viewer, circleId)) return true
   return canAct(env, viewer.userId, { circleId, campaignId })
 }
@@ -177,6 +180,11 @@ function playing(row: HubAgendaRow): boolean {
   return !row.inJeopardy && row.state !== 'CANCELLED' && row.state !== 'PLAYED'
 }
 
+/**
+ * What does not need another's answer is asked at once: each read crosses to
+ * the database's region and back, so one after another they kept a GM in
+ * Europe waiting three seconds.
+ */
 async function campaignHome(
   env: Env,
   listing: Listing,
@@ -184,35 +192,37 @@ async function campaignHome(
   origin: string,
   now: Date
 ): Promise<CampaignHome> {
-  const member = await isMemberOf(env, 'campaign', listing.id, viewer.userId)
-  const { asOf, rows } = await agendaFor(env, viewer, 'public', now, HORIZON_DAYS, {
-    campaignId: listing.id,
-    underway: true
-  })
+  const circleId = listing.circle.id
+  const runs = runsCircle(viewer, circleId)
+  const [member, { asOf, rows }, canName, calendarUrl] = await Promise.all([
+    isMemberOf(env, 'campaign', listing.id, viewer.userId),
+    agendaFor(env, viewer, 'public', now, HORIZON_DAYS, { campaignId: listing.id, underway: true }),
+    mayName(env, listing.id, circleId, viewer),
+    calendarUrlFor(env, viewer, origin, listing.id)
+  ])
+  const [roster, past, links, pages] = await Promise.all([
+    campaignRoster(env, listing, runs || member, viewer.userId),
+    viewer.userId ? pastSessions(env, listing.id, now, member || runs) : [],
+    linksFor(env, 'campaign', listing.id, viewer, member, circleId),
+    pagesFor(env, 'campaign', listing.id, viewer, member, circleId)
+  ])
   const underway = rows.find(row => row.startsAt < asOf && playing(row))
   return {
     kind: 'campaign',
     slug: listing.id,
     listing,
     member,
-    canEdit: runsCircle(viewer, listing.circle.id),
-    roster: await campaignRoster(
-      env,
-      listing,
-      runsCircle(viewer, listing.circle.id) || member,
-      viewer.userId
-    ),
+    canEdit: runs,
+    roster,
     // One that starts this second is still to come, as on every calendar here.
     upcoming: rows.filter(row => row.startsAt >= asOf),
     // Nobody is asked about a session they are in the middle of: a late Out would put it on hold.
     underway: underway ? { ...underway, canAnswer: false } : null,
-    past: viewer.userId
-      ? await pastSessions(env, listing.id, now, member || runsCircle(viewer, listing.circle.id))
-      : [],
-    canName: await mayName(env, listing.id, viewer),
-    calendarUrl: await calendarUrlFor(env, viewer, origin, listing.id),
-    links: await linksFor(env, 'campaign', listing.id, viewer, member, listing.circle.id),
-    pages: await pagesFor(env, 'campaign', listing.id, viewer, member, listing.circle.id)
+    past,
+    canName,
+    calendarUrl,
+    links,
+    pages
   }
 }
 
@@ -281,17 +291,19 @@ async function campaignRoster(
   viewerId: string | undefined
 ): Promise<Seat[]> {
   const d = db(env)
-  const members = await d
-    .select({ member: schema.campaignMembers, user: schema.users })
-    .from(schema.campaignMembers)
-    .innerJoin(schema.users, eq(schema.campaignMembers.userId, schema.users.id))
-    .where(eq(schema.campaignMembers.campaignId, listing.id))
-    .orderBy(asc(schema.campaignMembers.joinedAt))
-    .all()
   // A character is kept in the words table, per game and player (docs/CMS.md),
   // or by the player themselves on this page. Theirs wins once they've
   // written it; until then the CMS's wins over the name given at signup.
-  const characters = await charactersFor(env, listing.id)
+  const [members, characters] = await Promise.all([
+    d
+      .select({ member: schema.campaignMembers, user: schema.users })
+      .from(schema.campaignMembers)
+      .innerJoin(schema.users, eq(schema.campaignMembers.userId, schema.users.id))
+      .where(eq(schema.campaignMembers.campaignId, listing.id))
+      .orderBy(asc(schema.campaignMembers.joinedAt))
+      .all(),
+    charactersFor(env, listing.id)
+  ])
   const characterOf = (
     user: { id: PersonId; discordId: DiscordId | null; username: string | null },
     fallback: string | null
