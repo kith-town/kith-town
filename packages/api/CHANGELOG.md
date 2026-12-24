@@ -1,11 +1,11 @@
 # @kithtown/api
 
-## 5.0.0
+## 5.1.0
 
 ### Patch Changes
 
-- Updated dependencies []:
-  - @kithtown/core@5.0.0
+- Updated dependencies [[`529bcda`](https://github.com/kith-town/kith-town/commit/529bcda1695b68ee4e2e48590597b16109de3518)]:
+  - @kithtown/core@5.1.0
 
 ## 4.1.0
 
