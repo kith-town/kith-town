@@ -293,6 +293,16 @@ declare module 'svelte/elements' {
       readonly message?: string | undefined
       readonly compact?: boolean | undefined
     }
+    'st-ghost': Base & {
+      /** How many lines of text it stands for. */
+      readonly lines?: number | undefined
+      /** A taller bar first, where a heading will be. */
+      readonly heading?: boolean | undefined
+      /** One block, --st-ghost-width by --st-ghost-height. */
+      readonly box?: boolean | undefined
+      /** What a screen reader hears; empty says nothing. */
+      readonly label?: string | undefined
+    }
     'st-status': Base & {
       readonly tone?: StatusTone | undefined
     }

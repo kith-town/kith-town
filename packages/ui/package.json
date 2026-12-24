@@ -538,6 +538,7 @@
     "./choice.css": "./css/choice.css",
     "./kith/sign-in.css": "./css/sign-in.css",
     "./focus.css": "./css/focus.css",
+    "./ghost.css": "./css/ghost.css",
     "./frame.css": "./css/frame.css",
     "./page.css": "./css/page.css",
     "./how-to.css": "./css/how-to.css",
@@ -697,7 +698,20 @@
         "default": "./dist/react/offline.js"
       }
     },
-    "./astro/offline": "./astro/Offline.astro"
+    "./astro/offline": "./astro/Offline.astro",
+    "./ghost": {
+      "import": {
+        "types": "./dist/ghost.d.ts",
+        "default": "./dist/ghost.js"
+      }
+    },
+    "./react/ghost": {
+      "import": {
+        "types": "./dist/react/ghost.d.ts",
+        "default": "./dist/react/ghost.js"
+      }
+    },
+    "./astro/ghost": "./astro/Ghost.astro"
   },
   "scripts": {
     "build": "bun -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && bunup && bun scripts/tag-types.ts",

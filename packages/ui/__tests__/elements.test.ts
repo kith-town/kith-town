@@ -41,6 +41,7 @@ import type { StSearch } from '../src/search'
 import { filterResults } from '../src/search'
 import type { StSegmented } from '../src/segmented'
 import '../src/segmented'
+import '../src/ghost'
 import '../src/state'
 import type { StSwitch } from '../src/switch'
 import '../src/switch'
@@ -1657,6 +1658,15 @@ describe('states and reference', () => {
     const loading = await mount('<st-state kind="loading" heading="Fetching sheets"></st-state>')
     expect(text(loading)).toContain('Fetching sheets')
     expect(shadow(loading).querySelector('[role="status"]')).not.toBeNull()
+  })
+
+  test('st-ghost draws its lines, hidden from a screen reader, and says so once', async () => {
+    const ghost = await mount('<st-ghost lines="3" heading></st-ghost>')
+    expect(ghost.shadowRoot?.querySelectorAll('[part="bar"]')).toHaveLength(4)
+    expect(ghost.shadowRoot?.querySelector('[role="status"]')?.textContent).toBe('Loading…')
+    const box = await mount('<st-ghost box label=""></st-ghost>')
+    expect(box.shadowRoot?.querySelectorAll('[part="bar"]')).toHaveLength(1)
+    expect(box.shadowRoot?.querySelector('[role="status"]')).toBeNull()
   })
 
   test('st-state with an empty heading and message is just its slots', async () => {

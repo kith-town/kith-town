@@ -1,0 +1,111 @@
+/*
+ * @kithtown/ui ghost boxes before any script: `<st-ghost>` in static HTML draws
+ * its bars from this sheet until the element takes over, in the same place and
+ * the same size. For a page whose first wait is in the HTML itself.
+ * `lines` is read up to 8. Every selector is wrapped in :where(), so a site's
+ * own rules win without a fight.
+ */
+:where(st-ghost:not(:defined)) {
+  --st-ghost-rest: 0;
+  --st-ghost-fill: var(--st-ghost, color-mix(in srgb, currentColor 12%, transparent));
+  display: block;
+  max-inline-size: 100%;
+  block-size: calc((var(--st-ghost-rest) + 1) * 1lh);
+  /* The lines but the last, then the last; each bar 0.75em in the middle of its line. */
+  background-image:
+    repeating-linear-gradient(
+      transparent 0 calc(0.5lh - 0.375em),
+      var(--st-ghost-fill) 0 calc(0.5lh + 0.375em),
+      transparent 0 1lh
+    ),
+    linear-gradient(var(--st-ghost-fill) 0 0);
+  background-position:
+    0 0,
+    0 calc(100% - 0.5lh + 0.375em);
+  background-repeat: no-repeat;
+  background-size:
+    var(--st-ghost-width, 100%) calc(var(--st-ghost-rest) * 1lh),
+    var(--st-ghost-width, 62%) 0.75em;
+  animation:
+    st-ghost-come 200ms var(--st-ghost-delay, 500ms) both,
+    st-ghost-breathe 1.8s calc(var(--st-ghost-delay, 500ms) + 200ms) ease-in-out infinite;
+}
+:where(st-ghost:not(:defined, [lines]), st-ghost[lines='1']:not(:defined)) {
+  background-size:
+    0 0,
+    var(--st-ghost-width, 100%) 0.75em;
+}
+:where(st-ghost[lines='2']) {
+  --st-ghost-rest: 1;
+}
+:where(st-ghost[lines='3']) {
+  --st-ghost-rest: 2;
+}
+:where(st-ghost[lines='4']) {
+  --st-ghost-rest: 3;
+}
+:where(st-ghost[lines='5']) {
+  --st-ghost-rest: 4;
+}
+:where(st-ghost[lines='6']) {
+  --st-ghost-rest: 5;
+}
+:where(st-ghost[lines='7']) {
+  --st-ghost-rest: 6;
+}
+:where(st-ghost[lines='8']) {
+  --st-ghost-rest: 7;
+}
+/* A heading's bar stands above the lines, in room of its own. */
+:where(st-ghost[heading]:not(:defined))::before {
+  content: '';
+  display: block;
+  block-size: calc(var(--st-text-lg, 1.25rem) * 1.25);
+  margin-block-end: var(--st-space-2, 0.5rem);
+  background:
+    linear-gradient(var(--st-ghost-fill) 0 0) 0 50% / var(--st-ghost-width, 45%)
+    calc(var(--st-text-lg, 1.25rem) * 0.75) no-repeat;
+}
+:where(st-ghost[heading]:not(:defined)) {
+  block-size: calc(
+    (var(--st-ghost-rest) + 1) *
+    1lh +
+    var(--st-text-lg, 1.25rem) *
+    1.25 +
+    var(--st-space-2, 0.5rem)
+  );
+  background-position:
+    0 calc(var(--st-text-lg, 1.25rem) * 1.25 + var(--st-space-2, 0.5rem)),
+    0 calc(100% - 0.5lh + 0.375em);
+}
+:where(st-ghost[box]:not(:defined)) {
+  display: inline-block;
+  vertical-align: middle;
+  inline-size: var(--st-ghost-width, var(--st-tap, 44px));
+  block-size: var(--st-ghost-height, var(--st-tap, 44px));
+  border-radius: var(--st-radius, 6px);
+  background: var(--st-ghost-fill);
+}
+:where(st-ghost[hidden]:not(:defined)) {
+  display: none;
+}
+@keyframes st-ghost-come {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes st-ghost-breathe {
+  50% {
+    opacity: 0.5;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(st-ghost:not(:defined)) {
+    animation: st-ghost-come 1ms var(--st-ghost-delay, 500ms) both;
+  }
+}
+@media print {
+  :where(st-ghost:not(:defined)) {
+    display: none;
+  }
+}
