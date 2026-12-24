@@ -25,13 +25,13 @@ import {
   Agenda,
   CatalogEntry,
   Copy,
-  GameSummary,
   HomeBase,
   Listing,
   Page,
   PublicCampaign,
   TableView
 } from './schemas.ts'
+import { GameSummary } from './game-summary.ts'
 import { PastAgenda } from './agenda-schema.ts'
 import { SiteSession } from './session-schema.ts'
 

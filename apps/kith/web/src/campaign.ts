@@ -6,8 +6,9 @@ import { cadence, zoneShort } from './format.ts'
 
 type HomeBase = Schemas['HomeBase']
 
-export const useHome = (slug: string) =>
+export const useHome = (slug: string, enabled = true) =>
   useQuery({
+    enabled,
     queryKey: ['home', slug],
     queryFn: () =>
       api<{ asOf: number; home: HomeBase }>(`/api/v1/homes/${encodeURIComponent(slug)}`),

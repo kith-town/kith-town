@@ -29,6 +29,8 @@ export interface CampaignCardData {
   readonly lead?: string | null | undefined
   /** The reader is in it: the card is tagged. */
   readonly mine?: boolean | undefined
+  /** The reader asked to join and waits for its GM: the card is tagged with that. */
+  readonly asked?: boolean | undefined
 
   // What only the people on the table see: the `member` variant reads these.
 

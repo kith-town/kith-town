@@ -220,61 +220,27 @@ function Slides({ slides }: { slides: GameSummary[] }) {
   )
 }
 
-/**
- * A game's own page for someone signed out: its slide from the slideshow,
- * standing still. No details beyond what the game is, and the way in at the
- * bottom (taking a seat, when it is signing up).
- */
-export function StillSlide({
-  game,
-  action,
-  facts
-}: {
-  game: GameSummary
-  action?: ReactNode
-  /** More about it, under its words. */
-  facts?: ReactNode
-}) {
-  useNoScroll()
-  return (
-    <div className="show" data-st-mode="dark">
-      <Top about={false} />
-      <main className="show-main">
-        <section className="show-slides">
-          <Slide game={game} current still position="" facts={facts} />
-        </section>
-      </main>
-      <Footer action={action} hint={false} marks={<GameChips game={game} />} />
-    </div>
-  )
-}
-
 type Motion = 'in-next' | 'in-prev' | 'out-next' | 'out-prev'
 
 function Slide({
   game,
   current,
   position,
-  still = false,
-  motion,
-  facts
+  motion
 }: {
   game: GameSummary
   current: boolean
   position: string
-  still?: boolean
   /** How this slide is moving: coming in, or going out, and from which side. */
   motion?: Motion | undefined
-  facts?: ReactNode
 }) {
   return (
     <article
       className="show-slide"
-      aria-roledescription={still ? undefined : 'slide'}
-      aria-label={still ? game.name : `${game.name}, ${position}`}
+      aria-roledescription="slide"
+      aria-label={`${game.name}, ${position}`}
       aria-hidden={current ? undefined : true}
       data-current={current ? '' : undefined}
-      data-still={still ? '' : undefined}
       data-motion={motion}
       inert={current ? undefined : true}
     >
@@ -289,11 +255,7 @@ function Slide({
       {/* Over a picture the words sit on a soft frosted card, so bright art can't wash them out. */}
       <div className={game.imageUrl ? 'show-slide-words words-card' : 'show-slide-words'}>
         <h1>
-          {still || game.state === 'CONCLUDED' ? (
-            game.name
-          ) : (
-            <GameLink game={game}>{game.name}</GameLink>
-          )}
+          {game.state === 'CONCLUDED' ? game.name : <GameLink game={game}>{game.name}</GameLink>}
         </h1>
         {game.tagline ? <p className="show-tagline">{game.tagline}</p> : null}
         {game.pitch ? (
@@ -301,18 +263,14 @@ function Slide({
             <Markdown source={game.pitch} />
           </div>
         ) : null}
-        {still ? (
-          facts
-        ) : (
-          <div className="row" style={{ gap: '8px 18px', fontSize: 14 }}>
-            {game.next ? (
-              <span className="num">
-                Next session {inDays(game.next)}, {stamp(game.next)}
-              </span>
-            ) : null}
-            {game.open ? <span className="pill accent">Signing up</span> : null}
-          </div>
-        )}
+        <div className="row" style={{ gap: '8px 18px', fontSize: 14 }}>
+          {game.next ? (
+            <span className="num">
+              Next session {inDays(game.next)}, {stamp(game.next)}
+            </span>
+          ) : null}
+          {game.open ? <span className="pill accent">Signing up</span> : null}
+        </div>
       </div>
     </article>
   )
@@ -326,35 +284,15 @@ function GameLink({ game, children }: { game: GameSummary; children: ReactNode }
   )
 }
 
-/**
- * A game's line, the same on its slide and on its own page signed out: its system, who runs it, and its theme (played only on a press).
- */
+/** A game's line on its slide: its system, who runs it, and its theme (played only on a press). */
 function GameChips({ game }: { game: GameSummary }) {
   return <GameMarks system={game.label} lead={leadChip(game)} soundUrl={game.soundUrl} />
 }
 
-/** The bottom of the slideshow and of a game's own page: the dots on the left, the game's chips just above the way in. */
-function Footer({
-  children,
-  action,
-  hint = true,
-  marks
-}: {
-  children?: ReactNode
-  action?: ReactNode
-  hint?: boolean
-  marks?: ReactNode
-}) {
+/** The bottom of the slideshow: the dots on the left, the game's chips just above the way in. */
+function Footer({ children, marks }: { children?: ReactNode; marks?: ReactNode }) {
   // Signed in, the slideshow is at /slideshow, and the way out is back to Kith.
   const signedIn = useMe().data?.signedIn === true
-  if (signedIn && !action) {
-    action = (
-      <Link to="/" className="btn">
-        Back to Kith.town
-      </Link>
-    )
-    hint = false
-  }
   return (
     <footer className="show-bottom">
       {children ?? <span />}
@@ -372,11 +310,17 @@ function Footer({
               Privacy
             </a>
           )}
-          {hint ? <span className="muted show-hint">Playing in one of these?</span> : null}
-          {action ?? (
-            <Button variant="primary" href={signInHref()}>
-              Sign in
-            </Button>
+          {signedIn ? (
+            <Link to="/" className="btn">
+              Back to Kith.town
+            </Link>
+          ) : (
+            <>
+              <span className="muted show-hint">Playing in one of these?</span>
+              <Button variant="primary" href={signInHref()}>
+                Sign in
+              </Button>
+            </>
           )}
         </div>
       </div>

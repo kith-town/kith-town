@@ -319,28 +319,6 @@ export const Copy = z
   })
   .openapi('Copy')
 
-export const GameSummary = z
-  .object({
-    kind: z.enum(['campaign']),
-    slug: z.string(),
-    name: z.string(),
-    state: z.string(),
-    label: z.string().nullable(),
-    tagline: z.string().nullable(),
-    pitch: z.string().nullable(),
-    imageUrl: z.string().nullable(),
-    logoUrl: z.string().nullable(),
-    lead: orNull(Person),
-    soundUrl: z.string().nullable(),
-    players: z.number().int(),
-    capacity: z.number().int().nullable(),
-    next: z.number().int().nullable(),
-    mine: z.boolean(),
-    runs: z.boolean(),
-    open: z.boolean()
-  })
-  .openapi('GameSummary')
-
 const CampaignHome = z
   .object({
     kind: z.literal('campaign'),

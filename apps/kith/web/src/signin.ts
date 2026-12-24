@@ -31,6 +31,10 @@ function currentPath(): string {
   return onSignInPage() ? (new URLSearchParams(search).get('to') ?? '/') : pathname + search
 }
 
+/** Something the address of a sign-in page carries. */
+export const signInQuery = (name: 'to' | 'site'): string | null =>
+  new URLSearchParams(window.location.search).get(name)
+
 /** The game site a sign-in page was opened for (`?site=`), kept from one to the next. */
 function forSite(): { site?: string } {
   if (!onSignInPage()) return {}
@@ -39,8 +43,8 @@ function forSite(): { site?: string } {
 }
 
 /**
- * One click from a signup button to signed up: signed out, the button signs
- * you in with what you pressed riding along in `next`, and the page finishes
+ * One click from a signup button to signed up: signed out, the button has you make an
+ * account, or sign in to yours, with what you pressed riding along in `next`, and the page finishes
  * the signup when you come back. `for` names the listing so a page with
  * several cards finishes only the one pressed.
  */
@@ -55,7 +59,29 @@ export function signUpThroughSignIn(
   url.searchParams.set('signup', action)
   url.searchParams.set('for', `${listing.kind}:${listing.id}`)
   url.searchParams.delete('signin')
-  return signInHref(url.pathname + url.search)
+  return signUpHref(url.pathname + url.search)
+}
+
+/** Where "Run a campaign" goes, on the way in as after it. */
+export const RUN_ONE = '/games?show=run'
+
+/** What signing in is on the way to, read from its `to`: joining a campaign, or running one. */
+export function wayTo(
+  to: string | null
+): { run: true } | { campaign: string; action: SignupAction } | null {
+  if (to === RUN_ONE) return { run: true }
+  if (!to?.startsWith('/')) return null
+  try {
+    const { pathname, searchParams } = new URL(to, 'https://kith.invalid')
+    // Any of the campaign's tabs: signed out, each shows the same page.
+    const slug = /^\/games\/([^/]+)(?:\/[^/]+)?\/?$/.exec(pathname)?.[1]
+    const action = searchParams.get('signup')
+    if (!slug || (action !== 'in' && action !== 'interested')) return null
+    return { campaign: decodeURIComponent(slug), action }
+  } catch {
+    // Not an address: the form goes nowhere it doesn't know either.
+    return null
+  }
 }
 
 /** The signup a sign-in brought back for this listing, if any. */

@@ -27,6 +27,7 @@ import { relFor } from '../internal/rel'
 import { tokens } from '../internal/styles'
 import { stampMark } from '../internal/kithtown-stamp-mark'
 import { day, sessionDay, time, when } from '../internal/campaign-card-dates'
+import { seatsLeft } from '../internal/campaign-card-seats'
 import { campaignWord, cssString, initial, initials, safeUrl } from '../internal/campaign-card-text'
 import { memberStyles } from '../internal/campaign-card-member-styles'
 import { publicStyles } from '../internal/campaign-card-public-styles'
@@ -58,9 +59,6 @@ export interface CampaignCardAnswerDetail {
 
 const ANSWERS: readonly CampaignCardAnswer[] = ['in', 'maybe', 'out']
 
-/** Seats drawn as squares up to this many; a bigger table gets the count alone. */
-const MOST_SQUARES = 12
-
 export class StCampaignCard extends StElement {
   static override styles: CSSResultGroup = [
     tokens,
@@ -90,6 +88,7 @@ export class StCampaignCard extends StElement {
     fullLabel: { type: String, attribute: 'full-label' },
     byLabel: { type: String, attribute: 'by-label' },
     mineLabel: { type: String, attribute: 'mine-label' },
+    askedLabel: { type: String, attribute: 'asked-label' },
     gmLabel: { type: String, attribute: 'gm-label' },
     playerLabel: { type: String, attribute: 'player-label' },
     playersLabel: { type: String, attribute: 'players-label' },
@@ -156,6 +155,8 @@ export class StCampaignCard extends StElement {
   declare byLabel: string
   /** The tag on a campaign the reader is in (`mine`). */
   declare mineLabel: string
+  /** The tag, in place of where it stands, on one the reader asked to join (`asked`). */
+  declare askedLabel: string
   /** Before its GM's name (`lead`). */
   declare gmLabel: string
   /** After a count of one player, and of several, where there is room for it. */
@@ -236,6 +237,7 @@ export class StCampaignCard extends StElement {
     this.fullLabel = 'Full'
     this.byLabel = 'kith.town'
     this.mineLabel = 'Yours'
+    this.askedLabel = 'You asked to join'
     this.gmLabel = 'GM:'
     this.playerLabel = 'player'
     this.playersLabel = 'players'
@@ -300,7 +302,11 @@ export class StCampaignCard extends StElement {
       <div class=${image ? 'art' : 'art bare'} part="art" style=${art}>
         <span class="tags" part="tags">
           ${game.mine ? html`<span class="state" part="mine">${this.mineLabel}</span>` : nothing}
-          <span class=${word === 'open' ? 'state open' : 'state'} part="state">${said[word]}</span>
+          ${
+            game.asked
+              ? html`<span class="state asked" part="asked">${this.askedLabel}</span>`
+              : html`<span class=${word === 'open' ? 'state open' : 'state'} part="state">${said[word]}</span>`
+          }
         </span>
         ${
           logo
@@ -559,7 +565,8 @@ export class StCampaignCard extends StElement {
   /** The seats while it signs up, or when it meets next. With no Kith.town mark there is room for both, and the hour. */
   #foot(game: CampaignCardData): TemplateResult | typeof nothing {
     const roomy = !this.byLabel
-    const seats = game.open && game.capacity !== null ? this.#seats(game, game.capacity) : null
+    const seats =
+      game.open && game.capacity !== null ? seatsLeft(game.players, game.capacity, this) : null
     const next =
       game.next !== null && (roomy || !seats)
         ? html`<span part="next">${this.nextLabel} ${roomy ? when(game.next, this.timeZone) : day(game.next, this.timeZone)}</span>`
@@ -572,22 +579,6 @@ export class StCampaignCard extends StElement {
         : null
     if (!seats && !next && !players) return nothing
     return html`${seats}${next}${players}`
-  }
-
-  #seats(game: CampaignCardData, capacity: number): TemplateResult {
-    const left = Math.max(0, capacity - game.players)
-    const words =
-      left === 0 ? this.fullLabel : `${left} ${left === 1 ? this.seatLabel : this.seatsLabel}`
-    const squares =
-      capacity <= MOST_SQUARES
-        ? html`<span class="seats" part="seats" aria-hidden="true"
-            >${Array.from(
-              { length: capacity },
-              (_, i) => html`<i class=${i < game.players ? '' : 'empty'}></i>`
-            )}</span
-          >`
-        : nothing
-    return html`<span class="open-seats">${squares}${words}</span>`
   }
 
   #by(): TemplateResult {

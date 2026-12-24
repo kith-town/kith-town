@@ -83,7 +83,7 @@ test('the front page’s words stay put when the campaigns arrive', async ({ pag
   await words[1]?.waitFor()
   const before = await places(...words)
   release()
-  await page.locator('.front-lanes').waitFor()
+  await page.locator('.front-wall').waitFor()
   expect(await places(...words)).toEqual(before)
 })
 

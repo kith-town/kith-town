@@ -68,6 +68,46 @@
   font-weight: 600;
   color: var(--st-ink, #1b1f1a);
 }
+/* On the way to something: make an account, or sign in, side by side. */
+:where(st-sign-in) :where([part='views']) {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  overflow: clip;
+  border: var(--st-border-width, 1px) solid var(--st-line-strong, #8d9486);
+  border-radius: var(--st-radius, 6px);
+}
+:where(st-sign-in) :where([part='view']) {
+  display: grid;
+  place-items: center;
+  min-block-size: var(--st-tap, 44px);
+  padding: 0 var(--st-space-2, 0.5rem);
+  font: 600 var(--st-text-md, 1rem) / 1.2 var(--st-font-body, system-ui, sans-serif);
+  text-align: center;
+  text-decoration: none;
+}
+:where(st-sign-in) :where([part='view'][aria-current]) {
+  background: var(--st-sunken, #eceee7);
+  box-shadow: inset 0 -3px var(--st-brand, #2f5d46);
+}
+/* Tabs to look at, not links: not in :where(), so a site's link colour never repaints them. */
+st-sign-in [part='view'] {
+  color: var(--st-ink-muted, #474e44);
+}
+st-sign-in [part='view'][aria-current] {
+  color: var(--st-ink, #1b1f1a);
+}
+@media (forced-colors: active) {
+  :where(st-sign-in) :where([part='view'][aria-current]) {
+    border-block-end: 4px solid Highlight;
+  }
+}
+:where(st-sign-in) :where([part='error']) {
+  color: var(--st-danger-ink, light-dark(#9c1f1f, #ff9d94));
+  font-weight: 600;
+}
+:where(st-sign-in) :where([part='input'][aria-invalid]) {
+  border-color: var(--st-danger-ink, light-dark(#9c1f1f, #ff9d94));
+}
 /* The password, with its Show button inside the field's end. */
 :where(st-sign-in) :where([part='entry']) {
   position: relative;
@@ -195,11 +235,17 @@ st-sign-in [part='provider'][data-provider='discord']:is(:hover, :active) {
     [part='provider'],
     [part='submit'],
     [part='switch'],
+    [part='view'],
     [part='reveal']
   ):where(:focus-visible) {
   outline: 2px solid var(--st-ring, #fbfaf7);
   outline-offset: 0;
   box-shadow: 0 0 0 4px var(--st-ring-edge, #282019);
+}
+/* Inside the frame the two share, which would cut a ring drawn outside. */
+:where(st-sign-in) :where([part='view']):where(:focus-visible) {
+  outline-offset: -4px;
+  box-shadow: inset 0 0 0 2px var(--st-ring-edge, #282019);
 }
 :where(st-sign-in) :where([part='message']):where(:empty) {
   display: none;

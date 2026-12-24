@@ -90,6 +90,12 @@ describe('st-campaign-card', () => {
     expect(root(card).querySelector('.crest')).toBeNull()
   })
 
+  test('a campaign its reader asked to join says that, in place of “Signing up”', async () => {
+    const card = await mount({ ...GAME, asked: true })
+    expect(root(card).querySelector('[part="asked"]')?.textContent).toBe('You asked to join')
+    expect(root(card).querySelector('.state.open')).toBeNull()
+  })
+
   test('an empty by-label drops the Kith.town mark, and a foot with nothing in it', async () => {
     const seats = await mount(GAME, 'by-label=""')
     expect(root(seats).querySelector('.by')).toBeNull()

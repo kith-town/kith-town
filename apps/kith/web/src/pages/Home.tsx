@@ -4,6 +4,7 @@ import { type AgendaRow as Row, useAgenda, useHomes } from '../api.ts'
 import { SITE_COPY } from '../../../src/site-copy.ts'
 import { GameGrid, bySoonest } from './Games.tsx'
 import { AgendaRow, CalledOff, nextOn } from '../components/AgendaRow.tsx'
+import { Asked } from '../components/Asked.tsx'
 import { NextSession } from '../components/NextSession.tsx'
 import { NewHere, useNewHere } from '../components/NewHere.tsx'
 import { ToTable } from '../components/To.tsx'
@@ -21,7 +22,9 @@ export function Home() {
   const games = (homes.data?.games ?? []).filter(g => g.state !== 'CONCLUDED')
   // Yours first, the soonest to meet at the top, then the rest in the hub's order.
   const mine = bySoonest(games.filter(g => g.mine))
-  const shown = [...mine, ...games.filter(g => !g.mine)].slice(0, 6)
+  const rest = games.filter(g => !g.mine)
+  const asked = rest.filter(g => g.askedAt)
+  const shown = [...mine, ...asked, ...rest.filter(g => !g.askedAt)].slice(0, 6)
   const { next, off, later } = nextOn(coming.data?.rows ?? [])
   const campaignOf = (row: Row) => games.find(g => g.slug === row.campaignId)
 
@@ -62,13 +65,16 @@ export function Home() {
                 <NextSession row={next} campaign={campaignOf(next)?.name} />
               </div>
             </section>
-          ) : (
+          ) : asked.length ? null : (
             <p className="side-line">
               {coming.data
                 ? 'Nothing on your calendar.'
                 : 'Kith.town couldn’t load your calendar just now.'}
             </p>
           )}
+          {asked.map(game => (
+            <Asked key={game.slug} game={game} />
+          ))}
         </SideParts>
       }
     >

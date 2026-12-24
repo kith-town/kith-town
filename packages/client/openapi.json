@@ -5441,6 +5441,13 @@
           "mine": {
             "type": "boolean"
           },
+          "askedAt": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "When you asked to join it, while its GM has yet to answer."
+          },
           "runs": {
             "type": "boolean"
           },
@@ -5464,6 +5471,7 @@
           "capacity",
           "next",
           "mine",
+          "askedAt",
           "runs",
           "open"
         ]

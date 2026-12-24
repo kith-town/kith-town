@@ -24,12 +24,18 @@ const home = (over: object = {}, roster: object[] = []) => ({
 })
 
 for (const [name, over, says, buttons] of [
-  ['nobody yet', {}, /asks for a seat/, ['I Want To Play', 'Interested']],
-  ['asked', { mine: 'asked' }, /you’re told when they do/, ['Never mind']],
+  ['nobody yet', {}, /asks for no seat/, ['Ask to join', 'Interested']],
+  ['asked', { mine: 'asked' }, /you’re told when they do/, ['Withdraw request']],
   ['said not this time', { mine: 'declined' }, /invite link from them still works/, []],
-  ['interested', { mine: 'interested' }, /don’t have a seat/, ['I Want To Play', 'Un-sign up']],
-  ['on the waitlist', { mine: 'waitlisted' }, /told when one opens up/, ['Un-sign up']],
-  ['running', { state: 'RUNNING' }, /Whoever runs it answers/, ['I Want To Play']]
+  [
+    'interested',
+    { mine: 'interested' },
+    /don’t have a seat/,
+    ['Ask to join', 'Not interested any more']
+  ],
+  ['on the waitlist', { mine: 'waitlisted' }, /told when one opens up/, ['Leave the waitlist']],
+  ['running', { state: 'RUNNING' }, / answers\./, ['Ask to join']],
+  ['full', { taken: 5, capacity: 5 }, /asks for no seat/, ['Join the waitlist', 'Interested']]
 ] as const) {
   test(`a campaign’s page says where you stand: ${name}`, async ({ page }) => {
     await standIn(page, {
@@ -73,7 +79,67 @@ test('somebody in a running campaign is shown the invite to its Discord server',
   const join = page.getByRole('link', { name: 'Join the game’s Discord server' })
   await expect(join).toHaveAttribute('href', 'https://discord.gg/inv1')
   // A seat in a running one is given up below its roster, never beside the invite.
-  await expect(page.getByRole('button', { name: 'Un-sign up' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Leave campaign' })).toHaveCount(0)
+})
+
+const HUB = {
+  ...{ kind: 'campaign', slug: 'lantern-road', name: 'The Lantern Road', state: 'RUNNING' },
+  ...{ label: null, tagline: null, pitch: null, imageUrl: null, logoUrl: null, soundUrl: null },
+  ...{ lead: person('gm-1', 'Rowan'), players: 3, capacity: 5, next: null, open: true },
+  ...{ mine: false, runs: false, askedAt: 1_780_000_000 }
+}
+
+test('Home says who you’re waiting for, and takes the request back once you’re sure', async ({
+  page
+}) => {
+  let asked = true
+  await standIn(page, {
+    'GET /session': { ...SIGNED_IN, placed: true },
+    'GET /me': me,
+    'GET /agenda': { asOf: 0, rows: [] },
+    'GET /me/inbox': { items: [] },
+    'GET /homes': (route: Route) =>
+      route.fulfill({
+        json: { asOf: 0, games: [{ ...HUB, askedAt: asked ? HUB.askedAt : null }] }
+      }),
+    'PUT /campaigns/lantern-road/signup': (route: Route) => {
+      asked = false
+      return route.fulfill({ json: { outcome: 'withdrawn' } })
+    }
+  })
+  await page.goto('/')
+  await expect(page.getByText('Waiting for Rowan')).toBeVisible()
+  await expect(page.locator('st-campaign-card')).toContainText('You asked to join')
+  await page.getByRole('button', { name: 'Withdraw request' }).click()
+  expect(asked).toBe(true)
+  await page.locator('st-confirm[open]').getByRole('button', { name: 'Withdraw request' }).click()
+  await expect(page.getByText('Nothing on your calendar.')).toBeVisible()
+  expect(asked).toBe(false)
+})
+
+test('signed out, asking to join leads to a form that says what it is for', async ({ page }) => {
+  await page.route('**/auth/methods/', route =>
+    route.fulfill({ json: { methods: 'email discord' } })
+  )
+  await standIn(page, {
+    'GET /session': { signedIn: false },
+    'GET /homes/lantern-road': home({ state: 'RUNNING', visibility: 'public', capacity: 5 })
+  })
+  // Every tab of it shows somebody signed out the same page.
+  await page.goto('/games/lantern-road/party')
+  await expect(page.getByText('4 of 5 seats open')).toBeVisible()
+  await page.getByRole('link', { name: 'Ask to join' }).click()
+  const name = CAMPAIGN_HOME.listing.name
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Join ${name}`)
+  const form = page.locator('st-sign-in')
+  await form.getByLabel('Password', { exact: true }).fill('abc')
+  await form.getByRole('button', { name: 'Create account' }).click()
+  await expect(form.getByLabel('Name')).toBeFocused()
+  await expect(form.getByText('5 more to go')).toBeVisible()
+  // Theirs already: the other half of the same page.
+  await form.getByRole('link', { name: 'Sign in' }).click()
+  await expect(page).toHaveURL(/\/sign-in\/?\?to=%2Fgames%2Flantern-road%2Fparty%3Fsignup%3Din/)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Join ${name}`)
 })
 
 const party = (over: object = {}) => ({

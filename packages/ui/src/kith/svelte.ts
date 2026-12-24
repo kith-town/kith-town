@@ -43,6 +43,7 @@ declare module 'svelte/elements' {
       readonly 'full-label'?: string | undefined
       readonly 'by-label'?: string | undefined
       readonly 'mine-label'?: string | undefined
+      readonly 'asked-label'?: string | undefined
       readonly 'gm-label'?: string | undefined
       readonly 'player-label'?: string | undefined
       readonly 'players-label'?: string | undefined
@@ -147,6 +148,8 @@ declare module 'svelte/elements' {
       readonly site?: string | undefined
       /** Whose account this is, where it is not this site's own: `Kith.town`. */
       readonly account?: string | undefined
+      /** What the page is for, in place of "Sign in to …": making an account and signing in then stand side by side. */
+      readonly heading?: string | undefined
       /** Why somebody was sent here, above the form. */
       readonly reason?: string | undefined
       readonly sites?: Readonly<Record<string, string>> | undefined

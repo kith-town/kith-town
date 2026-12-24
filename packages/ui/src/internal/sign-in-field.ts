@@ -24,15 +24,41 @@ function show(button: HTMLButtonElement, shown: boolean): void {
   button.setAttribute('aria-label', shown ? 'Hide password' : 'Show password')
 }
 
+/** What stops a form being sent, by each field's name, in the order they stand. */
+export function fieldProblems(form: HTMLFormElement): Record<string, string> {
+  const wrong: Record<string, string> = {}
+  for (const input of form.querySelectorAll<HTMLInputElement>('input[part="input"]')) {
+    const said = problem(input)
+    if (said !== null) wrong[input.name] = said
+  }
+  return wrong
+}
+
+function problem(input: HTMLInputElement): string | null {
+  const { name, value } = input
+  if (name === 'password') {
+    if (value === '') return 'Type a password.'
+    // Counted here: a browser calls only a value somebody typed too short, not one it filled in.
+    const least = Number(input.getAttribute('minlength') ?? 0)
+    const missing = least - value.length
+    return missing > 0 ? `At least ${least} characters: ${missing} more to go.` : null
+  }
+  if (value.trim() === '') return name === 'email' ? 'Type your email address.' : 'Type your name.'
+  if (name === 'email' && !/^[^\s@]+@[^\s@]+$/.test(value.trim()))
+    return 'That isn’t a whole email address, like name@example.com.'
+  return null
+}
+
 export function signInField(
   name: string,
   label: string,
   type: string,
   autocomplete: string,
-  extra: { readonly minlength?: number } = {}
+  extra: { readonly minlength?: number; readonly wrong?: string | undefined } = {}
 ): TemplateResult {
   const id = `st-sign-in-${name}`
-  const { minlength } = extra
+  const { minlength, wrong } = extra
+  const said = wrong ?? (minlength === undefined ? undefined : `At least ${minlength} characters.`)
   const password = type === 'password'
   const input = html`<input
     part="input"
@@ -45,7 +71,8 @@ export function signInField(
     maxlength=${password ? 256 : 254}
     spellcheck=${password ? 'false' : nothing}
     autocapitalize=${password ? 'none' : nothing}
-    aria-describedby=${minlength === undefined ? nothing : `${id}-hint`}
+    aria-invalid=${wrong === undefined ? nothing : 'true'}
+    aria-describedby=${said === undefined ? nothing : `${id}-hint`}
   />`
   return html`<div part="field">
     <label part="label" for=${id}>${label}</label>
@@ -56,6 +83,6 @@ export function signInField(
           </div>`
         : input
     }
-    ${minlength === undefined ? nothing : html`<p part="hint" id=${`${id}-hint`}>At least ${minlength} characters.</p>`}
+    ${said === undefined ? nothing : html`<p part=${wrong === undefined ? 'hint' : 'error'} id=${`${id}-hint`}>${said}</p>`}
   </div>`
 }

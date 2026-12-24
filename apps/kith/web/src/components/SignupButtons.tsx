@@ -13,27 +13,42 @@ import { InterestByName } from './InterestByName.tsx'
 import { GetJarvis } from './GetJarvis.tsx'
 import { Button } from '@kithtown/ui/react/button'
 import { SendButton } from './SendButton.tsx'
+import { TakeBack } from './TakeBack.tsx'
 import { Failed } from './Notice.tsx'
 
 const MINE: Record<NonNullable<Listing['mine']>, string> = {
   in: 'You’re in',
   waitlisted: 'You’re on the waitlist',
   interested: 'You’re interested',
-  asked: 'You’ve asked to join',
+  asked: 'You asked to join',
   declined: 'Not this time'
 }
 
-/** What a place, or the lack of one yet, means for them. */
-const NOTE: Partial<typeof MINE> = {
-  waitlisted: 'Its seats are full. You’re told when one opens up.',
-  interested: 'Whoever runs it can see you’re interested. You don’t have a seat.',
-  asked: 'Whoever runs it answers, and you’re told when they do.',
-  declined: 'Whoever runs it can’t take you right now. An invite link from them still works.'
+/** What a place, or the lack of one yet, means for them. `gm` is whoever answers, by name. */
+const NOTE: Partial<Record<keyof typeof MINE, (gm: string) => string>> = {
+  waitlisted: () => 'Its seats are full. You’re told when one opens up.',
+  interested: gm => `${gm} can see you’re interested. You don’t have a seat.`,
+  asked: gm => `${gm} answers, and you’re told when they do.`,
+  declined: gm => `${gm} can’t take you right now. An invite link from them still works.`
+}
+
+/** The way back out of each: what the button says, and the question it asks first where there is something to lose. */
+const UNDO: Partial<Record<keyof typeof MINE, { label: string; ask?: (gm: string) => string }>> = {
+  in: {
+    label: 'Leave campaign',
+    ask: gm => `You give up your place. To come back you ask again, and ${gm} answers.`
+  },
+  waitlisted: {
+    label: 'Leave the waitlist',
+    ask: () => 'You give up your place in line. To come back you ask again, from the end of it.'
+  },
+  interested: { label: 'Not interested any more' },
+  asked: { label: 'Withdraw request', ask: gm => `${gm} no longer sees it. You can ask again.` }
 }
 
 /**
  * The one control for joining a campaign, used on cards and on a game's page.
- * "I Want To Play" asks whoever runs it for a seat (Jrvs, 2026-12-22: people ask
+ * "Ask to join" asks whoever runs it for a seat (Jrvs, 2026-12-22: people ask
  * to join, and it is approved), and says so until they answer. "Interested" asks for
  * nothing: it lets them know, while the campaign is forming. Signed out, both are the
  * sign-in buttons, and one press is the whole thing: sign-in brings you back to this
@@ -77,12 +92,13 @@ export function SignupButtons({ listing, big = false }: { listing: Listing; big?
   const closed = (
     <span className="pill">{full && !forming ? 'Full' : 'Not accepting sign-ups'}</span>
   )
-  const play = full ? 'I Want To Play (join the waitlist)' : 'I Want To Play'
+  const play = full ? 'Join the waitlist' : 'Ask to join'
+  const gm = listing.lead?.name ?? 'Whoever runs it'
   const what = (
     <p className="muted signup-note">
       {forming
-        ? 'I Want To Play asks for a seat. Interested doesn’t: it just lets the GM know.'
-        : 'Whoever runs it answers.'}
+        ? `${gm} answers. “Interested” asks for no seat: it just lets the GM know.`
+        : `${gm} answers.`}
     </p>
   )
 
@@ -146,24 +162,25 @@ export function SignupButtons({ listing, big = false }: { listing: Listing; big?
 
   if (listing.mine) {
     const { mine } = listing
+    const undo = UNDO[mine]
     return (
       <div className="stack" style={{ gap: 8 }}>
         <div className="row">
           <span className={mine === 'in' ? 'pill in' : 'pill'}>{MINE[mine]}</span>
           {mine === 'interested' && takes ? ask : null}
           {/* Once it runs, a seat is given up below its roster, asked once first. */}
-          {mine === 'declined' || (mine === 'in' && !forming) ? null : (
-            <SendButton
+          {!undo || (mine === 'in' && !forming) ? null : (
+            <TakeBack
+              label={undo.label}
+              question={undo.ask?.(gm)}
               className={bigClass}
               sending={signup.isPending}
-              onClick={() => signup.mutate('out')}
-            >
-              {mine === 'asked' ? 'Never mind' : 'Un-sign up'}
-            </SendButton>
+              onSure={() => signup.mutate('out')}
+            />
           )}
         </div>
         {busy}
-        {NOTE[mine] ? <p className="muted signup-note">{NOTE[mine]}</p> : null}
+        {NOTE[mine] ? <p className="muted signup-note">{NOTE[mine](gm)}</p> : null}
         {invite}
         {listing.channelUrl ? (
           <Button className={bigClass} href={listing.channelUrl} target="_blank">

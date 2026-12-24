@@ -1,68 +1,96 @@
 import { Link, useParams } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
-import type { GameSummary, Listing } from '../api.ts'
+import { JrvsWorksStamp } from '@kithtown/ui/react/jrvs-works-stamp'
+import { KithTownStamp } from '@kithtown/ui/react/kithtown-stamp'
+import type { Listing } from '../api.ts'
 import { meets, useHome } from '../campaign.ts'
+import { GameMarks } from '../components/GameMarks.tsx'
+import { Header } from '../components/Header.tsx'
+import { SeatSquares } from '../components/Squares.tsx'
 import { SignupButtons } from '../components/SignupButtons.tsx'
+import { LIT_TABLE_COAL } from '../components/TableMotif.tsx'
+import { Markdown } from '../markdown.tsx'
 import { usePageTitle } from '../title.ts'
-import { StillSlide } from './Landing.tsx'
-
-/** What a slide says about nobody but its organiser: no seats, no next session. */
-const BLANK = {
-  pitch: null,
-  logoUrl: null,
-  soundUrl: null,
-  players: 0,
-  capacity: null,
-  next: null,
-  mine: false,
-  runs: false
-} as const
-
-/** A listing as a slide: what it is and who runs it, with nothing about who plays. */
-function listingSlide(listing: Listing): GameSummary {
-  return {
-    ...BLANK,
-    kind: 'campaign',
-    slug: listing.id,
-    name: listing.name,
-    state: listing.state,
-    label: listing.system ?? listing.game?.name ?? null,
-    tagline: listing.tagline,
-    pitch: listing.pitch,
-    imageUrl: listing.heroUrl ?? listing.logoUrl,
-    lead: listing.lead,
-    soundUrl: listing.soundUrl,
-    open: listing.open
-  }
-}
-
-/** Whose campaign it is and, when anyone may see it, its regular day and time. Never where. */
-function Facts({ listing }: { listing: Listing }) {
-  const when = listing.visibility === 'public' ? meets(listing).join(', ') : ''
-  return (
-    <p className="row" style={{ gap: '4px 18px', fontSize: 14 }}>
-      {when ? <span className="num">{when}</span> : null}
-      <RunBy listing={listing} />
-    </p>
-  )
-}
 
 /**
- * Signed out, a campaign's page is its slide from the front page, standing
- * still: what the game is, who runs it, when a public one meets, and the way
- * in, nothing about who plays or where.
- * This is also what a game's join link shows: there is no separate splash. If
- * the game is accepting signups, "I Want To Play" is on it; if not, nothing is.
- * Its GM can look at it too (`back`).
+ * Signed out, a campaign's page is a poster, dark in either mode: what it is, when a public one
+ * meets, whether a seat is free, who runs it, and the way in right under that. Never who plays,
+ * nor where. This is also what a join link shows: there is no separate splash. One not accepting
+ * sign-ups says so where the seats would be. It is one screen where that is enough, and scrolls
+ * where it isn't. Its GM can look at it too (`back`).
  */
 export function Poster({ listing, back }: { listing: Listing; back?: ReactNode }) {
   usePageTitle(listing.name)
+  const art = listing.heroUrl ?? listing.logoUrl
   return (
-    <StillSlide
-      game={listingSlide(listing)}
-      facts={<Facts listing={listing} />}
-      action={back ?? (listing.open ? <SignupButtons listing={listing} /> : undefined)}
-    />
+    <div className="poster" data-st-mode="dark">
+      {art ? (
+        <div className="poster-art" style={{ backgroundImage: `url("${encodeURI(art)}")` }} />
+      ) : (
+        <img className="poster-mark" src={LIT_TABLE_COAL} alt="" aria-hidden="true" />
+      )}
+      <Header over />
+      <main className="poster-main">
+        <div className={art ? 'poster-words words-card' : 'poster-words'}>
+          <h1>{listing.name}</h1>
+          {listing.tagline ? <p className="show-tagline">{listing.tagline}</p> : null}
+          {listing.pitch ? (
+            <div className="show-pitch">
+              <Markdown source={listing.pitch} />
+            </div>
+          ) : null}
+          <Facts listing={listing} />
+          <GameMarks system={null} soundUrl={listing.soundUrl} />
+          {back ?? (listing.open ? <SignupButtons listing={listing} /> : null)}
+        </div>
+      </main>
+      <footer className="poster-foot">
+        <More listing={listing} />
+        <Link to="/privacy">Privacy</Link>
+        <span className="poster-stamps">
+          <KithTownStamp />
+          <JrvsWorksStamp />
+        </span>
+      </footer>
+    </div>
+  )
+}
+
+/** What somebody decides on. The day and the seats are for anyone only where anyone may see the campaign. */
+function Facts({ listing }: { listing: Listing }) {
+  const open = listing.visibility === 'public'
+  const when = open ? meets(listing).join(', ') : ''
+  const system = listing.system ?? listing.game?.name
+  return (
+    <ul className="poster-facts">
+      {when ? <li className="num">{when}</li> : null}
+      {open ? <Seats listing={listing} /> : null}
+      {system ? <li>{system}</li> : null}
+      {listing.lead ? <li className="gm-word">GM: {listing.lead.name}</li> : null}
+    </ul>
+  )
+}
+
+function Seats({ listing: { state, open, capacity, taken } }: { listing: Listing }) {
+  if (state === 'CONCLUDED') return <li>Concluded</li>
+  if (!open) return <li>Not accepting sign-ups</li>
+  if (capacity === null) return null
+  const free = Math.max(0, capacity - taken)
+  return (
+    <li>
+      <SeatSquares taken={taken} capacity={capacity} />
+      {free ? `${free} of ${capacity} seats open` : `All ${capacity} seats taken`}
+    </li>
+  )
+}
+
+/** The way on to its circle's other campaigns, where the circle has a page. */
+function More({ listing: { circle } }: { listing: Listing }) {
+  if (!circle.name || circle.slug === null) return null
+  return (
+    <Link to="/c/$slug" params={{ slug: circle.slug }}>
+      More from {circle.name}
+    </Link>
   )
 }
 
@@ -70,7 +98,7 @@ export function Poster({ listing, back }: { listing: Listing; back?: ReactNode }
 export function PosterBlank() {
   const { slug } = useParams({ strict: false })
   useHome(slug ?? '')
-  return <div className="show" data-st-mode="dark" aria-busy="true" />
+  return <div className="poster" data-st-mode="dark" aria-busy="true" />
 }
 
 /** The circle whose campaign it is, linked to its page, when it isn't Kith's own: the hub lists every circle's. */
