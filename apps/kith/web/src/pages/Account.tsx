@@ -54,8 +54,8 @@ export function Account() {
     <AccountFrame discord={discord !== null}>
       <div className="stack halves-main" {...together}>
         <Ghosts when={together} />
-        <div id="sign-in" className="row st-stands" style={{ gap: 12 }}>
-          <span className="avatar" style={{ width: 40, height: 40, fontSize: 14 }}>
+        <div id="sign-in" className="row st-stands gap-12">
+          <span className="avatar" style={{ width: 40, height: 40 }}>
             {user.avatarUrl ? <img src={user.avatarUrl} alt="" /> : initials(user.name)}
           </span>
           <span>
@@ -167,7 +167,7 @@ function AccountFrame({ discord, children }: { discord: boolean; children: React
 export const AccountBlank = () => (
   <AccountFrame discord>
     <GhostMain>
-      <div className="row st-stands" style={{ gap: 12 }}>
+      <div className="row st-stands gap-12">
         <GhostBox width={40} className="as-avatar" />
         <GhostBox width={200} className="as-line" />
       </div>
@@ -210,7 +210,7 @@ function Feeds() {
   return (
     <section className="panel" id="feeds">
       <h2 className="panel-head label">Calendar feeds</h2>
-      <div className="panel-body stack" style={{ gap: 12 }}>
+      <div className="panel-body stack gap-12">
         <p className="muted">
           Subscribe a calendar app to one of these to see your sessions in it.
         </p>
@@ -218,7 +218,7 @@ function Feeds() {
           {feeds.data.links.map(link => (
             <li key={link.url}>
               <strong>{link.label}</strong>
-              <span className="row" style={{ gap: 8, flex: 1, justifyContent: 'flex-end' }}>
+              <span className="row gap-8" style={{ flex: 1, justifyContent: 'flex-end' }}>
                 <input
                   className="feed-url"
                   readOnly
@@ -277,7 +277,7 @@ function BotDms() {
   return (
     <section className="panel" id="bot-dms">
       <h2 className="panel-head label">Bot DMs</h2>
-      <div className="panel-body stack" style={{ gap: 8 }}>
+      <div className="panel-body stack gap-8">
         <label className="check">
           <input
             type="checkbox"
@@ -287,7 +287,7 @@ function BotDms() {
           />{' '}
           DM me a campaign’s reminders, date polls and recaps, when its GM sends them
         </label>
-        <p className="muted" style={{ fontSize: 13 }}>
+        <p className="muted small">
           Surveys from your GM still come by DM, since only you can answer them.
         </p>
         {set.error ? <Failed>{set.error.message}</Failed> : null}
@@ -332,13 +332,13 @@ function Tokens() {
   return (
     <section className="panel" id="tokens">
       <h2 className="panel-head label">API tokens</h2>
-      <div className="panel-body stack" style={{ gap: 12 }}>
+      <div className="panel-body stack gap-12">
         <p className="muted">
           A token lets a program of yours read your games, sessions and polls at{' '}
           <code>api.kith.town/v1</code>, and answer them as you. It can’t run a campaign.
         </p>
         {made ? (
-          <div className="notice stack" style={{ gap: 8 }}>
+          <div className="notice stack gap-8">
             <span>Your new token. Copy it now, because Kith.town won’t show it again.</span>
             <input
               className="feed-url"
@@ -359,7 +359,7 @@ function Tokens() {
             {tokens.data.tokens.map(token => (
               <li key={token.id}>
                 <strong>{token.name}</strong>
-                <span className="row" style={{ gap: 8, flex: 1, justifyContent: 'flex-end' }}>
+                <span className="row gap-8" style={{ flex: 1, justifyContent: 'flex-end' }}>
                   <span className="muted">
                     Made {day(token.createdAt)}
                     {token.lastUsedAt ? `, last used ${day(token.lastUsedAt)}` : ', never used'}
@@ -440,7 +440,7 @@ function SiteAccounts() {
           {sites.data.sites.map(row => (
             <li key={row.site}>
               <strong>{row.name}</strong>
-              <span className="row" style={{ gap: 8, flex: 1, justifyContent: 'flex-end' }}>
+              <span className="row gap-8" style={{ flex: 1, justifyContent: 'flex-end' }}>
                 <span className="muted">
                   {'unreachable' in row
                     ? 'Couldn’t be reached just now'
@@ -474,14 +474,14 @@ function EmailSignIn() {
   return (
     <section className="panel">
       <h2 className="panel-head label">Email or Google sign-in</h2>
-      <div className="panel-body stack" style={{ gap: 8 }}>
+      <div className="panel-body stack gap-8">
         <p>
           You sign in as <strong>{address}</strong>.
         </p>
         <div className="row">
           <Button href="/signed-in">Manage this sign-in</Button>
         </div>
-        <p className="muted" style={{ fontSize: 13 }}>
+        <p className="muted small">
           Confirm the address, or delete this sign-in, on its own page. To change the password of an
           email account, <a href="/forgot-password/">reset it</a>.
         </p>
@@ -497,7 +497,7 @@ function Times({ chosen }: { chosen: string | null }) {
   return (
     <section className="panel" id="times">
       <h2 className="panel-head label">Times</h2>
-      <div className="panel-body stack" style={{ gap: 8 }}>
+      <div className="panel-body stack gap-8">
         <div className="field" style={{ maxWidth: 360 }}>
           <label htmlFor="account-zone">Show me times in</label>
           <ZoneSelect
@@ -508,7 +508,7 @@ function Times({ chosen }: { chosen: string | null }) {
             onChange={zone => set.mutate(zone || null)}
           />
         </div>
-        <p className="muted" style={{ fontSize: 13 }}>
+        <p className="muted small">
           Every time on Kith.town and in its emails is in this time zone, and so are the times you
           pick. Discord shows its own in the time zone of your device.
         </p>
@@ -530,7 +530,7 @@ function EmailReminders() {
   return (
     <section className="panel" id="email">
       <h2 className="panel-head label">Email</h2>
-      <div className="panel-body stack" style={{ gap: 8 }}>
+      <div className="panel-body stack gap-8">
         <label className="check">
           <input
             type="checkbox"
@@ -546,12 +546,12 @@ function EmailReminders() {
             </>
           ) : null}
         </label>
-        <p className="muted" style={{ fontSize: 13 }}>
+        <p className="muted small">
           {address
             ? 'Your Inbox shows them too, with or without this.'
             : 'Sign in with email or Google to get them by email. Your Inbox shows them either way.'}
         </p>
-        <p className="muted" style={{ fontSize: 13 }}>
+        <p className="muted small">
           Besides these, Kith.town emails you only the confirm and reset links you ask for, and a
           Stop Sign pressed in a campaign you run. Never marketing or newsletters, and your address
           is never shown to other players.

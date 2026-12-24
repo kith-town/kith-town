@@ -79,7 +79,7 @@ function SoundButton({ url }: { url: string | null }) {
     >
       {playing ? (
         <>
-          <span aria-hidden="true" style={{ display: 'inline-flex', gap: 3 }}>
+          <span aria-hidden="true" className="gap-4" style={{ display: 'inline-flex' }}>
             <span style={{ width: 4, height: 12, background: 'var(--in)' }} />
             <span style={{ width: 4, height: 12, background: 'var(--in)' }} />
           </span>

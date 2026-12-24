@@ -28,6 +28,8 @@ export default defineConfig(async () => {
     ],
     test: {
       include: ['test/**/*.test.ts'],
+      // Vitest empties a stylesheet otherwise, and test/look.test.ts reads ours.
+      css: { include: [/web\/src\/styles\.css/] },
       setupFiles: ['./test/setup.ts']
     }
   }

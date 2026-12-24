@@ -38,7 +38,7 @@ export function DayRows({
   onChange: (change: (days: Day[]) => Day[]) => void
 }) {
   return days.map((day, i) => (
-    <div key={day.key} className="stack" style={{ gap: 4 }}>
+    <div key={day.key} className="stack gap-4">
       <fieldset
         className="row"
         style={{ padding: 0, border: 0 }}

@@ -127,7 +127,7 @@ export function NewDay({
   return (
     <Dialog open={change !== null} heading={body?.heading ?? ''} onStClose={onClose}>
       {body && change ? (
-        <div className="stack" style={{ gap: 12 }}>
+        <div className="stack gap-12">
           <ul className="plan-list">
             {body.moves.map(move => (
               <li key={move.number}>

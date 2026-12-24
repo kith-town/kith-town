@@ -98,7 +98,7 @@ export function Inbox() {
         {GROUPS.map(({ id, name, has }) => {
           const mine = items.filter(has)
           return mine.length > 0 ? (
-            <section key={id} id={id} className="stack" style={{ gap: 12 }}>
+            <section key={id} id={id} className="stack gap-12">
               <h2 className="label">{name}</h2>
               {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops a list's role once its markers are styled away */}
               <ul role="list" className={id === 'later' ? 'inbox quiet' : 'inbox'}>

@@ -101,7 +101,7 @@ export function CalledOff({
   // A season called off isn't read out: the nearest say enough.
   const near = off.slice(0, 3)
   return (
-    <div className="stack" style={{ gap: 2 }}>
+    <div className="stack gap-4">
       {near.map((row, i) => (
         <p key={row.sessionId}>
           {named

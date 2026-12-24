@@ -279,7 +279,7 @@ function PollForm({
     if (needs.ready()) open(slots, () => setDays([blank(0)]))
   }
   return (
-    <form className="stack" style={{ gap: 8 }} onSubmit={submit}>
+    <form className="stack gap-8" onSubmit={submit}>
       <p className="label">Ask the party for a day: the ones that might work</p>
       <DayRows
         id="poll"

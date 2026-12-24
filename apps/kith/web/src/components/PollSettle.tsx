@@ -67,7 +67,7 @@ export function PollSettle({
   const failed = settle.error ? <Failed>{settle.error.message}</Failed> : null
   if (closeOnly)
     return (
-      <div className="stack" style={{ gap: 8 }}>
+      <div className="stack gap-8">
         <p>
           {movesSession
             ? 'That session can’t move any more: it’s locked or over, or every date here has gone.'
@@ -86,8 +86,7 @@ export function PollSettle({
     )
   return (
     <form
-      className="stack"
-      style={{ gap: 8 }}
+      className="stack gap-8"
       onSubmit={event => {
         event.preventDefault()
         if (needs.ready()) send(picked)

@@ -49,9 +49,9 @@ function Results({
           {survey.closedAt ? ` · closed ${onDay(survey.closedAt)}` : ''}
         </span>
       </div>
-      <div className="panel-body stack" style={{ gap: 12 }}>
+      <div className="panel-body stack gap-12">
         {survey.questions.map(q => (
-          <div key={q.id} className="stack" style={{ gap: 4 }}>
+          <div key={q.id} className="stack gap-4">
             <strong>{q.prompt}</strong>
             {survey.answers.filter(a => a.answers[q.id]).length === 0 ? (
               <p className="muted">No answers yet.</p>

@@ -21,9 +21,9 @@ export function OpenPolls({ polls }: { polls: CampaignRecord['polls'] }) {
       <div className="panel-head label">
         <h2>Open date polls</h2>
       </div>
-      <div className="panel-body stack" style={{ gap: 12 }}>
+      <div className="panel-body stack gap-12">
         {polls.map(poll => (
-          <div key={poll.pollId} className="stack" style={{ gap: 6 }}>
+          <div key={poll.pollId} className="stack gap-8">
             <p>
               <strong>{WAITING[poll.waitingOn]}</strong>
               {poll.closesAt ? (

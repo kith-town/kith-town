@@ -37,7 +37,7 @@ function Leave({ id, name }: { id: string; name: string }) {
     onSuccess: () => client.invalidateQueries()
   })
   return (
-    <div className="panel-body stack" style={{ gap: 8 }}>
+    <div className="panel-body stack gap-8">
       <div className="row">
         <SendButton sending={leave.isPending} onClick={() => setAsking(true)}>
           Leave campaign

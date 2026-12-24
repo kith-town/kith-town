@@ -72,7 +72,7 @@ function Box({ slug, kept }: { slug: string; kept: string }) {
           />
           {needs.say('suggestion')}
         </div>
-        <label className="row" style={{ gap: 8 }}>
+        <label className="row gap-8">
           <input
             type="checkbox"
             checked={anonymous}
@@ -80,12 +80,12 @@ function Box({ slug, kept }: { slug: string; kept: string }) {
           />
           <span>Leave it anonymously</span>
         </label>
-        <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+        <p className="muted small" style={{ margin: 0 }}>
           {anonymous
             ? 'Kith.town keeps no name with it, only the day, so nobody can tell it was you.'
             : 'Your name goes with it.'}
         </p>
-        <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+        <p className="muted small" style={{ margin: 0 }}>
           Based on <SafetyCreditLine id="stars-and-wishes" />.
         </p>
         {suggest.error ? <Failed>{suggest.error.message}</Failed> : null}

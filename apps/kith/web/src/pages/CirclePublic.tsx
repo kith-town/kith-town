@@ -63,7 +63,7 @@ export function CirclePublic() {
                 </p>
               ) : null}
               {done.length ? (
-                <section className="stack" style={{ gap: 16 }}>
+                <section className="stack gap-16">
                   <h2>Concluded</h2>
                   <GameGrid games={done} />
                 </section>

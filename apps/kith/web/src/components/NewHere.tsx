@@ -19,7 +19,7 @@ export function useNewHere(): 'new' | 'circle' | null | undefined {
 /** What to do first, for somebody with nothing here yet. */
 export function NewHere({ who }: { who: 'new' | 'circle' }) {
   return (
-    <div className="empty stack" style={{ gap: 12 }}>
+    <div className="empty stack gap-12">
       <p>
         {who === 'circle'
           ? 'Your circle has no campaign yet.'

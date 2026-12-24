@@ -23,7 +23,7 @@ export function CircleGames({ circleId }: { circleId: string }) {
       <div className="panel-head label">
         <h2>Game systems</h2>
       </div>
-      <div className="panel-body stack" style={{ gap: 16 }}>
+      <div className="panel-body stack gap-16">
         <p className="muted">
           Rulebooks, like D&amp;D or Daggerheart. A campaign plays one of them.
         </p>
@@ -57,14 +57,12 @@ export function CircleGames({ circleId }: { circleId: string }) {
                 </li>
               ) : (
                 <li key={game.id}>
-                  <span className="stack" style={{ gap: 2, flex: '1 1 auto' }}>
+                  <span className="stack gap-4" style={{ flex: '1 1 auto' }}>
                     <strong>
                       {game.name}
                       {game.staging ? <span className="muted"> · test game</span> : null}
                     </strong>
-                    <span className="muted" style={{ fontSize: 13 }}>
-                      {describe(game)}
-                    </span>
+                    <span className="muted small">{describe(game)}</span>
                   </span>
                   <span className="row">
                     <SendButton

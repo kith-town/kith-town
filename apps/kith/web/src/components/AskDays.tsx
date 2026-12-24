@@ -41,7 +41,7 @@ export function AskDays({
 }) {
   const offer = useDaysToOffer(session.id, session.startsAt)
   return (
-    <div className="panel inbox-form stack" style={{ gap: 8 }}>
+    <div className="panel inbox-form stack gap-8">
       {offer.data ? (
         <Days offer={offer.data} session={session} busy={busy} onAsk={onAsk} onClose={onClose} />
       ) : (
@@ -106,8 +106,7 @@ function Days({
   }
   return (
     <form
-      className="stack"
-      style={{ gap: 8 }}
+      className="stack gap-8"
       onSubmit={event => {
         event.preventDefault()
         if (needs.ready()) onAsk(slots)
@@ -130,7 +129,7 @@ function Days({
                   )
                 }
               />
-              <span className="stack" style={{ gap: 0 }}>
+              <span className="stack gap-0">
                 <span>{fullWhen(day.startsAt)}</span>
                 {note(day)}
               </span>

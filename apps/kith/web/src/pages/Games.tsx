@@ -102,7 +102,7 @@ function EveryGame() {
   const games = useGames().data?.games ?? []
   if (games.length === 0) return null
   return (
-    <section className="stack" style={{ gap: 16 }}>
+    <section className="stack gap-16">
       <h2 className="label">Every game Kith.town knows</h2>
       <div className="panel">
         {games.map(game => (

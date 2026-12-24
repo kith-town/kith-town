@@ -75,7 +75,7 @@ function YourAnswer({ sessionId }: { sessionId: string }) {
   if (!row?.canAnswer || !takesAnswers(row)) return null
   return (
     <>
-      <div className="row" style={{ gap: 12 }}>
+      <div className="row gap-12">
         <span>Your answer</span>
         <Answers row={row} intent={intent} simple={silenceIsYes(row)} />
       </div>
@@ -111,12 +111,12 @@ export function SessionBody({
           <h2>{plan.name}</h2>
           <span className="muted">{STATE[plan.state]}</span>
         </div>
-        <div className="panel-body stack" style={{ gap: 12 }}>
+        <div className="panel-body stack gap-12">
           <div>
             <p className="when">{fullWhen(plan.startsAt, plan.endsAt)}</p>
             {plan.location ? <p>{plan.location}</p> : null}
           </div>
-          <p className="muted" style={{ fontSize: 13 }}>
+          <p className="muted small">
             {standing(plan)}
             {plan.threadUrl ? (
               <>

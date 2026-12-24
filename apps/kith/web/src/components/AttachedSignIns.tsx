@@ -38,7 +38,7 @@ export function AttachDiscord() {
   return (
     <section className="panel">
       <h2 className="panel-head label">Discord</h2>
-      <div className="panel-body stack" style={{ gap: 8 }}>
+      <div className="panel-body stack gap-8">
         {offered && offer.data?.offer ? (
           <>
             <p>
@@ -63,7 +63,7 @@ export function AttachDiscord() {
                 Not now
               </SendButton>
             </div>
-            <p className="muted" style={{ fontSize: 13 }}>
+            <p className="muted small">
               Not now keeps both as they are; attach Discord again any time.
             </p>
           </>
@@ -116,7 +116,7 @@ export function AttachedSignIns() {
   return (
     <section className="panel">
       <h2 className="panel-head label">Other ways you sign in</h2>
-      <div className="panel-body stack" style={{ gap: 8 }}>
+      <div className="panel-body stack gap-8">
         {elsewhere ? (
           <p className="muted">
             You’re signed in with your attached Discord. To change how you sign in,{' '}
@@ -136,7 +136,7 @@ export function AttachedSignIns() {
           </div>
         ))}
         {attached.length > 0 ? (
-          <p className="muted" style={{ fontSize: 13 }}>
+          <p className="muted small">
             A new password leaves these on. Take off any you don’t recognize.
           </p>
         ) : null}

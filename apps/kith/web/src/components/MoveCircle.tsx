@@ -29,7 +29,7 @@ export function MoveCircle({ plan }: { plan: CampaignPlan }) {
         <h2>Circle</h2>
         <span role="status">{said ?? ''}</span>
       </div>
-      <div className="panel-body stack" style={{ gap: 8 }}>
+      <div className="panel-body stack gap-8">
         <p className="muted">
           Move the campaign to another circle you run. From a circle with a Discord server, only
           before anybody signs up and before it has sessions or a poll; from one without, at any

@@ -53,18 +53,16 @@ export function Asking({
         <h2>Asking to join</h2>
         <span className="num">{asks.length}</span>
       </div>
-      <div className="panel-body stack" style={{ gap: 8 }}>
+      <div className="panel-body stack gap-8">
         {asks.length ? (
           <ul className="people-list" ref={list}>
             {asks.map(ask => (
               <li key={ask.id}>
-                <span className="stack" style={{ gap: 2 }}>
+                <span className="stack gap-4">
                   <Named person={ask.person} />
-                  <span className="muted" style={{ fontSize: 13 }}>
-                    Asked {ago(ask.askedAt)}
-                  </span>
+                  <span className="muted small">Asked {ago(ask.askedAt)}</span>
                 </span>
-                <span className="row" style={{ gap: 8 }}>
+                <span className="row gap-8">
                   <SendButton
                     variant="primary"
                     label={`Let them in: ${ask.person.name}`}
@@ -86,7 +84,7 @@ export function Asking({
           </ul>
         ) : null}
         {asks.length && full ? (
-          <p className="muted" style={{ fontSize: 13 }}>
+          <p className="muted small">
             {forming
               ? 'Every seat is taken, so letting somebody in puts them on the waitlist.'
               : 'Every seat is taken. Raise the most it seats on Settings to let somebody in.'}
@@ -154,7 +152,7 @@ export function SignUps({
         <h2>Sign-ups</h2>
         {forming ? <span className="num">{placed}</span> : null}
       </div>
-      <div className="panel-body stack" style={{ gap: 12 }}>
+      <div className="panel-body stack gap-12">
         <Switch
           checked={on}
           disabled={change.isPending}
@@ -167,7 +165,7 @@ export function SignUps({
           {on ? 'Accepting sign-ups' : 'Not accepting sign-ups'}
         </Switch>
         {change.isError ? <Failed>{change.error.message}</Failed> : null}
-        <p className="muted" style={{ fontSize: 13 }}>
+        <p className="muted small">
           {!on ? (
             <>Nobody can ask to join.{link ? ' Your invite link still works.' : ''}</>
           ) : listing && listing.visibility !== 'public' ? (
@@ -183,11 +181,11 @@ export function SignUps({
             <>People ask to join from its page, and you say yes or no.</>
           )}
         </p>
-        <div className="stack groups" style={{ gap: 12 }} ref={place.list}>
+        <div className="stack groups gap-12" ref={place.list}>
           {GROUPS.map(([state, words]) => {
             const people = signups.filter(s => s.state === state)
             return people.length ? (
-              <div key={state} className="stack" style={{ gap: 6 }}>
+              <div key={state} className="stack gap-8">
                 <h3 className="label">{words}</h3>
                 <ul className="people-list">
                   {people.map(s => (
@@ -217,7 +215,7 @@ export function SignUps({
           {said}
         </p>
         {signups.some(s => s.state === 'in') ? (
-          <p className="muted" style={{ fontSize: 13 }}>
+          <p className="muted small">
             Everybody signed up joins as a player when you start it, on its Overview.
           </p>
         ) : null}

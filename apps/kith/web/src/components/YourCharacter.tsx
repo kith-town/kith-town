@@ -59,7 +59,7 @@ export function YourCharacter({
     const site = HAND_OFF_SITE_NAMES[characterSite]
     const there = link?.url ?? seat.sheetUrl ?? HAND_OFF_SITES[characterSite]
     return (
-      <div className="panel-body stack" style={{ gap: 8 }}>
+      <div className="panel-body stack gap-8">
         <p className="muted">
           Your character comes from {site}.{' '}
           <a href={there && throughHandOff(there)} target="_blank" rel="noopener noreferrer">

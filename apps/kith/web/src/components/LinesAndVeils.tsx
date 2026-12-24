@@ -33,7 +33,7 @@ export function LinesAndVeils({ slug }: { slug: string }) {
         ) : (
           <p className="muted">{error ? 'Kith.town couldn’t load the list.' : 'Loading…'}</p>
         )}
-        <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+        <p className="muted small" style={{ margin: 0 }}>
           Based on <SafetyCreditLine id="lines-and-veils" />.
         </p>
       </div>
@@ -122,10 +122,10 @@ function List({ slug, data }: { slug: string; data: Lines }) {
             />
             {needs.say('line-body')}
           </div>
-          <fieldset className="row" style={{ gap: 16, border: 0, margin: 0, padding: 0 }}>
+          <fieldset className="row gap-16" style={{ border: 0, margin: 0, padding: 0 }}>
             <legend className="visually-hidden">Line or veil</legend>
             {KINDS.map(one => (
-              <label key={one.kind} className="row" style={{ gap: 6 }}>
+              <label key={one.kind} className="row gap-8">
                 <input
                   type="radio"
                   name="line-kind"
@@ -136,7 +136,7 @@ function List({ slug, data }: { slug: string; data: Lines }) {
               </label>
             ))}
           </fieldset>
-          <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+          <p className="muted small" style={{ margin: 0 }}>
             Everybody in the campaign can read the list. Your GM is told about a new one, but never
             who added it.
             {data.mayRemove ? '' : ' To take one off, ask your GM.'}

@@ -96,9 +96,7 @@ export function Home() {
                     ? 'Your campaigns'
                     : 'Your campaigns and the rest'}
               </h2>
-              <Link to="/games" style={{ fontSize: 13 }}>
-                All campaigns
-              </Link>
+              <Link to="/games">All campaigns</Link>
             </div>
             {/* A failed refresh keeps what is already here: the error shows only when there is nothing else to. */}
             {games.length === 0 ? (
@@ -117,9 +115,7 @@ export function Home() {
           <section className="stack">
             <div className="section-head">
               <h2 className="label">Upcoming sessions</h2>
-              <Link to="/agenda" style={{ fontSize: 13 }}>
-                Agenda
-              </Link>
+              <Link to="/agenda">Agenda</Link>
             </div>
             <div className="panel">
               {later.slice(0, 5).map(row => (

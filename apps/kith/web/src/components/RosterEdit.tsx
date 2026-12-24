@@ -497,7 +497,7 @@ function InvitePanel({ id, link }: { id: string; link: ReturnType<typeof useInvi
   return (
     <section className="panel" id="invite">
       <h2 className="panel-head label">Invite link</h2>
-      <div className="panel-body stack" style={{ gap: 8 }}>
+      <div className="panel-body stack gap-8">
         <Unloaded what="The invite link" query={link} />
         {reset.isError ? <Failed>{reset.error.message}</Failed> : null}
         {link.data ? (
@@ -517,7 +517,7 @@ function InvitePanel({ id, link }: { id: string; link: ReturnType<typeof useInvi
                 New link
               </SendButton>
             </div>
-            <p className="muted" style={{ fontSize: 13 }}>
+            <p className="muted small">
               Whoever opens it and signs in joins as a player, with nothing for you to approve, here
               and on any game site campaign linked to it.
             </p>
