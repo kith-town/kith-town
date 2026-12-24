@@ -338,7 +338,7 @@ const coc = createRoute({
   getParentRoute: () => shell,
   path: '/coc',
   component: Conduct,
-  staticData: { title: 'Code of conduct' }
+  staticData: { title: 'Your code of conduct' }
 })
 /** What's new: Kith's changes, a day at a time. */
 const whatsNew = createRoute({

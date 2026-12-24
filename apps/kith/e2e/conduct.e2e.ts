@@ -22,22 +22,17 @@ test('a campaign’s page has its own code of conduct, and its GM’s', async ({
   await expect(panel.getByRole('heading', { name: 'Be kind' })).toBeVisible()
 })
 
-test('you write yours, and read those of the campaigns you play in', async ({ page }) => {
+test('you write yours on its own page, and no other page links to a code', async ({ page }) => {
   let yours: string | null = null
-  const playing = [
-    { slug: 'lantern-road', name: 'The Lantern Road', campaign: 'No spoilers.', gms: [ROWAN] }
-  ]
   await standIn(page, {
     'GET /session': SIGNED_IN,
-    'GET /me/conduct': route => route.fulfill({ json: { yours, playing } }),
+    'GET /me/conduct': route => route.fulfill({ json: { yours } }),
     'PUT /me/conduct': route => {
       yours = route.request().postDataJSON().body
-      return route.fulfill({ json: { yours, playing } })
+      return route.fulfill({ json: { yours } })
     }
   })
   await page.goto('/coc')
-  await expect(page.getByRole('heading', { name: 'From Rowan' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'For The Lantern Road' })).toBeVisible()
   await page.getByRole('button', { name: 'Write yours' }).click()
   const words = page.getByLabel('Your code of conduct')
   await words.fill('[Tools](https://example.com/a?b="c") and [not this](javascript:alert)')
@@ -50,4 +45,7 @@ test('you write yours, and read those of the campaigns you play in', async ({ pa
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('button', { name: 'Change it' })).toBeVisible()
   await expect(page.getByText('Bring snacks.')).toBeVisible()
+  // The header and the footer are on every page, and a code of conduct is one person's.
+  await expect(page.getByRole('link', { name: 'What’s new' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Code of conduct' })).toHaveCount(0)
 })
