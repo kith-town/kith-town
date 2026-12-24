@@ -128,14 +128,14 @@ export function AddSession({ plan }: { plan: CampaignPlan }) {
           {add.error ? <Failed>{add.error.message}</Failed> : null}
           <div className="row">
             <SubmitButton sending={add.isPending} disabled={!span}>
-              Add it
+              Add session
             </SubmitButton>
           </div>
           <OverlapAsk
             plan={plan}
             other={asking}
             question="Add this as well?"
-            yes="Add it"
+            yes="Add session"
             onYes={() => {
               setAsking(null)
               send()

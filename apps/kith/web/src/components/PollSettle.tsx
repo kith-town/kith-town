@@ -76,7 +76,7 @@ export function PollSettle({
             Close the poll
           </SendButton>
           <SendButton sending={settle.isPending} onClick={onCancel}>
-            Not now
+            Cancel
           </SendButton>
         </div>
       </div>
@@ -91,7 +91,7 @@ export function PollSettle({
       }}
     >
       <fieldset className="poll-dates">
-        <legend>{movesSession ? 'Move it to' : 'Its first day'}</legend>
+        <legend>{movesSession ? 'New date for the session' : 'First day of the campaign'}</legend>
         {dates.map(date => (
           <label key={date.id} className="check">
             <input
@@ -116,7 +116,7 @@ export function PollSettle({
           {movesSession ? 'Keep the date it has' : 'None of these'}
         </SendButton>
         <SendButton sending={settle.isPending} onClick={onCancel}>
-          Not now
+          Cancel
         </SendButton>
       </div>
     </form>

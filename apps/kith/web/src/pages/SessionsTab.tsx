@@ -31,7 +31,7 @@ function Coming({ home }: { home: CampaignHome }) {
   return (
     <section className="panel">
       <div className="panel-head label">
-        <h2>Coming up</h2>
+        <h2>Upcoming sessions</h2>
         <Link to="/agenda">Your agenda</Link>
       </div>
       {home.upcoming.length === 0 ? (
@@ -84,7 +84,7 @@ function Run({ id, home }: { id: string; home: CampaignHome | undefined }) {
                 : ''
             }
           />
-          <Unloaded what="Its date polls and its record" query={record} />
+          <Unloaded what="The date polls and past sessions" query={record} />
           {record.data ? <OpenPolls polls={record.data.polls} /> : null}
           <Unloaded what="The next session" query={nextPlan} />
           {/* Keyed by the session, so its forms start afresh when another session becomes next. */}

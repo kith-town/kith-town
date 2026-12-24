@@ -40,7 +40,7 @@ for (const { name, person, confirmed } of WAYS)
       if (!box) throw new Error(`no "${name}" button`)
       // Aimed again each time: the page may have scrolled as the question closed.
       await button.dblclick({ position: { x: box.width * across, y: box.height / 2 }, delay: 30 })
-      const keep = page.getByRole('button', { name: /^Keep (it|my account)$/ })
+      const keep = page.getByRole('button', { name: 'Keep my account' })
       await expect(keep).toBeVisible()
       await keep.click()
       await expect(keep).toBeHidden()

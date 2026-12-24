@@ -113,7 +113,7 @@ function Preview({
     return (
       <>
         {known}
-        <p>This campaign is full. Ask whoever runs it whether a seat opens up.</p>
+        <p>This campaign is full. Ask the GM whether a seat opens up.</p>
         {signedIn ? null : (
           // Signed out, nobody knows whether they already have one.
           <p>
@@ -130,7 +130,7 @@ function Preview({
         {invite.gm ? `${invite.gm} invited you to play.` : 'You’re invited to play.'}{' '}
         {waitlist
           ? 'Its seats are full, so joining puts you on its waitlist.'
-          : 'Joining puts you on its roster as a player, and on its campaign on any game site it is linked to.'}
+          : 'Joining puts you in its party as a player, and on its campaign on any game site it is linked to.'}
       </p>
       {join.isError ? <Failed>{join.error.message}</Failed> : null}
       {signedIn ? (

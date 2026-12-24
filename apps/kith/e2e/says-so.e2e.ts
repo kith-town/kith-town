@@ -61,7 +61,7 @@ test('leaving one only its players see isn’t said to be a wrong address', asyn
   )
   await page.goto('/games/lantern-road/party')
   await page.getByRole('button', { name: 'Leave campaign' }).click()
-  await page.getByRole('button', { name: 'Leave', exact: true }).click()
+  await page.locator('st-confirm[open]').getByRole('button', { name: 'Leave campaign' }).click()
   await expect(page).toHaveURL(/\/games$/)
   await expect(page.getByText(GONE)).toHaveCount(0)
 })
@@ -114,7 +114,7 @@ const listing = (more: object) => ({
 const OUT = { 'GET /session': { signedIn: false } }
 for (const [who, session, circle] of [
   ['signed out', OUT, 'More from Circle a'],
-  ['signed in', {}, 'Run by Circle a']
+  ['signed in', {}, 'Part of Circle a']
 ] as const)
   test(`a public campaign tells a stranger ${who} whose it is and when it meets`, async ({
     page

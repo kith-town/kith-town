@@ -112,7 +112,7 @@ export function Home() {
         {later.length > 0 ? (
           <section className="stack">
             <div className="section-head">
-              <h2 className="label">After that</h2>
+              <h2 className="label">Upcoming sessions</h2>
               <Link to="/agenda" style={{ fontSize: 13 }}>
                 Agenda
               </Link>

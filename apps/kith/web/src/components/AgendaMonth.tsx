@@ -216,7 +216,7 @@ function Played({ row }: { row: PastEntry }) {
       }
       under={[
         <ToPlayed key="played" row={row}>
-          {session ?? 'Its record'}
+          {session ?? 'Session record'}
         </ToPlayed>,
         row.recap ? 'recap written' : null
       ]}

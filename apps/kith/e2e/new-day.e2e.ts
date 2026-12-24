@@ -21,9 +21,9 @@ const weekdayOf = (at: number) =>
 test.use({ timezoneId: 'UTC', locale: 'en-US' })
 
 for (const [button, keep, sessionsMade] of [
-  ['Move them', false, 'move'],
-  ['Move them', true, 'move-after-next'],
-  ['Leave them', false, 'leave']
+  ['Move later sessions', false, 'move'],
+  ['Move later sessions', true, 'move-after-next'],
+  ['Leave later sessions', false, 'leave']
 ] as const) {
   test(`a new day is saved with "${sessionsMade}"`, async ({ page }) => {
     let sent: Record<string, unknown> = {}

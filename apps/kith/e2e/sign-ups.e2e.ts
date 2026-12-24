@@ -60,7 +60,7 @@ test('a campaign not accepting sign-ups has no way in on its page', async ({ pag
     'GET /homes/lantern-road': home({ open: false })
   })
   await page.goto('/games/lantern-road')
-  await expect(page.getByRole('heading', { name: 'Signed up so far' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Signed up' })).toBeVisible()
   await expect(page.locator('.halves-actions')).toHaveCount(0)
 })
 
@@ -76,7 +76,7 @@ test('somebody in a running campaign is shown the invite to its Discord server',
     )
   })
   await page.goto('/games/lantern-road')
-  const join = page.getByRole('link', { name: 'Join the game’s Discord server' })
+  const join = page.getByRole('link', { name: 'Join the Discord server' })
   await expect(join).toHaveAttribute('href', 'https://discord.gg/inv1')
   // A seat in a running one is given up below its roster, never beside the invite.
   await expect(page.getByRole('button', { name: 'Leave campaign' })).toHaveCount(0)
@@ -222,7 +222,7 @@ test('somebody signed up can be taken out before it starts', async ({ page }) =>
   await expect(page.getByRole('button', { name: 'Take out Eli' })).toHaveCount(0)
   await off.click()
   expect(gone).toBe(false)
-  await page.locator('st-confirm[open]').getByRole('button', { name: 'Take them out' }).click()
+  await page.locator('st-confirm[open]').getByRole('button', { name: 'Take player out' }).click()
   await expect(off).toHaveCount(0)
   expect(gone).toBe(true)
   await expect(page.getByText('Wren is out of the campaign.')).toBeVisible()

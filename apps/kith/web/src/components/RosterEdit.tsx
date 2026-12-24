@@ -236,7 +236,7 @@ export function RosterEdit({ id }: { id: string }) {
       <Confirm
         open={asked !== null}
         {...question(asked)}
-        cancelLabel="Not now"
+        cancelLabel="Cancel"
         onStConfirm={() => {
           const now = asked
           setAsked(null)
@@ -267,7 +267,7 @@ function question(asked: Asked | null) {
     heading: asked ? `Take ${name} out of the campaign?` : '',
     message:
       'They come off its campaign on any linked game site too. Their answers for sessions still to come go; what they attended stays in its record.',
-    confirmLabel: 'Take them out',
+    confirmLabel: 'Take player out',
     danger: true
   }
 }
@@ -507,7 +507,7 @@ function InvitePanel({ id, link }: { id: string; link: ReturnType<typeof useInvi
                 className="feed-url"
                 readOnly
                 value={link.data.url}
-                aria-label="Its invite link"
+                aria-label="Invite link"
                 onFocus={e => e.currentTarget.select()}
               />
               <Button className="copy" onClick={() => copy(link.data.url)}>
@@ -532,7 +532,7 @@ function InvitePanel({ id, link }: { id: string; link: ReturnType<typeof useInvi
         heading="Make a new invite link?"
         message="The old link stops working. Nobody already in the campaign leaves."
         confirmLabel="Make a new link"
-        cancelLabel="Keep this one"
+        cancelLabel="Cancel"
         onStConfirm={() => {
           setReplacing(false)
           reset.mutate()

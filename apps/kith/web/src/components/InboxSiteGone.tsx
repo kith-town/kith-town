@@ -29,18 +29,18 @@ export function SiteGone({ item, shell, onDone }: EntryProps<'site-gone'>) {
     </>,
     <>
       <SendButton slot="actions" sending={answer.isPending} onClick={() => setConfirming(true)}>
-        Conclude it
+        Conclude campaign
       </SendButton>
       <SendButton slot="actions" sending={answer.isPending} onClick={() => answer.mutate('keep')}>
-        Keep it
+        Keep campaign
       </SendButton>
     </>,
     <Confirm
       open={confirming}
       heading={`Conclude ${name}?`}
       message="It ends for good and keeps its record. A concluded campaign can’t be started again."
-      confirmLabel="Conclude it"
-      cancelLabel="Not now"
+      confirmLabel="Conclude campaign"
+      cancelLabel="Cancel"
       danger
       onStConfirm={() => {
         setConfirming(false)

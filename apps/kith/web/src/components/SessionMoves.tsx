@@ -28,7 +28,7 @@ export function SaidNotice({ said, after = '' }: { said: Said | null; after?: st
   return said ? (
     <p className="notice" role="status" tabIndex={-1} ref={ref}>
       {said.words}
-      {said.plan.tellsDiscord ? ' The table will be told in Discord.' : ''}
+      {said.plan.tellsDiscord ? ' The party will be told in Discord.' : ''}
       {after}
     </p>
   ) : null
@@ -55,11 +55,11 @@ const asks = (
   const held = listed(holdingUp(plan))
   return {
     play: {
-      heading: held ? `Play without ${held}?` : 'Play it as planned?',
+      heading: held ? `Play without ${held}?` : `Play ${plan.name} as planned?`,
       message: `${plan.openPollIds.length ? 'The date poll closes. ' : ''}${
         plan.tellsDiscord && plan.startsAt * 1000 > Date.now()
-          ? `The table is told ${plan.name} is on.`
-          : `${plan.name} shows as on for the whole table.`
+          ? `The party is told ${plan.name} is on.`
+          : `${plan.name} shows as on for the whole party.`
       }`,
       label: playLabel(plan)
     },
@@ -72,14 +72,14 @@ const asks = (
     cancel: callOffAsk(plan.name, plan.startsAt, plan.tellsDiscord),
     restore: {
       heading: `Put ${plan.name} back on?`,
-      message: `${plan.tellsDiscord ? 'If the table was told it was off, it’s told it’s on again.' : 'It goes back on everyone’s calendar.'} ${plan.quorum.rule === 'unanimous' && out.length ? `${listed(out)} still can’t make it, so it’s on without them.` : 'What everybody said about it still stands.'}`,
-      label: 'Put it back on'
+      message: `${plan.tellsDiscord ? 'If the party was told it was off, it’s told it’s on again.' : 'It goes back on everyone’s calendar.'} ${plan.quorum.rule === 'unanimous' && out.length ? `${listed(out)} still can’t make it, so it’s on without them.` : 'What everybody said about it still stands.'}`,
+      label: 'Put session back on'
     },
     never: {
-      heading: 'It never happened?',
+      heading: `Mark ${plan.name} as not played?`,
       message:
         'It was marked played but didn’t happen. No notice goes out, and its register is wiped.',
-      label: 'It never happened',
+      label: 'Mark as not played',
       danger: true
     }
   }
@@ -143,7 +143,7 @@ export function SessionMoves({
             sending={act.isPending}
             onClick={() => setAsking('restore')}
           >
-            Put it back on
+            Put session back on
           </SendButton>
         ) : null}
         {changes ? (
@@ -235,7 +235,7 @@ export function SessionMoves({
         heading={ask?.heading ?? ''}
         message={ask?.message ?? ''}
         confirmLabel={ask?.label ?? ''}
-        cancelLabel={ask?.keep ?? 'Not yet'}
+        cancelLabel={ask?.keep ?? 'Cancel'}
         {...(ask?.danger ? { danger: true } : {})}
         onStConfirm={() => {
           const which = asking
@@ -278,7 +278,7 @@ function PollForm({
   }
   return (
     <form className="stack" style={{ gap: 8 }} onSubmit={submit}>
-      <p className="label">Ask the table for a day: the ones that might work</p>
+      <p className="label">Ask the party for a day: the ones that might work</p>
       <DayRows id="poll" days={days} usualMinutes={usualMinutes} few={1} onChange={setDays} />
       <div className="row">
         {days.length < MAX_DAYS ? (
@@ -287,7 +287,7 @@ function PollForm({
           </Button>
         ) : null}
         <SubmitButton sending={busy} disabled={slots.length < days.length}>
-          Ask the table
+          Ask the party
         </SubmitButton>
       </div>
       {refused ? <Failed>{refused}</Failed> : null}

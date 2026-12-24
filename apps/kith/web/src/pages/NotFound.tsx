@@ -14,7 +14,7 @@ export function NotFoundPage() {
   return (
     <>
       <Header />
-      <NobodyHere title="Nobody’s at this table.">
+      <NobodyHere title="There’s no page here.">
         <p className="muted">
           The page you followed has moved, or never was.
           {signedIn ? ' Your campaigns are where you left them.' : ''}

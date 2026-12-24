@@ -159,8 +159,8 @@ export function AttachedSignIns() {
         open={asking !== null}
         heading={`Take ${asking ? NAMES[asking] : 'it'} off?`}
         message="It stops signing in to this account, and every other browser is signed out. Your games and answers stay."
-        confirmLabel="Take it off"
-        cancelLabel="Keep it"
+        confirmLabel="Remove sign-in"
+        cancelLabel="Cancel"
         danger
         onStConfirm={() => {
           if (asking) detach.mutate(asking)

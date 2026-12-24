@@ -77,7 +77,7 @@ export function WhoCame({ plan }: { plan: SessionPlan }) {
                   </Button>
                 ) : blank.includes(r.userId) ? (
                   <Button type="button" onClick={() => press(r.userId, null)}>
-                    Take it back
+                    Clear mark
                   </Button>
                 ) : null}
               </li>
@@ -128,7 +128,7 @@ export function Recaps({ plan }: { plan: SessionPlan }) {
               {plan.can.recap && log.mine ? (
                 <div className="row">
                   <Button ref={opener(log.id)} type="button" onClick={() => setWriting(log.id)}>
-                    Change it
+                    Edit recap
                   </Button>
                 </div>
               ) : null}

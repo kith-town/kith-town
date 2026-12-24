@@ -53,7 +53,7 @@ export function AskDays({
             </p>
           )}
           <div className="row">
-            <Button onClick={onClose}>Not now</Button>
+            <Button onClick={onClose}>Cancel</Button>
           </div>
         </>
       )}
@@ -136,7 +136,7 @@ function Days({
       />
       <div className="row">
         <SubmitButton variant="primary" sending={busy} disabled={!ready}>
-          Ask the table
+          Ask the party
         </SubmitButton>
         {slots.length < MAX_DAYS ? (
           <SendButton
@@ -148,7 +148,7 @@ function Days({
           </SendButton>
         ) : null}
         <SendButton type="button" sending={busy} onClick={onClose}>
-          Not now
+          Cancel
         </SendButton>
       </div>
     </form>

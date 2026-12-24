@@ -93,7 +93,7 @@ export function SignupButtons({ listing, big = false }: { listing: Listing; big?
     <span className="pill">{full && !forming ? 'Full' : 'Not accepting sign-ups'}</span>
   )
   const play = full ? 'Join the waitlist' : 'Ask to join'
-  const gm = listing.lead?.name ?? 'Whoever runs it'
+  const gm = listing.lead?.name ?? 'The GM'
   const what = (
     <p className="muted signup-note">
       {forming
@@ -144,7 +144,7 @@ export function SignupButtons({ listing, big = false }: { listing: Listing; big?
         It plays on Discord too. Join its server and you’ll get its channel.
       </p>
       <Button variant="primary" className={bigClass} href={listing.invite} target="_blank">
-        Join the game’s Discord server
+        Join the Discord server
       </Button>
     </>
   ) : null
@@ -184,7 +184,7 @@ export function SignupButtons({ listing, big = false }: { listing: Listing; big?
         {invite}
         {listing.channelUrl ? (
           <Button className={bigClass} href={listing.channelUrl} target="_blank">
-            Go to the game’s scheduling channel
+            Open Discord channel
           </Button>
         ) : null}
         {error}

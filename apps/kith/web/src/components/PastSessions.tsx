@@ -171,14 +171,14 @@ function PastRow({
         <Button
           ref={opener()}
           className="past-name"
-          label={`${session.title ? 'Rename' : 'Name it'}: ${called}`}
+          label={`${session.title ? 'Rename' : 'Add title'}: ${called}`}
           onClick={() => {
             name.reset()
             setDraft(session.title ?? '')
             setEditing(true)
           }}
         >
-          {session.title ? 'Rename' : 'Name it'}
+          {session.title ? 'Rename' : 'Add title'}
         </Button>
       ) : null}
       {reading ? (

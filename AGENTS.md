@@ -60,6 +60,6 @@ A new gate goes in `gates.config.ts`, which `check` and CI both read, never in a
 
 One pull request per ask, related changes together, never a stack unless Jrvs asks for one. Open it ready for review, not as a draft, turn on auto-merge (squash) and stop: come back only for a failed check or a conflict. Leave auto-merge off only when Jrvs says to hold it or a finding is unfixed.
 
-Conventional-commit titles with a scope (`feat(core):`, `ci:`). Releases are batched: the Release workflow opens or refreshes the `chore: version packages` PR once a day (or when run by hand for an urgent fix), and merging it publishes. `main` needs the shared checks from [alxjrvs/ci](https://github.com/alxjrvs/ci): Test, Audit and Review.
+Conventional-commit titles with a scope (`feat(core):`, `ci:`). A `kith` change that players notice also carries `Release note: **Agenda.** What it means to them.` in its commit message (or `Release note (improved|fixed):`): What's new shows only those. Releases are batched: the Release workflow opens or refreshes the `chore: version packages` PR once a day (or when run by hand for an urgent fix), and merging it publishes. `main` needs the shared checks from [alxjrvs/ci](https://github.com/alxjrvs/ci): Test, Audit and Review.
 
 Production, for all three sites: follow [`docs/RELEASING.md`](docs/RELEASING.md) (`scripts/release.sh`).

@@ -39,7 +39,7 @@ export function usePlaceFields({
   const offered = places.data?.channels ?? []
   // Either may be one no session is offered, such as a stage: it is still where this one is.
   const kept = [
-    { id: usual, name: 'Its usual channel' },
+    { id: usual, name: 'Usual channel' },
     { id: now?.voiceChannelId ?? null, name: now?.location ?? 'Where it is now' }
   ].filter(
     (c, i, all): c is { id: string; name: string } =>

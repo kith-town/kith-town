@@ -18,7 +18,7 @@ const STATE: Record<string, string> = {
   CANCELLED: 'Called off'
 }
 
-const INTENT = { in: 'In', out: 'Can’t make it', maybe: 'Maybe' } as const
+const INTENT = { in: 'In', out: 'Out', maybe: 'Maybe' } as const
 
 /** Where it stands, in words. */
 function standing(plan: SessionPlan): string {
@@ -28,7 +28,7 @@ function standing(plan: SessionPlan): string {
   if (plan.state === 'PLAYED') return `${plan.roster.filter(r => r.attended).length} came.`
   if (plan.openPollIds.length)
     return plan.state === 'JEOPARDY'
-      ? 'It’s on hold while the table picks another date.'
+      ? 'It’s on hold while the party picks another date.'
       : 'A date poll is open to move it.'
   if (plan.state === 'LOCKED')
     return `It’s on${out ? ` without ${out}` : ''}.${
@@ -103,7 +103,7 @@ export function SessionBody({
   const roster = [...plan.roster.filter(r => !r.ghost), ...plan.roster.filter(r => r.ghost)]
   // Once it's over, silence is no answer: they may have joined since.
   const over = plan.state === 'CANCELLED' || plan.state === 'PLAYED'
-  const silent = q.rule === 'unanimous' && !over ? 'Counted as coming' : 'Not heard from'
+  const silent = q.rule === 'unanimous' && !over ? 'No answer, so in' : 'No answer yet'
   return (
     <>
       <section className="panel">
@@ -121,13 +121,13 @@ export function SessionBody({
             {plan.threadUrl ? (
               <>
                 {' '}
-                <a href={plan.threadUrl}>Its thread</a>
+                <a href={plan.threadUrl}>Discord thread</a>
               </>
             ) : null}
             {plan.eventUrl ? (
               <>
                 {' · '}
-                <a href={plan.eventUrl}>Its event</a>
+                <a href={plan.eventUrl}>Discord event</a>
               </>
             ) : null}
             {plan.sync.state === 'failing'
@@ -158,14 +158,14 @@ export function SessionBody({
                           ? INTENT[r.intent]
                           : r.onRoster
                             ? silent
-                            : 'Not heard from'}
+                            : 'No answer yet'}
                       {r.note && !r.ghost ? ` · ${r.note}` : ''}
                     </span>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="empty">Nobody’s on its roster.</p>
+              <p className="empty">Nobody’s in the party yet.</p>
             )}
           </div>
         </section>

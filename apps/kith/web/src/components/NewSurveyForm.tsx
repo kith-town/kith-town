@@ -370,7 +370,7 @@ export function NewSurveyForm({
         open={swap !== null}
         heading="Replace what you’ve written?"
         message="Your changes to this survey aren’t saved."
-        confirmLabel="Replace it"
+        confirmLabel="Replace survey"
         cancelLabel="Keep writing"
         danger
         onStConfirm={() => {
@@ -383,8 +383,8 @@ export function NewSurveyForm({
         open={deleting}
         heading={from ? `Delete “${from.title}”?` : ''}
         message="It leaves your templates for good. Surveys you already sent from it stay."
-        confirmLabel="Delete it"
-        cancelLabel="Keep it"
+        confirmLabel="Delete template"
+        cancelLabel="Cancel"
         danger
         onStConfirm={() => {
           setDeleting(false)

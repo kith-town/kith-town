@@ -36,7 +36,7 @@ export function StopPoll({
         heading="Stop this poll?"
         message={`Nobody can answer it any more, and ${session.title} stays on ${stamp(session.startsAt)}.`}
         confirmLabel="Stop this poll"
-        cancelLabel="Keep it open"
+        cancelLabel="Keep poll open"
         onStConfirm={() => {
           setAsking(false)
           settle.mutate(

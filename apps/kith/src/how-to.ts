@@ -35,7 +35,7 @@ export const HOW_TO: HowTo = {
         },
         {
           title: 'Press “Join as a player”.',
-          text: 'You’re on the roster, and in the campaign on any game site it’s linked to.'
+          text: 'You’re in the party, and in the campaign on any game site it’s linked to.'
         }
       ],
       notes: [
@@ -108,7 +108,7 @@ export const HOW_TO: HowTo = {
         },
         {
           title: 'Make a campaign.',
-          text: 'Give it a name and a game. It starts forming, so people can sign up while you get ready. “Also make it on” gives it a page on SalvageUnion.io or Duality.town as well, for its character sheets.'
+          text: 'Give it a name and a game system. It starts forming, so people can sign up while you get ready. “Also create on” gives it a page on SalvageUnion.io or Duality.town as well, for its character sheets.'
         },
         {
           title: 'Send your players the invite link.',
@@ -147,7 +147,7 @@ export const HOW_TO: HowTo = {
         }
       ],
       notes: [
-        '**Called it off by mistake?** Until it was due to start, open it from the campaign’s Sessions tab and press “Put it back on”.',
+        '**Called it off by mistake?** Until it was due to start, open it from the campaign’s Sessions tab and press “Put session back on”.',
         '**When the answers are in,** pick the date in your Inbox, or keep the one it has. To end a poll early, open the session and press “Stop this poll”.',
         '**Locked the date too soon?** Open the session and press “Unlock the date”, and players can answer again.',
         '**Didn’t answer at all?** That counts as coming, so remind your players to say when they can’t.',

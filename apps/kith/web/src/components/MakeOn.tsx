@@ -33,7 +33,7 @@ export function MakeOn({ plan }: { plan: CampaignPlan }) {
         {made && 'url' in made ? (
           <p role="status">
             It’s on {nameOf(made.site)} now, linked to this one.{' '}
-            <a href={throughHandOff(made.url)}>Open it on {nameOf(made.site)}</a>
+            <a href={throughHandOff(made.url)}>Open campaign on {nameOf(made.site)}</a>
           </p>
         ) : making ? (
           <p role="status">
@@ -53,7 +53,7 @@ export function MakeOn({ plan }: { plan: CampaignPlan }) {
             </p>
             <div className="row">
               <select
-                aria-label="Make it on"
+                aria-label="Game site"
                 value={site}
                 disabled={make.isPending}
                 onChange={e => {
@@ -68,7 +68,7 @@ export function MakeOn({ plan }: { plan: CampaignPlan }) {
                 ))}
               </select>
               <SendButton sending={make.isPending} onClick={() => make.mutate(site)}>
-                Make it on {nameOf(site)}
+                Create campaign on {nameOf(site)}
               </SendButton>
             </div>
             {made ? (

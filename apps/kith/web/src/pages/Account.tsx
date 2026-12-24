@@ -83,7 +83,7 @@ export function Account() {
                 <p className="muted">How you like to play. Every campaign you run shows it.</p>
                 <div className="row">
                   <Link to="/coc" className="btn">
-                    Read or change it
+                    Read or edit code of conduct
                   </Link>
                 </div>
               </div>
@@ -253,7 +253,7 @@ function Feeds() {
         heading="Make new links?"
         message="Every link above stops working right away, and you’ll have to hand each subscribed calendar its new one yourself."
         confirmLabel="Make new links"
-        cancelLabel="Keep these"
+        cancelLabel="Cancel"
         danger
         onStConfirm={() => {
           setConfirming(false)
@@ -402,7 +402,7 @@ function Tokens() {
         heading="Revoke this token?"
         message={`Anything using "${revoking?.name ?? ''}" gets locked out right away.`}
         confirmLabel="Revoke"
-        cancelLabel="Keep it"
+        cancelLabel="Cancel"
         danger
         onStConfirm={() => {
           if (revoking) revoke.mutate(revoking.id)

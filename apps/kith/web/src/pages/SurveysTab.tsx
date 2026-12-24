@@ -71,7 +71,7 @@ function Results({
         {survey.closedAt === null ? (
           <div className="row">
             <SendButton sending={close.isPending} onClick={() => close.mutate(survey.id)}>
-              Close it to answers
+              Close survey
             </SendButton>
             {close.error ? <Failed>{close.error.message}</Failed> : null}
           </div>

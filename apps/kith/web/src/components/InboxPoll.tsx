@@ -170,7 +170,7 @@ function Dates({
           {ticked.length > 0 ? 'Save my dates' : 'None of these work'}
         </SubmitButton>
         <SendButton sending={answer.isPending} onClick={close}>
-          Not now
+          Cancel
         </SendButton>
       </div>
     </form>

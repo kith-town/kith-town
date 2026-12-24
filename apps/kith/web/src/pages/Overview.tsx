@@ -172,7 +172,7 @@ function After({ rows, home, runs }: { rows: Row[]; home: CampaignHome; runs: bo
   return (
     <section className="panel">
       <div className="panel-head label">
-        <h2>After that</h2>
+        <h2>Upcoming sessions</h2>
         <Link to="/games/$slug/sessions" params={{ slug }}>
           All sessions
         </Link>

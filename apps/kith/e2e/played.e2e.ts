@@ -76,7 +76,7 @@ test('who came is ticked on the session’s own page', async ({ page }) => {
   // Nothing was written down about Kit: absent is said, and can be taken back.
   await main.getByRole('button', { name: 'Didn’t come' }).click()
   await expect(main).not.toContainText('Not written down')
-  await main.getByRole('button', { name: 'Take it back' }).click()
+  await main.getByRole('button', { name: 'Clear mark' }).click()
   await expect(main).toContainText('Not written down')
   expect(said.slice(1)).toEqual([
     { userId: 'p-3', came: false },
@@ -113,7 +113,7 @@ test('a recap is written on the session’s page, kept while unsaved, and put ri
   await main.getByRole('button', { name: 'Save the recap' }).click()
   await expect(main.getByLabel('What happened')).toHaveCount(0)
   await expect(main).toContainText('The lamp went out.')
-  await main.getByRole('button', { name: 'Change it' }).click()
+  await main.getByRole('button', { name: 'Edit recap' }).click()
   await expect(main).toContainText('If it’s already up in Discord, it stays there as it was.')
   await main.getByLabel('What happened').fill('The lamp stayed lit.')
   await main.getByRole('button', { name: 'Save the change' }).click()

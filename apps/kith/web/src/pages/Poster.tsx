@@ -107,10 +107,10 @@ export function RunBy({ listing }: { listing: Listing }) {
   const { id, name, slug } = listing.circle
   if (id === 'kith' || !name) return null
   return slug === null ? (
-    <span>Run by {name}</span>
+    <span>Part of {name}</span>
   ) : (
     <Link to="/c/$slug" params={{ slug }}>
-      Run by {name}
+      Part of {name}
     </Link>
   )
 }

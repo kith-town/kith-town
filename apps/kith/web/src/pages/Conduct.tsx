@@ -65,7 +65,7 @@ function Yours({ body }: { body: string | null }) {
                   setWriting(true)
                 }}
               >
-                {body === null ? 'Write yours' : 'Change it'}
+                {body === null ? 'Write yours' : 'Edit code of conduct'}
               </Button>
             </div>
           </>

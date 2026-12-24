@@ -47,6 +47,15 @@ export interface ChangelogWeekOptions extends ChangelogOptions {
   words?: (item: string) => string | null
 }
 
+/** What a release note is about: something new, something better, or something put right. */
+export type ReleaseNoteKind = 'new' | 'improved' | 'fixed'
+
+/** One day of release notes: its date (`YYYY-MM-DD`) and what changed, newest first. */
+export interface ReleaseDay {
+  date: string
+  notes: { kind: ReleaseNoteKind; text: string }[]
+}
+
 /** Which titles are the site's, and where their pull requests live. */
 export interface ChangelogOptions {
   /** The scopes that are this site's (`['web', 'srd']`). Empty or left out: every scope, and unscoped titles too. */
@@ -103,37 +112,44 @@ function takenBack(lines: readonly string[]): ReadonlySet<number> {
   return taken
 }
 
-function changesFromLog(log: string, options: ChangelogOptions): Change[] {
+/** Each line's change, by the line's place, for the lines that count. */
+function changesByLine(
+  lines: readonly string[],
+  options: ChangelogOptions
+): ReadonlyMap<number, Change> {
   const scopes = options.scopes ?? []
   const types = options.types ?? DEFAULT_TYPES
   const subject = new RegExp(
     `^(${types.join('|')})(?:\\(([a-z0-9./-]+(?:,[a-z0-9./-]+)*)\\))?!?: (.+?)(?: \\(#(\\d+)\\))?$`
   )
-  const lines = log.split('\n')
   const taken = takenBack(lines)
-  return lines.flatMap((line, index) => {
-    if (taken.has(index)) return []
+  const changes = new Map<number, Change>()
+  lines.forEach((line, index) => {
+    if (taken.has(index)) return
     const [when, title] = line.split('\t')
     const match = title?.match(subject)
-    if (!when || !match) return []
+    if (!when || !match) return
     const [, type = '', scope, text = '', pr] = match
-    if (scopes.length > 0 && !scope?.split(',').some(s => scopes.includes(s))) return []
+    if (scopes.length > 0 && !scope?.split(',').some(s => scopes.includes(s))) return
     // A time is read as UTC, so its day and its `updated` always agree.
     const parsed = when.length > 10 ? new Date(when) : null
     const time = parsed && !Number.isNaN(parsed.getTime()) ? parsed.toISOString() : undefined
     const item = pr && options.repo ? `${text} ([#${pr}](${options.repo}/pull/${pr}))` : text
-    return [
-      {
-        date: time ? time.slice(0, 10) : when.slice(0, 10),
-        time,
-        type,
-        item,
-        text,
-        pr: pr ? Number(pr) : undefined
-      }
-    ]
+    changes.set(index, {
+      date: time ? time.slice(0, 10) : when.slice(0, 10),
+      time,
+      type,
+      item,
+      text,
+      pr: pr ? Number(pr) : undefined
+    })
   })
+  return changes
 }
+
+const changesFromLog = (log: string, options: ChangelogOptions): Change[] => [
+  ...changesByLine(log.split('\n'), options).values()
+]
 
 /**
  * `log` is `git log --format=%cI%x09%s` output, newest first: each line the
@@ -192,9 +208,9 @@ export function weeksFromLog(log: string, options: ChangelogWeekOptions = {}): C
   return [...byWeek.values()]
 }
 
-function historyOf(cwd: string): string {
+function historyOf(cwd: string, format = '%cI%x09%s'): string {
   try {
-    return execFileSync('git', ['log', '--first-parent', '--format=%cI%x09%s', 'HEAD'], {
+    return execFileSync('git', ['log', '--first-parent', `--format=${format}`, 'HEAD'], {
       cwd,
       encoding: 'utf8',
       maxBuffer: 64 << 20,
@@ -220,6 +236,76 @@ export function readChangelogWeeks(
  */
 export function readChangelog(cwd: string, options: ChangelogOptions = {}): ChangelogEntry[] {
   return changelogFromLog(historyOf(cwd), options)
+}
+
+const RECORD = '\u001E'
+/** A note's first line, as itself, in a list or in bold. */
+const NOTE = /^[-*\s]{0,6}release note(?: \((new|improved|fixed)\))?(?::\*\*|\*\*:|:) *(\S.*)$/i
+/** What can't be the rest of a wrapped note: a blank line, a list item or a trailer. */
+const NOTE_ENDS = /^\s*$|^\s{0,8}[-*] |^[A-Z][A-Za-z]{0,30}(?:-[A-Za-z]{1,30}){1,4}: /
+const KINDS: Record<string, ReleaseNoteKind> = { feat: 'new', perf: 'improved', fix: 'fixed' }
+
+/** A change's written notes: every `Release note:` of its message, wrapped or not, the same one said twice counted once. */
+function notesIn(message: string, type: string): ReleaseDay['notes'] {
+  const found: ReleaseDay['notes'] = []
+  let open: ReleaseDay['notes'][number] | null = null
+  for (const line of message.split(/\r?\n/)) {
+    const [, kind, text] = NOTE.exec(line) ?? []
+    if (text) {
+      open = {
+        kind: (kind?.toLowerCase() as ReleaseNoteKind | undefined) ?? KINDS[type] ?? 'improved',
+        text: text.trim()
+      }
+      found.push(open)
+    } else if (NOTE_ENDS.test(line)) open = null
+    else if (open) open.text += ` ${line.trim()}`
+  }
+  return [...new Map(found.map(note => [note.text, note])).values()]
+}
+
+/**
+ * `log` is `git log --format=%x1E%cI%x09%s%n%b`, newest first. Since the first change with a
+ * note, only what has one counts, whatever its type; the changes before it keep their titles.
+ * @internal
+ */
+export function releaseNotesFromLog(log: string, options: ChangelogOptions = {}): ReleaseDay[] {
+  const records = log.split(RECORD).slice(1)
+  const lines = records.map(record => record.split('\n', 1)[0] ?? '')
+  const byLine = changesByLine(lines, { ...options, types: ['[a-z]+'] })
+  const titled = options.types ?? DEFAULT_TYPES
+  const written = records.map((record, index) => {
+    const change = byLine.get(index)
+    return change ? notesIn(record.slice((lines[index] ?? '').length), change.type) : []
+  })
+  const firstWritten = written.findLastIndex(notes => notes.length > 0)
+  const byDate = new Map<string, ReleaseDay>()
+  for (const [index, { date, type, text }] of byLine) {
+    const notes: ReleaseDay['notes'] =
+      index <= firstWritten
+        ? (written[index] ?? [])
+        : titled.includes(type)
+          ? [
+              {
+                kind: KINDS[type] ?? 'improved',
+                text: text.charAt(0).toUpperCase() + text.slice(1)
+              }
+            ]
+          : []
+    if (notes.length === 0) continue
+    const day = byDate.get(date) ?? { date, notes: [] }
+    day.notes.push(...notes)
+    byDate.set(date, day)
+  }
+  return [...byDate.values()].sort((a, b) => b.date.localeCompare(a.date))
+}
+
+/**
+ * What changed, in words written for a site's readers: the `Release note:` lines of the messages
+ * on `HEAD`'s first-parent history in `cwd`, a day at a time, newest first. Changes from before
+ * the first note keep their titles, so a site that starts writing notes loses no history.
+ */
+export function readReleaseNotes(cwd: string, options: ChangelogOptions = {}): ReleaseDay[] {
+  return releaseNotesFromLog(historyOf(cwd, '%x1E%cI%x09%s%n%b'), options)
 }
 
 /** What the Atom feed says about the site. */

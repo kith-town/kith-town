@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { readChangelog } from '@kithtown/astro/changelog'
+import { readReleaseNotes } from '@kithtown/astro/changelog'
 import { loadAbout } from '@kithtown/core'
 import { howToIndexHtml, howToTopicHtml } from '@kithtown/core/how-to'
 import { themeHeadScript } from '@kithtown/ui/theme-toggle'
@@ -12,27 +12,27 @@ import { HOW_TO } from '../src/how-to.ts'
 import { MODE } from './src/mode-options.ts'
 
 /**
- * What's new (`/changelog`): Kith's `feat`, `fix` and `perf` squash titles on
- * main, a day at a time, read from git at build and shipped as
- * `/changelog.json` (the deploy checks out the whole history for it).
+ * What's new (`/changelog`): the `Release note:` lines of Kith's changes on main (the titles of
+ * those from before the first one), a day at a time, read from git at build and shipped as
+ * `/release-notes.json` (the deploy checks out the whole history for it).
  */
 function changelog(): Plugin {
   const read = () =>
     JSON.stringify(
-      readChangelog(fileURLToPath(new URL('.', import.meta.url)), {
+      readReleaseNotes(fileURLToPath(new URL('.', import.meta.url)), {
         scopes: ['kith']
       }).slice(0, 60)
     )
   return {
     name: 'kith-changelog',
     configureServer(server) {
-      server.middlewares.use('/changelog.json', (_req, res) => {
+      server.middlewares.use('/release-notes.json', (_req, res) => {
         res.setHeader('content-type', 'application/json')
         res.end(read())
       })
     },
     generateBundle() {
-      this.emitFile({ type: 'asset', fileName: 'changelog.json', source: read() })
+      this.emitFile({ type: 'asset', fileName: 'release-notes.json', source: read() })
     }
   }
 }

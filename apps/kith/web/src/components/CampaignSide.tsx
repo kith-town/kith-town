@@ -52,7 +52,7 @@ function Known({ overview }: { overview: boolean }) {
       {any ? (
         <SideNav label="On the campaign’s page" beside={!overview}>
           <div>
-            <h2>{member || runs ? 'For players' : 'About it'}</h2>
+            <h2>{member || runs ? 'For players' : 'About the campaign'}</h2>
             {plays ? (
               <Link {...to} activeOptions={{ includeHash: true }} hash="lines">
                 Lines and veils
@@ -77,12 +77,12 @@ function Known({ overview }: { overview: boolean }) {
         </SideNav>
       ) : null}
       {runs && listing.state !== 'CONCLUDED' ? (
-        <SideNav label="For its GM" beside>
+        <SideNav label="For the GM" beside>
           <div>
             <h2>For you</h2>
             {listing.visibility === 'public' ? (
               <Link {...to} search={{ as: 'stranger' }}>
-                See it as a stranger does
+                View as a stranger
               </Link>
             ) : null}
             <CopyInvite id={slug} />

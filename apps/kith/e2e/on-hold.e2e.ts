@@ -13,7 +13,7 @@ for (const [name, over, says] of [
   ['a player', {}, 'Somebody can’t make it, so it’s on hold while the GM decides'],
   ['whoever is out', { myIntent: 'out' }, 'You can’t make it. Your GM decides.'],
   ['whoever is played without', { myIntent: 'out', excused: true }, 'Somebody can’t make it'],
-  ['a player, with a poll open', { moving: true }, 'on hold while the table picks another date']
+  ['a player, with a poll open', { moving: true }, 'on hold while the party picks another date']
 ] as const) {
   test(`on hold, ${name} reads what happens next`, async ({ page }) => {
     await standIn(page, {
@@ -65,7 +65,7 @@ test('a day called off and played after all is only shown as played, once', asyn
   await page.goto('/')
   await expect(page.locator('main')).toContainText('Session 5')
   await expect(page.locator('main')).not.toContainText('called off')
-  await expect(page.locator('main')).not.toContainText('After that')
+  await expect(page.locator('main')).not.toContainText('Upcoming sessions')
 })
 
 test('calling the next session off says what comes after it, and lists it to put back', async ({
@@ -98,7 +98,7 @@ test('calling the next session off says what comes after it, and lists it to put
   await ask.getByRole('button', { name: 'Call off session' }).click()
   const said = page.locator('main').getByRole('status').filter({ hasText: 'is called off' })
   await expect(said).toContainText(
-    /Session 4 is called off\. The table will be told in Discord\. Next up: Session 5, .+\./
+    /Session 4 is called off\. The party will be told in Discord\. Next up: Session 5, .+\./
   )
   await expect(said).toBeFocused()
   await expect(page.locator('.session-row').filter({ hasText: 'Called off' })).toContainText(
@@ -140,7 +140,7 @@ test('one held up by somebody can be played without them', async ({ page }) => {
   await page.getByRole('button', { name: 'Play without them' }).click()
   const ask = page.locator('st-confirm[open]')
   await expect(ask).toContainText('Play without Cleo?')
-  await expect(ask).toContainText('The table is told Session 4 is on.')
+  await expect(ask).toContainText('The party is told Session 4 is on.')
   await ask.getByRole('button', { name: 'Play without them' }).click()
   await expect(page.locator('main')).toContainText('It’s on without Cleo.')
 })
@@ -185,8 +185,8 @@ test('one whose player came back in while a date poll is open can be played as p
   await page.goto('/games/lantern/sessions/s4')
   await page.getByRole('button', { name: 'Play as planned' }).click()
   const ask = page.locator('st-confirm[open]')
-  await expect(ask).toContainText('Play it as planned?')
-  await expect(ask).toContainText('The date poll closes. The table is told Session 4 is on.')
+  await expect(ask).toContainText('Play Session 4 as planned?')
+  await expect(ask).toContainText('The date poll closes. The party is told Session 4 is on.')
 })
 
 const waiting = {
@@ -250,9 +250,9 @@ test('the Inbox asks the table about the days its GM picks', async ({ page }) =>
   await expect(main).toContainText('You run Salt and Ember that night')
   await days.first().uncheck()
   await main.getByRole('button', { name: 'Add a day' }).click()
-  await expect(main.getByRole('button', { name: 'Ask the table' })).toBeDisabled()
+  await expect(main.getByRole('button', { name: 'Ask the party' })).toBeDisabled()
   await main.getByRole('button', { name: 'Take off' }).click()
-  await main.getByRole('button', { name: 'Ask the table' }).click()
+  await main.getByRole('button', { name: 'Ask the party' }).click()
   await expect(main).toContainText('The table is asked.')
   expect(asked?.choice).toBe('move')
   expect(asked?.slots.map(slot => slot.startsAt)).toEqual([WEEK + 2 * DAY])

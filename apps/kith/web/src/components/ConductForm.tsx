@@ -61,7 +61,7 @@ export function ConductForm({
           />
         </div>
         <div className="field pitch-shown">
-          <span className="label">As people read it</span>
+          <span className="label">Preview</span>
           <div className="pitch-preview prose">
             {text.trim() ? (
               <Markdown source={text} />
@@ -102,7 +102,7 @@ export function CampaignConductForm({ id }: { id: string }) {
   const save = useSaveCampaignConduct(id)
   return (
     <section className="panel">
-      <h2 className="panel-head label">Its own code of conduct</h2>
+      <h2 className="panel-head label">Code of conduct for this campaign</h2>
       <div className="panel-body stack">
         <p className="muted">
           Only for this campaign. Its page shows this first, then{' '}
