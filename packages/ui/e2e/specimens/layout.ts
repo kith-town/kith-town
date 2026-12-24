@@ -141,6 +141,13 @@ export const LAYOUT: Specimens = {
       }
     }
   ],
+  'st-ghost': [
+    { state: 'a heading and lines', markup: html`<st-ghost lines="3" heading></st-ghost>` },
+    {
+      state: 'a box beside a line',
+      markup: html`<st-ghost box style="--st-ghost-width: 8rem"></st-ghost><st-ghost label=""></st-ghost>`
+    }
+  ],
   'st-stop-sign': [
     { state: 'floating', markup: html`<st-stop-sign game="The Hollow Crown"></st-stop-sign>` },
     {

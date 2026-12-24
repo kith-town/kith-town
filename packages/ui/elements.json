@@ -1638,6 +1638,34 @@
     "events": []
   },
   {
+    "module": "ghost",
+    "name": "Ghost",
+    "tag": "st-ghost",
+    "props": [
+      {
+        "name": "lines",
+        "type": "number",
+        "doc": "How many lines of text it stands for."
+      },
+      {
+        "name": "heading",
+        "type": "boolean",
+        "doc": "A taller bar first, where a heading will be."
+      },
+      {
+        "name": "box",
+        "type": "boolean",
+        "doc": "One block, --st-ghost-width by --st-ghost-height."
+      },
+      {
+        "name": "label",
+        "type": "string",
+        "doc": "What a screen reader hears; empty says nothing."
+      }
+    ],
+    "events": []
+  },
+  {
     "module": "status",
     "name": "Status",
     "tag": "st-status",

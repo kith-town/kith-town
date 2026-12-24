@@ -728,6 +728,7 @@
     "./ui/choice.css": "./files/ui/css/choice.css",
     "./kith/ui/sign-in.css": "./files/ui/css/sign-in.css",
     "./ui/focus.css": "./files/ui/css/focus.css",
+    "./ui/ghost.css": "./files/ui/css/ghost.css",
     "./ui/frame.css": "./files/ui/css/frame.css",
     "./ui/page.css": "./files/ui/css/page.css",
     "./ui/how-to.css": "./files/ui/css/how-to.css",
@@ -887,6 +888,19 @@
       }
     },
     "./ui/astro/offline": "./files/ui/astro/Offline.astro",
+    "./ui/ghost": {
+      "import": {
+        "types": "./dist/ui/ghost/index.d.ts",
+        "default": "./dist/ui/ghost/index.js"
+      }
+    },
+    "./ui/react/ghost": {
+      "import": {
+        "types": "./dist/ui/react/ghost/index.d.ts",
+        "default": "./dist/ui/react/ghost/index.js"
+      }
+    },
+    "./ui/astro/ghost": "./files/ui/astro/Ghost.astro",
     "./worker": {
       "import": {
         "types": "./dist/worker/index.d.ts",
