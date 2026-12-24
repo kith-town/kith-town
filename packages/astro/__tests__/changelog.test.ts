@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { changelogFromLog, changelogItemHtml, readChangelog } from '../src/changelog'
+import { changelogFromLog, changelogItemHtml, readChangelog, weeksFromLog } from '../src/changelog'
 
 const REPO = 'https://github.com/example/site'
 
@@ -15,6 +15,23 @@ const LOG = [
   '2026-12-14\tfeat: an unscoped feature (#9)',
   '2026-12-13\tdocs(web): words (#8)'
 ].join('\n')
+
+describe('weeksFromLog', () => {
+  test('a week runs Monday to Sunday, new things apart from fixes, in the site’s words', () => {
+    // 2026-12-14 is a Monday.
+    const log = `${LOG}\n2026-12-13\tfeat(web): the Sunday before (#7)`
+    const words = (item: string): string | null =>
+      item === 'a share dialog' ? null : item.toUpperCase()
+    expect(weeksFromLog(log, { scopes: ['web', 'srd'], words })).toEqual([
+      {
+        week: '2026-12-14',
+        added: [],
+        fixed: ['A LATER COMMIT FROM AN OLDER BRANCH', 'FASTER SEARCH']
+      },
+      { week: '2026-12-07', added: ['THE SUNDAY BEFORE'], fixed: [] }
+    ])
+  })
+})
 
 describe('changelogFromLog', () => {
   test('keeps feat, fix and perf under the site scopes, one entry per day, newest first', () => {

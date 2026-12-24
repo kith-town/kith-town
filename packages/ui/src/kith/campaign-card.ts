@@ -13,9 +13,8 @@
 //
 // `variant` is `public` (the default, this card) or `member`: the Kith.town
 // page that fills a campaign's Kith.town tab on every game site, for the people
-// on its table. It is not a link, and it never folds. It wears Kith.town's own
-// Lantern colours, whatever the site's theme, light or dark as the page's
-// `color-scheme` is: a header with the button to the campaign on Kith.town, the
+// on its table. It is not a link, and it never folds. It wears the site's own
+// colours and fonts, with only the mark in Kith.town's: a header with the button to the campaign on Kith.town, the
 // next session and who's coming (with the reader's In / Maybe / Out, fired as
 // `st-answer` for the site to save and hand back) over the last recap, and
 // beside them, where there is room, the sessions after it and the Discord

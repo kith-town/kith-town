@@ -5,6 +5,36 @@
 import { css } from 'lit'
 import type { CSSResult } from 'lit'
 
+/**
+ * The focus ring, the same on every site: a light line on the control, a dark
+ * one outside it, so one of the two shows on any ground. The light one is the
+ * outline, which high contrast keeps and recolours. `css/focus.css` draws the
+ * same ring on a site's own controls.
+ */
+export const ring: CSSResult = css`
+  outline: 2px solid var(--st-ring, #fbfaf7);
+  outline-offset: 0;
+  box-shadow: 0 0 0 4px var(--st-ring-edge, #282019);
+`
+
+/** The ring drawn inside the control, for one in a box that scrolls and would cut it. */
+export const ringInside: CSSResult = css`
+  outline: 2px solid var(--st-ring, #fbfaf7);
+  outline-offset: -4px;
+  box-shadow: inset 0 0 0 2px var(--st-ring-edge, #282019);
+`
+
+/**
+ * A control drawn under 44px still takes a finger's press 44px tall: the room
+ * around it is its own. For a `position: relative` control, `drawn` px high.
+ */
+export const reach = (drawn: CSSResult): CSSResult => css`
+  content: '';
+  position: absolute;
+  inset-block: min(0px, (${drawn} - var(--st-tap, 44px)) / 2);
+  inset-inline: 0;
+`
+
 export const tokens: CSSResult = css`
   :host {
     --_ground: var(--st-ground, #fbfbf8);
@@ -19,16 +49,20 @@ export const tokens: CSSResult = css`
     --_brand: var(--st-brand, #2f5d46);
     --_on-brand: var(--st-on-brand, #ffffff);
     --_accent: var(--st-accent, #b8361f);
-    --_danger: var(--st-danger, #b3261e);
-    --_on-danger: var(--st-on-danger, #ffffff);
+    /* A button that can't be taken back: its fill, words and edge. The one red on every site. */
+    --_danger: var(--st-danger, #9c1f1f);
+    --_on-danger: var(--st-on-danger, #fbfaf7);
+    --_danger-edge: var(--st-danger-edge, light-dark(var(--_danger), #f08a7a));
+    /* Red words and outlines: lighter on a dark ground, where the fill's red can't be read. */
+    --_danger-ink: var(--st-danger-ink, light-dark(#9c1f1f, #ff9d94));
     --_success: var(--st-success, #2e7d4f);
     --_warning: var(--st-warning, #9a6b00);
-    --_focus: var(--st-focus, var(--_brand));
     --_font-body: var(--st-font-body, system-ui, sans-serif);
     --_font-display: var(--st-font-display, var(--_font-body));
     --_font-mono: var(--st-font-mono, ui-monospace, monospace);
     --_text-sm: var(--st-text-sm, 0.875rem);
     --_text-md: var(--st-text-md, 1rem);
+    --_text-input: var(--_text-md);
     --_text-lg: var(--st-text-lg, 1.25rem);
     --_text-xl: var(--st-text-xl, 1.75rem);
     --_radius: var(--st-radius, 6px);
@@ -57,8 +91,11 @@ export const tokens: CSSResult = css`
     box-sizing: inherit;
   }
   :focus-visible {
-    outline: 2px solid var(--_focus);
-    outline-offset: 2px;
+    ${ring}
+  }
+  ::placeholder {
+    color: var(--_ink-muted);
+    opacity: 1;
   }
   .visually-hidden {
     position: absolute;
@@ -67,6 +104,12 @@ export const tokens: CSSResult = css`
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+  /* Under 16px, a phone zooms the page when a field is pressed. */
+  @media (pointer: coarse) {
+    :host {
+      --_text-input: max(16px, var(--_text-md));
+    }
   }
   @media (prefers-reduced-motion: reduce) {
     :host {
@@ -89,6 +132,7 @@ export const control: CSSResult = css`
     background: var(--_raised);
     color: var(--_ink);
     font: 600 var(--_text-md) / 1.2 var(--_font-body);
+    text-transform: var(--st-button-case, none);
     text-decoration: none;
     cursor: pointer;
     transition:

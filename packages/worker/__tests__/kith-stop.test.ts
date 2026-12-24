@@ -20,7 +20,7 @@ const press = (state: StopState, who: string, id = `press-${who}`, now = 100): S
 const upOnKith = (...who: string[]) =>
   who.map(w => ({ id: `press-${w}`, account: w, name: w, gm: 'gm' }))
 
-describe('the stop sign in a site’s room', () => {
+describe('the Stop Sign in a site’s room', () => {
   test('nobody but the GM is told who, and the GM never of themselves', () => {
     const state = press(NO_STOP, 'ada')
     expect(stopSeen(state, bo)).toEqual({ at: 100, mine: false, mayLift: false })

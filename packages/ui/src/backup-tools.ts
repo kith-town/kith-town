@@ -58,7 +58,7 @@ export class StBackupTools extends StElement {
         color: var(--_ink-muted);
       }
       [part~='bad'] {
-        color: var(--_danger);
+        color: var(--_danger-ink);
       }
       input,
       slot[hidden] {

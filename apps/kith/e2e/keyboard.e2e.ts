@@ -116,7 +116,7 @@ test('settling a poll starts on the date in front, which Enter would pick', asyn
   expect(await focused(page)).toBe('Pick the date')
 })
 
-test('a stop sign that is up is an alert, and the keyboard is back on the sign', async ({
+test('a Stop Sign that is up is an alert, and the keyboard is back on the sign', async ({
   page
 }) => {
   let up = false
@@ -137,9 +137,9 @@ test('a stop sign that is up is an alert, and the keyboard is back on the sign',
     }
   })
   await page.goto('/games/lantern-road')
-  await page.getByRole('button', { name: 'Stop sign' }).press('Enter')
+  await page.getByRole('button', { name: 'Stop Sign' }).press('Enter')
   await page.getByRole('button', { name: 'Yes, stop the game' }).press('Enter')
-  await expect(page.getByRole('alert', { name: 'Stop sign' })).toContainText('is paused')
+  await expect(page.getByRole('alert', { name: 'Stop Sign' })).toContainText('is paused')
   expect(await page.evaluate('document.activeElement.localName')).toBe('st-stop-sign')
 })
 
@@ -156,7 +156,7 @@ test('each panel of a campaign is a heading, without what is said beside it', as
   ).toBeVisible()
 })
 
-test('on a phone an answer is a finger’s size, clear of the stop sign', async ({ page }) => {
+test('on a phone an answer is a finger’s size, clear of the Stop Sign', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 })
   const quorum = { ...row(4, WEEK).quorum, rule: 'quorum', required: 3, saidIn: 1, saidOut: 1 }
   await standIn(page, {

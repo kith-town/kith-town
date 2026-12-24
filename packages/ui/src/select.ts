@@ -42,24 +42,32 @@ export class StSelect extends StElement {
         color: var(--_ink);
       }
       .required {
-        color: var(--_danger);
+        color: var(--_danger-ink);
       }
       select {
         min-block-size: var(--_tap);
         padding: var(--_space-2) var(--_space-3);
         border: var(--_border) solid var(--_line-strong);
         border-radius: var(--_radius);
-        background: var(--_raised);
+        /* The arrow, drawn: the browser's own sits tight against the edge. */
+        appearance: none;
+        padding-inline-end: 2.25rem;
+        background:
+          linear-gradient(45deg, transparent 50%, currentColor 50%) no-repeat right 17px center / 6px 6px,
+          linear-gradient(-45deg, transparent 50%, currentColor 50%) no-repeat right 12px center / 6px 6px,
+          var(--_raised);
         color: var(--_ink);
-        font: var(--_text-md) / 1.4 var(--_font-body);
+        font: var(--_text-input) / 1.4 var(--_font-body);
         inline-size: 100%;
       }
-      select:focus-visible {
-        outline: 2px solid var(--_focus);
-        outline-offset: 0;
+      @media (forced-colors: active) {
+        select {
+          appearance: auto;
+          padding-inline-end: var(--_space-3);
+        }
       }
       .invalid {
-        border-color: var(--_danger);
+        border-color: var(--_danger-ink);
       }
       .hint {
         margin: 0;
@@ -70,7 +78,7 @@ export class StSelect extends StElement {
         margin: 0;
         font-size: var(--_text-sm);
         font-weight: 600;
-        color: var(--_danger);
+        color: var(--_danger-ink);
       }
     `
   ]

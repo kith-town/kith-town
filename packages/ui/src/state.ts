@@ -1,5 +1,5 @@
 // <st-state>: what a page or panel shows instead of content: nothing yet,
-// still loading, not found, offline, or sign-in unavailable. Each kind has
+// still loading, not found, offline, failed to load, or sign-in unavailable. Each kind has
 // plain default words; set `heading` and `message` (or the default slot) for
 // the site's own, and put buttons or links in the `actions` slot. An empty
 // `heading` draws none, for a site that titles the state itself (a page band
@@ -9,7 +9,8 @@ import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
 import { StElement, define, hasSlotted, watchChildren } from './internal/element'
 import { tokens } from './internal/styles'
 
-export type StateKind = 'empty' | 'loading' | 'not-found' | 'offline' | 'sign-in-unavailable'
+export type StateKind =
+  'empty' | 'loading' | 'not-found' | 'offline' | 'error' | 'sign-in-unavailable'
 
 /** The default heading and message for each kind. Sites may override both. */
 export const STATE_COPY: Readonly<
@@ -25,6 +26,8 @@ export const STATE_COPY: Readonly<
     heading: 'You are offline',
     message: 'Pages you have opened before still work. Reconnect to load this one.'
   },
+  // For something that would not load: put "Try again" in `actions`.
+  error: { heading: 'This didn’t load', message: 'Something went wrong. Try again in a moment.' },
   'sign-in-unavailable': {
     heading: 'Sign-in is unavailable',
     message: 'Signing in is not working right now. Everything else on the site still works.'
@@ -144,7 +147,7 @@ export class StState extends StElement {
     const status =
       loading || heading || message
         ? html`<div
-            role=${loading ? 'status' : nothing}
+            role=${loading || this.kind === 'error' ? 'status' : nothing}
             aria-live=${loading ? 'polite' : nothing}
             class="status"
           >

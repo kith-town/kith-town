@@ -1,5 +1,6 @@
 import { type CSSResult, css } from 'lit'
 import { SEATS_TILE } from './seats-tile'
+import { ring } from './styles'
 
 /** `<st-campaign-card>`: the card itself, a link with the campaign's art on top. */
 export const publicStyles: CSSResult = css`
@@ -24,8 +25,7 @@ export const publicStyles: CSSResult = css`
     border-color: var(--_line-strong);
   }
   a.card:focus-visible {
-    outline: 2px solid var(--_focus);
-    outline-offset: 2px;
+    ${ring}
   }
   .art {
     position: relative;
@@ -151,6 +151,15 @@ export const publicStyles: CSSResult = css`
   .seats i.empty {
     background: none;
     box-shadow: inset 0 0 0 1px var(--_line-strong);
+  }
+  @media (forced-colors: active) {
+    .seats i {
+      border: 1px solid CanvasText;
+    }
+    .seats i:not(.empty) {
+      forced-color-adjust: none;
+      background: CanvasText;
+    }
   }
   .by {
     display: flex;

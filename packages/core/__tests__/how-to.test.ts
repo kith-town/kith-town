@@ -54,7 +54,7 @@ describe('How to use', () => {
     expect(html).toContain('<strong>the link</strong>')
     expect(html).toContain('<a href="/sign-in/?a=1&amp;b=2">sign in</a>')
     expect(html).toContain('A &amp; B')
-    expect(html).toContain('Next: <a href="/how-to-use/the-stop-sign/">The stop sign</a>')
+    expect(html).toContain('Next: <a href="/how-to-use/the-stop-sign/">The Stop Sign</a>')
     expect(howToTopicHtml(howTo, 'the-stop-sign')).not.toContain('Next:')
   })
 
@@ -70,7 +70,7 @@ describe('How to use', () => {
     }
   })
 
-  test('the stop sign says only who runs the game is told', () => {
+  test('the Stop Sign says only who runs the game is told', () => {
     const topic = stopSignTopic({
       gm: 'Mediator',
       where: 'here',

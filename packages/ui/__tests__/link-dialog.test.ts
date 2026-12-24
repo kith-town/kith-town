@@ -78,7 +78,7 @@ test('Not now closes it without linking', async () => {
 
 test('signed out, it offers signing in; a failure is said', async () => {
   const { element } = await mount('signed-out error="Try again."')
-  expect(words(part(element, 'link'))).toBe('Sign in and link')
+  expect(words(part(element, 'link'))).toBe('Sign in')
   expect(words(part(element, 'error'))).toBe('Try again.')
 })
 
@@ -128,9 +128,9 @@ test('linked already, it asks only which table; signed out, it asks for none', a
   expect(element.shadowRoot?.querySelector('st-select')).not.toBeNull()
   element.signedOut = true
   await element.updateComplete
-  expect(inner(element).heading).toBe('Link to Kith.town')
+  expect(inner(element).heading).toBe('Sign in to start a campaign')
   expect(element.shadowRoot?.querySelector('st-select')).toBeNull()
-  expect(element.shadowRoot?.querySelector('[part="deletion"]')).not.toBeNull()
+  expect(element.shadowRoot?.querySelector('[part="deletion"]')).toBeNull()
 })
 
 test('with Kith.town away nothing starts: it says to wait, and asks the site to try again', async () => {

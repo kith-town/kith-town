@@ -14,6 +14,7 @@
 // and a session that lapsed by itself, never come through here.
 import { confirmDialog } from './confirm'
 import { deepActive } from './internal/modal'
+import { focusBack, waysBack } from './internal/refocus'
 
 /** One kind of thing a site keeps in the browser for the signed-in player. */
 export interface KeptHere {
@@ -81,34 +82,19 @@ async function sendAll(kept: readonly KeptHere[], withinMs: number): Promise<voi
 }
 
 /**
- * Puts focus back on `element`; a row of an account menu that has closed since
- * cannot take it, so the menu's own button does.
- */
-function refocus(element: Element | null, menu: Element | null): void {
-  if (element instanceof HTMLElement && element.isConnected) element.focus()
-  if (deepActive() === element || menu === null) return
-  const button =
-    menu.querySelector<HTMLElement>(
-      '[slot="trigger"]:is(button, [role="button"]), [slot="trigger"] :is(button, [role="button"])'
-    ) ?? menu.shadowRoot?.querySelector<HTMLElement>('.control')
-  button?.focus()
-}
-
-/**
  * Runs `task` with the page taking no input, so nothing is edited between the
  * last look at what is unsaved and its removal. Focus comes back if it was lost.
  */
 async function withPageHeld<T>(task: () => Promise<T>): Promise<T> {
   const { body } = document
-  const focused = deepActive()
-  const menu = document.activeElement?.closest('st-account-menu') ?? null
+  const ways = waysBack(deepActive())
   const was = body.inert
   body.inert = true
   try {
     return await task()
   } finally {
     body.inert = was
-    refocus(focused, menu)
+    focusBack(ways)
   }
 }
 

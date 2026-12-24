@@ -116,7 +116,7 @@ const KIND: Record<Exclude<InboxItem['kind'], 'place'>, { label: string; tone: S
   survey: { label: 'Survey', tone: 'brand' },
   'site-gone': { label: 'Deleted', tone: 'warning' },
   'account-off': { label: 'Account deactivated', tone: 'neutral' },
-  'stop-sign': { label: 'Stop sign', tone: 'danger' },
+  'stop-sign': { label: 'Stop Sign', tone: 'danger' },
   suggestion: { label: 'Suggestion', tone: 'neutral' }
 }
 
@@ -207,8 +207,8 @@ function InboxEntry({
     case 'stop-sign':
       return shell(
         item.person
-          ? `${item.person.name} put up a stop sign at ${item.game}`
-          : `A stop sign went up at ${item.game}`,
+          ? `${item.person.name} put up a Stop Sign at ${item.game}`
+          : `A Stop Sign went up at ${item.game}`,
         <>
           Raised {onDay(item.at)}. Talk to your players before the next session.{' '}
           {deliveryLine(item.delivery)}

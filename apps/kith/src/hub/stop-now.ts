@@ -205,7 +205,7 @@ async function linkedOn(env: Env, site: Site, id: string, ms?: number): Promise<
 }
 
 /**
- * What the campaign's Discord calls the sign: on Duality.town it is the X Card
+ * What the campaign's Discord calls the sign: on Duality.town it is the X-Card
  * (Jrvs, 2026-12-22), so a campaign played there reads that name in its channel.
  */
 export async function namingOf(env: Env, { kind, id }: Game): Promise<{ xCard: boolean }> {
@@ -275,7 +275,7 @@ const UNLINKED_SECONDS = 3600
 /** The campaign's sign changed: every game site is told now, and by the cron until it answers. */
 export async function tellSites(env: Env, game: Game): Promise<void> {
   await Promise.all(sitesOf(env, game).map(site => tellStop(env, site, game.id))).catch(
-    (error: unknown) => console.error('stop sign: sites not told', game.id, error)
+    (error: unknown) => console.error('Stop Sign: sites not told', game.id, error)
   )
 }
 
@@ -385,7 +385,7 @@ async function tellStop(env: Env, site: Site, id: string): Promise<void> {
     await told(env, site, id, asks)
   } catch (error) {
     if (takesNoStops(error)) await told(env, site, id, asks)
-    else console.error(`${site} not told of a stop sign`, id, error)
+    else console.error(`${site} not told of a Stop Sign`, id, error)
   }
 }
 

@@ -16460,7 +16460,7 @@
     },
     "/homes/{slug}/stop": {
       "post": {
-        "summary": "The stop sign: up on every site the campaign is on, an alert in its Discord that never names you, and word to the campaign’s GM alone that it was you",
+        "summary": "The Stop Sign: up on every site the campaign is on, an alert in its Discord that never names you, and word to the campaign’s GM alone that it was you",
         "parameters": [
           {
             "schema": {
@@ -16608,7 +16608,7 @@
         }
       },
       "get": {
-        "summary": "The stop sign while it is up, or null. Who pressed it is told to the GM alone",
+        "summary": "The Stop Sign while it is up, or null. Who pressed it is told to the GM alone",
         "parameters": [
           {
             "schema": {
@@ -16722,7 +16722,7 @@
     },
     "/homes/{slug}/stop/lift": {
       "post": {
-        "summary": "Take the stop sign down on every site: the GM, or the one person who pressed it",
+        "summary": "Take the Stop Sign down on every site: the GM, or the one person who pressed it",
         "parameters": [
           {
             "schema": {
@@ -17597,7 +17597,7 @@
     },
     "stopped": {
       "post": {
-        "summary": "The stop sign went up or came down",
+        "summary": "The Stop Sign went up or came down",
         "description": "Called on the site’s `KithSite` entrypoint, by Kith’s own binding only. Both keep it, so it works while the other is away.",
         "requestBody": {
           "required": true,

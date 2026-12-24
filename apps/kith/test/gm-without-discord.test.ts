@@ -1279,7 +1279,7 @@ describe('a GM without Discord', () => {
     expect(stuck.filter(job => job.lastError !== null)).toEqual([])
   })
 
-  it('hears of a stop sign by email', async () => {
+  it('hears of a Stop Sign by email', async () => {
     const { gm, player, id } = await runningCampaign()
     await start(id, gm.cookie)
     const stop = await call(`/api/v1/homes/${id}/stop`, {
@@ -1288,11 +1288,11 @@ describe('a GM without Discord', () => {
       body: {}
     })
     expect(await stop.json()).toMatchObject({ channel: false, emailed: true, gmReached: true })
-    expect(to(/^Stop sign pressed/)).toEqual(['gale@example.com'])
+    expect(to(/^Stop Sign pressed/)).toEqual(['gale@example.com'])
     expect(discord).toEqual([])
   })
 
-  it('hears it called the X Card where the campaign is played on Duality.town', async () => {
+  it('hears it called the X-Card where the campaign is played on Duality.town', async () => {
     const { gm, player, id } = await runningCampaign()
     await start(id, gm.cookie)
     duality = {
@@ -1304,8 +1304,8 @@ describe('a GM without Discord', () => {
     } finally {
       duality = undefined
     }
-    expect(to(/^X Card pressed/)).toEqual(['gale@example.com'])
-    expect(emails.at(-1)?.text).toMatch(/pressed the X Card for .* Don’t ask why/)
+    expect(to(/^X-Card pressed/)).toEqual(['gale@example.com'])
+    expect(emails.at(-1)?.text).toMatch(/pressed the X-Card for .* Don’t ask why/)
   })
 
   // Last: with a server set, its queue work can still be calling Discord as the next test starts.

@@ -135,7 +135,7 @@ const stopRoute = createRoute({
   path: '/homes/{slug}/stop',
   middleware: [writeGuard] as const,
   summary:
-    'The stop sign: up on every site the campaign is on, an alert in its Discord that never names you, and word to the campaign’s GM alone that it was you',
+    'The Stop Sign: up on every site the campaign is on, an alert in its Discord that never names you, and word to the campaign’s GM alone that it was you',
   request: {
     params: Slug,
     ...body(
@@ -175,7 +175,7 @@ const stopRoute = createRoute({
 const stopNowRoute = createRoute({
   method: 'get',
   path: '/homes/{slug}/stop',
-  summary: 'The stop sign while it is up, or null. Who pressed it is told to the GM alone',
+  summary: 'The Stop Sign while it is up, or null. Who pressed it is told to the GM alone',
   request: { params: Slug },
   responses: {
     200: json(
@@ -198,7 +198,7 @@ const liftRoute = createRoute({
   method: 'post',
   path: '/homes/{slug}/stop/lift',
   middleware: [writeGuard] as const,
-  summary: 'Take the stop sign down on every site: the GM, or the one person who pressed it',
+  summary: 'Take the Stop Sign down on every site: the GM, or the one person who pressed it',
   request: {
     params: Slug,
     ...body(

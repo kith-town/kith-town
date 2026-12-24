@@ -67,14 +67,14 @@ function GameStop({ slug }: { slug: string }) {
         </StopNotice>
       ) : press.isPending ? (
         <p className="notice stop-banner" role="status">
-          Sending your stop sign…
+          Sending your Stop Sign…
         </p>
       ) : press.error ? (
         <div className="notice error stop-banner" role="alert">
           <p>
             {refused(press.error)
-              ? `The stop sign didn’t go through. ${press.error.message}`
-              : 'Kith.town didn’t answer, so the stop sign may not be up.'}{' '}
+              ? `The Stop Sign didn’t go through. ${press.error.message}`
+              : 'Kith.town didn’t answer, so the Stop Sign may not be up.'}{' '}
             Please tell the others yourself, out loud or in Discord.
           </p>
           <Button onClick={() => press.reset()}>Close</Button>
@@ -82,7 +82,7 @@ function GameStop({ slug }: { slug: string }) {
       ) : wentUp && data === undefined ? (
         <div className="notice stop-banner" role="alert">
           <p>
-            <b>The stop sign is up.</b> {told(wentUp)}
+            <b>The Stop Sign is up.</b> {told(wentUp)}
           </p>
         </div>
       ) : null}

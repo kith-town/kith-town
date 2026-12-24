@@ -8,7 +8,7 @@
 // They never say who pressed it (the table never learns; whoever runs the game
 // does, from Kith) and never ask why.
 
-/** What the table calls it: Duality.town's stop sign is the X Card. */
+/** What the table calls it: Duality.town's stop sign is the X-Card. */
 export interface StopSignNaming {
   readonly xCard?: boolean | undefined
 }
@@ -35,8 +35,8 @@ function escapeMarkdown(text: string): string {
 export function stopSignWords(game?: string, { xCard }: StopSignNaming = {}): StopSignWords {
   const where = game?.trim() ? escapeMarkdown(game.trim()) : 'the table'
   return {
-    title: `${xCard ? 'X Card' : 'Stop sign'}: the game is paused`,
-    body: `Someone at ${where} pressed the ${xCard ? 'X Card' : 'stop sign'}. Step out of character and check in with each other. Nobody needs to say why.`,
+    title: `${xCard ? 'X-Card' : 'Stop Sign'}: the game is paused`,
+    body: `Someone at ${where} pressed the ${xCard ? 'X-Card' : 'Stop Sign'}. Step out of character and check in with each other. Nobody needs to say why.`,
     note: 'Play resumes when the table is ready.'
   }
 }
@@ -53,5 +53,5 @@ export function stopSignContent(game?: string, naming?: StopSignNaming): string 
 /** Play is on again, for the channel that heard the stop sign: never who took it down. */
 export function stopResumedContent(game?: string, { xCard }: StopSignNaming = {}): string {
   const where = game?.trim() ? escapeMarkdown(game.trim()) : 'the game'
-  return `▶️ **The ${xCard ? 'X Card' : 'stop sign'} is down.** ${where.charAt(0).toUpperCase()}${where.slice(1)} is ready to play on.`
+  return `▶️ **The ${xCard ? 'X-Card' : 'Stop Sign'} is down.** ${where.charAt(0).toUpperCase()}${where.slice(1)} is ready to play on.`
 }

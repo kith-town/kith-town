@@ -5,6 +5,7 @@ import { css, html, nothing, svg } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
 import { StElement, define } from './internal/element'
 import { relFor } from './internal/rel'
+import { ring } from './internal/styles'
 import { STAMP_FRAMED, STAMP_OPEN, STAMP_VIEWBOX } from './internal/stamp-art'
 
 /** `framed` (the default, in a squircle) or `open` (no frame). */
@@ -33,8 +34,7 @@ export class StJrvsWorksStamp extends StElement {
       color: inherit;
     }
     a:focus-visible {
-      outline: 2px solid currentColor;
-      outline-offset: 2px;
+      ${ring}
     }
     svg {
       display: block;

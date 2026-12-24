@@ -94,7 +94,7 @@ beforeEach(async () => {
 
 const alerts = () => posts.filter(p => p.channel === 'umbra-chan').map(p => p.content)
 
-describe('the stop sign, shared by every site', () => {
+describe('the Stop Sign, shared by every site', () => {
   it('pressed on a site, it is up for everybody, and only the GM is told who', async () => {
     const pressed = await as(ADA).stop('umbra', 'press-ada-1')
     expect(pressed).toMatchObject({ id: 'press-ada-1', channel: true, posted: true })
@@ -128,7 +128,7 @@ describe('the stop sign, shared by every site', () => {
     expect((await as(BO).stopSign('umbra')).stop).toBeNull()
   })
 
-  it('is the X Card in the channel of a campaign played on Duality.town', async () => {
+  it('is the X-Card in the channel of a campaign played on Duality.town', async () => {
     await as(ADA).stop('umbra')
     // Its end is said by the same name, though the site can't be asked again.
     dtLinked = async () => {
@@ -136,8 +136,8 @@ describe('the stop sign, shared by every site', () => {
     }
     await as(ADA).resume('umbra')
     await drainJobs(bindings())
-    expect(alerts()[0]).toContain('pressed the X Card.')
-    expect(alerts().at(-1)).toContain('The X Card is down.')
+    expect(alerts()[0]).toContain('pressed the X-Card.')
+    expect(alerts().at(-1)).toContain('The X-Card is down.')
   })
 
   it('says nothing of a press taken down while its name was being asked', async () => {
@@ -149,16 +149,16 @@ describe('the stop sign, shared by every site', () => {
     expect(alerts()).toEqual([])
   })
 
-  it('is the stop sign for any other campaign, and when Duality.town can’t say', async () => {
+  it('is the Stop Sign for any other campaign, and when Duality.town can’t say', async () => {
     dtLinked = async () => false
     await as(ADA).stop('umbra')
-    expect(alerts()[0]).toContain('pressed the stop sign.')
+    expect(alerts()[0]).toContain('pressed the Stop Sign.')
     await as(ADA).resume('umbra')
     dtLinked = async () => {
       throw new Error('down')
     }
     await as(BO).stop('umbra')
-    expect(alerts().at(-1)).toContain('pressed the stop sign.')
+    expect(alerts().at(-1)).toContain('pressed the Stop Sign.')
   })
 
   it('leaves up a press made since the one taken down', async () => {
@@ -268,7 +268,7 @@ describe('the stop sign, shared by every site', () => {
     await drainJobs(bindings())
     await drainJobs(bindings())
     expect(alerts()).toHaveLength(2)
-    expect(alerts()[1]).toContain('The X Card is down')
+    expect(alerts()[1]).toContain('The X-Card is down')
     expect(alerts().join()).not.toMatch(/Ada|Bo|Rowan/)
   })
 
@@ -358,7 +358,7 @@ describe('the stop sign, shared by every site', () => {
     await as(ADA).stop('umbra')
     await deleteUserData(bindings(), ADA as PersonId)
     await drainJobs(bindings())
-    expect(alerts()[1]).toContain('The X Card is down')
+    expect(alerts()[1]).toContain('The X-Card is down')
   })
 
   it('is there for somebody whose place is a signup', async () => {
@@ -373,7 +373,7 @@ describe('the stop sign, shared by every site', () => {
     expect(await isIn(bindings(), game!, BO as PersonId)).toBe(true)
   })
 
-  it('lets be a site that has no stop sign of Kith.town’s yet', async () => {
+  it('lets be a site that has no Stop Sign of Kith.town’s yet', async () => {
     su.mockRejectedValue(new TypeError('The RPC receiver does not implement the method "stopped".'))
     await as(ADA).stop('umbra')
     expect(await waiting()).toEqual([])

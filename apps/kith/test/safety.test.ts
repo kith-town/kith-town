@@ -118,7 +118,7 @@ beforeEach(async () => {
     for (const person of ['1001', '1002']) await addMember(campaign, person)
 })
 
-describe('the stop sign', () => {
+describe('the Stop Sign', () => {
   it('is for the people in the campaign, not everybody who can see its page', async () => {
     await addPerson('1009', 'Zed')
     expect((await call('GET', '/api/v1/homes/umbra', await as('1009'))).status).toBe(200)
@@ -216,16 +216,16 @@ describe('the stop sign', () => {
 
     expect(posted).toHaveLength(1)
     expect(posted[0]!.channel).toBe('umbra-chan')
-    expect(posted[0]!.body.content).toContain('Someone at The Age of Umbra pressed the stop sign.')
+    expect(posted[0]!.body.content).toContain('Someone at The Age of Umbra pressed the Stop Sign.')
     expect(posted[0]!.body.content).not.toContain('Ada')
     expect(posted[0]!.body.allowed_mentions).toEqual({ parse: [], roles: [] })
 
     expect(emails).toHaveLength(1)
     expect(emails[0]!.to).toBe('rowan@example.com')
     // No time zone set: the default every other clock uses, London's.
-    expect(emails[0]!.text).toMatch(/pressed the stop sign for The Age of Umbra at .* GMT/)
-    expect(emails[0]!.subject).toBe('Stop sign pressed: The Age of Umbra')
-    expect(emails[0]!.text).toContain('Someone pressed the stop sign for The Age of Umbra')
+    expect(emails[0]!.text).toMatch(/pressed the Stop Sign for The Age of Umbra at .* GMT/)
+    expect(emails[0]!.subject).toBe('Stop Sign pressed: The Age of Umbra')
+    expect(emails[0]!.text).toContain('Someone pressed the Stop Sign for The Age of Umbra')
     expect(JSON.stringify(emails[0])).not.toMatch(/ada\b|1001/i)
 
     const [row] = await signs()
@@ -515,18 +515,18 @@ describe('the GM hears it by DM', () => {
     }) as typeof fetch
   })
 
-  it("gets the stop sign in a DM as well as the channel's alert, once", async () => {
+  it("gets the Stop Sign in a DM as well as the channel's alert, once", async () => {
     await call('POST', '/api/v1/homes/umbra/stop', await as('1001'), {})
     await call('POST', '/api/v1/homes/umbra/stop', await as('1001'), {})
 
     expect(dms).toEqual(['1003'])
     const dm = posted.filter(p => p.channel === 'dm-1003')
     expect(dm).toHaveLength(1)
-    expect(dm[0]!.body.content).toContain('Stop sign, The Age of Umbra')
+    expect(dm[0]!.body.content).toContain('Stop Sign, The Age of Umbra')
     expect(dm[0]!.body.content).toContain('Ada (@ada) pressed it.')
     // And by email, the only one it goes to.
     expect(emails.map(e => e.to)).toEqual(['rowan@example.com'])
-    expect(emails[0]!.text).toContain('Ada (@ada) pressed the stop sign')
+    expect(emails[0]!.text).toContain('Ada (@ada) pressed the Stop Sign')
     // The table's alert is where it always was.
     expect(posted.some(p => p.channel === 'umbra-chan')).toBe(true)
   })
@@ -677,7 +677,7 @@ describe('the GM hears it by DM', () => {
   })
 })
 
-describe('the stop sign and the suggestion box under /api/v1', () => {
+describe('the Stop Sign and the suggestion box under /api/v1', () => {
   it('posts the alert, keeps the words, and refuses as the hub does', async () => {
     const ada = await as('1001')
     const stop = await call('POST', '/api/v1/homes/umbra/stop', ada, {})

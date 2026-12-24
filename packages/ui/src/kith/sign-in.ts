@@ -7,9 +7,9 @@
 //
 // It draws its form in the page, not in a shadow root, so password managers
 // see and save it; `@kithtown/ui/kith/sign-in.css` is the kit's look for it (every
-// rule in :where(), so the site's own rules win). Parts: heading, for,
-// providers, provider, form, field, label, input, submit, switch, message,
-// notice.
+// rule in :where(), so the site's own rules win). Parts: heading, reason, for,
+// providers, provider, form, field, label, entry, input, reveal, hint, submit,
+// switch, message, notice.
 //
 // `view` is what it shows: `sign-in` (the default), `sign-up`, `forgot`,
 // `reset` and `verify`. It moves between the first three in place, unless the
@@ -34,6 +34,7 @@ import { css, html, nothing } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, PropertyValues, TemplateResult } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { StElement, define, emit } from '../internal/element'
+import { hidePasswords, signInField } from '../internal/sign-in-field'
 import { sitePathOf, withTo } from '../internal/site-path'
 import { tokens } from '../internal/styles'
 
@@ -86,6 +87,7 @@ export class StSignIn extends StElement {
     methods: { type: String },
     site: { type: String },
     account: { type: String },
+    reason: { type: String },
     sites: { type: Object },
     to: { type: String },
     token: { type: String },
@@ -108,6 +110,8 @@ export class StSignIn extends StElement {
   declare site: string | undefined
   /** Whose account this is, where it is not this site's own: `Kith.town`. */
   declare account: string | undefined
+  /** What signing in is for, when a link or a button sent them here: "Join The Rust Road". */
+  declare reason: string | undefined
   /** On a central site, each sibling's name by its `?site=` key. */
   declare sites: Readonly<Record<string, string>> | undefined
   /** Where to go after signing in. Defaults to the address's `?to=`, else `/`. */
@@ -302,6 +306,7 @@ export class StSignIn extends StElement {
     event.preventDefault()
     if (this.busy) return
     const form = event.currentTarget as HTMLFormElement
+    hidePasswords(form)
     const data = Object.fromEntries(new FormData(form)) as Record<string, string>
     const to = this.destination ?? undefined
     this.busy = true
@@ -316,10 +321,6 @@ export class StSignIn extends StElement {
               text: 'If an account uses that address, a link to reset its password is on its way. It works for an hour.'
             }
           : { tone: 'error', text: await this.#problem(res) }
-        return
-      }
-      if ((this.view === 'sign-up' || this.view === 'reset') && data.password !== data.confirm) {
-        this.status = { tone: 'error', text: 'The two passwords don’t match.' }
         return
       }
       const [path, body] =
@@ -441,29 +442,6 @@ export class StSignIn extends StElement {
     </div>`
   }
 
-  #field(
-    name: string,
-    label: string,
-    type: string,
-    autocomplete: string,
-    extra: { minlength?: number } = {}
-  ): TemplateResult {
-    const id = `st-sign-in-${name}`
-    return html`<div part="field">
-      <label part="label" for=${id}>${label}</label>
-      <input
-        part="input"
-        id=${id}
-        name=${name}
-        type=${type}
-        autocomplete=${autocomplete}
-        required
-        minlength=${extra.minlength ?? nothing}
-        maxlength=${type === 'password' ? 256 : 254}
-      />
-    </div>`
-  }
-
   #form(): TemplateResult | typeof nothing {
     if (this.view === 'verify') return nothing
     if (this.view === 'reset' && this.#emailToken() === null) return nothing
@@ -473,21 +451,17 @@ export class StSignIn extends StElement {
     const fields =
       this.view === 'sign-up'
         ? [
-            this.#field('name', 'Name', 'text', 'nickname'),
-            this.#field('email', 'Email', 'email', 'email'),
-            this.#field('password', 'Password', 'password', 'new-password', fresh),
-            this.#field('confirm', 'Password again', 'password', 'new-password', fresh)
+            signInField('name', 'Name', 'text', 'nickname'),
+            signInField('email', 'Email', 'email', 'email'),
+            signInField('password', 'Password', 'password', 'new-password', fresh)
           ]
         : this.view === 'forgot'
-          ? [this.#field('email', 'Email', 'email', 'email')]
+          ? [signInField('email', 'Email', 'email', 'email')]
           : this.view === 'reset'
-            ? [
-                this.#field('password', 'New password', 'password', 'new-password', fresh),
-                this.#field('confirm', 'New password again', 'password', 'new-password', fresh)
-              ]
+            ? [signInField('password', 'New password', 'password', 'new-password', fresh)]
             : [
-                this.#field('email', 'Email', 'email', 'username'),
-                this.#field('password', 'Password', 'password', 'current-password')
+                signInField('email', 'Email', 'email', 'username'),
+                signInField('password', 'Password', 'password', 'current-password')
               ]
     // Named for its way in only beside another.
     const beside = this.view === 'sign-in' && (this.#offers('discord') || this.#offers('google'))
@@ -539,7 +513,9 @@ export class StSignIn extends StElement {
       reset: 'Choose a new password',
       verify: this.verified ? 'Email confirmed' : 'Confirming your email…'
     }[this.view]
+    const asked = this.view === 'sign-in' || this.view === 'sign-up'
     return html`<h1 part="heading">${heading}</h1>
+      ${this.reason && asked ? html`<p part="reason">${this.reason}</p>` : nothing}
       ${
         this.for !== null && this.site
           ? html`<p part="for">One account for ${this.for} and its sibling sites, kept by ${this.site}.</p>`

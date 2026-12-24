@@ -73,9 +73,7 @@ export class StSafety extends StElement {
       }
       h2 {
         font: 700 var(--_text-lg) / 1.25 var(--_font-display);
-      }
-      h2:focus {
-        outline: none;
+        text-transform: var(--st-heading-case, none);
       }
       h3 {
         font: 700 var(--_text-md) / 1.3 var(--_font-body);
@@ -145,7 +143,7 @@ export class StSafety extends StElement {
         gap: var(--_space-2);
       }
       .error {
-        color: var(--_danger);
+        color: var(--_danger-ink);
       }
       .said:empty {
         display: none;
@@ -183,7 +181,7 @@ export class StSafety extends StElement {
 
   /** The site's way to Kith.town. Give it the same function while the campaign is the same: a new one reads again. */
   declare send: SafetySend | undefined
-  /** The site calls the stop sign the X Card. */
+  /** The site calls the stop sign the X-Card. */
   declare xCard: boolean
   /** What the game calls whoever runs it. Defaults to "GM". */
   declare runner: string
@@ -314,9 +312,9 @@ export class StSafety extends StElement {
   }
 
   #sign(): TemplateResult {
-    const the = this.xCard ? 'X Card' : 'stop sign'
+    const the = this.xCard ? 'X-Card' : 'Stop Sign'
     return html`<section part="section" aria-labelledby="sign">
-      <h2 id="sign" part="heading">${this.xCard ? 'X Card' : 'Stop sign'}</h2>
+      <h2 id="sign" part="heading">${this.xCard ? 'X-Card' : 'Stop Sign'}</h2>
       <p>
         ${
           this.runs

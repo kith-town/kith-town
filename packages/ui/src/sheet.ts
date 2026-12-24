@@ -37,8 +37,9 @@
 //   (22rem) and, under a sticky header, `--st-side-top`; one
 //   taller than the window stops `--st-side-foot` (5.5rem, the stop sign's room)
 //   above its foot. Below 60rem, and in a
-//   place too narrow for two (a dialog), the halves stack, pages after the side
-//   half, and the `bar` folds in as usual.
+//   place too narrow for two (a dialog), the halves stack: the name, the pages, the
+//   side half, then the page. The `bar` folds in as usual, under pages that
+//   stick (`--st-pages-stick: sticky`, on `--st-pages-ground`).
 import { css, html } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
 import { StElement, define, hasSlotted, slotFilled, watchChildren } from './internal/element'
@@ -99,7 +100,7 @@ export class StSheet extends StElement {
          sticks to the top, so showing it never moves the page under the reader. */
       .bar-holder {
         position: sticky;
-        inset-block-start: var(--st-sheet-bar-top, 0);
+        inset-block-start: calc(var(--st-sheet-bar-top, 0px) + var(--_pages, 0px));
         z-index: 5;
         block-size: 0;
       }
@@ -289,8 +290,8 @@ export class StSheet extends StElement {
       return html`<div class="halves ${stats ? 'has-side' : ''}" part="sheet">
         <div part="head" ?hidden=${!filled(this.hasHead, 'head')}><slot name="head"></slot></div>
         <div part="actions" ?hidden=${!filled(this.hasActions, 'actions')}><slot name="actions"></slot></div>
-        <div class="side" part="side" ?hidden=${!stats}><div class="stay" part="stats"><slot name="stats"></slot></div></div>
         <div part="pages" ?hidden=${!filled(this.hasPages, 'pages')}><slot name="pages"></slot></div>
+        <div class="side" part="side" ?hidden=${!stats}><div class="stay" part="stats"><slot name="stats"></slot></div></div>
         <div class="light" part="light">${page}</div>
       </div>`
     return html`<div class="sheet" part="sheet">

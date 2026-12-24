@@ -35,7 +35,7 @@ export const stopSigns = sqliteTable(
     /** Where the alert went. Recorded, then forgotten: messages are send-only. */
     channelId: text('channel_id'),
     discordMessageId: text('discord_message_id'),
-    /** The alert called it the X Card, as Duality.town does. Null before one was sent. */
+    /** The alert called it the X-Card, as Duality.town does. Null before one was sent. */
     xCard: integer('x_card', { mode: 'boolean' }),
     emailedAt: integer('emailed_at'),
     /** The last thing that went wrong delivering it, shown on the Inbox item. */

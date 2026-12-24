@@ -168,7 +168,7 @@ export class StShare extends StElement {
       }
       [part='error'] {
         margin: 0;
-        color: var(--_danger);
+        color: var(--_danger-ink);
         font-size: var(--_text-sm);
       }
     `

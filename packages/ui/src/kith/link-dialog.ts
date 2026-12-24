@@ -1,6 +1,7 @@
 // <st-link-dialog>: what a game site asks before a player's first campaign
 // there: campaigns are kept on Kith.town, so link your account. It says what
-// each side keeps, and what goes if they delete their Kith.town account. The
+// each side keeps and, to somebody signed in, what goes if they delete their
+// Kith.town account. The
 // same words on every site; the site adds its name and its game's nouns.
 //
 //   <st-link-dialog open site="Salvage.example"
@@ -88,7 +89,7 @@ export class StLinkDialog extends StElement {
         background: var(--_sunken);
       }
       .error {
-        color: var(--_danger);
+        color: var(--_danger-ink);
       }
       .error:empty {
         display: none;
@@ -188,9 +189,9 @@ export class StLinkDialog extends StElement {
       }
     if (this.signedOut)
       return {
-        heading: 'Link to Kith.town',
+        heading: 'Sign in to start a campaign',
         lead: 'Campaigns are kept on Kith.town, so you need an account to start one. Sign in or create one here and it’s linked for you. You go on running your campaigns right here.',
-        action: 'Sign in and link'
+        action: 'Sign in'
       }
     if (this.linked)
       return {
@@ -267,7 +268,12 @@ export class StLinkDialog extends StElement {
             <p>${this.keeps}</p>
           </section>
         </div>
-        <section class="deletion" part="deletion">
+        ${this.signedOut ? nothing : this.#deletion()}`
+  }
+
+  /** Nobody can act on it before they have an account, so signed out it isn't said. */
+  #deletion(): TemplateResult {
+    return html`<section class="deletion" part="deletion">
           <h3 part="side-heading">If you delete your Kith.town account</h3>
           <p>
             The campaigns only you run go from ${this.site} too, for everyone in them. Everyone keeps their

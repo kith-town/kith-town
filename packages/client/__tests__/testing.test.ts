@@ -91,7 +91,7 @@ describe('fakeKith', () => {
     expect((await kith.session('s1')).state).toBe('SCHEDULED')
   })
 
-  test('keeps the character put on a seat, the stop sign and a site’s own campaign', async () => {
+  test('keeps the character put on a seat, the Stop Sign and a site’s own campaign', async () => {
     const { binding, state } = fakeKith()
     const kith = kithGateway(binding, '2')
     await kith.character('c1', { name: ' Rook ', sheetUrl: '  ' })

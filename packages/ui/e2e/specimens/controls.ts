@@ -143,6 +143,14 @@ export const CONTROLS: Specimens = {
         <st-tab-panel label="Overview">The Keeper holds the light.</st-tab-panel>
         <st-tab-panel label="Abilities">Push the Dark, Steady Flame.</st-tab-panel>
       </st-tabs>`
+    },
+    {
+      state: 'more tabs than fit',
+      markup: html`<st-tabs label="Lantern Keeper" style="max-inline-size: 18rem" .selected=${2}>
+        ${['Overview', 'Abilities', 'Equipment', 'Background', 'Connections'].map(
+          label => html`<st-tab-panel label=${label}>${label} of the Keeper.</st-tab-panel>`
+        )}
+      </st-tabs>`
     }
   ],
   'st-tab-panel': [

@@ -3,11 +3,15 @@
 // holds one page of it, with the pages in the header over the light half.
 // Not a public entry.
 //
-//   | head  | pages   actions |      on a phone:  head, actions, side, pages, page
-//   | side  | the page        |
+//   | head  | pages   actions |      on a phone:  | head   actions |
+//   | side  | the page        |                   | pages          |
+//                                                 | side, the page |
 //
-// On a phone the pages come after the side half, so pressing one never changes
-// something out of sight above it. Nothing here is a containing block for what
+// On a phone the pages stand at one height under the name, on every page of it,
+// then the side half. `--st-pages-stick: sticky` keeps them at the top of the
+// window as it scrolls, on `--st-pages-ground`, under a site's own sticky header
+// (`--st-sheet-bar-top`); a sheet's bar then sticks under them. What is stuck is
+// `--st-stuck` on the page, which `css/focus.css` keeps clear of the focus. Nothing here is a containing block for what
 // is slotted, so a site's fixed buttons keep the window.
 import { css } from 'lit'
 import type { CSSResult, ReactiveController, ReactiveControllerHost } from 'lit'
@@ -19,7 +23,11 @@ const BESIDE = 44
 export const halvesStyles: CSSResult = css`
   .halves {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) fit-content(50%);
+  }
+  .halves > :not([part='head'], [part='actions']),
+  .halves > [part='head']:has(+ [hidden]) {
+    grid-column: 1 / -1;
   }
   .halves > [part='head'],
   .halves > [part='pages'],
@@ -29,10 +37,16 @@ export const halvesStyles: CSSResult = css`
     min-inline-size: 0;
   }
   .halves > [part='actions'] {
-    margin-block-start: var(--_space-2);
+    grid-column: 2;
+    align-self: center;
+    padding-inline-start: var(--_space-3);
   }
   .halves > :is([part='pages'], [part='tabs']) {
+    position: var(--st-pages-stick, static);
+    inset-block-start: var(--st-sheet-bar-top, 0px);
+    z-index: 6;
     margin-block-start: var(--_space-3);
+    background: var(--st-pages-ground, none);
   }
   /* The side half has colours of its own. They are handed down as the role
      tokens, so the site's own parts and the kit's read right on either ground. */
@@ -49,8 +63,11 @@ export const halvesStyles: CSSResult = css`
     --st-brand: var(--st-side-brand, #a9d3ba);
     --st-on-brand: var(--st-side-on-brand, #1b1f1a);
     --st-accent: var(--st-side-accent, #f5a896);
-    --st-danger: var(--st-side-danger, #f5a8a1);
-    --st-on-danger: var(--st-side-on-danger, #1b1f1a);
+    --st-danger: var(--st-side-danger, #9c1f1f);
+    --st-on-danger: var(--st-side-on-danger, #fbfaf7);
+    /* Unset, they follow the side half's own light or dark. */
+    --st-danger-edge: var(--st-side-danger-edge, initial);
+    --st-danger-ink: var(--st-side-danger-ink, initial);
     --st-success: var(--st-side-success, #97d3ac);
     --st-warning: var(--st-side-warning, #e6c06a);
     color-scheme: var(--st-side-scheme, dark);
@@ -86,6 +103,7 @@ export const halvesStyles: CSSResult = css`
     }
     :host(:not([stacked])) .halves > :is([part='pages'], [part='tabs']) {
       grid-area: 1 / 2;
+      position: static;
       align-self: end;
       margin-block-start: 0;
       padding-inline-start: var(--_space-5);
@@ -133,8 +151,10 @@ export const halvesStyles: CSSResult = css`
       --st-brand: #000000;
       --st-on-brand: #ffffff;
       --st-accent: #000000;
-      --st-danger: #8c1d18;
-      --st-on-danger: #ffffff;
+      --st-danger: #ffffff;
+      --st-on-danger: #8c1d18;
+      --st-danger-edge: #8c1d18;
+      --st-danger-ink: #8c1d18;
       --st-success: #1e5c38;
       --st-warning: #6b4a00;
       color-scheme: light;
@@ -179,10 +199,29 @@ export class SideHeight implements ReactiveController {
       const width = this.#host.getBoundingClientRect().width
       // No width is a closed dialog or a hidden tab: leave it be until it shows.
       if (width > 0) this.#host.toggleAttribute('stacked', width < BESIDE * rem)
+      this.#measureStuck()
     })
     this.#sizes.observe(stay)
     this.#sizes.observe(this.#host)
   }
+
+  /** How tall the stuck pages are, for the bar under them and the page's `--st-stuck`. */
+  #measureStuck(): void {
+    const root = this.#host.shadowRoot
+    const pages = root?.querySelector<HTMLElement>('.halves > :is([part="pages"], [part="tabs"])')
+    const stuck = pages != null && getComputedStyle(pages).position === 'sticky'
+    const tall = stuck ? pages.offsetHeight : 0
+    // Under a site's own stuck header, whose height counts too.
+    const top = stuck ? Number.parseFloat(getComputedStyle(pages).top) || 0 : 0
+    this.#host.style.setProperty('--_pages', `${tall}px`)
+    const bar = root?.querySelector<HTMLElement>('[part="bar"]')?.offsetHeight ?? 0
+    const { style } = document.documentElement
+    if (stuck) style.setProperty('--st-stuck', `${top + tall + bar}px`)
+    else if (this.#stuck) style.removeProperty('--st-stuck')
+    this.#stuck = stuck
+  }
+
+  #stuck = false
 
   hostConnected(): void {
     // Moved in the page: the next update watches it again.
@@ -193,5 +232,7 @@ export class SideHeight implements ReactiveController {
     this.#sizes?.disconnect()
     this.#sizes = undefined
     this.#seen = undefined
+    if (this.#stuck) document.documentElement.style.removeProperty('--st-stuck')
+    this.#stuck = false
   }
 }

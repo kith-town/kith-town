@@ -111,7 +111,7 @@ describe('pressing it from Discord', () => {
     const answer = await type('1001', { channel: 'c-umbra' })
     expect(answer.type).toBe(InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE)
     expect(answer.data.flags).toBe(MessageFlags.EPHEMERAL)
-    expect(answer.data.content).toContain('The stop sign is up for Age of Umbra')
+    expect(answer.data.content).toContain('The Stop Sign is up for Age of Umbra')
     expect(answer.data.content).toContain('Only the GM is told it was you')
     expect(await up()).toEqual(['umbra'])
     expect(posted.map(p => p.channel)).toEqual(['c-umbra'])
@@ -129,7 +129,7 @@ describe('pressing it from Discord', () => {
 
   it('answers /x-card by that name', async () => {
     const answer = await type('1001', { name: 'x-card' })
-    expect(answer.data.content).toContain('The X Card is up for Age of Umbra')
+    expect(answer.data.content).toContain('The X-Card is up for Age of Umbra')
     expect(await up()).toEqual(['umbra'])
   })
 
@@ -168,7 +168,7 @@ describe('pressing it from Discord', () => {
     expect(buttons(asked).map(b => b.label)).toEqual(['Age of Umbra', 'Eldridge Coast'])
     expect(await signs()).toEqual([])
     const picked = await send(discord.press(buttons(asked)[1]!.custom_id, { user: { id: '1001' } }))
-    expect(picked.data.content).toContain('The X Card is up for Eldridge Coast')
+    expect(picked.data.content).toContain('The X-Card is up for Eldridge Coast')
     expect(await up()).toEqual(['coast'])
   })
 
@@ -215,7 +215,7 @@ describe('pressing it from Discord', () => {
     expect(buttons(asked).map(b => b.label)).toEqual(['Age of Umbra'])
     expect(asked.data.content).toContain('name it as you type')
     const answer = await type('1001', { channel: 'c-long' })
-    expect(answer.data.content).toContain('The stop sign is up for Long')
+    expect(answer.data.content).toContain('The Stop Sign is up for Long')
     expect(await up()).toEqual([long])
   })
 

@@ -16,6 +16,7 @@ import { CampaignStop } from './components/CampaignStop.tsx'
 import { Header } from './components/Header.tsx'
 import { SkipLink } from './components/SkipLink.tsx'
 import { AfloatStrip } from './components/Afloat.tsx'
+import { Offline } from '@kithtown/ui/react/offline'
 import { SiteFooter } from './components/SiteFooter.tsx'
 import { Unreached, unreached } from './components/Unreached.tsx'
 import { Home } from './pages/Home.tsx'
@@ -108,6 +109,9 @@ function Root() {
   return (
     <>
       <SkipLink />
+      <Offline>
+        You’re offline. What’s on screen may be old, and nothing you change will save.
+      </Offline>
       {me.data?.signedIn ? <CampaignStop /> : null}
       <Outlet />
       <AfloatStrip />

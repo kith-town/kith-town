@@ -22,7 +22,7 @@
   --on-accent: var(--st-on-brand);
   --in: var(--st-success);
   --maybe: var(--st-warning);
-  --out: var(--st-danger);
+  --out: var(--st-danger-ink);
   /* Brass: who runs a game, on its own chip beside the ember of its system. */
   --lead: var(--st-accent);
 }
@@ -578,11 +578,7 @@ st-button:not([disabled])[variant='danger']::part(control):hover {
   border-color: var(--out);
   color: var(--text);
 }
-/* The one red fill (--stop): stopping the game, and saying yes to what can't be taken back. */
-st-confirm {
-  --st-danger: var(--stop);
-  --st-on-danger: #fff;
-}
+/* The Stop Sign's own red (--stop), on nothing else. */
 st-button.stop-confirm::part(control) {
   background: var(--stop);
   border-color: var(--stop);
@@ -596,10 +592,15 @@ st-button:not([disabled]).stop-confirm::part(control):hover {
 /* Picking a view: the picked option is raised, with the tabs' ember line under it. Ember fills are for the main button (Jrvs, Dec 22). */
 st-segmented {
   --st-raised: var(--raised);
-  --st-focus: var(--text);
 }
 st-segmented::part(checked) {
   box-shadow: inset 0 -2px 0 var(--accent);
+}
+/* The kit's focus ring has its dark half in the same property. */
+st-segmented::part(checked):focus-visible {
+  box-shadow:
+    inset 0 -2px 0 var(--accent),
+    0 0 0 4px var(--st-ring-edge, #282019);
 }
 st-segmented::part(option) {
   font-size: 13px;
@@ -2050,7 +2051,7 @@ body:has(.show) st-footer.site-footer {
   min-width: 16px;
   height: 16px;
   padding: 0 4px;
-  font-size: 11px;
+  font-size: 12px;
 }
 @media (max-width: 720px) {
   .site-nav .dash-count {
@@ -2064,7 +2065,7 @@ body:has(.show) st-footer.site-footer {
   min-width: 16px;
   height: 16px;
   padding: 0 4px;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 /* The inbox: one card a thing waiting, and anything it opens just under it. */

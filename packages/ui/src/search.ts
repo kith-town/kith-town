@@ -26,7 +26,7 @@
 import { css, html, nothing } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, PropertyValues, TemplateResult } from 'lit'
 import { StElement, define, emit, nextId } from './internal/element'
-import { tokens } from './internal/styles'
+import { ringInside, tokens } from './internal/styles'
 
 /** One suggestion. */
 export interface SearchResult {
@@ -55,6 +55,9 @@ export function filterResults(
     return words.every(word => label.includes(word))
   })
 }
+
+/** How long the list is still before its count is said, so typing is not talked over. */
+const SETTLE_MS = 500
 
 /** The input types a reader types a search into. */
 const TEXT_TYPES: ReadonlySet<string> = new Set(['text', 'search'])
@@ -94,7 +97,7 @@ export class StSearch extends StElement {
         border-radius: var(--_radius);
         background: var(--_raised);
         color: var(--_ink);
-        font: var(--_text-md) / 1.3 var(--_font-body);
+        font: var(--_text-input) / 1.3 var(--_font-body);
       }
       :host([variant='hero']) input {
         min-block-size: 3.5rem;
@@ -103,11 +106,8 @@ export class StSearch extends StElement {
         border-radius: var(--_radius-lg);
         font-size: var(--_text-lg);
       }
-      input:focus-visible {
-        outline: 2px solid var(--_focus);
-        outline-offset: 0;
-      }
-      [role='listbox'] {
+      [role='listbox'],
+      .none {
         position: absolute;
         inset-inline: 0;
         inset-block-start: calc(100% + var(--_space-1));
@@ -122,7 +122,8 @@ export class StSearch extends StElement {
         background: var(--_raised);
         box-shadow: var(--_shadow);
       }
-      [role='listbox'][hidden] {
+      [role='listbox'][hidden],
+      .none[hidden] {
         display: none;
       }
       [role='option'] {
@@ -137,20 +138,25 @@ export class StSearch extends StElement {
       }
       [role='option'][aria-selected='true'] {
         background: var(--_sunken);
-        outline: 2px solid var(--_focus);
-        outline-offset: -2px;
+        ${ringInside}
+      }
+      /* The name keeps its words; what it is gives way, cut with an ellipsis. */
+      .name {
+        min-inline-size: 0;
       }
       .kicker {
+        flex: 1 1 0;
+        min-inline-size: 5rem;
+        overflow: hidden;
         font-size: var(--_text-sm);
         color: var(--_ink-subtle);
+        text-align: end;
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
-      /* An option too, disabled: a listbox may hold nothing else. It keeps a line's look. */
       .none {
-        display: block;
-        min-block-size: 0;
         padding: var(--_space-3);
-        cursor: default;
-        color: var(--_ink-subtle);
+        color: var(--_ink-muted);
       }
     `
   ]
@@ -167,7 +173,8 @@ export class StSearch extends StElement {
     variant: { type: String, reflect: true },
     emptyLabel: { type: String, attribute: 'empty-label' },
     active: { state: true },
-    expanded: { state: true }
+    expanded: { state: true },
+    said: { state: true }
   }
 
   /** The box's accessible name. Defaults to "Search". */
@@ -189,6 +196,8 @@ export class StSearch extends StElement {
   declare own: boolean
   declare active: number
   declare expanded: boolean
+  /** What a screen reader is told of the list, once typing rests. */
+  declare said: string
 
   constructor() {
     super()
@@ -202,6 +211,26 @@ export class StSearch extends StElement {
     this.emptyLabel = 'No matches'
     this.active = -1
     this.expanded = false
+    this.said = ''
+  }
+
+  #saying: ReturnType<typeof setTimeout> | undefined
+
+  /** Says how many there are, or that there are none, once the list has been still a moment. */
+  #say(): void {
+    clearTimeout(this.#saying)
+    this.#saying = setTimeout(() => {
+      const count = this.own
+        ? this.#options.filter(option => option.getAttribute('aria-disabled') !== 'true').length
+        : this.shown.length
+      const showing = this.own ? this.#list !== null : this.#open && !this.#stale
+      this.said =
+        !showing || this.query.trim() === ''
+          ? ''
+          : count === 0
+            ? this.emptyLabel
+            : `${count} ${count === 1 ? 'result' : 'results'}`
+    }, SETTLE_MS)
   }
 
   /** `own`: the options last seen, to tell a new list from the same one. */
@@ -221,6 +250,7 @@ export class StSearch extends StElement {
     this.removeEventListener('keydown', this.#ownKey)
     this.#stopWatching?.()
     this.#stopWatching = undefined
+    clearTimeout(this.#saying)
   }
 
   /** `own`: follows the site's field and list as they change; otherwise nothing. */
@@ -303,7 +333,10 @@ export class StSearch extends StElement {
       if (!options.includes(option)) option.removeAttribute('aria-selected')
     }
     this.#options = options
-    if (!same) this.active = -1
+    if (!same) {
+      this.active = -1
+      this.#say()
+    }
     // `autoactive`: the first option is highlighted whenever there is one and none is.
     if (this.autoactive && this.active < 0 && options.length > 0) this.active = 0
     if (field !== null) {
@@ -424,6 +457,7 @@ export class StSearch extends StElement {
       if (!this.own && changed.get('own') === true) this.#unwire()
       this.#watch()
     } else if (this.own && changed.has('autoactive')) this.#sync()
+    if (changed.has('query') || changed.has('results') || changed.has('expanded')) this.#say()
     if (this.own) return
     // Arrowing past the fold brings the highlighted suggestion with it, inside
     // the list only: the page never moves under the reader's typing.
@@ -495,9 +529,10 @@ export class StSearch extends StElement {
   }
 
   protected override render(): TemplateResult {
-    if (this.own) return html`<slot></slot>`
+    const said = html`<span class="visually-hidden" role="status">${this.said}</span>`
+    if (this.own) return html`<slot></slot>${said}`
     const shown = this.shown
-    const open = this.#open
+    const open = this.#open && shown.length > 0
     return html`<input
         part="input"
         type="search"
@@ -521,12 +556,9 @@ export class StSearch extends StElement {
         }}
       />
       <ul id="results" role="listbox" part="results" aria-label=${this.label} ?hidden=${!open}>
-        ${
-          shown.length === 0
-            ? html`<li class="none" part="none" role="option" aria-disabled="true" aria-selected="false">${this.emptyLabel}</li>`
-            : shown.map(
-                (result, index) =>
-                  html`<li
+        ${shown.map(
+          (result, index) =>
+            html`<li
                   id=${`result-${index}`}
                   role="option"
                   part=${index === this.active ? 'result active' : 'result'}
@@ -534,15 +566,16 @@ export class StSearch extends StElement {
                   @mousedown=${(event: Event) => event.preventDefault()}
                   @click=${() => this.pick(result)}
                 >
-                  <span>${result.label}</span>${
+                  <span class="name">${result.label}</span>${
                     result.kicker
                       ? html`<span class="kicker" part="kicker">${result.kicker}</span>`
                       : nothing
                   }
                 </li>`
-              )
-        }
-      </ul>`
+        )}
+      </ul>
+      <div class="none" part="none" aria-hidden="true" ?hidden=${!this.#open || shown.length > 0}>${this.emptyLabel}</div>
+      ${said}`
   }
 }
 

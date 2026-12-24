@@ -27,7 +27,7 @@
 // whose tabs are its own routes puts links there instead.
 // The rail is an `<aside>` named by `rail-label`; it is left out when the slot
 // is empty. `halves` draws the split view instead, off unless a site turns it
-// on: the rail becomes the side half, first and in view the whole way down,
+// on: the rail becomes the side half, in view the whole way down (on a phone, under the tabs),
 // with the head over it and the tabs in the header over the main column; an
 // `actions` slot holds the page's buttons at the header's far end. What a tab
 // says is not said again in the side half. It takes `st-sheet`'s side colours
@@ -157,8 +157,8 @@ export class StCampaign extends StElement {
       return html`<div class="halves ${rail ? 'has-side' : ''}" part="page">
         <div part="head" ?hidden=${!filled(this.hasHead, 'head')}><slot name="head"></slot></div>
         ${actions}
-        <aside class="side" part="rail" aria-label=${this.railLabel} ?hidden=${!rail}><div class="stay"><slot name="rail"></slot></div></aside>
         <div part="tabs" ?hidden=${!filled(this.hasTabs, 'tabs')}><slot name="tabs"></slot></div>
+        <aside class="side" part="rail" aria-label=${this.railLabel} ?hidden=${!rail}><div class="stay"><slot name="rail"></slot></div></aside>
         <div class="light" part="body"><div class="column" part="main"><slot></slot></div></div>
       </div>`
     return html`<div class="page" part="page">

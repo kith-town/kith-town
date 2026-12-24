@@ -19,7 +19,7 @@
 import { css, html } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, PropertyValues, TemplateResult } from 'lit'
 import { StElement, define, setFormDisabled } from './internal/element'
-import { tokens } from './internal/styles'
+import { ring, tokens } from './internal/styles'
 
 /** One choice: what it submits and what it says. */
 export interface SegmentedOption {
@@ -79,8 +79,8 @@ export class StSegmented extends StElement {
       }
       [aria-pressed='true'],
       [role='radio'][aria-checked='true'] {
-        background: var(--_raised);
-        color: var(--_ink);
+        background: var(--st-chosen, var(--_raised));
+        color: var(--st-on-chosen, var(--_ink));
         box-shadow: 0 1px 2px rgb(0 0 0 / 0.15);
       }
       /* High contrast drops the ground and the shadow, which are all that mark the pick. */
@@ -91,6 +91,9 @@ export class StSegmented extends StElement {
           background: Highlight;
           color: HighlightText;
         }
+      }
+      [part~='option']:focus-visible {
+        ${ring}
       }
     `
   ]

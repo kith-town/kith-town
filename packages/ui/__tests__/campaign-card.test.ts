@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test'
 import { StCampaignCard, memberCampaign } from '../src/kith/campaign-card'
 import type { CampaignCardData, MemberTable } from '../src/kith/campaign-card'
-import { LANTERN } from '../src/internal/lantern-roles'
 import { renderElement } from '../src/ssr'
 
 afterEach(() => {
@@ -97,7 +96,9 @@ describe('st-campaign-card', () => {
     const next = Date.UTC(2026, 11, 18, 23) / 1000
     const both = await mount({ ...GAME, next }, 'by-label=""')
     expect(root(both).querySelector('footer')?.textContent).toContain('2 seats open')
-    expect(root(both).querySelector('[part="next"]')?.textContent).toContain(' · ')
+    expect(root(both).querySelector('[part="next"]')?.textContent).toMatch(
+      /Fri, Dec 18, \d+:00 [AP]M/
+    )
     const running = await mount({ ...GAME, open: false, next }, 'by-label=""')
     expect(root(running).querySelector('[part="players"]')?.textContent).toBe('3 players')
     const quiet = await mount({ ...GAME, open: false, players: 0 }, 'by-label=""')
@@ -323,15 +324,10 @@ describe('st-campaign-card', () => {
     expect(shadow.querySelectorAll('.column')).toHaveLength(1)
   })
 
-  test("member: Lantern's colours, light or dark with the page", () => {
+  test('member: drawn in the colours and type of the site it is on', () => {
     const css = [StCampaignCard.styles].flat(3).map(String).join('')
-    expect(css).toContain(`--_raised: light-dark(${LANTERN.light.raised}, ${LANTERN.dark.raised});`)
-    // Dark first, for a browser that has no light-dark().
-    expect(css.indexOf(`--_raised: ${LANTERN.dark.raised};`)).toBeLessThan(
-      css.indexOf('@supports (color: light-dark(')
-    )
-    expect(css).toContain(`--_raised: ${LANTERN.dark.raised};`)
-    // Its own color-scheme would hold it to one mode whatever the page's.
+    // Its own surfaces would make it a piece of another site; only the mark is Kith.town's.
+    expect(css).not.toMatch(/--_(raised|ground|ink|font-body): light-dark/)
     expect(css).not.toContain('color-scheme')
   })
 

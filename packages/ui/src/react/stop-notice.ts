@@ -12,6 +12,8 @@ export interface StopNoticeProps {
   /** Who pressed it: only ever on the page of the campaign's GM. */
   readonly by?: string | undefined
   readonly mayLift?: boolean | undefined
+  /** A red band across the page, for the place under its header. */
+  readonly band?: boolean | undefined
   readonly busy?: boolean | undefined
   readonly error?: string | undefined
   readonly onStResume?: ((event: CustomEvent<null>) => void) | undefined

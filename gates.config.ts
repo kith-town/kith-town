@@ -13,6 +13,7 @@ import { docDrift } from './packages/gates/src/doc-drift'
 import { FILE_SIZE_DEFAULTS, fileSize } from './packages/gates/src/file-size'
 import { migrations } from './packages/gates/src/migrations'
 import { type CheckSpec, defineGates } from './packages/gates/src/registry'
+import { textFloor } from './packages/gates/src/text-floor'
 
 const FULL = ['full'] as const
 const ALL = ['full', 'fast'] as const
@@ -94,7 +95,7 @@ const CHECKS: readonly CheckSpec[] = [
       'packages/astro/src/index.ts': 729,
       'packages/astro/src/sw.ts': 711,
       'packages/core/src/search.ts': 1101,
-      'packages/ui/src/dialog.ts': 719,
+      'packages/ui/src/dialog.ts': 623,
       'packages/worker/src/auth/store.ts': 810
     },
     // Kith's API client is generated from its OpenAPI document.
@@ -103,6 +104,7 @@ const CHECKS: readonly CheckSpec[] = [
     floor: 500,
     profiles: ALL
   }),
+  textFloor({ floor: 500, profiles: ALL }),
   {
     id: 'kith-e2e',
     guards: "Kith's public pages in Chromium: WCAG 2.2 AA (axe) and No needless scrolling",

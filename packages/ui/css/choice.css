@@ -20,15 +20,62 @@
 }
 :where(st-checkbox[native], st-radio[native]) :where(input[type='checkbox'], input[type='radio']) {
   flex: none;
-  inline-size: 1.5rem;
-  block-size: 1.5rem;
+  display: grid;
+  place-content: center;
+  box-sizing: border-box;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
   margin: 0;
-  accent-color: var(--st-brand, #2f5d46);
+  border: 2px solid var(--st-line-strong, #8d9486);
+  border-radius: min(4px, var(--st-radius, 6px));
+  background: var(--st-raised, #ffffff);
+  color: var(--st-on-brand, #ffffff);
+  appearance: none;
+  /* Its fill is its answer: it is printed too. */
+  print-color-adjust: exact;
   cursor: inherit;
 }
+:where(st-checkbox[native], st-radio[native]) :where(input[type='radio']) {
+  border-radius: 50%;
+}
+:where(st-checkbox[native], st-radio[native])
+  :where(input:checked, input[type='checkbox']:indeterminate) {
+  border-color: var(--st-brand, #2f5d46);
+  background: var(--st-brand, #2f5d46);
+}
+:where(st-checkbox[native], st-radio[native])
+  :where(input[type='checkbox'], input[type='radio'])::before {
+  content: '';
+  inline-size: 0.75rem;
+  block-size: 0.75rem;
+  background: currentColor;
+  clip-path: polygon(14% 47%, 4% 60%, 40% 92%, 98% 18%, 86% 8%, 38% 68%);
+  scale: 0;
+}
+:where(st-checkbox[native], st-radio[native])
+  :where(input[type='checkbox']):where(:indeterminate)::before {
+  clip-path: inset(40% 5%);
+}
+:where(st-checkbox[native], st-radio[native]) :where(input[type='radio'])::before {
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: 50%;
+  clip-path: none;
+}
+:where(st-checkbox[native], st-radio[native])
+  :where(input:checked, input[type='checkbox']:indeterminate)::before {
+  scale: 1;
+}
+@media (forced-colors: active) {
+  :where(st-checkbox[native], st-radio[native])
+    :where(input[type='checkbox'], input[type='radio'])::before {
+    background: CanvasText;
+  }
+}
 :where(st-checkbox[native], st-radio[native]) :where(input):where(:focus-visible) {
-  outline: 2px solid var(--st-focus, var(--st-brand, #2f5d46));
-  outline-offset: 2px;
+  outline: 2px solid var(--st-ring, #fbfaf7);
+  outline-offset: 0;
+  box-shadow: 0 0 0 4px var(--st-ring-edge, #282019);
 }
 :where(st-checkbox[native], st-radio[native]) > :where(input):where(:disabled),
 :where(st-checkbox[native], st-radio[native]) > :where(label:has(input:disabled)) {

@@ -28,7 +28,8 @@ import type {
   TemplateResult
 } from 'lit'
 import { StElement, define, emit, watchChildren } from './internal/element'
-import { tokens } from './internal/styles'
+import { RowFade } from './internal/row-fade'
+import { ringInside, tokens } from './internal/styles'
 import type { StTab } from './tab'
 import { nextId } from './internal/element'
 import type { StTabList } from './tab-list'
@@ -46,7 +47,22 @@ export const row: CSSResult = css`
         overflow-x: auto;
         border-block-end: var(--_border) solid var(--_line);
         margin-block-end: var(--_space-4);
-        scrollbar-width: thin;
+        scrollbar-width: none;
+      }
+      [data-more-before] {
+        --_before: 32px;
+      }
+      [data-more-after] {
+        --_after: 32px;
+      }
+      :is([data-more-before], [data-more-after]) {
+        mask-image: linear-gradient(
+          to right,
+          transparent,
+          black var(--_before, 0px),
+          black calc(100% - var(--_after, 0px)),
+          transparent
+        );
       }
       [role='tab'] {
         flex: none;
@@ -65,6 +81,17 @@ export const row: CSSResult = css`
       [role='tab'][aria-selected='true'] {
         color: var(--_ink);
         border-block-end-color: var(--_brand);
+      }
+      [role='tab']:focus-visible {
+        ${ringInside}
+      }
+      @media (forced-colors: active) {
+        [role='tab'] {
+          border-block-end-color: Canvas;
+        }
+        [role='tab'][aria-selected='true'] {
+          border-block-end-color: Highlight;
+        }
       }
     `
 
@@ -130,6 +157,8 @@ export class StTabs extends StElement {
   declare panels: readonly StTabPanel[]
   /** The <st-tab>s written in its <st-tab-list>, if any: the nth shows the nth panel. */
   declare tabs: readonly StTab[]
+
+  readonly #more = new RowFade(this)
 
   constructor() {
     super()
@@ -305,6 +334,8 @@ export class StTabs extends StElement {
 
   protected override updated(changed: PropertyValues<this>): void {
     if (changed.has('selected')) this.#sync()
+    const picked = this.renderRoot.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+    if (changed.has('selected')) this.#more.show(picked)
     // A row not upgraded yet draws itself when it is.
     if (typeof this.list?.requestUpdate === 'function') this.list.requestUpdate()
   }

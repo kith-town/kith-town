@@ -637,6 +637,12 @@
       {
         "name": "danger",
         "type": "boolean"
+      },
+      {
+        "name": "first",
+        "type": "ConfirmFirst",
+        "astro": false,
+        "doc": "Something to do before answering, as a quiet button under the message."
       }
     ],
     "events": [
@@ -650,7 +656,11 @@
         "event": "st-cancel",
         "type": "CustomEvent<null>"
       }
-    ]
+    ],
+    "types": {
+      "confirm": ["ConfirmFirst"]
+    },
+    "reexportTypes": true
   },
   {
     "module": "data-table",
@@ -697,6 +707,11 @@
       {
         "name": "contained",
         "type": "boolean"
+      },
+      {
+        "name": "guard",
+        "type": "boolean",
+        "doc": "Once something in it is typed, a press outside does nothing and Escape asks first."
       },
       {
         "name": "initialFocus",
@@ -1114,6 +1129,26 @@
     "events": []
   },
   {
+    "module": "offline",
+    "name": "Offline",
+    "tag": "st-offline",
+    "props": [
+      {
+        "name": "offline",
+        "type": "boolean",
+        "doc": "Whether the line shows. The browser says so and the element sets it."
+      }
+    ],
+    "events": [
+      {
+        "name": "onStConnection",
+        "event": "st-connection",
+        "type": "CustomEvent<{ readonly online: boolean }>",
+        "doc": "The browser went offline or came back."
+      }
+    ]
+  },
+  {
     "module": "page",
     "name": "Page",
     "tag": "st-page",
@@ -1521,6 +1556,11 @@
         "doc": "Whose account this is, where it is not this site's own: `Kith.town`."
       },
       {
+        "name": "reason",
+        "type": "string",
+        "doc": "Why somebody was sent here, above the form."
+      },
+      {
         "name": "sites",
         "type": "Readonly<Record<string, string>>"
       },
@@ -1638,6 +1678,11 @@
         "name": "mayLift",
         "type": "boolean",
         "attribute": "may-lift"
+      },
+      {
+        "name": "band",
+        "type": "boolean",
+        "doc": "A red band across the page, for the place under its header."
       },
       {
         "name": "busy",

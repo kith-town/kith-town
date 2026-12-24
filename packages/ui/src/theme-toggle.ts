@@ -1,5 +1,5 @@
 // <st-theme-toggle>: Light, Dark or System, as one square button. Each press
-// moves to the next choice; the icon shows the current one. The choice is
+// moves to the next choice, from System to the theme not on screen; the icon shows the current one. The choice is
 // kept in localStorage under `storage-key`, and the page's theme is written to
 // `<html data-theme>` ("light" or "dark") and its color-scheme meta. On
 // System it follows the device as that changes. A choice made in another tab
@@ -29,7 +29,6 @@ export type StThemeEvent = CustomEvent<{
   readonly theme: 'light' | 'dark'
 }>
 
-const ORDER: readonly ThemeChoice[] = ['light', 'dark', 'system']
 const NAMES: Readonly<Record<ThemeChoice, string>> = {
   light: 'Light',
   dark: 'Dark',
@@ -129,6 +128,8 @@ export class StThemeToggle extends StElement {
 
   #media: MediaQueryList | undefined
   readonly #follow = (): void => {
+    // What the next press does turns on the device's theme.
+    this.requestUpdate()
     if (this.#current === 'system') this.#apply()
   }
   /** Another toggle for the same choice changed it: show the new one. */
@@ -196,9 +197,25 @@ export class StThemeToggle extends StElement {
     }
   }
 
+  /**
+   * What a press picks. From System that is the theme not on screen, so a
+   * visitor's first press always shows; then the other one, then System again.
+   */
+  get #next(): ThemeChoice {
+    const device = this.#media?.matches ? 'dark' : 'light'
+    if (this.#current === 'system') return device === 'dark' ? 'light' : 'dark'
+    if (this.#current !== device) return device
+    // The page's first press always shows: what matches the device already would look the same on System.
+    if (!this.#pressed) return device === 'dark' ? 'light' : 'dark'
+    return 'system'
+  }
+
+  #pressed = false
+
   /** Moves to the next choice, keeps it, and applies it, as a press does. */
   next(): void {
-    const choice = ORDER[(ORDER.indexOf(this.#current) + 1) % ORDER.length] ?? 'light'
+    const choice = this.#next
+    this.#pressed = true
     this.choice = choice
     try {
       localStorage.setItem(this.storageKey, choice)
@@ -224,12 +241,11 @@ export class StThemeToggle extends StElement {
     if (this.choice === undefined)
       return html`<button class="control waiting" part="control" type="button" tabindex="-1" aria-hidden="true"></button>`
     const choice = this.choice
-    const next = ORDER[(ORDER.indexOf(choice) + 1) % ORDER.length] ?? 'light'
     return html`<button
       class="control"
       part="control"
       type="button"
-      aria-label=${`Theme: ${NAMES[choice]}. Switch to ${NAMES[next]}`}
+      aria-label=${`Theme: ${NAMES[choice]}. Switch to ${NAMES[this.#next]}`}
       title=${`Theme: ${NAMES[choice]}`}
       @click=${() => this.next()}
     ><svg viewBox="0 0 20 20" aria-hidden="true">${ICONS[choice]}</svg></button>`

@@ -72,9 +72,9 @@ export async function emailStandIn(
   const at = await localTime(env, press.at, to.person, clockOfGame(press.game))
   await emailOnce(env, press.id, 'stand-in', {
     to: to.address,
-    subject: `${press.naming.xCard ? 'X Card' : 'Stop sign'} pressed: ${name}`,
+    subject: `${press.naming.xCard ? 'X-Card' : 'Stop Sign'} pressed: ${name}`,
     text: [
-      `Somebody pressed the ${press.naming.xCard ? 'X Card' : 'stop sign'} for ${name} at ${at}.`,
+      `Somebody pressed the ${press.naming.xCard ? 'X-Card' : 'Stop Sign'} for ${name} at ${at}.`,
       '',
       'Kith.town hasn’t been able to reach its GM by email or Discord, so please tell them.',
       '',

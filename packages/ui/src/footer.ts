@@ -91,6 +91,22 @@ export class StFooter extends StElement {
         gap: var(--_space-4);
         color: var(--_ink);
       }
+      /* On a phone: the links in even rows, then the stamps on one row under them. */
+      @media (max-width: 40rem) {
+        nav {
+          row-gap: 0;
+        }
+        ::slotted(a) {
+          min-block-size: 40px;
+        }
+        .stamps {
+          flex: 1 0 100%;
+          flex-wrap: nowrap;
+          gap: var(--_space-3);
+          margin-inline-start: 0;
+          padding-block-start: var(--_space-2);
+        }
+      }
       /* Font size, not a size on ::slotted, so it reaches a stamp inside an Astro slot holder too: em-sized stamps are 1.5rem tall, under a link's tap height. */
       .stamps {
         font-size: 1rem;

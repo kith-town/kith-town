@@ -14,7 +14,7 @@
 import { css, html } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, PropertyValues, TemplateResult } from 'lit'
 import { StElement, define, nextId } from './internal/element'
-import { tokens } from './internal/styles'
+import { ringInside, tokens } from './internal/styles'
 
 /** What a tab asks of the <st-tabs> around it (not imported, to keep the two modules apart). */
 interface TabsOfTab {
@@ -48,8 +48,16 @@ export class StTab extends StElement {
         border-block-end-color: var(--_brand);
       }
       :host(:focus-visible) {
-        outline: 2px solid var(--_focus);
-        outline-offset: 2px;
+        ${ringInside}
+      }
+      /* The row's line is a colour high contrast drops: the picked tab keeps one there. */
+      @media (forced-colors: active) {
+        :host {
+          border-block-end-color: Canvas;
+        }
+        :host([selected]) {
+          border-block-end-color: Highlight;
+        }
       }
     `
   ]

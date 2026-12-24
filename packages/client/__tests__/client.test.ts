@@ -48,7 +48,7 @@ describe('kithClient', () => {
     expect(JSON.parse(sent?.body ?? '')).toEqual({ intent: 'in', note: 'late' })
   })
 
-  test('presses the stop sign with JSON, which Kith asks of every write', async () => {
+  test('presses the Stop Sign with JSON, which Kith asks of every write', async () => {
     const answer = {
       id: 'p1',
       channel: true,

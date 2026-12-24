@@ -613,7 +613,7 @@ describe('stop signs and suggestions', () => {
     expect(await inbox('p-2')).toEqual([])
   })
 
-  it("name who pressed the stop sign to the campaign's own GM alone", async () => {
+  it("name who pressed the Stop Sign to the campaign's own GM alone", async () => {
     // The circle's GM sees the press without the name, GM at the table or not.
     await db(env)
       .update(schema.circles)
@@ -682,7 +682,7 @@ describe('stop signs and suggestions', () => {
     )
   })
 
-  it('never shows somebody their own stop sign', async () => {
+  it('never shows somebody their own Stop Sign', async () => {
     await db(env)
       .update(schema.stopSigns)
       .set({ userId: 'gm-1' })
@@ -690,7 +690,7 @@ describe('stop signs and suggestions', () => {
     expect(await kinds('gm-1')).toEqual(['suggestion:idea-1'])
   })
 
-  it('a stop sign leaves after a fortnight', async () => {
+  it('a Stop Sign leaves after a fortnight', async () => {
     await db(env)
       .update(schema.stopSigns)
       .set({ createdAt: NOW - 20 * 86_400 })

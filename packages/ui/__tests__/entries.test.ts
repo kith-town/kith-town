@@ -127,7 +127,14 @@ describe('role tokens', () => {
       '--st-space-5',
       '--st-space-6',
       '--st-frame',
-      '--st-gutter'
+      '--st-gutter',
+      // One ring and one red on every site: they follow light and dark by themselves.
+      '--st-ring',
+      '--st-ring-edge',
+      '--st-danger',
+      '--st-on-danger',
+      '--st-danger-edge',
+      '--st-button-case'
     ])
     for (const role of roles)
       if (!optional.has(role))

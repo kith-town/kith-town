@@ -196,7 +196,7 @@ export class StDiscordReply extends StElement {
         border-radius: 3px;
         background: var(--_dc-blurple);
         color: var(--_dc-on-button);
-        font-size: 0.625rem;
+        font-size: 0.75rem;
         font-weight: 600;
         vertical-align: 0.1em;
       }
