@@ -192,7 +192,7 @@ function SignedInBody() {
             Delete account
           </Button>{' '}
           <Button variant="secondary" onClick={() => setDeleting(false)}>
-            Keep account
+            Keep my account
           </Button>
         </p>
       ) : (
