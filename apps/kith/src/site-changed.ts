@@ -17,8 +17,10 @@ import { updateCampaign } from './campaigns/write.ts'
 import { canAct } from './hub/visibility.ts'
 import type { PersonId } from './people.ts'
 import { settleCampaigns } from './privacy/switch-off.ts'
-import { circleFor, SITE_CAMPAIGN_ID_LIMIT, SITE_NAME_LIMIT } from './site-campaigns.ts'
+import { circleFor } from './site-campaigns.ts'
+import { SITE_CAMPAIGN_ID_LIMIT, SITE_NAME_LIMIT } from './site-limits.ts'
 import { linkedElsewhere } from './site-gone.ts'
+import { copiedOn, NEXT_NUMBER } from './site-links.ts'
 import { kithPersonOf } from './site-names.ts'
 import { KITH_ID, SITE_IDS, SITES, type Site, withTimeout } from './sites.ts'
 
@@ -106,20 +108,57 @@ export async function siteCampaignChanged(
   }
   if (gm === undefined || gm === viewer) await rename()
   else {
-    // Whose it is as this is decided: handed on or shown by another meanwhile, this one changes nothing.
-    const held = await holding(env, id)
-    if (!hidden && !(await runs(viewer))) return { outcome: 'none' }
-    // Still to be linked there, the other site would be asked as a GM it doesn't have.
-    if (stands?.state === 'waiting' && stands.site !== site) return { outcome: 'elsewhere' }
-    const elsewhere = hidden ? 'no' : await linkedElsewhere(env, site, id, viewer)
-    if (elsewhere !== 'no') return { outcome: elsewhere === 'yes' ? 'elsewhere' : 'later' }
-    await rename()
-    if (!(await handTo(env, site, id, gm, viewer, hidden, held))) return { outcome: 'later' }
-    // One whose old GM switched their account off is on again under the new one.
-    await settleCampaigns(env).catch((error: unknown) =>
-      console.error('settling a campaign handed on failed: the hourly run does it', id, error)
-    )
+    // Settled below: handed on or shown by another meanwhile, this one changes nothing.
+    const answer = await handOver(env, site, id, viewer, gm, { hidden, before: rename })
+    if (answer.outcome !== 'changed') return answer
   }
+  return { outcome: 'changed' }
+}
+
+/**
+ * Hand a campaign `viewer` runs to `gm`. Not one another site keeps by itself, which would still
+ * have the old GM: one that keeps a copy of Kith's (`site_links`) has the new one with it.
+ */
+export async function handOver(
+  env: Env,
+  site: Site,
+  id: string,
+  viewer: PersonId,
+  gm: PersonId,
+  {
+    hidden = false,
+    before
+  }: {
+    /** Seen by nobody yet, so whose it is is its `site_backports` row's to say. */
+    hidden?: boolean
+    /** Done once it is sure to be theirs to hand on. */
+    before?: () => Promise<void>
+  } = {}
+): Promise<SiteChangeAnswer> {
+  // Whose it is as this is decided: handed on or shown by another meanwhile, this one changes nothing.
+  const held = await holding(env, id)
+  const stands = await env.DB.prepare(
+    'SELECT site, state FROM site_backports WHERE campaign_id = ?'
+  )
+    .bind(id)
+    .first<{ site: Site; state: string }>()
+  if (
+    !hidden &&
+    !(await canAct(env, viewer, { circleId: await circleOfCampaign(env, id), campaignId: id }))
+  )
+    return { outcome: 'none' }
+  // Still to be linked there, the other site would be asked as a GM it doesn't have.
+  if (stands?.state === 'waiting' && stands.site !== site) return { outcome: 'elsewhere' }
+  const elsewhere = hidden
+    ? 'no'
+    : await linkedElsewhere(env, site, id, viewer, await copiedOn(env, id))
+  if (elsewhere !== 'no') return { outcome: elsewhere === 'yes' ? 'elsewhere' : 'later' }
+  await before?.()
+  if (!(await handTo(env, site, id, gm, viewer, hidden, held))) return { outcome: 'later' }
+  // One whose old GM switched their account off is on again under the new one.
+  await settleCampaigns(env).catch((error: unknown) =>
+    console.error('settling a campaign handed on failed: the hourly run does it', id, error)
+  )
   return { outcome: 'changed' }
 }
 
@@ -189,6 +228,11 @@ async function handTo(
     env.DB.prepare(
       `UPDATE site_backports SET gm_user_id = ?2,
          claimed_at = CASE WHEN state = 'waiting' THEN unixepoch() ELSE claimed_at END
+       WHERE campaign_id = ?1 AND ${ours}`
+    ).bind(id, gm),
+    // Its copy on every game site names them from now on (`src/campaign-copy.ts`).
+    env.DB.prepare(
+      `UPDATE site_links SET gm_user_id = ?2, number = max(number + 1, ${NEXT_NUMBER})
        WHERE campaign_id = ?1 AND ${ours}`
     ).bind(id, gm),
     ...(hidden ? [] : [seat(gm, 'gm'), seat(before, 'player'), ...oneCharacter(env, before, id)]),
@@ -300,8 +344,11 @@ const BATCH = 10
 export async function tellRenames(env: Env, now: Date): Promise<void> {
   const seconds = Math.floor(now.getTime() / 1000)
   // One gone since is nobody's to be told of, and another may take its id.
+  // Nor is one the site keeps a copy of told of this way (`src/campaign-copy.ts`).
   await env.DB.prepare(
-    'DELETE FROM site_renames WHERE campaign_id NOT IN (SELECT id FROM campaigns)'
+    `DELETE FROM site_renames WHERE campaign_id NOT IN (SELECT id FROM campaigns)
+       OR EXISTS (SELECT 1 FROM site_links l
+         WHERE l.campaign_id = site_renames.campaign_id AND l.site = site_renames.site)`
   ).run()
   await Promise.all(
     SITE_IDS.map(async site => {

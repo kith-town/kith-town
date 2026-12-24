@@ -24,6 +24,7 @@ import { avatarUrl } from './hub/people.ts'
 import { canAct } from './hub/visibility.ts'
 import { type ArmedJob, rearm } from './jobs/arm.ts'
 import { PLACE_JOB, type PlaceChange } from './jobs/place.ts'
+import { copiedOn } from './site-links.ts'
 import { kithPersonOf, siteNamesOf } from './site-names.ts'
 import { KITH_ID, SITES, SITE_IDS, type Site, withTimeout } from './sites.ts'
 
@@ -118,6 +119,8 @@ async function askSite(env: Env, asked: SeatJob, changes = 0): Promise<void> {
   const job = { ...asked }
   const { campaignId, site, step } = job
   try {
+    // It keeps Kith's roster whole (`src/campaign-copy.ts`), so no seat is asked of it.
+    if ((await copiedOn(env, campaignId)).has(site)) return
     await seatOrUnseat(env, job, changes)
   } catch (error) {
     console.error(`${site} seat failed`, campaignId, error)

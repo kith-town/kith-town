@@ -64,6 +64,7 @@ export async function exportUserData(
     circlesYouOrganise,
     signIn,
     siteBackports,
+    siteLinks,
     seatAsks,
     unreadNews,
     siteSeats,
@@ -143,6 +144,17 @@ export async function exportUserData(
       .from(schema.siteBackports)
       .where(eq(schema.siteBackports.gmUserId, person))
       .all(),
+    // The game sites that keep a copy of a campaign they run (src/campaign-copy.ts).
+    d
+      .select({
+        site: schema.siteLinks.site,
+        siteCampaignId: schema.siteLinks.siteCampaignId,
+        campaignId: schema.siteLinks.campaignId,
+        linkedAt: schema.siteLinks.linkedAt
+      })
+      .from(schema.siteLinks)
+      .where(eq(schema.siteLinks.gmUserId, person))
+      .all(),
     // When they last asked for each of their places, and which game sites Kith has seat them.
     d.select().from(schema.seatAsks).where(eq(schema.seatAsks.userId, person)).all(),
     d.select().from(newsTable).where(eq(newsTable.userId, person)).all(),
@@ -184,6 +196,7 @@ export async function exportUserData(
     pollResponses,
     circlesYouOrganise,
     siteBackports,
+    siteLinks,
     seatAsks,
     unreadNews,
     siteSeats,

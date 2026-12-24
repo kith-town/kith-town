@@ -1,3 +1,4 @@
+import { seatsHeldSql } from './seats-taken.ts'
 import type { PersonId } from '../people.ts'
 import { and, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
@@ -13,6 +14,7 @@ import { characterFromSignup } from './signup-character.ts'
 import { takenOff } from './seat-record.ts'
 import { dropLostAnswers, settleUpcoming } from './starting.ts'
 import { InvalidCampaign } from './write.ts'
+import { SITES, type Site } from '../sites.ts'
 import { circleIsStaging, stagingIsSettled } from '../projection/staging.ts'
 import { HOME_CIRCLE, circleOf } from '../circles/index.ts'
 
@@ -56,6 +58,20 @@ function stillHasGm(env: Env, campaignId: string, userId: PersonId) {
         sql`NOT EXISTS (SELECT 1 FROM campaign_members m JOIN users u ON u.discord_id = m.user_id
           WHERE m.campaign_id = ${campaignId} AND m.role = 'gm' AND u.off_at IS NULL)`
       )
+    )
+}
+
+/** Refuse a player more than a game site the campaign is linked to has seats for. */
+async function roomOnSites(env: Env, campaignId: string, userId: PersonId): Promise<void> {
+  const row = await env.DB.prepare(
+    `SELECT site, takes FROM site_links WHERE campaign_id = ?1 AND takes <= ${seatsHeldSql('?1', '?2')}
+     ORDER BY takes LIMIT 1`
+  )
+    .bind(campaignId, userId)
+    .first<{ site: Site; takes: number }>()
+  if (row)
+    throw new InvalidCampaign(
+      `It is on ${SITES[row.site].name} too, which takes ${row.takes} players at most.`
     )
 }
 
@@ -113,6 +129,9 @@ export async function putMember(
   if (role === 'gm' && input.ghost === true) {
     throw new InvalidCampaign('A GM can’t be a ghost. Make them a player first.')
   }
+  const plays = role === 'player' && ghost !== true
+  if (plays && !(before?.role === 'player' && before.ghost !== 1))
+    await roomOnSites(env, campaignId, input.userId)
   // Somebody new who Discord already said is a bot comes in a ghost.
   const bornGhost =
     !before && ghost === undefined

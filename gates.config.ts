@@ -87,7 +87,7 @@ const CHECKS: readonly CheckSpec[] = [
     // entry when its file shrinks, delete it once within 600. Never raise one, never add one.
     overBudget: {
       'apps/kith/src/api/v1/schemas.ts': 669,
-      'apps/kith/src/db/schema.ts': 1393,
+      'apps/kith/src/db/schema.ts': 1380,
       'apps/kith/src/discord/interactions.ts': 967,
       'apps/kith/src/http/app.ts': 781,
       'apps/kith/web/src/api.ts': 918,

@@ -1,3 +1,4 @@
+import { sendCopies } from '../campaign-copy.ts'
 import { tellRenames } from '../site-changed.ts'
 import { tellSites } from '../site-shown.ts'
 import { tellStops } from '../hub/stop-now.ts'
@@ -55,6 +56,11 @@ export async function handleScheduled(event: ScheduledController, env: Env): Pro
           await tellRenames(env, new Date(event.scheduledTime))
         } catch (error) {
           console.error('site-changed: sites not told', error)
+        }
+        try {
+          await sendCopies(env, new Date(event.scheduledTime))
+        } catch (error) {
+          console.error('campaign-copy: sites not sent', error)
         }
         break
 

@@ -12,6 +12,7 @@ import { person, users } from './people-tables.ts'
 import type { SurveyQuestion } from './survey-tables.ts'
 
 export { feedAliases, personIds, users } from './people-tables.ts'
+export { apiTokens, feedback } from './person-tables.ts'
 export { auditLog, funnelEvents } from './record-tables.ts'
 export { GAME_KINDS, stopSigns, suggestions } from './safety-tables.ts'
 export * from './site-tables.ts'
@@ -1223,30 +1224,6 @@ export const pages = sqliteTable(
 )
 
 /**
- * A person's API tokens, for `api.kith.town/v1` (phase 13): each one is that
- * person, to any program they hand it to, through the token door's reads and
- * player answers only (`src/api/doors.ts`). Kith keeps a token's SHA-256, never
- * the token: it is shown once, when it is made. Revoking one deletes its row.
- */
-export const apiTokens = sqliteTable(
-  'api_tokens',
-  {
-    id: text('id').primaryKey(),
-    userId: person('user_id')
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
-    /** What its holder called it, to tell their tokens apart. */
-    name: text('name').notNull(),
-    /** Hex SHA-256 of the whole token. */
-    hash: text('hash').notNull().unique(),
-    createdAt: integer('created_at').notNull().default(now),
-    /** Unix seconds, to the hour: when it last let somebody in. */
-    lastUsedAt: integer('last_used_at')
-  },
-  t => [index('api_tokens_user').on(t.userId)]
-)
-
-/**
  * Who Kith has seen in which circle's server (phase 14): an interaction from
  * that server (a command, a button). Bounds the role lookup on somebody's
  * dashboard to the servers they have been seen in, rather than every server
@@ -1344,29 +1321,39 @@ export const siteBackports = sqliteTable(
 )
 
 /**
- * Suggest-or-report notes waiting to be filed as GitHub issues
- * (`@kithtown/worker/feedback`, src/feedback.ts). The kit's desk reads and
- * writes it in raw SQL, so its columns are the kit's `FEEDBACK_SQL`, name for
- * name. `sender` is a Discord id, kept for the five-a-day limit alone; the text
- * goes once filed and the row a day later.
+ * A campaign on a game site that keeps a copy of Kith's (`src/campaign-copy.ts`): its name, GM,
+ * players, invite and channel are Kith's, and `number` says which copy is the newest. Triggers
+ * raise it (`drizzle/0078_site_links.sql`) with whatever a copy says, in the write that changes
+ * it, so nothing that changes a campaign has to remember to. A campaign linked to a site from
+ * before it took copies has no row, and goes on by the older calls (`src/site-seats.ts`).
  */
-export const feedback = sqliteTable(
-  'feedback',
+export const siteLinks = sqliteTable(
+  'site_links',
   {
-    id: integer('id').primaryKey({ autoIncrement: true }),
-    sender: person('sender').notNull(),
-    source: text('source').notNull(),
-    kind: text('kind').notNull(),
-    text: text('text'),
-    page: text('page'),
-    createdAt: integer('created_at').notNull(),
-    issue: integer('issue'),
-    attempts: integer('attempts').notNull().default(0),
-    filingSince: integer('filing_since')
+    /** The link's own id, which the site asks for its changes by. Linked afresh, it is another. */
+    id: text('id').primaryKey(),
+    campaignId: text('campaign_id')
+      .notNull()
+      .references(() => campaigns.id, { onDelete: 'cascade' }),
+    site: text('site', { enum: ['salvageunion', 'duality-town'] }).notNull(),
+    siteCampaignId: text('site_campaign_id').notNull(),
+    /** Who a copy names as its GM while they run it, where more than one does. */
+    gmUserId: person('gm_user_id').references(() => users.id, { onDelete: 'set null' }),
+    /** The most players the site takes; null for any number. */
+    takes: integer('takes'),
+    /** The newest copy, by the clock in milliseconds: higher than any the site has, even after a restore. */
+    number: integer('number').notNull(),
+    /** The newest copy the site says it has, and the last one it was sent. */
+    confirmed: integer('confirmed').notNull().default(0),
+    tried: integer('tried').notNull().default(0),
+    triedAt: integer('tried_at').notNull().default(0),
+    /** How many sends in a row the site did not answer. */
+    fails: integer('fails').notNull().default(0),
+    linkedAt: integer('linked_at').notNull().default(now)
   },
   t => [
-    index('feedback_by_sender').on(t.sender, t.createdAt),
-    index('feedback_by_created').on(t.createdAt)
+    uniqueIndex('site_links_campaign_idx').on(t.campaignId, t.site),
+    uniqueIndex('site_links_site_idx').on(t.site, t.siteCampaignId)
   ]
 )
 

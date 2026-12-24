@@ -24,6 +24,18 @@ export type Session = Schemas['Session']
 export type Poll = Schemas['Poll']
 export type PollDate = Schemas['PollDate']
 export type PublicCampaign = Schemas['PublicCampaign']
+/** A linked campaign as a game site keeps it: whole, and taken only over one with a lower `number`. */
+export type CampaignCopy = Schemas['CampaignCopy']
+/** Somebody on a {@link CampaignCopy}; a site finds their account with `kithNames` (`kithtown/worker/kith`). */
+export type CampaignPerson = Schemas['CampaignPerson']
+/** What a site asks Kith to change about a linked campaign. */
+export type CampaignChange = Schemas['CampaignChange']
+export type CampaignChanged = Schemas['CampaignChanged']
+/** What `KithSite.link` is asked, and answers. */
+export type SiteLinkAsk = Schemas['SiteLinkAsk']
+export type SiteLinkAnswer = Schemas['SiteLinkAnswer']
+/** What `KithSite.campaign` answers a {@link CampaignCopy} with. */
+export type CopyAnswer = Schemas['CopyAnswer']
 export type ErrorBody = Schemas['Error']
 export type ErrorCode = ErrorBody['error']['code']
 
@@ -204,6 +216,18 @@ export interface KithClient {
    * another campaign of your own site is linked to it: Kith doesn't check that.
    */
   siteCampaignChanged(change: SiteCampaignChange): Promise<SiteCampaignChangedAnswer>
+  /**
+   * Gateway only: the newest copy of a linked campaign, by its copy's `link`, for a
+   * site's nightly check. `holds` is the number the site has. `not_found` once it is
+   * no longer linked.
+   */
+  campaignCopy(link: string, holds?: number): Promise<CampaignCopy>
+  /**
+   * Gateway only, as whoever asks for it: a change to a linked campaign, by its
+   * copy's `link`. Ask it before changing anything on your site, then keep the copy
+   * it answers. `askKithChange` (`kithtown/worker/kith`) puts every way it can fail into words.
+   */
+  changeCampaign(link: string, change: CampaignChange): Promise<CampaignChanged>
 }
 
 /** A game site's own campaign, as `siteCampaign` sends it. */
@@ -216,6 +240,8 @@ export interface SiteCampaignBody {
    * left out, Kith makes one. A `conflict` when it can't be any more.
    */
   readonly campaignId?: string
+  /** What your site has of it, once it keeps copies (`KithSite.campaign`): the answer then has the first. */
+  readonly site?: NonNullable<Schemas['SiteCampaignStart']['site']>
 }
 
 /** The tables somebody may link a new site campaign to. */
@@ -246,6 +272,8 @@ export interface SiteCampaignChangedAnswer {
 /** The Kith table that stands for a site's campaign. */
 export interface SiteCampaignAnswer {
   readonly campaignId: string
+  /** The first copy; none for a GM who has never signed in to Kith, whose campaign stays your site's for now. */
+  readonly copy?: CampaignCopy
 }
 
 const DEFAULT_BASE = `${KITH_SITE}/api/v1`
@@ -367,6 +395,9 @@ export function kithClient(options: KithClientOptions = {}): KithClient {
     forgetCharacters: names => call('POST', '/forget-characters', { names }),
     siteCampaignGone: campaignId => call('POST', '/site-campaign-gone', { campaignId }),
     siteCampaignChanged: change => call('POST', '/site-campaign-changed', change),
+    campaignCopy: (link, holds) =>
+      call('GET', `/site-campaigns/${id(link)}${holds === undefined ? '' : `?holds=${holds}`}`),
+    changeCampaign: (link, change) => call('POST', `/site-campaigns/${id(link)}/changes`, change),
     seat: (campaignId, body = {}) => call('PUT', `/campaigns/${id(campaignId)}/seat`, body),
     leave: (campaignId, body = {}) => call('POST', `/campaigns/${id(campaignId)}/leave`, body)
   }

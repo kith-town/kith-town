@@ -21,6 +21,7 @@ import {
   Id,
   body,
   json,
+  keepAliveOf,
   origin,
   refusal,
   refuse,
@@ -29,7 +30,9 @@ import {
   type V1Env,
   type Via
 } from './http.ts'
+import { sendCopiesAfter } from '../../campaign-copy.ts'
 import { circleFor, meFor } from './me.ts'
+import { describeSites } from './site-contract.ts'
 import { siteRoutes } from './site.ts'
 import { inboxRoutes } from './inbox-routes.ts'
 import { makeOnRoutes } from './make-on-routes.ts'
@@ -289,6 +292,11 @@ export function v1Routes(door: V1Door = SITE_DOOR) {
     c.set('via', door.via)
     c.set('userId', await door.viewer(c))
     await next()
+    // Whatever a write changed about a campaign, its game sites have right after its answer
+    // (`src/campaign-copy.ts`); the clock sends what this one didn't.
+    const keepAlive = keepAliveOf(c)
+    if (keepAlive && c.res.ok && c.req.method !== 'GET' && c.req.method !== 'HEAD')
+      sendCopiesAfter(c.env, keepAlive)
   })
 
   v1.onError((error, c) => {
@@ -448,6 +456,7 @@ export function v1Routes(door: V1Door = SITE_DOOR) {
   tokenRoutes(v1)
   siteRoutes(v1)
   siteWrites(v1)
+  describeSites(v1)
 
   v1.doc31('/openapi.json', {
     openapi: '3.1.0',
