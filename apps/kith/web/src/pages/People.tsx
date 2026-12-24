@@ -1,39 +1,38 @@
-import { useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { Link } from '@tanstack/react-router'
-import { DataTable } from '@kithtown/ui/react/data-table'
+import { Menu } from '@kithtown/ui/react/menu'
 import { Status } from '@kithtown/ui/react/status'
+import { Face } from '../components/Face.tsx'
 import { GhostMain, Ghosts } from '../components/Ghosts.tsx'
 import { useTogether } from '../together.ts'
 import { usePeople, type PersonAtYourTables } from '../people.ts'
 import { useGhostEdit } from '../roster.ts'
-import { initials, onDay } from '../format.ts'
+import { useListPlace } from '../said.ts'
 import { SendButton } from '../components/SendButton.tsx'
 import { Failed, Unloaded } from '../components/Notice.tsx'
 import { SplitPage } from '../components/SplitPage.tsx'
 
-const DMS: Record<
-  PersonAtYourTables['dms'],
-  { label: string; tone: 'success' | 'danger' | 'neutral' }
-> = {
-  open: { label: 'Open', tone: 'success' },
-  closed: { label: 'Closed', tone: 'danger' },
-  unknown: { label: 'Not tried', tone: 'neutral' }
-}
+type Table = PersonAtYourTables['tables'][number]
+
+/** How many of somebody's campaigns their row names; the rest are counted, and in its menu. */
+const NAMED = 2
+
+const people = (n: number) => (n === 1 ? '1 person' : `${n} people`)
 
 /**
- * People: everybody in the campaigns you run, with how often they
- * came, when they last couldn't, whether the bot reaches them, and who they
- * play. Somebody signed up to a campaign still forming is here too. Information for whoever runs the table, never a consequence. A seat
- * can be made a ghost here (an old player still holding the role); ghosts are
- * listed under Ghosts, where they can be brought back. Its table takes the whole width.
+ * People: everybody in the campaigns you run, a short row each: which campaigns, who they play and
+ * how often they came. Somebody signed up to a campaign still forming is here too. Information for
+ * whoever runs the campaign, never a consequence. A seat can be made a ghost here (an old player
+ * still holding the role); ghosts are listed under Ghosts, where they can be brought back.
  */
 export function People() {
-  const people = usePeople()
+  const everybody = usePeople()
   const ghost = useGhostEdit()
   const [find, setFind] = useState('')
+  const [said, setSaid] = useState<{ words: string; undo?: () => void } | null>(null)
   const together = useTogether()
   const query = find.trim().toLowerCase()
-  const found = (people.data ?? []).filter(
+  const found = (everybody.data ?? []).filter(
     p =>
       !query ||
       p.person.name.toLowerCase().includes(query) ||
@@ -42,108 +41,130 @@ export function People() {
   // Somebody who is a ghost everywhere you run is only under Ghosts.
   const rows = found.filter(p => p.tables.some(t => !t.ghost))
   const ghostSeats = found.flatMap(p =>
-    p.tables.filter(t => t.ghost).map(table => ({ person: p, table }))
+    p.tables.filter(t => t.ghost).map(table => ({ person: p.person, bot: p.bot, table }))
   )
-  const setGhost = (userId: string, tableId: string, on: boolean) =>
-    ghost.mutate({ userId, tableId, ghost: on })
+  const list = useListPlace<HTMLUListElement>(rows.length)
+  const ghosts = useListPlace<HTMLUListElement>(ghostSeats.length)
+  // Said once the typing stops, not at every key.
+  const [heard, setHeard] = useState('')
+  const outcome = !query ? '' : found.length ? `${people(found.length)} found.` : ''
+  useEffect(() => {
+    const timer = setTimeout(() => setHeard(outcome), 500)
+    return () => clearTimeout(timer)
+  }, [outcome])
+  const setGhost = (person: PersonAtYourTables['person'], table: Table, on: boolean) => {
+    setSaid(null)
+    if (on) list.going(rows.findIndex(row => row.person.id === person.id))
+    else
+      ghosts.going(
+        ghostSeats.findIndex(seat => seat.person.id === person.id && seat.table.id === table.id)
+      )
+    ghost.mutate(
+      { userId: person.id, tableId: table.id, ghost: on },
+      {
+        onSuccess: () =>
+          setSaid(
+            on
+              ? {
+                  words: `${person.name} is a ghost in ${table.name} now. They keep their seat.`,
+                  undo: () => setGhost(person, table, false)
+                }
+              : { words: `${person.name} is back in ${table.name}.` }
+          )
+      }
+    )
+  }
   return (
     <PeopleFrame>
       <div className="stack halves-main" {...together}>
         <Ghosts when={together} />
-        {people.data?.length ? (
-          <div className="field" style={{ width: 260 }}>
+        {everybody.data?.length ? (
+          <div className="people-find">
             <input
               aria-label="Find someone"
               placeholder="Find someone"
               value={find}
               onChange={e => setFind(e.target.value)}
             />
+            <span className="muted">{people(everybody.data.length)} in your campaigns</span>
+            <span className="visually-hidden" role="status">
+              {heard}
+            </span>
           </div>
         ) : null}
-        <Unloaded what="The people in your circles" query={people} />
+        <Unloaded what="The people in your circles" query={everybody} />
         {ghost.isError ? <Failed>{ghost.error.message}</Failed> : null}
-        {people.isSuccess && people.data.length === 0 ? (
+        <div className="said-line">
+          <p role="status">{said?.words ?? ''}</p>
+          {said?.undo ? (
+            <SendButton size="sm" sending={ghost.isPending} onClick={said.undo}>
+              Undo
+            </SendButton>
+          ) : null}
+        </div>
+        {everybody.isSuccess && everybody.data.length === 0 ? (
           <p className="empty">Nobody is in a campaign you run yet.</p>
         ) : null}
-        {people.data?.length ? (
-          <DataTable>
-            {/* Its columns are set, not fitted to the rows, so a search never moves them. */}
-            <table className="people-table">
-              <colgroup>
-                {['17%', '20%', '11%', '12%', '12%', '13%', '15%'].map((width, i) => (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: columns are positions
-                  <col key={i} style={{ width }} />
-                ))}
-              </colgroup>
-              <thead>
-                <tr>
-                  <th>Person</th>
-                  <th>Campaigns</th>
-                  <th>Attendance</th>
-                  <th>Last out</th>
-                  <th>DMs</th>
-                  <th>Characters</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map(row => (
-                  <PersonRow
-                    key={row.person.id}
-                    row={row}
-                    busy={ghost.isPending}
-                    makeGhost={tableId => setGhost(row.person.id, tableId, true)}
-                  />
-                ))}
-              </tbody>
-            </table>
-          </DataTable>
+        {rows.length ? (
+          <section className="panel" aria-label="People">
+            <ul className="short-rows people-rows" ref={list.list}>
+              {rows.map(row => (
+                <PersonRow
+                  key={row.person.id}
+                  row={row}
+                  makeGhost={table => {
+                    if (!ghost.isPending) setGhost(row.person, table, true)
+                  }}
+                />
+              ))}
+            </ul>
+          </section>
         ) : null}
-        {people.data?.length && found.length === 0 ? (
-          <p className="muted">Nobody here by that name.</p>
+        {everybody.data?.length && found.length === 0 ? (
+          <p className="muted" role="status">
+            Nobody here by that name.
+          </p>
+        ) : null}
+        {rows.length ? (
+          <p className="hint">
+            The last figure is how many sessions they came to, of those played since they joined.
+          </p>
         ) : null}
         {ghostSeats.length ? (
-          <section className="stack" style={{ gap: 12 }}>
-            <h2>Ghosts</h2>
-            <p className="muted">They keep their seat, but aren’t counted, asked or reminded.</p>
-            <DataTable>
-              <table style={{ tableLayout: 'fixed' }}>
-                <thead>
-                  <tr>
-                    <th>Person</th>
-                    <th>Campaign</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {ghostSeats.map(({ person, table }) => (
-                    <tr key={`${person.person.id}:${table.id}`}>
-                      <td>
-                        <span className="row" style={{ gap: 10, flexWrap: 'nowrap' }}>
-                          <strong>{person.person.name}</strong>
-                          {person.bot ? <Status tone="neutral">Bot</Status> : null}
-                        </span>
-                      </td>
-                      <td>
-                        <Link to="/games/$slug" params={{ slug: table.id }}>
-                          {table.name}
-                        </Link>
-                      </td>
-                      <td>
-                        <SendButton
-                          size="sm"
-                          type="button"
-                          sending={ghost.isPending}
-                          onClick={() => setGhost(person.person.id, table.id, false)}
-                        >
-                          Bring back
-                        </SendButton>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </DataTable>
+          <section className="panel">
+            <div className="panel-head label">
+              <h2>Ghosts</h2>
+              <span className="head-note">
+                They keep their seat, but aren’t counted, asked or reminded
+              </span>
+            </div>
+            <ul className="short-rows" ref={ghosts.list}>
+              {ghostSeats.map(({ person, bot, table }) => (
+                <li key={`${person.id}:${table.id}`}>
+                  <Face person={person} />
+                  <div className="short-row-words">
+                    <strong>{person.name}</strong>
+                    {bot ? (
+                      <>
+                        {' '}
+                        <Status tone="neutral">Bot</Status>
+                      </>
+                    ) : null}
+                    <p className="muted">{table.name}</p>
+                  </div>
+                  <div className="short-row-acts">
+                    <SendButton
+                      size="sm"
+                      label={`Bring back ${person.name} to ${table.name}`}
+                      sending={ghost.isPending}
+                      onClick={() => setGhost(person, table, false)}
+                    >
+                      Bring back
+                    </SendButton>
+                  </div>
+                </li>
+              ))}
+            </ul>
           </section>
         ) : null}
       </div>
@@ -171,77 +192,72 @@ export const PeopleBlank = () => (
   </PeopleFrame>
 )
 
+/** Who they are there, where it isn't a player with a seat. */
+const as = (table: Table) => (table.role === 'gm' ? ' (GM)' : table.signedUp ? ' (signed up)' : '')
+
+/** The ones a row names: the first two, or all three, since "1 more" is no shorter than a name. */
+const named = (seats: Table[]) => (seats.length <= NAMED + 1 ? seats : seats.slice(0, NAMED))
+
+function playing(characters: string[], seats: Table[]): string {
+  const [first, ...rest] = characters
+  if (!first) return seats.every(table => table.role === 'gm') ? '' : 'No character yet'
+  return `Plays ${first}${rest.length ? ` and ${rest.length} more` : ''}`
+}
+
 function PersonRow({
   row,
-  busy,
   makeGhost
 }: {
   row: PersonAtYourTables
-  busy: boolean
-  makeGhost: (tableId: string) => void
+  makeGhost: (table: Table) => void
 }) {
-  const dms = row.botDms ? DMS[row.dms] : { label: 'Turned off', tone: 'neutral' as const }
   const seats = row.tables.filter(table => !table.ghost)
-  const playing = seats.filter(table => table.role === 'player' && !table.signedUp)
+  const shown = named(seats)
+  const more = seats.slice(shown.length)
+  const players = seats.filter(table => table.role === 'player' && !table.signedUp)
+  const beneath = [
+    playing(row.characters, seats),
+    row.botDms && row.dms === 'closed' ? 'Bot DMs don’t reach them' : ''
+  ].filter(Boolean)
   return (
-    <tr>
-      <td>
-        <span className="row" style={{ gap: 10, flexWrap: 'nowrap' }}>
-          <span className="avatar" style={{ width: 28, height: 28, fontSize: 11 }}>
-            {row.person.avatarUrl ? (
-              <img src={row.person.avatarUrl} alt="" />
-            ) : (
-              initials(row.person.name)
-            )}
-          </span>
-          <strong>{row.person.name}</strong>
-        </span>
-      </td>
-      <td>
-        {seats.map((table, i) => (
-          <span key={table.id}>
-            {i ? ', ' : ''}
-            <Link to="/games/$slug" params={{ slug: table.id }}>
-              {table.name}
-            </Link>
-            {table.role === 'gm' ? ' (GM)' : table.signedUp ? ' (signed up)' : ''}
-          </span>
-        ))}
-      </td>
-      <td className="num">
-        {row.played ? (
-          `${row.attended} of ${row.played}`
-        ) : (
-          <span className="muted">Nothing played yet</span>
-        )}
-      </td>
-      <td className="muted">
-        {row.lastOut
-          ? `${onDay(row.lastOut.startsAt)}${row.lastOut.note ? `, “${row.lastOut.note}”` : ''}`
-          : 'Never'}
-      </td>
-      <td>
-        <Status tone={dms.tone}>{dms.label}</Status>
-      </td>
-      <td className="muted">{row.characters.length ? row.characters.join(', ') : '–'}</td>
-      <td>
-        {playing.length ? (
-          <select
-            className="ghost-pick"
-            aria-label={`Make ${row.person.name} a ghost`}
-            value=""
-            disabled={busy}
-            onChange={e => (e.target.value ? makeGhost(e.target.value) : undefined)}
-          >
-            <option value="">Ghost at…</option>
-            {playing.map(table => (
-              <option key={table.id} value={table.id}>
+    <li>
+      <Face person={row.person} />
+      <strong className="people-name">{row.person.name}</strong>
+      <div className="short-row-words">
+        {/* "The Rust Road, The Ember Court and 4 more". */}
+        <p>
+          {shown.map((table, at) => (
+            <Fragment key={table.id}>
+              {at === 0 ? '' : at === shown.length - 1 && !more.length ? ' and ' : ', '}
+              <Link to="/games/$slug" params={{ slug: table.id }}>
                 {table.name}
-              </option>
+              </Link>
+              {as(table)}
+            </Fragment>
+          ))}
+          {more.length ? ` and ${more.length} more` : ''}
+        </p>
+        {beneath.length ? <p className="muted">{beneath.join('. ')}</p> : null}
+      </div>
+      <span className="people-played muted num">
+        {row.played ? `${row.attended} of ${row.played} played` : 'Nothing played yet'}
+      </span>
+      <div className="short-row-acts">
+        {more.length || players.length ? (
+          <Menu label={`More for ${row.person.name}`}>
+            {more.map(table => (
+              <Link key={table.id} to="/games/$slug" params={{ slug: table.id }}>
+                Open {table.name}
+              </Link>
             ))}
-          </select>
+            {players.map(table => (
+              <button key={table.id} type="button" onClick={() => makeGhost(table)}>
+                Make a ghost in {table.name}
+              </button>
+            ))}
+          </Menu>
         ) : null}
-      </td>
-    </tr>
+      </div>
+    </li>
   )
 }

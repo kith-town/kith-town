@@ -4451,7 +4451,7 @@
           },
           "line": {
             "type": "string",
-            "description": "The change in one line, in the circle’s time."
+            "description": "The change in a plain sentence."
           }
         },
         "required": [
@@ -4816,6 +4816,10 @@
               "lock": {
                 "type": "boolean"
               },
+              "unlock": {
+                "type": "boolean",
+                "description": "It is locked, and still to come: it can take answers again."
+              },
               "playWithout": {
                 "type": "boolean",
                 "description": "Somebody is out and holds it up, or was and it still waits on a date poll: it can go ahead anyway."
@@ -4842,6 +4846,7 @@
             "required": [
               "poll",
               "lock",
+              "unlock",
               "playWithout",
               "change",
               "cancel",
@@ -12929,7 +12934,7 @@
     },
     "/sessions/{id}/lock": {
       "post": {
-        "summary": "Lock a session you run: answers stop moving it. Nothing unlocks",
+        "summary": "Lock a session you run: answers stop moving it, until it is unlocked",
         "parameters": [
           {
             "schema": {
@@ -13009,6 +13014,109 @@
           },
           "409": {
             "description": "It is over, or already off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Not JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sessions/{id}/unlock": {
+      "post": {
+        "summary": "Unlock a session you run, until it starts: it takes answers again, and they decide",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Unlocked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "outcome": {
+                      "type": "string",
+                      "enum": [
+                        "unlocked",
+                        "not-locked"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "outcome"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not sent from Kith.town",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a session you run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It has started, or is off",
             "content": {
               "application/json": {
                 "schema": {

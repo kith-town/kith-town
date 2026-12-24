@@ -33,5 +33,5 @@ export function shownZone(): string {
   return chosen ?? browserZone() ?? 'UTC'
 }
 
-/** A zone as somebody would look for it: "New York, America". */
+/** A zone as somebody would look for it: "New York". */
 export { zoneName } from '@kithtown/core'

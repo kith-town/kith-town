@@ -23,7 +23,13 @@ const cutOff = (method: string, offline: boolean) =>
 
 export async function api<T>(
   path: string,
-  init: { method?: string; body?: unknown; cache?: RequestCache; signal?: AbortSignal } = {}
+  init: {
+    method?: string
+    body?: unknown
+    cache?: RequestCache
+    signal?: AbortSignal
+    keepalive?: boolean
+  } = {}
 ): Promise<T> {
   const { body, ...rest } = init
   const offline = !navigator.onLine

@@ -34,7 +34,7 @@ export function SaidNotice({ said, after = '' }: { said: Said | null; after?: st
   ) : null
 }
 
-type Asked = 'lock' | 'play' | 'cancel' | 'restore' | 'never'
+type Asked = 'play' | 'lock' | 'cancel' | 'restore' | 'never'
 
 /** Those of them the GM hasn't already decided to play without. */
 export const holdingUp = (plan: SessionPlan) =>
@@ -54,11 +54,6 @@ const asks = (
   const out = outOf(plan)
   const held = listed(holdingUp(plan))
   return {
-    lock: {
-      heading: 'Lock it?',
-      message: 'Answers stop moving it, and nothing unlocks it.',
-      label: 'Lock it'
-    },
     play: {
       heading: held ? `Play without ${held}?` : 'Play it as planned?',
       message: `${plan.openPollIds.length ? 'The date poll closes. ' : ''}${
@@ -67,6 +62,12 @@ const asks = (
           : `${plan.name} shows as on for the whole table.`
       }`,
       label: playLabel(plan)
+    },
+    lock: {
+      heading: `Lock the date of ${plan.name}?`,
+      message:
+        'The date poll closes, and unlocking the date doesn’t open it again. Answers are closed until you unlock it.',
+      label: 'Lock the date'
     },
     cancel: callOffAsk(plan.name, plan.startsAt, plan.tellsDiscord),
     restore: {
@@ -94,7 +95,7 @@ const OnSessions = ({ id }: { id: string | null }) =>
   )
 
 /**
- * What its GM can do with a session: change its time or place, play without somebody, lock it, call
+ * What its GM can do with a session: change its time or place, play without somebody, lock and unlock its date, call
  * it off, put it back on, or say a played one never happened. `polls` also asks the table for another day.
  */
 export function SessionMoves({
@@ -155,9 +156,19 @@ export function SessionMoves({
             Change time or place
           </SendButton>
         ) : null}
-        {plan.can.lock ? (
-          <SendButton type="button" sending={act.isPending} onClick={() => setAsking('lock')}>
-            Lock it
+        {/* One button that turns: the keyboard stays on it, and nothing is asked, since it can be turned back.
+            Not so for an open date poll, which locking closes for good. */}
+        {plan.can.lock || plan.can.unlock ? (
+          <SendButton
+            type="button"
+            sending={act.isPending}
+            onClick={() => {
+              if (plan.can.unlock) run({ act: 'unlock' })
+              else if (plan.openPollIds.length) setAsking('lock')
+              else run({ act: 'lock' })
+            }}
+          >
+            {plan.can.unlock ? 'Unlock the date' : 'Lock the date'}
           </SendButton>
         ) : null}
         {plan.can.cancel ? (
@@ -176,6 +187,13 @@ export function SessionMoves({
           </SendButton>
         ) : null}
       </div>
+      <p className="muted said" role="status">
+        {act.isSuccess && act.variables.act === 'lock' && plan.state === 'LOCKED'
+          ? 'The date is locked. Answers are closed until you unlock it.'
+          : act.isSuccess && act.variables.act === 'unlock' && plan.state !== 'LOCKED'
+            ? 'The date is unlocked. Answers are open again.'
+            : ''}
+      </p>
       {changes && changing ? (
         <ChangeSession
           session={plan}
@@ -222,8 +240,8 @@ export function SessionMoves({
         onStConfirm={() => {
           const which = asking
           setAsking(null)
-          if (which === 'lock') run({ act: 'lock' })
           if (which === 'play') run({ act: 'play', out: plan.outKey })
+          if (which === 'lock') run({ act: 'lock' })
           if (which === 'restore') run({ act: 'restore' })
           if (which === 'cancel') run({ act: 'cancel' }, () => onCalledOff?.(plan))
           if (which === 'never') run({ act: 'cancel', played: true })

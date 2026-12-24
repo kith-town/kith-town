@@ -10,13 +10,14 @@ import { outKey } from '../../attendance/out-key.ts'
 import { mayRecap } from '../../logs/recap.ts'
 import { mayRestore } from '../../sessions/restore.ts'
 import { cancelPlayed, cancelSession, lockSession } from '../../sessions/lifecycle.ts'
+import { mayUnlock } from '../../sessions/unlock.ts'
 import { Id, body, json, refusal, refuse, writeGuard, type V1Env } from './http.ts'
 import { SessionPlan } from './session-schema.ts'
 import { campaignToRun } from './table-routes.ts'
 
 /**
  * A session's own actions, for whoever runs its table: its GMs, and whoever
- * runs its circle. Open a date poll to move it, lock it, call it off, or say a
+ * runs its circle. Open a date poll to move it, lock or unlock it, call it off, or say a
  * played one never happened. Each is the function the console and the bot
  * call; who may is `canAct` on its campaign, asked afresh, and a session that
  * isn't yours is not found.
@@ -83,7 +84,7 @@ const lockRoute = createRoute({
   method: 'post',
   path: '/sessions/{id}/lock',
   middleware: [writeGuard] as const,
-  summary: 'Lock a session you run: answers stop moving it. Nothing unlocks',
+  summary: 'Lock a session you run: answers stop moving it, until it is unlocked',
   request: { params: Id, ...body(z.object({}).strict()) },
   responses: {
     200: json(z.object({ outcome: z.enum(['locked', 'already']) }), 'Locked'),
@@ -91,6 +92,22 @@ const lockRoute = createRoute({
     403: refusal('Not sent from Kith.town'),
     404: refusal('Not a session you run'),
     409: refusal('It is over, or already off'),
+    415: refusal('Not JSON')
+  }
+})
+
+const unlockRoute = createRoute({
+  method: 'post',
+  path: '/sessions/{id}/unlock',
+  middleware: [writeGuard] as const,
+  summary: 'Unlock a session you run, until it starts: it takes answers again, and they decide',
+  request: { params: Id, ...body(z.object({}).strict()) },
+  responses: {
+    200: json(z.object({ outcome: z.enum(['unlocked', 'not-locked']) }), 'Unlocked'),
+    401: refusal('Not signed in'),
+    403: refusal('Not sent from Kith.town'),
+    404: refusal('Not a session you run'),
+    409: refusal('It has started, or is off'),
     415: refusal('Not JSON')
   }
 })
@@ -195,6 +212,7 @@ async function planOf(env: Env, sessionId: string, viewer: PersonId) {
     can: {
       poll: open && detail.state !== 'LOCKED' && polls.length === 0,
       lock: open && detail.state !== 'LOCKED' && !held,
+      unlock: mayUnlock(detail),
       playWithout: open && (held || waiting),
       change: open && !detail.resting && detail.startsAt > Date.now() / 1000,
       cancel: open,
@@ -261,6 +279,18 @@ export function sessionRoutes(v1: OpenAPIHono<V1Env>) {
     if (outcome === 'locked' || outcome === 'already') return c.json({ outcome }, 200)
     if (outcome === 'too-late')
       return refuse(c, 'conflict', 'That session is over, or already off.')
+    return refuse(c, 'not_found', NOT_YOURS)
+  })
+
+  v1.openapi(unlockRoute, async c => {
+    const userId = c.get('userId')!
+    const { id } = c.req.valid('param')
+    if (!(await sessionToRun(c.env, id, userId))) return refuse(c, 'not_found', NOT_YOURS)
+    const lock = c.env.SESSION_LOCK.get(c.env.SESSION_LOCK.idFromName(id))
+    const outcome = await lock.unlock({ sessionId: id, actorId: userId })
+    if (outcome === 'unlocked' || outcome === 'not-locked') return c.json({ outcome }, 200)
+    if (outcome === 'too-late')
+      return refuse(c, 'conflict', 'That session has started, or is already off.')
     return refuse(c, 'not_found', NOT_YOURS)
   })
 

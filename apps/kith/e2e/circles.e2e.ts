@@ -93,13 +93,13 @@ const side = (page: Page) => page.getByRole('navigation', { name: 'Which campaig
 test('People lists every player in every campaign, signed up ones too', async ({ page }) => {
   await run(page, [ATTIC, CELLAR], [ROAD, TIDE, MARSH], [ADA, BRAM, CLEO, DOV])
   await page.goto('/people')
-  const rows = page.getByRole('table').first().getByRole('row')
-  await expect(rows).toHaveCount(4)
+  const rows = page.getByRole('region', { name: 'People' }).getByRole('listitem')
+  await expect(rows).toHaveCount(3)
   await expect(rows.filter({ hasText: 'Bram' })).toContainText('Low Tide (signed up)')
   // Somebody who has only signed up has no seat to make a ghost of.
-  await expect(page.getByLabel('Make Bram a ghost').getByRole('option')).toHaveText([
-    'Ghost at…',
-    'The Lantern Road'
+  await page.getByRole('button', { name: 'More for Bram' }).click()
+  await expect(rows.filter({ hasText: 'Bram' }).getByRole('button', { name: /ghost/ })).toHaveText([
+    'Make a ghost in The Lantern Road'
   ])
 })
 
@@ -121,13 +121,13 @@ test('several circles are picked from by name', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Circle settings' })).toBeVisible()
   await page.getByRole('link', { name: 'The Cellar' }).click()
   await expect(page).toHaveURL(/\/circles\/cellar\/settings$/)
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('The Cellar')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('The Cellar settings')
   // A save refused in one circle isn't said in the next.
   await page.getByLabel('Sessions ahead').fill('9')
   await page.getByRole('button', { name: 'Save sessions ahead' }).click()
   await expect(page.getByLabel('Sessions ahead')).toHaveAccessibleDescription('No such route.')
   await page.getByRole('combobox', { name: 'Circle', exact: true }).selectOption('attic')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('The Attic')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('The Attic settings')
   await expect(page.getByLabel('Sessions ahead')).toBeVisible()
   await expect(page.getByText('No such route.')).toHaveCount(0)
 })

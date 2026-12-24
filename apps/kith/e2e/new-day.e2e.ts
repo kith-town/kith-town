@@ -40,12 +40,10 @@ for (const [button, keep, sessionsMade] of [
     await page.goto('/games/lantern/settings')
     const next = FIRST + DAY
     await page
-      .getByLabel('Starting', { exact: true })
+      .getByLabel('First session', { exact: true })
       .fill(new Date(next * 1000).toISOString().slice(0, 10))
-    await expect(page.locator('main')).toContainText(
-      `Plays every ${weekdayOf(next)}, 7:00 PM, starting`
-    )
-    await page.locator('#campaign').getByRole('button', { name: 'Save' }).click()
+    await expect(page.locator('main')).toContainText(`Plays every ${weekdayOf(next)}, 7:00 PM to`)
+    await page.locator('.settings-form').getByRole('button', { name: 'Save' }).click()
     const ask = page.locator('st-dialog[open]')
     await expect(page.getByRole('dialog')).toContainText(
       `4 sessions are still on ${weekdayOf(FIRST)}s. Move them to ${weekdayOf(next)}s?`
@@ -58,7 +56,7 @@ for (const [button, keep, sessionsMade] of [
     await ask.getByRole('button', { name: button }).click()
     await expect(page.getByRole('dialog')).toBeHidden()
     expect(sent).toMatchObject({ recurrenceAnchor: next, intervalWeeks: 1, sessionsMade })
-    await expect(page.locator('#campaign').getByRole('status')).toHaveText('Saved.')
+    await expect(page.locator('.settings-form > .save-row')).toHaveText('Saved.')
   })
 }
 
@@ -76,9 +74,9 @@ test('counting the same day from elsewhere asks nothing', async ({ page }) => {
   })
   await page.goto('/games/lantern/settings')
   await page
-    .getByLabel('Starting', { exact: true })
+    .getByLabel('First session', { exact: true })
     .fill(new Date((FIRST - 14 * DAY) * 1000).toISOString().slice(0, 10))
-  await page.locator('#campaign').getByRole('button', { name: 'Save' }).click()
+  await page.locator('.settings-form').getByRole('button', { name: 'Save' }).click()
   await expect.poll(() => saved).toBe(1)
   await expect(page.getByRole('dialog')).toBeHidden()
 })
@@ -92,10 +90,10 @@ test('a next session that stays put is not offered as one to leave', async ({ pa
   })
   await page.goto('/games/lantern/settings')
   await page
-    .getByLabel('Starting', { exact: true })
+    .getByLabel('First session', { exact: true })
     .fill(new Date(FIRST * 1000).toISOString().slice(0, 10))
-  await page.getByLabel('Plays every how many weeks').fill('2')
-  await page.locator('#campaign').getByRole('button', { name: 'Save' }).click()
+  await page.getByLabel('Repeats').selectOption('Every 2 weeks')
+  await page.locator('.settings-form').getByRole('button', { name: 'Save' }).click()
   const ask = page.locator('st-dialog[open]')
   await expect(ask.getByRole('listitem').first()).toContainText('Session 6')
   await expect(ask.getByRole('checkbox')).toHaveCount(0)
@@ -116,9 +114,8 @@ test('the line under the fields is in the zone they are', async ({ page }) => {
     }
   })
   await page.goto('/games/lantern/settings')
-  // Its year is said once it isn't this one.
   await expect(page.locator('main')).toContainText(
-    /Plays every Thursday, 8:00 PM, New York, America time, counting from Thu, Jul 2(, 2026)?\./
+    /Plays every Thursday, 8:00 PM to \d+:00 [AP]M, New York time\./
   )
 })
 
@@ -136,10 +133,10 @@ test('names one that only moves when the next is left', async ({ page }) => {
   })
   await page.goto('/games/lantern/settings')
   await page
-    .getByLabel('Starting', { exact: true })
+    .getByLabel('First session', { exact: true })
     .fill(new Date((FIRST + 7 * DAY) * 1000).toISOString().slice(0, 10))
-  await page.getByLabel('Plays every how many weeks').fill('1')
-  await page.locator('#campaign').getByRole('button', { name: 'Save' }).click()
+  await page.getByLabel('Repeats').selectOption('Every week')
+  await page.locator('.settings-form').getByRole('button', { name: 'Save' }).click()
   const ask = page.locator('st-dialog[open]')
   await expect(ask.getByRole('listitem')).toHaveCount(3)
   await ask.getByLabel('Leave the next one where it is').check()
@@ -161,10 +158,10 @@ test('asks about sessions made since the page was opened', async ({ page }) => {
   })
   await page.goto('/games/lantern/settings')
   await page
-    .getByLabel('Starting', { exact: true })
+    .getByLabel('First session', { exact: true })
     .fill(new Date((FIRST + DAY) * 1000).toISOString().slice(0, 10))
   plan = weekly
-  await page.locator('#campaign').getByRole('button', { name: 'Save' }).click()
+  await page.locator('.settings-form').getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('dialog')).toContainText('4 sessions are still on')
   expect(saved).toBe(0)
 })

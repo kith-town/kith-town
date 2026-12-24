@@ -138,6 +138,7 @@ describe("a session's own actions", () => {
       poll: false,
       recap: true,
       lock: false,
+      unlock: false,
       playWithout: false,
       change: false,
       cancel: false,
@@ -187,6 +188,48 @@ describe("a session's own actions", () => {
       .where(eq(schema.auditLog.action, 'session.lock'))
       .all()
     expect(audit.map(a => a.actorUserId)).toEqual(['gm-1'])
+  })
+
+  it('unlocks for its GM until it starts, and its answers decide how it stands', async () => {
+    const cookie = await as('gm-1')
+    const unlock = (who = cookie) => api('POST', '/sessions/h-next/unlock', who, {})
+    const planNow = async () =>
+      (await (await api('GET', '/sessions/h-next/plan', cookie)).json()) as SessionPlan
+    expect(await (await unlock()).json()).toEqual({ outcome: 'not-locked' })
+    await api('POST', '/sessions/h-next/lock', cookie, {})
+    expect((await planNow()).can).toMatchObject({ lock: false, unlock: true, poll: false })
+    expect((await unlock(await as('p-1'))).status).toBe(404)
+    // Nobody holds up a table still forming.
+    expect(await (await unlock()).json()).toEqual({ outcome: 'unlocked' })
+    expect(await stateOf('h-next')).toBe('SCHEDULED')
+    expect((await planNow()).can).toMatchObject({ lock: true, unlock: false, poll: true })
+    expect((await api('PUT', '/sessions/h-next/rsvp', cookie, { intent: 'in' })).status).toBe(200)
+
+    // Started since, the one who is out holds it up.
+    await api('POST', '/sessions/h-next/lock', cookie, {})
+    await env.DB.prepare("UPDATE campaigns SET state = 'RUNNING' WHERE id = 'hollowmere'").run()
+    await unlock()
+    expect(await stateOf('h-next')).toBe('JEOPARDY')
+    // Asking its GM is on its way by now, and it is still on hold after another round.
+    await api('POST', '/sessions/h-next/lock', cookie, {})
+    await unlock()
+    expect(await stateOf('h-next')).toBe('JEOPARDY')
+
+    // The GM plays without them, and that outlives a lock.
+    const { outKey } = await planNow()
+    await api('POST', '/sessions/h-next/play', cookie, { out: outKey })
+    await api('POST', '/sessions/h-next/lock', cookie, {})
+    await unlock()
+    expect(await stateOf('h-next')).toBe('CONFIRMED')
+
+    await api('POST', '/sessions/h-next/lock', cookie, {})
+    await db(env)
+      .update(schema.sessions)
+      .set({ startsAt: Math.floor(Date.now() / 1000) - 60 })
+      .where(eq(schema.sessions.id, 'h-next'))
+    expect((await planNow()).can.unlock).toBe(false)
+    expect((await unlock()).status).toBe(409)
+    expect(await stateOf('h-next')).toBe('LOCKED')
   })
 
   it('calls one off, and says a played one never happened, never the other way round', async () => {

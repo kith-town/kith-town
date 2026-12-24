@@ -150,8 +150,8 @@ test('a campaign says where it usually meets', async ({ page }) => {
     }
   })
   await page.goto('/games/lantern/settings')
-  await page.getByLabel('Its usual place').fill('The Attic')
-  await page.locator('#campaign').getByRole('button', { name: 'Save' }).click()
+  await page.getByLabel('Usual place').fill('The Attic')
+  await page.locator('.settings-form').getByRole('button', { name: 'Save' }).click()
   await expect(page.getByText('Saved.')).toBeVisible()
   expect(sent).toEqual({ usualPlace: 'The Attic' })
 })

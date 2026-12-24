@@ -5,6 +5,8 @@ import { useListing, type Person } from '../api.ts'
 import { ago } from '../format.ts'
 import { useAskAnswer } from '../inbox.ts'
 import { useAccepting, type RosterAsk, type RosterSignup } from '../roster.ts'
+import { useListPlace } from '../said.ts'
+import { Face } from './Face.tsx'
 import { DeclineAsk } from './DeclineAsk.tsx'
 import { SendButton } from './SendButton.tsx'
 import { Failed } from './Notice.tsx'
@@ -14,10 +16,10 @@ import { Failed } from './Notice.tsx'
  * with their answer, and the one switch for whether its page takes asks at all.
  */
 
-function Face({ person, as = null }: { person: Person; as?: string | null }) {
+function Named({ person, as = null }: { person: Person; as?: string | null }) {
   return (
     <span className="person">
-      {person.avatarUrl ? <img src={person.avatarUrl} alt="" width={28} height={28} /> : null}
+      <Face person={person} />
       <span>
         {person.name}
         {as ? <span className="muted"> as {as}</span> : null}
@@ -39,6 +41,11 @@ export function Asking({
   const answer = useAskAnswer()
   const [declining, setDeclining] = useState<RosterAsk | null>(null)
   const said = answer.data?.message
+  const { list, going } = useListPlace<HTMLUListElement>(asks.length)
+  const send = (ask: RosterAsk, how: 'let-in' | 'decline') => {
+    going(asks.findIndex(one => one.id === ask.id))
+    answer.mutate({ askId: ask.id, answer: how })
+  }
   if (!asks.length && !said && !answer.isError) return null
   return (
     <section className="panel">
@@ -48,11 +55,11 @@ export function Asking({
       </div>
       <div className="panel-body stack" style={{ gap: 8 }}>
         {asks.length ? (
-          <ul className="people-list">
+          <ul className="people-list" ref={list}>
             {asks.map(ask => (
               <li key={ask.id}>
                 <span className="stack" style={{ gap: 2 }}>
-                  <Face person={ask.person} />
+                  <Named person={ask.person} />
                   <span className="muted" style={{ fontSize: 13 }}>
                     Asked {ago(ask.askedAt)}
                   </span>
@@ -62,7 +69,7 @@ export function Asking({
                     variant="primary"
                     label={`Let them in: ${ask.person.name}`}
                     sending={answer.isPending}
-                    onClick={() => answer.mutate({ askId: ask.id, answer: 'let-in' })}
+                    onClick={() => send(ask, 'let-in')}
                   >
                     Let them in
                   </SendButton>
@@ -94,7 +101,7 @@ export function Asking({
         name={declining?.person.name ?? null}
         onClose={() => setDeclining(null)}
         onDecline={() => {
-          if (declining) answer.mutate({ askId: declining.id, answer: 'decline' })
+          if (declining) send(declining, 'decline')
         }}
       />
     </section>
@@ -119,6 +126,7 @@ export function SignUps({
   signups,
   link,
   busy,
+  said,
   remove
 }: {
   id: string
@@ -129,12 +137,16 @@ export function SignUps({
   /** Whether it has an invite link: a test campaign has none. */
   link: boolean
   busy: boolean
-  /** Takes somebody off, once whoever runs it says yes. */
+  /** What came of the last time somebody was taken out here. */
+  said: string
+  /** Takes somebody out, once whoever runs it says yes. */
   remove: (signup: RosterSignup) => void
 }) {
   const change = useAccepting(id)
   const listing = useListing('campaign', id).data?.listing
   const on = change.isPending ? change.variables : accepting
+  const seated = signups.filter(s => s.state !== 'interested').length
+  const place = useListPlace<HTMLDivElement>(seated)
   const placed = players + signups.filter(s => s.state === 'in').length
   return (
     <section className="panel">
@@ -171,30 +183,42 @@ export function SignUps({
             <>People ask to join from its page, and you say yes or no.</>
           )}
         </p>
-        {GROUPS.map(([state, words]) => {
-          const people = signups.filter(s => s.state === state)
-          return people.length ? (
-            <div key={state} className="stack" style={{ gap: 6 }}>
-              <h3 className="label">{words}</h3>
-              <ul className="people-list">
-                {people.map(s => (
-                  <li key={s.person.id}>
-                    <Face person={s.person} as={s.characterName} />
-                    {state === 'interested' ? null : (
-                      <SendButton size="sm" sending={busy} onClick={() => remove(s)}>
-                        Take off
-                        <span className="visually-hidden"> {s.person.name}</span>
-                      </SendButton>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null
-        })}
+        <div className="stack groups" style={{ gap: 12 }} ref={place.list}>
+          {GROUPS.map(([state, words]) => {
+            const people = signups.filter(s => s.state === state)
+            return people.length ? (
+              <div key={state} className="stack" style={{ gap: 6 }}>
+                <h3 className="label">{words}</h3>
+                <ul className="people-list">
+                  {people.map(s => (
+                    <li key={s.person.id}>
+                      <Named person={s.person} as={s.characterName} />
+                      {state === 'interested' ? null : (
+                        <SendButton
+                          size="sm"
+                          sending={busy}
+                          onClick={() => {
+                            place.going(0)
+                            remove(s)
+                          }}
+                        >
+                          Take out
+                          <span className="visually-hidden"> {s.person.name}</span>
+                        </SendButton>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null
+          })}
+        </div>
+        <p className="muted" role="status">
+          {said}
+        </p>
         {signups.some(s => s.state === 'in') ? (
           <p className="muted" style={{ fontSize: 13 }}>
-            Everybody signed up joins as a player when you start it, on Sessions.
+            Everybody signed up joins as a player when you start it, on its Overview.
           </p>
         ) : null}
         {forming && !players && !signups.length ? (

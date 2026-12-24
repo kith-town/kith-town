@@ -1,6 +1,6 @@
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
-import { SESSION_PLAY_WITHOUT, SESSION_RESTORED } from '../db/audit.ts'
+import { SESSION_PLAY_WITHOUT, SESSION_RESTORED, SESSION_UNLOCKED } from '../db/audit.ts'
 import { db, schema } from '../db/index.ts'
 import { rearm, type ArmedJob } from '../jobs/arm.ts'
 import { SETTING_DEFAULTS, SETTING_KEYS, settingOr } from '../db/settings.ts'
@@ -78,7 +78,7 @@ const WATCHED = new Set(['SCHEDULED', 'JEOPARDY', 'CONFIRMED'])
  * exactly this reason.
  *
  * And its own again once the GM has put it on after all (played without somebody,
- * or put it back): somebody else dropping out is news on the same date.
+ * put it back, or locked it and since unlocked it): somebody else dropping out is news on the same date.
  */
 export async function jeopardyLabel(
   env: Env,
@@ -90,7 +90,7 @@ export async function jeopardyLabel(
     and(
       eq(auditLog.targetType, 'session'),
       eq(auditLog.targetId, id),
-      inArray(auditLog.action, [SESSION_PLAY_WITHOUT, SESSION_RESTORED])
+      inArray(auditLog.action, [SESSION_PLAY_WITHOUT, SESSION_RESTORED, SESSION_UNLOCKED])
     )
   )
   return decided === 0 ? `jeopardy:${startsAt}` : `jeopardy:${startsAt}:${decided}`

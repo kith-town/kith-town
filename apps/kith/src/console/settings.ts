@@ -148,6 +148,9 @@ const FIELDS: Omit<SettingField, 'value' | 'fallback'>[] = [
 
 const BY_KEY = new Map(FIELDS.map(field => [field.key, field]))
 
+/** A setting's label as its page has it, or undefined for one Kith.town no longer reads. */
+export const settingLabel = (key: string): string | undefined => BY_KEY.get(key)?.label
+
 /** One circle's settings: the console's are `HOME_CIRCLE`'s, the dashboard's each circle's own. */
 export async function settingsView(
   env: Env,

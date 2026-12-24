@@ -1,11 +1,5 @@
 import type { CampaignEdit, CampaignPlan, CampaignState } from './campaign-plan.ts'
-import {
-  keepPreviousData,
-  useInfiniteQuery,
-  useMutation,
-  useQuery,
-  useQueryClient
-} from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { errorMessage } from './answer.ts'
 import { ApiError, api } from './call.ts'
 import type { Schemas } from './schemas.ts'
@@ -115,7 +109,11 @@ export function useListingEdit(listing: Pick<Listing, 'kind' | 'id'>) {
         method: 'PUT',
         body: patch
       }),
-    onSuccess: () => {
+    onSuccess: (_answer, patch) => {
+      client.setQueryData<{ asOf: number; listing: Listing }>(
+        ['listing', listing.kind, listing.id],
+        now => now && { ...now, listing: { ...now.listing, ...patch } }
+      )
       void client.invalidateQueries({ queryKey: ['listing', listing.kind, listing.id] })
       void client.invalidateQueries({ queryKey: ['table', listing.kind, listing.id] })
       void client.invalidateQueries({ queryKey: ['campaign-plan', listing.id] })
@@ -184,7 +182,11 @@ export function useTableEdits(kind: string, id: string) {
     }),
     removeLink: useMutation({
       mutationFn: (linkId: string) =>
-        api(`${base}/links/${encodeURIComponent(linkId)}`, { method: 'DELETE', body: {} }),
+        api(`${base}/links/${encodeURIComponent(linkId)}`, {
+          method: 'DELETE',
+          body: {},
+          keepalive: true
+        }),
       onSuccess: refresh
     }),
     putPage: useMutation({
@@ -569,31 +571,6 @@ export function useCircleStaging(id: string) {
     }
   })
 }
-
-/** One change in a circle. */
-export type CircleChange = Schemas['CircleChange']
-
-export const useCircleChanges = (id: string) =>
-  useInfiniteQuery({
-    queryKey: ['circle-changes', id],
-    initialPageParam: '',
-    queryFn: ({ pageParam }) =>
-      api<{ rows: CircleChange[]; cursor: string | null }>(
-        `/api/v1/circles/${encodeURIComponent(id)}/changes${pageParam ? `?cursor=${encodeURIComponent(pageParam)}` : ''}`
-      ),
-    getNextPageParam: last => last.cursor ?? undefined,
-    retry: false
-  })
-
-/** Where people get stuck on the way in. */
-export type SignupFunnel = Schemas['SignupFunnel']
-
-export const useCircleSignups = (id: string) =>
-  useQuery({
-    queryKey: ['circle-signups', id],
-    queryFn: () => api<SignupFunnel>(`/api/v1/circles/${encodeURIComponent(id)}/signups`),
-    retry: false
-  })
 
 /** A table's surveys with every answer. */
 export type TableSurveys = Schemas['TableSurveys']

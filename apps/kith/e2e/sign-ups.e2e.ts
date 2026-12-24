@@ -141,7 +141,7 @@ test('one switch says whether the campaign accepts sign-ups', async ({ page }) =
   await expect(page.getByText('Your invite link still works.')).toBeVisible()
 })
 
-test('somebody signed up can be taken off before it starts', async ({ page }) => {
+test('somebody signed up can be taken out before it starts', async ({ page }) => {
   let gone = false
   await standIn(page, {
     ...partyPage({ joining: [] }),
@@ -151,12 +151,46 @@ test('somebody signed up can be taken off before it starts', async ({ page }) =>
     }
   })
   await page.goto('/games/lantern/party')
-  const off = page.getByRole('button', { name: 'Take off Wren' })
-  // Somebody only interested holds no place to be taken off.
-  await expect(page.getByRole('button', { name: 'Take off Eli' })).toHaveCount(0)
+  const off = page.getByRole('button', { name: 'Take out Wren' })
+  // Somebody only interested holds no place to be taken out of.
+  await expect(page.getByRole('button', { name: 'Take out Eli' })).toHaveCount(0)
   await off.click()
   expect(gone).toBe(false)
-  await page.locator('st-confirm[open]').getByRole('button', { name: 'Take them off' }).click()
+  await page.locator('st-confirm[open]').getByRole('button', { name: 'Take them out' }).click()
   await expect(off).toHaveCount(0)
   expect(gone).toBe(true)
+  await expect(page.getByText('Wren is out of the campaign.')).toBeVisible()
+})
+
+test('making somebody a ghost is said beside the party, and undone there', async ({ page }) => {
+  const seated = (ghost: boolean) =>
+    party({
+      joining: [],
+      members: ['Ada', 'Bram'].map(name => ({
+        person: person(name.toLowerCase(), name),
+        role: 'player',
+        characterName: null,
+        ghost: ghost && name === 'Ada',
+        bot: false
+      }))
+    })
+  const sent: unknown[] = []
+  await standIn(page, {
+    ...partyPage({}),
+    'GET /campaigns/lantern/members': seated(false),
+    'PUT /campaigns/lantern/members/ada': (route: Route) => {
+      const body = route.request().postDataJSON() as { ghost: boolean }
+      sent.push(body)
+      return route.fulfill({ json: seated(body.ghost) })
+    }
+  })
+  await page.goto('/games/lantern/party')
+  await page.getByRole('button', { name: 'More for Ada' }).click()
+  await page.getByRole('button', { name: /^Make a ghost/ }).click()
+  await expect(page.getByText('Ada is a ghost now. They keep their seat.')).toBeVisible()
+  // The row went: the keyboard is on the one that took its place.
+  await expect(page.getByRole('button', { name: 'Add character: Bram' })).toBeFocused()
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect(page.getByText('Ada is back in the party.')).toBeVisible()
+  expect(sent).toEqual([{ ghost: true }, { ghost: false }])
 })

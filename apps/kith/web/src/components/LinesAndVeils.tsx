@@ -4,7 +4,7 @@ import { ApiError } from '../api.ts'
 import { type Lines, useLineEdits, useLines } from '../lines.ts'
 import { SafetyCreditLine } from './SafetyCreditLine.tsx'
 import { SubmitButton } from './SubmitButton.tsx'
-import { SendButton } from './SendButton.tsx'
+import { Removable } from './Removable.tsx'
 import { Failed } from './Notice.tsx'
 
 const KINDS = [
@@ -67,20 +67,19 @@ function List({ slug, data }: { slug: string; data: Lines }) {
                     className="row"
                     style={{ flexWrap: 'nowrap', justifyContent: 'space-between', minHeight: 28 }}
                   >
-                    <span style={{ overflowWrap: 'anywhere', minWidth: 0 }}>{line.body}</span>
                     {data.mayRemove ? (
-                      <SendButton
-                        size="sm"
-                        label={`Remove ${line.body}`}
-                        sending={remove.isPending}
-                        onClick={() => {
+                      <Removable
+                        name={line.body}
+                        remove={() => {
                           add.reset()
-                          remove.mutate(line.id)
+                          return remove.mutateAsync(line.id)
                         }}
                       >
-                        Remove
-                      </SendButton>
-                    ) : null}
+                        <span className="line-body">{line.body}</span>
+                      </Removable>
+                    ) : (
+                      <span className="line-body">{line.body}</span>
+                    )}
                   </li>
                 ))}
               </ul>

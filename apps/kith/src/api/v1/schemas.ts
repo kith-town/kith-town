@@ -615,7 +615,7 @@ export const CircleChange = z
     targetId: z.string(),
     detail: z.unknown(),
     createdAt: z.number().int(),
-    line: z.string().openapi({ description: 'The change in one line, in the circle’s time.' })
+    line: z.string().openapi({ description: 'The change in a plain sentence.' })
   })
   .openapi('CircleChange')
 

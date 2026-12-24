@@ -15,13 +15,30 @@ export function longDay(day: string): string {
   })
 }
 
-/** A time zone as somebody looks for it: "New York, America" from `America/New_York`. */
-export function zoneName(zone: string): string {
-  return zone.replaceAll('_', ' ').split('/').reverse().join(', ')
+/** Cities the zone list still keeps under a name they no longer go by. */
+const RENAMED: Readonly<Record<string, string>> = {
+  Calcutta: 'Kolkata',
+  Godthab: 'Nuuk',
+  Katmandu: 'Kathmandu',
+  Kiev: 'Kyiv',
+  Rangoon: 'Yangon',
+  Saigon: 'Ho Chi Minh City'
 }
 
 /**
- * A time zone with how far it stands from GMT: "New York, America (GMT-5)". The
+ * A time zone as somebody looks for it: "New York" from `America/New_York`. Its
+ * state or country follows where the zone names one, as several cities can share
+ * a name: "San Juan, Argentina". A city that was renamed has the name it goes by now.
+ */
+export function zoneName(zone: string): string {
+  const parts = zone.replaceAll('_', ' ').split('/')
+  const city = parts.at(-1) ?? zone
+  const name = RENAMED[city] ?? city
+  return parts.length > 2 ? `${name}, ${parts.at(-2)}` : name
+}
+
+/**
+ * A time zone with how far it stands from GMT: "New York (GMT-5)". The
  * offset is the one in force at `at`, so it moves with summer time.
  */
 export function zoneLabel(zone: string, at: Date = new Date()): string {

@@ -6,7 +6,7 @@ import { SIGNED_IN, standIn } from './stand-in'
 /** What a GM is told before a campaign stops, and what its page offers those who may write on it. */
 for (const [state, button, says] of [
   ['HIATUS', 'Take a break', '2 planned sessions come off everybody’s calendar until you bring it'],
-  ['CONCLUDED', 'Conclude it', 'It can’t be started again.']
+  ['CONCLUDED', 'Conclude campaign', 'It can’t be started again.']
 ] as const)
   test(`${button} says what it does, and waits for a yes`, async ({ page }) => {
     let sent: unknown

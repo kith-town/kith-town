@@ -91,7 +91,7 @@ export function AddSession({ plan }: { plan: CampaignPlan }) {
     else send()
   }
   return (
-    <section className="panel">
+    <section className="panel" id="add-session">
       <div className="panel-head label">
         <h2>Add a session</h2>
         <span role="status">{said ?? ''}</span>

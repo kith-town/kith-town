@@ -71,6 +71,13 @@ export function dayAndTime(unix: number, now = Date.now()): string {
   return `${day}, ${clock.format(at)}`
 }
 
+/** When something happened: "Today, 1:09 AM", "Yesterday, 9:12 PM", then "Mon, Oct 5, 2026, 9:12 PM". */
+export function happened(unix: number, now = Date.now()): string {
+  const days = daysUntil(unix, now)
+  const day = days === 0 ? 'Today' : days === -1 ? 'Yesterday' : onDay(unix)
+  return `${day}, ${time(unix)}`
+}
+
 /** Which of its campaign's sessions a title names: "Session 4" of "The Ember Court — Session 4". */
 export function sessionOf(title: string, campaign: string): string | null {
   const start = `${campaign} — `

@@ -97,6 +97,7 @@ export function HoursFields({
   usualMinutes,
   onChange,
   dayLabel = 'Day',
+  startsLabel,
   required = true,
   startStays = false
 }: {
@@ -105,6 +106,8 @@ export function HoursFields({
   usualMinutes: number
   onChange: (hours: Hours) => void
   dayLabel?: string
+  /** In place of "Starts, your time". */
+  startsLabel?: string
   required?: boolean
   /** Only its closing time can change. */
   startStays?: boolean
@@ -126,7 +129,8 @@ export function HoursFields({
       </div>
       <div className="field" style={{ flex: '0 1 150px' }}>
         <label htmlFor={`${id}-starts`}>
-          Starts, {zone === shownZone() ? 'your time' : `${zoneName(zone)} time`}
+          {startsLabel ??
+            `Starts, ${zone === shownZone() ? 'your time' : `${zoneName(zone)} time`}`}
         </label>
         <input
           id={`${id}-starts`}

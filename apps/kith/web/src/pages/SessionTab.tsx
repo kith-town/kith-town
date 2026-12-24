@@ -30,7 +30,10 @@ function standing(plan: SessionPlan): string {
     return plan.state === 'JEOPARDY'
       ? 'It’s on hold while the table picks another date.'
       : 'A date poll is open to move it.'
-  if (plan.state === 'LOCKED') return 'It’s on, whoever is out.'
+  if (plan.state === 'LOCKED')
+    return `It’s on${out ? ` without ${out}` : ''}.${
+      plan.can.unlock ? ' Answers are closed until you unlock it.' : ''
+    }`
   if (q.rule !== 'unanimous')
     return `${q.saidIn} in${q.required ? ` of the ${q.required} it needs` : ''}.`
   if (!q.met)
@@ -40,7 +43,7 @@ function standing(plan: SessionPlan): string {
 
 /**
  * One session of a table you run: who has said what, and what you can do with
- * it (change its time or place, ask the table for a day, play without somebody, lock it, call it off, put
+ * it (change its time or place, ask the table for a day, play without somebody, lock and unlock its date, call it off, put
  * it back on, or say a played one never happened).
  */
 export function SessionTab() {
