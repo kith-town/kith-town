@@ -1,0 +1,62 @@
+# Releasing to production
+
+How Kith.town, Duality.town and SalvageUnion.io go live, start to finish. A merge only reaches
+staging; production is a run somebody starts. How one Kith.town change travels, and how its
+staging is set up, is in [`apps/kith/docs/SHIPPING.md`](../apps/kith/docs/SHIPPING.md).
+
+## When
+
+Once a day, about 9 AM Eastern. A second, evening release only if something is still waiting.
+A fix for a broken live site goes at once. Anything green on main that looks right on staging may
+ship without asking (Jrvs, 22 Dec 2026).
+
+## Steps
+
+1. **See what waits:** `scripts/release.sh status`. Per site it prints the live commit, what
+   staging runs, the merges since (`*` is on staging), the migrations and Cloudflare config
+   among them, and any run on main that is going or failed. A site with nothing marked `*`
+   needs no release. One with only CI, test or docs changes can wait for the next real change.
+2. **Get staging current:** wait for a newest commit without a `*` with
+   `scripts/release.sh staged <site> <sha>`. Kith.town skips commits that touch nothing of Kith's
+   (docs, this script), so those never get a `*` and need no release. If a staging deploy failed,
+   read why, and re-run its failed jobs once at most.
+3. **Read every migration and config change** listed in step 1:
+   - One that drops or renames something ships only when the code that stopped using it is
+     already live. If both are waiting in the same release, hold that site and say so.
+   - One that changes people's records, or queues messages to them, is checked against the live
+     data first.
+4. **Check no game is on:** in Kith.town's live database (D1 `orrey`), no session may be running
+   or start within the hour. Times are Unix seconds:
+   `SELECT starts_at, ends_at FROM sessions WHERE ends_at > unixepoch() AND state NOT IN ('CANCELLED', 'PLAYED') ORDER BY starts_at LIMIT 5`
+5. **Look at staging** in Chrome on Jrvs's Mac, never the Linux browser: the pages the waiting
+   merges changed, on `staging.kith.town`, `staging.duality.town` and `staging.salvageunion.io`.
+   Look at the page itself: Kith.town answers 200 for any address, missing pages included.
+   Google sign-in doesn't work on staging, which has no credentials for it.
+6. **Ship, one site at a time, Kith.town first**, then the game sites, which depend on it:
+   `scripts/release.sh ship kith <sha>`, then `duality`, then `su`, each with the commit staging
+   runs. It refuses if staging runs anything else, waits for the run (up to 10 minutes) and ends
+   in `Live: <sha>`. If Kith.town's fails, don't ship the game sites.
+7. **Look at the live sites** the same way, one changed page each. After a sign-in change, check
+   that both Discord and Google sign-in reach their own pages, on every site. Only read: never
+   change data on a live site to test it.
+8. **Report** what shipped, by site, and anything held and why.
+
+## When something goes wrong
+
+- **The run failed:** read its log. A GitHub 500 or Cloudflare error 10013 passes by itself, so
+  run `scripts/release.sh ship` again, once; re-running only the failed jobs is refused. Anything
+  else is a bug: fix it on main, and it ships through staging. A game site can be live with its
+  bot still on the old commit, so say so and finish it soon.
+- **`It passed, but shipped …`:** staging moved while the run started. Look at the newer commit as
+  in steps 3 and 5. The site is live on it.
+- **The live site is broken:** fix forward, or revert on main and ship the revert. Rolling back
+  has limits, because migrations don't roll back and older game-site code registers a Discord
+  command we removed: never earlier than Kith.town `a889d05`, Duality.town `a3815e9` or
+  SalvageUnion.io `1927739`.
+
+## Traps
+
+- GitHub labels a production run with main's head, but it ships what staging runs. The truth is
+  the `Shipping <sha>` notice in the run's Gate job, which the script reads.
+- Staging skips a green commit that is no longer main's head, so merges in quick succession keep
+  it behind. Let the last one finish.

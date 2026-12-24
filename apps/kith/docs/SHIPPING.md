@@ -32,7 +32,8 @@ with **merge `pr`**, staging on merge and **production by hand**. The `## Shippi
    checks `https://staging.kith.town/healthz` answers: 200 when the Worker and its database do, 503
    when the database doesn't.
 5. **Production:** Actions > Deploy Kith > Run workflow, on main (or
-   `gh workflow run deploy-kith.yml --ref main`). It deploys the commit staging runs, migrations
+   `gh workflow run deploy-kith.yml --ref main`); the daily release of all three sites follows
+   [`docs/RELEASING.md`](../../../docs/RELEASING.md). It deploys the commit staging runs, migrations
    included, the same way, and checks `https://kith.town/healthz`. One run can carry several
    merges, so a migration that drops something merges only once the code that stopped using it is
    live on kith.town, not just on staging. `smoke-kith.yml` asks the live pages (`bin/smoke`) every day
