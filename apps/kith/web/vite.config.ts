@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readReleaseNotes } from '@kithtown/astro/changelog'
+import { urlsetXml } from '@kithtown/astro/urlset'
 import { loadAbout } from '@kithtown/core'
 import { howToIndexHtml, howToTopicHtml } from '@kithtown/core/how-to'
 import { themeHeadScript } from '@kithtown/ui/theme-toggle'
@@ -95,7 +96,8 @@ function modeHead(): Plugin {
 /**
  * About, Privacy and How to use as pages of their own: the site's page with their title
  * and link preview, and the words of the last two already in them, so they read with no
- * script (Discord's listing links there). The app takes over once it boots.
+ * script (Discord's listing links there). The app takes over once it boots. Beside them, the
+ * sitemap that lists them and the robots.txt that names it.
  */
 function ownPages(): Plugin {
   const pages = [
@@ -143,10 +145,18 @@ function ownPages(): Plugin {
         for (const name of ['description', 'og:description', 'twitter:description'])
           html = swap(html, new RegExp(`("${name}" content=")[^"]*(")`), page.description)
         html = swap(html, /("og:url" content=")[^"]*(")/, `${ORIGIN}/${path}`)
+        html = swap(html, /("canonical" href=")[^"]*(")/, `${ORIGIN}/${path}`)
         html = swap(html, /(<div id="root">)(<\/div>)/, page.body)
         mkdirSync(dirname(join(dir, page.file)), { recursive: true })
         writeFileSync(join(dir, page.file), html)
       }
+      // The site's own pages only: a campaign's page is its GM's to share.
+      const own = ['', ...pages.map(page => page.file.replace('.html', ''))]
+      writeFileSync(join(dir, 'sitemap.xml'), urlsetXml(own.map(path => `${ORIGIN}/${path}`)))
+      writeFileSync(
+        join(dir, 'robots.txt'),
+        `User-agent: *\nAllow: /\n\nSitemap: ${ORIGIN}/sitemap.xml\n`
+      )
     }
   }
 }

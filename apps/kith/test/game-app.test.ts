@@ -253,7 +253,9 @@ function meta(html: string): Record<string, string> {
 describe("a game's link preview", () => {
   it('unfurls as the game: its name, its tagline, its art cut to size', async () => {
     for (const path of ['/games/umbra', '/games/umbra/join']) {
-      const tags = meta(await (await get(path)).text())
+      const html = await (await get(path)).text()
+      expect(html).toContain(`<link rel="canonical" href="https://kith.town${path}"`)
+      const tags = meta(html)
       expect(tags['og:title']).toBe('The Age of Umbra')
       expect(tags['twitter:title']).toBe('The Age of Umbra')
       expect(tags['og:description']).toBe('Shadows fall.')
