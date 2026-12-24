@@ -54,19 +54,27 @@ repo, a PR body, an issue or a commit message unless the licence allows it.
 ```bash
 bun install          # also installs the git hooks
 bun run dev          # the site and its Worker, with a local D1
-bun run check        # every gate (gates.config.ts); CI runs the same
-bun run check --fast # pre-push
+bun run check --fast # every gate but the build (pre-push runs it)
+bun run check        # every gate (gates.config.ts): CI's job, not a local step
 ```
 
 A new gate goes in `gates.config.ts`, never in `lefthook.yml` or a workflow.
 
 ## Before you push
 
-Run `bun run check`, then `/code-review` in Claude Code until it passes, then
-`bun review-stamp stamp pass`. CI's Review check fails any commit without a
-passing stamp for its exact diff. Never stamp without the review.
+1. Run the tests your change touches. The push itself runs `bun run check --fast`.
+2. Once, when the change is finished: `/code-review low` for a small change,
+   `/code-review medium` for the rest. Fix what it finds.
+3. `bun review-stamp stamp pass`. CI's Review check fails any commit without a
+   passing stamp for its exact diff, so a later edit needs a new review and
+   stamp. Never stamp without the review. The stamp refuses merge commits:
+   rebase onto `main`, never merge it in.
 
 ## Merging
+
+One pull request per ask, related changes together, never a stack. Open it ready
+for review, not as a draft, turn on auto-merge (squash) and stop: come back only
+for a failed check or a conflict.
 
 `main` needs the shared checks from [alxjrvs/ci](https://github.com/alxjrvs/ci):
 Test, Audit and Review. Squash-merge only, conventional-commit titles with a

@@ -1,14 +1,13 @@
 ---
 name: stack
-description: Use when a change is too big for one PR and its parts depend on each other - how to slice it into a stack of small reviewed PRs, the branch and base convention, the review gate each PR passes, and how to restack the rest once the bottom one merges.
+description: Use only when the owner asks for a stack of pull requests, or one is already open - how to slice dependent work into small reviewed PRs, the branch and base convention, the review gate each PR passes, and how to restack the rest once the bottom one merges. Otherwise one ask is one pull request (open-pr).
 ---
 
 # Stacked, reviewed PRs
 
-When the parts of a change depend on each other (schema under logic, logic
-under UI), waiting for review between them advances one round-trip at a time.
-Cut the whole slice as a **stack** instead: each PR based on the one before it,
-every one open and reviewable now, landing bottom-first.
+**One ask is one pull request**, however many parts it has: use `open-pr`. Cut a
+stack only when the owner asks for one. Then each PR is based on the one before
+it, every one open and reviewable now, landing bottom-first.
 
 **The repo's notes come first.** Read `docs/agents/stack.md` in the nearest
 `docs/` at or above the files you're working on (an app in a monorepo keeps
@@ -31,14 +30,15 @@ of them, and the manual path for a repo with none.
 - **Every PR is green on its own**, with the tests for its slice in it. A PR
   that only goes green once the one above it lands is mis-sliced.
 - **First line of the body names the base:** `Stacked on #<pr>`.
-- **Draft until CI is green**, then ready.
+- **Ready for review**, never a draft. Auto-merge goes on the bottom PR only.
 
 ## The review gate
 
 No PR lands until all hold:
 
-- The repo's check command locally, and Test, Audit and Review green on the PR.
-- `/code-review` on the branch, its findings fixed or answered, then the
+- The repo's fast checks and the tests it touches locally, and Test, Audit and
+  Review green on the PR.
+- One `/code-review` on the branch (`low` or `medium`), its findings fixed or answered, then the
   branch's own commits stamped against its parent:
   `git fetch` then `bun review-stamp stamp pass --base origin/<parent branch>`. A restack that only
   moves lines keeps the stamp; any edit needs a new review.

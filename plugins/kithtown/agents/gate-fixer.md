@@ -14,8 +14,8 @@ agent, and it wins wherever it differs from what follows.
 ## Find the command
 
 The repo's `AGENTS.md` (Build & validation) names its check command. Use the
-fast form when there is one (`bun run check:fast`, `bun run check --fast`) and
-the full one at the end. A repo on `@kithtown/gates` keeps every check in one
+fast form when there is one (`bun run check:fast`, `bun run check --fast`), or
+the checks you were given. The full one, browser specs included, is CI's job. A repo on `@kithtown/gates` keeps every check in one
 registry: `bun run check --list` shows each check with its command and fix, and
 `bun run check <id>` runs one.
 

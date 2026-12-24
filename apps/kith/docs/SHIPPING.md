@@ -7,12 +7,9 @@ with **merge `pr`**, staging on merge and **production by hand**. The `## Shippi
 
 ## The path
 
-1. **Locally:** `bun run typecheck`, `bun run test`, then `/code-review` on the
-   diff (ideally from a session that didn't write it) until it passes. Then
-   `bun review-stamp stamp pass --base <the PR's base>`
-   writes an `Agent-Reviewed` trailer on each commit. When the review changed
-   the code, the commit body lists each finding and what was done. There is no
-   pre-push hook: run `bun run kith:check` at the repo root before you push.
+1. **Locally:** the fast gates, the tests the change touches, one `/code-review` and the
+   stamp, as the repo root's [`AGENTS.md`](../../../AGENTS.md#before-you-push) says.
+   `bun review-stamp stamp pass` writes an `Agent-Reviewed` trailer on each commit.
 2. **On the PR:** three checks, all required to merge. They are the shared
    checks from [alxjrvs/ci](https://github.com/alxjrvs/ci) `@v1`, called
    from the kithtown repo's `CI` workflow (`.github/workflows/ci.yml`), which
@@ -24,8 +21,7 @@ with **merge `pr`**, staging on merge and **production by hand**. The `## Shippi
    - `review / Review`: every commit carries a matching, passing stamp. No
      model runs in CI; it proves a passing review was recorded for that exact
      diff, nothing more.
-3. **Merge:** squash, once green. The stack workflow (the kithtown plugin's `stack` skill)
-   still applies: bottom PR first, and a human reads it.
+3. **Merge:** squash, by auto-merge once the checks are green.
 4. **Deploy:** when the `CI` workflow passes on main (all three checks),
    `deploy-kith.yml` deploys the commit to [staging](#staging) if anything since Kith's last staging deploy
    touches Kith and it is still main's head (`bin/deploy staging`: build, D1 migrations, `cf deploy`), then
