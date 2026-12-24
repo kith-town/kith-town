@@ -10,11 +10,11 @@
     "@biomejs/biome": "2.6.11",
     "@changesets/changelog-github": "2.0.1",
     "@changesets/cli": "3.2.0",
-    "@types/bun": "1.4.5",
+    "@types/bun": "1.5.0",
     "bunup": "0.16.32",
     "cf": "1.1.0",
     "jrvs-works-ci": "github:alxjrvs/ci#v1",
-    "typescript": "7.1.0-dev.20261130.1"
+    "typescript": "7.1.2"
   },
   "overrides": {
     "css-select": "7.0.0",

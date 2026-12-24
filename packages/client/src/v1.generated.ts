@@ -11549,10 +11549,7 @@ export type components = {
         };
         HomeBase: components["schemas"]["CampaignHome"];
         CampaignHome: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
+            /** @enum {string} */
             kind: "campaign";
             slug: string;
             listing: components["schemas"]["Listing"];
