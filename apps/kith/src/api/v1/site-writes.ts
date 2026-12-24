@@ -242,7 +242,7 @@ const feedbackRoute = createRoute({
   path: '/feedback',
   middleware: [writeGuard] as const,
   summary:
-    'Suggest or report: { kind: suggestion | report, text, page? }, filed within the hour as a public GitHub issue with no name on it; five a day',
+    'Suggest or report: { kind: suggestion | report, text, page? }, emailed to Kith.town within the hour with no name on it; five a day',
   request: {
     ...body(
       z.object({
@@ -253,7 +253,7 @@ const feedbackRoute = createRoute({
     )
   },
   responses: {
-    200: json(Ok, 'Taken; filed within the hour'),
+    200: json(Ok, 'Taken; sent within the hour'),
     400: refusal('Too short or too long'),
     401: refusal('Not signed in'),
     403: refusal('Not from this origin'),

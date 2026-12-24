@@ -9715,7 +9715,7 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** Suggest or report: { kind: suggestion | report, text, page? }, filed within the hour as a public GitHub issue with no name on it; five a day */
+        /** Suggest or report: { kind: suggestion | report, text, page? }, emailed to Kith.town within the hour with no name on it; five a day */
         post: {
             parameters: {
                 query?: never;
@@ -9733,7 +9733,7 @@ export type paths = {
                 };
             };
             responses: {
-                /** @description Taken; filed within the hour */
+                /** @description Taken; sent within the hour */
                 200: {
                     headers: {
                         [name: string]: unknown;

@@ -131,12 +131,12 @@ export async function handleScheduled(event: ScheduledController, env: Env): Pro
         break
 
       case 'feedback':
-        // Suggest-or-report notes waiting to be filed as GitHub issues
-        // (src/feedback.ts). A failed sweep files them next hour.
-        // Without the token nothing is filed and notes lapse after a week:
+        // Suggest-or-report notes waiting to be emailed
+        // (src/feedback.ts). A failed sweep sends them next hour.
+        // Without the binding nothing is sent and notes lapse after a week:
         // say so every hour, so it shows in the error watch.
-        if (!env.GITHUB_FEEDBACK_TOKEN) {
-          console.error('feedback: GITHUB_FEEDBACK_TOKEN is not set; notes are not being filed')
+        if (!env.EMAIL) {
+          console.error('feedback: the EMAIL binding is missing; notes are not being sent')
         }
         try {
           const result = await sweepFeedback(env, event.scheduledTime)

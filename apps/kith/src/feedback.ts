@@ -4,14 +4,14 @@ import type { Env } from './env.ts'
 
 /**
  * Kith's "Suggest or report" (`/feedback`): a signed-in person's note
- * waits in D1's `feedback` table, then the hourly sweep files it as a public,
- * labelled issue on kith-town/kith-town with no name on it (the kit's desk,
- * `@kithtown/worker/feedback`). Without GITHUB_FEEDBACK_TOKEN notes wait, a
- * week at most.
+ * waits in D1's `feedback` table, then the hourly sweep emails it to
+ * feedback@kith.town with no name on it (the kit's desk,
+ * `@kithtown/worker/feedback`). Without the EMAIL binding notes wait, a week
+ * at most.
  */
 export const feedback = feedbackDesk({
-  repo: 'kith-town/kith-town',
-  userAgent: 'kith.town feedback',
+  to: 'feedback@kith.town',
+  name: 'Kith.town feedback',
   sources: { site: 'kith.town’s Suggest or report' }
 })
 
@@ -29,7 +29,7 @@ export const feedbackKind = (raw: unknown): FeedbackKind =>
 const ROUTE = /^[a-z][a-z-]{0,39}$/
 
 /**
- * The page a note names, kept to what is safe in a public issue: a dashboard or
+ * The page a note names, kept to what an unnamed note may say: a dashboard or
  * table address can hold an id or an invite, so only its first segment is
  * named (`/tables/`), and never a query.
  */
@@ -42,5 +42,5 @@ export function publicPage(raw: unknown): string | null {
 
 /** The hourly sweep (the cron's `feedback` tick). */
 export function sweepFeedback(env: Env, now = Date.now()): Promise<SweepResult> {
-  return feedback.sweep(env.DB, env.GITHUB_FEEDBACK_TOKEN, fetch, now)
+  return feedback.sweep(env.DB, env.EMAIL, { now, staging: env.ENVIRONMENT === 'staging' })
 }

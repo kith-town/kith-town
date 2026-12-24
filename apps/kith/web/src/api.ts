@@ -223,7 +223,7 @@ export const useHomes = () =>
     queryFn: () => api<{ asOf: number; games: GameSummary[] }>('/api/v1/homes')
   })
 
-/** Suggest or report: a public GitHub issue within the hour, with no name on it. */
+/** Suggest or report: emailed to Kith.town within the hour, with no name on it. */
 export function useFeedback() {
   return useMutation({
     mutationFn: (input: { kind: 'suggestion' | 'report'; text: string; page: string }) =>

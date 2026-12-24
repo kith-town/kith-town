@@ -47,8 +47,7 @@ export function Feedback() {
 
 /**
  * A note about Kith.town itself (not a game: that is the game's suggestion
- * box), filed within the hour as a public GitHub issue with no name on it. The
- * form says it goes public before anybody types.
+ * box), emailed to Kith.town within the hour with no name on it, which the form says.
  */
 function FeedbackForm() {
   const send = useFeedback()
@@ -77,11 +76,8 @@ function FeedbackForm() {
         }}
       >
         <p className="muted" style={{ margin: 0 }}>
-          It becomes a public issue on{' '}
-          <a href="https://github.com/kith-town/kith-town/issues?q=label%3Afeedback">
-            Kith.town’s GitHub
-          </a>{' '}
-          within the hour, with no name on it. Don’t put anything private in it.
+          It’s emailed to whoever runs Kith.town, with no name on it. If you’d like an answer, say
+          how to reach you.
         </p>
         <div className="row gap-16">
           <label className="row gap-8">
@@ -120,7 +116,7 @@ function FeedbackForm() {
           {needs.say('feedback-note')}
         </div>
         {send.error ? <Failed>{send.error.message}</Failed> : null}
-        {sent ? <p className="notice">Thanks. It goes up within the hour.</p> : null}
+        {sent ? <p className="notice">Thanks. It’s sent within the hour.</p> : null}
         <div className="row">
           <SubmitButton variant="primary" sending={send.isPending}>
             Send
