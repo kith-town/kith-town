@@ -12,10 +12,15 @@ import { sitePreset } from 'jrvs-works-ci/playwright'
  */
 const port = 4420
 
+/** `E2E_SHARD=1/2` runs that part of the specs: CI splits them over runners. */
+const [part, parts] = (process.env.E2E_SHARD ?? '').split('/').map(Number)
+const shard = part && parts ? { current: part, total: parts } : null
+
 export default defineConfig(
   sitePreset({
     port,
     dev: `[ -d dist ] || bun run build; bunx cf dev --port ${port}`,
-    ci: `[ -d dist ] || bun run build; bunx cf dev --port ${port}`
+    ci: `[ -d dist ] || bun run build; bunx cf dev --port ${port}`,
+    overrides: { shard }
   })
 )

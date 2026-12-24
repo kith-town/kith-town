@@ -15,17 +15,55 @@ permissions:
   checks: read
   pull-requests: read
 
+# A new push supersedes the in-flight run of the same PR; every commit on main
+# keeps its own verdict.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  test:
+  # Every gate (gates.config.ts), split over runners because Kith's tests and
+  # browser specs take most of the time. `kit` runs whatever the others don't
+  # name, so a new gate needs no change here. Each part builds the kit first.
+  gates:
     if: github.event_name != 'schedule'
+    strategy:
+      # Every part reports, so one push shows every failure.
+      fail-fast: false
+      matrix:
+        include:
+          - part: kit
+            run: (cd packages/ui && bunx playwright install chromium --only-shell) && bun run check --skip=kith,kith-e2e
+          - part: kith 1/2
+            run: KITH_TEST_SHARD=1/2 bun run check build kith
+          - part: kith 2/2
+            run: KITH_TEST_SHARD=2/2 bun run check build kith
+          - part: kith-e2e 1/2
+            run: (cd apps/kith && bunx playwright install chromium --only-shell) && E2E_SHARD=1/2 bun run check build kith-e2e
+          - part: kith-e2e 2/2
+            run: (cd apps/kith && bunx playwright install chromium --only-shell) && E2E_SHARD=2/2 bun run check build kith-e2e
+    name: gates (${{ matrix.part }})
     uses: alxjrvs/ci/.github/workflows/test.yml@v1
     with:
       # Kith's Workers test pool and Astro run under Node 22.
       node-version: "22"
-      # Every gate (build, Biome, typecheck, tests, plugin, site, publish
-      # dry run, Kith, Kith's browser specs): gates.config.ts. The specs
-      # launch Chromium headless, so only its headless shell is installed.
-      run: (cd apps/kith && bunx playwright install chromium --only-shell) && bun run check
+      # The specs launch Chromium headless, so only its headless shell is installed.
+      run: ${{ matrix.run }}
+  # The one required check, whatever the parts above are called: `main` waits on
+  # `test / Test`, so the name is written out.
+  test:
+    name: test / Test
+    needs: [gates]
+    if: always() && github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every part passed
+        env:
+          RESULT: ${{ needs.gates.result }}
+        run: |
+          echo "gates: $RESULT"
+          [ "$RESULT" = success ]
   audit:
     uses: alxjrvs/ci/.github/workflows/audit.yml@v1
   review:
