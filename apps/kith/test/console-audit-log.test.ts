@@ -2,7 +2,8 @@ import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
-import { auditActors, auditLine, auditPage, type AuditRow } from '../src/console/audit.ts'
+import { auditActors, auditPage, type AuditRow } from '../src/console/audit.ts'
+import { changeLine, type Names } from '../src/console/change-words.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
 import { addPerson } from './rows.ts'
@@ -150,46 +151,89 @@ describe('filtering', () => {
 describe('the line', () => {
   const base: AuditRow = {
     id: 'e',
-    actorUserId: '1001',
-    actorName: 'alx',
-    action: 'campaign.state',
+    actorUserId: '1001' as AuditRow['actorUserId'],
+    actorName: 'Morgan',
+    action: 'campaign.transition',
     targetType: 'campaign',
-    targetId: 'age-of-umbra',
+    targetId: 'rust',
     detail: { before: 'RUNNING', after: 'HIATUS' },
     createdAt: seconds
   }
+  const names: Names = {
+    campaigns: new Map([['rust', 'The Rust Road']]),
+    games: new Map(),
+    sessions: new Map([['s5', { name: 'Session 5', campaignId: 'rust' }]]),
+    people: new Map([
+      ['1001', 'Morgan'],
+      ['2002', 'Ada']
+    ])
+  }
+  const says = (over: Partial<AuditRow>) => changeLine({ ...base, ...over }, names)
+  const night = { targetType: 'session', targetId: 's5', detail: {} }
 
-  it("reads in the log's own register", async () => {
-    expect(auditLine(base)).toBe('18:51 alx → campaign age-of-umbra state running → hiatus')
+  it.each([
+    [{}, 'Morgan put The Rust Road on a break.'],
+    [
+      { detail: { before: 'HIATUS', after: 'RUNNING' } },
+      'Morgan put The Rust Road back on after a break.'
+    ],
+    [
+      { ...night, action: 'session.veto', actorName: 'Ada' },
+      'Ada can’t make The Rust Road, Session 5. It’s on hold.'
+    ],
+    [
+      { ...night, action: 'session.unlock' },
+      'Morgan unlocked the date of The Rust Road, Session 5.'
+    ],
+    [
+      { action: 'member.remove', detail: { userId: '2002' } },
+      'Morgan took Ada out of The Rust Road.'
+    ],
+    [{ action: 'member.remove', detail: { userId: '1001' } }, 'Morgan left The Rust Road.'],
+    [
+      {
+        action: 'member.update',
+        detail: {
+          userId: '2002',
+          before: { role: 'player', ghost: 0 },
+          after: { role: 'player', ghost: 1 }
+        }
+      },
+      'Morgan made Ada a ghost in The Rust Road.'
+    ],
+    [
+      { action: 'campaign.update', detail: { after: { capacity: 5, recurrenceAnchor: 1 } } },
+      'Morgan changed the seats and regular time of The Rust Road.'
+    ],
+    [
+      {
+        targetType: 'link',
+        targetId: 'l',
+        action: 'link.remove',
+        detail: { before: { targetId: 'rust' } }
+      },
+      'Morgan took a link off The Rust Road.'
+    ],
+    [
+      { targetType: 'setting', targetId: 'timezone', action: 'setting.update' },
+      'Morgan changed time zone in this circle’s settings.'
+    ]
+  ] as [Partial<AuditRow>, string][])('says %j in a sentence', (over, line) => {
+    expect(says(over)).toBe(line)
   })
 
-  it('has no arrow when there is nothing on the left of it', async () => {
-    // A creation has no previous value, and "→ hiatus" with a space in front
-    // reads as a missing word rather than as an absence.
-    expect(auditLine({ ...base, detail: { before: null, after: 'FORMING' } })).toBe(
-      '18:51 alx → campaign age-of-umbra state forming'
+  it('says Kith.town when the clock did it, and somebody for an account that has gone', () => {
+    expect(says({ actorUserId: null, actorName: null })).toMatch(/^Kith\.town put /)
+    expect(says({ actorName: null })).toMatch(/^Somebody put /)
+  })
+
+  it('still reads for an action it has no words for, or a target that has gone', () => {
+    expect(says({ action: 'campaign.something-new' })).toBe('Morgan changed The Rust Road.')
+    expect(says({ ...night, targetId: 'gone', action: 'session.lock' })).toBe(
+      'Morgan locked the date of a session.'
     )
-  })
-
-  it('says kith when the clock did it', async () => {
-    expect(auditLine({ ...base, actorUserId: null, actorName: null, detail: null })).toContain(
-      'kith →'
+    expect(says({ targetType: 'moon', action: 'moon.phase' })).toBe(
+      'Morgan changed something in this circle.'
     )
-  })
-
-  it('leaves a whole-row diff out of the line', async () => {
-    // `{ before: {…}, after: {…} }` is a row, not a transition. The line says
-    // the action happened; the diff is for whoever opens the row.
-    expect(
-      auditLine({
-        ...base,
-        action: 'game.update',
-        detail: { before: { name: 'a' }, after: { name: 'b' } }
-      })
-    ).toBe('18:51 alx → campaign age-of-umbra update')
-  })
-
-  it('renders in the zone it is given', async () => {
-    expect(auditLine(base, 'Pacific/Auckland')).toMatch(/^06:51 /)
   })
 })

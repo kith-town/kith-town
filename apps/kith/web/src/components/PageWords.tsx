@@ -1,12 +1,12 @@
 import { useIsMutating } from '@tanstack/react-query'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Button } from '@kithtown/ui/react/button'
 import { uploadMedia, useGameWords, useGameWordsEdit, type GameWords } from '../api.ts'
 import { StillHere } from './StillHere.tsx'
-import { SubmitButton } from './SubmitButton.tsx'
+import { SaveRow } from './SaveRow.tsx'
+import { useJustNow } from '../said.ts'
 import { Markdown } from '../markdown.tsx'
 import { useDraftKey, useKeptEdit } from '../kept-edit.ts'
-import { SendButton } from './SendButton.tsx'
 import { Failed, Unloaded } from './Notice.tsx'
 
 /** What a campaign's own page says, for whoever runs it to change. These are the campaign's words, never the site's. */
@@ -32,24 +32,27 @@ const draftOf = (w: GameWords): Draft => ({
   soundUrl: w.soundUrl ?? ''
 })
 
+const LABELS: Record<keyof GameWords, string> = {
+  tagline: 'Tagline',
+  system: 'The game it plays',
+  pitch: 'The pitch',
+  heroUrl: 'Its image',
+  logoUrl: 'Its crest',
+  soundUrl: 'Its sound'
+}
+
 function WordsForm({ id, kept, words }: { id: string; kept: string; words: GameWords }) {
   const edit = useGameWordsEdit(id)
   // Saved from this form or from one left since: nothing is undone or saved over meanwhile.
   const busy = useIsMutating({ mutationKey: ['game-words', id] }) > 0
   const form = useKeptEdit<Draft>(kept, draftOf(words))
   const { draft, setDraft, base: saved0 } = form
-  const [saved, setSaved] = useState(false)
+  const [saved, setSaved] = useJustNow()
   const changed = (Object.keys(draft) as (keyof Draft)[]).filter(k => draft[k] !== saved0[k])
   const set = (key: keyof Draft) => (value: string) => {
     setSaved(false)
     setDraft(d => ({ ...d, [key]: value }))
   }
-  useEffect(() => {
-    if (!saved) return
-    const timer = setTimeout(() => setSaved(false), 6_000)
-    return () => clearTimeout(timer)
-  }, [saved])
-
   const save = (event: FormEvent) => {
     event.preventDefault()
     // Only what changed, so a field somebody else just saved isn't written back.
@@ -61,7 +64,6 @@ function WordsForm({ id, kept, words }: { id: string; kept: string; words: GameW
     <form className="panel" onSubmit={save}>
       <div className="panel-head label">
         <h2>What its page says</h2>
-        <span role="status">{saved ? 'Saved.' : changed.length ? 'Not saved yet' : ''}</span>
       </div>
       <div className="panel-body stack" style={{ gap: 16 }}>
         <StillHere left={form.left} busy={busy} />
@@ -131,17 +133,16 @@ function WordsForm({ id, kept, words }: { id: string; kept: string; words: GameW
           value={draft.soundUrl}
           onChange={set('soundUrl')}
         />
-        {edit.error ? <Failed>{edit.error.message}</Failed> : null}
-        <div className="row">
-          <SubmitButton variant="primary" sending={busy} disabled={changed.length === 0}>
-            Save
-          </SubmitButton>
-          {changed.length ? (
-            <SendButton onClick={() => setDraft(saved0)} sending={busy}>
-              Undo changes
-            </SendButton>
-          ) : null}
-        </div>
+        <SaveRow
+          changed={changed.map(key => LABELS[key])}
+          saving={busy}
+          saved={saved}
+          failed={edit.error?.message}
+          onDiscard={() => {
+            setDraft(saved0)
+            edit.reset()
+          }}
+        />
       </div>
     </form>
   )

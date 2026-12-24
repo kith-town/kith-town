@@ -25,6 +25,7 @@ const played = (over: Record<string, unknown> = {}) =>
     can: {
       poll: false,
       lock: false,
+      unlock: false,
       playWithout: false,
       change: false,
       cancel: false,

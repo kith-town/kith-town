@@ -48,3 +48,31 @@ test('somebody with a place in a campaign still forming has them, and one only i
   await page.reload()
   await expect(page.locator('#lines')).toBeVisible()
 })
+
+test('a line taken off can be put back, and goes when the page is left', async ({ page }) => {
+  let lines = [{ id: 'a', kind: 'line', body: 'Spiders' }]
+  let asked = 0
+  await standIn(page, {
+    'GET /session': SIGNED_IN,
+    'GET /homes/lantern-road': { asOf: 0, home: CAMPAIGN_HOME },
+    'GET /homes/lantern-road/lines': route => route.fulfill({ json: { lines, mayRemove: true } }),
+    'DELETE /homes/lantern-road/lines/a': route => {
+      asked += 1
+      lines = []
+      return route.fulfill({ json: { lines, mayRemove: true } })
+    }
+  })
+  await page.goto('/games/lantern-road')
+  const panel = page.locator('#lines')
+  const remove = panel.getByRole('button', { name: 'Remove Spiders' })
+  await remove.press('Enter')
+  await expect(panel.getByRole('listitem')).toContainText('Removed.')
+  // The keyboard is on Undo, and then back where it was.
+  await page.keyboard.press('Enter')
+  await expect(remove).toBeFocused()
+  await expect(panel.getByRole('listitem')).toContainText('Spiders')
+  expect(asked).toBe(0)
+  await remove.click()
+  await page.getByRole('link', { name: 'Agenda', exact: true }).first().click()
+  await expect.poll(() => asked).toBe(1)
+})

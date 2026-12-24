@@ -30,7 +30,7 @@ export function OnDiscord({
 }) {
   if (none)
     return (
-      <p className="muted" style={{ fontSize: 13 }}>
+      <p className="muted whole">
         It runs on Kith.town without a server. To have sessions and polls posted in one as well,
         connect it in{' '}
         <Link to="/circles/$id/settings" params={{ id: circleId }}>
@@ -41,9 +41,9 @@ export function OnDiscord({
     )
   if (!connected) return null
   return (
-    <div className="row">
-      <div className="field" style={{ flex: '0 1 200px' }}>
-        <label htmlFor="cs-discordChannelId">Its channel</label>
+    <>
+      <div className="field">
+        <label htmlFor="cs-discordChannelId">Channel</label>
         <ServerSelect
           circleId={circleId}
           id="cs-discordChannelId"
@@ -52,8 +52,8 @@ export function OnDiscord({
           onChange={onChannel}
         />
       </div>
-      <div className="field" style={{ flex: '0 1 200px' }}>
-        <label htmlFor="cs-discordRoleId">Its role</label>
+      <div className="field">
+        <label htmlFor="cs-discordRoleId">Role</label>
         <ServerSelect
           circleId={circleId}
           id="cs-discordRoleId"
@@ -62,8 +62,8 @@ export function OnDiscord({
           onChange={onRole}
         />
       </div>
-      <div className="field" style={{ flex: '0 1 200px' }}>
-        <label htmlFor="cs-discordVoiceChannelId">Where it plays (voice)</label>
+      <div className="field">
+        <label htmlFor="cs-discordVoiceChannelId">Voice channel</label>
         <ServerSelect
           circleId={circleId}
           id="cs-discordVoiceChannelId"
@@ -72,6 +72,6 @@ export function OnDiscord({
           onChange={onVoice}
         />
       </div>
-    </div>
+    </>
   )
 }

@@ -119,7 +119,7 @@ export const HOW_TO: HowTo = {
           text: 'Change who can see the campaign to “Anyone” in Settings, and people can ask to join from its page. You say yes or no in your Inbox or on the Party tab. The switch there says whether people can ask at all. Your invite link works either way.'
         },
         {
-          title: 'Set the regular time, then press “Start it”.',
+          title: 'Set the regular time, then press “Start campaign”.',
           text: 'The time is in Settings, and the button is on the campaign’s Overview. From then on, Kith.town adds each session and asks who can’t make it.'
         }
       ],
@@ -149,6 +149,7 @@ export const HOW_TO: HowTo = {
       notes: [
         '**Called it off by mistake?** Until it was due to start, open it from the campaign’s Sessions tab and press “Put it back on”.',
         '**When the answers are in,** pick the date in your Inbox, or keep the one it has. To end a poll early, open the session and press “Stop this poll”.',
+        '**Locked the date too soon?** Open the session and press “Unlock the date”, and players can answer again.',
         '**Didn’t answer at all?** That counts as coming, so remind your players to say when they can’t.',
         '**Happy to play with fewer?** Set how many players the campaign needs in its Settings. Then it counts yeses instead.'
       ],

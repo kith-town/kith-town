@@ -41,6 +41,8 @@ export const SESSION_VETOED = 'session.veto'
 /** The GM plays without whoever is out, and puts one they called off back on. */
 export const SESSION_PLAY_WITHOUT = 'session.play-without'
 export const SESSION_RESTORED = 'session.restore'
+/** Its GM takes answers again after locking it. */
+export const SESSION_UNLOCKED = 'session.unlock'
 /**
  * Whoever a session on hold was put to picked "Find another date". Its actor
  * may settle the poll that opens (`wasAsked`), which is the end of that one ask.

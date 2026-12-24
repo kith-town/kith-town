@@ -153,7 +153,7 @@ test('each panel of a campaign is a heading, without what is said beside it', as
   await expect(page.getByRole('heading', { level: 2, name: 'Add a session' })).toBeVisible()
   await page.getByRole('link', { name: 'Settings' }).click()
   await expect(
-    page.getByRole('heading', { level: 2, name: 'Running or on a break', exact: true })
+    page.getByRole('heading', { level: 2, name: 'Conclude campaign', exact: true })
   ).toBeVisible()
 })
 

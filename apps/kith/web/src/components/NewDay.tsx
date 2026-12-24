@@ -76,12 +76,25 @@ const sharedDay = (times: number[]) => {
   return days.size === 1 ? [...days][0] : undefined
 }
 
-/** "Plays every Thursday, 7:00 PM, starting Thu, Dec 31, 2026.", for the slot as it is picked, in the zone of its fields. */
-export function regularLine(startsAt: number, intervalWeeks: number, zone = shownZone()): string {
+/**
+ * "Plays every Friday, 7:00 PM to 11:00 PM.", for the slot as it is picked, in the zone of its fields.
+ * The day it starts is named while it is to come, or where it says which weeks are its own.
+ */
+export function regularLine(
+  startsAt: number,
+  endsAt: number,
+  intervalWeeks: number,
+  zone = shownZone()
+): string {
   const every = cadence({ when: { startsAt, endsAt: null, intervalWeeks } }, zone).join(', ')
-  const whose = zone === shownZone() ? '' : `${zoneName(zone)} time, `
-  const word = startsAt * 1000 > Date.now() ? 'starting' : 'counting from'
-  return `Plays ${every.charAt(0).toLowerCase()}${every.slice(1)}, ${whose}${word} ${onDay(startsAt, zone)}.`
+  const whose = zone === shownZone() ? '' : `, ${zoneName(zone)} time`
+  const from =
+    startsAt * 1000 > Date.now()
+      ? `, starting ${onDay(startsAt, zone)}`
+      : intervalWeeks > 1
+        ? `, counting from ${onDay(startsAt, zone)}`
+        : ''
+  return `Plays ${every.charAt(0).toLowerCase()}${every.slice(1)} to ${time(endsAt, zone)}${whose}${from}.`
 }
 
 /**

@@ -2,6 +2,8 @@ import { useState } from 'react'
 import type { UseMutationResult } from '@tanstack/react-query'
 import { CONDUCT_MAX, useCampaignConduct, useSaveCampaignConduct } from '../conduct.ts'
 import { Markdown } from '../markdown.tsx'
+import { SaveRow } from './SaveRow.tsx'
+import { useJustNow } from '../said.ts'
 import { SubmitButton } from './SubmitButton.tsx'
 import { SendButton } from './SendButton.tsx'
 import { Failed, Unloaded } from './Notice.tsx'
@@ -25,7 +27,7 @@ export function ConductForm({
   // Null until somebody types, so what another GM saves meanwhile shows here.
   const [typed, setTyped] = useState<string | null>(null)
   const text = typed ?? saved
-  const [kept, setKept] = useState(false)
+  const [kept, setKept] = useJustNow()
   const changed = text.trim() !== saved.trim()
   return (
     <form
@@ -69,22 +71,27 @@ export function ConductForm({
           </div>
         </div>
       </div>
-      {save.error ? <Failed>{save.error.message}</Failed> : null}
-      <div className="row">
-        <SubmitButton variant="primary" sending={save.isPending} disabled={!changed}>
-          Save
-        </SubmitButton>
-        {onDone ? (
-          <SendButton onClick={onDone} sending={save.isPending}>
-            Cancel
-          </SendButton>
-        ) : changed ? (
-          <SendButton onClick={() => setTyped(null)} sending={save.isPending}>
-            Undo changes
-          </SendButton>
-        ) : null}
-        <span role="status">{kept && !changed ? 'Saved.' : ''}</span>
-      </div>
+      {onDone ? (
+        <>
+          {save.error ? <Failed>{save.error.message}</Failed> : null}
+          <div className="row">
+            <SubmitButton variant="primary" sending={save.isPending} disabled={!changed}>
+              Save
+            </SubmitButton>
+            <SendButton onClick={onDone} sending={save.isPending}>
+              Cancel
+            </SendButton>
+          </div>
+        </>
+      ) : (
+        <SaveRow
+          changed={changed ? ['Code of conduct'] : []}
+          saving={save.isPending}
+          saved={kept}
+          failed={save.error?.message}
+          onDiscard={() => setTyped(null)}
+        />
+      )}
     </form>
   )
 }

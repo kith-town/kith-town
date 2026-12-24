@@ -261,22 +261,6 @@ describe("a circle's Discord ids", () => {
 })
 
 describe("a circle's changes", () => {
-  it('names its times on the clock the rest of Kith uses when it has no time zone', async () => {
-    await db(env).insert(schema.auditLog).values({
-      id: 'moved',
-      actorUserId: 'owner-2',
-      action: 'campaign.update',
-      targetType: 'campaign',
-      targetId: 'elsewhere',
-      createdAt: 1_784_055_600
-    })
-    const changes = (await (
-      await api('GET', '/circles/second/changes', await as('owner-2'))
-    ).json()) as Changes
-    // 19:00 UTC in July is 20:00 in London, the default.
-    expect(changes.rows.map(row => row.line).join()).toContain('20:00')
-  })
-
   it("shows only that circle's rows, each with its line", async () => {
     await env.DB.prepare(
       `INSERT INTO audit_log (id, actor_user_id, action, target_type, target_id, detail, created_at) VALUES
@@ -297,7 +281,7 @@ describe("a circle's changes", () => {
       await api('GET', `/circles/${FIRST_CIRCLE_ID}/changes`, await as('owner-1'))
     ).json()) as Changes
     expect(first.rows.map(r => r.targetId)).toEqual(['p-1', 'timezone', 'mothership', 'hollowmere'])
-    expect(first.rows.at(-1)?.line).toContain('campaign hollowmere update a → b')
+    expect(first.rows.at(-1)?.line).toMatch(/ changed the settings of .+\.$/)
     const second = (await (
       await api('GET', '/circles/second/changes', await as('owner-2'))
     ).json()) as Changes

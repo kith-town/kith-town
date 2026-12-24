@@ -5928,7 +5928,7 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** Lock a session you run: answers stop moving it. Nothing unlocks */
+        /** Lock a session you run: answers stop moving it, until it is unlocked */
         post: {
             parameters: {
                 query?: never;
@@ -5984,6 +5984,96 @@ export type paths = {
                     };
                 };
                 /** @description It is over, or already off */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not JSON */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{id}/unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unlock a session you run, until it starts: it takes answers again, and they decide */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            responses: {
+                /** @description Unlocked */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {string} */
+                            outcome: "unlocked" | "not-locked";
+                        };
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not sent from Kith.town */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not a session you run */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description It has started, or is off */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -11386,7 +11476,7 @@ export type components = {
             targetId: string;
             detail?: unknown;
             createdAt: number;
-            /** @description The change in one line, in the circle’s time. */
+            /** @description The change in a plain sentence. */
             line: string;
         };
         SignupFunnel: {
@@ -11471,6 +11561,8 @@ export type components = {
             can: {
                 poll: boolean;
                 lock: boolean;
+                /** @description It is locked, and still to come: it can take answers again. */
+                unlock: boolean;
                 /** @description Somebody is out and holds it up, or was and it still waits on a date poll: it can go ahead anyway. */
                 playWithout: boolean;
                 /** @description Its time and place can change: it is to come. Locked, only its closing time and place. */

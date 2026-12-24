@@ -17,6 +17,7 @@ import { changeSession, type ChangeOutcome, type SessionChange } from '../sessio
 import { readByAnswering } from '../sessions/unread-news.ts'
 import { playWithout, type PlayOutcome } from '../sessions/play-without.ts'
 import { restoreSession, type RestoreOutcome } from '../sessions/restore.ts'
+import { unlockSession, type UnlockOutcome } from '../sessions/unlock.ts'
 import { rearmStatement } from '../jobs/arm.ts'
 import type { AttendanceRow } from '../attendance/render.ts'
 import type { InteractionUser } from '../discord/types.ts'
@@ -212,6 +213,25 @@ export class SessionLock extends DurableObject<Env> {
     actorId: PersonId
   }): Promise<RestoreOutcome> {
     return this.serialise(() => restoreSession(this.env, sessionId, actorId))
+  }
+
+  /** The GM takes answers again, and those already in decide how it stands. */
+  async unlock({
+    sessionId,
+    actorId
+  }: {
+    sessionId: string
+    actorId: PersonId
+  }): Promise<UnlockOutcome> {
+    return this.serialise(async () => {
+      const outcome = await unlockSession(this.env, sessionId, actorId)
+      // Unlocked either way: the next answer or Refresh reads them again.
+      if (outcome === 'unlocked')
+        await this.settle(sessionId).catch((error: unknown) =>
+          console.error('reading answers after unlocking', sessionId, error)
+        )
+      return outcome
+    })
   }
 
   /**

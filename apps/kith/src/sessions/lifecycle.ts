@@ -30,9 +30,8 @@ export type SessionAction = 'locked' | 'cancelled' | 'already' | 'no-session' | 
  * The table has stopped moving.
  *
  * Intent changes are refused from here on, the jeopardy check stops treating it
- * as waiting, and a click cannot confirm it. **Nothing unlocks**, for the reason
- * a locked game day does not: a table that can be un-stopped by a click never
- * really stopped, and re-opening one is a decision about a different evening.
+ * as waiting, and a click cannot confirm it. Its GM can unlock it until it is
+ * due to start (`unlock.ts`; Jrvs, 2026-12-24: "Flexibility is important").
  *
  * A session that is already over, or already off, is too late to lock — and
  * saying so is better than a no-op that reads as success.

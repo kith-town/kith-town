@@ -1,8 +1,8 @@
 import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
 import { HOME_CIRCLE } from '../../circles/index.ts'
-import { auditLine, auditPage } from '../../console/audit.ts'
+import { auditPage } from '../../console/audit.ts'
+import { changeLine, namesIn } from '../../console/change-words.ts'
 import { InvalidSetting, putSetting, settingsView } from '../../console/settings.ts'
-import { SETTING_DEFAULTS, SETTING_KEYS, settingOr } from '../../db/settings.ts'
 import type { Env } from '../../env.ts'
 import { funnelView } from '../../obs/funnel.ts'
 import { viewsByPage } from '../../obs/views.ts'
@@ -136,14 +136,12 @@ export function circleAdminRoutes(v1: OpenAPIHono<V1Env>) {
     if (!circleId) return refuse(c, 'not_found', NOT_YOURS)
     const { cursor, limit } = c.req.valid('query')
     const page = await auditPage(c.env, { circleId, cursor, ...(limit ? { limit } : {}) })
-    const zone = await settingOr<string>(
-      c.env,
-      SETTING_KEYS.timezone,
-      SETTING_DEFAULTS.timezone,
-      circleId
-    )
+    const names = await namesIn(c.env, page.rows)
     return c.json(
-      { rows: page.rows.map(row => ({ ...row, line: auditLine(row, zone) })), cursor: page.cursor },
+      {
+        rows: page.rows.map(row => ({ ...row, line: changeLine(row, names) })),
+        cursor: page.cursor
+      },
       200
     )
   })

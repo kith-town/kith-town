@@ -2391,49 +2391,6 @@ a.month-session:hover {
   align-items: baseline;
   gap: 4px 12px;
 }
-/* A roster row: name, role, character, actions, each in the same place whatever the row says. */
-.people-list.roster-list li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  padding: 6px 0;
-}
-.roster-edit {
-  display: grid;
-  grid-template-columns: auto auto auto;
-  gap: 8px;
-  align-items: center;
-}
-.roster-acts {
-  display: flex;
-  gap: 8px;
-}
-/* With less room the actions take a line of their own; on a phone the boxes go under the name too. */
-@media (max-width: 1000px) {
-  .roster-edit {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-  .roster-acts {
-    grid-column: 1 / -1;
-  }
-}
-@media (max-width: 640px) {
-  .people-list.roster-list li {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .roster-list .roster-edit input {
-    width: 100%;
-  }
-}
-.roster-list input {
-  width: 12em;
-  color: inherit;
-  font: inherit;
-}
-.roster-list select,
-.ghost-pick {
-  color: inherit;
-  font: inherit;
-}
 /* A checkbox and its words, on one line, as tall as a touch target. */
 .check {
   display: inline-flex;
@@ -2916,29 +2873,6 @@ a.month-session:hover {
   border-radius: var(--radius);
   border: 1px solid var(--border);
 }
-/* People: narrower than this, the table scrolls in its own box. */
-.people-table {
-  min-width: 820px;
-  table-layout: fixed;
-  overflow-wrap: anywhere;
-}
-.people-table .ghost-pick {
-  width: 100%;
-}
-/* A circle's changes: one line each, the log's own register. */
-.change-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 13px;
-}
-.change-list code {
-  font-size: 12px;
-  overflow-wrap: anywhere;
-}
 .token-name {
   flex: 1 1 240px;
   max-width: 420px;
@@ -3307,5 +3241,327 @@ st-sign-in [part='switch'] + [part='switch']::before {
     forced-color-adjust: none;
     padding-inline: 8px;
     background: var(--page);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Running a campaign                                                 */
+/* ------------------------------------------------------------------ */
+
+/* A settings form: fields on one grid of twelve, so their edges line up from group to group. */
+.panel > .form-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  align-items: start;
+  gap: 20px 16px;
+  padding: 10px 16px 20px;
+}
+.form-grid > .field {
+  grid-column: span 4;
+}
+.form-grid > .field.wide {
+  grid-column: span 8;
+}
+.form-grid > .whole {
+  grid-column: 1 / -1;
+}
+/* The hours start a line of their own, under the day they are of. */
+.form-grid > .field:has(> #cs-starts) {
+  grid-column: 1 / span 4;
+}
+.form-grid :is(input:not([type='checkbox']), select) {
+  width: 100%;
+}
+.hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.check + .hint {
+  max-width: 68ch;
+  padding-inline-start: 28px;
+}
+.regular-line {
+  margin: 0 0 4px;
+  font-weight: 600;
+}
+@media (max-width: 640px) {
+  .form-grid > :is(.field, .field.wide) {
+    grid-column: 1 / -1;
+  }
+  .form-grid > .field:has(> #cs-starts) {
+    grid-column: 1 / span 6;
+  }
+  .form-grid > .field:has(> #cs-ends) {
+    grid-column: span 6;
+  }
+}
+
+/* A form's Save: nothing until something is unsaved, then a bar at the window's foot. */
+.panel:has(.save-row) {
+  overflow: clip;
+}
+.save-row {
+  --st-save-bar-ground: var(--panel);
+}
+.save-row[state='idle']::part(bar) {
+  padding-block: 0;
+}
+.save-row::part(status) {
+  order: -1;
+  margin-inline-end: auto;
+  color: var(--text);
+  font-size: 14px;
+}
+.save-row[state='failed']::part(status) {
+  color: var(--out);
+}
+.settings-form {
+  gap: 28px;
+}
+.settings-form > .save-row:not([state='idle']) {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+}
+.settings-form > .save-row::part(bar) {
+  padding-inline: 16px;
+}
+/* What became of it is said where the button was. */
+.save-row[state='saved'] {
+  position: sticky;
+  z-index: 10;
+  inset-block-end: 0;
+  background: var(--panel);
+}
+.save-row:focus {
+  outline: none;
+}
+/* Over the Stop Sign's strip on a phone, never under it. */
+@media (max-width: 959.98px) and (min-height: 480px) {
+  body:has(st-stop-sign) .save-row:not([state='idle']) {
+    inset-block-end: var(--stop-room);
+  }
+}
+
+/* Things to do, one a line: what it is and how it stands, its button at the end. */
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.step {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  min-height: 72px;
+  padding: 12px 16px;
+}
+.steps > .step + .step {
+  border-top: 1px solid var(--rule);
+}
+.step h3 {
+  margin: 0;
+  font: 600 15px / 1.4 var(--font-body);
+}
+.step p {
+  margin: 0;
+  font-size: 14px;
+}
+.step > :is(.btn, st-button) {
+  flex: none;
+}
+.panel-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-top: 1px solid var(--rule);
+}
+.panel-foot:not(:has(:not(:empty))) {
+  display: none;
+}
+@media (max-width: 640px) {
+  .step {
+    flex-wrap: wrap;
+  }
+  .step > div {
+    flex: 1 1 100%;
+  }
+}
+
+/* A person or a thing a line, short enough to read down: face, words, and what can be done at the end. */
+.short-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.short-rows > li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 8px 16px;
+}
+.short-rows > li + li {
+  border-top: 1px solid var(--rule);
+}
+.face {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+.person > .face {
+  width: 28px;
+  height: 28px;
+  font-size: 12px;
+}
+.short-row-words {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.short-row-words p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.short-row-acts {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+.short-row-acts st-menu::part(button) {
+  min-block-size: 32px;
+  padding-block: 0;
+  font-size: 13px;
+}
+@media (pointer: coarse) {
+  .short-row-acts st-menu::part(button) {
+    min-block-size: 44px;
+  }
+}
+/* The site's own button color would win over the menu's. */
+st-menu > [data-danger] {
+  color: var(--st-danger-ink);
+}
+/* What a panel's heading is of, beside it and quieter. */
+.panel-head > .head-note {
+  color: var(--muted);
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.people-rows > li > .short-row-acts {
+  justify-content: flex-end;
+  min-width: 57px;
+}
+.explained small {
+  display: block;
+  max-width: 26ch;
+  color: var(--muted);
+  font-size: 13px;
+}
+.character-edit {
+  display: flex;
+  flex: 1 1 240px;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.character-edit input {
+  flex: 0 1 16em;
+  min-width: 0;
+}
+/* What stands in a row's place while it can still be put back. */
+.removed {
+  flex: 1 1 0;
+  color: var(--muted);
+}
+.line-body {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* One line saying what came of the last change, with the way back beside it. */
+.said-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.said-line:not(:has(:not(:empty))) {
+  display: none;
+}
+.said-line p {
+  margin: 0;
+}
+.people-find {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.people-find > input {
+  width: 260px;
+}
+.people-name {
+  flex: 0 0 22%;
+  overflow-wrap: anywhere;
+}
+.people-played {
+  flex: 0 0 120px;
+  font-size: 14px;
+}
+@media (max-width: 640px) {
+  .party .short-rows > li:has(.character-edit) {
+    flex-wrap: wrap;
+  }
+  .character-edit {
+    flex: 1 1 100%;
+  }
+  .character-edit input {
+    flex: 1 1 0;
+    width: 0;
+  }
+  .people-rows > li {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    gap: 2px 12px;
+    align-items: start;
+    padding-block: 12px;
+  }
+  .people-rows > li > :is(.short-row-words, .people-played) {
+    grid-column: 2;
+  }
+  .people-rows > li > .short-row-acts {
+    grid-row: 1 / span 2;
+    grid-column: 3;
+  }
+}
+
+/* A circle's changes: when, then the sentence. */
+.change-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.change-list > li {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 2px 16px;
+  padding: 11px 0;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.change-list > li + li {
+  border-top: 1px solid var(--rule);
+}
+@media (max-width: 640px) {
+  .change-list > li {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

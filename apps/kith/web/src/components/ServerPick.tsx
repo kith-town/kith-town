@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Person } from '../api.ts'
 import { useServerParts, useServerPeople } from '../places.ts'
 
@@ -108,7 +108,13 @@ export function PersonPick({
   const people = useServerPeople(circleId, asked)
   // With no server the search still finds people from the circle's other campaigns.
   const server = useServerParts(circleId).data?.connected !== false
-  const pick = (who: string) => onPick(who, () => setQ(''))
+  const box = useRef<HTMLInputElement>(null)
+  // The button that picked somebody goes with the search: the keyboard is back in the box.
+  const pick = (who: string) =>
+    onPick(who, () => {
+      setQ('')
+      box.current?.focus()
+    })
   const waiting = typed !== asked || people.isFetching
   // Never the last search's people under a name they don't match.
   const found: Person[] = typed === '' ? suggestions : waiting ? [] : (people.data?.people ?? [])
@@ -118,12 +124,20 @@ export function PersonPick({
         <label htmlFor={id}>{label}</label>
         <input
           id={id}
+          ref={box}
           value={q}
           autoComplete="off"
           placeholder="Start typing a name"
           onChange={e => setQ(e.target.value)}
         />
       </div>
+      <p className="visually-hidden" role="status">
+        {typed.length >= 2 && !waiting && found.length
+          ? found.length === 1
+            ? `${found[0]?.name ?? 'One person'} found.`
+            : `${found.length} people found.`
+          : ''}
+      </p>
       {ID.test(typed) ? (
         <div className="row">
           <button type="button" className="btn" disabled={busy} onClick={() => pick(typed)}>
@@ -141,18 +155,24 @@ export function PersonPick({
                 {p.avatarUrl ? <img src={p.avatarUrl} alt="" width="24" height="24" /> : null}
                 {p.name}
               </span>
-              <button type="button" className="btn" disabled={busy} onClick={() => pick(p.id)}>
+              <button
+                type="button"
+                className="btn"
+                aria-disabled={busy || undefined}
+                onClick={() => (busy ? undefined : pick(p.id))}
+              >
                 {action}
+                <span className="visually-hidden"> {p.name}</span>
               </button>
             </li>
           ))}
         </ul>
       ) : typed.length < 2 || waiting ? null : people.isError || !circleId ? (
-        <p className="muted" style={{ fontSize: 13 }}>
+        <p className="muted" role="status" style={{ fontSize: 13 }}>
           Kith.town can’t search for them just now. {otherwise}
         </p>
       ) : (
-        <p className="muted" style={{ fontSize: 13 }}>
+        <p className="muted" role="status" style={{ fontSize: 13 }}>
           Nobody by that name in {server ? 'the server' : 'your circle’s campaigns'}. {otherwise}
         </p>
       )}

@@ -1,11 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { Button } from '@kithtown/ui/react/button'
 import { useCampaignEdit, type CampaignPlan } from '../api.ts'
-import { SubmitButton } from './SubmitButton.tsx'
+import { SaveRow } from './SaveRow.tsx'
+import { useJustNow } from '../said.ts'
 import { hourLabel } from '../format.ts'
 import { zoneName } from '../zone.ts'
-import { SendButton } from './SendButton.tsx'
-import { Failed } from './Notice.tsx'
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour)
 
@@ -13,11 +12,13 @@ interface Draft {
   /** "" for the circle's hour. */
   hour: string
   playerDms: boolean
+  autoResolvePolls: boolean
 }
 
 const draftOf = (p: CampaignPlan): Draft => ({
   hour: p.dayOfHour === null ? '' : String(p.dayOfHour),
-  playerDms: p.playerDms
+  playerDms: p.playerDms,
+  autoResolvePolls: p.autoResolvePolls
 })
 
 /** When a campaign's day-of reminder goes, and whether its players are DMed too. */
@@ -25,8 +26,12 @@ export function RemindersForm({ plan }: { plan: CampaignPlan }) {
   const edit = useCampaignEdit(plan.id)
   const [base, setBase] = useState<Draft>(() => draftOf(plan))
   const [draft, setDraft] = useState<Draft>(base)
-  const [saved, setSaved] = useState(false)
-  const dirty = draft.hour !== base.hour || draft.playerDms !== base.playerDms
+  const [saved, setSaved] = useJustNow()
+  const changed = [
+    ...(draft.hour !== base.hour ? ['Day-of reminder'] : []),
+    ...(draft.playerDms !== base.playerDms ? ['Bot DMs'] : []),
+    ...(draft.autoResolvePolls !== base.autoResolvePolls ? ['How date polls settle'] : [])
+  ]
 
   const save = (event: FormEvent) => {
     event.preventDefault()
@@ -35,7 +40,10 @@ export function RemindersForm({ plan }: { plan: CampaignPlan }) {
         ...(draft.hour !== base.hour
           ? { dayOfHour: draft.hour === '' ? null : Number(draft.hour) }
           : {}),
-        ...(draft.playerDms !== base.playerDms ? { playerDms: draft.playerDms } : {})
+        ...(draft.playerDms !== base.playerDms ? { playerDms: draft.playerDms } : {}),
+        ...(draft.autoResolvePolls !== base.autoResolvePolls
+          ? { autoResolvePolls: draft.autoResolvePolls }
+          : {})
       },
       {
         onSuccess: now => {
@@ -55,15 +63,17 @@ export function RemindersForm({ plan }: { plan: CampaignPlan }) {
   return (
     <form className="panel" onSubmit={save}>
       <div className="panel-head label">
-        <h2>Reminders</h2>
-        <span role="status">{saved ? 'Saved.' : dirty ? 'Not saved yet' : ''}</span>
+        <h2>Reminders and polls</h2>
       </div>
       <div className="panel-body stack" style={{ gap: 16 }}>
-        <div className="field" style={{ maxWidth: 260 }}>
-          <label htmlFor="rm-hour">
-            Day-of reminder, its own time ({zoneName(plan.timezone ?? plan.circleTimezone)})
-          </label>
-          <select id="rm-hour" value={draft.hour} onChange={e => set({ hour: e.target.value })}>
+        <div className="field" style={{ maxWidth: 320 }}>
+          <label htmlFor="rm-hour">Day-of reminder</label>
+          <select
+            id="rm-hour"
+            value={draft.hour}
+            aria-describedby="rm-hour-hint"
+            onChange={e => set({ hour: e.target.value })}
+          >
             <option value="">The circle’s hour ({hourLabel(plan.circleDayOfHour)})</option>
             {HOURS.map(hour => (
               <option key={hour} value={String(hour)}>
@@ -71,32 +81,51 @@ export function RemindersForm({ plan }: { plan: CampaignPlan }) {
               </option>
             ))}
           </select>
+          <p className="hint" id="rm-hour-hint">
+            On the campaign’s clock, {zoneName(plan.timezone ?? plan.circleTimezone)}.
+          </p>
         </div>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={draft.playerDms}
-            onChange={e => set({ playerDms: e.target.checked })}
-          />{' '}
-          Have the Discord bot DM its players the day-of reminder, a date poll and each recap, as
-          well as posting them
-        </label>
-        <p className="muted" style={{ fontSize: 13 }}>
-          Only for a campaign on Discord. Reminders and date polls are in everybody’s Inbox either
-          way, and in an email if they turned that on. A player who turned bot DMs off gets none,
-          and a test campaign never DMs anyone.
-        </p>
-        {edit.error ? <Failed>{edit.error.message}</Failed> : null}
-        <div className="row">
-          <SubmitButton variant="primary" sending={edit.isPending} disabled={!dirty}>
-            Save
-          </SubmitButton>
-          {dirty ? (
-            <SendButton onClick={() => setDraft(base)} sending={edit.isPending}>
-              Undo changes
-            </SendButton>
-          ) : null}
+        <div>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={draft.playerDms}
+              aria-describedby="rm-dms-hint"
+              onChange={e => set({ playerDms: e.target.checked })}
+            />{' '}
+            Have the Discord bot DM its players too
+          </label>
+          <p className="hint" id="rm-dms-hint">
+            The day-of reminder, date polls and recaps, for a campaign on Discord. Everybody has
+            them in their Inbox either way, and in an email if they turned that on. A player who
+            turned bot DMs off gets none, and a test campaign never DMs anyone.
+          </p>
         </div>
+        <div>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={draft.autoResolvePolls}
+              aria-describedby="rm-polls-hint"
+              onChange={e => set({ autoResolvePolls: e.target.checked })}
+            />{' '}
+            Settle date polls on their own
+          </label>
+          <p className="hint" id="rm-polls-hint">
+            A poll closes as soon as enough people can make a day and you can too. Otherwise it
+            waits for you to pick.
+          </p>
+        </div>
+        <SaveRow
+          changed={changed}
+          saving={edit.isPending}
+          saved={saved}
+          failed={edit.error?.message}
+          onDiscard={() => {
+            setDraft(base)
+            edit.reset()
+          }}
+        />
       </div>
     </form>
   )

@@ -28,6 +28,7 @@ export interface SessionChange {
 
 export type SessionAct =
   | { act: 'lock' }
+  | { act: 'unlock' }
   | { act: 'play'; out: string }
   | { act: 'restore' }
   | ({ act: 'change' } & SessionChange)

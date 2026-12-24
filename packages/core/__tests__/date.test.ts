@@ -12,14 +12,18 @@ describe('longDay', () => {
   })
 })
 
-test('a time zone is its city first, with its offset on that day', () => {
+test('a time zone is its city, with its offset on that day', () => {
   const winter = new Date('2026-12-24T12:00:00Z')
   const summer = new Date('2026-07-24T12:00:00Z')
-  expect(zoneLabel('America/New_York', winter)).toBe('New York, America (GMT-5)')
-  expect(zoneLabel('America/New_York', summer)).toBe('New York, America (GMT-4)')
-  expect(zoneLabel('Asia/Kolkata', winter)).toBe('Kolkata, Asia (GMT+5:30)')
+  expect(zoneLabel('America/New_York', winter)).toBe('New York (GMT-5)')
+  expect(zoneLabel('America/New_York', summer)).toBe('New York (GMT-4)')
+  expect(zoneLabel('Asia/Kolkata', winter)).toBe('Kolkata (GMT+5:30)')
   expect(zoneLabel('UTC', winter)).toBe('UTC')
-  expect(zoneLabel('Moon/Tranquility', winter)).toBe('Tranquility, Moon')
+  expect(zoneLabel('Moon/Tranquility', winter)).toBe('Tranquility')
+  // A browser may still give a city's older name.
+  expect(zoneLabel('Asia/Calcutta', winter)).toBe('Kolkata (GMT+5:30)')
+  // Two of the same name in different states keep the state.
+  expect(zoneLabel('America/Indiana/Knox', winter)).toBe('Knox, Indiana (GMT-6)')
 })
 
 describe('session dates', () => {

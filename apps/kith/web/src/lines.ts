@@ -24,7 +24,11 @@ export function useLineEdits(slug: string) {
   })
   const remove = useMutation({
     mutationFn: (id: string) =>
-      api<Lines>(`${at(slug)}/${encodeURIComponent(id)}`, { method: 'DELETE', body: {} }),
+      api<Lines>(`${at(slug)}/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        body: {},
+        keepalive: true
+      }),
     onSuccess
   })
   return { add, remove }

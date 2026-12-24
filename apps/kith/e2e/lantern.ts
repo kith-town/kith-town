@@ -74,6 +74,7 @@ export const session = (number: number, startsAt: number, over: Record<string, u
   can: {
     poll: true,
     lock: true,
+    unlock: false,
     playWithout: false,
     change: true,
     cancel: true,

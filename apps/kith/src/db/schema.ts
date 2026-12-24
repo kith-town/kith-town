@@ -9,6 +9,7 @@ import {
   uniqueIndex
 } from 'drizzle-orm/sqlite-core'
 import { person, users } from './people-tables.ts'
+import { FIRST_CIRCLE_ID } from '../circles/first.ts'
 import type { SurveyQuestion } from './survey-tables.ts'
 
 export { feedAliases, personIds, users } from './people-tables.ts'
@@ -29,8 +30,7 @@ export { surveyTemplates, type SurveyQuestion } from './survey-tables.ts'
 
 const now = sql`(unixepoch())`
 
-/** The group Kith was built for. Its id is fixed so code and migrations can name it. */
-export const FIRST_CIRCLE_ID = 'kith'
+export { FIRST_CIRCLE_ID }
 
 /**
  * A circle is one Discord server's space: its tables, its channels, its clock,
@@ -401,9 +401,8 @@ export const sessions = sqliteTable(
      *
      * It means the table has stopped moving: intent changes are refused, the
      * jeopardy check no longer treats it as waiting, and a click cannot confirm
-     * it. It is not terminal — `attendance.assume` still plays it — and nothing
-     * unlocks, for the reason a locked game day does not: a table that can be
-     * un-stopped by a click never really stopped.
+     * it. It is not terminal: `attendance.assume` still plays it, and its GM
+     * can unlock it until it is due to start (`src/sessions/unlock.ts`).
      */
     state: text('state', {
       enum: ['SCHEDULED', 'CONFIRMED', 'JEOPARDY', 'LOCKED', 'CANCELLED', 'PLAYED']

@@ -90,6 +90,9 @@ export const SessionPlan = z
     can: z.object({
       poll: z.boolean(),
       lock: z.boolean(),
+      unlock: z.boolean().openapi({
+        description: 'It is locked, and still to come: it can take answers again.'
+      }),
       playWithout: z.boolean().openapi({
         description:
           'Somebody is out and holds it up, or was and it still waits on a date poll: it can go ahead anyway.'

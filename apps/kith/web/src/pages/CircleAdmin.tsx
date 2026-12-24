@@ -3,20 +3,19 @@ import { useParams } from '@tanstack/react-router'
 import { Button } from '@kithtown/ui/react/button'
 import {
   ApiError,
-  useCircleChanges,
   useCirclePeople,
   useCircleSettingEdit,
   useCircleSettings,
-  useCircleSignups,
   useCircleStaging,
   useCircles,
   useConnectServer,
   type CircleSetting
 } from '../api.ts'
+import { useCircleChanges, useCircleSignups } from '../circle-log.ts'
 import { PersonPick, ServerSelect } from '../components/ServerPick.tsx'
 import { ZoneSelect } from '../components/ZoneSelect.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
-import { onDay, stamp } from '../format.ts'
+import { happened } from '../format.ts'
 import { zoneName } from '../zone.ts'
 import { CircleFrame } from './CirclePage.tsx'
 import { SendButton } from '../components/SendButton.tsx'
@@ -364,19 +363,21 @@ export function CircleChangesTab() {
             <ul className="change-list">
               {rows.map(row => (
                 <li key={row.id}>
-                  <span className="muted">{onDay(row.createdAt)}</span> <code>{row.line}</code>
+                  <span className="muted num">{happened(row.createdAt)}</span>
+                  <span>{row.line}</span>
                 </li>
               ))}
             </ul>
             {changes.hasNextPage ? (
-              <Button
-                type="button"
-                variant="quiet"
-                disabled={changes.isFetchingNextPage}
-                onClick={() => void changes.fetchNextPage()}
-              >
-                Older changes
-              </Button>
+              <div className="row">
+                <SendButton
+                  variant="quiet"
+                  sending={changes.isFetchingNextPage}
+                  onClick={() => void changes.fetchNextPage()}
+                >
+                  Older changes
+                </SendButton>
+              </div>
             ) : null}
           </div>
         </section>
@@ -440,9 +441,12 @@ export function CircleSignupsTab() {
               <ul className="change-list">
                 {funnel.data.failures.map(f => (
                   <li key={`${f.at}:${f.step}:${f.person?.id ?? ''}`}>
-                    <span className="muted">{stamp(f.at)}</span> {STEP[f.step] ?? f.step}
-                    {f.person ? `: ${f.person.name}` : ''}
-                    {f.detail ? ` (${f.detail})` : ''}
+                    <span className="muted num">{happened(f.at)}</span>
+                    <span>
+                      {STEP[f.step] ?? f.step}
+                      {f.person ? `: ${f.person.name}` : ''}
+                      {f.detail ? ` (${f.detail})` : ''}
+                    </span>
                   </li>
                 ))}
               </ul>

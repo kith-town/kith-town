@@ -10,7 +10,7 @@ const PARTS = [
   ['page', 'Public page'],
   ['reminders', 'Reminders'],
   ['game-site', 'Game site'],
-  ['conclude', 'Break or conclude']
+  ['conclude', 'Conclude campaign']
 ] as const
 
 export function SettingsSide() {

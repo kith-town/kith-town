@@ -26,19 +26,32 @@ export function ZoneSelect({
   value,
   blank,
   disabled = false,
+  describedBy,
   onChange
 }: {
   id: string
   value: string
   blank: string
   disabled?: boolean
+  /** The id of what is said under it. */
+  describedBy?: string
   onChange: (zone: string) => void
 }) {
   const known = knownZones()
   const own = browserZone()
-  const others = known.filter(zone => zone !== own || zone === value)
+  // One city can be listed under an older name and kept under its new one: once is enough.
+  const twin = value && !known.includes(value) ? zoneName(value) : undefined
+  const others = known.filter(
+    zone => (zone !== own || zone === value) && (!twin || zoneName(zone) !== twin)
+  )
   return (
-    <select id={id} value={value} disabled={disabled} onChange={e => onChange(e.target.value)}>
+    <select
+      id={id}
+      value={value}
+      disabled={disabled}
+      aria-describedby={describedBy}
+      onChange={e => onChange(e.target.value)}
+    >
       <option value="">{blank}</option>
       {/* One saved under an older name than this browser lists. */}
       {value && !known.includes(value) ? <option value={value}>{labelOf(value)}</option> : null}

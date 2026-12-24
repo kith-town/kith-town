@@ -2,6 +2,8 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from '@tanstack/react-router'
 import { Button } from '@kithtown/ui/react/button'
 import { useCircles, useMakeCircle, useMe, type Circle } from '../api.ts'
+import { FIRST_CIRCLE_ID } from '../../../src/circles/first.ts'
+import { useCircleSignups } from '../circle-log.ts'
 import { CircleGames } from '../components/CircleGames.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { LinkRow } from '../components/LinkRow.tsx'
@@ -86,7 +88,10 @@ export function StartCircle() {
 export function CircleFrame({ id, children }: { id: string; children: ReactNode }) {
   const { circles, loaded, failed: error, retry, query } = useCirclesIRun()
   const circle = circles.find(c => c.id === id)
-  usePageTitle(circle?.name)
+  usePageTitle(circle ? `${circle.name} settings` : undefined)
+  // Sign-ups are counted for the first circle alone: any other has nothing under that tab.
+  const signups = useCircleSignups(id, id === FIRST_CIRCLE_ID).data
+  const counted = signups?.counts.some(c => c.n > 0) || signups?.failures.length
   // The head keeps its lines while the circles load: the picker's place is held for whoever runs more than one.
   const me = useMe().data
   const several = loaded ? circles.length > 1 : me?.signedIn === true && me.circlesRun > 1
@@ -128,13 +133,12 @@ export function CircleFrame({ id, children }: { id: string; children: ReactNode 
           Campaigns you run
         </Link>
       }
-      name={circle?.name ?? (loaded ? 'A circle' : '\u00a0')}
+      name={circle ? `${circle.name} settings` : loaded ? 'Circle settings' : '\u00a0'}
       sideLabel="The circle"
       side={
         <>
           <p className="side-line">
-            The people you play with, and the games they can pick from. Its campaigns share these
-            settings.
+            {circle ? `Shared by every campaign in ${circle.name}.` : '\u00a0'}
           </p>
           {several ? (
             <label className="field">
@@ -175,9 +179,15 @@ export function CircleFrame({ id, children }: { id: string; children: ReactNode 
           <Link to="/circles/$id/changes" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
             Changes
           </Link>
-          <Link to="/circles/$id/signups" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
-            Sign-ups
-          </Link>
+          {counted ? (
+            <Link
+              to="/circles/$id/signups"
+              params={{ id }}
+              activeProps={{ 'aria-current': 'page' }}
+            >
+              Sign-ups
+            </Link>
+          ) : null}
         </LinkRow>
       }
     >

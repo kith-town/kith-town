@@ -4,6 +4,7 @@ import { useTableEdits, type Table as TableData, type Visibility } from '../api.
 import { hashOf } from '../drafts.ts'
 import { ToPage } from '../components/To.tsx'
 import { Button } from '@kithtown/ui/react/button'
+import { Removable } from '../components/Removable.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { throughHandOff } from '../../../src/hand-off-sites.ts'
 import { Failed } from '../components/Notice.tsx'
@@ -40,8 +41,8 @@ export function LinkRow({
   id: string
 }) {
   const edits = useTableEdits(kind, id)
-  return (
-    <div className="link-row">
+  const words = (
+    <>
       <span className="label" style={{ width: 64 }}>
         {link.kind}
       </span>
@@ -53,20 +54,19 @@ export function LinkRow({
       >
         {link.label}
       </a>
-      {canEdit ? (
-        <>
-          <span className="pill">{VIS_LABEL[link.visibility]}</span>
-          {removable ? (
-            <Button
-              size="sm"
-              label={`Remove ${link.label}`}
-              onClick={() => edits.removeLink.mutate(link.id)}
-            >
-              Remove
-            </Button>
-          ) : null}
-        </>
-      ) : null}
+      {canEdit ? <span className="pill">{VIS_LABEL[link.visibility]}</span> : null}
+    </>
+  )
+  return (
+    <div className="link-row">
+      {canEdit && removable ? (
+        <Removable name={link.label} remove={() => edits.removeLink.mutateAsync(link.id)}>
+          {words}
+        </Removable>
+      ) : (
+        words
+      )}
+      {edits.removeLink.error ? <Failed>{edits.removeLink.error.message}</Failed> : null}
     </div>
   )
 }
