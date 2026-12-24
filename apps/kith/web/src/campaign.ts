@@ -25,6 +25,8 @@ export function useCampaign() {
   const myId = me?.signedIn ? me.user.id : undefined
   // Has the GM's own seat, so has none to ask for.
   const gm = home?.roster.some(seat => seat.role === 'gm' && seat.person?.id === myId) ?? true
+  // Whoever runs one with no GM of its own is its GM.
+  const leads = gm || (home?.canName === true && !home.roster.some(seat => seat.role === 'gm'))
   return {
     slug,
     /** Undefined for a GM whose campaign only its circle's GM may see: the page has no Overview then. */
@@ -32,13 +34,15 @@ export function useCampaign() {
     /** Its GM, or whoever runs its circle, as the server lets them. A page whose home they can't read is only up for them. */
     runs: home?.canName ?? true,
     gm,
+    /** Its GM, or who stands in for one. Not its circle's owner, who may play in it under another GM. */
+    leads,
+    /** Has the Safety tab: in it or interested, or runs it. */
+    safety: home !== undefined && (home.member || home.canName),
     /**
      * In the game, a place in one still forming too: whose lines and veils they are (`hasLines`).
-     * Whoever runs one with no GM of its own is in it as its GM.
      */
     plays:
-      gm ||
-      (home?.canName === true && !home.roster.some(seat => seat.role === 'gm')) ||
+      leads ||
       home?.listing.mine === 'in' ||
       (home?.roster.some(seat => seat.mine && !seat.signup) ?? false)
   }

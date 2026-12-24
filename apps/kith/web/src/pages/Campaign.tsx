@@ -25,14 +25,18 @@ import { useTogetherInside } from '../together.ts'
 import { keepRan, ranBefore } from '../was-signed-in.ts'
 import { Poster, PosterBlank } from './Poster.tsx'
 
-/** A campaign's tabs, in order. Everybody in it has the first three; its GM has them all. */
+/** A campaign's tabs, in order. Everybody in it has the first four; its GM has them all. */
 const TABS = [
   { to: '/games/$slug', label: 'Overview', gm: false },
   { to: '/games/$slug/party', label: 'Party', gm: false },
   { to: '/games/$slug/sessions', label: 'Sessions', gm: false },
+  { to: '/games/$slug/safety', label: 'Safety', gm: false },
   { to: '/games/$slug/surveys', label: 'Surveys', gm: true },
   { to: '/games/$slug/settings', label: 'Settings', gm: true }
 ] as const
+
+/** Parts the Overview had before the Safety tab: the GM's notes about a new line still link to one. */
+const NOW_SAFETY: readonly string[] = ['lines', 'conduct', 'suggestions']
 
 /** The tab at this address, and whether only its GM may open the page. A session's own page is under Sessions. */
 function useTab() {
@@ -132,7 +136,8 @@ const NotLoaded = ({ query }: { query: UseQueryResult }) => (
 )
 
 function Page({ name }: { name: string }) {
-  const { slug, home, runs, gm } = useCampaign()
+  const { slug, home, runs, gm, safety } = useCampaign()
+  const hash = useRouterState({ select: state => state.location.hash })
   const { tab, gmOnly } = useTab()
   usePageTitle(tab === TABS[0] ? name : `${tab.label}, ${name}`)
   // Its tabs stand; what is under them comes in at once, tab by tab.
@@ -142,6 +147,10 @@ function Page({ name }: { name: string }) {
   if (gmOnly && !runs) return <Navigate to="/games/$slug" params={{ slug }} replace />
   if (!home && tab === TABS[0])
     return <Navigate to="/games/$slug/sessions" params={{ slug }} replace />
+  if (tab.label === 'Safety' && !safety)
+    return <Navigate to="/games/$slug" params={{ slug }} replace />
+  if (tab === TABS[0] && safety && NOW_SAFETY.includes(hash))
+    return <Navigate to="/games/$slug/safety" params={{ slug }} hash={hash} replace />
   const listing = home?.listing
   // Once it runs, a player has their seat on the roster: here is only what is left to do.
   const wayIn =
@@ -173,7 +182,13 @@ function Page({ name }: { name: string }) {
       }
       actions={wayIn ? <SignupButtons listing={listing} /> : undefined}
       tabs={
-        <CampaignTabs slug={slug} current={tab.label} gm={runs} overview={home !== undefined} />
+        <CampaignTabs
+          slug={slug}
+          current={tab.label}
+          gm={runs}
+          overview={home !== undefined}
+          safety={safety}
+        />
       }
     >
       <div className="stack halves-main" {...together}>
@@ -189,16 +204,21 @@ function CampaignTabs({
   slug,
   current,
   gm,
-  overview = true
+  overview = true,
+  safety = true
 }: {
   slug: string
   current: string
   gm: boolean
   overview?: boolean
+  safety?: boolean
 }) {
   return (
     <LinkRow aria-label="Campaign" className="table-tabs campaign-tabs">
-      {TABS.filter(tab => (gm || !tab.gm) && (overview || tab !== TABS[0])).map(({ to, label }) => (
+      {TABS.filter(
+        tab =>
+          (gm || !tab.gm) && (overview || tab !== TABS[0]) && (safety || tab.label !== 'Safety')
+      ).map(({ to, label }) => (
         <Link
           key={to}
           to={to}

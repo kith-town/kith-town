@@ -46,11 +46,12 @@ const SITE_ONLY_READS: ReadonlyArray<readonly [RegExp, string]> = [
 /**
  * What a game site's gateway carries beside those, for the Safety tab of a
  * campaign's page there: its lines and veils. Reading and adding are for anybody in the
- * campaign, taking one off for its GM; the routes decide who that is, as on kith.town.
+ * campaign, changing one or taking it off for its GM; the routes decide who that is, as on kith.town.
  */
 const SITE_SAFETY: ReadonlyArray<readonly [string, RegExp]> = [
   ['GET', /^\/homes\/[^/]+\/lines$/],
   ['POST', /^\/homes\/[^/]+\/lines$/],
+  ['PUT', /^\/homes\/[^/]+\/lines\/[^/]+$/],
   ['DELETE', /^\/homes\/[^/]+\/lines\/[^/]+$/]
 ]
 

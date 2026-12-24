@@ -3815,10 +3815,6 @@ st-menu > [data-danger] {
   flex: 1 1 0;
   color: var(--muted);
 }
-.line-body {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
 /* One line saying what came of the last change, with the way back beside it. */
 .said-line {
   display: flex;

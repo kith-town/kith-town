@@ -5,7 +5,7 @@ import { kithSafety, safetyChangeOf } from '@kithtown/worker/kith'
 const GM = '1'
 const PLAYER = '2'
 
-test('a player reads and adds, and only the GM takes one off', async () => {
+test('a player reads and adds, and only the GM changes one or takes it off', async () => {
   const { binding, state } = fakeKith()
   state.conduct = { campaign: 'Be kind.', gms: [{ id: GM, name: 'Mira', body: 'Listen.' }] }
   const added = await kithSafety(binding, PLAYER, 'c1', {
@@ -19,6 +19,16 @@ test('a player reads and adds, and only the GM takes one off', async () => {
     runs: false,
     // A GM's id there is not the page's to have.
     conduct: { campaign: 'Be kind.', gms: [{ name: 'Mira', body: 'Listen.' }] }
+  })
+  const veil = {
+    act: 'change',
+    id: added?.lines[0]?.id ?? '',
+    kind: 'veil',
+    body: 'Big spiders'
+  } as const
+  await expect(kithSafety(binding, PLAYER, 'c1', veil)).rejects.toMatchObject({ status: 403 })
+  expect(await kithSafety(binding, GM, 'c1', veil)).toMatchObject({
+    lines: [{ id: veil.id, kind: 'veil', body: 'Big spiders' }]
   })
   const off = { act: 'remove', id: added?.lines[0]?.id ?? '' } as const
   await expect(kithSafety(binding, PLAYER, 'c1', off)).rejects.toMatchObject({
@@ -74,6 +84,8 @@ test('a change is checked before it is sent', () => {
     { act: 'add', kind: 'other', body: 'x' },
     { act: 'add', kind: 'line', body: ' ' },
     { act: 'add', kind: 'line', body: 'x'.repeat(201) },
+    { act: 'change', id: '../stop', kind: 'line', body: 'x' },
+    { act: 'change', id: 'l1', kind: 'line', body: ' ' },
     { act: 'remove', id: '../stop' },
     { act: 'suggest', body: 'x'.repeat(2001) }
   ])

@@ -389,6 +389,18 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
       state.lines = state.lines.filter(({ id }) => id !== line[2])
       return json<Lines>({ lines: state.lines, mayRemove: true })
     }
+    const reworded = route.match(/^PUT \/homes\/([^/]+)\/lines\/([^/]+)$/)
+    if (reworded !== null && reworded[1] === campaignId) {
+      if (!sits(viewer)) return refuse(404, 'not_found')
+      if (viewer !== gm) return refuse(403, 'forbidden')
+      const { kind, body } = (sent ?? {}) as { kind?: unknown; body?: unknown }
+      if ((kind !== 'line' && kind !== 'veil') || !filled(body, 200)) return refuse(400, 'invalid')
+      const id = reworded[2]!
+      if (!state.lines.some(one => one.id === id)) return refuse(404, 'not_found')
+      const now: Lines['lines'][number] = { id, kind, body: String(body).trim() }
+      state.lines = state.lines.map(one => (one.id === id ? now : one))
+      return json<Lines>({ lines: state.lines, mayRemove: true })
+    }
     switch (route) {
       case `GET /campaigns/${campaignId}`:
         return json<Campaign>(campaign(viewer))

@@ -31,7 +31,7 @@ const PAGES: Record<string, () => ReactNode> = {
   account: AccountBlank,
   surveys: SurveyBlank
 }
-const TABS = ['', 'party', 'sessions', 'surveys', 'settings']
+const TABS = ['', 'party', 'sessions', 'safety', 'surveys', 'settings']
 
 /** Whether this address is one of a campaign's own, now or before each had one page. */
 const onCampaign = (path: string) => {

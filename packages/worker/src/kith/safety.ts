@@ -21,9 +21,11 @@ function words(raw: unknown, max: number): string | null {
 export function safetyChangeOf(raw: unknown): SafetyChange | null {
   const { act, kind, id, body, anonymous } = (raw ?? {}) as Record<string, unknown>
   if (act === 'remove') return typeof id === 'string' && LINE_ID.test(id) ? { act, id } : null
-  if (act === 'add') {
+  if (act === 'add' || act === 'change') {
     const line = words(body, LINE_MAX)
-    return line !== null && (kind === 'line' || kind === 'veil') ? { act, kind, body: line } : null
+    if (line === null || (kind !== 'line' && kind !== 'veil')) return null
+    if (act === 'add') return { act, kind, body: line }
+    return typeof id === 'string' && LINE_ID.test(id) ? { act, id, kind, body: line } : null
   }
   if (act === 'suggest') {
     const said = words(body, SUGGESTION_MAX)
@@ -36,6 +38,8 @@ export function safetyChangeOf(raw: unknown): SafetyChange | null {
 async function make(client: KithClient, campaignId: string, change: SafetyChange): Promise<void> {
   if (change.act === 'add')
     await client.addLine(campaignId, { kind: change.kind, body: change.body })
+  else if (change.act === 'change')
+    await client.changeLine(campaignId, change.id, { kind: change.kind, body: change.body })
   else if (change.act === 'remove') await client.removeLine(campaignId, change.id)
   else await client.suggest(campaignId, { body: change.body, anonymous: change.anonymous })
 }

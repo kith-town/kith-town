@@ -82,7 +82,7 @@ export interface CampaignSafety {
   /** Kith.town's id for the campaign. */
   readonly campaignId: string
   readonly lines: readonly SafetyLine[]
-  /** The reader runs the campaign: they may take a line off. */
+  /** The reader runs the campaign: they may change a line, or take it off. */
   readonly runs: boolean
   /** The codes of conduct it goes by, in Markdown: its own, and each of its GMs'. */
   readonly conduct: {
@@ -94,5 +94,11 @@ export interface CampaignSafety {
 /** What somebody does on a campaign's Safety tab. */
 export type SafetyChange =
   | { readonly act: 'add'; readonly kind: SafetyLine['kind']; readonly body: string }
+  | {
+      readonly act: 'change'
+      readonly id: string
+      readonly kind: SafetyLine['kind']
+      readonly body: string
+    }
   | { readonly act: 'remove'; readonly id: string }
   | { readonly act: 'suggest'; readonly body: string; readonly anonymous: boolean }

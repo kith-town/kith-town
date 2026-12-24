@@ -1,7 +1,10 @@
 # The stop sign and the suggestion box
 
-A game's home base (`/games/<slug>`) has a suggestion box, for anybody signed in
-who can see that game. Every page of a campaign has the stop sign, for the people
+A campaign's safety tools are on its Safety tab (`/games/<slug>/safety`,
+`web/src/pages/SafetyTab.tsx`), for the people in it: lines and veils, what the stop
+sign does, its codes of conduct and the suggestion box. Its game site has the same tab
+over the same list (`<st-safety>`), so a change on either shows on the other within a
+minute. The suggestion box is for anybody signed in who can see that game. Every page of a campaign has the stop sign, for the people
 in it and anybody with its role in Discord (`src/hub/role-holder.ts`), on
 Kith.town's roster or not. The code is `src/hub/safety.ts` and `src/hub/stop-now.ts`.
 Somebody taken off the roster keeps theirs until their role is taken off in Discord.
@@ -82,14 +85,15 @@ The mail comes from `kith@kith.town` (override with the `EMAIL_FROM` var).
 
 ## Lines and veils
 
-A campaign's page keeps one list of what stays out of the story (lines) or out of
+A campaign's Safety tab keeps one list of what stays out of the story (lines) or out of
 view (veils), for the people in it and nobody else (`src/hub/lines.ts`). Anybody
 in it adds to it at any time. A row has no author and no time, the table is
 `WITHOUT ROWID`, and the list is sorted by its words, so nothing says who added
 one or which is newest. Every new one, a GM's own included, sends the GM a note through
-the suggestion box, with no name, no words and only the day. Its GM takes one off, or
-its circle's owner if they are in it. A circle's owner who isn't in the campaign, a game site and an API token can't
-read it.
+the suggestion box, with no name, no words and only the day. Its GM changes one or
+takes it off, or its circle's owner if they are in it. All of that works from the
+campaign's game site too (`SITE_SAFETY` in `src/api/doors.ts`). A circle's owner who isn't
+in the campaign can't read it, unless it has no GM of its own, and an API token never can.
 
 ## The suggestion box
 

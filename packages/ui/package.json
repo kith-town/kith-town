@@ -875,7 +875,7 @@
   },
   "scripts": {
     "build": "bun -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && bunup && bun scripts/tag-types.ts",
-    "test": "bun test",
+    "test": "bun test --isolate",
     "e2e": "playwright test",
     "typecheck": "bun check --no-script -p ."
   },

@@ -155,10 +155,16 @@ describe('a campaign’s safety tools, for its Safety tab on a game site', () =>
     body: JSON.stringify({ kind, body })
   })
 
-  it('lets the people in it read and add, and its GM take one off', async () => {
+  it('lets the people in it read and add, and its GM change one and take it off', async () => {
     const added = await call(LINES, { viewer: ROWAN, ...line('line', 'Spiders') })
     expect(added.status).toBe(200)
     const { lines } = (await added.json()) as { lines: { id: string }[] }
+    const at = `${LINES}/${lines[0]!.id}`
+    const veil = { ...line('veil', 'Big spiders'), method: 'PUT' }
+    expect((await call(at, { viewer: ROWAN, ...veil })).status).toBe(403)
+    expect(await (await call(at, { viewer: ADA, ...veil })).json()).toMatchObject({
+      lines: [{ kind: 'veil', body: 'Big spiders' }]
+    })
     const one = { method: 'DELETE', body: '{}' }
     expect((await call(`${LINES}/${lines[0]!.id}`, { viewer: ROWAN, ...one })).status).toBe(403)
     expect(await (await call(LINES, { viewer: ADA })).json()).toMatchObject({ mayRemove: true })
@@ -182,7 +188,8 @@ describe('a campaign’s safety tools, for its Safety tab on a game site', () =>
 
   it('stays off the token door', () => {
     for (const method of ['GET', 'POST']) expect(otherDoorAllows(method, LINES), method).toBe(false)
-    expect(otherDoorAllows('DELETE', `${LINES}/l1`)).toBe(false)
+    for (const method of ['PUT', 'DELETE'])
+      expect(otherDoorAllows(method, `${LINES}/l1`), method).toBe(false)
     expect(gatewayAllows('PUT', '/campaigns/umbra/conduct')).toBe(false)
   })
 })
