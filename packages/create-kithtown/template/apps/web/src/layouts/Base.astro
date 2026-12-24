@@ -20,11 +20,11 @@ const canonical = new URL(pathname, Astro.site).href
 const name = '{{name}}'
 const pageTitle = pathname === '/' ? name : `${title} · ${name}`
 
-/* Every Kith Framework game site's top sections, in this order: Reference, Build, Campaigns. */
+/* Every Kith Framework game site's top sections, in this order: Reference, Builder, Campaigns. */
 const top = pathname.split('/').filter(Boolean)[0]
 const sections = [
   { href: '/rules/', label: 'Reference', here: top === 'rules' },
-  { href: '/build/', label: 'Build', here: top === 'build' },
+  { href: '/build/', label: 'Builder', here: top === 'build' },
   { href: '/campaigns/', label: 'Campaigns', here: top === 'campaigns' }
 ]
 /* A hovered link to a reference page is drawn before the click. The app halves run signed in, and sign-in answers each request it gets: never speculated. */

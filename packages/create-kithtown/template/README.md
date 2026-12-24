@@ -40,4 +40,4 @@ bun run preview    # a build that reads apps/web/.dev.vars, as Cloudflare serves
 bun run check      # every gate in gates.config.ts; CI runs the same
 ```
 
-Every site has three top sections, in this order: Reference (`/rules/`), Build (`/build/`) and Campaigns (`/campaigns/`). No page scrolls unless its content needs it: the kit's page shell keeps the footer at the foot of a short page, in the flow, never fixed.
+Every site has three top sections, in this order: Reference (`/rules/`), Builder (`/build/`) and Campaigns (`/campaigns/`). No page scrolls unless its content needs it: the kit's page shell keeps the footer at the foot of a short page, in the flow, never fixed.

@@ -12,7 +12,7 @@ export const llms: LlmsTxt = {
       heading: 'Pages',
       links: [
         { title: 'Reference', url: `${site}/rules/` },
-        { title: 'Build', url: `${site}/build/` },
+        { title: 'Builder', url: `${site}/build/` },
         { title: 'Campaigns', url: `${site}/campaigns/` },
         { title: 'License', url: `${site}/license/` }
       ]

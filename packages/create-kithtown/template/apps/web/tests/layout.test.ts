@@ -5,8 +5,8 @@ import { readFileSync } from 'node:fs'
 const base = readFileSync(new URL('../src/layouts/Base.astro', import.meta.url), 'utf8')
 
 describe('the site layout', () => {
-  test('the top sections are Reference, Build, Campaigns, in that order', () => {
-    const at = ['Reference', 'Build', 'Campaigns'].map(label => base.indexOf(`label: '${label}'`))
+  test('the top sections are Reference, Builder, Campaigns, in that order', () => {
+    const at = ['Reference', 'Builder', 'Campaigns'].map(label => base.indexOf(`label: '${label}'`))
     expect(at.every(index => index > 0)).toBe(true)
     expect(at).toEqual([...at].sort((a, b) => a - b))
   })
