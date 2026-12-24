@@ -173,3 +173,18 @@ test('a code of conduct is drawn from its Markdown, and nothing in it is HTML', 
   ])
   expect(words(element)).toContain('From Mira, for every campaign they run')
 })
+
+test('the cards are in two stacks of about the same height, for a player and for their GM', async () => {
+  const stacks = async (kept: CampaignSafety, attributes = ''): Promise<string[][]> => {
+    const { element } = await mount([kept], attributes)
+    return [...shadow(element).querySelectorAll('.stack')].map(stack =>
+      [...stack.querySelectorAll('h2')].map(heading => heading.id)
+    )
+  }
+  const kept = { ...KEPT, conduct: { campaign: 'Be kind.', gms: [] } }
+  expect(await stacks(kept)).toEqual([
+    ['sign', 'lines'],
+    ['conduct', 'box']
+  ])
+  expect(await stacks({ ...kept, runs: true }, 'runs')).toEqual([['sign', 'conduct'], ['lines']])
+})
