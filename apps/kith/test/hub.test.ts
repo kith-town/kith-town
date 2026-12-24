@@ -334,6 +334,84 @@ describe('saying in or out from the site', () => {
   })
 })
 
+describe('who can’t make it, on the agenda', () => {
+  it('is named to its GM, and only counted for anybody else', async () => {
+    await db(env).update(schema.campaigns).set({ state: 'RUNNING' })
+    const { campaignMembers, sessions } = schema
+    await db(env)
+      .insert(campaignMembers)
+      .values([
+        { campaignId: 'hollowmere', userId: '1001' },
+        { campaignId: 'hollowmere', userId: '1002', role: 'gm' }
+      ])
+    await db(env)
+      .insert(sessions)
+      .values({
+        id: 's1',
+        kind: 'campaign_session',
+        campaignId: 'hollowmere',
+        startsAt: later,
+        endsAt: later + 3600
+      })
+    for (const who of ['1001', '1002'])
+      await call('PUT', '/api/v1/sessions/s1/rsvp', await as(who), { intent: 'out' })
+    const rows = async (who: string) =>
+      (
+        (await (await call('GET', '/api/v1/agenda?scope=mine', await as(who))).json()) as {
+          rows: { out?: string[]; tally: { out: number } }[]
+        }
+      ).rows
+    // The others: what the GM said is theirs already.
+    expect((await rows('1002'))[0]?.out).toHaveLength(1)
+    const [seen] = await rows('1001')
+    expect(seen?.out).toBeUndefined()
+    expect(seen?.tally.out).toBe(2)
+  })
+})
+
+describe('what your campaigns have played', () => {
+  const DAY = 86_400
+  const now = Math.floor(Date.now() / 1000)
+  const read = async (who: string | null, from: number, to: number) =>
+    call('GET', `/api/v1/agenda/past?from=${from}&to=${to}`, who ? await as(who) : undefined)
+
+  beforeEach(async () => {
+    await db(env)
+      .insert(schema.campaignMembers)
+      .values({ campaignId: 'hollowmere', userId: '1001' })
+    const at = (id: string, days: number, state: 'PLAYED' | 'CANCELLED' | 'SCHEDULED') => ({
+      ...{ id, state, kind: 'campaign_session' as const, campaignId: 'hollowmere' },
+      ...{ startsAt: now + days * DAY, endsAt: now + days * DAY + 3600 }
+    })
+    await db(env)
+      .insert(schema.sessions)
+      .values([
+        at('long-ago', -60, 'PLAYED'),
+        at('last-week', -7, 'PLAYED'),
+        at('called-off', -5, 'CANCELLED'),
+        at('ahead', 3, 'SCHEDULED')
+      ])
+  })
+
+  it('is yours alone, says whether there was more before, and holds a concluded one', async () => {
+    await db(env).update(schema.campaigns).set({ state: 'CONCLUDED' })
+    const mine = await (await read('1001', now - 20 * DAY, now + 10 * DAY)).json()
+    expect(mine).toMatchObject({ rows: [{ sessionId: 'last-week' }], earlier: true })
+    const first = await (await read('1001', now - 70 * DAY, now - 50 * DAY)).json()
+    expect(first).toMatchObject({ rows: [{ sessionId: 'long-ago' }], earlier: false })
+    expect(await (await read('1002', now - 20 * DAY, now)).json()).toMatchObject({
+      rows: [],
+      earlier: false
+    })
+  })
+
+  it('is asked a month at a time, by somebody signed in', async () => {
+    expect((await read('1001', now - 40 * DAY, now)).status).toBe(400)
+    expect((await read('1001', now, now - DAY)).status).toBe(400)
+    expect((await read(null, now - DAY, now)).status).toBe(401)
+  })
+})
+
 describe('organisers writing a listing', () => {
   it('is organisers only, sets who may see it, leaves its words to the Campaign Page tab, and is audited', async () => {
     const refused = await call(

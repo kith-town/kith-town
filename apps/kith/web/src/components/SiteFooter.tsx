@@ -19,7 +19,7 @@ export function SiteFooter({
     <Footer className={waiting ? 'site-footer waiting' : 'site-footer'} label="Kith.town">
       <Link to="/how-to-use">How to use</Link>
       {/* Open to everyone: its page asks a signed-out reader to sign in there. */}
-      <Link to="/feedback">Suggest or report</Link>
+      <Link to="/feedback">Feedback</Link>
       {/* What's new lives in the signed-in shell, like the rest of the app. */}
       {signedIn ? <Link to="/changelog">What’s new</Link> : null}
       <Link to="/about">About</Link>

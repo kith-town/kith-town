@@ -132,7 +132,7 @@ test('one still forming names the day it is set to begin', async ({ page }) => {
   const when = { startsAt: 4_000_000_000, endsAt: null, intervalWeeks: null }
   await standIn(page, signedIn({ ...listing({ state: 'FORMING', when }), ...OUT }))
   await page.goto('/games/lantern-road')
-  await expect(page.locator('body')).toContainText(/ at .* (AM|PM) \S+/)
+  await expect(page.locator('body')).toContainText(/\d, \d+:\d\d (AM|PM) \S+/)
 })
 
 test('one that isn’t public keeps its day to itself', async ({ page }) => {

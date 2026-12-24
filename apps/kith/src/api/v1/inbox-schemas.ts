@@ -25,7 +25,10 @@ export const InboxItem = z
       out: z.array(z.string()).openapi({ description: 'Who can’t make it.' }),
       outKey: z.string().openapi({ description: 'Marks exactly those people.' }),
       saidIn: z.number().int(),
-      roster: z.number().int()
+      roster: z.number().int(),
+      tellsDiscord: z.boolean().openapi({
+        description: 'What you decide is said in the campaign’s Discord channel, as it has one.'
+      })
     }),
     z.object({
       kind: z.literal('short'),
@@ -196,7 +199,20 @@ export const InboxItem = z
       body: z.string(),
       author: orNull(Person).openapi({ description: 'Null when it was left anonymously.' }),
       dayOnly: z.boolean().openapi({ description: 'Only the day is known: an anonymous one.' })
-    })
+    }),
+    z
+      .object({
+        kind: z.literal('lines'),
+        ...inboxBase,
+        game: z.string(),
+        suggestionId: z
+          .string()
+          .openapi({ description: 'Marked read as a suggestion is, with any others like it.' })
+      })
+      .openapi({
+        description:
+          'A campaign you run has a new line or veil. Never who added it, or what it says, and only its day is known.'
+      })
   ])
   .openapi('InboxItem')
 

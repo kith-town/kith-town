@@ -59,8 +59,33 @@ export const AgendaEntry = z
     role: z
       .enum(['gm', 'player'])
       .nullable()
-      .openapi({ description: 'Your seat in the campaign; null on a row you only see.' })
+      .openapi({ description: 'Your seat in the campaign; null on a row you only see.' }),
+    out: z.array(z.string()).optional().openapi({
+      description:
+        'The names of the others who can’t make it, on a campaign you run. Left out elsewhere.'
+    })
   })
   .openapi('AgendaEntry')
 
 export type AgendaEntry = z.infer<typeof AgendaEntry>
+
+/** One session already played, on the calendar of somebody in its campaign. */
+export const PastEntry = z
+  .object({
+    sessionId: z.string(),
+    title: z.string(),
+    startsAt: z.number().int(),
+    campaignId: z.string(),
+    campaignName: z.string(),
+    role: z.enum(['gm', 'player']),
+    recap: z.boolean().openapi({ description: 'Somebody wrote it up.' })
+  })
+  .openapi('PastEntry')
+
+export const PastAgenda = z
+  .object({
+    asOf: z.number().int(),
+    rows: z.array(PastEntry),
+    earlier: z.boolean().openapi({ description: 'Something was played before these, too.' })
+  })
+  .openapi('PastAgenda')

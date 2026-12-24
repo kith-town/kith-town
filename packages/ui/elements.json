@@ -562,9 +562,20 @@
         "name": "endedLabel",
         "type": "string",
         "attribute": "ended-label"
+      },
+      {
+        "name": "gmLabel",
+        "type": "string",
+        "attribute": "gm-label"
       }
     ],
-    "events": []
+    "events": [
+      {
+        "name": "onClick",
+        "event": "click",
+        "type": "MouseEvent"
+      }
+    ]
   },
   {
     "module": "kith/campaign",

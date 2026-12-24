@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Button } from '@kithtown/ui/react/button'
 import type { CampaignRecord } from '../api.ts'
-import { stamp } from '../format.ts'
+import { fullWhen, stamp } from '../format.ts'
 import { useOpening } from '../opening.ts'
 import { PollSettle } from './PollSettle.tsx'
 
@@ -40,7 +40,7 @@ export function OpenPolls({ polls }: { polls: CampaignRecord['polls'] }) {
               {poll.dates.map(date => (
                 <li key={date.pollDateId}>
                   <span>
-                    {stamp(date.startsAt)}
+                    {fullWhen(date.startsAt)}
                     {date.proposed ? <span className="pill in"> Leading</span> : null}
                   </span>
                   <span className="muted num">

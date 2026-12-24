@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { Button } from '@kithtown/ui/react/button'
 import { Confirm } from '@kithtown/ui/react/confirm'
 import { InboxItem as Item } from '@kithtown/ui/react/inbox-item'
@@ -18,7 +18,8 @@ import { RecapForm, useRecapDraft } from '../components/RecapForm.tsx'
 import { readText } from '../drafts.ts'
 import { NewHere, useNewHere } from '../components/NewHere.tsx'
 import { NewsWords, newsTitle } from '../components/NewsWords.tsx'
-import { ago, isoDay, listed, onDay, stamp } from '../format.ts'
+import { CALL_OFF, callOffAsk } from '../call-off.ts'
+import { ago, isoDay, listed, onDay, spoken, stamp } from '../format.ts'
 import { needsAnswer } from '../components/AgendaRow.tsx'
 import { type EntryProps, refused } from '../components/InboxEntry.tsx'
 import { ANSWERED, Ask, Place } from '../components/InboxJoining.tsx'
@@ -100,7 +101,7 @@ export function Inbox() {
             <section key={id} id={id} className="stack" style={{ gap: 12 }}>
               <h2 className="label">{name}</h2>
               {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops a list's role once its markers are styled away */}
-              <ul role="list" className="inbox">
+              <ul role="list" className={id === 'later' ? 'inbox quiet' : 'inbox'}>
                 {mine.map(item => (
                   <li key={item.id}>
                     <InboxEntry item={item} circle={circleName(item.circleId)} onDone={setDone} />
@@ -186,7 +187,8 @@ const KIND: Record<Exclude<InboxItem['kind'], 'place'>, { label: string; tone: S
   'site-gone': { label: 'Deleted', tone: 'warning' },
   'account-off': { label: 'Account deactivated', tone: 'neutral' },
   'stop-sign': { label: 'Stop Sign', tone: 'danger' },
-  suggestion: { label: 'Suggestion', tone: 'neutral' }
+  suggestion: { label: 'Suggestion', tone: 'neutral' },
+  lines: { label: 'Lines and veils', tone: 'neutral' }
 }
 
 function InboxEntry({
@@ -199,9 +201,9 @@ function InboxEntry({
   onDone: (words: ReactNode) => void
 }) {
   const kind = item.kind === 'place' ? ANSWERED[item.place] : KIND[item.kind]
-  const source = [item.table?.name, circle].filter(Boolean).join(' · ')
+  const source = [item.table?.name, circle].filter(Boolean).join(', ')
 
-  const dayOnly = item.kind === 'suggestion' && item.dayOnly
+  const dayOnly = item.kind === 'lines' || (item.kind === 'suggestion' && item.dayOnly)
   // A day-only time is the reader's own day, as `onDay` shows it.
   const datetime = dayOnly
     ? isoDay(new Date(item.at * 1000))
@@ -213,7 +215,12 @@ function InboxEntry({
     below: ReactNode = null
   ) => (
     <>
-      <Item heading={heading} time={dayOnly ? onDay(item.at) : ago(item.at)} datetime={datetime}>
+      <Item
+        heading={heading}
+        time={dayOnly ? onDay(item.at) : ago(item.at)}
+        datetime={datetime}
+        quiet={!WAITED_ON.has(item.kind)}
+      >
         <Status slot="status" tone={kind.tone}>
           {kind.label}
         </Status>
@@ -230,14 +237,14 @@ function InboxEntry({
       return <OnHold item={item} shell={shell} onDone={onDone} />
     case 'short':
       return shell(
-        `${item.session.title} is short of players`,
+        `${titled(item)} is short of players`,
         <>
           {stamp(item.session.startsAt)}. {item.saidIn} of the {item.required} it needs said yes.
           {item.silent.length > 0 ? ` Not heard from: ${item.silent.join(', ')}.` : ''}
         </>,
         item.table ? (
           <span slot="actions">
-            <ToTable kind="campaign" id={item.table.id} className="btn">
+            <ToTable kind="campaign" id={item.table.id} className="btn primary">
               Open the campaign
             </ToTable>
           </span>
@@ -254,7 +261,7 @@ function InboxEntry({
           Your campaign there has a Discord server. This invite is yours alone, and goes from here a
           little after you use it.
         </>,
-        <Button slot="actions" variant="primary" href={item.url} target="_blank">
+        <Button slot="actions" href={item.url} target="_blank">
           Join the server
         </Button>
       )
@@ -284,7 +291,7 @@ function InboxEntry({
         </>,
         item.table ? (
           <span slot="actions">
-            <ToTable kind="campaign" id={item.table.id} className="btn">
+            <ToTable kind="campaign" id={item.table.id} className="btn primary">
               Open the game
             </ToTable>
           </span>
@@ -308,6 +315,8 @@ function InboxEntry({
       )
     case 'suggestion':
       return <Suggestion item={item} shell={shell} onDone={onDone} />
+    case 'lines':
+      return <Lines item={item} shell={shell} onDone={onDone} />
     case 'survey':
       return shell(
         item.title,
@@ -322,6 +331,13 @@ function InboxEntry({
       )
   }
 }
+
+/** Its session in a sentence: "Session 4 of The Ember Court". */
+const titled = ({
+  session,
+  table
+}: Extract<InboxItem, { kind: 'on-hold' | 'short' | 'recap' | 'answer' }>) =>
+  spoken(session.title, table?.name)
 
 type Slots = { startsAt: number; endsAt: number }[]
 
@@ -338,7 +354,8 @@ function OnHold({ item, shell, onDone }: EntryProps<'on-hold'>) {
     )
   }
   const who = item.out.length > 0 ? listed(item.out) : 'Somebody'
-  const title = item.session.title
+  const title = titled(item)
+  const off = callOffAsk(title, item.session.startsAt, item.tellsDiscord)
   return shell(
     `${who} can’t make ${title}`,
     <>
@@ -357,13 +374,8 @@ function OnHold({ item, shell, onDone }: EntryProps<'on-hold'>) {
       <SendButton slot="actions" sending={call.isPending} onClick={() => setPicking(true)}>
         Find another date
       </SendButton>
-      <SendButton
-        slot="actions"
-        variant="danger"
-        sending={call.isPending}
-        onClick={() => setConfirming('cancel')}
-      >
-        Call it off
+      <SendButton slot="actions" sending={call.isPending} onClick={() => setConfirming('cancel')}>
+        {CALL_OFF}
       </SendButton>
     </>,
     <>
@@ -378,17 +390,16 @@ function OnHold({ item, shell, onDone }: EntryProps<'on-hold'>) {
       ) : null}
       <Confirm
         open={confirming !== null}
-        heading={confirming === 'play' ? `Play without ${who}?` : `Call off ${title}?`}
+        heading={confirming === 'play' ? `Play without ${who}?` : off.heading}
         message={
           confirming === 'play'
-            ? item.session.startsAt * 1000 > Date.now()
+            ? item.tellsDiscord && item.session.startsAt * 1000 > Date.now()
               ? `The table is told ${title} is on.`
               : `${title} shows as on for the whole table.`
-            : `${stamp(item.session.startsAt)} is called off for the whole table, and comes off everyone’s calendar.`
+            : off.message
         }
-        confirmLabel={confirming === 'play' ? 'Play without them' : 'Call it off'}
-        cancelLabel="Keep it on hold"
-        {...(confirming === 'cancel' ? { danger: true } : {})}
+        confirmLabel={confirming === 'play' ? 'Play without them' : off.label}
+        cancelLabel={confirming === 'play' ? 'Not yet' : off.keep}
         onStConfirm={() => {
           if (confirming) choose(confirming)
           setConfirming(null)
@@ -403,19 +414,17 @@ function Recap({ item, shell, onDone }: EntryProps<'recap'>) {
   const none = useNoRecap()
   const [open, setOpen] = useState(false)
   const { opener, opened } = useOpening(open)
-  const { id, title, startsAt } = item.session
+  const { id, startsAt } = item.session
+  const title = titled(item)
   const begun = readText(useRecapDraft(id)) !== undefined
   return shell(
     `Write up ${title}`,
-    <>
-      Played {onDay(startsAt)}. The recap goes on the campaign’s page, for the people in it to read.
-    </>,
+    <>Played {onDay(startsAt)}. Everybody in the campaign can read it.</>,
     open ? null : (
       <>
         <SendButton
           ref={opener()}
           slot="actions"
-          variant="primary"
           label={`${begun ? 'Go on with the recap' : 'Write the recap'}: ${title}`}
           sending={none.isPending}
           onClick={() => setOpen(true)}
@@ -506,6 +515,29 @@ function Suggestion({ item, shell, onDone }: EntryProps<'suggestion'>) {
   )
 }
 
+/** A new line or veil: never whose, nor what it says. Opening the list is reading it. */
+function Lines({ item, shell, onDone }: EntryProps<'lines'>) {
+  const mark = useSuggestionRead()
+  const navigate = useNavigate()
+  return shell(
+    `New line or veil in ${item.game}`,
+    null,
+    <SendButton
+      slot="actions"
+      label={`Open the list: lines and veils of ${item.game}`}
+      sending={mark.isPending}
+      onClick={() => {
+        onDone(null)
+        mark.mutate({ suggestionId: item.suggestionId, read: true })
+        if (item.table)
+          void navigate({ to: '/games/$slug', params: { slug: item.table.id }, hash: 'lines' })
+      }}
+    >
+      Open the list
+    </SendButton>
+  )
+}
+
 /** Whether a stop sign's alert reached anybody, in a sentence. */
 function deliveryLine(delivery: {
   channel: boolean
@@ -540,7 +572,7 @@ function Answer({ item, shell, onDone }: EntryProps<'answer'>) {
     )
   }
   return shell(
-    item.countedIn ? `${item.session.title} is today` : `Are you coming to ${item.session.title}?`,
+    item.countedIn ? `${titled(item)} is today` : `Are you coming to ${titled(item)}?`,
     <>
       {stamp(item.session.startsAt)}.
       {item.intent === 'in'

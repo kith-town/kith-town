@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Button } from '@kithtown/ui/react/button'
-import { dayOf, stamp } from '../format.ts'
+import { dayOf, fullWhen } from '../format.ts'
 import { type DaysToOffer, useDaysToOffer } from '../inbox.ts'
 import { type Day, DayRows, MAX_DAYS, nextKey } from './DayRows.tsx'
 import { hoursAt, spanOf } from './HoursFields.tsx'
@@ -117,7 +117,7 @@ function Days({
                 }
               />
               <span className="stack" style={{ gap: 0 }}>
-                <span>{stamp(day.startsAt)}</span>
+                <span>{fullWhen(day.startsAt)}</span>
                 {note(day)}
               </span>
             </label>

@@ -107,7 +107,9 @@ test('one at the same time as another asks first, moved or added', async ({ page
   })
   await page.goto('/games/lantern/sessions')
   // The list says when each one is.
-  await expect(page.locator('.plan-list li').filter({ hasText: 'Session 5' })).toContainText(' to ')
+  await expect(page.locator('.session-row').filter({ hasText: 'Session 5' })).toContainText(
+    /\d:\d\d (AM|PM)/
+  )
   await page.getByRole('button', { name: 'Change time or place' }).click()
   const form = page.getByRole('form', { name: 'Change time or place' })
   await form.getByLabel('Day', { exact: true }).fill(await dayOf(page, WEEK + DAY))

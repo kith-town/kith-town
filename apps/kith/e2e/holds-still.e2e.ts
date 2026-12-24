@@ -151,7 +151,7 @@ test('home counts silence as in where the campaign does', async ({ page }) => {
   release()
   await page.goto('/')
   const lead = page.locator('.next-session')
-  await expect(lead).toContainText('Everyone’s counted as coming')
+  await expect(lead.getByRole('img', { name: / 0 out, 0 no reply/ })).toBeVisible()
   await expect(lead).not.toContainText('to answer')
   await expect(lead.getByRole('button', { name: 'I can’t make it' })).toBeVisible()
 })

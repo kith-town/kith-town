@@ -3,10 +3,10 @@ import { dayAndTime, sessionOf } from '../format.ts'
 import {
   Answers,
   NOT_PLAYING,
-  comingLine,
   countedTally,
   holdLine,
   silenceIsYes,
+  outWords,
   statusOf,
   takesAnswers
 } from './AgendaRow.tsx'
@@ -34,6 +34,7 @@ export function NextSession({
   const out = silenceIsIn && row.canAnswer && row.myIntent === 'out'
   const held = holdLine(row) ?? (out ? 'You can’t make it' : null)
   const tally = countedTally(row)
+  const others = outWords(row, { others: true })
   const count = [
     `${tally.in} in`,
     tally.maybe ? `${tally.maybe} maybe` : null,
@@ -50,15 +51,19 @@ export function NextSession({
           <p className="muted">
             {where}
             {where && yours ? <span aria-hidden="true"> · </span> : null}
-            {yours ? <span className="gm-word">You run it</span> : null}
+            {yours ? <span className="gm-word">GM</span> : null}
           </p>
         ) : null}
       </div>
       {/* As tall as the pill, which comes and goes. */}
       <div className="row" style={{ gap: 10, minHeight: 22 }}>
         <TallySquares tally={tally} />
-        <span aria-hidden="true">{(silenceIsIn && comingLine(row)) || count}</span>
-        {status.tone ? <span className={`pill ${status.tone}`}>{status.label}</span> : null}
+        {silenceIsIn ? (
+          others && <span className="session-out">{others}</span>
+        ) : (
+          <span aria-hidden="true">{count}</span>
+        )}
+        {status ? <span className={`pill ${status.tone}`}>{status.label}</span> : null}
       </div>
       {/* Beside the button, so what pressing it says moves nothing below. */}
       {held || (row.canAnswer && takesAnswers(row)) ? (

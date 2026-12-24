@@ -2,13 +2,12 @@ import { useEffect, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { type AgendaRow as Row, useAgenda, useHomes } from '../api.ts'
 import { SITE_COPY } from '../../../src/site-copy.ts'
-import { GameCard } from './Games.tsx'
-import { CalledOff, nextOn, statusOf } from '../components/AgendaRow.tsx'
+import { GameGrid, bySoonest } from './Games.tsx'
+import { AgendaRow, CalledOff, nextOn } from '../components/AgendaRow.tsx'
 import { NextSession } from '../components/NextSession.tsx'
 import { NewHere, useNewHere } from '../components/NewHere.tsx'
 import { ToTable } from '../components/To.tsx'
 import { cardArt } from '../art.ts'
-import { sessionOf, stamp } from '../format.ts'
 import { SplitPage } from '../components/SplitPage.tsx'
 import { GhostMain, GhostName, Named, SideParts } from '../components/Ghosts.tsx'
 import { Unloaded } from '../components/Notice.tsx'
@@ -20,8 +19,8 @@ export function Home() {
   const coming = useAgenda('mine')
   const newHere = useNewHere()
   const games = (homes.data?.games ?? []).filter(g => g.state !== 'CONCLUDED')
-  // Yours first, then the rest in the hub's order.
-  const mine = games.filter(g => g.mine)
+  // Yours first, the soonest to meet at the top, then the rest in the hub's order.
+  const mine = bySoonest(games.filter(g => g.mine))
   const shown = [...mine, ...games.filter(g => !g.mine)].slice(0, 6)
   const { next, off, later } = nextOn(coming.data?.rows ?? [])
   const campaignOf = (row: Row) => games.find(g => g.slug === row.campaignId)
@@ -99,11 +98,7 @@ export function Home() {
                 <Unloaded what="Your campaigns" query={homes} />
               )
             ) : (
-              <div className="grid">
-                {shown.map(game => (
-                  <GameCard key={`${game.kind}:${game.slug}`} game={game} />
-                ))}
-              </div>
+              <GameGrid games={shown} />
             )}
           </section>
         )}
@@ -118,7 +113,7 @@ export function Home() {
             </div>
             <div className="panel">
               {later.slice(0, 5).map(row => (
-                <LaterRow key={row.sessionId} row={row} campaign={campaignOf(row)?.name} />
+                <AgendaRow key={row.sessionId} row={row} />
               ))}
             </div>
           </section>
@@ -145,31 +140,3 @@ export function HomeBlank() {
 
 const NextArt = ({ url }: { url: string | null }) =>
   url ? <img className="side-art" src={url} alt="" /> : null
-
-function LaterRow({ row, campaign }: { row: Row; campaign: string | undefined }) {
-  const session = campaign ? sessionOf(row.title, campaign) : null
-  const status = statusOf(row)
-  return (
-    <div className={`panel-row${row.inJeopardy ? ' jeopardy' : ''}`} style={{ minHeight: 48 }}>
-      <span className="num" style={{ width: 190, fontSize: 14 }}>
-        {stamp(row.startsAt)}
-      </span>
-      <span style={{ flex: '1 1 240px' }}>
-        {row.campaignId ? (
-          <ToTable
-            kind="campaign"
-            id={row.campaignId}
-            className="title-link"
-            style={{ fontWeight: 600 }}
-          >
-            {session ? campaign : row.title}
-          </ToTable>
-        ) : (
-          <span style={{ fontWeight: 600 }}>{session ? campaign : row.title}</span>
-        )}
-        {session ? <span className="muted"> {session}</span> : null}
-      </span>
-      <span className={`pill ${status.tone}`}>{status.label}</span>
-    </div>
-  )
-}

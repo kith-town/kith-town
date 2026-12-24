@@ -336,6 +336,7 @@ export const GameSummary = z
     capacity: z.number().int().nullable(),
     next: z.number().int().nullable(),
     mine: z.boolean(),
+    runs: z.boolean(),
     open: z.boolean()
   })
   .openapi('GameSummary')
@@ -357,7 +358,6 @@ const CampaignHome = z
   })
   .openapi('CampaignHome')
 
-/** A game's home base: a campaign's roster and sessions. */
 export const HomeBase = z.discriminatedUnion('kind', [CampaignHome]).openapi('HomeBase')
 
 export const PublicCampaign = z

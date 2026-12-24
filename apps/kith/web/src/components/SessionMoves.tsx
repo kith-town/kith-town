@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from '@tanstack/react-router'
 import { Button } from '@kithtown/ui/react/button'
 import { Confirm } from '@kithtown/ui/react/confirm'
+import { CALL_OFF, callOffAsk } from '../call-off.ts'
 import { outOf, useSessionAct, type SessionAct, type SessionPlan } from '../session.ts'
 import { comingDay, listed } from '../format.ts'
 import { ChangeSession } from './ChangeSession.tsx'
@@ -46,7 +47,10 @@ const playLabel = (plan: SessionPlan) =>
 /** The asks before an action the table hears about. */
 const asks = (
   plan: SessionPlan
-): Record<Asked, { heading: string; message: string; label: string; danger?: true }> => {
+): Record<
+  Asked,
+  { heading: string; message: string; label: string; keep?: string; danger?: true }
+> => {
   const out = outOf(plan)
   const held = listed(holdingUp(plan))
   return {
@@ -64,14 +68,7 @@ const asks = (
       }`,
       label: playLabel(plan)
     },
-    cancel: {
-      heading: `Call off ${plan.name}, ${comingDay(plan.startsAt)}?`,
-      message: plan.tellsDiscord
-        ? 'Kith.town posts that it’s off and takes it off everyone’s calendar. You can put it back on until it was due to start.'
-        : 'It comes off everyone’s calendar. You can put it back on until it was due to start.',
-      label: 'Call it off',
-      danger: true
-    },
+    cancel: callOffAsk(plan.name, plan.startsAt, plan.tellsDiscord),
     restore: {
       heading: `Put ${plan.name} back on?`,
       message: `${plan.tellsDiscord ? 'If the table was told it was off, it’s told it’s on again.' : 'It goes back on everyone’s calendar.'} ${plan.quorum.rule === 'unanimous' && out.length ? `${listed(out)} still can’t make it, so it’s on without them.` : 'What everybody said about it still stands.'}`,
@@ -164,13 +161,8 @@ export function SessionMoves({
           </SendButton>
         ) : null}
         {plan.can.cancel ? (
-          <SendButton
-            type="button"
-            variant="danger"
-            sending={act.isPending}
-            onClick={() => setAsking('cancel')}
-          >
-            Call it off
+          <SendButton type="button" sending={act.isPending} onClick={() => setAsking('cancel')}>
+            {CALL_OFF}
           </SendButton>
         ) : null}
         {plan.can.neverHappened ? (
@@ -225,7 +217,7 @@ export function SessionMoves({
         heading={ask?.heading ?? ''}
         message={ask?.message ?? ''}
         confirmLabel={ask?.label ?? ''}
-        cancelLabel="Not yet"
+        cancelLabel={ask?.keep ?? 'Not yet'}
         {...(ask?.danger ? { danger: true } : {})}
         onStConfirm={() => {
           const which = asking

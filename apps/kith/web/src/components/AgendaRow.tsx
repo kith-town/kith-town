@@ -1,23 +1,38 @@
 import { Link } from '@tanstack/react-router'
 import { useIntent, type AgendaRow as Row, type Intent } from '../api.ts'
-import { comingDay, sessionOf, time } from '../format.ts'
+import { comingDay, listed, sessionOf, spoken } from '../format.ts'
 import { Refused } from './Refused.tsx'
+import { SessionLine } from './SessionLine.tsx'
 import { TallySquares } from './Squares.tsx'
 import { ToTable } from './To.tsx'
 import { SendButton } from './SendButton.tsx'
 import { Failed } from './Notice.tsx'
 
-export function statusOf(row: Row): { label: string; tone: string } {
+/** How a session stands, where that isn't the usual: nearly every one is simply on, and says nothing. */
+export function statusOf(row: Row): { label: string; tone: string } | null {
   if (row.state === 'CANCELLED') return { label: 'Called off', tone: 'out' }
   if (row.inJeopardy) {
     const short = row.quorum.required !== null ? row.quorum.required - row.quorum.saidIn : 0
     return { label: short > 0 ? `Needs ${short} more` : 'On hold', tone: 'maybe' }
   }
-  // On by its GM's word (locked, or played without somebody) or by its yeses.
-  if (row.state === 'LOCKED' || row.state === 'CONFIRMED')
-    return { label: silenceIsYes(row) || row.state === 'LOCKED' ? 'On' : 'Confirmed', tone: 'in' }
-  // The usual state of nearly every session, so it says so quietly.
-  return { label: 'Scheduled', tone: '' }
+  return row.state === 'LOCKED' ? { label: 'Locked', tone: 'in' } : null
+}
+
+/**
+ * Who can't make it. Whoever runs the campaign reads their names (`row.out`); anybody else only
+ * how many, as an agenda row is shown to people who aren't at the table. `others` leaves you out,
+ * where your own answer is said beside it.
+ */
+export function outWords(row: Row, { others: apart = false } = {}): string | null {
+  if (row.state === 'CANCELLED') return null
+  const you = row.myIntent === 'out' && !row.ghost
+  const others = row.quorum.saidOut - (you ? 1 : 0)
+  if (you && apart)
+    return outWords({ ...row, myIntent: null, quorum: { ...row.quorum, saidOut: others } })
+  if (row.out?.length) return `${listed([...(you ? ['You'] : []), ...row.out])} can’t make it`
+  if (others <= 0) return you ? 'You can’t make it' : null
+  if (you) return `You and ${others} ${others === 1 ? 'other' : 'others'} can’t make it`
+  return `${others} can’t make it`
 }
 
 /** Silence counts as coming, so a session is on until somebody says they can't make it. */
@@ -30,15 +45,6 @@ export const countedTally = (row: Row): Row['tally'] =>
 /** A session that needs yeses it doesn't have, and you haven't said. */
 export const needsAnswer = (row: Row) =>
   row.canAnswer && row.myIntent === null && !silenceIsYes(row) && !row.quorum.met
-
-/** Who is coming, in the words of the campaign's own rule; nothing once it is called off. */
-export function comingLine({ state, quorum }: Row): string | null {
-  if (state === 'CANCELLED') return null
-  if (quorum.rule === 'unanimous')
-    return quorum.saidOut === 0 ? 'Everyone’s counted as coming' : `${quorum.saidOut} out`
-  const said = `${quorum.saidIn} in${quorum.saidOut ? `, ${quorum.saidOut} out` : ''}`
-  return quorum.required !== null ? `${said}, needs ${quorum.required}` : `${said} so far`
-}
 
 /** Your own "out" is in the way: not one the GM already plays without, nor a ghost's. */
 const youHoldIt = (row: Row) => row.myIntent === 'out' && !row.excused && !row.ghost
@@ -91,8 +97,10 @@ export function CalledOff({
     <div className="stack" style={{ gap: 2 }}>
       {near.map((row, i) => (
         <p key={row.sessionId}>
-          {named ? `${row.title}, ${comingDay(row.startsAt)},` : comingDay(row.startsAt)} is called
-          off.
+          {named
+            ? `${spoken(row.title, row.campaignName)}, ${comingDay(row.startsAt)},`
+            : comingDay(row.startsAt)}{' '}
+          is called off.
           {last && i === near.length - 1 ? ' Nothing else on the calendar yet.' : null}
         </p>
       ))}
@@ -125,6 +133,7 @@ export function Answers({
   const choose = (value: Intent) =>
     intent.mutate({ sessionId: row.sessionId, intent: value, startsAt: row.startsAt })
   const out = row.myIntent === 'out'
+  const called = spoken(row.title, row.campaignName)
   // Said once the answer is in and the row shows what came of it.
   const said = intent.isSuccess && intent.variables.intent === row.myIntent ? answerSaid(row) : null
   return (
@@ -138,7 +147,7 @@ export function Answers({
           className="row-answer"
           size={size}
           sending={intent.isPending}
-          label={`${out ? 'Actually, I can' : 'I can’t make it'}: ${row.title}, ${comingDay(row.startsAt)}`}
+          label={`${out ? 'Actually, I can' : 'I can’t make it'}: ${called}, ${comingDay(row.startsAt)}`}
           onClick={() => choose(out ? 'in' : 'out')}
         >
           {out ? 'Actually, I can' : 'I can’t make it'}
@@ -148,7 +157,7 @@ export function Answers({
         <div
           className="segmented"
           role="group"
-          aria-label={`Your answer for ${row.title}, ${comingDay(row.startsAt)}`}
+          aria-label={`Your answer for ${called}, ${comingDay(row.startsAt)}`}
         >
           {(['in', 'maybe', 'out'] as const).map(value => (
             <SendButton
@@ -171,104 +180,111 @@ export function Answers({
 
 /** What a screen reader hears of your answer: the rest of the page shows it. */
 function answerSaid(row: Row): string {
+  const called = spoken(row.title, row.campaignName)
   if (row.myIntent !== 'out')
-    return row.myIntent === 'in' ? `You’re in for ${row.title}.` : `You said maybe to ${row.title}.`
+    return row.myIntent === 'in' ? `You’re in for ${called}.` : `You said maybe to ${called}.`
   return silenceIsYes(row) && row.inJeopardy
-    ? `You can’t make ${row.title}. It’s on hold.`
-    : `You’re out for ${row.title}.`
+    ? `You can’t make ${called}. It’s on hold.`
+    : `You’re out for ${called}.`
 }
 
-/** One session on the agenda, with your own In / Maybe / Out when it is yours. */
+/**
+ * One session as a line of a list, the same on every page: when, what, how it stands where that
+ * isn't the usual, and your own answer where it is yours to give. A press moves nothing: what it
+ * changes has its room from the start (`.session-row` in styles.css).
+ */
 export function AgendaRow({
   row,
   answer = true,
-  tally = true,
-  simple = silenceIsYes(row),
   circle = null,
-  within = null
+  within = null,
+  monthly = false,
+  near = false,
+  opens = row.role === 'gm'
 }: {
   row: Row
+  /** Whether its page is theirs to open: its GM's, and a circle's owner's on the campaign's own page. */
+  opens?: boolean
   /** The campaign whose own page this is on, so its name is not said again on every row. */
   within?: string | null
   /** The circle's name, when the reader has more than one to tell apart. */
   circle?: string | null
   answer?: boolean
-  tally?: boolean
-  /**
-   * One button instead of three: where silence is already "in", the only thing
-   * a player needs to say is that they cannot make it, and take it back.
-   */
-  simple?: boolean
+  /** Under its month's heading, so its day needs no month. */
+  monthly?: boolean
+  /** The next one there is: says how far off. */
+  near?: boolean
 }) {
   const intent = useIntent()
   const status = statusOf(row)
-  const title = (within ? sessionOf(row.title, within) : null) ?? row.title
-  const taking = takesAnswers(row)
-  const cantMakeIt = answer && row.canAnswer && taking && simple && row.myIntent === 'out'
-  const held = answer ? holdLine(row) : null
-  const under = [
-    circle,
-    // No place for whoever isn't going: what happens next fits in its line instead.
-    held && youHoldIt(row) ? null : row.location,
-    held ?? (cantMakeIt ? 'You can’t make it' : null),
-    answer && row.ghost && row.state !== 'CANCELLED' ? NOT_PLAYING : null
-  ].filter(Boolean)
-  const coming = tally ? comingLine(row) : null
-
+  const session = sessionOf(row.title, within ?? row.campaignName ?? '')
+  const off = row.state === 'CANCELLED'
+  const { met, required, saidIn } = row.quorum
+  const short = !off && !status && !met && required !== null ? required - saidIn : 0
+  const runs = opens && row.campaignId !== null
+  const toSession = (words: string, className = '') => (
+    <Link
+      className={className}
+      to="/games/$slug/sessions/$sessionId"
+      params={{ slug: row.campaignId ?? '', sessionId: row.sessionId }}
+    >
+      {words}
+    </Link>
+  )
+  // Where its GM moves it, locks it or calls it off: the one way there on the row.
+  const name = session === null ? null : runs ? toSession(session) : session
+  const title =
+    within !== null ? (
+      // On its campaign's own page, a link would only lead back there.
+      runs ? (
+        toSession(session ?? row.title, 'title-link')
+      ) : (
+        <strong>{session ?? row.title}</strong>
+      )
+    ) : row.campaignId ? (
+      <ToTable kind="campaign" id={row.campaignId} className="title-link">
+        {row.campaignName ?? row.title}
+      </ToTable>
+    ) : (
+      <strong>{row.title}</strong>
+    )
   return (
-    <article className={`panel-row${row.inJeopardy ? ' jeopardy' : ''}`}>
-      <span className="num" style={{ minWidth: 72, fontSize: 15, whiteSpace: 'nowrap' }}>
-        {time(row.startsAt)}
-      </span>
-      <div style={{ flex: '1 1 220px', display: 'flex', flexDirection: 'column' }}>
-        {/* On its campaign's own page, a link would only lead back there. */}
-        {row.campaignId && within === null ? (
-          <ToTable
-            kind="campaign"
-            id={row.campaignId}
-            className="title-link"
-            style={{ fontWeight: 600 }}
-          >
-            {title}
-          </ToTable>
-        ) : (
-          <span style={{ fontWeight: 600 }}>{title}</span>
-        )}
-        {under.length ? (
-          <span className="muted" style={{ fontSize: 12 }}>
-            {under.join(' · ')}
-          </span>
-        ) : null}
-      </div>
-      {coming ? (
-        <div className="row" style={{ gap: 10 }}>
-          <TallySquares tally={countedTally(row)} />
-          <span style={{ fontSize: 13 }}>{coming}</span>
-        </div>
-      ) : null}
-      {row.role === 'gm' ? (
-        row.campaignId ? (
-          // Where its GM moves it, locks it or calls it off.
-          <Link
-            className="pill lead"
-            to="/games/$slug/sessions/$sessionId"
-            params={{ slug: row.campaignId, sessionId: row.sessionId }}
-          >
-            You run it
-          </Link>
-        ) : (
-          <span className="pill lead">You run it</span>
-        )
-      ) : null}
-      <span className={`pill ${status.tone}`}>{status.label}</span>
-      {answer && row.canAnswer && taking ? (
-        <Answers row={row} intent={intent} simple={simple} />
-      ) : null}
+    <SessionLine
+      startsAt={row.startsAt}
+      monthly={monthly}
+      near={near}
+      off={off}
+      title={
+        <>
+          {title}
+          {row.role === 'gm' && within === null ? <span className="gm-word"> GM</span> : null}
+        </>
+      }
+      under={[
+        within === null ? (name ?? (runs ? toSession('Its session page') : null)) : null,
+        row.location,
+        circle,
+        answer && row.ghost && !off ? NOT_PLAYING : null
+      ]}
+      status={
+        <>
+          {off ? null : <TallySquares tally={countedTally(row)} />}
+          {status ? <span className={`pill ${status.tone}`}>{status.label}</span> : null}
+          {short > 0 ? <span className="muted">Needs {short} more</span> : null}
+        </>
+      }
+      out={outWords(row)}
+      action={
+        answer && row.canAnswer && takesAnswers(row) ? (
+          <Answers row={row} intent={intent} simple={silenceIsYes(row)} />
+        ) : null
+      }
+    >
       {intent.error ? (
-        <Failed style={{ flex: '1 1 100%' }}>
+        <Failed style={{ gridColumn: '1 / -1' }}>
           <Refused error={intent.error} />
         </Failed>
       ) : null}
-    </article>
+    </SessionLine>
   )
 }

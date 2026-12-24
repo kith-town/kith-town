@@ -138,6 +138,10 @@ describe('st-campaign-card', () => {
     row.campaign = { ...GAME, state: 'HIATUS' }
     await row.updateComplete
     expect(said('next')).toBe('On a break')
+    expect(said('gm')).toBeUndefined()
+    row.campaign = { ...GAME, role: 'gm' }
+    await row.updateComplete
+    expect(said('gm')).toBe('GM')
   })
 
   test("one seat, a full table and the site's own words", async () => {

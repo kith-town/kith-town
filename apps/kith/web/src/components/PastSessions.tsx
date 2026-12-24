@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import type { CampaignRecord } from '../api.ts'
-import { onDay, span } from '../format.ts'
+import { onDay } from '../format.ts'
 import { useNameSession, type PastSession } from '../past.ts'
 import { Button } from '@kithtown/ui/react/button'
 import { SubmitButton } from './SubmitButton.tsx'
@@ -28,7 +28,11 @@ export function PastSessions({
   record?: CampaignRecord | undefined
 }) {
   const [all, setAll] = useState(false)
-  if (past.length === 0) return record?.note ? <p className="muted">{record.note}</p> : null
+  if (past.length === 0)
+    return record ? (
+      <p className="muted">Who came and what happened show here after your first session.</p>
+    ) : null
+  const moved = record && movedMost(record.schedule)
   const came = new Map(record?.sessions.map(session => [session.sessionId, session]))
   const shown = all ? past : past.slice(0, FIRST)
   return (
@@ -55,22 +59,16 @@ export function PastSessions({
           </Button>
         </div>
       ) : null}
-      {record ? <p className="panel-body muted">{scheduleLine(record.schedule)}</p> : null}
+      {moved ? <p className="panel-body muted">{moved}</p> : null}
     </section>
   )
 }
 
-/** How its sessions have moved and confirmed, each number beside what it counts. */
-function scheduleLine(schedule: CampaignRecord['schedule']): string {
-  const most = schedule.mostRescheduled
-  const moved = most
-    ? `Moved most: ${most.number === null ? 'one session' : `session ${most.number}`}, ${most.moves} ${most.moves === 1 ? 'time' : 'times'}.`
-    : 'Nothing’s been moved.'
-  const lead =
-    schedule.averageLeadSeconds === null
-      ? 'No session has confirmed yet.'
-      : `Sessions confirm about ${span(schedule.averageLeadSeconds)} after they’re made, over ${schedule.confirmed} ${schedule.confirmed === 1 ? 'session' : 'sessions'}.`
-  return `${moved} ${lead}`
+/** Which session moved most, once one has. */
+function movedMost({ mostRescheduled: most }: CampaignRecord['schedule']): string | null {
+  if (!most) return null
+  const which = most.number === null ? 'one session' : `Session ${most.number}`
+  return `Moved most: ${which}, ${most.moves} ${most.moves === 1 ? 'time' : 'times'}.`
 }
 
 function PastRow({

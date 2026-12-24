@@ -221,20 +221,6 @@ export const useHomes = () =>
     queryFn: () => api<{ asOf: number; games: GameSummary[] }>('/api/v1/homes')
   })
 
-/** Whoever runs its table: call off one session, as the console and the bot do, so Discord and calendars follow. */
-export function useCancelSession() {
-  const client = useQueryClient()
-  return useMutation({
-    mutationFn: (sessionId: string) =>
-      api(`/api/v1/sessions/${encodeURIComponent(sessionId)}/cancel`, { method: 'POST', body: {} }),
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: ['home'] })
-      void client.invalidateQueries({ queryKey: ['homes'] })
-      void client.invalidateQueries({ queryKey: ['agenda'] })
-    }
-  })
-}
-
 /** Suggest or report: a public GitHub issue within the hour, with no name on it. */
 export function useFeedback() {
   return useMutation({

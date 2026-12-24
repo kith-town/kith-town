@@ -64,6 +64,8 @@ export interface AgendaRow {
   inJeopardy: boolean
   /** A date poll is open to move it. */
   moving: boolean
+  /** Who on its roster said they can't make it: the people `tally.out` counts. */
+  out: PersonId[]
 }
 
 /** The envelope every page of the console reuses. */
@@ -158,7 +160,8 @@ export async function agendaBetween(
         // answers alone would see a roster of however many people had clicked.
         quorum: quorumOf(row.target, rowsFor(said, assigned)),
         inJeopardy: row.session.state === 'JEOPARDY',
-        moving: moving.has(row.session.id)
+        moving: moving.has(row.session.id),
+        out: outOf(said, assigned)
       }
     })
   }
@@ -218,6 +221,10 @@ function rowsFor(said: Said[], assigned: string[]): AttendanceRow[] {
   return [...answered, ...silent]
 }
 
+/** Only its own people: somebody who left is out of nothing, as `quorumOf` says. */
+const outOf = (said: Said[], assigned: string[]): PersonId[] =>
+  said.filter(row => row.intent === 'out' && assigned.includes(row.userId)).map(row => row.userId)
+
 function tallyOf(said: Said[], assigned: string[]): AgendaTally {
   const onRoster = new Set(assigned)
   const counted = (intent: Said['intent']) => said.filter(row => row.intent === intent).length
@@ -225,8 +232,7 @@ function tallyOf(said: Said[], assigned: string[]): AgendaTally {
 
   return {
     in: counted('in'),
-    // Only its own people's: somebody who left is out of nothing, as `quorumOf` says.
-    out: said.filter(row => row.intent === 'out' && onRoster.has(row.userId)).length,
+    out: outOf(said, assigned).length,
     maybe: counted('maybe'),
     noReply: assigned.length - heard
   }

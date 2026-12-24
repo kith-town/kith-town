@@ -492,6 +492,10 @@ st-footer.site-footer.waiting {
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 12px;
 }
+/* Your own campaigns: rows, wide enough that a name is read whole. */
+.own-campaigns {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+}
 .section-head {
   display: flex;
   flex-wrap: wrap;
@@ -739,8 +743,131 @@ st-segmented::part(option) {
     min-height: 44px;
   }
 }
-.panel-row.jeopardy {
-  box-shadow: inset 2px 0 0 var(--maybe);
+/*
+ * A session, in any list of them (SessionLine.tsx): when, what, how it stands and your answer, two
+ * lines high. A press changes what the parts say, never where they are: how it stands has two lines
+ * from the start, and on a phone who can't make it goes beside the button.
+ */
+.session-row {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr) auto;
+  grid-template-areas:
+    'day what action'
+    'status status status'
+    'out out out';
+  gap: 4px 16px;
+}
+.session-row p {
+  margin: 0;
+}
+.session-day {
+  grid-area: day;
+  display: grid;
+  align-self: start;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.session-day > strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+.session-what {
+  grid-area: what;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+.session-what :is(strong, .title-link) {
+  font-size: 15px;
+  font-weight: 600;
+}
+.session-what > .muted,
+.session-what .gm-word {
+  font-size: 13px;
+}
+.session-status {
+  grid-area: status;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-height: 22px;
+  font-size: 13px;
+}
+.session-out {
+  grid-area: out;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--out);
+}
+.session-answer {
+  grid-area: action;
+}
+/* Called off, or already played: still there to be found, and quieter than what is on. */
+.session-row.off :is(strong, .title-link) {
+  color: var(--muted);
+}
+.session-row.off .session-what :is(strong, .title-link) {
+  text-decoration: line-through;
+}
+@media (min-width: 641px) {
+  /* A list with an In / Maybe / Out in it gives every row the room for one. */
+  .panel:has(.session-answer > .segmented) {
+    --answer-column: 148px;
+  }
+  .session-row {
+    /* The answer's column is as wide on every row, so the seats stand in one line down the list. */
+    grid-template-columns: 88px minmax(0, 1fr) minmax(0, max-content) var(--answer-column, 124px);
+    grid-template-areas:
+      'day what status action'
+      'day what out action';
+  }
+  .session-what,
+  .session-day {
+    align-self: center;
+  }
+  .session-status {
+    justify-content: flex-end;
+    align-self: end;
+  }
+  .session-out {
+    min-height: 18px;
+    text-align: right;
+  }
+  /* Nothing under the seats, and nothing to press that could change that. */
+  .session-row:not(:has(.session-answer)) .session-out:empty {
+    display: none;
+  }
+  .session-row:not(:has(.session-answer)):has(.session-out:empty) .session-status {
+    grid-row: 1 / -1;
+    align-self: center;
+  }
+  .session-answer {
+    justify-self: end;
+  }
+}
+@media (max-width: 640px) {
+  .session-row {
+    grid-template-columns: 76px auto minmax(0, 1fr);
+    grid-template-areas:
+      'day what what'
+      '. status status'
+      '. action out';
+    gap: 4px 12px;
+    padding-block: 12px;
+  }
+  .session-answer {
+    margin-top: 4px;
+  }
+  .session-row:not(:has(.session-answer)) .session-out {
+    grid-column: 2 / -1;
+  }
+  .session-status:empty,
+  .session-row:not(:has(.session-answer)) .session-out:empty {
+    display: none;
+  }
 }
 .panel-row.next {
   box-shadow: inset 2px 0 0 var(--accent);
@@ -1980,6 +2107,15 @@ st-footer.site-footer::part(footer) {
   gap: 0 22px;
   padding-block: 0;
 }
+/* On a phone, two rows: the links, then the stamps, clear of each other and of the screen's end. */
+@media (max-width: 640px) {
+  st-footer.site-footer::part(footer) {
+    padding-block: 4px 12px;
+  }
+  st-footer.site-footer::part(links) {
+    column-gap: 12px;
+  }
+}
 st-footer.site-footer::part(note) {
   display: none;
 }
@@ -2058,6 +2194,17 @@ body:has(.show) st-footer.site-footer {
   }
 }
 
+/* What can wait: one panel of plain lines, where a hairline is all that parts them. */
+.inbox.quiet {
+  gap: 0;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+.inbox.quiet > li:last-child > st-inbox-item {
+  border-bottom: 0;
+}
 /* The inbox: one card a thing waiting, and anything it opens just under it. */
 .inbox {
   display: flex;
@@ -2125,6 +2272,14 @@ st-inbox-item {
 a.month-session:hover {
   color: var(--text);
   background: var(--border);
+}
+/* The words that fold a day's session into its campaign and its number. */
+.month-session .muted {
+  font-size: inherit;
+}
+.month-session.past {
+  background: none;
+  color: var(--muted);
 }
 .month-session.in {
   --pill: var(--in);
