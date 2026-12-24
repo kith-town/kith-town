@@ -30,12 +30,12 @@
 /* Lantern, hotter (brand/README.md): the colours only Kith uses, dark. */
 :root,
 [data-st-mode='dark'] {
-  --raised: #31241c;
+  --raised: #3c2d23;
   /* The header and the footer: the panels' colour in the dark, a shade under the page on paper. */
   --bar: #261b15;
   /* A picker's arrow, in the muted ink. */
   --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4.5 6 8.5 10 4.5' fill='none' stroke='%23cdbcad' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  --rule: #3a2b21;
+  --rule: #4d3b2f;
   --link: #ff9a66;
   --lead-wash: #3a2c14;
   --lead-edge: #b08a3a;
@@ -53,14 +53,14 @@
 /* The same on paper. */
 [data-st-mode='light'] {
   --raised: #e9d9c4;
-  --bar: #f2e6d6;
+  --bar: #ecdcc6;
   --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4.5 6 8.5 10 4.5' fill='none' stroke='%236b5547' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  --rule: #e6d4bf;
-  --link: #b3440f;
+  --rule: #ead9c4;
+  --link: #b83e0e;
   --lead-wash: #f6e8c6;
   --lead-edge: #c9a24f;
   --seats: #e3d1bc;
-  --primary: #c4420f;
+  --primary: #b83e0e;
 }
 /* Brand art comes in coal and paper: each mode shows its own (ModeArt.tsx). */
 :root[data-st-mode='light'] .art-coal,
@@ -421,11 +421,13 @@ img {
 .show[aria-busy='true']:empty::after {
   margin: auto;
 }
-/* A page still waiting on its first answers (together.ts): what needs none stands, the rest is laid
-   out unseen and shown at once, with ghosts in its room (Ghosts.tsx). Its footer waits with it, so it never starts high and drops. */
-[data-waiting='held'] > :not(h1, .page-head, .table-tabs, .stands, .ghosts),
-[data-waiting='held'] > .page-head > :not(h1, .stands),
-body:has([data-waiting='held']:not(.nobody-yet)) st-footer.site-footer {
+/* A page still waiting on its first answers (@kithtown/ui/held.css): its head and its tabs stand too,
+   with the head's own answers unseen, and ghosts hold the rest's room (Ghosts.tsx). */
+[data-waiting='held'] > :is(.page-head, .table-tabs) {
+  visibility: visible;
+  order: 0;
+}
+[data-waiting='held'] > .page-head > :not(h1, .st-stands) {
   visibility: hidden;
 }
 /* Where nobody has said yet who is reading: hidden the same, and for as long at most. */
@@ -434,15 +436,9 @@ body:has(main[aria-busy='true']:empty) st-footer.site-footer,
 st-footer.site-footer.waiting {
   animation: say-loading 0s 4s both;
 }
-[data-waiting='held'] > :not(h1, .page-head, .table-tabs, .stands, .ghosts) {
-  order: 2;
-}
 /* Ghosts.tsx: what stands in the room of what is coming. */
-:is(.ghosts, .ghost-name, .ghost-side, .ghost-box, .ghost-lines) {
+:is(.st-ghosts, .ghost-name, .ghost-side, .ghost-box, .ghost-lines) {
   --st-ghost: var(--rule);
-}
-.ghosts {
-  order: 1;
 }
 :is(.ghost-row, .ghost-side) st-ghost[box] {
   --st-ghost-width: 112px;
@@ -486,13 +482,6 @@ st-footer.site-footer.waiting {
 }
 .ghost-name > st-ghost {
   max-width: 9em;
-}
-/* What was held too long shows, and says there is more to come. */
-[data-waiting='late']::after {
-  content: 'Loading…';
-  order: 1;
-  color: var(--muted);
-  animation: say-loading 0s 1s both;
 }
 @keyframes say-loading {
   from {
@@ -2208,25 +2197,11 @@ a.month-session:hover {
 .month-list {
   display: none;
 }
-/* On a phone a day holds only a mark per session; the words are in the list under the month. */
-@media (max-width: 640px) {
-  .agenda-month st-month {
-    --st-month-day-height: 3.25rem;
-  }
-  .month-session {
-    height: 6px;
-    padding: 0;
-    border-left-width: 0;
-    background: var(--pill, var(--muted));
-    box-shadow: none;
-  }
-  .month-session > [aria-hidden] {
-    display: none;
-  }
-  .month-session.out {
-    text-decoration: none;
-    opacity: 0.6;
-  }
+/* There a day is one button with a dot per session, and the picked day's sessions are the list. */
+.agenda-month {
+  container-type: inline-size;
+}
+@container (max-width: 639px) {
   .month-list {
     display: flex;
   }

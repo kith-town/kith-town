@@ -13,6 +13,8 @@ export interface StateProps {
   readonly heading?: string | undefined
   readonly message?: string | undefined
   readonly compact?: boolean | undefined
+  /** A line at the start of its section, for one that is empty in a full page. */
+  readonly line?: boolean | undefined
 }
 
 export const State: Wrapper<StateProps> = wrap<StateProps>('st-state')

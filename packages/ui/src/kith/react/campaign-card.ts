@@ -34,6 +34,8 @@ export interface CampaignCardProps {
   readonly openLabel?: string | undefined
   readonly runningLabel?: string | undefined
   readonly formingLabel?: string | undefined
+  readonly breakLabel?: string | undefined
+  readonly endedLabel?: string | undefined
   readonly nextLabel?: string | undefined
   readonly seatLabel?: string | undefined
   readonly seatsLabel?: string | undefined

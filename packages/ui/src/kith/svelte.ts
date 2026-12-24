@@ -35,6 +35,8 @@ declare module 'svelte/elements' {
       readonly 'open-label'?: string | undefined
       readonly 'running-label'?: string | undefined
       readonly 'forming-label'?: string | undefined
+      readonly 'break-label'?: string | undefined
+      readonly 'ended-label'?: string | undefined
       readonly 'next-label'?: string | undefined
       readonly 'seat-label'?: string | undefined
       readonly 'seats-label'?: string | undefined
@@ -78,6 +80,15 @@ declare module 'svelte/elements' {
       readonly 'reminders-href'?: string | undefined
       /** Member variant: the reader picked an answer; save it and hand back `campaign` with it. */
       readonly 'onst-answer'?: (event: CustomEvent<CampaignCardAnswerDetail>) => void
+    }
+    'st-campaign-row': Base & {
+      readonly campaign?: CampaignCardData | undefined
+      readonly href?: string | undefined
+      readonly 'time-zone'?: string | undefined
+      readonly 'running-label'?: string | undefined
+      readonly 'forming-label'?: string | undefined
+      readonly 'break-label'?: string | undefined
+      readonly 'ended-label'?: string | undefined
     }
     'st-campaign': Base & {
       readonly 'rail-label'?: string | undefined

@@ -39,7 +39,19 @@ export interface RefuseOptions {
    */
   notFound?: boolean
   /** Fields every page's head must carry. Default `{ require: ['title'] }`. */
-  head?: boolean | { require?: readonly HeadField[]; ignore?: readonly string[] }
+  head?:
+    | boolean
+    | {
+        require?: readonly HeadField[]
+        ignore?: readonly string[]
+        /**
+         * No two pages may share a title or a description. Off by default;
+         * `true` turns it on, `allow` names routes (with all under them) that
+         * may share: the pages of one long list. A page kept out of search
+         * (`noindex`), or whose canonical is another page, never counts.
+         */
+        unique?: boolean | { allow?: readonly string[] }
+      }
   /**
    * Route prefixes whose pages no check reads: pages the site builds for
    * another host (a script moves them there), whose links reach that host's
@@ -427,8 +439,12 @@ export function homeProblems(
 const attr = (tag: string, name: string): string | undefined =>
   attributes(tag).find(([key]) => key === name)?.[1]
 
-/** Which of `fields` a page's head is missing. */
-export function missingHead(html: string, fields: readonly HeadField[]): HeadField[] {
+/** What a page's head says. */
+function readHead(html: string): {
+  readonly title: string
+  readonly metas: readonly string[]
+  readonly links: readonly string[]
+} {
   // The head's own tags: not an inline SVG's or a template's, and not commented out.
   const head = (/<head\b[^>]*>([\s\S]*?)<\/head>/i.exec(html)?.[1] ?? '')
     .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
@@ -437,16 +453,25 @@ export function missingHead(html: string, fields: readonly HeadField[]): HeadFie
   const tags = [...head.matchAll(TAG)].map(m => m[0])
   const metas = tags.filter(tag => /^<meta\b/i.test(tag))
   const links = tags.filter(tag => /^<link\b/i.test(tag))
+  const title = decode(/<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(head)?.[1] ?? '')
+    .replace(/[\s\u00a0\u200b]+/g, ' ')
+    .trim()
+  return { title, metas, links }
+}
+
+/** The content of the first `<meta name="…">` of this name. */
+const named = (metas: readonly string[], name: string): string =>
+  attr(metas.find(tag => attr(tag, 'name')?.toLowerCase() === name) ?? '', 'content')?.trim() ?? ''
+
+/** Which of `fields` a page's head is missing. */
+export function missingHead(html: string, fields: readonly HeadField[]): HeadField[] {
+  const { title, metas, links } = readHead(html)
   const meta = (key: 'name' | 'property', value: string): boolean =>
     metas.some(
       tag => attr(tag, key)?.toLowerCase() === value && (attr(tag, 'content') ?? '').trim() !== ''
     )
   const has: Record<HeadField, () => boolean> = {
-    title: () =>
-      decode(/<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(head)?.[1] ?? '').replace(
-        /[\s\u00a0\u200b]+/g,
-        ''
-      ) !== '',
+    title: () => title !== '',
     description: () => meta('name', 'description'),
     canonical: () =>
       links.some(
@@ -472,10 +497,39 @@ export function headProblems(
   return problems
 }
 
+/** Titles and descriptions more than one page has. One whose canonical is another page never counts. */
+export function sharedHeads(
+  pages: readonly BuiltPage[],
+  ignore: readonly string[] = [],
+  facts: Pick<SiteFacts, 'site' | 'base'> = {}
+): string[] {
+  const bare = (route: string): string =>
+    (withoutBase(route, facts.base) ?? route).replace(/\/$/, '')
+  const seen = new Map<string, string[]>()
+  for (const page of pages) {
+    if (isRedirectPage(page.html) || ignored(page.route, ignore)) continue
+    const { title, metas, links } = readHead(page.html)
+    if (/\bnoindex\b/i.test(named(metas, 'robots'))) continue
+    const canonical = links.find(tag => attr(tag, 'rel')?.toLowerCase() === 'canonical')
+    const home = sitePath(attr(canonical ?? '', 'href') ?? '', page.route, facts.site)
+    if (home !== null && bare(home) !== bare(page.route)) continue
+    for (const [field, words] of [
+      ['title', title],
+      ['description', named(metas, 'description')]
+    ] as const) {
+      if (words === '') continue
+      const key = `${field} "${words}"`
+      seen.set(key, [...(seen.get(key) ?? []), page.route])
+    }
+  }
+  return [...seen]
+    .filter(([, routes]) => routes.length > 1)
+    .map(([key, routes]) => `${routes.length} pages share the ${key}: ${routes.join(', ')}`)
+}
+
 /**
  * The facts the dead-link checks read: with `deadLinks.onDemand`, the site's
- * own answer stands for the on-demand routes. It gets a path (`/a/`, `/a`),
- * never an empty one.
+ * own answer stands for the on-demand routes. It never gets an empty path.
  */
 export function linkFacts(facts: SiteFacts, deadLinks: RefuseOptions['deadLinks']): SiteFacts {
   const answers = typeof deadLinks === 'object' ? deadLinks.onDemand : undefined
@@ -504,8 +558,12 @@ export function refusals(
     problems.push(...homeProblems(pages, home === true ? {} : home, facts.onDemand))
   if (notFound) problems.push(...notFoundProblems(facts))
   if (head !== false) {
-    const { require = ['title'], ignore = [] } = head === true ? {} : head
+    const { require = ['title'], ignore = [], unique = false } = head === true ? {} : head
     problems.push(...headProblems(pages, require, ignore))
+    if (unique !== false) {
+      const allow = unique === true ? [] : (unique.allow ?? [])
+      problems.push(...sharedHeads(pages, [...ignore, ...allow], facts))
+    }
   }
   if (dead !== false)
     problems.push(

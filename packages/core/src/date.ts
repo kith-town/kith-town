@@ -37,3 +37,60 @@ export function zoneLabel(zone: string, at: Date = new Date()): string {
     return name
   }
 }
+
+/**
+ * The day it is where the person is, as `2026-12-24`: a session in the evening
+ * is that evening's, never the next day's by UTC.
+ */
+export function localDay(now: Date = new Date()): string {
+  const two = (n: number): string => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`
+}
+
+/** How a session's date is written: in `timeZone` (default the reader's), in `locale` (default theirs). */
+export interface SessionDateOptions {
+  readonly timeZone?: string
+  readonly locale?: string
+  /** The words for a day near enough to name; without them its date is written. */
+  readonly today?: string
+  readonly tomorrow?: string
+  /** Now, for a test. */
+  readonly now?: Date
+}
+
+const zoned = (options: SessionDateOptions): { timeZone?: string } =>
+  options.timeZone === undefined ? {} : { timeZone: options.timeZone }
+
+/** A session's day: "Fri, Dec 25". `at` is in seconds, as Kith.town sends it. */
+export function sessionDay(at: number, options: SessionDateOptions = {}): string {
+  return new Date(at * 1000).toLocaleDateString(options.locale, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    ...zoned(options)
+  })
+}
+
+/** A session's hour: "7:00 PM". */
+export function sessionHour(at: number, options: SessionDateOptions = {}): string {
+  return new Date(at * 1000).toLocaleTimeString(options.locale, {
+    hour: 'numeric',
+    minute: '2-digit',
+    ...zoned(options)
+  })
+}
+
+/**
+ * When a session is: "Fri, Dec 25, 7:00 PM", or "Tomorrow, 7:00 PM" where
+ * `tomorrow` gives the word. A comma, never "at" or a dot; say the time zone
+ * once a page, not in every date.
+ */
+export function sessionWhen(at: number, options: SessionDateOptions = {}): string {
+  const now = options.now ?? new Date()
+  // The calendar day in the reader's zone, as a number of days.
+  const dayOf = (date: Date): number =>
+    Date.parse(date.toLocaleDateString('en-CA', zoned(options))) / 86_400_000
+  const away = dayOf(new Date(at * 1000)) - dayOf(now)
+  const near = away === 0 ? options.today : away === 1 ? options.tomorrow : undefined
+  return `${near ?? sessionDay(at, options)}, ${sessionHour(at, options)}`
+}

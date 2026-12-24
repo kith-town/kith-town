@@ -19,7 +19,7 @@
 //
 // Pressing its button fires `st-link`, with the table they picked or null for a
 // new one (`detail.campaignId`), and leaves it open: the site records the link (`busy` meanwhile, `error` if it could not), closes it and carries on to
-// the new campaign. Not now, Escape and × close it and fire `st-cancel`,
+// the new campaign. Cancel, Escape and × close it and fire `st-cancel`,
 // except while `busy`: the link may already be made, so it waits for the answer.
 // `signed-out` asks them to sign in instead; the site sends them there.
 //
@@ -224,7 +224,7 @@ export class StLinkDialog extends StElement {
         ${this.away || (this.linked && !this.signedOut) ? nothing : this.#terms()}
         <p class="error" part="error" role="alert">${this.error || nothing}</p>
       </div>
-      <st-button slot="actions" part="cancel" ?disabled=${this.busy} @click=${() => this.#cancel()}>Not now</st-button>
+      <st-button slot="actions" part="cancel" ?disabled=${this.busy} @click=${() => this.#cancel()}>Cancel</st-button>
       <st-button
         slot="actions"
         part="link"

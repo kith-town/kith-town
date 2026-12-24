@@ -2,7 +2,18 @@ export type { About, AboutRun, LoadAboutOptions } from './about'
 export { ABOUT_FALLBACK, loadAbout } from './about'
 export type { StreamCharacter, StreamCharacterInput, StreamCondition, StreamTrack } from './carry'
 export { decodeLinkCode, encodeLinkCode, streamCharacter, VELLUM_APP_URL, vellumUrl } from './carry'
-export { longDay, zoneLabel, zoneName } from './date'
+export {
+  localDay,
+  longDay,
+  sessionDay,
+  sessionHour,
+  sessionWhen,
+  zoneLabel,
+  zoneName
+} from './date'
+export type { SessionDateOptions } from './date'
+export type { ListFilter, PickedChips } from './list-filter'
+export { hasPicked, holdsWords, readListFilter, writeListFilter } from './list-filter'
 export type {
   Book,
   Edition,

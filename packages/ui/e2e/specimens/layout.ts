@@ -146,7 +146,7 @@ export const LAYOUT: Specimens = {
     },
     {
       state: 'with something to do first',
-      markup: html`<st-confirm open heading="Delete Wren Ashby?" message="Deleted for good: the sheet. Kept: the campaign." confirm-label="Delete" danger .first=${{ label: 'Export a copy first', does: () => undefined }}></st-confirm>`
+      markup: html`<st-confirm open heading="Delete Wren Ashby?" gone="Deleted: the sheet and its notes." kept="Kept: the campaign." confirm-label="Delete" danger .first=${{ label: 'Export a copy first', does: () => undefined }}></st-confirm>`
     }
   ],
   'st-offline': [
@@ -163,6 +163,30 @@ export const LAYOUT: Specimens = {
     {
       state: 'a box beside a line',
       markup: html`<st-ghost box style="--st-ghost-width: 8rem"></st-ghost><st-ghost label=""></st-ghost>`
+    }
+  ],
+  'st-band': [
+    {
+      state: 'quiet',
+      markup: html`<st-band>Draft restored.<st-button slot="action" size="sm">Start over</st-button></st-band>`
+    },
+    {
+      state: 'danger',
+      markup: html`<st-band tone="danger">Last lantern gone out.<st-button slot="action" size="sm">Relight</st-button></st-band>`
+    }
+  ],
+  'st-menu': [
+    {
+      state: 'closed',
+      markup: html`<st-menu label="More for Wren Ashby"><button type="button">Edit</button></st-menu>`
+    },
+    {
+      state: 'open',
+      markup: html`<st-menu open label="More for Wren Ashby">
+        <button type="button">Edit</button>
+        <a href="#print">Print</a>
+        <button type="button" data-danger>Remove</button>
+      </st-menu>`
     }
   ],
   'st-stop-sign': [

@@ -6,16 +6,40 @@
 //     <a slot="2026-12-18" href="/tables/hollow-crown/">The Hollow Crown</a>
 //   </st-month>
 //
-// `week-start` is 1 (Monday, the default) or 0 (Sunday); `locale` names the
-// language for the month and weekday names. The site draws its own previous
+// On a phone a day is one button the whole square wide, with a dot for each
+// thing in it: pressing it fires `st-pick` with its date, and the site lists
+// that day under the grid (`picked` marks it). There the children themselves
+// are not drawn.
+//
+// `week-start` is 1 (Monday) or 0 (Sunday); left out, it is the locale's own.
+// `locale` names the language for the month and weekday names. The site draws its own previous
 // and next links around it: the element shows the month it is given.
 import { css, html, nothing } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
-import { StElement, define } from './internal/element'
-import { tokens } from './internal/styles'
+import { StElement, define, emit, watchChildren } from './internal/element'
+import { ringInside, tokens } from './internal/styles'
 
 /** A day of the grid: its ISO date and day of month, or null for a blank. */
 export type MonthCell = { readonly date: string; readonly day: number } | null
+
+export type StPickEvent = CustomEvent<{ readonly date: string }>
+
+/** Dots drawn for one day: more than this is a busy day all the same. */
+const MOST_DOTS = 3
+
+/** The day a week starts on where `locale` is spoken: Monday, where it is not Sunday or the browser can't say. */
+function startOf(locale: string | undefined): 0 | 1 {
+  try {
+    const spoken = new Intl.Locale(locale ?? new Intl.DateTimeFormat().resolvedOptions().locale)
+    const info = spoken as Intl.Locale & {
+      getWeekInfo?: () => { firstDay: number }
+      weekInfo?: { firstDay: number }
+    }
+    return (info.getWeekInfo?.() ?? info.weekInfo)?.firstDay === 7 ? 0 : 1
+  } catch {
+    return 1
+  }
+}
 
 const pad = (n: number): string => String(n).padStart(2, '0')
 
@@ -47,6 +71,7 @@ export class StMonth extends StElement {
     css`
       :host {
         display: block;
+        container-type: inline-size;
         color: var(--_ink);
         font: var(--_text-sm) / 1.4 var(--_font-body);
       }
@@ -93,6 +118,77 @@ export class StMonth extends StElement {
         gap: var(--_space-1);
         margin-block-start: var(--_space-1);
       }
+      .pick {
+        display: none;
+      }
+      @container (max-width: 639px) {
+        td {
+          block-size: auto;
+          padding: 0;
+        }
+        th {
+          padding-inline: 0;
+          text-align: center;
+        }
+        [part~='date'],
+        .events {
+          display: none;
+        }
+        .pick {
+          display: grid;
+          align-content: center;
+          justify-items: center;
+          gap: 3px;
+          inline-size: 100%;
+          min-block-size: max(var(--_tap), 3rem);
+          padding: 0;
+          border: 0;
+          background: none;
+          color: var(--_ink-muted);
+          font: inherit;
+          font-variant-numeric: tabular-nums;
+          cursor: pointer;
+        }
+        td.has .pick {
+          color: var(--_ink);
+          font-weight: 700;
+        }
+        td[aria-current='date'] .pick {
+          color: var(--_brand);
+          font-weight: 700;
+          text-decoration: underline;
+          text-underline-offset: 3px;
+        }
+        td .pick[aria-pressed='true'],
+        td.has .pick[aria-pressed='true'],
+        td[aria-current='date'] .pick[aria-pressed='true'] {
+          background: var(--_brand);
+          color: var(--_on-brand);
+        }
+        .pick:focus-visible {
+          ${ringInside}
+        }
+      }
+      .dots {
+        display: flex;
+        gap: 3px;
+        block-size: 6px;
+      }
+      .dots i {
+        inline-size: 6px;
+        block-size: 6px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+      @media (forced-colors: active) {
+        .dots i {
+          forced-color-adjust: none;
+          background: ButtonText;
+        }
+        .pick[aria-pressed='true'] {
+          border: 3px solid Highlight;
+        }
+      }
       ::slotted(*) {
         display: block;
         overflow: hidden;
@@ -107,24 +203,86 @@ export class StMonth extends StElement {
     today: { type: String },
     weekStart: { type: Number, attribute: 'week-start' },
     locale: { type: String },
-    heading: { type: String }
+    heading: { type: String },
+    picked: { type: String },
+    itemLabel: { type: String, attribute: 'item-label' },
+    itemsLabel: { type: String, attribute: 'items-label' },
+    counts: { state: true }
   }
 
   /** The month shown, "YYYY-MM". */
   declare month: string
   /** Today's date, "YYYY-MM-DD", marked when it falls in this month. */
   declare today: string | undefined
-  /** 1 starts the week on Monday, 0 on Sunday. */
-  declare weekStart: 0 | 1
+  /** 1 starts the week on Monday, 0 on Sunday; left out, as the locale does. */
+  declare weekStart: 0 | 1 | undefined
   /** The language for month and weekday names, such as "en-GB". */
   declare locale: string | undefined
   /** The caption; defaults to the month's name and year. An empty one draws none. */
   declare heading: string | undefined
 
+  /** On a phone, the day whose things the site lists, "YYYY-MM-DD". */
+  declare picked: string | undefined
+  /** One thing in a day, and several, as a day's button counts them. Defaults to "session" and "sessions". */
+  declare itemLabel: string
+  declare itemsLabel: string
+  /** How many children each day has. */
+  declare counts: ReadonlyMap<string, number>
+
   constructor() {
     super()
     this.month = ''
-    this.weekStart = 1
+    this.itemLabel = 'session'
+    this.itemsLabel = 'sessions'
+    this.counts = new Map()
+  }
+
+  #stop: (() => void) | undefined
+
+  override connectedCallback(): void {
+    super.connectedCallback()
+    this.#stop = watchChildren(this, () => {
+      const counts = new Map<string, number>()
+      for (const child of this.children) {
+        const day = child.getAttribute('slot')
+        if (day) counts.set(day, (counts.get(day) ?? 0) + 1)
+      }
+      this.counts = counts
+    })
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback()
+    this.#stop?.()
+  }
+
+  /** "Friday, December 25, 2 sessions": what a day's button is called. */
+  #named(date: string, count: number): string {
+    const day = new Intl.DateTimeFormat(this.locale, {
+      weekday: 'long',
+      month: 'long',
+      day: 'numeric',
+      timeZone: 'UTC'
+    }).format(new Date(`${date}T00:00:00Z`))
+    return count === 0 ? day : `${day}, ${count} ${count === 1 ? this.itemLabel : this.itemsLabel}`
+  }
+
+  #day({ date, day }: NonNullable<MonthCell>): TemplateResult {
+    const count = this.counts.get(date) ?? 0
+    return html`<td class=${count > 0 ? 'has' : ''} part="day" data-date=${date} aria-current=${date === this.today ? 'date' : nothing}>
+      <span part="date">${day}</span>
+      <button
+        class="pick"
+        part="pick"
+        type="button"
+        aria-label=${this.#named(date, count)}
+        aria-pressed=${String(date === this.picked)}
+        @click=${() => emit(this, 'st-pick', { date })}
+      >
+        ${day}<span class="dots">${Array.from({ length: Math.min(count, MOST_DOTS) }, () => html`<i></i>`)}</span>
+      </button>
+      <div class="events"><slot name=${date}></slot></div>
+    </td>`
   }
 
   /** Weekday names in the week's order, long (for screen readers) and short. */
@@ -143,7 +301,8 @@ export class StMonth extends StElement {
     // rather than throwing out of a render or a server-side page.
     const month = /^\d{4}-(\d{2})$/.exec(this.month)
     if (month === null || Number(month[1]) < 1 || Number(month[1]) > 12) return nothing
-    const weekStart = this.weekStart === 0 ? 0 : 1
+    const weekStart =
+      this.weekStart === 0 || this.weekStart === 1 ? this.weekStart : startOf(this.locale)
     const weeks = monthWeeks(this.month, weekStart)
     const caption =
       this.heading ??
@@ -160,12 +319,7 @@ export class StMonth extends StElement {
       <tbody>${weeks.map(
         week =>
           html`<tr>${week.map(cell =>
-            cell === null
-              ? html`<td class="blank" part="blank"></td>`
-              : html`<td part="day" data-date=${cell.date} aria-current=${cell.date === this.today ? 'date' : nothing}>
-                <span part="date">${cell.day}</span>
-                <div class="events"><slot name=${cell.date}></slot></div>
-              </td>`
+            cell === null ? html`<td class="blank" part="blank"></td>` : this.#day(cell)
           )}</tr>`
       )}</tbody>
     </table>`

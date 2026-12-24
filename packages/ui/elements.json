@@ -294,6 +294,16 @@
         "attribute": "forming-label"
       },
       {
+        "name": "breakLabel",
+        "type": "string",
+        "attribute": "break-label"
+      },
+      {
+        "name": "endedLabel",
+        "type": "string",
+        "attribute": "ended-label"
+      },
+      {
         "name": "nextLabel",
         "type": "string",
         "attribute": "next-label"
@@ -513,6 +523,50 @@
     ]
   },
   {
+    "module": "kith/campaign-row",
+    "name": "CampaignRow",
+    "tag": "st-campaign-row",
+    "types": {
+      "kith/campaign-card": ["CampaignCardData"]
+    },
+    "props": [
+      {
+        "name": "campaign",
+        "type": "CampaignCardData"
+      },
+      {
+        "name": "href",
+        "type": "string"
+      },
+      {
+        "name": "timeZone",
+        "type": "string",
+        "attribute": "time-zone"
+      },
+      {
+        "name": "runningLabel",
+        "type": "string",
+        "attribute": "running-label"
+      },
+      {
+        "name": "formingLabel",
+        "type": "string",
+        "attribute": "forming-label"
+      },
+      {
+        "name": "breakLabel",
+        "type": "string",
+        "attribute": "break-label"
+      },
+      {
+        "name": "endedLabel",
+        "type": "string",
+        "attribute": "ended-label"
+      }
+    ],
+    "events": []
+  },
+  {
     "module": "kith/campaign",
     "name": "Campaign",
     "tag": "st-campaign",
@@ -625,6 +679,16 @@
         "type": "string"
       },
       {
+        "name": "gone",
+        "type": "string",
+        "doc": "What goes for good, in one line."
+      },
+      {
+        "name": "kept",
+        "type": "string",
+        "doc": "What stays, on the line under it."
+      },
+      {
         "name": "confirmLabel",
         "type": "string",
         "attribute": "confirm-label"
@@ -666,7 +730,18 @@
     "module": "data-table",
     "name": "DataTable",
     "tag": "st-data-table",
-    "props": [],
+    "props": [
+      {
+        "name": "label",
+        "type": "string",
+        "doc": "The table for a screen reader; without one its caption names it."
+      },
+      {
+        "name": "cards",
+        "type": "boolean",
+        "doc": "On a phone, a card for each row."
+      }
+    ],
     "events": []
   },
   {
@@ -879,6 +954,32 @@
       {
         "name": "datetime",
         "type": "string"
+      },
+      {
+        "name": "quiet",
+        "type": "boolean",
+        "doc": "For what can wait: a plain row, not a card."
+      }
+    ],
+    "events": []
+  },
+  {
+    "module": "save-bar",
+    "name": "SaveBar",
+    "tag": "st-save-bar",
+    "types": {
+      "save-bar": ["SaveState"]
+    },
+    "reexportTypes": true,
+    "props": [
+      {
+        "name": "state",
+        "type": "SaveState"
+      },
+      {
+        "name": "message",
+        "type": "string",
+        "doc": "In place of the state's own words."
       }
     ],
     "events": []
@@ -1187,9 +1288,35 @@
       {
         "name": "heading",
         "type": "string"
+      },
+      {
+        "name": "picked",
+        "type": "string",
+        "doc": "On a phone, the day whose things the site lists."
+      },
+      {
+        "name": "itemLabel",
+        "type": "string",
+        "attribute": "item-label"
+      },
+      {
+        "name": "itemsLabel",
+        "type": "string",
+        "attribute": "items-label"
       }
     ],
-    "events": []
+    "events": [
+      {
+        "name": "onStPick",
+        "event": "st-pick",
+        "type": "StPickEvent",
+        "doc": "On a phone, a day was pressed."
+      }
+    ],
+    "types": {
+      "month": ["StPickEvent"]
+    },
+    "reexportTypes": true
   },
   {
     "module": "note",
@@ -1238,6 +1365,22 @@
         "doc": "The browser went offline or came back."
       }
     ]
+  },
+  {
+    "module": "band",
+    "name": "Band",
+    "tag": "st-band",
+    "types": {
+      "band": ["BandTone"]
+    },
+    "reexportTypes": true,
+    "props": [
+      {
+        "name": "tone",
+        "type": "BandTone"
+      }
+    ],
+    "events": []
   },
   {
     "module": "page",
@@ -1308,6 +1451,28 @@
     ]
   },
   {
+    "module": "menu",
+    "name": "Menu",
+    "tag": "st-menu",
+    "props": [
+      {
+        "name": "open",
+        "type": "boolean"
+      },
+      {
+        "name": "label",
+        "type": "string",
+        "doc": "The button's accessible name, begun with its words."
+      },
+      {
+        "name": "words",
+        "type": "string",
+        "doc": "What the button shows; \"More\"."
+      }
+    ],
+    "events": []
+  },
+  {
     "module": "prose",
     "name": "Prose",
     "tag": "st-prose",
@@ -1362,6 +1527,17 @@
       {
         "name": "results",
         "type": "readonly SearchResult[]"
+      },
+      {
+        "name": "starters",
+        "type": "readonly SearchResult[]",
+        "doc": "Shown before anything is typed: the lookups people make most."
+      },
+      {
+        "name": "startersLabel",
+        "type": "string",
+        "attribute": "starters-label",
+        "doc": "Over the starters."
       },
       {
         "name": "filter",
@@ -1828,6 +2004,11 @@
       {
         "name": "compact",
         "type": "boolean"
+      },
+      {
+        "name": "line",
+        "type": "boolean",
+        "doc": "A line at the start of its section, for one that is empty in a full page."
       }
     ],
     "events": []

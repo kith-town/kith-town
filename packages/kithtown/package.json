@@ -287,6 +287,42 @@
         "default": "./dist/ui/focus/index.js"
       }
     },
+    "./ui/arrive": {
+      "import": {
+        "types": "./dist/ui/arrive/index.d.ts",
+        "default": "./dist/ui/arrive/index.js"
+      }
+    },
+    "./ui/roving": {
+      "import": {
+        "types": "./dist/ui/roving/index.d.ts",
+        "default": "./dist/ui/roving/index.js"
+      }
+    },
+    "./ui/stepper": {
+      "import": {
+        "types": "./dist/ui/stepper/index.d.ts",
+        "default": "./dist/ui/stepper/index.js"
+      }
+    },
+    "./ui/stuck": {
+      "import": {
+        "types": "./dist/ui/stuck/index.d.ts",
+        "default": "./dist/ui/stuck/index.js"
+      }
+    },
+    "./ui/held": {
+      "import": {
+        "types": "./dist/ui/held/index.d.ts",
+        "default": "./dist/ui/held/index.js"
+      }
+    },
+    "./ui/react/held": {
+      "import": {
+        "types": "./dist/ui/react/held/index.d.ts",
+        "default": "./dist/ui/react/held/index.js"
+      }
+    },
     "./ui/say": {
       "import": {
         "types": "./dist/ui/say/index.d.ts",
@@ -735,6 +771,7 @@
     "./kith/ui/sign-in.css": "./files/ui/css/sign-in.css",
     "./ui/focus.css": "./files/ui/css/focus.css",
     "./ui/ghost.css": "./files/ui/css/ghost.css",
+    "./ui/held.css": "./files/ui/css/held.css",
     "./ui/frame.css": "./files/ui/css/frame.css",
     "./ui/page.css": "./files/ui/css/page.css",
     "./ui/how-to.css": "./files/ui/css/how-to.css",
@@ -972,6 +1009,58 @@
       }
     },
     "./ui/astro/edit-name": "./files/ui/astro/EditName.astro",
+    "./kith/ui/campaign-row": {
+      "import": {
+        "types": "./dist/kith/ui/campaign-row/index.d.ts",
+        "default": "./dist/kith/ui/campaign-row/index.js"
+      }
+    },
+    "./kith/ui/react/campaign-row": {
+      "import": {
+        "types": "./dist/kith/ui/react/campaign-row/index.d.ts",
+        "default": "./dist/kith/ui/react/campaign-row/index.js"
+      }
+    },
+    "./kith/ui/astro/campaign-row": "./files/ui/astro/kith/CampaignRow.astro",
+    "./ui/save-bar": {
+      "import": {
+        "types": "./dist/ui/save-bar/index.d.ts",
+        "default": "./dist/ui/save-bar/index.js"
+      }
+    },
+    "./ui/react/save-bar": {
+      "import": {
+        "types": "./dist/ui/react/save-bar/index.d.ts",
+        "default": "./dist/ui/react/save-bar/index.js"
+      }
+    },
+    "./ui/astro/save-bar": "./files/ui/astro/SaveBar.astro",
+    "./ui/band": {
+      "import": {
+        "types": "./dist/ui/band/index.d.ts",
+        "default": "./dist/ui/band/index.js"
+      }
+    },
+    "./ui/react/band": {
+      "import": {
+        "types": "./dist/ui/react/band/index.d.ts",
+        "default": "./dist/ui/react/band/index.js"
+      }
+    },
+    "./ui/astro/band": "./files/ui/astro/Band.astro",
+    "./ui/menu": {
+      "import": {
+        "types": "./dist/ui/menu/index.d.ts",
+        "default": "./dist/ui/menu/index.js"
+      }
+    },
+    "./ui/react/menu": {
+      "import": {
+        "types": "./dist/ui/react/menu/index.d.ts",
+        "default": "./dist/ui/react/menu/index.js"
+      }
+    },
+    "./ui/astro/menu": "./files/ui/astro/Menu.astro",
     "./worker": {
       "import": {
         "types": "./dist/worker/index.d.ts",

@@ -40,7 +40,7 @@ export interface GameApp {
 }
 
 /** Ember Table's page colour (web/src/styles.css `--page`), which the splash also wears. */
-export const APP_BACKGROUND = '#160f0b'
+export const APP_BACKGROUND = '#1f1610'
 
 export function scopeOf(slug: string): string {
   return `/games/${encodeURIComponent(slug)}`

@@ -4,8 +4,8 @@
 export interface CampaignCardData {
   readonly slug: string
   readonly name: string
-  /** RUNNING, or FORMING (still finding its table). */
-  readonly state: 'RUNNING' | 'FORMING'
+  /** RUNNING, FORMING (still finding its players) or HIATUS (on a break). */
+  readonly state: 'RUNNING' | 'FORMING' | 'HIATUS'
   /** It has concluded, for good: the member card says so, and offers nothing to set up. */
   readonly concluded?: boolean | undefined
   /** Takes signups right now. */

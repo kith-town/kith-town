@@ -5,6 +5,6 @@
  */
 export const MODE = {
   storageKey: 'kith.theme',
-  lightColor: '#f2e6d6',
+  lightColor: '#ecdcc6',
   darkColor: '#261b15'
 } as const

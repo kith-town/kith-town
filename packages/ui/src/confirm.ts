@@ -28,6 +28,20 @@ export class StConfirm extends StElement {
       p {
         margin: 0;
       }
+      .lines {
+        display: grid;
+        gap: var(--_space-1);
+      }
+      p + .lines {
+        margin-block-start: var(--_space-3);
+      }
+      .lines p {
+        display: grid;
+        grid-template-columns: 1.25em 1fr;
+      }
+      .lines .gone span {
+        color: var(--_danger-ink);
+      }
       .first {
         margin-block-start: var(--_space-3);
       }
@@ -41,6 +55,8 @@ export class StConfirm extends StElement {
     confirmLabel: { type: String, attribute: 'confirm-label' },
     cancelLabel: { type: String, attribute: 'cancel-label' },
     danger: { type: Boolean },
+    gone: { type: String },
+    kept: { type: String },
     first: { attribute: false }
   }
 
@@ -54,6 +70,10 @@ export class StConfirm extends StElement {
   declare cancelLabel: string
   /** Draws the confirm button as destructive. */
   declare danger: boolean
+  /** What goes for good, in one line: "Deleted: the sheet and its notes." */
+  declare gone: string | undefined
+  /** What stays, on the line under it: "Kept: the campaign and its log." */
+  declare kept: string | undefined
   /** Something to do before answering, as a quiet button under the message. It leaves the question open. */
   declare first: ConfirmFirst | undefined
 
@@ -104,6 +124,14 @@ export class StConfirm extends StElement {
       }}
     >
       ${this.message ? html`<p>${this.message}</p>` : ''}
+      ${
+        this.gone || this.kept
+          ? html`<div class="lines">
+              ${this.gone ? html`<p class="gone" part="gone"><span aria-hidden="true">✕</span>${this.gone}</p>` : ''}
+              ${this.kept ? html`<p part="kept"><span aria-hidden="true">✓</span>${this.kept}</p>` : ''}
+            </div>`
+          : ''
+      }
       <slot></slot>
       ${
         this.first
@@ -132,6 +160,8 @@ export interface ConfirmOptions {
   readonly confirmLabel?: string
   readonly cancelLabel?: string
   readonly danger?: boolean
+  readonly gone?: string
+  readonly kept?: string
   readonly first?: ConfirmFirst
 }
 
@@ -146,6 +176,8 @@ export function confirmDialog(options: ConfirmOptions): Promise<boolean> {
   if (options.confirmLabel !== undefined) element.confirmLabel = options.confirmLabel
   if (options.cancelLabel !== undefined) element.cancelLabel = options.cancelLabel
   element.danger = options.danger ?? false
+  if (options.gone !== undefined) element.gone = options.gone
+  if (options.kept !== undefined) element.kept = options.kept
   if (options.first !== undefined) element.first = options.first
   return new Promise(resolve => {
     const done = (answer: boolean): void => {

@@ -1,7 +1,8 @@
 // <st-inbox-item>: one thing waiting on someone, in a list of them: its state
 // and where it comes from on the first line, what it is as the heading, one
 // line of facts, and the buttons that act on it at the end. The buttons wrap
-// under the words on a narrow screen.
+// under the words on a narrow screen. The date stands at the first line's end,
+// and a long source is cut to that line.
 //
 //   <st-inbox-item heading="Mira can't make Thursday" time="12 min ago">
 //     <st-status slot="status" tone="danger">On hold</st-status>
@@ -43,13 +44,23 @@ export class StInboxItem extends StElement {
       }
       .meta {
         display: flex;
-        flex-wrap: wrap;
+        flex: 1 1 100%;
         align-items: center;
-        gap: var(--_space-1) var(--_space-3);
+        gap: var(--_space-3);
+        min-inline-size: 0;
         color: var(--_ink-muted);
         font-size: var(--_text-sm);
       }
+      /* One line: a long name gives way, so the date always stands at the end. */
+      .source {
+        flex: 1 1 0;
+        min-inline-size: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
       time {
+        flex: none;
         margin-inline-start: auto;
       }
       h3 {
@@ -66,6 +77,19 @@ export class StInboxItem extends StElement {
         flex-wrap: wrap;
         gap: var(--_space-2);
       }
+      /* For what can wait: a row with a hairline, not a card. */
+      :host([quiet]) {
+        border-width: 0 0 var(--_border);
+        border-radius: 0;
+        background: none;
+      }
+      :host([quiet]) article {
+        gap: var(--_space-1) var(--_space-3);
+        padding: var(--_space-2) 0;
+      }
+      :host([quiet]) h3 {
+        font: 600 var(--_text-md) / 1.4 var(--_font-body);
+      }
       [hidden] {
         display: none;
       }
@@ -76,6 +100,7 @@ export class StInboxItem extends StElement {
     heading: { type: String },
     time: { type: String },
     datetime: { type: String },
+    quiet: { type: Boolean, reflect: true },
     hasDetail: { state: true },
     hasActions: { state: true }
   }
@@ -86,12 +111,15 @@ export class StInboxItem extends StElement {
   declare time: string | undefined
   /** The same moment as a machine-readable date, for `<time datetime>`. */
   declare datetime: string | undefined
+  /** For what can wait: a plain row. Give it plain buttons, never a primary one. */
+  declare quiet: boolean
   declare hasDetail: boolean
   declare hasActions: boolean
 
   constructor() {
     super()
     this.heading = ''
+    this.quiet = false
     // Shown until the client finds none, so a server-rendered item shows them.
     this.hasDetail = true
     this.hasActions = true
@@ -114,14 +142,14 @@ export class StInboxItem extends StElement {
 
   protected override render(): TemplateResult {
     return html`<article part="item">
-      <div class="words">
-        <div class="meta" part="meta">
-          <slot name="status"></slot><slot name="source"></slot>${
+      <div class="meta" part="meta">
+          <slot name="status"></slot><span class="source" part="source"><slot name="source"></slot></span>${
             this.time === undefined
               ? nothing
               : html`<time part="time" datetime=${this.datetime ?? nothing}>${this.time}</time>`
           }
         </div>
+      <div class="words">
         <h3 part="heading">${this.heading}</h3>
         <p class="detail" part="detail" ?hidden=${!this.hasDetail}><slot></slot></p>
       </div>

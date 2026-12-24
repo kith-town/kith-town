@@ -65,7 +65,7 @@ export function Agenda() {
     <div className="stack halves-main" {...together}>
       <h1 className="visually-hidden">Agenda</h1>
       <Ghosts when={together} />
-      <div className="row stands">
+      <div className="row st-stands">
         <Segmented
           label="Show the agenda as"
           options={VIEWS}
@@ -119,7 +119,7 @@ export function Agenda() {
 /** The room its two switches take, while who is here isn't known. */
 export function AgendaBlank() {
   return (
-    <div className="row stands">
+    <div className="row st-stands">
       <GhostBox width={116} className="as-switch" />
       <GhostBox width={286} className="as-switch" />
     </div>
@@ -206,6 +206,10 @@ function MonthView({
   const real = month !== undefined && /^\d{4}-(0[1-9]|1[0-2])$/.test(month)
   const shown = real && month >= first && month <= last ? month : first
   const inMonth = rows.filter(row => dayOf(row.startsAt).startsWith(shown))
+  const [day, setDay] = useState<string>()
+  // A day pressed in another month is no longer the one shown.
+  const pickedDay = day?.startsWith(shown) ? day : undefined
+  const inList = pickedDay ? inMonth.filter(row => dayOf(row.startsAt) === pickedDay) : inMonth
   return (
     <section className="stack agenda-month" aria-label="Month">
       <div className="row" style={{ justifyContent: 'space-between' }}>
@@ -221,7 +225,12 @@ function MonthView({
           Later month
         </Button>
       </div>
-      <Month month={shown} today={today}>
+      <Month
+        month={shown}
+        today={today}
+        picked={pickedDay}
+        onStPick={event => setDay(event.detail.date === pickedDay ? undefined : event.detail.date)}
+      >
         {inMonth.map(row => {
           const status = statusOf(row)
           const label = `${time(row.startsAt)} ${row.title}, ${status.label.toLowerCase()}${row.role === 'gm' ? ', you run it' : ''}`
@@ -251,8 +260,9 @@ function MonthView({
         })}
       </Month>
       {inMonth.length > 0 ? (
-        <div className="panel month-list" style={{ flexDirection: 'column' }}>
-          {inMonth.map(row => (
+        <div className="panel month-list" style={{ flexDirection: 'column' }} aria-live="polite">
+          {inList.length === 0 ? <p className="empty">Nothing on this day.</p> : null}
+          {inList.map(row => (
             <AgendaRow
               key={row.sessionId}
               row={row}

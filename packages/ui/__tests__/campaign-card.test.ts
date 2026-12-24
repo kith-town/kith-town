@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, test } from 'bun:test'
 import { StCampaignCard, memberCampaign } from '../src/kith/campaign-card'
 import type { CampaignCardData, MemberTable } from '../src/kith/campaign-card'
+import '../src/kith/campaign-row'
+import type { StCampaignRow } from '../src/kith/campaign-row'
 import { renderElement } from '../src/ssr'
 
 afterEach(() => {
@@ -83,7 +85,7 @@ describe('st-campaign-card', () => {
   test('a reader’s own campaign says so, with its GM; its logo stands in for the initial', async () => {
     const card = await mount({ ...GAME, lead: 'Ada Grey', mine: true, logoUrl: '/logo.png' })
     expect(root(card).querySelector('[part="mine"]')?.textContent).toBe('Yours')
-    expect(root(card).querySelector('.gm')?.textContent).toBe('Run by Ada Grey')
+    expect(root(card).querySelector('.gm')?.textContent).toBe('GM: Ada Grey')
     expect(root(card).querySelector('.logo')?.getAttribute('src')).toBe('/logo.png')
     expect(root(card).querySelector('.crest')).toBeNull()
   })
@@ -113,11 +115,36 @@ describe('st-campaign-card', () => {
     expect(root(card).querySelector('footer')?.textContent).toContain('2 seats open')
   })
 
+  test('signing up only for a reader who could join; else how it stands', async () => {
+    const word = async (game: Partial<CampaignCardData>): Promise<string | null | undefined> =>
+      root(await mount({ ...GAME, ...game })).querySelector('.state:not([part="mine"])')
+        ?.textContent
+    expect(await word({ mine: true })).toBe('Forming')
+    expect(await word({ players: 5 })).toBe('Forming')
+    expect(await word({ state: 'HIATUS' })).toBe('On a break')
+    expect(await word({ concluded: true })).toBe('Concluded')
+  })
+
+  test('a campaign you are in is a row: when it meets, or how it stands', async () => {
+    const row = document.createElement('st-campaign-row') as StCampaignRow
+    row.timeZone = 'America/New_York'
+    row.campaign = { ...GAME, next: Date.UTC(2026, 11, 26, 0) / 1000 }
+    document.body.append(row)
+    await row.updateComplete
+    const said = (part: string): string | undefined =>
+      row.shadowRoot?.querySelector(`[part="${part}"]`)?.textContent?.trim()
+    expect(said('next')).toMatch(/^Fri, Dec 25, 7:00.PM$/)
+    expect(said('seats')).toContain('3 of 5 seats taken')
+    row.campaign = { ...GAME, state: 'HIATUS' }
+    await row.updateComplete
+    expect(said('next')).toBe('On a break')
+  })
+
   test("one seat, a full table and the site's own words", async () => {
     const one = await mount({ ...GAME, players: 4 }, 'seat-label="place left"')
     expect(root(one).querySelector('footer')?.textContent).toContain('1 place left')
     const full = await mount({ ...GAME, players: 5 })
-    expect(root(full).querySelector('footer')?.textContent).toContain('Table full')
+    expect(root(full).querySelector('footer')?.textContent).toContain('Full')
   })
 
   test('running: when it meets next, and the description when there is no tagline', async () => {
@@ -129,11 +156,11 @@ describe('st-campaign-card', () => {
       next: Date.UTC(2026, 11, 18, 23) / 1000
     })
     expect(root(card).querySelector('.state')?.textContent).toBe('Running')
-    expect(root(card).querySelector('[part="next"]')?.textContent).toContain('Next game')
+    expect(root(card).querySelector('[part="next"]')?.textContent).toContain('Next session')
     expect(root(card).querySelector('.line')?.textContent).toBe('A longer pitch.')
     expect(root(card).querySelector('.seats')).toBeNull()
     const forming = await mount({ ...GAME, open: false })
-    expect(root(forming).querySelector('.state')?.textContent).toBe('Starting soon')
+    expect(root(forming).querySelector('.state')?.textContent).toBe('Forming')
   })
 
   test('dates in the zone it is given', async () => {
@@ -145,7 +172,7 @@ describe('st-campaign-card', () => {
     expect(said).toContain('8:00')
     // One nobody knows is left out, never the card with it.
     const lost = await mount(game, 'time-zone="America/New York"')
-    expect(root(lost).querySelector('[part="next"]')?.textContent).toContain('Next game')
+    expect(root(lost).querySelector('[part="next"]')?.textContent).toContain('Next session')
   })
 
   test('keeps an art URL as given, escapes nothing but what ends its CSS string', async () => {
@@ -275,7 +302,7 @@ describe('st-campaign-card', () => {
     expect(root(card).querySelector('[part="channel"] a')?.getAttribute('href')).toBe(
       'https://kith.town/account'
     )
-    expect(root(card).querySelector('[part="next"]')?.textContent).not.toContain('asks the table')
+    expect(root(card).querySelector('[part="next"]')?.textContent).not.toContain('asks everyone')
   })
 
   test('member: a seated player with nothing scheduled is still offered reminders', async () => {

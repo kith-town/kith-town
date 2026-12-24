@@ -20,6 +20,7 @@ import { repeat } from 'lit/directives/repeat.js'
 import { unsafeHTML } from 'lit/directives/unsafe-html.js'
 import { StElement, define } from './internal/element'
 import { heldToaster, placeToaster, restoreToaster } from './internal/modal'
+import { type Place, backTo, markPlace } from './focus'
 import { tokens } from './internal/styles'
 
 /** A notice's colour: `info` (the default), `success`, `warning` or `danger`. */
@@ -236,6 +237,8 @@ export class StToaster extends StElement {
   declare label: string
 
   readonly #timers = new Map<string | number, Timer>()
+  /** Where the keyboard was when each notice came, by its serial. */
+  readonly #raisedBy = new Map<number, Place>()
   /** The pointer is over the notices. */
   #hovered = false
   /** The keyboard focus is in the notices. */
@@ -314,6 +317,10 @@ export class StToaster extends StElement {
       at === -1
         ? [...this.toasts, toast]
         : [...this.toasts.slice(0, at), toast, ...this.toasts.slice(at + 1)]
+    markPlace(place => {
+      // Gone already: nothing will ask for it.
+      if (this.toasts.includes(toast)) this.#raisedBy.set(toast.serial, place)
+    })
     this.#stop(id)
     const duration = options.duration ?? 4000
     if (duration > 0) {
@@ -322,6 +329,13 @@ export class StToaster extends StElement {
       if (!this.#held) this.#run(id, timer, toast.serial)
     }
     return () => this.#remove(id, toast.serial, 'dismiss')
+  }
+
+  /** Its button was pressed: a keyboard's focus goes back to what raised it. */
+  #pressed(toast: Toast, event: MouseEvent): void {
+    this.#remove(toast.id, toast.serial, 'dismiss')
+    backTo(this.#raisedBy.get(toast.serial) ?? [], event)
+    this.#raisedBy.delete(toast.serial)
   }
 
   /** Takes away the notice with `id`, or every notice. */
@@ -406,6 +420,7 @@ export class StToaster extends StElement {
     // Gone, or replaced by a newer post under its id: nothing of this one is left.
     if (toast === undefined || toast.serial !== serial) return
     this.#stop(id)
+    if (why === 'timeout') this.#raisedBy.delete(serial)
     this.toasts = this.toasts.filter(item => item !== toast)
     const record = recordOf(toast)
     if (why === 'timeout') toast.options.onAutoClose?.(record)
@@ -429,7 +444,7 @@ export class StToaster extends StElement {
       type="button"
       @click=${(event: MouseEvent) => {
         action.onClick(event)
-        if (!event.defaultPrevented) this.#remove(toast.id, toast.serial, 'dismiss')
+        if (!event.defaultPrevented) this.#pressed(toast, event)
       }}
     >
       ${action.label}
@@ -495,7 +510,7 @@ export class StToaster extends StElement {
                     part="close"
                     type="button"
                     aria-label=${this.closeLabel}
-                    @click=${() => this.#remove(toast.id, toast.serial, 'dismiss')}
+                    @click=${(event: MouseEvent) => this.#pressed(toast, event)}
                   >
                     ${close === undefined ? html`<span aria-hidden="true">×</span>` : unsafeHTML(close)}
                   </button>`

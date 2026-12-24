@@ -79,3 +79,60 @@
   outline-offset: 0;
   box-shadow: 0 0 0 4px var(--st-ring-edge, #282019);
 }
+
+/* `cards`, on a phone: a row is a card, its first cell the name and the rest a line each. */
+@media (max-width: 639px) {
+  :where(st-data-table[cards]) {
+    overflow: visible;
+    border: 0;
+    background: none;
+  }
+  :where(st-data-table[cards]) :where(table, tbody) {
+    display: grid;
+    gap: var(--st-space-3, 0.75rem);
+  }
+  /* Only the headers that sort stay, as a row of buttons over the cards. */
+  :where(st-data-table[cards]) :where(thead:not(:has([data-sort])), thead th:not([data-sort])) {
+    display: none;
+  }
+  :where(st-data-table[cards]) :where(thead tr) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--st-space-4, 1rem);
+  }
+  :where(st-data-table[cards]) :where(thead th) {
+    padding: var(--st-space-3, 0.75rem) 0 0;
+    border: 0;
+  }
+  :where(st-data-table[cards]) :where(tbody tr) {
+    display: grid;
+    gap: var(--st-space-1, 0.25rem);
+    padding: var(--st-space-3, 0.75rem) var(--st-space-4, 1rem);
+    border: var(--st-border-width, 1px) solid var(--st-line, #c9cdc2);
+    border-radius: var(--st-radius-lg, 12px);
+    background: var(--st-raised, #ffffff);
+  }
+  :where(st-data-table[cards]) :where(tbody tr) > :where(th, td) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--st-space-1, 0.25rem) var(--st-space-3, 0.75rem);
+    padding: 0;
+    border: 0;
+    text-align: start;
+  }
+  :where(st-data-table[cards]) :where(tbody tr) > :where(:first-child) {
+    font-size: var(--st-text-md, 1rem);
+    font-weight: 700;
+  }
+  :where(st-data-table[cards]) :where(tbody tr) > :where(td:empty) {
+    display: none;
+  }
+  :where(st-data-table[cards])
+    :where(tbody td[data-label]:not([data-label='']):not(:first-child))::before {
+    content: attr(data-label);
+    flex: 0 0 7rem;
+    color: var(--st-ink-muted, #474e44);
+    font-weight: 600;
+  }
+}

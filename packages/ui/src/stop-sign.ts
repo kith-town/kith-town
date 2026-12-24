@@ -255,7 +255,7 @@ export class StStopSign extends StElement {
         .open=${this.asking}
         heading=${this.unavailable ? `The ${the} can’t be sent` : `Press the ${the}?`}
         confirm-label=${this.unavailable ? 'OK' : 'Yes, stop the game'}
-        cancel-label="Not now"
+        cancel-label="Cancel"
         .danger=${!this.unavailable}
         @st-confirm=${(event: Event) => {
           event.stopPropagation()
