@@ -35,7 +35,7 @@ repo, a PR body, an issue or a commit message unless the licence allows it.
 {{/rules}}
 ## Critical rules
 
-- The top sections are Reference (`/rules/`), Build (`/build/`) and Campaigns
+- The top sections are Reference (`/rules/`), Builder (`/build/`) and Campaigns
   (`/campaigns/`), in that order.
 - A campaign's page is the kit's `<st-campaign>`, and its last tab, Kith.town, is
   the Kith.town section: `<st-campaign-card variant="member">` once the campaign

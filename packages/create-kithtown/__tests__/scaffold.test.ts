@@ -161,9 +161,9 @@ describe('scaffold', () => {
     expect(read(join('packages', 'reference', 'lib', 'game.ts'))).toContain("'https://moves.town'")
   })
 
-  test('the header reads Reference, Build, Campaigns, in that order, inside the page shell', () => {
+  test('the header reads Reference, Builder, Campaigns, in that order, inside the page shell', () => {
     const base = site().read(join('apps', 'web', 'src', 'layouts', 'Base.astro'))
-    const order = ['Reference', 'Build', 'Campaigns'].map(label =>
+    const order = ['Reference', 'Builder', 'Campaigns'].map(label =>
       base.indexOf(`label: '${label}'`)
     )
     expect(order.every(at => at > 0)).toBe(true)

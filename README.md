@@ -24,7 +24,7 @@ The Kith Framework holds code only: never game text, art or rules. Each site bri
 | Package | What it is | Status |
 | --- | --- | --- |
 | [`kithtown`](packages/kithtown) | The whole framework in one install: every package below as a subpath (`kithtown/ui/button`), plus the `kithtown` command | new |
-| [`create-kithtown`](packages/create-kithtown) | `bun create kithtown moves.town`: a new game site on `kithtown`, with Reference, Build and Campaigns, the page shell and footer stamps, headers and llms.txt | new |
+| [`create-kithtown`](packages/create-kithtown) | `bun create kithtown moves.town`: a new game site on `kithtown`, with Reference, Builder and Campaigns, the page shell and footer stamps, headers and llms.txt | new |
 | [`@kithtown/core`](packages/core) | Source citations, slugs, the game config contract, the game registry, dataset checks, editions and errata, search ranking | 0.1 |
 | [`@kithtown/bot`](packages/bot) | Discord bot plumbing on `@randsum/discord`: component ids, the /bot page's command list and sample replies, dice, term lookup | new |
 | [`@kithtown/rules`](packages/rules) | The private rules text: extract it, find a rule with its page, and check a site's data against it | new |

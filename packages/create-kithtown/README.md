@@ -17,7 +17,7 @@ It writes a Bun workspace on `kithtown`, pinned to the same version as this pack
 
 In them:
 
-- the three top sections every Kith Framework game site has, Reference, Build and Campaigns;
+- the three top sections every Kith Framework game site has, Reference, Builder and Campaigns;
 - the kit's page shell and footer, so a short page fits the screen with the footer at its foot, and the footer carries the Kith Framework and JRVS.works stamps;
 - `kithtown/astro`'s `/api/info.json`, llms.txt, sitemap, baseline security headers and build refusals;
 - one gate registry (`gates.config.ts`: build, Biome, typecheck, tests, the reference data, and the kit's `workers`, `migrations` and `observability` gates) that `bun run check`, the lefthook pre-push and CI all run;
