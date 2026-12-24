@@ -193,6 +193,7 @@ describe('GET /api/v1/openapi.json', () => {
     expect(doc.openapi).toBe('3.1.0')
     expect(Object.keys(doc.paths).sort()).toEqual([
       '/agenda',
+      '/agenda/past',
       '/asks/{id}',
       '/asks/{id}/seen',
       '/campaigns',
