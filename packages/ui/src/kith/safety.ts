@@ -53,6 +53,12 @@ export class StSafety extends StElement {
         color: var(--_ink);
         font: var(--_text-md) / 1.5 var(--_font-body);
       }
+      .stack {
+        display: grid;
+        align-content: start;
+        gap: var(--_space-4);
+        min-inline-size: 0;
+      }
       section,
       form {
         display: grid;
@@ -302,13 +308,17 @@ export class StSafety extends StElement {
   }
 
   protected override render(): TemplateResult {
-    const { kept } = this
-    return html`${this.#sign()}
-    ${
-      kept
-        ? html`${this.#lines(kept)}${this.#conduct(kept)}${this.runs ? nothing : this.#box()}`
-        : this.#waiting()
-    }`
+    const { kept, runs } = this
+    // Two stacks side by side, so a short card leaves no gap under it. They are fixed, not
+    // packed by height: opening a form or a code of conduct moves only what is under it.
+    const beside = kept && (runs ? this.#conduct(kept) : this.#lines(kept))
+    const other = kept
+      ? runs
+        ? this.#lines(kept)
+        : html`${this.#conduct(kept)}${this.#box()}`
+      : this.#waiting()
+    return html`<div class="stack">${this.#sign()}${beside ?? nothing}</div>
+      <div class="stack">${other}</div>`
   }
 
   #sign(): TemplateResult {
