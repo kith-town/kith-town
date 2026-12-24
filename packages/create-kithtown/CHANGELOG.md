@@ -1,8 +1,43 @@
 # create-kithtown
 
-## 3.15.1
+## 4.0.0
 
-No changes in this release.
+### Patch Changes
+
+- [#503](https://github.com/kith-town/kith-town/pull/503) [`fbf41ed`](https://github.com/kith-town/kith-town/commit/fbf41edf6d51b534decb87a9c4ae80ced1eb0087) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A new site's `AGENTS.md` asks for the tests a change touches, one code review and one pull request with auto-merge on, and leaves the full check to CI.
+
+- [#514](https://github.com/kith-town/kith-town/pull/514) [`afb410a`](https://github.com/kith-town/kith-town/commit/afb410a40ddec637c8d8d23fa2791afb35535dc2) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A new site's `bun run typecheck` uses Bun's own type checker, `bun check`, in place of `tsc`. It needs Bun 1.5.
+
+- [#511](https://github.com/kith-town/kith-town/pull/511) [`cf735a1`](https://github.com/kith-town/kith-town/commit/cf735a144e006b90faaf1f2e64984133f6bbab91) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Dependencies are up to date. `@kithtown/astro` uses `@astrojs/sitemap` 3.7.8, and a new site from `create-kithtown` starts on Biome 2.6.11, Lefthook 2.3.3 and wrangler 4.175.0.
+
+- [#513](https://github.com/kith-town/kith-town/pull/513) [`664990e`](https://github.com/kith-town/kith-town/commit/664990e866fe5e36ae1b91b30a1873c666c0f167) Thanks [@alxjrvs](https://github.com/alxjrvs)! - What the design audits of the three sites found that belongs in the kit.
+  
+  **To change in a site**
+  
+  - `--st-danger` and `--st-on-danger` are now only the fill and words of a button that can't be taken back, one red (`#9c1f1f`) on every site. Red words and outlines read the new `--st-danger-ink`, which is lighter on dark by itself. A site that set `--st-danger` for words sets `--st-danger-ink`; one that set it for buttons drops it. On a dark side, `--st-side-danger-edge` and `--st-side-danger-ink`.
+  - Elements draw a focus ring in two parts, light then dark, and no longer read `--st-focus`. `kithtown/ui/focus.css` gives the site's own controls the same ring, and leaves room under a stuck bar.
+  - On a phone `<st-sheet halves>` and `<st-campaign halves>` stand in one order: name and actions, tabs, side, page. `--st-pages-stick: sticky` keeps the tabs at the top.
+  - `<st-sign-in>` asks for a password once, with a Show button and its rule under it. A test that filled in "Password again" stops doing so.
+  - The theme toggle's first press always changes what is on screen.
+  - The Kith.town section on a game site takes that site's fonts and surfaces; only the mark keeps its colour. Signed out, `<st-link-dialog>` says "Sign in to start a campaign" and nothing about deleting an account.
+  - The words are "Stop Sign" and "X-Card" everywhere, the Discord bot's included.
+  
+  **New**
+  
+  - `kithtown/ui/focus` (`keepPlace`, `markPlace`, `backTo`, `focusWords`, `focusPage`) and `kithtown/ui/say` (`say`): where the keyboard goes when what it pressed is gone, and one polite status line a page.
+  - `<st-offline>`, `<st-dialog guard>`, `<st-stop-notice band>`, `<st-sign-in reason>`, `<st-state kind="error">`, and `first` on `confirmDialog()`.
+  - A dialog opened from a menu gives focus back to the menu's button. A question about something that can't be undone starts on its safe button.
+  - Tabs that don't fit fade at the end that has more, and the picked one stays in view.
+  - `<st-search>` says how many results it found, and its empty message is no longer a list.
+  - Checkboxes, radios and selects are drawn alike on every device. High contrast mode shows what is picked, pressed and current. On touch screens small buttons take a 44px press and fields use 16px text.
+  - Tokens for the corners, head and lettering of dialogs, questions and safety cards.
+  - `readChangelogWeeks` (`kithtown/astro/changelog`): what's new by the week, new things apart from fixes.
+  - `zoneLabel` and `zoneName` in the core: "New York, America (GMT-5)".
+  - The `textFloor` gate: no text under 12px.
+
+- [#508](https://github.com/kith-town/kith-town/pull/508) [`759fdbb`](https://github.com/kith-town/kith-town/commit/759fdbb82d661e4d54e306fb2bead18d7ca6e950) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A new site's second section is called Builder, as on SalvageUnion.io and Duality.town. Its address is still `/build/`.
+
+- [#512](https://github.com/kith-town/kith-town/pull/512) [`b590f23`](https://github.com/kith-town/kith-town/commit/b590f23cdbfdc5f83b9afd47b45d0ec29733fb4e) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A new site starts on Bun 1.5.0 and TypeScript 7.1.2.
 
 ## 3.15.0
 

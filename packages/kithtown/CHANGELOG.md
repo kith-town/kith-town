@@ -1,5 +1,128 @@
 # kithtown
 
+## 4.0.0
+
+### Major Changes
+
+- [#505](https://github.com/kith-town/kith-town/pull/505) [`4431d00`](https://github.com/kith-town/kith-town/commit/4431d003bab5d6456e8fff62627dfbb483e4405b) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The kit exports only what a site uses. A site that typechecks on this version needs no other change. Gone, because no site imported them:
+  
+  | Gone | Instead |
+  | --- | --- |
+  | `kithtown/ui/vue/…`, `kithtown/kith/ui/vue/…` and the `vue` peer | The elements themselves, or the React and Astro wrappers |
+  | `ui/live`, `ui/stat-block`, `ui/entity-card`, `ui/sheet-columns`, `ui/stat-row`, `ui/stack`, `ui/cluster` | The site's own markup |
+  | `ui/radio-group`, and `<st-radio>` without `native` | `<st-segmented>`, or `<st-radio native>` round the site's own input |
+  | `ui/lantern` | `ui/themes/lantern.css` |
+  | `astro/head` (`<Head>`), `headTags`, `renderHead`, `headScripts`, `jsonLdScript` | The layout's own tags; `astro/head-tags` keeps `breadcrumbList`, `speculationRules`, `speculationRulesScript` and `componentEmbedScript` |
+  | `linkPreviews`, `changelogFeed` | `previews: { list, render: previewRenderer(template) }`; the site's own feed |
+  | `worker/activity…` and sign-in's `activity` option | Nothing: Discord Activities are off on every site |
+  | `worker/errors/check` | The `observability` and `workers` gates, which now hold it: `@kithtown/gates` no longer installs `@kithtown/worker` |
+  | `planImport`, `readMessage`, `countView`, `countEvent` and the cookie helpers in `worker` | The site's own |
+  | The prose verifier in `rules/fidelity` (`verifyProse`, `loadLibrary`, `collectProse`, `lockFromResults`…) | The site's own checker; `runLockGate` stays |
+  | The library behind `kithtown-rules` (`extractAll`, `buildManifest`, `findHits`…) | The command, unchanged; `runFind`, `findExtractDir` and `LAYER_DIR` stay |
+  | Editions and errata readers, the game registry, packed link codes, the pack model, `validateCollections` and `slugify` in `core` | The site's own |
+  | `readInfo`, `infoResponse`, `datasetManifest` in `api` | `datasetManifestWith` |
+  | `bundleBudget`, `timingBudget` in `gates/playwright` | `bundleTotals` against the site's limits |
+  | The rest of `@randsum/discord` through `kithtown/bot` (`gameCommand`, `rollContainer`, `registerCommands`…), `sampleReply`, `rollDie`, `familyCredit` | `botFooter` for the credit; ask for one again when a bot needs it |
+  
+  Other helpers and types that only the kit itself used are no longer exported either.
+
+- [#513](https://github.com/kith-town/kith-town/pull/513) [`664990e`](https://github.com/kith-town/kith-town/commit/664990e866fe5e36ae1b91b30a1873c666c0f167) Thanks [@alxjrvs](https://github.com/alxjrvs)! - What the design audits of the three sites found that belongs in the kit.
+  
+  **To change in a site**
+  
+  - `--st-danger` and `--st-on-danger` are now only the fill and words of a button that can't be taken back, one red (`#9c1f1f`) on every site. Red words and outlines read the new `--st-danger-ink`, which is lighter on dark by itself. A site that set `--st-danger` for words sets `--st-danger-ink`; one that set it for buttons drops it. On a dark side, `--st-side-danger-edge` and `--st-side-danger-ink`.
+  - Elements draw a focus ring in two parts, light then dark, and no longer read `--st-focus`. `kithtown/ui/focus.css` gives the site's own controls the same ring, and leaves room under a stuck bar.
+  - On a phone `<st-sheet halves>` and `<st-campaign halves>` stand in one order: name and actions, tabs, side, page. `--st-pages-stick: sticky` keeps the tabs at the top.
+  - `<st-sign-in>` asks for a password once, with a Show button and its rule under it. A test that filled in "Password again" stops doing so.
+  - The theme toggle's first press always changes what is on screen.
+  - The Kith.town section on a game site takes that site's fonts and surfaces; only the mark keeps its colour. Signed out, `<st-link-dialog>` says "Sign in to start a campaign" and nothing about deleting an account.
+  - The words are "Stop Sign" and "X-Card" everywhere, the Discord bot's included.
+  
+  **New**
+  
+  - `kithtown/ui/focus` (`keepPlace`, `markPlace`, `backTo`, `focusWords`, `focusPage`) and `kithtown/ui/say` (`say`): where the keyboard goes when what it pressed is gone, and one polite status line a page.
+  - `<st-offline>`, `<st-dialog guard>`, `<st-stop-notice band>`, `<st-sign-in reason>`, `<st-state kind="error">`, and `first` on `confirmDialog()`.
+  - A dialog opened from a menu gives focus back to the menu's button. A question about something that can't be undone starts on its safe button.
+  - Tabs that don't fit fade at the end that has more, and the picked one stays in view.
+  - `<st-search>` says how many results it found, and its empty message is no longer a list.
+  - Checkboxes, radios and selects are drawn alike on every device. High contrast mode shows what is picked, pressed and current. On touch screens small buttons take a 44px press and fields use 16px text.
+  - Tokens for the corners, head and lettering of dialogs, questions and safety cards.
+  - `readChangelogWeeks` (`kithtown/astro/changelog`): what's new by the week, new things apart from fixes.
+  - `zoneLabel` and `zoneName` in the core: "New York, America (GMT-5)".
+  - The `textFloor` gate: no text under 12px.
+
+- [#517](https://github.com/kith-town/kith-town/pull/517) [`be16a63`](https://github.com/kith-town/kith-town/commit/be16a6325f864ee3bd2f82d589fc214f4e80d7ba) Thanks [@alxjrvs](https://github.com/alxjrvs)! - More of what the three sites each kept a copy of, or asked for in their design audits.
+  
+  **To change in a site**
+  
+  - `<st-month>` on a phone draws a day as one button with a dot per session, and no longer the children themselves: listen for `st-pick` and list that day. A week starts on the day the reader's locale does unless `week-start` says.
+  - `<st-campaign-card>` says "Signing up" only for a campaign the reader could join, then Forming, Running, On a break or Concluded; "GM:", "Full" and "Next session" replace "Run by", "Table full" and "Next game". `state` takes `HIATUS`.
+  - The Stop Sign's question and the link window close with "Cancel".
+  - Lantern's page, cards and lines stand further apart in both modes, with one orange in light.
+  
+  **New**
+  
+  - `<st-menu>` (a row's other actions behind "More"), `<st-band>` (one sentence and a button across the page), `<st-save-bar>` (Save with what became of it beside it), `<st-campaign-row>` (a campaign you are in, as a row).
+  - `<st-data-table>`: `label` or its caption names it, and `cards` draws rows as cards on a phone. `<st-inbox-item quiet>`, its date always at the end of its line. `<st-state line>` for an empty section. `<st-search>`: `starters` before anything is typed, and a `description` on a result. `gone` and `kept` lines on `confirmDialog()`.
+  - A notice closed from the keyboard, or its Undo, gives focus back to what raised it.
+  - `kithtown/ui/held` with `held.css`, and `useHeldWhile` in `kithtown/ui/react/held`: a page's parts land together, four seconds at most, with ghosts in their room until then.
+  - `kithtown/ui/arrive`, `kithtown/ui/stepper`, `kithtown/ui/roving`, `kithtown/ui/stuck`, and `pressable` in `kithtown/ui/focus`.
+  - `kithtown/core`: `sessionDay`, `sessionHour`, `sessionWhen`, `localDay`, and a list's filter (`readListFilter`, `writeListFilter`, `hasPicked`, `holdsWords`).
+  - `kithtown/astro`: `readChangelogWeeks` also gives `items` as data, and every change log leaves out a change that was taken back. `refuse.head.unique` refuses two pages with one title or description.
+
+### Minor Changes
+
+- [#504](https://github.com/kith-town/kith-town/pull/504) [`29cabb4`](https://github.com/kith-town/kith-town/commit/29cabb46e91c5c031b08744ed93e5455527c2180) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The bot's dice come from `@randsum/roller` 7.1 and `@randsum/discord` 0.4.3. Modifiers now apply in the order they are written, and Foundry's spellings roll too (`2d20kh1`, `4d6dl1`, `3d6x`). Arithmetic goes last: `4d6L+2` rolls, and `4d6+2L` is refused with a reply that says to put the `+2` last.
+
+- [#506](https://github.com/kith-town/kith-town/pull/506) [`4bd4913`](https://github.com/kith-town/kith-town/commit/4bd49135944dfd4135adb3b43aae06545fe80f5f) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A game site can keep a copy of a campaign linked to Kith.town instead of its own: Kith.town sends the whole campaign (name, GM, players, invite, channel) with a number that rises with each change, and the site takes a copy only when its number is higher.
+  
+  - `KithSite` has two more calls, both optional for now: `campaign(copy)` and `link(ask)`, read with `campaignCopyOf` and `linkAskOf`. A site that has them is no longer called with `seat`, `unseat`, `shown` or `renamed` for the campaigns it links.
+  - `askKithChange` asks Kith.town for a change (join, leave, remove, rename, hand over, new invite, delete), and answers the new copy or why not, in words. `newestCopy` reads the current one, for a nightly check.
+  - `siteCampaign` takes `site`, what your site has of the campaign, and then answers its first copy. `KithClient` has `campaignCopy` and `changeCampaign`.
+  - The contract (`openapi.json`) now has the calls between Kith.town and a game site, Kith.town's own as `webhooks`.
+  - `fakeKith` answers all of it.
+  - A copy's `channel` is Kith.town's own. A channel picked on your site, such as the one for dice rolls, stays as it is.
+
+- [#515](https://github.com/kith-town/kith-town/pull/515) [`0d1efc7`](https://github.com/kith-town/kith-town/commit/0d1efc7352b13d486fa741a8599827c656914f50) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `<st-ghost>`: soft bars where words will be while they load, as tall as the text around them, so nothing moves when it comes. `lines`, `heading`, or `box` for a button or a picture. It holds its space at once, shows after half a second, stands still for a reader who asked for less motion, and works on dark and light surfaces alike. `kithtown/ui/ghost.css` draws the same bars in static HTML before any script has run, and `--st-ghost-delay: 0s` lets a second wait carry on from the first.
+
+- [#501](https://github.com/kith-town/kith-town/pull/501) [`6f29d69`](https://github.com/kith-town/kith-town/commit/6f29d6946732120f22c6a14cbd49aa51a1884af8) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A script that fails to load while the browser is offline no longer reloads the page (`installChunkRecovery`). The import rejects, and the page stays open. Errors from a wallet's injected `window.ethereum` are dropped on every site, so a site need not list them itself.
+  
+  The bot's dice come from `@randsum/roller` 6.1 and `@randsum/discord` 0.4, so a site on roller 6 no longer installs two of them.
+
+- [#516](https://github.com/kith-town/kith-town/pull/516) [`ee1123b`](https://github.com/kith-town/kith-town/commit/ee1123b488d309408b78a9360b110a86bf40b102) Thanks [@alxjrvs](https://github.com/alxjrvs)! - More of what every site's campaign pages share is in the kit, so a site writes only its own words and calls.
+  
+  - `<st-split>` is the split view for any page: the name, tabs and buttons across the top, a side half that stays in view, and the page beside it. `more` ends the side half and comes after the page on a phone, and `side-waits` holds the side's room while it is read. A page that is not a campaign's uses it in place of `<st-campaign halves>`.
+  - `<st-kith-tab>` is what a Kith.town tab holds, for a GM and players alike, with the GM's "Show this tab to players" switch. `KithSideReader` (`kithtown/kith/ui/side`) decides when to ask again and what an answer may replace.
+  - `<st-campaign-people>` lists who runs a campaign and who is in it, for its side and its invite page.
+  - `<st-first-steps>` is a short list of what to do first. Steps tick off, and the list goes away once they are all done.
+  - `<st-edit-name>` is a name with a pencil: Enter saves, Escape leaves it as it was.
+  - `kithPicks`, `kithCampaignName` and `pickOnKith` (`kithtown/kith/worker`) are the steps of starting a campaign with Kith.town, with one set of refusals (`KithStartRefusal`).
+
+- [#498](https://github.com/kith-town/kith-town/pull/498) [`de816f8`](https://github.com/kith-town/kith-town/commit/de816f8d2c8f453c2559933b8b2759a03bd418ee) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `kithSignOutHref` (`kithtown/kith/core`) is gone: signing out of a game site leaves the others signed in. The Kith.town page it went to only sends people back now, so a site that still calls it takes the trip out of its sign-out.
+
+- [#510](https://github.com/kith-town/kith-town/pull/510) [`de1d5c3`](https://github.com/kith-town/kith-town/commit/de1d5c323ee320af318c5e29db4a338f8e6eaaa0) Thanks [@alxjrvs](https://github.com/alxjrvs)! - - `<st-stop-sign strip>`: on a phone or tablet the stop sign stands in a solid strip along the window's foot instead of floating over the page. `--st-stop-strip` sets its height, `--st-stop-strip-ground` and `--st-stop-strip-line` its colours, and a `tools` slot holds what a site puts at its right end. Without `strip` nothing changes.
+  - `<st-account-menu>` closes when the keyboard moves on past it.
+  - `<st-dialog>` no longer closes on the second press of a double press on what opened it, nor does that press answer `<st-confirm>`.
+  - `<st-segmented>` shows which option is picked in Windows high contrast.
+  - The React, Svelte and Astro `Button` takes `expanded`, for a button that shows and hides something.
+  - The API document says a player who left "deactivated" their account, as Kith.town now does.
+
+### Patch Changes
+
+- [#511](https://github.com/kith-town/kith-town/pull/511) [`cf735a1`](https://github.com/kith-town/kith-town/commit/cf735a144e006b90faaf1f2e64984133f6bbab91) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Dependencies are up to date. `@kithtown/astro` uses `@astrojs/sitemap` 3.7.8, and a new site from `create-kithtown` starts on Biome 2.6.11, Lefthook 2.3.3 and wrangler 4.175.0.
+
+- [#507](https://github.com/kith-town/kith-town/pull/507) [`7d3f3e0`](https://github.com/kith-town/kith-town/commit/7d3f3e09f02c30d424a595f9da3baa346d9bc5d1) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A game site's "How to use" page on Kith.town says where its campaign's schedule is: the campaign page's Kith.town tab.
+- Updated dependencies [[`29cabb4`](https://github.com/kith-town/kith-town/commit/29cabb46e91c5c031b08744ed93e5455527c2180), [`4bd4913`](https://github.com/kith-town/kith-town/commit/4bd49135944dfd4135adb3b43aae06545fe80f5f), [`cf735a1`](https://github.com/kith-town/kith-town/commit/cf735a144e006b90faaf1f2e64984133f6bbab91), [`0d1efc7`](https://github.com/kith-town/kith-town/commit/0d1efc7352b13d486fa741a8599827c656914f50), [`7d3f3e0`](https://github.com/kith-town/kith-town/commit/7d3f3e09f02c30d424a595f9da3baa346d9bc5d1), [`6f29d69`](https://github.com/kith-town/kith-town/commit/6f29d6946732120f22c6a14cbd49aa51a1884af8), [`4431d00`](https://github.com/kith-town/kith-town/commit/4431d003bab5d6456e8fff62627dfbb483e4405b), [`ee1123b`](https://github.com/kith-town/kith-town/commit/ee1123b488d309408b78a9360b110a86bf40b102), [`664990e`](https://github.com/kith-town/kith-town/commit/664990e866fe5e36ae1b91b30a1873c666c0f167), [`be16a63`](https://github.com/kith-town/kith-town/commit/be16a6325f864ee3bd2f82d589fc214f4e80d7ba), [`de816f8`](https://github.com/kith-town/kith-town/commit/de816f8d2c8f453c2559933b8b2759a03bd418ee), [`de1d5c3`](https://github.com/kith-town/kith-town/commit/de1d5c323ee320af318c5e29db4a338f8e6eaaa0)]:
+  - @kithtown/bot@4.0.0
+  - @kithtown/client@4.0.0
+  - @kithtown/worker@4.0.0
+  - @kithtown/astro@4.0.0
+  - @kithtown/ui@4.0.0
+  - @kithtown/core@4.0.0
+  - @kithtown/api@4.0.0
+  - @kithtown/gates@4.0.0
+  - @kithtown/rules@4.0.0
+
 ## 3.15.1
 
 ### Patch Changes

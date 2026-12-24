@@ -1,8 +1,75 @@
 # @kithtown/client
 
-## 3.15.1
+## 4.0.0
 
-No changes in this release.
+### Major Changes
+
+- [#505](https://github.com/kith-town/kith-town/pull/505) [`4431d00`](https://github.com/kith-town/kith-town/commit/4431d003bab5d6456e8fff62627dfbb483e4405b) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The kit exports only what a site uses. A site that typechecks on this version needs no other change. Gone, because no site imported them:
+  
+  | Gone | Instead |
+  | --- | --- |
+  | `kithtown/ui/vue/…`, `kithtown/kith/ui/vue/…` and the `vue` peer | The elements themselves, or the React and Astro wrappers |
+  | `ui/live`, `ui/stat-block`, `ui/entity-card`, `ui/sheet-columns`, `ui/stat-row`, `ui/stack`, `ui/cluster` | The site's own markup |
+  | `ui/radio-group`, and `<st-radio>` without `native` | `<st-segmented>`, or `<st-radio native>` round the site's own input |
+  | `ui/lantern` | `ui/themes/lantern.css` |
+  | `astro/head` (`<Head>`), `headTags`, `renderHead`, `headScripts`, `jsonLdScript` | The layout's own tags; `astro/head-tags` keeps `breadcrumbList`, `speculationRules`, `speculationRulesScript` and `componentEmbedScript` |
+  | `linkPreviews`, `changelogFeed` | `previews: { list, render: previewRenderer(template) }`; the site's own feed |
+  | `worker/activity…` and sign-in's `activity` option | Nothing: Discord Activities are off on every site |
+  | `worker/errors/check` | The `observability` and `workers` gates, which now hold it: `@kithtown/gates` no longer installs `@kithtown/worker` |
+  | `planImport`, `readMessage`, `countView`, `countEvent` and the cookie helpers in `worker` | The site's own |
+  | The prose verifier in `rules/fidelity` (`verifyProse`, `loadLibrary`, `collectProse`, `lockFromResults`…) | The site's own checker; `runLockGate` stays |
+  | The library behind `kithtown-rules` (`extractAll`, `buildManifest`, `findHits`…) | The command, unchanged; `runFind`, `findExtractDir` and `LAYER_DIR` stay |
+  | Editions and errata readers, the game registry, packed link codes, the pack model, `validateCollections` and `slugify` in `core` | The site's own |
+  | `readInfo`, `infoResponse`, `datasetManifest` in `api` | `datasetManifestWith` |
+  | `bundleBudget`, `timingBudget` in `gates/playwright` | `bundleTotals` against the site's limits |
+  | The rest of `@randsum/discord` through `kithtown/bot` (`gameCommand`, `rollContainer`, `registerCommands`…), `sampleReply`, `rollDie`, `familyCredit` | `botFooter` for the credit; ask for one again when a bot needs it |
+  
+  Other helpers and types that only the kit itself used are no longer exported either.
+
+### Minor Changes
+
+- [#506](https://github.com/kith-town/kith-town/pull/506) [`4bd4913`](https://github.com/kith-town/kith-town/commit/4bd49135944dfd4135adb3b43aae06545fe80f5f) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A game site can keep a copy of a campaign linked to Kith.town instead of its own: Kith.town sends the whole campaign (name, GM, players, invite, channel) with a number that rises with each change, and the site takes a copy only when its number is higher.
+  
+  - `KithSite` has two more calls, both optional for now: `campaign(copy)` and `link(ask)`, read with `campaignCopyOf` and `linkAskOf`. A site that has them is no longer called with `seat`, `unseat`, `shown` or `renamed` for the campaigns it links.
+  - `askKithChange` asks Kith.town for a change (join, leave, remove, rename, hand over, new invite, delete), and answers the new copy or why not, in words. `newestCopy` reads the current one, for a nightly check.
+  - `siteCampaign` takes `site`, what your site has of the campaign, and then answers its first copy. `KithClient` has `campaignCopy` and `changeCampaign`.
+  - The contract (`openapi.json`) now has the calls between Kith.town and a game site, Kith.town's own as `webhooks`.
+  - `fakeKith` answers all of it.
+  - A copy's `channel` is Kith.town's own. A channel picked on your site, such as the one for dice rolls, stays as it is.
+
+### Patch Changes
+
+- [#513](https://github.com/kith-town/kith-town/pull/513) [`664990e`](https://github.com/kith-town/kith-town/commit/664990e866fe5e36ae1b91b30a1873c666c0f167) Thanks [@alxjrvs](https://github.com/alxjrvs)! - What the design audits of the three sites found that belongs in the kit.
+  
+  **To change in a site**
+  
+  - `--st-danger` and `--st-on-danger` are now only the fill and words of a button that can't be taken back, one red (`#9c1f1f`) on every site. Red words and outlines read the new `--st-danger-ink`, which is lighter on dark by itself. A site that set `--st-danger` for words sets `--st-danger-ink`; one that set it for buttons drops it. On a dark side, `--st-side-danger-edge` and `--st-side-danger-ink`.
+  - Elements draw a focus ring in two parts, light then dark, and no longer read `--st-focus`. `kithtown/ui/focus.css` gives the site's own controls the same ring, and leaves room under a stuck bar.
+  - On a phone `<st-sheet halves>` and `<st-campaign halves>` stand in one order: name and actions, tabs, side, page. `--st-pages-stick: sticky` keeps the tabs at the top.
+  - `<st-sign-in>` asks for a password once, with a Show button and its rule under it. A test that filled in "Password again" stops doing so.
+  - The theme toggle's first press always changes what is on screen.
+  - The Kith.town section on a game site takes that site's fonts and surfaces; only the mark keeps its colour. Signed out, `<st-link-dialog>` says "Sign in to start a campaign" and nothing about deleting an account.
+  - The words are "Stop Sign" and "X-Card" everywhere, the Discord bot's included.
+  
+  **New**
+  
+  - `kithtown/ui/focus` (`keepPlace`, `markPlace`, `backTo`, `focusWords`, `focusPage`) and `kithtown/ui/say` (`say`): where the keyboard goes when what it pressed is gone, and one polite status line a page.
+  - `<st-offline>`, `<st-dialog guard>`, `<st-stop-notice band>`, `<st-sign-in reason>`, `<st-state kind="error">`, and `first` on `confirmDialog()`.
+  - A dialog opened from a menu gives focus back to the menu's button. A question about something that can't be undone starts on its safe button.
+  - Tabs that don't fit fade at the end that has more, and the picked one stays in view.
+  - `<st-search>` says how many results it found, and its empty message is no longer a list.
+  - Checkboxes, radios and selects are drawn alike on every device. High contrast mode shows what is picked, pressed and current. On touch screens small buttons take a 44px press and fields use 16px text.
+  - Tokens for the corners, head and lettering of dialogs, questions and safety cards.
+  - `readChangelogWeeks` (`kithtown/astro/changelog`): what's new by the week, new things apart from fixes.
+  - `zoneLabel` and `zoneName` in the core: "New York, America (GMT-5)".
+  - The `textFloor` gate: no text under 12px.
+
+- [#510](https://github.com/kith-town/kith-town/pull/510) [`de1d5c3`](https://github.com/kith-town/kith-town/commit/de1d5c323ee320af318c5e29db4a338f8e6eaaa0) Thanks [@alxjrvs](https://github.com/alxjrvs)! - - `<st-stop-sign strip>`: on a phone or tablet the stop sign stands in a solid strip along the window's foot instead of floating over the page. `--st-stop-strip` sets its height, `--st-stop-strip-ground` and `--st-stop-strip-line` its colours, and a `tools` slot holds what a site puts at its right end. Without `strip` nothing changes.
+  - `<st-account-menu>` closes when the keyboard moves on past it.
+  - `<st-dialog>` no longer closes on the second press of a double press on what opened it, nor does that press answer `<st-confirm>`.
+  - `<st-segmented>` shows which option is picked in Windows high contrast.
+  - The React, Svelte and Astro `Button` takes `expanded`, for a button that shows and hides something.
+  - The API document says a player who left "deactivated" their account, as Kith.town now does.
 
 ## 3.14.0
 
