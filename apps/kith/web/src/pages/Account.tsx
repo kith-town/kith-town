@@ -26,6 +26,7 @@ import { ZoneSelect } from '../components/ZoneSelect.tsx'
 import { signOut } from '../sign-out.ts'
 import { browserZone, zoneName } from '../zone.ts'
 import { SendButton } from '../components/SendButton.tsx'
+import { GhostBox, Ghosts } from '../components/Ghosts.tsx'
 import { useHeldWhile } from '../together.ts'
 import { Failed, Unloaded } from '../components/Notice.tsx'
 
@@ -62,6 +63,7 @@ export function Account() {
   return (
     <div className="stack halves-main" {...together}>
       <h1 className="visually-hidden">Your account</h1>
+      <Ghosts when={together} />
       <div className="row stands" style={{ gap: 12 }}>
         <span className="avatar" style={{ width: 40, height: 40, fontSize: 14 }}>
           {user.avatarUrl ? <img src={user.avatarUrl} alt="" /> : initials(user.name)}
@@ -72,10 +74,7 @@ export function Account() {
         </span>
       </div>
 
-      <p className="muted stands">
-        These settings are yours on Kith.town, SalvageUnion.io and Duality.town at once. Your{' '}
-        <a href="/inbox">Inbox</a> always shows what is waiting for you, whatever you choose here.
-      </p>
+      <WhatForAll />
 
       {settled ? (
         <>
@@ -136,6 +135,26 @@ export function Account() {
     </div>
   )
 }
+
+/** The room for who you are, over the words that are the same for everybody. */
+export function AccountBlank() {
+  return (
+    <>
+      <div className="row stands" style={{ gap: 12 }}>
+        <GhostBox width={40} className="as-avatar" />
+        <GhostBox width={200} className="as-line" />
+      </div>
+      <WhatForAll />
+    </>
+  )
+}
+
+const WhatForAll = () => (
+  <p className="muted stands">
+    These settings are yours on Kith.town, SalvageUnion.io and Duality.town at once. Your{' '}
+    <a href="/inbox">Inbox</a> always shows what is waiting for you, whatever you choose here.
+  </p>
+)
 
 /**
  * Your own ICS feeds, to subscribe a calendar app to, and the button that

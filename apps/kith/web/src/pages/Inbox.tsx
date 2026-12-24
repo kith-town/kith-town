@@ -27,6 +27,7 @@ import { InboxPoll } from '../components/InboxPoll.tsx'
 import { ToTable } from '../components/To.tsx'
 import { SendButton } from '../components/SendButton.tsx'
 import { useOpening } from '../opening.ts'
+import { Ghosts } from '../components/Ghosts.tsx'
 import { useTogether } from '../together.ts'
 import { Unloaded } from '../components/Notice.tsx'
 
@@ -64,6 +65,7 @@ export function Inbox() {
   return (
     <div className="stack halves-main" {...together}>
       <h1 className="visually-hidden">Inbox</h1>
+      <Ghosts when={together} />
 
       {/* At the foot of the screen, out of the flow: the list never moves as it comes and goes. */}
       <div className="inbox-said" role="status">

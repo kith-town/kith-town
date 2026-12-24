@@ -122,8 +122,10 @@ test('home leads with the next session, in place from the moment it is drawn', a
   })
   await page.goto('/')
   await page.locator('.site-header').waitFor()
-  await expect(page.locator('main')).toHaveAttribute('aria-busy', 'true')
-  await expect(page.locator('main')).toBeEmpty()
+  // Its room is held, in soft bars, until every answer is in.
+  await expect(page.locator('.halves-main')).toHaveAttribute('data-waiting', 'held')
+  await expect(page.locator('main h1')).toHaveText('')
+  await expect(page.locator('.ghost-card')).toHaveCount(3)
   release()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('The Lantern Road')
   const lead = page.locator('.next-session')
@@ -133,6 +135,7 @@ test('home leads with the next session, in place from the moment it is drawn', a
     'aria-pressed',
     'true'
   )
+  await expect(page.locator('st-ghost')).toHaveCount(0)
 })
 
 test('home counts silence as in where the campaign does', async ({ page }) => {
@@ -192,10 +195,10 @@ test('a campaign’s head and its tabs are drawn once', async ({ page, isMobile 
     .getByRole('navigation', { name: 'Campaign', exact: true })
     .getByRole('link')
     .last()
-  // On a phone the tabs are under the campaign's name, which may wrap, and come in with the side.
   const parts = [
     page.getByRole('navigation', { name: 'Main' }).getByRole('link').last(),
     page.getByRole('link', { name: 'Open its page' }),
+    // On a phone they are under a name never seen here, whose lines aren't known, and come in with it.
     ...(isMobile ? [] : [last])
   ]
   await page.getByRole('link', { name: 'Open its page' }).waitFor()
@@ -381,6 +384,8 @@ test('the open tab and the one the keyboard is on stay clear of the row’s fade
 
 test('a campaign’s data landing leaves the tab the keyboard is on in sight', async ({ page }) => {
   const release = await answer(page, CAMPAIGN)
+  // Seen here before, so its tabs stand before its name is in.
+  await page.addInitScript(`localStorage.setItem('kith.heights', '{"name:lantern-road":35.2}')`)
   await page.setViewportSize({ width: 390, height: 700 })
   await page.goto('/tables/lantern-road/reminders')
   const tabs = page.getByRole('navigation', { name: 'Campaign', exact: true })
@@ -414,7 +419,8 @@ test('Account draws its panels together', async ({ page }) => {
   })
   await page.goto('/account')
   await expect(page.getByRole('heading', { name: 'Your account' })).toBeVisible()
-  await expect(page.locator('main .panel')).toHaveCount(0)
+  await expect(page.locator('main .panel:not(.ghost-row)')).toHaveCount(0)
+  await expect(page.locator('.ghost-row')).toHaveCount(3)
   release()
   await expect(page.getByRole('heading', { name: 'Leave Kith.town' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'API tokens' })).toBeVisible()
@@ -512,3 +518,63 @@ test('I can’t make it changes the button’s words and moves nothing', async (
   await expect(next.getByText('You can’t make it')).toBeVisible()
   expect(await places(...parts)).toEqual(before)
 })
+
+const AT_HOME = {
+  ...CAMPAIGN,
+  '/api/v1/agenda': { asOf: 0, rows: [SESSION] },
+  '/api/v1/homes': { asOf: 0, games: [HOME] },
+  '/api/v1/me/inbox': { asOf: 0, items: [] },
+  '/api/v1/campaigns/lantern-road/plan': plan([])
+}
+
+/** A name that takes three lines on a phone. */
+const LONG = 'The Long and Winding Lantern Road to the Old Pier and Back Again'
+const LONG_NAMED = {
+  ...AT_HOME,
+  '/api/v1/me/tables': {
+    tables: [{ id: 'lantern-road', circleId: 'a', name: LONG, state: 'RUNNING', role: 'gm' }]
+  },
+  '/api/v1/homes': { asOf: 0, games: [{ ...HOME, name: LONG }] }
+}
+const FREE = { ...AT_HOME, '/api/v1/agenda': { asOf: 0, rows: [] } }
+
+for (const [path, held, answers = AT_HOME] of [
+  ['/', ['.halves-head', '.side-parts', '.halves-main']],
+  ['/', ['h1', '.side-parts', '.halves-main'], FREE],
+  ['/', ['.side-parts', '.halves-main'], LONG_NAMED],
+  ['/tables/lantern-road', ['.table-tabs a:last-child', '.halves-main'], LONG_NAMED],
+  ['/coc', ['.halves-side', '.halves-main']],
+  ['/agenda', ['.table-tabs a:last-child', '.side-parts', '.halves-main', '.stands']],
+  ['/account', ['.table-tabs a:last-child', '.side-parts', '.halves-main', 'p.stands']],
+  ['/tables/lantern-road', ['.table-tabs a:last-child', '.side-parts', '.halves-main']]
+] as const)
+  test(`${path}${answers === FREE ? ' with nothing on' : answers === LONG_NAMED ? ' with a long name' : ''} is in its own colours and its own place before Kith says who is here`, async ({
+    page
+  }) => {
+    const first = await answer(page, answers)
+    first()
+    await page.goto(path)
+    const main = page.locator('.halves-main')
+    await expect(main).toBeVisible()
+    await expect(page.locator('[data-waiting]')).toHaveCount(0)
+    let say = () => {}
+    const said = new Promise<void>(done => {
+      say = done
+    })
+    await page.route(/\/(api\/v1|console\/me)\//, async route => {
+      await said
+      await route.fallback()
+    })
+    await page.reload()
+    await expect(main).toHaveAttribute('data-waiting', 'held')
+    await expect(page.locator('.site-header')).toHaveAttribute('data-st-mode', 'dark')
+    // The bars wait half a second, so a quick page never shows them.
+    const bars = page.locator('.ghosts st-ghost').first()
+    await expect(bars).toBeVisible()
+    const parts = held.map(part => page.locator(part).first())
+    const before = await places(...parts)
+    say()
+    await expect(page.locator('[data-waiting]')).toHaveCount(0)
+    await expect(page.locator('st-ghost')).toHaveCount(0)
+    expect(await places(...parts)).toEqual(before)
+  })

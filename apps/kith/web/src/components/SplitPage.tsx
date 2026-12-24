@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Split } from '@kithtown/ui/react/split'
+import { GhostLines, GhostMain, GhostName } from './Ghosts.tsx'
 
 /**
  * A page in the split view every site in the family shares (Jrvs, Dec 23): coal across the top and
@@ -62,7 +63,18 @@ export function SplitPage({
   )
 }
 
-/** A split page nothing is known of yet: all coal, under its header. */
-export function SplitBlank() {
-  return <main className="halves" data-st-mode="dark" aria-busy="true" />
+/**
+ * A split page nothing is known of yet: its header, and the room for its name and its words, in the
+ * columns it will have (`beside` for one with a side, `tabbed` for one with tabs).
+ */
+export function SplitBlank({ beside = false, tabbed = false }) {
+  return (
+    <SplitPage
+      name={<GhostName />}
+      side={beside ? <GhostLines /> : null}
+      tabs={tabbed ? <div className="table-tabs" /> : null}
+    >
+      <GhostMain of="words" />
+    </SplitPage>
+  )
 }

@@ -6,6 +6,7 @@ import { CircleGames } from '../components/CircleGames.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { LinkRow } from '../components/LinkRow.tsx'
 import { SplitBlank, SplitPage } from '../components/SplitPage.tsx'
+import { Ghosts } from '../components/Ghosts.tsx'
 import { useTogetherInside } from '../together.ts'
 import { usePageTitle } from '../title.ts'
 import { browserZone } from '../zone.ts'
@@ -98,7 +99,7 @@ export function CircleFrame({ id, children }: { id: string; children: ReactNode 
   useEffect(() => {
     if (missing && asked !== id) void retry().then(() => setAsked(id))
   }, [missing, asked, id, retry])
-  if (missing && asked !== id) return <SplitBlank />
+  if (missing && asked !== id) return <SplitBlank beside tabbed />
   if (stuck || (loaded && !circle))
     return (
       <SplitPage
@@ -177,6 +178,7 @@ export function CircleFrame({ id, children }: { id: string; children: ReactNode 
       }
     >
       <div className="stack halves-main" {...together}>
+        <Ghosts when={together} />
         {children}
       </div>
     </SplitPage>

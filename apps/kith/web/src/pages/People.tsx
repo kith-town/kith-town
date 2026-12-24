@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { DataTable } from '@kithtown/ui/react/data-table'
 import { Status } from '@kithtown/ui/react/status'
+import { Ghosts } from '../components/Ghosts.tsx'
 import { useTogether } from '../together.ts'
 import { usePeople, type PersonAtYourTables } from '../people.ts'
 import { useGhostEdit } from '../roster.ts'
@@ -47,6 +48,7 @@ export function People() {
   return (
     <div className="stack halves-main" {...together}>
       <h1 className="visually-hidden">People</h1>
+      <Ghosts when={together} />
       {people.data?.length ? (
         <div className="field" style={{ width: 260 }}>
           <input

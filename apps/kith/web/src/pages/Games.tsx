@@ -5,6 +5,7 @@ import { SITE_COPY } from '../../../src/site-copy.ts'
 import { useGames, useHomes, useMe, type CatalogEntry, type GameSummary } from '../api.ts'
 import { CatalogEditor } from '../components/CatalogEditor.tsx'
 import { cardArt } from '../art.ts'
+import { Ghosts } from '../components/Ghosts.tsx'
 import { useTogether } from '../together.ts'
 import { signInHref } from '../signin.ts'
 import { Button } from '@kithtown/ui/react/button'
@@ -63,6 +64,7 @@ export function Games() {
       actions={me?.signedIn ? <Button href="/tables">Run a campaign</Button> : null}
     >
       <div className="stack halves-main" {...together}>
+        <Ghosts when={together} of="cards" />
         {gone ? (
           // The same words whether it is private, deleted or mistyped, so nobody learns of one by trying.
           <p className="notice" role="status">

@@ -107,7 +107,7 @@ function KnowledgePage({
 
   // It said why it didn't load, and still does while it is asked again.
   const failed = page.isError || (!page.data && page.errorUpdateCount > 0 && !editing)
-  if ((page.isPending && !failed) || table.isPending) return <SplitBlank />
+  if ((page.isPending && !failed) || table.isPending) return <SplitBlank beside />
 
   if (editing) {
     return (

@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useAgenda, useCircles, useMe, type AgendaRow as Row } from '../api.ts'
 import { AgendaRow, silenceIsYes, statusOf } from '../components/AgendaRow.tsx'
 import { dayHeading, dayOf, inDays, isoDay, listed, time } from '../format.ts'
+import { GhostBox, Ghosts } from '../components/Ghosts.tsx'
 import { useTogether } from '../together.ts'
 import { signInHref } from '../signin.ts'
 import { ToTable } from '../components/To.tsx'
@@ -63,6 +64,7 @@ export function Agenda() {
   return (
     <div className="stack halves-main" {...together}>
       <h1 className="visually-hidden">Agenda</h1>
+      <Ghosts when={together} />
       <div className="row stands">
         <Segmented
           label="Show the agenda as"
@@ -110,6 +112,16 @@ export function Agenda() {
       ) : (
         <ListView rows={rows} circleName={circleName} />
       )}
+    </div>
+  )
+}
+
+/** The room its two switches take, while who is here isn't known. */
+export function AgendaBlank() {
+  return (
+    <div className="row stands">
+      <GhostBox width={116} className="as-switch" />
+      <GhostBox width={286} className="as-switch" />
     </div>
   )
 }

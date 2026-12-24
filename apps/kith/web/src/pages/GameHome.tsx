@@ -31,6 +31,7 @@ import { Header } from '../components/Header.tsx'
 import { Unreached, unreached } from '../components/Unreached.tsx'
 import { useGameApp } from '../pwa.ts'
 import { usePageTitle } from '../title.ts'
+import { accountWidth } from '../was-signed-in.ts'
 import { LinesAndVeils } from '../components/LinesAndVeils.tsx'
 import { SuggestionBox } from '../components/Safety.tsx'
 import { PastSessions } from '../components/PastSessions.tsx'
@@ -80,10 +81,10 @@ export function GameHome() {
       </>
     )
   if (!home.data || me.isPending)
-    return signedIn ? (
+    return signedIn || (me.isPending && accountWidth() !== null) ? (
       <>
         <Header coal />
-        <SplitBlank />
+        <SplitBlank beside />
       </>
     ) : (
       <div className="show" data-st-mode="dark" aria-busy="true" />

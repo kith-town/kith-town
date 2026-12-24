@@ -4,6 +4,7 @@ import { ConductForm } from '../components/ConductForm.tsx'
 import { useSaveYourConduct, useYourConduct } from '../conduct.ts'
 import { Markdown } from '../markdown.tsx'
 import { useOpening } from '../opening.ts'
+import { Ghosts } from '../components/Ghosts.tsx'
 import { useTogether } from '../together.ts'
 import { SplitPage } from '../components/SplitPage.tsx'
 import { Unloaded } from '../components/Notice.tsx'
@@ -23,6 +24,7 @@ export function Conduct() {
       side={<p className="side-line">How you like to play, for the campaigns you run.</p>}
     >
       <div className="stack halves-main" {...together}>
+        <Ghosts when={together} of="words" />
         <Unloaded what="Your code of conduct" query={conduct} />
         {conduct.data ? <Yours body={conduct.data.yours} /> : null}
       </div>

@@ -18,7 +18,7 @@ const unanswered = (query: Query, inbox: boolean) =>
   (inbox || query.queryKey[0] !== 'inbox')
 
 /** What the element holding a page's parts wears (styles.css): held is unseen, late is shown with more to come. */
-interface Together {
+export interface Together {
   'aria-busy': boolean
   'data-waiting'?: 'held' | 'late'
 }

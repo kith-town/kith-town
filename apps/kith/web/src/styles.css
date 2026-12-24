@@ -422,21 +422,73 @@ img {
   margin: auto;
 }
 /* A page still waiting on its first answers (together.ts): what needs none stands, the rest is laid
-   out unseen and shown at once. Its footer waits with it, so it never starts high and drops. */
-[data-waiting='held'] > :not(h1, .page-head, .table-tabs, .stands),
+   out unseen and shown at once, with ghosts in its room (Ghosts.tsx). Its footer waits with it, so it never starts high and drops. */
+[data-waiting='held'] > :not(h1, .page-head, .table-tabs, .stands, .ghosts),
 [data-waiting='held'] > .page-head > :not(h1, .stands),
-body:has([data-waiting='held']) st-footer.site-footer {
+body:has([data-waiting='held']:not(.nobody-yet)) st-footer.site-footer {
   visibility: hidden;
 }
-/* A page with nothing drawn yet, or whose reader isn't known: hidden the same, and for as long at most. */
+/* Where nobody has said yet who is reading: hidden the same, and for as long at most. */
+body:has(.nobody-yet) st-footer.site-footer,
 body:has(main[aria-busy='true']:empty) st-footer.site-footer,
 st-footer.site-footer.waiting {
   animation: say-loading 0s 4s both;
 }
-[data-waiting='held'] > :not(h1, .page-head, .table-tabs, .stands) {
+[data-waiting='held'] > :not(h1, .page-head, .table-tabs, .stands, .ghosts) {
   order: 2;
 }
-[data-waiting]::after {
+/* Ghosts.tsx: what stands in the room of what is coming. */
+:is(.ghosts, .ghost-name, .ghost-side, .ghost-box, .ghost-lines) {
+  --st-ghost: var(--rule);
+}
+.ghosts {
+  order: 1;
+}
+:is(.ghost-row, .ghost-side) st-ghost[box] {
+  --st-ghost-width: 112px;
+}
+.ghost-box {
+  display: inline-flex;
+}
+.ghost-box.as-avatar {
+  --st-ghost-height: 40px;
+}
+.ghost-box.as-line {
+  --st-ghost-height: 16px;
+}
+@media (pointer: coarse) {
+  /* The kit's switches are this tall for a thumb. */
+  .ghost-box.as-switch {
+    --st-ghost-height: 52px;
+  }
+}
+.ghost-card,
+.ghost-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 138px;
+  padding: 16px 14px;
+}
+.ghost-card {
+  min-height: 200px;
+}
+:is(.ghost-card, .ghost-row, .ghost-side .side-box) > :first-child {
+  align-self: stretch;
+}
+.ghost-name,
+.named {
+  display: block;
+}
+.ghost-name {
+  min-height: var(--name-held, 0);
+}
+.ghost-name > st-ghost {
+  max-width: 9em;
+}
+/* What was held too long shows, and says there is more to come. */
+[data-waiting='late']::after {
   content: 'Loading…';
   order: 1;
   color: var(--muted);
@@ -2448,6 +2500,16 @@ a.month-session:hover {
   flex-direction: column;
   gap: 14px;
 }
+.side-parts {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.ghost-side > .side-box {
+  flex: 1;
+  align-items: flex-start;
+  gap: 8px;
+}
 .side-line {
   color: var(--muted);
 }
@@ -2560,6 +2622,8 @@ a.month-session:hover {
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
+  /* As tall before its tabs are known. */
+  min-height: 44px;
 }
 .table-tabs a {
   flex: none;
@@ -2586,10 +2650,6 @@ a.month-session:hover {
 }
 .table-tabs a:focus-visible {
   outline-offset: -3px;
-}
-/* Its loading line is the page's, beside it. */
-.halves-side > [data-waiting]::after {
-  content: none;
 }
 /* The row fades out where there are more links (LinkRow.tsx says where). */
 .table-tabs[data-more] {
@@ -2628,9 +2688,14 @@ a.month-session:hover {
     align-self: start;
     padding-block-start: 20px;
   }
-  /* Under the name, whose lines aren't known yet, so they come in with the side. */
-  .halves:has(.halves-side > [data-waiting='held']) [slot='tabs'] {
-    visibility: hidden;
+  /* The tabs and the page are under it here: the height it had last time (was-signed-in.ts), or what it usually has. */
+  /* Under a name whose lines aren't known yet, so they come in with it, or after four seconds. */
+  .halves:has(.ghost-name.unseen) [slot='tabs'] {
+    animation: say-loading 0s 4s both;
+  }
+  .ghost-side {
+    height: var(--side-held, 182px);
+    overflow: hidden;
   }
   .halves > st-split::part(side) {
     padding-block-end: 12px;
