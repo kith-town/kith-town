@@ -52,6 +52,12 @@ const DISCARDS = new Set(['drop', 'keep'])
 
 const REFUSED = 'That isn’t dice notation. Try `2d8+3` or `1d20`.'
 
+/** A number added, taken or multiplied in, then a modifier after it: `4d6+2L`. */
+const ARITHMETIC_FIRST = /[+\-*]\d+[^\d\sdD+\-*/]/
+
+/** Arithmetic comes last, after every modifier: `4d6L+2`, never `4d6+2L`. */
+const ARITHMETIC_LAST = 'Put `+2` or `-1` last, after the other modifiers: `4d6L+2`, not `4d6+2L`.'
+
 /**
  * Why the notation can't be rolled, or null when it may be. Reads the
  * roller's own parse, so every die form (`d%`, `dF`, `g6`, `DD6`) is held to
@@ -61,7 +67,9 @@ const REFUSED = 'That isn’t dice notation. Try `2d8+3` or `1d20`.'
 export function notationProblem(raw: string, limits: DiceLimits = DICE_LIMITS): string | null {
   const notation = raw.trim()
   if (notation.length > limits.length) return `At most ${limits.length} characters.`
-  if (!isDiceNotation(notation)) return REFUSED
+  if (!isDiceNotation(notation)) {
+    return ARITHMETIC_FIRST.test(notation) ? ARITHMETIC_LAST : REFUSED
+  }
   let groups: ReturnType<typeof notationToOptions>
   try {
     groups = notationToOptions(notation)
@@ -77,7 +85,7 @@ export function notationProblem(raw: string, limits: DiceLimits = DICE_LIMITS): 
     const growing = Object.entries(group.modifiers ?? {}).filter(([name]) => GROWS.test(name))
     // A condition can make every face roll again (`!{>0}`): only the plain forms, on the top face.
     if (growing.some(([, value]) => value !== true)) {
-      return 'Explode on the top face only: `!`, `!!` or `!p`, without a condition.'
+      return 'Explode on the top face only: `!`, `!!`, `!p` or `x`, without a condition.'
     }
     const grows = growing.length > 0 || group.dieType === 'geometric'
     if (grows && group.sides < 2) return 'A die needs at least 2 sides to roll again.'
