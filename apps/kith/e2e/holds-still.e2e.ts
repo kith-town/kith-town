@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
 import { CAMPAIGN_HOME } from './campaign-home'
 import { plan } from './lantern'
+import { plainPages } from './stand-in'
 
 /**
  * Nothing already on the page moves when its data lands or a button is pressed.
@@ -50,6 +51,7 @@ async function answer(page: Page, answers: Record<string, unknown>): Promise<() 
   const gate = new Promise<void>(done => {
     release = done
   })
+  await plainPages(page)
   await page.route(/\/(api\/v1|console\/me)\//, async route => {
     const path = new URL(route.request().url()).pathname
     if (path !== '/api/v1/session') await gate
@@ -517,11 +519,6 @@ test('I can’t make it changes the button’s words and moves nothing', async (
     '/api/v1/sessions/s1/rsvp': {}
   })
   release()
-  // The Worker reads its database for this page, which is empty here: the app alone is enough.
-  await page.route('**/games/lantern-road', async route =>
-    route.fulfill({ response: await route.fetch({ url: new URL('/inbox', page.url()).href }) })
-  )
-  await page.goto('/inbox')
   await page.goto('/games/lantern-road')
   const next = page.locator('.halves-main section').filter({ hasText: 'Next session' })
   const parts = [page.getByRole('heading', { level: 1 }), next, next.locator('st-button')]

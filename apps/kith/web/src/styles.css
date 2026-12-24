@@ -723,6 +723,9 @@ st-segmented::part(option) {
 .row-answer::part(control) {
   min-width: 105px;
 }
+.row-answer[size='md']::part(control) {
+  min-width: 124px;
+}
 /* On a phone: a finger's size, and at the row's end, as the stop sign floats at the left. */
 @media (max-width: 640px) {
   .panel-row > .segmented {
