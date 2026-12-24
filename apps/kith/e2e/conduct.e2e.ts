@@ -22,7 +22,9 @@ test('a campaign’s page has its own code of conduct, and its GM’s', async ({
   await expect(panel.getByRole('heading', { name: 'Be kind' })).toBeVisible()
 })
 
-test('you write yours on its own page, and no other page links to a code', async ({ page }) => {
+test('you write yours on its own page, which the header and footer don’t link to', async ({
+  page
+}) => {
   let yours: string | null = null
   await standIn(page, {
     'GET /session': SIGNED_IN,
