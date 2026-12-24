@@ -1,6 +1,8 @@
 import type { Env } from '../env.ts'
 import { circleById } from '../circles/index.ts'
-import { SETTING_KEYS, getSetting } from '../db/settings.ts'
+import { isNotNull } from 'drizzle-orm'
+import { db, schema } from '../db/index.ts'
+import { SETTING_KEYS, getSetting, getSettings } from '../db/settings.ts'
 import { throughGovernor } from './governor.ts'
 import type { PersonId } from '../people.ts'
 import { isClosedDm, postMessage, sharesNoServer } from './rest.ts'
@@ -36,6 +38,37 @@ export async function adminUser(env: Env, circleId: string): Promise<PersonId | 
  */
 export async function askedForCircle(env: Env, circleId: string): Promise<PersonId | undefined> {
   return (await adminUser(env, circleId)) ?? (await ownerOf(env, circleId))
+}
+
+/**
+ * The circles whose asks are this person's, in one read of them all: `admin`
+ * where `adminUser` is them, and `owner` where nobody is named and
+ * `askedForCircle` falls to them as whoever runs it.
+ */
+export async function circlesAskedOf(
+  env: Env,
+  person: PersonId
+): Promise<{ admin: ReadonlySet<string>; owner: ReadonlySet<string> }> {
+  const { circles, users } = schema
+  const [rows, off] = await Promise.all([
+    db(env).select({ id: circles.id, ownerUserId: circles.ownerUserId }).from(circles).all(),
+    db(env).select({ id: users.id }).from(users).where(isNotNull(users.offAt)).all()
+  ])
+  const named = await getSettings<PersonId>(
+    env,
+    SETTING_KEYS.adminUserId,
+    rows.map(row => row.id)
+  )
+  const switchedOff = new Set(off.map(user => user.id))
+  const admin = new Set<string>()
+  const owner = new Set<string>()
+  if (switchedOff.has(person)) return { admin, owner }
+  for (const { id, ownerUserId } of rows) {
+    const who = named.get(id)
+    if (who === person) admin.add(id)
+    else if (ownerUserId === person && (!who || switchedOff.has(who))) owner.add(id)
+  }
+  return { admin, owner }
 }
 
 /** Whoever made a circle: nobody while their account is switched off. */

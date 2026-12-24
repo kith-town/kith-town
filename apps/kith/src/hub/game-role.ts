@@ -120,12 +120,9 @@ export async function giveGameRole(
  * channel, as a Discord link on its circle's server. Null when the game has no
  * channel, or the circle has no server.
  */
-export async function channelLink(
-  env: Env,
+export function channelLink(
   channelId: string | null | undefined,
-  circleId: string
-): Promise<string | null> {
-  if (!channelId) return null
-  const guildId = await getSetting<string>(env, SETTING_KEYS.guildId, circleId)
-  return guildId ? `https://discord.com/channels/${guildId}/${channelId}` : null
+  guildId: string | null | undefined
+): string | null {
+  return channelId && guildId ? `https://discord.com/channels/${guildId}/${channelId}` : null
 }

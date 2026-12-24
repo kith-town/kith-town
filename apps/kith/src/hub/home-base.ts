@@ -2,10 +2,9 @@ import type { DiscordId, PersonId } from '../people.ts'
 import { and, asc, desc, eq, inArray, lte, notInArray } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
-import { circleOf } from '../circles/index.ts'
 import { agendaFor, type HubAgendaRow } from './agenda.ts'
 import { linksFor, pagesFor, type PageSummary, type TableLink } from './knowledge.ts'
-import { listingFor, type Listing } from './listings.ts'
+import { campaignCards, listingFor, type Listing } from './listings.ts'
 import { isMemberOf, isPlayingIn } from './membership.ts'
 import { personFrom, type Person } from './people.ts'
 import { canAct, runsCircle, type Viewer } from './visibility.ts'
@@ -392,63 +391,39 @@ export async function gamesFor(
   now = new Date(),
   circleId?: string
 ): Promise<GameSummary[]> {
-  const d = db(env)
-  const agenda = await agendaFor(env, viewer, 'public', now, HORIZON_DAYS)
+  const [agenda, campaigns] = await Promise.all([
+    agendaFor(env, viewer, 'public', now, HORIZON_DAYS),
+    campaignCards(env, viewer)
+  ])
   const nextFor = (campaignId: string) =>
     agenda.rows.find(r => r.campaignId === campaignId && r.state !== 'CANCELLED')?.startsAt ?? null
 
-  const out: GameSummary[] = []
-  const campaignIds = await d
-    .select({ id: schema.campaigns.id, circleId: schema.campaigns.circleId })
-    .from(schema.campaigns)
-    .orderBy(asc(schema.campaigns.name))
-    .all()
-  const { campaignMembers, joinRequests } = schema
-  const gmSeats = viewer.userId
-    ? await d
-        .select({ id: campaignMembers.campaignId })
-        .from(campaignMembers)
-        .where(and(eq(campaignMembers.userId, viewer.userId), eq(campaignMembers.role, 'gm')))
-        .all()
-    : []
-  const runs = new Set(gmSeats.map(seat => seat.id))
-  const waiting = viewer.userId
-    ? await d
-        .select({ id: joinRequests.campaignId, askedAt: joinRequests.askedAt })
-        .from(joinRequests)
-        .where(and(eq(joinRequests.userId, viewer.userId), eq(joinRequests.state, 'pending')))
-        .all()
-    : []
-  const asked = new Map(waiting.map(ask => [ask.id, ask.askedAt]))
-  // One circle's games, for its public page; every circle's otherwise.
-  for (const { id } of campaignIds.filter(
-    row => circleId === undefined || circleOf(row) === circleId
-  )) {
-    const listing = await listingFor(env, 'campaign', id, viewer)
-    if (!listing) continue
-    // In it: not one they are only interested in, asked to join, or were told not this time by.
-    const mine = await isMemberOf(env, 'campaign', id, viewer.userId)
-    out.push({
-      kind: 'campaign',
-      slug: id,
-      name: listing.name,
-      state: listing.state,
-      label: listing.system ?? listing.game?.name ?? null,
-      tagline: listing.tagline,
-      pitch: listing.pitch,
-      imageUrl: listing.heroUrl ?? listing.logoUrl,
-      logoUrl: listing.heroUrl ? listing.logoUrl : null,
-      lead: listing.lead,
-      soundUrl: listing.soundUrl,
-      players: listing.taken,
-      capacity: listing.capacity,
-      next: nextFor(id),
-      mine,
-      askedAt: mine ? null : (asked.get(id) ?? null),
-      runs: runs.has(id),
-      open: listing.open
-    })
-  }
+  const out = campaigns
+    // One circle's games, for its public page; every circle's otherwise.
+    .filter(({ card }) => circleId === undefined || card.circle.id === circleId)
+    .map(
+      ({ card, member, gm, askedAt }): GameSummary => ({
+        kind: 'campaign',
+        slug: card.id,
+        name: card.name,
+        state: card.state,
+        label: card.system ?? card.game?.name ?? null,
+        tagline: card.tagline,
+        pitch: card.pitch,
+        imageUrl: card.heroUrl ?? card.logoUrl,
+        logoUrl: card.heroUrl ? card.logoUrl : null,
+        lead: card.lead,
+        soundUrl: card.soundUrl,
+        players: card.taken,
+        capacity: card.capacity,
+        next: nextFor(card.id),
+        // In it: not one they are only interested in, asked to join, or were told not this time by.
+        mine: member,
+        askedAt,
+        runs: gm,
+        open: card.open
+      })
+    )
 
   const rank = (g: GameSummary) => (g.state === 'CONCLUDED' ? 1 : 0)
   return out.sort((a, b) => rank(a) - rank(b))

@@ -6,7 +6,7 @@ import type { z } from '@hono/zod-openapi'
 import type { Env } from '../../env.ts'
 import { db, schema } from '../../db/index.ts'
 import { circleOf } from '../../circles/index.ts'
-import { adminUser, askedForCircle } from '../../discord/admin-dm.ts'
+import { askedForCircle, circlesAskedOf } from '../../discord/admin-dm.ts'
 import { recapWaived } from '../../logs/no-recap.ts'
 import { RESCHEDULE_JOB } from '../../polls/reschedule.ts'
 import { isFull } from '../../campaigns/forming-signup.ts'
@@ -150,25 +150,15 @@ async function onHold(env: Env, userId: PersonId, seconds: number): Promise<Item
   // Only the tables this person could answer for: ones they GM, and every
   // table in a circle they answer for (`askedForCircle`). `decide` narrows the GMs
   // to the first (`gmOf`) below, as it does for the DM.
-  const [seats, circles] = await Promise.all([
+  const [seats, { admin: adminOf, owner: ownerOf }] = await Promise.all([
     d
       .select({ campaignId: schema.campaignMembers.campaignId })
       .from(schema.campaignMembers)
       .where(and(eq(schema.campaignMembers.userId, userId), eq(schema.campaignMembers.role, 'gm')))
       .all(),
-    d
-      .select({ id: schema.circles.id, ownerUserId: schema.circles.ownerUserId })
-      .from(schema.circles)
-      .all()
+    circlesAskedOf(env, userId)
   ])
   const gmOfIds = seats.map(r => r.campaignId)
-  const adminOf = new Set<string>()
-  // Circles that name no admin, where whoever runs the circle is asked about a campaign with no GM.
-  const ownerOf = new Set<string>()
-  for (const { id, ownerUserId } of circles) {
-    if ((await adminUser(env, id)) === userId) adminOf.add(id)
-    else if (ownerUserId === userId && (await askedForCircle(env, id)) === userId) ownerOf.add(id)
-  }
   if (gmOfIds.length === 0 && adminOf.size === 0 && ownerOf.size === 0) return []
 
   const rows = await d
@@ -259,22 +249,25 @@ async function asks(
   userId: PersonId,
   acts: ReturnType<typeof actsMemo>
 ): Promise<Item[]> {
-  const out: Item[] = []
-  for (const { ask, person, campaign } of await waitingAsks(env)) {
-    const circleId = circleOf(campaign)
-    if (!(await mayAnswer(env, { ask, campaign }, userId, acts))) continue
-    out.push({
-      kind: 'ask',
-      id: `ask:${ask.id}`,
-      at: ask.askedAt,
-      circleId,
-      table: { id: campaign.id, name: campaign.name },
-      askId: ask.id,
-      person,
-      full: await isFull(env, campaign.id)
+  // Everybody's asks, so whose each is gets asked at once rather than one after another.
+  const items = await Promise.all(
+    (await waitingAsks(env)).map(async ({ ask, person, campaign }): Promise<Item[]> => {
+      if (!(await mayAnswer(env, { ask, campaign }, userId, acts))) return []
+      return [
+        {
+          kind: 'ask',
+          id: `ask:${ask.id}`,
+          at: ask.askedAt,
+          circleId: circleOf(campaign),
+          table: { id: campaign.id, name: campaign.name },
+          askId: ask.id,
+          person,
+          full: await isFull(env, campaign.id)
+        }
+      ]
     })
-  }
-  return out
+  )
+  return items.flat()
 }
 
 async function places(env: Env, userId: PersonId): Promise<Item[]> {

@@ -16,7 +16,7 @@ import {
 } from '../../cms/game-words.ts'
 import { db, schema } from '../../db/index.ts'
 import type { Env } from '../../env.ts'
-import { canAct } from '../../hub/visibility.ts'
+import { canAct, circlesRunBy } from '../../hub/visibility.ts'
 import { Id, body, json, refusal, refuse, uploadGuard, writeGuard, type V1Env } from './http.ts'
 import { GameWords } from './schemas.ts'
 
@@ -121,47 +121,26 @@ const STATE_ORDER = { RUNNING: 0, FORMING: 1, HIATUS: 2, CONCLUDED: 3 } as const
 /** The tables `canAct` lets this person run, from the circles they run and the tables they GM. */
 export async function tablesOf(env: Env, userId: PersonId): Promise<Table[]> {
   const d = db(env)
-  const campaigns = await d
-    .select()
-    .from(schema.campaigns)
-    .where(isNull(schema.campaigns.offAt))
-    .all()
-  // Whoever runs a circle runs every table in it: canAct, asked once per circle.
-  // A failed Discord lookup is a circle not run, so one guild can't take the list down.
-  const circles = [...new Set(campaigns.map(circleOf))]
-  const runs = new Set<string>()
-  await Promise.all(
-    circles.map(async circleId => {
-      const may = await canAct(env, userId, { circleId }).catch((error: unknown) => {
-        console.error('me/tables: canAct failed', circleId, error)
-        return false
-      })
-      if (may) runs.add(circleId)
-    })
-  )
-  // The rest: the tables canAct lets them run as their GM (answered from Kith's own rows).
-  const seats = await d
-    .select({ campaignId: schema.campaignMembers.campaignId })
-    .from(schema.campaignMembers)
-    .where(and(eq(schema.campaignMembers.userId, userId), eq(schema.campaignMembers.role, 'gm')))
-    .all()
+  const [campaigns, runs, seats] = await Promise.all([
+    d.select().from(schema.campaigns).where(isNull(schema.campaigns.offAt)).all(),
+    // Whoever runs a circle runs every table in it. A failed read is none, so the list still answers.
+    circlesRunBy(env, userId).catch((error: unknown) => {
+      console.error('me/tables: circlesRunBy failed', error)
+      return new Set<string>()
+    }),
+    // The rest: the tables `canAct` lets them run as their GM.
+    d
+      .select({ campaignId: schema.campaignMembers.campaignId })
+      .from(schema.campaignMembers)
+      .where(and(eq(schema.campaignMembers.userId, userId), eq(schema.campaignMembers.role, 'gm')))
+      .all()
+  ])
   const seated = new Set(seats.map(seat => seat.campaignId))
-  const gm = new Set<string>()
-  for (const { campaignId } of seats) {
-    const campaign = campaigns.find(c => c.id === campaignId)
-    if (
-      campaign &&
-      !runs.has(circleOf(campaign)) &&
-      (await canAct(env, userId, { circleId: circleOf(campaign), campaignId }).catch(() => false))
-    ) {
-      gm.add(campaignId)
-    }
-  }
 
   return campaigns
     .flatMap((c): Table[] => {
       const circleId = circleOf(c)
-      const role = runs.has(circleId) ? 'organiser' : gm.has(c.id) ? 'gm' : null
+      const role = runs.has(circleId) ? 'organiser' : seated.has(c.id) ? 'gm' : null
       return role
         ? [
             {

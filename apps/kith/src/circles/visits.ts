@@ -9,9 +9,8 @@ import type { Interaction } from '../discord/types.ts'
 
 /**
  * Where Kith has seen somebody (`circle_visits`, phase 14). With the bot in
- * many servers, a dashboard can't ask every server whether somebody holds its
- * organiser role; it asks the ones they have been seen in, by a command or a
- * button there. `/console` in a server is how somebody new to it is seen.
+ * many servers, nothing else says which of them somebody uses Kith from: a command
+ * or a button there is how they are seen.
  */
 const DAY = 86_400
 
@@ -34,16 +33,6 @@ export async function noteVisit(
       set: { seenAt: day },
       setWhere: sql`${schema.circleVisits.seenAt} < ${day}`
     })
-}
-
-/** The circles somebody has been seen in. */
-export async function visitedCircles(env: Env, userId: PersonId): Promise<Set<string>> {
-  const rows = await db(env)
-    .select({ circleId: schema.circleVisits.circleId })
-    .from(schema.circleVisits)
-    .where(eq(schema.circleVisits.userId, userId))
-    .all()
-  return new Set(rows.map(r => r.circleId))
 }
 
 /**

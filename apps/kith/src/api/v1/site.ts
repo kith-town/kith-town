@@ -228,10 +228,13 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
       : undefined
     if (!user) return c.json({ signedIn: false as const }, 200)
     // What the dashboard's menu shows, by the rules its own lists answer with, so it is drawn once.
-    const [tables, me, placed] = await Promise.all([
+    const [tables, me, placed, { organiser }, server] = await Promise.all([
       tablesOf(c.env, user.id),
       meFor(c.env, user.id),
-      isPlaced(c.env, user.id)
+      isPlaced(c.env, user.id),
+      siteViewer(c.env, user.id),
+      // The site's own server: the first circle's. A table elsewhere carries its own invite on its listing.
+      serverStatusFor(c.env, user.id, HOME_CIRCLE)
     ])
     return c.json(
       SiteSession.parse({
@@ -243,9 +246,8 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
         ...(!otherDoor(c) && user.emailReminders === 1 && user.timezone === null
           ? { emailTimezone: user.emailTimezone }
           : {}),
-        organiser: (await siteViewer(c.env, user.id)).organiser,
-        // The site's own server: the first circle's. A table elsewhere carries its own invite on its listing.
-        ...(await serverStatusFor(c.env, user.id, HOME_CIRCLE)),
+        organiser,
+        ...server,
         runsTable: tables.length > 0,
         circlesRun: (me?.circles ?? []).filter(circle => circle.role !== 'member').length,
         placed
