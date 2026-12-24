@@ -13,13 +13,7 @@ import { KithError } from '@kithtown/client'
  *   - `kith`: Kith's own refusal (`status` below 500), its words in `message`.
  */
 export type KithRefusalCode =
-  | 'notALink'
-  | 'unreachable'
-  | 'notFound'
-  | 'notYours'
-  | 'notLinked'
-  | 'notNext'
-  | 'kith'
+  'notALink' | 'unreachable' | 'notFound' | 'notYours' | 'notLinked' | 'notNext' | 'kith'
 
 export class KithRefusal extends Error {
   override name = 'KithRefusal'

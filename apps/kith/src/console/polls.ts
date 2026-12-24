@@ -35,8 +35,7 @@ export interface ConsolePollBody {
 }
 
 export type ConsolePollResult =
-  | { ok: true; pollId: string }
-  | { ok: false; error: string; status: 400 | 409 }
+  { ok: true; pollId: string } | { ok: false; error: string; status: 400 | 409 }
 
 const RULES = new Set<WinRule>([
   'min_players',

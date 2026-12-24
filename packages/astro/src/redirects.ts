@@ -7,8 +7,7 @@ import { withoutBase } from './refusals'
 
 /** Astro's redirect value: a destination, or one with its status. */
 export type Redirect =
-  | string
-  | { status: 300 | 301 | 302 | 303 | 304 | 307 | 308; destination: string }
+  string | { status: 300 | 301 | 302 | 303 | 304 | 307 | 308; destination: string }
 
 const destinationOf = (redirect: Redirect): string =>
   typeof redirect === 'string' ? redirect : redirect.destination

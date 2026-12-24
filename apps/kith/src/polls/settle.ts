@@ -12,14 +12,7 @@ import { pollView } from './rows.ts'
 import { loadPoll } from './respond.ts'
 
 export type SettleOutcome =
-  | 'picked'
-  | 'kept'
-  | 'unknown'
-  | 'already'
-  | 'no-date'
-  | 'past'
-  | 'over'
-  | 'started'
+  'picked' | 'kept' | 'unknown' | 'already' | 'no-date' | 'past' | 'over' | 'started'
 
 /**
  * Why a date can't win any more, if it can't: the session it would move has

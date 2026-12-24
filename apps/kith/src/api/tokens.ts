@@ -25,8 +25,7 @@ export interface TokenView {
 }
 
 export type MintOutcome =
-  | { ok: true; token: string; view: TokenView }
-  | { ok: false; reason: 'unknown' | 'too-many' }
+  { ok: true; token: string; view: TokenView } | { ok: false; reason: 'unknown' | 'too-many' }
 
 function randomText(bytes: number): string {
   const raw = crypto.getRandomValues(new Uint8Array(bytes))

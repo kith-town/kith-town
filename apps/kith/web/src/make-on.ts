@@ -14,8 +14,7 @@ export interface MadeTable {
   also?: AlsoMade
 }
 export type AlsoMade =
-  | { site: GameSite; url: string }
-  | { site: GameSite; refusal: string; slow?: true }
+  { site: GameSite; url: string } | { site: GameSite; refusal: string; slow?: true }
 
 export function useMakeTable(circleId: string) {
   const client = useQueryClient()

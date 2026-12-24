@@ -31,8 +31,7 @@ export interface ParsedDate {
 }
 
 export type ParseResult =
-  | { ok: true; dates: ParsedDate[] }
-  | { ok: false; unreadable: string[]; tooMany?: number }
+  { ok: true; dates: ParsedDate[] } | { ok: false; unreadable: string[]; tooMany?: number }
 
 export function parseDates({
   text,
