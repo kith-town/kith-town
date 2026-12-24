@@ -1,5 +1,5 @@
 import { unreadNews as newsTable } from '../db/news-table.ts'
-import { and, eq, gt, or } from 'drizzle-orm'
+import { and, eq, gt, or, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { discordOf } from '../db/users.ts'
@@ -159,14 +159,14 @@ export async function exportUserData(
     d.select().from(schema.seatAsks).where(eq(schema.seatAsks.userId, person)).all(),
     d.select().from(newsTable).where(eq(newsTable.userId, person)).all(),
     d.select().from(schema.siteSeats).where(eq(schema.siteSeats.userId, person)).all(),
-    // Suggest-or-report notes: the text until it is filed, then only the issue's number.
+    // Suggest-or-report notes: the text until it is emailed, then only that it was.
     d
       .select({
         kind: schema.feedback.kind,
         text: schema.feedback.text,
         page: schema.feedback.page,
         createdAt: schema.feedback.createdAt,
-        issue: schema.feedback.issue
+        emailed: sql<boolean>`${schema.feedback.issue} is 0`.mapWith(Boolean)
       })
       .from(schema.feedback)
       .where(eq(schema.feedback.sender, person))
