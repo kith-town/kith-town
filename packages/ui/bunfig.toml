@@ -1,4 +1,6 @@
 [test]
 # A happy-dom global environment, so the tests can mount the custom elements
-# and the React wrappers under bun:test.
+# and the React wrappers under bun:test. The test script adds --isolate: server
+# rendering patches lit's directives (repeat among them) for the whole process,
+# so without it whatever file runs after ssr.test.ts draws as a server would.
 preload = ["./__tests__/happydom.setup.ts"]
