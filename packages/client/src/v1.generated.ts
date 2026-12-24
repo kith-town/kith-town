@@ -4074,7 +4074,7 @@ export type paths = {
                                 kind: "line" | "veil";
                                 body: string;
                             }[];
-                            /** @description Yours to take off: you run the campaign. */
+                            /** @description Yours to change and take off: you run the campaign. */
                             mayRemove: boolean;
                         };
                     };
@@ -4133,7 +4133,7 @@ export type paths = {
                                 kind: "line" | "veil";
                                 body: string;
                             }[];
-                            /** @description Yours to take off: you run the campaign. */
+                            /** @description Yours to change and take off: you run the campaign. */
                             mayRemove: boolean;
                         };
                     };
@@ -4208,7 +4208,101 @@ export type paths = {
             cookie?: never;
         };
         get?: never;
-        put?: never;
+        /** Change a line’s or a veil’s words, or which it is, for whoever in the campaign runs it */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    slug: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        kind: "line" | "veil";
+                        body: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The list now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            lines: {
+                                id: string;
+                                /** @enum {string} */
+                                kind: "line" | "veil";
+                                body: string;
+                            }[];
+                            /** @description Yours to change and take off: you run the campaign. */
+                            mayRemove: boolean;
+                        };
+                    };
+                };
+                /** @description Empty or too long */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not yours to change, or not from this origin */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not a campaign you are in */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Another entry says that already */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not JSON */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
         post?: never;
         /** Take a line or a veil off the list, for whoever in the campaign runs it */
         delete: {
@@ -4236,7 +4330,7 @@ export type paths = {
                                 kind: "line" | "veil";
                                 body: string;
                             }[];
-                            /** @description Yours to take off: you run the campaign. */
+                            /** @description Yours to change and take off: you run the campaign. */
                             mayRemove: boolean;
                         };
                     };

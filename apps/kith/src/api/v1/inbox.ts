@@ -21,7 +21,7 @@ import { isResting, sessionTitle, type ProjectionTarget } from '../../projection
 import { waitingInvites } from '../../hub/server-invite.ts'
 import { alertPlace } from '../../hub/alert-place.ts'
 import { isLineNote } from '../../hub/line-note.ts'
-import { isPlayingIn } from '../../hub/membership.ts'
+import { hasLines } from '../../hub/lines.ts'
 import type { GameKind } from '../../hub/safety.ts'
 import { gmsOf } from '../../hub/stop-now.ts'
 import { markSuggestion } from '../../hub/suggestions.ts'
@@ -563,7 +563,11 @@ async function safety(
     const game = games.get(`${note.gameKind}:${note.gameId}`)
     if (!game || !(await hearsAbout(env, userId, game, acts))) continue
     // The list is for the people in the campaign: nobody else can open it, nor clears its news.
-    if (isLineNote(note) && !(await isPlayingIn(env, 'campaign', note.gameId, userId))) continue
+    if (
+      isLineNote(note) &&
+      !(await hasLines(env, { id: note.gameId, circleId: game.circleId }, userId))
+    )
+      continue
     read.push({ note, user, game })
   }
   return [...out, ...noteItems(read)]

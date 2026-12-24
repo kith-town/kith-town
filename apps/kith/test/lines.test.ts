@@ -115,6 +115,40 @@ describe('lines and veils', () => {
     expect(await gone.json()).toEqual({ lines: [], mayRemove: true })
   })
 
+  it('are changed by whoever runs the campaign alone, and stay one entry a subject', async () => {
+    const ada = await as('1001')
+    const gm = await as('1004')
+    for (const body of ['Spiders', 'Wounds']) await call('POST', AT, ada, { kind: 'line', body })
+    const { lines } = (await list('1004')) as { lines: { id: string }[] }
+    const [spiders, wounds] = lines.map(line => `${AT}/${line.id}`)
+    const words = { kind: 'veil', body: ' Big spiders ' }
+    expect((await call('PUT', spiders!, ada, words)).status).toBe(403)
+    expect((await call('PUT', spiders!, await as('1009'), words)).status).toBe(404)
+    expect(await (await call('PUT', spiders!, gm, words)).json()).toMatchObject({
+      lines: [
+        { id: lines[0]!.id, kind: 'veil', body: 'Big spiders' },
+        { kind: 'line', body: 'Wounds' }
+      ]
+    })
+    // Its own words in other letters are still its own; another's are not.
+    expect((await call('PUT', wounds!, gm, { kind: 'line', body: 'WOUNDS' })).status).toBe(200)
+    expect((await call('PUT', wounds!, gm, { kind: 'line', body: 'big SPIDERS' })).status).toBe(409)
+    expect((await call('PUT', wounds!, gm, { kind: 'line', body: ' ' })).status).toBe(400)
+    expect((await call('PUT', `${AT}/gone`, gm, { kind: 'line', body: 'Rats' })).status).toBe(404)
+    // Whoever changes one has read the list.
+    expect((await suggestions()).every(row => row.readAt !== null)).toBe(true)
+  })
+
+  it('are its circle’s GM’s too while the campaign has no GM of its own', async () => {
+    await env.DB.prepare(`DELETE FROM campaign_members WHERE role = 'gm'`).run()
+    await call('POST', AT, await as('1001'), { kind: 'line', body: 'Spiders' })
+    expect(await list('1003')).toMatchObject({ lines: [{ body: 'Spiders' }], mayRemove: true })
+    const inbox = await (await call('GET', '/api/v1/me/inbox', await as('1003'))).json()
+    expect(inbox).toMatchObject({ items: [{ kind: 'lines', table: { id: 'umbra' } }] })
+    // Nobody else who can see its page.
+    expect((await call('GET', AT, await as('1009'))).status).toBe(404)
+  })
+
   it('wait in the GM’s Inbox as one thing of their own, until the list is opened', async () => {
     const waiting = async (who: string) =>
       ((await (await call('GET', '/api/v1/me/inbox', await as(who))).json()) as { items: Lines[] })

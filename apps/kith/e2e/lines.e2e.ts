@@ -79,3 +79,40 @@ test('a line taken off can be put back, and goes when the page is left', async (
   await page.getByRole('link', { name: 'Agenda', exact: true }).first().click()
   await expect.poll(() => asked).toBe(1)
 })
+
+test('its GM changes the words of one, or makes a line a veil', async ({ page }) => {
+  let lines = [
+    { id: 'a', kind: 'line', body: 'Spiders' },
+    { id: 'b', kind: 'line', body: 'Wounds' }
+  ]
+  await standIn(page, {
+    'GET /session': SIGNED_IN,
+    // One brought over from a game site: nobody on its roster is its GM.
+    'GET /homes/lantern-road': { asOf: 0, home: { ...CAMPAIGN_HOME, canName: true, roster: [] } },
+    'GET /homes/lantern-road/lines': { lines, mayRemove: true },
+    'PUT /homes/lantern-road/lines/a': route => {
+      const now = route.request().postDataJSON()
+      if (now.body === 'Wounds')
+        return route.fulfill({
+          status: 409,
+          json: { error: { code: 'conflict', message: 'That subject is on the list already.' } }
+        })
+      lines = [{ id: 'a', ...now }, lines[1]!]
+      return route.fulfill({ json: { lines, mayRemove: true } })
+    }
+  })
+  await page.goto('/games/lantern-road#lines')
+  const panel = page.locator('#lines')
+  await panel.getByRole('button', { name: 'Edit Spiders' }).click()
+  const form = panel.getByRole('form', { name: 'Edit Spiders' })
+  await expect(form.getByLabel('Subject')).toBeFocused()
+  await form.getByLabel('Subject').fill('Wounds')
+  await form.getByRole('button', { name: 'Save' }).click()
+  await expect(form).toContainText('That subject is on the list already.')
+  await form.getByLabel('Subject').fill('Big spiders')
+  await form.getByLabel('Veil', { exact: true }).check()
+  await form.getByRole('button', { name: 'Save' }).click()
+  await expect(form).toHaveCount(0)
+  await expect(panel.getByRole('listitem').last()).toContainText('Big spiders')
+  await expect(panel.getByRole('button', { name: 'Edit Big spiders' })).toBeFocused()
+})

@@ -32,9 +32,13 @@ export function useCampaign() {
     /** Its GM, or whoever runs its circle, as the server lets them. A page whose home they can't read is only up for them. */
     runs: home?.canName ?? true,
     gm,
-    /** In the game, a place in one still forming too: whose lines and veils they are (`isPlayingIn`). */
+    /**
+     * In the game, a place in one still forming too: whose lines and veils they are (`hasLines`).
+     * Whoever runs one with no GM of its own is in it as its GM.
+     */
     plays:
       gm ||
+      (home?.canName === true && !home.roster.some(seat => seat.role === 'gm')) ||
       home?.listing.mine === 'in' ||
       (home?.roster.some(seat => seat.mine && !seat.signup) ?? false)
   }
