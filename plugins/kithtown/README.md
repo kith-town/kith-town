@@ -10,7 +10,7 @@ The shared Claude Code layer for JRVS.works repos (SalvageUnion.io, Duality Town
 | Subagent | `gate-fixer` | Turns the repo's red check green by fixing code, never the check |
 | Subagent | `design-reviewer` | Screenshots a page and reviews it against the repo's written design rules and the `--st-*` role contract |
 | Skill | `open-pr` | Title, body, the review stamp (`bun review-stamp stamp pass`) and opening the PR, locally or from a cloud session |
-| Skill | `stack` | Slicing dependent work into a stack of small reviewed PRs, and restacking after a merge |
+| Skill | `stack` | When the owner asks for a stack: slicing dependent work into small reviewed PRs, and restacking after a merge |
 | Skill | `site-ops` | Worker secrets through 1Password on stdin, Discord sign-in, service bindings, and probes that verify a site without signing in |
 | Hook | `session-start` | Installs dependencies with a frozen lockfile when `node_modules` is missing or `bun.lock` changed; installs the pinned Bun (and the 1Password CLI when `OP_SERVICE_ACCOUNT_TOKEN` is set) when the repo records its sha256 in `.claude/pins`, else notes a Bun mismatch |
 | Hook | `session-status` | Prints the branch, how far it is ahead of and behind its base (the PR's, the upstream or `main`), its open PR and the nightly workflow's last result |

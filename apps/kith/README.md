@@ -82,19 +82,6 @@ interactions, or POST a signed request yourself. The Worker's tests stay on Vite
 workflow does the same to staging after CI passes on `main`, and to production when run by hand, D1 migrations first;
 it needs the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets.
 
-## How the work is cut
-
-A phase lands as a **stack** of small PRs — each based on the one before it, all open
-at once, merged bottom-first and restacked after each merge. The workflow is
-the kithtown plugin's `stack` skill. A phase under way is planned in
-`docs/PHASE-<n>-STACK.md`, deleted once the phase lands (git keeps it).
-
-```sh
-bun run stack -- status p1 --prs      # the chain, its drift, and each PR's state
-bun run stack -- restack p1 --apply   # replay the stack after the bottom PR merges
-bun run stack -- push p1 --apply      # --force-with-lease, in order
-```
-
 ## The custom domain
 
 The Worker answers at **kith.town** (a Workers Custom Domain, declared in
@@ -115,24 +102,6 @@ rule lives in `src/http/legacy-host.ts`. Steps outside the repo:
 - **Google:** verify kith.town in the Google console, *then* change
   `PUBLIC_ORIGIN`. Google refuses push channels to an unverified domain, so changing the
   var first would break the next channel renewal.
-
-## Cutover, when it comes
-
-Kith reuses the existing **Hermuz** Discord application rather than registering a new one,
-which inherits guild permissions and authorship of the scheduled events and roles Hermuz
-created. Two things about that are worth knowing before the switch is thrown:
-
-- **Saving an Interactions Endpoint URL stops Discord delivering interactions over the
-  gateway.** Hermuz goes deaf the moment it is saved. There is no overlap period.
-- Discord validates the endpoint on save — including with a deliberately bad signature it
-  expects a **401** for — so **the Worker must already be deployed and verifying.**
-
-The rest of the cutover: drop the two privileged intents, bulk-overwrite the command set
-(`npm run commands:register`), strip components from Hermuz's old interactive posts, and
-rotate the bot token and client secret.
-
-**No data is imported.** Four campaigns are entered by hand; only the Discord ids — guild,
-per-campaign roles and channels, live scheduled events — are carried across.
 
 ## Platform constraints worth not rediscovering
 

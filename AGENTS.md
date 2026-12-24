@@ -30,9 +30,10 @@ It also holds the apps built on the kit here: dev.kith.town (`apps/site`, its sh
 
 ```bash
 bun install
-bun run check        # every gate in gates.config.ts: build, biome ci, typecheck, tests, plugin, site, publish dry run, Kith
-bun run check --fast # biome and the plugin tests, no build
-bun run check build kith  # just those gates by id (--list names them, with their fixes)
+bun run check --fast # the gates that need no build
+bun run check build typecheck  # just those gates by id (--list names them, with their fixes)
+bun --filter <package> test  # one package's tests, once `bun run build` has run
+bun run check        # every gate, browser specs included: CI's job, not a local step
 bun run changeset  # every change to a published package needs one
 ```
 
@@ -45,16 +46,20 @@ A new gate goes in `gates.config.ts`, which `check` and CI both read, never in a
 - ESM only: `dist/<entry>.js` plus `.d.ts`, built by bunup.
 - Tests: `bun:test` in each package's `__tests__/`.
 - A new game site starts from `packages/create-kithtown` (`bun create kithtown <domain>`); its `template/` is what every new site gets, so a family-wide rule (top sections, footer, gates) changes there too. In it, a leading `_` becomes `.` and `.tmpl` is dropped.
-- A new kit piece (a subpath or a UI element) lands with its first use in a site, in the same stack of PRs. `bun scripts/kit-usage.ts` lists the pieces no site uses; a weekly run keeps them in one `kit-usage` issue.
+- A new kit piece (a subpath or a UI element) lands with its first use in a site: in the same PR for an app here, in the site's next PR for one in another repo. `bun scripts/kit-usage.ts` lists the pieces no site uses; a weekly run keeps them in one `kit-usage` issue.
 - Every UI element has a specimen of each of its states in `packages/ui/e2e/specimens/`, which the `ui-e2e` gate scans with axe; a new element without one fails it.
 - A new package: copy `packages/core`'s `package.json`, `tsconfig.json`, `bunup.config.ts`, then add it to the README table.
 
 ## Before you push
 
-Run `bun run check` (Kith included), then `/code-review` in Claude Code until it passes, then `bun review-stamp stamp pass`. CI's Review check fails any commit without a passing stamp for its exact diff. Never stamp without the review.
+1. Run `bun run check --fast` (there is no push hook) and the tests your change touches. CI runs the whole suite and the browser specs, so don't run those here except one spec you are fixing.
+2. Once, when the change is finished: `/code-review low` for a small change, `/code-review medium` for the rest, never higher unless Jrvs asks. Fix what it finds.
+3. `bun review-stamp stamp pass`. CI's Review check fails any commit without a passing stamp for its exact diff, so a later edit needs a new review and stamp. Never stamp without the review. The stamp refuses merge commits: rebase onto `main`, never merge it in.
 
 ## Merging
 
-Squash-merge only, conventional-commit titles with a scope (`feat(core):`, `ci:`). Releases are batched: the Release workflow opens or refreshes the `chore: version packages` PR once a day (or when run by hand for an urgent fix), and merging it publishes. `main` needs the shared checks from [alxjrvs/ci](https://github.com/alxjrvs/ci): Test, Audit and Review.
+One pull request per ask, related changes together, never a stack unless Jrvs asks for one. Open it ready for review, not as a draft, turn on auto-merge (squash) and stop: come back only for a failed check or a conflict. Leave auto-merge off only when Jrvs says to hold it or a finding is unfixed.
+
+Conventional-commit titles with a scope (`feat(core):`, `ci:`). Releases are batched: the Release workflow opens or refreshes the `chore: version packages` PR once a day (or when run by hand for an urgent fix), and merging it publishes. `main` needs the shared checks from [alxjrvs/ci](https://github.com/alxjrvs/ci): Test, Audit and Review.
 
 Production, for all three sites: follow [`docs/RELEASING.md`](docs/RELEASING.md) (`scripts/release.sh`).

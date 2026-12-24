@@ -9,7 +9,10 @@ allowed-tools: Bash, Read
 Every JRVS.works repo lands changes the same way: a squash-merged PR with
 `test / Test`, `audit / Audit` and `review / Review` green, the three shared
 checks from [alxjrvs/ci](https://github.com/alxjrvs/ci). The repo's
-`AGENTS.md` wins wherever it says more (a version bump, a changeset, a stack).
+`AGENTS.md` wins wherever it says more (a changeset, a hold on merging).
+
+One pull request per ask, related changes together. No stack unless the owner
+asks for one.
 
 **The repo's notes come first.** Read `docs/agents/open-pr.md` in the nearest
 `docs/` at or above the files you're working on (an app in a monorepo keeps
@@ -22,15 +25,19 @@ review.
 
 ## Before you push
 
-1. The repo's check command from `AGENTS.md` (`bun run check`, or the fast
-   form plus the suites you touched).
+1. The fast form of the repo's check command from `AGENTS.md`
+   (`bun run check --fast`, unless a push hook runs it) and the tests the
+   change touches. The whole suite and the browser specs are CI's job.
 2. A changeset (`bun run changeset`) when a published package changed and the
    repo uses changesets.
-3. `/code-review` in Claude Code, fixing findings until it passes.
+3. One `/code-review` in Claude Code when the change is finished: `low` for a
+   small change, `medium` for the rest, never higher unless the owner asks. Fix
+   what it finds.
 4. Stamp it: `bun review-stamp stamp pass --base origin/<base>`, where the base
    is the branch the PR merges into: `main`, unless the repo's notes say how to
    find it (a stacked PR merges into its parent). The stamp hashes each commit's changed lines, so
-   any later edit needs a new review and a new stamp. A pure `git revert` needs
+   any later edit needs a new review and a new stamp. It refuses merge
+   commits: rebase onto the base, never merge it in. A pure `git revert` needs
    none. **Never stamp without the review.**
 
 ## Title
@@ -56,14 +63,18 @@ permanent history. In a public repo, never quote a private rules repo.
 
 ## Opening it
 
-Push the branch, then open the PR as a **draft**:
+Push the branch, open the PR **ready for review**, not as a draft, and turn on
+auto-merge (squash):
 
-- **Locally:** `gh pr create --draft --title ... --body-file ...`.
+- **Locally:** `gh pr create --title ... --body-file ...`, then
+  `gh pr merge <pr> --auto --squash`.
 - **Cloud session:** `gh` answers REST only, so use
-  `gh api repos/{owner}/{repo}/pulls -f title=... -f head=... -f base=main -F draft=true -F body=@body.md`.
+  `gh api repos/{owner}/{repo}/pulls -f title=... -f head=... -f base=main -F body=@body.md`,
+  then `gh api -X PUT repos/{owner}/{repo}/pulls/<pr>/ccr/auto_merge -f merge_method=squash`.
 
-Mark it ready once CI is green. Merge with squash only, once all three checks
-pass.
+Then stop: don't wait on CI. Come back only for a failed check or a conflict.
+Leave auto-merge off when the owner says to hold the PR or a finding is
+unfixed.
 
 ## When Review fails
 

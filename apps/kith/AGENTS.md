@@ -1,23 +1,16 @@
 # AGENTS.md
 
-For every agent working here: Claude Code sessions, cloud threads, routines, bots.
-`CLAUDE.md` is a one-line `@AGENTS.md` shim; edit this file, never the shim.
-
-Kith lives in the kithtown repo as `apps/kith` (with `web/` and `cms/` beside its
-Worker), next to the kit it is built on. Its site takes `@kithtown/ui` from the workspace
-(`workspace:*`), so a kit change and Kith's use of it land, and deploy, together. The repo root's `AGENTS.md` covers the
-kit; this file covers Kith. Kith's history before the move, and its issues, stay
-in the archived [alxjrvs/kith-town](https://github.com/alxjrvs/kith-town).
-
-Read [issue #1](https://github.com/alxjrvs/kith-town/issues/1) first. It is the specification,
-and the phase epics below it are the ordered work. This file is the short version of the
-rules that are easy to violate by accident.
+For every coding agent. The repo root's `AGENTS.md` covers the kit, review and merging; this
+file covers Kith: the rules that are easy to violate by accident. `web/` is its site, beside the
+Worker. It takes the kit from the workspace, so a kit change and Kith's use of it land together.
+Its first specification and older issues are in the archived
+[alxjrvs/kith-town](https://github.com/alxjrvs/kith-town/issues/1).
 
 ## Invariants
 
 - **Messages are send-only.** Never call the channel message-edit endpoint. The only write
   to an existing message is `UPDATE_MESSAGE` (type 7) as the response to an interaction
-  that came *from* that message. The one exception is the cutover strip-components step.
+  that came *from* that message.
 - **Kith's database is the source of truth.** Discord and Google are projections. Never
   read state back out of a Discord message.
 - **Words live in D1's `words` table; state lives in its own tables.** Every word people
@@ -107,46 +100,29 @@ a GM: the Kith side of a campaign made on that site (`POST /v1/site-campaigns`,
 `src/site-campaigns.ts`: a new table, or one that GM picks from those they run); running a table, and making tokens, stay on kith.town. Time-based work lives in the D1 `jobs` table,
 not in a queue, so it can be inspected and re-run.
 
-Domain tables arrive with the phase that uses them — don't add schema ahead of the phase.
+Domain tables arrive with the change that uses them: don't add schema ahead of it.
 
 ## Build & validation
 
 Bun runs everything, from this directory (`bun install` runs at the repo root).
-The repo root's `bun run kith:check` checks Kith: its typecheck, the API
-contract check and its tests. CI runs it as the `kith` gate of the root's
-`bun run check`.
+Its checks use the built kit, so run `bun run build` at the repo root once first. CI runs them all
+as the root's `kith` gate, and the browser specs as `kith-e2e`.
 
 ```bash
 bun install          # at the repo root
 bun run dev          # the Worker on cf dev
 bun run dev:web      # the site (web/)
-bun run typecheck    # Worker, web and cms
-bun run test         # builds the site, then vitest
+bun run typecheck    # Worker and web
+bunx vitest run test/<file>   # the tests you touched
+bun run test         # all of them (builds the site first): CI's job
 ```
-
-## Agent tooling
-
-- The kithtown plugin's skills (`stack` cuts a phase as stacked PRs) and, in
-  `.claude/skills/`, Kith's own `cutover` (phase 0's one-sitting cutover).
-- No MCP servers are declared. Prefer a hosted connector (a remote endpoint added by
-  URL) to a local stdio server, and keep any secret it needs in 1Password under
-  `op://Kith/kith-*`, never in the repo.
-- Review runs on the owner's machine with `/code-review`, never on a model token in
-  CI. CI's `review / Review` check only verifies the stamp `bun review-stamp` writes.
-
-## How work lands
-
-A phase is cut as a stack of small PRs, reviewed and merged bottom-first:
-the kithtown plugin's `stack` skill is the workflow, `docs/PHASE-<n>-STACK.md` is a phase's
-slicing while it is under way (deleted once it lands), and `bun run stack -- status p1` is where the chain's state lives.
 
 ## Shipping
 
 - Ruleset: factory:repo-ruleset (this block wins where it differs)
-- Merge: pr. Every change reaches main by a squash-merged PR with `test / Test`, `audit / Audit` and `review / Review` green (alxjrvs/ci@v1)
+- Merge: pr, as the repo root's `AGENTS.md` says
 - Deploy: staging on merge, production by hand. A green main commit deploys to staging.kith.town when anything since its last deploy there touches Kith (`.github/workflows/deploy-kith.yml`); Run workflow on main sends the commit staging runs to kith.town, tagged `kith-vYYYY.MM.DD[.N]` as a GitHub release
 - Always a PR: everything, including `.github/`
-- Before pushing: `bun run check build kith` at the repo root, main green, /code-review, then the
-  stamp the repo root's `AGENTS.md` names. Never stamp without the review
+- Before pushing: the repo root's `AGENTS.md`, "Before you push"
 - Biome lints and formats `apps/kith` with the repo's style (`bun run format` at the root); it skips `drizzle/` (drizzle-kit writes it)
 - Red main: notify-red.yml alerts the channel in `SLACK_ALERTS_WEBHOOK_URL` (kept in the kith-town-ci 1Password Environment); fix or revert before landing anything else

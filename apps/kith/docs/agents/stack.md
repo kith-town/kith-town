@@ -1,7 +1,8 @@
 # Stacking Kith PRs
 
 Kith's specifics for the kithtown plugin's `stack` skill. The skill reads this
-page first and lets it win where they differ.
+page first and lets it win where they differ. Only when Jrvs asks for a stack: the
+normal change is one pull request.
 
 ## Branches and plans
 
