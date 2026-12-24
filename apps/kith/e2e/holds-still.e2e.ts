@@ -557,6 +557,10 @@ for (const [path, held, answers = AT_HOME] of [
     const main = page.locator('.halves-main')
     await expect(main).toBeVisible()
     await expect(page.locator('[data-waiting]')).toHaveCount(0)
+    // What the next visit is drawn from is kept a frame after the page shows.
+    await page.evaluate(
+      'new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))'
+    )
     let say = () => {}
     const said = new Promise<void>(done => {
       say = done
