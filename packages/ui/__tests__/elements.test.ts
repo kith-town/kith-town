@@ -140,15 +140,16 @@ describe('controls', () => {
     const sheet = await Bun.file(new URL(`../css/${file}`, import.meta.url)).text()
     const selectors = sheet
       .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/@media[^{]*\{/g, '')
       .split('}')
       .map(rule => rule.split('{')[0]?.trim() ?? '')
       .filter(Boolean)
       .flatMap(list => list.split(/,(?![^()]*\))/).map(selector => selector.trim()))
     expect(selectors.length).toBeGreaterThan(least)
     for (const selector of selectors) {
-      expect(selector.replace(/:where\((?:[^()]|\([^()]*\))*\)/g, '').replace(/[\s>]/g, '')).toBe(
-        ''
-      )
+      expect(
+        selector.replace(/:where\((?:[^()]|\([^()]*\))*\)/g, '').replace(/::[\w-]+|[\s>]/g, '')
+      ).toBe('')
     }
   })
 
@@ -659,7 +660,7 @@ describe('kit additions', () => {
     expect(shadow(note).querySelector('aside')).toBeNull()
   })
 
-  test('st-theme-toggle cycles light, dark and system, and keeps the choice', async () => {
+  test('st-theme-toggle always changes what is seen on the first press, and keeps the choice', async () => {
     localStorage.clear()
     document.head.innerHTML =
       '<meta name="color-scheme" content="light" /><meta name="theme-color" content="#000" />'
@@ -682,7 +683,10 @@ describe('kit additions', () => {
       '#222222'
     )
     button().click()
+    expect(localStorage.getItem('t')).toBe('light')
+    button().click()
     expect(localStorage.getItem('t')).toBe('system')
+    button().click()
     button().click()
     expect(localStorage.getItem('t')).toBe('light')
     await toggle.updateComplete

@@ -30,7 +30,7 @@
 import { css, html, nothing } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, PropertyValues, TemplateResult } from 'lit'
 import { StElement, define, emit } from './internal/element'
-import { control, tokens } from './internal/styles'
+import { control, reach, tokens } from './internal/styles'
 
 export class StAccountMenu extends StElement {
   static override styles: CSSResultGroup = [
@@ -45,6 +45,14 @@ export class StAccountMenu extends StElement {
         min-block-size: 2.5rem;
         padding-inline: var(--_space-2) var(--_space-3);
         font-size: var(--_text-sm);
+      }
+      @media (pointer: coarse) {
+        .control {
+          position: relative;
+        }
+        .control::after {
+          ${reach(css`2.5rem`)}
+        }
       }
       .signed-out {
         display: inline-flex;
@@ -122,8 +130,6 @@ export class StAccountMenu extends StElement {
       }
       .signout {
         inline-size: 100%;
-        border-block-start: var(--_border) solid var(--_line);
-        border-radius: 0 0 var(--_radius) var(--_radius);
       }
       .unavailable {
         font-size: var(--_text-sm);

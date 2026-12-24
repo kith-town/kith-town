@@ -9100,7 +9100,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** The stop sign while it is up, or null. Who pressed it is told to the GM alone */
+        /** The Stop Sign while it is up, or null. Who pressed it is told to the GM alone */
         get: {
             parameters: {
                 query?: never;
@@ -9166,7 +9166,7 @@ export type paths = {
             };
         };
         put?: never;
-        /** The stop sign: up on every site the campaign is on, an alert in its Discord that never names you, and word to the campaign’s GM alone that it was you */
+        /** The Stop Sign: up on every site the campaign is on, an alert in its Discord that never names you, and word to the campaign’s GM alone that it was you */
         post: {
             parameters: {
                 query?: never;
@@ -9279,7 +9279,7 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** Take the stop sign down on every site: the GM, or the one person who pressed it */
+        /** Take the Stop Sign down on every site: the GM, or the one person who pressed it */
         post: {
             parameters: {
                 query?: never;
@@ -10113,7 +10113,7 @@ export type webhooks = {
         get?: never;
         put?: never;
         /**
-         * The stop sign went up or came down
+         * The Stop Sign went up or came down
          * @description Called on the site’s `KithSite` entrypoint, by Kith’s own binding only. Both keep it, so it works while the other is away.
          */
         post: {

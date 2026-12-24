@@ -473,7 +473,7 @@ describe('a table the GM already has on Kith', () => {
     ])
   })
 
-  it('shows a stop sign that is up on the site as it is linked, however old', async () => {
+  it('shows a Stop Sign that is up on the site as it is linked, however old', async () => {
     await table('mine')
     await db(env)
       .insert(schema.stopSigns)

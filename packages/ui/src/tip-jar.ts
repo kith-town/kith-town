@@ -6,6 +6,7 @@ import { css, html, nothing } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
 import { StElement, define } from './internal/element'
 import { relFor } from './internal/rel'
+import { ring } from './internal/styles'
 
 /** Where the tip jar links unless `href` says otherwise: Jrvs's Ko-fi, the one salvageunion.io already links. An empty `href` hides it. */
 export const TIP_JAR_HREF: string = 'https://ko-fi.com/C3Z82382ZC'
@@ -35,8 +36,7 @@ export class StTipJar extends StElement {
       text-decoration: underline;
     }
     a:focus-visible {
-      outline: 2px solid currentColor;
-      outline-offset: 2px;
+      ${ring}
     }
     svg {
       inline-size: 1em;

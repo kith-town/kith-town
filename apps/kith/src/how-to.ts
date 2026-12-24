@@ -166,7 +166,7 @@ export const HOW_TO: HowTo = {
           items: [
             'Reminders, date polls and recaps in your campaign’s channel',
             'Players answer with a button, without leaving Discord',
-            'Stop sign alerts in the channel, and **/stop-sign** or **/x-card** to press it from Discord'
+            'Stop Sign alerts in the channel, and **/stop-sign** or **/x-card** to press it from Discord'
           ]
         },
         {
@@ -254,7 +254,7 @@ export const HOW_TO: HowTo = {
         },
         {
           title: 'During: stop when you need to.',
-          text: `Press [the stop sign](/how-to-use/the-stop-sign), and nobody asks you why. Based on ${credit('x-card')}.`
+          text: `Press [the Stop Sign](/how-to-use/the-stop-sign), and nobody asks you why. Based on ${credit('x-card')}.`
         },
         {
           title: 'During: leave when you need to.',
@@ -267,7 +267,7 @@ export const HOW_TO: HowTo = {
       ],
       notes: [
         '**Set the tone.** [Write your code of conduct](/coc), and every campaign you run shows it. A campaign can have one of its own too, on its Page tab.',
-        '**Running it?** Go first. Name a line of your own, and press the stop sign on your own scene if it needs it, so everybody sees that it’s fine to.',
+        '**Running it?** Go first. Name a line of your own, and press the Stop Sign on your own scene if it needs it, so everybody sees that it’s fine to.',
         `**Where these come from:** The ${credit('safety-toolkit')}, which has many more, and ${credit('daggerheart')}. The words here are ours, and the ideas are theirs.`
       ],
       action: { label: 'Open your Agenda', href: '/agenda' }

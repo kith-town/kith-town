@@ -6,7 +6,7 @@
 //
 //   <st-stop-sign game="The Hollow Crown"></st-stop-sign>
 //
-// With `x-card` it is drawn and named as the X Card, for a site that calls it that.
+// With `x-card` it is drawn and named as the X-Card, for a site that calls it that.
 //
 // It floats in the lower left, clear of a sheet's own buttons in the lower
 // right. `--st-stop-sign-lift` raises it over a bar at the page's foot.
@@ -22,7 +22,7 @@ import { css, html, nothing } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, PropertyValues, TemplateResult } from 'lit'
 import { StElement, define, emit } from './internal/element'
 import { stopColours } from './internal/stop'
-import { tokens } from './internal/styles'
+import { ring, tokens } from './internal/styles'
 import './confirm'
 
 /** One campaign the sign can be pressed for. */
@@ -91,8 +91,7 @@ export class StStopSign extends StElement {
         background: var(--_stop-hover);
       }
       button:focus-visible {
-        outline: 3px solid var(--_focus);
-        outline-offset: 3px;
+        ${ring}
       }
       button[aria-disabled='true'] {
         cursor: default;
@@ -185,7 +184,7 @@ export class StStopSign extends StElement {
 
   /** The campaign's name, said in the question. */
   declare game: string | undefined
-  /** The site calls it the X Card, and draws a card with an X. */
+  /** The site calls it the X-Card, and draws a card with an X. */
   declare xCard: boolean
   /** For a page about somebody in more than one campaign: which to stop is part of the question. */
   declare games: readonly StopSignGame[] | undefined
@@ -238,8 +237,8 @@ export class StStopSign extends StElement {
     const told = this.runs
       ? 'Nobody is told it was you.'
       : `Nobody is told it was you, except your ${this.runner}.`
-    const name = this.xCard ? 'X Card' : 'Stop sign'
-    const the = this.xCard ? 'X Card' : 'stop sign'
+    const name = this.xCard ? 'X-Card' : 'Stop Sign'
+    const the = this.xCard ? 'X-Card' : 'Stop Sign'
     return html`<button
         part="button"
         type="button"

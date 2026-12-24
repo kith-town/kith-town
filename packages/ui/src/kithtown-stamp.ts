@@ -8,6 +8,7 @@ import { css, html, nothing, svg } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
 import { StElement, define } from './internal/element'
 import { relFor } from './internal/rel'
+import { ring } from './internal/styles'
 import {
   KITHTOWN_STAMP_MARK,
   KITHTOWN_STAMP_MARK_VIEWBOX,
@@ -38,8 +39,7 @@ export class StKithTownStamp extends StElement {
       color: inherit;
     }
     a:focus-visible {
-      outline: 2px solid currentColor;
-      outline-offset: 2px;
+      ${ring}
     }
     svg {
       display: block;

@@ -37,7 +37,7 @@ describe('st-campaign', () => {
     expect(root.querySelector('main')).toBeNull()
   })
 
-  test('in halves, makes the rail the side half and keeps the tabs after it', async () => {
+  test('in halves, makes the rail the side half and puts the tabs before it', async () => {
     const page = await mount(
       '<st-campaign halves rail-label="Next session"><h1 slot="head">The Drowned Lantern</h1>' +
         '<button slot="actions">Open</button><nav slot="tabs">Tabs</nav><p>Main</p><p slot="rail">Friday</p></st-campaign>'
@@ -46,8 +46,8 @@ describe('st-campaign', () => {
     expect(parts.map(el => el.getAttribute('part'))).toEqual([
       'head',
       'actions',
-      'rail',
       'tabs',
+      'rail',
       'body'
     ])
     expect(shadow(page).querySelector('aside.side')?.getAttribute('aria-label')).toBe(

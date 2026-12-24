@@ -34,10 +34,6 @@ export class StManagedBy extends StElement {
         color: var(--_ink);
         text-underline-offset: 0.15em;
       }
-      a:focus-visible {
-        outline: 2px solid var(--_focus);
-        outline-offset: 2px;
-      }
     `
   ]
 

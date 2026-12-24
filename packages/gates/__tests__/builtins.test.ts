@@ -9,6 +9,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { type CheckContext, defineGates, fileSize, testLayout } from '../src/index'
+import { smallText } from '../src/text-floor'
 
 /** A temp folder holding `files` (path to text). */
 function tree(files: Record<string, string>): string {
@@ -135,6 +136,18 @@ describe('repo helpers', () => {
     execFileSync('git', ['init', '-q'], { cwd: root })
     expect(listedPaths(root).sort()).toEqual(['.gitignore', 'a.ts'])
   })
+})
+
+test('textFloor finds text under 12px in a size, the font shorthand and a text token, and nothing else', () => {
+  const css = [
+    '.a { font-size: 11px; line-height: 6px }',
+    '.b { font: 600 0.7rem/1 var(--x); }',
+    '.c { font: 600 13px / 6px serif; margin: 2px }',
+    ':root { --st-text-sm: 10px; --gap: 4px }',
+    '.d { font-size: 0.6em } /* font-size: 9px */',
+    '.e { font-size: clamp(0.5rem, 2vw, 2rem) }'
+  ].join('\n')
+  expect(smallText(css).map(line => line.split(':')[0])).toEqual(['1', '2', '4', '6'])
 })
 
 describe('fileSize', () => {

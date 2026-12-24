@@ -8,6 +8,7 @@
 import { css, html } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
 import { StElement, define } from './internal/element'
+import { RowFade } from './internal/row-fade'
 import { tokens } from './internal/styles'
 import { StTabs, row, tabRow } from './tabs'
 
@@ -41,9 +42,16 @@ export class StTabList extends StElement {
    */
   declare written: boolean
 
+  readonly #more = new RowFade(this)
+
   constructor() {
     super()
     this.written = false
+  }
+
+  protected override updated(): void {
+    const drawn = this.renderRoot.querySelector<HTMLElement>('[aria-selected="true"]')
+    this.#more.show(drawn ?? this.querySelector<HTMLElement>('st-tab[selected]'))
   }
 
   #connected = false

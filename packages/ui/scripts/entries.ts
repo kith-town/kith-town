@@ -13,8 +13,10 @@ export const ENTRIES: string[] = [
     const [, area = '', base = module] = /^(kith\/)?(.+)$/.exec(module) ?? []
     return [`src/${module}.ts`, `src/${area}react/${base}.ts`]
   }),
+  'src/focus.ts',
   'src/kith/ssr.ts',
   'src/kith/svelte.ts',
+  'src/say.ts',
   'src/sign-out.ts',
   'src/ssr.ts',
   'src/svelte.ts'

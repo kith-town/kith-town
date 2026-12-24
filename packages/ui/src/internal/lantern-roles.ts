@@ -20,8 +20,12 @@ export interface LanternRoles {
   readonly onBrand: string
   /** Brass: who runs a game, and small highlights. */
   readonly accent: string
+  /** The red fill of a button that can't be taken back, its words and its edge. */
   readonly danger: string
   readonly onDanger: string
+  readonly dangerEdge: string
+  /** Red words and outlines on `ground` or `raised`. */
+  readonly dangerInk: string
   readonly success: string
   readonly warning: string
   readonly focus: string
@@ -63,8 +67,10 @@ export const LANTERN: Lantern = {
     brand: '#ff6a2b',
     onBrand: '#160f0b',
     accent: '#f3c35c',
-    danger: '#ff7a7a',
-    onDanger: '#160f0b',
+    danger: '#9c1f1f',
+    onDanger: '#fbfaf7',
+    dangerEdge: '#f08a7a',
+    dangerInk: '#ff9d94',
     success: '#5fbf7a',
     warning: '#f2c94c',
     focus: '#ff6a2b',
@@ -87,8 +93,10 @@ export const LANTERN: Lantern = {
     brand: '#b83e0e',
     onBrand: '#ffffff',
     accent: '#8a5f0c',
-    danger: '#bc382a',
-    onDanger: '#ffffff',
+    danger: '#9c1f1f',
+    onDanger: '#fbfaf7',
+    dangerEdge: '#9c1f1f',
+    dangerInk: '#9c1f1f',
     success: '#24733c',
     warning: '#7a5c06',
     focus: '#b83e0e',
@@ -121,6 +129,8 @@ const KIT_ROLES: readonly (keyof LanternRoles)[] = [
   'accent',
   'danger',
   'onDanger',
+  'dangerEdge',
+  'dangerInk',
   'success',
   'warning',
   'focus',

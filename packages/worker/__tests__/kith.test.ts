@@ -503,7 +503,7 @@ describe('syncKithSeat', () => {
 })
 
 describe('pressKithStop', () => {
-  it('presses the stop sign for the linked table', async () => {
+  it('presses the Stop Sign for the linked table', async () => {
     const binding = kith({ 'POST /homes/c1/stop': [200, { posted: true }] })
     expect(await pressKithStop(binding, VIEWER, 'c1')).toEqual({ posted: true } as never)
   })

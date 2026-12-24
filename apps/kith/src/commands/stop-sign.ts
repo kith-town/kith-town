@@ -42,7 +42,7 @@ const MAX_BUTTONS = 25
 type Keep = ((work: Promise<unknown>) => void) | undefined
 /** What they called it, and are answered in: the campaign's alert has its own name for it (`namingOf`). */
 type Said = 'press' | 'press-x'
-const wordFor = (said: Said) => (said === 'press-x' ? 'X Card' : 'stop sign')
+const wordFor = (said: Said) => (said === 'press-x' ? 'X-Card' : 'Stop Sign')
 
 const TELL_THEM = 'Please tell the others yourself, out loud or here.'
 
@@ -224,7 +224,7 @@ async function inTime(start: (isUp: IsUp) => Promise<Json>, keep: Keep): Promise
     up = answer
   })
   const safe = work.catch((error: unknown) => {
-    console.error('stop sign: a press from Discord failed', error)
+    console.error('Stop Sign: a press from Discord failed', error)
     return (
       up ?? ephemeral(`**Something went wrong at Kith.town,** so it may not be up. ${TELL_THEM}`)
     )
@@ -388,7 +388,7 @@ function withResume(content: string, game: GameRef, now: StopNow | null, said: S
 const markOf = ({ presses }: StopNow) => `${presses.length}-${presses.at(-1)?.slice(0, 8)}`
 
 const unread = (error: unknown): null => {
-  console.error('stop sign: up, but the rest of the answer failed', error)
+  console.error('Stop Sign: up, but the rest of the answer failed', error)
   return null
 }
 

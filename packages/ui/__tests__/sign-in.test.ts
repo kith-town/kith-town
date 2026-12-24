@@ -107,21 +107,12 @@ describe('st-sign-in', () => {
     expect(went).toEqual([])
   })
 
-  test('creates an account, checking the password twice', async () => {
+  test('creates an account from one password', async () => {
     const el = await mount('<st-sign-in view="sign-up"></st-sign-in>')
     await submit(el, {
       name: 'Wren',
       email: 'wren@example.com',
-      password: 'abcdefgh',
-      confirm: 'abcdefgx'
-    })
-    expect(calls).toHaveLength(0)
-    expect(part(el, 'message')?.textContent).toBe('The two passwords don’t match.')
-    await submit(el, {
-      name: 'Wren',
-      email: 'wren@example.com',
-      password: 'abcdefgh',
-      confirm: 'abcdefgh'
+      password: 'abcdefgh'
     })
     expect(calls[0]?.url).toBe('/auth/sign-up/')
     expect(calls[0]?.body).toEqual({
@@ -129,6 +120,23 @@ describe('st-sign-in', () => {
       email: 'wren@example.com',
       password: 'abcdefgh'
     })
+  })
+
+  test('shows the password on request, and hides it again as the form is sent', async () => {
+    const el = await mount('<st-sign-in view="sign-up"></st-sign-in>')
+    const box = el.querySelector<HTMLInputElement>('input[name="password"]')
+    expect(box?.type).toBe('password')
+    expect(part(el, 'hint')?.id).toBe(box?.getAttribute('aria-describedby') ?? 'none')
+    part(el, 'reveal')?.click()
+    await el.updateComplete
+    expect(box?.type).toBe('text')
+    await submit(el, { name: 'Wren', email: 'wren@example.com', password: 'abcdefgh' })
+    expect(box?.type).toBe('password')
+  })
+
+  test('says why somebody was sent here', async () => {
+    const el = await mount('<st-sign-in reason="Sign in to open that campaign."></st-sign-in>')
+    expect(part(el, 'reason')?.textContent).toBe('Sign in to open that campaign.')
   })
 
   test('forgot sends the link and says so the same whether or not there is an account', async () => {
@@ -144,7 +152,7 @@ describe('st-sign-in', () => {
       '<st-sign-in view="reset"></st-sign-in>',
       '/reset-password/?token=abc123'
     )
-    await submit(el, { password: 'a whole new one', confirm: 'a whole new one' })
+    await submit(el, { password: 'a whole new one' })
     expect(calls[0]?.url).toBe('/auth/password/reset/')
     expect(calls[0]?.body).toEqual({ token: 'abc123', password: 'a whole new one' })
     // Out of the address bar once read.
@@ -227,7 +235,7 @@ describe('st-sign-in', () => {
     first.remove()
     // The reload: same page, the token gone from the address.
     const again = await mount('<st-sign-in view="reset"></st-sign-in>', '/reset-password/')
-    await submit(again, { password: 'a whole new one', confirm: 'a whole new one' })
+    await submit(again, { password: 'a whole new one' })
     expect(calls[0]?.body).toEqual({ token: 'keep1', password: 'a whole new one' })
     again.remove()
     const after = await mount('<st-sign-in view="reset"></st-sign-in>', '/reset-password/')
@@ -238,7 +246,7 @@ describe('st-sign-in', () => {
   test('a spent link is forgotten, so a reload asks for a new one', async () => {
     answer = () => Response.json({ errorMessage: 'This reset link has expired' }, { status: 410 })
     const el = await mount('<st-sign-in view="reset"></st-sign-in>', '/reset-password/?token=old')
-    await submit(el, { password: 'a whole new one', confirm: 'a whole new one' })
+    await submit(el, { password: 'a whole new one' })
     expect(part(el, 'message')?.textContent).toContain('expired')
     el.remove()
     const again = await mount('<st-sign-in view="reset"></st-sign-in>', '/reset-password/')
@@ -252,7 +260,7 @@ describe('st-sign-in', () => {
       '<st-sign-in view="reset" sign-in-href="/sign-in/"></st-sign-in>',
       '/reset-password/?token=once'
     )
-    await submit(el, { password: 'a whole new one', confirm: 'a whole new one' })
+    await submit(el, { password: 'a whole new one' })
     expect(part(el, 'message')?.textContent).toContain('Your password is changed')
     expect(part(el, 'message')?.dataset.tone).toBe('ok')
     expect(part(el, 'form')).toBeNull()
@@ -288,7 +296,7 @@ describe('st-sign-in', () => {
     try {
       const el = await mount('<st-sign-in view="reset"></st-sign-in>', '/reset-password/?token=p1')
       expect(location.search).toBe('')
-      await submit(el, { password: 'a whole new one', confirm: 'a whole new one' })
+      await submit(el, { password: 'a whole new one' })
       expect(calls[0]?.body).toEqual({ token: 'p1', password: 'a whole new one' })
     } finally {
       refuse.mockRestore()
@@ -397,8 +405,7 @@ describe('st-sign-in', () => {
     await submit(el, {
       name: 'Wren',
       email: 'wren@example.com',
-      password: 'correct horse',
-      confirm: 'correct horse'
+      password: 'correct horse'
     })
     expect(part(el, 'message')?.textContent).toContain('Check your email')
     expect(went).toEqual([])

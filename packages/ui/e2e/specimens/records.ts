@@ -1,6 +1,6 @@
 // What a campaign, a table and a reference page show. Lanternfall is an invented game.
 import type { CampaignSafety } from '../../src/kith/safety'
-import { html } from 'lit'
+import { html, nothing } from 'lit'
 import type { CampaignCardData } from '../../src/kith/campaign-card'
 import type { DiscordReplySample } from '../../src/discord-reply'
 import type { Specimens } from './specimen'
@@ -94,7 +94,7 @@ export const RECORDS: Specimens = {
   ],
   'st-sign-in': (['sign-in', 'sign-up', 'forgot', 'reset', 'verify'] as const).map(view => ({
     state: view,
-    markup: html`<st-sign-in view=${view} methods="email google discord" site="Lanternfall" token="t"></st-sign-in>`
+    markup: html`<st-sign-in view=${view} methods="email google discord" site="Lanternfall" token="t" reason=${view === 'sign-up' ? 'Sign up to join The Drowned Lantern.' : nothing}></st-sign-in>`
   })),
   'st-backup-tools': [
     {

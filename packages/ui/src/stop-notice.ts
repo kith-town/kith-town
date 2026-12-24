@@ -34,6 +34,26 @@ export class StStopNotice extends StElement {
       p {
         margin: 0;
       }
+      /* Under the header, across the page: the sign's own red, seen at a glance. */
+      :host([band]) {
+        --st-brand: var(--_stop-ink);
+        --st-on-brand: var(--_stop);
+        --st-raised: var(--_stop);
+        --st-ink: var(--_stop-ink);
+        --st-line-strong: var(--_stop-ink);
+      }
+      :host([band]) section {
+        padding-inline: max(var(--_gutter), (100% - var(--_frame)) / 2);
+        border: 0;
+        border-radius: 0;
+        background: var(--_stop);
+        color: var(--_stop-ink);
+      }
+      @media (forced-colors: active) {
+        :host([band]) section {
+          border-block: 2px solid CanvasText;
+        }
+      }
       .acts {
         display: flex;
         flex-wrap: wrap;
@@ -52,6 +72,7 @@ export class StStopNotice extends StElement {
     xCard: { type: Boolean, attribute: 'x-card' },
     by: { type: String },
     mayLift: { type: Boolean, attribute: 'may-lift' },
+    band: { type: Boolean, reflect: true },
     busy: { type: Boolean },
     error: { type: String },
     shown: { state: true }
@@ -59,12 +80,14 @@ export class StStopNotice extends StElement {
 
   /** The campaign's name, on a page about more than one. */
   declare game: string | undefined
-  /** The site calls it the X Card. */
+  /** The site calls it the X-Card. */
   declare xCard: boolean
   /** Who pressed it. Set it on the page of the campaign's GM, and nobody else's. */
   declare by: string | undefined
   /** The reader may take it down: the GM, or the one person who pressed it. */
   declare mayLift: boolean
+  /** Drawn as a red band across the page, for the place under its header. */
+  declare band: boolean
   declare busy: boolean
   /** Why it could not be taken down. */
   declare error: string | undefined
@@ -75,6 +98,7 @@ export class StStopNotice extends StElement {
     super()
     this.xCard = false
     this.mayLift = false
+    this.band = false
     this.busy = false
   }
 
@@ -84,7 +108,7 @@ export class StStopNotice extends StElement {
 
   protected override render(): TemplateResult {
     const shown = Boolean(this.by) && this.shown === this.by
-    const name = this.xCard ? 'X Card' : 'Stop sign'
+    const name = this.xCard ? 'X-Card' : 'Stop Sign'
     return html`<section part="notice" role="alert" aria-label=${name}>
       <p>
         <b>${name}: ${this.game || 'the game'} is paused.</b> Step out of character and check in

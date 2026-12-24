@@ -157,7 +157,7 @@ const SESSION_ZERO: SurveyTemplate = {
     VEILS,
     from(
       choice(
-        'Anybody can press the stop sign at any time, without saying why. When somebody does, what should we do first?',
+        'Anybody can press the Stop Sign at any time, without saying why. When somebody does, what should we do first?',
         WHEN_STOPPED
       ),
       'x-card',
@@ -181,7 +181,7 @@ const SESSION_ZERO: SurveyTemplate = {
  * (concept, aim, tone, subject), lines and veils, and what that game asks of its
  * players. Our own words, never its rulebook's. The DPCGL keeps its name out of a
  * title and wants "Compatible" beside it anywhere else (§2.5), so `about` says it.
- * Its stop sign is Duality.town's: the X Card.
+ * Its stop sign is Duality.town's: the X-Card.
  */
 const SESSION_ZERO_DUALITY: SurveyTemplate = {
   id: 'session-zero-duality-town',
@@ -234,7 +234,7 @@ const SESSION_ZERO_DUALITY: SurveyTemplate = {
     ),
     from(
       choice(
-        'Anybody can use the X Card (the stop sign) at any time, without saying why. When somebody does, what should we do first?',
+        'Anybody can use the X-Card (the Stop Sign) at any time, without saying why. When somebody does, what should we do first?',
         WHEN_STOPPED
       ),
       'x-card',

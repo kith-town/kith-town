@@ -42,14 +42,38 @@
   inline-size: 100%;
   box-sizing: border-box;
 }
+/* The arrow, drawn: the browser's own sits tight against the edge. */
+@media (forced-colors: none) {
+  :where(st-field[native], st-select[native]) :where(select:not([multiple], [size])) {
+    appearance: none;
+    padding-inline-end: 2.25rem;
+    background:
+      linear-gradient(45deg, transparent 50%, currentColor 50%) no-repeat right 17px center / 6px
+      6px,
+      linear-gradient(-45deg, transparent 50%, currentColor 50%) no-repeat right 12px center / 6px
+      6px,
+      var(--st-raised, #ffffff);
+  }
+}
 :where(st-field[native]) :where(textarea) {
   min-block-size: 6rem;
   resize: vertical;
 }
 :where(st-field[native], st-select[native]) :where(input, textarea, select):where(:focus-visible) {
-  outline: 2px solid var(--st-focus, var(--st-brand, #2f5d46));
+  outline: 2px solid var(--st-ring, #fbfaf7);
   outline-offset: 0;
+  box-shadow: 0 0 0 4px var(--st-ring-edge, #282019);
 }
 :where(st-field[native], st-select[native]) :where([aria-invalid='true']) {
-  border-color: var(--st-danger, #b3261e);
+  border-color: var(--st-danger-ink, light-dark(#9c1f1f, #ff9d94));
+}
+:where(st-field[native]) :where(input, textarea)::placeholder {
+  color: var(--st-ink-muted, #474e44);
+  opacity: 1;
+}
+/* Under 16px, a phone zooms the page when a field is pressed. */
+@media (pointer: coarse) {
+  :where(st-field[native], st-select[native]) :where(input, textarea, select) {
+    font-size: max(16px, var(--st-text-md, 1rem));
+  }
 }

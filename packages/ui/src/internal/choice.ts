@@ -22,15 +22,53 @@ export const choice: CSSResult = css`
   }
   input {
     flex: none;
-    inline-size: 1.5rem;
-    block-size: 1.5rem;
+    display: grid;
+    place-content: center;
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
     margin: 0;
-    accent-color: var(--_brand);
+    border: 2px solid var(--_line-strong);
+    border-radius: min(4px, var(--_radius));
+    background: var(--_raised);
+    color: var(--_on-brand);
+    appearance: none;
+    /* Its fill is its answer: it is printed too. */
+    print-color-adjust: exact;
     cursor: inherit;
   }
-  input:focus-visible {
-    outline: 2px solid var(--_focus);
-    outline-offset: 2px;
+  input[type='radio'] {
+    border-radius: 50%;
+  }
+  /* Only a checkbox: a radio is :indeterminate too, while its group has no answer. */
+  input:is(:checked, [type='checkbox']:indeterminate) {
+    border-color: var(--_brand);
+    background: var(--_brand);
+  }
+  input::before {
+    content: '';
+    inline-size: 0.75rem;
+    block-size: 0.75rem;
+    background: currentColor;
+    clip-path: polygon(14% 47%, 4% 60%, 40% 92%, 98% 18%, 86% 8%, 38% 68%);
+    scale: 0;
+  }
+  input[type='checkbox']:indeterminate::before {
+    clip-path: inset(40% 5%);
+  }
+  input[type='radio']::before {
+    inline-size: 0.5rem;
+    block-size: 0.5rem;
+    border-radius: 50%;
+    clip-path: none;
+  }
+  input:is(:checked, [type='checkbox']:indeterminate)::before {
+    scale: 1;
+  }
+  /* High contrast drops the fill: the mark is drawn in its text colour. */
+  @media (forced-colors: active) {
+    input::before {
+      background: CanvasText;
+    }
   }
   input:disabled,
   input:disabled + .words {

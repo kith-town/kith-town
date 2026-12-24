@@ -29,7 +29,7 @@ export class StStatus extends StElement {
         --_tone: var(--_warning);
       }
       :host([tone='danger']) {
-        --_tone: var(--_danger);
+        --_tone: var(--_danger-ink);
       }
       :host([tone='brand']) {
         --_tone: var(--_brand);

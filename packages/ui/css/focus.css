@@ -1,0 +1,16 @@
+/*
+ * @kithtown/ui focus ring for a site's own links and controls: the ring the
+ * kit's elements draw, a light line on the control and a dark one outside it,
+ * so one of the two shows on any ground. A page stylesheet at zero
+ * specificity: a site's own rule wins, such as an inside ring for a control
+ * in a box that scrolls. High contrast keeps the outline in its own colour.
+ */
+:where(:focus-visible) {
+  outline: 2px solid var(--st-ring, #fbfaf7);
+  outline-offset: 0;
+  box-shadow: 0 0 0 4px var(--st-ring-edge, #282019);
+}
+/* What has the focus never sits under pages a sheet keeps at the top (st-sheet, st-campaign). */
+:where(html) {
+  scroll-padding-block-start: var(--st-stuck, 0px);
+}

@@ -273,7 +273,7 @@ export async function tellStop({
   post: () => Promise<'sent' | 'unsure' | 'no'>
 }): Promise<StopAlert & { kithId: string | null }> {
   const failed = (what: string) => (error: unknown) => {
-    console.error(`[stop sign] ${what}`, error)
+    console.error(`[Stop Sign] ${what}`, error)
     return null
   }
   const taken = press && (await press().catch(failed('Kith.town did not take the press')))

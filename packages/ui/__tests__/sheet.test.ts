@@ -47,7 +47,7 @@ describe('st-sheet', () => {
     expect(bar?.getAttribute('aria-hidden')).toBe('false')
   })
 
-  test('in halves, puts what you mark in a side half, before the pages and the page', async () => {
+  test('in halves, puts what you mark in a side half, after the pages', async () => {
     const sheet = await mount<StSheet>(
       '<st-sheet halves><h1 slot="head">Wren</h1><nav slot="pages"><a href="/c/1/">Play</a></nav>' +
         '<button slot="actions">Share</button><p slot="stats">Grit 3</p><p>Page</p></st-sheet>'
@@ -56,8 +56,8 @@ describe('st-sheet', () => {
     expect(parts.map(el => el.getAttribute('part'))).toEqual([
       'head',
       'actions',
-      'side',
       'pages',
+      'side',
       'light'
     ])
     expect(shadow(sheet).querySelector('[part="side"] slot[name="stats"]')).not.toBeNull()

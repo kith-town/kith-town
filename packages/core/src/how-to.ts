@@ -197,7 +197,7 @@ interface StopSignTopicOptions {
  */
 export function stopSignTopic({
   gm,
-  sign = 'stop sign',
+  sign = 'Stop Sign',
   where,
   told,
   action

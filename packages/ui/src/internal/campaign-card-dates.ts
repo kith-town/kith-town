@@ -52,7 +52,7 @@ export function time(seconds: number, timeZone?: string): string {
   return unsaid ? `${at} UTC` : at
 }
 
-/** "Thu, Dec 18 · 7:00 PM". */
+/** "Thu, Dec 18, 7:00 PM". */
 export function when(seconds: number, timeZone?: string): string {
-  return `${sessionDay(seconds, timeZone)} · ${time(seconds, timeZone)}`
+  return `${sessionDay(seconds, timeZone)}, ${time(seconds, timeZone)}`
 }

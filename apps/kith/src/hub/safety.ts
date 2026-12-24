@@ -332,7 +332,7 @@ export async function deliverStopSign(env: Env, id: string): Promise<Delivery> {
   // Unread, they are told without it: the name is in their Inbox too.
   const who =
     (hears?.named ? await presserName(env, row.userId).catch(missedGm) : undefined) ?? 'Someone'
-  const called = naming.xCard ? 'X Card' : 'Stop sign'
+  const called = naming.xCard ? 'X-Card' : 'Stop Sign'
   const askNothing = hears?.named
     ? ' Don’t ask why: if you’re not sure what to change, call a break and check in with them in private.'
     : ''
@@ -387,7 +387,7 @@ export async function deliverStopSign(env: Env, id: string): Promise<Delivery> {
         to: address,
         subject: `${called} pressed: ${game.name}`,
         text: [
-          `${who} pressed the ${naming.xCard ? 'X Card' : 'stop sign'} for ${game.name} at ${at}.${askNothing}`,
+          `${who} pressed the ${naming.xCard ? 'X-Card' : 'Stop Sign'} for ${game.name} at ${at}.${askNothing}`,
           '',
           channelLine,
           '',
@@ -507,7 +507,7 @@ export async function retryStopSign(env: Env, id: string): Promise<void> {
       .from(schema.stopSigns)
       .where(eq(schema.stopSigns.id, id))
       .get()
-    throw new Error(row?.lastError ?? 'stop sign not delivered yet')
+    throw new Error(row?.lastError ?? 'Stop Sign not delivered yet')
   }
 }
 

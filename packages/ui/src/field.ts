@@ -41,7 +41,7 @@ export class StField extends StElement {
         color: var(--_ink);
       }
       .required {
-        color: var(--_danger);
+        color: var(--_danger-ink);
       }
       input,
       textarea {
@@ -51,20 +51,15 @@ export class StField extends StElement {
         border-radius: var(--_radius);
         background: var(--_raised);
         color: var(--_ink);
-        font: var(--_text-md) / 1.4 var(--_font-body);
+        font: var(--_text-input) / 1.4 var(--_font-body);
         inline-size: 100%;
       }
       textarea {
         min-block-size: 6rem;
         resize: vertical;
       }
-      input:focus-visible,
-      textarea:focus-visible {
-        outline: 2px solid var(--_focus);
-        outline-offset: 0;
-      }
       .invalid {
-        border-color: var(--_danger);
+        border-color: var(--_danger-ink);
       }
       .hint {
         margin: 0;
@@ -75,7 +70,7 @@ export class StField extends StElement {
         margin: 0;
         font-size: var(--_text-sm);
         font-weight: 600;
-        color: var(--_danger);
+        color: var(--_danger-ink);
       }
     `
   ]

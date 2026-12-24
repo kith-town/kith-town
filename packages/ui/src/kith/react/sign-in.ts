@@ -13,6 +13,8 @@ export interface SignInProps {
   readonly site?: string | undefined
   /** Whose account this is, where it is not this site's own: `Kith.town`. */
   readonly account?: string | undefined
+  /** Why somebody was sent here, above the form. */
+  readonly reason?: string | undefined
   readonly sites?: Readonly<Record<string, string>> | undefined
   readonly to?: string | undefined
   readonly token?: string | undefined

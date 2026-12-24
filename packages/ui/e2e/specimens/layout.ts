@@ -98,12 +98,12 @@ export const LAYOUT: Specimens = {
       </st-sheet>`
     }
   ],
-  'st-state': (['empty', 'loading', 'not-found', 'offline', 'sign-in-unavailable'] as const).map(
-    kind => ({
-      state: kind,
-      markup: html`<st-state kind=${kind}><st-button slot="actions">Try again</st-button></st-state>`
-    })
-  ),
+  'st-state': (
+    ['empty', 'loading', 'not-found', 'offline', 'error', 'sign-in-unavailable'] as const
+  ).map(kind => ({
+    state: kind,
+    markup: html`<st-state kind=${kind}><st-button slot="actions">Try again</st-button></st-state>`
+  })),
   'st-dialog': [
     {
       state: 'open',
@@ -126,6 +126,19 @@ export const LAYOUT: Specimens = {
     {
       state: 'open',
       markup: html`<st-confirm open heading="Retire Wren Ashby?" message="The sheet moves to your retired characters." confirm-label="Retire" danger></st-confirm>`
+    },
+    {
+      state: 'with something to do first',
+      markup: html`<st-confirm open heading="Delete Wren Ashby?" message="Deleted for good: the sheet. Kept: the campaign." confirm-label="Delete" danger .first=${{ label: 'Export a copy first', does: () => undefined }}></st-confirm>`
+    }
+  ],
+  'st-offline': [
+    {
+      state: 'offline',
+      markup: html`<st-offline>You’re offline. The rules still work.</st-offline>`,
+      act: element => {
+        ;(element as HTMLElement & { offline: boolean }).offline = true
+      }
     }
   ],
   'st-stop-sign': [
@@ -144,6 +157,10 @@ export const LAYOUT: Specimens = {
     {
       state: 'as the GM sees it',
       markup: html`<st-stop-notice may-lift by="Wren Ashby" error="Couldn’t resume play. Try again."></st-stop-notice>`
+    },
+    {
+      state: 'as a band under the header',
+      markup: html`<st-stop-notice band may-lift by="Wren Ashby" game="The Hollow Crown"></st-stop-notice>`
     }
   ],
   'st-popover': [

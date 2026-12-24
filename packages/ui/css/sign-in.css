@@ -63,6 +63,36 @@
   text-decoration: none;
   cursor: pointer;
 }
+:where(st-sign-in) :where([part='reason']) {
+  font-size: var(--st-text-md, 1rem);
+  font-weight: 600;
+  color: var(--st-ink, #1b1f1a);
+}
+/* The password, with its Show button inside the field's end. */
+:where(st-sign-in) :where([part='entry']) {
+  position: relative;
+}
+:where(st-sign-in) :where([part='entry']) :where([part='input']) {
+  padding-inline-end: 4.5rem;
+}
+:where(st-sign-in) :where([part='reveal']) {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  min-inline-size: 4rem;
+  border: 0;
+  border-radius: var(--st-radius, 6px);
+  background: none;
+  color: var(--st-ink, #1b1f1a);
+  font: 600 var(--st-text-sm, 0.875rem) / 1.2 var(--st-font-body, system-ui, sans-serif);
+  cursor: pointer;
+}
+/* Under 16px, a phone zooms the page when a field is pressed. */
+@media (pointer: coarse) {
+  :where(st-sign-in) :where([part='input']) {
+    font-size: max(16px, var(--st-text-md, 1rem));
+  }
+}
 /*
  * A way in by another account wears that company's own button, not the site's:
  * Google's by its branding guidelines (developers.google.com/identity/branding-guidelines,
@@ -160,17 +190,22 @@ st-sign-in [part='provider'][data-provider='discord']:is(:hover, :active) {
   cursor: progress;
 }
 :where(st-sign-in)
-  :where([part='input'], [part='provider'], [part='submit'], [part='switch']):where(
-    :focus-visible
-  ) {
-  outline: 2px solid var(--st-focus, var(--st-brand, #2f5d46));
-  outline-offset: 2px;
+  :where(
+    [part='input'],
+    [part='provider'],
+    [part='submit'],
+    [part='switch'],
+    [part='reveal']
+  ):where(:focus-visible) {
+  outline: 2px solid var(--st-ring, #fbfaf7);
+  outline-offset: 0;
+  box-shadow: 0 0 0 4px var(--st-ring-edge, #282019);
 }
 :where(st-sign-in) :where([part='message']):where(:empty) {
   display: none;
 }
 :where(st-sign-in) :where([part='message'][data-tone='error']) {
-  color: var(--st-danger, #b3261e);
+  color: var(--st-danger-ink, light-dark(#9c1f1f, #ff9d94));
 }
 :where(st-sign-in) :where([part='switch']) {
   /* WCAG 2.2's target size: two of these stand side by side, or stacked on a phone. */

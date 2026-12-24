@@ -70,10 +70,12 @@
   opacity: 1;
 }
 :where(st-data-table) :where(th[data-sort] > button):focus-visible {
-  outline: 2px solid var(--st-focus, var(--st-brand, #2f5d46));
-  outline-offset: 2px;
+  outline: 2px solid var(--st-ring, #fbfaf7);
+  outline-offset: 0;
+  box-shadow: 0 0 0 4px var(--st-ring-edge, #282019);
 }
 :where(st-data-table):focus-visible {
-  outline: 2px solid var(--st-focus, var(--st-brand, #2f5d46));
-  outline-offset: 2px;
+  outline: 2px solid var(--st-ring, #fbfaf7);
+  outline-offset: 0;
+  box-shadow: 0 0 0 4px var(--st-ring-edge, #282019);
 }

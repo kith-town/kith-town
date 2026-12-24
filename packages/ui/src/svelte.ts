@@ -12,6 +12,7 @@ import type { HTMLAttributes } from 'svelte/elements'
 import type { BackupImporter, StImportErrorEvent } from './backup-tools'
 import type { Space, BoxTone } from './box'
 import type { ButtonVariant } from './button'
+import type { ConfirmFirst } from './confirm'
 import type { StCloseEvent } from './dialog'
 import type { DiscordReplySample } from './discord-reply'
 import type { FieldType } from './field'
@@ -120,6 +121,8 @@ declare module 'svelte/elements' {
       readonly 'confirm-label'?: string | undefined
       readonly 'cancel-label'?: string | undefined
       readonly danger?: boolean | undefined
+      /** Something to do before answering, as a quiet button under the message. */
+      readonly first?: ConfirmFirst | undefined
       readonly 'onst-confirm'?: (event: CustomEvent<null>) => void
       readonly 'onst-cancel'?: (event: CustomEvent<null>) => void
     }
@@ -132,6 +135,8 @@ declare module 'svelte/elements' {
       readonly native?: boolean | undefined
       readonly alert?: boolean | undefined
       readonly contained?: boolean | undefined
+      /** Once something in it is typed, a press outside does nothing and Escape asks first. */
+      readonly guard?: boolean | undefined
       readonly initialFocus?: HTMLElement | null | undefined
       readonly returnFocus?: HTMLElement | null | undefined
       readonly 'onst-close'?: (event: StCloseEvent) => void
@@ -194,6 +199,12 @@ declare module 'svelte/elements' {
       readonly heading?: string | undefined
       readonly inline?: boolean | undefined
       readonly href?: string | undefined
+    }
+    'st-offline': Base & {
+      /** Whether the line shows. The browser says so and the element sets it. */
+      readonly offline?: boolean | undefined
+      /** The browser went offline or came back. */
+      readonly 'onst-connection'?: (event: CustomEvent<{ readonly online: boolean }>) => void
     }
     'st-page': Base & {
       readonly width?: PageWidth | undefined
@@ -293,6 +304,8 @@ declare module 'svelte/elements' {
       /** Who pressed it: only ever on the page of the campaign's GM. */
       readonly by?: string | undefined
       readonly 'may-lift'?: boolean | undefined
+      /** A red band across the page, for the place under its header. */
+      readonly band?: boolean | undefined
       readonly busy?: boolean | undefined
       readonly error?: string | undefined
       readonly 'onst-resume'?: (event: CustomEvent<null>) => void

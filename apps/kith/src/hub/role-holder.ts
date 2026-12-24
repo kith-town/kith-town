@@ -29,7 +29,7 @@ const NOT_THERE = [10007, 10013, 10004, 50001]
 const cached = <T>(...parts: string[]) => {
   const url = `https://role-holder.kith.internal/${parts.map(encodeURIComponent).join('/')}`
   const missed = (error: unknown) => {
-    console.warn('stop sign: the cache failed', String(error))
+    console.warn('Stop Sign: the cache failed', String(error))
     return undefined
   }
   return {
@@ -120,7 +120,7 @@ export async function holdsRole(
       // As long as Discord asks for, where it says.
       const wanted = failure?.retryAfterMs
       await resting.keep({ asked }, wanted ? Math.ceil(wanted / 1000) : REST_SECONDS)
-      console.warn('stop sign: Discord didn’t say who has the role', campaignId, String(error))
+      console.warn('Stop Sign: Discord didn’t say who has the role', campaignId, String(error))
     }
     return last?.holds || undefined
   }

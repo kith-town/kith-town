@@ -1,19 +1,25 @@
-// The `member` variant's styles, in Kith's Lantern colours whatever the site's
-// theme, light or dark with the page.
-import { css } from 'lit'
+// The `member` variant's styles: the site's own type, surfaces and corners, so
+// the section reads as part of the page it stands on. Only Kith.town's mark
+// keeps its own colour, which says whose data this is.
+import { css, unsafeCSS } from 'lit'
 import type { CSSResult } from 'lit'
-import { lantern } from './lantern'
+import { LANTERN } from './lantern-roles'
+import { ring } from './styles'
+
+const MARK = unsafeCSS(`light-dark(${LANTERN.light.brand}, ${LANTERN.dark.brand})`)
 
 export const memberStyles: CSSResult = css`
   :host([variant='member']) {
     /* Definite: its section is a size container, which gives a parent no width to fit. */
     inline-size: 100%;
+    --_link: var(--st-link, var(--_ink));
+    --_in: var(--_success);
+    --_maybe: var(--_warning);
+    --_out: var(--_danger-ink);
   }
-  ${lantern(":host([variant='member'])")}
   section {
     border: 1px solid var(--_line);
-    border-radius: 10px;
-    background: var(--_page);
+    border-radius: var(--_radius-lg);
     /* Its own width decides its columns: the tab may be half the window. */
     container-type: inline-size;
     /* A session named with a link, say, breaks rather than widening the page. */
@@ -25,13 +31,13 @@ export const memberStyles: CSSResult = css`
     align-items: center;
     gap: 12px;
     padding: 16px;
-    border-block-end: 1px solid var(--_rule);
+    border-block-end: 1px solid var(--_line);
   }
   section > header > svg {
     flex: none;
     inline-size: 34px;
     block-size: 34px;
-    color: var(--_brand);
+    color: ${MARK};
   }
   .title {
     display: flex;
@@ -45,7 +51,7 @@ export const memberStyles: CSSResult = css`
   }
   .table {
     color: var(--_ink-muted);
-    font: 14px / 1.4 var(--_font-label);
+    font: 14px / 1.4 var(--_font-body);
   }
   button {
     cursor: pointer;
@@ -54,8 +60,7 @@ export const memberStyles: CSSResult = css`
   }
   button:focus-visible,
   section a:focus-visible {
-    outline: 2px solid var(--_focus);
-    outline-offset: 2px;
+    ${ring}
   }
   .body {
     display: grid;
@@ -74,13 +79,13 @@ export const memberStyles: CSSResult = css`
     flex-direction: column;
     gap: 10px;
     border: 1px solid var(--_line);
-    border-radius: 8px;
+    border-radius: var(--_radius);
     padding: 16px;
     background: var(--_raised);
   }
   .label {
-    color: var(--_label);
-    font: 600 13px / 1.3 var(--_font-label);
+    color: var(--_ink-muted);
+    font: 600 13px / 1.3 var(--_font-body);
   }
   .when {
     font: 700 22px / 1.25 var(--_font-display);
@@ -104,7 +109,7 @@ export const memberStyles: CSSResult = css`
     border-radius: 999px;
     background: transparent;
     box-shadow: inset 0 0 0 1px var(--_line-strong);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
   }
   .in {
@@ -121,7 +126,7 @@ export const memberStyles: CSSResult = css`
   .who li.out {
     box-shadow: none;
     background: var(--_tone);
-    color: var(--_on-brand);
+    color: var(--_raised);
   }
   .answers {
     display: grid;
@@ -132,13 +137,13 @@ export const memberStyles: CSSResult = css`
   .answers button {
     block-size: var(--_tap);
     border: 1px solid var(--_line);
-    border-radius: 8px;
+    border-radius: var(--_radius);
     background: transparent;
   }
   .answers button[aria-pressed='true'] {
     border-color: var(--_tone);
     background: var(--_tone);
-    color: var(--_on-brand);
+    color: var(--_raised);
   }
   .channel {
     display: flex;
@@ -169,7 +174,7 @@ export const memberStyles: CSSResult = css`
   .dates li {
     display: flex;
     justify-content: space-between;
-    border-block-start: 1px solid var(--_rule);
+    border-block-start: 1px solid var(--_line);
     padding: 8px 0;
   }
   .dates li:first-child {
@@ -195,10 +200,11 @@ export const memberStyles: CSSResult = css`
     /* On a phone it takes the line under the name. */
     flex: 1 1 100%;
     min-block-size: var(--_tap);
-    border-radius: 8px;
+    border: 1px solid var(--_line-strong);
+    border-radius: var(--_radius);
     padding: 0 16px;
-    background: var(--_brand);
-    color: var(--_on-brand);
+    background: var(--_raised);
+    color: var(--_ink);
     font: 700 14px / 1 var(--_font-body);
     text-decoration: none;
   }
@@ -206,6 +212,19 @@ export const memberStyles: CSSResult = css`
     flex: none;
     inline-size: 14px;
     block-size: 14px;
+  }
+  /* High contrast drops the fills: who said what, and the reader's own answer, keep an edge. */
+  @media (forced-colors: active) {
+    .who li {
+      border: 1px solid CanvasText;
+    }
+    .who li.in,
+    .answers button[aria-pressed='true'] {
+      forced-color-adjust: none;
+      border-color: Highlight;
+      background: Highlight;
+      color: HighlightText;
+    }
   }
   @container (min-width: 36rem) {
     section > header {

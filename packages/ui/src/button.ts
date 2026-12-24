@@ -13,7 +13,7 @@ import { css, html, nothing } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
 import { StElement, define, setFormDisabled } from './internal/element'
 import { relFor } from './internal/rel'
-import { control, tokens } from './internal/styles'
+import { control, reach, tokens } from './internal/styles'
 
 /** `secondary` (the default), `primary` (the page's one main action), `quiet` or `danger`. */
 export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'danger'
@@ -55,14 +55,14 @@ export class StButton extends StElement {
       }
       :host([variant='danger']) .control {
         background: var(--_danger);
-        border-color: var(--_danger);
+        border-color: var(--_danger-edge);
         color: var(--_on-danger);
       }
       /* After the variants, so a pressed toggle is lit whatever its variant. */
       :host([toggle][pressed]:not([href])) .control {
-        background: var(--_brand);
-        border-color: var(--_brand);
-        color: var(--_on-brand);
+        background: var(--st-chosen, var(--_brand));
+        border-color: var(--st-chosen, var(--_brand));
+        color: var(--st-on-chosen, var(--_on-brand));
       }
       /* Native: the site's element is the control, laid out as if it stood
          in the page itself (button.css gives it the kit's look). */
@@ -72,6 +72,19 @@ export class StButton extends StElement {
       /* The spinner takes the words' place, so the button stays the width it was. */
       .control {
         position: relative;
+      }
+      @media (pointer: coarse) {
+        :host([size='sm']) .control::after {
+          ${reach(css`2rem`)}
+        }
+      }
+      @media (forced-colors: active) {
+        :host([toggle][pressed]:not([href])) .control {
+          forced-color-adjust: none;
+          background: Highlight;
+          border-color: Highlight;
+          color: HighlightText;
+        }
       }
       :host([busy]:not([native])) .control {
         -webkit-text-fill-color: transparent;

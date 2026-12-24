@@ -20,6 +20,22 @@ export interface ChangelogEntry {
   updated?: string
 }
 
+/** One week of the changelog, Monday to Sunday: what is new, then what was fixed. */
+export interface ChangelogWeek {
+  /** Its Monday, `YYYY-MM-DD`. */
+  week: string
+  /** Its `feat` titles, newest first, as inline markdown. */
+  added: string[]
+  /** Its `fix` and `perf` titles, newest first. */
+  fixed: string[]
+}
+
+/** How `readChangelogWeeks` reads: as `readChangelog`, with the site's own words for a title. */
+export interface ChangelogWeekOptions extends ChangelogOptions {
+  /** An item in the reader's words, or null to leave it out. A week left empty is left out too. */
+  words?: (item: string) => string | null
+}
+
 /** Which titles are the site's, and where their pull requests live. */
 export interface ChangelogOptions {
   /** The scopes that are this site's (`['web', 'srd']`). Empty or left out: every scope, and unscoped titles too. */
@@ -31,6 +47,34 @@ export interface ChangelogOptions {
 }
 
 const DEFAULT_TYPES: readonly string[] = ['feat', 'fix', 'perf']
+
+/** One title that counts: its day, its time where the log gave one, its kind and its item. */
+interface Change {
+  readonly date: string
+  readonly time: string | undefined
+  readonly type: string
+  readonly item: string
+}
+
+function changesFromLog(log: string, options: ChangelogOptions): Change[] {
+  const scopes = options.scopes ?? []
+  const types = options.types ?? DEFAULT_TYPES
+  const subject = new RegExp(
+    `^(${types.join('|')})(?:\\(([a-z0-9./-]+(?:,[a-z0-9./-]+)*)\\))?!?: (.+?)(?: \\(#(\\d+)\\))?$`
+  )
+  return log.split('\n').flatMap(line => {
+    const [when, title] = line.split('\t')
+    const match = title?.match(subject)
+    if (!when || !match) return []
+    const [, type = '', scope, text = '', pr] = match
+    if (scopes.length > 0 && !scope?.split(',').some(s => scopes.includes(s))) return []
+    // A time is read as UTC, so its day and its `updated` always agree.
+    const parsed = when.length > 10 ? new Date(when) : null
+    const time = parsed && !Number.isNaN(parsed.getTime()) ? parsed.toISOString() : undefined
+    const item = pr && options.repo ? `${text} ([#${pr}](${options.repo}/pull/${pr}))` : text
+    return [{ date: time ? time.slice(0, 10) : when.slice(0, 10), time, type, item }]
+  })
+}
 
 /**
  * `log` is `git log --format=%cI%x09%s` output, newest first: each line the
@@ -44,24 +88,8 @@ const DEFAULT_TYPES: readonly string[] = ['feat', 'fix', 'perf']
  * @internal
  */
 export function changelogFromLog(log: string, options: ChangelogOptions = {}): ChangelogEntry[] {
-  const scopes = options.scopes ?? []
-  const types = options.types ?? DEFAULT_TYPES
-  const subject = new RegExp(
-    `^(?:${types.join('|')})(?:\\(([a-z0-9./-]+(?:,[a-z0-9./-]+)*)\\))?!?: (.+?)(?: \\(#(\\d+)\\))?$`
-  )
   const byDate = new Map<string, ChangelogEntry>()
-  for (const line of log.split('\n')) {
-    const [when, title] = line.split('\t')
-    const match = title?.match(subject)
-    if (!when || !match) continue
-    // A time is read as UTC, so its day and its `updated` always agree.
-    const parsed = when.length > 10 ? new Date(when) : null
-    const time = parsed && !Number.isNaN(parsed.getTime()) ? parsed.toISOString() : undefined
-    const date = time ? time.slice(0, 10) : when.slice(0, 10)
-    if (scopes.length > 0 && !match[1]?.split(',').some(s => scopes.includes(s))) continue
-    const pr = match[3]
-    const text = match[2] ?? ''
-    const item = pr && options.repo ? `${text} ([#${pr}](${options.repo}/pull/${pr}))` : text
+  for (const { date, time, item } of changesFromLog(log, options)) {
     const day = byDate.get(date)
     if (day) {
       day.items.push(item)
@@ -71,24 +99,61 @@ export function changelogFromLog(log: string, options: ChangelogOptions = {}): C
   return [...byDate.values()].sort((a, b) => b.date.localeCompare(a.date))
 }
 
+/** The Monday of the week `date` (`YYYY-MM-DD`) falls in. */
+function mondayOf(date: string): string {
+  const at = new Date(`${date}T00:00:00Z`)
+  at.setUTCDate(at.getUTCDate() - ((at.getUTCDay() + 6) % 7))
+  return at.toISOString().slice(0, 10)
+}
+
 /**
- * One entry per day on the first-parent history of `HEAD` in `cwd` (the
- * site's checkout), newest first. A build without history (a shallow clone
- * with one commit, or no git) gets what little there is, never an error.
+ * The same log by the week, newest first: a page a reader can take in, where a
+ * busy site's days run on for screens. Show the last few and fold the rest.
+ * @internal
  */
-export function readChangelog(cwd: string, options: ChangelogOptions = {}): ChangelogEntry[] {
-  let log = ''
+export function weeksFromLog(log: string, options: ChangelogWeekOptions = {}): ChangelogWeek[] {
+  const byWeek = new Map<string, ChangelogWeek>()
+  // By day first: an old branch's commit can stand out of order in the log. The sort is stable.
+  const changes = changesFromLog(log, options).sort((a, b) => b.date.localeCompare(a.date))
+  for (const { date, type, item } of changes) {
+    const words = options.words ? options.words(item) : item
+    if (words === null) continue
+    const week = mondayOf(date)
+    const entry = byWeek.get(week) ?? { week, added: [], fixed: [] }
+    byWeek.set(week, entry)
+    entry[type === 'feat' ? 'added' : 'fixed'].push(words)
+  }
+  return [...byWeek.values()]
+}
+
+function historyOf(cwd: string): string {
   try {
-    log = execFileSync('git', ['log', '--first-parent', '--format=%cI%x09%s', 'HEAD'], {
+    return execFileSync('git', ['log', '--first-parent', '--format=%cI%x09%s', 'HEAD'], {
       cwd,
       encoding: 'utf8',
       maxBuffer: 64 << 20,
       stdio: ['ignore', 'pipe', 'ignore']
     })
   } catch {
-    return []
+    return ''
   }
-  return changelogFromLog(log, options)
+}
+
+/** `readChangelog` by the week, each week's new things apart from its fixes. */
+export function readChangelogWeeks(
+  cwd: string,
+  options: ChangelogWeekOptions = {}
+): ChangelogWeek[] {
+  return weeksFromLog(historyOf(cwd), options)
+}
+
+/**
+ * One entry per day on the first-parent history of `HEAD` in `cwd` (the
+ * site's checkout), newest first. A build without history (a shallow clone
+ * with one commit, or no git) gets what little there is, never an error.
+ */
+export function readChangelog(cwd: string, options: ChangelogOptions = {}): ChangelogEntry[] {
+  return changelogFromLog(historyOf(cwd), options)
 }
 
 /** What the Atom feed says about the site. */

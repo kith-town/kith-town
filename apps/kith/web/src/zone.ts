@@ -34,6 +34,4 @@ export function shownZone(): string {
 }
 
 /** A zone as somebody would look for it: "New York, America". */
-export function zoneName(zone: string): string {
-  return zone.replaceAll('_', ' ').split('/').reverse().join(', ')
-}
+export { zoneName } from '@kithtown/core'

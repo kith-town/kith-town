@@ -293,7 +293,7 @@ export function describeSites(v1: OpenAPIHono<V1Env>): void {
   it.registerWebhook({
     method: 'post',
     path: 'stopped',
-    summary: 'The stop sign went up or came down',
+    summary: 'The Stop Sign went up or came down',
     description: `${TO_SITE} Both keep it, so it works while the other is away.`,
     request: body(
       z.object({

@@ -12,6 +12,8 @@ interface Props {
   readonly native?: boolean | undefined
   readonly alert?: boolean | undefined
   readonly contained?: boolean | undefined
+  /** Once something in it is typed, a press outside does nothing and Escape asks first. */
+  readonly guard?: boolean | undefined
   readonly class?: string | undefined
   readonly id?: string | undefined
   readonly slot?: string | undefined

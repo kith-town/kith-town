@@ -21,6 +21,7 @@
   background: var(--st-raised, #ffffff);
   color: var(--st-ink, #1b1f1a);
   font: 600 var(--st-text-md, 1rem) / 1.2 var(--st-font-body, system-ui, sans-serif);
+  text-transform: var(--st-button-case, none);
   text-decoration: none;
   cursor: pointer;
 }
@@ -32,8 +33,7 @@
   padding: 0 var(--st-space-3, 0.75rem);
   font-size: var(--st-text-sm, 0.875rem);
 }
-:where(st-button[native][variant='primary']) > :where(button, a),
-:where(st-button[native]) > :where(button[aria-pressed='true']) {
+:where(st-button[native][variant='primary']) > :where(button, a) {
   border-color: var(--st-brand, #2f5d46);
   background: var(--st-brand, #2f5d46);
   color: var(--st-on-brand, #ffffff);
@@ -46,17 +46,37 @@
   background: var(--st-sunken, #f0f1ec);
 }
 :where(st-button[native][variant='danger']) > :where(button, a) {
-  border-color: var(--st-danger, #b3261e);
-  background: var(--st-danger, #b3261e);
-  color: var(--st-on-danger, #ffffff);
+  border-color: var(--st-danger-edge, light-dark(var(--st-danger, #9c1f1f), #f08a7a));
+  background: var(--st-danger, #9c1f1f);
+  color: var(--st-on-danger, #fbfaf7);
 }
 /* After the variants, so a pressed toggle is lit whatever its variant. */
 :where(st-button[native]) > :where(button[aria-pressed='true']) {
-  border-color: var(--st-brand, #2f5d46);
-  background: var(--st-brand, #2f5d46);
-  color: var(--st-on-brand, #ffffff);
+  border-color: var(--st-chosen, var(--st-brand, #2f5d46));
+  background: var(--st-chosen, var(--st-brand, #2f5d46));
+  color: var(--st-on-chosen, var(--st-on-brand, #ffffff));
 }
 :where(st-button[native]) > :where(button:disabled, [aria-disabled='true']) {
   cursor: not-allowed;
   opacity: 0.55;
+}
+/* A finger's press reaches 44px tall round a small button, drawn no bigger. */
+@media (pointer: coarse) {
+  :where(st-button[native][size='sm']) > :where(button, a) {
+    position: relative;
+  }
+  :where(st-button[native][size='sm']) > :where(button, a)::after {
+    content: '';
+    position: absolute;
+    inset-block: min(0px, (2rem - var(--st-tap, 44px)) / 2);
+    inset-inline: 0;
+  }
+}
+@media (forced-colors: active) {
+  :where(st-button[native]) > :where(button[aria-pressed='true']) {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
 }

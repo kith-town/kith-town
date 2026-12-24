@@ -67,6 +67,24 @@ export class StSwitch extends StElement {
         inset-inline-start: calc(100% - 1.25rem);
         background: var(--_on-brand);
       }
+      @media (forced-colors: active) {
+        .track,
+        .thumb {
+          forced-color-adjust: none;
+          border-color: ButtonBorder;
+          background: ButtonFace;
+        }
+        .thumb {
+          background: ButtonText;
+        }
+        [aria-checked='true'] .track {
+          border-color: Highlight;
+          background: Highlight;
+        }
+        [aria-checked='true'] .thumb {
+          background: HighlightText;
+        }
+      }
     `
   ]
 

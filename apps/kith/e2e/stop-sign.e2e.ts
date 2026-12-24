@@ -49,18 +49,18 @@ const campaign = (gm = false) => {
 test('pressed by a player, it pauses the page until they resume', async ({ page }) => {
   await standIn(page, campaign().answers)
   await page.goto('/games/lantern-road')
-  const sign = page.getByRole('button', { name: 'Stop sign' })
+  const sign = page.getByRole('button', { name: 'Stop Sign' })
   await expect(sign).toBeInViewport()
 
   await sign.click()
-  const asks = page.getByRole('dialog', { name: 'Press the stop sign?' })
+  const asks = page.getByRole('dialog', { name: 'Press the Stop Sign?' })
   await expect(page.getByText('Nobody is told it was you, except your GM.')).toBeVisible()
   await page.getByRole('button', { name: 'Not now' }).click()
   await expect(asks).toBeHidden()
   await sign.click()
   await page.getByRole('button', { name: 'Yes, stop the game' }).click()
 
-  const pause = page.getByRole('alert', { name: 'Stop sign' })
+  const pause = page.getByRole('alert', { name: 'Stop Sign' })
   await expect(pause).toContainText('The Lantern Road is paused')
   await expect(page.getByText('Its Discord channel has been told too.')).toBeVisible()
   // In view wherever the page is scrolled to.
@@ -79,12 +79,12 @@ test('a GM reads who pressed it only when they ask, on their own tabs too', asyn
   press()
   await standIn(page, answers)
   await page.goto('/tables/lantern-road/reminders')
-  const pause = page.getByRole('alert', { name: 'Stop sign' })
+  const pause = page.getByRole('alert', { name: 'Stop Sign' })
   await expect(pause).toContainText('The Lantern Road is paused')
   await expect(pause).not.toContainText('Ada')
   await page.getByRole('button', { name: 'Show me who pressed it' }).click()
   await expect(pause).toContainText('Ada pressed it')
-  await expect(page.getByRole('button', { name: 'Stop sign' })).toBeInViewport()
+  await expect(page.getByRole('button', { name: 'Stop Sign' })).toBeInViewport()
 })
 
 test('a press that didn’t go through says so', async ({ page }) => {
@@ -97,19 +97,19 @@ test('a press that didn’t go through says so', async ({ page }) => {
       })
   })
   await page.goto('/games/lantern-road')
-  await page.getByRole('button', { name: 'Stop sign' }).click()
+  await page.getByRole('button', { name: 'Stop Sign' }).click()
   await page.getByRole('button', { name: 'Yes, stop the game' }).click()
-  await expect(page.getByRole('alert')).toContainText('the stop sign may not be up')
+  await expect(page.getByRole('alert')).toContainText('the Stop Sign may not be up')
 })
 
-test('nobody outside the campaign has a stop sign', async ({ page }) => {
+test('nobody outside the campaign has a Stop Sign', async ({ page }) => {
   await standIn(page, {
     'GET /session': SIGNED_IN,
     'GET /homes/lantern-road': { asOf: 0, home: { ...CAMPAIGN_HOME, member: false } }
   })
   await page.goto('/games/lantern-road')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Stop sign' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Stop Sign' })).toHaveCount(0)
 })
 
 test('while Discord can’t say who has the role, the button and a refused press stay put', async ({
@@ -134,7 +134,7 @@ test('while Discord can’t say who has the role, the button and a refused press
     'POST /homes/lantern-road/stop': unsure
   })
   await page.goto('/games/lantern-road')
-  const sign = page.getByRole('button', { name: 'Stop sign' })
+  const sign = page.getByRole('button', { name: 'Stop Sign' })
   await expect(sign).toBeVisible()
   // The press asks for the sign again, and that answer is held back.
   hold = new Promise(resolve => {
@@ -153,7 +153,7 @@ test('on a phone it stands in a strip of its own that covers nothing', async ({ 
   await page.setViewportSize({ width: 390, height: 800 })
   await standIn(page, campaign().answers)
   await page.goto('/games/lantern-road')
-  const sign = page.getByRole('button', { name: 'Stop sign' })
+  const sign = page.getByRole('button', { name: 'Stop Sign' })
   await expect(sign).toBeVisible()
   const strip = page.locator('st-stop-sign')
   expect(await strip.boundingBox()).toMatchObject({ x: 0, y: 744, height: 56 })

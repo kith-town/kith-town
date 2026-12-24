@@ -15,6 +15,8 @@ export interface DialogProps {
   readonly native?: boolean | undefined
   readonly alert?: boolean | undefined
   readonly contained?: boolean | undefined
+  /** Once something in it is typed, a press outside does nothing and Escape asks first. */
+  readonly guard?: boolean | undefined
   readonly initialFocus?: HTMLElement | null | undefined
   readonly returnFocus?: HTMLElement | null | undefined
   readonly onStClose?: ((event: StCloseEvent) => void) | undefined

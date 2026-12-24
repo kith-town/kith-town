@@ -20,10 +20,21 @@
 // takes a transform, filter or containment would box it in, so don't give it
 // one. It also inherits the dialog's text styles there, and `body >` selectors
 // stop matching it: style the toaster on its own.
-import { css, html, nothing } from 'lit'
+import { html, nothing } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, PropertyValues, TemplateResult } from 'lit'
 import { StElement, define, emit, hasSlotted, watchChildren } from './internal/element'
+import {
+  CONTROL,
+  hasOpenPopover,
+  inOtherDialog,
+  isModal,
+  onToaster,
+  outsideBox
+} from './internal/dialog-events'
+import { DialogGuard } from './internal/dialog-guard'
+import { dialogStyles } from './internal/dialog-styles'
 import { deepActive, modalClosed, modalOpened, tabbables, within } from './internal/modal'
+import { focusBack, waysBack } from './internal/refocus'
 import { tokens } from './internal/styles'
 
 /** Why the dialog closed: its close button, Escape, a press outside it, or the page. */
@@ -31,74 +42,7 @@ export type DialogCloseReason = 'button' | 'escape' | 'backdrop' | 'action'
 export type StCloseEvent = CustomEvent<{ readonly reason: DialogCloseReason }>
 
 export class StDialog extends StElement {
-  static override styles: CSSResultGroup = [
-    tokens,
-    css`
-      :host {
-        display: contents;
-      }
-      dialog {
-        inline-size: min(100% - 2 * var(--_space-4), var(--_width, 32rem));
-        max-block-size: min(100dvh - 2 * var(--_space-4), 48rem);
-        padding: 0;
-        border: var(--_border) solid var(--_line);
-        border-radius: var(--_radius-lg);
-        background: var(--_raised);
-        color: var(--_ink);
-        box-shadow: var(--_shadow);
-        font: var(--_text-md) / 1.5 var(--_font-body);
-      }
-      :host([size='wide']) {
-        --_width: 48rem;
-      }
-      dialog::backdrop {
-        background: var(--_overlay);
-      }
-      header {
-        display: flex;
-        align-items: center;
-        gap: var(--_space-3);
-        padding: var(--_space-3) var(--_space-3) var(--_space-3) var(--_space-5);
-        border-block-end: var(--_border) solid var(--_line);
-      }
-      h2 {
-        flex: 1;
-        margin: 0;
-        font: 700 var(--_text-lg) / 1.25 var(--_font-display);
-      }
-      .close {
-        display: inline-grid;
-        place-items: center;
-        inline-size: var(--_tap);
-        block-size: var(--_tap);
-        border: 0;
-        border-radius: var(--_radius);
-        background: none;
-        color: var(--_ink-muted);
-        font-size: 1.5rem;
-        line-height: 1;
-        cursor: pointer;
-      }
-      .close:hover {
-        background: var(--_sunken);
-        color: var(--_ink);
-      }
-      .body {
-        padding: var(--_space-5);
-        overflow: auto;
-      }
-      footer {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: flex-end;
-        gap: var(--_space-2);
-        padding: 0 var(--_space-5) var(--_space-5);
-      }
-      footer[hidden] {
-        display: none;
-      }
-    `
-  ]
+  static override styles: CSSResultGroup = [tokens, dialogStyles]
 
   static override properties: PropertyDeclarations = {
     open: { type: Boolean, reflect: true },
@@ -109,6 +53,7 @@ export class StDialog extends StElement {
     native: { type: Boolean, reflect: true },
     alert: { type: Boolean, reflect: true },
     contained: { type: Boolean, reflect: true },
+    guard: { type: Boolean, reflect: true },
     initialFocus: { attribute: false },
     returnFocus: { attribute: false }
   }
@@ -126,6 +71,8 @@ export class StDialog extends StElement {
   declare alert: boolean
   /** `native`: over one part of the page, not modal; focus stays in it. */
   declare contained: boolean
+  /** Once something in it is typed, a press outside does nothing and Escape asks before it closes. */
+  declare guard: boolean
   /** `native`: where focus starts. Else its `autofocus` element, else the first thing Tab reaches in it. */
   declare initialFocus: HTMLElement | null | undefined
   /** `native`: where focus goes when it closes. Else what had focus before it opened. */
@@ -142,6 +89,7 @@ export class StDialog extends StElement {
     this.native = false
     this.alert = false
     this.contained = false
+    this.guard = false
     // `cancel` and `close` do not bubble: catch them on the way down.
     this.addEventListener('cancel', event => this.#nativeCancel(event), true)
     this.addEventListener('close', event => this.#nativeClosed(event), true)
@@ -174,6 +122,7 @@ export class StDialog extends StElement {
   }
 
   #stop: (() => void) | undefined
+  readonly #guard = new DialogGuard(this)
 
   override connectedCallback(): void {
     super.connectedCallback()
@@ -202,6 +151,15 @@ export class StDialog extends StElement {
   /** `contained`: a press outside has asked to close it and is still going on. */
   #pressOutside = false
 
+  /** Where focus may go back to, best first: what had it, then what opened that (a menu's button). */
+  #ways: readonly HTMLElement[] = []
+
+  /** Focus the browser could not give back (its row went with a menu that closed) goes to the next best place. */
+  #goBack(): void {
+    focusBack(this.#ways)
+    this.#ways = []
+  }
+
   /** `native`: the opener kept over a move. */
   #movedOpener: Element | null = null
 
@@ -225,6 +183,7 @@ export class StDialog extends StElement {
    */
   close(reason: DialogCloseReason = 'action'): void {
     if (!this.open) return
+    if (this.guard && this.#guard.holds(reason, this.native ? null : this.#dialog)) return
     // `native` with nothing on screen (closed by the browser, or no <dialog>): nothing to ask.
     if (this.native && this.#shown === undefined) return
     // One question at a time: a held Escape or a second press waits for the answer.
@@ -310,6 +269,7 @@ export class StDialog extends StElement {
     const active = this.#movedOpener ?? document.activeElement
     this.#movedOpener = null
     this.#opener = active !== null && within(dialog, active) ? null : active
+    this.#ways = waysBack(this.#opener)
     this.#submit = undefined
     this.#closing = false
     this.#pending = false
@@ -431,7 +391,9 @@ export class StDialog extends StElement {
       document.addEventListener('pointercancel', done)
       return
     }
-    if (lost && target.isConnected) target.focus()
+    if (!lost) return
+    if (target.isConnected) target.focus()
+    this.#goBack()
   }
 
   /**
@@ -585,6 +547,7 @@ export class StDialog extends StElement {
     if (changed.has('native') && !this.native) this.#hide()
     if ((changed.has('open') && !this.open) || changed.has('native')) this.#dismissed = false
     if (changed.has('open')) this.#pending = false
+    if (changed.has('open') && this.open) this.#guard.reset()
     if (changed.has('contained') && this.#shown !== undefined) {
       // Another kind of dialog now: open it again as that.
       this.#hide()
@@ -598,10 +561,12 @@ export class StDialog extends StElement {
     const dialog = this.#dialog
     if (dialog === null) return
     if (this.open && !dialog.open) {
+      this.#ways = waysBack(deepActive())
       if (typeof dialog.showModal === 'function') dialog.showModal()
       else dialog.setAttribute('open', '')
     } else if (!this.open && dialog.open) {
       dialog.close()
+      this.#goBack()
     }
   }
 
@@ -656,64 +621,3 @@ export class StDialog extends StElement {
 }
 
 define('st-dialog', StDialog)
-
-/** What counts as a control that opened a dialog, whose own presses are its to answer. */
-const CONTROL =
-  'button, a[href], input, select, summary, [role="button"], [aria-expanded], [aria-haspopup], st-button'
-
-/** Whether a popover (or picker) is open inside `dialog`. */
-function hasOpenPopover(dialog: HTMLDialogElement | undefined): boolean {
-  if (dialog === undefined) return false
-  // Only popovers the browser closes on Escape (auto, hint); a manual one is the site's.
-  return deepMatch(dialog, ':popover-open:is([popover=""], [popover="auto" i], [popover="hint" i])')
-}
-
-/** Whether anything in `root`, its open shadow roots included, matches `selector`. */
-function deepMatch(root: Element | ShadowRoot, selector: string): boolean {
-  try {
-    if (root.querySelector(selector) !== null) return true
-  } catch {
-    return false
-  }
-  for (const element of root.querySelectorAll('*')) {
-    if (element.shadowRoot !== null && deepMatch(element.shadowRoot, selector)) return true
-  }
-  return false
-}
-
-/** Whether `event` happened in an open <dialog> other than `own` (another contained one, a modal). */
-function inOtherDialog(event: Event, own: HTMLDialogElement): boolean {
-  return event
-    .composedPath()
-    .some(node => node instanceof HTMLDialogElement && node !== own && node.open)
-}
-
-/** Whether `dialog` is open as a modal (`:modal`; false where the browser cannot say). */
-function isModal(dialog: HTMLDialogElement): boolean {
-  try {
-    return dialog.matches(':modal')
-  } catch {
-    return false
-  }
-}
-
-/** Whether `event` happened on the page's toaster, which an open dialog leaves alone. */
-function onToaster(event: Event): boolean {
-  return event
-    .composedPath()
-    .some(node => node instanceof Element && node.localName === 'st-toaster')
-}
-
-/**
- * The <dialog> is the target both for its backdrop and for its own padding or
- * scrollbar: a press is outside only when it lands beyond its box.
- */
-function outsideBox(dialog: HTMLDialogElement, event: MouseEvent): boolean {
-  const box = dialog.getBoundingClientRect()
-  const inside =
-    event.clientX >= box.left &&
-    event.clientX <= box.right &&
-    event.clientY >= box.top &&
-    event.clientY <= box.bottom
-  return !inside || box.width === 0
-}

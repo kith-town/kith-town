@@ -92,8 +92,7 @@
   /* SalvageUnion.io: the Workshop Manual. Paper and ink, rust, Barlow. */
   [data-theme='salvage'] {
     --st-overlay: rgb(40 32 25 / 0.5);
-    --st-danger: #b0432b;
-    --st-on-danger: #fbfaf7;
+    --st-danger-ink: #b0432b;
     --st-success: #6f8a4a;
     --st-warning: #c07a2f;
     --st-shadow: 0 8px 24px rgb(40 32 25 / 0.16);
@@ -120,8 +119,7 @@
   /* Duality.town: parchment, plum and gold, League Spartan over Montserrat. */
   [data-theme='duality'] {
     --st-overlay: rgb(36 26 51 / 0.5);
-    --st-danger: #a3241a;
-    --st-on-danger: #fffdf8;
+    --st-danger-ink: #a3241a;
     --st-success: #2f6b3f;
     --st-warning: #7a5500;
     --st-shadow: 0 8px 24px rgb(36 26 51 / 0.16);
@@ -150,8 +148,7 @@
   /* Vellum: night and signal yellow, square plates, Barlow Condensed. */
   [data-theme='vellum'] {
     --st-overlay: rgb(0 0 0 / 0.65);
-    --st-danger: #ff6b5b;
-    --st-on-danger: #0d1016;
+    --st-danger-ink: #ff6b5b;
     --st-success: #5fd39a;
     --st-warning: #ffc83d;
     --st-shadow: 0 8px 28px rgb(0 0 0 / 0.5);
@@ -178,8 +175,7 @@
   /* RANDSUM: near-black, white actions, Gabarito; its products' red as the accent. */
   [data-theme='randsum'] {
     --st-overlay: rgb(0 0 0 / 0.6);
-    --st-danger: #ff6b6b;
-    --st-on-danger: #0f0f11;
+    --st-danger-ink: #ff6b6b;
     --st-success: #4ade80;
     --st-warning: #facc15;
     --st-shadow: 0 8px 28px rgb(0 0 0 / 0.5);

@@ -503,7 +503,7 @@ function EmailReminders() {
         </p>
         <p className="muted" style={{ fontSize: 13 }}>
           Besides these, Kith.town emails you only the confirm and reset links you ask for, and a
-          stop sign pressed in a campaign you run. Never marketing or newsletters, and your address
+          Stop Sign pressed in a campaign you run. Never marketing or newsletters, and your address
           is never shown to other players.
         </p>
         {set.error ? <Failed>{set.error.message}</Failed> : null}

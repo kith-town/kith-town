@@ -14,3 +14,26 @@ export function longDay(day: string): string {
     timeZone: 'UTC'
   })
 }
+
+/** A time zone as somebody looks for it: "New York, America" from `America/New_York`. */
+export function zoneName(zone: string): string {
+  return zone.replaceAll('_', ' ').split('/').reverse().join(', ')
+}
+
+/**
+ * A time zone with how far it stands from GMT: "New York, America (GMT-5)". The
+ * offset is the one in force at `at`, so it moves with summer time.
+ */
+export function zoneLabel(zone: string, at: Date = new Date()): string {
+  if (zone === 'UTC') return 'UTC'
+  const name = zoneName(zone)
+  try {
+    const offset = new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'shortOffset' })
+      .formatToParts(at)
+      .find(part => part.type === 'timeZoneName')?.value
+    return offset ? `${name} (${offset})` : name
+  } catch {
+    // A zone this browser doesn't know, or one that can't write an offset.
+    return name
+  }
+}

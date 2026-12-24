@@ -148,7 +148,7 @@ export class StToaster extends StElement {
         --_tone: var(--_warning);
       }
       .toast[data-tone='danger'] {
-        --_tone: var(--_danger);
+        --_tone: var(--_danger-ink);
       }
       .icon {
         display: flex;
