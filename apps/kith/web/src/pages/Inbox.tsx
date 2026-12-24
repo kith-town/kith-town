@@ -1,11 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { Button } from '@kithtown/ui/react/button'
 import { Confirm } from '@kithtown/ui/react/confirm'
 import { InboxItem as Item } from '@kithtown/ui/react/inbox-item'
 import { Status, type StatusTone } from '@kithtown/ui/react/status'
-import { api, useAgenda, useCircles, useIntent } from '../api.ts'
+import { useAgenda, useCircles, useIntent } from '../api.ts'
 import {
   useGmCall,
   useInbox,
@@ -25,14 +24,17 @@ import { type EntryProps, refused } from '../components/InboxEntry.tsx'
 import { ANSWERED, Ask, Place } from '../components/InboxJoining.tsx'
 import { InboxPoll } from '../components/InboxPoll.tsx'
 import { ToTable } from '../components/To.tsx'
+import { SiteGone } from '../components/InboxSiteGone.tsx'
 import { SendButton } from '../components/SendButton.tsx'
 import { useOpening } from '../opening.ts'
-import { Ghosts } from '../components/Ghosts.tsx'
+import { GhostMain, Ghosts } from '../components/Ghosts.tsx'
 import { useTogether } from '../together.ts'
 import { Unloaded } from '../components/Notice.tsx'
+import { Counted, SideNav } from '../components/SideNav.tsx'
+import { SplitPage } from '../components/SplitPage.tsx'
 
 /**
- * The dashboard's home: everything waiting on you, newest first. Each item is
+ * Everything waiting on you: what somebody else waits for first, newest first in each. Each item is
  * asked of the people the bot DMs about it, and each answer here is the DM's
  * own button, so answering in either place clears both.
  */
@@ -63,48 +65,113 @@ export function Inbox() {
     circles.length > 1 ? (circles.find(c => c.id === id)?.name ?? null) : null
 
   return (
-    <div className="stack halves-main" {...together}>
-      <h1 className="visually-hidden">Inbox</h1>
-      <Ghosts when={together} />
+    <InboxFrame items={items}>
+      <div className="stack halves-main" {...together}>
+        <Ghosts when={together} />
 
-      {/* At the foot of the screen, out of the flow: the list never moves as it comes and goes. */}
-      <div className="inbox-said" role="status">
-        {done ? <div className="notice">{done}</div> : null}
+        {/* At the foot of the screen, out of the flow: the list never moves as it comes and goes. */}
+        <div className="inbox-said" role="status">
+          {done ? <div className="notice">{done}</div> : null}
+        </div>
+        <Unloaded what="Your inbox" query={inbox} />
+        {inbox.isSuccess && items.length === 0 && newHere ? (
+          <NewHere who={newHere} />
+        ) : inbox.isSuccess && items.length === 0 && !agenda.isPending && newHere === null ? (
+          <p className="empty">
+            {agenda.isError ? (
+              // Not knowing what the Agenda holds, it says nothing about it.
+              <>
+                Nothing in your Inbox. <Link to="/agenda">Open your Agenda</Link>
+              </>
+            ) : unanswered ? (
+              <>
+                Nothing in your Inbox. <Link to="/agenda">See what needs your answer</Link>
+              </>
+            ) : (
+              <>
+                Nothing’s waiting on you. Nice. <Link to="/agenda">See what’s coming</Link>
+              </>
+            )}
+          </p>
+        ) : null}
+        {GROUPS.map(({ id, name, has }) => {
+          const mine = items.filter(has)
+          return mine.length > 0 ? (
+            <section key={id} id={id} className="stack" style={{ gap: 12 }}>
+              <h2 className="label">{name}</h2>
+              {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops a list's role once its markers are styled away */}
+              <ul role="list" className="inbox">
+                {mine.map(item => (
+                  <li key={item.id}>
+                    <InboxEntry item={item} circle={circleName(item.circleId)} onDone={setDone} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null
+        })}
       </div>
-      <Unloaded what="Your inbox" query={inbox} />
-      {inbox.isSuccess && items.length === 0 && newHere ? (
-        <NewHere who={newHere} />
-      ) : inbox.isSuccess && items.length === 0 && !agenda.isPending && newHere === null ? (
-        <p className="empty">
-          {agenda.isError ? (
-            // Not knowing what the Agenda holds, it says nothing about it.
-            <>
-              Nothing in your Inbox. <Link to="/agenda">Open your Agenda</Link>
-            </>
-          ) : unanswered ? (
-            <>
-              Nothing in your Inbox. <Link to="/agenda">See what needs your answer</Link>
-            </>
-          ) : (
-            <>
-              Nothing’s waiting on you. Nice. <Link to="/agenda">See what’s coming</Link>
-            </>
-          )}
-        </p>
-      ) : null}
-      {items.length > 0 ? (
-        // biome-ignore lint/a11y/noRedundantRoles: Safari drops a list's role once its markers are styled away
-        <ul role="list" className="inbox">
-          {items.map(item => (
-            <li key={item.id}>
-              <InboxEntry item={item} circle={circleName(item.circleId)} onDone={setDone} />
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </div>
+    </InboxFrame>
   )
 }
+
+/** What somebody can't go on without your answer to. The rest is news, and chores of your own. */
+const WAITED_ON: ReadonlySet<InboxItem['kind']> = new Set([
+  'on-hold',
+  'short',
+  'ask',
+  'poll',
+  'answer',
+  'survey',
+  'stop-sign'
+])
+const GROUPS = [
+  {
+    id: 'waiting',
+    name: 'Someone is waiting',
+    has: (item: InboxItem) => WAITED_ON.has(item.kind)
+  },
+  {
+    id: 'later',
+    name: 'When you have time',
+    has: (item: InboxItem) => !WAITED_ON.has(item.kind)
+  }
+]
+
+function InboxFrame({ items, children }: { items: InboxItem[]; children: ReactNode }) {
+  return (
+    <SplitPage
+      name="Inbox"
+      sideLabel="What is in it"
+      side={
+        <SideNav label="On this page">
+          {/* Both stand from the first, so neither comes in late: one with nothing in it is no link. */}
+          {GROUPS.map(({ id, name, has }) => {
+            const count = items.filter(has).length
+            return count ? (
+              <a key={id} href={`#${id}`}>
+                <Counted count={count}>{name}</Counted>
+              </a>
+            ) : (
+              <span key={id} className="none">
+                {name}
+              </span>
+            )
+          })}
+        </SideNav>
+      }
+    >
+      {children}
+    </SplitPage>
+  )
+}
+
+/** The Inbox before its answers. */
+export const InboxBlank = () => (
+  <InboxFrame items={[]}>
+    <GhostMain />
+  </InboxFrame>
+)
 
 const KIND: Record<Exclude<InboxItem['kind'], 'place'>, { label: string; tone: StatusTone }> = {
   'on-hold': { label: 'On hold', tone: 'danger' },
@@ -234,7 +301,7 @@ function InboxEntry({
           . Take them off if they’ve left it.
         </>,
         item.table ? (
-          <Button slot="actions" href={`/tables/${encodeURIComponent(item.table.id)}/roster`}>
+          <Button slot="actions" href={`/games/${encodeURIComponent(item.table.id)}/party`}>
             Open Party
           </Button>
         ) : null
@@ -386,56 +453,6 @@ function Recap({ item, shell, onDone }: EntryProps<'recap'>) {
         />
       </div>
     ) : null
-  )
-}
-
-function SiteGone({ item, shell, onDone }: EntryProps<'site-gone'>) {
-  const client = useQueryClient()
-  const [confirming, setConfirming] = useState(false)
-  const name = item.table?.name ?? 'This campaign'
-  const answer = useMutation({
-    mutationFn: (choice: 'conclude' | 'keep') =>
-      api(`/api/v1/campaigns/${encodeURIComponent(item.table?.id ?? '')}/site-gone`, {
-        method: 'POST',
-        body: { answer: choice }
-      }),
-    onSuccess: (_, choice) =>
-      onDone(choice === 'conclude' ? `${name} is concluded.` : `${name} stays on Kith.town.`),
-    onError: error => onDone(refused(error)),
-    onSettled: () => client.invalidateQueries()
-  })
-  return shell(
-    `${name} was deleted on ${item.site}`,
-    <>
-      It is still a campaign on Kith.town. Conclude it, which keeps its record, or keep it going
-      here, which takes its {item.site} characters off its seats.
-    </>,
-    <>
-      <SendButton
-        slot="actions"
-        variant="primary"
-        sending={answer.isPending}
-        onClick={() => setConfirming(true)}
-      >
-        Conclude it
-      </SendButton>
-      <SendButton slot="actions" sending={answer.isPending} onClick={() => answer.mutate('keep')}>
-        Keep it
-      </SendButton>
-    </>,
-    <Confirm
-      open={confirming}
-      heading={`Conclude ${name}?`}
-      message="It ends for good and keeps its record. A concluded campaign can’t be started again."
-      confirmLabel="Conclude it"
-      cancelLabel="Not now"
-      danger
-      onStConfirm={() => {
-        setConfirming(false)
-        answer.mutate('conclude')
-      }}
-      onStCancel={() => setConfirming(false)}
-    />
   )
 }
 

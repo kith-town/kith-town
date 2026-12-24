@@ -1,6 +1,5 @@
 import { useIsMutating } from '@tanstack/react-query'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useParams } from '@tanstack/react-router'
 import { Confirm } from '@kithtown/ui/react/confirm'
 import {
   useCampaignEdit,
@@ -13,6 +12,12 @@ import {
 import { useServerParts } from '../places.ts'
 import { HoursFields, lengthOf, regularHours, spanOf } from '../components/HoursFields.tsx'
 import { dayChange, NewDay, regularLine, type DayChange } from '../components/NewDay.tsx'
+import { Lifecycle } from '../components/Lifecycle.tsx'
+import { CampaignConductForm } from '../components/ConductForm.tsx'
+import { Embed } from '../components/Embed.tsx'
+import { PageWords } from '../components/PageWords.tsx'
+import { Feed, RemindersForm } from '../components/Reminders.tsx'
+import { useCampaign } from '../campaign.ts'
 import { MakeOn } from '../components/MakeOn.tsx'
 import { OnDiscord } from '../components/OnDiscord.tsx'
 import { StillHere } from '../components/StillHere.tsx'
@@ -20,19 +25,18 @@ import { SubmitButton } from '../components/SubmitButton.tsx'
 import { WhoCanSee } from '../components/WhoCanSee.tsx'
 import { ZoneSelect } from '../components/ZoneSelect.tsx'
 import { useDraftKey, useKeptEdit } from '../kept-edit.ts'
-import { dayHeading, dayOf, time } from '../format.ts'
 import { zoneName } from '../zone.ts'
 import { useCirclesIRun } from './CirclePage.tsx'
 import { SendButton } from '../components/SendButton.tsx'
 import { Failed, Unloaded } from '../components/Notice.tsx'
 
 /**
- * A table's Settings tab: how it runs. Its GMs and whoever runs its circle
- * may change it; its Discord channels, role and test flag only the latter.
- * Where it is in its life and what is coming up are on its Sessions tab.
+ * A campaign's Settings tab, its GM's: how it runs, who can see it, what its page says, its
+ * reminders, the game site it is on too, and last its break or its end. Its Discord channels, role
+ * and test flag are only for whoever runs its circle. Each part is listed in the side (`SettingsSide`).
  */
-export function CampaignTab() {
-  const { id } = useParams({ from: '/shell/dashboard/campaign/tables/$id/campaign' })
+export function SettingsTab() {
+  const { slug: id } = useCampaign()
   const plan = useCampaignPlan(id)
   // Its channels and games are its circle's: what was left unsaved stays with the circle it was of.
   const kept = useDraftKey('settings', id, plan.data?.circleId ?? '')
@@ -43,9 +47,23 @@ export function CampaignTab() {
         <>
           {/* Keyed by the table and its circle, so moving to another of either starts its form afresh. */}
           <SettingsForm key={kept} kept={kept} plan={plan.data} />
-          <WhoCanSee key={`seen-${id}`} plan={plan.data} />
-          <MakeOn key={`${id}:on`} plan={plan.data} />
-          {plan.data.runsCircle ? <MoveCircle plan={plan.data} /> : null}
+          <div id="page" className="tab-part">
+            <PageWords id={id} />
+            <WhoCanSee key={`seen-${id}`} plan={plan.data} />
+            <CampaignConductForm key={`conduct-${id}`} id={id} />
+            <Embed id={id} />
+          </div>
+          <div id="reminders" className="tab-part">
+            <RemindersForm key={id} plan={plan.data} />
+            <Feed plan={plan.data} />
+          </div>
+          <div id="game-site" className="tab-part">
+            <MakeOn key={`${id}:on`} plan={plan.data} />
+            {plan.data.runsCircle ? <MoveCircle plan={plan.data} /> : null}
+          </div>
+          <div id="conclude">
+            <Lifecycle plan={plan.data} />
+          </div>
         </>
       ) : null}
     </>
@@ -121,57 +139,6 @@ function MoveCircle({ plan }: { plan: CampaignPlan }) {
         }}
         onStCancel={() => setAsking(false)}
       />
-    </section>
-  )
-}
-
-export function ComingUp({ plan, skip = 0 }: { plan: CampaignPlan; skip?: number }) {
-  return (
-    <section className="panel">
-      <div className="panel-head label">
-        <h2>{skip ? 'After that' : 'Coming up'}</h2>
-      </div>
-      <div className="panel-body">
-        {plan.upcoming.length > skip ? (
-          <ul className="plan-list">
-            {plan.upcoming.slice(skip).map(s => (
-              <li key={s.sessionId}>
-                <Link
-                  to="/tables/$id/sessions/$sessionId"
-                  params={{ id: plan.id, sessionId: s.sessionId }}
-                >
-                  <strong>{s.title}</strong>
-                </Link>
-                <span className="muted">
-                  {dayHeading(dayOf(s.startsAt))}, {time(s.startsAt)} to {time(s.endsAt)}
-                  {s.inJeopardy ? ' · On hold' : ''}
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="muted">
-            {skip ? 'Nothing after it yet.' : (plan.upcomingNote ?? 'Nothing’s coming up.')}
-          </p>
-        )}
-        {plan.calledOff.length ? (
-          <ul className="plan-list">
-            {plan.calledOff.map(s => (
-              <li key={s.sessionId}>
-                <Link
-                  to="/tables/$id/sessions/$sessionId"
-                  params={{ id: plan.id, sessionId: s.sessionId }}
-                >
-                  <strong>{s.title}</strong>
-                </Link>
-                <span className="muted">
-                  {dayHeading(dayOf(s.startsAt))}, {time(s.startsAt)} · Called off
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </div>
     </section>
   )
 }
@@ -400,7 +367,7 @@ function SettingsForm({ kept, plan }: { kept: string; plan: CampaignPlan }) {
   )
 
   return (
-    <form className="panel" onSubmit={save}>
+    <form className="panel" id="campaign" onSubmit={save}>
       <div className="panel-head label">
         <h2>How it runs</h2>
         <span role="status">{saved ? 'Saved.' : dirty ? 'Not saved yet' : ''}</span>
@@ -442,7 +409,7 @@ function SettingsForm({ kept, plan }: { kept: string; plan: CampaignPlan }) {
         <p className="muted" style={{ fontSize: 13 }}>
           Only a campaign Kith.town schedules can have an invite link.
         </p>
-        <div className="row">
+        <div className="row" id="when">
           {field('intervalWeeks', 'Plays every how many weeks', count('intervalWeeks', 1))}
           <HoursFields
             id="cs"
@@ -478,7 +445,7 @@ function SettingsForm({ kept, plan }: { kept: string; plan: CampaignPlan }) {
           Its sessions repeat, and its reminders go out, in its time zone. Everybody still sees
           times in their own. Changing it moves no session already made.
         </p>
-        <div className="row">
+        <div className="row" id="seats">
           {field('quorum', 'Players it needs (empty: the whole roster)', count('quorum'))}
           {field('capacity', 'Most it seats (empty: no limit)', count('capacity'))}
           {field('maxSessions', 'Sessions in all (empty: open-ended)', count('maxSessions', 1))}
@@ -523,7 +490,7 @@ function SettingsForm({ kept, plan }: { kept: string; plan: CampaignPlan }) {
           </p>
         ) : null}
         {plan.runsCircle ? (
-          <fieldset className="stack" style={{ gap: 12 }}>
+          <fieldset id="discord" className="stack" style={{ gap: 12 }}>
             <legend className="label">On Discord (optional)</legend>
             <OnDiscord
               circleId={plan.circleId}
@@ -547,7 +514,7 @@ function SettingsForm({ kept, plan }: { kept: string; plan: CampaignPlan }) {
             </label>
           </fieldset>
         ) : (
-          <p className="muted" style={{ fontSize: 13 }}>
+          <p id="discord" className="muted" style={{ fontSize: 13 }}>
             If its circle uses Discord, whoever runs the circle picks its channel and role.
           </p>
         )}

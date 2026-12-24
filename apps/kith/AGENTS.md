@@ -70,7 +70,7 @@ Its first specification and older issues are in the archived
   or suggestion for them) is DMed to that person: the campaign's GM, or the admin in Settings (`src/discord/admin-dm.ts`). The bot DMs a player
   only with something that is theirs alone: a survey their GM sent them (`src/surveys/`, private,
   read only by whoever runs the table, never in a channel or on a public page), and, when
-  the table's GM turned player DMs on (its Reminders tab), a pointer to its day-of post, a
+  the table's GM turned player DMs on (in its Settings), a pointer to its day-of post, a
   date poll or a recap (`src/attendance/player-dm.ts`). Never a test table's, and never to a
   player who turned bot DMs off on Account (`users.bot_dms`). Closed
   DMs fall back to the approvals channel or the thread (a player's, to their Inbox), never in front of the table. Kith's own

@@ -1,20 +1,22 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
-import { useAgenda, useCircles, useMe, type AgendaRow as Row } from '../api.ts'
+import { useAgenda, useCircles, type AgendaRow as Row } from '../api.ts'
 import { AgendaRow, silenceIsYes, statusOf } from '../components/AgendaRow.tsx'
 import { dayHeading, dayOf, inDays, isoDay, listed, time } from '../format.ts'
-import { GhostBox, Ghosts } from '../components/Ghosts.tsx'
+import { GhostBox, GhostMain, Ghosts } from '../components/Ghosts.tsx'
 import { useTogether } from '../together.ts'
-import { signInHref } from '../signin.ts'
 import { ToTable } from '../components/To.tsx'
 import { Button } from '@kithtown/ui/react/button'
 import { Month } from '@kithtown/ui/react/month'
 import { Segmented } from '@kithtown/ui/react/segmented'
 import { Unloaded } from '../components/Notice.tsx'
+import { Counted, SideNav } from '../components/SideNav.tsx'
+import { SplitPage } from '../components/SplitPage.tsx'
+import type { AgendaSearch } from '../router.tsx'
 
 const SCOPES = [
-  { value: 'mine', label: 'Your campaigns' },
-  { value: 'public', label: 'Everything you can see' }
+  { all: false, label: 'Your campaigns' },
+  { all: true, label: 'Everything you can see' }
 ] as const
 
 const VIEWS = [
@@ -45,16 +47,13 @@ const picked = <T extends string>(event: Event) =>
   (event.currentTarget as HTMLElement & { value: T }).value
 
 export function Agenda() {
-  const me = useMe().data
-  const signedIn = me?.signedIn === true
-  const search = useSearch({ from: '/shell/dashboard/agenda' })
+  const search = useSearch({ from: '/shell/agenda' })
   const navigate = useNavigate({ from: '/agenda' })
   const view = search.view ?? 'list'
-  const [scope, setScope] = useState<'mine' | 'public'>('mine')
-  const effective = signedIn ? scope : 'public'
-  const agenda = useAgenda(effective)
+  const scope = search.all ? 'public' : 'mine'
+  const agenda = useAgenda(scope)
   const circles = useCircles().data ?? []
-  const together = useTogether()
+  const together = useTogether(scope)
   const rows = agenda.data?.rows ?? []
   const silence = silenceLine(rows)
   // A circle is named only once there is more than one to tell apart.
@@ -62,69 +61,128 @@ export function Agenda() {
     circles.length > 1 ? (circles.find(c => c.id === id)?.name ?? null) : null
 
   return (
-    <div className="stack halves-main" {...together}>
-      <h1 className="visually-hidden">Agenda</h1>
-      <Ghosts when={together} />
-      <div className="row st-stands">
-        <Segmented
-          label="Show the agenda as"
-          options={VIEWS}
-          value={view}
-          onChange={event => {
-            const next = picked<'list' | 'month'>(event)
-            void navigate({
-              search: prev => (next === 'month' ? { ...prev, view: 'month' as const } : {}),
-              replace: true
-            })
-          }}
-        />
-        {signedIn ? (
+    <AgendaFrame rows={rows}>
+      <div className="stack halves-main" {...together}>
+        <Ghosts when={together} />
+        <div className="row st-stands">
           <Segmented
-            label="Which campaigns"
-            options={SCOPES}
-            value={scope}
-            onChange={event => setScope(picked<'mine' | 'public'>(event))}
+            label="Show the agenda as"
+            options={VIEWS}
+            value={view}
+            onChange={event => {
+              const next = picked<'list' | 'month'>(event)
+              void navigate({
+                search: ({ view: _, month: __, ...prev }) =>
+                  next === 'month' ? { ...prev, view: 'month' as const } : prev,
+                replace: true
+              })
+            }}
           />
-        ) : me ? (
-          <Button variant="primary" href={signInHref()}>
-            Sign in to see your campaigns
-          </Button>
+        </div>
+
+        <Unloaded what="Your agenda" query={agenda} />
+        {agenda.isSuccess && !agenda.isPlaceholderData && rows.length === 0 && view === 'list' ? (
+          <p className="empty">
+            {scope === 'mine'
+              ? 'Nothing in your campaigns in the next six weeks. Enjoy the quiet.'
+              : 'Nothing public in the next six weeks.'}{' '}
+            <Link to="/games">See every campaign</Link>
+          </p>
         ) : null}
+        {silence ? <p className="muted">{silence}</p> : null}
+        {view === 'month' ? (
+          <MonthView
+            rows={rows}
+            circleName={circleName}
+            month={search.month}
+            onMonth={month =>
+              void navigate({ search: prev => ({ ...prev, month }), replace: true })
+            }
+          />
+        ) : (
+          <ListView rows={rows} circleName={circleName} />
+        )}
       </div>
-
-      <Unloaded what="Your agenda" query={agenda} />
-      {agenda.isSuccess && !agenda.isPlaceholderData && rows.length === 0 && view === 'list' ? (
-        <p className="empty">
-          {effective === 'mine'
-            ? 'Nothing in your campaigns in the next six weeks. Enjoy the quiet.'
-            : 'Nothing public in the next six weeks.'}{' '}
-          <Link to="/games">See every campaign</Link>
-        </p>
-      ) : null}
-      {silence ? <p className="muted">{silence}</p> : null}
-      {view === 'month' ? (
-        <MonthView
-          rows={rows}
-          circleName={circleName}
-          month={search.month}
-          onMonth={month => void navigate({ search: prev => ({ ...prev, month }), replace: true })}
-        />
-      ) : (
-        <ListView rows={rows} circleName={circleName} />
-      )}
-    </div>
+    </AgendaFrame>
   )
 }
 
-/** The room its two switches take, while who is here isn't known. */
-export function AgendaBlank() {
+/** Its name, and beside it whose sessions it shows and the months they are in. */
+function AgendaFrame({ rows, children }: { rows: Row[]; children: ReactNode }) {
+  const search = useSearch({ strict: false }) as AgendaSearch
+  const months = [...new Set(rows.map(row => dayOf(row.startsAt).slice(0, 7)))]
+  const inMonth = (month: string) =>
+    rows.filter(row => dayOf(row.startsAt).startsWith(month)).length
   return (
-    <div className="row st-stands">
-      <GhostBox width={116} className="as-switch" />
-      <GhostBox width={286} className="as-switch" />
-    </div>
+    <SplitPage
+      name="Agenda"
+      sideLabel="Which sessions"
+      side={
+        <SideNav label="Which sessions">
+          <div>
+            <h2>Show</h2>
+            {SCOPES.map(({ all, label }) => (
+              <Link
+                key={label}
+                to="/agenda"
+                search={({ all: _, ...prev }) => (all ? { ...prev, all } : prev)}
+                replace
+                resetScroll={false}
+                activeOptions={{ exact: true }}
+                {...((search.all === true) === all ? { 'aria-current': 'page' as const } : {})}
+              >
+                {label}
+              </Link>
+            ))}
+          </div>
+          {months.length > 1 ? (
+            <div>
+              <h2>Jump to</h2>
+              {months.map(month =>
+                search.view === 'month' ? (
+                  <Link
+                    key={month}
+                    to="/agenda"
+                    search={prev => ({ ...prev, month })}
+                    replace
+                    resetScroll={false}
+                    activeOptions={{ exact: true }}
+                    {...(search.month === month ? { 'aria-current': 'location' as const } : {})}
+                  >
+                    <Counted count={inMonth(month)}>{monthName(month)}</Counted>
+                  </Link>
+                ) : (
+                  <a key={month} href={`#${month}`}>
+                    <Counted count={inMonth(month)}>{monthName(month)}</Counted>
+                  </a>
+                )
+              )}
+            </div>
+          ) : null}
+        </SideNav>
+      }
+    >
+      {children}
+    </SplitPage>
   )
 }
+
+/** "December", of "2026-12": the agenda reads six weeks ahead, so no two share a name. */
+const monthName = (month: string) =>
+  new Intl.DateTimeFormat('en-US', { month: 'long', timeZone: 'UTC' }).format(
+    new Date(`${month}-01T12:00:00Z`)
+  )
+
+/** The agenda before its answers. */
+export const AgendaBlank = () => (
+  <AgendaFrame rows={[]}>
+    <GhostMain>
+      <div className="row st-stands">
+        <GhostBox width={116} className="as-switch" />
+      </div>
+    </GhostMain>
+  </AgendaFrame>
+)
 
 function ListView({
   rows,
@@ -140,8 +198,13 @@ function ListView({
   }
   return (
     <>
-      {[...days.entries()].map(([day, list]) => (
-        <section key={day} className="panel">
+      {[...days.entries()].map(([day, list], i, all) => (
+        <section
+          key={day}
+          className="panel"
+          // The first of its month, for the side's way there.
+          id={all[i - 1]?.[0].startsWith(day.slice(0, 7)) ? undefined : day.slice(0, 7)}
+        >
           <h2 className="panel-head label">
             {dayHeading(day)}, {inDays(list[0]!.startsAt)}
           </h2>

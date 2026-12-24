@@ -7,7 +7,7 @@ import { CampaignRecord } from './schemas.ts'
 import { campaignToRun } from './table-routes.ts'
 
 /**
- * A table's Record tab: the sessions it has played and who came, each
+ * A table's record, on its Sessions and Party tabs: the sessions it has played and who came, each
  * member's attendance once there is enough of it to mean something, how its
  * sessions have moved and confirmed, and its open date polls. Read-only, for whoever runs the table (`canAct` on the
  * campaign); its polls' auto-resolve switch is a field of the Settings tab's

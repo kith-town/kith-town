@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { useNavigate, useParams } from '@tanstack/react-router'
+import { useNavigate } from '@tanstack/react-router'
 import { Button } from '@kithtown/ui/react/button'
 import { Confirm } from '@kithtown/ui/react/confirm'
 import { Status } from '@kithtown/ui/react/status'
@@ -12,21 +12,20 @@ import {
   useRosterMembers,
   type RosterMember
 } from '../roster.ts'
-import { PersonPick } from '../components/ServerPick.tsx'
-import { Asking, SignUps } from '../components/SignUps.tsx'
+import { PersonPick } from './ServerPick.tsx'
+import { Asking, SignUps } from './SignUps.tsx'
 import { useServerParts } from '../places.ts'
-import { SubmitButton } from '../components/SubmitButton.tsx'
-import { SendButton } from '../components/SendButton.tsx'
-import { Failed, Unloaded } from '../components/Notice.tsx'
+import { SubmitButton } from './SubmitButton.tsx'
+import { SendButton } from './SendButton.tsx'
+import { Failed, Unloaded } from './Notice.tsx'
 
 /**
- * A table's Party tab: who asks to join, who is on it, as GM or player, and the
- * character each plays, and how people sign up. Whoever runs the table changes it; taking somebody off keeps what they
+ * The Party tab for whoever runs the campaign: who asks to join, who is on it, as GM or player, and
+ * the character each plays, and how people sign up. Taking somebody off keeps what they
  * answered and attended. Ghosts (an old player still holding the role, or a bot)
- * keep their seat under Ghosts, where nothing that reaches the table finds them.
+ * keep their seat under Ghosts, where nothing that reaches the campaign finds them.
  */
-export function RosterTab() {
-  const { id } = useParams({ from: '/shell/dashboard/campaign/tables/$id/roster' })
+export function RosterEdit({ id }: { id: string }) {
   const members = useRosterMembers(id)
   const edit = useRosterEdit(id)
   const link = useInviteLink(id)
@@ -134,7 +133,7 @@ export function RosterTab() {
             { userId: who.person.id, remove: true },
             {
               onSuccess: () =>
-                who.person.id === myId ? void navigate({ to: '/tables' }) : undefined
+                who.person.id === myId ? void navigate({ to: '/games' }) : undefined
             }
           )
         }}
@@ -316,7 +315,7 @@ function InvitePanel({ id, link }: { id: string; link: ReturnType<typeof useInvi
     }
   }
   return (
-    <section className="panel">
+    <section className="panel" id="invite">
       <h2 className="panel-head label">Invite link</h2>
       <div className="panel-body stack" style={{ gap: 8 }}>
         <Unloaded what="The invite link" query={link} />

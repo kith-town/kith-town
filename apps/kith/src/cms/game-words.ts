@@ -8,7 +8,7 @@ import { bakeCuts, cutsImage } from './media-cuts.ts'
 import { GAME_SLUG, toGame, type CmsGame } from './content.ts'
 
 /**
- * A table's own words, as the dashboard's Page tab edits them: what its
+ * A table's own words, as its Settings edit them: what its
  * page says about it (docs/CMS.md). They are the table's people's to write:
  * whoever may act in the campaign (`canAct`), never site copy, which is code
  * (src/site-copy.ts).

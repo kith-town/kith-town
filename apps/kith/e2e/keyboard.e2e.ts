@@ -149,8 +149,9 @@ test('each panel of a campaign is a heading, without what is said beside it', as
     'GET /me/tables': tables,
     'GET /campaigns/lantern/plan': { ...plan([]), nextStates: ['HIATUS'] }
   })
-  await page.goto('/tables/lantern')
+  await page.goto('/games/lantern/sessions')
   await expect(page.getByRole('heading', { level: 2, name: 'Add a session' })).toBeVisible()
+  await page.getByRole('link', { name: 'Settings' }).click()
   await expect(
     page.getByRole('heading', { level: 2, name: 'Running or on a break', exact: true })
   ).toBeVisible()

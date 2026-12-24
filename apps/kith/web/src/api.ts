@@ -101,9 +101,8 @@ export function useIntent() {
         body
       }),
     onSuccess: () => {
-      void client.invalidateQueries({ queryKey: ['agenda'] })
-      void client.invalidateQueries({ queryKey: ['home'] })
-      void client.invalidateQueries({ queryKey: ['inbox'] })
+      for (const what of ['agenda', 'home', 'inbox', 'session-plan'])
+        void client.invalidateQueries({ queryKey: [what] })
     }
   })
 }
@@ -216,20 +215,10 @@ export type GameSummary = Schemas['GameSummary']
 
 export type CampaignHome = Schemas['CampaignHome']
 
-export type HomeBase = Schemas['HomeBase']
-
 export const useHomes = () =>
   useQuery({
     queryKey: ['homes'],
     queryFn: () => api<{ asOf: number; games: GameSummary[] }>('/api/v1/homes')
-  })
-
-export const useHome = (slug: string) =>
-  useQuery({
-    queryKey: ['home', slug],
-    queryFn: () =>
-      api<{ asOf: number; home: HomeBase }>(`/api/v1/homes/${encodeURIComponent(slug)}`),
-    retry: false
   })
 
 /** Whoever runs its table: call off one session, as the console and the bot do, so Discord and calendars follow. */
@@ -293,7 +282,7 @@ export const useMyTables = (enabled = true) =>
     staleTime: 5 * 60_000
   })
 
-/** A table's own words, as its page shows them; the Page tab writes them. */
+/** A table's own words, as its page shows them; its Settings write them. */
 export type GameWords = Schemas['GameWords']
 
 export const useGameWords = (id: string) =>
@@ -406,7 +395,10 @@ function afterCampaignChange(
     ...['campaign-record', 'session-places', 'roster-members'].map(what => [what, id]),
     ...['listing', 'table'].map(what => [what, 'campaign', id]),
     // Its state or visibility decides whether it has a public card.
-    ...['session-plan', 'my-tables', 'people', 'agenda', 'games', 'directory'].map(what => [what])
+    ...['session-plan', 'my-tables', 'people', 'agenda', 'games', 'directory'].map(what => [what]),
+    // The page around its tabs, and its card.
+    ['home', id],
+    ['homes']
   ])
     void client.invalidateQueries({ queryKey })
 }
@@ -455,7 +447,7 @@ export function useCampaignTransition(id: string) {
   })
 }
 
-/** A table's record, for its Record tab. */
+/** A table's record, for its Sessions and Party tabs. */
 export type CampaignRecord = Schemas['CampaignRecord']
 
 export const useCampaignRecord = (id: string) =>

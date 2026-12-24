@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { SIGNED_IN, failed, standIn } from './stand-in'
 
-/** Circles have no tab: their settings are behind Campaigns, and everybody in them on People. */
+/** Circles have no page of their own: their settings are behind the campaigns you run, and everybody in them on People. */
 const circle = (id: string, name: string) => ({
   id,
   name,
@@ -88,7 +88,7 @@ const run = (page: Page, circles: object[], tables: object[], people: object[]) 
 
 const ATTIC = circle('attic', 'The Attic')
 const CELLAR = circle('cellar', 'The Cellar')
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Dashboard' })
+const side = (page: Page) => page.getByRole('navigation', { name: 'Which campaigns' })
 
 test('People lists every player in every campaign, signed up ones too', async ({ page }) => {
   await run(page, [ATTIC, CELLAR], [ROAD, TIDE, MARSH], [ADA, BRAM, CLEO, DOV])
@@ -101,16 +101,14 @@ test('People lists every player in every campaign, signed up ones too', async ({
     'Ghost at…',
     'The Lantern Road'
   ])
-  await expect(nav(page)).not.toContainText('Circle')
 })
 
 test('one circle’s settings are a button on Campaigns', async ({ page }) => {
   await run(page, [ATTIC], [ROAD, TIDE], [ADA])
-  await page.goto('/tables')
+  await page.goto('/games?show=run')
   await page.getByRole('link', { name: 'Circle settings' }).click()
   await expect(page).toHaveURL(/\/circles\/attic\/settings$/)
-  // Its own tabs take the dashboard's place; its head has the way back.
-  await expect(nav(page)).toHaveCount(0)
+  // Its own tabs are over it, and its head has the way back.
   await expect(page.locator('main').getByRole('link', { name: 'Campaigns you run' })).toBeVisible()
   await page.getByRole('link', { name: 'Games', exact: true }).last().click()
   await expect(page).toHaveURL(/\/circles\/attic\/games$/)
@@ -119,7 +117,7 @@ test('one circle’s settings are a button on Campaigns', async ({ page }) => {
 
 test('several circles are picked from by name', async ({ page }) => {
   await run(page, [ATTIC, CELLAR], [ROAD, MARSH], [ADA])
-  await page.goto('/tables')
+  await page.goto('/games?show=run')
   await expect(page.getByRole('heading', { name: 'Circle settings' })).toBeVisible()
   await page.getByRole('link', { name: 'The Cellar' }).click()
   await expect(page).toHaveURL(/\/circles\/cellar\/settings$/)
@@ -153,8 +151,8 @@ test('a circle’s setting says it is saved beside itself, and the testing ones 
 })
 
 for (const [from, to] of [
-  ['/circles', /\/tables$/],
-  ['/circles?new', /\/tables\?new=true$/],
+  ['/circles', /\/games\?show=run$/],
+  ['/circles?new', /\/games\?show=run&new=true$/],
   ['/circles/attic', /\/circles\/attic\/settings$/]
 ] as const)
   test(`${from} still opens`, async ({ page }) => {
@@ -181,10 +179,10 @@ test('starting a circle leads straight to its first campaign', async ({ page }) 
   await page.route('**/api/v1/session', route =>
     route.fulfill({ json: { ...SIGNED_IN, runsTable: false, circlesRun: 0 } })
   )
-  await page.goto('/tables?new')
+  await page.goto('/games?show=run&new')
   await page.getByLabel('Circle name').fill('The Cellar')
   await page.getByRole('button', { name: 'Start it' }).click()
-  await expect(page).toHaveURL(/\/tables\?circle=cellar$/)
+  await expect(page).toHaveURL(/\/games\?show=run&circle=cellar$/)
   await expect(page.getByText('Make a campaign').first()).toBeVisible()
   await expect(page.getByLabel('Circle', { exact: true })).toHaveValue('cellar')
   await expect(page.getByLabel('Circle name')).toHaveCount(0)
@@ -195,7 +193,9 @@ test('somebody who runs nothing yet is offered a campaign to run', async ({ page
   await page.route('**/api/v1/session', route =>
     route.fulfill({ json: { ...SIGNED_IN, runsTable: false, circlesRun: 0 } })
   )
-  await page.goto('/inbox')
-  await nav(page).getByRole('link', { name: 'Run a campaign' }).click()
+  await page.goto('/games')
+  // Only somebody who runs one has people in it.
+  await expect(side(page).getByRole('link', { name: 'People' })).toHaveCount(0)
+  await page.locator('main').getByRole('link', { name: 'Run a campaign' }).click()
   await expect(page.getByLabel('Circle name')).toBeVisible()
 })

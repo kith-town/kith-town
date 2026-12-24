@@ -1,23 +1,14 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { useParams } from '@tanstack/react-router'
-import { Button } from '@kithtown/ui/react/button'
-import { Confirm } from '@kithtown/ui/react/confirm'
-import {
-  outOf,
-  useSessionAct,
-  useSessionPlan,
-  type SessionAct,
-  type SessionPlan
-} from '../session.ts'
-import { ChangeSession } from '../components/ChangeSession.tsx'
-import { type Day, DayRows, MAX_DAYS, nextKey } from '../components/DayRows.tsx'
-import { hoursAt, spanOf } from '../components/HoursFields.tsx'
+import { outOf, useSessionPlan, type SessionPlan } from '../session.ts'
 import { Recaps, WhoCame } from '../components/PlayedSession.tsx'
-import { StopPoll } from '../components/StopPoll.tsx'
-import { SubmitButton } from '../components/SubmitButton.tsx'
-import { comingDay, listed, onDay, stamp, time } from '../format.ts'
-import { SendButton } from '../components/SendButton.tsx'
+import { holdingUp, type Said, SaidNotice, SessionMoves } from '../components/SessionMoves.tsx'
+import { listed, onDay, time } from '../format.ts'
 import { Failed, Unloaded } from '../components/Notice.tsx'
+import { Refused } from '../components/Refused.tsx'
+import { useIntent } from '../api.ts'
+import { useCampaign } from '../campaign.ts'
+import { Answers, silenceIsYes, takesAnswers } from '../components/AgendaRow.tsx'
 
 const STATE: Record<string, string> = {
   SCHEDULED: 'Scheduled',
@@ -29,60 +20,6 @@ const STATE: Record<string, string> = {
 }
 
 const INTENT = { in: 'In', out: 'Can’t make it', maybe: 'Maybe' } as const
-
-type Asked = 'lock' | 'play' | 'cancel' | 'restore' | 'never'
-
-/** Those of them the GM hasn't already decided to play without. */
-const holdingUp = (plan: SessionPlan) =>
-  outOf({ ...plan, roster: plan.roster.filter(r => !r.excused) })
-
-/** What going ahead is called: once whoever was out is back in, it's without nobody. */
-const playLabel = (plan: SessionPlan) =>
-  holdingUp(plan).length ? 'Play without them' : 'Play as planned'
-
-/** The asks before an action the table hears about. */
-const asks = (
-  plan: SessionPlan
-): Record<Asked, { heading: string; message: string; label: string; danger?: true }> => {
-  const out = outOf(plan)
-  const held = listed(holdingUp(plan))
-  return {
-    lock: {
-      heading: 'Lock it?',
-      message: 'Answers stop moving it, and nothing unlocks it.',
-      label: 'Lock it'
-    },
-    play: {
-      heading: held ? `Play without ${held}?` : 'Play it as planned?',
-      message: `${plan.openPollIds.length ? 'The date poll closes. ' : ''}${
-        plan.tellsDiscord && plan.startsAt * 1000 > Date.now()
-          ? `The table is told ${plan.name} is on.`
-          : `${plan.name} shows as on for the whole table.`
-      }`,
-      label: playLabel(plan)
-    },
-    cancel: {
-      heading: `Call off ${plan.name}, ${comingDay(plan.startsAt)}?`,
-      message: plan.tellsDiscord
-        ? 'Kith.town posts that it’s off and takes it off everyone’s calendar. You can put it back on until it was due to start.'
-        : 'It comes off everyone’s calendar. You can put it back on until it was due to start.',
-      label: 'Call it off',
-      danger: true
-    },
-    restore: {
-      heading: `Put ${plan.name} back on?`,
-      message: `${plan.tellsDiscord ? 'If the table was told it was off, it’s told it’s on again.' : 'It goes back on everyone’s calendar.'} ${plan.quorum.rule === 'unanimous' && out.length ? `${listed(out)} still can’t make it, so it’s on without them.` : 'What everybody said about it still stands.'}`,
-      label: 'Put it back on'
-    },
-    never: {
-      heading: 'It never happened?',
-      message:
-        'It was marked played but didn’t happen. No notice goes out, and its register is wiped.',
-      label: 'It never happened',
-      danger: true
-    }
-  }
-}
 
 /** Where it stands, in words. */
 function standing(plan: SessionPlan): string {
@@ -108,8 +45,8 @@ function standing(plan: SessionPlan): string {
  * it back on, or say a played one never happened).
  */
 export function SessionTab() {
-  const { id, sessionId } = useParams({
-    from: '/shell/dashboard/campaign/tables/$id/sessions/$sessionId'
+  const { sessionId } = useParams({
+    from: '/shell/games/$slug/sessions/$sessionId'
   })
   const plan = useSessionPlan(sessionId)
   const [last, setSaid] = useState<Said | null>(null)
@@ -129,58 +66,42 @@ export function SessionTab() {
   )
 }
 
-/** What was just done to a session, said outside its panel, which may be another's by then. */
-export interface Said {
-  plan: SessionPlan
-  words: string
-}
-
-export function SaidNotice({ said, after = '' }: { said: Said | null; after?: string }) {
-  const ref = useRef<HTMLParagraphElement>(null)
-  // What was pressed is gone, so the reader is put where the outcome is.
-  useEffect(() => {
-    if (said) ref.current?.focus()
-  }, [said])
-  return said ? (
-    <p className="notice" role="status" tabIndex={-1} ref={ref}>
-      {said.words}
-      {said.plan.tellsDiscord ? ' The table will be told in Discord.' : ''}
-      {after}
-    </p>
-  ) : null
+/** Its GM's own answer, where they are among those asked. */
+function YourAnswer({ sessionId }: { sessionId: string }) {
+  const row = useCampaign().home?.upcoming.find(one => one.sessionId === sessionId)
+  const intent = useIntent()
+  if (!row?.canAnswer || !takesAnswers(row)) return null
+  return (
+    <>
+      <div className="row" style={{ gap: 12 }}>
+        <span>Your answer</span>
+        <Answers row={row} intent={intent} simple={silenceIsYes(row)} />
+      </div>
+      {intent.error ? (
+        <Failed>
+          <Refused error={intent.error} />
+        </Failed>
+      ) : null}
+    </>
+  )
 }
 
 export function SessionBody({
   plan,
-  next = false,
   onCalledOff,
   onChanged
 }: {
   plan: SessionPlan
-  /** The campaign's next, whose answers the page's side lists where there is one. */
-  next?: boolean
   /** It was just called off here, so whoever shows the next one can say so. */
   onCalledOff?: (plan: SessionPlan) => void
   onChanged: (said: Said) => void
 }) {
-  const act = useSessionAct(plan.sessionId, plan.campaignId)
-  const [asking, setAsking] = useState<Asked | null>(null)
-  const [changing, setChanging] = useState(false)
-  const ask = asking ? asks(plan)[asking] : null
-  const run = (action: SessionAct, done?: () => void) =>
-    act.mutate(action, done ? { onSuccess: done } : {})
   const q = plan.quorum
   // Somebody who no longer plays keeps their old answer, which counts for nothing: last, and without it.
   const roster = [...plan.roster.filter(r => !r.ghost), ...plan.roster.filter(r => r.ghost)]
   // Once it's over, silence is no answer: they may have joined since.
   const over = plan.state === 'CANCELLED' || plan.state === 'PLAYED'
   const silent = q.rule === 'unanimous' && !over ? 'Counted as coming' : 'Not heard from'
-  const changes = plan.can.change && plan.campaignId !== null
-  // A refused form says so under its own button; anything else, or a form it no longer has, above the buttons.
-  const refusal = (which: SessionAct['act']) =>
-    act.isError && act.variables.act === which ? act.error.message : null
-  const pollRefused = plan.can.poll && !(changes && changing) ? refusal('poll') : null
-  const changeRefused = changes && changing ? refusal('change') : null
   return (
     <>
       <section className="panel">
@@ -214,111 +135,18 @@ export function SessionBody({
               ? ` · Calendar sync failing: ${plan.sync.lastError ?? 'no reason given'}`
               : ''}
           </p>
-          {act.isError && !pollRefused && !changeRefused ? (
-            <Failed>{act.error.message}</Failed>
-          ) : null}
-          <div className="row">
-            {plan.can.playWithout ? (
-              <SendButton
-                type="button"
-                variant="primary"
-                sending={act.isPending}
-                onClick={() => setAsking('play')}
-              >
-                {playLabel(plan)}
-              </SendButton>
-            ) : null}
-            {plan.can.restore ? (
-              <SendButton
-                type="button"
-                variant="primary"
-                sending={act.isPending}
-                onClick={() => setAsking('restore')}
-              >
-                Put it back on
-              </SendButton>
-            ) : null}
-            {changes ? (
-              <SendButton
-                type="button"
-                expanded={changing}
-                sending={act.isPending}
-                onClick={() => setChanging(open => !open)}
-              >
-                Change time or place
-              </SendButton>
-            ) : null}
-            {plan.can.lock ? (
-              <SendButton type="button" sending={act.isPending} onClick={() => setAsking('lock')}>
-                Lock it
-              </SendButton>
-            ) : null}
-            {plan.can.cancel ? (
-              <SendButton
-                type="button"
-                variant="danger"
-                sending={act.isPending}
-                onClick={() => setAsking('cancel')}
-              >
-                Call it off
-              </SendButton>
-            ) : null}
-            {plan.can.neverHappened ? (
-              <SendButton
-                type="button"
-                variant="danger"
-                sending={act.isPending}
-                onClick={() => setAsking('never')}
-              >
-                It never happened
-              </SendButton>
-            ) : null}
-          </div>
-          {changes && changing ? (
-            <ChangeSession
-              session={plan}
-              busy={act.isPending}
-              refused={changeRefused}
-              send={(change, words) =>
-                run({ act: 'change', ...change }, () => {
-                  setChanging(false)
-                  onChanged({ plan, words })
-                })
-              }
-              close={() => setChanging(false)}
-            />
-          ) : null}
-          {plan.openPollIds.length ? (
-            <p className="muted">
-              Everybody answers the date poll in their Inbox, and you settle it on the Record tab.
-            </p>
-          ) : null}
-          {plan.openPollIds[0] && plan.state !== 'LOCKED' ? (
-            <div className="row">
-              <StopPoll
-                pollId={plan.openPollIds[0]}
-                session={{ title: plan.name, startsAt: plan.startsAt }}
-              />
-            </div>
-          ) : null}
-          {plan.can.poll && !(changes && changing) ? (
-            <PollForm
-              busy={act.isPending}
-              refused={pollRefused}
-              session={plan}
-              open={(slots, done) => act.mutate({ act: 'poll', slots }, { onSuccess: done })}
-            />
-          ) : null}
+          <SessionMoves plan={plan} polls onCalledOff={onCalledOff} onChanged={onChanged} />
         </div>
       </section>
       {plan.state === 'PLAYED' ? (
         <WhoCame plan={plan} />
       ) : (
-        <section className={next ? 'panel stacked-only' : 'panel'}>
+        <section className="panel">
           <div className="panel-head label">
             <h2>Who’s coming</h2>
           </div>
-          <div className="panel-body">
+          <div className="panel-body stack">
+            <YourAnswer sessionId={plan.sessionId} />
             {roster.length ? (
               <ul className="people-list">
                 {roster.map(r => (
@@ -344,67 +172,6 @@ export function SessionBody({
         </section>
       )}
       <Recaps plan={plan} />
-      <Confirm
-        open={ask !== null}
-        heading={ask?.heading ?? ''}
-        message={ask?.message ?? ''}
-        confirmLabel={ask?.label ?? ''}
-        cancelLabel="Not yet"
-        {...(ask?.danger ? { danger: true } : {})}
-        onStConfirm={() => {
-          const which = asking
-          setAsking(null)
-          if (which === 'lock') run({ act: 'lock' })
-          if (which === 'play') run({ act: 'play', out: plan.outKey })
-          if (which === 'restore') run({ act: 'restore' })
-          if (which === 'cancel') run({ act: 'cancel' }, () => onCalledOff?.(plan))
-          if (which === 'never') run({ act: 'cancel', played: true })
-        }}
-        onStCancel={() => setAsking(null)}
-      />
     </>
-  )
-}
-
-/** Another date: the days that might work, each at the session's own hours until somebody changes them. */
-function PollForm({
-  busy,
-  refused,
-  session,
-  open
-}: {
-  busy: boolean
-  refused: string | null
-  session: { startsAt: number; endsAt: number }
-  open: (slots: { startsAt: number; endsAt: number }[], done: () => void) => void
-}) {
-  const usualMinutes = Math.round((session.endsAt - session.startsAt) / 60)
-  const blank = (key: number): Day => ({
-    ...hoursAt(session.startsAt, usualMinutes),
-    day: '',
-    key
-  })
-  const [days, setDays] = useState(() => [blank(0)])
-  const slots = days.map(spanOf).filter(span => span !== null)
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    if (slots.length === days.length) open(slots, () => setDays([blank(0)]))
-  }
-  return (
-    <form className="stack" style={{ gap: 8 }} onSubmit={submit}>
-      <p className="label">Ask the table for a day: the ones that might work</p>
-      <DayRows id="poll" days={days} usualMinutes={usualMinutes} few={1} onChange={setDays} />
-      <div className="row">
-        {days.length < MAX_DAYS ? (
-          <Button type="button" onClick={() => setDays(all => [...all, blank(nextKey(all))])}>
-            Add another day
-          </Button>
-        ) : null}
-        <SubmitButton sending={busy} disabled={slots.length < days.length}>
-          Ask the table
-        </SubmitButton>
-      </div>
-      {refused ? <Failed>{refused}</Failed> : null}
-    </form>
   )
 }

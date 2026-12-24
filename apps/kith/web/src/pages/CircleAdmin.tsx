@@ -47,7 +47,7 @@ function Said({ id, outcome }: { id: string; outcome: Outcome }) {
 
 /** A circle's Settings tab: every key Kith reads for it, with what changing it costs. */
 export function CircleSettingsTab() {
-  const { id } = useParams({ from: '/shell/dashboard/circles/$id/settings' })
+  const { id } = useParams({ from: '/shell/circles/$id/settings' })
   // Keyed by the circle, so moving to another one starts afresh: no save or error carried over.
   return <SettingsBody key={id} id={id} />
 }
@@ -346,7 +346,7 @@ function FieldSettingRow({
 
 /** A circle's Changes tab: who changed what in it, newest first. */
 export function CircleChangesTab() {
-  const { id } = useParams({ from: '/shell/dashboard/circles/$id/changes' })
+  const { id } = useParams({ from: '/shell/circles/$id/changes' })
   const changes = useCircleChanges(id)
   const rows = changes.data?.pages.flatMap(page => page.rows) ?? []
   return (
@@ -403,7 +403,7 @@ const STEP: Record<string, string> = {
 
 /** A circle's Sign-ups tab: how people come in, and where they get stuck on the way. */
 export function CircleSignupsTab() {
-  const { id } = useParams({ from: '/shell/dashboard/circles/$id/signups' })
+  const { id } = useParams({ from: '/shell/circles/$id/signups' })
   const funnel = useCircleSignups(id)
   const notHere = funnel.error instanceof ApiError && funnel.error.status === 404
   return (

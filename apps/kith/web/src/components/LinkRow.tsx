@@ -13,7 +13,7 @@ function show(nav: HTMLElement, link: HTMLElement) {
 }
 
 /**
- * A row of links around a page (the dashboard's list, a campaign's or a
+ * A row of links around a page (its side's, a campaign's or a
  * circle's tabs). On a phone it stays one row and scrolls sideways
  * (styles.css), so the open page's own link is brought into view, and the row
  * fades at an edge with more links past it (`data-more`).

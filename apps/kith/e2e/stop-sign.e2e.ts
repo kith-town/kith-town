@@ -78,7 +78,7 @@ test('a GM reads who pressed it only when they ask, on their own tabs too', asyn
   const { answers, press } = campaign(true)
   press()
   await standIn(page, answers)
-  await page.goto('/tables/lantern-road/reminders')
+  await page.goto('/games/lantern-road/settings')
   const pause = page.getByRole('alert', { name: 'Stop Sign' })
   await expect(pause).toContainText('The Lantern Road is paused')
   await expect(pause).not.toContainText('Ada')

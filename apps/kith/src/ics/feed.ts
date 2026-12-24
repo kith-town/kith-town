@@ -116,7 +116,7 @@ export async function feedFor(
 
 /**
  * One table's own calendar, for anybody (`/ics/table/<id>.ics`, phase 11): the
- * calendar its Reminders tab and public page offer. Only a public table that
+ * calendar its Settings and Overview offer. Only a public table that
  * is no test has one; any other is not found, as on the site. Members of a
  * members-only table subscribe through their own token's feed instead.
  */

@@ -37,16 +37,13 @@ export function WhatsNew() {
       name="What’s new"
       sideLabel="Days"
       side={
-        <>
-          <p className="side-line">What changed on Kith.town, newest first.</p>
-          <SideNav label="Latest days">
-            {days.data?.slice(0, 7).map(day => (
-              <a key={day.date} href={`#${day.date}`}>
-                {longDay(day.date)}
-              </a>
-            ))}
-          </SideNav>
-        </>
+        <SideNav label="Latest days" beside>
+          {days.data?.slice(0, 7).map(day => (
+            <a key={day.date} href={`#${day.date}`}>
+              {longDay(day.date)}
+            </a>
+          ))}
+        </SideNav>
       }
     >
       <div className="stack halves-main reading" {...together}>

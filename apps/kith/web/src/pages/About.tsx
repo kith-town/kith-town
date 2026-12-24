@@ -36,18 +36,13 @@ export function About() {
   return (
     <>
       <Header coal />
-      <SplitPage
-        name="About Kith.town"
-        sideLabel="In short"
-        side={
-          <p className="side-tagline">
-            Kith.town is a one-person project: built for my own table first, and free for any GM.
-            Here’s the person.
-          </p>
-        }
-      >
+      <SplitPage name="About Kith.town">
         <div className="stack halves-main reading" {...together}>
           <Ghosts when={together} of="words" />
+          <p className="side-tagline">
+            Kith.town is a one-person project: built for my own table first, and free for any GM.
+            See the games we play in the <Link to="/slideshow">slideshow</Link>.
+          </p>
           {about.error ? <Failed>{about.error.message}</Failed> : null}
           {about.data ? (
             <section>

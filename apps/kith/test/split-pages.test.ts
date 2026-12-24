@@ -27,16 +27,15 @@ const UNSPLIT: Record<string, string> = {
   Landing: 'the slideshow',
   Join: 'on its way to the invite',
   SignedIn: 'the way back from signing in',
-  Table: 'on its way to the campaign'
+  Table: 'on its way to the campaign',
+  Moved: 'on its way to the campaign',
+  CircleSettingsTab: 'in the circle’s, from CirclePage',
+  CircleChangesTab: 'in the circle’s, from CirclePage',
+  CircleSignupsTab: 'in the circle’s, from CirclePage'
 }
 
 /** What draws the `SplitPage` around the pages the router gives no whole window, and your home. */
-const FRAMES = [
-  'components/Dashboard.tsx',
-  'pages/CirclePage.tsx',
-  'pages/Home.tsx',
-  'pages/TablePage.tsx'
-]
+const FRAMES = ['pages/Campaign.tsx', 'pages/CirclePage.tsx', 'pages/Home.tsx']
 
 const splits = (path: string) => /<SplitPage\b/.test(sources[`../web/src/${path}`] ?? '')
 
@@ -68,7 +67,7 @@ describe('the split view', () => {
     expect(whole.filter(page => !page.split && !(page.component in UNSPLIT))).toEqual([])
   })
 
-  it('is around the dashboard, the campaigns, the circles and your home', () => {
+  it('is around the campaigns, the circles and your home', () => {
     expect(FRAMES.filter(path => !splits(path))).toEqual([])
   })
 

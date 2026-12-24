@@ -13,11 +13,7 @@ export function HowToUse() {
   return (
     <>
       <Header coal />
-      <SplitPage
-        name="How to use Kith.town"
-        sideLabel="In short"
-        side={<p className="side-tagline">What each part does, by who it is for.</p>}
-      >
+      <SplitPage name="How to use Kith.town">
         <div className="stack halves-main">
           <Words html={howToIndexHtml(HOW_TO)} />
         </div>
@@ -56,7 +52,7 @@ export function HowToTopicPage() {
 /** Every topic, by who it is for, the open one marked. */
 function Topics() {
   return (
-    <SideNav label="Topics">
+    <SideNav label="Topics" beside>
       {Object.entries(HOW_TO.groups).map(([group, name]) => (
         <div key={group}>
           <h2>{name}</h2>

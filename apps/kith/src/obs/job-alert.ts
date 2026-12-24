@@ -56,7 +56,7 @@ export async function jobFailed(
       payload: words(
         [
           `Kith.town can’t post in the Discord channel of **${escapeMarkdown(campaign.name)}**, so its players are missing a reminder, a notice or a recap. Discord says the channel is gone, or Kith.town isn’t allowed to post there.`,
-          `Let Kith.town post there again, or have whoever runs its circle pick another channel on its Settings tab: ${CURRENT_ORIGIN}/tables/${encodeURIComponent(campaign.id)}/campaign`
+          `Let Kith.town post there again, or have whoever runs its circle pick another channel on its Settings tab: ${CURRENT_ORIGIN}/games/${encodeURIComponent(campaign.id)}/settings`
         ].join('\n')
       )
     }

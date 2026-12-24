@@ -120,11 +120,11 @@ export const HOW_TO: HowTo = {
         },
         {
           title: 'Set the regular time, then press “Start it”.',
-          text: 'The time is in Settings, and the button is on the Sessions tab. From then on, Kith.town adds each session and asks who can’t make it.'
+          text: 'The time is in Settings, and the button is on the campaign’s Overview. From then on, Kith.town adds each session and asks who can’t make it.'
         }
       ],
       notes: [
-        '**After a session,** open it from the Record tab to check who came and write the recap. Your players read it on the campaign’s page.',
+        '**After a session,** open it from the campaign’s Sessions tab to check who came and write the recap. Your players read it on the Overview.',
         '**Already running it here?** Settings can make it on a game site too, and your players get their seats there.'
       ],
       action: { label: 'Open Campaigns you run', href: '/tables' }
@@ -181,7 +181,7 @@ export const HOW_TO: HowTo = {
       ],
       notes: [
         '**Your players get an invite:** once your circle has a server, everyone in one of its campaigns who has Discord on their account is invited to it.',
-        '**To connect:** open Campaigns you run, then Circle settings, and press “Connect a Discord server”. You need permission to add a bot to that server.'
+        '**To connect:** open Campaigns, choose “You run”, then Circle settings, and press “Connect a Discord server”. You need permission to add a bot to that server.'
       ],
       action: { label: 'Open Campaigns you run', href: '/tables' }
     },
@@ -266,7 +266,7 @@ export const HOW_TO: HowTo = {
         }
       ],
       notes: [
-        '**Set the tone.** [Write your code of conduct](/coc), and every campaign you run shows it. A campaign can have one of its own too, on its Page tab.',
+        '**Set the tone.** [Write your code of conduct](/coc), and every campaign you run shows it. A campaign can have one of its own too, in its Settings.',
         '**Running it?** Go first. Name a line of your own, and press the Stop Sign on your own scene if it needs it, so everybody sees that it’s fine to.',
         `**Where these come from:** The ${credit('safety-toolkit')}, which has many more, and ${credit('daggerheart')}. The words here are ours, and the ideas are theirs.`
       ],

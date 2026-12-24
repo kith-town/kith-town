@@ -42,7 +42,7 @@ for (const path of ['/', '/inbox']) {
     await expect(main).toContainText(NOT_IN_ONE)
     await expect(main.getByRole('link', { name: 'Run a campaign' })).toHaveAttribute(
       'href',
-      '/tables'
+      '/games?show=run'
     )
     await expect(main).not.toContainText('Nothing’s waiting on you')
   })
@@ -62,7 +62,7 @@ for (const path of ['/', '/inbox']) {
     await expect(page.locator('main')).toContainText('Your circle has no campaign yet.')
     await expect(page.getByRole('link', { name: 'Make a campaign' })).toHaveAttribute(
       'href',
-      '/tables'
+      '/games?show=run'
     )
   })
 }

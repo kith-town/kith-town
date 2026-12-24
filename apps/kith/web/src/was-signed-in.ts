@@ -1,8 +1,8 @@
 /**
  * What the last visit left to draw the next one's first frame from, before Kith answers: whether
  * somebody was signed in, kept as the width their account button took, how tall the name
- * and the side of a page stood, with the rest under them, which tabs their dashboard had, and
- * whether Home had a session to lead with. Only shapes, so nothing moves when the answers land.
+ * and the side of a page stood, with the rest under them, which campaigns they run, whose pages have
+ * two tabs more, and whether Home had a session to lead with. Only shapes, so nothing moves when the answers land.
  * Who is here is only ever Kith's answer.
  */
 const KEY = 'kith.account-width'
@@ -35,9 +35,8 @@ export function keepAccountWidth(width: number | null): void {
   }
 }
 
-/** The parts that have others under them: a side that holds what is next, a name. A campaign has its own. */
-export type HeldPart =
-  'home' | 'home-free' | 'home-name' | 'dashboard' | `campaign:${string}` | `name:${string}`
+/** The parts that have others under them: a side that holds what is next, a name. A campaign's name has its own. */
+export type HeldPart = 'home' | 'home-free' | 'home-name' | `name:${string}`
 
 /** Newest last; the oldest go once there are more than this. */
 const HEIGHTS_KEPT = 60
@@ -91,23 +90,32 @@ export function keepFree(free: boolean): void {
   }
 }
 
-/** What somebody runs, which is what their dashboard's tabs depend on. */
-export type Runs = 'nothing' | 'circle' | 'table'
+/** Newest last, as with the heights. */
+const RUNS_KEPT = 60
 
-/** What they ran last time, or undefined where their dashboard was never seen. */
-export function ranBefore(): Runs | undefined {
+function runs(): string[] {
   try {
-    const kept = localStorage.getItem(RUNS_KEY)
-    return kept === 'nothing' || kept === 'circle' || kept === 'table' ? kept : undefined
+    const kept: unknown = JSON.parse(localStorage.getItem(RUNS_KEY) ?? '[]')
+    return Array.isArray(kept) ? kept.filter(id => typeof id === 'string') : []
   } catch {
-    return undefined
+    // Not a list: it was one word before each campaign had one page.
+    return []
   }
 }
 
-export function keepRuns(runs: Runs): void {
+/** Whether they ran this campaign last time, so its page is drawn with a GM's tabs from the first frame. */
+export const ranBefore = (campaign: string): boolean => runs().includes(campaign)
+
+export function keepRan(campaign: string, ran: boolean): void {
   try {
-    localStorage.setItem(RUNS_KEY, runs)
+    const kept = runs()
+    if (kept.includes(campaign) === ran) return
+    const rest = kept.filter(id => id !== campaign)
+    localStorage.setItem(
+      RUNS_KEY,
+      JSON.stringify((ran ? [...rest, campaign] : rest).slice(-RUNS_KEPT))
+    )
   } catch {
-    // Storage is off: the row's height is held instead.
+    // Storage is off: the last two tabs come in with the name.
   }
 }

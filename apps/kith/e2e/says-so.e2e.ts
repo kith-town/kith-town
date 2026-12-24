@@ -59,7 +59,7 @@ test('leaving one only its players see isn’t said to be a wrong address', asyn
       }
     })
   )
-  await page.goto('/games/lantern-road')
+  await page.goto('/games/lantern-road/party')
   await page.getByRole('button', { name: 'Leave this campaign' }).click()
   await page.getByRole('button', { name: 'Leave', exact: true }).click()
   await expect(page).toHaveURL(/\/games$/)
@@ -82,11 +82,16 @@ test('the list of campaigns opens with your own', async ({ page }) => {
   )
   await page.goto('/games')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Campaigns')
-  await expect(page.getByRole('heading', { level: 2 })).toHaveText([
-    /^Yours/,
-    /^The rest/,
-    /^Concluded/
-  ])
+  const rows = page.locator('.halves-main .grid > *')
+  const which = page.getByRole('navigation', { name: 'Which campaigns' })
+  await expect(rows).toHaveCount(1)
+  await expect(rows).toContainText('The Lantern Road')
+  await which.getByRole('link', { name: /^Others/ }).click()
+  await expect(rows).toHaveCount(1)
+  await expect(rows).toContainText('Marshlight')
+  await which.getByRole('link', { name: /^Concluded/ }).click()
+  await expect(rows).toHaveCount(1)
+  await expect(rows).toContainText('Low Tide')
 })
 
 const listing = (more: object) => ({
@@ -151,16 +156,21 @@ for (const [what, more] of [
 test('a campaign you run that the list doesn’t have yet still opens', async ({ page }) => {
   await standIn(
     page,
-    signedIn({ 'GET /campaigns/road/plan': { id: 'road', name: 'Marshlight', upcoming: [] } })
+    signedIn({
+      'GET /homes/lantern-road': {
+        asOf: 0,
+        home: { ...CAMPAIGN_HOME, canEdit: true, canName: true }
+      }
+    })
   )
-  await page.goto('/tables/road/surveys')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Marshlight')
+  await page.goto('/games/lantern-road/surveys')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('The Lantern Road')
   await expect(page.getByRole('link', { name: 'Surveys' })).toBeVisible()
 })
 
 test('a campaign that fails to open offers another try', async ({ page }) => {
-  await standIn(page, signedIn({ 'GET /campaigns/road/plan': failed }))
-  await page.goto('/tables/road/surveys')
+  await standIn(page, signedIn({ 'GET /homes/road': failed }))
+  await page.goto('/games/road/surveys')
   await expect(page.getByRole('heading', { name: /couldn’t load this campaign/ })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible()
 })
@@ -263,7 +273,7 @@ test('the header’s links keep to one line on a phone', async ({ page, isMobile
     await page.setViewportSize({ width, height: 800 })
     await page.goto('/games')
     const links = page.getByRole('navigation', { name: 'Main' }).getByRole('link')
-    await expect(links).toHaveCount(3)
+    await expect(links).toHaveCount(4)
     await page.evaluate('document.fonts.ready.then(() => true)')
     const tops = await links.evaluateAll(all => all.map(a => a.getBoundingClientRect().top))
     expect(new Set(tops).size).toBe(1)

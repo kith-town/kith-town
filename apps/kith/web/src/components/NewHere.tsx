@@ -27,11 +27,11 @@ export function NewHere({ who }: { who: 'new' | 'circle' }) {
       </p>
       <div className="row">
         {who === 'circle' ? (
-          <Button variant="primary" href="/tables">
+          <Button variant="primary" href="/games?show=run">
             Make a campaign
           </Button>
         ) : (
-          <Button variant="primary" href="/tables">
+          <Button variant="primary" href="/games?show=run">
             Run a campaign
           </Button>
         )}

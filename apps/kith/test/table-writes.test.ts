@@ -195,6 +195,15 @@ describe("a campaign's own writes", () => {
         })
       ).status
     ).toBe(400)
+    // The campaign's Party tab is at that address.
+    expect(
+      (
+        await api('PUT', '/tables/campaign/hollowmere/pages/party', cookie, {
+          title: 'Party',
+          body: ''
+        })
+      ).status
+    ).toBe(400)
     expect(
       (await api('DELETE', '/tables/campaign/hollowmere/pages/house-rules', cookie, {})).status
     ).toBe(200)

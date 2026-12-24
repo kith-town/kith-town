@@ -17,7 +17,6 @@ export function CampaignStop() {
       for (const { routeId, params } of state.matches) {
         const named = params as { slug?: string; id?: string }
         if (routeId.includes('/games/$slug')) return named.slug
-        if (routeId.includes('/tables/$id')) return named.id
       }
       return undefined
     }

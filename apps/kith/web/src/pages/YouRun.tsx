@@ -6,8 +6,6 @@ import { Button } from '@kithtown/ui/react/button'
 import { cardArt } from '../art.ts'
 import { CampaignThumb } from '../components/CampaignThumb.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
-import { Ghosts } from '../components/Ghosts.tsx'
-import { useTogether } from '../together.ts'
 import { StartCircle, useCirclesIRun } from './CirclePage.tsx'
 import { Failed, Unloaded } from '../components/Notice.tsx'
 
@@ -18,25 +16,18 @@ const STATE: Record<TableToRun['state'], string> = {
   CONCLUDED: 'Concluded'
 }
 
-/**
- * The dashboard's Tables: every table you may run, the ones you GM and every
- * table in a circle you run. Each opens to its own tabs, starting with what its
- * page says about it.
- */
-export function Tables() {
+/** Campaigns' "You run": the ones you GM, every one in a circle you run, and where a new one is made. */
+export function YouRun() {
   const tables = useMyTables()
   const rows = tables.data ?? []
   const { circles, loaded, error, query } = useCirclesIRun()
-  const search = useSearch({ from: '/shell/dashboard/tables' })
+  const search = useSearch({ from: '/shell/games' })
   const starting = search.new === true || (loaded && !error && circles.length === 0)
   const homes = useHomes().data?.games ?? []
   const plays = homes.some(g => g.mine)
-  const together = useTogether()
   const artOf = (id: string) => cardArt(homes.find(g => g.slug === id)?.imageUrl ?? null)
   return (
-    <div className="stack halves-main" {...together}>
-      <h1 className="visually-hidden">Campaigns you run</h1>
-      <Ghosts when={together} />
+    <>
       {search.connect ? (
         <Failed>
           That server link expired, or it was somebody else’s. Start again from the circle’s
@@ -52,7 +43,11 @@ export function Tables() {
           {circles.length && !starting ? 'Make your first one here. ' : null}
           {plays ? (
             <>
-              The ones you play in are under <Link to="/games">Campaigns</Link>.{' '}
+              The ones you play in are under{' '}
+              <Link to="/games" search={{ show: 'yours' }}>
+                Yours
+              </Link>
+              .{' '}
             </>
           ) : null}
           {starting && !circles.length ? (
@@ -60,7 +55,10 @@ export function Tables() {
               Start a circle to make one
               {plays ? null : (
                 <>
-                  , or <Link to="/games">find one to play in</Link>
+                  , or{' '}
+                  <Link to="/games" search={{ show: 'others' }}>
+                    find one to play in
+                  </Link>
                 </>
               )}
               .
@@ -72,7 +70,7 @@ export function Tables() {
         <ul className="table-list">
           {rows.map(table => (
             <li key={table.id}>
-              <Link to="/tables/$id" params={{ id: table.id }}>
+              <Link to="/games/$slug" params={{ slug: table.id }}>
                 <CampaignThumb url={artOf(table.id)} />
                 <span className="table-list-words">
                   <span className="table-list-name">{table.name}</span>
@@ -111,13 +109,13 @@ export function Tables() {
           </ul>
         </section>
       ) : null}
-    </div>
+    </>
   )
 }
 
 /**
- * A new table in a circle you run. It starts forming, taking sign-ups, and
- * opens on its Sessions tab, where it is started; its Settings tab sets how it runs.
+ * A new campaign in a circle you run. It starts forming, taking sign-ups, and
+ * opens on its Overview, where it is started; its Settings tab sets how it runs.
  */
 function MakeTable({ circles, asked }: { circles: Circle[]; asked: string | undefined }) {
   const [picked, setCircleId] = useState(asked ?? circles[0]!.id)
@@ -148,7 +146,7 @@ function MakeTable({ circles, asked }: { circles: Circle[]; asked: string | unde
             setNotThere({ id, refusal: also.refusal })
             setName('')
             setAlsoOn('')
-          } else void navigate({ to: '/tables/$id', params: { id } })
+          } else void navigate({ to: '/games/$slug', params: { slug: id } })
         }
       }
     )
@@ -163,7 +161,7 @@ function MakeTable({ circles, asked }: { circles: Circle[]; asked: string | unde
         {notThere ? (
           <p className="notice" role="status">
             {notThere.refusal}{' '}
-            <Link to="/tables/$id" params={{ id: notThere.id }}>
+            <Link to="/games/$slug" params={{ slug: notThere.id }}>
               Open the campaign
             </Link>
           </p>
@@ -237,7 +235,7 @@ function MakeTable({ circles, asked }: { circles: Circle[]; asked: string | unde
         ) : null}
         <p className="muted" style={{ fontSize: 13 }}>
           Only people with your invite link can join. To let anyone sign up, change who can see it
-          in Settings. Start it from its Sessions tab. Made on a game site too, it’s yours there as
+          in Settings. Start it from its Overview. Made on a game site too, it’s yours there as
           well, linked to this one.
         </p>
       </form>

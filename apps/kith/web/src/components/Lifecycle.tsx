@@ -143,7 +143,7 @@ export function Lifecycle({ plan }: { plan: CampaignPlan }) {
             ) : (
               <>
                 No regular time yet.{' '}
-                <Link to="/tables/$id/campaign" params={{ id: plan.id }}>
+                <Link to="/games/$slug/settings" params={{ slug: plan.id }}>
                   Set one in Settings
                 </Link>
               </>

@@ -32,9 +32,9 @@ const kept = (page: Page) =>
   )
 
 for (const [what, path, label, before] of [
-  ['pitch', '/tables/lantern/page', 'The pitch (Markdown)', 'A road, a lamp.'],
-  ['campaign’s settings', '/tables/lantern/campaign', 'Name', 'The Lantern Road'],
-  ['survey', '/tables/lantern/surveys', 'Question 1', ''],
+  ['pitch', '/games/lantern/settings', 'The pitch (Markdown)', 'A road, a lamp.'],
+  ['campaign’s settings', '/games/lantern/settings', 'Name', 'The Lantern Road'],
+  ['survey', '/games/lantern/surveys', 'Question 1', ''],
   ['suggestion', '/games/lantern-road', 'Your suggestion', '']
 ] as const)
   test(`a ${what} not saved is there after a reload, until it is discarded`, async ({ page }) => {
@@ -57,7 +57,7 @@ for (const [what, path, label, before] of [
 
 test('a pitch left unsaved says when another was saved since', async ({ page }) => {
   await standIn(page, answers())
-  await page.goto('/tables/lantern/page')
+  await page.goto('/games/lantern/settings')
   await page.getByLabel('The pitch (Markdown)').fill('Mine')
   await standIn(page, answers({ 'GET /campaigns/lantern/words': { ...words, pitch: 'Theirs' } }))
   await page.reload()
@@ -97,12 +97,12 @@ test('a pitch another GM saved is said though the form opened from what was read
       'GET /campaigns/lantern/words': route => route.fulfill({ json: { ...words, pitch } })
     })
   )
-  await page.goto('/tables/lantern/page')
+  await page.goto('/games/lantern/settings')
   await page.getByLabel('The pitch (Markdown)').fill('Mine')
-  await page.getByRole('link', { name: 'Record', exact: true }).click()
+  await page.getByRole('link', { name: 'Sessions', exact: true }).click()
   pitch = 'Theirs'
   await page.clock.fastForward(60_000)
-  await page.getByRole('link', { name: 'Page', exact: true }).click()
+  await page.getByRole('link', { name: 'Settings', exact: true }).click()
   await expect(page.getByText('Something else was saved since')).toBeVisible()
   await page.getByRole('button', { name: 'Discard' }).click()
   await expect(page.getByLabel('The pitch (Markdown)')).toHaveValue('Theirs')
@@ -148,11 +148,11 @@ for (const sent of [true, false])
         }
       })
     )
-    await page.goto('/tables/lantern/surveys')
+    await page.goto('/games/lantern/surveys')
     await page.getByLabel('Title').fill('Session zero')
     await page.getByLabel('Question 1', { exact: true }).fill('Lines?')
     await page.getByRole('button', { name: 'Send to 2 players' }).click()
-    await page.getByRole('link', { name: 'Record', exact: true }).click()
+    await page.getByRole('link', { name: 'Sessions', exact: true }).click()
     await page.getByRole('link', { name: 'Surveys', exact: true }).click()
     const send = page.getByRole('button', { name: 'Send to 2 players' })
     await expect(page.getByLabel('Title')).toHaveValue('Session zero')
@@ -169,7 +169,7 @@ for (const sent of [true, false])
 
 test('a survey cut off by a reload is still there', async ({ page }) => {
   await standIn(page, answers({ 'POST /campaigns/lantern/surveys': () => {} }))
-  await page.goto('/tables/lantern/surveys')
+  await page.goto('/games/lantern/surveys')
   await page.getByLabel('Title').fill('Session zero')
   await page.getByLabel('Question 1', { exact: true }).fill('Lines?')
   await page.getByRole('button', { name: 'Send to 2 players' }).click()
@@ -198,27 +198,27 @@ test('a pitch saved after its tab was left isn’t offered again', async ({ page
       }
     })
   )
-  await page.goto('/tables/lantern/page')
+  await page.goto('/games/lantern/settings')
   await page.getByLabel('The pitch (Markdown)').fill('Mine\n')
-  await page.getByRole('button', { name: 'Save', exact: true }).first().click()
-  await page.getByRole('link', { name: 'Record', exact: true }).click()
+  await page.locator('#page').getByRole('button', { name: 'Save', exact: true }).first().click()
+  await page.getByRole('link', { name: 'Sessions', exact: true }).click()
   const answered = page.waitForResponse('**/campaigns/lantern/words')
   answer()
   await answered
   await expect.poll(async () => ((await kept(page)) as string[]).length).toBe(0)
-  await page.getByRole('link', { name: 'Page', exact: true }).click()
+  await page.getByRole('link', { name: 'Settings', exact: true }).click()
   await expect(page.getByLabel('The pitch (Markdown)')).toHaveValue('Mine')
   await expect(page.getByText(HERE)).toHaveCount(0)
 })
 
 test('a survey sent in one tab goes from another that had it', async ({ page, context }) => {
   await standIn(page, answers({ 'POST /campaigns/lantern/surveys': { players: 2, surveys: [] } }))
-  await page.goto('/tables/lantern/surveys')
+  await page.goto('/games/lantern/surveys')
   await page.getByLabel('Title').fill('Session zero')
   await page.getByLabel('Question 1', { exact: true }).fill('Lines?')
   const other = await context.newPage()
   await standIn(other, answers())
-  await other.goto('/tables/lantern/surveys')
+  await other.goto('/games/lantern/surveys')
   await expect(other.getByLabel('Title')).toHaveValue('Session zero')
   await page.getByRole('button', { name: 'Send to 2 players' }).click()
   await expect(other.getByLabel('Title')).toHaveValue('')
@@ -240,12 +240,12 @@ test('a pitch form opened while its save is on its way starts from what was save
       }
     })
   )
-  await page.goto('/tables/lantern/page')
+  await page.goto('/games/lantern/settings')
   const pitch = page.getByLabel('The pitch (Markdown)')
   await pitch.fill('Mine\n')
-  await page.getByRole('button', { name: 'Save', exact: true }).first().click()
-  await page.getByRole('link', { name: 'Record', exact: true }).click()
-  await page.getByRole('link', { name: 'Page', exact: true }).click()
+  await page.locator('#page').getByRole('button', { name: 'Save', exact: true }).first().click()
+  await page.getByRole('link', { name: 'Sessions', exact: true }).click()
+  await page.getByRole('link', { name: 'Settings', exact: true }).click()
   await expect(page.getByText(HERE)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Discard' })).toBeDisabled()
   answer()
@@ -268,7 +268,7 @@ test('a survey kept from a template rewritten since saves over nothing', async (
       'GET /me/survey-templates': route => route.fulfill({ json: { templates: [template()] } })
     })
   )
-  await page.goto('/tables/lantern/surveys')
+  await page.goto('/games/lantern/surveys')
   await page.getByLabel('Start from').selectOption('t1')
   await page.getByLabel('Question 1', { exact: true }).fill('Lines and veils?')
   await page.reload()

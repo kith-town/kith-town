@@ -1,34 +1,13 @@
 import { useState, type FormEvent } from 'react'
-import { useParams } from '@tanstack/react-router'
 import { Button } from '@kithtown/ui/react/button'
-import { useCampaignEdit, useCampaignPlan, type CampaignPlan } from '../api.ts'
-import { SubmitButton } from '../components/SubmitButton.tsx'
+import { useCampaignEdit, type CampaignPlan } from '../api.ts'
+import { SubmitButton } from './SubmitButton.tsx'
 import { hourLabel } from '../format.ts'
 import { zoneName } from '../zone.ts'
-import { SendButton } from '../components/SendButton.tsx'
-import { Failed, Unloaded } from '../components/Notice.tsx'
+import { SendButton } from './SendButton.tsx'
+import { Failed } from './Notice.tsx'
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour)
-
-/**
- * A table's Reminders tab: when its day-of reminder goes, whether its players
- * are DMed too, and its public calendar feed.
- */
-export function RemindersTab() {
-  const { id } = useParams({ from: '/shell/dashboard/campaign/tables/$id/reminders' })
-  const plan = useCampaignPlan(id)
-  return (
-    <>
-      <Unloaded what="This campaign’s reminders" query={plan} />
-      {plan.data ? (
-        <>
-          <RemindersForm key={id} plan={plan.data} />
-          <Feed plan={plan.data} />
-        </>
-      ) : null}
-    </>
-  )
-}
 
 interface Draft {
   /** "" for the circle's hour. */
@@ -41,7 +20,8 @@ const draftOf = (p: CampaignPlan): Draft => ({
   playerDms: p.playerDms
 })
 
-function RemindersForm({ plan }: { plan: CampaignPlan }) {
+/** When a campaign's day-of reminder goes, and whether its players are DMed too. */
+export function RemindersForm({ plan }: { plan: CampaignPlan }) {
   const edit = useCampaignEdit(plan.id)
   const [base, setBase] = useState<Draft>(() => draftOf(plan))
   const [draft, setDraft] = useState<Draft>(base)
@@ -122,7 +102,8 @@ function RemindersForm({ plan }: { plan: CampaignPlan }) {
   )
 }
 
-function Feed({ plan }: { plan: CampaignPlan }) {
+/** Its public calendar feed. */
+export function Feed({ plan }: { plan: CampaignPlan }) {
   const [copied, setCopied] = useState(false)
   const copy = async (url: string) => {
     try {

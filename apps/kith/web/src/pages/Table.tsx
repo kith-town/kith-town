@@ -161,6 +161,9 @@ export function NewLink({
   )
 }
 
+/** A campaign's tabs have these addresses (the server's TAB_NAMES). */
+const TABS: ReadonlySet<string> = new Set(['overview', 'party', 'sessions', 'surveys', 'settings'])
+
 /**
  * A page's address, from its title. Letters it can't hold leave a mark of the whole title
  * instead, so two titles never share one and the same title finds the same draft again.
@@ -173,6 +176,7 @@ export function addressOf(title: string): string {
       .replace(/[^a-z0-9]+/g, '-')
       .slice(0, most)
       .replace(/^-+|-+$/g, '')
+  if (TABS.has(words(60))) return `${words(60)}-page`
   if (words(60) && !/[^a-z\P{L}]/u.test(plain)) return words(60)
   return `${words(48) || 'page'}-${(hashOf(title.trim().toLowerCase().normalize('NFC')) >>> 0).toString(36)}`
 }

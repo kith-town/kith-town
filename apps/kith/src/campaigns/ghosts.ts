@@ -13,7 +13,7 @@ import { type DiscordUser, getUser } from '../discord/rest.ts'
  * can be a ghost at one table and a player at another. Everything that reaches
  * a table's people (attendance and its counts, "who's coming", reminders, the
  * player DMs for day-of posts, polls and recaps, surveys, date polls and their
- * roster sizes, the Record tab, the public seats) reads the roster without
+ * roster sizes, attendance, the public seats) reads the roster without
  * them: `rosterOf` in `roster.ts`, or `notGhost` below for a query of its own.
  * Whoever runs the table still sees them, under Ghosts, and can bring them back.
  */

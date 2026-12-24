@@ -49,7 +49,8 @@ export function StartCircle() {
     make.mutate(
       { name: name.trim(), timezone: browserZone() },
       {
-        onSuccess: circle => void navigate({ to: '/tables', search: { circle: circle.id } })
+        onSuccess: circle =>
+          void navigate({ to: '/games', search: { show: 'run', circle: circle.id } })
       }
     )
   }
@@ -111,7 +112,10 @@ export function CircleFrame({ id, children }: { id: string; children: ReactNode 
           ) : (
             <p className="muted">
               If there is a circle here, only whoever started it can change it. Yours are under{' '}
-              <Link to="/tables">Campaigns you run</Link>.
+              <Link to="/games" search={{ show: 'run' }}>
+                Campaigns you run
+              </Link>
+              .
             </p>
           )}
         </div>
@@ -120,7 +124,7 @@ export function CircleFrame({ id, children }: { id: string; children: ReactNode 
   return (
     <SplitPage
       over={
-        <Link to="/tables" className="halves-back">
+        <Link to="/games" search={{ show: 'run' }} className="halves-back">
           Campaigns you run
         </Link>
       }
@@ -150,8 +154,8 @@ export function CircleFrame({ id, children }: { id: string; children: ReactNode 
             </label>
           ) : null}
           <div className="row">
-            {/* One circle per Discord server (MAX_OWNED_CIRCLES each): /tables?new is where another one starts. */}
-            <Button href="/tables?new">Start a circle</Button>
+            {/* One circle per Discord server (MAX_OWNED_CIRCLES each): /games?show=run&new is where another one starts. */}
+            <Button href="/games?show=run&new">Start a circle</Button>
           </div>
         </>
       }
@@ -187,7 +191,7 @@ export function CircleFrame({ id, children }: { id: string; children: ReactNode 
 
 /** A circle's games: what a campaign made in it can play. */
 export function CircleGamesTab() {
-  const { id } = useParams({ from: '/shell/dashboard/circles/$id/games' })
+  const { id } = useParams({ from: '/shell/circles/$id/games' })
   return (
     <CircleFrame id={id}>
       <CircleGames key={id} circleId={id} />

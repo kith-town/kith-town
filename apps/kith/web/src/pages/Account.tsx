@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   type ApiToken,
@@ -13,10 +13,9 @@ import {
   useSiteAccounts,
   useTokens
 } from '../account.ts'
-import { Link } from '@tanstack/react-router'
+import { Link, useRouterState } from '@tanstack/react-router'
 import { api, useMe } from '../api.ts'
 import { initials, shortDate as day } from '../format.ts'
-import { signInHref } from '../signin.ts'
 import { Button } from '@kithtown/ui/react/button'
 import { Confirm } from '@kithtown/ui/react/confirm'
 import { AttachDiscord, AttachedSignIns } from '../components/AttachedSignIns.tsx'
@@ -26,12 +25,14 @@ import { ZoneSelect } from '../components/ZoneSelect.tsx'
 import { signOut } from '../sign-out.ts'
 import { browserZone, zoneName } from '../zone.ts'
 import { SendButton } from '../components/SendButton.tsx'
-import { GhostBox, Ghosts } from '../components/Ghosts.tsx'
+import { GhostBox, GhostMain, Ghosts } from '../components/Ghosts.tsx'
 import { useHeldWhile } from '@kithtown/ui/react/held'
 import { Failed, Unloaded } from '../components/Notice.tsx'
+import { SideNav } from '../components/SideNav.tsx'
+import { SplitPage } from '../components/SplitPage.tsx'
 
 /**
- * The dashboard's Account: who you are signed in as and your sign-ins, the
+ * Your account: who you are signed in as and your sign-ins, the
  * email Kith.town may send you, whether the bot may DM you, your calendar
  * feeds, your API tokens, your game site accounts, and your data. Settings
  * here hold for SalvageUnion.io and Duality.town too, which sign in through
@@ -43,111 +44,136 @@ export function Account() {
   const settled = useAccountSettled(me.data?.signedIn ? me.data.discord : undefined)
   const together = useHeldWhile(!settled)
   const leave = useMutation({ mutationFn: () => signOut('/console/logout') })
-  if (me.isPending) return <div className="stack halves-main" aria-busy="true" />
-  if (!me.data?.signedIn) {
-    return (
-      <div className="stack halves-main">
-        <h1>Your account</h1>
-        <p className="muted">Sign in to see your campaigns and what Kith.town keeps about you.</p>
-        <div className="row">
-          <Button variant="primary" href={signInHref()}>
-            Sign in
-          </Button>
-        </div>
-      </div>
-    )
-  }
+  // Asked before this page is drawn (router.tsx), so only signing out in another tab is left.
+  if (!me.data?.signedIn) return <AccountBlank />
 
   const user = me.data.user
   const { discord } = me.data
   return (
-    <div className="stack halves-main" {...together}>
-      <h1 className="visually-hidden">Your account</h1>
-      <Ghosts when={together} />
-      <div className="row st-stands" style={{ gap: 12 }}>
-        <span className="avatar" style={{ width: 40, height: 40, fontSize: 14 }}>
-          {user.avatarUrl ? <img src={user.avatarUrl} alt="" /> : initials(user.name)}
-        </span>
-        <span>
-          {discord ? 'Signed in with Discord as ' : 'Signed in as '}
-          <strong>{user.name}</strong>
-        </span>
+    <AccountFrame discord={discord !== null}>
+      <div className="stack halves-main" {...together}>
+        <Ghosts when={together} />
+        <div id="sign-in" className="row st-stands" style={{ gap: 12 }}>
+          <span className="avatar" style={{ width: 40, height: 40, fontSize: 14 }}>
+            {user.avatarUrl ? <img src={user.avatarUrl} alt="" /> : initials(user.name)}
+          </span>
+          <span>
+            {discord ? 'Signed in with Discord as ' : 'Signed in as '}
+            <strong>{user.name}</strong>
+          </span>
+        </div>
+
+        <WhatForAll />
+
+        {settled ? (
+          <>
+            {discord ? null : <AttachDiscord />}
+            <EmailSignIn />
+            <AttachedSignIns />
+
+            <Times chosen={me.data.timezone ?? null} />
+
+            <EmailReminders />
+
+            {discord ? <BotDms /> : null}
+
+            <section className="panel" id="conduct">
+              <h2 className="panel-head label">Your code of conduct</h2>
+              <div className="panel-body">
+                <p className="muted">How you like to play. Every campaign you run shows it.</p>
+                <div className="row">
+                  <Link to="/coc" className="btn">
+                    Read or change it
+                  </Link>
+                </div>
+              </div>
+            </section>
+
+            <Feeds />
+
+            <Tokens />
+
+            <SiteAccounts />
+
+            <section className="panel" id="data">
+              <h2 className="panel-head label">Your data</h2>
+              <div className="panel-body">
+                <p className="muted">
+                  Kith.town keeps your sign-ins, name and picture, your campaigns, answers and
+                  seats, your code of conduct, these settings, your feed token and the hashes of
+                  your API tokens. It never sells or shares them.{' '}
+                  <a href="/privacy">Privacy at Kith.town</a>
+                </p>
+                <div className="row">
+                  <Button href="/api/v1/me/data">Download my data</Button>
+                  <SendButton sending={leave.isPending} onClick={() => leave.mutate()}>
+                    Sign out
+                  </SendButton>
+                </div>
+                {leave.error ? <Failed>{leave.error.message}</Failed> : null}
+              </div>
+            </section>
+
+            <section className="panel" id="leave">
+              <h2 className="panel-head label">Leave Kith.town</h2>
+              <div className="panel-body">
+                <LeaveKith discord={discord} onAccount />
+              </div>
+            </section>
+          </>
+        ) : null}
       </div>
-
-      <WhatForAll />
-
-      {settled ? (
-        <>
-          {discord ? null : <AttachDiscord />}
-          <EmailSignIn />
-          <AttachedSignIns />
-
-          <Times chosen={me.data.timezone ?? null} />
-
-          <EmailReminders />
-
-          {discord ? <BotDms /> : null}
-
-          <section className="panel">
-            <h2 className="panel-head label">Your code of conduct</h2>
-            <div className="panel-body">
-              <p className="muted">How you like to play. Every campaign you run shows it.</p>
-              <div className="row">
-                <Link to="/coc" className="btn">
-                  Read or change it
-                </Link>
-              </div>
-            </div>
-          </section>
-
-          <Feeds />
-
-          <Tokens />
-
-          <SiteAccounts />
-
-          <section className="panel">
-            <h2 className="panel-head label">Your data</h2>
-            <div className="panel-body">
-              <p className="muted">
-                Kith.town keeps your sign-ins, name and picture, your campaigns, answers and seats,
-                your code of conduct, these settings, your feed token and the hashes of your API
-                tokens. It never sells or shares them. <a href="/privacy">Privacy at Kith.town</a>
-              </p>
-              <div className="row">
-                <Button href="/api/v1/me/data">Download my data</Button>
-                <SendButton sending={leave.isPending} onClick={() => leave.mutate()}>
-                  Sign out
-                </SendButton>
-              </div>
-              {leave.error ? <Failed>{leave.error.message}</Failed> : null}
-            </div>
-          </section>
-
-          <section className="panel">
-            <h2 className="panel-head label">Leave Kith.town</h2>
-            <div className="panel-body">
-              <LeaveKith discord={discord} onAccount />
-            </div>
-          </section>
-        </>
-      ) : null}
-    </div>
+    </AccountFrame>
   )
 }
 
-/** The room for who you are, over the words that are the same for everybody. */
-export function AccountBlank() {
+/** Its parts, in order. */
+const PARTS = [
+  ['sign-in', 'Sign-in'],
+  ['times', 'Times'],
+  ['email', 'Email'],
+  ['bot-dms', 'Bot DMs'],
+  ['conduct', 'Code of conduct'],
+  ['feeds', 'Calendar feeds'],
+  ['tokens', 'API tokens'],
+  ['site-accounts', 'Game site accounts'],
+  ['data', 'Your data'],
+  ['leave', 'Leave Kith.town']
+] as const
+
+function AccountFrame({ discord, children }: { discord: boolean; children: ReactNode }) {
+  const at = useRouterState({ select: state => state.location.hash })
   return (
-    <>
+    <SplitPage
+      name="Your account"
+      sideLabel="On this page"
+      side={
+        <SideNav label="On this page">
+          {PARTS.filter(([id]) => discord || id !== 'bot-dms').map(([id, label]) => (
+            <a key={id} href={`#${id}`} aria-current={at === id ? 'location' : undefined}>
+              {label}
+            </a>
+          ))}
+        </SideNav>
+      }
+    >
+      {children}
+    </SplitPage>
+  )
+}
+
+/** Your account before it is known whose: the words that are the same for everybody. */
+export const AccountBlank = () => (
+  <AccountFrame discord>
+    <GhostMain>
       <div className="row st-stands" style={{ gap: 12 }}>
         <GhostBox width={40} className="as-avatar" />
         <GhostBox width={200} className="as-line" />
       </div>
       <WhatForAll />
-    </>
-  )
-}
+    </GhostMain>
+  </AccountFrame>
+)
 
 const WhatForAll = () => (
   <p className="muted st-stands">
@@ -181,7 +207,7 @@ function Feeds() {
   }
   if (!feeds.data) return <Unloaded what="Your calendar feeds" query={feeds} />
   return (
-    <section className="panel">
+    <section className="panel" id="feeds">
       <h2 className="panel-head label">Calendar feeds</h2>
       <div className="panel-body stack" style={{ gap: 12 }}>
         <p className="muted">
@@ -248,7 +274,7 @@ function BotDms() {
   const set = useSetBotDms()
   if (!dms.data) return <Unloaded what="Your Bot DMs setting" query={dms} />
   return (
-    <section className="panel">
+    <section className="panel" id="bot-dms">
       <h2 className="panel-head label">Bot DMs</h2>
       <div className="panel-body stack" style={{ gap: 8 }}>
         <label className="check">
@@ -302,7 +328,7 @@ function Tokens() {
   })
   if (!tokens.data) return <Unloaded what="Your API tokens" query={tokens} />
   return (
-    <section className="panel">
+    <section className="panel" id="tokens">
       <h2 className="panel-head label">API tokens</h2>
       <div className="panel-body stack" style={{ gap: 12 }}>
         <p className="muted">
@@ -464,7 +490,7 @@ function Times({ chosen }: { chosen: string | null }) {
   const set = useSetTimezone()
   const here = browserZone()
   return (
-    <section className="panel">
+    <section className="panel" id="times">
       <h2 className="panel-head label">Times</h2>
       <div className="panel-body stack" style={{ gap: 8 }}>
         <div className="field" style={{ maxWidth: 360 }}>
@@ -497,7 +523,7 @@ function EmailReminders() {
   if (!choice.data) return <Unloaded what="Your email setting" query={choice} />
   const { address } = choice.data
   return (
-    <section className="panel">
+    <section className="panel" id="email">
       <h2 className="panel-head label">Email</h2>
       <div className="panel-body stack" style={{ gap: 8 }}>
         <label className="check">

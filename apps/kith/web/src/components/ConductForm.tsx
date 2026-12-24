@@ -89,7 +89,7 @@ export function ConductForm({
   )
 }
 
-/** A campaign's own, on its Page tab. */
+/** A campaign's own, in its Settings. */
 export function CampaignConductForm({ id }: { id: string }) {
   const conduct = useCampaignConduct(id)
   const save = useSaveCampaignConduct(id)

@@ -51,6 +51,7 @@ export function useRosterEdit(id: string) {
     onSuccess: data => {
       client.setQueryData(['roster-members', id], data)
       void client.invalidateQueries({ queryKey: ['campaign-plan', id] })
+      void client.invalidateQueries({ queryKey: ['home', id] })
       void client.invalidateQueries({ queryKey: ['my-tables'] })
       void client.invalidateQueries({ queryKey: ['table', 'campaign', id] })
       void client.invalidateQueries({ queryKey: ['people'] })
@@ -106,6 +107,7 @@ export function useGhostEdit() {
       client.setQueryData(['roster-members', tableId], data)
       void client.invalidateQueries({ queryKey: ['people'] })
       void client.invalidateQueries({ queryKey: ['campaign-plan', tableId] })
+      void client.invalidateQueries({ queryKey: ['home', tableId] })
       void client.invalidateQueries({ queryKey: ['table', 'campaign', tableId] })
       sessionsMoved(client)
     }
