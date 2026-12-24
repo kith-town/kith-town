@@ -1,3 +1,4 @@
+import { PASS_MS } from '../src/auth/store'
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import type { AuthConfig, SessionAnswer } from '../src/auth'
 import {
@@ -6,7 +7,6 @@ import {
   AUTH_PATHS,
   createAuth,
   openSession,
-  PASS_MS,
   waitingFor
 } from '../src/auth'
 import { markVerified, openLink } from '../src/auth/password'

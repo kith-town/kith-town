@@ -3,10 +3,7 @@
 // read as one family. Markdown, for a Text Display or a `footer`.
 
 /** Rolls by RANDSUM, linking to randsum.dev. */
-export const ROLLS_BY_RANDSUM = 'Rolls by [RANDSUM](https://randsum.dev)'
-
-/** JRVS.works, linking to jrvs.works. */
-export const JRVS_WORKS = '[JRVS.works](https://jrvs.works)'
+const ROLLS_BY_RANDSUM = 'Rolls by [RANDSUM](https://randsum.dev)'
 
 /** The site's domain from its URL (`https://salvageunion.io/` → `salvageunion.io`), or a bare domain as given. */
 function siteDomain(site: string): string {
@@ -30,19 +27,4 @@ export function botFooter(site: string): string {
  */
 export function sourceField(citation: string): string {
   return `**Source** ${citation}`
-}
-
-/** What a credit line is for. */
-export interface CreditOptions {
-  /** The card shows a roll, so it credits RANDSUM too. Default true. */
-  readonly dice?: boolean | undefined
-}
-
-/**
- * The old credit line, "Rolls by RANDSUM · JRVS.works", or "JRVS.works" on a
- * card that rolls nothing.
- * @deprecated End a card on {@link botFooter} instead.
- */
-export function familyCredit(options: CreditOptions = {}): string {
-  return options.dice === false ? JRVS_WORKS : `${ROLLS_BY_RANDSUM} · ${JRVS_WORKS}`
 }

@@ -16,8 +16,6 @@ import '../src/citation'
 import { confirmDialog } from '../src/confirm'
 import type { StDialog } from '../src/dialog'
 import '../src/dialog'
-import type { StEntityCard } from '../src/entity-card'
-import '../src/entity-card'
 import type { StCheckbox } from '../src/checkbox'
 import '../src/checkbox'
 import type { StField } from '../src/field'
@@ -35,16 +33,13 @@ import type { StToaster } from '../src/toaster'
 import '../src/popover'
 import '../src/prose'
 import type { StRadio } from '../src/radio'
-import type { StRadioGroup } from '../src/radio-group'
 import '../src/radio'
-import '../src/radio-group'
 import type { StTooltip } from '../src/tooltip'
 import '../src/tooltip'
 import type { StSearch } from '../src/search'
 import { filterResults } from '../src/search'
 import type { StSegmented } from '../src/segmented'
 import '../src/segmented'
-import '../src/stat-block'
 import '../src/state'
 import type { StSwitch } from '../src/switch'
 import '../src/switch'
@@ -316,72 +311,9 @@ describe('controls', () => {
     expect(box.checked).toBe(false)
   })
 
-  test('st-radio-group clears on reset, on an empty value and when the page unchecks its radio', async () => {
-    const form = document.createElement('form')
-    form.innerHTML =
-      '<st-radio-group name="k"><st-radio value="a">A</st-radio><st-radio value="b">B</st-radio></st-radio-group>'
-    document.body.append(form)
-    const group = form.querySelector('st-radio-group') as StRadioGroup
-    await group.updateComplete
-    const radios = [...group.querySelectorAll('st-radio')] as StRadio[]
-    await Promise.all(radios.map(radio => radio.updateComplete))
-    ;(shadow(radios[1] as StRadio).querySelector('[role="radio"]') as HTMLElement).click()
-    // happy-dom's reset does not reach form-associated elements: call what the browser would.
-    group.formResetCallback()
-    await group.updateComplete
-    expect(group.value).toBe('')
-    expect(radios.map(radio => radio.checked)).toEqual([false, false])
-    ;(shadow(radios[0] as StRadio).querySelector('[role="radio"]') as HTMLElement).click()
-    await radios[0]?.updateComplete
-    ;(radios[0] as StRadio).checked = false
-    await radios[0]?.updateComplete
-    await group.updateComplete
-    expect(group.value).toBe('')
-  })
-
-  test('radios that share a value are told apart, and one arriving checked takes the choice', async () => {
-    const group = await mount<StRadioGroup>(
-      '<st-radio-group><st-radio>A</st-radio><st-radio>B</st-radio></st-radio-group>'
-    )
-    const radios = [...group.querySelectorAll('st-radio')] as StRadio[]
-    await Promise.all(radios.map(radio => radio.updateComplete))
-    ;(shadow(radios[1] as StRadio).querySelector('[role="radio"]') as HTMLElement).click()
-    expect(radios.map(radio => radio.checked)).toEqual([false, true])
-    const late = document.createElement('st-radio') as StRadio
-    late.setAttribute('value', 'late')
-    late.setAttribute('checked', '')
-    group.append(late)
-    await new Promise(resolve => setTimeout(resolve, 0))
-    expect(group.value).toBe('late')
-    // A click on a radio's host presses it; removing the chosen radio clears the choice.
-    ;(radios[0] as StRadio).click()
-    expect(radios[0]?.checked).toBe(true)
-    radios[0]?.remove()
-    await new Promise(resolve => setTimeout(resolve, 0))
-    expect(group.value).toBe('')
-  })
-
-  test('the host aria-label names the box, the radio and the group inside', async () => {
+  test('the host aria-label names the box inside', async () => {
     const box = await mount<StCheckbox>('<st-checkbox aria-label="Select row"></st-checkbox>')
     expect(shadow(box).querySelector('input')?.getAttribute('aria-label')).toBe('Select row')
-    const group = await mount<StRadioGroup>(
-      '<st-radio-group aria-label="Class"><st-radio aria-label="Hacker"></st-radio></st-radio-group>'
-    )
-    const radio = group.querySelector('st-radio') as StRadio
-    await radio.updateComplete
-    expect(shadow(group).querySelector('[role="radiogroup"]')?.getAttribute('aria-label')).toBe(
-      'Class'
-    )
-    expect(shadow(radio).querySelector('[role="radio"]')?.getAttribute('aria-label')).toBe('Hacker')
-    // Checked by the page after it joined, before its first render: it takes the choice.
-    const late = document.createElement('st-radio') as StRadio
-    late.value = 'late'
-    group.append(late)
-    late.checked = true
-    await late.updateComplete
-    await new Promise(resolve => setTimeout(resolve, 0))
-    expect(group.value).toBe('late')
-    expect(late.checked).toBe(true)
   })
 
   test("a native st-checkbox keeps the site's own input and draws none", async () => {
@@ -390,128 +322,6 @@ describe('controls', () => {
     )
     expect(shadow(box).querySelector('input')).toBeNull()
     expect(box.querySelector('input')?.checked).toBe(true)
-  })
-
-  test('st-radio-group holds one choice, moves it with the arrows and fires change', async () => {
-    const group = await mount<StRadioGroup>(
-      '<st-radio-group name="kind" label="Kind"><st-radio value="a">A</st-radio><st-radio value="b" checked>B</st-radio><st-radio value="c" disabled>C</st-radio></st-radio-group>'
-    )
-    await group.updateComplete
-    const radios = [...group.querySelectorAll('st-radio')] as StRadio[]
-    await Promise.all(radios.map(radio => radio.updateComplete))
-    expect(group.value).toBe('b')
-    expect(shadow(group).querySelector('[role="radiogroup"]')?.getAttribute('aria-label')).toBe(
-      'Kind'
-    )
-    const inner = (radio: StRadio) => shadow(radio).querySelector('[role="radio"]') as HTMLElement
-    expect(radios.map(radio => inner(radio).getAttribute('tabindex'))).toEqual(['-1', '0', null])
-
-    const pressed = nextEvent(group, 'change')
-    inner(radios[0] as StRadio).click()
-    await pressed
-    await Promise.all(radios.map(radio => radio.updateComplete))
-    expect(group.value).toBe('a')
-    expect(radios.map(radio => radio.checked)).toEqual([true, false, false])
-    expect(inner(radios[0] as StRadio).getAttribute('aria-checked')).toBe('true')
-
-    const arrowDown = (radio: StRadio) =>
-      inner(radio).dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, composed: true })
-      )
-    arrowDown(radios[0] as StRadio)
-    expect(group.value).toBe('b')
-    // From B, ArrowDown skips the disabled C and wraps round to A.
-    arrowDown(radios[1] as StRadio)
-    expect(group.value).toBe('a')
-
-    // A radio the page checks takes the choice, with no change event.
-    let changes = 0
-    group.addEventListener('change', () => changes++)
-    await group.updateComplete
-    ;(radios[1] as StRadio).checked = true
-    await radios[1]?.updateComplete
-    expect(group.value).toBe('b')
-    expect(changes).toBe(0)
-
-    inner(radios[2] as StRadio).click()
-    expect(group.value).toBe('b')
-
-    // Renaming the chosen radio carries the group's value with it.
-    ;(radios[1] as StRadio).setAttribute('value', 'b2')
-    await new Promise(resolve => setTimeout(resolve, 0))
-    expect(group.value).toBe('b2')
-    expect(radios[1]?.checked).toBe(true)
-    ;(radios[1] as StRadio).setAttribute('value', 'b')
-    await new Promise(resolve => setTimeout(resolve, 0))
-
-    // A group value written in code wins over a stale press on what was chosen.
-    group.value = 'a'
-    inner(radios[1] as StRadio).click()
-    expect(group.value).toBe('b')
-  })
-
-  test('a disabled st-radio-group disables its radios and gives them back', async () => {
-    const group = await mount<StRadioGroup>(
-      '<st-radio-group disabled><st-radio value="a">A</st-radio></st-radio-group>'
-    )
-    const radio = group.querySelector('st-radio') as StRadio
-    await radio.updateComplete
-    expect(shadow(radio).querySelector('[role="radio"]')?.getAttribute('aria-disabled')).toBe(
-      'true'
-    )
-    group.disabled = false
-    await group.updateComplete
-    await radio.updateComplete
-    expect(radio.disabled).toBe(false)
-    expect(shadow(radio).querySelector('[role="radio"]')?.hasAttribute('aria-disabled')).toBe(false)
-  })
-
-  test('st-radio-group moves its tab stop off a radio that becomes disabled, and ignores keys from elsewhere', async () => {
-    const group = await mount<StRadioGroup>(
-      '<st-radio-group><st-radio value="a">A</st-radio><st-radio value="b">B</st-radio><input id="other"></st-radio-group>'
-    )
-    const radios = [...group.querySelectorAll('st-radio')] as StRadio[]
-    await Promise.all(radios.map(radio => radio.updateComplete))
-    expect(radios.map(radio => radio.tabbable)).toEqual([true, false])
-    radios[0]?.setAttribute('disabled', '')
-    await new Promise(resolve => setTimeout(resolve, 0))
-    expect(radios.map(radio => radio.tabbable)).toEqual([false, true])
-    const key = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true })
-    group.querySelector('#other')?.dispatchEvent(key)
-    expect(key.defaultPrevented).toBe(false)
-    expect(group.value).toBe('')
-  })
-
-  test('a radio whose value is empty stays chosen and comes back on reset', async () => {
-    const group = await mount<StRadioGroup>(
-      '<st-radio-group><st-radio value="" checked>None</st-radio><st-radio value="a">A</st-radio></st-radio-group>'
-    )
-    const radios = [...group.querySelectorAll('st-radio')] as StRadio[]
-    await Promise.all(radios.map(radio => radio.updateComplete))
-    expect(radios.map(radio => radio.checked)).toEqual([true, false])
-    ;(radios[1] as StRadio).click()
-    group.formResetCallback()
-    expect(radios.map(radio => radio.checked)).toEqual([true, false])
-    // A radio taken out of a disabled group is its own again.
-    group.disabled = true
-    await group.updateComplete
-    const out = radios[1] as StRadio
-    document.body.append(out)
-    expect(out.groupDisabled).toBe(false)
-    expect(out.tabbable).toBe(true)
-  })
-
-  test('the page unchecking one radio and checking another in one tick moves the choice', async () => {
-    const group = await mount<StRadioGroup>(
-      '<st-radio-group><st-radio value="a" checked>A</st-radio><st-radio value="b">B</st-radio></st-radio-group>'
-    )
-    const [a, b] = [...group.querySelectorAll('st-radio')] as StRadio[]
-    await Promise.all([a?.updateComplete, b?.updateComplete])
-    ;(a as StRadio).checked = false
-    ;(b as StRadio).checked = true
-    await new Promise(resolve => setTimeout(resolve, 0))
-    expect(group.value).toBe('b')
-    expect([a?.checked, b?.checked]).toEqual([false, true])
   })
 
   test("a native st-radio keeps the site's own input and draws none", async () => {
@@ -1881,66 +1691,6 @@ describe('states and reference', () => {
     )
     expect(shadow(line).querySelector('[part="separator"]')).toBeNull()
     expect(shadow(line).querySelectorAll('slot')).toHaveLength(1)
-  })
-
-  test('st-stat-block draws a definition list', async () => {
-    const block = await mount(
-      `<st-stat-block stats='[{"label":"HP","value":6},{"label":"Range","value":"Close"}]'></st-stat-block>`
-    )
-    expect([...shadow(block).querySelectorAll('dt')].map(dt => dt.textContent)).toEqual([
-      'HP',
-      'Range'
-    ])
-    expect([...shadow(block).querySelectorAll('dd')].map(dd => dd.textContent)).toEqual([
-      '6',
-      'Close'
-    ])
-    // A site restyles each label and value through its parts.
-    expect(shadow(block).querySelectorAll('[part="stat-label"]')).toHaveLength(2)
-    expect(shadow(block).querySelectorAll('[part="stat-value"]')).toHaveLength(2)
-  })
-
-  test('st-entity-card is a link with no content, and expands with content', async () => {
-    const link = await mount<StEntityCard>(
-      '<st-entity-card name="Tinker" href="/callings/tinker/"></st-entity-card>'
-    )
-    expect(shadow(link).querySelector('a.head')?.getAttribute('href')).toBe('/callings/tinker/')
-
-    const card = await mount<StEntityCard>(
-      '<st-entity-card name="Tinker" kicker="Calling" href="/callings/tinker/"><p>Details</p></st-entity-card>'
-    )
-    await new Promise(resolve => setTimeout(resolve, 0))
-    await card.updateComplete
-    expect(card.expandable).toBe(true)
-    const head = shadow(card).querySelector('button.head') as HTMLButtonElement
-    expect(head.getAttribute('aria-expanded')).toBe('false')
-    const toggled = nextEvent<CustomEvent<{ open: boolean }>>(card, 'st-toggle')
-    head.click()
-    expect((await toggled).detail.open).toBe(true)
-    await card.updateComplete
-    expect(shadow(card).querySelector('#body')?.hasAttribute('hidden')).toBe(false)
-    expect(shadow(card).querySelector('.open-link')?.getAttribute('href')).toBe('/callings/tinker/')
-  })
-
-  test('st-entity-card with no content and no page is not a button', async () => {
-    const card = await mount('<st-entity-card name="Tinker"></st-entity-card>')
-    expect(shadow(card).querySelector('button')).toBeNull()
-    expect(shadow(card).querySelector('a')).toBeNull()
-  })
-
-  test('a nested card opening does not reach its parent card’s st-toggle', async () => {
-    const parent = await mount<StEntityCard>(
-      '<st-entity-card name="Tinker" open><st-entity-card name="Gearwork"><p>More</p></st-entity-card></st-entity-card>'
-    )
-    const child = parent.querySelector('st-entity-card') as StEntityCard
-    await child.updateComplete
-    let heard = 0
-    parent.addEventListener('st-toggle', () => {
-      heard++
-    })
-    child.toggle(true)
-    expect(child.open).toBe(true)
-    expect(heard).toBe(0)
   })
 
   test('st-note defaults its heading by tone', async () => {

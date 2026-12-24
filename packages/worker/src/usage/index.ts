@@ -18,11 +18,14 @@ export interface UsageDataset {
 /** Where the browser posts a page view, under the app's base. */
 export const USAGE_PATH = '/__usage'
 
-/** The longest route kept, in characters: anything longer is cut. */
+/**
+ * The longest route kept, in characters: anything longer is cut.
+ * @internal
+ */
 export const MAX_ROUTE = 120
 
 /** The largest body {@link handleUsage} reads, in bytes. */
-export const MAX_USAGE_BYTES = 1024
+const MAX_USAGE_BYTES = 1024
 
 /** What one point says. */
 export interface UsageEvent {
@@ -42,8 +45,6 @@ export interface UsageOptions {
    * name is never written.
    */
   route?: (path: string) => string
-  /** Other origins whose pages are the site's own: a Discord Activity's frame (`https://<client id>.discordsays.com`). */
-  origins?: readonly string[]
 }
 
 const NUMBER_OR_UUID = /^(?:\d+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i
@@ -55,7 +56,7 @@ const NUMBER_OR_UUID = /^(?:\d+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-
  * with no hyphen. A slug, lowercase words joined by hyphens, is a page and
  * stays: `/adversaries/jagged-knife-bandit/`.
  */
-export function isIdSegment(segment: string): boolean {
+function isIdSegment(segment: string): boolean {
   if (NUMBER_OR_UUID.test(segment)) return true
   if (/[A-Z]/.test(segment) && /[a-z]/.test(segment)) return true
   if (segment.includes('-')) return false
@@ -89,12 +90,18 @@ export function routeOf(path: string): string {
   return route.length > MAX_ROUTE ? route.slice(0, MAX_ROUTE) : route
 }
 
-/** An event name as written: lowercase words, digits, `-`, `:` and `.`, at most 40. */
+/**
+ * An event name as written: lowercase words, digits, `-`, `:` and `.`, at most 40.
+ * @internal
+ */
 export function usageEventName(raw: string): string | null {
   return /^[a-z][a-z0-9:.-]{0,39}$/.test(raw) ? raw : null
 }
 
-/** Write one point: `indexes` the site, `blobs` the event and route, `doubles` one. */
+/**
+ * Write one point: `indexes` the site, `blobs` the event and route, `doubles` one.
+ * @internal
+ */
 export function countUsage(
   dataset: UsageDataset | undefined,
   site: string,
@@ -128,7 +135,6 @@ export async function handleUsage(
   const origin = request.headers.get('origin')
   const own =
     origin === new URL(request.url).origin ||
-    (origin !== null && (options.origins ?? []).includes(origin)) ||
     ((origin === null || origin === 'null') &&
       request.headers.get('sec-fetch-site') === 'same-origin')
   if (!own) return new Response(null, { status: 403 })

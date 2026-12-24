@@ -1,5 +1,6 @@
+import { DeployCommandsError, deployCommands } from '../src/deploy-commands'
 import { describe, expect, test } from 'bun:test'
-import { DeployCommandsError, deployCommands, deployCommandsFromEnv } from '../src/index'
+import { deployCommandsFromEnv } from '../src/index'
 
 // An invented game's commands, as Discord's JSON has them.
 const commands = [

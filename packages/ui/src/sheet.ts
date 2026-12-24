@@ -6,10 +6,10 @@
 //     <div slot="head">art, name, the one line under it</div>
 //     <nav slot="pages"><a aria-current="page" href="…">Sheet</a> <a href="…/story/">Story</a> <a href="…/log/">Log</a></nav>
 //     <div slot="actions">Read | Edit, one primary action, Share, ⋯</div>
-//     <st-stat-row slot="stats">base stats</st-stat-row>
-//     <st-stat-row slot="stats">trackers … <span slot="end">Undo Roll</span></st-stat-row>
+//     <div slot="stats">base stats</div>
+//     <div slot="stats">trackers … Undo Roll</div>
 //     <div slot="bar">the stats in one line, Undo, Roll</div>
-//     <st-sheet-columns>…the page…</st-sheet-columns>
+//     <div>…the page…</div>
 //     <section slot="rail">At the table: the Party, on a campaign's sheet</section>
 //   </st-sheet>
 //
@@ -18,7 +18,7 @@
 //   has no room. They are a sheet's own addresses (Sheet, Story, Log), so a site
 //   puts links there, not tabs; the Sheet page shows everything you play with,
 //   with no tabs inside it.
-// - `stats` holds one or two stat rows (`st-stat-row`): base stats, then the
+// - `stats` holds one or two rows of the site's own: base stats, then the
 //   trackers you mark. Once they scroll out of view the host gets `compact` and
 //   the `bar` slot sticks to the top of the screen (part `bar`).
 // - The default slot is the page; `rail` sits beside it on a wide screen and

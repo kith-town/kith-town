@@ -1,13 +1,6 @@
+import { CustomIdError } from '../src/custom-id'
 import { describe, expect, test } from 'bun:test'
-import {
-  CUSTOM_ID_MAX,
-  CustomIdError,
-  customIds,
-  joinFields,
-  readFlag,
-  readInt,
-  splitFields
-} from '../src/index'
+import { CUSTOM_ID_MAX, customIds } from '../src/index'
 
 describe('customIds', () => {
   const ids = customIds({ namespace: 'gx', actions: ['roll', 'post'], retired: ['peek'] })
@@ -46,42 +39,5 @@ describe('customIds', () => {
     expect(() => customIds({ namespace: 'r', actions: ['roll'] })).toThrow(CustomIdError)
     expect(() => customIds({ actions: ['a:b'] })).toThrow(CustomIdError)
     expect(() => customIds({ actions: ['roll'], retired: ['roll'] })).toThrow(CustomIdError)
-  })
-})
-
-describe('fields', () => {
-  test('join and split', () => {
-    const payload = joinFields(['Trap Table', 7, true, false, null])
-    expect(payload).toBe('Trap Table|7|1|0|-')
-    const [name, n, on, off, none] = splitFields(payload)
-    expect(name).toBe('Trap Table')
-    expect(readInt(n)).toBe(7)
-    expect(readFlag(on)).toBe(true)
-    expect(readFlag(off)).toBe(false)
-    expect(readInt(none)).toBeNull()
-  })
-
-  test('an empty payload has no fields, and a "-" string is refused', () => {
-    expect(splitFields(joinFields([]))).toEqual([])
-    expect(() => joinFields(['-'])).toThrow(CustomIdError)
-    expect(() => joinFields([''])).toThrow(CustomIdError)
-    expect(() => joinFields([1.5])).toThrow(CustomIdError)
-    expect(() => joinFields([Number.NaN])).toThrow(CustomIdError)
-  })
-
-  test('a field holding the separator is refused', () => {
-    expect(() => joinFields(['a|b'])).toThrow(CustomIdError)
-    expect(joinFields(['a|b'], ':')).toBe('a|b')
-  })
-
-  test('readInt rejects malformed and out-of-range values', () => {
-    expect(readInt('-3')).toBe(-3)
-    expect(readInt(joinFields([1765400000000]))).toBe(1765400000000)
-    expect(readInt('99999999999999999')).toBeNull()
-    expect(readInt('3.5')).toBeNull()
-    expect(readInt('1e3')).toBeNull()
-    expect(readInt(undefined)).toBeNull()
-    expect(readInt('21', { min: 1, max: 20 })).toBeNull()
-    expect(readInt('0', { min: 1 })).toBeNull()
   })
 })

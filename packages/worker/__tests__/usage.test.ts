@@ -126,15 +126,11 @@ describe('handleUsage', () => {
     expect(ds.points).toEqual([])
   })
 
-  test("an Activity frame's origin, and a same-origin beacon with Origin null, are the site's own", async () => {
+  test("a same-origin beacon with Origin null is the site's own", async () => {
     const ds = dataset()
-    const frame = post('{"path":"/"}', { origin: 'https://123.discordsays.com' })
-    expect(
-      (await handleUsage(frame, ds, { site: 's', origins: ['https://123.discordsays.com'] })).status
-    ).toBe(204)
     const nullOrigin = post('{"path":"/"}', { origin: 'null', 'sec-fetch-site': 'same-origin' })
     expect((await handleUsage(nullOrigin, ds, { site: 's' })).status).toBe(204)
-    expect(ds.points).toHaveLength(2)
+    expect(ds.points).toHaveLength(1)
     const forged = post('{"path":"/"}', {
       origin: 'https://evil.example',
       'sec-fetch-site': 'same-origin'

@@ -1,13 +1,6 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import type { AccountExport, AuthConfig, Identity, SessionAnswer } from '../src/auth'
-import {
-  AUTH_PATHS,
-  activityOrigin,
-  createAuth,
-  discordAvatar,
-  SESSION_MS,
-  waitingFor
-} from '../src/auth'
+import { AUTH_PATHS, createAuth, discordAvatar, SESSION_MS, waitingFor } from '../src/auth'
 import { SIGN_IN_SQL, TEST_SIGN_IN_SQL } from '../src/d1'
 import { seedAccounts, seedAccountsIn, testDatabase } from '../src/d1/testing'
 import { shortLimits, silent } from './short-limits'
@@ -451,123 +444,6 @@ describe('exporting an account', () => {
   })
 })
 
-describe('the Discord Activity (activity)', () => {
-  const FRAME = activityOrigin('client')
-  const fromFrame = (path: string, body: unknown, cookie = '') =>
-    new Request(`${ORIGIN}${path}`, {
-      method: 'POST',
-      headers: { cookie, origin: FRAME, 'content-type': 'application/json' },
-      body: JSON.stringify(body)
-    })
-
-  test('is not answered unless the site turns it on', async () => {
-    expect(await createAuth(config()).handle(get(AUTH_PATHS.activity ?? ''))).toBeNull()
-  })
-
-  test('gives the SDK its client id, or 503 without Discord', async () => {
-    const res = await answer(get(AUTH_PATHS.activity ?? ''), config({ activity: true }))
-    expect(await res.json()).toEqual({ clientId: 'client' })
-    const none = config({ activity: true, discord: undefined })
-    expect((await answer(get(AUTH_PATHS.activity ?? ''), none)).status).toBe(503)
-  })
-
-  test('trades the code for a session in a partitioned cookie, and answers the token', async () => {
-    const c = config({ activity: true })
-    const res = await answer(fromFrame(AUTH_PATHS.activity ?? '', { code: 'abc' }), c)
-    expect(await res.json()).toEqual({ accessToken: 'discord-token' })
-    const set = res.headers.get('set-cookie') ?? ''
-    expect(set).toContain('SameSite=None; Secure; Partitioned')
-    const session = set.split(';')[0] ?? ''
-    const who = await answer(
-      new Request(`${ORIGIN}${AUTH_PATHS.session}`, {
-        headers: { cookie: session, referer: `${FRAME}/` }
-      }),
-      c
-    )
-    expect(((await who.json()) as SessionAnswer).name).toBe('Wren')
-  })
-
-  test('a refused code is a 401 and saves nothing; no code is a 400', async () => {
-    const c = config({ activity: true })
-    expect((await answer(fromFrame(AUTH_PATHS.activity ?? '', {}), c)).status).toBe(400)
-    ;(globalThis.fetch as unknown as { mockImplementation(f: unknown): void }).mockImplementation(
-      async () => new Response('no', { status: 400 })
-    )
-    expect((await answer(fromFrame(AUTH_PATHS.activity ?? '', { code: 'x' }), c)).status).toBe(401)
-  })
-
-  test('a first Activity sign-in takes over the account made ahead, where the site says so', async () => {
-    const db = testDatabase()
-    seedAccounts(db, { accountId: 'ahead', discordId: waitingFor('wren') })
-    const c = config({ activity: true, claimWaiting: true, sql: db })
-    const res = await answer(fromFrame(AUTH_PATHS.activity ?? '', { code: 'abc' }), c)
-    const session = res.headers.get('set-cookie')?.split(';')[0] ?? ''
-    expect((await createAuth(c).identityOf(get('/', session)))?.accountId).toBe('ahead')
-  })
-
-  test('Discord failing mid-trade is reported and answers 401, never 5xx', async () => {
-    ;(globalThis.fetch as unknown as { mockImplementation(f: unknown): void }).mockImplementation(
-      async () => new Response('<html>', { status: 200 })
-    )
-    const res = await answer(
-      fromFrame(AUTH_PATHS.activity ?? '', { code: 'x' }),
-      config({ activity: true })
-    )
-    expect(res.status).toBe(401)
-    expect(console.error).toHaveBeenCalled()
-  })
-
-  test('Discord going quiet ends the wait with a 401', async () => {
-    ;(globalThis.fetch as unknown as { mockImplementation(f: unknown): void }).mockImplementation(
-      silent
-    )
-    const restore = shortLimits()
-    try {
-      const res = await answer(
-        fromFrame(AUTH_PATHS.activity ?? '', { code: 'x' }),
-        config({ activity: true })
-      )
-      expect(res.status).toBe(401)
-    } finally {
-      restore()
-    }
-  })
-
-  test('a sign-in the database cannot save is reported and answers 500 in JSON', async () => {
-    const c = config({ activity: true, sql: testDatabase({ sql: [] }) })
-    const res = await answer(fromFrame(AUTH_PATHS.activity ?? '', { code: 'abc' }), c)
-    expect(res.status).toBe(500)
-    expect(await res.json()).toEqual({ errorMessage: 'Sign-in failed' })
-    expect(console.error).toHaveBeenCalled()
-  })
-
-  test('other methods are a 405 naming GET and POST', async () => {
-    const res = await answer(
-      new Request(`${ORIGIN}${AUTH_PATHS.activity}`, { method: 'PUT' }),
-      config({ activity: true })
-    )
-    expect(res.status).toBe(405)
-    expect(res.headers.get('allow')).toBe('GET, POST')
-    const preflight = new Request(`${ORIGIN}${AUTH_PATHS.activity}`, { method: 'OPTIONS' })
-    expect(await createAuth(config({ activity: true })).handle(preflight)).toBeNull()
-  })
-
-  test('a site with its own paths is still answered at the default activity path', async () => {
-    const { activity: _a, testSignIn: _t, ...own } = AUTH_PATHS
-    const c = config({ activity: true, paths: own })
-    expect((await answer(get('/auth/activity/'), c)).status).toBe(200)
-  })
-
-  test('the frame may sign out, its cookie cleared partitioned; another origin may not', async () => {
-    const c = config({ activity: true })
-    const out = await answer(fromFrame(AUTH_PATHS.signOut, null), c)
-    expect(out.status).toBe(204)
-    expect(out.headers.get('set-cookie')).toContain('Partitioned')
-    const other = await answer(post(AUTH_PATHS.activity ?? '', '', 'https://evil.example'), c)
-    expect(other.status).toBe(403)
-  })
-})
-
 describe('preview builds (callbackOrigin, previewSuffix)', () => {
   const PREVIEW = 'abc123-site.workers.dev'
   const previews = { callbackOrigin: ORIGIN, previewSuffix: '-site.workers.dev' }
@@ -690,19 +566,6 @@ describe('the test seam (testSignIn)', () => {
         expect(
           await createAuth(seam()).handle(new Request(`${ORIGIN}${path}`, { method }))
         ).toBeNull()
-  })
-
-  test('from the Activity’s frame, its session is partitioned', async () => {
-    const c = { ...seam(), activity: true }
-    const res = await answer(
-      new Request(`${ORIGIN}${AUTH_PATHS.testSignIn}`, {
-        method: 'POST',
-        headers: { origin: activityOrigin('client'), 'content-type': 'application/json' },
-        body: JSON.stringify({ email: 'c@test', password: 'pw', flow: 'signUp' })
-      }),
-      c
-    )
-    expect(res.headers.get('set-cookie')).toContain('Partitioned')
   })
 })
 

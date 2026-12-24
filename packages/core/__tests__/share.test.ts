@@ -1,12 +1,10 @@
+import { shareSlug } from '../src/share'
 import { describe, expect, test } from 'bun:test'
 import {
-  isVisibility,
   parseShareSegment,
   segmentNames,
   shareSegment,
   sharePath,
-  shareSlug,
-  VISIBILITIES,
   visibilityOf
 } from '@kithtown/core'
 
@@ -18,13 +16,6 @@ describe('visibility', () => {
     expect(visibilityOf({ isPublic: true, groupCanRead: true })).toBe('link')
     expect(visibilityOf({ isPublic: false, groupCanRead: true })).toBe('game')
     expect(visibilityOf({ isPublic: false, groupCanRead: false })).toBe('private')
-  })
-
-  test('the three answers, narrowest first, and nothing else', () => {
-    expect(VISIBILITIES).toEqual(['private', 'game', 'link'])
-    for (const value of VISIBILITIES) expect(isVisibility(value)).toBe(true)
-    expect(isVisibility('public')).toBe(false)
-    expect(isVisibility(undefined)).toBe(false)
   })
 })
 

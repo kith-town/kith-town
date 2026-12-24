@@ -1,10 +1,10 @@
 // Writes every element's framework wrappers from elements.json, the one list of
 // the elements, their properties and their events:
 //
-//   src/react/<module>.ts   src/vue/<module>.ts   astro/<Name>.astro   src/svelte.ts
+//   src/react/<module>.ts   astro/<Name>.astro   src/svelte.ts
 //
-// Kith.town's own elements (a module under `kith/`) keep all four in the opt-in
-// area: src/kith/react/, src/kith/vue/, astro/kith/ and src/kith/svelte.ts.
+// Kith.town's own elements (a module under `kith/`) keep all three in the opt-in
+// area: src/kith/react/, astro/kith/ and src/kith/svelte.ts.
 //
 // and the element subpaths in package.json's exports (bunup.config.ts reads
 // elements.json itself). An Astro wrapper marked `"astro": "custom"` keeps its
@@ -148,31 +148,6 @@ export function reactWrapper(el: ElementSpec): string {
   ].join('\n')
 }
 
-export function vueWrapper(el: ElementSpec): string {
-  const at = (module: string): string => from(`src/${place(el).area}vue`, `src/${module}`)
-  const body = propsBlock(el, el.props, false)
-  return [
-    `// <${el.name}>: <${el.tag}> for Vue. Props are the element's properties; listen with \`@st-…\`.`,
-    GENERATED,
-    `import { wrapVue } from '${at('internal/vue')}'`,
-    `import type { VueWrapper } from '${at('internal/vue')}'`,
-    ...usedTypes(el, body.join('\n')).map(([module, names]) => importLine(names, at(module))),
-    `import '${at(el.module)}'`,
-    '',
-    body.length > 0
-      ? `export type ${el.name}Props = {\n${body.join('\n')}\n}`
-      : `export type ${el.name}Props = Record<never, never>`,
-    '',
-    // A hyphenated name (aria-label) stays out of the list: Vue would camelize it, and as a
-    // fallthrough attribute it reaches the element as written.
-    `export const ${el.name}: VueWrapper<${el.name}Props> = wrapVue<${el.name}Props>('St${el.name}', '${el.tag}', [${el.props
-      .filter(prop => !prop.name.includes('-'))
-      .map(prop => `'${prop.name}'`)
-      .join(', ')}])`,
-    ''
-  ].join('\n')
-}
-
 /** A built module as an Astro wrapper imports it. */
 const astroDist = (el: ElementSpec, module: string): string =>
   `${from(posix.dirname(astroPath(el)), `dist/${module}`)}.js`
@@ -295,7 +270,6 @@ export function wrapperFiles(read: (path: string) => string | null): Map<string,
   for (const el of ELEMENTS) {
     const { area, base } = place(el)
     files.set(`src/${area}react/${base}.ts`, reactWrapper(el))
-    files.set(`src/${area}vue/${base}.ts`, vueWrapper(el))
     files.set(astroPath(el), astroWrapper(el, read(astroPath(el))))
   }
   files.set('src/svelte.ts', svelteTypes(ELEMENTS, ''))
@@ -303,7 +277,7 @@ export function wrapperFiles(read: (path: string) => string | null): Map<string,
   return files
 }
 
-/** package.json's exports with every element's four subpaths, in place where they were. */
+/** package.json's exports with every element's three subpaths, in place where they were. */
 export function withElementExports(
   exports: Readonly<Record<string, unknown>>
 ): Record<string, unknown> {
@@ -314,11 +288,10 @@ export function withElementExports(
   for (const el of ELEMENTS) {
     wanted.set(`./${el.module}`, entry(el.module))
     const { area, base } = place(el)
-    for (const framework of ['react', 'vue'])
-      wanted.set(`./${area}${framework}/${base}`, entry(`${area}${framework}/${base}`))
+    wanted.set(`./${area}react/${base}`, entry(`${area}react/${base}`))
     wanted.set(`./${area}astro/${base}`, `./${astroPath(el)}`)
   }
-  const elementKey = /^\.\/(kith\/)?(react|vue|astro)\/[\w-]+$/
+  const elementKey = /^\.\/(kith\/)?(react|astro)\/[\w-]+$/
   const out: Record<string, unknown> = {}
   for (const [path, target] of Object.entries(exports)) {
     if (wanted.has(path)) {

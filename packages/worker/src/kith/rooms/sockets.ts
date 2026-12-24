@@ -205,25 +205,3 @@ export function acceptSocket<S extends RoomSocket>(
     webSocket: client
   } as ResponseInit)
 }
-
-/**
- * A socket's message as JSON, or `null`: binary, too large, not JSON, or
- * without a string `type`. Validating the rest is the room's.
- */
-export function readMessage(
-  raw: string | ArrayBuffer,
-  maxBytes: number = 128 * 1024
-): { type: string } | null {
-  if (typeof raw !== 'string' || raw.length > maxBytes) return null
-  // A UTF-16 unit is at most 3 UTF-8 bytes: count them only when it could matter.
-  if (raw.length * 3 > maxBytes && new TextEncoder().encode(raw).length > maxBytes) return null
-  try {
-    const value = JSON.parse(raw) as unknown
-    if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
-    return typeof (value as { type?: unknown }).type === 'string'
-      ? (value as { type: string })
-      : null
-  } catch {
-    return null
-  }
-}

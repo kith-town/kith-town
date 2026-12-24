@@ -152,7 +152,7 @@ export function lanternCss(): string {
   return `/*
  * Lantern: Kith.town's theme for @kithtown/ui (brand/README.md, "Lantern, hotter"):
  * coal ground, ember for actions, brass for who runs a game. Written from
- * @kithtown/ui/lantern by \`bun scripts/lantern-css.ts\`; never edit it by hand.
+ * packages/ui/src/internal/lantern-roles.ts by \`bun scripts/lantern-css.ts\`; never edit it by hand.
  *
  *   import '@kithtown/ui/themes/lantern.css'
  *

@@ -109,30 +109,6 @@ export const CONTROLS: Specimens = {
         <st-radio native><label><input type="radio" name="see" checked /> Everyone</label></st-radio>
         <st-radio native><label><input type="radio" name="see" /> Only me</label></st-radio>
       </fieldset>`
-    },
-    {
-      state: 'in a group',
-      markup: html`<st-radio-group label="Who can see it" value="all">
-        <st-radio value="all">Everyone</st-radio>
-        <st-radio value="me">Only me</st-radio>
-      </st-radio-group>`
-    }
-  ],
-  'st-radio-group': [
-    {
-      state: 'chosen, inline',
-      markup: html`<st-radio-group label="Pace" value="slow" inline required>
-        <st-radio value="slow">Slow</st-radio>
-        <st-radio value="fast">Fast</st-radio>
-        <st-radio value="none" disabled>None</st-radio>
-      </st-radio-group>`
-    },
-    {
-      state: 'disabled',
-      markup: html`<st-radio-group label="Pace" disabled>
-        <st-radio value="slow">Slow</st-radio>
-        <st-radio value="fast">Fast</st-radio>
-      </st-radio-group>`
     }
   ],
   'st-switch': [

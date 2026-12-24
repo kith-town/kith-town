@@ -1,7 +1,6 @@
 /**
  * The bot's commands: `/rule` looks one up in the reference, `/roll` rolls dice.
- * A game's own rolls belong in its `@randsum/games` spec, through the kit's
- * `gameCommand`. Every card ends on the family's footer.
+ * A game's own rolls belong in its `@randsum/games` spec. Every card ends on the family's footer.
  */
 import { ContainerBuilder, SlashCommandBuilder, TextDisplayBuilder } from '@discordjs/builders'
 import { all, bySlug, type Rule } from 'game-reference'

@@ -1,8 +1,9 @@
+import { builtTotals } from '../src/bundle'
 import { describe, expect, test } from 'bun:test'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { builtTotals, bundleSize, type CheckContext } from '../src/index'
+import { bundleSize, type CheckContext } from '../src/index'
 
 function built(files: Record<string, number>): string {
   const root = mkdtempSync(join(tmpdir(), 'gates-bundle-'))

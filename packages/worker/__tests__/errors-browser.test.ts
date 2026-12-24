@@ -1,5 +1,5 @@
+import type { ErrorReport } from '../src/errors/server'
 import { afterEach, describe, expect, test } from 'bun:test'
-import type { ErrorReport } from '../src/errors/browser'
 import {
   ABANDONED_VIEW_TRANSITIONS,
   createBrowserObservability,

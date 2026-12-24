@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import * as mupdf from 'mupdf'
-import { joinLines, lineText, type PdfRun, readPdf, runsMarkdown } from '../src/pdf'
+import { joinLines, type PdfRun, readPdf, runsMarkdown } from '../src/pdf'
 
 /** An invented game's page as a PDF, laid out by MuPDF from HTML. */
 function pdfOf(html: string): Uint8Array {
@@ -36,6 +36,10 @@ const run = (text: string, bold = false, italic = false): PdfRun => ({
   bold,
   italic
 })
+
+/** A line's text, its runs joined. */
+const lineText = (line: { readonly runs: readonly PdfRun[] }): string =>
+  line.runs.map(run => run.text).join('')
 
 describe('readPdf', () => {
   const [lines = []] = readPdf(PAGE)

@@ -88,7 +88,10 @@ export function seedAccounts(
   seedAccountsIn(db, SIGN_IN_TABLES, ...accounts)
 }
 
-/** {@link seedAccounts}, into a site's own accounts table (`AuthConfig.tables`). */
+/**
+ * {@link seedAccounts}, into a site's own accounts table (`AuthConfig.tables`).
+ * @internal
+ */
 export function seedAccountsIn(
   db: TestDatabase,
   tables: SignInTables,

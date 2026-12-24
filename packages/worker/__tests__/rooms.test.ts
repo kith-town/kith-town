@@ -1,10 +1,11 @@
+import { roomSchema } from '../src/kith/rooms/sql'
+import { isEmptyDump } from '../src/kith/rooms/dump'
+import { CLOSE } from '../src/kith/rooms/sockets'
 import { afterEach, describe, expect, test } from 'bun:test'
 import { testRoomSql } from '@kithtown/worker/d1/testing'
 import {
   acceptSocket,
-  CLOSE,
   dumpRoom,
-  isEmptyDump,
   isHere,
   loadRoom,
   MEMBER_HEADER,
@@ -14,8 +15,6 @@ import {
   type RoomMigrations,
   type RoomSocket,
   type RoomState,
-  readMessage,
-  roomSchema,
   storageSql,
   toRoom
 } from '@kithtown/worker/kith/rooms'
@@ -465,23 +464,5 @@ describe('acceptSocket', () => {
     const init = made[0]?.[1] as { headers: Record<string, string>; webSocket: FakeSocket }
     expect(init.headers['sec-websocket-protocol']).toBe('lantern.v1')
     expect(init.webSocket.name).toBe('client')
-  })
-})
-
-describe('readMessage', () => {
-  test('answers typed JSON objects only', () => {
-    expect(readMessage('{"type":"light","seat":1}')).toEqual({ type: 'light', seat: 1 } as never)
-    expect(readMessage('{"seat":1}')).toBeNull()
-    expect(readMessage('[1]')).toBeNull()
-    expect(readMessage('null')).toBeNull()
-    expect(readMessage('nope')).toBeNull()
-    expect(readMessage(new ArrayBuffer(4))).toBeNull()
-  })
-
-  test('refuses messages over the byte cap, counting UTF-8 bytes', () => {
-    const wide = `{"type":"${'é'.repeat(10)}"}`
-    expect(readMessage(wide, wide.length + 9)).toBeNull()
-    expect(readMessage(wide, wide.length + 10)).not.toBeNull()
-    expect(readMessage(`{"type":"${'a'.repeat(20)}"}`, 10)).toBeNull()
   })
 })

@@ -1,21 +1,19 @@
-import { describe, expect, test } from 'bun:test'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
 import {
-  type CheckContext,
   checkDocSizes,
   checkFixHints,
   checkLinks,
   checkPaths,
   checkScripts,
   citationReadsAsHistoryOrProposal,
-  docDrift,
-  headingSlug,
   liveDocs,
-  pathCandidate,
-  splitMarkdownBlocks
-} from '../src/index'
+  pathCandidate
+} from '../src/doc-drift'
+import { headingSlug, splitMarkdownBlocks } from '../src/markdown'
+import { describe, expect, test } from 'bun:test'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { type CheckContext, docDrift } from '../src/index'
 
 function tree(files: Record<string, string>): string {
   const root = mkdtempSync(join(tmpdir(), 'gates-doc-drift-'))

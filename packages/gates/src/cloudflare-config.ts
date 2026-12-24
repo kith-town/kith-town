@@ -1,7 +1,7 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
-import type { WranglerObservability } from '@kithtown/worker/errors/check'
+import type { WranglerObservability } from './error-wiring'
 
 /** A config, or the function that makes it, called with production's context. */
 function resolveConfig(path: string, input: unknown): unknown {

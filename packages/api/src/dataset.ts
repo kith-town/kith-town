@@ -98,27 +98,6 @@ export interface DatasetManifest {
   }[]
 }
 
-const hex = (bytes: ArrayBuffer): string =>
-  Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('')
-
-/** SHA-256 of a text, as hex, on WebCrypto (Workers, Bun, Node). */
-export async function sha256Hex(text: string): Promise<string> {
-  return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))
-}
-
-/** The manifest at `/api/v<N>/index.json`, hashing on WebCrypto. */
-export async function datasetManifest(input: DatasetManifestInput): Promise<DatasetManifest> {
-  checkCollections(input)
-  const hashes = new Map(
-    await Promise.all(input.collections.map(async c => [c.data, await sha256Hex(c.data)] as const))
-  )
-  return datasetManifestWith(input, data => {
-    const hash = hashes.get(data)
-    if (hash === undefined) throw new Error('A collection was hashed under another key')
-    return hash
-  })
-}
-
 function checkCollections(input: DatasetManifestInput): void {
   const ids = new Set<string>()
   for (const c of input.collections) {
@@ -218,8 +197,8 @@ export function jsonFile(body: unknown, options: JsonFileOptions = {}): string {
 
 /**
  * A JSON file as a prerendered endpoint answers it: {@link jsonFile}, CORS-open.
- * A plain GET body; a route answered at request time wants `infoResponse`'s
- * method handling and caching.
+ * A plain GET body; a route answered at request time wants its own method
+ * handling and caching.
  */
 export function jsonResponse(body: unknown, options?: JsonFileOptions): Response {
   return new Response(jsonFile(body, options), {

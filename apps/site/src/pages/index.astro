@@ -27,17 +27,13 @@ import '../styles/themes.css'
 import Roller from '@randsum/ui/astro/roller'
 import Button from '@kithtown/ui/astro/button'
 import Citation from '@kithtown/ui/astro/citation'
-import Cluster from '@kithtown/ui/astro/cluster'
-import EntityCard from '@kithtown/ui/astro/entity-card'
 import Note from '@kithtown/ui/astro/note'
 import Prose from '@kithtown/ui/astro/prose'
 import Segmented from '@kithtown/ui/astro/segmented'
-import Stack from '@kithtown/ui/astro/stack'
-import StatBlock from '@kithtown/ui/astro/stat-block'
-import { lanternDeclarations } from '@kithtown/ui/lantern'
 import { marked } from 'marked'
 import Skyline from '../components/Skyline.astro'
 import Base from '../layouts/Base.astro'
+import { LANTERN_DARK } from '../lantern'
 import { family, layers, placements } from '../data/family'
 import { packages, repo } from '../data/packages'
 
@@ -59,7 +55,7 @@ const themes = [
 const kithTheme = `@layer base, themes, site;
 @layer themes {
 [data-theme='kith'] {
-${lanternDeclarations('dark')}
+${LANTERN_DARK}
   --st-font-mono: inherit;
   --st-radius: 8px;
   --st-radius-lg: 10px;
@@ -105,10 +101,10 @@ const map = layers.map(layer => ({
         Everything you need to get the rules out of the way for game time: rules pages, dice, a Discord
         bot and the server behind them. One TypeScript framework, one install.
       </p>
-      <Cluster gap={3} align="center">
+      <div class="row">
         <pre class="install"><code>bun add kithtown</code></pre>
         <Button variant="primary" href={repo}>Source on GitHub</Button>
-      </Cluster>
+      </div>
     </div>
 
     <figure class="dress" aria-label="The kit in each site's theme">
@@ -126,16 +122,29 @@ const map = layers.map(layer => ({
             <span class="specimen-site">Lanternfall SRD</span>
           </div>
           <div class="specimen-body">
-            <EntityCard name="Lantern Keeper" kicker="Calling" open>
-              <Citation slot="meta" book="Lanternfall SRD" page={12} />
-              <Stack gap={3}>
-                <StatBlock stats={keeper} />
+            <article class="card">
+              <header class="card-head">
+                <span class="card-title">
+                  <span class="card-name">Lantern Keeper</span>
+                  <span class="card-kicker">Calling</span>
+                </span>
+                <Citation book="Lanternfall SRD" page={12} />
+              </header>
+              <div class="card-body">
+                <dl class="stats">
+                  {keeper.map(stat => (
+                    <div>
+                      <dt>{stat.label}</dt>
+                      <dd>{stat.value}</dd>
+                    </div>
+                  ))}
+                </dl>
                 <Prose>
                   <p>Keepers carry the last light. Once a scene, spend one Oil to push the dark back a step.</p>
                 </Prose>
                 <Note tone="errata">Oil now refills at a long rest, not a short one.</Note>
-              </Stack>
-            </EntityCard>
+              </div>
+            </article>
             <Roller size="mini" notation="2d6+1" history={false} />
           </div>
         </div>
@@ -207,30 +216,36 @@ const map = layers.map(layer => ({
 
   <section id="packages" aria-labelledby="packages-h">
     <h2 id="packages-h">Docs</h2>
-    <Stack gap={2}>
+    <div class="docs">
       {docs.map(({ pkg, html }) => (
-        <EntityCard id={`pkg-${pkg.slug}`} name={pkg.name} kicker={pkg.description}>
-          <span slot="meta" class="version">{pkg.version}</span>
-          <Stack gap={4}>
+        <details class="card" id={`pkg-${pkg.slug}`}>
+          <summary class="card-head">
+            <span class="card-title">
+              <span class="card-name">{pkg.name}</span>
+              <span class="card-kicker">{pkg.description}</span>
+            </span>
+            <span class="version">{pkg.version}</span>
+          </summary>
+          <div class="card-body">
             <pre class="install"><code>bun add {pkg.name}</code></pre>
             <Prose>
               <Fragment set:html={html} />
             </Prose>
-            <Cluster gap={4}>
+            <p class="row">
               <a href={pkg.source}>Source</a>
               <a href={`https://www.npmjs.com/package/${pkg.name}`}>npm</a>
-            </Cluster>
-          </Stack>
-        </EntityCard>
+            </p>
+          </div>
+        </details>
       ))}
-    </Stack>
+    </div>
   </section>
 
   <section id="ui" aria-labelledby="ui-h">
     <h2 id="ui-h">UI</h2>
     <iframe
       class="storybook"
-      src="/storybook/?path=/story/reference--entity-card"
+      src="/storybook/?path=/story/reference--citation"
       title="@kithtown/ui Storybook"
       loading="lazy"></iframe>
     <p><a href="/storybook/">Open Storybook</a></p>
@@ -373,10 +388,8 @@ const map = layers.map(layer => ({
   // map, or a shared /#pkg-<slug> link.
   const openCard = (id: string): void => {
     if (!id.startsWith('pkg-')) return
-    const card = document.getElementById(id) as
-      | (HTMLElement & { toggle?: (force?: boolean) => void })
-      | null
-    card?.toggle?.(true)
+    const card = document.getElementById(id)
+    if (card instanceof HTMLDetailsElement) card.open = true
   }
   const openFromHash = (): void => {
     try {
@@ -386,7 +399,7 @@ const map = layers.map(layer => ({
     }
   }
   window.addEventListener('hashchange', openFromHash)
-  void customElements.whenDefined('st-entity-card').then(openFromHash)
+  openFromHash()
   // The same tile twice changes no hash, so a tile opens its card itself too.
   for (const tile of document.querySelectorAll<HTMLAnchorElement>('[data-open]')) {
     tile.addEventListener('click', event => {

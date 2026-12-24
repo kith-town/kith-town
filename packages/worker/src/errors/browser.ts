@@ -24,7 +24,6 @@
 import type { ErrorReport } from './server'
 import { bareUrls, ERROR_REPORT_PATH } from './server'
 
-export type { ErrorReport }
 export { ERROR_REPORT_PATH }
 
 /**
@@ -93,7 +92,10 @@ export interface BrowserObservability {
   installChunkRecovery(deps?: ChunkRecoveryDeps): () => void
 }
 
-/** The most reports one page sends. */
+/**
+ * The most reports one page sends.
+ * @internal
+ */
 export const MAX_REPORTS_PER_PAGE: number = 20
 
 /**

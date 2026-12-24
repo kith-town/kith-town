@@ -54,7 +54,7 @@ export class KithError extends Error {
   }
 }
 
-export interface KithClientOptions {
+interface KithClientOptions {
   /** Where `/v1` is. Default `https://kith.town/api/v1`; `/api/v1` on kith.town itself. */
   baseUrl?: string
   /** A fetch to call it with: a service binding's, or a test's. Default the global fetch. */
@@ -274,7 +274,10 @@ export interface KithBinding {
   fetch(request: Request): Promise<Response>
 }
 
-/** The header the gateway reads the signed-in person from: their Discord id, or `account:<id>` without Discord. */
+/**
+ * The header the gateway reads the signed-in person from: their Discord id, or `account:<id>` without Discord.
+ * @internal
+ */
 export const KITH_VIEWER_HEADER = 'kith-viewer'
 
 /**
@@ -292,6 +295,7 @@ export function kithGateway(binding: KithBinding, viewer?: string): KithClient {
   })
 }
 
+/** @internal */
 export function kithClient(options: KithClientOptions = {}): KithClient {
   const given = (options.baseUrl ?? DEFAULT_BASE).replace(/\/+$/, '')
   // A relative base (`/api/v1`) is the page's own origin, as fetch would read it; off a page there is none.
@@ -386,12 +390,4 @@ function refusal(status: number, parsed: unknown): KithError {
 }
 
 export type { KithChannel, ManagedTable, ManagedTableMissing } from './managed'
-export {
-  kithCampaignId,
-  kithCampaignUrl,
-  kithChannel,
-  MANAGED_RECENT,
-  MANAGED_UPCOMING,
-  managedTable,
-  readManagedTable
-} from './managed'
+export { kithCampaignId, managedTable, readManagedTable } from './managed'

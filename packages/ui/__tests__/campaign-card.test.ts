@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from 'bun:test'
 import { StCampaignCard, memberCampaign } from '../src/kith/campaign-card'
 import type { CampaignCardData, MemberTable } from '../src/kith/campaign-card'
-import { LANTERN } from '../src/lantern'
+import { LANTERN } from '../src/internal/lantern-roles'
 import { renderElement } from '../src/ssr'
 
 afterEach(() => {

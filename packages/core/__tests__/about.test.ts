@@ -1,5 +1,7 @@
+import { parseAbout } from '../src/about'
+import { ABOUT_URL } from '../src/about'
 import { describe, expect, test } from 'bun:test'
-import { ABOUT_FALLBACK, ABOUT_URL, loadAbout, parseAbout } from '@kithtown/core'
+import { ABOUT_FALLBACK, loadAbout } from '@kithtown/core'
 
 const MD =
   '# About Me\n\n[Pat](https://example.com/) makes games.\nThey like tea.\n\nA second paragraph.\n'

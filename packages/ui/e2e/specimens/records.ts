@@ -56,11 +56,6 @@ const REPLY: DiscordReplySample = {
     { kind: 'select', placeholder: 'Choose an ability' }
   ]
 }
-const STATS = [
-  { label: 'Grit', value: 3 },
-  { label: 'Ward', value: '+1' }
-]
-
 const SAFETY: CampaignSafety = {
   campaignId: 'salt-road-1',
   runs: false,
@@ -279,28 +274,6 @@ export const RECORDS: Specimens = {
       markup: html`${(['neutral', 'success', 'warning', 'danger', 'brand'] as const).map(
         tone => html`<st-status tone=${tone}>A ${tone} word</st-status> `
       )}`
-    }
-  ],
-  'st-entity-card': [
-    {
-      state: 'open',
-      markup: html`<st-entity-card name="Lantern Keeper" kicker="Calling" href="#keeper" open>
-        <st-citation slot="meta" book="Lanternfall SRD" page="12"></st-citation>
-        <p>Keepers carry the last light.</p>
-      </st-entity-card>`
-    },
-    {
-      state: 'closed',
-      markup: html`<st-entity-card name="Ember Moth" kicker="Creature">
-        <p>Drawn to any flame.</p>
-      </st-entity-card>`
-    }
-  ],
-  'st-stat-block': [
-    {
-      state: 'a block and a line',
-      markup: html`<st-stat-block label="Lantern Keeper" .stats=${STATS}></st-stat-block>
-        <st-stat-block label="Ember Moth" inline .stats=${STATS}></st-stat-block>`
     }
   ],
   'st-citation': [

@@ -1,9 +1,8 @@
+import { bundleFindings } from '../src/budget'
 import { describe, expect, test } from 'bun:test'
 import {
-  bundleFindings,
   type IslandState,
   needlessScrollFindings,
-  timingFindings,
   totalsOf,
   type ScrollState,
   unsettledReason
@@ -203,15 +202,6 @@ describe('bundleFindings', () => {
   test('a capture that saw no chunk is a finding, never a pass', () => {
     expect(bundleFindings({ count: 0, bytes: 0, names: [], largest: 0 }, {})).toEqual([
       'no chunks under the assets prefix: measure a production build, with the right prefix'
-    ])
-  })
-})
-
-describe('timingFindings', () => {
-  test('names each timing over its budget; an LCP never reported is not one', () => {
-    const timings = { ttfb: 120, domContentLoaded: 900, load: 2100.4, lcp: null }
-    expect(timingFindings(timings, { ttfb: 200, load: 2000, lcp: 10 })).toEqual([
-      'load took 2100 ms, over the 2000 ms budget'
     ])
   })
 })

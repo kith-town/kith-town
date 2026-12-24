@@ -1,4 +1,4 @@
-// The session routes: Discord's callback, session, sign-out, delete and export, the Activity, test sign-in.
+// The session routes: Discord's callback, session, sign-out, delete and export, test sign-in.
 import { OAuth2RequestError } from 'arctic'
 import { json, readCookie, redirect, setCookie, sitePath } from '../http'
 import { reportError } from '../errors/server'
@@ -31,7 +31,7 @@ import {
   unfinished
 } from './core'
 import type { AccountExport, SessionAnswer } from './auth-config'
-import { type DiscordUser, SIGN_IN_TIMEOUT_MS, activityCookie, inTime } from './auth-shared'
+import { type DiscordUser, SIGN_IN_TIMEOUT_MS, inTime } from './auth-shared'
 import type { AuthCtx } from './context'
 
 export async function callback(c: AuthCtx, request: Request, url: URL): Promise<Response> {
@@ -88,7 +88,7 @@ export async function callback(c: AuthCtx, request: Request, url: URL): Promise<
 
 export async function session(c: AuthCtx, request: Request, url: URL): Promise<Response> {
   const raw = readCookie(request, c.sessionCookie)
-  const signedOut = () => json(null, 401, raw ? [sessionSet(c, request, url, '', 0)] : [])
+  const signedOut = () => json(null, 401, raw ? [sessionSet(c, url, '', 0)] : [])
   if (!raw) return signedOut()
   const found = await readSession(c.config.sql, raw, c.now(), true, c.tables)
   if (found === null) return signedOut()
@@ -109,16 +109,12 @@ export async function session(c: AuthCtx, request: Request, url: URL): Promise<R
       ...(c.config.password ? { password: found.account.hasPassword === true } : {})
     }
   }
-  return json(
-    answer,
-    200,
-    found.renewed ? [sessionSet(c, request, url, raw, SESSION_MS / 1000)] : []
-  )
+  return json(answer, 200, found.renewed ? [sessionSet(c, url, raw, SESSION_MS / 1000)] : [])
 }
 
 export const closed = (c: AuthCtx, request: Request, url: URL): Response => {
   const headers = new Headers({ 'cache-control': 'no-store' })
-  headers.append('set-cookie', sessionSet(c, request, url, '', 0))
+  headers.append('set-cookie', sessionSet(c, url, '', 0))
   if (readCookie(request, c.freshCookie))
     headers.append('set-cookie', setCookie(url, c.freshCookie, '', 0))
   // A session there renews as it is used, and would sign them straight back in: until
@@ -145,11 +141,7 @@ export async function deleteAccount(c: AuthCtx, request: Request, url: URL): Pro
   const raw = readCookie(request, c.sessionCookie)
   const found = raw ? await readSession(c.config.sql, raw, c.now(), true, c.tables) : null
   if (found === null)
-    return json(
-      { errorMessage: 'Not signed in' },
-      401,
-      raw ? [sessionSet(c, request, url, '', 0)] : []
-    )
+    return json({ errorMessage: 'Not signed in' }, 401, raw ? [sessionSet(c, url, '', 0)] : [])
   const refused = (await c.config.removeAccount?.(await identityFor(c, found.account))) ?? null
   if (refused !== null) return refused
   await forgetAccount(c.config.sql, found.account.accountId, c.tables)
@@ -192,66 +184,6 @@ export async function exportAccount(c: AuthCtx, request: Request): Promise<Respo
   })
 }
 
-/** `GET activity`: the client id the Activity's SDK starts with, or 503 unset. */
-export function activityClient(c: AuthCtx): Response {
-  if (!c.config.discord) return new Response('Sign-in is not configured here', { status: 503 })
-  return json({ clientId: c.config.discord.clientId })
-}
-
-/**
- * `POST activity {code}`: the code the SDK's `authorize` gave, traded with
- * Discord (an Activity's code has no redirect), the account saved and a
- * session opened in the frame's partitioned cookie. Answers Discord's access
- * token, which the SDK's `authenticate` takes. A refused code is a 401, and
- * nothing is saved.
- */
-export async function activityToken(c: AuthCtx, request: Request): Promise<Response> {
-  if (!c.config.discord) return new Response('Sign-in is not configured here', { status: 503 })
-  const body = (await request.json().catch(() => null)) as { code?: unknown } | null
-  const code = body?.code
-  if (typeof code !== 'string' || code === '') return json({ errorMessage: 'No code' }, 400)
-  const refused = (): Response => json({ errorMessage: 'Discord refused the sign-in' }, 401)
-  const { clientId, clientSecret } = c.config.discord
-  let accessToken: string
-  let user: DiscordUser
-  try {
-    const traded = await fetch('https://discord.com/api/oauth2/token', {
-      method: 'POST',
-      headers: { 'content-type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
-        client_id: clientId,
-        client_secret: clientSecret,
-        grant_type: 'authorization_code',
-        code
-      }),
-      signal: AbortSignal.timeout(SIGN_IN_TIMEOUT_MS)
-    })
-    if (!traded.ok) throw new Error(`Discord refused the Activity's code: ${traded.status}`)
-    const given = ((await traded.json()) as { access_token?: unknown }).access_token
-    if (typeof given !== 'string' || given === '')
-      throw new Error('Discord gave the Activity no access token')
-    accessToken = given
-    const res = await fetch('https://discord.com/api/v10/users/@me', {
-      headers: { authorization: `Bearer ${accessToken}` },
-      signal: AbortSignal.timeout(SIGN_IN_TIMEOUT_MS)
-    })
-    if (!res.ok) throw new Error(`Discord /users/@me answered ${res.status}`)
-    user = (await res.json()) as DiscordUser
-  } catch (err) {
-    reportError(err, { step: 'activity-sign-in' })
-    return refused()
-  }
-  let token: string
-  try {
-    // The Activity asks `identify` only: a saved email stays.
-    token = (await signInAs(c, request, user, true)).token
-  } catch (err) {
-    reportError(err, { step: 'activity-sign-in', message: 'Activity sign-in could not be saved' })
-    return json({ errorMessage: 'Sign-in failed' }, 500)
-  }
-  return json({ accessToken }, 200, [activityCookie(c.sessionCookie, token, SESSION_MS / 1000)])
-}
-
 /**
  * The test seam: `signUp` makes the account (and refuses one that exists, so
  * a run never inherits another's data); `signIn` returns to one with the same
@@ -289,7 +221,7 @@ export async function testSignIn(c: AuthCtx, request: Request, url: URL): Promis
   return new Response(null, {
     status: 204,
     headers: [
-      ['set-cookie', sessionSet(c, request, url, token, SESSION_MS / 1000)],
+      ['set-cookie', sessionSet(c, url, token, SESSION_MS / 1000)],
       ...[...backHere(c, request, url), ...(await freshSet(c, url, accountId))].map(
         c => ['set-cookie', c] as [string, string]
       )

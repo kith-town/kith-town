@@ -1,32 +1,31 @@
+import { walk } from '../src/scan'
+import { main } from '../src/cli'
+import { listFiles } from '../src/scan'
+import { isExempt } from '../src/rules'
+import { evaluate } from '../src/rules'
+import { assertScanFloor } from '../src/scan'
+import { botOnly, noRulesText } from '../src/hygiene'
+import { configOrder } from '../src/cli'
+import { exemptionProblems, formatFailures, runRuleSets } from '../src/rules'
+import {
+  formatTable,
+  GatesConfigError,
+  gatesConfigProblems,
+  runChecks,
+  runGates
+} from '../src/registry'
 import { describe, expect, test } from 'bun:test'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
-  assertScanFloor,
-  botOnly,
   type CheckSpec,
-  configOrder,
   defineGates,
-  evaluate,
-  exemptionProblems,
-  formatFailures,
-  formatTable,
-  GatesConfigError,
-  gatesConfigProblems,
-  isExempt,
-  listFiles,
-  main,
-  noRulesText,
   parseArgs,
   type RuleSet,
-  runChecks,
-  runGates,
-  runRuleSets,
   selectChecks,
-  UsageError,
-  walk
+  UsageError
 } from '../src/index'
 
 const node = process.execPath

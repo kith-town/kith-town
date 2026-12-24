@@ -4,10 +4,9 @@ import type { LitElement } from 'lit'
 import { createRef } from 'react'
 import { renderToString } from 'react-dom/server'
 import { Box } from '../src/react/box'
-import { EntityCard } from '../src/react/entity-card'
 import { Footer } from '../src/react/footer'
 import { Search } from '../src/react/search'
-import { StatBlock } from '../src/react/stat-block'
+import { Segmented } from '../src/react/segmented'
 import { Switch } from '../src/react/switch'
 
 afterEach(cleanup)
@@ -29,12 +28,14 @@ describe('React wrappers', () => {
   })
 
   test('arrays and objects are set as properties', async () => {
-    const stats = [{ label: 'HP', value: 6 }]
-    const { container } = render(<StatBlock stats={stats} />)
-    const element = container.querySelector('st-stat-block') as LitElement & { stats: unknown }
-    expect(element.stats).toBe(stats)
+    const options = [{ value: 'day', label: 'Day' }]
+    const { container } = render(<Segmented options={options} />)
+    const element = container.querySelector('st-segmented') as LitElement & { options: unknown }
+    expect(element.options).toBe(options)
     await element.updateComplete
-    expect(element.shadowRoot?.querySelector('dd')?.textContent).toBe('6')
+    expect(element.shadowRoot?.querySelector('button, [role="radio"]')?.textContent).toContain(
+      'Day'
+    )
   })
 
   test('handlers listen for the element’s events', async () => {
@@ -61,36 +62,26 @@ describe('React wrappers', () => {
   })
 
   test('a parent re-render does not undo what the element changed itself', async () => {
-    const { container, rerender } = render(
-      <EntityCard name="Tinker" open={false}>
-        <p>More</p>
-      </EntityCard>
-    )
-    const element = container.querySelector('st-entity-card') as LitElement & {
-      open: boolean
-      toggle(force?: boolean): void
-    }
+    const { container, rerender } = render(<Switch checked={false}>Dark</Switch>)
+    const element = container.querySelector('st-switch') as LitElement & { checked: boolean }
     await element.updateComplete
-    await new Promise(resolve => setTimeout(resolve, 0))
-    element.toggle(true)
-    expect(element.open).toBe(true)
-    rerender(
-      <EntityCard name="Tinker" open={false}>
-        <p>More</p>
-      </EntityCard>
-    )
-    expect(element.open).toBe(true)
+    act(() => {
+      element.shadowRoot?.querySelector<HTMLElement>('[role="switch"]')?.click()
+    })
+    expect(element.checked).toBe(true)
+    rerender(<Switch checked={false}>Dark</Switch>)
+    expect(element.checked).toBe(true)
   })
 
   test('an object prop the caller stops passing is cleared', async () => {
-    const stats = [{ label: 'HP', value: 6 }]
-    const { container, rerender } = render(<StatBlock stats={stats} />)
-    const element = container.querySelector('st-stat-block') as LitElement & { stats: unknown }
-    expect(element.stats).toBe(stats)
-    rerender(<StatBlock />)
-    expect(element.stats).toBeUndefined()
+    const options = [{ value: 'day', label: 'Day' }]
+    const { container, rerender } = render(<Segmented options={options} />)
+    const element = container.querySelector('st-segmented') as LitElement & { options: unknown }
+    expect(element.options).toBe(options)
+    rerender(<Segmented />)
+    expect(element.options).toBeUndefined()
     await element.updateComplete
-    expect(element.shadowRoot?.querySelector('dd')).toBeNull()
+    expect(element.shadowRoot?.querySelector('button, [role="radio"]')).toBeNull()
   })
 
   test('a ref gets the element, for its methods', () => {

@@ -8,7 +8,7 @@
 // press sorts the body's rows by that column, the other way on a second press.
 // A cell's `data-value` sorts in place of its text ("2026-12-18" for "Thu 18 Dec").
 // Sorting moves the rows themselves, so leave `data-sort` off a table whose rows
-// a framework re-renders (a keyed React or Vue list): sort that data instead.
+// a framework re-renders (a keyed React list): sort that data instead.
 import sheetText from '../css/data-table.css' with { type: 'text' }
 import { define } from './internal/element'
 

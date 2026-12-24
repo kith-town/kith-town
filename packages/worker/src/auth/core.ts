@@ -1,6 +1,6 @@
 // The sign-in's core: freshness, identities, Discord's round trip, attaching and opening sessions.
 import { Discord, generateCodeVerifier, generateState } from 'arctic'
-import { readCookie, redirect, sameOrigin, setCookie, sitePath } from '../http'
+import { readCookie, redirect, setCookie, sitePath } from '../http'
 import { reportError } from '../errors/server'
 import { base64urlJson, fromBase64urlJson, randomToken, sha256Hex } from './crypto'
 import type { Account, Attached, LinkColumn, Session } from './store'
@@ -18,7 +18,6 @@ import {
   waitingFor
 } from './store'
 import { centralOfAttached, forgetUnused, tiedToCentral } from './attached'
-import { activityOrigin } from '../activity/mappings'
 import type { Identity } from './auth-config'
 import {
   type DiscordUser,
@@ -29,7 +28,6 @@ import {
   OAUTH_TTL_S,
   type OAuthCookie,
   STATE_HOST,
-  activityCookie,
   discordAvatar,
   withSlash
 } from './auth-shared'
@@ -117,28 +115,8 @@ export const discordClient = (c: AuthCtx, url: URL): Discord | null =>
       )
     : null
 
-export const frame = (c: AuthCtx): string | null =>
-  c.config.activity && c.config.discord ? activityOrigin(c.config.discord.clientId) : null
-
 /**
- * Whether a request comes from the Activity's frame: its origin, or a GET's
- * referrer (Discord's proxy passes it on; a frame's same-origin GET sends no origin).
- */
-export function inActivity(c: AuthCtx, request: Request): boolean {
-  const origin = frame(c)
-  if (origin === null) return false
-  const sent = request.headers.get('origin')
-  if (sent !== null) return sent === origin
-  return (request.headers.get('referer') ?? '').startsWith(`${origin}/`)
-}
-
-/** A write from this site's own page, or from its Activity's frame. */
-export const fromSite = (c: AuthCtx, request: Request, url: URL): boolean =>
-  sameOrigin(request, url) || (frame(c) !== null && request.headers.get('origin') === frame(c))
-
-/**
- * A GET that this site's own page (or the Activity's frame, which Discord
- * proxies on the site's behalf) or the address bar made, by its
+ * A GET that this site's own page or the address bar made, by its
  * `Sec-Fetch-Site`; a browser too old to send one is let through.
  */
 export const fromPage = (_c: AuthCtx, request: Request): boolean => {
@@ -146,17 +124,9 @@ export const fromPage = (_c: AuthCtx, request: Request): boolean => {
   return site === null || site === 'same-origin' || site === 'none'
 }
 
-/** The session cookie as this request's browser keeps it: partitioned in the Activity's frame. */
-export const sessionSet = (
-  c: AuthCtx,
-  request: Request,
-  url: URL,
-  value: string,
-  maxAgeS: number
-): string =>
-  inActivity(c, request)
-    ? activityCookie(c.sessionCookie, value, maxAgeS)
-    : setCookie(url, c.sessionCookie, value, maxAgeS)
+/** The session cookie. */
+export const sessionSet = (c: AuthCtx, url: URL, value: string, maxAgeS: number): string =>
+  setCookie(url, c.sessionCookie, value, maxAgeS)
 
 /**
  * The preview a round trip started on, when it came back here instead: the

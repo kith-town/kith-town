@@ -1,43 +1,11 @@
 // Reference entries for an invented game, Lanternfall: Kith.town ships no game text.
 import '@kithtown/ui/citation'
-import '@kithtown/ui/entity-card'
 import '@kithtown/ui/note'
 import '@kithtown/ui/prose'
-import '@kithtown/ui/stack'
-import '@kithtown/ui/stat-block'
 import type { Meta, StoryObj } from '@storybook/web-components-vite'
 import { html } from 'lit'
 
 export default { title: 'Reference' } satisfies Meta
-
-const stats = [
-  { label: 'Grit', value: 3 },
-  { label: 'Wick', value: 2 },
-  { label: 'Ward', value: '+1' },
-  { label: 'Oil', value: 6 }
-]
-
-export const EntityCard: StoryObj = {
-  args: { name: 'Lantern Keeper', kicker: 'Calling', open: true },
-  render: ({
-    name,
-    kicker,
-    open
-  }) => html`<st-entity-card name=${name} kicker=${kicker} ?open=${open}>
-    <st-citation slot="meta" book="Lanternfall SRD" page="12"></st-citation>
-    <st-stack gap="3">
-      <st-stat-block label=${name} .stats=${stats}></st-stat-block>
-      <st-prose><p>Keepers carry the last light. Once a scene, spend one Oil to push the dark back a step.</p></st-prose>
-      <st-note tone="errata">Oil now refills at a long rest, not a short one.</st-note>
-    </st-stack>
-  </st-entity-card>`
-}
-
-export const StatBlock: StoryObj = {
-  args: { inline: false },
-  render: ({ inline }) =>
-    html`<st-stat-block label="Lantern Keeper" ?inline=${inline} .stats=${stats}></st-stat-block>`
-}
 
 export const Citation: StoryObj = {
   args: { book: 'Lanternfall SRD', page: 48 },

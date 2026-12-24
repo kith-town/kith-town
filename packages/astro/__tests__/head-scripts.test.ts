@@ -1,21 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import {
-  breadcrumbList,
-  headScripts,
-  jsonLdScript,
-  speculationRules,
-  speculationRulesScript
-} from '../src/head-tags'
-
-describe('jsonLdScript', () => {
-  test('writes a data block that no value can close', () => {
-    const script = jsonLdScript({ name: 'a</script><b>\u2028' })
-    expect(script.startsWith('<script type="application/ld+json">')).toBe(true)
-    expect(script.match(/<\/script>/g)).toHaveLength(1)
-    const body = script.slice(script.indexOf('>') + 1, -'</script>'.length)
-    expect(JSON.parse(body)).toEqual({ name: 'a</script><b>\u2028' })
-  })
-})
+import { breadcrumbList, speculationRules, speculationRulesScript } from '../src/head-tags'
 
 describe('breadcrumbList', () => {
   test('numbers the trail and makes every item absolute on the site', () => {
@@ -59,25 +43,5 @@ describe('speculationRules', () => {
 
   test('is written as a speculationrules script', () => {
     expect(speculationRulesScript()).toStartWith('<script type="speculationrules">{"prerender"')
-  })
-})
-
-describe('headScripts', () => {
-  test('writes JSON-LD, then breadcrumbs, then speculation rules; nothing when asked for none', () => {
-    expect(headScripts({ site: 'https://lantern.example' })).toBe('')
-    const html = headScripts({
-      site: 'https://lantern.example',
-      jsonLd: [{ '@type': 'Article' }, { '@type': 'Dataset' }],
-      breadcrumbs: [{ name: 'Home', path: '/' }],
-      speculation: true
-    })
-    const types = [...html.matchAll(/<script type="([^"]+)">/g)].map(m => m[1])
-    expect(types).toEqual([
-      'application/ld+json',
-      'application/ld+json',
-      'application/ld+json',
-      'speculationrules'
-    ])
-    expect(html).toContain('"BreadcrumbList"')
   })
 })

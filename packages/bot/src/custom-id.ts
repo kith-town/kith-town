@@ -53,6 +53,7 @@ export interface CustomIds<Action extends string> {
   readonly parse: (customId: string) => ParsedCustomId<Action>
 }
 
+/** @internal */
 export class CustomIdError extends Error {
   override readonly name = 'CustomIdError'
 }
@@ -104,32 +105,6 @@ export function customIds<const Action extends string>(
 /** A payload field: `null` is written `-`, a boolean `1` or `0`. */
 export type Field = string | number | boolean | null
 
-/** Fields joined into one payload. The separator must not appear in a string field. */
-export function joinFields(fields: readonly Field[], separator = '|'): string {
-  return fields
-    .map(field => {
-      if (field === null) return '-'
-      if (typeof field === 'boolean') return field ? '1' : '0'
-      if (typeof field === 'number' && !Number.isSafeInteger(field)) {
-        throw new CustomIdError(`Number field ${field} is not a whole number readInt can read back`)
-      }
-      const text = String(field)
-      if (text === '-' || text === '') {
-        throw new CustomIdError(`A string field of "${text}" would not read back as written`)
-      }
-      if (text.includes(separator)) {
-        throw new CustomIdError(`Field "${text}" contains the separator "${separator}"`)
-      }
-      return text
-    })
-    .join(separator)
-}
-
-/** The inverse of {@link joinFields}: the payload's fields as written. */
-export function splitFields(payload: string, separator = '|'): string[] {
-  return payload === '' ? [] : payload.split(separator)
-}
-
 /** A whole number read from a field, or null when the field is `-`, missing, malformed or out of range. */
 export function readInt(
   field: string | undefined,
@@ -141,9 +116,4 @@ export function readInt(
   if (range.min !== undefined && n < range.min) return null
   if (range.max !== undefined && n > range.max) return null
   return n
-}
-
-/** A boolean read from a field written by {@link joinFields}. */
-export function readFlag(field: string | undefined): boolean {
-  return field === '1'
 }

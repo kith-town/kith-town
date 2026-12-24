@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { memberCampaign } from '../src/kith/react/campaign-card'
 import { ELEMENTS, staleWrappers } from '../scripts/wrappers'
 
-test('the React, Vue, Astro and Svelte wrappers are written from elements.json (bun scripts/wrappers.ts)', async () => {
+test('the React, Astro and Svelte wrappers are written from elements.json (bun scripts/wrappers.ts)', async () => {
   expect(await staleWrappers()).toEqual([])
 })
 

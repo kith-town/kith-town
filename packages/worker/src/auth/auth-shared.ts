@@ -1,5 +1,4 @@
 // The sign-in's constants, cookie shapes and pure helpers, shared by its parts.
-import { activityOrigin } from '../activity/mappings'
 import { reportError } from '../errors/server'
 import { type HandOffConfig, RELAY_ROUTES, type RelayRoute } from './auth-config'
 
@@ -94,16 +93,6 @@ export async function isWell(health: URL, from: string): Promise<boolean> {
     return false
   }
 }
-
-export { activityOrigin }
-
-/**
- * A cookie for the Activity's frame. Discord shows it on discord.com, so the
- * frame is a third party there: the browser keeps only a cookie that is
- * `SameSite=None`, `Secure` and `Partitioned` (CHIPS), kept for discord.com alone.
- */
-export const activityCookie = (name: string, value: string, maxAgeS: number): string =>
-  `${name}=${value}; Path=/; Max-Age=${maxAgeS}; HttpOnly; SameSite=None; Secure; Partitioned`
 
 /** The directory a path is in, with its closing slash: `/auth/hand-off/` is in `/auth/`. */
 export function directoryOf(path: string): string {

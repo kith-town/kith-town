@@ -125,6 +125,7 @@ export interface AccountSettings {
   readonly href: string
 }
 
+/** @internal */
 export function accountSettings(site: string, account: CentralAccount): AccountSettings {
   return {
     heading: 'Sign-in, email and notifications',

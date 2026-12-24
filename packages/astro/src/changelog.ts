@@ -41,6 +41,7 @@ const DEFAULT_TYPES: readonly string[] = ['feat', 'fix', 'perf']
  * its branch began, so a long-lived pull request lands on the day it shipped.
  * Each day is one entry wherever its commits fall, and the entries run newest
  * day first.
+ * @internal
  */
 export function changelogFromLog(log: string, options: ChangelogOptions = {}): ChangelogEntry[] {
   const scopes = options.scopes ?? []
@@ -109,7 +110,7 @@ export interface ChangelogFeedOptions {
 const LINK = /\[([^\][]{1,200})\]\((https:[^)\s]{1,500})\)/g
 
 /** Text made safe inside XML and HTML. */
-export function escapeMarkup(text: string): string {
+function escapeMarkup(text: string): string {
   return text
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -129,50 +130,4 @@ export function changelogItemHtml(item: string): string {
     last = at + whole.length
   }
   return html + escapeMarkup(item.slice(last))
-}
-
-const stamp = (date: string): string => `${date}T00:00:00Z`
-
-/**
- * The changelog as an Atom feed (RFC 4287): one entry a day, each linking that
- * day's heading on the page, whose id must be its date. A day's `<updated>`
- * is its latest change's time, so a reader sees a day that grew after it last
- * looked; without times, midnight UTC.
- */
-export function changelogFeed(
-  entries: readonly ChangelogEntry[],
-  options: ChangelogFeedOptions
-): string {
-  const page = `${options.site}${options.page ?? '/changelog/'}`
-  const self = `${options.site}${options.self ?? '/changelog.xml'}`
-  const updatedOf = (entry: ChangelogEntry): string => entry.updated ?? stamp(entry.date)
-  const updated = entries.reduce(
-    (latest, e) => (updatedOf(e) > latest ? updatedOf(e) : latest),
-    stamp('1970-01-01')
-  )
-  return [
-    '<?xml version="1.0" encoding="utf-8"?>',
-    '<feed xmlns="http://www.w3.org/2005/Atom">',
-    `<title>${escapeMarkup(options.title)}</title>`,
-    ...(options.subtitle ? [`<subtitle>${escapeMarkup(options.subtitle)}</subtitle>`] : []),
-    `<id>${page}</id>`,
-    `<link rel="alternate" type="text/html" href="${page}"/>`,
-    `<link rel="self" type="application/atom+xml" href="${self}"/>`,
-    `<updated>${updated}</updated>`,
-    `<author><name>${escapeMarkup(options.author)}</name></author>`,
-    ...entries.map(entry => {
-      const url = `${page}#${entry.date}`
-      const content = `<ul>${entry.items.map(item => `<li>${changelogItemHtml(item)}</li>`).join('')}</ul>`
-      return [
-        '<entry>',
-        `<title>${entry.date}</title>`,
-        `<id>${url}</id>`,
-        `<link href="${url}"/>`,
-        `<updated>${updatedOf(entry)}</updated>`,
-        `<content type="html">${escapeMarkup(content)}</content>`,
-        '</entry>'
-      ].join('')
-    }),
-    '</feed>'
-  ].join('')
 }

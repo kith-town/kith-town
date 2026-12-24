@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { cspDirective, cspProblems, wiringProblems, wranglerProblems } from '../src/errors/check'
+import { cspDirective, cspProblems, wiringProblems, wranglerProblems } from '../src/error-wiring'
 
 describe('wranglerProblems', () => {
   test('a Worker with logs, Issues, traces and source maps on has none', () => {

@@ -1,8 +1,9 @@
+import { loadWorkers, workersProblems } from '../src/workers'
 import { describe, expect, test } from 'bun:test'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { type CheckContext, loadWorkers, workers, workersProblems } from '../src/index'
+import { type CheckContext, workers } from '../src/index'
 
 function tree(files: Record<string, string>): string {
   const root = mkdtempSync(join(tmpdir(), 'gates-workers-'))

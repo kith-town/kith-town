@@ -61,24 +61,10 @@ import {
 } from './refusals'
 import { type SitemapOptions, sitemapFilter } from './sitemap'
 
-export type { DirServer, FileBody, FileSource, Previews, PreviewSite, SiteFile } from './files'
+export type { Previews, PreviewSite } from './files'
 export type { BaselineChanges, CspOptions } from './headers'
-export {
-  BASELINE_HEADERS,
-  baselineWith,
-  executableInlineScripts,
-  inlineScriptsOf,
-  MAX_HEADER_RULES,
-  MAX_INLINE_SCRIPTS,
-  ruleCount,
-  scriptHash,
-  siteWideHeaders,
-  withBaseline,
-  withScriptHashes
-} from './headers'
-export { contentType, pathProblem, serveDir } from './files'
-export type { Redirect } from './redirects'
-export { redirectProblems } from './redirects'
+export { executableInlineScripts, MAX_HEADER_RULES, ruleCount, withBaseline } from './headers'
+export { contentType } from './files'
 export type {
   BuiltPage,
   HeadField,
@@ -90,24 +76,14 @@ export type {
 export {
   BuildRefusal,
   deadLinks,
-  headProblems,
-  homeProblems,
   linkFacts,
-  linksIn,
-  missingHead,
-  notFoundProblems,
   readBuild,
   redirectsFile,
-  redirectTargetProblems,
   refusals,
-  routeOfFile,
-  sitePath,
-  srcsetUrls,
-  uuidLinks,
-  withoutBase
+  uuidLinks
 } from './refusals'
 export type { SitemapOptions } from './sitemap'
-export { ALWAYS_EXCLUDED, sitemapFilter } from './sitemap'
+export { sitemapFilter } from './sitemap'
 
 /** The part of a game config the integration needs when it serves no `/api/info.json`. */
 export type GameSite = Pick<GameConfig, 'name' | 'site'>
@@ -120,7 +96,7 @@ const INFO_NEEDS_CONFIG =
   '/api/info.json is made from the whole game config (defineGame): pass it, or info: false'
 
 /** What `/api/info.json` says beyond the game config. `false` serves none. */
-export type InfoOptions = Omit<ApiInfoInput, 'site' | 'name' | 'game'> & {
+type InfoOptions = Omit<ApiInfoInput, 'site' | 'name' | 'game'> & {
   name?: string | undefined
 }
 
@@ -128,7 +104,7 @@ export type InfoOptions = Omit<ApiInfoInput, 'site' | 'name' | 'game'> & {
  * `/llms.txt` as a file the site keeps by hand (its text, written as it is),
  * or in llmstxt.org parts, with the pages the sitemap lists after it.
  */
-export interface LlmsOptions {
+interface LlmsOptions {
   /** The file: llmstxt.org parts, or text written as it is. */
   text: LlmsTxt | string
   /**

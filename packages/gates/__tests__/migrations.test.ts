@@ -1,9 +1,10 @@
+import { migrationProblems } from '../src/migrations'
 import { describe, expect, test } from 'bun:test'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { type CheckContext, type Git, migrationProblems, migrations } from '../src/index'
+import { type CheckContext, type Git, migrations } from '../src/index'
 import { blobId } from '../src/migrations'
 
 function tree(files: Record<string, string>): string {

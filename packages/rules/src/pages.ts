@@ -1,9 +1,7 @@
-import { readFileSync } from 'node:fs'
-
 /** The marker the extractor writes before each page: `<!-- page 12 -->`. */
 export const PAGE_MARKER: RegExp = /<!-- page (\d+) -->/
 
-/** Options for `splitPages` and `readPages`. */
+/** Options for `splitPages`. */
 export interface PageOptions {
   /**
    * Lines to drop from every page, such as page numbers or a book's layout glyphs. Prose reads
@@ -38,11 +36,6 @@ export function splitPages(text: string, options: PageOptions = {}): Map<number,
   if ((parts[0] ?? '').trim() !== '') add(0, parts[0] ?? '')
   for (let i = 1; i < parts.length; i += 2) add(Number(parts[i]), parts[i + 1] ?? '')
   return pages
-}
-
-/** `splitPages` over a file. */
-export function readPages(path: string, options: PageOptions = {}): Map<number, string> {
-  return splitPages(readFileSync(path, 'utf8'), options)
 }
 
 /**

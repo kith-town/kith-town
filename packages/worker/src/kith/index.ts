@@ -44,11 +44,10 @@ import type { SeatInput, UnseatInput } from './seats'
 import type { RenamedInput, ShownInput } from './told'
 import { KITH_CAMPAIGN_ID } from './told'
 
-export { KITH_TIMEOUT_MS, siteGateway } from './gateway'
+export { siteGateway } from './gateway'
 export type { KithPersonInput } from './names'
-export { DISCORD_ID, isKithPerson, KITH_PERSON, kithNames, kithNamesHere } from './names'
+export { isKithPerson, kithNames, kithNamesHere } from './names'
 export type {
-  StopAlert,
   StopPress,
   StopSeen,
   StopState,
@@ -113,7 +112,7 @@ export async function kithSiteAnswer<T extends object>(
 }
 
 /** A Discord username (lowercase, 2 to 32 of letters, digits, `_` and `.`). */
-export const DISCORD_USERNAME: RegExp = /^[a-z0-9_.]{2,32}$/
+const DISCORD_USERNAME: RegExp = /^[a-z0-9_.]{2,32}$/
 
 /** `provision`'s input, read ({@link provisionInput}): the GM, and the table they made on Kith. */
 export interface ProvisionInput {
@@ -441,10 +440,10 @@ function answered(next: AgendaEntry, intent: KithIntent): AgendaEntry {
 }
 
 /** Kith's limit on a character's name (`CHARACTER_LIMITS` in Kith's hub). */
-export const KITH_NAME_LIMIT = 80
+const KITH_NAME_LIMIT = 80
 
 /** Kith's limit on a sheet link (`CHARACTER_LIMITS` in Kith's hub). */
-export const KITH_SHEET_URL_LIMIT = 500
+const KITH_SHEET_URL_LIMIT = 500
 
 /** A character's name as a seat keeps it: trimmed again once cut, so the two compare equal. */
 const seatName = (name: string): string => name.trim().slice(0, KITH_NAME_LIMIT).trim()

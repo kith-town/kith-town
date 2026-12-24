@@ -65,9 +65,6 @@ export interface LockOptions {
 /** One line per string keeps the diff readable, and a format this narrow cannot carry book text. */
 const ENTRY = /^([0-9a-f]{16}) ([0-9a-f]{12}) ([a-z-]+)(?: ([a-z0-9_-]+))?$/
 
-/** A reason code a lock can hold: lower-case letters, digits, `-` and `_`. */
-export const REASON_PATTERN: RegExp = /^[a-z0-9_-]+$/
-
 /** A lock entry, or why it does not parse. */
 export function parseLockEntry(
   raw: unknown,
@@ -80,10 +77,6 @@ export function parseLockEntry(
   if (!(VERDICTS as readonly string[]).includes(verdict)) return `unknown verdict "${verdict}"`
   if (reason !== undefined && !reasons.includes(reason)) return `unknown reason "${reason}"`
   return { hash, stamp, verdict: verdict as Verdict, ...(reason ? { reason } : {}) }
-}
-
-export function formatLockEntry(entry: LockEntry): string {
-  return `${entry.hash} ${entry.stamp} ${entry.verdict}${entry.reason ? ` ${entry.reason}` : ''}`
 }
 
 /** The lock at `path`, or undefined when it is missing, not JSON, or has no entries object. */
@@ -126,11 +119,6 @@ export function writeLockFile(path: string, file: LockFile, options: LockOptions
 const WORD = String.raw`[A-Za-z0-9_'!&()-]+(?:\.[A-Za-z0-9_'!&()-]+)*`
 const NAME = `${WORD}(?: ${WORD}){0,7}`
 const EDITION = new RegExp(`^${NAME}(?:, ${NAME})*$`)
-
-/** Whether a lock's `editions` can hold `name`: at most eight words, no sentence punctuation. */
-export function isEditionName(name: string): boolean {
-  return EDITION.test(name)
-}
 
 /** Everything outside `entries` must be inert too: free text anywhere would let book text in. */
 function shapeProblems(file: LockFile, options: LockOptions): { key: string; problem: string }[] {

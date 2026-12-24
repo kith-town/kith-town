@@ -16,7 +16,7 @@
 import { API, USER_AGENT } from './api'
 
 /** How long a site waits for its bot before it reports the post failed (it may still post). */
-export const RELAY_TIMEOUT_MS = 10_000
+const RELAY_TIMEOUT_MS = 10_000
 
 /** The stop sign: the bot's fixed words, so nothing a player typed reaches Discord this way. */
 export const RELAY_POST_STOP_PATH = '/relay/post-stop'
@@ -28,19 +28,27 @@ export const RELAY_POST_EVENTS_PATH = '/relay/post-events'
 /**
  * The longest alert a post carries; longer is cut, with an ellipsis. Below
  * Discord's 2,000-character `content`, so a design's heading fits beside it.
+ * @internal
  */
 export const ALERT_POST_MAX = 1800
 /** The most lines one events post carries; a longer burst says how many more. */
 export const EVENTS_POST_MAX_LINES = 12
-/** The longest line an events post carries; longer is cut, with an ellipsis. */
+/**
+ * The longest line an events post carries; longer is cut, with an ellipsis.
+ * @internal
+ */
 export const EVENT_LINE_MAX = 200
 /**
  * The most characters an events post's lines come to, newlines included;
  * lines past it are counted in "and N more". Below Discord's 2,000-character
  * `content`, so a design's own marks (`-# ` before each line) fit too.
+ * @internal
  */
 export const EVENTS_POST_MAX_CHARS = 1500
-/** How long the bot waits on Discord: less than `RELAY_TIMEOUT_MS`, so the bot answers first. */
+/**
+ * How long the bot waits on Discord: less than `RELAY_TIMEOUT_MS`, so the bot answers first.
+ * @internal
+ */
 export const DISCORD_POST_TIMEOUT_MS = 8000
 
 /** A relay path as a service binding's `fetch` takes it: a whole URL, of which only the path is read. */
@@ -85,7 +93,10 @@ export function isChannelId(value: unknown): value is string {
   return typeof value === 'string' && /^\d{1,25}$/.test(value)
 }
 
-/** The alert as it posts: trimmed, and cut to `ALERT_POST_MAX` with an ellipsis. */
+/**
+ * The alert as it posts: trimmed, and cut to `ALERT_POST_MAX` with an ellipsis.
+ * @internal
+ */
 export function alertText(message: string): string {
   const text = message.trim()
   return text.length > ALERT_POST_MAX ? `${text.slice(0, ALERT_POST_MAX - 1)}…` : text
@@ -130,7 +141,7 @@ export interface RelayMessage {
 }
 
 /** Discord's refusal, worded for whoever posted. */
-export function discordFailure(status: number, code: number | null = null): string {
+function discordFailure(status: number, code: number | null = null): string {
   if (status === 404 || code === 10003) return 'The bound channel no longer exists.'
   if (status === 403 || code === 50001 || code === 50013)
     return 'The bot cannot post in the bound channel: add it to the server and let it send messages there.'
@@ -149,6 +160,7 @@ export interface PostToChannelOptions {
  * Posts one message to a channel with the bot token and answers with its id,
  * or Discord's refusal in words. One attempt, never waiting out a rate limit:
  * whoever posted is waiting, and a retry is theirs. Pings nobody.
+ * @internal
  */
 export async function postToChannel(
   token: string,

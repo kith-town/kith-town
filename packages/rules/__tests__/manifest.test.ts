@@ -1,7 +1,3 @@
-import { describe, expect, test } from 'bun:test'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
 import {
   buildManifest,
   type ManifestConfig,
@@ -9,10 +5,14 @@ import {
   type OutlineItem,
   type PdfReader,
   parseOutline,
-  runManifest,
   tocMarkdown,
   writeManifest
-} from '../src/index'
+} from '../src/manifest'
+import { runManifest } from '../src/cli'
+import { describe, expect, test } from 'bun:test'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
 
 // An invented game, "Lantern Hollow": no real rules text anywhere in these tests.
 const CONFIG: ManifestConfig = {

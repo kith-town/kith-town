@@ -14,9 +14,9 @@ import { jsonOf, sendRetrying } from './retry'
 const RETRY = { retries: 3, repeatable: true, timeoutMs: 60_000 } as const
 
 /** How the application signs in: its bot token, or its OAuth client secret (client credentials). */
-export type DeployAuth = { readonly botToken: string } | { readonly clientSecret: string }
+type DeployAuth = { readonly botToken: string } | { readonly clientSecret: string }
 
-export interface DeployCommandsOptions {
+interface DeployCommandsOptions {
   readonly applicationId: string
   readonly auth: DeployAuth
   /** The whole set, as Discord's JSON. The PUT replaces what Discord has: a command left out is removed. */
@@ -45,7 +45,10 @@ export interface DeployCommandsResult {
   readonly clearedGuild?: string
 }
 
-/** Discord refused a step. `status` is its HTTP status; the message never echoes a credential. */
+/**
+ * Discord refused a step. `status` is its HTTP status; the message never echoes a credential.
+ * @internal
+ */
 export class DeployCommandsError extends Error {
   readonly status: number
   constructor(step: string, status: number, body: string) {
@@ -84,7 +87,10 @@ async function authorization(options: DeployCommandsOptions, send: typeof fetch)
   return `Bearer ${access_token}`
 }
 
-/** Registers (or clears) the whole command set, globally by default. */
+/**
+ * Registers (or clears) the whole command set, globally by default.
+ * @internal
+ */
 export async function deployCommands(
   options: DeployCommandsOptions
 ): Promise<DeployCommandsResult> {

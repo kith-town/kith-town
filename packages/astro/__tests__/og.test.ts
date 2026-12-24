@@ -7,7 +7,6 @@ import {
   dataUri,
   h,
   img,
-  linkPreviews,
   pageShots,
   PREVIEW_HEIGHT,
   PREVIEW_WIDTH,
@@ -95,21 +94,6 @@ describe('previewRenderer', () => {
     await render('One')
     expect(pngSize(await render('Two'))).toEqual([600, 315])
     expect(loaded).toBe(1)
-  })
-
-  test('linkPreviews hands the integration the list and the renderer', async () => {
-    const previews = linkPreviews({
-      list: () => [['/og/site.png', 'Site'] as const],
-      template,
-      concurrency: 2
-    })
-    expect([...previews.list()]).toEqual([['/og/site.png', 'Site']])
-    expect(previews.concurrency).toBe(2)
-    expect(pngSize(await previews.render('Site', { url: 'https://lantern.example/' }))).toEqual([
-      PREVIEW_WIDTH,
-      PREVIEW_HEIGHT
-    ])
-    expect(linkPreviews({ list: () => [], template })).not.toHaveProperty('concurrency')
   })
 })
 

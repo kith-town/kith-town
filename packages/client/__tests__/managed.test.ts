@@ -1,12 +1,7 @@
+import { kithChannel } from '../src/managed'
+import { kithCampaignUrl } from '../src/managed'
 import { describe, expect, test } from 'bun:test'
-import {
-  kithCampaignId,
-  kithCampaignUrl,
-  kithChannel,
-  kithClient,
-  managedTable,
-  readManagedTable
-} from '../src/index'
+import { kithCampaignId, kithClient, managedTable, readManagedTable } from '../src/index'
 
 const entry = {
   sessionId: 's1',
