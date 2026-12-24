@@ -1,5 +1,17 @@
 # @kithtown/astro
 
+## 4.1.0
+
+### Minor Changes
+
+- [#524](https://github.com/kith-town/kith-town/pull/524) [`cf1faa7`](https://github.com/kith-town/kith-town/commit/cf1faa7923bdfdcf90289d5b152d71aa8c4aa5d5) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `readReleaseNotes` in `@kithtown/astro/changelog` reads what a change means to a site's readers: the `Release note:` lines of its commit message, a day at a time, each new, improved or fixed. Changes from before a site's first note keep their titles.
+
+### Patch Changes
+
+- Updated dependencies [[`715f0ba`](https://github.com/kith-town/kith-town/commit/715f0badb297d169a041db860365bdf17f35276f), [`cd78eda`](https://github.com/kith-town/kith-town/commit/cd78eda1c3458a330e9995aac27e42c3205df991)]:
+  - @kithtown/core@4.1.0
+  - @kithtown/api@4.1.0
+
 ## 4.0.0
 
 ### Major Changes

@@ -1,5 +1,20 @@
 # kithtown
 
+## 4.1.0
+
+### Patch Changes
+
+- Updated dependencies [[`2f1e5e6`](https://github.com/kith-town/kith-town/commit/2f1e5e6d145467a08a72f17a63499a9939235bd0), [`5187e08`](https://github.com/kith-town/kith-town/commit/5187e0838351132ab510e50a420cd74ad2665cb9), [`2f1e5e6`](https://github.com/kith-town/kith-town/commit/2f1e5e6d145467a08a72f17a63499a9939235bd0), [`7d68c49`](https://github.com/kith-town/kith-town/commit/7d68c4904b5b4efe31c7375f2ad911aec4f8b0b0), [`52ab9fb`](https://github.com/kith-town/kith-town/commit/52ab9fb07c0ba714895f79b3cdc0da449728b95a), [`9e39a19`](https://github.com/kith-town/kith-town/commit/9e39a19c94bf686a3476d7f31391e50f1dc90086), [`715f0ba`](https://github.com/kith-town/kith-town/commit/715f0badb297d169a041db860365bdf17f35276f), [`4c2f776`](https://github.com/kith-town/kith-town/commit/4c2f776112b4aa72ee4b7fd6f63b08ba9f341bd3), [`cf1faa7`](https://github.com/kith-town/kith-town/commit/cf1faa7923bdfdcf90289d5b152d71aa8c4aa5d5), [`17511e1`](https://github.com/kith-town/kith-town/commit/17511e13bca4b82d1924f7df1af3fa90c4452737), [`4c2f776`](https://github.com/kith-town/kith-town/commit/4c2f776112b4aa72ee4b7fd6f63b08ba9f341bd3), [`cd78eda`](https://github.com/kith-town/kith-town/commit/cd78eda1c3458a330e9995aac27e42c3205df991), [`cd78eda`](https://github.com/kith-town/kith-town/commit/cd78eda1c3458a330e9995aac27e42c3205df991)]:
+  - @kithtown/client@4.1.0
+  - @kithtown/ui@4.1.0
+  - @kithtown/worker@4.1.0
+  - @kithtown/core@4.1.0
+  - @kithtown/astro@4.1.0
+  - @kithtown/gates@4.1.0
+  - @kithtown/api@4.1.0
+  - @kithtown/bot@4.1.0
+  - @kithtown/rules@4.1.0
+
 ## 4.0.0
 
 ### Major Changes

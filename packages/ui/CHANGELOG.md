@@ -1,5 +1,23 @@
 # @kithtown/ui
 
+## 4.1.0
+
+### Minor Changes
+
+- [#521](https://github.com/kith-town/kith-town/pull/521) [`2f1e5e6`](https://github.com/kith-town/kith-town/commit/2f1e5e6d145467a08a72f17a63499a9939235bd0) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `<st-campaign-row>` marks a campaign its reader runs (`role: 'gm'`) with "GM", which `gm-label` renames, and its React wrapper takes `onClick`, as the card's does.
+
+- [#523](https://github.com/kith-town/kith-town/pull/523) [`9e39a19`](https://github.com/kith-town/kith-town/commit/9e39a19c94bf686a3476d7f31391e50f1dc90086) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `<st-sign-in>` says what is wrong under each field, in place of the browser's own bubbles, and takes a `heading` for somebody on the way to something ("Join The Rust Road"): making an account and signing in then stand side by side. `<st-campaign-card>` tags a campaign its reader asked to join (`asked`, worded by `asked-label`). In Kith.town's API a campaign in a list says when you asked to join it (`askedAt`).
+
+- [#535](https://github.com/kith-town/kith-town/pull/535) [`715f0ba`](https://github.com/kith-town/kith-town/commit/715f0badb297d169a041db860365bdf17f35276f) Thanks [@alxjrvs](https://github.com/alxjrvs)! - An account made with Discord or Google can add an email and password. `createAuth` answers `email/add/` (signed in just now: emails a link) and `password/add/` (the link's address and the chosen password), and `<st-sign-in view="add-password">` is the page the link opens (`password.pages.add`, by default `/add-password/`). A site's account page now says that Discord, Google and an email and password are linked on Kith.town.
+
+- [#530](https://github.com/kith-town/kith-town/pull/530) [`4c2f776`](https://github.com/kith-town/kith-town/commit/4c2f776112b4aa72ee4b7fd6f63b08ba9f341bd3) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-dialog` has one window head and foot for every site: the heading and the close button in a 56px bar, and the `actions` buttons under a line at the foot, both always in sight while what is between them scrolls. `about` puts a line under the heading, and `back` names the step before in a button that fires `st-back` (`onStBack` in React).
+
+### Patch Changes
+
+- [#532](https://github.com/kith-town/kith-town/pull/532) [`17511e1`](https://github.com/kith-town/kith-town/commit/17511e13bca4b82d1924f7df1af3fa90c4452737) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `st-safety` stacks its cards in two columns, so a short card no longer leaves a gap under it. For whoever runs the campaign, the code of conduct comes right after the stop sign.
+- Updated dependencies [[`715f0ba`](https://github.com/kith-town/kith-town/commit/715f0badb297d169a041db860365bdf17f35276f), [`cd78eda`](https://github.com/kith-town/kith-town/commit/cd78eda1c3458a330e9995aac27e42c3205df991)]:
+  - @kithtown/core@4.1.0
+
 ## 4.0.0
 
 ### Major Changes

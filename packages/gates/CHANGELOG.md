@@ -1,5 +1,11 @@
 # @kithtown/gates
 
+## 4.1.0
+
+### Minor Changes
+
+- [#530](https://github.com/kith-town/kith-town/pull/530) [`4c2f776`](https://github.com/kith-town/kith-town/commit/4c2f776112b4aa72ee4b7fd6f63b08ba9f341bd3) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `styleScale` is a built-in gate that fails a text size outside the site's own scale and, if the site lists them, a gap or a corner too. The scale is the site's setting: `styleScale({ text: { tokens: ['--text-ui', …] }, floor, profiles })`.
+
 ## 4.0.0
 
 ### Major Changes

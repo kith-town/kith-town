@@ -1,5 +1,23 @@
 # @kithtown/client
 
+## 4.1.0
+
+### Minor Changes
+
+- [#521](https://github.com/kith-town/kith-town/pull/521) [`2f1e5e6`](https://github.com/kith-town/kith-town/commit/2f1e5e6d145467a08a72f17a63499a9939235bd0) Thanks [@alxjrvs](https://github.com/alxjrvs)! - An agenda entry on a campaign you run names who can't make it (`out`), `/agenda/past` reads a month of what your campaigns have played, a campaign you're in says whether you run it (`runs`), and the inbox has a kind of its own for a new line or veil (`lines`). A session on hold says whether calling it off reaches Discord (`tellsDiscord`).
+
+- [#523](https://github.com/kith-town/kith-town/pull/523) [`9e39a19`](https://github.com/kith-town/kith-town/commit/9e39a19c94bf686a3476d7f31391e50f1dc90086) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `<st-sign-in>` says what is wrong under each field, in place of the browser's own bubbles, and takes a `heading` for somebody on the way to something ("Join The Rust Road"): making an account and signing in then stand side by side. `<st-campaign-card>` tags a campaign its reader asked to join (`asked`, worded by `asked-label`). In Kith.town's API a campaign in a list says when you asked to join it (`askedAt`).
+
+### Patch Changes
+
+- [#520](https://github.com/kith-town/kith-town/pull/520) [`5187e08`](https://github.com/kith-town/kith-town/commit/5187e0838351132ab510e50a420cd74ad2665cb9) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `kithCampaignId` reads a campaign's address as Kith.town now writes it, `https://kith.town/games/<id>`, with or without a tab after it.
+
+- [#534](https://github.com/kith-town/kith-town/pull/534) [`7d68c49`](https://github.com/kith-town/kith-town/commit/7d68c4904b5b4efe31c7375f2ad911aec4f8b0b0) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A campaign starts by itself with its first regular session, so nothing has to move it to `RUNNING`. A forming campaign can take an unnamed session, which is its Session 1.
+
+- [#533](https://github.com/kith-town/kith-town/pull/533) [`52ab9fb`](https://github.com/kith-town/kith-town/commit/52ab9fb07c0ba714895f79b3cdc0da449728b95a) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The contract has the call that changes a campaign's line or veil, which Kith.town alone makes for its GM.
+
+- [#522](https://github.com/kith-town/kith-town/pull/522) [`cd78eda`](https://github.com/kith-town/kith-town/commit/cd78eda1c3458a330e9995aac27e42c3205df991) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A session says whether its date can be unlocked (`can.unlock`), and its GM can unlock it.
+
 ## 4.0.0
 
 ### Major Changes

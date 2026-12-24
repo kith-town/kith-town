@@ -1,5 +1,13 @@
 # @kithtown/core
 
+## 4.1.0
+
+### Patch Changes
+
+- [#535](https://github.com/kith-town/kith-town/pull/535) [`715f0ba`](https://github.com/kith-town/kith-town/commit/715f0badb297d169a041db860365bdf17f35276f) Thanks [@alxjrvs](https://github.com/alxjrvs)! - An account made with Discord or Google can add an email and password. `createAuth` answers `email/add/` (signed in just now: emails a link) and `password/add/` (the link's address and the chosen password), and `<st-sign-in view="add-password">` is the page the link opens (`password.pages.add`, by default `/add-password/`). A site's account page now says that Discord, Google and an email and password are linked on Kith.town.
+
+- [#522](https://github.com/kith-town/kith-town/pull/522) [`cd78eda`](https://github.com/kith-town/kith-town/commit/cd78eda1c3458a330e9995aac27e42c3205df991) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `zoneName` and `zoneLabel` name a time zone by its city alone, "New York (GMT-5)", by the city's present name.
+
 ## 4.0.0
 
 ### Major Changes
