@@ -132,6 +132,13 @@ test('one still forming names the day it is set to begin', async ({ page }) => {
   await expect(page.locator('body')).toContainText(/\d, \d+:\d\d (AM|PM) \S+/)
 })
 
+test('a running one with every seat taken says so, not that it takes nobody', async ({ page }) => {
+  await standIn(page, signedIn({ ...listing({ open: false, taken: 5, capacity: 5 }), ...OUT }))
+  await page.goto('/games/lantern-road')
+  await expect(page.getByText('All 5 seats taken')).toBeVisible()
+  await expect(page.getByText('Not accepting sign-ups')).toHaveCount(0)
+})
+
 test('one that isn’t public keeps its day to itself', async ({ page }) => {
   await standIn(page, signedIn({ ...listing({ visibility: 'organisers' }), ...OUT }))
   await page.goto('/games/lantern-road')

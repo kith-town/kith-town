@@ -73,9 +73,10 @@ function Facts({ listing }: { listing: Listing }) {
 
 function Seats({ listing: { state, open, capacity, taken } }: { listing: Listing }) {
   if (state === 'CONCLUDED') return <li>Concluded</li>
-  if (!open) return <li>Not accepting sign-ups</li>
+  const free = capacity === null ? null : Math.max(0, capacity - taken)
+  // Once it runs, a full one takes nobody: that it is full says why.
+  if (!open && (free !== 0 || state === 'FORMING')) return <li>Not accepting sign-ups</li>
   if (capacity === null) return null
-  const free = Math.max(0, capacity - taken)
   return (
     <li>
       <SeatSquares taken={taken} capacity={capacity} />

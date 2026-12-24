@@ -15,8 +15,9 @@ const OWN_MAIN: Record<string, string> = {
   'components/SplitPage.tsx': 'the split page itself',
   'components/Stage.tsx': 'signing in, and a page nobody is at',
   'components/Unreached.tsx': 'a wait for Kith.town to answer',
-  'pages/Front.tsx': 'the front page, with its slideshow',
-  'pages/Landing.tsx': 'the slideshow, and a game’s page signed out',
+  'pages/Front.tsx': 'the front page',
+  'pages/Landing.tsx': 'the slideshow',
+  'pages/Poster.tsx': 'a campaign’s own page signed out, dark over its art',
   'pages/SignedIn.tsx': 'the way back from signing in',
   'router.tsx': 'a wait on the way to the sign-in page'
 }
