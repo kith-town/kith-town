@@ -13,7 +13,6 @@ export function PartyTab() {
   const { slug, home, runs } = useCampaign()
   const seats = home?.roster ?? []
   const mine = seats.find(seat => seat.mine)
-  const forming = home?.listing.state === 'FORMING'
   const yours =
     home && mine ? (
       <YourCharacter
@@ -39,15 +38,13 @@ export function PartyTab() {
     )
   return home ? (
     <section className="panel">
-      <h2 className="panel-head label">{forming ? 'Signed up' : 'Party'}</h2>
+      <h2 className="panel-head label">Party</h2>
       <RosterRows
         seats={seats}
         empty={
-          !forming
-            ? 'Nobody’s in the party yet.'
-            : home.listing.open
-              ? 'Nobody’s signed up yet. Be the first.'
-              : 'Nobody’s signed up yet.'
+          home.listing.open
+            ? 'Nobody’s in the party yet. Be the first.'
+            : 'Nobody’s in the party yet.'
         }
       />
       {yours}

@@ -1,21 +1,15 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
-import { useCircleGames, useHomes, useMyTables, type Circle, type TableToRun } from '../api.ts'
+import { useCircleGames, useHomes, useMyTables, type Circle } from '../api.ts'
 import { GAME_SITES, type GameSite, useMakeTable } from '../make-on.ts'
 import { Button } from '@kithtown/ui/react/button'
 import { cardArt } from '../art.ts'
 import { CampaignThumb } from '../components/CampaignThumb.tsx'
+import { STATE } from '../components/Lifecycle.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { useMissing } from '../missing.tsx'
 import { StartCircle, useCirclesIRun } from './CirclePage.tsx'
 import { Failed, Unloaded } from '../components/Notice.tsx'
-
-const STATE: Record<TableToRun['state'], string> = {
-  RUNNING: 'Running',
-  FORMING: 'Forming',
-  HIATUS: 'On a break',
-  CONCLUDED: 'Concluded'
-}
 
 /** Campaigns' "You run": the ones you GM, every one in a circle you run, and where a new one is made. */
 export function YouRun() {
@@ -76,7 +70,9 @@ export function YouRun() {
                 <span className="table-list-words">
                   <span className="table-list-name">{table.name}</span>
                   <span className="muted">
-                    {STATE[table.state]} · {table.runs ? 'You run it' : 'In your circle'}
+                    {[STATE[table.state], table.runs ? 'You run it' : 'In your circle']
+                      .filter(Boolean)
+                      .join(' · ')}
                   </span>
                 </span>
               </Link>

@@ -482,7 +482,7 @@ export type paths = {
         };
         put?: never;
         /**
-         * Add one session to a campaign you run: a Session 0 (before it starts too), a special, an irregular evening
+         * Add one session to a campaign you run: a Session 0 (as many as it takes), a special, an irregular evening
          * @description Beside its regular ones, or instead of them. A named session takes no number; an unnamed one is the next number, in a campaign with no cadence only.
          */
         post: {
@@ -2386,8 +2386,8 @@ export type paths = {
         get?: never;
         put?: never;
         /**
-         * Move a campaign along its life: start it, rest it, bring it back or conclude it
-         * @description Starting a forming campaign puts everybody signed up to it on its roster.
+         * Move a campaign along its life: rest it, bring it back or conclude it
+         * @description A forming campaign starts by itself with its first regular session (a regular time, or a numbered session), which puts everybody signed up to it on its roster.
          */
         post: {
             parameters: {

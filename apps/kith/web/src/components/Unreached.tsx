@@ -10,6 +10,7 @@ import { InboxBlank } from '../pages/Inbox.tsx'
 import { PeopleBlank } from '../pages/People.tsx'
 import { PosterBlank } from '../pages/Poster.tsx'
 import { SurveyBlank } from '../pages/SurveyPage.tsx'
+import { SurveyResultsBlank } from '../pages/SurveyResults.tsx'
 import { accountWidth } from '../was-signed-in.ts'
 import { Header } from './Header.tsx'
 import { SplitBlank } from './SplitPage.tsx'
@@ -34,7 +35,9 @@ const TABS = ['', 'party', 'sessions', 'surveys', 'settings']
 
 /** Whether this address is one of a campaign's own, now or before each had one page. */
 const onCampaign = (path: string) => {
-  const [, at, id, tab = ''] = path.split('/')
+  const [, at, id, tab = '', under] = path.split('/')
+  // A survey's answers are a page of their own.
+  if (tab === 'surveys' && under) return false
   return id ? at === 'tables' || (at === 'games' && TABS.includes(tab)) : false
 }
 
@@ -42,6 +45,7 @@ const onCampaign = (path: string) => {
 function Blank() {
   const path = useRouterState({ select: state => state.location.pathname })
   if (onCampaign(path)) return <CampaignBlank />
+  if (/^\/games\/[^/]+\/surveys\/[^/]/.test(path)) return <SurveyResultsBlank />
   const [, at = '', under] = path.split('/')
   const Page = under && at !== 'surveys' ? undefined : PAGES[at]
   if (Page) return <Page />

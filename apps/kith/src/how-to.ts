@@ -39,9 +39,9 @@ export const HOW_TO: HowTo = {
         }
       ],
       notes: [
-        '**No seats left?** If the campaign hasn’t started, you go on its waitlist. If it’s already running, ask your GM to make room.',
+        '**No seats left?** If the campaign has no regular sessions yet, you go on its waitlist. Once it has, ask your GM to make room.',
         '**Does it use Discord?** Once you’re in the campaign, an invite to its server waits in your Inbox and on the campaign’s page. If you add Discord to your account later, you get it then.',
-        '**No link?** Some campaigns are public, and listed here once you’re signed in. “Ask to join” on a campaign’s page asks its GM for a seat, and you’re told when they answer. One that hasn’t started has “Interested” too, which asks for nothing: it just lets the GM know.'
+        '**No link?** Some campaigns are public, and listed here once you’re signed in. “Ask to join” on a campaign’s page asks its GM for a seat, and you’re told when they answer. One with no regular sessions yet has “Interested” too, which asks for nothing: it just lets the GM know.'
       ],
       action: { label: 'Open your Agenda', href: '/agenda' }
     },
@@ -50,7 +50,7 @@ export const HOW_TO: HowTo = {
       title: 'Say if you’re coming',
       summary: 'Silence counts as yes. One “can’t” is enough to stop and ask.',
       group: 'playing',
-      lede: 'Once a campaign is running, you’re down as coming to every session unless you say you can’t.',
+      lede: 'Once a campaign plays regularly, you’re down as coming to every session unless you say you can’t.',
       steps: [
         {
           title: 'Can’t make one? Say so early.',
@@ -108,7 +108,7 @@ export const HOW_TO: HowTo = {
         },
         {
           title: 'Make a campaign.',
-          text: 'Give it a name and a game system. It starts forming, so people can sign up while you get ready. “Also create on” gives it a page on SalvageUnion.io or Duality.town as well, for its character sheets.'
+          text: 'Give it a name and a game system. It accepts sign-ups right away. “Also create on” gives it a page on SalvageUnion.io or Duality.town as well, for its character sheets.'
         },
         {
           title: 'Send your players the invite link.',
@@ -119,8 +119,12 @@ export const HOW_TO: HowTo = {
           text: 'Change who can see the campaign to “Anyone” in Settings, and people can ask to join from its page. You say yes or no in your Inbox or on the Party tab. The switch there says whether people can ask at all. Your invite link works either way.'
         },
         {
-          title: 'Set the regular time, then press “Start campaign”.',
-          text: 'The time is in Settings, and the button is on the campaign’s Overview. From then on, Kith.town adds each session and asks who can’t make it.'
+          title: 'Play your Session 0.',
+          text: 'The checklist on the campaign’s Overview has a line for it. Add as many as you need, each with its own name and date.'
+        },
+        {
+          title: 'Set the regular time.',
+          text: 'It’s in Settings. Everyone signed up joins the party, and from then on Kith.town adds each session and asks who can’t make it.'
         }
       ],
       notes: [

@@ -552,6 +552,22 @@ describe('a Session 0 before the table starts', () => {
     expect(ask?.state).toBe('pending')
   })
 
+  it('is not put on hold by a campaign concluded before it starts, whoever is out', async () => {
+    const id = await sessionZero()
+    await answerSession(env, id, { person: 'ada' }, 'out')
+    expect((await sessions())[0]?.state).toBe('SCHEDULED')
+    await transition(env, 'umbra', 'CONCLUDED', 'gm')
+    expect((await sessions())[0]?.state).toBe('SCHEDULED')
+    const ask = await db(env)
+      .select()
+      .from(schema.jobs)
+      .where(eq(schema.jobs.id, `${GM_ASK_JOB}:${id}`))
+      .get()
+    expect(ask).toBeUndefined()
+    const party = await db(env).select().from(schema.campaignMembers).all()
+    expect(party.map(row => row.userId)).toContain('ada')
+  })
+
   it('takes their answer back with the place of somebody who leaves', async () => {
     const id = await sessionZero()
     await joinForming(env, 'umbra', 'gm')

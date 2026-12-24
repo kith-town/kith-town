@@ -205,7 +205,8 @@ async function upcomingFor(
 function nextStatesOf(state: CampaignState): CampaignState[] {
   switch (state) {
     case 'FORMING':
-      return ['RUNNING']
+      // It starts by itself (`src/campaigns/begin.ts`).
+      return ['CONCLUDED']
     case 'RUNNING':
       return ['HIATUS', 'CONCLUDED']
     case 'HIATUS':
@@ -227,7 +228,7 @@ function noteFor(
     return 'This campaign has concluded, so nothing more is coming.'
   }
   if (state === 'FORMING') {
-    return 'No regular sessions until the campaign starts. A Session 0 can go on now: add it here.'
+    return 'Nothing on the calendar yet. Add each Session 0 here, and set a regular time in Settings when you’re ready.'
   }
   if (state === 'HIATUS') {
     return 'It’s on a break, so no sessions show until you bring it back.'

@@ -60,7 +60,7 @@ test('a campaign not accepting sign-ups has no way in on its page', async ({ pag
     'GET /homes/lantern-road': home({ open: false })
   })
   await page.goto('/games/lantern-road')
-  await expect(page.getByRole('heading', { name: 'Signed up' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Party', exact: true })).toBeVisible()
   await expect(page.locator('.halves-actions')).toHaveCount(0)
 })
 

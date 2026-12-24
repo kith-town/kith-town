@@ -216,7 +216,7 @@ export function SignUps({
         </p>
         {signups.some(s => s.state === 'in') ? (
           <p className="muted small">
-            Everybody signed up joins as a player when you start it, on its Overview.
+            Everybody signed up joins the party once the campaign has a regular time.
           </p>
         ) : null}
         {forming && !players && !signups.length ? (

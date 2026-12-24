@@ -3614,6 +3614,117 @@ st-sign-in [part='switch'] + [part='switch']::before {
   }
 }
 
+/* A checklist's line starts with its tick, level with its name. */
+.step:has(> .tick) {
+  align-items: flex-start;
+}
+.step > .tick {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  font: 700 var(--text-meta) / 1 var(--font-body);
+}
+.step > .tick.done {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--panel);
+}
+.step > .tick + div {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.zeros {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-ui);
+}
+@media (max-width: 640px) {
+  .step > .tick + div {
+    flex: 1 1 calc(100% - 36px);
+  }
+}
+
+/* A survey's answers, a question a panel: the question largest, then who said what. */
+.table-list .sent-survey {
+  padding-left: 16px;
+}
+.answers {
+  padding: 16px;
+}
+.answers h2 {
+  margin: 0 0 12px;
+  max-width: 60ch;
+  font: 600 var(--text-title) / 1.3 var(--font-body);
+}
+.answers p {
+  margin: 0;
+}
+.answers dl {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+}
+.answers dt {
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+.answers dd {
+  margin: 4px 0 0;
+  max-width: 68ch;
+  font-size: var(--text-ui);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.answers dl.one {
+  margin-top: 16px;
+}
+.choices {
+  display: grid;
+  gap: 12px;
+  max-width: 560px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-ui);
+}
+.choices li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 16px;
+}
+.choices .choice {
+  font-weight: 600;
+}
+.choices .none {
+  color: var(--muted);
+}
+.choices .none .choice {
+  font-weight: 400;
+}
+.choices .share,
+.choices .muted {
+  grid-column: 1 / -1;
+}
+.choices .share {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--rule);
+  overflow: hidden;
+}
+.choices .share > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
 /* A person or a thing a line, short enough to read down: face, words, and what can be done at the end. */
 .short-rows {
   margin: 0;

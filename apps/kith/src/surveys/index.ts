@@ -8,6 +8,7 @@ import { dmOnce } from '../discord/admin-dm.ts'
 import { escapeMarkdown } from '../discord/markdown.ts'
 import { CURRENT_ORIGIN } from '../http/legacy-host.ts'
 import { rearmStatement } from '../jobs/arm.ts'
+import { placesAt, placesOf } from '../campaigns/claims.ts'
 import { notGhost } from '../campaigns/ghosts.ts'
 import type { SafetyCredit } from '../safety-credits.ts'
 
@@ -44,7 +45,7 @@ export interface SurveyInput {
   }[]
 }
 
-/** The players a survey asks: the table's `player` rows, now. */
+/** The players a survey asks, now: the table's `player` rows, and whoever has a place while it gets ready. */
 export async function playersOf(env: Env, campaignId: string): Promise<string[]> {
   const rows = await db(env)
     .select({ userId: schema.campaignMembers.userId })
@@ -57,7 +58,9 @@ export async function playersOf(env: Env, campaignId: string): Promise<string[]>
       )
     )
     .all()
-  return rows.map(r => r.userId)
+  // Signed up counts before the campaign has its roster: a Session 0 survey is for them too.
+  const places = await placesAt(env, [campaignId])
+  return [...rows.map(r => r.userId), ...places.map(place => place.userId)]
 }
 
 /** A survey's title and questions as they are kept, or why they can't be. */
@@ -252,7 +255,8 @@ export async function surveysWaitingOn(env: Env, userId: PersonId) {
       and(eq(schema.campaignMembers.userId, userId), eq(schema.campaignMembers.role, 'player'))
     )
     .all()
-  if (seats.length === 0) return []
+  const places = [...seats, ...(await placesOf(env, userId))]
+  if (places.length === 0) return []
   const open = await d
     .select({ survey: schema.surveys, table: schema.campaigns.name })
     .from(schema.surveys)
@@ -261,7 +265,7 @@ export async function surveysWaitingOn(env: Env, userId: PersonId) {
       and(
         inArray(
           schema.surveys.campaignId,
-          seats.map(s => s.campaignId)
+          places.map(s => s.campaignId)
         ),
         isNull(schema.surveys.closedAt),
         eq(schema.campaigns.staging, 0),

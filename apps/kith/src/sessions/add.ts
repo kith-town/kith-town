@@ -29,8 +29,9 @@ import { enforceEventCap } from '../campaigns/event-cap.ts'
  *   cadence's count and the table's maximum never notice it.
  * - **Unnamed**, at a table with no cadence: it is the table's next number.
  *   With a cadence the numbers belong to the anchor's arithmetic
- *   (`src/campaigns/recurrence.ts`), so there it has to be named. So does one
- *   before the table starts, which is a Session 0: the count starts with it.
+ *   (`src/campaigns/recurrence.ts`), so there it has to be named. A table still
+ *   getting ready starts with its first number (`src/campaigns/begin.ts`), so a
+ *   Session 0 there, or each of several, goes by its name.
  *
  * Its id is minted, unless it is added in one of the cadence's own evenings
  * not made yet: then it takes that evening's id, so it is that evening
@@ -75,8 +76,7 @@ export async function addSession(
 
   const title = input.title?.replace(/\s+/g, ' ').trim() || null
   const hasCadence = campaign.recurrenceAnchor !== null && campaign.intervalWeeks !== null
-  if (!title && (hasCadence || campaign.state === 'FORMING'))
-    return { ok: false, why: 'needs-name' }
+  if (!title && hasCadence) return { ok: false, why: 'needs-name' }
 
   const d = db(env)
   const circleId = circleOf(campaign)
