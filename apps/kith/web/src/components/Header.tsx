@@ -92,9 +92,6 @@ export function Header({
             Dashboard
             <InboxCount waiting={waiting} />
           </Link>
-          <Link to="/coc" activeProps={{ 'aria-current': 'page' }}>
-            Code of conduct
-          </Link>
           <Link to="/slideshow" activeProps={{ 'aria-current': 'page' }}>
             Slideshow
           </Link>

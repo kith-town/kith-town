@@ -273,7 +273,7 @@ export const HOW_TO: HowTo = {
         where:
           'the red button at the lower left of every page of your campaign, here and on its game site',
         told: 'Every open page of the campaign says so, and an alert goes up in its Discord channel if it has one.',
-        action: { label: 'Read the code of conduct', href: '/coc' }
+        action: { label: 'Open your Agenda', href: '/agenda' }
       }),
       notes: [
         '**In Discord?** Type **/stop-sign** or **/x-card** in your campaign’s server, or in a DM with Kith.town’s bot if you’re in the campaign here. It goes up at once, and only you see the answer.',

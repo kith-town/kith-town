@@ -263,7 +263,7 @@ test('the header’s links keep to one line on a phone', async ({ page, isMobile
     await page.setViewportSize({ width, height: 800 })
     await page.goto('/games')
     const links = page.getByRole('navigation', { name: 'Main' }).getByRole('link')
-    await expect(links).toHaveCount(4)
+    await expect(links).toHaveCount(3)
     await page.evaluate('document.fonts.ready.then(() => true)')
     const tops = await links.evaluateAll(all => all.map(a => a.getBoundingClientRect().top))
     expect(new Set(tops).size).toBe(1)

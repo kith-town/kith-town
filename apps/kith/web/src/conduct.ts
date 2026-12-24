@@ -10,8 +10,6 @@ export interface CampaignConduct {
 }
 export interface YourConduct {
   yours: string | null
-  /** The campaigns you play in that have one. */
-  playing: (CampaignConduct & { slug: string; name: string })[]
 }
 
 export const CONDUCT_MAX = 8000

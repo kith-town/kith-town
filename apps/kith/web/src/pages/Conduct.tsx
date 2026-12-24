@@ -1,40 +1,29 @@
 import { useState } from 'react'
-import { Link } from '@tanstack/react-router'
 import { Button } from '@kithtown/ui/react/button'
 import { ConductForm } from '../components/ConductForm.tsx'
-import { type YourConduct, useSaveYourConduct, useYourConduct } from '../conduct.ts'
+import { useSaveYourConduct, useYourConduct } from '../conduct.ts'
 import { Markdown } from '../markdown.tsx'
 import { useOpening } from '../opening.ts'
 import { useTogether } from '../together.ts'
 import { SplitPage } from '../components/SplitPage.tsx'
 
 /**
- * Codes of conduct, for everyone signed in: yours to write, shown on every
- * campaign you GM, and the ones of the campaigns you play in. There is no
- * site-wide one (Jrvs, Dec 23).
+ * Your own code of conduct, to write: every campaign you GM shows it. A GM's is
+ * read on their campaigns' pages and nowhere else, and there is no site-wide
+ * one (Jrvs, Dec 23), so only the account page and the guide link here.
  */
 export function Conduct() {
   const { data, error } = useYourConduct()
   const together = useTogether()
   return (
     <SplitPage
-      name="Code of conduct"
+      name="Your code of conduct"
       sideLabel="About it"
-      side={
-        <p className="side-line">
-          How you like to play, for the campaigns you run, and what the GMs of those you play in
-          have written.
-        </p>
-      }
+      side={<p className="side-line">How you like to play, for the campaigns you run.</p>}
     >
       <div className="stack halves-main" {...together}>
         {error ? <p className="notice error">{error.message}</p> : null}
-        {data ? (
-          <>
-            <Yours body={data.yours} />
-            <Playing playing={data.playing} />
-          </>
-        ) : null}
+        {data ? <Yours body={data.yours} /> : null}
       </div>
     </SplitPage>
   )
@@ -84,56 +73,5 @@ function Yours({ body }: { body: string | null }) {
         )}
       </div>
     </section>
-  )
-}
-
-/** Each GM's once, naming the campaigns it is for, then each campaign's own. */
-function Playing({ playing }: { playing: YourConduct['playing'] }) {
-  const gms = new Map<string, { name: string; body: string; campaigns: typeof playing }>()
-  for (const campaign of playing)
-    for (const { id, name, body } of campaign.gms) {
-      const gm = gms.get(id) ?? { name, body, campaigns: [] }
-      gm.campaigns.push(campaign)
-      gms.set(id, gm)
-    }
-  return (
-    <>
-      {[...gms].map(([id, gm]) => (
-        <section className="panel" key={id}>
-          <h2 className="panel-head label">From {gm.name}</h2>
-          <div className="panel-body stack">
-            <p className="muted">
-              For{' '}
-              {gm.campaigns.map((campaign, i) => (
-                <span key={campaign.slug}>
-                  {i === 0 ? '' : i === gm.campaigns.length - 1 ? ' and ' : ', '}
-                  <Link to="/games/$slug" params={{ slug: campaign.slug }}>
-                    {campaign.name}
-                  </Link>
-                </span>
-              ))}
-            </p>
-            <div className="prose">
-              <Markdown source={gm.body} />
-            </div>
-          </div>
-        </section>
-      ))}
-      {playing.map(({ slug, name, campaign }) =>
-        campaign === null ? null : (
-          <section className="panel" key={slug}>
-            <div className="panel-head label">
-              <h2>For {name}</h2>
-              <Link to="/games/$slug" params={{ slug }}>
-                Open its page
-              </Link>
-            </div>
-            <div className="panel-body prose">
-              <Markdown source={campaign} />
-            </div>
-          </section>
-        )
-      )}
-    </>
   )
 }

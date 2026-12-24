@@ -75,7 +75,7 @@ test('a form that takes its button’s place takes the keyboard, and gives it ba
 }) => {
   await standIn(page, {
     'GET /session': SIGNED_IN,
-    'GET /me/conduct': { yours: null, playing: [] }
+    'GET /me/conduct': { yours: null }
   })
   await page.goto('/coc')
   await page.getByRole('button', { name: 'Write yours' }).press('Enter')
