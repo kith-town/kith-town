@@ -15,7 +15,7 @@ export const PICKED = 'campaign.pick'
  * however often this is told), its players and a stop sign follow it (`followOnto`), it is
  * no longer one its last site deleted or refused, and a name it was given meanwhile is told there.
  */
-export async function linkMade(
+export function linkMade(
   env: Env,
   made: {
     campaignId: string
@@ -29,10 +29,10 @@ export async function linkMade(
     already: boolean
     actor: PersonId
   }
-): Promise<void> {
+): D1PreparedStatement[] {
   const { campaignId, site, label, url, name, already, actor } = made
   const linkId = crypto.randomUUID()
-  await env.DB.batch([
+  return [
     env.DB.prepare(
       `INSERT INTO links (id, target_type, target_id, label, url, kind, visibility, position)
        SELECT ?1, 'campaign', id, ?3, ?4, 'vtt', 'members',
@@ -71,7 +71,7 @@ export async function linkMade(
       sql: 'SELECT ?1 AS campaign_id, ?2 AS site',
       binds: [campaignId, site]
     })
-  ])
+  ]
 }
 
 /**

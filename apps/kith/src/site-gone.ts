@@ -20,6 +20,7 @@ import { SITE_ORIGINS } from './origins.ts'
 import type { PersonId } from './people.ts'
 import { enqueueUnprojection } from './projection/outbox.ts'
 import { SITE_IDS, SITES, type Site, withTimeout } from './sites.ts'
+import { copiedOn } from './site-links.ts'
 import { siteNamesOf } from './site-names.ts'
 
 /** What became of Kith's campaign: gone too, its GM asked, or left as it is. */
@@ -29,14 +30,20 @@ export async function siteCampaignGone(
   env: Env,
   site: Site,
   campaignId: string,
-  viewer: PersonId
+  viewer: PersonId,
+  /** The link of a site that keeps a copy, which asks before it deletes its own: that goes with it. */
+  link?: string
 ): Promise<SiteGoneAnswer> {
   const campaign = await env.DB.prepare(
     'SELECT state, coalesce(circle_id, ?2) AS circle_id FROM campaigns WHERE id = ?1'
   )
     .bind(campaignId, FIRST_CIRCLE_ID)
     .first<{ state: string; circle_id: string }>()
-  if (!campaign || campaign.state === 'CONCLUDED') return { outcome: 'kept' }
+  if (!campaign || campaign.state === 'CONCLUDED') {
+    const over = link === undefined ? [] : await deadTies(env, site, campaignId, link)
+    if (over !== 'unsure' && over.length > 0) await env.DB.batch(over)
+    return { outcome: 'kept' }
+  }
   if (!(await canAct(env, viewer, { circleId: campaign.circle_id, campaignId }))) {
     // Whose it is now may still want it for another.
     await rearm(db(env), [letGoJob(campaignId, site)])
@@ -44,7 +51,7 @@ export async function siteCampaignGone(
   }
   const [elsewhere, ties] = await Promise.all([
     linkedElsewhere(env, site, campaignId, viewer),
-    deadTies(env, site, campaignId)
+    deadTies(env, site, campaignId, link)
   ])
   if (ties === 'unsure') await rearm(db(env), [letGoJob(campaignId, site)])
   const letGo = ties === 'unsure' ? [] : ties
@@ -105,7 +112,7 @@ const charactersJob = (campaignId: string, site: Site, goneAt: number): ArmedJob
   runAt: Math.floor(Date.now() / 1000)
 })
 
-const letGoJob = (campaignId: string, site: Site): ArmedJob => ({
+export const letGoJob = (campaignId: string, site: Site): ArmedJob => ({
   id: `${LET_GO_JOB}:${site}:${campaignId}`,
   kind: LET_GO_JOB,
   payload: { campaignId, site },
@@ -135,7 +142,9 @@ export async function letGoAgain(env: Env, payload: Record<string, unknown>): Pr
 async function deadTies(
   env: Env,
   site: Site,
-  campaignId: string
+  campaignId: string,
+  /** Being deleted there now, so there is nothing to ask. */
+  link?: string
 ): Promise<D1PreparedStatement[] | 'unsure'> {
   const { name, binding } = SITES[site]
   const [rows, links] = await env.DB.batch<{ id: string; state?: string }>([
@@ -150,8 +159,11 @@ async function deadTies(
     ).bind(campaignId, name, SITE_ORIGINS[site])
   ])
   // Still being linked: what that leaves is read once it has settled.
-  if (rows?.results.some(({ state }) => state === 'waiting')) return 'unsure'
+  if (link === undefined && rows?.results.some(({ state }) => state === 'waiting')) return 'unsure'
   const ties = [
+    ...(link === undefined
+      ? []
+      : [env.DB.prepare('DELETE FROM site_links WHERE id = ?').bind(link)]),
     ...(rows?.results ?? []).map(({ id }) =>
       env.DB.prepare(
         `DELETE FROM site_backports WHERE campaign_id = ?1 AND site = ?2
@@ -162,7 +174,7 @@ async function deadTies(
       env.DB.prepare('DELETE FROM links WHERE id = ?').bind(id)
     )
   ]
-  if (ties.length === 0) return []
+  if (ties.length === 0 || link !== undefined) return ties
   try {
     const bound = binding(env)
     if (!bound) return []
@@ -210,10 +222,14 @@ export async function linkedElsewhere(
   env: Env,
   site: Site,
   campaignId: string,
-  viewer: PersonId
+  viewer: PersonId,
+  /** The sites that don't count, whatever they have. */
+  except: ReadonlySet<Site> = new Set()
 ): Promise<'yes' | 'no' | 'unsure'> {
+  const copied = await copiedOn(env, campaignId)
   const answers = await Promise.all(
-    SITE_IDS.filter(other => other !== site).map(async other => {
+    SITE_IDS.filter(other => other !== site && !except.has(other)).map(async other => {
+      if (copied.has(other)) return 'yes' as const
       const binding = SITES[other].binding(env)
       if (binding === undefined) return 'unsure' as const
       try {

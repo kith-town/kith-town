@@ -17,6 +17,271 @@
   ],
   "components": {
     "schemas": {
+      "CopyAnswer": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "number": {
+                "type": "integer",
+                "description": "The number of the copy the site has for this link now, whether or not it took this one."
+              }
+            },
+            "required": [
+              "number"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "gone": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ],
+                "description": "The site has no such campaign any more."
+              }
+            },
+            "required": [
+              "gone"
+            ]
+          }
+        ]
+      },
+      "CampaignCopy": {
+        "type": "object",
+        "properties": {
+          "link": {
+            "type": "string",
+            "description": "The link between the two campaigns, which a change is asked by.."
+          },
+          "number": {
+            "type": "integer",
+            "description": "Take a copy only when this is higher than the one you have, whichever link that was by."
+          },
+          "campaignId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          },
+          "siteCampaignId": {
+            "type": "string",
+            "description": "The site’s own id for its campaign."
+          },
+          "name": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "forming",
+              "running",
+              "ended"
+            ]
+          },
+          "shown": {
+            "type": "boolean",
+            "description": "False while its GM’s Kith account is switched off: show it nowhere."
+          },
+          "gm": {
+            "$ref": "#/components/schemas/CampaignPerson"
+          },
+          "players": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CampaignPerson"
+            },
+            "description": "Everybody else on it, whole: seat who is new, take off who is not here, and refuse none for want of room. Another person who runs it on Kith is one of them."
+          },
+          "invite": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The campaign’s one invite code (`kith.town/invite/<code>`), if it takes one."
+          },
+          "channel": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "guildId": {
+                "type": "string"
+              },
+              "channelId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "guildId",
+              "channelId"
+            ],
+            "description": "Its Discord channel on Kith. Null for one without: no campaign needs one. A channel picked on the site, as for its dice rolls, is the site’s own: a copy never sets or clears it."
+          }
+        },
+        "required": [
+          "link",
+          "number",
+          "campaignId",
+          "siteCampaignId",
+          "name",
+          "state",
+          "shown",
+          "gm",
+          "players",
+          "invite",
+          "channel"
+        ]
+      },
+      "CampaignPerson": {
+        "type": "object",
+        "properties": {
+          "person": {
+            "type": "string",
+            "description": "Kith’s own id for them, which a change names them by. It may be another in a later copy, once two of their accounts are made one, so find the site’s account by the names below."
+          },
+          "accountId": {
+            "type": "string",
+            "description": "Their Kith account."
+          },
+          "discordId": {
+            "type": "string",
+            "description": "The Discord they signed up with."
+          },
+          "attachedDiscord": {
+            "type": "string",
+            "description": "A Discord attached to an account from an email or Google sign-up."
+          },
+          "username": {
+            "type": "string",
+            "description": "Their Discord username."
+          },
+          "name": {
+            "type": "string",
+            "description": "Blank when Kith knows none."
+          },
+          "avatarUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "person",
+          "name",
+          "avatarUrl"
+        ]
+      },
+      "SiteLinkAnswer": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "ok": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "siteCampaignId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "name": {
+                "type": "string",
+                "description": "What the site calls it now."
+              },
+              "url": {
+                "type": "string",
+                "maxLength": 2000,
+                "description": "The campaign’s page on the site."
+              },
+              "takes": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "description": "The most players the site takes, its GM not counted. Null for any number."
+              },
+              "players": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "person": {
+                      "type": "string",
+                      "pattern": "^(?:\\d{17,20}|account:[A-Za-z0-9_-]{1,64})$",
+                      "description": "Their Discord id, or `account:<Kith account>`."
+                    },
+                    "name": {
+                      "type": "string",
+                      "maxLength": 100,
+                      "description": "Kept only for somebody Kith has no name for yet."
+                    }
+                  },
+                  "required": [
+                    "person"
+                  ]
+                },
+                "maxItems": 200,
+                "description": "Who plays on it there. Kith seats those it doesn’t have, and takes nobody off."
+              }
+            },
+            "required": [
+              "ok",
+              "siteCampaignId",
+              "url",
+              "takes",
+              "players"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "ok": {
+                "type": "boolean",
+                "enum": [
+                  false
+                ]
+              },
+              "refusal": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "ok",
+              "refusal"
+            ]
+          }
+        ]
+      },
+      "SiteLinkAsk": {
+        "type": "object",
+        "properties": {
+          "kithCampaignId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          },
+          "siteCampaignId": {
+            "type": "string",
+            "description": "The site’s campaign to link. Left out: the one linked to it already, else a new one for this GM."
+          },
+          "name": {
+            "type": "string"
+          },
+          "gm": {
+            "$ref": "#/components/schemas/CampaignPerson"
+          }
+        },
+        "required": [
+          "kithCampaignId",
+          "name",
+          "gm"
+        ]
+      },
       "Me": {
         "type": "object",
         "properties": {
@@ -5323,6 +5588,242 @@
           "next",
           "players",
           "capacity"
+        ]
+      },
+      "SiteCampaignStart": {
+        "type": "object",
+        "properties": {
+          "siteCampaignId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "campaignId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "description": "One of `GET /site-campaigns`, to be its Kith side. Left out, Kith makes one."
+          },
+          "site": {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string",
+                "maxLength": 2000,
+                "description": "The campaign’s page on the site."
+              },
+              "takes": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "description": "The most players the site takes, its GM not counted. Null for any number."
+              },
+              "players": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "person": {
+                      "type": "string",
+                      "pattern": "^(?:\\d{17,20}|account:[A-Za-z0-9_-]{1,64})$",
+                      "description": "Their Discord id, or `account:<Kith account>`."
+                    },
+                    "name": {
+                      "type": "string",
+                      "maxLength": 100,
+                      "description": "Kept only for somebody Kith has no name for yet."
+                    }
+                  },
+                  "required": [
+                    "person"
+                  ]
+                },
+                "maxItems": 200,
+                "description": "Who plays on it there. Kith seats those it doesn’t have, and takes nobody off."
+              }
+            },
+            "required": [
+              "url",
+              "takes",
+              "players"
+            ],
+            "description": "Send it once your site keeps copies: the answer then has the first."
+          }
+        },
+        "required": [
+          "siteCampaignId",
+          "name"
+        ]
+      },
+      "CampaignChanged": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "done",
+              "waitlisted",
+              "removed",
+              "asked",
+              "kept"
+            ],
+            "description": "`waitlisted`: joined, behind a full campaign that is still forming. For a deleted one, what became of Kith’s: `removed` too, its GM `asked` whether to end it, or `kept` for the other site."
+          },
+          "copy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CampaignCopy"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null once it is no longer linked."
+          }
+        },
+        "required": [
+          "outcome",
+          "copy"
+        ]
+      },
+      "CampaignChange": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "change": {
+                "type": "string",
+                "enum": [
+                  "join"
+                ]
+              },
+              "invite": {
+                "type": "string",
+                "maxLength": 64,
+                "description": "The code they followed. Left out for an invite of your site’s own from before it was linked."
+              }
+            },
+            "required": [
+              "change"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "change": {
+                "type": "string",
+                "enum": [
+                  "leave"
+                ]
+              }
+            },
+            "required": [
+              "change"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "change": {
+                "type": "string",
+                "enum": [
+                  "remove"
+                ]
+              },
+              "person": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            },
+            "required": [
+              "change",
+              "person"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "change": {
+                "type": "string",
+                "enum": [
+                  "rename"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              }
+            },
+            "required": [
+              "change",
+              "name"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "change": {
+                "type": "string",
+                "enum": [
+                  "hand-over"
+                ]
+              },
+              "person": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            },
+            "required": [
+              "change",
+              "person"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "change": {
+                "type": "string",
+                "enum": [
+                  "new-invite"
+                ]
+              },
+              "replaces": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 64,
+                "description": "The code you have, so asking twice makes one new code."
+              }
+            },
+            "required": [
+              "change",
+              "replaces"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "change": {
+                "type": "string",
+                "enum": [
+                  "delete"
+                ]
+              }
+            },
+            "required": [
+              "change"
+            ]
+          }
         ]
       }
     },
@@ -16651,7 +17152,612 @@
           }
         }
       }
+    },
+    "/site-campaigns": {
+      "get": {
+        "summary": "The campaigns the viewer runs that no game site has yet, newest first",
+        "description": "A game site’s Worker only, through its KithGateway binding.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "Who is asking: their Discord id, or `account:<Kith account>`."
+            },
+            "required": true,
+            "description": "Who is asking: their Discord id, or `account:<Kith account>`.",
+            "name": "kith-viewer",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The campaigns",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "campaigns": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campaignId": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "campaignId",
+                          "name"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "campaigns"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "They have no Kith.town account, or it is deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Give the viewer’s campaign on a game site its Kith side: a new one, or one they pick",
+        "description": "A game site’s Worker only, through its KithGateway binding. Asked again for the same campaign, it answers the same.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "Who is asking: their Discord id, or `account:<Kith account>`."
+            },
+            "required": true,
+            "description": "Who is asking: their Discord id, or `account:<Kith account>`.",
+            "name": "kith-viewer",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteCampaignStart"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "It had one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "campaignId": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                    },
+                    "copy": {
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/CampaignCopy"
+                        },
+                        {
+                          "description": "Left out for a GM who has never signed in to Kith, or a site that sent no `site`: the campaign stays the site’s own until Kith asks to link it."
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "campaignId"
+                  ]
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "It has one now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "campaignId": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                    },
+                    "copy": {
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/CampaignCopy"
+                        },
+                        {
+                          "description": "Left out for a GM who has never signed in to Kith, or a site that sent no `site`: the campaign stays the site’s own until Kith asks to link it."
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "campaignId"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not such an ask",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "They have no Kith.town account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It is another GM’s, or the one they picked can’t be linked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Another site can’t say just now whether the one they picked is free",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/site-campaigns/{id}": {
+      "get": {
+        "summary": "The newest copy of a linked campaign",
+        "description": "A game site’s Worker only, through its KithGateway binding. For its nightly check, so it names nobody.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "A copy’s `link`."
+            },
+            "required": true,
+            "description": "A copy’s `link`.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "The number you have: the answer’s is higher where Kith’s was put back."
+            },
+            "required": false,
+            "description": "The number you have: the answer’s is higher where Kith’s was put back.",
+            "name": "holds",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The copy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignCopy"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No longer linked: the campaign is the site’s own",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/site-campaigns/{id}/changes": {
+      "post": {
+        "summary": "Change a linked campaign, as the viewer",
+        "description": "A game site’s Worker only, through its KithGateway binding. Join, leave, take somebody off, rename, hand over, replace the invite, or delete. Each says how things should be, so asking again after no answer is safe. Keep the copy it answers; change nothing on your site first.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "A copy’s `link`."
+            },
+            "required": true,
+            "description": "A copy’s `link`.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Who is asking: their Discord id, or `account:<Kith account>`."
+            },
+            "required": true,
+            "description": "Who is asking: their Discord id, or `account:<Kith account>`.",
+            "name": "kith-viewer",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done, with the campaign as it is now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignChanged"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not such a change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not theirs to change, in words for them",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No longer linked: the campaign is the site’s own",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It can’t be done, in words for them",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/forget-characters": {
+      "post": {
+        "summary": "Take the viewer’s characters from this game site off Kith, as their account there goes",
+        "description": "A game site’s Worker only, through its KithGateway binding.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "Who is asking: their Discord id, or `account:<Kith account>`."
+            },
+            "required": true,
+            "description": "Who is asking: their Discord id, or `account:<Kith account>`.",
+            "name": "kith-viewer",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "names": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "names"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "They are off"
+          },
+          "400": {
+            "description": "Not a list of names",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
-  "webhooks": {}
+  "webhooks": {
+    "campaign": {
+      "post": {
+        "summary": "A linked campaign as it is now",
+        "description": "Called on the site’s `KithSite` entrypoint, by Kith’s own binding only. Sent after every change, and again until the site answers with this number or a higher one.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignCopy"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What the site has now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopyAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "link": {
+      "post": {
+        "summary": "Link a campaign on the site to one on Kith, making it if there is none",
+        "description": "Called on the site’s `KithSite` entrypoint, by Kith’s own binding only. Asked again, it answers the same. The first copy follows.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteLinkAsk"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What the site has of it, or why not in words",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteLinkAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "stopped": {
+      "post": {
+        "summary": "The stop sign went up or came down",
+        "description": "Called on the site’s `KithSite` entrypoint, by Kith’s own binding only. Both keep it, so it works while the other is away.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kithCampaignId": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                  },
+                  "rev": {
+                    "type": "integer",
+                    "description": "Let go any lower than the last."
+                  },
+                  "up": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "person": {
+                          "type": "object",
+                          "properties": {
+                            "accountId": {
+                              "type": "string"
+                            },
+                            "discordId": {
+                              "type": "string"
+                            },
+                            "attachedDiscord": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "name": {
+                          "type": "string",
+                          "description": "For `gm` alone."
+                        },
+                        "gm": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "accountId": {
+                              "type": "string"
+                            },
+                            "discordId": {
+                              "type": "string"
+                            },
+                            "attachedDiscord": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "person",
+                        "name",
+                        "gm"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "kithCampaignId",
+                  "rev",
+                  "up"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The presses of `up` taken down on the site",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "lifted": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "lifted"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "account": {
+      "post": {
+        "summary": "Whether somebody has an account on the site",
+        "description": "Called on the site’s `KithSite` entrypoint, by Kith’s own binding only.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "accountId": {
+                    "type": "string"
+                  },
+                  "discordId": {
+                    "type": "string"
+                  },
+                  "attachedDiscord": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "And the page that manages it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "held": {
+                      "type": "boolean"
+                    },
+                    "url": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "held",
+                    "url"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
 }

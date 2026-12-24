@@ -4,10 +4,14 @@ import { fakeKith } from '@kithtown/client/testing'
 import {
   adoptInput,
   answerKithSession,
+  askKithChange,
+  campaignCopyOf,
   forgetKithCharacters,
   KithRefusal,
   kithSiteAnswer,
+  linkAskOf,
   linkKithTable,
+  newestCopy,
   ProvisionRefusal,
   pressKithStop,
   isKithPerson,
@@ -599,5 +603,93 @@ describe('kithNamesHere', () => {
         sessions: 'sessions'
       })
     ).toEqual(['9'])
+  })
+})
+
+describe('a campaign’s copy, as a site keeps it', () => {
+  const linked = async () => {
+    const kith = fakeKith()
+    const answer = await siteGateway(kith.binding, '1').siteCampaign({
+      siteCampaignId: 'g1',
+      name: 'Mine',
+      site: { url: 'https://site.example/campaigns/g1/', takes: null, players: [{ person: '2' }] }
+    })
+    if (answer.copy === undefined) throw new Error('no copy')
+    return { kith, copy: answer.copy }
+  }
+
+  it('is taken whole or not at all', async () => {
+    const { copy } = await linked()
+    expect(campaignCopyOf(copy)).toEqual(copy)
+    for (const wrong of [
+      { gm: null },
+      { gm: { ...copy.gm, discordId: undefined } },
+      { players: [{ person: 'x' }] },
+      { number: '5' },
+      { state: 'RUNNING' },
+      { shown: undefined },
+      { channel: { guildId: '1' } },
+      { campaignId: 'not one' },
+      { name: ' ' }
+    ])
+      expect(campaignCopyOf({ ...copy, ...wrong })).toBeNull()
+    expect(campaignCopyOf(null)).toBeNull()
+  })
+
+  it('reads what a site is asked to link, by every name of its GM', async () => {
+    const { copy } = await linked()
+    const gm = { ...copy.gm, accountId: 'k1' }
+    expect(linkAskOf({ kithCampaignId: 'c1', name: 'Mine', gm })).toEqual({
+      kithCampaignId: 'c1',
+      name: 'Mine',
+      gm,
+      names: ['1', 'account:k1']
+    })
+    expect(linkAskOf({ kithCampaignId: 'c1', name: 'Mine' })).toBeNull()
+    expect(linkAskOf({ kithCampaignId: 'c1', name: 'Mine', gm, siteCampaignId: 5 })).toBeNull()
+  })
+
+  it('is changed on Kith, which answers the next one', async () => {
+    const { kith, copy } = await linked()
+    const joined = await askKithChange(kith.binding, '3', copy.link, {
+      change: 'join',
+      invite: copy.invite ?? ''
+    })
+    if (!joined.ok || joined.copy === null) throw new Error('not joined')
+    expect(joined.copy.players.map(({ discordId }) => discordId)).toEqual(['2', '3'])
+    expect(joined.copy.number).toBeGreaterThan(copy.number)
+    expect(await newestCopy(kith.binding, copy.link, copy.number)).toEqual(joined.copy)
+    const next = joined.copy.players[0]
+    if (next === undefined) throw new Error('nobody plays')
+    const handed = await askKithChange(kith.binding, '1', copy.link, {
+      change: 'hand-over',
+      person: next.person
+    })
+    expect(handed.ok && handed.copy?.gm.discordId).toBe('2')
+  })
+
+  it('says why a change was not made', async () => {
+    const { kith, copy } = await linked()
+    const rename = (binding: KithBinding | undefined, link = copy.link, viewer = '1') =>
+      askKithChange(binding, viewer, link, { change: 'rename', name: 'New' })
+    expect(await rename(undefined)).toMatchObject({ ok: false, why: 'away' })
+    expect(await rename(kith.binding, copy.link, '2')).toMatchObject({ ok: false, why: 'refused' })
+    expect(await rename(kith.binding, 'other')).toMatchObject({ ok: false, why: 'gone' })
+    expect(await newestCopy(kith.binding, 'other')).toBe('gone')
+    const failing: KithBinding = { fetch: async () => new Response('{}', { status: 500 }) }
+    expect(await rename(failing)).toMatchObject({ ok: false, why: 'unsure' })
+    expect(await newestCopy(failing, copy.link)).toBeNull()
+    kith.state.up = false
+    expect(await rename(kith.binding)).toMatchObject({ ok: false, why: 'away' })
+  })
+
+  it('is gone once deleted, however often that is asked', async () => {
+    const { kith, copy } = await linked()
+    for (const _ of [1, 2])
+      expect(await askKithChange(kith.binding, '1', copy.link, { change: 'delete' })).toEqual({
+        ok: true,
+        outcome: 'removed',
+        copy: null
+      })
   })
 })

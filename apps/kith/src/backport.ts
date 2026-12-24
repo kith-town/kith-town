@@ -26,10 +26,12 @@
 import type { KithPersonInput } from '@kithtown/worker/kith'
 import { discordOf } from './db/users.ts'
 import type { PersonId } from './people.ts'
-import { and, asc, eq, isNull, lt, or, sql } from 'drizzle-orm'
+import { and, asc, eq, isNull, lt, ne, or, sql } from 'drizzle-orm'
 import { db, schema } from './db/index.ts'
 import { httpsUrl } from './hub/knowledge.ts'
-import { followOnto } from './site-arrival.ts'
+import { followOnto, PICKED } from './site-arrival.ts'
+import { SITE_NAME_LIMIT } from './site-limits.ts'
+import { askLink, makeLink, type SiteSide, sweepLinks } from './site-linking.ts'
 import type { Env } from './env.ts'
 import { personOfSignIn, signInAccountOf } from './console/session.ts'
 import { isOff } from './privacy/switch-off.ts'
@@ -38,6 +40,7 @@ import {
   type AdoptInput,
   isHttps,
   KITH_ID,
+  type KithSiteBinding,
   SITES,
   type Site,
   SiteTimeout,
@@ -190,8 +193,7 @@ async function adoptOne(env: Env, row: Row, at: number, until: number): Promise<
   // Only while this try still holds it: a try whose claim ran out changes nothing.
   const held = and(key, eq(schema.siteBackports.claimedAt, at))
   const site = row.site as Site
-  const { name, binding } = SITES[site]
-  const bound = binding(env)
+  const bound = SITES[site].binding(env)
   const letGo = () => d.update(schema.siteBackports).set({ claimedAt: null }).where(held)
   if (!KITH_ID.test(row.campaignId)) {
     // No site takes it, and never will: kept as a refusal, not asked again.
@@ -210,9 +212,7 @@ async function adoptOne(env: Env, row: Row, at: number, until: number): Promise<
   try {
     // Never past the budget: the time left, or the sites' own timeout if sooner.
     answer = await withTimeout(
-      bound.adopt(
-        adoptInput(site, await siteNamesOf(env, row.gmUserId), row.siteCampaignId, row.campaignId)
-      ),
+      linkOrAdopt(env, bound, row),
       Math.max(1000, Math.min(SITE_ASK_MS, until - Date.now()))
     )
   } catch (error) {
@@ -234,6 +234,93 @@ async function adoptOne(env: Env, row: Row, at: number, until: number): Promise<
     console.error(`backport: ${site} answered nothing Kith.town can keep`, row.siteCampaignId)
     return
   }
+  await settle(env, row, at, url === undefined ? { refusal: refusal ?? null } : { url })
+}
+
+/**
+ * The site asked to link its campaign: by `link` where it keeps copies (`src/campaign-copy.ts`),
+ * with what it had merged at once, or by `adopt`.
+ */
+async function linkOrAdopt(env: Env, bound: KithSiteBinding, row: Row): Promise<unknown> {
+  const { site, siteCampaignId, campaignId, gmUserId: gm } = row
+  const campaign = await db(env).query.campaigns.findFirst({
+    columns: { name: true },
+    where: eq(schema.campaigns.id, campaignId)
+  })
+  const name = campaign?.name ?? ''
+  const answer = await askLink(env, site, { campaignId, siteCampaignId, name, gm })
+  if (answer === null)
+    return bound.adopt(adoptInput(site, await siteNamesOf(env, gm), siteCampaignId, campaignId))
+  if (!answer.ok) return answer
+  if (answer.siteCampaignId !== siteCampaignId) throw new Error(`${site} linked another campaign`)
+  await makeLink(env, {
+    campaignId,
+    site,
+    siteCampaignId,
+    gm,
+    siteName: answer.name,
+    side: answer
+  })
+  if (answer.name !== undefined) await takeSiteName(env, row, answer.name)
+  return answer
+}
+
+/**
+ * Made for the site's campaign, and just now shown to its GM: the name they gave it there since
+ * is its name. Not over one it had on Kith first (`PICKED`).
+ */
+async function takeSiteName(env: Env, row: Row, siteName: string): Promise<void> {
+  const name = siteName.trim().slice(0, SITE_NAME_LIMIT)
+  if (name === '') return
+  await env.DB.prepare(
+    `UPDATE campaigns SET name = ?2, updated_at = unixepoch() WHERE id = ?1 AND name != ?2
+       AND NOT EXISTS (SELECT 1 FROM audit_log WHERE target_type = 'campaign' AND target_id = ?1
+         AND action IN ('${PICKED}', 'campaign.update'))`
+  )
+    .bind(row.campaignId, name)
+    .run()
+}
+
+/**
+ * A campaign its site has just made and linked, as it asked for this side of it: shown to its GM
+ * and settled at once, with nothing more to ask the site (`src/gateway/`).
+ */
+export async function linkedFromSite(
+  env: Env,
+  site: Site,
+  gm: PersonId,
+  ask: { campaignId: string; siteCampaignId: string; name: string; side: SiteSide }
+): Promise<void> {
+  const { campaignId, siteCampaignId, name, side } = ask
+  const at = Math.floor(Date.now() / 1000)
+  await uncover(env, gm, at)
+  await makeLink(env, { campaignId, site, siteCampaignId, gm, siteName: name, side })
+  // Refused once, it is the site's own ask now.
+  const [row] = await db(env)
+    .update(schema.siteBackports)
+    .set({ state: 'waiting', refusal: null, claimedAt: at })
+    .where(
+      and(
+        eq(schema.siteBackports.site, site),
+        eq(schema.siteBackports.siteCampaignId, siteCampaignId),
+        ne(schema.siteBackports.state, 'linked')
+      )
+    )
+    .returning()
+  if (row === undefined) return
+  await settle(env, row, at, { url: side.url })
+}
+
+/** A row settled by its site's answer: linked, with the site's page, or refused. */
+async function settle(
+  env: Env,
+  row: Row,
+  at: number,
+  answer: { url: string } | { refusal: string | null }
+): Promise<void> {
+  const { name } = SITES[row.site]
+  const url = 'url' in answer ? answer.url : undefined
+  const refusal = 'refusal' in answer ? answer.refusal : null
   // Settled in one go, and only while this try holds the row, so a try that
   // settles nothing changes nothing: linked, the site's page is one of the
   // table's links, and whoever plays there already gets a seat on the site by a
@@ -241,7 +328,7 @@ async function adoptOne(env: Env, row: Row, at: number, until: number): Promise<
   const stillHeld = `site = ?1 AND site_campaign_id = ?2 AND state = 'waiting' AND claimed_at = ?3`
   const keyArgs = [row.site, row.siteCampaignId, at] as const
   const linkId = crypto.randomUUID()
-  const settle = [
+  await env.DB.batch([
     ...(url === undefined
       ? []
       : [
@@ -265,14 +352,13 @@ async function adoptOne(env: Env, row: Row, at: number, until: number): Promise<
         ]),
     env.DB.prepare(
       `UPDATE site_backports SET state = ?4, refusal = ?5, settled_at = ?3 WHERE ${stillHeld}`
-    ).bind(...keyArgs, url === undefined ? 'refused' : 'linked', refusal ?? null)
-  ]
-  await env.DB.batch(settle)
+    ).bind(...keyArgs, url === undefined ? 'refused' : 'linked', refusal)
+  ])
 }
 
 /**
  * The hourly sweep: every GM with a table still waiting who has signed in
- * since, or whose site was away when they did.
+ * since, or whose site was away when they did. Then those linked before their site kept copies.
  */
 export async function sweepBackports(env: Env, now: Date = new Date()): Promise<void> {
   const gms = await db(env)
@@ -288,4 +374,5 @@ export async function sweepBackports(env: Env, now: Date = new Date()): Promise<
     if (Date.now() > until) return
     await bringOnto(env, userId, now, until)
   }
+  await sweepLinks(env, until)
 }

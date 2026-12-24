@@ -7,6 +7,7 @@ import { nextEvening } from './recurrence.ts'
 import { joinForming, leaveForming } from './forming-signup.ts'
 import { asksForSeat, seatedOnSites } from './seat-asks.ts'
 import { joinedAnyway } from './joined-anyway.ts'
+import { takesSql } from './seats-taken.ts'
 import { byThemselves, lastSeatChange } from './seat-record.ts'
 import { placeJob } from '../jobs/place.ts'
 import { roleJob } from '../hub/game-role.ts'
@@ -41,7 +42,11 @@ export function mintCode(): string {
 export const INVITE_CODE = /^[A-Za-z0-9_-]{16,64}$/
 
 /** The table's live invite code, minted on the first ask. */
-export async function inviteOf(env: Env, campaignId: string, actor: PersonId): Promise<string> {
+export async function inviteOf(
+  env: Env,
+  campaignId: string,
+  actor: PersonId | null
+): Promise<string> {
   const live = await liveCode(env, campaignId)
   if (live) return live
   const code = mintCode()
@@ -193,13 +198,17 @@ export async function inviteFacts(
   const { campaigns, campaignMembers, games, signups } = schema
   const d = db(env)
   const row = await d
-    .select({ campaign: campaigns, gameName: games.name })
+    .select({
+      campaign: campaigns,
+      gameName: games.name,
+      takes: sql<number | null>`${sql.raw(takesSql('campaigns.id'))}`
+    })
     .from(campaigns)
     .leftJoin(games, eq(games.id, campaigns.gameId))
     .where(eq(campaigns.id, campaignId))
     .get()
   if (!row) return undefined
-  const { campaign } = row
+  const { campaign, takes } = row
   const forming = campaign.state === 'FORMING'
   const [seats, claims] = await Promise.all([
     d
@@ -227,7 +236,7 @@ export async function inviteFacts(
   ])
   // While it forms, its signups hold seats too, as `joinForming` counts them; then only its players.
   const taken = signedUpTo(seats, claims).size
-  const seatsLeft = campaign.capacity === null ? null : Math.max(0, campaign.capacity - taken)
+  const seatsLeft = takes === null ? null : Math.max(0, takes - taken)
   const claim = claims.find(one => one.userId === userId)
   const seated = userId !== undefined && seats.some(seat => seat.userId === userId)
   const words = await campaignWordsOf(env, await cmsGame(env, campaignId), campaign)
@@ -455,10 +464,9 @@ export async function takeRosterSeat(
          s.character_site
        FROM (SELECT 1) LEFT JOIN signups s ON s.target_type = 'campaign_forming'
          AND s.target_id = ?1 AND s.user_id = ?2 AND s.state <> 'out'
-       WHERE ((SELECT capacity FROM campaigns WHERE id = ?1) IS NULL
+       WHERE (${takesSql('?1')} IS NULL
           OR (SELECT count(*) FROM campaign_members
-              WHERE campaign_id = ?1 AND role = 'player' AND ghost = 0)
-             < (SELECT capacity FROM campaigns WHERE id = ?1))
+              WHERE campaign_id = ?1 AND role = 'player' AND ghost = 0) < ${takesSql('?1')})
          AND (?3 = 0 OR s.state = 'in')
        ON CONFLICT DO NOTHING`
     ).bind(campaignId, userId, fromSignup ? 1 : 0),
@@ -473,14 +481,13 @@ export async function takeRosterSeat(
 const playersOf = (campaignId: string) => sql`(SELECT count(*) FROM ${schema.campaignMembers}
     WHERE ${schema.campaignMembers.campaignId} = ${campaignId}
       AND ${schema.campaignMembers.role} = 'player' AND ${schema.campaignMembers.ghost} = 0)`
-const capacityOf = (campaignId: string) => sql`(SELECT ${schema.campaigns.capacity}
-    FROM ${schema.campaigns} WHERE ${schema.campaigns.id} = ${campaignId})`
 
 /** Whether a table's roster already holds as many players as it has seats. */
 async function full(env: Env, campaignId: string): Promise<boolean> {
   const row = await db(env)
     .select({
-      full: sql<number>`${capacityOf(campaignId)} IS NOT NULL AND ${playersOf(campaignId)} >= ${capacityOf(campaignId)}`
+      // Null, and so not full, for a campaign that takes any number.
+      full: sql<number | null>`${playersOf(campaignId)} >= ${sql.raw(takesSql('campaigns.id'))}`
     })
     .from(schema.campaigns)
     .where(eq(schema.campaigns.id, campaignId))

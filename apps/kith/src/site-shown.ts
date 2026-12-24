@@ -31,6 +31,8 @@ export async function tellSites(env: Env, now: Date): Promise<void> {
          WHERE length(w.id) <= 64 AND NOT EXISTS (SELECT 1 FROM site_shown t
            WHERE t.campaign_id = w.id AND t.site = ?1 AND t.hidden = w.hidden
              AND (t.answered = 1 OR t.tried_at > ?2))
+           -- Its copy there says so (\`src/campaign-copy.ts\`).
+           AND NOT EXISTS (SELECT 1 FROM site_links l WHERE l.campaign_id = w.id AND l.site = ?1)
          LIMIT ?3`
       )
         .bind(site, seconds - RETRY_SECONDS, BATCH)

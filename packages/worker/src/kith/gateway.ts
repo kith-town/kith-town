@@ -5,13 +5,19 @@ import { kithGateway } from '@kithtown/client'
 /** How long a call to Kith may take before Kith counts as away. */
 export const KITH_TIMEOUT_MS = 8_000
 
+/** Kith did not answer in time: what it was asked may be done all the same. */
+export class KithTimeout extends Error {
+  override name = 'KithTimeout'
+}
+
 /**
- * Kith's gateway (`KITH`, a service binding) as `viewer` ({@link KITH_PERSON}): a
+ * Kith's gateway (`KITH`, a service binding) as `viewer` ({@link KITH_PERSON}; undefined for
+ * nobody in particular): a
  * call that outlasts `timeoutMs` fails, so a slow Kith never holds a page.
  */
 export function siteGateway(
   kith: KithBinding,
-  viewer: string,
+  viewer: string | undefined,
   timeoutMs: number = KITH_TIMEOUT_MS
 ): KithClient {
   return kithGateway(
@@ -19,7 +25,7 @@ export function siteGateway(
       fetch: request =>
         new Promise<Response>((resolve, reject) => {
           const timer = setTimeout(
-            () => reject(new Error('Kith.town did not answer in time')),
+            () => reject(new KithTimeout('Kith.town did not answer in time')),
             timeoutMs
           )
           // Read whole inside the deadline, so a body that stalls after its headers fails too.

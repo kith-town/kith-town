@@ -1,3 +1,4 @@
+import { takesSql } from '../campaigns/seats-taken.ts'
 import { and, asc, eq, inArray, ne } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import type { PersonId } from '../people.ts'
@@ -122,7 +123,7 @@ async function campaignListing(
   // Switched off with its GM's account: nobody's to see until they are back.
   if (campaign.offAt !== null) return undefined
   const d = db(env)
-  const [claims, members] = await Promise.all([
+  const [claims, members, room] = await Promise.all([
     d
       .select({ userId: schema.signups.userId, state: schema.signups.state })
       .from(schema.signups)
@@ -139,8 +140,13 @@ async function campaignListing(
       .from(schema.campaignMembers)
       .innerJoin(schema.users, eq(schema.campaignMembers.userId, schema.users.id))
       .where(eq(schema.campaignMembers.campaignId, campaign.id))
-      .all()
+      .all(),
+    // Its own limit, or a lower one of a game site it is linked to.
+    env.DB.prepare(`SELECT ${takesSql('?1')} AS takes`)
+      .bind(campaign.id)
+      .first<{ takes: number | null }>()
   ])
+  const capacity = room?.takes ?? null
 
   const forming = campaign.state === 'FORMING'
   const roster = members.map(({ member }) => member)
@@ -148,7 +154,7 @@ async function campaignListing(
   // Somebody on its roster is past the queue, and past being only interested.
   const waiting = claims.filter(c => !roster.some(seat => seat.userId === c.userId))
   const mineClaim = claims.find(c => c.userId === viewer.userId)
-  const full = campaign.capacity !== null && signedUp.size >= campaign.capacity
+  const full = capacity !== null && signedUp.size >= capacity
   const mySeat = roster.find(seat => seat.userId === viewer.userId)
   // The same answer isMemberOf gives: whoever is only Interested is not in it.
   const isMember =
@@ -206,7 +212,7 @@ async function campaignListing(
     game: gameOf(game),
     ...words,
     lead: gm ? personFrom(gm.user) : null,
-    capacity: campaign.capacity,
+    capacity,
     // While forming, the roster's players and the signups; once it runs, the roster.
     taken: signedUp.size,
     waitlist: waiting.filter(c => c.state === 'waitlisted').length,

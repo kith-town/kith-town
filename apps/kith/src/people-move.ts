@@ -43,6 +43,7 @@ export const PERSON_COLUMNS: readonly (readonly [table: string, column: string])
   ['survey_templates', 'user_id'],
   ['person_conduct', 'user_id'],
   ['site_backports', 'gm_user_id'],
+  ['site_links', 'gm_user_id'],
   ['feedback', 'sender'],
   ['unread_news', 'user_id'],
   ['feed_aliases', 'user_id'],

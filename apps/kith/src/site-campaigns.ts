@@ -19,12 +19,16 @@
  * and names the pick as `campaignId`, which then stands for the campaign.
  */
 import { and, asc, eq, inArray, isNull, like, ne, or, sql } from 'drizzle-orm'
+import { SiteCampaignStart } from './api/v1/site-contract.ts'
 import { db, schema } from './db/index.ts'
 import { mintId } from './db/ids.ts'
 import type { Env } from './env.ts'
-import { HAND_OFF_SITES } from './hand-off-sites.ts'
+import { SITE_ORIGINS } from './origins.ts'
 import type { PersonId } from './people.ts'
+import { SITE_CAMPAIGN_ID_LIMIT, SITE_NAME_LIMIT } from './site-limits.ts'
 import { MAKING_SECONDS, PICKED } from './site-arrival.ts'
+import { copiedOn } from './site-links.ts'
+import type { SiteSide } from './site-linking.ts'
 import { siteNamesOf } from './site-names.ts'
 import { KITH_ID, lacksMethod, SITE_IDS, SITES, siteSays, type Site, withTimeout } from './sites.ts'
 
@@ -33,15 +37,13 @@ const MY_CAMPAIGNS = 'My campaigns'
 /** Its names: one made before Kith said "campaign" is still "My tables". */
 const CIRCLE_NAMES = [MY_CAMPAIGNS, 'My tables']
 
-/** The longest name or site id Kith takes from a site. */
-export const SITE_NAME_LIMIT = 100
-export const SITE_CAMPAIGN_ID_LIMIT = 100
-
 /** What a site asks for: its own id for the campaign, its name, and the table its GM picked, if one. */
 export interface SiteCampaignInput {
   readonly siteCampaignId: string
   readonly name: string
   readonly campaignId?: string
+  /** What the site has of it, from one that keeps copies (`src/campaign-copy.ts`). */
+  readonly side?: SiteSide
 }
 
 /** The table that stands for it on Kith, and whether this ask made it. */
@@ -56,6 +58,7 @@ export function siteCampaignInput(body: unknown): SiteCampaignInput | string {
     siteCampaignId?: unknown
     name?: unknown
     campaignId?: unknown
+    site?: unknown
   }
   const id = typeof ask.siteCampaignId === 'string' ? ask.siteCampaignId.trim() : ''
   const name = typeof ask.name === 'string' ? ask.name.trim() : ''
@@ -64,10 +67,14 @@ export function siteCampaignInput(body: unknown): SiteCampaignInput | string {
   if (name === '' || name.length > SITE_NAME_LIMIT)
     return `name is the campaign’s name, 1 to ${SITE_NAME_LIMIT} characters.`
   const { campaignId } = ask
-  if (campaignId === undefined) return { siteCampaignId: id, name }
+  const site = SiteCampaignStart.shape.site.safeParse(ask.site)
+  if (!site.success)
+    return 'site is what your site has of the campaign: its url, takes and players.'
+  const side = site.data === undefined ? {} : { side: site.data }
+  if (campaignId === undefined) return { siteCampaignId: id, name, ...side }
   if (typeof campaignId !== 'string' || !KITH_ID.test(campaignId))
     return 'campaignId is the id of a Kith.town campaign.'
-  return { siteCampaignId: id, name, campaignId }
+  return { siteCampaignId: id, name, campaignId, ...side }
 }
 
 /** A table id from a name: lower-case words joined by dashes, or `table` when none are left. */
@@ -127,7 +134,9 @@ export async function tablesToLink(
   /** Only this one of them, if it is one. */
   only?: string,
   /** Whether the one asking is who holds it while it is made on a site (`src/site-making.ts`). */
-  claimed = false
+  claimed = false,
+  /** The site that says one is its own already, linked there before it kept copies. */
+  on?: Site
 ): Promise<TableToLink[]> {
   const rows = await db(env)
     .select({ campaignId: schema.campaigns.id, name: schema.campaigns.name })
@@ -149,6 +158,7 @@ export async function tablesToLink(
         sql`NOT EXISTS (SELECT 1 FROM ${schema.siteBackports}
           WHERE ${schema.siteBackports.campaignId} = ${schema.campaigns.id}
             AND ${schema.siteBackports.state} != 'refused')`,
+        sql`NOT EXISTS (SELECT 1 FROM site_links k WHERE k.campaign_id = ${schema.campaigns.id})`,
         claimed
           ? undefined
           : sql`NOT EXISTS (SELECT 1 FROM site_making k WHERE k.campaign_id = ${schema.campaigns.id}
@@ -160,28 +170,30 @@ export async function tablesToLink(
   const free = await Promise.all(
     // An id the sites would refuse is never offered.
     rows.map(
-      async row => KITH_ID.test(row.campaignId) && !(await linksToASite(env, row.campaignId))
+      async row => KITH_ID.test(row.campaignId) && !(await linksToASite(env, row.campaignId, on))
     )
   )
   return rows.filter((_, index) => free[index])
 }
 
 /** The game sites' campaign pages: any other page there (a rule, a sheet) is only a link. */
-const SITE_CAMPAIGN_PAGES = Object.values(HAND_OFF_SITES).map(
-  address => `${new URL(address).origin}/campaigns/`
+const SITE_CAMPAIGN_PAGES = SITE_IDS.map(
+  site => [site, `${SITE_ORIGINS[site]}/campaigns/`] as const
 )
 
 /**
  * Whether a table's links hold a campaign on a game site. Not those written with its page
  * (`words`), which nobody can take off once that campaign is gone: the pick asks the sites.
  */
-async function linksToASite(env: Env, campaignId: string): Promise<boolean> {
+async function linksToASite(env: Env, campaignId: string, except?: Site): Promise<boolean> {
   const links = await db(env)
     .select({ url: schema.links.url })
     .from(schema.links)
     .where(and(eq(schema.links.targetType, 'campaign'), eq(schema.links.targetId, campaignId)))
     .all()
-  return links.some(({ url }) => SITE_CAMPAIGN_PAGES.some(page => url.startsWith(page)))
+  return links.some(({ url }) =>
+    SITE_CAMPAIGN_PAGES.some(([site, page]) => site !== except && url.startsWith(page))
+  )
 }
 
 /**
@@ -195,8 +207,10 @@ async function heldByASite(
   gm: string,
   sites: readonly Site[] = SITE_IDS
 ): Promise<boolean | undefined> {
+  const copied = await copiedOn(env, campaignId)
   const answers = await Promise.all(
     sites.map(async site => {
+      if (copied.has(site)) return true
       try {
         const bound = SITES[site].binding(env)
         if (bound === undefined) return false
@@ -259,7 +273,7 @@ async function pickedTable(
   env: Env,
   site: Site,
   gm: string,
-  { siteCampaignId, name }: SiteCampaignInput,
+  { siteCampaignId, name, side }: SiteCampaignInput,
   campaignId: string
 ): Promise<SiteCampaignAnswer> {
   // Asked twice at once, the other ask may have picked it by now: that is the answer.
@@ -268,9 +282,16 @@ async function pickedTable(
     if (now?.campaignId !== campaignId || now.state === 'refused') throw new SiteCampaignUnfit()
     return { campaignId, created: false }
   }
-  const free = await tablesToLink(env, gm)
+  // A site that keeps copies speaks for itself: one it has already may be linked anew.
+  const itself = side === undefined ? undefined : site
+  const free = await tablesToLink(env, gm, campaignId, false, itself)
   if (!free.some(table => table.campaignId === campaignId)) return unlessPicked()
-  const held = await heldByASite(env, campaignId, gm)
+  const held = await heldByASite(
+    env,
+    campaignId,
+    gm,
+    SITE_IDS.filter(one => one !== itself)
+  )
   if (held === true) return unlessPicked()
   if (held === undefined) throw new SiteCampaignUnsure()
   const d = db(env)

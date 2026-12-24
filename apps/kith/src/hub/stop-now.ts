@@ -23,6 +23,7 @@ import {
   recordFailure,
   release
 } from '../projection/publications.ts'
+import { copiedOn } from '../site-links.ts'
 import { siteNamesOf } from '../site-names.ts'
 import { lacksMethod, KITH_ID, SITE_IDS, SITES, type Site, withTimeout } from '../sites.ts'
 import { isPlayingIn } from './membership.ts'
@@ -196,6 +197,13 @@ export function resumedLater(env: Env, game: Game, down: readonly Alerted[]) {
 /** How long an alert waits to hear what the campaign's site calls it. */
 const NAMING_MS = 2_000
 
+/** Whether a site has the campaign: Kith's to say where it keeps a copy, else the site's. */
+async function linkedOn(env: Env, site: Site, id: string, ms?: number): Promise<boolean> {
+  if ((await copiedOn(env, id)).has(site)) return true
+  const linked = await withTimeout(SITES[site].binding(env)!.linked({ kithCampaignId: id }), ms)
+  return linked === true
+}
+
 /**
  * What the campaign's Discord calls the sign: on Duality.town it is the X Card
  * (Jrvs, 2026-12-22), so a campaign played there reads that name in its channel.
@@ -203,10 +211,8 @@ const NAMING_MS = 2_000
 export async function namingOf(env: Env, { kind, id }: Game): Promise<{ xCard: boolean }> {
   const binding = SITES['duality-town'].binding(env)
   if (kind !== 'campaign' || binding === undefined || !KITH_ID.test(id)) return { xCard: false }
-  const xCard = await withTimeout(binding.linked({ kithCampaignId: id }), NAMING_MS).catch(
-    () => false
-  )
-  return { xCard: xCard === true }
+  const xCard = await linkedOn(env, 'duality-town', id, NAMING_MS).catch(() => false)
+  return { xCard }
 }
 
 /** The job: say in the channel that heard the alert that play is on again, once, and only while it is. */
@@ -347,7 +353,7 @@ async function tellStop(env: Env, site: Site, id: string): Promise<void> {
   try {
     const signs = await pressesUp(env, game)
     // Who pressed is for a site the campaign is linked to, and no other.
-    if (signs.length > 0 && !(await withTimeout(binding.linked({ kithCampaignId: id })))) {
+    if (signs.length > 0 && !(await linkedOn(env, site, id))) {
       // Asked again while the pause is young, so a link made meanwhile shows it.
       const youngest = Math.max(...signs.map(({ sign }) => sign.createdAt))
       if (rev / 1000 - youngest >= UNLINKED_SECONDS) await told(env, site, id, asks)

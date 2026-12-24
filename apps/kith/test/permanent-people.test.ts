@@ -191,7 +191,12 @@ describe('the conversion', () => {
   })
 
   it('leaves no trigger that would write a Discord id again', async () => {
-    expect(await all("SELECT name FROM sqlite_master WHERE type = 'trigger'")).toEqual([])
+    expect(
+      await all(
+        // `site_links`' own (0078) raise a number and write no id.
+        "SELECT name FROM sqlite_master WHERE type = 'trigger' AND name NOT LIKE 'site_links_%'"
+      )
+    ).toEqual([])
   })
 })
 
@@ -204,7 +209,8 @@ const SINCE = [
   'site_seats.user_id',
   'unread_news.user_id',
   'join_requests.user_id',
-  'join_requests.decided_by'
+  'join_requests.decided_by',
+  'site_links.gm_user_id'
 ]
 
 it('converts every column that names a person', () => {

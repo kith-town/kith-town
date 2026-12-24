@@ -9,9 +9,11 @@ import {
   type AgendaEntry,
   type Answer,
   type Campaign,
+  type CampaignChange,
+  type CampaignChanged,
+  type CampaignCopy,
   type CampaignSessions,
   type CampaignTable,
-  type ErrorBody,
   KITH_VIEWER_HEADER,
   type KithBinding,
   type Seat,
@@ -22,6 +24,8 @@ import {
   type SiteCampaignGoneAnswer,
   type TablesToLink
 } from './index'
+import { json, refuse } from './testing-answers'
+import { changed, firstCopy } from './testing-copy'
 
 type Lines = Answer<'/homes/{slug}/lines', 'get'>
 type Intent = 'in' | 'out' | 'maybe'
@@ -88,6 +92,14 @@ export interface FakeKithState {
   gone: FakeKithSent[]
   /** Renames and hand-overs sent (`siteCampaignChanged`). */
   changed: FakeKithSent[]
+  /**
+   * The campaign as a site keeps it, once one linked it with `siteCampaign`'s `site`; null until
+   * then, and once deleted. Its number rises with each change. Change it here, number and all,
+   * to have something change on Kith.
+   */
+  copy: CampaignCopy | null
+  /** What sites asked to change about it (`changeCampaign`). */
+  changes: FakeKithSent[]
 }
 
 export interface FakeKith {
@@ -123,7 +135,9 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
     asked: [],
     forgotten: [],
     gone: [],
-    changed: []
+    changed: [],
+    copy: null,
+    changes: []
   }
 
   /** Who asked for each site campaign's table. */
@@ -301,7 +315,38 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
       askedBy.set(sent.siteCampaignId.trim(), viewer)
       state.asked.push({ viewer, body: sent })
       if (sent.campaignId !== undefined) state.free = false
-      return json<SiteCampaignAnswer>({ campaignId }, by === undefined ? 201 : 200)
+      if (sent.site !== undefined)
+        state.copy ??= firstCopy(
+          campaignId,
+          viewer,
+          { ...sent, site: sent.site },
+          picks ? name : sent.name
+        )
+      return json<SiteCampaignAnswer>(
+        { campaignId, ...(state.copy === null ? {} : { copy: state.copy }) },
+        by === undefined ? 201 : 200
+      )
+    }
+    const linked = route.match(/^(GET|POST) \/site-campaigns\/([^/]+)(\/changes)?$/)
+    if (linked !== null) {
+      const [, method, link = '', changes] = linked
+      const { copy } = state
+      const asked = sent as CampaignChange | undefined
+      if (method === 'POST' && changes !== undefined) {
+        if (viewer === null || typeof asked?.change !== 'string') return refuse(400, 'invalid')
+        state.changes.push({ viewer, body: asked })
+        if (copy?.link === link) {
+          const next = changed(copy, viewer, asked)
+          if (next instanceof Response) return next
+          state.copy = next.copy
+          return json<CampaignChanged>(next)
+        }
+        // Deleted before, and asked again.
+        if (asked.change === 'delete')
+          return json<CampaignChanged>({ outcome: 'removed', copy: null })
+      } else if (method === 'GET' && changes === undefined && copy?.link === link)
+        return json<CampaignCopy>(copy)
+      return refuse(404, 'not_found')
     }
     if (route === 'GET /site-campaigns')
       return json<TablesToLink>({
@@ -458,21 +503,6 @@ const person = (id: string): { id: string; name: string; avatarUrl: null } => ({
   name: id,
   avatarUrl: null
 })
-
-function json<T>(body: T, status = 200): Response {
-  return Response.json(body, { status })
-}
-
-const REFUSALS = {
-  invalid: 'Kith.town can’t read that.',
-  unauthenticated: 'Sign in first.',
-  forbidden: 'You are not a player there.',
-  not_found: 'No such table.',
-  conflict: 'That campaign already has a Kith table run by another GM.'
-} as const
-
-const refuse = (status: number, code: keyof typeof REFUSALS): Response =>
-  json<ErrorBody>({ error: { code, message: REFUSALS[code] } }, status)
 
 interface Character {
   name: string

@@ -9,6 +9,7 @@ import { rearmStatement } from '../jobs/arm.ts'
 import { placeJob, placeJobsOf } from '../jobs/place.ts'
 import { toldOnSites } from './claims.ts'
 import { asksForSeat } from './seat-asks.ts'
+import { takesSql } from './seats-taken.ts'
 import { backOnIt, comesOff } from './seat-record.ts'
 
 /**
@@ -210,8 +211,9 @@ export function nextInQueue(d: Db, campaignId: string) {
              AND NOT EXISTS (SELECT 1 FROM campaign_members m
                WHERE m.campaign_id = s.target_id AND m.user_id = s.user_id)
            ORDER BY s.position ASC, s.created_at ASC LIMIT 1)
-        AND ${seatedCount(campaignId)} < (SELECT c.capacity FROM campaigns c
-          WHERE c.id = ${campaignId} AND c.state = 'FORMING')`),
+        AND EXISTS (SELECT 1 FROM campaigns
+          WHERE id = ${campaignId} AND state = 'FORMING'
+            AND ${seatedCount(campaignId)} < ${sql.raw(takesSql('campaigns.id'))})`),
     placeJobsOf(d, campaignId)
   ] as const
 }
@@ -220,7 +222,7 @@ function formingCampaign(env: Env, campaignId: string) {
   return db(env)
     .select({
       state: schema.campaigns.state,
-      capacity: schema.campaigns.capacity,
+      capacity: sql<number | null>`${sql.raw(takesSql('campaigns.id'))}`,
       circleId: schema.campaigns.circleId
     })
     .from(schema.campaigns)
@@ -254,8 +256,8 @@ function seatedCount(campaignId: string) {
 export async function isFull(env: Env, campaignId: string): Promise<boolean> {
   const row = await db(env)
     .select({
-      full: sql<number>`${schema.campaigns.capacity} IS NOT NULL
-        AND ${seatedCount(campaignId)} >= ${schema.campaigns.capacity}`
+      // Null, and so not full, for a campaign that takes any number.
+      full: sql<number | null>`${seatedCount(campaignId)} >= ${sql.raw(takesSql('campaigns.id'))}`
     })
     .from(schema.campaigns)
     .where(eq(schema.campaigns.id, campaignId))

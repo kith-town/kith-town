@@ -9684,10 +9684,622 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/site-campaigns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The campaigns the viewer runs that no game site has yet, newest first
+         * @description A game site’s Worker only, through its KithGateway binding.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Who is asking: their Discord id, or `account:<Kith account>`. */
+                    "kith-viewer": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The campaigns */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            campaigns: {
+                                campaignId: string;
+                                name: string;
+                            }[];
+                        };
+                    };
+                };
+                /** @description They have no Kith.town account, or it is deleted */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Give the viewer’s campaign on a game site its Kith side: a new one, or one they pick
+         * @description A game site’s Worker only, through its KithGateway binding. Asked again for the same campaign, it answers the same.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Who is asking: their Discord id, or `account:<Kith account>`. */
+                    "kith-viewer": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SiteCampaignStart"];
+                };
+            };
+            responses: {
+                /** @description It had one */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            campaignId: string;
+                            copy?: components["schemas"]["CampaignCopy"] & unknown;
+                        };
+                    };
+                };
+                /** @description It has one now */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            campaignId: string;
+                            copy?: components["schemas"]["CampaignCopy"] & unknown;
+                        };
+                    };
+                };
+                /** @description Not such an ask */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description They have no Kith.town account */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description It is another GM’s, or the one they picked can’t be linked */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Another site can’t say just now whether the one they picked is free */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/site-campaigns/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The newest copy of a linked campaign
+         * @description A game site’s Worker only, through its KithGateway binding. For its nightly check, so it names nobody.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The number you have: the answer’s is higher where Kith’s was put back. */
+                    holds?: string;
+                };
+                header?: never;
+                path: {
+                    /** @description A copy’s `link`. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The copy */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CampaignCopy"];
+                    };
+                };
+                /** @description No longer linked: the campaign is the site’s own */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/site-campaigns/{id}/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change a linked campaign, as the viewer
+         * @description A game site’s Worker only, through its KithGateway binding. Join, leave, take somebody off, rename, hand over, replace the invite, or delete. Each says how things should be, so asking again after no answer is safe. Keep the copy it answers; change nothing on your site first.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Who is asking: their Discord id, or `account:<Kith account>`. */
+                    "kith-viewer": string;
+                };
+                path: {
+                    /** @description A copy’s `link`. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CampaignChange"];
+                };
+            };
+            responses: {
+                /** @description Done, with the campaign as it is now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CampaignChanged"];
+                    };
+                };
+                /** @description Not such a change */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not theirs to change, in words for them */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No longer linked: the campaign is the site’s own */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description It can’t be done, in words for them */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/forget-characters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take the viewer’s characters from this game site off Kith, as their account there goes
+         * @description A game site’s Worker only, through its KithGateway binding.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Who is asking: their Discord id, or `account:<Kith account>`. */
+                    "kith-viewer": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        names: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description They are off */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not a list of names */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 };
-export type webhooks = Record<string, never>;
+export type webhooks = {
+    campaign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A linked campaign as it is now
+         * @description Called on the site’s `KithSite` entrypoint, by Kith’s own binding only. Sent after every change, and again until the site answers with this number or a higher one.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CampaignCopy"];
+                };
+            };
+            responses: {
+                /** @description What the site has now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CopyAnswer"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    link: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link a campaign on the site to one on Kith, making it if there is none
+         * @description Called on the site’s `KithSite` entrypoint, by Kith’s own binding only. Asked again, it answers the same. The first copy follows.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SiteLinkAsk"];
+                };
+            };
+            responses: {
+                /** @description What the site has of it, or why not in words */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteLinkAnswer"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    stopped: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The stop sign went up or came down
+         * @description Called on the site’s `KithSite` entrypoint, by Kith’s own binding only. Both keep it, so it works while the other is away.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        kithCampaignId: string;
+                        /** @description Let go any lower than the last. */
+                        rev: number;
+                        up: {
+                            id: string;
+                            person: {
+                                accountId?: string;
+                                discordId?: string;
+                                attachedDiscord?: string;
+                            };
+                            /** @description For `gm` alone. */
+                            name: string;
+                            gm: {
+                                accountId?: string;
+                                discordId?: string;
+                                attachedDiscord?: string;
+                            } | null;
+                        }[];
+                    };
+                };
+            };
+            responses: {
+                /** @description The presses of `up` taken down on the site */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            ok: true;
+                            lifted: string[];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    account: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Whether somebody has an account on the site
+         * @description Called on the site’s `KithSite` entrypoint, by Kith’s own binding only.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        accountId?: string;
+                        discordId?: string;
+                        attachedDiscord?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description And the page that manages it */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            held: boolean;
+                            url: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+};
 export type components = {
     schemas: {
+        CopyAnswer: {
+            /** @description The number of the copy the site has for this link now, whether or not it took this one. */
+            number: number;
+        } | {
+            /**
+             * @description The site has no such campaign any more.
+             * @enum {boolean}
+             */
+            gone: true;
+        };
+        CampaignCopy: {
+            /** @description The link between the two campaigns, which a change is asked by.. */
+            link: string;
+            /** @description Take a copy only when this is higher than the one you have, whichever link that was by. */
+            number: number;
+            campaignId: string;
+            /** @description The site’s own id for its campaign. */
+            siteCampaignId: string;
+            name: string;
+            /** @enum {string} */
+            state: "forming" | "running" | "ended";
+            /** @description False while its GM’s Kith account is switched off: show it nowhere. */
+            shown: boolean;
+            gm: components["schemas"]["CampaignPerson"];
+            /** @description Everybody else on it, whole: seat who is new, take off who is not here, and refuse none for want of room. Another person who runs it on Kith is one of them. */
+            players: components["schemas"]["CampaignPerson"][];
+            /** @description The campaign’s one invite code (`kith.town/invite/<code>`), if it takes one. */
+            invite: string | null;
+            /** @description Its Discord channel on Kith. Null for one without: no campaign needs one. A channel picked on the site, as for its dice rolls, is the site’s own: a copy never sets or clears it. */
+            channel: {
+                guildId: string;
+                channelId: string;
+            } | null;
+        };
+        CampaignPerson: {
+            /** @description Kith’s own id for them, which a change names them by. It may be another in a later copy, once two of their accounts are made one, so find the site’s account by the names below. */
+            person: string;
+            /** @description Their Kith account. */
+            accountId?: string;
+            /** @description The Discord they signed up with. */
+            discordId?: string;
+            /** @description A Discord attached to an account from an email or Google sign-up. */
+            attachedDiscord?: string;
+            /** @description Their Discord username. */
+            username?: string;
+            /** @description Blank when Kith knows none. */
+            name: string;
+            avatarUrl: string | null;
+        };
+        SiteLinkAnswer: {
+            /** @enum {boolean} */
+            ok: true;
+            siteCampaignId: string;
+            /** @description What the site calls it now. */
+            name?: string;
+            /** @description The campaign’s page on the site. */
+            url: string;
+            /** @description The most players the site takes, its GM not counted. Null for any number. */
+            takes: number | null;
+            /** @description Who plays on it there. Kith seats those it doesn’t have, and takes nobody off. */
+            players: {
+                /** @description Their Discord id, or `account:<Kith account>`. */
+                person: string;
+                /** @description Kept only for somebody Kith has no name for yet. */
+                name?: string;
+            }[];
+        } | {
+            /** @enum {boolean} */
+            ok: false;
+            refusal: string;
+        };
+        SiteLinkAsk: {
+            kithCampaignId: string;
+            /** @description The site’s campaign to link. Left out: the one linked to it already, else a new one for this GM. */
+            siteCampaignId?: string;
+            name: string;
+            gm: components["schemas"]["CampaignPerson"];
+        };
         Me: {
             user: components["schemas"]["Person"];
             circles: components["schemas"]["Circle"][];
@@ -10969,6 +11581,64 @@ export type components = {
             next: number | null;
             players: number;
             capacity: number | null;
+        };
+        SiteCampaignStart: {
+            siteCampaignId: string;
+            name: string;
+            /** @description One of `GET /site-campaigns`, to be its Kith side. Left out, Kith makes one. */
+            campaignId?: string;
+            /** @description Send it once your site keeps copies: the answer then has the first. */
+            site?: {
+                /** @description The campaign’s page on the site. */
+                url: string;
+                /** @description The most players the site takes, its GM not counted. Null for any number. */
+                takes: number | null;
+                /** @description Who plays on it there. Kith seats those it doesn’t have, and takes nobody off. */
+                players: {
+                    /** @description Their Discord id, or `account:<Kith account>`. */
+                    person: string;
+                    /** @description Kept only for somebody Kith has no name for yet. */
+                    name?: string;
+                }[];
+            };
+        };
+        CampaignChanged: {
+            /**
+             * @description `waitlisted`: joined, behind a full campaign that is still forming. For a deleted one, what became of Kith’s: `removed` too, its GM `asked` whether to end it, or `kept` for the other site.
+             * @enum {string}
+             */
+            outcome: "done" | "waitlisted" | "removed" | "asked" | "kept";
+            /** @description Null once it is no longer linked. */
+            copy: components["schemas"]["CampaignCopy"] | null;
+        };
+        CampaignChange: {
+            /** @enum {string} */
+            change: "join";
+            /** @description The code they followed. Left out for an invite of your site’s own from before it was linked. */
+            invite?: string;
+        } | {
+            /** @enum {string} */
+            change: "leave";
+        } | {
+            /** @enum {string} */
+            change: "remove";
+            person: string;
+        } | {
+            /** @enum {string} */
+            change: "rename";
+            name: string;
+        } | {
+            /** @enum {string} */
+            change: "hand-over";
+            person: string;
+        } | {
+            /** @enum {string} */
+            change: "new-invite";
+            /** @description The code you have, so asking twice makes one new code. */
+            replaces: string | null;
+        } | {
+            /** @enum {string} */
+            change: "delete";
         };
     };
     responses: never;

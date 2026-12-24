@@ -4,7 +4,11 @@ import { Hono } from 'hono'
 import type { Env } from '../env.ts'
 import { v1Routes } from '../api/v1/routes.ts'
 import { otherDoorRefusal, siteSafetyAllows } from '../api/doors.ts'
-import { bringOnto, hasSignedIn, SIGN_IN_BUDGET_MS } from '../backport.ts'
+import { CampaignChange } from '../api/v1/site-contract.ts'
+import { bringOnto, hasSignedIn, linkedFromSite, SIGN_IN_BUDGET_MS } from '../backport.ts'
+import { copyFor, sendCopiesAfter } from '../campaign-copy.ts'
+import { AskRefused, changeLinked, linkedCopy } from '../site-asks.ts'
+import { linkBetween } from '../site-links.ts'
 import {
   SiteCampaignClash,
   SiteCampaignUnfit,
@@ -216,6 +220,18 @@ export async function gatewayFetch(
     return Response.json(answer)
   }
 
+  const linked = LINKED.exec(path)
+  if (linked) {
+    const [, link = '', changes] = linked
+    return linkedFetch(request, env, ctx, {
+      site,
+      link,
+      changes: changes !== undefined,
+      named,
+      viewer
+    })
+  }
+
   const refused = gatewayRefusal(request.method, path)
   if (refused) return refuse('forbidden', refused)
 
@@ -298,8 +314,63 @@ async function siteCampaignFetch(
   })
   if (answer instanceof Response) return answer
   if (answer instanceof Error) return refuse('conflict', answer.message)
+  const { campaignId, created } = answer
+  const status = created ? 201 : 200
+  const { side, siteCampaignId, name } = input
+  // It has said all Kith would ask, so a GM who has signed in has it linked by this answer.
+  if (side !== undefined && (await hasSignedIn(env, viewer)) && !(await isOff(env, viewer))) {
+    await linkedFromSite(env, site, viewer, { campaignId, siteCampaignId, name, side })
+    const link = await linkBetween(env, site, campaignId)
+    const copy = link && (await copyFor(env, link.id))
+    sendCopiesAfter(env, work => ctx.waitUntil(work))
+    return Response.json({ campaignId, ...(copy ? { copy } : {}) }, { status })
+  }
   ctx.waitUntil(bringOnto(env, viewer, new Date(), Date.now() + SIGN_IN_BUDGET_MS))
-  return Response.json({ campaignId: answer.campaignId }, { status: answer.created ? 201 : 200 })
+  return Response.json({ campaignId }, { status })
+}
+
+/** A linked campaign, by its copy's `link`: `/site-campaigns/{link}` and `/changes` (`src/site-asks.ts`). */
+const LINKED = /^\/site-campaigns\/([A-Za-z0-9-]{1,64})(\/changes)?$/
+
+async function linkedFetch(
+  request: Request,
+  env: Env,
+  ctx: ExecutionContext,
+  asked: {
+    site: Site
+    link: string
+    changes: boolean
+    named: string | undefined
+    viewer: string | undefined
+  }
+): Promise<Response> {
+  const { site, link, changes, named, viewer } = asked
+  if (request.method !== (changes ? 'POST' : 'GET')) return refuse('not_found', 'No such route.')
+  try {
+    if (!changes) {
+      const holds = Number(new URL(request.url).searchParams.get('holds') ?? Number.NaN)
+      return Response.json(
+        await linkedCopy(env, site, link, Number.isSafeInteger(holds) ? holds : undefined)
+      )
+    }
+    if (named === undefined) return refuse('invalid', `Name the person in ${VIEWER_HEADER}.`)
+    if (viewer === undefined) return refuse('forbidden', 'Kith.town has no such account.')
+    const change = CampaignChange.safeParse(await request.json().catch(() => undefined))
+    if (!change.success)
+      return refuse('invalid', change.error.issues[0]?.message ?? 'No such change.')
+    const changed = await changeLinked(env, site, link, viewer, change.data)
+    sendCopiesAfter(env, work => ctx.waitUntil(work))
+    return Response.json(changed)
+  } catch (error) {
+    if (error instanceof AskRefused) return refuse(error.code, error.message)
+    // Answered, not thrown: a site takes a call that never came back for one that changed nothing.
+    console.error(`${site} asked of a campaign it keeps a copy of, and it failed`, link, error)
+    if (changes) sendCopiesAfter(env, work => ctx.waitUntil(work))
+    return Response.json(
+      { error: { code: 'internal', message: 'Kith.town couldn’t finish that.' } },
+      { status: 500 }
+    )
+  }
 }
 
 export class KithGateway extends WorkerEntrypoint<Env> {

@@ -3,11 +3,12 @@
  * One site at a time: it is claimed first (`site_making`), so pressing twice, two GMs at
  * once, or another site while a slow one is still at it, never leaves it on both.
  */
+import { type AlsoMade, alsoMakeOn } from './also-make.ts'
 import type { Env } from './env.ts'
 import type { PersonId } from './people.ts'
 import { MAKING_SECONDS, PICKED } from './site-arrival.ts'
 import { freeToMake } from './site-campaigns.ts'
-import { type AlsoMade, alsoMakeOn, type Site, SITES } from './sites.ts'
+import { type Site, SITES } from './sites.ts'
 
 /** The site this campaign is being made on just now. */
 export async function makingOn(env: Env, campaignId: string): Promise<Site | null> {

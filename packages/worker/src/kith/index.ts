@@ -22,6 +22,8 @@
  *     {@link answerKithSession}, {@link syncKithSeat}, {@link pressKithStop} and
  *     {@link resumeKithStop}: Kith's gateway as a signed-in player, each refusal a {@link KithRefusal}
  *     with a code the site turns into its own words;
+ *   - {@link campaignCopyOf}, {@link linkAskOf}, {@link askKithChange} and {@link newestCopy}: the
+ *     copy a site keeps of a linked campaign, and how it asks Kith to change one;
  *   - {@link kithSafety}: what a campaign's Safety tab reads and writes there.
  *
  * Unbound, away or refusing, Kith shows nothing and the site's game plays on.
@@ -29,10 +31,14 @@
 
 import type {
   AgendaEntry,
+  CampaignCopy,
+  CopyAnswer,
   KithBinding,
   KithClient,
   ManagedTable,
-  ManagedTableMissing
+  ManagedTableMissing,
+  SiteLinkAnswer,
+  SiteLinkAsk
 } from '@kithtown/client'
 import { kithCampaignId, managedTable, readManagedTable } from '@kithtown/client'
 import { siteGateway } from './gateway'
@@ -44,6 +50,8 @@ import type { SeatInput, UnseatInput } from './seats'
 import type { RenamedInput, ShownInput } from './told'
 import { KITH_CAMPAIGN_ID } from './told'
 
+export type { KithChange, KithLinkAsk } from './copy'
+export { askKithChange, campaignCopyOf, linkAskOf, newestCopy } from './copy'
 export { siteGateway } from './gateway'
 export type { KithPersonInput } from './names'
 export { isKithPerson, kithNames, kithNamesHere } from './names'
@@ -293,6 +301,16 @@ export interface KithSite<Made extends { url: string } = { url: string }> {
   linked(input: { kithCampaignId: string }): Promise<boolean>
   /** The stop sign went up or came down on Kith. `lifted`: what it has up that was taken down on the site. */
   stopped(input: StoppedInput): Promise<StoppedAnswer>
+  /**
+   * The campaign as it is on Kith now ({@link campaignCopyOf}): kept whole when its `number` is
+   * higher than the one the site has, let go otherwise. A site with this and `link` is told no
+   * campaign it links from then on by `seat`, `unseat`, `shown` or `renamed`; Kith still asks
+   * `linked` and `seated` once, of those linked before. Its `channel` is Kith's for the campaign:
+   * one picked on the site, as for its dice rolls, is the site's own and stays as it is.
+   */
+  campaign?(copy: CampaignCopy): Promise<CopyAnswer>
+  /** Link a campaign of the site's to Kith's, or make one ({@link linkAskOf}), and say what it has. */
+  link?(ask: SiteLinkAsk): Promise<SiteLinkAnswer>
 }
 
 /**
