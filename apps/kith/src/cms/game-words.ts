@@ -1,11 +1,12 @@
 import type { PersonId } from '../people.ts'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import { circleOf } from '../circles/index.ts'
+import { chunks } from '../db/chunks.ts'
 import { db, schema } from '../db/index.ts'
 import type { Env } from '../env.ts'
 import { MEDIA_KEY, resetCmsCache } from './client.ts'
 import { bakeCuts, cutsImage } from './media-cuts.ts'
-import { GAME_SLUG, toGame, type CmsGame } from './content.ts'
+import { GAME_SLUG, cmsGames, toGame, type CmsGame } from './content.ts'
 
 /**
  * A table's own words, as its Settings edit them: what its
@@ -119,14 +120,42 @@ async function catalogHas(env: Env, id: string): Promise<boolean> {
   )
 }
 
+/** `campaignWordsOf` for a list: the entries and the catalog read once for them all, by campaign id. */
+export async function wordsOfCampaigns(
+  env: Env,
+  campaigns: readonly CampaignRow[]
+): Promise<Map<string, GameWords>> {
+  const games = new Map((await cmsGames(env)).map(game => [game.slug, game]))
+  const open = campaigns.map(campaign => campaign.id).filter(id => leavesOpen(games.get(id)))
+  const inCatalog = await Promise.all(
+    chunks(open).map(ids =>
+      db(env)
+        .select({ id: schema.games.id })
+        .from(schema.games)
+        .where(inArray(schema.games.id, ids))
+        .all()
+    )
+  )
+  const catalog = new Set(inCatalog.flat().map(game => game.id))
+  return new Map(
+    campaigns.map(campaign => [
+      campaign.id,
+      campaignWords(games.get(campaign.id), campaign, catalog.has(campaign.id))
+    ])
+  )
+}
+
+/** Whether an entry leaves it to the catalog to say whose it is. */
+const leavesOpen = (game: CmsGame | null | undefined): boolean =>
+  Boolean(game && !game.fromTablePage && game.declared === undefined)
+
 /** `campaignWords`, asking the catalog only when the entry leaves it open. */
 export async function campaignWordsOf(
   env: Env,
   game: CmsGame | null | undefined,
   campaign: CampaignRow
 ): Promise<GameWords> {
-  const open = game && !game.fromTablePage && game.declared === undefined
-  return campaignWords(game, campaign, open ? await catalogHas(env, campaign.id) : false)
+  return campaignWords(game, campaign, leavesOpen(game) && (await catalogHas(env, campaign.id)))
 }
 
 /** What the campaign's page says about it now, read fresh. */

@@ -47,8 +47,8 @@ const queuedAt = (campaignId: string, userId: PersonId) =>
     eq(schema.signups.state, 'waitlisted')
   )
 
-/** Where somebody's ask stands, for its page: `declined`, `pending`, or an answer that let them in. */
-export async function askState(
+/** Where somebody's ask stands: `declined`, `pending`, or an answer that let them in. */
+async function askState(
   env: Env,
   campaignId: string,
   userId: PersonId
@@ -59,6 +59,24 @@ export async function askState(
     .where(askOf(campaignId, userId))
     .get()
   return row?.state
+}
+
+/** Every ask somebody has made, by campaign: where it stands and when they made it. */
+export async function asksOf(
+  env: Env,
+  userId: PersonId
+): Promise<Map<string, Pick<Ask, 'state' | 'askedAt'>>> {
+  const { joinRequests } = schema
+  const rows = await db(env)
+    .select({
+      campaignId: joinRequests.campaignId,
+      state: joinRequests.state,
+      askedAt: joinRequests.askedAt
+    })
+    .from(joinRequests)
+    .where(eq(joinRequests.userId, userId))
+    .all()
+  return new Map(rows.map(({ campaignId, ...ask }) => [campaignId, ask]))
 }
 
 /**

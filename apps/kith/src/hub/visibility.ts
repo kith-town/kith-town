@@ -96,6 +96,20 @@ export async function canAct(
   return false
 }
 
+/** Every circle `canAct` lets them run, in one read: the ones they own. For a list, which can't ask circle by circle. */
+export async function circlesRunBy(
+  env: Env,
+  userId: PersonId | undefined
+): Promise<ReadonlySet<string>> {
+  if (!userId) return new Set()
+  const owned = await db(env)
+    .select({ id: schema.circles.id })
+    .from(schema.circles)
+    .where(eq(schema.circles.ownerUserId, userId))
+    .all()
+  return new Set(owned.map(circle => circle.id))
+}
+
 /**
  * Whether anybody at all can run a circle: its GM, the owner. A circle with
  * none is a missing setting rather than a refused person, so the console

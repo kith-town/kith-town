@@ -1,6 +1,7 @@
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import type { BatchItem } from 'drizzle-orm/batch'
 import type { Env } from '../env.ts'
+import { chunks } from './chunks.ts'
 import { db, schema } from './index.ts'
 import { FIRST_CIRCLE_ID } from '../circles/index.ts'
 
@@ -150,6 +151,27 @@ export async function getSetting<T>(
   // A key that is neither (a smoke tally, an unknown key) still lives in
   // `settings`, as it did before circles.
   return getGlobalSetting<T>(env, key as GlobalSettingKey)
+}
+
+/** One setting of many circles in one read, for a list: the circles that have written it. */
+export async function getSettings<T>(
+  env: Env,
+  key: SettingKey,
+  circleIds: readonly string[]
+): Promise<Map<string, T>> {
+  if (!CIRCLE_KEYS.has(key))
+    throw new Error(`${key} is not in circle_settings: read it with getSetting`)
+  const { circleSettings } = schema
+  const rows = await Promise.all(
+    chunks([...new Set(circleIds)]).map(ids =>
+      db(env)
+        .select({ circleId: circleSettings.circleId, value: circleSettings.value })
+        .from(circleSettings)
+        .where(and(eq(circleSettings.key, key), inArray(circleSettings.circleId, ids)))
+        .all()
+    )
+  )
+  return new Map(rows.flat().map(row => [row.circleId, row.value as T]))
 }
 
 /** Read one of the Kith calendar's keys, which belong to no circle. */

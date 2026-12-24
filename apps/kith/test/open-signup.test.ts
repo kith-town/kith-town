@@ -263,14 +263,17 @@ describe('connecting its server', () => {
 
 describe('where Kith has seen somebody', () => {
   it('remembers a server with a circle, to the day, and nothing for one without', async () => {
-    const { noteVisit, visitedCircles } = await import('../src/circles/visits.ts')
+    const { noteVisit } = await import('../src/circles/visits.ts')
     await env.DB.prepare(
       `UPDATE circles SET guild_id = 'g-home' WHERE id = '${FIRST_CIRCLE_ID}'`
     ).run()
     await noteVisit(testEnv(), '1001', 'g-home', new Date('2026-12-14T10:00:00Z'))
     await noteVisit(testEnv(), '1001', 'g-nobody', new Date('2026-12-14T10:00:00Z'))
     await noteVisit(testEnv(), undefined, 'g-home', new Date())
-    expect([...(await visitedCircles(testEnv(), '1001'))]).toEqual([FIRST_CIRCLE_ID])
+    const seen = await env.DB.prepare(
+      "SELECT circle_id FROM circle_visits WHERE user_id = '1001'"
+    ).all<{ circle_id: string }>()
+    expect(seen.results.map(row => row.circle_id)).toEqual([FIRST_CIRCLE_ID])
     await noteVisit(testEnv(), '1001', 'g-home', new Date('2026-12-15T10:00:00Z'))
     const row = await env.DB.prepare(
       "SELECT seen_at FROM circle_visits WHERE user_id = '1001'"

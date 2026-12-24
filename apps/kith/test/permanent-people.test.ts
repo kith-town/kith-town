@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { noteSeen, visitedCircles } from '../src/circles/visits.ts'
+import { noteSeen } from '../src/circles/visits.ts'
 import { openSession } from '@kithtown/worker/auth'
 import { d1Sql } from '@kithtown/worker/d1'
 import { issueLoginToken, readLoginToken } from '../src/console/cookies.ts'
@@ -263,7 +263,10 @@ describe('somebody new', () => {
     expect(await one('SELECT 1 FROM circle_visits')).toBeUndefined()
     const person = await rememberUser(env, dee)
     await noteSeen(env, click, NOW)
-    expect(await visitedCircles(env, person)).toEqual(new Set(['c1']))
+    expect(await one('SELECT user_id, circle_id FROM circle_visits')).toEqual({
+      user_id: person,
+      circle_id: 'c1'
+    })
   })
 
   it('takes back what outlived them, or was named by their Discord id alone', async () => {

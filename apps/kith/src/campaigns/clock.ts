@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { circleOf } from '../circles/index.ts'
 import { db, schema } from '../db/index.ts'
-import { SETTING_DEFAULTS, SETTING_KEYS, settingOr } from '../db/settings.ts'
+import { SETTING_DEFAULTS, SETTING_KEYS, getSettings, settingOr } from '../db/settings.ts'
 import type { Env } from '../env.ts'
 import type { PersonId } from '../people.ts'
 import type { ProjectionTarget } from '../projection/target.ts'
@@ -15,6 +15,15 @@ export interface ClockOf {
 /** A circle's zone, for its campaigns with none of their own and whatever belongs to no campaign. */
 export function circleZone(env: Env, circleId: string): Promise<string> {
   return settingOr<string>(env, SETTING_KEYS.timezone, SETTING_DEFAULTS.timezone, circleId)
+}
+
+/** `circleZone` for a list, read once for all of these circles. */
+export async function circleZones(
+  env: Env,
+  circleIds: readonly string[]
+): Promise<(circleId: string) => string> {
+  const zones = await getSettings<string>(env, SETTING_KEYS.timezone, circleIds)
+  return circleId => zones.get(circleId) ?? SETTING_DEFAULTS.timezone
 }
 
 /**
