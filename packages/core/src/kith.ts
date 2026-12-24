@@ -60,7 +60,7 @@ export function kithTopic({ site, keeps, action }: KithTopicOptions): HowToTopic
       }
     ],
     notes: [
-      '**You don’t have to visit Kith.town to play.** Your campaign’s page here shows its next session too.'
+      '**You don’t have to visit Kith.town to play.** Your campaign’s page here has a Kith.town tab, with the next session, who’s coming and your own answer.'
     ],
     action
   }

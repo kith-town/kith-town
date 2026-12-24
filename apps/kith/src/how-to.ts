@@ -41,7 +41,7 @@ export const HOW_TO: HowTo = {
       notes: [
         '**No seats left?** If the campaign hasn’t started, you go on its waitlist. If it’s already running, ask your GM to make room.',
         '**Does it use Discord?** Once you’re in the campaign, an invite to its server waits in your Inbox and on the campaign’s page. If you add Discord to your account later, you get it then.',
-        '**No link?** Some campaigns are public, and listed here once you’re signed in. “I Want To Play” on a campaign’s page asks its GM for a seat, and you’re told when they answer. “Interested” doesn’t: it just lets the GM know.'
+        '**No link?** Some campaigns are public, and listed here once you’re signed in. “I Want To Play” on a campaign’s page asks its GM for a seat, and you’re told when they answer. One that hasn’t started has “Interested” too, which asks for nothing: it just lets the GM know.'
       ],
       action: { label: 'Open your Agenda', href: '/agenda' }
     },
@@ -82,7 +82,7 @@ export const HOW_TO: HowTo = {
           items: [
             '**Email:** reminders, date polls, and word that a session moved or is off. It’s off until you turn it on, and needs an email or Google sign-in.',
             '**Calendar:** copy a link into your calendar app, and your sessions show up and stay up to date.',
-            '**Discord messages:** you can turn off the ones the bot sends you.'
+            '**Discord messages:** you can turn off the reminders, date polls and recaps the bot sends you. A survey from your GM still comes.'
           ]
         },
         {
@@ -108,7 +108,7 @@ export const HOW_TO: HowTo = {
         },
         {
           title: 'Make a campaign.',
-          text: 'Give it a name and a game. It starts forming, so people can sign up while you get ready.'
+          text: 'Give it a name and a game. It starts forming, so people can sign up while you get ready. “Also make it on” gives it a page on SalvageUnion.io or Duality.town as well, for its character sheets.'
         },
         {
           title: 'Send your players the invite link.',
@@ -116,12 +116,16 @@ export const HOW_TO: HowTo = {
         },
         {
           title: 'Or let people ask.',
-          text: 'Change who can see the campaign to “Anyone” in Settings, and people can ask to join from its page. You say yes or no in your Inbox. The switch on the Party tab turns sign-ups on and off, whenever you like.'
+          text: 'Change who can see the campaign to “Anyone” in Settings, and people can ask to join from its page. You say yes or no in your Inbox or on the Party tab. The switch there says whether people can ask at all. Your invite link works either way.'
         },
         {
           title: 'Set the regular time, then press “Start it”.',
           text: 'The time is in Settings, and the button is on the Sessions tab. From then on, Kith.town adds each session and asks who can’t make it.'
         }
+      ],
+      notes: [
+        '**After a session,** open it from the Record tab to check who came and write the recap. Your players read it on the campaign’s page.',
+        '**Already running it here?** Settings can make it on a game site too, and your players get their seats there.'
       ],
       action: { label: 'Open Campaigns you run', href: '/tables' }
     },
@@ -143,7 +147,7 @@ export const HOW_TO: HowTo = {
         }
       ],
       notes: [
-        '**Called it off by mistake?** Open the session from your campaign’s page and press “Put it back on”.',
+        '**Called it off by mistake?** Until it was due to start, open it from the campaign’s Sessions tab and press “Put it back on”.',
         '**When the answers are in,** pick the date in your Inbox, or keep the one it has. To end a poll early, open the session and press “Stop this poll”.',
         '**Didn’t answer at all?** That counts as coming, so remind your players to say when they can’t.',
         '**Happy to play with fewer?** Set how many players the campaign needs in its Settings. Then it counts yeses instead.'
@@ -228,6 +232,7 @@ export const HOW_TO: HowTo = {
         }
       ],
       notes: [
+        '**You see it there too.** Your campaign’s page on the game site has a Kith.town tab, with the next session and your answer to it.',
         '**Playing something else?** Kith.town works for any game. You just won’t have sheets linked to it.'
       ],
       action: { label: 'Open your Agenda', href: '/agenda' }
