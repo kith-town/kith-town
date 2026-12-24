@@ -1,5 +1,11 @@
 # @kithtown/client
 
+## 5.1.0
+
+### Minor Changes
+
+- [#539](https://github.com/kith-town/kith-town/pull/539) [`529bcda`](https://github.com/kith-town/kith-town/commit/529bcda1695b68ee4e2e48590597b16109de3518) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `<st-safety>`: a GM edits a line or veil, or makes it the other kind, and puts back one just removed; anybody adds one in a single step, with common ones to start from; and the list is read again every minute, so a change made on Kith.town or a game site shows on the others. New `change` in `SafetyChange`, `changeLine` on the client, and `conduct` and `box` slots for a site's own.
+
 ## 5.0.0
 
 ### Patch Changes
