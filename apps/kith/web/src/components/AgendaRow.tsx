@@ -20,15 +20,12 @@ export function statusOf(row: Row): { label: string; tone: string } | null {
 
 /**
  * Who can't make it. Whoever runs the campaign reads their names (`row.out`); anybody else only
- * how many, as an agenda row is shown to people who aren't at the table. `others` leaves you out,
- * where your own answer is said beside it.
+ * how many, as an agenda row is shown to people who aren't at the table.
  */
-export function outWords(row: Row, { others: apart = false } = {}): string | null {
+export function outWords(row: Row): string | null {
   if (row.state === 'CANCELLED') return null
   const you = row.myIntent === 'out' && !row.ghost
   const others = row.quorum.saidOut - (you ? 1 : 0)
-  if (you && apart)
-    return outWords({ ...row, myIntent: null, quorum: { ...row.quorum, saidOut: others } })
   if (row.out?.length) return `${listed([...(you ? ['You'] : []), ...row.out])} can’t make it`
   if (others <= 0) return you ? 'You can’t make it' : null
   if (you) return `You and ${others} ${others === 1 ? 'other' : 'others'} can’t make it`
@@ -46,22 +43,32 @@ export const countedTally = (row: Row): Row['tally'] =>
 export const needsAnswer = (row: Row) =>
   row.canAnswer && row.myIntent === null && !silenceIsYes(row) && !row.quorum.met
 
-/** Your own "out" is in the way: not one the GM already plays without, nor a ghost's. */
-const youHoldIt = (row: Row) => row.myIntent === 'out' && !row.excused && !row.ghost
+const ASKING = 'It’s on hold while the party picks another date.'
+const GM_DECIDES = 'It’s on hold while the GM decides whether to play, move it or call it off.'
 
-/** Why it is on hold and what happens next, as whoever reads it stands; nothing when it isn't, or a count decides. */
+/** Why it's on hold, where somebody else is out: with everybody back in only its GM can say it's on, and nobody has to act. */
 export function holdLine(row: Row): string | null {
-  // For whoever is at the table: a passer-by sees that it's on hold, and no more.
-  if (!row.inJeopardy || !silenceIsYes(row) || !row.role) return null
-  if (row.moving) return 'It’s on hold while the party picks another date.'
-  // Everybody is back in, and only its GM can say it's on.
-  if (row.quorum.met) return null
-  const out = youHoldIt(row)
-  if (row.role === 'gm')
-    return `${out ? 'You' : 'Somebody'} can’t make it, so it’s on hold until you decide.`
-  // Short, as it takes the place of a shorter line the moment they press the button.
-  if (out) return 'You can’t make it. Your GM decides.'
-  return 'Somebody can’t make it, so it’s on hold while the GM decides: play without them, find a new date, or call it off.'
+  if (!row.inJeopardy) return null
+  if (row.moving) return ASKING
+  if (row.quorum.saidOut <= (row.myIntent === 'out' ? 1 : 0)) return null
+  return row.role === 'gm'
+    ? 'Somebody can’t make it, so it’s on hold until you decide.'
+    : GM_DECIDES
+}
+
+/** What stands under your answer while you're in: why it's on hold, or that you needn't say a thing. */
+export const standLine = (row: Row): string =>
+  holdLine(row) ?? 'You’re down as coming unless you say you can’t.'
+
+/** And once you can't make it: who hears of it, and what they do about it. */
+export function outLine(row: Row, gm = 'Your GM'): string {
+  // While a poll is open nobody is asked to decide, and one that was on stays on.
+  if (row.moving) return row.inJeopardy ? ASKING : 'The party is picking another date.'
+  // Played without you already, so what holds it up is somebody else.
+  if (row.excused) return row.inJeopardy ? GM_DECIDES : `${gm} knows, and it’s on without you.`
+  return row.role === 'gm'
+    ? 'It’s on hold until you decide.'
+    : `${gm} knows, and will decide whether to play, move it or call it off.`
 }
 
 /** The next session that is on, what follows it, and those called off before it: whoever hasn't heard is still to be told. */
@@ -147,10 +154,10 @@ export function Answers({
           className="row-answer"
           size={size}
           sending={intent.isPending}
-          label={`${out ? 'Actually, I can' : 'I can’t make it'}: ${called}, ${comingDay(row.startsAt)}`}
+          label={`${out ? 'I can make it' : 'I can’t make it'}: ${called}, ${comingDay(row.startsAt)}`}
           onClick={() => choose(out ? 'in' : 'out')}
         >
-          {out ? 'Actually, I can' : 'I can’t make it'}
+          {out ? 'I can make it' : 'I can’t make it'}
         </SendButton>
       ) : (
         // biome-ignore lint/a11y/useSemanticElements: a row of buttons, styled as one segmented control; a fieldset would add a legend and its own box

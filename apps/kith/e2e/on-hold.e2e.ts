@@ -10,9 +10,14 @@ const held = {
 }
 
 for (const [name, over, says] of [
-  ['a player', {}, 'Somebody can’t make it, so it’s on hold while the GM decides'],
-  ['whoever is out', { myIntent: 'out' }, 'You can’t make it. Your GM decides.'],
-  ['whoever is played without', { myIntent: 'out', excused: true }, 'Somebody can’t make it'],
+  ['a player', {}, 'It’s on hold while the GM decides whether to play'],
+  ['whoever is out', { myIntent: 'out' }, 'Your GM knows, and will decide whether to play'],
+  [
+    'whoever is played without',
+    { myIntent: 'out', excused: true },
+    'It’s on hold while the GM decides'
+  ],
+  ['a GM with nothing to answer', { role: 'gm', canAnswer: false }, 'on hold until you decide'],
   ['a player, with a poll open', { moving: true }, 'on hold while the party picks another date']
 ] as const) {
   test(`on hold, ${name} reads what happens next`, async ({ page }) => {
@@ -24,7 +29,7 @@ for (const [name, over, says] of [
     })
     await page.goto('/')
     const next = page.locator('.next-session')
-    await expect(next).toContainText(says)
+    await expect(next.getByText(says).filter({ visible: true })).toBeVisible()
     await expect(next).toContainText('On hold')
     // Its row in the Agenda is marked, and says no more than who.
     await page.goto('/agenda')
@@ -34,6 +39,28 @@ for (const [name, over, says] of [
     await expect(only).not.toContainText('decide')
   })
 }
+
+test('out while a date poll is open claims no hold on one that is still on', async ({ page }) => {
+  await standIn(page, {
+    'GET /session': SIGNED_IN,
+    'GET /me': me,
+    'GET /me/tables': { tables: [] },
+    'GET /agenda': {
+      asOf: NOW,
+      rows: [
+        row(4, WEEK, {
+          myIntent: 'out',
+          moving: true,
+          quorum: { ...row(4, WEEK).quorum, saidOut: 1 }
+        })
+      ]
+    }
+  })
+  await page.goto('/')
+  const next = page.locator('.next-session')
+  await expect(next.getByText('The party is picking another date.')).toBeVisible()
+  await expect(next).not.toContainText(/on hold/i)
+})
 
 test('a home page leads with the next session that is on, under the one called off', async ({
   page

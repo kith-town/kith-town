@@ -62,7 +62,13 @@ function Home({ home, runs, plays }: { home: CampaignHome; runs: boolean; plays:
         <div className="panel-body stack">
           <CalledOff off={off} last={!next} />
           {next ? (
-            <NextSession key={next.sessionId} row={next} campaign={listing.name} within />
+            <NextSession
+              key={next.sessionId}
+              row={next}
+              campaign={listing.name}
+              gm={listing.lead?.name}
+              within
+            />
           ) : off.length ? null : (
             <p className="muted">
               {forming

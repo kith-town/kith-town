@@ -63,8 +63,8 @@ test('an answer keeps the keyboard’s place and is read aloud', async ({ page }
   expect((await button.boundingBox())?.width).toBe(wide)
   expect(await focused(page)).toBe('I can’t make it')
   answer()
-  await expect(button).toHaveText('Actually, I can')
-  expect(await focused(page)).toBe('Actually, I can')
+  await expect(button).toHaveText('I can make it')
+  expect(await focused(page)).toBe('I can make it')
   await expect(page.locator('.halves-main article').getByRole('status')).toHaveText(
     'You can’t make Session 4 of The Lantern Road. It’s on hold.'
   )
