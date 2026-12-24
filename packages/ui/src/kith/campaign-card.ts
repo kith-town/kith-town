@@ -1,8 +1,7 @@
 // <st-campaign-card>: one campaign as a card, the whole card a link to it.
-// Its art (or Kith.town's lattice of seats), its logo or an initial, its name, a line about
-// it, the game it plays, and at its foot when it meets next or how many seats
-// are open, with Kith.town's mark. Kith.town's front page drifts these across
-// the screen, and anybody can embed one on their own site.
+// Its art (or Kith.town's lattice of seats), its logo or an initial, its name, a line about it,
+// the game it plays, and at its foot when it meets next or how many seats are open, with
+// Kith.town's mark. Kith.town's front page drifts these; anybody can embed one on their own site.
 //
 //   <st-campaign-card .campaign=${campaign}></st-campaign-card>
 //   <st-campaign-card campaign='{"name":"The Salt Road", …}'></st-campaign-card>
@@ -17,8 +16,7 @@
 // colours and fonts, with only the mark in Kith.town's: a header with the button to the campaign on Kith.town, the
 // next session and who's coming (with the reader's In / Maybe / Out, fired as
 // `st-answer` for the site to save and hand back) over the last recap, and
-// beside them, where there is room, the sessions after it and the Discord
-// channel. Its data is the same `campaign`, with the optional member fields
+// beside them the sessions after it and the Discord channel. Its data is the same `campaign`, with the optional member fields
 // filled in; a site's own extras go in its `member` slot, under the recap. The words
 // are the site's (`open-label`, `next-label`, …).
 import { KITH_ACCOUNT_URL } from '@kithtown/core/kith'
@@ -27,12 +25,9 @@ import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
 import { StElement, define, emit } from '../internal/element'
 import { relFor } from '../internal/rel'
 import { tokens } from '../internal/styles'
-import {
-  KITHTOWN_STAMP_MARK_SMALL,
-  KITHTOWN_STAMP_MARK_VIEWBOX
-} from '../internal/kithtown-stamp-art'
+import { stampMark } from '../internal/kithtown-stamp-mark'
 import { day, sessionDay, time, when } from '../internal/campaign-card-dates'
-import { cssString, initial, initials, safeUrl } from '../internal/campaign-card-text'
+import { campaignWord, cssString, initial, initials, safeUrl } from '../internal/campaign-card-text'
 import { memberStyles } from '../internal/campaign-card-member-styles'
 import { publicStyles } from '../internal/campaign-card-public-styles'
 import type {
@@ -87,6 +82,8 @@ export class StCampaignCard extends StElement {
     openLabel: { type: String, attribute: 'open-label' },
     runningLabel: { type: String, attribute: 'running-label' },
     formingLabel: { type: String, attribute: 'forming-label' },
+    endedLabel: { type: String, attribute: 'ended-label' },
+    breakLabel: { type: String, attribute: 'break-label' },
     nextLabel: { type: String, attribute: 'next-label' },
     seatLabel: { type: String, attribute: 'seat-label' },
     seatsLabel: { type: String, attribute: 'seats-label' },
@@ -139,12 +136,15 @@ export class StCampaignCard extends StElement {
   declare target: string | undefined
   /** The IANA zone its dates are in, when not the reader's browser's own. */
   declare timeZone: string | undefined
-  /** The tag on a campaign taking signups. */
+  /** The tag on a campaign the reader could join now: signing up, a seat free, not theirs already. */
   declare openLabel: string
   /** The tag on a running one. */
   declare runningLabel: string
   /** The tag on one still forming that takes no signups right now. */
   declare formingLabel: string
+  /** The tag on one that is on a break. The tag on one that has ended is `ended-label`. */
+  declare breakLabel: string
+  declare endedLabel: string
   /** Before the date of its next session. */
   declare nextLabel: string
   /** After a count of one open seat, and of several. */
@@ -161,8 +161,6 @@ export class StCampaignCard extends StElement {
   /** After a count of one player, and of several, where there is room for it. */
   declare playerLabel: string
   declare playersLabel: string
-
-  // The member variant's words.
 
   /** Before a session's number: "Session 12". */
   declare sessionLabel: string
@@ -229,20 +227,22 @@ export class StCampaignCard extends StElement {
     this.variant = 'public'
     this.openLabel = 'Signing up'
     this.runningLabel = 'Running'
-    this.formingLabel = 'Starting soon'
-    this.nextLabel = 'Next game'
+    this.formingLabel = 'Forming'
+    this.breakLabel = 'On a break'
+    this.endedLabel = 'Concluded'
+    this.nextLabel = 'Next session'
     this.seatLabel = 'seat open'
     this.seatsLabel = 'seats open'
-    this.fullLabel = 'Table full'
+    this.fullLabel = 'Full'
     this.byLabel = 'kith.town'
     this.mineLabel = 'Yours'
-    this.gmLabel = 'Run by'
+    this.gmLabel = 'GM:'
     this.playerLabel = 'player'
     this.playersLabel = 'players'
     this.sessionLabel = 'Session'
     this.nothingLabel = 'Nothing scheduled yet'
     this.concludedLabel = 'This campaign has concluded.'
-    this.setUpLabel = 'Set its day on Kith.town and Kith.town asks the table who’s in.'
+    this.setUpLabel = 'Set its day on Kith.town and Kith.town asks everyone who’s in.'
     this.whoLabel = 'Who’s coming'
     this.answerLabel = 'Your answer'
     this.inLabel = 'In'
@@ -250,7 +250,7 @@ export class StCampaignCard extends StElement {
     this.outLabel = 'Out'
     this.channelLabel = 'Discord'
     this.channelOpenLabel = 'Open'
-    this.channelNameLabel = 'The table’s channel'
+    this.channelNameLabel = 'The campaign’s channel'
     this.noChannelLabel =
       'No channel yet. Pick one on Kith.town and rolls, reminders and recaps go there.'
     this.comingLabel = 'Coming up'
@@ -281,6 +281,14 @@ export class StCampaignCard extends StElement {
     const image = safeUrl(game.imageUrl)
     const logo = safeUrl(game.logoUrl)
     const foot = this.#foot(game)
+    const word = campaignWord(game)
+    const said = {
+      open: this.openLabel,
+      forming: this.formingLabel,
+      running: this.runningLabel,
+      break: this.breakLabel,
+      concluded: this.endedLabel
+    }
     const art = image ? `background-image: url("${cssString(image)}")` : ''
     return html`<a
       class="card"
@@ -292,9 +300,7 @@ export class StCampaignCard extends StElement {
       <div class=${image ? 'art' : 'art bare'} part="art" style=${art}>
         <span class="tags" part="tags">
           ${game.mine ? html`<span class="state" part="mine">${this.mineLabel}</span>` : nothing}
-          <span class=${game.open ? 'state open' : 'state'} part="state"
-            >${game.open ? this.openLabel : game.state === 'FORMING' ? this.formingLabel : this.runningLabel}</span
-          >
+          <span class=${word === 'open' ? 'state open' : 'state'} part="state">${said[word]}</span>
         </span>
         ${
           logo
@@ -589,10 +595,6 @@ export class StCampaignCard extends StElement {
       >${stampMark()}${this.byLabel}</span
     >`
   }
-}
-
-function stampMark(): TemplateResult {
-  return svg`<svg viewBox=${KITHTOWN_STAMP_MARK_VIEWBOX} fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d=${KITHTOWN_STAMP_MARK_SMALL}></path></svg>`
 }
 
 define('st-campaign-card', StCampaignCard)

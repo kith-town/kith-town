@@ -55,7 +55,7 @@ test('pressed by a player, it pauses the page until they resume', async ({ page 
   await sign.click()
   const asks = page.getByRole('dialog', { name: 'Press the Stop Sign?' })
   await expect(page.getByText('Nobody is told it was you, except your GM.')).toBeVisible()
-  await page.getByRole('button', { name: 'Not now' }).click()
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
   await expect(asks).toBeHidden()
   await sign.click()
   await page.getByRole('button', { name: 'Yes, stop the game' }).click()

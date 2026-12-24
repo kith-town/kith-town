@@ -22,39 +22,20 @@
 // apart by element, so one that keeps its element for a new answer keeps
 // its highlight).
 // Set `own` before the element first renders; it is not meant to change. Parts: input, results, result
-// (the highlighted one is also `active`), kicker, none.
+// (the highlighted one is also `active`), kicker, description, starters, none.
 import { css, html, nothing } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, PropertyValues, TemplateResult } from 'lit'
 import { StElement, define, emit, nextId } from './internal/element'
+import { type SearchResult, filterResults } from './internal/search-results'
 import { ringInside, tokens } from './internal/styles'
 
-/** One suggestion. */
-export interface SearchResult {
-  readonly id: string
-  readonly label: string
-  /** What it is: "Calling", "Creature". */
-  readonly kicker?: string
-  /** Where picking it goes. */
-  readonly href?: string
-}
+export type { SearchResult } from './internal/search-results'
+export { filterResults } from './internal/search-results'
 
 export type StSearchEvent = CustomEvent<{ readonly query: string }>
 export type StSelectEvent = CustomEvent<{ readonly result: SearchResult }>
 export type StSubmitEvent = CustomEvent<{ readonly query: string }>
 export type StOptionEvent = CustomEvent<{ readonly option: HTMLElement; readonly index: number }>
-
-/** The results whose label contains every word of `query`, case-insensitively. */
-export function filterResults(
-  results: readonly SearchResult[],
-  query: string
-): readonly SearchResult[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-  if (words.length === 0) return []
-  return results.filter(result => {
-    const label = result.label.toLowerCase()
-    return words.every(word => label.includes(word))
-  })
-}
 
 /** How long the list is still before its count is said, so typing is not talked over. */
 const SETTLE_MS = 500
@@ -128,9 +109,10 @@ export class StSearch extends StElement {
       }
       [role='option'] {
         display: flex;
+        flex-wrap: wrap;
         align-items: baseline;
         justify-content: space-between;
-        gap: var(--_space-3);
+        gap: 0 var(--_space-3);
         min-block-size: var(--_tap);
         padding: var(--_space-2) var(--_space-3);
         border-radius: var(--_radius);
@@ -143,6 +125,16 @@ export class StSearch extends StElement {
       /* The name keeps its words; what it is gives way, cut with an ellipsis. */
       .name {
         min-inline-size: 0;
+      }
+      .about {
+        flex: 0 0 100%;
+        color: var(--_ink-muted);
+        font-size: var(--_text-sm);
+      }
+      .starters {
+        padding: var(--_space-2) var(--_space-3) 0;
+        color: var(--_ink-muted);
+        font-size: var(--_text-sm);
       }
       .kicker {
         flex: 1 1 0;
@@ -167,6 +159,8 @@ export class StSearch extends StElement {
     query: { type: String },
     // Every assignment counts, even of the same array: it answers the latest query.
     results: { type: Array, hasChanged: () => true },
+    starters: { type: Array },
+    startersLabel: { type: String, attribute: 'starters-label' },
     filter: { type: Boolean },
     autoactive: { type: Boolean },
     own: { type: Boolean, reflect: true },
@@ -184,6 +178,10 @@ export class StSearch extends StElement {
   declare query: string
   /** The suggestions; as an attribute, JSON. */
   declare results: readonly SearchResult[]
+  /** Shown in the field before anything is typed: the lookups people make most. As an attribute, JSON. */
+  declare starters: readonly SearchResult[] | undefined
+  /** Over them: "Looked up often". */
+  declare startersLabel: string | undefined
   /** Narrow `results` by the query here, instead of waiting for the site to. */
   declare filter: boolean
   /** `inline` (the default) or `hero`. */
@@ -419,8 +417,14 @@ export class StSearch extends StElement {
     }
   }
 
+  /** Nothing is typed, and the site has something to offer. */
+  get #starting(): boolean {
+    return this.query.trim() === '' && (this.starters?.length ?? 0) > 0
+  }
+
   /** What the list shows now. */
   get shown(): readonly SearchResult[] {
+    if (this.#starting) return this.starters ?? []
     const results = this.results ?? []
     return this.filter ? filterResults(results, this.query) : results
   }
@@ -445,6 +449,7 @@ export class StSearch extends StElement {
       this.autoactive &&
       (changed.has('results') || changed.has('query') || changed.has('autoactive')) &&
       !this.#stale &&
+      !this.#starting &&
       this.active < 0 &&
       this.shown.length > 0
     ) {
@@ -477,14 +482,15 @@ export class StSearch extends StElement {
 
   /** Whether the list is on screen, as `render` decides it. */
   get #open(): boolean {
-    return this.expanded && this.query.trim() !== ''
+    return this.expanded && (this.query.trim() !== '' || this.#starting)
   }
 
   #input(event: Event): void {
     this.query = (event.target as HTMLInputElement).value
-    if (!this.filter) this.#stale = true
+    // The starters are never for an older query.
+    this.#stale = !this.filter && !this.#starting
     this.active = -1
-    this.expanded = this.query.trim() !== ''
+    this.expanded = this.query.trim() !== '' || this.#starting
     emit(this, 'st-search', { query: this.query })
   }
 
@@ -500,7 +506,8 @@ export class StSearch extends StElement {
     const shown = this.shown
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
-      if (shown.length === 0 || this.#stale || this.query.trim() === '') return
+      if (shown.length === 0 || (this.#stale && !this.#starting)) return
+      if (this.query.trim() === '' && !this.#starting) return
       // Reopening a closed list shows the highlighted suggestion before moving on.
       if (!this.expanded && this.active >= 0) {
         this.expanded = true
@@ -510,9 +517,9 @@ export class StSearch extends StElement {
       this.active = nextActive(this.active, event.key === 'ArrowDown' ? 1 : -1, shown.length)
     } else if (event.key === 'Enter') {
       const chosen =
-        !this.#open || this.#stale
+        !this.#open || (this.#stale && !this.#starting)
           ? undefined
-          : (shown[this.active] ?? (shown.length === 1 ? shown[0] : undefined))
+          : (shown[this.active] ?? (shown.length === 1 && !this.#starting ? shown[0] : undefined))
       if (chosen !== undefined) {
         event.preventDefault()
         this.pick(chosen)
@@ -552,10 +559,14 @@ export class StSearch extends StElement {
           this.expanded = false
         }}
         @focus=${() => {
-          this.expanded = this.query.trim() !== ''
+          this.expanded = this.query.trim() !== '' || this.#starting
+        }}
+        @click=${() => {
+          if (this.#starting) this.expanded = true
         }}
       />
       <ul id="results" role="listbox" part="results" aria-label=${this.label} ?hidden=${!open}>
+        ${this.#starting && this.startersLabel ? html`<li class="starters" part="starters" role="presentation">${this.startersLabel}</li>` : nothing}
         ${shown.map(
           (result, index) =>
             html`<li
@@ -569,6 +580,10 @@ export class StSearch extends StElement {
                   <span class="name">${result.label}</span>${
                     result.kicker
                       ? html`<span class="kicker" part="kicker">${result.kicker}</span>`
+                      : nothing
+                  }${
+                    result.description
+                      ? html`<span class="about" part="description">${result.description}</span>`
                       : nothing
                   }
                 </li>`

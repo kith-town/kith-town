@@ -97,6 +97,42 @@
         "default": "./dist/focus.js"
       }
     },
+    "./arrive": {
+      "import": {
+        "types": "./dist/arrive.d.ts",
+        "default": "./dist/arrive.js"
+      }
+    },
+    "./roving": {
+      "import": {
+        "types": "./dist/roving.d.ts",
+        "default": "./dist/roving.js"
+      }
+    },
+    "./stepper": {
+      "import": {
+        "types": "./dist/stepper.d.ts",
+        "default": "./dist/stepper.js"
+      }
+    },
+    "./stuck": {
+      "import": {
+        "types": "./dist/stuck.d.ts",
+        "default": "./dist/stuck.js"
+      }
+    },
+    "./held": {
+      "import": {
+        "types": "./dist/held.d.ts",
+        "default": "./dist/held.js"
+      }
+    },
+    "./react/held": {
+      "import": {
+        "types": "./dist/react/held.d.ts",
+        "default": "./dist/react/held.js"
+      }
+    },
     "./say": {
       "import": {
         "types": "./dist/say.d.ts",
@@ -545,6 +581,7 @@
     "./kith/sign-in.css": "./css/sign-in.css",
     "./focus.css": "./css/focus.css",
     "./ghost.css": "./css/ghost.css",
+    "./held.css": "./css/held.css",
     "./frame.css": "./css/frame.css",
     "./page.css": "./css/page.css",
     "./how-to.css": "./css/how-to.css",
@@ -782,7 +819,59 @@
         "default": "./dist/react/edit-name.js"
       }
     },
-    "./astro/edit-name": "./astro/EditName.astro"
+    "./astro/edit-name": "./astro/EditName.astro",
+    "./kith/campaign-row": {
+      "import": {
+        "types": "./dist/kith/campaign-row.d.ts",
+        "default": "./dist/kith/campaign-row.js"
+      }
+    },
+    "./kith/react/campaign-row": {
+      "import": {
+        "types": "./dist/kith/react/campaign-row.d.ts",
+        "default": "./dist/kith/react/campaign-row.js"
+      }
+    },
+    "./kith/astro/campaign-row": "./astro/kith/CampaignRow.astro",
+    "./save-bar": {
+      "import": {
+        "types": "./dist/save-bar.d.ts",
+        "default": "./dist/save-bar.js"
+      }
+    },
+    "./react/save-bar": {
+      "import": {
+        "types": "./dist/react/save-bar.d.ts",
+        "default": "./dist/react/save-bar.js"
+      }
+    },
+    "./astro/save-bar": "./astro/SaveBar.astro",
+    "./band": {
+      "import": {
+        "types": "./dist/band.d.ts",
+        "default": "./dist/band.js"
+      }
+    },
+    "./react/band": {
+      "import": {
+        "types": "./dist/react/band.d.ts",
+        "default": "./dist/react/band.js"
+      }
+    },
+    "./astro/band": "./astro/Band.astro",
+    "./menu": {
+      "import": {
+        "types": "./dist/menu.d.ts",
+        "default": "./dist/menu.js"
+      }
+    },
+    "./react/menu": {
+      "import": {
+        "types": "./dist/react/menu.d.ts",
+        "default": "./dist/react/menu.js"
+      }
+    },
+    "./astro/menu": "./astro/Menu.astro"
   },
   "scripts": {
     "build": "bun -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && bunup && bun scripts/tag-types.ts",

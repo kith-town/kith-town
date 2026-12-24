@@ -24,6 +24,10 @@ export interface SearchProps {
   readonly placeholder?: string | undefined
   readonly query?: string | undefined
   readonly results?: readonly SearchResult[] | undefined
+  /** Shown before anything is typed: the lookups people make most. */
+  readonly starters?: readonly SearchResult[] | undefined
+  /** Over the starters. */
+  readonly startersLabel?: string | undefined
   readonly filter?: boolean | undefined
   readonly autoactive?: boolean | undefined
   /** The children are the field and the list; the element drives them. */

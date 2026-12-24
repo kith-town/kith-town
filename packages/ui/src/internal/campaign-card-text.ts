@@ -1,3 +1,5 @@
+import type { CampaignCardData } from './campaign-card-data'
+
 /** A web address (https, http or relative) as it is, or none: never `javascript:` or the like. */
 export function safeUrl(url: string | null): string | undefined {
   if (!url) return undefined
@@ -23,4 +25,16 @@ export function initials(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean)
   const letters = words.length > 1 ? [words[0], words[words.length - 1]] : words
   return letters.map(word => [...(word ?? '')][0]?.toUpperCase() ?? '').join('')
+}
+
+/** The word on a campaign's card: "Signing up" only for a reader who could join it. */
+export type CampaignWord = 'open' | 'forming' | 'running' | 'break' | 'concluded'
+
+export function campaignWord(game: CampaignCardData): CampaignWord {
+  if (game.concluded) return 'concluded'
+  if (game.state === 'HIATUS') return 'break'
+  const within = game.mine === true || game.role !== undefined || game.seated === true
+  const free = game.capacity === null || game.players < game.capacity
+  if (game.open && free && !within) return 'open'
+  return game.state === 'FORMING' ? 'forming' : 'running'
 }

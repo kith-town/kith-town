@@ -13,6 +13,7 @@
 import { css, html, nothing } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, PropertyValues, TemplateResult } from 'lit'
 import { StElement, define, emit } from './internal/element'
+import { deepActive } from './internal/modal'
 import { tokens } from './internal/styles'
 
 export type StToggleEvent = CustomEvent<{ readonly open: boolean }>
@@ -331,11 +332,16 @@ export class StPopover extends StElement {
 
   /** Focus is on something in the panel (not on the trigger). */
   #focusInPanel(): boolean {
-    // Inside another shadow root, that root knows the focused element; the document only its host.
-    const active = (this.getRootNode() as Document | ShadowRoot).activeElement
-    if (active === null || !this.contains(active)) return false
-    const holder = [...this.children].find(child => child.getAttribute('slot') === 'trigger')
-    return holder === undefined || !holder.contains(active)
+    const panel = this.#panel
+    // Up from the focused element the way the page is drawn, through slots and
+    // shadow roots: `<st-menu>` passes the site's own items on through its slot.
+    let at: Node | null = deepActive()
+    while (at !== null && at !== panel)
+      at =
+        (at instanceof Element && at.assignedSlot) ||
+        at.parentNode ||
+        ((at as ShadowRoot).host ?? null)
+    return at !== null
   }
 
   /** Watches the element the trigger lays out as, for whether it shows. */

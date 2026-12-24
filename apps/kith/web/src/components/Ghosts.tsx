@@ -1,6 +1,6 @@
 import { Ghost } from '@kithtown/ui/react/ghost'
 import { type CSSProperties, type ReactNode, useCallback, useLayoutEffect, useState } from 'react'
-import type { Together } from '../together.ts'
+import type { Held } from '@kithtown/ui/react/held'
 import { heightOf, keepHeight, type HeldPart } from '../was-signed-in.ts'
 
 /** How long a wait goes on before its bars show, so a quick page never flashes them. */
@@ -43,7 +43,7 @@ function PageGhosts({ of }: { of: Shape }) {
   const delay = useGhostDelay()
   const said = (n: number) => (n === 0 ? {} : { label: '' })
   return (
-    <div className={of === 'cards' ? 'ghosts grid' : 'ghosts stack'} style={delay}>
+    <div className={of === 'cards' ? 'st-ghosts grid' : 'st-ghosts stack'} style={delay}>
       {of === 'words' ? (
         <Ghost heading lines={6} />
       ) : of === 'cards' ? (
@@ -64,8 +64,8 @@ function PageGhosts({ of }: { of: Shape }) {
   )
 }
 
-/** A page's ghosts while its parts are held (together.ts), and nothing once they show. */
-export function Ghosts({ when, of = 'rows' }: { when: Together; of?: Shape }) {
+/** A page's ghosts while its parts are held (@kithtown/ui/held.css), and nothing once they show. */
+export function Ghosts({ when, of = 'rows' }: { when: Held; of?: Shape }) {
   return when['data-waiting'] === 'held' ? <PageGhosts of={of} /> : null
 }
 

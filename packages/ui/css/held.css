@@ -1,0 +1,33 @@
+/*
+ * @kithtown/ui a page that waits for its first answers (`@kithtown/ui/held`).
+ * The element its parts are in, a flex or grid column, wears data-waiting="held"
+ * or "late". In it `.st-stands` needs no answer and shows at once, `.st-ghosts` is
+ * the room held for the rest (`<st-ghost>`s), and all else is laid out unseen.
+ * Take `.st-ghosts` out of the page once nothing waits.
+ */
+:where([data-waiting='held']) > :where(:not(h1, .st-stands, .st-ghosts)) {
+  visibility: hidden;
+  order: 2;
+}
+:where([data-waiting]) > :where(.st-ghosts) {
+  order: 1;
+}
+/* The footer comes with the page, never high on it first, and waits four seconds at most. */
+:where(body:has([data-waiting='held'])) :where(st-footer) {
+  animation: st-held-until 0s 4s both;
+}
+/* Held too long, what is in shows, and it says there is more to come. */
+:where([data-waiting='late'])::after {
+  content: 'Loading…';
+  order: 1;
+  color: var(--st-ink-muted, #474e44);
+  animation: st-held-until 0s 1s both;
+}
+@keyframes st-held-until {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
+}

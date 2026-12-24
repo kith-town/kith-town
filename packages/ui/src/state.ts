@@ -49,6 +49,25 @@ export class StState extends StElement {
       :host([compact]) {
         padding: var(--_space-4);
       }
+      /* One line and its button, at the start: an empty section, not an empty page. */
+      :host([line]) {
+        justify-items: start;
+        padding: var(--_space-2) 0;
+        text-align: start;
+      }
+      :host([line]) .status {
+        justify-items: start;
+        gap: 0;
+      }
+      :host([line]) h2 {
+        font: 600 var(--_text-md) / 1.4 var(--_font-body);
+      }
+      :host([line]) .actions {
+        justify-content: flex-start;
+      }
+      :host([line]) .spinner {
+        display: none;
+      }
       .status {
         display: grid;
         justify-items: center;
@@ -107,6 +126,7 @@ export class StState extends StElement {
     heading: { type: String },
     message: { type: String },
     compact: { type: Boolean, reflect: true },
+    line: { type: Boolean, reflect: true },
     hasActions: { state: true }
   }
 
@@ -115,12 +135,15 @@ export class StState extends StElement {
   declare message: string | undefined
   /** Less padding, for a state inside a panel rather than a page. */
   declare compact: boolean
+  /** A line at the start of its section, for one that is empty in a full page. */
+  declare line: boolean
   declare hasActions: boolean
 
   constructor() {
     super()
     this.kind = 'empty'
     this.compact = false
+    this.line = false
     // Shown until the client finds no actions, so server-rendered actions show.
     this.hasActions = true
   }

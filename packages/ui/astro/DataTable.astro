@@ -5,6 +5,10 @@
 import { renderElement } from '../dist/ssr.js'
 
 interface Props {
+  /** The table for a screen reader; without one its caption names it. */
+  readonly label?: string | undefined
+  /** On a phone, a card for each row. */
+  readonly cards?: boolean | undefined
   readonly class?: string | undefined
   readonly id?: string | undefined
   readonly slot?: string | undefined

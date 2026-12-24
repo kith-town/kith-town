@@ -35,6 +35,7 @@ import {
   homeProblems,
   linksIn,
   missingHead,
+  sharedHeads,
   notFoundProblems,
   redirectTargetProblems,
   routeOfFile,
@@ -244,6 +245,27 @@ describe('home and head', () => {
     expect(
       headProblems([page('/a/', '', ''), page('/embed/x/', '', '')], ['title'], ['/embed'])
     ).toEqual(['head of /a/ has no title'])
+  })
+
+  test('two pages with one title or description are refused, but for those allowed', () => {
+    const head = (title: string, more = ''): string =>
+      `<title>${title}</title><meta name="description" content="About ${title}">${more}`
+    const pages = [
+      page('/spells/', '', head('Spells')),
+      page('/rules/spells/', '', head('Spells')),
+      page(
+        '/old/',
+        '',
+        head('Spells', '<link rel="canonical" href="https://lantern.example/spells/">')
+      ),
+      page('/me/', '', head('Spells', '<meta name="robots" content="noindex">')),
+      page('/other/', '', head('Other'))
+    ]
+    expect(sharedHeads(pages, [], { site: 'https://lantern.example' })).toEqual([
+      '2 pages share the title "Spells": /spells/, /rules/spells/',
+      '2 pages share the description "About Spells": /spells/, /rules/spells/'
+    ])
+    expect(sharedHeads(pages, ['/rules'], { site: 'https://lantern.example' })).toEqual([])
   })
 
   test('refusals run what the options turn on', () => {

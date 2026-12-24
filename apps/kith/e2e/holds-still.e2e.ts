@@ -544,8 +544,8 @@ for (const [path, held, answers = AT_HOME] of [
   ['/', ['.side-parts', '.halves-main'], LONG_NAMED],
   ['/tables/lantern-road', ['.table-tabs a:last-child', '.halves-main'], LONG_NAMED],
   ['/coc', ['.halves-side', '.halves-main']],
-  ['/agenda', ['.table-tabs a:last-child', '.side-parts', '.halves-main', '.stands']],
-  ['/account', ['.table-tabs a:last-child', '.side-parts', '.halves-main', 'p.stands']],
+  ['/agenda', ['.table-tabs a:last-child', '.side-parts', '.halves-main', '.st-stands']],
+  ['/account', ['.table-tabs a:last-child', '.side-parts', '.halves-main', 'p.st-stands']],
   ['/tables/lantern-road', ['.table-tabs a:last-child', '.side-parts', '.halves-main']]
 ] as const)
   test(`${path}${answers === FREE ? ' with nothing on' : answers === LONG_NAMED ? ' with a long name' : ''} is in its own colours and its own place before Kith says who is here`, async ({
@@ -569,7 +569,7 @@ for (const [path, held, answers = AT_HOME] of [
     await expect(main).toHaveAttribute('data-waiting', 'held')
     await expect(page.locator('.site-header')).toHaveAttribute('data-st-mode', 'dark')
     // The bars wait half a second, so a quick page never shows them.
-    const bars = page.locator('.ghosts st-ghost').first()
+    const bars = page.locator('.st-ghosts st-ghost').first()
     await expect(bars).toBeVisible()
     const parts = held.map(part => page.locator(part).first())
     const before = await places(...parts)

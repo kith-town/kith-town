@@ -4,6 +4,11 @@ import { wrap } from '../internal/react'
 import type { Wrapper } from '../internal/react'
 import '../data-table'
 
-export type DataTableProps = Record<never, never>
+export interface DataTableProps {
+  /** The table for a screen reader; without one its caption names it. */
+  readonly label?: string | undefined
+  /** On a phone, a card for each row. */
+  readonly cards?: boolean | undefined
+}
 
 export const DataTable: Wrapper<DataTableProps> = wrap<DataTableProps>('st-data-table')

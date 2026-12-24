@@ -277,6 +277,9 @@ export function wrapperFiles(read: (path: string) => string | null): Map<string,
   return files
 }
 
+/** A hook, written by hand: no element is behind it. */
+const HOOKS = ['./react/held']
+
 /** package.json's exports with every element's three subpaths, in place where they were. */
 export function withElementExports(
   exports: Readonly<Record<string, unknown>>
@@ -297,7 +300,7 @@ export function withElementExports(
     if (wanted.has(path)) {
       out[path] = wanted.get(path)
       wanted.delete(path)
-    } else if (!elementKey.test(path)) out[path] = target
+    } else if (HOOKS.includes(path) || !elementKey.test(path)) out[path] = target
   }
   for (const [path, target] of wanted) out[path] = target
   return out

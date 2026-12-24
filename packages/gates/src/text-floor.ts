@@ -20,7 +20,8 @@ export interface TextFloorOptions extends GateEntry {
 }
 
 const SOURCE = /\.(css|astro|svelte|vue|tsx?)$/
-const SKIP = /(^|\/)(__tests__|e2e|test|generated|og)\/|\.(test|e2e|gen|generated|d)\.[^.]+$/
+const SKIP =
+  /(?:(?:^|\/)(?:__tests__|e2e|test|generated|og)\/|\.(?:test|e2e|gen|generated|d)\.[^.]+$)/
 
 // `font-size`, the `font` shorthand, and a token named for text (`--st-text-sm`).
 const SIZED =

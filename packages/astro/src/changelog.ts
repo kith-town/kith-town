@@ -28,11 +28,22 @@ export interface ChangelogWeek {
   added: string[]
   /** Its `fix` and `perf` titles, newest first. */
   fixed: string[]
+  /** The same, as data for a page that draws its own: newest first, new things and fixes together. */
+  items: ChangelogItem[]
+}
+
+/** One change, ready to draw. */
+export interface ChangelogItem {
+  kind: 'new' | 'fixed'
+  /** Its title with a capital first letter, or the site's own `words`. */
+  text: string
+  /** Its pull request's number, where the title carried one. */
+  pr?: number
 }
 
 /** How `readChangelogWeeks` reads: as `readChangelog`, with the site's own words for a title. */
 export interface ChangelogWeekOptions extends ChangelogOptions {
-  /** An item in the reader's words, or null to leave it out. A week left empty is left out too. */
+  /** An item in the reader's words, or null to leave it out. Asked with its link and, for `items`, without. A week left empty is left out too. */
   words?: (item: string) => string | null
 }
 
@@ -54,6 +65,42 @@ interface Change {
   readonly time: string | undefined
   readonly type: string
   readonly item: string
+  readonly text: string
+  readonly pr: number | undefined
+}
+
+/** A title without the pull request number a squash merge adds. */
+const bare = (title: string): string => title.replace(/ \(#\d+\)$/, '')
+
+/**
+ * The lines a later commit took back (`Revert "feat: …" (#12)`, `revert: feat: …`).
+ * Read as the log runs, newest first: each revert takes back the one change
+ * before it, so the same work landed again still counts, and one that was
+ * itself taken back takes back nothing.
+ */
+function takenBack(lines: readonly string[]): ReadonlySet<number> {
+  const taken = new Set<number>()
+  const waiting = new Map<string, number>()
+  lines.forEach((line, index) => {
+    const title = bare(line.split('\t')[1] ?? '')
+    const asked = waiting.get(title) ?? 0
+    if (asked > 0) {
+      waiting.set(title, asked - 1)
+      taken.add(index)
+      return
+    }
+    const quoted = /^(Revert|Reapply) "(.*)"$/.exec(title)
+    // Git's own name for taking back a revert is Reapply.
+    const inner = quoted
+      ? quoted[1] === 'Reapply'
+        ? `Revert "${quoted[2]}"`
+        : (quoted[2] ?? '')
+      : title.replace(/^revert(\([^)]*\))?!?: /, '')
+    if (inner === title) return
+    const of = bare(inner)
+    waiting.set(of, (waiting.get(of) ?? 0) + 1)
+  })
+  return taken
 }
 
 function changesFromLog(log: string, options: ChangelogOptions): Change[] {
@@ -62,7 +109,10 @@ function changesFromLog(log: string, options: ChangelogOptions): Change[] {
   const subject = new RegExp(
     `^(${types.join('|')})(?:\\(([a-z0-9./-]+(?:,[a-z0-9./-]+)*)\\))?!?: (.+?)(?: \\(#(\\d+)\\))?$`
   )
-  return log.split('\n').flatMap(line => {
+  const lines = log.split('\n')
+  const taken = takenBack(lines)
+  return lines.flatMap((line, index) => {
+    if (taken.has(index)) return []
     const [when, title] = line.split('\t')
     const match = title?.match(subject)
     if (!when || !match) return []
@@ -72,7 +122,16 @@ function changesFromLog(log: string, options: ChangelogOptions): Change[] {
     const parsed = when.length > 10 ? new Date(when) : null
     const time = parsed && !Number.isNaN(parsed.getTime()) ? parsed.toISOString() : undefined
     const item = pr && options.repo ? `${text} ([#${pr}](${options.repo}/pull/${pr}))` : text
-    return [{ date: time ? time.slice(0, 10) : when.slice(0, 10), time, type, item }]
+    return [
+      {
+        date: time ? time.slice(0, 10) : when.slice(0, 10),
+        time,
+        type,
+        item,
+        text,
+        pr: pr ? Number(pr) : undefined
+      }
+    ]
   })
 }
 
@@ -115,13 +174,20 @@ export function weeksFromLog(log: string, options: ChangelogWeekOptions = {}): C
   const byWeek = new Map<string, ChangelogWeek>()
   // By day first: an old branch's commit can stand out of order in the log. The sort is stable.
   const changes = changesFromLog(log, options).sort((a, b) => b.date.localeCompare(a.date))
-  for (const { date, type, item } of changes) {
+  for (const { date, type, item, text, pr } of changes) {
     const words = options.words ? options.words(item) : item
+    const plain = options.words ? options.words(text) : text
     if (words === null) continue
     const week = mondayOf(date)
-    const entry = byWeek.get(week) ?? { week, added: [], fixed: [] }
+    const entry = byWeek.get(week) ?? { week, added: [], fixed: [], items: [] }
     byWeek.set(week, entry)
     entry[type === 'feat' ? 'added' : 'fixed'].push(words)
+    if (plain === null) continue
+    entry.items.push({
+      kind: type === 'feat' ? 'new' : 'fixed',
+      text: plain.charAt(0).toUpperCase() + plain.slice(1),
+      ...(pr === undefined ? {} : { pr })
+    })
   }
   return [...byWeek.values()]
 }

@@ -73,3 +73,18 @@ for (const state of ['member, a long name', 'member, a session named with a link
     const wide = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth])
     expect(wide[0]).toBeLessThanOrEqual(wide[1] ?? 0)
   })
+
+test('a menu whose button scrolls away keeps the focus on its item', async ({ page }) => {
+  await page.evaluate(() => {
+    document.body.innerHTML =
+      '<main style="height: 4000px"><st-menu label="More for Wren"><button id="edit">Edit</button></st-menu></main>'
+  })
+  await page.locator('st-menu').evaluate(menu => (menu as HTMLElement).focus())
+  await page.keyboard.press('ArrowDown')
+  await expect(page.locator('#edit')).toBeFocused()
+  await page.evaluate(() => {
+    scrollTo(0, 2000)
+  })
+  await page.waitForTimeout(200)
+  await expect(page.locator('#edit')).toBeFocused()
+})

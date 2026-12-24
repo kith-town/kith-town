@@ -73,3 +73,20 @@ export function backTo(place: Place, press: { readonly detail: number }): void {
     if (isLost()) focusWords(document.querySelector<HTMLElement>('main h1'))
   })
 }
+
+/**
+ * A button with nothing left to do keeps the focus that pressed it there: it
+ * says it is off and does nothing, where `disabled` would drop the keyboard's
+ * place. Its props, for React: `<button {...pressable(full, add)}>`.
+ */
+export function pressable(
+  off: boolean,
+  press: () => void
+): { readonly 'aria-disabled': true | undefined; readonly onClick: () => void } {
+  return {
+    'aria-disabled': off || undefined,
+    onClick: () => {
+      if (!off) press()
+    }
+  }
+}

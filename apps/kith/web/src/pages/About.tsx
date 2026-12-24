@@ -4,7 +4,7 @@ import { SAFETY_CREDIT_IDS } from '../../../src/safety-credits.ts'
 import { Header } from '../components/Header.tsx'
 import { SafetyCreditLine } from '../components/SafetyCreditLine.tsx'
 import { Ghosts } from '../components/Ghosts.tsx'
-import { useHeldWhile } from '../together.ts'
+import { useHeldWhile } from '@kithtown/ui/react/held'
 import { SplitPage } from '../components/SplitPage.tsx'
 import { Failed } from '../components/Notice.tsx'
 

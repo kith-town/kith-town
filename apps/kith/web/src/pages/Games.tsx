@@ -14,17 +14,6 @@ import { SplitPage } from '../components/SplitPage.tsx'
 import { SideNav } from '../components/SideNav.tsx'
 import { Unloaded } from '../components/Notice.tsx'
 
-const STATE_LABEL: Record<string, string> = {
-  FORMING: 'Forming',
-  RUNNING: 'Running',
-  HIATUS: 'On a break',
-  CONCLUDED: 'Concluded',
-  SEATING: 'Taking seats',
-  PROPOSED: 'Date set',
-  LOCKED: 'Table set',
-  IDLE: 'Between days'
-}
-
 const idOf = (title: string) => title.toLowerCase().replace(/ /g, '-')
 
 /** The hub: every game we run, each one a door to its home base. */
@@ -155,7 +144,8 @@ export function GameCard({ game }: { game: GameSummary }) {
       campaign={{
         slug: game.slug,
         name: game.name,
-        state: game.state === 'FORMING' ? 'FORMING' : 'RUNNING',
+        state: game.state === 'FORMING' || game.state === 'HIATUS' ? game.state : 'RUNNING',
+        concluded: game.state === 'CONCLUDED',
         open: game.open,
         system: game.label,
         tagline: game.tagline,
@@ -168,8 +158,6 @@ export function GameCard({ game }: { game: GameSummary }) {
         lead: game.lead?.name ?? null,
         mine: game.mine
       }}
-      runningLabel={STATE_LABEL[game.state] ?? game.state.toLowerCase()}
-      formingLabel="Forming"
       byLabel=""
       nextLabel="Next"
       timeZone={shownZone()}

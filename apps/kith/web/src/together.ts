@@ -1,9 +1,8 @@
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react'
 import { type Query, useQueryClient } from '@tanstack/react-query'
 import { useRouterState } from '@tanstack/react-router'
-
-/** One slow answer holds a page no longer than this: then what is in shows. */
-const LONGEST_MS = 4_000
+import { LONGEST_MS } from '@kithtown/ui/held'
+import type { Held } from '@kithtown/ui/react/held'
 
 /**
  * Being asked now, or waiting for a connection to ask with. Only what something on the page reads:
@@ -17,36 +16,19 @@ const unanswered = (query: Query, inbox: boolean) =>
   query.isActive() &&
   (inbox || query.queryKey[0] !== 'inbox')
 
-/** What the element holding a page's parts wears (styles.css): held is unseen, late is shown with more to come. */
-export interface Together {
-  'aria-busy': boolean
-  'data-waiting'?: 'held' | 'late'
-}
-
-const HELD: Together = { 'aria-busy': true, 'data-waiting': 'held' }
-const LATE: Together = { 'aria-busy': true, 'data-waiting': 'late' }
-const WHOLE: Together = { 'aria-busy': false }
-
-/** For a page that knows what it waits on: its parts are held until then. */
-export function useHeldWhile(waiting: boolean): Together {
-  const [late, setLate] = useState(false)
-  useEffect(() => {
-    if (!waiting) return
-    const timer = setTimeout(() => setLate(true), LONGEST_MS)
-    return () => clearTimeout(timer)
-  }, [waiting])
-  if (!waiting) return WHOLE
-  return late ? LATE : HELD
-}
+const HELD: Held = { 'aria-busy': true, 'data-waiting': 'held' }
+const LATE: Held = { 'aria-busy': true, 'data-waiting': 'late' }
+const WHOLE: Held = { 'aria-busy': false }
 
 /**
  * Shows a page's parts together. Spread on the element the parts are in: until every question the
  * page first asks has its answer they are laid out but not seen, so none lands late and pushes the
  * others down. An answer that leads to another question waits for that one too. Once shown it
  * stays so, whatever is asked again. `page` names what is in the element, for one that outlives
- * its page (a campaign's tabs); `inbox` is for the one that lists it.
+ * its page (a campaign's tabs); `inbox` is for the one that lists it. A page that knows what it
+ * waits on has the kit's `useHeldWhile`; `@kithtown/ui/held.css` draws both.
  */
-export function useTogether(page = '', inbox = false): Together {
+export function useTogether(page = '', inbox = false): Held {
   const cache = useQueryClient().getQueryCache()
   const count = () => cache.findAll({ predicate: query => unanswered(query, inbox) }).length
   const asking = useSyncExternalStore(changed => cache.subscribe(changed), count)
@@ -86,7 +68,7 @@ export function useTogether(page = '', inbox = false): Together {
 }
 
 /** {@link useTogether} for a frame that stays while the page inside it changes. */
-export function useTogetherInside(): Together {
+export function useTogetherInside(): Held {
   // The page that is drawn, not the address: that changes first, with the last page still up.
   return useTogether(useRouterState({ select: state => state.matches.at(-1)?.pathname }))
 }

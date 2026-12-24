@@ -8,6 +8,8 @@ export interface InboxItemProps {
   readonly heading?: string | undefined
   readonly time?: string | undefined
   readonly datetime?: string | undefined
+  /** For what can wait: a plain row, not a card. */
+  readonly quiet?: boolean | undefined
 }
 
 export const InboxItem: Wrapper<InboxItemProps> = wrap<InboxItemProps>('st-inbox-item')

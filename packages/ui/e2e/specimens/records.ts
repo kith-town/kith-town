@@ -232,7 +232,23 @@ export const RECORDS: Specimens = {
         </tbody>
       </table></st-data-table>`,
       act: element => element.querySelector('button')?.click()
+    },
+    {
+      state: 'cards on a phone',
+      markup: html`<st-data-table cards label="People"><table>
+        <thead><tr><th>Person</th><th>Attendance</th><th>Characters</th></tr></thead>
+        <tbody>
+          <tr><td>Ada Grey</td><td>3 of 3</td><td>Wren Ashby</td></tr>
+          <tr><td>Bram Coil</td><td>1 of 3</td><td></td></tr>
+        </tbody>
+      </table></st-data-table>`
     }
+  ],
+  'st-save-bar': [
+    ...(['unsaved', 'saving', 'saved', 'failed'] as const).map(state => ({
+      state,
+      markup: html`<st-save-bar state=${state}><st-button variant="primary">Save</st-button></st-save-bar>`
+    }))
   ],
   'st-inbox-item': [
     {
@@ -242,6 +258,13 @@ export const RECORDS: Specimens = {
         <span slot="source">The Drowned Lantern</span>
         Three of five are in.
         <st-button slot="actions" size="sm">Move it</st-button>
+      </st-inbox-item>`
+    },
+    {
+      state: 'quiet, from a long name',
+      markup: html`<st-inbox-item quiet heading="Write the recap" time="Dec 13" datetime="2026-12-13">
+        <span slot="source">The Extraordinarily Long Winter of the Drowned Lantern Caravan</span>
+        <st-button slot="actions" size="sm">Write it</st-button>
       </st-inbox-item>`
     }
   ],
@@ -363,10 +386,17 @@ export const RECORDS: Specimens = {
         <p><st-managed-by></st-managed-by></p>`
     }
   ],
+  'st-campaign-row': [
+    {
+      state: 'when it meets, and how one stands',
+      markup: html`<st-campaign-row .campaign=${{ ...CAMPAIGN, mine: true }}></st-campaign-row>
+        <st-campaign-row .campaign=${{ ...CAMPAIGN, mine: true, state: 'HIATUS', name: 'The Extraordinarily Long Winter of the Drowned Lantern Caravan' }}></st-campaign-row>`
+    }
+  ],
   'st-month': [
     {
       state: 'with a session',
-      markup: html`<st-month month="2026-12" today="2026-12-12" locale="en-GB">
+      markup: html`<st-month month="2026-12" today="2026-12-12" picked="2026-12-18" locale="en-GB">
         <a slot="2026-12-18" href="#session">The Drowned Lantern</a>
       </st-month>`
     }

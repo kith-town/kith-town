@@ -26,10 +26,40 @@ describe('weeksFromLog', () => {
       {
         week: '2026-12-14',
         added: [],
-        fixed: ['A LATER COMMIT FROM AN OLDER BRANCH', 'FASTER SEARCH']
+        fixed: ['A LATER COMMIT FROM AN OLDER BRANCH', 'FASTER SEARCH'],
+        items: [
+          { kind: 'fixed', text: 'A LATER COMMIT FROM AN OLDER BRANCH', pr: 10 },
+          { kind: 'fixed', text: 'FASTER SEARCH' }
+        ]
       },
-      { week: '2026-12-07', added: ['THE SUNDAY BEFORE'], fixed: [] }
+      {
+        week: '2026-12-07',
+        added: ['THE SUNDAY BEFORE'],
+        fixed: [],
+        items: [{ kind: 'new', text: 'THE SUNDAY BEFORE', pr: 7 }]
+      }
     ])
+  })
+
+  test('items start with a capital, and a change taken back is left out', () => {
+    const items = (...titles: string[]): unknown =>
+      weeksFromLog(titles.map(title => `2026-12-15\t${title}`).join('\n')).flatMap(w => w.items)
+    expect(items('Revert "feat(web): dice (#1)" (#2)', 'feat(web): dice (#1)')).toEqual([])
+    expect(items('revert: fix: a leak (#2)', 'fix: a leak (#1)')).toEqual([])
+    // Landed again after, or the revert itself taken back: it counts.
+    expect(items('feat: dice (#3)', 'Revert "feat: dice (#1)" (#2)', 'feat: dice (#1)')).toEqual([
+      { kind: 'new', text: 'Dice', pr: 3 }
+    ])
+    expect(
+      items(
+        'Revert "Revert "feat: dice (#1)" (#2)" (#3)',
+        'Revert "feat: dice (#1)" (#2)',
+        'feat: dice (#1)'
+      )
+    ).toEqual([{ kind: 'new', text: 'Dice', pr: 1 }])
+    expect(
+      items('Reapply "feat: dice (#1)" (#3)', 'Revert "feat: dice (#1)" (#2)', 'feat: dice (#1)')
+    ).toEqual([{ kind: 'new', text: 'Dice', pr: 1 }])
   })
 })
 

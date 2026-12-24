@@ -55,12 +55,12 @@ export interface Lantern {
 
 export const LANTERN: Lantern = {
   dark: {
-    ground: '#160f0b',
-    raised: '#261b15',
+    ground: '#1f1610',
+    raised: '#32251c',
     sunken: '#100a07',
     overlay: 'rgb(12 10 9 / 0.7)',
-    line: '#4a382c',
-    lineStrong: '#8f7b6b',
+    line: '#5a4638',
+    lineStrong: '#a08a78',
     ink: '#fff6ec',
     inkMuted: '#cdbcad',
     inkSubtle: '#cdbcad',
@@ -75,16 +75,16 @@ export const LANTERN: Lantern = {
     warning: '#f2c94c',
     focus: '#ff6a2b',
     shadow: '0 8px 28px rgb(0 0 0 / 0.45)',
-    panel: '#31241c',
-    rule: '#3a2b21',
+    panel: '#3c2d23',
+    rule: '#4d3b2f',
     link: '#ff9a66'
   },
   light: {
-    ground: '#fbf4ea',
+    ground: '#f6ecdd',
     raised: '#fffdf9',
-    sunken: '#fbf4ea',
+    sunken: '#f6ecdd',
     overlay: 'rgb(34 22 15 / 0.45)',
-    line: '#ddc8b1',
+    line: '#dcc7ae',
     lineStrong: '#8b7462',
     ink: '#22160f',
     inkMuted: '#6b5547',
@@ -102,8 +102,8 @@ export const LANTERN: Lantern = {
     focus: '#b83e0e',
     shadow: '0 8px 28px rgb(34 22 15 / 0.18)',
     panel: '#e9d9c4',
-    rule: '#e6d4bf',
-    link: '#b3440f'
+    rule: '#ead9c4',
+    link: '#b83e0e'
   },
   fonts: {
     body: '"Hanken Grotesk", system-ui, sans-serif',

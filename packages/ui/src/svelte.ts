@@ -17,8 +17,11 @@ import type { StCloseEvent } from './dialog'
 import type { DiscordReplySample } from './discord-reply'
 import type { FieldType } from './field'
 import type { StampVariant } from './jrvs-works-stamp'
+import type { SaveState } from './save-bar'
 import type { StInstallEvent } from './install-prompt'
+import type { StPickEvent } from './month'
 import type { NoteTone } from './note'
+import type { BandTone } from './band'
 import type { PageWidth } from './page'
 import type { StToggleEvent } from './popover'
 import type {
@@ -120,6 +123,10 @@ declare module 'svelte/elements' {
       readonly open?: boolean | undefined
       readonly heading?: string | undefined
       readonly message?: string | undefined
+      /** What goes for good, in one line. */
+      readonly gone?: string | undefined
+      /** What stays, on the line under it. */
+      readonly kept?: string | undefined
       readonly 'confirm-label'?: string | undefined
       readonly 'cancel-label'?: string | undefined
       readonly danger?: boolean | undefined
@@ -128,7 +135,12 @@ declare module 'svelte/elements' {
       readonly 'onst-confirm'?: (event: CustomEvent<null>) => void
       readonly 'onst-cancel'?: (event: CustomEvent<null>) => void
     }
-    'st-data-table': Base
+    'st-data-table': Base & {
+      /** The table for a screen reader; without one its caption names it. */
+      readonly label?: string | undefined
+      /** On a phone, a card for each row. */
+      readonly cards?: boolean | undefined
+    }
     'st-dialog': Base & {
       readonly open?: boolean | undefined
       readonly heading?: string | undefined
@@ -173,6 +185,13 @@ declare module 'svelte/elements' {
       readonly heading?: string | undefined
       readonly time?: string | undefined
       readonly datetime?: string | undefined
+      /** For what can wait: a plain row, not a card. */
+      readonly quiet?: boolean | undefined
+    }
+    'st-save-bar': Base & {
+      readonly state?: SaveState | undefined
+      /** In place of the state's own words. */
+      readonly message?: string | undefined
     }
     'st-install-prompt': Base & {
       /** The site's own button, the element's child, is the control. */
@@ -195,6 +214,12 @@ declare module 'svelte/elements' {
       readonly 'week-start'?: 0 | 1 | undefined
       readonly locale?: string | undefined
       readonly heading?: string | undefined
+      /** On a phone, the day whose things the site lists. */
+      readonly picked?: string | undefined
+      readonly 'item-label'?: string | undefined
+      readonly 'items-label'?: string | undefined
+      /** On a phone, a day was pressed. */
+      readonly 'onst-pick'?: (event: StPickEvent) => void
     }
     'st-note': Base & {
       readonly tone?: NoteTone | undefined
@@ -207,6 +232,9 @@ declare module 'svelte/elements' {
       readonly offline?: boolean | undefined
       /** The browser went offline or came back. */
       readonly 'onst-connection'?: (event: CustomEvent<{ readonly online: boolean }>) => void
+    }
+    'st-band': Base & {
+      readonly tone?: BandTone | undefined
     }
     'st-page': Base & {
       readonly width?: PageWidth | undefined
@@ -222,6 +250,13 @@ declare module 'svelte/elements' {
       readonly label?: string | undefined
       readonly 'onst-toggle'?: (event: StToggleEvent) => void
     }
+    'st-menu': Base & {
+      readonly open?: boolean | undefined
+      /** The button's accessible name, begun with its words. */
+      readonly label?: string | undefined
+      /** What the button shows; "More". */
+      readonly words?: string | undefined
+    }
     'st-prose': Base
     'st-radio': Base & {
       readonly native?: boolean | undefined
@@ -234,6 +269,10 @@ declare module 'svelte/elements' {
       readonly placeholder?: string | undefined
       readonly query?: string | undefined
       readonly results?: readonly SearchResult[] | undefined
+      /** Shown before anything is typed: the lookups people make most. */
+      readonly starters?: readonly SearchResult[] | undefined
+      /** Over the starters. */
+      readonly 'starters-label'?: string | undefined
       readonly filter?: boolean | undefined
       readonly autoactive?: boolean | undefined
       /** The children are the field and the list; the element drives them. */
@@ -317,6 +356,8 @@ declare module 'svelte/elements' {
       readonly heading?: string | undefined
       readonly message?: string | undefined
       readonly compact?: boolean | undefined
+      /** A line at the start of its section, for one that is empty in a full page. */
+      readonly line?: boolean | undefined
     }
     'st-ghost': Base & {
       /** How many lines of text it stands for. */
