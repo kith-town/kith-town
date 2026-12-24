@@ -6,6 +6,7 @@ import { Button } from '@kithtown/ui/react/button'
 import { cardArt } from '../art.ts'
 import { CampaignThumb } from '../components/CampaignThumb.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
+import { Ghosts } from '../components/Ghosts.tsx'
 import { useTogether } from '../together.ts'
 import { StartCircle, useCirclesIRun } from './CirclePage.tsx'
 import { Failed, Unloaded } from '../components/Notice.tsx'
@@ -35,6 +36,7 @@ export function Tables() {
   return (
     <div className="stack halves-main" {...together}>
       <h1 className="visually-hidden">Campaigns you run</h1>
+      <Ghosts when={together} />
       {search.connect ? (
         <Failed>
           That server link expired, or it was somebody else’s. Start again from the circle’s

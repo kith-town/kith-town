@@ -5,6 +5,7 @@ import { SafetyCredits } from '../components/SafetyCredits.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { stamp } from '../format.ts'
 import { usePageTitle } from '../title.ts'
+import { Ghosts } from '../components/Ghosts.tsx'
 import { useTogether } from '../together.ts'
 import { Failed, Unloaded } from '../components/Notice.tsx'
 
@@ -16,6 +17,7 @@ export function SurveyPage() {
   const together = useTogether(id)
   return (
     <div className="stack halves-main" {...together}>
+      <Ghosts when={together} of="words" />
       <div className="page-head">
         <div className="stack" style={{ gap: 4 }}>
           {survey.data ? <span className="muted">{survey.data.table}</span> : null}

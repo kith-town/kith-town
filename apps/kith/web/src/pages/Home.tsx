@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { type AgendaRow as Row, useAgenda, useHomes, useIntent } from '../api.ts'
 import { SITE_COPY } from '../../../src/site-copy.ts'
@@ -20,8 +21,10 @@ import { TallySquares } from '../components/Squares.tsx'
 import { ToTable } from '../components/To.tsx'
 import { cardArt } from '../art.ts'
 import { dayAndTime, sessionOf, stamp } from '../format.ts'
-import { SplitBlank, SplitPage } from '../components/SplitPage.tsx'
+import { SplitPage } from '../components/SplitPage.tsx'
+import { GhostMain, GhostName, Named, SideParts } from '../components/Ghosts.tsx'
 import { Failed, Unloaded } from '../components/Notice.tsx'
+import { keepFree, wasFree } from '../was-signed-in.ts'
 
 /** The signed-in front page: your next session first, then your campaigns and what else is on. */
 export function Home() {
@@ -35,8 +38,13 @@ export function Home() {
   const { next, off, later } = nextOn(coming.data?.rows ?? [])
   const campaignOf = (row: Row) => games.find(g => g.slug === row.campaignId)
 
-  // What leads the page depends on both answers, so nothing is drawn to move out of its way.
-  if (coming.isPending || homes.isPending || newHere === undefined) return <SplitBlank />
+  const known = coming.data !== undefined
+  useEffect(() => {
+    if (known) keepFree(!next)
+  }, [known, next])
+
+  // What leads the page depends on both answers, so until then its room is only held.
+  if (coming.isPending || homes.isPending || newHere === undefined) return <HomeBlank />
 
   return (
     <SplitPage
@@ -44,17 +52,21 @@ export function Home() {
       name={
         !next ? (
           SITE_COPY.home.title
-        ) : next.campaignId ? (
-          <ToTable kind="campaign" id={next.campaignId} className="title-link">
-            {campaignOf(next)?.name ?? next.title}
-          </ToTable>
         ) : (
-          next.title
+          <Named of="home-name">
+            {next.campaignId ? (
+              <ToTable kind="campaign" id={next.campaignId} className="title-link">
+                {campaignOf(next)?.name ?? next.title}
+              </ToTable>
+            ) : (
+              next.title
+            )}
+          </Named>
         )
       }
       sideLabel="What is next"
       side={
-        <>
+        <SideParts of={next ? 'home' : 'home-free'} waiting={false}>
           <CalledOff off={off} last={!next} named />
           {next ? (
             <NextSession
@@ -69,7 +81,7 @@ export function Home() {
                 : 'Kith.town couldn’t load your calendar just now.'}
             </p>
           )}
-        </>
+        </SideParts>
       }
     >
       <div className="stack halves-main">
@@ -123,6 +135,21 @@ export function Home() {
           </section>
         ) : null}
       </div>
+    </SplitPage>
+  )
+}
+
+/** Home before its answers: the room your next session will take, if it had one last time, then your campaigns'. */
+export function HomeBlank() {
+  const [free] = useState(wasFree)
+  return (
+    <SplitPage
+      over={free ? null : <span className="halves-back">Your next session</span>}
+      name={free ? SITE_COPY.home.title : <GhostName of="home-name" />}
+      sideLabel="What is next"
+      side={<SideParts of={free ? 'home-free' : 'home'} waiting />}
+    >
+      <GhostMain of="cards" />
     </SplitPage>
   )
 }

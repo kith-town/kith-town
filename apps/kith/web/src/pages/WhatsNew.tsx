@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { longDay } from '@kithtown/core'
 import { inline } from '../markdown.tsx'
+import { Ghosts } from '../components/Ghosts.tsx'
 import { useHeldWhile } from '../together.ts'
 import { SplitPage } from '../components/SplitPage.tsx'
 import { SideNav } from '../components/SideNav.tsx'
@@ -49,6 +50,7 @@ export function WhatsNew() {
       }
     >
       <div className="stack halves-main reading" {...together}>
+        <Ghosts when={together} of="words" />
         <Unloaded what="What’s new" query={days} />
         {days.data?.length === 0 ? <p className="muted">Nothing yet.</p> : null}
         {days.data?.map(day => (

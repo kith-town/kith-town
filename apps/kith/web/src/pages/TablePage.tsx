@@ -26,6 +26,7 @@ import { dayAndTime } from '../format.ts'
 import { useDirectoryCampaign } from '../directory.ts'
 import { WhoCanSee } from '../components/WhoCanSee.tsx'
 import { useDraftKey, useKeptEdit } from '../kept-edit.ts'
+import { GhostMain, GhostName, Ghosts, Named, SideParts } from '../components/Ghosts.tsx'
 import { useHeldWhile, useTogetherInside } from '../together.ts'
 import { usePageTitle } from '../title.ts'
 import { SendButton } from '../components/SendButton.tsx'
@@ -71,15 +72,6 @@ export function TableFrame() {
   useEffect(() => {
     if (table) ran.current = table.id
   }, [table])
-  // The router's own matches, not the path: Sessions is current on the table's front and on any session's page.
-  const onSessions = useRouterState({
-    select: state =>
-      state.matches.some(
-        m =>
-          m.routeId === '/shell/dashboard/campaign/tables/$id' ||
-          m.routeId === '/shell/dashboard/campaign/tables/$id/sessions/$sessionId'
-      )
-  })
   // The list may be minutes old, so a table missing from it is asked for itself: a player given their
   // GM's address goes to the campaign's own page, with nothing of what they can't do shown on the way.
   const missing = tables.isSuccess && !table && ran.current !== id
@@ -103,95 +95,136 @@ export function TableFrame() {
         </div>
       </SplitPage>
     ) : (
-      <SplitBlank />
+      <SplitBlank beside />
     )
   return (
     <SplitPage
-      over={
-        <Link to="/tables" className="halves-back">
-          Campaigns you run
-        </Link>
+      over={<CampaignsBack />}
+      // A bar until its name arrives: another name first would be redrawn.
+      name={
+        tables.isPending && !name ? (
+          <GhostName of={`name:${id}`} />
+        ) : (
+          <Named of={`name:${id}`}>{name ?? 'A campaign'}</Named>
+        )
       }
-      // Blank until its name arrives: another name first would be redrawn.
-      name={name ?? (tables.isPending ? '\u00a0' : 'A campaign')}
       sideLabel="The campaign"
       side={<TableSide id={id} />}
-      actions={
-        <Link to="/games/$slug" params={{ slug: id }} className="btn">
-          Open its page
-        </Link>
-      }
-      tabs={
-        <LinkRow aria-label="Campaign" className="table-tabs">
-          {/* Sessions is the table's front: what is next and what you can do about it. A session's own page is under it. */}
-          {/* Exact: the router counts this link as open on every tab below it otherwise. */}
-          <Link
-            to="/tables/$id"
-            params={{ id }}
-            resetScroll={false}
-            activeOptions={{ exact: true }}
-            {...(onSessions ? { 'aria-current': 'page' as const } : {})}
-          >
-            Sessions
-          </Link>
-          {/* Party, as every campaign page in the family names its people: who is seated, as GM or player. */}
-          <Link
-            to="/tables/$id/roster"
-            params={{ id }}
-            resetScroll={false}
-            activeProps={{ 'aria-current': 'page' }}
-          >
-            Party
-          </Link>
-          <Link
-            to="/tables/$id/record"
-            params={{ id }}
-            resetScroll={false}
-            activeProps={{ 'aria-current': 'page' }}
-          >
-            Record
-          </Link>
-          <Link
-            to="/tables/$id/surveys"
-            params={{ id }}
-            resetScroll={false}
-            activeProps={{ 'aria-current': 'page' }}
-          >
-            Surveys
-          </Link>
-          <Link
-            to="/tables/$id/reminders"
-            params={{ id }}
-            resetScroll={false}
-            activeProps={{ 'aria-current': 'page' }}
-          >
-            Reminders
-          </Link>
-          <Link
-            to="/tables/$id/page"
-            params={{ id }}
-            resetScroll={false}
-            activeProps={{ 'aria-current': 'page' }}
-          >
-            Page
-          </Link>
-          <Link
-            to="/tables/$id/campaign"
-            params={{ id }}
-            resetScroll={false}
-            activeProps={{ 'aria-current': 'page' }}
-          >
-            Settings
-          </Link>
-        </LinkRow>
-      }
+      actions={<OpenItsPage id={id} />}
+      tabs={<CampaignTabs id={id} />}
     >
       <div className="stack halves-main" {...together}>
+        <Ghosts when={together} />
         <Outlet />
       </div>
     </SplitPage>
   )
 }
+
+/** A campaign's tabs, the same for each, so they stand before anything is known of it. */
+function CampaignTabs({ id }: { id: string }) {
+  // The router's own matches, not the path: Sessions is current on the table's front and on any session's page.
+  const onSessions = useRouterState({
+    select: state =>
+      state.matches.some(
+        m =>
+          m.routeId === '/shell/dashboard/campaign/tables/$id' ||
+          m.routeId === '/shell/dashboard/campaign/tables/$id/sessions/$sessionId'
+      )
+  })
+  return (
+    <LinkRow aria-label="Campaign" className="table-tabs">
+      {/* Sessions is the table's front: what is next and what you can do about it. A session's own page is under it. */}
+      {/* Exact: the router counts this link as open on every tab below it otherwise. */}
+      <Link
+        to="/tables/$id"
+        params={{ id }}
+        resetScroll={false}
+        activeOptions={{ exact: true }}
+        {...(onSessions ? { 'aria-current': 'page' as const } : {})}
+      >
+        Sessions
+      </Link>
+      {/* Party, as every campaign page in the family names its people: who is seated, as GM or player. */}
+      <Link
+        to="/tables/$id/roster"
+        params={{ id }}
+        resetScroll={false}
+        activeProps={{ 'aria-current': 'page' }}
+      >
+        Party
+      </Link>
+      <Link
+        to="/tables/$id/record"
+        params={{ id }}
+        resetScroll={false}
+        activeProps={{ 'aria-current': 'page' }}
+      >
+        Record
+      </Link>
+      <Link
+        to="/tables/$id/surveys"
+        params={{ id }}
+        resetScroll={false}
+        activeProps={{ 'aria-current': 'page' }}
+      >
+        Surveys
+      </Link>
+      <Link
+        to="/tables/$id/reminders"
+        params={{ id }}
+        resetScroll={false}
+        activeProps={{ 'aria-current': 'page' }}
+      >
+        Reminders
+      </Link>
+      <Link
+        to="/tables/$id/page"
+        params={{ id }}
+        resetScroll={false}
+        activeProps={{ 'aria-current': 'page' }}
+      >
+        Page
+      </Link>
+      <Link
+        to="/tables/$id/campaign"
+        params={{ id }}
+        resetScroll={false}
+        activeProps={{ 'aria-current': 'page' }}
+      >
+        Settings
+      </Link>
+    </LinkRow>
+  )
+}
+
+/** A campaign you run before anything is known of it: its tabs, and the room for the rest. */
+export function CampaignBlank({ id }: { id: string }) {
+  return (
+    <SplitPage
+      over={<CampaignsBack />}
+      name={<GhostName of={`name:${id}`} />}
+      sideLabel="The campaign"
+      side={<SideParts of={`campaign:${id}`} waiting />}
+      actions={<OpenItsPage id={id} />}
+      tabs={<CampaignTabs id={id} />}
+    >
+      <GhostMain />
+    </SplitPage>
+  )
+}
+
+const OpenItsPage = ({ id }: { id: string }) => (
+  <Link to="/games/$slug" params={{ slug: id }} className="btn">
+    Open its page
+  </Link>
+)
+
+const CampaignsBack = () => (
+  <Link to="/tables" className="halves-back">
+    Campaigns you run
+  </Link>
+)
 
 /** What a campaign is and when it next plays, beside every one of its tabs. */
 function TableSide({ id }: { id: string }) {
@@ -202,10 +235,10 @@ function TableSide({ id }: { id: string }) {
   const next = session.data
   // Whole at once, since a phone has the tabs and the page under it.
   const held = useHeldWhile(read.isLoading || session.isLoading)
-  if (held['data-waiting'] === 'held') return <div {...held} />
+  if (held['data-waiting'] === 'held') return <SideParts of={`campaign:${id}`} waiting />
   if (!plan) return null
   return (
-    <>
+    <SideParts of={`campaign:${id}`} waiting={false}>
       <p className="side-line">{[STATE[plan.state], plan.gameName].filter(Boolean).join(', ')}</p>
       {next ? (
         <NextSession plan={next} />
@@ -220,7 +253,7 @@ function TableSide({ id }: { id: string }) {
           )}
         </section>
       )}
-    </>
+    </SideParts>
   )
 }
 
