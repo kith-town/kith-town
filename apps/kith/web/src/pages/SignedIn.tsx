@@ -189,10 +189,10 @@ function SignedInBody() {
               await say(response, '')
             }}
           >
-            Delete it
+            Delete account
           </Button>{' '}
           <Button variant="secondary" onClick={() => setDeleting(false)}>
-            Keep it
+            Keep account
           </Button>
         </p>
       ) : (

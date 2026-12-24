@@ -105,7 +105,7 @@ function Form({
           {written ? 'Save the change' : 'Save the recap'}
         </SubmitButton>
         <SendButton type="button" sending={recap.isPending} onClick={onClose}>
-          Not now
+          Cancel
         </SendButton>
       </div>
     </form>

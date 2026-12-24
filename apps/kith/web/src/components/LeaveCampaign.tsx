@@ -47,9 +47,9 @@ function Leave({ id, name }: { id: string; name: string }) {
       <Confirm
         open={asking}
         heading={`Leave ${name}?`}
-        message="You come off its roster here and on any game site it is linked to. To play again you need an invite."
-        confirmLabel="Leave"
-        cancelLabel="Stay"
+        message="You leave its party here and on any game site it is linked to. To play again you need an invite."
+        confirmLabel="Leave campaign"
+        cancelLabel="Cancel"
         danger
         onStConfirm={() => {
           setAsking(false)

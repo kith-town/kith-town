@@ -209,7 +209,7 @@ function ListView({
               ['in', 'In'],
               ['maybe', 'Maybe'],
               ['out', 'Out'],
-              ['', 'No reply yet']
+              ['', 'No answer yet']
             ] as const
           ).map(([kind, label]) => (
             <span key={label} className="row" style={{ gap: 8 }}>

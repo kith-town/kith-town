@@ -23,7 +23,7 @@ export function ComingUp({
   return (
     <section className="panel">
       <div className="panel-head label">
-        <h2>Coming up</h2>
+        <h2>Upcoming sessions</h2>
       </div>
       {sessions.map(session => {
         const row = known.get(session.sessionId)
@@ -44,7 +44,7 @@ export function ComingUp({
                 {sessionOf(session.title, plan.name) ?? session.title}
               </Link>
             }
-            under={[isOff ? 'Open it to put it back on' : null]}
+            under={[isOff ? 'Open the session to put it back on' : null]}
             status={
               isOff ? (
                 <span className="pill out">Called off</span>

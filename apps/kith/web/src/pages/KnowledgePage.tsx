@@ -101,7 +101,7 @@ function KnowledgePage({
 
   const back = (
     <ToTable kind={kind} id={id} className="halves-back">
-      Back to {table.data?.listing.name ?? 'the table'}
+      Back to {table.data?.listing.name ?? 'the campaign'}
     </ToTable>
   )
 
@@ -285,18 +285,18 @@ function PageEditor({
           />
         </div>
         <div className="field">
-          <label htmlFor="pe-vis">Who can read it</label>
+          <label htmlFor="pe-vis">Who can read the page</label>
           <select
             id="pe-vis"
             value={visibility}
             disabled={edits.putPage.isPending}
             onChange={e => setVisibility(e.target.value as Visibility)}
           >
-            <option value="members">The people on it</option>
+            <option value="members">Only the party</option>
             <option value="public">Anyone</option>
             {/* Only for whoever could read it back: a campaign's GM may not run its circle. */}
             {runsCircle || visibility === 'organisers' ? (
-              <option value="organisers">Only the circle’s GM</option>
+              <option value="organisers">Only whoever runs the circle</option>
             ) : null}
           </select>
         </div>
@@ -356,7 +356,7 @@ function PageEditor({
         heading={`Delete ${saved.title}?`}
         message="The page and everything written on it go for good."
         confirmLabel="Delete"
-        cancelLabel="Keep it"
+        cancelLabel="Cancel"
         danger
         onStConfirm={() => {
           setDeleting(false)

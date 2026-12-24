@@ -59,7 +59,7 @@ export function StartCircle() {
   return (
     <section className="panel">
       <div className="panel-head label">
-        <h2>Start a circle</h2>
+        <h2>Create a circle</h2>
       </div>
       <form className="panel-body stack" style={{ gap: 8 }} onSubmit={submit}>
         <p className="muted">
@@ -75,7 +75,7 @@ export function StartCircle() {
             onChange={e => setName(e.currentTarget.value)}
           />
           <SubmitButton variant="primary" sending={make.isPending} disabled={!name.trim()}>
-            Start it
+            Create circle
           </SubmitButton>
         </div>
         {make.error ? <Failed>{make.error.message}</Failed> : null}
@@ -165,7 +165,7 @@ export function CircleFrame({ id, children }: { id: string; children: ReactNode 
       }
       actions={
         circle && !circle.staging ? (
-          <Button href={`/c/${encodeURIComponent(circle.slug)}`}>Its public page</Button>
+          <Button href={`/c/${encodeURIComponent(circle.slug)}`}>View circle page</Button>
         ) : null
       }
       tabs={
@@ -174,7 +174,7 @@ export function CircleFrame({ id, children }: { id: string; children: ReactNode 
             Settings
           </Link>
           <Link to="/circles/$id/games" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
-            Games
+            Game systems
           </Link>
           <Link to="/circles/$id/changes" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
             Changes

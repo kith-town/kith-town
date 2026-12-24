@@ -134,17 +134,17 @@ function ChangeForm({ session, busy, refused, send, close, plan }: Props & { pla
       {refused ? <Failed>{refused}</Failed> : null}
       <div className="row">
         <SubmitButton sending={busy} disabled={!changed}>
-          {session.tellsDiscord ? 'Change it and tell the table' : 'Change it'}
+          {session.tellsDiscord ? 'Change session and tell the party' : 'Change session'}
         </SubmitButton>
         <SendButton type="button" sending={busy} onClick={close}>
-          Never mind
+          Cancel
         </SendButton>
       </div>
       <OverlapAsk
         plan={plan}
         other={asking}
         question="Have this one then as well?"
-        yes="Change it"
+        yes="Change session"
         onYes={() => {
           setAsking(null)
           go()

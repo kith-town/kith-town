@@ -32,7 +32,7 @@ export function OpenPolls({ polls }: { polls: CampaignRecord['polls'] }) {
               {poll.postUrl ? (
                 <>
                   {' · '}
-                  <a href={poll.postUrl}>Its post</a>
+                  <a href={poll.postUrl}>Discord post</a>
                 </>
               ) : null}
             </p>
@@ -73,7 +73,7 @@ export function OpenPolls({ polls }: { polls: CampaignRecord['polls'] }) {
             ) : (
               <div className="row">
                 <Button ref={opener(poll.pollId)} onClick={() => setSettling(poll.pollId)}>
-                  Settle it
+                  Choose date
                 </Button>
               </div>
             )}

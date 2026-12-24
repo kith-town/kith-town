@@ -137,7 +137,7 @@ function Slides({ slides }: { slides: GameSummary[] }) {
         <section
           className="show-slides"
           aria-roledescription="carousel"
-          aria-label="The games"
+          aria-label="Campaigns"
           onFocus={e => {
             // Keyboard focus only: a click focuses too, and would hold it for good.
             if (e.target instanceof HTMLElement && e.target.matches(':focus-visible')) setHeld(true)
@@ -187,7 +187,7 @@ function Slides({ slides }: { slides: GameSummary[] }) {
         {count > 1 ? (
           <div className="show-turns">
             {/* biome-ignore lint/a11y/useSemanticElements: a row of dot buttons; a fieldset would add a legend and its own box */}
-            <div className="show-dots" role="group" aria-label="Choose a game">
+            <div className="show-dots" role="group" aria-label="Choose a campaign">
               {slides.map((game, i) => (
                 <button
                   key={`${game.kind}:${game.slug}`}

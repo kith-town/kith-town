@@ -154,7 +154,7 @@ export function Feed({ plan }: { plan: CampaignPlan }) {
                 className="feed-url"
                 readOnly
                 value={plan.publicFeed}
-                aria-label="Its public calendar feed"
+                aria-label="Public calendar feed"
                 onFocus={e => e.currentTarget.select()}
               />
               <Button className="copy" onClick={() => void copy(plan.publicFeed ?? '')}>

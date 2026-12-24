@@ -38,7 +38,7 @@ export function ServerSelect({
           parts.isLoading
             ? ''
             : blank === 'Not set'
-              ? `Its Discord ${what === 'role' ? 'role' : 'channel'} id`
+              ? `Discord ${what === 'role' ? 'role' : 'channel'} id`
               : blank
         }
         onChange={e => onChange(e.target.value)}
@@ -147,7 +147,7 @@ export function PersonPick({
       ) : found.length && (typed === '' || typed.length >= 2) ? (
         <ul
           className="person-pick-list"
-          aria-label={typed === '' ? 'People in its campaigns' : 'People found'}
+          aria-label={typed === '' ? 'People in the circle’s campaigns' : 'People found'}
         >
           {found.map(p => (
             <li key={p.id}>

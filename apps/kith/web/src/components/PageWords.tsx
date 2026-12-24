@@ -34,11 +34,11 @@ const draftOf = (w: GameWords): Draft => ({
 
 const LABELS: Record<keyof GameWords, string> = {
   tagline: 'Tagline',
-  system: 'The game it plays',
+  system: 'Game system, in your words',
   pitch: 'The pitch',
-  heroUrl: 'Its image',
-  logoUrl: 'Its crest',
-  soundUrl: 'Its sound'
+  heroUrl: 'Cover image',
+  logoUrl: 'Logo',
+  soundUrl: 'Theme music'
 }
 
 function WordsForm({ id, kept, words }: { id: string; kept: string; words: GameWords }) {
@@ -63,7 +63,7 @@ function WordsForm({ id, kept, words }: { id: string; kept: string; words: GameW
   return (
     <form className="panel" onSubmit={save}>
       <div className="panel-head label">
-        <h2>What its page says</h2>
+        <h2>Public page</h2>
       </div>
       <div className="panel-body stack" style={{ gap: 16 }}>
         <StillHere left={form.left} busy={busy} />
@@ -78,7 +78,7 @@ function WordsForm({ id, kept, words }: { id: string; kept: string; words: GameW
             />
           </div>
           <div className="field" style={{ flex: '0 1 220px' }}>
-            <label htmlFor="tw-system">The game it plays</label>
+            <label htmlFor="tw-system">Game system, in your words</label>
             <input
               id="tw-system"
               value={draft.system}
@@ -99,7 +99,7 @@ function WordsForm({ id, kept, words }: { id: string; kept: string; words: GameW
             />
           </div>
           <div className="field pitch-shown">
-            <span className="label">As its page shows it</span>
+            <span className="label">Preview</span>
             <div className="pitch-preview">
               {draft.pitch.trim() ? (
                 <Markdown source={draft.pitch} />
@@ -112,7 +112,7 @@ function WordsForm({ id, kept, words }: { id: string; kept: string; words: GameW
         <MediaField
           id={id}
           field="heroUrl"
-          label="Its image"
+          label="Cover image"
           accept="image/*"
           value={draft.heroUrl}
           onChange={set('heroUrl')}
@@ -120,7 +120,7 @@ function WordsForm({ id, kept, words }: { id: string; kept: string; words: GameW
         <MediaField
           id={id}
           field="logoUrl"
-          label="Its crest, beside its name"
+          label="Logo, beside the name"
           accept="image/*"
           value={draft.logoUrl}
           onChange={set('logoUrl')}
@@ -128,7 +128,7 @@ function WordsForm({ id, kept, words }: { id: string; kept: string; words: GameW
         <MediaField
           id={id}
           field="soundUrl"
-          label="What its page plays: a file, or a SoundCloud or YouTube link"
+          label="Theme music: a file, or a SoundCloud or YouTube link"
           accept="audio/*"
           value={draft.soundUrl}
           onChange={set('soundUrl')}

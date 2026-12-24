@@ -24,19 +24,19 @@ export function MoveCircle({ plan }: { plan: CampaignPlan }) {
   return (
     <section className="panel">
       <div className="panel-head label">
-        <h2>Its circle</h2>
+        <h2>Circle</h2>
         <span role="status">{said ?? ''}</span>
       </div>
       <div className="panel-body stack" style={{ gap: 8 }}>
         <p className="muted">
           Move the campaign to another circle you run. From a circle with a Discord server, only
           before anybody signs up and before it has sessions or a poll; from one without, at any
-          time, players and all. Its game, and its Discord channel and role if it has them, are then
-          picked in the new circle.
+          time, players and all. Its game system, and its Discord channel and role if it has them,
+          are then picked in the new circle.
         </p>
         <div className="row">
           <select
-            aria-label="Move it to"
+            aria-label="Move campaign to"
             value={to}
             onChange={e => {
               setTo(e.target.value)
@@ -58,10 +58,10 @@ export function MoveCircle({ plan }: { plan: CampaignPlan }) {
       </div>
       <Confirm
         open={asking && picked !== undefined}
-        heading={picked ? `Move it to ${picked.name}?` : ''}
-        message="Its game is cleared, and its Discord channel and role if it has them, for the new circle’s own to be picked. Its players keep their places, and Kith.town invites them to that circle’s Discord server if it has one."
-        confirmLabel="Move it"
-        cancelLabel="Not yet"
+        heading={picked ? `Move the campaign to ${picked.name}?` : ''}
+        message="Its game system is cleared, and its Discord channel and role if it has them, for the new circle’s own to be picked. Its players keep their places, and Kith.town invites them to that circle’s Discord server if it has one."
+        confirmLabel="Move campaign"
+        cancelLabel="Cancel"
         onStConfirm={() => {
           setAsking(false)
           if (!picked) return

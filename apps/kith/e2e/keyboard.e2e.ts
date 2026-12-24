@@ -111,7 +111,7 @@ test('settling a poll starts on the date in front, which Enter would pick', asyn
   await page.getByRole('button', { name: 'Pick the date' }).press('Enter')
   await expect(page.getByRole('radio').nth(1)).toBeFocused()
   await expect(page.getByRole('radio').nth(1)).toBeChecked()
-  await page.getByRole('button', { name: 'Not now' }).press('Enter')
+  await page.getByRole('button', { name: 'Cancel' }).press('Enter')
   await expect(page.getByRole('button', { name: 'Pick the date' })).toBeVisible()
   expect(await focused(page)).toBe('Pick the date')
 })

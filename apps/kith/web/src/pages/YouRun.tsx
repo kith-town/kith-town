@@ -196,7 +196,7 @@ function MakeTable({ circles, asked }: { circles: Circle[]; asked: string | unde
             />
           </div>
           <div className="field" style={{ flex: '1 1 160px' }}>
-            <label htmlFor="make-game">Game</label>
+            <label htmlFor="make-game">Game system</label>
             <select id="make-game" value={gameId} onChange={e => setGameId(e.target.value)}>
               <option value="">Not yet</option>
               {(games.data ?? []).map(g => (
@@ -207,7 +207,7 @@ function MakeTable({ circles, asked }: { circles: Circle[]; asked: string | unde
             </select>
           </div>
           <div className="field" style={{ flex: '1 1 160px' }}>
-            <label htmlFor="make-also">Also make it on</label>
+            <label htmlFor="make-also">Also create on</label>
             <select
               id="make-also"
               value={alsoOn}
@@ -222,12 +222,12 @@ function MakeTable({ circles, asked }: { circles: Circle[]; asked: string | unde
             </select>
           </div>
           <SubmitButton sending={make.isPending} disabled={!name.trim()}>
-            Make it
+            Create campaign
           </SubmitButton>
         </div>
         {games.data?.length === 0 ? (
           <p className="muted" style={{ fontSize: 13 }}>
-            No games to pick from yet.{' '}
+            No game systems to pick from yet.{' '}
             <Link to="/circles/$id/games" params={{ id: circleId }}>
               Add the ones you play
             </Link>

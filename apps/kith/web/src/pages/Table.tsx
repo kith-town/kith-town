@@ -11,8 +11,8 @@ import { Failed } from '../components/Notice.tsx'
 
 export const VIS_LABEL: Record<Visibility, string> = {
   public: 'Anyone',
-  members: 'The people on it',
-  organisers: 'Only the circle’s GM'
+  members: 'Only the party',
+  organisers: 'Only whoever runs the circle'
 }
 
 /**
@@ -126,25 +126,25 @@ export function NewLink({
         <div className="field">
           <label htmlFor="nl-kind">Kind</label>
           <select id="nl-kind" value={linkKind} onChange={e => setLinkKind(e.target.value)}>
-            <option value="vtt">VTT</option>
+            <option value="vtt">Virtual tabletop</option>
             <option value="sheet">Character sheet</option>
             <option value="rules">Rules</option>
-            <option value="doc">Doc</option>
+            <option value="doc">Document</option>
             <option value="discord">Discord</option>
             <option value="other">Other</option>
           </select>
         </div>
         <div className="field">
-          <label htmlFor="nl-vis">Who sees it</label>
+          <label htmlFor="nl-vis">Who can see the link</label>
           <select
             id="nl-vis"
             value={visibility}
             onChange={e => setVisibility(e.target.value as Visibility)}
           >
-            <option value="members">The people on it</option>
-            <option value="public">Anyone</option>
+            <option value="members">{VIS_LABEL.members}</option>
+            <option value="public">{VIS_LABEL.public}</option>
             {/* Only for whoever could read it back: a campaign's GM may not run its circle. */}
-            {runsCircle ? <option value="organisers">Only the circle’s GM</option> : null}
+            {runsCircle ? <option value="organisers">{VIS_LABEL.organisers}</option> : null}
           </select>
         </div>
       </div>
@@ -154,7 +154,7 @@ export function NewLink({
           Add the link
         </SubmitButton>
         <Button type="button" onClick={() => setOpen(false)}>
-          Not now
+          Cancel
         </Button>
       </div>
     </form>
@@ -207,7 +207,7 @@ export function NewPage({ kind, id }: { kind: string; id: string }) {
       </div>
       {slug ? (
         <ToPage kind={kind} id={id} slug={slug} title={title} className="btn primary">
-          Write it
+          Start writing
         </ToPage>
       ) : null}
     </div>

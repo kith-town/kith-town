@@ -37,17 +37,17 @@ function move(
           heading: `Start ${plan.name}?`,
           confirm: 'Everybody signed up joins the party.'
         }
-      : { label: 'Bring it back', heading: 'Bring it back?' }
+      : { label: 'Bring campaign back', heading: `Bring ${plan.name} back?` }
   }
   if (to === 'HIATUS')
     return {
       label: 'Take a break',
-      heading: 'Take a break?',
+      heading: `Put ${plan.name} on a break?`,
       confirm: `${come} until you bring it back.${plan.discordChannelId && !plan.staging ? ' Its Discord channel is told in a couple of minutes.' : ''}`
     }
   return {
     label: 'Conclude campaign',
-    heading: `End ${plan.name}?`,
+    heading: `Conclude ${plan.name}?`,
     confirm: `${plan.state === 'HIATUS' ? '' : `${come}. `}It can’t be started again. If it is on a game site too, it plays on there, but Kith.town schedules nothing more for it.`
   }
 }
@@ -109,7 +109,7 @@ function useMoves(plan: CampaignPlan, plays = '') {
         heading={pending?.heading ?? ''}
         message={[pending?.confirm, asking === 'RUNNING' ? plays : ''].filter(Boolean).join(' ')}
         confirmLabel={pending?.label ?? ''}
-        cancelLabel="Not yet"
+        cancelLabel="Cancel"
         {...(asking === 'CONCLUDED' ? { danger: true } : {})}
         onStConfirm={() => {
           const to = asking
@@ -160,8 +160,8 @@ function OnABreak({ plan }: { plan: CampaignPlan }) {
 
 const SEEN_BY = {
   public: 'Anyone. It’s listed with other campaigns.',
-  members: 'Only the people in it. Your invite link works too.',
-  organisers: 'Only the circle’s GM. Your invite link works too.'
+  members: 'Only its party. Your invite link works too.',
+  organisers: 'Only whoever runs the circle. Your invite link works too.'
 } as const
 
 /** What a campaign may still want before it starts, each with its own button, and the start. */
@@ -229,7 +229,7 @@ function BeforeYouStart({ plan }: { plan: CampaignPlan }) {
               says={SEEN_BY[listing.visibility as keyof typeof SEEN_BY] ?? SEEN_BY.members}
             >
               <Link {...settings} hash="campaign" className="btn">
-                Change<span className="visually-hidden"> who can see it</span>
+                Change<span className="visually-hidden"> who can see the campaign</span>
               </Link>
             </Step>
           ) : null}
@@ -278,7 +278,7 @@ export function Conclude({ plan }: { plan: CampaignPlan }) {
       <ul className="steps">
         {plan.state === 'FORMING' ? (
           <Step
-            name="It hasn’t started yet"
+            name="Not started yet"
             says="Start it from its Overview. After that you can take a break or conclude it here."
           >
             <Button href={`/games/${encodeURIComponent(plan.id)}`}>Open Overview</Button>
@@ -295,11 +295,11 @@ export function Conclude({ plan }: { plan: CampaignPlan }) {
           </Step>
         ) : null}
         {can('CONCLUDED') ? (
-          <Step name="End it for good" says="It can’t be started again.">
+          <Step name="Conclude for good" says="It can’t be started again.">
             {button('CONCLUDED', 'danger')}
           </Step>
         ) : plan.state === 'CONCLUDED' ? (
-          <Step name="It has concluded" says="Its record stays here." />
+          <Step name="Concluded" says="Its record stays here." />
         ) : null}
       </ul>
       <div className="panel-foot">

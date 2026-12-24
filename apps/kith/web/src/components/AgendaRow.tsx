@@ -53,7 +53,7 @@ const youHoldIt = (row: Row) => row.myIntent === 'out' && !row.excused && !row.g
 export function holdLine(row: Row): string | null {
   // For whoever is at the table: a passer-by sees that it's on hold, and no more.
   if (!row.inJeopardy || !silenceIsYes(row) || !row.role) return null
-  if (row.moving) return 'It’s on hold while the table picks another date.'
+  if (row.moving) return 'It’s on hold while the party picks another date.'
   // Everybody is back in, and only its GM can say it's on.
   if (row.quorum.met) return null
   const out = youHoldIt(row)
@@ -261,7 +261,7 @@ export function AgendaRow({
         </>
       }
       under={[
-        within === null ? (name ?? (runs ? toSession('Its session page') : null)) : null,
+        within === null ? (name ?? (runs ? toSession('Session page') : null)) : null,
         row.location,
         circle,
         answer && row.ghost && !off ? NOT_PLAYING : null

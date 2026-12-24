@@ -22,7 +22,10 @@ test('anybody in a campaign adds to its lines and veils', async ({ page }) => {
   await panel.getByRole('button', { name: 'Add a line or a veil' }).click()
   await panel.getByLabel('Add a subject').fill('Open wounds')
   await panel.getByLabel('Veil', { exact: true }).check()
-  await panel.getByRole('button', { name: 'Add it' }).last().click()
+  await panel
+    .getByRole('button', { name: /^Add (line|veil)$/ })
+    .last()
+    .click()
   await expect(panel.getByRole('listitem')).toHaveText(['Spiders', 'Open wounds'])
   await expect(panel.getByRole('button', { name: /Remove/ })).toHaveCount(0)
 })

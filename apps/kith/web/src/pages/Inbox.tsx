@@ -143,7 +143,7 @@ function InboxFrame({ items, children }: { items: InboxItem[]; children: ReactNo
   return (
     <SplitPage
       name="Inbox"
-      sideLabel="What is in it"
+      sideLabel="What is waiting"
       side={
         <SideNav label="On this page">
           {/* Both stand from the first, so neither comes in late: one with nothing in it is no link. */}
@@ -240,12 +240,12 @@ function InboxEntry({
         `${titled(item)} is short of players`,
         <>
           {stamp(item.session.startsAt)}. {item.saidIn} of the {item.required} it needs said yes.
-          {item.silent.length > 0 ? ` Not heard from: ${item.silent.join(', ')}.` : ''}
+          {item.silent.length > 0 ? ` No answer yet: ${item.silent.join(', ')}.` : ''}
         </>,
         item.table ? (
           <span slot="actions">
             <ToTable kind="campaign" id={item.table.id} className="btn primary">
-              Open the campaign
+              Open campaign
             </ToTable>
           </span>
         ) : null
@@ -292,7 +292,7 @@ function InboxEntry({
         item.table ? (
           <span slot="actions">
             <ToTable kind="campaign" id={item.table.id} className="btn primary">
-              Open the game
+              Open campaign
             </ToTable>
           </span>
         ) : null
@@ -303,7 +303,7 @@ function InboxEntry({
       return shell(
         `${item.who} has deactivated their Kith.town account`,
         <>
-          They’re still {item.signedUp ? 'signed up to' : 'on the roster of'}{' '}
+          They’re still {item.signedUp ? 'signed up to' : 'in the party of'}{' '}
           {item.table?.name ?? 'the campaign'}, and still counted{item.signedUp ? '' : ' as coming'}
           . Take them off if they’ve left it.
         </>,
@@ -326,7 +326,7 @@ function InboxEntry({
           variant="primary"
           href={`/surveys/${encodeURIComponent(item.surveyId)}`}
         >
-          Answer it
+          Answer survey
         </Button>
       )
   }
@@ -399,7 +399,7 @@ function OnHold({ item, shell, onDone }: EntryProps<'on-hold'>) {
             : off.message
         }
         confirmLabel={confirming === 'play' ? 'Play without them' : off.label}
-        cancelLabel={confirming === 'play' ? 'Not yet' : off.keep}
+        cancelLabel={confirming === 'play' ? 'Cancel' : off.keep}
         onStConfirm={() => {
           if (confirming) choose(confirming)
           setConfirming(null)
@@ -497,7 +497,7 @@ function Suggestion({ item, shell, onDone }: EntryProps<'suggestion'>) {
     </>,
     <SendButton
       slot="actions"
-      label={`Mark it read: suggestion for ${item.game}`}
+      label={`Mark as read: suggestion for ${item.game}`}
       sending={mark.isPending}
       onClick={() => {
         onDone(null)
@@ -510,7 +510,7 @@ function Suggestion({ item, shell, onDone }: EntryProps<'suggestion'>) {
         )
       }}
     >
-      Mark it read
+      Mark as read
     </SendButton>
   )
 }
@@ -546,11 +546,11 @@ function deliveryLine(delivery: {
   emailed: boolean
 }): string {
   const alert = delivery.posted
-    ? 'The alert is up in the game’s Discord channel.'
+    ? 'The alert is up in the campaign’s Discord channel.'
     : delivery.unconfirmed
-      ? 'Discord never confirmed the alert in the game’s channel.'
+      ? 'Discord never confirmed the alert in the campaign’s channel.'
       : delivery.channel
-        ? 'The table hasn’t been told in Discord. Check in with them yourself.'
+        ? 'The party hasn’t been told in Discord. Check in with them yourself.'
         : 'It has no Discord channel, so the alert is on the site alone.'
   return `${alert}${delivery.emailed ? ' An email went out about it too.' : ''}`
 }

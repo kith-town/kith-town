@@ -16,8 +16,8 @@ export function InterestByName({ listing }: { listing: Pick<Listing, 'kind' | 'i
   if (claim.isSuccess) {
     return (
       <p className="notice interest-by-name">
-        Thanks, @{claim.data.username}. You’re down as Interested, and whoever runs this game has
-        been told. Sign in any time to make it official.
+        Thanks, @{claim.data.username}. You’re down as Interested, and the GM has been told. Sign in
+        any time to make it official.
       </p>
     )
   }

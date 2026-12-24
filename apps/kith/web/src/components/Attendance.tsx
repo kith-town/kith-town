@@ -7,11 +7,11 @@ export function Attendance({ id }: { id: string }) {
   const data = record.data
   return (
     <>
-      <Unloaded what="Who comes" query={record} />
+      <Unloaded what="Attendance" query={record} />
       {data ? (
         <section className="panel">
           <div className="panel-head label">
-            <h2>Who comes</h2>
+            <h2>Attendance</h2>
           </div>
           <div className="panel-body">
             {data.members.length ? (

@@ -1,7 +1,7 @@
 import { throughHandOff } from '../../../src/hand-off-sites.ts'
 import type { Seat } from '../api.ts'
 
-/** Discord's own default face, for a seat whose person is kept to the table. */
+/** Discord's own default face, for a seat whose person is told only to the party. */
 const ANONYMOUS_AVATAR = 'https://cdn.discordapp.com/embed/avatars/0.png'
 
 /** The roster as a table: Discord faces, characters, the GM lit, and for its GM what each has `said`. */
@@ -16,7 +16,7 @@ export function RosterRows({
   said?: ReadonlyMap<string, string> | undefined
 }) {
   if (seats.length === 0) return <p className="panel-body muted">{empty}</p>
-  return (
+  const table = (
     <table className="roster">
       <thead className="visually-hidden">
         <tr>
@@ -46,7 +46,7 @@ export function RosterRows({
               />
             </td>
             <td className="roster-user">
-              {seat.person?.name ?? <span className="muted">Kept to the table</span>}
+              {seat.person?.name ?? <span className="muted">A player</span>}
               {seat.state === 'waitlisted' ? <span className="muted"> (waitlist)</span> : null}
             </td>
             <td className="roster-character">
@@ -78,5 +78,13 @@ export function RosterRows({
         ))}
       </tbody>
     </table>
+  )
+  return seats.every(seat => seat.person) ? (
+    table
+  ) : (
+    <>
+      {table}
+      <p className="panel-body muted">Only the party sees who plays.</p>
+    </>
   )
 }

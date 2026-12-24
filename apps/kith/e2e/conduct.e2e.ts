@@ -45,7 +45,7 @@ test('you write yours on its own page, which the header and footer don’t link 
   await expect(page.getByRole('link', { name: 'not this' })).toHaveCount(0)
   await words.fill('Bring snacks.')
   await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByRole('button', { name: 'Change it' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Edit code of conduct' })).toBeVisible()
   await expect(page.getByText('Bring snacks.')).toBeVisible()
   // The header and the footer are on every page, and a code of conduct is one person's.
   await expect(page.getByRole('link', { name: 'What’s new' })).toBeVisible()

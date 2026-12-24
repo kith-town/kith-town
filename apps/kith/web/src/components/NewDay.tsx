@@ -153,7 +153,7 @@ export function NewDay({
           <p className="muted">
             If they move, whoever said they can’t make one is asked again
             {change.tells
-              ? ', and the table gets one message in Discord'
+              ? ', and the party gets one message in Discord'
               : ', and whoever turned email on gets one email'}
             . If you leave them, the new day starts {onDay(body.after)}.
           </p>
@@ -161,10 +161,10 @@ export function NewDay({
         </div>
       ) : null}
       <SendButton slot="actions" sending={busy} onClick={onClose}>
-        Go back
+        Cancel
       </SendButton>
       <SendButton slot="actions" sending={busy} onClick={() => onPick('leave')}>
-        Leave them
+        Leave later sessions
       </SendButton>
       <SendButton
         slot="actions"
@@ -172,7 +172,7 @@ export function NewDay({
         sending={busy}
         onClick={() => onPick(leaving ? 'move-after-next' : 'move')}
       >
-        Move them
+        Move later sessions
       </SendButton>
     </Dialog>
   )

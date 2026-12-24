@@ -45,7 +45,7 @@ export function OverlapAsk({
           : ''
       }
       confirmLabel={yes}
-      cancelLabel="Go back"
+      cancelLabel="Cancel"
       onStConfirm={onYes}
       onStCancel={onNo}
     />

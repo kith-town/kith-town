@@ -51,7 +51,7 @@ test('deleting a page asks first, and says when it fails', async ({ page }) => {
   await page.getByRole('button', { name: 'Edit' }).click()
   await page.getByRole('button', { name: 'Delete the page' }).click()
   await expect(page.getByText('Delete Lore?')).toBeVisible()
-  await page.getByRole('button', { name: 'Keep it' }).click()
+  await page.locator('st-dialog').getByRole('button', { name: 'Cancel' }).click()
   expect(deletes).toHaveLength(0)
   await page.getByRole('button', { name: 'Delete the page' }).click()
   await page.getByRole('button', { name: 'Delete', exact: true }).click()

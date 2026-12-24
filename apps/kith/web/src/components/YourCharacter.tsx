@@ -46,7 +46,7 @@ export function YourCharacter({
         save.mutate({ name: null, sheetUrl: '' })
       }}
     >
-      Take it off this campaign
+      Take character off this campaign
     </SendButton>
   )
 
@@ -61,7 +61,7 @@ export function YourCharacter({
         <p className="muted">
           Your character comes from {site}.{' '}
           <a href={there && throughHandOff(there)} target="_blank" rel="noopener noreferrer">
-            Change it there
+            Change character there
           </a>
         </p>
         {save.error ? <Failed>{save.error.message}</Failed> : null}

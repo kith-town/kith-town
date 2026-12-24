@@ -397,10 +397,10 @@ function SettingsForm({ kept, plan }: { kept: string; plan: CampaignPlan }) {
                   }}
                 >
                   <option value="public">Anyone, listed with other campaigns</option>
-                  <option value="members">Only the people in it</option>
+                  <option value="members">Only the party</option>
                   {/* It would hide the page from a GM who doesn't run the circle, so it isn't theirs to pick. */}
                   {plan.runsCircle || listing.visibility === 'organisers' ? (
-                    <option value="organisers">Only the circle’s GM</option>
+                    <option value="organisers">Only whoever runs the circle</option>
                   ) : null}
                 </select>,
                 true
@@ -464,7 +464,7 @@ function SettingsForm({ kept, plan }: { kept: string; plan: CampaignPlan }) {
             <ZoneSelect
               id="cs-timezone"
               value={draft.timezone}
-              blank={`Its circle’s: ${zoneName(plan.circleTimezone)}`}
+              blank={`Same as the circle: ${zoneName(plan.circleTimezone)}`}
               describedBy="cs-timezone-hint"
               onChange={zone => set('timezone', zone)}
             />

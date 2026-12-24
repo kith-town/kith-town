@@ -27,13 +27,13 @@ export const ANSWERED: Record<
     label: 'Not this time',
     tone: 'neutral',
     heading: (name: string) => `Not this time for ${name}`,
-    says: 'Whoever runs it can’t take you right now. An invite link from them still works.'
+    says: 'The GM can’t take you right now. An invite link from them still works.'
   },
   'left-out': {
     label: 'No seat',
     tone: 'neutral',
     heading: (name: string) => `${name} started without a seat for you`,
-    says: 'None came up in time. If one opens, whoever runs it can still invite you.'
+    says: 'None came up in time. If one opens, the GM can still invite you.'
   }
 }
 

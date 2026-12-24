@@ -20,7 +20,7 @@ export function CircleGames({ circleId }: { circleId: string }) {
   return (
     <section className="panel">
       <div className="panel-head label">
-        <h2>Games you play</h2>
+        <h2>Game systems</h2>
       </div>
       <div className="panel-body stack" style={{ gap: 16 }}>
         <p className="muted">
@@ -94,7 +94,7 @@ export function CircleGames({ circleId }: { circleId: string }) {
         {editing === null ? (
           <GameForm
             busy={edit.isPending}
-            label="Add game"
+            label="Add game system"
             save={(input, done) => edit.mutate({ input }, { onSuccess: done })}
           />
         ) : null}
@@ -104,7 +104,7 @@ export function CircleGames({ circleId }: { circleId: string }) {
         heading={deleting ? `Delete ${deleting.name}?` : ''}
         message="No campaign plays it, so nothing else changes."
         confirmLabel="Delete"
-        cancelLabel="Keep it"
+        cancelLabel="Cancel"
         danger
         onStConfirm={() => {
           const game = deleting

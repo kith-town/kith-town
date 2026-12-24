@@ -8,7 +8,7 @@ import { Removable } from './Removable.tsx'
 import { Failed } from './Notice.tsx'
 
 const KINDS = [
-  { kind: 'line', heading: 'Lines', means: 'Never in this game.' },
+  { kind: 'line', heading: 'Lines', means: 'Never in this campaign.' },
   { kind: 'veil', heading: 'Veils', means: 'Fine, as long as it’s out of view.' }
 ] as const
 
@@ -127,7 +127,7 @@ function List({ slug, data }: { slug: string; data: Lines }) {
           </p>
           <div className="row">
             <SubmitButton variant="primary" sending={add.isPending} disabled={!body.trim()}>
-              Add it
+              Add {kind}
             </SubmitButton>
             <Button onClick={() => setOpen(false)}>Done</Button>
           </div>

@@ -22,7 +22,7 @@ export function Embed({ id }: { id: string }) {
     : ''
   return (
     <section className="panel">
-      <h2 className="panel-head label">Its card</h2>
+      <h2 className="panel-head label">Embed card</h2>
       <div className="panel-body stack" style={{ gap: 14 }}>
         {campaign ? (
           <>
@@ -70,7 +70,7 @@ export function Embed({ id }: { id: string }) {
             Who can see it, above, and it shows up here.
           </p>
         ) : (
-          <Unloaded what="Its card" query={card} />
+          <Unloaded what="The embed card" query={card} />
         )}
       </div>
     </section>

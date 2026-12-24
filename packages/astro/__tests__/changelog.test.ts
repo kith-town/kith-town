@@ -2,7 +2,14 @@ import { describe, expect, test } from 'bun:test'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { changelogFromLog, changelogItemHtml, readChangelog, weeksFromLog } from '../src/changelog'
+import {
+  changelogFromLog,
+  changelogItemHtml,
+  readChangelog,
+  readReleaseNotes,
+  releaseNotesFromLog,
+  weeksFromLog
+} from '../src/changelog'
 
 const REPO = 'https://github.com/example/site'
 
@@ -132,4 +139,69 @@ test('changelogItemHtml links https links and escapes the rest', () => {
   expect(changelogItemHtml('a < b ([#1](https://x/pull/1)) [no](javascript:x)')).toBe(
     'a &lt; b (<a href="https://x/pull/1">#1</a>) [no](javascript:x)'
   )
+})
+
+describe('releaseNotesFromLog', () => {
+  const commit = (line: string, body = '') => `\x1E${line}\n${body}\n`
+
+  test('from the first written note on, only what has one is told', () => {
+    const log = [
+      commit('2026-12-24\tfix(web): retry the deploy (#5)'),
+      commit(
+        '2026-12-24\tfeat(web): ask to join (#4)',
+        '* feat(web): ask to join\n\nRelease note: **Campaigns.** You can ask to join from a campaign’s page.\nRelease note (improved): **Agenda.** One line a session.\n\nCo-Authored-By: x'
+      ),
+      commit('2026-12-24\tfeat(web): an older thing (#3)'),
+      commit('2026-12-23\tperf(web): quicker pages (#2)'),
+      commit('2026-12-23\tchore(web): tidy (#1)')
+    ].join('')
+    expect(releaseNotesFromLog(log, { scopes: ['web'] })).toEqual([
+      {
+        date: '2026-12-24',
+        notes: [
+          { kind: 'new', text: '**Campaigns.** You can ask to join from a campaign’s page.' },
+          { kind: 'improved', text: '**Agenda.** One line a session.' },
+          { kind: 'new', text: 'An older thing' }
+        ]
+      },
+      { date: '2026-12-23', notes: [{ kind: 'improved', text: 'Quicker pages' }] }
+    ])
+  })
+
+  test('the same note in two of a squash’s messages is told once, and one of another scope not at all', () => {
+    const twice = 'Release note: Said once.\n\n* fixup\n\nRelease note: Said once.'
+    const log =
+      commit('2026-12-24\tfix(web): a thing (#2)', twice) +
+      commit('2026-12-24\tfix(bot): another (#1)', 'Release note: Not here.')
+    expect(releaseNotesFromLog(log, { scopes: ['web'] })).toEqual([
+      { date: '2026-12-24', notes: [{ kind: 'fixed', text: 'Said once.' }] }
+    ])
+  })
+
+  test('a note counts whatever its change’s type, wrapped, in a list or in bold', () => {
+    const log = commit(
+      '2026-12-24\trefactor(web): move things (#1)',
+      '- Release note: **Agenda.** One line\n  a session.\n- another point\n\n**Release note (fixed):** Dates hold still.\nCo-Authored-By: x'
+    )
+    expect(releaseNotesFromLog(log, { scopes: ['web'] })).toEqual([
+      {
+        date: '2026-12-24',
+        notes: [
+          { kind: 'improved', text: '**Agenda.** One line a session.' },
+          { kind: 'fixed', text: 'Dates hold still.' }
+        ]
+      }
+    ])
+  })
+
+  test('a change taken back takes its note with it', () => {
+    const log =
+      commit('2026-12-24\tRevert "feat(web): a thing (#1)" (#2)') +
+      commit('2026-12-24\tfeat(web): a thing (#1)', 'Release note: A thing.')
+    expect(releaseNotesFromLog(log, { scopes: ['web'] })).toEqual([])
+  })
+
+  test('readReleaseNotes answers an empty list outside a repository', () => {
+    expect(readReleaseNotes(mkdtempSync(join(tmpdir(), 'notes-')))).toEqual([])
+  })
 })

@@ -20,7 +20,7 @@ export function Feedback() {
       <Header coal />
       <SplitPage
         name="Suggest or report"
-        sideLabel="About it"
+        sideLabel="About feedback"
         side={<p className="side-tagline">Got an idea for Kith.town, or found something broken?</p>}
       >
         <div className="stack halves-main" aria-busy={me.isPending}>

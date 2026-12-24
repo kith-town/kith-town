@@ -39,7 +39,7 @@ export function PartyTab() {
     )
   return home ? (
     <section className="panel">
-      <h2 className="panel-head label">{forming ? 'Signed up so far' : 'Who is in it'}</h2>
+      <h2 className="panel-head label">{forming ? 'Signed up' : 'Party'}</h2>
       <RosterRows
         seats={seats}
         empty={
