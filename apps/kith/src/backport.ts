@@ -57,8 +57,12 @@ const BUDGET_MS = 30_000
 /** The longest one ask waits, as the sites' other calls (`src/sites.ts`). */
 const SITE_ASK_MS = 15_000
 
-/** A sign-in's share: its work runs after the answer, which Workers cut off near 30s. */
-export const SIGN_IN_BUDGET_MS = 10_000
+/**
+ * A sign-in's share: its work runs after the answer, which Workers cut off near
+ * 30s. A site that links a campaign reads it back from here several times first,
+ * and 10s was too short for a GM far from the database.
+ */
+export const SIGN_IN_BUDGET_MS = 20_000
 
 /** The site's own name for its campaign, as `KithSite.adopt` takes it. */
 function adoptInput(

@@ -122,23 +122,25 @@ async function campaignListing(
   // Switched off with its GM's account: nobody's to see until they are back.
   if (campaign.offAt !== null) return undefined
   const d = db(env)
-  const claims = await d
-    .select({ userId: schema.signups.userId, state: schema.signups.state })
-    .from(schema.signups)
-    .where(
-      and(
-        eq(schema.signups.targetType, 'campaign_forming'),
-        eq(schema.signups.targetId, campaign.id),
-        inArray(schema.signups.state, ['in', 'waitlisted', 'interested'])
+  const [claims, members] = await Promise.all([
+    d
+      .select({ userId: schema.signups.userId, state: schema.signups.state })
+      .from(schema.signups)
+      .where(
+        and(
+          eq(schema.signups.targetType, 'campaign_forming'),
+          eq(schema.signups.targetId, campaign.id),
+          inArray(schema.signups.state, ['in', 'waitlisted', 'interested'])
+        )
       )
-    )
-    .all()
-  const members = await d
-    .select({ member: schema.campaignMembers, user: schema.users })
-    .from(schema.campaignMembers)
-    .innerJoin(schema.users, eq(schema.campaignMembers.userId, schema.users.id))
-    .where(eq(schema.campaignMembers.campaignId, campaign.id))
-    .all()
+      .all(),
+    d
+      .select({ member: schema.campaignMembers, user: schema.users })
+      .from(schema.campaignMembers)
+      .innerJoin(schema.users, eq(schema.campaignMembers.userId, schema.users.id))
+      .where(eq(schema.campaignMembers.campaignId, campaign.id))
+      .all()
+  ])
 
   const forming = campaign.state === 'FORMING'
   const roster = members.map(({ member }) => member)
@@ -160,23 +162,39 @@ async function campaignListing(
     )
   )
     return undefined
-  const circle = await d
-    .select({
-      id: schema.circles.id,
-      name: schema.circles.name,
-      slug: schema.circles.slug,
-      staging: schema.circles.staging
-    })
-    .from(schema.circles)
-    .where(eq(schema.circles.id, circleOf(campaign)))
-    .get()
 
   // Once it has started there is no queue, nor interest to take back: whoever was left out asks.
   const claim = forming ? mineClaim?.state : undefined
-  const mine = await standing(env, campaign.id, viewer.userId, claim, signedUp)
   const gm = members.find(m => m.member.role === 'gm')
-  // Its words come from its words entry, or D1's older copy until it has one (docs/CMS.md).
-  const words = await campaignWordsOf(env, await cmsGame(env, campaign.id), campaign)
+  const circleId = circleOf(campaign)
+  // None needs another's answer, so they are asked at once (`campaignHome`).
+  const [circle, mine, words, startsAt, invite, channelUrl] = await Promise.all([
+    d
+      .select({
+        id: schema.circles.id,
+        name: schema.circles.name,
+        slug: schema.circles.slug,
+        staging: schema.circles.staging
+      })
+      .from(schema.circles)
+      .where(eq(schema.circles.id, circleId))
+      .get(),
+    standing(env, campaign.id, viewer.userId, claim, signedUp),
+    // Its words come from its words entry, or D1's older copy until it has one (docs/CMS.md).
+    cmsGame(env, campaign.id).then(entry => campaignWordsOf(env, entry, campaign)),
+    campaign.intervalWeeks === null
+      ? campaign.recurrenceAnchor
+      : campaignZone(env, campaign).then(zone => nextEvening(campaign, zone)?.startsAt ?? null),
+    // Its own circle's invite, made afresh when the last one ran out.
+    isMember && viewer.userId && campaign.state !== 'CONCLUDED'
+      ? serverStatusFor(env, viewer.userId, circleId).then(status => status.invite)
+      : null,
+    // Its channel, for whoever is in it or runs its circle: a game site reads it through the gateway to post a linked
+    // table's rolls there.
+    isMember || runsCircle(viewer, circleId)
+      ? channelLink(env, campaign.discordChannelId, circleId)
+      : null
+  ])
   return {
     kind: 'campaign',
     id: campaign.id,
@@ -194,29 +212,17 @@ async function campaignListing(
     waitlist: waiting.filter(c => c.state === 'waitlisted').length,
     interested: waiting.filter(c => c.state === 'interested').length,
     when: {
-      startsAt:
-        campaign.intervalWeeks === null
-          ? campaign.recurrenceAnchor
-          : (nextEvening(campaign, await campaignZone(env, campaign))?.startsAt ?? null),
+      startsAt,
       endsAt: null,
       intervalWeeks: campaign.intervalWeeks
     },
     where: campaign.locationType === 'voice' ? 'voice' : null,
     mine,
     held: false,
-    // Its own circle's invite, made afresh when the last one ran out.
-    invite:
-      isMember && viewer.userId && campaign.state !== 'CONCLUDED'
-        ? (await serverStatusFor(env, viewer.userId, circleOf(campaign))).invite
-        : null,
-    // Its channel, for whoever is in it or runs its circle: a game site reads it through the gateway to post a linked
-    // table's rolls there.
-    channelUrl:
-      isMember || runsCircle(viewer, circleOf(campaign))
-        ? await channelLink(env, campaign.discordChannelId, circleOf(campaign))
-        : null,
+    invite,
+    channelUrl,
     circle: {
-      id: circleOf(campaign),
+      id: circleId,
       name: circle?.name ?? '',
       // A test circle has no public page.
       slug: circle?.staging === 0 ? circle.slug : null

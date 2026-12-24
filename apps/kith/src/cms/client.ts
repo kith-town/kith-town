@@ -22,10 +22,17 @@ export interface CmsEntry {
 
 /** How long an isolate keeps a collection before reading it again. */
 export const CMS_TTL_MS = 30_000
-const cache = new Map<string, { at: number; entries: Promise<CmsEntry[]> }>()
+/**
+ * Finished reads only. A read under way belongs to its request: Workers cancels
+ * it when that request ends, and another request waiting on it would hang.
+ */
+const cache = new Map<string, { at: number; entries: CmsEntry[] }>()
+/** Counts the resets, so a read begun before a write is not kept after it. */
+let resets = 0
 
 /** Forget every cached collection: after a write, and in tests. */
 export function resetCmsCache(): void {
+  resets += 1
   cache.clear()
 }
 
@@ -33,17 +40,23 @@ export function resetCmsCache(): void {
  * Every entry of a collection, in its order. Never throws: a failed read is an
  * empty collection, and says so in the log.
  */
-export function published(env: Env, collection: string, now = Date.now()): Promise<CmsEntry[]> {
+export async function published(
+  env: Env,
+  collection: string,
+  now = Date.now()
+): Promise<CmsEntry[]> {
   const hit = cache.get(collection)
   if (hit && now - hit.at < CMS_TTL_MS) return hit.entries
-  const entries: Promise<CmsEntry[]> = wordsOf(env, collection).catch((error: unknown) => {
+  const begun = resets
+  try {
+    const entries = await wordsOf(env, collection)
+    if (begun === resets) cache.set(collection, { at: now, entries })
+    return entries
+  } catch (error) {
+    // A failure is not kept: the next request tries again.
     console.error(`words: reading ${collection} failed`, error)
-    // Don't keep a failure for the whole TTL: the next request tries again.
-    if (cache.get(collection)?.entries === entries) cache.delete(collection)
-    return [] as CmsEntry[]
-  })
-  cache.set(collection, { at: now, entries })
-  return entries
+    return []
+  }
 }
 
 async function wordsOf(env: Env, collection: string): Promise<CmsEntry[]> {

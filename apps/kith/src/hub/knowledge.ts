@@ -71,13 +71,15 @@ export async function linksFor(
   member: boolean,
   circleId: string = FIRST_CIRCLE_ID
 ): Promise<TableLink[]> {
-  const fromCms = await cmsLinks(env, kind, id)
-  const rows = await db(env)
-    .select()
-    .from(schema.links)
-    .where(and(eq(schema.links.targetType, targetType(kind)), eq(schema.links.targetId, id)))
-    .orderBy(asc(schema.links.position), asc(schema.links.createdAt))
-    .all()
+  const [fromCms, rows] = await Promise.all([
+    cmsLinks(env, kind, id),
+    db(env)
+      .select()
+      .from(schema.links)
+      .where(and(eq(schema.links.targetType, targetType(kind)), eq(schema.links.targetId, id)))
+      .orderBy(asc(schema.links.position), asc(schema.links.createdAt))
+      .all()
+  ])
   const fromD1 = rows.map(({ id: linkId, label, url, kind: linkKind, visibility }) => ({
     id: linkId,
     label,
@@ -96,26 +98,26 @@ export async function pagesFor(
   member: boolean,
   circleId: string = FIRST_CIRCLE_ID
 ): Promise<PageSummary[]> {
-  const rows = await db(env)
-    .select({
-      slug: schema.pages.slug,
-      title: schema.pages.title,
-      visibility: schema.pages.visibility,
-      updatedAt: schema.pages.updatedAt
-    })
-    .from(schema.pages)
-    .where(and(eq(schema.pages.targetType, targetType(kind)), eq(schema.pages.targetId, id)))
-    .orderBy(asc(schema.pages.title))
-    .all()
-  const fromCms: PageSummary[] =
-    kind === 'campaign'
-      ? (await pagesForGame(env, id)).map(({ slug, title, visibility, updatedAt }) => ({
-          slug,
-          title,
-          visibility,
-          updatedAt
-        }))
-      : []
+  const [rows, cmsPages] = await Promise.all([
+    db(env)
+      .select({
+        slug: schema.pages.slug,
+        title: schema.pages.title,
+        visibility: schema.pages.visibility,
+        updatedAt: schema.pages.updatedAt
+      })
+      .from(schema.pages)
+      .where(and(eq(schema.pages.targetType, targetType(kind)), eq(schema.pages.targetId, id)))
+      .orderBy(asc(schema.pages.title))
+      .all(),
+    kind === 'campaign' ? pagesForGame(env, id) : []
+  ])
+  const fromCms: PageSummary[] = cmsPages.map(({ slug, title, visibility, updatedAt }) => ({
+    slug,
+    title,
+    visibility,
+    updatedAt
+  }))
   const taken = new Set(fromCms.map(p => p.slug))
   return [...fromCms, ...rows.filter(row => !taken.has(row.slug))].filter(row =>
     canSee(row.visibility, viewer, member, circleId)

@@ -116,21 +116,17 @@ export async function agendaBetween(
 
   if (live.length === 0) return { asOf: unix(asOf), rows: [] }
 
-  const answers = await answersFor(
-    env,
-    live.map(({ session }) => session.id)
-  )
-  const rosters = await rosterMembers(
-    env,
-    live
-      .map(({ campaign }) => campaign?.id)
-      .filter((id): id is string => id !== undefined && id !== null)
-  )
-
-  const moving = await beingMoved(
-    env,
-    live.map(({ session }) => session.id)
-  )
+  const sessionIds = live.map(({ session }) => session.id)
+  const [answers, rosters, moving] = await Promise.all([
+    answersFor(env, sessionIds),
+    rosterMembers(
+      env,
+      live
+        .map(({ campaign }) => campaign?.id)
+        .filter((id): id is string => id !== undefined && id !== null)
+    ),
+    beingMoved(env, sessionIds)
+  ])
 
   return {
     asOf: unix(asOf),

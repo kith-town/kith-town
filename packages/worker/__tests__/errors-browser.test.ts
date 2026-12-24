@@ -449,6 +449,7 @@ describe('installChunkRecovery', () => {
     deps: {
       storage?: Storage
       now?: () => number
+      online?: () => boolean
       transport?: (endpoint: string, body: string) => void
     } = {}
   ) {
@@ -461,7 +462,8 @@ describe('installChunkRecovery', () => {
       reload: () => {
         reloads += 1
       },
-      now: deps.now ?? (() => 1_000_000)
+      now: deps.now ?? (() => 1_000_000),
+      online: deps.online
     })
     return { obs, target, teardown, reloads: () => reloads }
   }
@@ -565,6 +567,26 @@ describe('installChunkRecovery', () => {
     teardown()
 
     expect(reloads).toBe(1)
+  })
+
+  test('offline, the page stays up and the one reload is kept for a real stale chunk', () => {
+    const { sent, transport } = recorder()
+    const storage = fakeStorage()
+    let online = false
+    const { obs, target, teardown, reloads } = setup({ storage, transport, online: () => online })
+    obs.init({ endpoint: ENDPOINT, target: new EventTarget() })
+
+    const offline = firePreloadError(target)
+    expect(reloads()).toBe(0)
+    // Vite rethrows, so the import rejects and the app can say so.
+    expect(offline.defaultPrevented).toBe(false)
+    expect(storage.getItem('chunk-reload-at')).toBeNull()
+    expect(sent).toHaveLength(0)
+
+    online = true
+    firePreloadError(target)
+    teardown()
+    expect(reloads()).toBe(1)
   })
 
   test('removes its listener on teardown', () => {

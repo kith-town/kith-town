@@ -43,6 +43,13 @@ describe('reading the words', () => {
     resetCmsCache()
   })
 
+  it("never leaves another request waiting on a read that its own request didn't finish", async () => {
+    const never = () => new Promise<never>(() => undefined)
+    const stuck = { prepare: () => ({ bind: () => ({ all: never, raw: never }) }) }
+    void published({ ...e, DB: stuck as unknown as D1Database }, 'games')
+    expect(await published(e, 'games')).toEqual([])
+  })
+
   it("plays a game's sound from a link, such as a SoundCloud track, when no file is uploaded", async () => {
     const track = 'https://soundcloud.com/someone/a-track#t=0:09'
     await setWords({

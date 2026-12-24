@@ -26,7 +26,40 @@ const later = Math.floor(Date.now() / 1000) + 7 * 86_400
 
 const gwEnv = () => ({ ...env, DISCORD_BOT_TOKEN: 'bot-token', PUBLIC_ORIGIN: 'https://kith.town' })
 
-async function call(path: string, init: RequestInit & { viewer?: string; props?: unknown } = {}) {
+/** `env.DB`, counting its round trips: reads asked at once go as one. */
+function countingTrips(): { DB: D1Database; trips: () => number } {
+  let trips = 0
+  let waiting: Promise<void> | undefined
+  const trip = () => {
+    waiting ??= new Promise(resolve => {
+      setTimeout(() => {
+        trips += 1
+        waiting = undefined
+        resolve()
+      }, 2)
+    })
+    return waiting
+  }
+  const counted = <T extends object>(target: T): T =>
+    new Proxy(target, {
+      get(on, name) {
+        const value: unknown = Reflect.get(on, name)
+        if (typeof value !== 'function') return value
+        if (name === 'prepare' || name === 'bind')
+          return (...args: unknown[]) => counted(value.apply(on, args) as object)
+        return async (...args: unknown[]) => {
+          await trip()
+          return value.apply(on, args)
+        }
+      }
+    })
+  return { DB: counted(env.DB), trips: () => trips }
+}
+
+async function call(
+  path: string,
+  init: RequestInit & { viewer?: string; props?: unknown; DB?: D1Database } = {}
+) {
   const props = 'props' in init ? init.props : { site: 'salvageunion' }
   const headers = new Headers(init.headers)
   if (init.viewer) headers.set(VIEWER_HEADER, init.viewer)
@@ -34,7 +67,7 @@ async function call(path: string, init: RequestInit & { viewer?: string; props?:
   const ctx = createExecutionContext()
   const res = await gatewayFetch(
     new Request(`https://kith/v1${path}`, { ...init, headers }),
-    gwEnv(),
+    { ...gwEnv(), ...(init.DB ? { DB: init.DB } : {}) },
     ctx,
     props
   )
@@ -396,6 +429,13 @@ describe('writes', () => {
     const res = await call('/campaigns/umbra/table', { viewer: ADA })
     expect(res.status).toBe(200)
     expect(await res.json()).toMatchObject({ campaign: { id: 'umbra' }, sessions: {} })
+  })
+
+  it('answers that read in few trips to the database, which may be an ocean away', async () => {
+    const { DB, trips } = countingTrips()
+    expect((await call('/campaigns/umbra/table', { viewer: ADA, DB })).status).toBe(200)
+    // One read after another it was 34, and a site linking a campaign timed out.
+    expect(trips()).toBeLessThanOrEqual(12)
   })
 
   it('reads its person from the header @kithtown/client sends', () => {
