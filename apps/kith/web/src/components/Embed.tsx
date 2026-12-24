@@ -23,19 +23,19 @@ export function Embed({ id }: { id: string }) {
   return (
     <section className="panel">
       <h2 className="panel-head label">Embed card</h2>
-      <div className="panel-body stack" style={{ gap: 14 }}>
+      <div className="panel-body stack gap-16">
         {campaign ? (
           <>
             <p className="muted">
               Paste this anywhere that takes HTML and the card shows up there, linking back here.
             </p>
-            <div className="row" style={{ alignItems: 'flex-start', gap: 20 }}>
+            <div className="row gap-24" style={{ alignItems: 'flex-start' }}>
               <CampaignCard
                 campaign={campaign}
                 timeZone={shownZone()}
                 style={{ width: 'min(300px, 100%)', flex: 'none' }}
               />
-              <div className="stack" style={{ flex: '1 1 260px', gap: 10 }}>
+              <div className="stack gap-12" style={{ flex: '1 1 260px' }}>
                 <textarea
                   readOnly
                   rows={5}

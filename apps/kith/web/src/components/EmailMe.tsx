@@ -12,7 +12,7 @@ export function EmailMe() {
   if (!choice.data?.address || (choice.data.emailReminders && set.isIdle)) return null
   const on = set.isPending ? set.variables : choice.data.emailReminders
   return (
-    <div className="stack" style={{ gap: 4 }}>
+    <div className="stack gap-4">
       <label className="check">
         <input
           type="checkbox"
@@ -23,7 +23,7 @@ export function EmailMe() {
         />{' '}
         Email me before each session
       </label>
-      <p className="muted" style={{ fontSize: 13 }}>
+      <p className="muted small">
         It covers date polls and changes too, for every campaign you’re in. You can change this in{' '}
         <a href="/account">Your account</a>.
       </p>

@@ -65,7 +65,7 @@ export function RemindersForm({ plan }: { plan: CampaignPlan }) {
       <div className="panel-head label">
         <h2>Reminders and polls</h2>
       </div>
-      <div className="panel-body stack" style={{ gap: 16 }}>
+      <div className="panel-body stack gap-16">
         <div className="field" style={{ maxWidth: 320 }}>
           <label htmlFor="rm-hour">Day-of reminder</label>
           <select
@@ -146,7 +146,7 @@ export function Feed({ plan }: { plan: CampaignPlan }) {
   return (
     <section className="panel">
       <h2 className="panel-head label">Calendar feed</h2>
-      <div className="panel-body stack" style={{ gap: 8 }}>
+      <div className="panel-body stack gap-8">
         {plan.publicFeed ? (
           <>
             <div className="row">
@@ -161,7 +161,7 @@ export function Feed({ plan }: { plan: CampaignPlan }) {
                 {copied ? 'Copied' : 'Copy'}
               </Button>
             </div>
-            <p className="muted" style={{ fontSize: 13 }}>
+            <p className="muted small">
               Anyone with this address sees its sessions, without where they meet. Its players also
               have it among their own feeds on Account.
             </p>

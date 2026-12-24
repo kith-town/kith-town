@@ -63,7 +63,7 @@ export function NextSession({
         ) : null}
       </div>
       {/* As tall as the pill, which comes and goes. */}
-      <div className="row" style={{ gap: 10, minHeight: 22 }}>
+      <div className="row gap-12" style={{ minHeight: 22 }}>
         <TallySquares tally={tally} />
         {silenceIsIn ? (
           whoIsOut && <span className="session-out">{whoIsOut}</span>

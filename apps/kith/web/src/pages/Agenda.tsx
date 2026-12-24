@@ -202,7 +202,7 @@ function ListView({
         </section>
       ))}
       {rows.length ? (
-        <p className="row muted" style={{ gap: '6px 18px', fontSize: 13 }}>
+        <p className="row muted small gap-16">
           Reading the squares:
           {(
             [
@@ -212,7 +212,7 @@ function ListView({
               ['', 'No answer yet']
             ] as const
           ).map(([kind, label]) => (
-            <span key={label} className="row" style={{ gap: 8 }}>
+            <span key={label} className="row gap-8">
               <span className="squares" aria-hidden="true">
                 <span className={kind} />
               </span>

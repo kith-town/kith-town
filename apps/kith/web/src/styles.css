@@ -84,19 +84,44 @@
   --font-small:
     'Bricolage Grotesque', 'Bricolage Grotesque Fallback', 'Hanken Grotesk', system-ui, sans-serif;
 
-  --radius: 8px;
-  --radius-lg: 10px;
-  --radius-sm: 6px;
-  --gutter: 18px;
+  /*
+   * Six sizes of text, and no others: a time or a note, what you read and press, a panel's title, a
+   * date, a page's title, and the largest. On a phone what you read is a step up, which also keeps
+   * an iPhone from zooming in on a field. Only the headlines over art are larger (.show, .poster, .front).
+   */
+  --text-meta: 13px;
+  --text-ui: 15px;
+  --text-title: 20px;
+  --text-date: 24px;
+  --text-page: 32px;
+  --text-display: 44px;
+  /*
+   * Space comes in 4, 8, 12, 16, 24, 32 and 48, and corners in two: a control's, and a panel's.
+   * test/look.test.ts holds this file to both scales.
+   */
+  --radius: 6px;
+  --radius-lg: 12px;
+  /* From a panel's edge to everything in it: its title, its rows and its forms share one line. */
+  --panel-pad: 16px;
+  --gutter: 16px;
   /* The frame: the content width the header, the page and the footer share, so their edges line up. */
   --frame: 1200px;
 
   /* The kit's sizes, from Kith's (its colours and fonts come from the Lantern theme). */
   --st-frame: var(--frame);
   --st-gutter: var(--gutter);
-  --st-text-sm: 13px;
+  --st-text-sm: var(--text-meta);
+  --st-text-md: var(--text-ui);
+  --st-text-lg: var(--text-title);
   --st-radius: var(--radius);
   --st-radius-lg: var(--radius-lg);
+}
+
+@media (max-width: 640px) {
+  :root {
+    --text-ui: 16px;
+    --text-display: 32px;
+  }
 }
 
 /* The kit's parts too, on the page and on any surface with a mode of its own. */
@@ -123,7 +148,7 @@ html:has(.show, .poster) {
 }
 body {
   font-family: var(--font-body);
-  font-size: 14px;
+  font-size: var(--text-ui);
   line-height: 1.45;
   color: var(--text);
   background: var(--page);
@@ -145,12 +170,12 @@ h3 {
 }
 /* A page's title and its sections, one size each; banners and panel strips set their own. */
 h1 {
-  font-size: 28px;
+  font-size: var(--text-page);
   font-weight: 800;
   letter-spacing: -0.025em;
 }
 h2 {
-  font-size: 18px;
+  font-size: var(--text-title);
 }
 button:not([part]),
 input,
@@ -184,6 +209,9 @@ img {
 .muted {
   color: var(--muted);
 }
+.small.small {
+  font-size: var(--text-meta);
+}
 /* A card's or a row's name that links to it: a title first, underlined when pointed at. */
 .title-link {
   color: var(--text);
@@ -196,7 +224,7 @@ img {
 /* Small headings over a panel or a section: plain words in sentence case, as written. */
 .label {
   font-family: var(--font-small);
-  font-size: 14px;
+  font-size: var(--text-ui);
   font-weight: 600;
   color: var(--muted);
 }
@@ -242,7 +270,7 @@ img {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 28px;
+  gap: 8px 24px;
   /* Full bleed, its content in the frame: the footer's and the page's edges. */
   padding: 0 max(var(--gutter), (100% - var(--frame)) / 2);
   min-height: 52px;
@@ -254,7 +282,7 @@ img {
   align-items: center;
   gap: 8px;
   font-family: var(--font-head);
-  font-size: 22px;
+  font-size: var(--text-date);
   font-weight: 800;
   letter-spacing: -0.03em;
   color: var(--text);
@@ -267,7 +295,7 @@ img {
   width: auto;
 }
 .wordmark {
-  gap: 10px;
+  gap: 12px;
 }
 .wordmark.words-card img {
   filter: drop-shadow(0 1px 3px #000c) drop-shadow(0 2px 12px #0008);
@@ -275,12 +303,12 @@ img {
 .site-nav {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 22px;
+  gap: 4px 24px;
   flex-grow: 1;
-  font-size: 13px;
+  font-size: var(--text-ui);
 }
 .header-how-to {
-  font-size: 13px;
+  font-size: var(--text-ui);
 }
 .header-how-to,
 .site-nav a {
@@ -306,7 +334,7 @@ img {
   border-radius: var(--radius);
   background: var(--raised);
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--text-meta);
   font-weight: 600;
   text-decoration: none;
   overflow: hidden;
@@ -394,7 +422,7 @@ img {
   .site-nav {
     order: 3;
     flex-basis: 100%;
-    column-gap: 14px;
+    column-gap: 16px;
   }
   .site-nav a {
     min-height: 40px;
@@ -403,7 +431,7 @@ img {
 /* The narrowest phones: closer links, so they all still fit on one line. */
 @media (max-width: 360px) {
   .site-nav {
-    column-gap: 10px;
+    column-gap: 12px;
   }
 }
 
@@ -411,10 +439,10 @@ img {
 .page {
   max-width: calc(var(--frame) + 2 * var(--gutter));
   margin: 0 auto;
-  padding: 28px var(--gutter) 48px;
+  padding: 24px var(--gutter) 48px;
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: 24px;
 }
 /* Still nothing after a second: say so, rather than an empty page. */
 [aria-busy='true']:empty::after {
@@ -454,7 +482,7 @@ st-footer.site-footer.waiting {
   align-items: flex-start;
   gap: 12px;
   min-height: 138px;
-  padding: 16px 14px;
+  padding: 16px 16px;
 }
 .ghost-card {
   min-height: 200px;
@@ -491,6 +519,25 @@ st-footer.site-footer.waiting {
   gap: 8px;
   align-items: center;
 }
+/* Closer or further apart than a stack, a row or a panel's body is by itself. */
+.gap-0.gap-0.gap-0 {
+  gap: 0;
+}
+.gap-4.gap-4.gap-4 {
+  gap: 4px;
+}
+.gap-8.gap-8.gap-8 {
+  gap: 8px;
+}
+.gap-12.gap-12.gap-12 {
+  gap: 12px;
+}
+.gap-16.gap-16.gap-16 {
+  gap: 16px;
+}
+.gap-24.gap-24.gap-24 {
+  gap: 24px;
+}
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -521,7 +568,7 @@ st-footer.site-footer.waiting {
   background: var(--panel);
   color: var(--text);
   font-weight: 600;
-  font-size: 13px;
+  font-size: var(--text-ui);
   text-decoration: none;
   cursor: pointer;
   transition:
@@ -544,8 +591,8 @@ st-footer.site-footer.waiting {
 }
 .btn.big {
   min-height: 56px;
-  padding: 0 28px;
-  font-size: 16px;
+  padding: 0 24px;
+  font-size: var(--text-ui);
   font-weight: 700;
 }
 .btn:disabled {
@@ -567,7 +614,7 @@ st-footer.site-footer.waiting {
  */
 st-button::part(control) {
   padding: 0 16px;
-  font-size: 13px;
+  font-size: var(--text-ui);
 }
 st-button:not([disabled]):not([pressed])::part(control):hover {
   border-color: var(--text);
@@ -584,16 +631,16 @@ st-button[variant='primary'][disabled]::part(control) {
 }
 st-button[size='sm']::part(control) {
   min-height: 32px;
-  padding: 0 10px;
+  padding: 0 12px;
 }
 /* As wide saying Copied as saying Copy. */
 st-button.copy::part(control) {
-  min-width: 76px;
+  min-width: 88px;
 }
 st-button.big::part(control) {
   min-height: 56px;
-  padding: 0 28px;
-  font-size: 16px;
+  padding: 0 24px;
+  font-size: var(--text-ui);
   font-weight: 700;
 }
 st-button[variant='danger']::part(control) {
@@ -630,7 +677,7 @@ st-segmented::part(checked):focus-visible {
     0 0 0 4px var(--st-ring-edge, #282019);
 }
 st-segmented::part(option) {
-  font-size: 13px;
+  font-size: var(--text-ui);
 }
 /* Answering for an evening: three buttons, each saved the moment it is pressed. */
 .segmented {
@@ -676,21 +723,21 @@ st-segmented::part(option) {
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 14px;
+  padding: 8px var(--panel-pad);
   border-bottom: 1px solid var(--border);
 }
 /* A heading over a list reads as a heading: words in the heading face, no counts, no strip. */
 :is(h2, h3).label,
 .panel-head:has(> h2) {
   font-family: var(--font-head);
-  font-size: 18px;
+  font-size: var(--text-title);
   font-weight: 700;
   letter-spacing: -0.01em;
   color: var(--text);
 }
 .panel > :is(h2, h3).panel-head,
 .panel > .panel-head:has(> h2) {
-  padding: 14px 16px 4px;
+  padding: var(--panel-pad) var(--panel-pad) 12px;
   border-bottom: 0;
   align-items: baseline;
 }
@@ -699,25 +746,38 @@ st-segmented::part(option) {
   font: inherit;
   letter-spacing: inherit;
 }
+/* What stands beside it is about it, not another title. */
+.panel-head > :not(h2, h3, a, st-button, .btn, st-menu, .pill) {
+  color: var(--muted);
+  font-family: var(--font-body);
+  font-size: var(--text-ui);
+  font-weight: 400;
+  letter-spacing: 0;
+}
 .panel-head a {
   font-family: var(--font-body);
-  font-size: 14px;
+  font-size: var(--text-ui);
   font-weight: 500;
   letter-spacing: 0;
 }
 .panel > .panel-body {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 16px 14px;
+  gap: 12px;
+  padding: var(--panel-pad);
+}
+/* Its title has left the room already. */
+.panel > .panel-head:has(> h2) + .panel-body,
+.panel > :is(h2, h3).panel-head + .panel-body {
+  padding-top: 0;
 }
 .panel-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px 18px;
+  gap: 12px 16px;
   align-items: center;
   min-height: 56px;
-  padding: 10px 14px;
+  padding: 12px 16px;
   border-bottom: 1px solid var(--rule);
 }
 .panel-row:last-child {
@@ -729,10 +789,7 @@ st-segmented::part(option) {
 }
 /* Both of its labels in one width. */
 .row-answer::part(control) {
-  min-width: 105px;
-}
-.row-answer[size='md']::part(control) {
-  min-width: 124px;
+  min-width: 136px;
 }
 /* On a phone: a finger's size, and at the row's end, as the stop sign floats at the left. */
 @media (max-width: 640px) {
@@ -768,12 +825,12 @@ st-segmented::part(option) {
   grid-area: day;
   display: grid;
   align-self: start;
-  font-size: 13px;
+  font-size: var(--text-meta);
   line-height: 1.45;
   color: var(--muted);
 }
 .session-day > strong {
-  font-size: 14px;
+  font-size: var(--text-ui);
   font-weight: 600;
   color: var(--text);
 }
@@ -784,25 +841,25 @@ st-segmented::part(option) {
   line-height: 1.4;
 }
 .session-what :is(strong, .title-link) {
-  font-size: 15px;
+  font-size: var(--text-ui);
   font-weight: 600;
 }
 .session-what > .muted,
 .session-what .gm-word {
-  font-size: 13px;
+  font-size: var(--text-meta);
 }
 .session-status {
   grid-area: status;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 10px;
+  gap: 4px 12px;
   min-height: 22px;
-  font-size: 13px;
+  font-size: var(--text-meta);
 }
 .session-out {
   grid-area: out;
-  font-size: 13px;
+  font-size: var(--text-meta);
   line-height: 1.4;
   color: var(--out);
 }
@@ -819,11 +876,11 @@ st-segmented::part(option) {
 @media (min-width: 641px) {
   /* A list with an In / Maybe / Out in it gives every row the room for one. */
   .panel:has(.session-answer > .segmented) {
-    --answer-column: 148px;
+    --answer-column: 168px;
   }
   .session-row {
     /* The answer's column is as wide on every row, so the seats stand in one line down the list. */
-    grid-template-columns: 88px minmax(0, 1fr) minmax(0, max-content) var(--answer-column, 124px);
+    grid-template-columns: 88px minmax(0, 1fr) minmax(0, max-content) var(--answer-column, 136px);
     grid-template-areas:
       'day what status action'
       'day what out action';
@@ -854,12 +911,12 @@ st-segmented::part(option) {
 }
 @media (max-width: 640px) {
   .session-row {
-    grid-template-columns: 76px auto minmax(0, 1fr);
+    grid-template-columns: 88px auto minmax(0, 1fr);
     grid-template-areas:
       'day what what'
       '. status status'
       '. action out';
-    gap: 4px 12px;
+    gap: 4px 8px;
     padding-block: 12px;
   }
   .session-answer {
@@ -867,6 +924,24 @@ st-segmented::part(option) {
   }
   .session-row:not(:has(.session-answer)) .session-out {
     grid-column: 2 / -1;
+  }
+  /* Three answers leave no room beside them, so what they say has a line kept below. */
+  .session-row:has(.segmented) {
+    grid-template-areas:
+      'day what what'
+      '. status status'
+      '. action action'
+      '. out out';
+  }
+  .session-row:has(.segmented) .session-out {
+    min-height: 18px;
+  }
+  .session-row .segmented > st-button::part(control) {
+    padding-inline: 8px;
+  }
+  .session-row .row-answer::part(control) {
+    min-width: 126px;
+    padding-inline: 8px;
   }
   .session-status:empty,
   .session-row:not(:has(.session-answer)) .session-out:empty {
@@ -902,13 +977,13 @@ st-segmented::part(option) {
 .pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   height: 22px;
-  padding: 0 9px;
+  padding: 0 8px;
   border: 1px solid var(--border);
   border-radius: 99px;
   font-family: var(--font-small);
-  font-size: 12px;
+  font-size: var(--text-meta);
   font-weight: 500;
 }
 .pill::before {
@@ -990,10 +1065,10 @@ st-segmented::part(option) {
 }
 .privacy-words .as-of {
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--text-meta);
 }
 .privacy-words .short {
-  padding: 14px 16px;
+  padding: 16px 16px;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--panel);
@@ -1007,7 +1082,7 @@ st-segmented::part(option) {
   flex: 1 1 180px;
 }
 .field > label {
-  font-size: 13px;
+  font-size: var(--text-meta);
   font-weight: 600;
 }
 /*
@@ -1021,7 +1096,7 @@ st-segmented::part(option) {
   textarea:not([part])
 ) {
   min-height: 44px;
-  padding: 8px 10px;
+  padding: 8px 12px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   background: var(--deep);
@@ -1038,7 +1113,7 @@ st-segmented::part(option) {
     select:not([part]),
     textarea:not([part])
   ) {
-    font-size: 16px;
+    font-size: max(16px, var(--text-ui));
   }
   st-button[size='sm']::part(control),
   st-segmented::part(option),
@@ -1110,7 +1185,7 @@ label.row:has(> input:is([type='checkbox'], [type='radio'])) {
   cursor: pointer;
 }
 .notice {
-  padding: 10px 14px;
+  padding: 12px 16px;
   border-radius: var(--radius);
   border: 1px solid var(--border);
   background: var(--deep);
@@ -1208,10 +1283,14 @@ label.row:has(> input:is([type='checkbox'], [type='radio'])) {
 .roster {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--text-ui);
+}
+/* How somebody stands is a note beside their name. */
+.roster td.muted {
+  font-size: var(--text-meta);
 }
 .roster td {
-  padding: 9px 14px;
+  padding: 8px 16px;
   border-bottom: 1px solid var(--rule);
   vertical-align: middle;
 }
@@ -1239,10 +1318,13 @@ label.row:has(> input:is([type='checkbox'], [type='radio'])) {
 /* A player's own character, under the roster it sits on. */
 .panel > .character-ask {
   border-top: 1px solid var(--rule);
-  padding-top: 14px;
+  padding-top: 16px;
 }
 .panel > .character-form {
   border-top: 1px solid var(--rule);
+}
+.panel > .panel-head + :is(.character-ask, .character-form) {
+  border-top: 0;
 }
 .character-form .field textarea {
   min-height: 88px;
@@ -1264,7 +1346,7 @@ label.row:has(> input:is([type='checkbox'], [type='radio'])) {
 
 /* Prose (knowledge pages) */
 .prose {
-  font-size: 15px;
+  font-size: var(--text-ui);
   line-height: 1.6;
   max-width: 72ch;
   overflow-wrap: anywhere;
@@ -1311,8 +1393,8 @@ label.row:has(> input:is([type='checkbox'], [type='radio'])) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 14px;
-  padding: 10px 14px;
+  gap: 8px 16px;
+  padding: 12px 16px;
   border-bottom: 1px solid var(--rule);
 }
 .link-row:last-child {
@@ -1337,7 +1419,7 @@ label.row:has(> input:is([type='checkbox'], [type='radio'])) {
 .signup-note {
   max-width: 44ch;
   margin: 0;
-  font-size: 13px;
+  font-size: var(--text-meta);
 }
 .game-marks .btn.sound {
   white-space: nowrap;
@@ -1366,7 +1448,7 @@ label.row:has(> input:is([type='checkbox'], [type='radio'])) {
 /* What it is and who runs it: words, since nothing happens when they are pressed. Only buttons wear a box. */
 .game-marks .game-line {
   margin-right: 8px;
-  font-size: 15px;
+  font-size: var(--text-ui);
   overflow-wrap: anywhere;
 }
 .game-line b {
@@ -1379,8 +1461,8 @@ label.row:has(> input:is([type='checkbox'], [type='radio'])) {
   align-items: center;
   gap: 8px;
   padding: 0 12px;
-  border-radius: var(--radius-sm);
-  font-size: 13px;
+  border-radius: var(--radius);
+  font-size: var(--text-ui);
 }
 /* The sound never plays by itself: until it is pressed, its button glows faintly in ember. */
 .game-marks .btn.sound[data-unheard] {
@@ -1398,7 +1480,7 @@ label.row:has(> input:is([type='checkbox'], [type='radio'])) {
   min-height: 44px;
   padding: 0 16px;
   border-radius: var(--radius);
-  font-size: 14px;
+  font-size: var(--text-ui);
 }
 .show-bottom .game-marks .btn.calendar {
   width: 44px;
@@ -1436,11 +1518,11 @@ label.row:has(> input:is([type='checkbox'], [type='radio'])) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 20px var(--show-edge);
+  padding: 24px var(--show-edge);
 }
 .show-about {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--text-ui);
   color: color-mix(in srgb, var(--text) 85%, transparent);
   text-shadow: 0 1px 6px var(--deep);
 }
@@ -1449,7 +1531,7 @@ label.row:has(> input:is([type='checkbox'], [type='radio'])) {
   --feather: 40px;
   --bleed: 40px;
   --shade: 15%;
-  padding: 4px 10px;
+  padding: 4px 12px;
   color: var(--text);
   text-shadow:
     0 1px 3px #000c,
@@ -1596,12 +1678,12 @@ label.row:has(> input:is([type='checkbox'], [type='radio'])) {
   text-decoration-color: var(--accent);
 }
 .show-tagline {
-  font-size: 22px;
+  font-size: var(--text-date);
   line-height: 1.3;
   max-width: 46ch;
 }
 .show-pitch {
-  font-size: clamp(15px, 1.8vw, 17px);
+  font-size: var(--text-ui);
   line-height: 1.5;
   max-width: 58ch;
 }
@@ -1621,8 +1703,8 @@ label.row:has(> input:is([type='checkbox'], [type='radio'])) {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px 20px;
-  padding: 20px var(--show-edge) 28px;
+  gap: 12px 24px;
+  padding: 24px var(--show-edge) 24px;
 }
 .show-turns {
   display: flex;
@@ -1644,7 +1726,7 @@ label.row:has(> input:is([type='checkbox'], [type='radio'])) {
   border: 0;
   background: none;
   color: var(--text);
-  font: 600 13px / 6px var(--font-body);
+  font: 600 var(--text-meta) / 6px var(--font-body);
   text-align: left;
   text-shadow: 0 1px 2px #0008;
   cursor: pointer;
@@ -1664,7 +1746,7 @@ label.row:has(> input:is([type='checkbox'], [type='radio'])) {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px 20px;
+  gap: 12px 24px;
 }
 .show-way-in > .row {
   margin-left: auto;
@@ -1745,13 +1827,13 @@ label.row:has(> input:is([type='checkbox'], [type='radio'])) {
     padding: 16px;
     flex-direction: column;
     align-items: flex-start;
-    gap: 6px;
+    gap: 8px;
   }
   .show-slide-words {
     padding: 0 16px 136px;
   }
   .show-bottom {
-    padding: 16px 16px 20px;
+    padding: 16px 16px 24px;
     flex-direction: column-reverse;
     align-items: stretch;
   }
@@ -1906,13 +1988,13 @@ label.row:has(> input:is([type='checkbox'], [type='radio'])) {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: 40px var(--show-edge);
+  padding: 48px var(--show-edge);
 }
 .poster-words {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 20px;
+  gap: 24px;
   max-width: 760px;
 }
 .poster-words.words-card {
@@ -1944,7 +2026,7 @@ label.row:has(> input:is([type='checkbox'], [type='radio'])) {
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 16px;
+  font-size: var(--text-ui);
 }
 .poster-facts li {
   display: flex;
@@ -1953,7 +2035,7 @@ label.row:has(> input:is([type='checkbox'], [type='radio'])) {
 }
 /* The way in: its button first, and who answers beside it. */
 .poster-words .signup-note {
-  font-size: 14px;
+  font-size: var(--text-ui);
 }
 /* Over art, muted words are too faint. */
 .poster-words.words-card .signup-note {
@@ -1962,7 +2044,7 @@ label.row:has(> input:is([type='checkbox'], [type='radio'])) {
 .poster-words .row st-button::part(control) {
   min-height: 48px;
   padding-inline: 24px;
-  font-size: 16px;
+  font-size: var(--text-ui);
 }
 .poster-foot {
   /* Over the words' card, whose fade reaches this far. */
@@ -1971,9 +2053,9 @@ label.row:has(> input:is([type='checkbox'], [type='radio'])) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px 20px;
+  gap: 12px 24px;
   padding: 16px var(--show-edge) 24px;
-  font-size: 14px;
+  font-size: var(--text-ui);
 }
 .poster-foot a {
   color: var(--text);
@@ -1984,7 +2066,7 @@ label.row:has(> input:is([type='checkbox'], [type='radio'])) {
 .poster-stamps {
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 24px;
 }
 .poster-foot :is(st-kithtown-stamp, st-jrvs-works-stamp) {
   height: 24px;
@@ -2012,7 +2094,7 @@ label.row:has(> input:is([type='checkbox'], [type='radio'])) {
   }
   .poster-facts {
     flex-direction: column;
-    gap: 6px;
+    gap: 8px;
   }
   .poster-words .row:has(st-button) {
     flex-direction: column;
@@ -2148,8 +2230,8 @@ p[role='status']:empty {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 14px;
-  padding: 10px 14px;
+  gap: 4px 16px;
+  padding: 12px 16px;
   border-bottom: 1px solid var(--rule);
 }
 .past-session:last-child {
@@ -2158,7 +2240,7 @@ p[role='status']:empty {
 .past-date {
   flex: 0 0 auto;
   min-width: 9.5em;
-  font-size: 13px;
+  font-size: var(--text-ui);
 }
 .past-title {
   flex: 1 1 12em;
@@ -2191,8 +2273,8 @@ p[role='status']:empty {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 10px 12px;
-  font-size: 14px;
+  padding: 12px 12px;
+  font-size: var(--text-ui);
   max-width: 34rem;
 }
 .interest-by-name-row {
@@ -2214,7 +2296,7 @@ p[role='status']:empty {
 /* "Something broken? Text … to get Jarvis" on every error (GetJarvis.tsx). */
 .get-jarvis {
   margin: 8px 0 0;
-  font-size: 14px;
+  font-size: var(--text-ui);
 }
 .notice.error > p {
   margin: 0;
@@ -2253,7 +2335,7 @@ st-footer.site-footer::part(footer) {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0 22px;
+  gap: 0 24px;
   padding-block: 0;
 }
 /* On a phone, two rows: the links, then the stamps, clear of each other and of the screen's end. */
@@ -2273,11 +2355,11 @@ st-footer.site-footer::part(stamps) {
 }
 /* The tip jar, the same size and ink as the links across from it. */
 st-footer.site-footer::part(tip-jar) {
-  font-size: 13px;
+  font-size: var(--text-meta);
   color: var(--muted);
 }
 st-footer.site-footer :is(a) {
-  font-size: 13px;
+  font-size: var(--text-meta);
   color: var(--muted);
 }
 /* In the slideshow's bottom bar the stamp sits on the way-in row, shorter than its button. */
@@ -2289,7 +2371,7 @@ st-jrvs-works-stamp.show-made {
 }
 .show-privacy {
   margin-right: 8px;
-  font-size: 13px;
+  font-size: var(--text-meta);
   color: var(--muted);
 }
 st-kithtown-stamp.show-made-narrow {
@@ -2316,12 +2398,12 @@ body:has(.show, .poster) st-footer.site-footer {
   justify-content: center;
   min-width: 20px;
   height: 20px;
-  padding: 0 6px;
+  padding: 0 8px;
   border-radius: 99px;
   background: var(--accent);
   color: var(--on-accent);
   font-family: var(--font-small);
-  font-size: 12px;
+  font-size: var(--text-meta);
   font-weight: 700;
 }
 /* In a line of links it sits over its link's corner, out of the line, so it moves nothing as it comes and goes. */
@@ -2335,7 +2417,7 @@ body:has(.show, .poster) st-footer.site-footer {
   min-width: 16px;
   height: 16px;
   padding: 0 4px;
-  font-size: 12px;
+  font-size: var(--text-meta);
 }
 @media (max-width: 720px) {
   .site-nav .dash-count {
@@ -2346,7 +2428,7 @@ body:has(.show, .poster) st-footer.site-footer {
 /* What can wait: one panel of plain lines, where a hairline is all that parts them. */
 .inbox.quiet {
   gap: 0;
-  padding: 0 14px;
+  padding: 0 16px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--panel);
@@ -2358,7 +2440,7 @@ body:has(.show, .poster) st-footer.site-footer {
 .inbox {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -2366,7 +2448,7 @@ body:has(.show, .poster) st-footer.site-footer {
 .inbox > li {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 st-inbox-item {
   --st-raised: var(--panel);
@@ -2392,7 +2474,7 @@ st-inbox-item {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 14px;
+  padding: 16px;
 }
 
 /* The agenda's month: each session a short block in its day, edged in its state's colour. */
@@ -2402,12 +2484,12 @@ st-inbox-item {
 .month-session {
   display: block;
   margin-top: 3px;
-  padding: 2px 4px 2px 6px;
+  padding: 2px 4px;
   border-radius: 3px;
   border-left: 2px solid var(--pill, var(--muted));
   background: var(--raised);
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--text-meta);
   line-height: 1.3;
   text-decoration: none;
   /* The kit keeps a slotted line to one line; a session's name gets two. */
@@ -2464,7 +2546,7 @@ a.month-session:hover {
 .table-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -2472,9 +2554,9 @@ a.month-session:hover {
 .table-list a {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
   min-height: 64px;
-  padding: 7px 14px 7px 7px;
+  padding: 8px 16px 8px 8px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--panel);
@@ -2491,11 +2573,11 @@ a.month-session:hover {
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 0 14px;
+  gap: 0 16px;
 }
 .table-list-name {
   flex: 1 1 200px;
-  font-size: 16px;
+  font-size: var(--text-ui);
   font-weight: 600;
 }
 .campaign-thumb {
@@ -2503,7 +2585,7 @@ a.month-session:hover {
   flex: none;
   width: 88px;
   height: 50px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   background: var(--deep);
   overflow: hidden;
 }
@@ -2522,13 +2604,13 @@ a.month-session:hover {
   object-fit: cover;
 }
 .table-list .muted {
-  font-size: 13px;
+  font-size: var(--text-meta);
 }
 /* A table's sessions to come, a title and its day a line. */
 .plan-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -2564,6 +2646,7 @@ a.month-session:hover {
 }
 .panel fieldset > legend {
   padding: 0 0 8px;
+  font-weight: 600;
 }
 /* A way to leave Kith.town: what it does, and its button beside it. */
 .leave-row {
@@ -2644,7 +2727,7 @@ a.month-session:hover {
   scroll-margin-top: 16px;
 }
 .halves-main {
-  gap: 28px;
+  gap: 24px;
   min-inline-size: 0;
   padding-block: 8px 48px;
 }
@@ -2652,10 +2735,10 @@ a.month-session:hover {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding-block: 20px 4px;
+  padding-block: 24px 4px;
 }
 .halves-head :is(h1, .halves-name) {
-  font-size: 32px;
+  font-size: var(--text-page);
   line-height: 1.1;
   overflow-wrap: break-word;
 }
@@ -2665,7 +2748,7 @@ a.month-session:hover {
   margin-bottom: 8px;
   object-fit: contain;
   align-self: flex-start;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
 }
 .halves-name {
   font-family: var(--font-head);
@@ -2674,11 +2757,11 @@ a.month-session:hover {
 }
 .halves-back {
   align-self: flex-start;
-  font-size: 13px;
+  font-size: var(--text-meta);
   color: var(--muted);
 }
 .halves-actions {
-  padding-block-end: 10px;
+  padding-block-end: 12px;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -2686,12 +2769,12 @@ a.month-session:hover {
 .halves-side {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 .side-parts {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 .ghost-side > .side-box {
   flex: 1;
@@ -2705,13 +2788,13 @@ a.month-session:hover {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 14px 16px;
+  padding: 16px 16px;
   border-radius: var(--radius-lg);
   background: var(--panel);
 }
 .side-box > h2 {
   margin-bottom: 2px;
-  font-size: 16px;
+  font-size: var(--text-ui);
 }
 .halves-side > .field {
   flex: none;
@@ -2723,11 +2806,11 @@ a.month-session:hover {
   gap: 8px;
 }
 .side-box .when {
-  font-size: 20px;
+  font-size: var(--text-title);
   line-height: 1.25;
 }
 .side-tagline {
-  font-size: 16px;
+  font-size: var(--text-ui);
   line-height: 1.4;
 }
 .side-art {
@@ -2739,7 +2822,7 @@ a.month-session:hover {
 .next-session {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 /* A recap's first lines: the rest is on Sessions. */
 .last-recap {
@@ -2754,7 +2837,7 @@ a.month-session:hover {
 .tab-part {
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: 24px;
 }
 /* A page of words, to a line's comfortable length. */
 .reading > * {
@@ -2766,14 +2849,14 @@ a.month-session:hover {
   flex-direction: column;
 }
 .side-nav {
-  gap: 14px;
+  gap: 16px;
 }
 .side-nav:has(> a) {
   gap: 0;
 }
 .side-nav h2 {
   margin-bottom: 2px;
-  font-size: 16px;
+  font-size: var(--text-ui);
 }
 .side-nav :is(a, button, .none) {
   display: flex;
@@ -2817,7 +2900,7 @@ a.month-session:hover {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  padding: 0 14px;
+  padding: 0 16px;
   border-radius: var(--radius) var(--radius) 0 0;
   color: var(--muted);
   text-decoration: none;
@@ -2873,7 +2956,7 @@ a.month-session:hover {
   /* Beside the name's first line: a name that arrives and wraps moves nothing here. */
   .halves > st-split::part(actions) {
     align-self: start;
-    padding-block-start: 20px;
+    padding-block-start: 24px;
   }
   /* The tabs and the page are under it here: the height it had last time (was-signed-in.ts), or what it usually has. */
   /* Under a name whose lines aren't known yet, so they come in with it, or after four seconds. */
@@ -2914,10 +2997,10 @@ a.month-session:hover {
   }
   .side-row :is(a, button, .none) {
     flex: none;
-    gap: 6px;
+    gap: 8px;
     min-height: 44px;
     margin-inline: 0;
-    padding: 0 14px;
+    padding: 0 16px;
     border: 1px solid var(--rule);
     white-space: nowrap;
   }
@@ -2933,7 +3016,7 @@ a.month-session:hover {
     gap: 0;
   }
   .campaign-tabs a {
-    padding: 0 9px;
+    padding: 0 1.2vw;
   }
   .halves-main {
     padding-block-start: 4px;
@@ -2941,14 +3024,14 @@ a.month-session:hover {
 }
 @media (min-width: 960px) {
   .halves > st-split::part(side) {
-    padding-inline-end: 28px;
+    padding-inline-end: 24px;
   }
   .halves > st-split::part(body) {
     border-image-outset: 0 100vw 0 0;
-    padding-inline-start: 28px;
+    padding-inline-start: 24px;
   }
   .halves > st-split::part(tabs) {
-    padding-inline-start: 28px;
+    padding-inline-start: 24px;
   }
   /* Nothing beside it: the page runs the whole width under the coal. */
   .halves.whole > st-split::part(body) {
@@ -2972,7 +3055,7 @@ a.month-session:hover {
 .people-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -2987,7 +3070,7 @@ a.month-session:hover {
 .person {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -3013,7 +3096,7 @@ a.month-session:hover {
   }
 }
 .pitch-preview {
-  padding: 10px 12px;
+  padding: 12px 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   overflow-wrap: anywhere;
@@ -3033,7 +3116,7 @@ a.month-session:hover {
   flex: 1;
   min-width: 0;
   max-width: 420px;
-  font: 12px var(--font-mono, ui-monospace, monospace);
+  font: var(--text-meta) var(--font-mono, ui-monospace, monospace);
 }
 
 /*
@@ -3045,14 +3128,14 @@ a.month-session:hover {
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   align-items: center;
-  gap: 32px 56px;
+  gap: 32px 48px;
   width: 100%;
 }
 /* Stood by the window's height, not the campaigns', so their arrival never moves the words. */
 .front-words {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 24px;
   align-self: start;
   margin-top: max(0px, 50vh - 270px);
 }
@@ -3066,7 +3149,7 @@ a.month-session:hover {
   color: var(--accent);
 }
 .front-words p {
-  font-size: 18px;
+  font-size: var(--text-title);
   max-width: 36ch;
   color: var(--muted);
 }
@@ -3074,13 +3157,13 @@ a.month-session:hover {
   gap: 16px;
 }
 .front-words .row a {
-  font-size: 16px;
+  font-size: var(--text-ui);
 }
 /* Two columns, the second a step lower. In reading order across: the first two lead each column. */
 .front-wall {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
+  gap: 24px;
 }
 .front-wall > st-campaign-card {
   min-width: 0;
@@ -3159,7 +3242,7 @@ a.month-session:hover {
   flex: 1 0 auto;
   display: grid;
   place-items: center;
-  padding: 28px var(--gutter);
+  padding: 24px var(--gutter);
   overflow: hidden;
 }
 .stage-box {
@@ -3168,7 +3251,7 @@ a.month-session:hover {
   width: min(464px, 100%);
   padding: 32px;
   border: 1px solid var(--border-strong);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: var(--panel);
   box-shadow: 0 30px 80px rgb(0 0 0 / 0.3);
 }
@@ -3183,7 +3266,7 @@ a.month-session:hover {
 }
 @media (max-width: 640px) {
   .stage-box {
-    padding: 24px 18px;
+    padding: 24px 16px;
   }
 }
 /* Nothing to show: the words, and beside them a patch of the lattice with nobody lit. */
@@ -3191,7 +3274,7 @@ a.month-session:hover {
   flex: 1 0 auto;
   flex-direction: row;
   align-items: center;
-  gap: 40px;
+  gap: 48px;
 }
 .nobody-words {
   flex: 1 1 380px;
@@ -3201,15 +3284,15 @@ a.month-session:hover {
   gap: 16px;
 }
 .nobody-words h1 {
-  font-size: clamp(32px, 6vw, 44px);
+  font-size: var(--text-display);
   line-height: 1.05;
 }
 .nobody-words p {
   max-width: 46ch;
-  font-size: 16px;
+  font-size: var(--text-ui);
 }
 .nobody-words .get-jarvis {
-  font-size: 14px;
+  font-size: var(--text-ui);
 }
 .unlit-tables {
   flex: 0 1 400px;
@@ -3285,7 +3368,7 @@ st-sign-in [part='switch'] + [part='switch']::before {
 /* A campaign's embed code in its Settings. */
 .embed-code {
   width: 100%;
-  font: 12px var(--font-mono);
+  font: var(--text-meta) var(--font-mono);
   resize: vertical;
 }
 
@@ -3304,7 +3387,7 @@ st-sign-in [part='switch'] + [part='switch']::before {
 /* A session's day on its own page: this is a scheduling site, so the date is the loud part. */
 .when {
   font-family: var(--font-head);
-  font-size: 22px;
+  font-size: var(--text-date);
   font-weight: 700;
   line-height: 1.25;
   letter-spacing: -0.01em;
@@ -3335,7 +3418,7 @@ st-sign-in [part='switch'] + [part='switch']::before {
 .next-session {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 
 /*
@@ -3392,8 +3475,8 @@ st-sign-in [part='switch'] + [part='switch']::before {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   align-items: start;
-  gap: 20px 16px;
-  padding: 10px 16px 20px;
+  gap: 24px 16px;
+  padding: 0 var(--panel-pad) 24px;
 }
 .form-grid > .field {
   grid-column: span 4;
@@ -3414,7 +3497,7 @@ st-sign-in [part='switch'] + [part='switch']::before {
 .hint {
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--text-meta);
   line-height: 1.4;
 }
 .check + .hint {
@@ -3451,13 +3534,13 @@ st-sign-in [part='switch'] + [part='switch']::before {
   order: -1;
   margin-inline-end: auto;
   color: var(--text);
-  font-size: 14px;
+  font-size: var(--text-ui);
 }
 .save-row[state='failed']::part(status) {
   color: var(--out);
 }
 .settings-form {
-  gap: 28px;
+  gap: 24px;
 }
 .settings-form > .save-row:not([state='idle']) {
   border: 1px solid var(--border-strong);
@@ -3503,11 +3586,11 @@ st-sign-in [part='switch'] + [part='switch']::before {
 }
 .step h3 {
   margin: 0;
-  font: 600 15px / 1.4 var(--font-body);
+  font: 600 var(--text-ui) / 1.4 var(--font-body);
 }
 .step p {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--text-ui);
 }
 .step > :is(.btn, st-button) {
   flex: none;
@@ -3515,8 +3598,8 @@ st-sign-in [part='switch'] + [part='switch']::before {
 .panel-foot {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px 16px;
+  gap: 12px;
+  padding: 16px 16px;
   border-top: 1px solid var(--rule);
 }
 .panel-foot:not(:has(:not(:empty))) {
@@ -3555,7 +3638,7 @@ st-sign-in [part='switch'] + [part='switch']::before {
 .person > .face {
   width: 28px;
   height: 28px;
-  font-size: 12px;
+  font-size: var(--text-meta);
 }
 .short-row-words {
   flex: 1 1 0;
@@ -3564,7 +3647,7 @@ st-sign-in [part='switch'] + [part='switch']::before {
 }
 .short-row-words p {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--text-ui);
   line-height: 1.4;
 }
 .short-row-acts {
@@ -3576,7 +3659,7 @@ st-sign-in [part='switch'] + [part='switch']::before {
 .short-row-acts st-menu::part(button) {
   min-block-size: 32px;
   padding-block: 0;
-  font-size: 13px;
+  font-size: var(--text-ui);
 }
 @media (pointer: coarse) {
   .short-row-acts st-menu::part(button) {
@@ -3591,19 +3674,19 @@ st-menu > [data-danger] {
 .panel-head > .head-note {
   color: var(--muted);
   font-family: var(--font-body);
-  font-size: 14px;
+  font-size: var(--text-ui);
   font-weight: 400;
   letter-spacing: 0;
 }
 .people-rows > li > .short-row-acts {
   justify-content: flex-end;
-  min-width: 57px;
+  min-width: 64px;
 }
 .explained small {
   display: block;
   max-width: 26ch;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--text-meta);
 }
 .character-edit {
   display: flex;
@@ -3653,7 +3736,7 @@ st-menu > [data-danger] {
 }
 .people-played {
   flex: 0 0 120px;
-  font-size: 14px;
+  font-size: var(--text-ui);
 }
 @media (max-width: 640px) {
   .party .short-rows > li:has(.character-edit) {
@@ -3692,8 +3775,8 @@ st-menu > [data-danger] {
   display: grid;
   grid-template-columns: 200px minmax(0, 1fr);
   gap: 2px 16px;
-  padding: 11px 0;
-  font-size: 15px;
+  padding: 12px 0;
+  font-size: var(--text-ui);
   overflow-wrap: anywhere;
 }
 .change-list > li + li {
@@ -3709,7 +3792,7 @@ st-menu > [data-danger] {
 .missing {
   margin: 0;
   color: var(--out);
-  font-size: 13px;
+  font-size: var(--text-meta);
   font-weight: 600;
   line-height: 20px;
 }

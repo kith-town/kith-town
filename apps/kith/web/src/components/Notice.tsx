@@ -49,7 +49,7 @@ export function Unloaded({ what, query }: { what: string; query: Loading }) {
       </div>
     )
   return (
-    <div className="notice error stack" role="status" style={{ gap: 8 }}>
+    <div className="notice error stack gap-8" role="status">
       <p>
         <strong>
           {query.data === undefined

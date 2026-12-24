@@ -96,13 +96,7 @@ function ChangeForm({ session, busy, refused, send, close, plan }: Props & { pla
     else go()
   }
   return (
-    <form
-      ref={form}
-      className="stack"
-      style={{ gap: 8 }}
-      aria-label="Change time or place"
-      onSubmit={submit}
-    >
+    <form ref={form} className="stack gap-8" aria-label="Change time or place" onSubmit={submit}>
       <div className="row">
         <HoursFields
           id="ch"

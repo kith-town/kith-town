@@ -104,7 +104,7 @@ export function AddSession({ plan }: { plan: CampaignPlan }) {
         <span role="status">{said ?? ''}</span>
       </div>
       {plan.state === 'RUNNING' || plan.state === 'FORMING' ? (
-        <form className="panel-body stack" style={{ gap: 12 }} onSubmit={submit}>
+        <form className="panel-body stack gap-12" onSubmit={submit}>
           <p className="muted">
             {plan.state === 'FORMING'
               ? 'A Session 0, before the campaign starts. Everybody signed up is asked to it.'

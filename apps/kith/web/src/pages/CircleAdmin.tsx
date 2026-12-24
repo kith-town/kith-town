@@ -97,17 +97,13 @@ function SettingsBody({ id }: { id: string }) {
           <div className="panel-head label">
             <h2>Settings</h2>
           </div>
-          <div className="panel-body stack" style={{ gap: 20 }}>
-            {rows(field => EVERYDAY.has(field.key))}
-          </div>
+          <div className="panel-body stack gap-24">{rows(field => EVERYDAY.has(field.key))}</div>
         </section>
       ) : null}
       {settings.data ? (
         <details className="panel more-settings">
           <summary className="panel-head label">Testing and advanced</summary>
-          <div className="panel-body stack" style={{ gap: 20 }}>
-            {rows(field => !EVERYDAY.has(field.key))}
-          </div>
+          <div className="panel-body stack gap-24">{rows(field => !EVERYDAY.has(field.key))}</div>
           {id === FIRST_CIRCLE_ID ? null : <TestCircle id={id} />}
         </details>
       ) : null}
@@ -155,7 +151,7 @@ function ConnectServer({ id }: { id: string }) {
           <div className="panel-head label">
             <h2>Discord server (optional)</h2>
           </div>
-          <div className="panel-body stack" style={{ gap: 8 }}>
+          <div className="panel-body stack gap-8">
             <p className="muted">
               Everything works without one. If your group has a Discord server, connect it and
               Kith.town’s bot posts your sessions, polls and reminders there too. You’ll need
@@ -195,7 +191,7 @@ function TestCircle({ id }: { id: string }) {
       <div className="panel-head label">
         <h2>Test circle</h2>
       </div>
-      <div className="panel-body stack" style={{ gap: 8 }}>
+      <div className="panel-body stack gap-8">
         <label className="check">
           <input
             type="checkbox"
@@ -256,7 +252,7 @@ function PersonSettingRow({
   const circle = useCirclePeople(circleId).data
   const known = [circle?.owner, ...(circle?.people ?? [])].find(p => p?.id === now)
   return (
-    <div className="stack" style={{ gap: 6 }}>
+    <div className="stack gap-8">
       <p>
         <span className="label">{field.label}</span>{' '}
         {now ? (known?.name ?? 'Somebody not in one of its campaigns') : 'Not set'}
@@ -271,7 +267,7 @@ function PersonSettingRow({
         onPick={save}
       />
       <Said id={`said-${field.key}`} outcome={outcome} />
-      <p className="muted" style={{ fontSize: 13 }}>
+      <p className="muted small">
         {field.help}
         {field.caveat ? ` ${field.caveat}` : ''}
       </p>
@@ -308,7 +304,7 @@ function FieldSettingRow({
     if (changed && needs.ready()) save(draft.trim())
   }
   return (
-    <form className="stack" style={{ gap: 6 }} onSubmit={submit}>
+    <form className="stack gap-8" onSubmit={submit}>
       <div className="row" style={{ alignItems: 'flex-end' }}>
         <div className="field" style={{ flex: '1 1 260px' }}>
           <label htmlFor={inputId}>{field.label}</label>
@@ -355,7 +351,7 @@ function FieldSettingRow({
         ) : null}
       </div>
       <Said place={place} id={saidId} outcome={outcome === 'saved' && changed ? null : outcome} />
-      <p className="muted" style={{ fontSize: 13 }}>
+      <p className="muted small">
         {field.help}
         {field.caveat ? ` ${field.caveat}` : ''}
       </p>
@@ -379,7 +375,7 @@ export function CircleChangesTab() {
           <div className="panel-head label">
             <h2>Changes</h2>
           </div>
-          <div className="panel-body stack" style={{ gap: 12 }}>
+          <div className="panel-body stack gap-12">
             <ul className="change-list">
               {rows.map(row => (
                 <li key={row.id}>
@@ -436,7 +432,7 @@ export function CircleSignupsTab() {
           <div className="panel-head label">
             <h2>The last 30 days</h2>
           </div>
-          <div className="panel-body stack" style={{ gap: 12 }}>
+          <div className="panel-body stack gap-12">
             <ul className="plan-list">
               {funnel.data.counts
                 .filter(c => c.n > 0)
@@ -452,7 +448,7 @@ export function CircleSignupsTab() {
               <p className="empty">Nobody’s come in yet.</p>
             ) : null}
             {funnel.data.notJoined.length ? (
-              <p className="muted" style={{ fontSize: 13 }}>
+              <p className="muted small">
                 Invited and not in the server two days on:{' '}
                 {funnel.data.notJoined.map(n => n.person.name).join(', ')}.
               </p>

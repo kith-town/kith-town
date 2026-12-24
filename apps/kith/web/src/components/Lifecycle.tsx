@@ -147,7 +147,7 @@ function OnABreak({ plan }: { plan: CampaignPlan }) {
       <div className="panel-head label">
         <h2>On a break</h2>
       </div>
-      <div className="panel-body stack" style={{ gap: 12 }}>
+      <div className="panel-body stack gap-12">
         <p className="muted">No sessions show until you bring it back.</p>
         {transition.error ? <Failed>{transition.error.message}</Failed> : null}
         <div className="row">
@@ -236,7 +236,7 @@ function BeforeYouStart({ plan }: { plan: CampaignPlan }) {
         </ul>
         <div className="panel-foot">
           {transition.error ? <Failed>{transition.error.message}</Failed> : null}
-          <div className="row" style={{ gap: 14 }}>
+          <div className="row gap-16">
             {plan.nextStates.includes('RUNNING') ? button('RUNNING', 'primary') : null}
             <span className="muted">Sessions go on everybody’s agenda once it starts.</span>
           </div>

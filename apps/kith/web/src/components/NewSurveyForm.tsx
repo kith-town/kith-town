@@ -221,13 +221,9 @@ export function NewSurveyForm({
       <div className="panel-head label">
         <h2>Send a survey</h2>
       </div>
-      <form
-        className="panel-body stack form"
-        style={{ gap: 12 }}
-        onSubmit={e => e.preventDefault()}
-      >
+      <form className="panel-body stack form gap-12" onSubmit={e => e.preventDefault()}>
         <StillHere left={here ? { discard: () => start(from) } : null} busy={busy} />
-        <label className="stack" style={{ gap: 4 }}>
+        <label className="stack gap-4">
           Start from
           <select
             value={from?.id ?? ''}
@@ -254,7 +250,7 @@ export function NewSurveyForm({
           </select>
         </label>
         {from ? (
-          <div className="stack" style={{ gap: 8 }}>
+          <div className="stack gap-8">
             <p className="muted" style={{ margin: 0 }}>
               {from.about ? `${from.about} ` : ''}
               {from.builtIn
@@ -278,7 +274,7 @@ export function NewSurveyForm({
           </div>
         ) : null}
         {at === 'template' ? outcome : null}
-        <div className="stack" style={{ gap: 4 }}>
+        <div className="stack gap-4">
           <label htmlFor="survey-title">Title</label>
           <input
             id="survey-title"
@@ -292,7 +288,7 @@ export function NewSurveyForm({
         </div>
         {draft.questions.map((q, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: every field is controlled, so a question holds nothing of its own
-          <fieldset key={i} className="stack" style={{ gap: 6 }}>
+          <fieldset key={i} className="stack gap-8">
             <legend>Question {i + 1}</legend>
             <textarea
               id={`survey-q${i}`}

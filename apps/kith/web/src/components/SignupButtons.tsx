@@ -105,7 +105,7 @@ export function SignupButtons({ listing, big = false }: { listing: Listing; big?
   if (!me?.signedIn) {
     if (!takes) return closed
     return (
-      <div className="stack" style={{ gap: 8 }}>
+      <div className="stack gap-8">
         <div className="row">
           <Button
             variant="primary"
@@ -164,7 +164,7 @@ export function SignupButtons({ listing, big = false }: { listing: Listing; big?
     const { mine } = listing
     const undo = UNDO[mine]
     return (
-      <div className="stack" style={{ gap: 8 }}>
+      <div className="stack gap-8">
         <div className="row">
           <span className={mine === 'in' ? 'pill in' : 'pill'}>{MINE[mine]}</span>
           {mine === 'interested' && takes ? ask : null}
@@ -194,7 +194,7 @@ export function SignupButtons({ listing, big = false }: { listing: Listing; big?
 
   if (!takes) return closed
   return (
-    <div className="stack" style={{ gap: 8 }}>
+    <div className="stack gap-8">
       <div className="row">
         {ask}
         {forming ? (

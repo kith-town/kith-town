@@ -112,7 +112,7 @@ function PastRow({
               onChange={e => setDraft(e.target.value)}
             />
           </div>
-          <div className="row" style={{ gap: 8 }}>
+          <div className="row gap-8">
             <SubmitButton variant="primary" sending={name.isPending}>
               Save
             </SubmitButton>
@@ -184,8 +184,8 @@ function PastRow({
       {reading ? (
         <div className="past-recap stack">
           {session.recaps.map(recap => (
-            <div key={`${recap.writtenAt}-${recap.body}`} className="stack" style={{ gap: 2 }}>
-              <span className="muted" style={{ fontSize: 13 }}>
+            <div key={`${recap.writtenAt}-${recap.body}`} className="stack gap-4">
+              <span className="muted small">
                 {recap.author.name}, {onDay(recap.writtenAt)}
               </span>
               <p style={{ whiteSpace: 'pre-wrap' }}>{recap.body}</p>

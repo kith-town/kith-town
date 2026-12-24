@@ -63,7 +63,7 @@ function Answers({ survey }: { survey: MySurvey }) {
   }
   return (
     <form className="panel" onSubmit={submit}>
-      <div className="panel-body stack" style={{ gap: 16 }}>
+      <div className="panel-body stack gap-16">
         <p className="muted">
           Only whoever runs {survey.table} sees your answers. Skip any you’d rather not answer.
         </p>
@@ -81,7 +81,7 @@ function Answers({ survey }: { survey: MySurvey }) {
               />
             </div>
           ) : (
-            <fieldset key={q.id} className="stack" style={{ gap: 6 }} disabled={closed}>
+            <fieldset key={q.id} className="stack gap-8" disabled={closed}>
               <legend>{q.prompt}</legend>
               {(q.choices ?? []).map(choice => (
                 <label key={choice} className="check">

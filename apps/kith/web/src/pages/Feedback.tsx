@@ -83,8 +83,8 @@ function FeedbackForm() {
           </a>{' '}
           within the hour, with no name on it. Don’t put anything private in it.
         </p>
-        <div className="row" style={{ gap: 16 }}>
-          <label className="row" style={{ gap: 8 }}>
+        <div className="row gap-16">
+          <label className="row gap-8">
             <input
               type="radio"
               name="feedback-kind"
@@ -93,7 +93,7 @@ function FeedbackForm() {
             />
             <span>A suggestion</span>
           </label>
-          <label className="row" style={{ gap: 8 }}>
+          <label className="row gap-8">
             <input
               type="radio"
               name="feedback-kind"

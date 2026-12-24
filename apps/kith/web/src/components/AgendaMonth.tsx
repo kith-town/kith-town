@@ -67,7 +67,7 @@ export function AgendaMonth({
         >
           Earlier month
         </Button>
-        <span className="muted" style={{ fontSize: 13 }}>
+        <span className="muted small">
           {count > 0
             ? `${count} ${count === 1 ? 'session' : 'sessions'}`
             : !known

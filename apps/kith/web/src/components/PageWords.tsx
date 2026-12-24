@@ -65,7 +65,7 @@ function WordsForm({ id, kept, words }: { id: string; kept: string; words: GameW
       <div className="panel-head label">
         <h2>Public page</h2>
       </div>
-      <div className="panel-body stack" style={{ gap: 16 }}>
+      <div className="panel-body stack gap-16">
         <StillHere left={form.left} busy={busy} />
         <div className="row">
           <div className="field">

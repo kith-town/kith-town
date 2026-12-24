@@ -128,7 +128,7 @@ export function PersonPick({
   // Never the last search's people under a name they don't match.
   const found: Person[] = typed === '' ? suggestions : waiting ? [] : (people.data?.people ?? [])
   return (
-    <div className="person-pick stack" style={{ gap: 6 }}>
+    <div className="person-pick stack gap-8">
       <div className="field">
         <label htmlFor={id}>{label}</label>
         <input
@@ -177,11 +177,11 @@ export function PersonPick({
           ))}
         </ul>
       ) : typed.length < 2 || waiting ? null : people.isError || !circleId ? (
-        <p className="muted" role="status" style={{ fontSize: 13 }}>
+        <p className="muted small" role="status">
           Kith.town can’t search for them just now. {otherwise}
         </p>
       ) : (
-        <p className="muted" role="status" style={{ fontSize: 13 }}>
+        <p className="muted small" role="status">
           Nobody by that name in {server ? 'the server' : 'your circle’s campaigns'}. {otherwise}
         </p>
       )}

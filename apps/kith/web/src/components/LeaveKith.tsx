@@ -44,7 +44,7 @@ export function LeaveKith({
     leave.mutate(how)
   }
   return (
-    <div className="stack" style={{ gap: 16 }}>
+    <div className="stack gap-16">
       {off ? null : (
         <div className="leave-row">
           <div>

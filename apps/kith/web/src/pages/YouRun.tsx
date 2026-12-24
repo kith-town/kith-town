@@ -158,7 +158,7 @@ function MakeTable({ circles, asked }: { circles: Circle[]; asked: string | unde
       <div className="panel-head label">
         <h2>Make a campaign</h2>
       </div>
-      <form className="panel-body stack" style={{ gap: 12 }} onSubmit={submit}>
+      <form className="panel-body stack gap-12" onSubmit={submit}>
         {make.isError ? <Failed>{make.error.message}</Failed> : null}
         {notThere ? (
           <p className="notice" role="status">
@@ -228,14 +228,14 @@ function MakeTable({ circles, asked }: { circles: Circle[]; asked: string | unde
           <SubmitButton sending={make.isPending}>Create campaign</SubmitButton>
         </div>
         {games.data?.length === 0 ? (
-          <p className="muted" style={{ fontSize: 13 }}>
+          <p className="muted small">
             No game systems to pick from yet.{' '}
             <Link to="/circles/$id/games" params={{ id: circleId }}>
               Add the ones you play
             </Link>
           </p>
         ) : null}
-        <p className="muted" style={{ fontSize: 13 }}>
+        <p className="muted small">
           Only people with your invite link can join. To let anyone sign up, change who can see it
           in Settings. Start it from its Overview. Made on a game site too, it’s yours there as
           well, linked to this one.

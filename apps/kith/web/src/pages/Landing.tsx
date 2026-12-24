@@ -263,7 +263,7 @@ function Slide({
             <Markdown source={game.pitch} />
           </div>
         ) : null}
-        <div className="row" style={{ gap: '8px 18px', fontSize: 14 }}>
+        <div className="row gap-16">
           {game.next ? (
             <span className="num">
               Next session {inDays(game.next)}, {stamp(game.next)}
@@ -298,7 +298,7 @@ function Footer({ children, marks }: { children?: ReactNode; marks?: ReactNode }
       {children ?? <span />}
       <div className="show-way-in">
         {marks}
-        <div className="row" style={{ gap: 12 }}>
+        <div className="row gap-12">
           {/* The Kith.town and JRVS.works stamps, on the way-in row so the bar grows no taller. */}
           {/* On a phone the row has room for the Kith.town mark only (styles.css). */}
           <KithTownStamp className="show-made show-made-wide" />

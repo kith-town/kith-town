@@ -29,7 +29,7 @@ export function MakeOn({ plan }: { plan: CampaignPlan }) {
       <div className="panel-head label">
         <h2>On a game site</h2>
       </div>
-      <div className="panel-body stack" style={{ gap: 8 }}>
+      <div className="panel-body stack gap-8">
         {made && 'url' in made ? (
           <p role="status">
             It’s on {nameOf(made.site)} now, linked to this one.{' '}

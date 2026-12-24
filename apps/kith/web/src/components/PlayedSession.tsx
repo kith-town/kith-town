@@ -35,7 +35,7 @@ export function WhoCame({ plan }: { plan: SessionPlan }) {
       <div className="panel-head label">
         <h2>Who came</h2>
       </div>
-      <div className="panel-body stack" style={{ gap: 12 }}>
+      <div className="panel-body stack gap-12">
         {guessed ? (
           <p className="muted">
             Kith.town guessed this from what people said. Change anybody it got wrong.
@@ -102,7 +102,7 @@ export function Recaps({ plan }: { plan: SessionPlan }) {
       <div className="panel-head label">
         <h2>Recap</h2>
       </div>
-      <div className="panel-body stack" style={{ gap: 12 }}>
+      <div className="panel-body stack gap-12">
         {plan.logs.length === 0 && writing === null ? (
           <p className="muted">
             Nobody’s written it up. Your players read it on the campaign’s page.
@@ -120,8 +120,8 @@ export function Recaps({ plan }: { plan: SessionPlan }) {
               />
             </div>
           ) : (
-            <div key={log.id} className="stack" style={{ gap: 2 }}>
-              <span className="muted" style={{ fontSize: 13 }}>
+            <div key={log.id} className="stack gap-4">
+              <span className="muted small">
                 {log.authorName}, {stamp(log.createdAt)}
               </span>
               <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{log.body}</p>

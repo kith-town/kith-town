@@ -163,7 +163,7 @@ function LastTime({ home }: { home: CampaignHome }) {
           All recaps
         </Link>
       </div>
-      <div className="panel-body stack" style={{ gap: 4 }}>
+      <div className="panel-body stack gap-4">
         <p style={{ fontWeight: 600 }}>
           {name}, {onDay(last.startsAt)}
         </p>
@@ -252,7 +252,7 @@ function About({ home: { listing } }: { home: CampaignHome }) {
         lead={listing.lead ? `GM: ${listing.lead.name}` : null}
         soundUrl={listing.soundUrl}
       />
-      <p className="row muted" style={{ gap: '4px 18px' }}>
+      <p className="row muted gap-16">
         {meets(listing).join(', ')}
         <RunBy listing={listing} />
       </p>
