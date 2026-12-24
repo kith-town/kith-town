@@ -1,12 +1,59 @@
 # @kithtown/worker
 
-## 3.15.1
+## 4.0.0
+
+### Major Changes
+
+- [#505](https://github.com/kith-town/kith-town/pull/505) [`4431d00`](https://github.com/kith-town/kith-town/commit/4431d003bab5d6456e8fff62627dfbb483e4405b) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The kit exports only what a site uses. A site that typechecks on this version needs no other change. Gone, because no site imported them:
+  
+  | Gone | Instead |
+  | --- | --- |
+  | `kithtown/ui/vue/…`, `kithtown/kith/ui/vue/…` and the `vue` peer | The elements themselves, or the React and Astro wrappers |
+  | `ui/live`, `ui/stat-block`, `ui/entity-card`, `ui/sheet-columns`, `ui/stat-row`, `ui/stack`, `ui/cluster` | The site's own markup |
+  | `ui/radio-group`, and `<st-radio>` without `native` | `<st-segmented>`, or `<st-radio native>` round the site's own input |
+  | `ui/lantern` | `ui/themes/lantern.css` |
+  | `astro/head` (`<Head>`), `headTags`, `renderHead`, `headScripts`, `jsonLdScript` | The layout's own tags; `astro/head-tags` keeps `breadcrumbList`, `speculationRules`, `speculationRulesScript` and `componentEmbedScript` |
+  | `linkPreviews`, `changelogFeed` | `previews: { list, render: previewRenderer(template) }`; the site's own feed |
+  | `worker/activity…` and sign-in's `activity` option | Nothing: Discord Activities are off on every site |
+  | `worker/errors/check` | The `observability` and `workers` gates, which now hold it: `@kithtown/gates` no longer installs `@kithtown/worker` |
+  | `planImport`, `readMessage`, `countView`, `countEvent` and the cookie helpers in `worker` | The site's own |
+  | The prose verifier in `rules/fidelity` (`verifyProse`, `loadLibrary`, `collectProse`, `lockFromResults`…) | The site's own checker; `runLockGate` stays |
+  | The library behind `kithtown-rules` (`extractAll`, `buildManifest`, `findHits`…) | The command, unchanged; `runFind`, `findExtractDir` and `LAYER_DIR` stay |
+  | Editions and errata readers, the game registry, packed link codes, the pack model, `validateCollections` and `slugify` in `core` | The site's own |
+  | `readInfo`, `infoResponse`, `datasetManifest` in `api` | `datasetManifestWith` |
+  | `bundleBudget`, `timingBudget` in `gates/playwright` | `bundleTotals` against the site's limits |
+  | The rest of `@randsum/discord` through `kithtown/bot` (`gameCommand`, `rollContainer`, `registerCommands`…), `sampleReply`, `rollDie`, `familyCredit` | `botFooter` for the credit; ask for one again when a bot needs it |
+  
+  Other helpers and types that only the kit itself used are no longer exported either.
+
+### Minor Changes
+
+- [#506](https://github.com/kith-town/kith-town/pull/506) [`4bd4913`](https://github.com/kith-town/kith-town/commit/4bd49135944dfd4135adb3b43aae06545fe80f5f) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A game site can keep a copy of a campaign linked to Kith.town instead of its own: Kith.town sends the whole campaign (name, GM, players, invite, channel) with a number that rises with each change, and the site takes a copy only when its number is higher.
+  
+  - `KithSite` has two more calls, both optional for now: `campaign(copy)` and `link(ask)`, read with `campaignCopyOf` and `linkAskOf`. A site that has them is no longer called with `seat`, `unseat`, `shown` or `renamed` for the campaigns it links.
+  - `askKithChange` asks Kith.town for a change (join, leave, remove, rename, hand over, new invite, delete), and answers the new copy or why not, in words. `newestCopy` reads the current one, for a nightly check.
+  - `siteCampaign` takes `site`, what your site has of the campaign, and then answers its first copy. `KithClient` has `campaignCopy` and `changeCampaign`.
+  - The contract (`openapi.json`) now has the calls between Kith.town and a game site, Kith.town's own as `webhooks`.
+  - `fakeKith` answers all of it.
+  - A copy's `channel` is Kith.town's own. A channel picked on your site, such as the one for dice rolls, stays as it is.
+
+- [#516](https://github.com/kith-town/kith-town/pull/516) [`ee1123b`](https://github.com/kith-town/kith-town/commit/ee1123b488d309408b78a9360b110a86bf40b102) Thanks [@alxjrvs](https://github.com/alxjrvs)! - More of what every site's campaign pages share is in the kit, so a site writes only its own words and calls.
+  
+  - `<st-split>` is the split view for any page: the name, tabs and buttons across the top, a side half that stays in view, and the page beside it. `more` ends the side half and comes after the page on a phone, and `side-waits` holds the side's room while it is read. A page that is not a campaign's uses it in place of `<st-campaign halves>`.
+  - `<st-kith-tab>` is what a Kith.town tab holds, for a GM and players alike, with the GM's "Show this tab to players" switch. `KithSideReader` (`kithtown/kith/ui/side`) decides when to ask again and what an answer may replace.
+  - `<st-campaign-people>` lists who runs a campaign and who is in it, for its side and its invite page.
+  - `<st-first-steps>` is a short list of what to do first. Steps tick off, and the list goes away once they are all done.
+  - `<st-edit-name>` is a name with a pencil: Enter saves, Escape leaves it as it was.
+  - `kithPicks`, `kithCampaignName` and `pickOnKith` (`kithtown/kith/worker`) are the steps of starting a campaign with Kith.town, with one set of refusals (`KithStartRefusal`).
 
 ### Patch Changes
 
-- Updated dependencies []:
-  - @kithtown/client@3.15.1
-  - @kithtown/core@3.15.1
+- [#501](https://github.com/kith-town/kith-town/pull/501) [`6f29d69`](https://github.com/kith-town/kith-town/commit/6f29d6946732120f22c6a14cbd49aa51a1884af8) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A script that fails to load while the browser is offline no longer reloads the page (`installChunkRecovery`). The import rejects, and the page stays open. Errors from a wallet's injected `window.ethereum` are dropped on every site, so a site need not list them itself.
+  
+  The bot's dice come from `@randsum/roller` 6.1 and `@randsum/discord` 0.4, so a site on roller 6 no longer installs two of them.
+- Updated dependencies [[`4bd4913`](https://github.com/kith-town/kith-town/commit/4bd49135944dfd4135adb3b43aae06545fe80f5f), [`7d3f3e0`](https://github.com/kith-town/kith-town/commit/7d3f3e09f02c30d424a595f9da3baa346d9bc5d1), [`4431d00`](https://github.com/kith-town/kith-town/commit/4431d003bab5d6456e8fff62627dfbb483e4405b), [`664990e`](https://github.com/kith-town/kith-town/commit/664990e866fe5e36ae1b91b30a1873c666c0f167), [`be16a63`](https://github.com/kith-town/kith-town/commit/be16a6325f864ee3bd2f82d589fc214f4e80d7ba), [`de816f8`](https://github.com/kith-town/kith-town/commit/de816f8d2c8f453c2559933b8b2759a03bd418ee), [`de1d5c3`](https://github.com/kith-town/kith-town/commit/de1d5c323ee320af318c5e29db4a338f8e6eaaa0)]:
+  - @kithtown/client@4.0.0
+  - @kithtown/core@4.0.0
 
 ## 3.14.0
 

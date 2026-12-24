@@ -1,7 +1,7 @@
 {
   "name": "@kithtown/rules",
   "description": "The CLI and library for a game's private rules text: extract the PDFs, find a rule with its page, and check a site's data against the books",
-  "version": "3.15.1",
+  "version": "4.0.0",
   "type": "module",
   "license": "MIT",
   "repository": {
