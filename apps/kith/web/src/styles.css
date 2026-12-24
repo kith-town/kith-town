@@ -2343,7 +2343,7 @@ a.month-session:hover {
   margin: 2px 0 0;
 }
 /*
- * The split view (SplitPage.tsx, the kit's `<st-campaign halves>`): coal across the top and down
+ * The split view (SplitPage.tsx, the kit's `<st-split>`): coal across the top and down
  * one side as one shape, the page beside it on the page's own ground. The words on both keep to the
  * frame; the colour of each runs on to the window's edge.
  */
@@ -2386,7 +2386,7 @@ a.month-session:hover {
 :root:not([data-st-mode='light']) .halves {
   --paper: #1c130e;
 }
-.halves > st-campaign {
+.halves > st-split {
   --st-side: var(--side);
   --st-side-padding: 0 0 28px;
   --st-side-ground: transparent;
@@ -2398,7 +2398,7 @@ a.month-session:hover {
   font: inherit;
   color: inherit;
 }
-.halves > st-campaign::part(body) {
+.halves > st-split::part(body) {
   background: var(--paper);
   /* Out to the window's edges, whatever the frame leaves. */
   border-image: linear-gradient(var(--paper) 0 0) fill 0 / 0 / 0 100vw;
@@ -2616,19 +2616,23 @@ a.month-session:hover {
     padding-inline: var(--gutter);
   }
   /* The page takes a short one's spare height, so what stands over it never moves. */
-  .halves > st-campaign::part(page) {
-    display: flex;
-    flex-direction: column;
+  .halves > st-split::part(page) {
+    /* However many rows stand over it: the ones left out have no height. */
+    grid-template-rows: repeat(4, auto) 1fr;
   }
-  .halves > st-campaign::part(body) {
-    flex: 1 0 auto;
+  .halves > st-split::part(body) {
+    grid-row: 5;
   }
-  /* Under the side here, so they wait for it. */
+  /* Beside the name's first line: a name that arrives and wraps moves nothing here. */
+  .halves > st-split::part(actions) {
+    align-self: start;
+    padding-block-start: 20px;
+  }
+  /* Under the name, whose lines aren't known yet, so they come in with the side. */
   .halves:has(.halves-side > [data-waiting='held']) [slot='tabs'] {
     visibility: hidden;
   }
-  .halves > st-campaign::part(rail) {
-    flex: none;
+  .halves > st-split::part(side) {
     padding-block-end: 12px;
   }
   .beside-only {
@@ -2639,18 +2643,18 @@ a.month-session:hover {
   }
 }
 @media (min-width: 960px) {
-  .halves > st-campaign::part(rail) {
+  .halves > st-split::part(side) {
     padding-inline-end: 28px;
   }
-  .halves > st-campaign::part(body) {
+  .halves > st-split::part(body) {
     border-image-outset: 0 100vw 0 0;
     padding-inline-start: 28px;
   }
-  .halves > st-campaign::part(tabs) {
+  .halves > st-split::part(tabs) {
     padding-inline-start: 28px;
   }
   /* Nothing beside it: the page runs the whole width under the coal. */
-  .halves.whole > st-campaign::part(body) {
+  .halves.whole > st-split::part(body) {
     border-image-outset: 0 100vw;
     padding-inline-start: 0;
   }
@@ -3103,7 +3107,7 @@ st-sign-in [part='switch'] + [part='switch']::before {
       linear-gradient(-45deg, Canvas 42%, CanvasText 42% 58%, Canvas 58%);
   }
   /* The page's ground is painted as a picture, which a chosen palette doesn't reach. */
-  .halves > st-campaign::part(body) {
+  .halves > st-split::part(body) {
     border-image: none;
   }
   /* A picture keeps its colours, so it keeps the ground they were drawn for. */

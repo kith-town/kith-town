@@ -1,13 +1,13 @@
 import type { ReactNode } from 'react'
-import { Campaign } from '@kithtown/ui/kith/react/campaign'
+import { Split } from '@kithtown/ui/react/split'
 
 /**
  * A page in the split view every site in the family shares (Jrvs, Dec 23): coal across the top and
  * down one side, and the page beside it. The side holds what the page is of and what is next, the
  * same on each of its tabs, and stays in view; the tabs are in the header, over the page they
- * change. On a phone it is one column: the name, the side, the tabs, then the page.
+ * change. On a phone it is one column: the name and its buttons, the tabs, the side, then the page.
  *
- * The kit's `<st-campaign halves>` lays it out; styles.css (`.halves`) has Kith's paint. It is the
+ * The kit's `<st-split>` lays it out; styles.css (`.halves`) has Kith's paint. It is the
  * page's `<main>`. Coal in either mode, so what stands on it wears the dark roles.
  */
 export function SplitPage({
@@ -36,7 +36,7 @@ export function SplitPage({
 }) {
   return (
     <main className={side ? 'halves' : 'halves whole'}>
-      <Campaign halves {...(sideLabel ? { railLabel: sideLabel } : {})}>
+      <Split {...(sideLabel ? { sideLabel } : {})}>
         <div slot="head" data-st-mode="dark" className="halves-head">
           {over}
           {titled ? <p className="halves-name">{name}</p> : <h1>{name}</h1>}
@@ -47,7 +47,7 @@ export function SplitPage({
           </div>
         ) : null}
         {side ? (
-          <div slot="rail" data-st-mode="dark" className="halves-side">
+          <div slot="side" data-st-mode="dark" className="halves-side">
             {side}
           </div>
         ) : null}
@@ -57,7 +57,7 @@ export function SplitPage({
           </div>
         ) : null}
         {children}
-      </Campaign>
+      </Split>
     </main>
   )
 }

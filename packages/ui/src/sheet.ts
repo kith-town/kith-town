@@ -43,7 +43,7 @@
 import { css, html } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
 import { StElement, define, hasSlotted, slotFilled, watchChildren } from './internal/element'
-import { SideHeight, halvesStyles } from './internal/halves'
+import { SideHeight, drawHalves, halvesStyles } from './internal/halves'
 import { tokens } from './internal/styles'
 
 export class StSheet extends StElement {
@@ -287,13 +287,15 @@ export class StSheet extends StElement {
         <aside part="rail" aria-label=${this.railLabel} ?hidden=${!rail}><slot name="rail"></slot></aside>
       </div>`
     if (this.halves)
-      return html`<div class="halves ${stats ? 'has-side' : ''}" part="sheet">
-        <div part="head" ?hidden=${!filled(this.hasHead, 'head')}><slot name="head"></slot></div>
-        <div part="actions" ?hidden=${!filled(this.hasActions, 'actions')}><slot name="actions"></slot></div>
-        <div part="pages" ?hidden=${!filled(this.hasPages, 'pages')}><slot name="pages"></slot></div>
-        <div class="side" part="side" ?hidden=${!stats}><div class="stay" part="stats"><slot name="stats"></slot></div></div>
-        <div class="light" part="light">${page}</div>
-      </div>`
+      return drawHalves({
+        whole: 'sheet',
+        pages: 'pages',
+        side: html`<div class="side" part="side" ?hidden=${!stats}><div class="stay" part="stats"><slot name="stats"></slot></div></div>`,
+        hasSide: stats,
+        light: html`<div class="light" part="light">${page}</div>`,
+        shown: name =>
+          filled({ head: this.hasHead, actions: this.hasActions, pages: this.hasPages }[name], name)
+      })
     return html`<div class="sheet" part="sheet">
       <div class="top" part="top">
         <div part="head" ?hidden=${!filled(this.hasHead, 'head')}><slot name="head"></slot></div>

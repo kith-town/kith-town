@@ -192,7 +192,7 @@ test('a campaign’s head and its tabs are drawn once', async ({ page, isMobile 
     .getByRole('navigation', { name: 'Campaign', exact: true })
     .getByRole('link')
     .last()
-  // On a phone the tabs are under the campaign's side, and come in with it.
+  // On a phone the tabs are under the campaign's name, which may wrap, and come in with the side.
   const parts = [
     page.getByRole('navigation', { name: 'Main' }).getByRole('link').last(),
     page.getByRole('link', { name: 'Open its page' }),

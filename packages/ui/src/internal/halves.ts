@@ -1,4 +1,4 @@
-// The split view `st-sheet` and `st-campaign` share, on with `halves`: a side
+// The split view `st-split`, `st-sheet` and `st-campaign` share (the last two with `halves`): a side
 // half that holds what you mark and what the thing is, and a light half that
 // holds one page of it, with the pages in the header over the light half.
 // Not a public entry.
@@ -13,8 +13,8 @@
 // (`--st-sheet-bar-top`); a sheet's bar then sticks under them. What is stuck is
 // `--st-stuck` on the page, which `css/focus.css` keeps clear of the focus. Nothing here is a containing block for what
 // is slotted, so a site's fixed buttons keep the window.
-import { css } from 'lit'
-import type { CSSResult, ReactiveController, ReactiveControllerHost } from 'lit'
+import { css, html, nothing } from 'lit'
+import type { CSSResult, ReactiveController, ReactiveControllerHost, TemplateResult } from 'lit'
 
 /** Narrower than this, in rems, the element stacks its halves however wide the window is (a dialog, a side column). */
 const BESIDE = 44
@@ -23,23 +23,27 @@ const BESIDE = 44
 export const halvesStyles: CSSResult = css`
   .halves {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) fit-content(50%);
+    grid-template-columns: minmax(0, 1fr);
   }
-  .halves > :not([part='head'], [part='actions']),
-  .halves > [part='head']:has(+ [hidden]) {
-    grid-column: 1 / -1;
-  }
-  .halves > [part='head'],
-  .halves > [part='pages'],
-  .halves > [part='tabs'],
-  .halves > [part='actions'],
-  .halves > .light {
+  /* The actions stand at the far end where half the row holds them, and under
+     the name, at its edge, where it doesn't: never by how long the name is, so
+     one that arrives late moves nothing. */
+  .name-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--_space-2) var(--_space-3);
     min-inline-size: 0;
   }
-  .halves > [part='actions'] {
-    grid-column: 2;
-    align-self: center;
-    padding-inline-start: var(--_space-3);
+  .halves [part='head'] {
+    flex: 1 1 50%;
+  }
+  .halves [part='head'],
+  .halves > [part='pages'],
+  .halves > [part='tabs'],
+  .halves [part='actions'],
+  .halves > .light {
+    min-inline-size: 0;
   }
   .halves > :is([part='pages'], [part='tabs']) {
     position: var(--st-pages-stick, static);
@@ -94,9 +98,12 @@ export const halvesStyles: CSSResult = css`
     :host(:not([stacked])) .halves:not(.has-side) {
       grid-template-columns: fit-content(50%) minmax(0, 1fr) fit-content(40%);
     }
+    :host(:not([stacked])) .name-row {
+      display: contents;
+    }
     /* The name keeps to the side half's width, so the pages always start where
        the light half does, whatever the name. */
-    :host(:not([stacked])) .halves > [part='head'] {
+    :host(:not([stacked])) .halves [part='head'] {
       grid-area: 1 / 1;
       align-self: end;
       padding-block-end: var(--_space-3);
@@ -108,7 +115,7 @@ export const halvesStyles: CSSResult = css`
       margin-block-start: 0;
       padding-inline-start: var(--_space-5);
     }
-    :host(:not([stacked])) .halves > [part='actions'] {
+    :host(:not([stacked])) .halves [part='actions'] {
       grid-area: 1 / 3;
       align-self: end;
       margin-block-start: 0;
@@ -166,6 +173,40 @@ export const halvesStyles: CSSResult = css`
     }
   }
 `
+
+/**
+ * The split view, drawn: the one place its order is written, which is the order
+ * a phone reads it in. `side` is the element's own half (class `side`, holding a
+ * `stay`), hidden by itself when it is empty; `shown` says which other slots
+ * have something in them.
+ */
+export function drawHalves({
+  whole,
+  pages,
+  side,
+  hasSide,
+  light,
+  after = nothing,
+  shown
+}: {
+  /** The whole view's part. */
+  readonly whole: string
+  /** The slot, and the part, over the light half. */
+  readonly pages: 'pages' | 'tabs'
+  readonly side: TemplateResult
+  readonly hasSide: boolean
+  readonly light: TemplateResult
+  /** What comes after the page, in one column. */
+  readonly after?: TemplateResult | typeof nothing
+  readonly shown: (slot: string) => boolean
+}): TemplateResult {
+  return html`<div class="halves ${hasSide ? 'has-side' : ''}" part=${whole}>
+    <div class="name-row"><div part="head" ?hidden=${!shown('head')}><slot name="head"></slot></div>
+    <div part="actions" ?hidden=${!shown('actions')}><slot name="actions"></slot></div></div>
+    <div part=${pages} ?hidden=${!shown(pages)}><slot name=${pages}></slot></div>
+    ${side}${light}${after}
+  </div>`
+}
 
 /**
  * Measures what the styles can't: `--_tall`, the side half's own height, so one

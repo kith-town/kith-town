@@ -1,48 +1,23 @@
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, type Person } from './api.ts'
+import { api } from './api.ts'
+import type { Schemas } from './schemas.ts'
 
 /** Who is in a campaign, and the invite link that brings them in: the Party tab and the invite's page. */
 
-/** A table's roster, for its Party tab. Mirrors `RosterMembers` in src/api/v1/roster-schema.ts. */
-export interface RosterMember {
-  person: Person
-  role: 'gm' | 'player'
-  characterName: string | null
-  /** Holds the seat but no longer plays: left out of everything that reaches the table. */
-  ghost: boolean
-  /** Discord says this account is a bot. */
-  bot: boolean
-}
+export type RosterList = Schemas['RosterMembers']
+
+/** Somebody on a table's roster, for its Party tab. */
+export type RosterMember = RosterList['members'][number]
 
 /** The players on its roster: each counts as signed up while it forms. */
 export const playersOf = (members: RosterMember[]): RosterMember[] =>
   members.filter(m => m.role === 'player' && !m.ghost)
 
 /** Somebody signed up to a campaign still forming, not on its roster yet. */
-export interface RosterSignup {
-  person: Person
-  characterName: string | null
-  state: 'in' | 'waitlisted' | 'interested'
-}
+export type RosterSignup = RosterList['signups'][number]
 
 /** Somebody asking to join, until whoever runs it answers (`useAskAnswer`). */
-export interface RosterAsk {
-  id: string
-  person: Person
-  askedAt: number
-}
-
-export interface RosterList {
-  members: RosterMember[]
-  /** Which of its GMs is asked when a player can’t make it. */
-  asks: string | null
-  signups: RosterSignup[]
-  joining: RosterAsk[]
-  /** Every seat is taken. */
-  full: boolean
-  /** People may ask to join from its page. The invite link works either way. */
-  acceptingSignups: boolean
-}
+export type RosterAsk = RosterList['joining'][number]
 
 export const useRosterMembers = (id: string, enabled = true) =>
   useQuery({
@@ -138,7 +113,7 @@ export function useGhostEdit() {
 }
 
 /** A table's invite link, for whoever runs it (Party tab). */
-export type InviteLink = { code: string; url: string }
+export type InviteLink = Schemas['InviteLink']
 
 export const useInviteLink = (id: string) =>
   useQuery({
@@ -160,19 +135,9 @@ export function useResetInvite(id: string) {
   })
 }
 
-/** What an invite opens onto, read by anybody holding it. */
-export type InvitePreview = {
-  campaign: { id: string; name: string }
-  gm: string | null
-  game: string | null
-  /** Its regular time, when it has one. */
-  when: { startsAt: number; intervalWeeks: number } | null
-  /** Null is no limit. */
-  seatsLeft: number | null
-  /** What joining would do now. */
-  joining: 'seat' | 'waitlist' | 'full'
-  /** Your own place, when you have one already. */
-  mine: 'in' | 'waitlisted' | null
+/** What an invite opens onto, read by anybody holding it. The contract still names `held`, which is never answered. */
+export type InvitePreview = Omit<Schemas['InvitePreview'], 'mine'> & {
+  mine: Exclude<Schemas['InvitePreview']['mine'], 'held'>
 }
 
 export const useInvite = (code: string) =>
@@ -182,18 +147,19 @@ export const useInvite = (code: string) =>
     retry: false
   })
 
+type InviteTaken = Omit<Schemas['InviteJoined'], 'outcome'> & {
+  outcome: Exclude<Schemas['InviteJoined']['outcome'], 'held'>
+}
+
 /** Follow an invite: a player's seat at its table. */
 export function useJoinInvite(code: string) {
   const client = useQueryClient()
   return useMutation({
     mutationFn: () =>
-      api<{ campaignId: string; outcome: 'seated' | 'waitlisted' | 'already' }>(
-        `/api/v1/invites/${encodeURIComponent(code)}`,
-        {
-          method: 'POST',
-          body: {}
-        }
-      ),
+      api<InviteTaken>(`/api/v1/invites/${encodeURIComponent(code)}`, {
+        method: 'POST',
+        body: {}
+      }),
     onSuccess: data => {
       // Everything a new seat changes: the table's page, its listing and your agenda.
       for (const queryKey of [

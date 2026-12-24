@@ -42,7 +42,7 @@ describe('st-campaign', () => {
       '<st-campaign halves rail-label="Next session"><h1 slot="head">The Drowned Lantern</h1>' +
         '<button slot="actions">Open</button><nav slot="tabs">Tabs</nav><p>Main</p><p slot="rail">Friday</p></st-campaign>'
     )
-    const parts = [...(shadow(page).querySelector('.halves')?.children ?? [])]
+    const parts = [...shadow(page).querySelectorAll('.halves > [part], .name-row > [part]')]
     expect(parts.map(el => el.getAttribute('part'))).toEqual([
       'head',
       'actions',

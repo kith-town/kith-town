@@ -983,6 +983,97 @@
     "events": []
   },
   {
+    "module": "kith/tab",
+    "name": "KithTab",
+    "tag": "st-kith-tab",
+    "types": {
+      "kith/side": ["KithSideReader"]
+    },
+    "props": [
+      {
+        "name": "reader",
+        "type": "KithSideReader",
+        "astro": false,
+        "doc": "The campaign's Kith.town side; the same one while the campaign is the same."
+      },
+      {
+        "name": "runs",
+        "type": "boolean"
+      },
+      {
+        "name": "runner",
+        "type": "string"
+      },
+      {
+        "name": "setupLabel",
+        "type": "string",
+        "attribute": "setup-label"
+      },
+      {
+        "name": "awayLabel",
+        "type": "string",
+        "attribute": "away-label"
+      },
+      {
+        "name": "unseatedLabel",
+        "type": "string",
+        "attribute": "unseated-label"
+      },
+      {
+        "name": "playsOnLabel",
+        "type": "string",
+        "attribute": "plays-on-label"
+      },
+      {
+        "name": "shownLabel",
+        "type": "string",
+        "attribute": "shown-label"
+      },
+      {
+        "name": "hiddenLabel",
+        "type": "string",
+        "attribute": "hidden-label"
+      },
+      {
+        "name": "againLabel",
+        "type": "string",
+        "attribute": "again-label"
+      }
+    ],
+    "events": []
+  },
+  {
+    "module": "kith/people",
+    "name": "CampaignPeople",
+    "tag": "st-campaign-people",
+    "types": {
+      "kith/people": ["CampaignPersonShown"]
+    },
+    "reexportTypes": true,
+    "props": [
+      {
+        "name": "people",
+        "type": "readonly CampaignPersonShown[] | undefined"
+      },
+      {
+        "name": "runsLabel",
+        "type": "string",
+        "attribute": "runs-label"
+      },
+      {
+        "name": "playersLabel",
+        "type": "string",
+        "attribute": "players-label"
+      },
+      {
+        "name": "emptyLabel",
+        "type": "string",
+        "attribute": "empty-label"
+      }
+    ],
+    "events": []
+  },
+  {
     "module": "kith/link-dialog",
     "name": "LinkDialog",
     "tag": "st-link-dialog",
@@ -1525,6 +1616,110 @@
       }
     ],
     "events": []
+  },
+  {
+    "module": "split",
+    "name": "Split",
+    "tag": "st-split",
+    "astro": "custom",
+    "props": [
+      {
+        "name": "sideLabel",
+        "type": "string",
+        "attribute": "side-label"
+      },
+      {
+        "name": "sideWaits",
+        "type": "boolean",
+        "attribute": "side-waits"
+      }
+    ],
+    "events": []
+  },
+  {
+    "module": "first-steps",
+    "name": "FirstSteps",
+    "tag": "st-first-steps",
+    "types": {
+      "first-steps": ["FirstStep", "StStepEvent"]
+    },
+    "reexportTypes": true,
+    "props": [
+      {
+        "name": "heading",
+        "type": "string"
+      },
+      {
+        "name": "steps",
+        "type": "readonly FirstStep[]"
+      },
+      {
+        "name": "doneLabel",
+        "type": "string",
+        "attribute": "done-label"
+      }
+    ],
+    "events": [
+      {
+        "name": "onStStep",
+        "event": "st-step",
+        "type": "StStepEvent",
+        "doc": "A step without an `href` was pressed."
+      }
+    ]
+  },
+  {
+    "module": "edit-name",
+    "name": "EditName",
+    "tag": "st-edit-name",
+    "types": {
+      "edit-name": ["StRenameEvent"]
+    },
+    "reexportTypes": true,
+    "props": [
+      {
+        "name": "value",
+        "type": "string"
+      },
+      {
+        "name": "label",
+        "type": "string"
+      },
+      {
+        "name": "editLabel",
+        "type": "string",
+        "attribute": "edit-label"
+      },
+      {
+        "name": "placeholder",
+        "type": "string"
+      },
+      {
+        "name": "maxLength",
+        "type": "number",
+        "attribute": "max-length"
+      },
+      {
+        "name": "editable",
+        "type": "boolean"
+      },
+      {
+        "name": "busy",
+        "type": "boolean"
+      },
+      {
+        "name": "error",
+        "type": "string"
+      }
+    ],
+    "events": [
+      {
+        "name": "onStRename",
+        "event": "st-rename",
+        "type": "StRenameEvent",
+        "doc": "The new name; cancel it to save first, then set `value` or `error`."
+      }
+    ]
   },
   {
     "module": "kith/sign-in",

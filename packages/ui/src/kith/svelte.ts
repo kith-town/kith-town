@@ -16,6 +16,8 @@ import type {
   CampaignCardWaiting
 } from './campaign-card'
 import type { SafetySend } from './safety'
+import type { KithSideReader } from './side'
+import type { CampaignPersonShown } from './people'
 import type { LinkChoice, LinkTable } from './link-dialog'
 import type { SignInPaths, SignInView } from './sign-in'
 
@@ -87,6 +89,25 @@ declare module 'svelte/elements' {
       readonly 'x-card'?: boolean | undefined
       readonly runner?: string | undefined
       readonly runs?: boolean | undefined
+    }
+    'st-kith-tab': Base & {
+      /** The campaign's Kith.town side; the same one while the campaign is the same. */
+      readonly reader?: KithSideReader | undefined
+      readonly runs?: boolean | undefined
+      readonly runner?: string | undefined
+      readonly 'setup-label'?: string | undefined
+      readonly 'away-label'?: string | undefined
+      readonly 'unseated-label'?: string | undefined
+      readonly 'plays-on-label'?: string | undefined
+      readonly 'shown-label'?: string | undefined
+      readonly 'hidden-label'?: string | undefined
+      readonly 'again-label'?: string | undefined
+    }
+    'st-campaign-people': Base & {
+      readonly people?: readonly CampaignPersonShown[] | undefined | undefined
+      readonly 'runs-label'?: string | undefined
+      readonly 'players-label'?: string | undefined
+      readonly 'empty-label'?: string | undefined
     }
     'st-link-dialog': Base & {
       readonly open?: boolean | undefined

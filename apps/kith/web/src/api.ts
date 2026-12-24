@@ -1,6 +1,4 @@
-import type { AgendaRow } from './agenda-row.ts'
 import type { CampaignEdit, CampaignPlan, CampaignState } from './campaign-plan.ts'
-import type { Me } from './me.ts'
 import {
   keepPreviousData,
   useInfiniteQuery,
@@ -10,74 +8,25 @@ import {
 } from '@tanstack/react-query'
 import { errorMessage } from './answer.ts'
 import { ApiError, api } from './call.ts'
-import type { NewSurvey, SurveyQuestion } from './survey-question.ts'
-import type { Seat } from './seat.ts'
-import type { PastSession } from './past.ts'
+import type { Schemas } from './schemas.ts'
 
 /**
  * The site's one door to the Worker. Same origin, so the session cookie rides
- * along and there is no CORS. The shapes mirror src/hub/*.ts; they are written
- * out here rather than imported so the site never pulls Worker code into the
- * browser bundle.
+ * along and there is no CORS.
  */
-export interface Person {
-  id: string
-  name: string
-  avatarUrl: string | null
-}
-
 export { ApiError, api } from './call.ts'
-export type { AgendaRow } from './agenda-row.ts'
 export type { CampaignEdit, CampaignPlan, CampaignState }
-export type { Me } from './me.ts'
 
-export type Visibility = 'public' | 'members' | 'organisers'
-
-export interface Listing {
-  kind: 'campaign'
-  id: string
-  name: string
-  state: string
-  visibility: Visibility
-  open: boolean
-  game: { id: string; name: string; category: 'ttrpg' | 'board' } | null
-  tagline: string | null
-  pitch: string | null
-  heroUrl: string | null
-  logoUrl: string | null
-  system: string | null
-  soundUrl: string | null
-  lead: Person | null
-  capacity: number | null
-  taken: number
-  waitlist: number
-  interested: number
-  when: { startsAt: number | null; endsAt: number | null; intervalWeeks: number | null }
-  where: string | null
-  /** `asked` waits for its GM to answer; `declined` is that they said not this time. */
-  mine: 'in' | 'waitlisted' | 'interested' | 'asked' | 'declined' | null
-  /** Your invite to its Discord server, while you're in it and not there yet. */
-  invite: string | null
-  /** The game's scheduling channel in Discord, once the viewer is in it. */
-  channelUrl: string | null
-  /** The circle whose table it is. */
-  /** `slug` is its public page's, or null where it has none. */
-  circle: { id: string; name: string; slug: string | null }
-}
-
-export interface CatalogEntry {
-  id: string
-  name: string
-  category: 'ttrpg' | 'board'
-  summary: string | null
-  coverUrl: string | null
-  minPlayers: number | null
-  maxPlayers: number | null
-  defaultDurationMinutes: number | null
-  /** The circle that keeps it. */
-  circleId: string
-}
-
+export type Person = Schemas['Person']
+export type Visibility = Schemas['Visibility']
+export type Listing = Schemas['Listing']
+export type CatalogEntry = Schemas['CatalogEntry']
+/** One session on the agenda. */
+export type AgendaRow = Schemas['AgendaEntry']
+/** One seat at a table: the person (when signed in) and who they play. */
+export type Seat = Schemas['Seat']
+/** `server` is where they stand with the first circle's Discord server: `approved` is invited, by `invite`, and not in it yet. */
+export type Me = Schemas['SiteSession']
 export type Intent = 'in' | 'out' | 'maybe'
 
 /** Who is here. Until that is known it keeps asking, further apart each time (5 s up to a minute), however many pages mount. */
@@ -194,34 +143,13 @@ export function useCatalogEdit(game: Pick<CatalogEntry, 'id' | 'circleId'>) {
   })
 }
 
-export interface TableLink {
-  id: string
-  label: string
-  url: string
-  kind: string
-  visibility: Visibility
-}
+export type TableLink = Schemas['TableLink']
 
-export interface PageSummary {
-  slug: string
-  title: string
-  visibility: Visibility
-  updatedAt: number
-}
+export type PageSummary = Schemas['PageSummary']
 
-export interface Page extends PageSummary {
-  body: string
-  updatedBy: Person | null
-  source: 'cms' | 'kith'
-}
+export type Page = Schemas['Page']
 
-export interface Table {
-  listing: Listing
-  member: boolean
-  canEdit: boolean
-  links: TableLink[]
-  pages: PageSummary[]
-}
+export type Table = Schemas['TableView']
 
 export const useTable = (kind: string, id: string) =>
   useQuery({
@@ -283,45 +211,12 @@ export function useTableEdits(kind: string, id: string) {
   }
 }
 
-/** A card on the games hub. Mirrors src/hub/home-base.ts. */
-export interface GameSummary {
-  kind: 'campaign'
-  slug: string
-  name: string
-  state: string
-  label: string | null
-  tagline: string | null
-  /** Markdown. */
-  pitch: string | null
-  imageUrl: string | null
-  logoUrl: string | null
-  lead: Person | null
-  soundUrl: string | null
-  players: number
-  capacity: number | null
-  next: number | null
-  mine: boolean
-  open: boolean
-}
+/** A card on the games hub. */
+export type GameSummary = Schemas['GameSummary']
 
-export interface CampaignHome {
-  kind: 'campaign'
-  slug: string
-  listing: Listing
-  member: boolean
-  canEdit: boolean
-  roster: Seat[]
-  upcoming: AgendaRow[]
-  /** Sessions already played, newest first. */
-  past: PastSession[]
-  /** The viewer may name past sessions: the GM or an organiser. */
-  canName: boolean
-  calendarUrl: string | null
-  links: TableLink[]
-  pages: PageSummary[]
-}
+export type CampaignHome = Schemas['CampaignHome']
 
-export type HomeBase = CampaignHome
+export type HomeBase = Schemas['HomeBase']
 
 export const useHomes = () =>
   useQuery({
@@ -374,19 +269,8 @@ export function useCharacter(slug: string) {
   })
 }
 
-/** One of your circles, with your role in it. Mirrors `Circle` in src/api/v1/schemas.ts. */
-export interface Circle {
-  id: string
-  name: string
-  slug: string
-  timezone: string
-  timezoneSet: boolean
-  role: 'owner' | 'organiser' | 'member'
-  /** A test circle: everything made in it is a test. */
-  staging: boolean
-  /** Whether its Discord server is connected (Kith's bot added there). */
-  connected: boolean
-}
+/** One of your circles, with your role in it. */
+export type Circle = Schemas['Circle']
 
 export const useCircles = () =>
   useQuery({
@@ -397,14 +281,7 @@ export const useCircles = () =>
   })
 
 /** A table you may run (`/me/tables`): you GM it, or you run its circle. */
-export interface TableToRun {
-  id: string
-  circleId: string
-  name: string
-  state: 'FORMING' | 'RUNNING' | 'HIATUS' | 'CONCLUDED'
-  role: 'gm' | 'organiser'
-  runs: boolean
-}
+export type TableToRun = Schemas['TableToRun']
 
 export const useMyTables = (enabled = true) =>
   useQuery({
@@ -417,14 +294,7 @@ export const useMyTables = (enabled = true) =>
   })
 
 /** A table's own words, as its page shows them; the Page tab writes them. */
-export interface GameWords {
-  tagline: string | null
-  system: string | null
-  pitch: string | null
-  heroUrl: string | null
-  logoUrl: string | null
-  soundUrl: string | null
-}
+export type GameWords = Schemas['GameWords']
 
 export const useGameWords = (id: string) =>
   useQuery({
@@ -506,11 +376,8 @@ export async function uploadMedia(id: string, file: File): Promise<string> {
   return url
 }
 
-/** A circle's GM and everybody else at its tables. Mirrors `CirclePeople` in src/api/v1/schemas.ts. */
-export interface CirclePeople {
-  owner: Person | null
-  people: Person[]
-}
+/** A circle's GM and everybody else at its tables. */
+export type CirclePeople = Schemas['CirclePeople']
 
 export const useCirclePeople = (id: string) =>
   useQuery({
@@ -588,50 +455,8 @@ export function useCampaignTransition(id: string) {
   })
 }
 
-/** A table's record, for its Record tab. Mirrors `CampaignRecord` in src/api/v1/schemas.ts. */
-export interface CampaignRecord {
-  sessions: {
-    sessionId: string
-    number: number | null
-    title: string | null
-    startsAt: number
-    came: number
-    missed: number
-    unrecorded: number
-  }[]
-  members: {
-    userId: string
-    name: string
-    played: number
-    attended: number
-    rate: number | null
-    noShowStreak: number
-  }[]
-  note: string | null
-  polls: {
-    pollId: string
-    closesAt: number | null
-    postUrl: string | null
-    rosterSize: number
-    waitingOn: 'responses' | 'gm' | 'organiser'
-    /** The session it would move; null when it finds the campaign its first day. */
-    targetSessionId: string | null
-    closeOnly: boolean
-    dates: {
-      pollDateId: string
-      startsAt: number
-      yes: number
-      gmAvailable: boolean | null
-      proposed: boolean
-    }[]
-  }[]
-  autoResolvePolls: boolean
-  schedule: {
-    mostRescheduled: { sessionId: string; number: number | null; moves: number } | null
-    averageLeadSeconds: number | null
-    confirmed: number
-  }
-}
+/** A table's record, for its Record tab. */
+export type CampaignRecord = Schemas['CampaignRecord']
 
 export const useCampaignRecord = (id: string) =>
   useQuery({
@@ -640,16 +465,8 @@ export const useCampaignRecord = (id: string) =>
     retry: false
   })
 
-/** One of a circle's games. Mirrors `CircleGame` in src/api/v1/schemas.ts. */
-export interface CircleGame {
-  id: string
-  name: string
-  minPlayers: number | null
-  maxPlayers: number | null
-  defaultDurationMinutes: number | null
-  staging: boolean
-  tables: { id: string; name: string }[]
-}
+/** One of a circle's games. */
+export type CircleGame = Schemas['CircleGame']
 
 export type CircleGameInput = Partial<Omit<CircleGame, 'id' | 'tables'>> & { name: string }
 
@@ -689,18 +506,8 @@ export function useCircleGameEdit(id: string) {
   })
 }
 
-/** One of a circle's settings. Mirrors `CircleSetting` in src/api/v1/schemas.ts. */
-export interface CircleSetting {
-  key: string
-  label: string
-  kind: 'text' | 'number' | 'zone' | 'channel' | 'role' | 'person'
-  help: string
-  caveat?: string
-  value: unknown
-  fallback: unknown
-  max?: number
-  writable: boolean
-}
+/** One of a circle's settings. */
+export type CircleSetting = Schemas['CircleSetting']
 
 export const useCircleSettings = (id: string) =>
   useQuery({
@@ -785,17 +592,8 @@ export function useCircleStaging(id: string) {
   })
 }
 
-/** One change in a circle. Mirrors `CircleChange` in src/api/v1/schemas.ts. */
-export interface CircleChange {
-  id: string
-  actorUserId: string | null
-  actorName: string | null
-  action: string
-  targetType: string
-  targetId: string
-  createdAt: number
-  line: string
-}
+/** One change in a circle. */
+export type CircleChange = Schemas['CircleChange']
 
 export const useCircleChanges = (id: string) =>
   useInfiniteQuery({
@@ -809,20 +607,8 @@ export const useCircleChanges = (id: string) =>
     retry: false
   })
 
-/** Where people get stuck on the way in. Mirrors `SignupFunnel` in src/api/v1/schemas.ts. */
-export interface SignupFunnel {
-  counts: { step: string; n: number }[]
-  notJoined: { person: Person; letInAt: number | null; inviteExpiresAt: number | null }[]
-  failures: {
-    at: number
-    step: string
-    person: Person | null
-    target: string | null
-    detail: string | null
-  }[]
-  unconfirmed: { username: string; target: string; at: number }[]
-  pages: { target: string; signedOut: number; signedIn: number; signups: number }[]
-}
+/** Where people get stuck on the way in. */
+export type SignupFunnel = Schemas['SignupFunnel']
 
 export const useCircleSignups = (id: string) =>
   useQuery({
@@ -831,30 +617,11 @@ export const useCircleSignups = (id: string) =>
     retry: false
   })
 
-interface SurveyBase {
-  id: string
-  campaignId: string
-  title: string
-  questions: SurveyQuestion[]
-  createdAt: number
-  closedAt: number | null
-}
+/** A table's surveys with every answer. */
+export type TableSurveys = Schemas['TableSurveys']
 
-/** A table's surveys with every answer. Mirrors `TableSurveys`. */
-export interface TableSurveys {
-  players: number
-  surveys: (SurveyBase & {
-    answered: number
-    answers: { person: Person; answers: Record<string, string>; at: number }[]
-  })[]
-}
-
-/** A survey you're asked, with your answers. Mirrors `MySurvey`. */
-export interface MySurvey extends SurveyBase {
-  table: string
-  answers: Record<string, string> | null
-  answeredAt: number | null
-}
+/** A survey you're asked, with your answers. */
+export type MySurvey = Schemas['MySurvey']
 
 export const useTableSurveys = (id: string) =>
   useQuery({
@@ -897,14 +664,8 @@ export function useAnswerSurvey(id: string) {
   })
 }
 
-/** A circle's public page (`/c/<slug>`). Mirrors `CirclePage` in src/api/v1/site.ts. */
-export interface CirclePublicPage {
-  id: string
-  name: string
-  slug: string
-  games: GameSummary[]
-  hidden: number
-}
+/** A circle's public page (`/c/<slug>`). */
+export type CirclePublicPage = Schemas['CirclePage']
 
 export const useCirclePublicPage = (slug: string) =>
   useQuery({

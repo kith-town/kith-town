@@ -611,6 +611,12 @@
         "default": "./dist/ui/ssr/index.js"
       }
     },
+    "./kith/ui/side": {
+      "import": {
+        "types": "./dist/kith/ui/side/index.d.ts",
+        "default": "./dist/kith/ui/side/index.js"
+      }
+    },
     "./kith/ui/ssr": {
       "import": {
         "types": "./dist/kith/ui/ssr/index.d.ts",
@@ -901,6 +907,71 @@
       }
     },
     "./ui/astro/ghost": "./files/ui/astro/Ghost.astro",
+    "./kith/ui/tab": {
+      "import": {
+        "types": "./dist/kith/ui/tab/index.d.ts",
+        "default": "./dist/kith/ui/tab/index.js"
+      }
+    },
+    "./kith/ui/react/tab": {
+      "import": {
+        "types": "./dist/kith/ui/react/tab/index.d.ts",
+        "default": "./dist/kith/ui/react/tab/index.js"
+      }
+    },
+    "./kith/ui/astro/tab": "./files/ui/astro/kith/KithTab.astro",
+    "./ui/split": {
+      "import": {
+        "types": "./dist/ui/split/index.d.ts",
+        "default": "./dist/ui/split/index.js"
+      }
+    },
+    "./ui/react/split": {
+      "import": {
+        "types": "./dist/ui/react/split/index.d.ts",
+        "default": "./dist/ui/react/split/index.js"
+      }
+    },
+    "./ui/astro/split": "./files/ui/astro/Split.astro",
+    "./kith/ui/people": {
+      "import": {
+        "types": "./dist/kith/ui/people/index.d.ts",
+        "default": "./dist/kith/ui/people/index.js"
+      }
+    },
+    "./kith/ui/react/people": {
+      "import": {
+        "types": "./dist/kith/ui/react/people/index.d.ts",
+        "default": "./dist/kith/ui/react/people/index.js"
+      }
+    },
+    "./kith/ui/astro/people": "./files/ui/astro/kith/CampaignPeople.astro",
+    "./ui/first-steps": {
+      "import": {
+        "types": "./dist/ui/first-steps/index.d.ts",
+        "default": "./dist/ui/first-steps/index.js"
+      }
+    },
+    "./ui/react/first-steps": {
+      "import": {
+        "types": "./dist/ui/react/first-steps/index.d.ts",
+        "default": "./dist/ui/react/first-steps/index.js"
+      }
+    },
+    "./ui/astro/first-steps": "./files/ui/astro/FirstSteps.astro",
+    "./ui/edit-name": {
+      "import": {
+        "types": "./dist/ui/edit-name/index.d.ts",
+        "default": "./dist/ui/edit-name/index.js"
+      }
+    },
+    "./ui/react/edit-name": {
+      "import": {
+        "types": "./dist/ui/react/edit-name/index.d.ts",
+        "default": "./dist/ui/react/edit-name/index.js"
+      }
+    },
+    "./ui/astro/edit-name": "./files/ui/astro/EditName.astro",
     "./worker": {
       "import": {
         "types": "./dist/worker/index.d.ts",

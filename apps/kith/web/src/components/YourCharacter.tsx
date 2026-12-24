@@ -7,7 +7,7 @@ import {
   throughHandOff
 } from '../../../src/hand-off-sites.ts'
 import { type TableLink, useCharacter } from '../api.ts'
-import type { Seat } from '../seat.ts'
+import type { Seat } from '../api.ts'
 import { SubmitButton } from './SubmitButton.tsx'
 import { SendButton } from './SendButton.tsx'
 import { useOpening } from '../opening.ts'

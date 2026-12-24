@@ -1,80 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, type Intent } from './api.ts'
+import { api } from './api.ts'
+import type { Schemas } from './schemas.ts'
 
-/** A session, for whoever runs its table. Mirrors `SessionPlan` in src/api/v1/session-schema.ts. */
-export interface SessionPlan {
-  sessionId: string
-  title: string
-  /** Its title without its campaign: "Session 4". */
-  name: string
-  startsAt: number
-  endsAt: number
-  state: string
-  location: string | null
-  /** Whether that is its own, or its campaign's usual one. */
-  placeSaid: boolean
-  voiceChannelId: string | null
-  campaignId: string | null
-  quorum: {
-    rule: 'quorum' | 'unanimous'
-    required: number | null
-    saidIn: number
-    saidOut: number
-    roster: number
-    met: boolean
-    confirmed: boolean
-    state: string
-    slipped: boolean
-  }
-  roster: {
-    userId: string
-    name: string
-    intent: Intent | null
-    /** Neither a ghost nor somebody off the roster is counted. */
-    ghost: boolean
-    onRoster: boolean
-    /** Out, and the GM already plays without them. */
-    excused: boolean
-    attended: boolean | null
-    corrected: boolean
-    note: string | null
-  }[]
-  threadUrl: string | null
-  eventUrl: string | null
-  sync: {
-    state: 'not-projected' | 'synced' | 'failing'
-    syncedAt: number | null
-    lastError: string | null
-  }
-  logs: {
-    id: number
-    author: string
-    authorName: string
-    body: string
-    createdAt: number
-    /** The viewer wrote it. */
-    mine: boolean
-  }[]
-  can: {
-    poll: boolean
-    lock: boolean
-    /** Somebody is out and holds it up, or was and a date poll for it is still open. */
-    playWithout: boolean
-    /** To come: another time or place. Locked, only its closing time and place. */
-    change: boolean
-    cancel: boolean
-    /** Called off, and still to come. */
-    restore: boolean
-    neverHappened: boolean
-    /** Played, and the viewer is its GM. */
-    recap: boolean
-  }
-  /** Whether what happens to it is posted in Discord. */
-  tellsDiscord: boolean
-  /** Marks exactly who holds it up now. */
-  outKey: string
-  openPollIds: string[]
-}
+/** A session, for whoever runs its table. */
+export type SessionPlan = Schemas['SessionPlan']
 
 /** Whoever said they can't make it, of those who count. */
 export const outOf = (plan: SessionPlan) =>
