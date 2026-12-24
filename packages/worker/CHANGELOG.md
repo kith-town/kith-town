@@ -1,5 +1,19 @@
 # @kithtown/worker
 
+## 5.0.0
+
+### Major Changes
+
+- [#537](https://github.com/kith-town/kith-town/pull/537) [`d217595`](https://github.com/kith-town/kith-town/commit/d217595a1b898c305551f6dee6fa6aa26f55b9a7) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The feedback desk emails notes instead of filing public GitHub issues.
+  
+  `feedbackDesk({ repo, userAgent, sources })` is now `feedbackDesk({ to, name, sources })`: `to` is the site's own address (`feedback@…`), which notes also come from unless `from` says otherwise. `desk.sweep(db, token, fetch, now)` is now `desk.sweep(db, env.EMAIL, { now, staging })`, with `EMAIL: bindings.sendEmail({})` on the Worker and the domain onboarded to Cloudflare Email Sending. `issueFor` is now `mailFor`, and a sweep's `filed` is `sent`. The table is unchanged. Drop the `GITHUB_FEEDBACK_TOKEN` secret.
+
+### Patch Changes
+
+- Updated dependencies [[`d217595`](https://github.com/kith-town/kith-town/commit/d217595a1b898c305551f6dee6fa6aa26f55b9a7)]:
+  - @kithtown/client@5.0.0
+  - @kithtown/core@5.0.0
+
 ## 4.1.0
 
 ### Minor Changes

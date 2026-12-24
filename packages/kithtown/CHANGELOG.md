@@ -1,5 +1,20 @@
 # kithtown
 
+## 5.0.0
+
+### Patch Changes
+
+- Updated dependencies [[`d217595`](https://github.com/kith-town/kith-town/commit/d217595a1b898c305551f6dee6fa6aa26f55b9a7)]:
+  - @kithtown/worker@5.0.0
+  - @kithtown/client@5.0.0
+  - @kithtown/api@5.0.0
+  - @kithtown/astro@5.0.0
+  - @kithtown/bot@5.0.0
+  - @kithtown/core@5.0.0
+  - @kithtown/gates@5.0.0
+  - @kithtown/rules@5.0.0
+  - @kithtown/ui@5.0.0
+
 ## 4.1.0
 
 ### Patch Changes
