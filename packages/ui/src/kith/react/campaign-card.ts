@@ -42,6 +42,7 @@ export interface CampaignCardProps {
   readonly fullLabel?: string | undefined
   readonly byLabel?: string | undefined
   readonly mineLabel?: string | undefined
+  readonly askedLabel?: string | undefined
   readonly gmLabel?: string | undefined
   readonly playerLabel?: string | undefined
   readonly playersLabel?: string | undefined

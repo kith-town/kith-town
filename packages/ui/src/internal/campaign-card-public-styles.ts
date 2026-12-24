@@ -61,6 +61,10 @@ export const publicStyles: CSSResult = css`
     background: var(--_brand);
     color: var(--_on-brand);
   }
+  .state.asked {
+    background: var(--_ink);
+    color: var(--_raised);
+  }
   .crest {
     position: absolute;
     inset-inline-start: var(--_space-4);

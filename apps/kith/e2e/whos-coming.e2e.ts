@@ -279,7 +279,7 @@ test('a forming campaign’s own GM isn’t asked to sign up for a seat', async 
     links: [],
     pages: []
   })
-  const play = page.getByRole('button', { name: 'I Want To Play' })
+  const play = page.getByRole('button', { name: 'Ask to join' })
   for (const [gm, buttons] of [
     ['person-1', 0],
     ['person-2', 1]

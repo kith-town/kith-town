@@ -17,7 +17,7 @@ import { gmOf } from './roster.ts'
  * Asking to join a campaign (Jrvs, 2026-12-22: "people ask to join or are invited,
  * and admins approve (invites don't need approval)").
  *
- * "I Want To Play" writes an ask, which holds no seat and shows nobody anything new.
+ * "Ask to join" writes an ask, which holds no seat and shows nobody anything new.
  * Whoever runs the campaign hears of it in their Inbox, on its Party tab, by email
  * if they turned that on and by DM, and answers it in any of them: `answerAsk`, the one
  * way in. "Let them in" is the same join an invite link makes (`takeSeat`), so a

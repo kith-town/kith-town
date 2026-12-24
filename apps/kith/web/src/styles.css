@@ -118,7 +118,7 @@ html {
   scrollbar-gutter: stable;
 }
 html.no-scroll,
-html:has(.show) {
+html:has(.show, .poster) {
   scrollbar-gutter: auto;
 }
 body {
@@ -373,6 +373,10 @@ img {
     margin-left: auto;
     margin-right: -8px;
   }
+  /* Over a poster there is no mode to change, so the last thing in the row holds the far end. */
+  .site-header.over > .wordmark {
+    margin-right: auto;
+  }
   .header-room,
   .header-how-to {
     display: none;
@@ -384,7 +388,7 @@ img {
     block-size: 1px;
     clip-path: inset(50%);
   }
-  .header-sign-in > :last-child {
+  .header-sign-in > :nth-child(2) {
     display: none;
   }
   .site-nav {
@@ -418,7 +422,7 @@ img {
   color: var(--muted);
   animation: say-loading 0s 1s both;
 }
-.show[aria-busy='true']:empty::after {
+:is(.show, .poster)[aria-busy='true']:empty::after {
   margin: auto;
 }
 /* Where nobody has said yet who is reading: hidden the same, and for as long at most. */
@@ -1540,17 +1544,13 @@ label.row:has(> input:is([type='checkbox'], [type='radio'])) {
 .show-slide[data-current] .show-art {
   animation: show-drift 14s ease-out both;
 }
-/* A game's own page is its slide holding still: no drift. */
-.show-slide[data-still] .show-art {
-  animation: none;
-  transform: none;
-}
 /* Darkest where the words are: under them and to their left. */
 /*
  * The art shows whole, as it does on a game's own page: the words carry their
  * own shadow. Only the bottom edge darkens, under the dots and the way in.
  */
-.show-art::after {
+.show-art::after,
+.poster-art::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -1867,6 +1867,159 @@ label.row:has(> input:is([type='checkbox'], [type='radio'])) {
   }
 }
 
+/*
+ * A campaign's own page, signed out (Poster.tsx): dark in either mode, its art behind the words
+ * and the way in right under them. One screen tall at least, and it scrolls where they need more.
+ */
+.poster {
+  --show-edge: max(32px, (100% - var(--frame)) / 2);
+  position: relative;
+  isolation: isolate;
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  overflow: clip;
+  background: var(--deep);
+  color: var(--text);
+}
+.poster-art,
+.poster-mark {
+  position: absolute;
+  z-index: -1;
+}
+.poster-art {
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+}
+.poster-mark {
+  right: 6%;
+  top: 50%;
+  transform: translateY(-50%);
+  width: min(38vw, 62vh, 520px);
+  height: auto;
+  opacity: 0.9;
+  pointer-events: none;
+}
+.poster-main {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 40px var(--show-edge);
+}
+.poster-words {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 20px;
+  max-width: 760px;
+}
+.poster-words.words-card {
+  text-shadow:
+    0 1px 3px #000c,
+    0 2px 18px #000a;
+}
+/* Unlike a slide this page scrolls, so a phone gets the whole description. */
+.poster-words .show-pitch {
+  display: block;
+  -webkit-line-clamp: none;
+  overflow: visible;
+}
+.poster-words h1 {
+  max-width: 100%;
+  font-size: clamp(44px, 7vw, 80px);
+  line-height: 0.98;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  overflow-wrap: break-word;
+}
+.poster-words :is(.btn, st-button, .pill) {
+  text-shadow: none;
+}
+.poster-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 16px;
+}
+.poster-facts li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* The way in: its button first, and who answers beside it. */
+.poster-words .signup-note {
+  font-size: 14px;
+}
+/* Over art, muted words are too faint. */
+.poster-words.words-card .signup-note {
+  color: var(--text);
+}
+.poster-words .row st-button::part(control) {
+  min-height: 48px;
+  padding-inline: 24px;
+  font-size: 16px;
+}
+.poster-foot {
+  /* Over the words' card, whose fade reaches this far. */
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  padding: 16px var(--show-edge) 24px;
+  font-size: 14px;
+}
+.poster-foot a {
+  color: var(--text);
+}
+.poster-foot > [href='/privacy'] {
+  margin-left: auto;
+}
+.poster-stamps {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.poster-foot :is(st-kithtown-stamp, st-jrvs-works-stamp) {
+  height: 24px;
+  color: var(--text);
+}
+@media (max-width: 640px) {
+  .poster {
+    --show-edge: 16px;
+  }
+  .poster-mark {
+    right: -40px;
+    top: 200px;
+    width: 270px;
+  }
+  .poster-main {
+    justify-content: flex-end;
+    padding-block: 24px;
+  }
+  .poster-stamps {
+    flex-basis: 100%;
+  }
+  .poster-words {
+    align-items: stretch;
+    gap: 16px;
+  }
+  .poster-facts {
+    flex-direction: column;
+    gap: 6px;
+  }
+  .poster-words .row:has(st-button) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
 /* A game's pause, kept in view at the top of every page of it while its stop sign is up. */
 .stop-banner {
   position: sticky;
@@ -2033,7 +2186,7 @@ p[role='status']:empty {
 }
 
 /* The fallback under the signup buttons when somebody fell off sign-in: one
-   line of words and one short row, so it fits a no-scroll slide. */
+   line of words and one short row. */
 .interest-by-name {
   display: flex;
   flex-direction: column;
@@ -2056,10 +2209,6 @@ p[role='status']:empty {
 .error-text {
   color: var(--out);
   margin: 0;
-}
-/* With the fallback showing, the pitch steps aside so a no-scroll slide still fits. */
-.show-slide-words:has(.interest-by-name) .show-pitch {
-  display: none;
 }
 
 /* "Something broken? Text … to get Jarvis" on every error (GetJarvis.tsx). */
@@ -2156,7 +2305,7 @@ st-kithtown-stamp.show-made-narrow {
 }
 /* The one-screen slideshow carries the stamp in its own bottom bar instead. */
 html.no-scroll st-footer.site-footer,
-body:has(.show) st-footer.site-footer {
+body:has(.show, .poster) st-footer.site-footer {
   display: none;
 }
 
@@ -2570,6 +2719,9 @@ a.month-session:hover {
 .halves-side > .panel {
   border: 0;
 }
+.side-box.asked {
+  gap: 8px;
+}
 .side-box .when {
   font-size: 20px;
   line-height: 1.25;
@@ -2885,44 +3037,27 @@ a.month-session:hover {
 }
 
 /*
- * The front page a stranger sees, one screen: the words on a frosted card and
- * the campaigns standing behind them, all over
- * the shared-seats lattice. With no campaigns to show, the lit table sits
- * beside the words instead.
+ * The front page a stranger sees: the words on plain paper, and beside them a few campaigns, each
+ * once and still. On a phone the words, then the campaigns.
  */
-.front-stage {
-  position: relative;
-  flex: 1 0 auto;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
 .page.front {
-  position: relative;
-  z-index: 2;
-  flex: 1;
-  flex-direction: row;
-  flex-wrap: wrap;
+  flex: 1 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   align-items: center;
-  gap: 56px;
+  gap: 32px 56px;
   width: 100%;
 }
-/* The card is there before the campaigns are, so their arrival never lays the words out again. */
+/* Stood by the window's height, not the campaigns', so their arrival never moves the words. */
 .front-words {
   display: flex;
   flex-direction: column;
   gap: 20px;
-  flex: 0 1 600px;
-  padding: 30px 32px;
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--page) 82%, transparent);
-  backdrop-filter: blur(10px);
-  box-shadow:
-    0 0 0 1px var(--rule),
-    0 30px 80px rgb(0 0 0 / 0.45);
+  align-self: start;
+  margin-top: max(0px, 50vh - 270px);
 }
 .front-words h1 {
-  font-size: clamp(36px, 6vw, 58px);
+  font-size: clamp(44px, 4.6vw, 58px);
   line-height: 1.02;
   letter-spacing: -0.03em;
   font-weight: 800;
@@ -2932,48 +3067,63 @@ a.month-session:hover {
 }
 .front-words p {
   font-size: 18px;
-  max-width: 520px;
+  max-width: 36ch;
   color: var(--muted);
 }
-/* Lanes packed edge to edge down the whole stage (as many as it takes, Front.tsx), centred so the spare is cut evenly top and bottom; faded at both sides. */
-.front-lanes {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 22px;
-  overflow: hidden;
-  mask-image: linear-gradient(90deg, transparent 0, #000 18%, #000 82%, transparent 100%);
+.front-words .row {
+  gap: 16px;
 }
-.front-lane {
-  flex: none;
-  display: flex;
-  gap: 22px;
-  width: max-content;
+.front-words .row a {
+  font-size: 16px;
 }
-/* Every other lane starts further left, so the cards never stand in columns. */
-.front-lane:nth-child(even) {
-  transform: translateX(-160px);
+/* Two columns, the second a step lower. In reading order across: the first two lead each column. */
+.front-wall {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
 }
-.front-lane > .front-card {
+.front-wall > st-campaign-card {
+  min-width: 0;
+}
+.front-wall > st-campaign-card:nth-of-type(even) {
   position: relative;
-  flex: none;
-  width: 300px;
-  margin-right: 0;
+  top: 48px;
 }
-/* The cards stay solid and step back under a veil of the page's own colour, so the lattice never shows through their words. */
-.front-card::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: var(--radius-lg);
-  background: var(--page);
-  opacity: 0.38;
+.front-wall:has(> st-campaign-card:nth-of-type(2)) {
+  padding-bottom: 48px;
 }
-.front-lane:nth-child(3n + 2) .front-card::after {
-  opacity: 0.62;
+/* Nobody signing up: the lit table in their place. */
+.front-mark {
+  justify-self: center;
+  width: min(240px, 60%);
+  height: auto;
+}
+@media (max-width: 959px) {
+  .page.front {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+  }
+  .front-words {
+    margin-top: 4px;
+  }
+  .front-wall,
+  .front-wall:has(> st-campaign-card:nth-of-type(2)) {
+    padding-bottom: 0;
+  }
+  .front-wall > st-campaign-card:nth-of-type(even) {
+    top: 0;
+  }
+  .front-mark {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  .front-wall {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .front-wall > st-campaign-card:nth-of-type(n + 4) {
+    display: none;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .squares > * {
@@ -2982,8 +3132,7 @@ a.month-session:hover {
 }
 /*
  * The shared-seats lattice (brand/README.md) as a ground: every table greyed
- * out in --seats, faded out top and bottom. The one lit table, where a page
- * has one, is an image of its own (LIT_TABLE).
+ * out in --seats, faded out top and bottom.
  */
 .seats-ground {
   /* One period of the lattice: tables are --seat-h apart down a column. */
@@ -3002,33 +3151,6 @@ a.month-session:hover {
     linear-gradient(180deg, transparent 0, #000 20%, #000 65%, transparent 100%);
   mask-composite: intersect;
   opacity: 0.55;
-}
-/*
- * The one lit table, on a table of the lattice (corners of a period are
- * tables), right of centre: the mark at the lattice's scale covers it exactly.
- */
-.lit-seat {
-  position: absolute;
-  z-index: 0;
-  left: 74%;
-  top: 42%;
-  width: calc(var(--seat-h) * 1.28);
-  height: auto;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-}
-/* A phone's headline runs the full width: no spare room for the lit table without covering words. */
-@media (max-width: 760px) {
-  .lit-seat {
-    display: none;
-  }
-}
-/* Snapped to the lattice where round() is known; elsewhere near enough. */
-@supports (left: round(nearest, 1px, 1px)) {
-  .lit-seat {
-    left: round(nearest, 74%, var(--seat-w));
-    top: round(nearest, 42%, var(--seat-h));
-  }
 }
 
 /* One small thing on a raised panel in the middle of the lattice (Stage.tsx): the sign-in pages. */
@@ -3049,6 +3171,11 @@ a.month-session:hover {
   border-radius: 14px;
   background: var(--panel);
   box-shadow: 0 30px 80px rgb(0 0 0 / 0.3);
+}
+/* Joining, or running a campaign: what happens next, quieter than the heading it is under. */
+.stage-box st-sign-in [part='reason'] {
+  font-weight: 400;
+  color: var(--muted);
 }
 /* The sign-in form draws itself a frame after it is put in: no empty box until then. */
 .stage-box:has(> st-sign-in:empty) {

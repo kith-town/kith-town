@@ -6,7 +6,7 @@ import { youTubePlayer } from '../youtube.ts'
 /**
  * What a game is, in one row, the same everywhere it is shown big: a line of
  * words (where it stands, its system, who runs it), then its sound, a button. A
- * home base sets them beside "I Want To Play", and the slideshow and a game's
+ * home base sets them beside "Ask to join", and the slideshow and a game's
  * own page signed out beside the way in. A home base adds its calendar link at
  * the end. Words are not boxed: only what can be pressed looks like a button.
  */

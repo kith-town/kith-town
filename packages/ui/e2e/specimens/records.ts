@@ -132,10 +132,17 @@ export const RECORDS: Specimens = {
       act: element => element.querySelector('button')?.click()
     }
   ],
-  'st-sign-in': (['sign-in', 'sign-up', 'forgot', 'reset', 'verify'] as const).map(view => ({
-    state: view,
-    markup: html`<st-sign-in view=${view} methods="email google discord" site="Lanternfall" token="t" reason=${view === 'sign-up' ? 'Sign up to join The Drowned Lantern.' : nothing}></st-sign-in>`
-  })),
+  'st-sign-in': [
+    ...(['sign-in', 'sign-up', 'forgot', 'reset', 'verify'] as const).map(view => ({
+      state: view as string,
+      markup: html`<st-sign-in view=${view} methods="email google discord" site="Lanternfall" token="t" reason=${view === 'sign-up' ? 'Sign up to join The Drowned Lantern.' : nothing}></st-sign-in>`
+    })),
+    {
+      state: 'on the way to something, sent with nothing filled in',
+      markup: html`<st-sign-in view="sign-up" methods="email discord" heading="Join The Drowned Lantern" reason="Create an account or sign in, and Lanternfall asks Ada for you."></st-sign-in>`,
+      act: element => element.querySelector<HTMLButtonElement>('[part="submit"]')?.click()
+    }
+  ],
   'st-backup-tools': [
     {
       state: 'with a list, and after a failure',
@@ -181,7 +188,8 @@ export const RECORDS: Specimens = {
     },
     {
       state: 'public, the reader’s own',
-      markup: html`<st-campaign-card by-label="" .campaign=${{ ...CAMPAIGN, lead: 'Ada Grey', mine: true }}></st-campaign-card>`
+      markup: html`<st-campaign-card by-label="" .campaign=${{ ...CAMPAIGN, lead: 'Ada Grey', mine: true }}></st-campaign-card>
+        <st-campaign-card by-label="" .campaign=${{ ...CAMPAIGN, slug: 'c', asked: true }}></st-campaign-card>`
     },
     {
       state: 'member',

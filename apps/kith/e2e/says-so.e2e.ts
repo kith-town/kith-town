@@ -60,7 +60,7 @@ test('leaving one only its players see isn’t said to be a wrong address', asyn
     })
   )
   await page.goto('/games/lantern-road/party')
-  await page.getByRole('button', { name: 'Leave this campaign' }).click()
+  await page.getByRole('button', { name: 'Leave campaign' }).click()
   await page.getByRole('button', { name: 'Leave', exact: true }).click()
   await expect(page).toHaveURL(/\/games$/)
   await expect(page.getByText(GONE)).toHaveCount(0)
@@ -112,19 +112,16 @@ const listing = (more: object) => ({
 })
 
 const OUT = { 'GET /session': { signedIn: false } }
-for (const [who, session] of [
-  ['signed out', OUT],
-  ['signed in', {}]
+for (const [who, session, circle] of [
+  ['signed out', OUT, 'More from Circle a'],
+  ['signed in', {}, 'Run by Circle a']
 ] as const)
   test(`a public campaign tells a stranger ${who} whose it is and when it meets`, async ({
     page
   }) => {
     await standIn(page, signedIn({ ...listing({}), ...session }))
     await page.goto('/games/lantern-road')
-    await expect(page.getByRole('link', { name: 'Run by Circle a' })).toHaveAttribute(
-      'href',
-      '/c/circle-a'
-    )
+    await expect(page.getByRole('link', { name: circle })).toHaveAttribute('href', '/c/circle-a')
     await expect(page.locator('body')).toContainText(/Every other Friday.* (AM|PM) \S+/)
   })
 
@@ -135,10 +132,17 @@ test('one still forming names the day it is set to begin', async ({ page }) => {
   await expect(page.locator('body')).toContainText(/\d, \d+:\d\d (AM|PM) \S+/)
 })
 
+test('a running one with every seat taken says so, not that it takes nobody', async ({ page }) => {
+  await standIn(page, signedIn({ ...listing({ open: false, taken: 5, capacity: 5 }), ...OUT }))
+  await page.goto('/games/lantern-road')
+  await expect(page.getByText('All 5 seats taken')).toBeVisible()
+  await expect(page.getByText('Not accepting sign-ups')).toHaveCount(0)
+})
+
 test('one that isn’t public keeps its day to itself', async ({ page }) => {
   await standIn(page, signedIn({ ...listing({ visibility: 'organisers' }), ...OUT }))
   await page.goto('/games/lantern-road')
-  await expect(page.getByRole('link', { name: 'Run by Circle a' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'More from Circle a' })).toBeVisible()
   await expect(page.locator('body')).not.toContainText('Friday')
 })
 
@@ -149,7 +153,7 @@ for (const [what, more] of [
   test(`one that ${what} names no day it meets`, async ({ page }) => {
     await standIn(page, signedIn({ ...listing(more), ...OUT }))
     await page.goto('/games/lantern-road')
-    await expect(page.getByRole('link', { name: 'Run by Circle a' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'More from Circle a' })).toBeVisible()
     await expect(page.locator('body')).not.toContainText(/ (AM|PM)/)
   })
 

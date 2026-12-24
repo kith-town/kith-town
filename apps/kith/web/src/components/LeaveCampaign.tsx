@@ -40,7 +40,7 @@ function Leave({ id, name }: { id: string; name: string }) {
     <div className="panel-body stack" style={{ gap: 8 }}>
       <div className="row">
         <SendButton sending={leave.isPending} onClick={() => setAsking(true)}>
-          Leave this campaign
+          Leave campaign
         </SendButton>
       </div>
       {leave.error ? <Failed>{leave.error.message}</Failed> : null}

@@ -334,6 +334,11 @@
         "attribute": "mine-label"
       },
       {
+        "name": "askedLabel",
+        "type": "string",
+        "attribute": "asked-label"
+      },
+      {
         "name": "gmLabel",
         "type": "string",
         "attribute": "gm-label"
@@ -1936,6 +1941,11 @@
         "name": "account",
         "type": "string",
         "doc": "Whose account this is, where it is not this site's own: `Kith.town`."
+      },
+      {
+        "name": "heading",
+        "type": "string",
+        "doc": "What the page is for, in place of \"Sign in to …\": making an account and signing in then stand side by side."
       },
       {
         "name": "reason",

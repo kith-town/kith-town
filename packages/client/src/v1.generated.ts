@@ -11705,6 +11705,8 @@ export type components = {
             capacity: number | null;
             next: number | null;
             mine: boolean;
+            /** @description When you asked to join it, while its GM has yet to answer. */
+            askedAt: number | null;
             runs: boolean;
             open: boolean;
         };

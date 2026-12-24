@@ -121,6 +121,8 @@ export interface GameSummary {
   next: number | null
   /** The viewer is on it: roster or signup. */
   mine: boolean
+  /** Unix seconds of the viewer's ask to join, while nobody has answered it. */
+  askedAt: number | null
   /** The viewer is a GM of it. */
   runs: boolean
   /** Takes signups right now: a FORMING campaign. */
@@ -401,7 +403,7 @@ export async function gamesFor(
     .from(schema.campaigns)
     .orderBy(asc(schema.campaigns.name))
     .all()
-  const { campaignMembers } = schema
+  const { campaignMembers, joinRequests } = schema
   const gmSeats = viewer.userId
     ? await d
         .select({ id: campaignMembers.campaignId })
@@ -410,6 +412,14 @@ export async function gamesFor(
         .all()
     : []
   const runs = new Set(gmSeats.map(seat => seat.id))
+  const waiting = viewer.userId
+    ? await d
+        .select({ id: joinRequests.campaignId, askedAt: joinRequests.askedAt })
+        .from(joinRequests)
+        .where(and(eq(joinRequests.userId, viewer.userId), eq(joinRequests.state, 'pending')))
+        .all()
+    : []
+  const asked = new Map(waiting.map(ask => [ask.id, ask.askedAt]))
   // One circle's games, for its public page; every circle's otherwise.
   for (const { id } of campaignIds.filter(
     row => circleId === undefined || circleOf(row) === circleId
@@ -434,6 +444,7 @@ export async function gamesFor(
       capacity: listing.capacity,
       next: nextFor(id),
       mine,
+      askedAt: mine ? null : (asked.get(id) ?? null),
       runs: runs.has(id),
       open: listing.open
     })

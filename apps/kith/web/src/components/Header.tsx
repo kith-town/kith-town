@@ -44,7 +44,8 @@ function watchWidth(menu: HTMLElement | null): void {
  *
  * `over` is for a page whose top is a hero image (a home base, a splash, the
  * slideshow): the header floats above the picture as text only, with no bar
- * behind it. Same words, same sizes, only the background goes. `coal` is for a
+ * behind it. Same words, same sizes, only the background goes, and signed out the page's own button
+ * is the only filled one. `coal` is for a
  * header on a surface that stays coal in light mode too (a game's splash).
  * `wayIn` is false where the page itself is the way in: signing in, and making an account.
  */
@@ -111,7 +112,8 @@ export function Header({
       <Link to="/how-to-use" className="header-how-to" activeProps={{ 'aria-current': 'page' }}>
         How to use
       </Link>
-      <ThemeToggle className="mode-toggle" {...MODE} />
+      {/* Over a picture the page is dark in either mode: there is nothing it would change. */}
+      {over ? null : <ThemeToggle className="mode-toggle" {...MODE} />}
       {me?.signedIn ? (
         // Keyed by the page, so choosing a link in it closes it.
         <AccountMenu
@@ -135,12 +137,14 @@ export function Header({
         <span className="account-menu" style={{ width: held, minHeight: 44 }} />
       ) : wayIn ? (
         <span className="header-sign-in" style={me ? undefined : { visibility: 'hidden' }}>
-          <Button variant="primary" size="sm" href={signInHref()}>
+          <Button variant={over ? 'secondary' : 'primary'} size="sm" href={signInHref()}>
             Sign in
           </Button>
-          <Button size="sm" href={signUpHref()}>
-            Create account
-          </Button>
+          {over ? null : (
+            <Button size="sm" href={signUpHref()}>
+              Create account
+            </Button>
+          )}
         </span>
       ) : null}
       {leave.error ? <Failed style={{ flexBasis: '100%' }}>{leave.error.message}</Failed> : null}

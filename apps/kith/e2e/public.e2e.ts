@@ -10,6 +10,7 @@ import { scanPages } from 'jrvs-works-ci/playwright/axe'
 const PAGES = [
   '/',
   '/sign-in/?to=%2Ftables%2F',
+  '/sign-up/?to=%2Fgames%3Fshow%3Drun',
   '/games/',
   '/about',
   '/how-to-use',

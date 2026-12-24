@@ -136,7 +136,7 @@ function CatalogRow({ game }: { game: CatalogEntry }) {
 }
 
 /** A plain press stays in the app; anything else (a new tab, a copied link) is the browser's. */
-function useOpenGame(slug: string) {
+export function useOpenGame(slug: string) {
   const navigate = useNavigate()
   return (event: MouseEvent) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
@@ -161,7 +161,8 @@ const cardOf = (game: GameSummary): CampaignCardData => ({
   next: game.next,
   players: game.players,
   capacity: game.capacity,
-  lead: game.lead?.name ?? null
+  lead: game.lead?.name ?? null,
+  asked: Boolean(game.askedAt)
 })
 
 /** A campaign you aren't in, as the same card the front page shows, with its GM. */

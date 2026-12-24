@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { SignIn, type SignInView } from '@kithtown/ui/kith/react/sign-in'
+import { useHome } from '../campaign.ts'
+import { signInQuery, wayTo } from '../signin.ts'
+import { usePageTitle } from '../title.ts'
 import { Header } from '../components/Header.tsx'
 import { Stage } from '../components/Stage.tsx'
 import '@kithtown/ui/kith/sign-in.css'
@@ -26,12 +29,12 @@ export function SignInPage({ view }: { view: SignInView }) {
   })
   // The form is the way in, so the header offers no other; a reset or a confirmed address still needs it.
   const wayIn = view !== 'sign-in' && view !== 'sign-up'
-  if (methods.isPending) return <Framed wayIn={wayIn} busy />
+  const purpose = usePurpose(!wayIn)
+  usePageTitle(purpose.heading)
+  if (methods.isPending || purpose.waiting) return <Framed wayIn={wayIn} busy />
   // Signing in again to attach Discord (Account): by the account's own way in,
   // never Discord itself, which would be somebody else.
-  const attaching = (new URLSearchParams(window.location.search).get('to') ?? '').startsWith(
-    '/console/login'
-  )
+  const attaching = (signInQuery('to') ?? '').startsWith('/console/login')
   const offered = methods.data ?? 'email discord'
   return (
     <Framed wayIn={wayIn}>
@@ -46,6 +49,8 @@ export function SignInPage({ view }: { view: SignInView }) {
             : offered
         }
         site="Kith.town"
+        heading={purpose.heading}
+        reason={purpose.reason}
         // Come from a game site (`?site=`), the page reads as that game's.
         sites={HAND_OFF_SITE_NAMES}
         signInHref="/sign-in/"
@@ -64,6 +69,30 @@ export function SignInPage({ view }: { view: SignInView }) {
       />
     </Framed>
   )
+}
+
+/** What signing in is on the way to, when it is something: said over the form. */
+function usePurpose(asks: boolean): { heading?: string; reason?: string; waiting?: boolean } {
+  // A game site's own sign-in says its own.
+  const way = asks && signInQuery('site') === null ? wayTo(signInQuery('to')) : null
+  const slug = way && 'campaign' in way ? way.campaign : undefined
+  const home = useHome(slug ?? '', slug !== undefined)
+  if (!way) return {}
+  if ('run' in way)
+    return { heading: 'Run a campaign', reason: 'Create an account or sign in. It’s free.' }
+  if (home.isPending) return { waiting: true }
+  const listing = home.data?.home.listing
+  if (!listing) return {}
+  const gm = listing.lead?.name ?? 'its GM'
+  return way.action === 'in'
+    ? {
+        heading: `Join ${listing.name}`,
+        reason: `Create an account or sign in, and Kith.town asks ${gm} for you.`
+      }
+    : {
+        heading: `Interested in ${listing.name}?`,
+        reason: `Create an account or sign in, and Kith.town lets ${gm} know.`
+      }
 }
 
 /** The site header over the form, as on every page. */

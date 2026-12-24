@@ -234,6 +234,16 @@ describe('asking to join', () => {
     expect(await inbox(ADA)).toEqual([])
     expect((await party(GM)).joining.map(ask => ask.person.id)).toEqual([NEW])
 
+    // Their own lists say they asked, and nobody else's do.
+    const hub = async (who: string) => {
+      const { games } = (await (await api('GET', '/homes', await as(who))).json()) as {
+        games: { slug: string; mine: boolean; askedAt: number | null }[]
+      }
+      return games.find(game => game.slug === 'colossus')
+    }
+    expect(await hub(NEW)).toMatchObject({ mine: false, askedAt: expect.any(Number) })
+    expect(await hub(ADA)).toMatchObject({ askedAt: null })
+
     // Pressed again, nobody is asked twice.
     expect(await (await press(NEW, 'seat')).json()).toMatchObject({ outcome: 'unchanged' })
     expect(await db(env).select().from(schema.joinRequests).all()).toHaveLength(1)

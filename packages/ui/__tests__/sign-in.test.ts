@@ -134,6 +134,52 @@ describe('st-sign-in', () => {
     expect(box?.type).toBe('password')
   })
 
+  test('says under each field what is wrong with it, and sends nothing', async () => {
+    const el = await mount('<st-sign-in view="sign-up"></st-sign-in>')
+    await submit(el, { name: 'Wren', email: 'wren', password: 'abc' })
+    expect(calls).toEqual([])
+    const box = (name: string) => el.querySelector<HTMLInputElement>(`input[name="${name}"]`)
+    const said = (name: string) =>
+      el.querySelector(`#${box(name)?.getAttribute('aria-describedby') ?? 'none'}`)?.textContent
+    expect(box('name')?.hasAttribute('aria-invalid')).toBe(false)
+    expect(box('email')?.getAttribute('aria-invalid')).toBe('true')
+    expect(said('email')).toContain('whole email address')
+    expect(said('password')).toBe('At least 8 characters: 5 more to go.')
+    expect(document.activeElement).toBe(box('email'))
+    // Looked at again as it is typed in, each on its own.
+    const type = async (name: string, value: string) => {
+      const input = box(name)
+      if (input) input.value = value
+      input?.dispatchEvent(new Event('input', { bubbles: true }))
+      await el.updateComplete
+    }
+    await type('password', 'abcdef')
+    expect(said('password')).toBe('At least 8 characters: 2 more to go.')
+    await type('password', 'abcdefgh')
+    expect(box('password')?.hasAttribute('aria-invalid')).toBe(false)
+    expect(box('email')?.getAttribute('aria-invalid')).toBe('true')
+    await submit(el, { email: 'wren@example.com', password: 'abcdefgh' })
+    expect(calls).toHaveLength(1)
+    expect(said('password')).toBe('At least 8 characters.')
+  })
+
+  test('on the way to something it says what, with both ways in side by side', async () => {
+    const el = await mount(
+      '<st-sign-in view="sign-up" site="Kith.town" heading="Join The Rust Road" sign-in-href="/sign-in/"></st-sign-in>',
+      '/sign-up/?to=/games/rust-road'
+    )
+    expect(part(el, 'heading')?.textContent).toBe('Join The Rust Road')
+    const views = [...el.querySelectorAll('[part="view"]')]
+    expect(views.map(view => view.textContent?.trim())).toEqual(['Create account', 'Sign in'])
+    expect(views.map(view => view.getAttribute('aria-current'))).toEqual(['true', null])
+    expect(views[1]?.getAttribute('href')).toBe('/sign-in/?to=%2Fgames%2Frust-road')
+    expect(part(el, 'switch')).toBeNull()
+    el.view = 'forgot'
+    await el.updateComplete
+    expect(part(el, 'heading')?.textContent).toBe('Reset your password')
+    expect(part(el, 'views')).toBeNull()
+  })
+
   test('says why somebody was sent here', async () => {
     const el = await mount('<st-sign-in reason="Sign in to open that campaign."></st-sign-in>')
     expect(part(el, 'reason')?.textContent).toBe('Sign in to open that campaign.')
