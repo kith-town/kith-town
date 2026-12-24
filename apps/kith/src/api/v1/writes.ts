@@ -151,13 +151,7 @@ export async function signUp(
 }
 
 export type SignUpOutcome =
-  | 'seated'
-  | 'waitlisted'
-  | 'interested'
-  | 'asked'
-  | 'unchanged'
-  | 'withdrawn'
-  | 'not-claimed'
+  'seated' | 'waitlisted' | 'interested' | 'asked' | 'unchanged' | 'withdrawn' | 'not-claimed'
 
 const NO_LISTING = 'Kith.town has no listing here, or it is not public.'
 export const NOT_ACCEPTING = 'That campaign isn’t accepting sign-ups right now.'

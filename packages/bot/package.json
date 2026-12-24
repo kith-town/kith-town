@@ -75,11 +75,11 @@
     }
   },
   "dependencies": {
-    "@randsum/discord": "0.4.1",
-    "@randsum/roller": "~7.0.0"
+    "@randsum/discord": "0.4.3",
+    "@randsum/roller": "~7.1.1"
   },
   "devDependencies": {
-    "discord-api-types": "0.38.62"
+    "discord-api-types": "0.38.64"
   },
   "scripts": {
     "build": "bun -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && bunup",

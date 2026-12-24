@@ -7,9 +7,9 @@
     "apps/kith/web"
   ],
   "devDependencies": {
-    "@biomejs/biome": "2.6.9",
-    "@changesets/changelog-github": "2.0.0",
-    "@changesets/cli": "3.1.0",
+    "@biomejs/biome": "2.6.11",
+    "@changesets/changelog-github": "2.0.1",
+    "@changesets/cli": "3.2.0",
     "@types/bun": "1.4.5",
     "bunup": "0.16.32",
     "cf": "1.1.0",
@@ -21,7 +21,7 @@
     "parse5": "8.1.1",
     "sharp": "0.35.6",
     "zod": "4.6.7",
-    "wrangler": "4.171.0"
+    "wrangler": "4.175.0"
   },
   "engines": {
     "node": ">=22.14",
