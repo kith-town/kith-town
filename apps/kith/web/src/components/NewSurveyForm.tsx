@@ -16,6 +16,7 @@ import {
   type SurveyTemplate
 } from '../survey-templates.ts'
 import { SendButton } from './SendButton.tsx'
+import { Failed } from './Notice.tsx'
 
 /** As the API holds them (src/surveys/index.ts, src/api/v1/survey-routes.ts). */
 const MAX_QUESTIONS = 20
@@ -202,7 +203,7 @@ export function NewSurveyForm({
   const outcome = (
     <div role="status">
       {said ? <p className="notice">{said}</p> : null}
-      {error ? <p className="notice error">{error.message}</p> : null}
+      {error ? <Failed>{error.message}</Failed> : null}
     </div>
   )
   return (
@@ -301,6 +302,7 @@ export function NewSurveyForm({
               {draft.questions.length > 1 ? (
                 <Button
                   size="sm"
+                  label={`Remove question ${i + 1}`}
                   onClick={() => change({ questions: draft.questions.filter((_, j) => j !== i) })}
                 >
                   Remove

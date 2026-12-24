@@ -296,7 +296,7 @@ export async function emailDayOf(
 
 /**
  * The ledger rows of the reminders emailed to a person (label `...:<person>`),
- * for Download my data and Delete my data.
+ * for Download my data and Delete permanently.
  */
 export const emailedTo = (env: Env, person: PersonId) =>
   db(env)

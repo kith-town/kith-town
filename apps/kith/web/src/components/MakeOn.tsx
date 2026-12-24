@@ -3,6 +3,7 @@ import { throughHandOff } from '../../../src/hand-off-sites.ts'
 import { type CampaignPlan, useCampaignPlan } from '../api.ts'
 import { GAME_SITES, type GameSite, useMakeOn } from '../make-on.ts'
 import { SendButton } from './SendButton.tsx'
+import { Failed } from './Notice.tsx'
 
 /**
  * Make a campaign you have here on a game site too. Only for its GM, and only while
@@ -77,11 +78,7 @@ export function MakeOn({ plan }: { plan: CampaignPlan }) {
             ) : null}
           </>
         )}
-        {make.error ? (
-          <p className="notice error" role="alert">
-            {make.error.message}
-          </p>
-        ) : null}
+        {make.error ? <Failed>{make.error.message}</Failed> : null}
       </div>
     </section>
   )

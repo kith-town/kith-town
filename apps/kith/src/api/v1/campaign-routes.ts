@@ -287,7 +287,7 @@ const NOT_ADDED = {
   ]
 } as const
 
-const NOT_YOURS = 'Kith.town has no campaign here that you run.'
+const NOT_YOURS = 'You don’t run this campaign, or it’s gone.'
 
 /** Whether somebody runs the campaign's whole circle, not only this table, asked afresh for a write. A Discord failure is "no". */
 function runsCircle(env: Env, userId: PersonId, circleId: string): Promise<boolean> {
@@ -484,7 +484,8 @@ export function campaignRoutes(v1: OpenAPIHono<V1Env>) {
     if (!(await runsCircle(c.env, userId, circleOf(campaign))))
       return refuse(c, 'forbidden', 'Only whoever runs its circle can move it to another.')
     const to = await circleToRun(c.env, c.req.valid('json').circleId, userId)
-    if (!to) return refuse(c, 'not_found', 'Kith.town has no circle there that you run.')
+    if (!to)
+      return refuse(c, 'not_found', 'You don’t run the circle you’re moving it to, or it’s gone.')
     try {
       await moveTable(c.env, campaign.id, to, userId)
     } catch (error) {
@@ -550,7 +551,11 @@ export function campaignRoutes(v1: OpenAPIHono<V1Env>) {
       return c.json({ changed: moved.changed, membersAdded: moved.membersAdded, plan: now }, 200)
     } catch (error) {
       if (error instanceof IllegalTransition)
-        return refuse(c, 'conflict', `It can’t go from ${error.from} to ${error.to}.`)
+        return refuse(
+          c,
+          'conflict',
+          'The campaign’s status changed since you opened this page. Reload it, then try again.'
+        )
       throw error
     }
   })

@@ -1,10 +1,12 @@
 import { useEffect, useLayoutEffect } from 'react'
 
 const SITE = 'Kith.town'
-const titled = (name?: string) => (name && name !== SITE ? `${name} · ${SITE}` : SITE)
+/** The front page's, as index.html has it: what the site is, for a search result or a row of tabs. */
+const FRONT = `${SITE}: scheduling for tabletop campaigns`
+const titled = (name?: string) => (name && name !== SITE ? `${name} · ${SITE}` : FRONT)
 
 /** What the tab says until a page names something of its own. */
-let base = SITE
+let base = FRONT
 
 /**
  * The open route's title, in the tab and in history: "Agenda · Kith.town". Set before

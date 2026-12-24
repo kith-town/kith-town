@@ -1,3 +1,4 @@
+import type { StConfirm } from '../src/confirm'
 import { afterEach, describe, expect, test } from 'bun:test'
 import type { LitElement } from 'lit'
 import '../src/account-menu'
@@ -919,10 +920,15 @@ describe('overlays', () => {
     const dialog = host.querySelector('dialog') as HTMLDialogElement
     const reasons: string[] = []
     host.addEventListener('st-close', event => reasons.push((event as CustomEvent).detail.reason))
-    const press = (): void => {
+    const press = (detail = 1): void => {
       dialog.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
-      dialog.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: -10, clientY: -10 }))
+      dialog.dispatchEvent(
+        new MouseEvent('click', { bubbles: true, detail, clientX: -10, clientY: -10 })
+      )
     }
+    // The second of a double press on what opened it.
+    press(2)
+    expect(reasons).toEqual([])
     press()
     expect(reasons).toEqual(['backdrop'])
     host.alert = true
@@ -1329,6 +1335,22 @@ describe('overlays', () => {
     shadow(confirm).querySelector('button')?.click()
     expect(await answer).toBe(true)
     expect(document.querySelector('st-confirm')).toBeNull()
+  })
+
+  test('st-confirm takes no answer from the second press of a double press', async () => {
+    const element = document.createElement('st-confirm') as StConfirm
+    element.heading = 'Delete it?'
+    element.open = true
+    document.body.append(element)
+    await element.updateComplete
+    let yes = 0
+    element.addEventListener('st-confirm', () => yes++)
+    const button = element.shadowRoot?.querySelectorAll('st-button')[1]
+    button?.dispatchEvent(new MouseEvent('click', { detail: 2 }))
+    expect(yes).toBe(0)
+    button?.dispatchEvent(new MouseEvent('click', { detail: 1 }))
+    expect(yes).toBe(1)
+    element.remove()
   })
 
   test('st-popover toggles, marks its trigger and closes on Escape', async () => {
@@ -2036,6 +2058,15 @@ describe('account, app and footer', () => {
     await signedIn.updateComplete
     expect(button.getAttribute('aria-expanded')).toBe('true')
     expect(shadow(signedIn).querySelector('form')?.getAttribute('action')).toBe('/auth/sign-out')
+
+    // Within it the keyboard may move about; past it, it closes.
+    const link = signedIn.querySelector('a') as HTMLAnchorElement
+    const leave = (to: HTMLElement) =>
+      signedIn.dispatchEvent(new FocusEvent('focusout', { relatedTarget: to }))
+    leave(link)
+    expect(signedIn.open).toBe(true)
+    leave(document.body)
+    expect(signedIn.open).toBe(false)
   })
 
   test('st-account-menu takes its sign-in words from a slot, and a cancelled st-sign-out keeps the form', async () => {

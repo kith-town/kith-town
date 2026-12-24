@@ -2,8 +2,8 @@ import { expect, test } from '@playwright/test'
 
 // A double press on a way to leave Kith.town asks; it never answers its own question.
 const WAYS = [
-  { name: 'Delete my account', person: 'account:made-up', confirmed: true },
-  { name: 'Delete my data', person: 'account:made-up', confirmed: true },
+  { name: 'Deactivate account', person: 'account:made-up', confirmed: true },
+  { name: 'Delete permanently', person: 'account:made-up', confirmed: true },
   { name: 'Delete this account', person: 'account:made-up', confirmed: false }
 ] as const
 
@@ -40,8 +40,10 @@ for (const { name, person, confirmed } of WAYS)
       if (!box) throw new Error(`no "${name}" button`)
       // Aimed again each time: the page may have scrolled as the question closed.
       await button.dblclick({ position: { x: box.width * across, y: box.height / 2 }, delay: 30 })
-      await expect(page.getByRole('button', { name: /^(Yes, delete|Delete it)/ })).toBeVisible()
-      await page.getByRole('button', { name: 'Keep it' }).click()
+      const keep = page.getByRole('button', { name: /^Keep (it|my account)$/ })
+      await expect(keep).toBeVisible()
+      await keep.click()
+      await expect(keep).toBeHidden()
     }
     expect(sent).toEqual([])
   })

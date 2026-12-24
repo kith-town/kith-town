@@ -1,4 +1,5 @@
 import { useEmailReminders, useSetEmailReminders } from '../account.ts'
+import { Failed } from './Notice.tsx'
 
 /**
  * Offered on joining to somebody Kith.town can only reach on its own pages: no
@@ -26,11 +27,7 @@ export function EmailMe() {
         It covers date polls and changes too, for every campaign you’re in. You can change this in{' '}
         <a href="/account">Your account</a>.
       </p>
-      {set.error ? (
-        <p className="notice error" role="alert">
-          {set.error.message}
-        </p>
-      ) : null}
+      {set.error ? <Failed>{set.error.message}</Failed> : null}
     </div>
   )
 }

@@ -21,7 +21,6 @@ import { NewHere, useNewHere } from '../components/NewHere.tsx'
 import { NewsWords, newsTitle } from '../components/NewsWords.tsx'
 import { ago, isoDay, listed, onDay, stamp } from '../format.ts'
 import { needsAnswer } from '../components/AgendaRow.tsx'
-import { GetJarvis } from '../components/GetJarvis.tsx'
 import { type EntryProps, refused } from '../components/InboxEntry.tsx'
 import { ANSWERED, Ask, Place } from '../components/InboxJoining.tsx'
 import { InboxPoll } from '../components/InboxPoll.tsx'
@@ -29,6 +28,7 @@ import { ToTable } from '../components/To.tsx'
 import { SendButton } from '../components/SendButton.tsx'
 import { useOpening } from '../opening.ts'
 import { useTogether } from '../together.ts'
+import { Unloaded } from '../components/Notice.tsx'
 
 /**
  * The dashboard's home: everything waiting on you, newest first. Each item is
@@ -69,12 +69,7 @@ export function Inbox() {
       <div className="inbox-said" role="status">
         {done ? <div className="notice">{done}</div> : null}
       </div>
-      {inbox.isError ? (
-        <div className="notice error">
-          <p>{inbox.error.message}</p>
-          <GetJarvis />
-        </div>
-      ) : null}
+      <Unloaded what="Your inbox" query={inbox} />
       {inbox.isSuccess && items.length === 0 && newHere ? (
         <NewHere who={newHere} />
       ) : inbox.isSuccess && items.length === 0 && !agenda.isPending && newHere === null ? (
@@ -120,7 +115,7 @@ const KIND: Record<Exclude<InboxItem['kind'], 'place'>, { label: string; tone: S
   news: { label: 'News', tone: 'warning' },
   survey: { label: 'Survey', tone: 'brand' },
   'site-gone': { label: 'Deleted', tone: 'warning' },
-  'account-off': { label: 'Account deleted', tone: 'neutral' },
+  'account-off': { label: 'Account deactivated', tone: 'neutral' },
   'stop-sign': { label: 'Stop sign', tone: 'danger' },
   suggestion: { label: 'Suggestion', tone: 'neutral' }
 }
@@ -230,7 +225,7 @@ function InboxEntry({
       return <SiteGone item={item} shell={shell} onDone={onDone} />
     case 'account-off':
       return shell(
-        `${item.who} has deleted their Kith.town account`,
+        `${item.who} has deactivated their Kith.town account`,
         <>
           They’re still {item.signedUp ? 'signed up to' : 'on the roster of'}{' '}
           {item.table?.name ?? 'the campaign'}, and still counted{item.signedUp ? '' : ' as coming'}
@@ -352,6 +347,7 @@ function Recap({ item, shell, onDone }: EntryProps<'recap'>) {
           ref={opener()}
           slot="actions"
           variant="primary"
+          label={`${begun ? 'Go on with the recap' : 'Write the recap'}: ${title}`}
           sending={none.isPending}
           onClick={() => setOpen(true)}
         >
@@ -359,6 +355,7 @@ function Recap({ item, shell, onDone }: EntryProps<'recap'>) {
         </SendButton>
         <SendButton
           slot="actions"
+          label={`No recap for this one: ${title}`}
           sending={none.isPending}
           onClick={() => {
             onDone(null)
@@ -448,6 +445,7 @@ function News({ item, shell, onDone }: EntryProps<'news'>) {
     <NewsWords item={item} />,
     <SendButton
       slot="actions"
+      label={`Got it: ${newsTitle(item)}`}
       sending={read.isPending}
       onClick={() => {
         onDone(null)
@@ -471,6 +469,7 @@ function Suggestion({ item, shell, onDone }: EntryProps<'suggestion'>) {
     </>,
     <SendButton
       slot="actions"
+      label={`Mark it read: suggestion for ${item.game}`}
       sending={mark.isPending}
       onClick={() => {
         onDone(null)

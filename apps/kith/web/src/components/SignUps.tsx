@@ -7,6 +7,7 @@ import { useAskAnswer } from '../inbox.ts'
 import { useAccepting, type RosterAsk, type RosterSignup } from '../roster.ts'
 import { DeclineAsk } from './DeclineAsk.tsx'
 import { SendButton } from './SendButton.tsx'
+import { Failed } from './Notice.tsx'
 
 /**
  * How people come into a campaign, on its Party tab: whoever asks to join, each
@@ -59,12 +60,17 @@ export function Asking({
                 <span className="row" style={{ gap: 8 }}>
                   <SendButton
                     variant="primary"
+                    label={`Let them in: ${ask.person.name}`}
                     sending={answer.isPending}
                     onClick={() => answer.mutate({ askId: ask.id, answer: 'let-in' })}
                   >
                     Let them in
                   </SendButton>
-                  <SendButton sending={answer.isPending} onClick={() => setDeclining(ask)}>
+                  <SendButton
+                    label={`Not this time: ${ask.person.name}`}
+                    sending={answer.isPending}
+                    onClick={() => setDeclining(ask)}
+                  >
                     Not this time
                   </SendButton>
                 </span>
@@ -79,11 +85,7 @@ export function Asking({
               : 'Every seat is taken. Raise the most it seats on Settings to let somebody in.'}
           </p>
         ) : null}
-        {answer.isError ? (
-          <p className="notice error" role="alert">
-            {answer.error.message}
-          </p>
-        ) : null}
+        {answer.isError ? <Failed>{answer.error.message}</Failed> : null}
         <p className="muted" role="status">
           {said ?? ''}
         </p>
@@ -152,11 +154,7 @@ export function SignUps({
         >
           {on ? 'Accepting sign-ups' : 'Not accepting sign-ups'}
         </Switch>
-        {change.isError ? (
-          <p className="notice error" role="alert">
-            {change.error.message}
-          </p>
-        ) : null}
+        {change.isError ? <Failed>{change.error.message}</Failed> : null}
         <p className="muted" style={{ fontSize: 13 }}>
           {!on ? (
             <>Nobody can ask to join.{link ? ' Your invite link still works.' : ''}</>

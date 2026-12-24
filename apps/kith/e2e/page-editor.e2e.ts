@@ -103,7 +103,7 @@ test('a missing-page answer that isn’t Kith’s opens no empty editor', async 
       route.fulfill({ status: 404, contentType: 'text/html', body: '<h1>Not found</h1>' })
   })
   await page.goto(PAGE)
-  await expect(page.getByText('couldn’t answer that')).toBeVisible()
+  await expect(page.getByText('didn’t load.')).toBeVisible()
   await expect(page.getByLabel(/^Markdown/)).toHaveCount(0)
 })
 

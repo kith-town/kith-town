@@ -42,7 +42,7 @@ export const KIT_AUTH_PATHS: string[] = (
     'googleCallback',
     // For an account born by email or Google: who it is, signing out, and
     // deleting it (`removeAccount` refuses one born by Discord, whose data
-    // only Kith's own Delete my data removes).
+    // only Kith's own Delete permanently removes).
     'session',
     'signOut',
     'deleteAccount',
@@ -79,7 +79,7 @@ async function confirmedUsername(env: Env, discordId: string): Promise<string | 
   return seen?.username ?? null
 }
 
-/** Whether the account has a Discord: Account's own Delete my data and Download are theirs. */
+/** Whether the account has a Discord: Account's own Delete permanently and Download are theirs. */
 async function bornByDiscord(env: Env, accountId: string): Promise<boolean> {
   // Attached later counts too: another account may sign in as the same person.
   const row = await d1Sql(env.DB).first<{ discord_id: string | null }>(
@@ -124,7 +124,9 @@ export function kithAuth(env: Env): Auth {
     removeAccount: async who => {
       if (await bornByDiscord(env, who.accountId))
         return Response.json(
-          { errorMessage: 'Delete this account from your Account page: Delete my data.' },
+          {
+            errorMessage: 'Delete this account from your Account page: Delete account permanently.'
+          },
           { status: 409 }
         )
       const person = await personOfAccount(env, who.accountId)

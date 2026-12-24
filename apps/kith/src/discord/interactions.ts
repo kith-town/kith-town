@@ -389,7 +389,7 @@ async function campaignCommand(
  * The link is the same public sign-in the front page offers; the command is a
  * shortcut to it, not the only way in (see src/console/link.ts).
  *
- * The **Delete my data** button stays here as well as on the site's Account page
+ * The **Delete account permanently** button stays here as well as on the site's Account
  * page: a way out somebody can reach from Discord without signing in to the
  * site first.
  */
@@ -425,7 +425,7 @@ async function console_(
           url: signIn
         },
         button(
-          'Delete my data',
+          'Delete account permanently',
           encodeCustomId({ action: 'privacy', arg: 'delete' }),
           ButtonStyle.DANGER
         )
@@ -933,22 +933,22 @@ async function handlePrivacy(
     case 'delete':
       return rewrite(
         [
-          '**Delete everything Kith.town holds about you?**',
+          '**Delete your Kith.town account permanently?**',
           '',
-          'That’s your account, your attendance history and your calendar feed token,',
-          'so your feed stops working right away. It doesn’t remove you from the server,',
-          'and there’s no undo. It doesn’t delete your SalvageUnion.io or Duality.town account.',
+          'That erases everything Kith.town holds about you: your account, your attendance history and your calendar feed token,',
+          'so your feed stops working right away. This can’t be undone. It doesn’t remove you',
+          'from the server, or delete your SalvageUnion.io or Duality.town account.',
           '',
           `What that covers: <${ctx.origin}/privacy>`
         ].join('\n'),
         [
           row(
             button(
-              'Yes, delete it',
+              'Delete permanently',
               encodeCustomId({ action: 'privacy', arg: 'confirm' }),
               ButtonStyle.DANGER
             ),
-            button('Keep it', encodeCustomId({ action: 'privacy', arg: 'cancel' }))
+            button('Keep my account', encodeCustomId({ action: 'privacy', arg: 'cancel' }))
           )
         ]
       )

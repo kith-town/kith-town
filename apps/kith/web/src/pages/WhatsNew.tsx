@@ -4,6 +4,7 @@ import { inline } from '../markdown.tsx'
 import { useHeldWhile } from '../together.ts'
 import { SplitPage } from '../components/SplitPage.tsx'
 import { SideNav } from '../components/SideNav.tsx'
+import { Unloaded } from '../components/Notice.tsx'
 
 /** One day of What's new: its date and what changed, as written in each change's title. */
 interface Day {
@@ -48,7 +49,7 @@ export function WhatsNew() {
       }
     >
       <div className="stack halves-main reading" {...together}>
-        {days.error ? <p className="notice error">{days.error.message}</p> : null}
+        <Unloaded what="What’s new" query={days} />
         {days.data?.length === 0 ? <p className="muted">Nothing yet.</p> : null}
         {days.data?.map(day => (
           <section key={day.date} id={day.date}>

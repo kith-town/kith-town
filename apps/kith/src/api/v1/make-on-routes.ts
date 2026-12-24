@@ -41,7 +41,7 @@ export function makeOnRoutes(v1: OpenAPIHono<V1Env>): void {
   v1.openapi(makeOnRoute, async c => {
     const userId = c.get('userId')!
     const campaign = await campaignToRun(c.env, c.req.valid('param').id, userId)
-    if (!campaign) return refuse(c, 'not_found', 'Kith.town has no campaign here that you run.')
+    if (!campaign) return refuse(c, 'not_found', 'You don’t run this campaign, or it’s gone.')
     const { site } = c.req.valid('json')
     const made = await makeOnToo(c.env, site, campaign.id, userId, waitUntilOf(c))
     if (made === 'making')

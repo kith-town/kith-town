@@ -7,7 +7,7 @@
  * campaign, a table in its GM's own circle and a `site_backports` row saying
  * which campaign on which site it stands for, and nothing else (no words,
  * links or pages: a table nobody saw holds nothing but its row, which is
- * what lets Delete my data take it whole). Nothing is linked then, and
+ * what lets Delete permanently take it whole). Nothing is linked then, and
  * the table is organisers-only: a GM who has never used Kith has tables
  * nobody else sees until they sign in, when they are shown to members and
  * the GM runs them, before any site is asked.

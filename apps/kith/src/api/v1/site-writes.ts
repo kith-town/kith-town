@@ -354,8 +354,7 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
   v1.openapi(interestRoute, async c => {
     const { id } = c.req.valid('param')
     const listing = await listingFor(c.env, 'campaign', id, ANONYMOUS)
-    if (!listing)
-      return refuse(c, 'not_found', 'Kith.town has no listing here, or it is not public.')
+    if (!listing) return refuse(c, 'not_found', 'This campaign isn’t public, or it’s gone.')
     if (!listing.open) return refuse(c, 'conflict', NOT_ACCEPTING)
     const username = normaliseUsername(c.req.valid('json').username)
     if (!username) {
@@ -442,7 +441,7 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
     else await telling
   }
   const UNSURE = 'Discord didn’t say whether you have the campaign’s role. Try again in a moment.'
-  const NO_GAME = 'Kith.town has no game here, or it is not yours to see.'
+  const NO_GAME = 'You can’t open this game, or it’s gone.'
 
   v1.openapi(stopRoute, async c => {
     const actor = await actorOf(c.env, c.get('userId')!)
@@ -495,8 +494,7 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
       c.req.valid('param').slug,
       await writerAt(c.env, actor.person, c.req.valid('param').slug)
     )
-    if (!game)
-      return refuse(c, 'not_found', 'Kith.town has no game here, or it is not yours to see.')
+    if (!game) return refuse(c, 'not_found', 'You can’t open this game, or it’s gone.')
     const input = c.req.valid('json')
     const text = typeof input.body === 'string' ? input.body.trim() : ''
     if (!text) return refuse(c, 'invalid', 'Write something first.')
@@ -529,8 +527,7 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
       c.req.valid('param').slug,
       await writerAt(c.env, actor.person, c.req.valid('param').slug)
     )
-    if (!listing)
-      return refuse(c, 'not_found', 'Kith.town has no game here, or it is not yours to see.')
+    if (!listing) return refuse(c, 'not_found', 'You can’t open this game, or it’s gone.')
     let input: ReturnType<typeof characterFrom>
     try {
       input = characterFrom(c.req.valid('json') as Record<string, unknown>)

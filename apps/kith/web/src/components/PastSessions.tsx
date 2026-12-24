@@ -4,6 +4,7 @@ import { useNameSession, type PastSession } from '../past.ts'
 import { Button } from '@kithtown/ui/react/button'
 import { SubmitButton } from './SubmitButton.tsx'
 import { useOpening } from '../opening.ts'
+import { Failed } from './Notice.tsx'
 
 /** How many evenings show before "Show all". */
 const FIRST = 8
@@ -82,22 +83,25 @@ function PastRow({ session, canName }: { session: PastSession; canName: boolean 
               Cancel
             </Button>
           </div>
-          {name.isError ? <p className="notice error">{name.error.message}</p> : null}
+          {name.isError ? <Failed>{name.error.message}</Failed> : null}
         </form>
       </li>
     )
   }
 
+  const title =
+    session.title ?? (session.number === null ? 'A session' : `Session ${session.number}`)
+  // Rows repeat these buttons, so each says which session it is for.
+  const called = `${title}, ${onDay(session.startsAt)}`
   return (
     <li className="past-session">
       <span className="num muted past-date">{onDay(session.startsAt)}</span>
-      <span className="past-title">
-        {session.title ?? (session.number === null ? 'A session' : `Session ${session.number}`)}
-      </span>
+      <span className="past-title">{title}</span>
       {session.recaps.length ? (
         <Button
           className="past-name"
-          aria-expanded={reading}
+          expanded={reading}
+          label={`${reading ? 'Close the recap' : 'Read the recap'}: ${called}`}
           onClick={() => setReading(open => !open)}
         >
           {reading ? 'Close the recap' : 'Read the recap'}
@@ -107,6 +111,7 @@ function PastRow({ session, canName }: { session: PastSession; canName: boolean 
         <Button
           ref={opener()}
           className="past-name"
+          label={`${session.title ? 'Rename' : 'Name it'}: ${called}`}
           onClick={() => {
             name.reset()
             setDraft(session.title ?? '')

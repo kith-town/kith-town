@@ -4,8 +4,9 @@ import { createPortal } from 'react-dom'
 const ID = 'afloat'
 
 /**
- * Where what floats over a page hangs from: a strip of no height before the footer, which keeps to
- * the window's foot and comes to rest over the footer, never on it (`.afloat` in styles.css).
+ * Where what floats over a page hangs from: a strip before the footer, which keeps to the window's
+ * foot and comes to rest over the footer, never on it. It has no height, but on a phone or tablet
+ * with a stop sign, which then stands on ground of its own (`.afloat` in styles.css).
  */
 export function AfloatStrip() {
   return <div id={ID} className="afloat" />

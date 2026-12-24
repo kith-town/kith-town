@@ -1,5 +1,5 @@
 /**
- * What "Delete my data" said, carried to the signed-out front page. Deleting
+ * What leaving Kith.town said, carried to the signed-out front page. Deleting
  * signs you out, and the signed-in shell sends a signed-out visitor to "/",
  * so the Account page is gone before it could show the receipt. Kept in
  * memory only: a reload has nothing to show, and nothing is written anywhere.

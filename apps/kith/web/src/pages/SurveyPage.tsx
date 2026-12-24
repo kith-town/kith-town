@@ -1,12 +1,12 @@
 import { useState, type FormEvent } from 'react'
 import { useParams } from '@tanstack/react-router'
 import { useAnswerSurvey, useMySurvey, type MySurvey } from '../api.ts'
-import { GetJarvis } from '../components/GetJarvis.tsx'
 import { SafetyCredits } from '../components/SafetyCredits.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { stamp } from '../format.ts'
 import { usePageTitle } from '../title.ts'
 import { useTogether } from '../together.ts'
+import { Failed, Unloaded } from '../components/Notice.tsx'
 
 /** A survey your GM sent you: answered here, read only by whoever runs the table. */
 export function SurveyPage() {
@@ -22,12 +22,7 @@ export function SurveyPage() {
           <h1>{survey.data?.title ?? 'Survey'}</h1>
         </div>
       </div>
-      {survey.isError ? (
-        <div className="notice error">
-          <p>{survey.error.message}</p>
-          <GetJarvis />
-        </div>
-      ) : null}
+      <Unloaded what="This survey" query={survey} />
       {survey.data ? <Answers key={id} survey={survey.data} /> : null}
     </div>
   )
@@ -50,20 +45,25 @@ function Answers({ survey }: { survey: MySurvey }) {
     <form className="panel" onSubmit={submit}>
       <div className="panel-body stack" style={{ gap: 16 }}>
         <p className="muted">
-          Only whoever runs the campaign sees your answers. Skip any you’d rather not answer.
+          Only whoever runs {survey.table} sees your answers. Skip any you’d rather not answer.
         </p>
-        {survey.questions.map(q => (
-          <fieldset key={q.id} className="stack" style={{ gap: 6 }} disabled={closed}>
-            <legend>{q.prompt}</legend>
-            {q.kind === 'text' ? (
+        {survey.questions.map(q =>
+          q.kind === 'text' ? (
+            <div key={q.id} className="field">
+              <label htmlFor={`answer-${q.id}`}>{q.prompt}</label>
               <textarea
+                id={`answer-${q.id}`}
                 rows={3}
                 maxLength={2000}
+                disabled={closed}
                 value={draft[q.id] ?? ''}
                 onChange={e => set(q.id, e.currentTarget.value)}
               />
-            ) : (
-              (q.choices ?? []).map(choice => (
+            </div>
+          ) : (
+            <fieldset key={q.id} className="stack" style={{ gap: 6 }} disabled={closed}>
+              <legend>{q.prompt}</legend>
+              {(q.choices ?? []).map(choice => (
                 <label key={choice} className="check">
                   <input
                     type="radio"
@@ -73,10 +73,10 @@ function Answers({ survey }: { survey: MySurvey }) {
                   />{' '}
                   {choice}
                 </label>
-              ))
-            )}
-          </fieldset>
-        ))}
+              ))}
+            </fieldset>
+          )
+        )}
         {closed ? (
           <p className="muted">It’s closed, so your GM isn’t taking answers any more.</p>
         ) : (
@@ -89,8 +89,12 @@ function Answers({ survey }: { survey: MySurvey }) {
             ) : null}
           </div>
         )}
-        {saved ? <p className="notice">Sent.</p> : null}
-        {answer.error ? <p className="notice error">{answer.error.message}</p> : null}
+        {saved ? (
+          <p className="notice" role="status">
+            Sent to whoever runs {survey.table}. You can change your answers until it closes.
+          </p>
+        ) : null}
+        {answer.error ? <Failed>{answer.error.message}</Failed> : null}
         <SafetyCredits questions={survey.questions} />
       </div>
     </form>

@@ -21,6 +21,7 @@ import { ToTable } from '../components/To.tsx'
 import { cardArt } from '../art.ts'
 import { dayAndTime, sessionOf, stamp } from '../format.ts'
 import { SplitBlank, SplitPage } from '../components/SplitPage.tsx'
+import { Failed, Unloaded } from '../components/Notice.tsx'
 
 /** The signed-in front page: your next session first, then your campaigns and what else is on. */
 export function Home() {
@@ -73,9 +74,7 @@ export function Home() {
     >
       <div className="stack halves-main">
         {newHere ? <NewHere who={newHere} /> : null}
-        {coming.isError && !coming.data ? (
-          <p className="notice error">{coming.error.message}</p>
-        ) : null}
+        {coming.data ? null : <Unloaded what="Your sessions" query={coming} />}
 
         {newHere && games.length === 0 ? null : (
           <section className="stack">
@@ -93,10 +92,10 @@ export function Home() {
             </div>
             {/* A failed refresh keeps what is already here: the error shows only when there is nothing else to. */}
             {games.length === 0 ? (
-              homes.isError ? (
-                <p className="notice error">{homes.error.message}</p>
-              ) : (
+              homes.data ? (
                 <p className="empty">No campaigns you can see yet.</p>
+              ) : (
+                <Unloaded what="Your campaigns" query={homes} />
               )
             ) : (
               <div className="grid">
@@ -183,9 +182,9 @@ function NextSession({
         ) : null}
         {row.ghost && row.state !== 'CANCELLED' ? <p className="muted">{NOT_PLAYING}</p> : null}
         {intent.error ? (
-          <p className="notice error" role="alert">
+          <Failed>
             <Refused error={intent.error} />
-          </p>
+          </Failed>
         ) : null}
       </div>
     </section>

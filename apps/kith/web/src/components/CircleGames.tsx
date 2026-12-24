@@ -4,6 +4,7 @@ import { Confirm } from '@kithtown/ui/react/confirm'
 import { useCircleGameEdit, useCircleGames, type CircleGame, type CircleGameInput } from '../api.ts'
 import { SubmitButton } from './SubmitButton.tsx'
 import { SendButton } from './SendButton.tsx'
+import { Failed, Unloaded } from './Notice.tsx'
 
 /**
  * A circle's games, on its page: what its tables can play. Whoever runs the
@@ -25,12 +26,8 @@ export function CircleGames({ circleId }: { circleId: string }) {
         <p className="muted">
           Rulebooks, like D&amp;D or Daggerheart. A campaign plays one of them.
         </p>
-        {games.isError ? <p className="notice error">{games.error.message}</p> : null}
-        {edit.isError ? (
-          <p className="notice error" role="alert">
-            {edit.error.message}
-          </p>
-        ) : null}
+        <Unloaded what="This circle’s game systems" query={games} />
+        {edit.isError ? <Failed>{edit.error.message}</Failed> : null}
         {games.isSuccess && rows.length === 0 ? (
           <p className="empty">None yet. Add the first below.</p>
         ) : null}
@@ -73,6 +70,7 @@ export function CircleGames({ circleId }: { circleId: string }) {
                       type="button"
                       variant="quiet"
                       sending={edit.isPending}
+                      label={`Edit ${game.name}`}
                       onClick={() => setEditing(game.id)}
                     >
                       Edit
@@ -82,6 +80,7 @@ export function CircleGames({ circleId }: { circleId: string }) {
                       variant="quiet"
                       sending={edit.isPending}
                       disabled={game.tables.length > 0}
+                      label={`Delete ${game.name}`}
                       onClick={() => setDeleting(game)}
                     >
                       Delete

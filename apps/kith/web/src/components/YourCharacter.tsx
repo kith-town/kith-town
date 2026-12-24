@@ -11,6 +11,7 @@ import type { Seat } from '../seat.ts'
 import { SubmitButton } from './SubmitButton.tsx'
 import { SendButton } from './SendButton.tsx'
 import { useOpening } from '../opening.ts'
+import { Failed } from './Notice.tsx'
 
 /**
  * A player's own character: a name and a link to their sheet. Shut
@@ -63,7 +64,7 @@ export function YourCharacter({
             Change it there
           </a>
         </p>
-        {save.error ? <p className="notice error">{save.error.message}</p> : null}
+        {save.error ? <Failed>{save.error.message}</Failed> : null}
         <div className="row">{takeOff}</div>
       </div>
     )
@@ -73,7 +74,7 @@ export function YourCharacter({
     return (
       <div className="panel-body character-ask">
         {saved ? <p className="notice">Saved. Your character’s on the roster.</p> : null}
-        {save.error ? <p className="notice error">{save.error.message}</p> : null}
+        {save.error ? <Failed>{save.error.message}</Failed> : null}
         <div className="row">
           <Button
             ref={opener()}
@@ -135,7 +136,7 @@ export function YourCharacter({
           onChange={e => setSheetUrl(e.target.value)}
         />
       </div>
-      {save.error ? <p className="notice error">{save.error.message}</p> : null}
+      {save.error ? <Failed>{save.error.message}</Failed> : null}
       <div className="row">
         <SubmitButton variant="primary" sending={save.isPending} disabled={!name.trim()}>
           Save character

@@ -6,6 +6,7 @@ import { Markdown } from '../markdown.tsx'
 import { useOpening } from '../opening.ts'
 import { useTogether } from '../together.ts'
 import { SplitPage } from '../components/SplitPage.tsx'
+import { Unloaded } from '../components/Notice.tsx'
 
 /**
  * Your own code of conduct, to write: every campaign you GM shows it. A GM's is
@@ -13,7 +14,7 @@ import { SplitPage } from '../components/SplitPage.tsx'
  * one (Jrvs, Dec 23), so only the account page and the guide link here.
  */
 export function Conduct() {
-  const { data, error } = useYourConduct()
+  const conduct = useYourConduct()
   const together = useTogether()
   return (
     <SplitPage
@@ -22,8 +23,8 @@ export function Conduct() {
       side={<p className="side-line">How you like to play, for the campaigns you run.</p>}
     >
       <div className="stack halves-main" {...together}>
-        {error ? <p className="notice error">{error.message}</p> : null}
-        {data ? <Yours body={data.yours} /> : null}
+        <Unloaded what="Your code of conduct" query={conduct} />
+        {conduct.data ? <Yours body={conduct.data.yours} /> : null}
       </div>
     </SplitPage>
   )

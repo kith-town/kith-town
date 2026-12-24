@@ -103,7 +103,7 @@ export async function personOfAccount(env: Env, accountId: string): Promise<Pers
  * The users row for a person born by email or Google, made on their first
  * visit with the name they signed up with, once their address is confirmed
  * (anyone can sign up with an address they do not own). One statement reads
- * the session and writes the row, so a Delete my data that runs meanwhile
+ * the session and writes the row, so a Delete permanently that runs meanwhile
  * cannot be undone by it: with the sign-in gone, no row comes back.
  */
 async function welcomeStandIn(env: Env, token: string, now: Date): Promise<void> {
@@ -375,7 +375,7 @@ export async function renewSession(
 
 /**
  * The session's token if Kith still holds the person once it is open, or
- * undefined with the session closed: a Delete my data that ran while it was
+ * undefined with the session closed: a Delete permanently that ran while it was
  * being opened would otherwise leave them signed in to nothing.
  */
 export async function stillHeld(

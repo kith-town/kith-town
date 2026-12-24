@@ -2,10 +2,10 @@ import { useState } from 'react'
 import { Link, useParams } from '@tanstack/react-router'
 import { Button } from '@kithtown/ui/react/button'
 import { useCampaignEdit, useCampaignRecord, type CampaignRecord } from '../api.ts'
-import { GetJarvis } from '../components/GetJarvis.tsx'
 import { PollSettle } from '../components/PollSettle.tsx'
 import { onDay, span, stamp } from '../format.ts'
 import { useOpening } from '../opening.ts'
+import { Failed, Unloaded } from '../components/Notice.tsx'
 
 const WAITING: Record<CampaignRecord['polls'][number]['waitingOn'], string> = {
   responses: 'Waiting for answers',
@@ -27,12 +27,7 @@ export function RecordTab() {
   const { opener, opened } = useOpening(settling)
   return (
     <>
-      {record.isError ? (
-        <div className="notice error">
-          <p>{record.error.message}</p>
-          <GetJarvis />
-        </div>
-      ) : null}
+      <Unloaded what="This campaign’s record" query={record} />
       {data ? (
         <>
           <section className="panel">
@@ -49,7 +44,7 @@ export function RecordTab() {
                 />{' '}
                 Settle them on their own, on a date the GM has marked
               </label>
-              {edit.error ? <p className="notice error">{edit.error.message}</p> : null}
+              {edit.error ? <Failed>{edit.error.message}</Failed> : null}
               {data.polls.length === 0 ? <p className="muted">No date poll is open.</p> : null}
               {data.polls.map(poll => (
                 <div key={poll.pollId} className="stack" style={{ gap: 6 }}>

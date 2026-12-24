@@ -169,11 +169,8 @@ test('on a phone an answer is a finger’s size, clear of the stop sign', async 
   })
   await page.goto('/agenda')
   await expect(page.locator('.halves-main article').first()).toContainText('1 in, 1 out, needs 3')
-  for (const name of ['In', 'Maybe', 'Out', 'I can’t make it']) {
-    const box = await page
-      .locator('.halves-main')
-      .getByRole('button', { name, exact: true })
-      .boundingBox()
+  for (const name of [/^In$/, /^Maybe$/, /^Out$/, /^I can’t make it/]) {
+    const box = await page.locator('.halves-main').getByRole('button', { name }).boundingBox()
     expect(box?.height).toBeGreaterThanOrEqual(44)
     expect(box?.width).toBeGreaterThanOrEqual(44)
     // The sign is 56px wide, 16px in from the left.

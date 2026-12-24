@@ -98,7 +98,7 @@ const removeRoute = createRoute({
   }
 })
 
-const NOT_YOURS = 'Kith.town has no campaign here that you run.'
+const NOT_YOURS = 'You don’t run this campaign, or it’s gone.'
 const LOCKED_OUT =
   'That would take away your own say over this campaign. Ask whoever runs its circle, or make somebody else its GM first.'
 

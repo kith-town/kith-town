@@ -148,3 +148,50 @@ test('while Discord can’t say who has the role, the button and a refused press
   await expect(sign).toBeVisible()
   letGo()
 })
+
+test('on a phone it stands in a strip of its own that covers nothing', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  await standIn(page, campaign().answers)
+  await page.goto('/games/lantern-road')
+  const sign = page.getByRole('button', { name: 'Stop sign' })
+  await expect(sign).toBeVisible()
+  const strip = page.locator('st-stop-sign')
+  expect(await strip.boundingBox()).toMatchObject({ x: 0, y: 744, height: 56 })
+  expect((await sign.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+  // At the page's end it comes to rest between the page and the footer, over neither.
+  const foot = page.getByRole('contentinfo').last()
+  await foot.getByRole('link').last().scrollIntoViewIfNeeded()
+  await page.keyboard.press('End')
+  const [last, at, footer] = await Promise.all(
+    [page.locator('.halves-main'), strip, foot].map(async part => {
+      const box = await part.boundingBox()
+      return { top: box?.y ?? 0, end: (box?.y ?? 0) + (box?.height ?? 0) }
+    })
+  )
+  expect(at?.top).toBeGreaterThanOrEqual((last?.end ?? 0) - 1)
+  expect(footer?.top).toBeGreaterThanOrEqual((at?.end ?? 0) - 1)
+})
+
+test('zoomed in, the slideshow scrolls to all of its words', async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 400 })
+  const game = {
+    ...{ kind: 'campaign', slug: 'marsh', name: 'The Long Night on Marshlight Causeway' },
+    ...{ state: 'RUNNING', label: null, tagline: 'Fog, eels and debts. '.repeat(6).trim() },
+    ...{ pitch: 'Bring a lantern and somebody you trust. '.repeat(8).trim(), imageUrl: null },
+    ...{ logoUrl: null, lead: null, soundUrl: null, players: 2, capacity: 4 },
+    ...{ next: null, mine: false, open: false }
+  }
+  await standIn(page, {
+    'GET /session': { signedIn: false },
+    'GET /homes': { asOf: 0, games: [game] }
+  })
+  await page.goto('/slideshow')
+  const slide = page.locator('.show-slide-words')
+  await expect(slide.getByRole('heading', { level: 1 })).toBeVisible()
+  const action = page.getByRole('contentinfo')
+  await action.scrollIntoViewIfNeeded()
+  await expect(action).toBeInViewport()
+  // The bar comes after the words, not over them.
+  const [words, bar] = [await slide.boundingBox(), await action.boundingBox()]
+  expect(bar?.y).toBeGreaterThanOrEqual((words?.y ?? 0) + (words?.height ?? 0) - 1)
+})

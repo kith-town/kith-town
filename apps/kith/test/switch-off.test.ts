@@ -331,7 +331,7 @@ describe('coming back', () => {
   })
 })
 
-describe('Delete my data, in the change history', () => {
+describe('Delete permanently, in the change history', () => {
   it('takes their characters out, and keeps only that they were added or taken off', async () => {
     const line = (action: string, by: string, detail: object) =>
       db(env)

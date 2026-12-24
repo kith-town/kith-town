@@ -168,7 +168,7 @@ export async function circleToRun(
   return may ? circle.id : undefined
 }
 
-const NOT_YOURS = 'Kith.town has no circle here that you run.'
+const NOT_YOURS = 'You don’t run this circle, or it’s gone.'
 
 export function circleRoutes(v1: OpenAPIHono<V1Env>) {
   v1.openapi(makeRoute, async c => {

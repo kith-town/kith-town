@@ -66,7 +66,7 @@ const removeRoute = createRoute({
   responses: { 200: json(Lines, 'The list now'), ...Refusals }
 })
 
-const NOT_IN = 'Kith.town has no campaign of yours here.'
+const NOT_IN = 'You aren’t in this campaign, or it’s gone.'
 
 export function lineRoutes(v1: OpenAPIHono<V1Env>) {
   /** The campaign, for somebody in it, and whether they run it. A circle's owner who isn't in it has no list. */

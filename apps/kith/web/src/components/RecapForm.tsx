@@ -4,6 +4,7 @@ import { clearText, draftKey, hashOf, keepText, readText } from '../drafts.ts'
 import { useRecap } from '../inbox.ts'
 import { SubmitButton } from './SubmitButton.tsx'
 import { SendButton } from './SendButton.tsx'
+import { Failed } from './Notice.tsx'
 
 /** Where this browser keeps a recap not saved yet: a new one of a session, or a change to one. */
 export function useRecapDraft(sessionId: string, written?: { id: number; body: string }): string {
@@ -94,11 +95,7 @@ function Form({
           place.
         </p>
       ) : null}
-      {recap.error ? (
-        <p className="notice error" role="alert">
-          {recap.error.message}
-        </p>
-      ) : null}
+      {recap.error ? <Failed>{recap.error.message}</Failed> : null}
       <div className="row">
         <SubmitButton
           variant="primary"

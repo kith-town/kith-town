@@ -157,7 +157,7 @@ const cancelRoute = createRoute({
 
 export const BUSY =
   'A date poll is just being opened or settled for it. Give it a minute, then look again.'
-export const NOT_YOURS = 'Kith.town has no session here that you run.'
+export const NOT_YOURS = 'You don’t run this session, or it’s gone.'
 
 /** The session's campaign, when this person may run it; a session with no campaign (a retired game day) is nobody's here. */
 export async function sessionToRun(

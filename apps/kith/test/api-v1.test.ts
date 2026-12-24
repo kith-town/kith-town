@@ -170,7 +170,9 @@ describe('GET /api/v1/circles/{id}', () => {
     for (const id of ['third', 'nowhere']) {
       const res = await get(`/circles/${id}`, await as('1001'))
       expect(res.status).toBe(404)
-      expect(await res.json()).toEqual({ error: { code: 'not_found', message: 'No such circle.' } })
+      expect(await res.json()).toEqual({
+        error: { code: 'not_found', message: 'This circle is gone.' }
+      })
     }
   })
 

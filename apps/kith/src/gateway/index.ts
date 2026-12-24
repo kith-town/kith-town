@@ -164,7 +164,7 @@ export async function gatewayFetch(
     if (request.method === 'GET' && viewer !== undefined && !(await hasSignedIn(env, viewer)))
       return refuse('forbidden', 'They have never signed in to Kith.town.')
     if (request.method === 'GET' && viewer !== undefined && (await isOff(env, viewer)))
-      return refuse('forbidden', 'That Kith.town account is deleted, until they sign in again.')
+      return refuse('forbidden', 'That Kith.town account is deactivated until they sign in again.')
     if (request.method === 'GET')
       return Response.json({
         campaigns: viewer === undefined ? [] : await tablesToLink(env, viewer)

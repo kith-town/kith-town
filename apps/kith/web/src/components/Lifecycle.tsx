@@ -7,6 +7,7 @@ import { cadence } from '../format.ts'
 import { knowsZone } from '../zone.ts'
 import { playersOf, useRosterMembers, type RosterList } from '../roster.ts'
 import { SendButton } from './SendButton.tsx'
+import { Failed } from './Notice.tsx'
 
 export const STATE: Record<CampaignState, string> = {
   FORMING: 'Forming',
@@ -111,7 +112,7 @@ export function Lifecycle({ plan }: { plan: CampaignPlan }) {
             <span className="muted"> · A test campaign: it posts only to the Staging channels</span>
           ) : null}
         </p>
-        {transition.error ? <p className="notice error">{transition.error.message}</p> : null}
+        {transition.error ? <Failed>{transition.error.message}</Failed> : null}
         {plan.nextStates.length ? (
           <div className="row">
             {plan.nextStates.map(to => {

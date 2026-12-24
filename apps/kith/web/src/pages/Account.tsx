@@ -27,6 +27,7 @@ import { signOut } from '../sign-out.ts'
 import { browserZone, zoneName } from '../zone.ts'
 import { SendButton } from '../components/SendButton.tsx'
 import { useHeldWhile } from '../together.ts'
+import { Failed, Unloaded } from '../components/Notice.tsx'
 
 /**
  * The dashboard's Account: who you are signed in as and your sign-ins, the
@@ -107,7 +108,7 @@ export function Account() {
           <SiteAccounts />
 
           <section className="panel">
-            <h2 className="panel-head label">You and Kith.town</h2>
+            <h2 className="panel-head label">Your data</h2>
             <div className="panel-body">
               <p className="muted">
                 Kith.town keeps your sign-ins, name and picture, your campaigns, answers and seats,
@@ -120,12 +121,14 @@ export function Account() {
                   Sign out
                 </SendButton>
               </div>
-              {leave.error ? (
-                <p className="notice error" role="alert">
-                  {leave.error.message}
-                </p>
-              ) : null}
-              <LeaveKith discord={discord} />
+              {leave.error ? <Failed>{leave.error.message}</Failed> : null}
+            </div>
+          </section>
+
+          <section className="panel">
+            <h2 className="panel-head label">Leave Kith.town</h2>
+            <div className="panel-body">
+              <LeaveKith discord={discord} onAccount />
             </div>
           </section>
         </>
@@ -157,8 +160,7 @@ function Feeds() {
       // No clipboard: the address is in the box beside the button, selectable.
     }
   }
-  if (!feeds.data)
-    return feeds.isError ? <p className="notice error">{feeds.error.message}</p> : null
+  if (!feeds.data) return <Unloaded what="Your calendar feeds" query={feeds} />
   return (
     <section className="panel">
       <h2 className="panel-head label">Calendar feeds</h2>
@@ -178,7 +180,11 @@ function Feeds() {
                   aria-label={`${link.label} feed address`}
                   onFocus={e => e.currentTarget.select()}
                 />
-                <Button className="copy" onClick={() => void copy(link.url)}>
+                <Button
+                  className="copy"
+                  label={`${copied === link.url ? 'Copied' : 'Copy'}: ${link.label} feed address`}
+                  onClick={() => void copy(link.url)}
+                >
                   {copied === link.url ? 'Copied' : 'Copy'}
                 </Button>
               </span>
@@ -195,7 +201,7 @@ function Feeds() {
             Make new links
           </SendButton>
         </div>
-        {rotate.error ? <p className="notice error">{rotate.error.message}</p> : null}
+        {rotate.error ? <Failed>{rotate.error.message}</Failed> : null}
       </div>
       <Confirm
         open={confirming}
@@ -221,7 +227,7 @@ function Feeds() {
 function BotDms() {
   const dms = useBotDms()
   const set = useSetBotDms()
-  if (!dms.data) return dms.isError ? <p className="notice error">{dms.error.message}</p> : null
+  if (!dms.data) return <Unloaded what="Your Bot DMs setting" query={dms} />
   return (
     <section className="panel">
       <h2 className="panel-head label">Bot DMs</h2>
@@ -238,7 +244,7 @@ function BotDms() {
         <p className="muted" style={{ fontSize: 13 }}>
           Surveys from your GM still come by DM, since only you can answer them.
         </p>
-        {set.error ? <p className="notice error">{set.error.message}</p> : null}
+        {set.error ? <Failed>{set.error.message}</Failed> : null}
       </div>
     </section>
   )
@@ -275,8 +281,7 @@ function Tokens() {
       }),
     onSuccess: answer => client.setQueryData(['tokens'], answer)
   })
-  if (!tokens.data)
-    return tokens.isError ? <p className="notice error">{tokens.error.message}</p> : null
+  if (!tokens.data) return <Unloaded what="Your API tokens" query={tokens} />
   return (
     <section className="panel">
       <h2 className="panel-head label">API tokens</h2>
@@ -314,6 +319,7 @@ function Tokens() {
                   </span>
                   <SendButton
                     variant="quiet"
+                    label={`Revoke ${token.name}`}
                     sending={revoke.isPending}
                     onClick={() => setRevoking(token)}
                   >
@@ -343,8 +349,8 @@ function Tokens() {
             Make a token
           </SubmitButton>
         </form>
-        {make.error ? <p className="notice error">{make.error.message}</p> : null}
-        {revoke.error ? <p className="notice error">{revoke.error.message}</p> : null}
+        {make.error ? <Failed>{make.error.message}</Failed> : null}
+        {revoke.error ? <Failed>{revoke.error.message}</Failed> : null}
       </div>
       <Confirm
         open={revoking !== null}
@@ -371,8 +377,7 @@ function Tokens() {
  */
 function SiteAccounts() {
   const sites = useSiteAccounts()
-  if (!sites.data)
-    return sites.isError ? <p className="notice error">{sites.error.message}</p> : null
+  if (!sites.data) return <Unloaded what="Your game site accounts" query={sites} />
   return (
     <section className="panel" id="site-accounts">
       <h2 className="panel-head label">Your game site accounts</h2>
@@ -457,11 +462,7 @@ function Times({ chosen }: { chosen: string | null }) {
           Every time on Kith.town and in its emails is in this time zone, and so are the times you
           pick. Discord shows its own in the time zone of your device.
         </p>
-        {set.error ? (
-          <p className="notice error" role="alert">
-            {set.error.message}
-          </p>
-        ) : null}
+        {set.error ? <Failed>{set.error.message}</Failed> : null}
       </div>
     </section>
   )
@@ -474,8 +475,7 @@ function Times({ chosen }: { chosen: string | null }) {
 function EmailReminders() {
   const choice = useEmailReminders()
   const set = useSetEmailReminders()
-  if (!choice.data)
-    return choice.isError ? <p className="notice error">{choice.error.message}</p> : null
+  if (!choice.data) return <Unloaded what="Your email setting" query={choice} />
   const { address } = choice.data
   return (
     <section className="panel">
@@ -506,7 +506,7 @@ function EmailReminders() {
           stop sign pressed in a campaign you run. Never marketing or newsletters, and your address
           is never shown to other players.
         </p>
-        {set.error ? <p className="notice error">{set.error.message}</p> : null}
+        {set.error ? <Failed>{set.error.message}</Failed> : null}
       </div>
     </section>
   )

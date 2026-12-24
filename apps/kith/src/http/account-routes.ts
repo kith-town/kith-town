@@ -11,11 +11,11 @@ type App = { Bindings: Env; Variables: { userId: PersonId } }
 
 /** What Account says once the account is switched off, on the signed-out front page. */
 const SWITCHED_OFF =
-  'Your Kith.town account is deleted and you are signed out. Your game site accounts and characters are as they were, but the campaigns only you run are hidden there too. Signing in to Kith.town again brings it all back.'
+  'Your Kith.town account is deactivated and you are signed out. Your game site accounts and characters are as they were, but the campaigns only you run are hidden there too. Signing in to Kith.town again brings it all back.'
 
 /** The two ways to leave, both for whoever is signed in and nobody else: no id is ever read. */
 export function accountRoutes(app: Hono<App>): void {
-  /** Delete my account: switched off, nothing erased (`switchOff`). */
+  /** Deactivate account: switched off, nothing erased (`switchOff`). */
   app.post('/console/me/off', async c => {
     if (c.req.header('origin') !== new URL(c.req.url).origin) return c.text('Forbidden', 403)
     const now = new Date()
@@ -27,7 +27,7 @@ export function accountRoutes(app: Hono<App>): void {
   })
 
   /**
-   * Delete my data: everything erased.
+   * Delete account permanently: everything erased.
    *
    * The deleted id is the session's and comes from nowhere else. **The body
    * is not read at all** — an endpoint that accepts an id is an endpoint that
@@ -67,7 +67,7 @@ function goesOn(to: string | undefined): boolean {
   return !page.pathname.startsWith('/signed-in') || page.searchParams.has('to')
 }
 
-/** Switches a deleted account back on at a sign-in, which must go through whatever comes of it. */
+/** Switches a deactivated account back on at a sign-in, which must go through whatever comes of it. */
 export async function onAgain(env: Env, person: PersonId): Promise<void> {
   try {
     if (await isOff(env, person)) await switchOn(env, person)
@@ -80,7 +80,7 @@ const NOT_SIGN_INS = ['/auth/session', '/auth/password/change']
 
 /**
  * The kit's answer to a sign-in by email or Google: one to Kith.town itself
- * switches a deleted account back on, as Discord's does (`afterSignIn`).
+ * switches a deactivated account back on, as Discord's does (`afterSignIn`).
  */
 export async function backOn(env: Env, path: string, answer: Response): Promise<void> {
   // A session renewed, or a password changed, is nobody signing in.

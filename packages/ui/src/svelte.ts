@@ -91,6 +91,8 @@ declare module 'svelte/elements' {
       readonly disabled?: boolean | undefined
       readonly busy?: boolean | undefined
       readonly label?: string | undefined
+      /** Says whether what it opens is open; for a button that shows and hides something. */
+      readonly expanded?: boolean | undefined
       /** The control is the native <button> or <a> passed as the child. */
       readonly native?: boolean | undefined
     }
@@ -301,6 +303,8 @@ declare module 'svelte/elements' {
       readonly 'x-card'?: boolean | undefined
       /** For a page about somebody in more than one campaign: the question asks which. */
       readonly games?: readonly StopSignGame[] | undefined
+      /** On a phone or tablet it stands in a strip of its own along the window's foot. */
+      readonly strip?: boolean | undefined
       /** The reader runs the campaign: there is no GM to be told. */
       readonly runs?: boolean | undefined
       /** What the game calls whoever runs it. Default "GM". */

@@ -6,6 +6,7 @@ import { Header } from '../components/Header.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { signInHref } from '../signin.ts'
 import { SplitPage } from '../components/SplitPage.tsx'
+import { Failed } from '../components/Notice.tsx'
 
 /**
  * `/feedback`: Suggest or report, linked from every page's footer, as on the
@@ -111,7 +112,7 @@ function FeedbackForm() {
             }}
           />
         </label>
-        {send.error ? <p className="notice error">{send.error.message}</p> : null}
+        {send.error ? <Failed>{send.error.message}</Failed> : null}
         {sent ? <p className="notice">Thanks. It goes up within the hour.</p> : null}
         <div className="row">
           <SubmitButton variant="primary" sending={send.isPending} disabled={!text.trim()}>

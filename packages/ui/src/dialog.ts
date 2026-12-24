@@ -577,7 +577,7 @@ export class StDialog extends StElement {
     const started = this.#pressed
     this.#pressed = null
     if (dialog === undefined || this.alert || this.contained) return
-    if (event.target !== dialog || started !== dialog) return
+    if (event.target !== dialog || started !== dialog || event.detail > 1) return
     if (outsideBox(dialog, event)) this.close('backdrop')
   }
 
@@ -618,14 +618,14 @@ export class StDialog extends StElement {
     if (this.open && dialog !== null && !dialog.open) this.close('escape')
   }
 
-  /** Where the last press started, so a drag that ends on the backdrop is not a backdrop click. */
+  /** Where the last press started: a drag that ends on the backdrop, or a double press, isn't a click on it. */
   #pressed: EventTarget | null = null
 
   #backdrop(event: MouseEvent): void {
     const dialog = event.currentTarget as HTMLDialogElement
     const started = this.#pressed
     this.#pressed = null
-    if (event.target !== dialog || started !== dialog) return
+    if (event.target !== dialog || started !== dialog || event.detail > 1) return
     if (outsideBox(dialog, event)) this.close('backdrop')
   }
 

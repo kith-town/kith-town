@@ -159,7 +159,7 @@ export type SignUpOutcome =
   | 'withdrawn'
   | 'not-claimed'
 
-const NO_LISTING = 'Kith.town has no listing here, or it is not public.'
+const NO_LISTING = 'This campaign isn’t public, or it’s gone.'
 export const NOT_ACCEPTING = 'That campaign isn’t accepting sign-ups right now.'
 const LEAVE_ELSEWHERE = 'That campaign has started. Leave it from its page instead.'
 const NOT_THIS_TIME =

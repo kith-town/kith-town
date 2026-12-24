@@ -10,7 +10,6 @@ import {
   type CampaignEdit,
   type CampaignPlan
 } from '../api.ts'
-import { GetJarvis } from '../components/GetJarvis.tsx'
 import { useServerParts } from '../places.ts'
 import { HoursFields, lengthOf, regularHours, spanOf } from '../components/HoursFields.tsx'
 import { dayChange, NewDay, regularLine, type DayChange } from '../components/NewDay.tsx'
@@ -25,6 +24,7 @@ import { dayHeading, dayOf, time } from '../format.ts'
 import { zoneName } from '../zone.ts'
 import { useCirclesIRun } from './CirclePage.tsx'
 import { SendButton } from '../components/SendButton.tsx'
+import { Failed, Unloaded } from '../components/Notice.tsx'
 
 /**
  * A table's Settings tab: how it runs. Its GMs and whoever runs its circle
@@ -38,12 +38,7 @@ export function CampaignTab() {
   const kept = useDraftKey('settings', id, plan.data?.circleId ?? '')
   return (
     <>
-      {plan.isError ? (
-        <div className="notice error">
-          <p>{plan.error.message}</p>
-          <GetJarvis />
-        </div>
-      ) : null}
+      <Unloaded what="This campaign" query={plan} />
       {plan.data ? (
         <>
           {/* Keyed by the table and its circle, so moving to another of either starts its form afresh. */}
@@ -106,7 +101,7 @@ function MoveCircle({ plan }: { plan: CampaignPlan }) {
             Move it
           </SendButton>
         </div>
-        {move.error ? <p className="notice error">{move.error.message}</p> : null}
+        {move.error ? <Failed>{move.error.message}</Failed> : null}
       </div>
       <Confirm
         open={asking && picked !== undefined}
@@ -556,8 +551,8 @@ function SettingsForm({ kept, plan }: { kept: string; plan: CampaignPlan }) {
             If its circle uses Discord, whoever runs the circle picks its channel and role.
           </p>
         )}
-        {edit.error && !asking ? <p className="notice error">{edit.error.message}</p> : null}
-        {unread ? <p className="notice error">{unread}</p> : null}
+        {edit.error && !asking ? <Failed>{edit.error.message}</Failed> : null}
+        {unread ? <Failed>{unread}</Failed> : null}
         <NewDay
           change={asking}
           busy={busy}

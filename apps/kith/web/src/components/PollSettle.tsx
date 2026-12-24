@@ -3,6 +3,7 @@ import { usePollSettle } from '../inbox.ts'
 import { stamp } from '../format.ts'
 import { SubmitButton } from './SubmitButton.tsx'
 import { SendButton } from './SendButton.tsx'
+import { Failed } from './Notice.tsx'
 
 /** A date of a poll, and how it is doing. */
 export interface PollSettleDate {
@@ -60,11 +61,7 @@ export function PollSettle({
         onError: error => onRefused?.(error)
       }
     )
-  const failed = settle.error ? (
-    <p className="notice error" role="alert">
-      {settle.error.message}
-    </p>
-  ) : null
+  const failed = settle.error ? <Failed>{settle.error.message}</Failed> : null
   if (closeOnly)
     return (
       <div className="stack" style={{ gap: 8 }}>

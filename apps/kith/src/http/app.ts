@@ -417,7 +417,7 @@ export function createApp() {
       new Date()
     )
     if (!userId) return c.html(loginLinkPage(undefined), 400)
-    // Only somebody Kith holds: a link still good after Delete my data signs nobody in.
+    // Only somebody Kith holds: a link still good after Delete permanently signs nobody in.
     const who = await getUser(c.env, userId)
     if (!who) return c.html(loginLinkPage(undefined), 400)
     const opened = await stillHeld(c.env, userId, await openKithSession(c.env, userId, new Date()))
@@ -610,7 +610,7 @@ export function createApp() {
   app.get('/console/index.html', c => c.redirect('/inbox', 302))
   app.all('/api/*', c => c.json({ error: { code: 'not_found', message: 'No such route.' } }, 404))
 
-  /** Deleting the account (off, not erased) and Delete my data. */
+  /** Deactivate account (off, not erased) and Delete account permanently. */
   accountRoutes(app)
 
   /**
@@ -712,7 +712,7 @@ export function createApp() {
   )
   app.delete('/me', c =>
     c.json(
-      { error: 'Choose “Delete my data” on your Account page, or run /console in Discord.' },
+      { error: 'Choose “Delete permanently” on your Account page, or run /console in Discord.' },
       405
     )
   )

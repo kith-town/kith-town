@@ -6,6 +6,7 @@ import { ToPage } from '../components/To.tsx'
 import { Button } from '@kithtown/ui/react/button'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { throughHandOff } from '../../../src/hand-off-sites.ts'
+import { Failed } from '../components/Notice.tsx'
 
 export const VIS_LABEL: Record<Visibility, string> = {
   public: 'Anyone',
@@ -56,7 +57,11 @@ export function LinkRow({
         <>
           <span className="pill">{VIS_LABEL[link.visibility]}</span>
           {removable ? (
-            <Button size="sm" onClick={() => edits.removeLink.mutate(link.id)}>
+            <Button
+              size="sm"
+              label={`Remove ${link.label}`}
+              onClick={() => edits.removeLink.mutate(link.id)}
+            >
               Remove
             </Button>
           ) : null}
@@ -143,7 +148,7 @@ export function NewLink({
           </select>
         </div>
       </div>
-      {edits.addLink.error ? <p className="notice error">{edits.addLink.error.message}</p> : null}
+      {edits.addLink.error ? <Failed>{edits.addLink.error.message}</Failed> : null}
       <div className="row">
         <SubmitButton variant="primary" sending={edits.addLink.isPending}>
           Add the link

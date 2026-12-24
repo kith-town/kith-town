@@ -1,10 +1,10 @@
 import { useParams } from '@tanstack/react-router'
 import { useCloseSurvey, useTableSurveys, type TableSurveys } from '../api.ts'
-import { GetJarvis } from '../components/GetJarvis.tsx'
 import { NewSurveyForm } from '../components/NewSurveyForm.tsx'
 import { onDay } from '../format.ts'
 import { useDraftKey } from '../kept-edit.ts'
 import { SendButton } from '../components/SendButton.tsx'
+import { Failed, Unloaded } from '../components/Notice.tsx'
 
 /**
  * A table's Surveys tab: private questions for its players, like a session
@@ -17,12 +17,7 @@ export function SurveysTab() {
   const kept = useDraftKey('survey', id)
   return (
     <>
-      {surveys.isError ? (
-        <div className="notice error">
-          <p>{surveys.error.message}</p>
-          <GetJarvis />
-        </div>
-      ) : null}
+      <Unloaded what="This campaign’s surveys" query={surveys} />
       {surveys.data ? (
         <>
           <NewSurveyForm key={kept} id={id} kept={kept} players={surveys.data.players} />
@@ -78,7 +73,7 @@ function Results({
             <SendButton sending={close.isPending} onClick={() => close.mutate(survey.id)}>
               Close it to answers
             </SendButton>
-            {close.error ? <span className="notice error">{close.error.message}</span> : null}
+            {close.error ? <Failed>{close.error.message}</Failed> : null}
           </div>
         ) : null}
       </div>

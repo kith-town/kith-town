@@ -2200,7 +2200,7 @@
               "who",
               "signedUp"
             ],
-            "description": "A player of a campaign you run deleted their Kith.town account lately, and still has their seat."
+            "description": "A player of a campaign you run deactivated their Kith.town account lately, and still has their seat."
           },
           {
             "type": "object",

@@ -292,7 +292,7 @@ describe('signing in from Discord', () => {
     expect(await sessionFrom(e, cookie, new Date())).toBeUndefined()
   })
 
-  it('signs nobody in from a link still good after Delete my data', async () => {
+  it('signs nobody in from a link still good after Delete permanently', async () => {
     await env.DB.prepare(
       "INSERT INTO users (discord_id, discord_user_id, username, feed_token, created_at) VALUES ('1001', '1001', 'ada', 'ft-1001', unixepoch() - 60)"
     ).run()

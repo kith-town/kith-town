@@ -2,11 +2,11 @@ import { useState, type FormEvent } from 'react'
 import { useParams } from '@tanstack/react-router'
 import { Button } from '@kithtown/ui/react/button'
 import { useCampaignEdit, useCampaignPlan, type CampaignPlan } from '../api.ts'
-import { GetJarvis } from '../components/GetJarvis.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { hourLabel } from '../format.ts'
 import { zoneName } from '../zone.ts'
 import { SendButton } from '../components/SendButton.tsx'
+import { Failed, Unloaded } from '../components/Notice.tsx'
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour)
 
@@ -19,12 +19,7 @@ export function RemindersTab() {
   const plan = useCampaignPlan(id)
   return (
     <>
-      {plan.isError ? (
-        <div className="notice error">
-          <p>{plan.error.message}</p>
-          <GetJarvis />
-        </div>
-      ) : null}
+      <Unloaded what="This campaign’s reminders" query={plan} />
       {plan.data ? (
         <>
           <RemindersForm key={id} plan={plan.data} />
@@ -111,7 +106,7 @@ function RemindersForm({ plan }: { plan: CampaignPlan }) {
           way, and in an email if they turned that on. A player who turned bot DMs off gets none,
           and a test campaign never DMs anyone.
         </p>
-        {edit.error ? <p className="notice error">{edit.error.message}</p> : null}
+        {edit.error ? <Failed>{edit.error.message}</Failed> : null}
         <div className="row">
           <SubmitButton variant="primary" sending={edit.isPending} disabled={!dirty}>
             Save

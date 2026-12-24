@@ -203,7 +203,7 @@ export function proposalsFor(
  *
  * The person whose `out` opened it, which is the honest answer to "who asked
  * this" — and `openPoll` writes it to `opened_by`. Somebody Kith has forgotten
- * since (Delete my data) can't be named, so then it is the first on the roster.
+ * since (Delete permanently) can't be named, so then it is the first on the roster.
  */
 async function actorFor(
   env: Env,

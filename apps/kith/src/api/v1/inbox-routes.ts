@@ -250,7 +250,7 @@ export function inboxRoutes(v1: OpenAPIHono<V1Env>): void {
       return c.json({ outcome, message }, 200)
     // Somebody else's session and no session answer the same, as on every read.
     if (result.outcome === 'not-gm' || result.outcome === 'gone')
-      return refuse(c, 'not_found', 'No such session.')
+      return refuse(c, 'not_found', 'This session isn’t yours to see, or it’s gone.')
     return refuse(c, 'conflict', message)
   })
 
@@ -259,7 +259,7 @@ export function inboxRoutes(v1: OpenAPIHono<V1Env>): void {
     if (!actorId) return refuse(c, 'unauthenticated', 'Sign in first.')
     const { id } = c.req.valid('param')
     const target = await loadProjectionTarget(c.env, id)
-    if (!target) return refuse(c, 'not_found', 'No such session.')
+    if (!target) return refuse(c, 'not_found', 'This session isn’t yours to see, or it’s gone.')
     const { startsAt } = target.session
     const result = await decide(c.env, {
       sessionId: id,
@@ -271,7 +271,7 @@ export function inboxRoutes(v1: OpenAPIHono<V1Env>): void {
     if (result.outcome === 'pick-days')
       return c.json(await daysToOffer(c.env, target, actorId, new Date()), 200)
     if (result.outcome === 'not-gm' || result.outcome === 'gone')
-      return refuse(c, 'not_found', 'No such session.')
+      return refuse(c, 'not_found', 'This session isn’t yours to see, or it’s gone.')
     return refuse(c, 'conflict', plain(siteDecisionWords(target, result)))
   })
 
@@ -288,7 +288,7 @@ export function inboxRoutes(v1: OpenAPIHono<V1Env>): void {
       // Somebody else's campaign and no ask answer the same, as on every read.
       case 'gone':
       case 'not-yours':
-        return refuse(c, 'not_found', 'Nobody by that id is waiting.')
+        return refuse(c, 'not_found', 'That request was already answered or withdrawn.')
       default:
         return refuse(c, 'conflict', message)
     }
@@ -296,7 +296,7 @@ export function inboxRoutes(v1: OpenAPIHono<V1Env>): void {
 
   v1.openapi(seenRoute, async c => {
     if (!(await seePlace(c.env, c.req.valid('param').id, c.get('userId')!)))
-      return refuse(c, 'not_found', 'Nothing of yours by that id.')
+      return refuse(c, 'not_found', 'That was already dealt with, or it’s gone.')
     return c.json({ seen: true as const }, 200)
   })
 
@@ -312,7 +312,7 @@ export function inboxRoutes(v1: OpenAPIHono<V1Env>): void {
       case 'nothing-written':
         return refuse(c, 'invalid', 'Nothing to write down.')
       default:
-        return refuse(c, 'not_found', 'No such session.')
+        return refuse(c, 'not_found', 'This session isn’t yours to see, or it’s gone.')
     }
   })
 
@@ -328,7 +328,7 @@ export function inboxRoutes(v1: OpenAPIHono<V1Env>): void {
   v1.openapi(suggestionRoute, async c => {
     const { read } = c.req.valid('json')
     const found = await markSuggestionFor(c.env, c.req.valid('param').id, read, c.get('userId')!)
-    if (!found) return refuse(c, 'not_found', 'No such suggestion.')
+    if (!found) return refuse(c, 'not_found', 'That suggestion is already read, or it’s gone.')
     return c.json({ read }, 200)
   })
 }

@@ -54,12 +54,18 @@ export function Ask({ item, shell, onDone }: EntryProps<'ask'>) {
       <SendButton
         slot="actions"
         variant="primary"
+        label={`Let them in: ${item.person.name}`}
         sending={ask.isPending}
         onClick={() => answer('let-in')}
       >
         Let them in
       </SendButton>
-      <SendButton slot="actions" sending={ask.isPending} onClick={() => setDeclining(true)}>
+      <SendButton
+        slot="actions"
+        label={`Not this time: ${item.person.name}`}
+        sending={ask.isPending}
+        onClick={() => setDeclining(true)}
+      >
         Not this time
       </SendButton>
     </>,

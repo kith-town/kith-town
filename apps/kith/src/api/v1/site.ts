@@ -240,8 +240,7 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
     const { kind, id } = c.req.valid('param')
     const listing = await listingFor(c.env, kind, id, await viewer(c))
     // Not there and not yours to see are the same answer, so a guess learns nothing.
-    if (!listing)
-      return refuse(c, 'not_found', 'Kith.town has no listing here, or it is not public.')
+    if (!listing) return refuse(c, 'not_found', 'This campaign isn’t public, or it’s gone.')
     return c.json({ asOf: unixNow(), listing: Listing.parse(listing) }, 200)
   })
 
@@ -249,8 +248,7 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
     const { kind, id } = c.req.valid('param')
     const v = await viewer(c)
     const listing = await listingFor(c.env, kind, id, v)
-    if (!listing)
-      return refuse(c, 'not_found', 'Kith.town has no campaign here, or it is not yours to see.')
+    if (!listing) return refuse(c, 'not_found', 'You can’t open this campaign, or it’s gone.')
     const member = await isMemberOf(c.env, kind, id, v.userId)
     return c.json(
       TableView.parse({
@@ -268,7 +266,7 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
   v1.openapi(pageRoute, async c => {
     const { kind, id, slug } = c.req.valid('param')
     const v = await viewer(c)
-    const missing = 'Kith.town has no page here, or it is not yours to see.'
+    const missing = 'You can’t open this page, or it’s gone.'
     const listing = await listingFor(c.env, kind, id, v)
     if (!listing) return refuse(c, 'not_found', missing)
     const member = await isMemberOf(c.env, kind, id, v.userId)
@@ -300,8 +298,7 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
       .where(eq(schema.circles.slug, c.req.valid('param').slug))
       .get()
     // A test circle is never public: it answers as if it weren't there.
-    if (!circle || circle.staging === 1)
-      return refuse(c, 'not_found', 'Kith.town has no circle here.')
+    if (!circle || circle.staging === 1) return refuse(c, 'not_found', 'This circle is gone.')
     const games = await gamesFor(c.env, await viewer(c), new Date(), circle.id)
     // Counted: its live members-only tables, which their own players see. An
     // organisers-only one is still being planned, and stays unmentioned.
@@ -339,8 +336,7 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
 
   v1.openapi(homeRoute, async c => {
     const home = await homeBase(c.env, c.req.valid('param').slug, await viewer(c), origin(c))
-    if (!home)
-      return refuse(c, 'not_found', 'Kith.town has no game here, or it is not yours to see.')
+    if (!home) return refuse(c, 'not_found', 'You can’t open this game, or it’s gone.')
     return c.json({ asOf: unixNow(), home: HomeBase.parse(home) }, 200)
   })
 

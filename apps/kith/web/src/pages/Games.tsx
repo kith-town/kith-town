@@ -7,11 +7,11 @@ import { CatalogEditor } from '../components/CatalogEditor.tsx'
 import { cardArt } from '../art.ts'
 import { useTogether } from '../together.ts'
 import { signInHref } from '../signin.ts'
-import { GetJarvis } from '../components/GetJarvis.tsx'
 import { Button } from '@kithtown/ui/react/button'
 import { CampaignCard } from '@kithtown/ui/kith/react/campaign-card'
 import { SplitPage } from '../components/SplitPage.tsx'
 import { SideNav } from '../components/SideNav.tsx'
+import { Unloaded } from '../components/Notice.tsx'
 
 const STATE_LABEL: Record<string, string> = {
   FORMING: 'Forming',
@@ -70,12 +70,7 @@ export function Games() {
             ask the GM for an invite link.
           </p>
         ) : null}
-        {homes.isError ? (
-          <div className="notice error">
-            <p>{homes.error.message}</p>
-            <GetJarvis />
-          </div>
-        ) : null}
+        <Unloaded what="The campaigns" query={homes} />
         {homes.isSuccess && all.length === 0 ? (
           <p className="empty">
             No campaigns you can see yet.{' '}
@@ -130,7 +125,7 @@ function CatalogRow({ game }: { game: CatalogEntry }) {
       </span>
       <span style={{ flex: '1 1 200px', fontWeight: 600 }}>{game.name}</span>
       {editing ? null : (
-        <Button size="sm" onClick={() => setEditing(true)}>
+        <Button size="sm" label={`Edit ${game.name}`} onClick={() => setEditing(true)}>
           Edit
         </Button>
       )}

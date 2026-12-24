@@ -10,11 +10,10 @@ export function SkipLink() {
       onFocus={() => setOn(true)}
       onBlur={() => setOn(false)}
       onClick={() => {
-        // The slideshow and a game's page signed out have no main of their own.
         // A dashboard page is past its side and tabs, inside the main.
         const content =
           document.querySelector<HTMLElement>('.halves-main') ??
-          document.querySelector<HTMLElement>('main, .show-slides')
+          document.querySelector<HTMLElement>('main')
         if (!content) return
         content.tabIndex = -1
         content.focus()

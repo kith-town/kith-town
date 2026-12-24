@@ -83,6 +83,15 @@ export class StSegmented extends StElement {
         color: var(--_ink);
         box-shadow: 0 1px 2px rgb(0 0 0 / 0.15);
       }
+      /* High contrast drops the ground and the shadow, which are all that mark the pick. */
+      @media (forced-colors: active) {
+        [aria-pressed='true'],
+        [role='radio'][aria-checked='true'] {
+          forced-color-adjust: none;
+          background: Highlight;
+          color: HighlightText;
+        }
+      }
     `
   ]
 

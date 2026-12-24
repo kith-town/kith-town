@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useCatalogEdit, type CatalogEntry } from '../api.ts'
 import { Button } from '@kithtown/ui/react/button'
 import { SubmitButton } from './SubmitButton.tsx'
+import { Failed } from './Notice.tsx'
 
 /** An organiser's edit of a game's catalog card: its kind. Its summary and cover are kept in the words table. */
 export function CatalogEditor({ game, done }: { game: CatalogEntry; done: () => void }) {
@@ -26,7 +27,7 @@ export function CatalogEditor({ game, done }: { game: CatalogEntry; done: () => 
           <option value="board">Board game</option>
         </select>
       </div>
-      {edit.error ? <p className="notice error">{edit.error.message}</p> : null}
+      {edit.error ? <Failed>{edit.error.message}</Failed> : null}
       <div className="row">
         <SubmitButton variant="primary" sending={edit.isPending}>
           Save

@@ -38,6 +38,7 @@ import { Button } from '@kithtown/ui/react/button'
 import { LeaveCampaign } from '../components/LeaveCampaign.tsx'
 import { MembersOnly } from '../components/MembersOnly.tsx'
 import { YourCharacter } from '../components/YourCharacter.tsx'
+import { Unloaded } from '../components/Notice.tsx'
 
 const STATE_EYEBROW: Record<string, string> = {
   FORMING: 'New campaign',
@@ -56,7 +57,29 @@ export function GameHome() {
   usePageTitle(home.data?.home.listing.name)
 
   if (unreached(me)) return <Unreached me={me} />
-  if (home.isPending || me.isPending)
+  // An old address must never dead-end (Jrvs): a board game's page (retired
+  // with game days) or a campaign this person cannot see goes to the list of
+  // games, or signed out is asked to sign in. Any other failure says so.
+  if (home.error instanceof ApiError && home.error.status === 404 && !me.isPending)
+    return signedIn ? (
+      // Seen a moment ago, they have just left it: nothing to explain.
+      <Navigate to="/games" search={home.data ? {} : { gone: true }} replace />
+    ) : (
+      <MembersOnly />
+    )
+  const missing = home.error instanceof ApiError && home.error.status === 404
+  if (!home.data && home.errorUpdateCount > 0 && !missing)
+    return (
+      <>
+        <Header coal />
+        <SplitPage name="Kith.town couldn’t load this campaign">
+          <div className="stack halves-main">
+            <Unloaded what="This campaign" query={home} />
+          </div>
+        </SplitPage>
+      </>
+    )
+  if (!home.data || me.isPending)
     return signedIn ? (
       <>
         <Header coal />
@@ -65,37 +88,6 @@ export function GameHome() {
     ) : (
       <div className="show" data-st-mode="dark" aria-busy="true" />
     )
-  // An old address must never dead-end (Jrvs): a board game's page (retired
-  // with game days) or a campaign this person cannot see goes to the list of
-  // games, or signed out is asked to sign in. Any other failure says so.
-  if (home.error instanceof ApiError && home.error.status === 404)
-    return signedIn ? (
-      // Seen a moment ago, they have just left it: nothing to explain.
-      <Navigate to="/games" search={home.data ? {} : { gone: true }} replace />
-    ) : (
-      <MembersOnly />
-    )
-  if (home.isError) {
-    return (
-      <>
-        <Header coal />
-        <SplitPage name="Kith.town couldn’t load this campaign">
-          <div className="stack halves-main">
-            <p className="muted">{home.error.message}</p>
-            <div className="row">
-              <Button
-                variant="primary"
-                disabled={home.isFetching}
-                onClick={() => void home.refetch()}
-              >
-                Try again
-              </Button>
-            </div>
-          </div>
-        </SplitPage>
-      </>
-    )
-  }
   const data = home.data.home
   if (!signedIn) return <PublicGame home={data} />
   return <CampaignBase home={data} />
