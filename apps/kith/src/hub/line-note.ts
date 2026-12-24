@@ -3,7 +3,10 @@ import { db, schema } from '../db/index.ts'
 import type { Env } from '../env.ts'
 import { ORIGIN } from '../origins.ts'
 
-/** Where a campaign's lines and veils are. */
+/**
+ * Where a campaign's lines and veils are: it opens the Safety tab. Notes already left are known by
+ * these very words (`isLineNote`), so the address stays as it was.
+ */
 export const linesUrl = (campaignId: string) => `${ORIGIN}/games/${campaignId}#lines`
 
 /**

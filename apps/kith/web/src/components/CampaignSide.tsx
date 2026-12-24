@@ -26,7 +26,7 @@ export function CampaignSide({ overview, waiting }: { overview: boolean; waiting
 }
 
 function Known({ overview }: { overview: boolean }) {
-  const { slug, home, runs, plays } = useCampaign()
+  const { slug, home, runs, plays, safety } = useCampaign()
   const conduct = useCampaignConduct(slug)
   if (conduct.isLoading) return <CampaignSide overview={overview} waiting />
   if (!home) return <PlanLine id={slug} />
@@ -35,6 +35,8 @@ function Known({ overview }: { overview: boolean }) {
   const system = listing.system ?? listing.game?.name
   const says = (conduct.data?.campaign ?? null) !== null || Boolean(conduct.data?.gms.length)
   const to = { to: '/games/$slug', params: { slug } } as const
+  // For the people in it, both are on the Safety tab.
+  const safe = { to: '/games/$slug/safety', params: { slug } } as const
   const any = plays || says || pages.length > 0 || links.length > 0
   return (
     <>
@@ -54,12 +56,12 @@ function Known({ overview }: { overview: boolean }) {
           <div>
             <h2>{member || runs ? 'For players' : 'About the campaign'}</h2>
             {plays ? (
-              <Link {...to} activeOptions={{ includeHash: true }} hash="lines">
+              <Link {...safe} activeOptions={{ includeHash: true }} hash="lines">
                 Lines and veils
               </Link>
             ) : null}
             {says ? (
-              <Link {...to} activeOptions={{ includeHash: true }} hash="conduct">
+              <Link {...(safety ? safe : to)} activeOptions={{ includeHash: true }} hash="conduct">
                 Code of conduct
               </Link>
             ) : null}

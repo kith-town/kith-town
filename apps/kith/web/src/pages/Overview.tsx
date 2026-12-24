@@ -6,11 +6,9 @@ import { AgendaRow, CalledOff, nextOn } from '../components/AgendaRow.tsx'
 import { CampaignConduct } from '../components/CampaignConduct.tsx'
 import { GameMarks } from '../components/GameMarks.tsx'
 import { OnABreak } from '../components/Lifecycle.tsx'
-import { LinesAndVeils } from '../components/LinesAndVeils.tsx'
 import { NextSession } from '../components/NextSession.tsx'
 import { Unloaded } from '../components/Notice.tsx'
 import { RosterRows } from '../components/Roster.tsx'
-import { SuggestionBox } from '../components/Safety.tsx'
 import { SessionZeroChecklist } from '../components/SessionZeroChecklist.tsx'
 import { type Said, SaidNotice, SessionMoves } from '../components/SessionMoves.tsx'
 import { ToPage } from '../components/To.tsx'
@@ -32,12 +30,12 @@ const SAID = { in: 'In', maybe: 'Maybe', out: 'Can’t make it' } as const
  * reads what it is about first, and is offered nothing that is its players'.
  */
 export function Overview() {
-  const { home, runs, plays } = useCampaign()
+  const { home, runs } = useCampaign()
   // Without one, there is no Overview (`CampaignFrame`).
-  return home ? <Home home={home} runs={runs} plays={plays} /> : null
+  return home ? <Home home={home} runs={runs} /> : null
 }
 
-function Home({ home, runs, plays }: { home: CampaignHome; runs: boolean; plays: boolean }) {
+function Home({ home, runs }: { home: CampaignHome; runs: boolean }) {
   const { listing, upcoming, roster } = home
   const id = listing.id
   const { next, off, later } = nextOn(upcoming)
@@ -118,9 +116,8 @@ function Home({ home, runs, plays }: { home: CampaignHome; runs: boolean; plays:
 
       <Pages home={home} runs={runs} />
       <Links home={home} runs={runs} />
-      {plays ? <LinesAndVeils slug={id} /> : null}
-      <CampaignConduct slug={id} />
-      {inIt ? <SuggestionBox slug={id} /> : null}
+      {/* On the Safety tab, for the people in it. */}
+      {inIt ? null : <CampaignConduct slug={id} />}
       {inIt ? about : null}
     </>
   )

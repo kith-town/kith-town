@@ -11,7 +11,7 @@ test('a campaign’s page has its own code of conduct, and its GM’s', async ({
     'GET /homes/lantern-road': { asOf: 0, home: CAMPAIGN_HOME },
     'GET /homes/lantern-road/conduct': { campaign: 'No spoilers.', gms: [ROWAN] }
   })
-  await page.goto('/games/lantern-road')
+  await page.goto('/games/lantern-road/safety')
   const panel = page.locator('#conduct')
   await expect(panel.locator('summary')).toHaveText([
     'For this campaign',

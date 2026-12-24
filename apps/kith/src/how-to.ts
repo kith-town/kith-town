@@ -255,7 +255,7 @@ export const HOW_TO: HowTo = {
         },
         {
           title: 'Before: say what stays out.',
-          text: `A line is a subject that never comes up. A veil is one that can happen, but out of view. Nobody has to explain theirs, and anybody can add one later. From ${credit('lines-and-veils')}. Your campaign’s page keeps the list, and never says who added what. A GM can also ask privately, with the Session Zero Checklist on the Surveys tab.`
+          text: `A line is a subject that never comes up. A veil is one that can happen, but out of view. Nobody has to explain theirs, and anybody can add one later. From ${credit('lines-and-veils')}. Your campaign’s Safety tab keeps the list, here and on its game site, and never says who added what. A GM can also ask privately, with the Session Zero Checklist on the Surveys tab.`
         },
         {
           title: 'During: stop when you need to.',
@@ -267,7 +267,7 @@ export const HOW_TO: HowTo = {
         },
         {
           title: 'After: a star and a wish.',
-          text: `Say one thing you loved, and one you’d like to see next time. Out loud is best, and the suggestion box on your campaign’s page takes them too, with your name or without. From ${credit('stars-and-wishes')}.`
+          text: `Say one thing you loved, and one you’d like to see next time. Out loud is best, and the suggestion box on your campaign’s Safety tab takes them too, with your name or without. From ${credit('stars-and-wishes')}.`
         }
       ],
       notes: [

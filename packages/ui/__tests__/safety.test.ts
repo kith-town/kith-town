@@ -86,22 +86,151 @@ test('adding a veil sends it, shows the new list and says so', async () => {
     lines: [...KEPT.lines, { id: 'l3', kind: 'veil', body: 'Fire' } as const]
   }
   const { element, sent } = await mount([KEPT, more])
-  button(element, 'Add a line or a veil').click()
-  await settled(element)
   fill(element, '#subject', '  Fire ')
-  const veil = shadow(element).querySelector<HTMLInputElement>('input[value="veil"]')
-  if (veil) veil.checked = true
-  send(form(element, '#subject'))
+  button(element, 'Add as a veil').click()
   await settled(element)
   expect(sent.at(-1)).toEqual({ act: 'add', kind: 'veil', body: 'Fire' })
   expect(words(element)).toContain('Added to the veils.')
   expect(words(element)).toContain('Fire')
+  expect(shadow(element).querySelector<HTMLInputElement>('#subject')?.value).toBe('')
+})
+
+test('a veil that is a line already is said to stay one', async () => {
+  const { element } = await mount([KEPT])
+  fill(element, '#subject', 'spiders')
+  button(element, 'Add as a veil').click()
+  await settled(element)
+  expect(words(element)).toContain('“Spiders” is a line already, so it stays one.')
+})
+
+test('a common one goes in the field, not on the list', async () => {
+  const { element, sent } = await mount([KEPT])
+  // On the list already, so not offered.
+  expect(() => button(element, 'Spiders')).toThrow()
+  button(element, 'Torture').click()
+  expect(shadow(element).querySelector<HTMLInputElement>('#subject')?.value).toBe('Torture')
+  expect(sent).toEqual([null])
+})
+
+test('its GM changes the words of one, or which it is', async () => {
+  const gm = { ...KEPT, runs: true }
+  const now = { id: 'l1', kind: 'veil', body: 'Big spiders' } as const
+  const { element, sent } = await mount(
+    [gm, new Error('On the list already.'), { ...gm, lines: [now] }],
+    'runs'
+  )
+  button(element, 'Edit Spiders').click()
+  await settled(element)
+  const at = '[data-line="l1"] input[name="body"]'
+  expect(shadow(element).querySelector<HTMLInputElement>(at)?.value).toBe('Spiders')
+  fill(element, at, 'Big spiders')
+  const veil = shadow(element).querySelector<HTMLInputElement>('input[value="veil"]')
+  if (veil) veil.checked = true
+  send(form(element, at))
+  await settled(element)
+  // Refused, it stays open with what was typed.
+  expect(shadow(element).querySelector('[role="alert"]')?.textContent).toBe('On the list already.')
+  expect(shadow(element).querySelector<HTMLInputElement>(at)?.value).toBe('Big spiders')
+  send(form(element, at))
+  await settled(element)
+  expect(sent.at(-1)).toEqual({ act: 'change', ...now })
+  expect(shadow(element).querySelector(at)).toBeNull()
+  expect(words(element)).toContain('Saved.')
+})
+
+test('saving one as it was asks nothing of Kith.town', async () => {
+  const { element, sent } = await mount([{ ...KEPT, runs: true }], 'runs')
+  button(element, 'Edit Spiders').click()
+  await settled(element)
+  send(form(element, '[data-line="l1"] input[name="body"]'))
+  await settled(element)
+  expect(sent).toEqual([null])
+  expect(shadow(element).querySelector('[data-line="l1"] form')).toBeNull()
+})
+
+test('one taken off elsewhere while its GM had it open doesn’t stop the list being read', async () => {
+  const gm = { ...KEPT, runs: true }
+  const { element, sent } = await mount([gm, { ...gm, lines: [] }], 'runs')
+  button(element, 'Edit Spiders').click()
+  await settled(element)
+  button(element, 'Remove Wounds').click()
+  await settled(element)
+  document.dispatchEvent(new Event('visibilitychange'))
+  await settled(element)
+  expect(sent).toHaveLength(3)
+})
+
+test('an Undo that Kith.town didn’t take can be pressed again', async () => {
+  const gm = { ...KEPT, runs: true }
+  const { element, sent } = await mount(
+    [gm, { ...gm, lines: [] }, new Error('Kith.town is away.'), gm],
+    'runs'
+  )
+  button(element, 'Remove Spiders').click()
+  await settled(element)
+  button(element, 'Undo').click()
+  await settled(element)
+  expect(words(element)).toContain('Kith.town is away.')
+  button(element, 'Undo').click()
+  await settled(element)
+  expect(sent.at(-1)).toEqual({ act: 'add', kind: 'line', body: 'Spiders' })
+  expect(words(element)).toContain('“Spiders” is back.')
+})
+
+test('a new one above it leaves what a GM is typing alone', async () => {
+  const gm = { ...KEPT, runs: true }
+  const more = { ...gm, lines: [{ id: 'l0', kind: 'line', body: 'Fire' } as const, ...gm.lines] }
+  const { element, sent } = await mount([gm, more], 'runs')
+  button(element, 'Edit Spiders').click()
+  await settled(element)
+  const at = '[data-line="l1"] input[name="body"]'
+  fill(element, at, 'Big spi')
+  // Back in sight: not read again under them.
+  document.dispatchEvent(new Event('visibilitychange'))
+  await settled(element)
+  expect(sent).toEqual([null])
+  fill(element, '#subject', 'Fire')
+  send(form(element, '#subject'))
+  await settled(element)
+  expect(words(element)).toContain('Fire')
+  expect(shadow(element).querySelector<HTMLInputElement>(at)?.value).toBe('Big spi')
+})
+
+test('a site’s own suggestion box stands in for this one', async () => {
+  const { element } = await mount([KEPT])
+  const box = shadow(element).querySelector<HTMLSlotElement>('slot[name="box"]')
+  expect(box?.querySelector('#box')).not.toBeNull()
+  const gm = await mount([{ ...KEPT, runs: true }], 'runs')
+  expect(shadow(gm.element).querySelector('slot[name="box"]')).toBeNull()
+})
+
+test('it reads again by itself while the page is up, and stops when it goes', async () => {
+  let tick: (() => void) | undefined
+  let cleared = false
+  const { setInterval: every, clearInterval: clear } = globalThis
+  globalThis.setInterval = ((fn: () => void) => {
+    tick = fn
+    return 7
+  }) as unknown as typeof setInterval
+  globalThis.clearInterval = (id => {
+    cleared ||= Number(id) === 7
+  }) as typeof clearInterval
+  try {
+    const { element, sent } = await mount([KEPT, { ...KEPT, lines: [] }])
+    tick?.()
+    await settled(element)
+    expect(sent).toEqual([null, null])
+    expect(words(element)).not.toContain('Wounds')
+    element.remove()
+    expect(cleared).toBe(true)
+  } finally {
+    globalThis.setInterval = every
+    globalThis.clearInterval = clear
+  }
 })
 
 test('a line that was not taken keeps the words, and says why', async () => {
   const { element } = await mount([KEPT, new Error('The list is full.')])
-  button(element, 'Add a line or a veil').click()
-  await settled(element)
   fill(element, '#subject', 'Fire')
   send(form(element, '#subject'))
   await settled(element)
@@ -118,6 +247,10 @@ test('its GM takes one off, and has no suggestion box of their own', async () =>
   await settled(element)
   expect(sent.at(-1)).toEqual({ act: 'remove', id: 'l1' })
   expect(words(element)).toContain('Removed “Spiders”.')
+  button(element, 'Undo').click()
+  await settled(element)
+  expect(sent.at(-1)).toEqual({ act: 'add', kind: 'line', body: 'Spiders' })
+  expect(words(element)).toContain('“Spiders” is back.')
 })
 
 test('a suggestion has no name on it unless they say so', async () => {
@@ -174,7 +307,7 @@ test('a code of conduct is drawn from its Markdown, and nothing in it is HTML', 
   expect(words(element)).toContain('From Mira, for every campaign they run')
 })
 
-test('the cards are in two stacks of about the same height, for a player and for their GM', async () => {
+test('the cards are in two stacks, the list first, for a player and for their GM', async () => {
   const stacks = async (kept: CampaignSafety, attributes = ''): Promise<string[][]> => {
     const { element } = await mount([kept], attributes)
     return [...shadow(element).querySelectorAll('.stack')].map(stack =>
@@ -182,9 +315,6 @@ test('the cards are in two stacks of about the same height, for a player and for
     )
   }
   const kept = { ...KEPT, conduct: { campaign: 'Be kind.', gms: [] } }
-  expect(await stacks(kept)).toEqual([
-    ['sign', 'lines'],
-    ['conduct', 'box']
-  ])
-  expect(await stacks({ ...kept, runs: true }, 'runs')).toEqual([['sign', 'conduct'], ['lines']])
+  expect(await stacks(kept)).toEqual([['lines'], ['sign', 'conduct', 'box']])
+  expect(await stacks({ ...kept, runs: true }, 'runs')).toEqual([['lines'], ['sign', 'conduct']])
 })

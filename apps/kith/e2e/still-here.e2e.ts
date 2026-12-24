@@ -35,7 +35,7 @@ for (const [what, path, label, before] of [
   ['pitch', '/games/lantern/settings', 'The pitch (Markdown)', 'A road, a lamp.'],
   ['campaign’s settings', '/games/lantern/settings', 'Name', 'The Lantern Road'],
   ['survey', '/games/lantern/surveys', 'Question 1', ''],
-  ['suggestion', '/games/lantern-road', 'Your suggestion', '']
+  ['suggestion', '/games/lantern-road/safety', 'Your suggestion', '']
 ] as const)
   test(`a ${what} not saved is there after a reload, until it is discarded`, async ({ page }) => {
     await standIn(page, answers())
@@ -75,7 +75,7 @@ test('signing out in one tab takes away what is written in the others', async ({
   context
 }) => {
   await standIn(page, answers())
-  await page.goto('/games/lantern-road')
+  await page.goto('/games/lantern-road/safety')
   const box = page.getByRole('textbox', { name: 'Your suggestion' })
   await box.fill('More lamps')
   const other = await context.newPage()
@@ -111,11 +111,11 @@ test('a pitch another GM saved is said though the form opened from what was read
 
 test('a suggestion stays in its own tab, and goes once it is sent', async ({ page, context }) => {
   await standIn(page, answers())
-  await page.goto('/games/lantern-road')
+  await page.goto('/games/lantern-road/safety')
   await page.getByLabel('Your suggestion').fill('More lamps')
   const other = await context.newPage()
   await standIn(other, answers())
-  await other.goto('/games/lantern-road')
+  await other.goto('/games/lantern-road/safety')
   await expect(other.getByLabel('Your suggestion')).toHaveValue('')
   await page.getByRole('button', { name: 'Leave a suggestion' }).click()
   await expect(page.getByText('It’s in the box')).toBeVisible()
@@ -127,7 +127,7 @@ test('a browser that blocks storage still shows a campaign’s page', async ({ p
     "for (const name of ['localStorage', 'sessionStorage']) Object.defineProperty(window, name, { get() { throw new DOMException('blocked', 'SecurityError') } })"
   )
   await standIn(page, answers())
-  await page.goto('/games/lantern-road')
+  await page.goto('/games/lantern-road/safety')
   await page.getByRole('textbox', { name: 'Your suggestion' }).fill('More lamps')
   await expect(page.getByRole('button', { name: 'Leave a suggestion' })).toBeEnabled()
 })

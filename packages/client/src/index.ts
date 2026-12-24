@@ -126,6 +126,12 @@ export interface KithClient {
     slug: string,
     body: Body<'/homes/{slug}/lines', 'post'>
   ): Promise<Answer<'/homes/{slug}/lines', 'post'>>
+  /** Say one another way, or make it the other kind, for the campaign's GM. */
+  changeLine(
+    slug: string,
+    id: string,
+    body: Body<'/homes/{slug}/lines/{id}', 'put'>
+  ): Promise<Answer<'/homes/{slug}/lines/{id}', 'put'>>
   /** Take one off, for the campaign's GM. */
   removeLine(slug: string, id: string): Promise<Answer<'/homes/{slug}/lines/{id}', 'delete'>>
   /** The codes of conduct a campaign goes by: its own, and its GMs'. */
@@ -386,6 +392,7 @@ export function kithClient(options: KithClientOptions = {}): KithClient {
       call('POST', `/homes/${id(slug)}/stop/lift`, ids === undefined ? {} : { ids }),
     lines: slug => call('GET', `/homes/${id(slug)}/lines`),
     addLine: (slug, body) => call('POST', `/homes/${id(slug)}/lines`, body),
+    changeLine: (slug, line, body) => call('PUT', `/homes/${id(slug)}/lines/${id(line)}`, body),
     removeLine: (slug, line) => call('DELETE', `/homes/${id(slug)}/lines/${id(line)}`, {}),
     conduct: slug => call('GET', `/homes/${id(slug)}/conduct`),
     suggest: (slug, body) => call('POST', `/homes/${id(slug)}/suggestions`, body),

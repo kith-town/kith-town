@@ -50,6 +50,7 @@ import { About } from './pages/About.tsx'
 import { Conduct } from './pages/Conduct.tsx'
 import { Inbox } from './pages/Inbox.tsx'
 import { CircleGamesTab } from './pages/CirclePage.tsx'
+import { SafetyTab } from './pages/SafetyTab.tsx'
 import { SessionTab } from './pages/SessionTab.tsx'
 import { CircleChangesTab, CircleSettingsTab, CircleSignupsTab } from './pages/CircleAdmin.tsx'
 import { farewell } from './farewell.ts'
@@ -227,6 +228,12 @@ const session = createRoute({
   path: '/sessions/$sessionId',
   component: SessionTab,
   staticData: { title: 'Session' }
+})
+const safety = createRoute({
+  getParentRoute: () => campaign,
+  path: '/safety',
+  component: SafetyTab,
+  staticData: { title: 'Safety' }
 })
 const surveys = createRoute({
   getParentRoute: () => campaign,
@@ -524,7 +531,7 @@ const routeTree = rootRoute.addChildren([
     home,
     find,
     games,
-    campaign.addChildren([overview, party, sessions, session, surveys, settings]),
+    campaign.addChildren([overview, party, sessions, session, safety, surveys, settings]),
     surveyResults,
     gamePage,
     inbox,

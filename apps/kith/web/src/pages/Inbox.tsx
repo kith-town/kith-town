@@ -530,7 +530,7 @@ function Lines({ item, shell, onDone }: EntryProps<'lines'>) {
         onDone(null)
         mark.mutate({ suggestionId: item.suggestionId, read: true })
         if (item.table)
-          void navigate({ to: '/games/$slug', params: { slug: item.table.id }, hash: 'lines' })
+          void navigate({ to: '/games/$slug/safety', params: { slug: item.table.id } })
       }}
     >
       Open the list

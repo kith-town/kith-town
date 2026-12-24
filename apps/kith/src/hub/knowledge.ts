@@ -243,6 +243,7 @@ export const TAB_NAMES: ReadonlySet<string> = new Set([
   'overview',
   'party',
   'sessions',
+  'safety',
   'surveys',
   'settings'
 ])

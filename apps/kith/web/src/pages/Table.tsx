@@ -183,7 +183,14 @@ export function NewLink({
 }
 
 /** A campaign's tabs have these addresses (the server's TAB_NAMES). */
-const TABS: ReadonlySet<string> = new Set(['overview', 'party', 'sessions', 'surveys', 'settings'])
+const TABS: ReadonlySet<string> = new Set([
+  'overview',
+  'party',
+  'sessions',
+  'safety',
+  'surveys',
+  'settings'
+])
 
 /**
  * A page's address, from its title. Letters it can't hold leave a mark of the whole title
