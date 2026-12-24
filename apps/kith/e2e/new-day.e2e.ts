@@ -116,8 +116,9 @@ test('the line under the fields is in the zone they are', async ({ page }) => {
     }
   })
   await page.goto('/games/lantern/settings')
+  // Its year is said once it isn't this one.
   await expect(page.locator('main')).toContainText(
-    'Plays every Thursday, 8:00 PM, New York, America time, counting from Thu, Jul 2, 2026.'
+    /Plays every Thursday, 8:00 PM, New York, America time, counting from Thu, Jul 2(, 2026)?\./
   )
 })
 
