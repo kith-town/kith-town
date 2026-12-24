@@ -59,7 +59,7 @@ const KINDS: readonly { kind: Kind; property: RegExp; says: string }[] = [
 const SOURCE = /\.(css|astro|svelte|vue|[jt]sx)$/
 const KEYWORD = /^(0(px|rem)?|inherit|initial|unset|revert|revert-layer)$/
 const FONT_KEYWORD = /^((xx?|xxx)-(small|large)|small|medium|large|smaller|larger|math)$/
-const LENGTH = /(?<![\w.-])-?(\d*\.?\d+)(px|rem)\b/g
+const LENGTH = /(?<![\w.-])-?(\d+(?:\.\d+)?|\.\d+)(px|rem)\b/g
 
 interface Declaration {
   readonly line: number
@@ -133,7 +133,7 @@ function inJsx(source: string): Declaration[] {
   return [...code.matchAll(/\bstyle=\{\{([\s\S]*?)\}\}/g)].flatMap(style =>
     [
       ...(style[1] ?? '').matchAll(
-        /(?<![\w$'"-])([a-z][A-Za-z]*)\s*:\s*(?:(-?\d*\.?\d+)|'([^']*)'|"([^"]*)")(?=\s*(?:,|$))/g
+        /(?<![\w$'"-])([a-z][A-Za-z]*)\s*:\s*(?:(-?(?:\d+(?:\.\d+)?|\.\d+))|'([^']*)'|"([^"]*)")(?=\s*(?:,|$))/g
       )
     ].map(([whole, name = '', pixels, single, double], index, all) => ({
       line: code
@@ -171,7 +171,7 @@ function fontSize(value: string, steps: ScaleSteps): string | undefined {
   const size = all.find(
     part =>
       (/^var\(/.test(part) && isStep(part, steps)) ||
-      /^(\d*\.?\d+(%|[a-z]+)|(calc|clamp|min|max)\([\s\S]*\))$/.test(part) ||
+      /^((\d+(\.\d+)?|\.\d+)(%|[a-z]+)|(calc|clamp|min|max)\([\s\S]*\))$/.test(part) ||
       FONT_KEYWORD.test(part)
   )
   // No size in sight: a token that is no step stands where it should. A whole font in one says nothing.
