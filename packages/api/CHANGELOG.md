@@ -1,5 +1,12 @@
 # @kithtown/api
 
+## 4.1.0
+
+### Patch Changes
+
+- Updated dependencies [[`715f0ba`](https://github.com/kith-town/kith-town/commit/715f0badb297d169a041db860365bdf17f35276f), [`cd78eda`](https://github.com/kith-town/kith-town/commit/cd78eda1c3458a330e9995aac27e42c3205df991)]:
+  - @kithtown/core@4.1.0
+
 ## 4.0.0
 
 ### Major Changes

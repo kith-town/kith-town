@@ -1,5 +1,9 @@
 # @kithtown/rules
 
+## 4.1.0
+
+No changes in this release.
+
 ## 4.0.0
 
 ### Major Changes

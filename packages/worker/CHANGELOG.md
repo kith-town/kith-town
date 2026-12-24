@@ -1,5 +1,17 @@
 # @kithtown/worker
 
+## 4.1.0
+
+### Minor Changes
+
+- [#535](https://github.com/kith-town/kith-town/pull/535) [`715f0ba`](https://github.com/kith-town/kith-town/commit/715f0badb297d169a041db860365bdf17f35276f) Thanks [@alxjrvs](https://github.com/alxjrvs)! - An account made with Discord or Google can add an email and password. `createAuth` answers `email/add/` (signed in just now: emails a link) and `password/add/` (the link's address and the chosen password), and `<st-sign-in view="add-password">` is the page the link opens (`password.pages.add`, by default `/add-password/`). A site's account page now says that Discord, Google and an email and password are linked on Kith.town.
+
+### Patch Changes
+
+- Updated dependencies [[`2f1e5e6`](https://github.com/kith-town/kith-town/commit/2f1e5e6d145467a08a72f17a63499a9939235bd0), [`5187e08`](https://github.com/kith-town/kith-town/commit/5187e0838351132ab510e50a420cd74ad2665cb9), [`7d68c49`](https://github.com/kith-town/kith-town/commit/7d68c4904b5b4efe31c7375f2ad911aec4f8b0b0), [`52ab9fb`](https://github.com/kith-town/kith-town/commit/52ab9fb07c0ba714895f79b3cdc0da449728b95a), [`9e39a19`](https://github.com/kith-town/kith-town/commit/9e39a19c94bf686a3476d7f31391e50f1dc90086), [`715f0ba`](https://github.com/kith-town/kith-town/commit/715f0badb297d169a041db860365bdf17f35276f), [`cd78eda`](https://github.com/kith-town/kith-town/commit/cd78eda1c3458a330e9995aac27e42c3205df991), [`cd78eda`](https://github.com/kith-town/kith-town/commit/cd78eda1c3458a330e9995aac27e42c3205df991)]:
+  - @kithtown/client@4.1.0
+  - @kithtown/core@4.1.0
+
 ## 4.0.0
 
 ### Major Changes
