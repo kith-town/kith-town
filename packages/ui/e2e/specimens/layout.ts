@@ -130,6 +130,14 @@ export const LAYOUT: Specimens = {
       </st-dialog>`
     },
     {
+      state: 'open, a step in, with more than fits',
+      markup: html`<st-dialog open heading="Choose a trade" about="What Wren did before." back="Name">
+        ${Array.from({ length: 40 }, (_, row) => html`<p>Trade ${row + 1}</p>`)}
+        <st-button slot="actions">Skip</st-button>
+        <st-button slot="actions" variant="primary">Choose</st-button>
+      </st-dialog>`
+    },
+    {
       state: 'open, native',
       markup: html`<st-dialog native open>
         <dialog aria-labelledby="dialog-heading">

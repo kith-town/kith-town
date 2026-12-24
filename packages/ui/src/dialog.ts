@@ -1,7 +1,8 @@
 // <st-dialog>: a modal dialog on the native <dialog>, so focus is trapped,
 // Escape closes it and the page behind is inert. Set `open` (or call
 // `show()`) to open it; it fires `st-close` with `{ reason }` when it closes.
-// Content goes in the default slot, buttons in the `actions` slot.
+// Content goes in the default slot, buttons in the `actions` slot, the main one
+// last. `back` names the step before: its button fires `st-back`, no more.
 //
 // With `native` it draws nothing: the site's own <dialog> goes in the slot,
 // in the site's look, and the element drives it. The site owns `open`: Escape,
@@ -31,7 +32,9 @@ import {
   onToaster,
   outsideBox
 } from './internal/dialog-events'
+import { DialogBody } from './internal/dialog-body'
 import { DialogGuard } from './internal/dialog-guard'
+import { dialogFoot, dialogHead } from './internal/dialog-head'
 import { dialogStyles } from './internal/dialog-styles'
 import { deepActive, modalClosed, modalOpened, tabbables, within } from './internal/modal'
 import { focusBack, waysBack } from './internal/refocus'
@@ -40,6 +43,7 @@ import { tokens } from './internal/styles'
 /** Why the dialog closed: its close button, Escape, a press outside it, or the page. */
 export type DialogCloseReason = 'button' | 'escape' | 'backdrop' | 'action'
 export type StCloseEvent = CustomEvent<{ readonly reason: DialogCloseReason }>
+export type StBackEvent = CustomEvent<null>
 
 export class StDialog extends StElement {
   static override styles: CSSResultGroup = [tokens, dialogStyles]
@@ -47,6 +51,8 @@ export class StDialog extends StElement {
   static override properties: PropertyDeclarations = {
     open: { type: Boolean, reflect: true },
     heading: { type: String },
+    about: { type: String },
+    back: { type: String },
     size: { type: String, reflect: true },
     closeLabel: { type: String, attribute: 'close-label' },
     hasActions: { state: true },
@@ -60,6 +66,10 @@ export class StDialog extends StElement {
 
   declare open: boolean
   declare heading: string
+  /** Under the heading: what it is for, in a line. */
+  declare about: string | undefined
+  /** The step before, by name: a button over the heading that fires `st-back`. */
+  declare back: string | undefined
   /** `default` (32rem) or `wide` (48rem). */
   declare size: 'default' | 'wide'
   /** The close button's accessible name. Defaults to "Close". */
@@ -90,6 +100,7 @@ export class StDialog extends StElement {
     this.alert = false
     this.contained = false
     this.guard = false
+    new DialogBody(this)
     // `cancel` and `close` do not bubble: catch them on the way down.
     this.addEventListener('cancel', event => this.#nativeCancel(event), true)
     this.addEventListener('close', event => this.#nativeClosed(event), true)
@@ -536,11 +547,7 @@ export class StDialog extends StElement {
 
   #nativeBackdrop(event: MouseEvent): void {
     const dialog = this.#shown
-    const started = this.#pressed
-    this.#pressed = null
-    if (dialog === undefined || this.alert || this.contained) return
-    if (event.target !== dialog || started !== dialog || event.detail > 1) return
-    if (outsideBox(dialog, event)) this.close('backdrop')
+    if (dialog !== undefined && !this.alert && !this.contained) this.#backdrop(event, dialog)
   }
 
   protected override updated(changed: PropertyValues<this>): void {
@@ -586,8 +593,7 @@ export class StDialog extends StElement {
   /** Where the last press started: a drag that ends on the backdrop, or a double press, isn't a click on it. */
   #pressed: EventTarget | null = null
 
-  #backdrop(event: MouseEvent): void {
-    const dialog = event.currentTarget as HTMLDialogElement
+  #backdrop(event: MouseEvent, dialog: HTMLDialogElement): void {
     const started = this.#pressed
     this.#pressed = null
     if (event.target !== dialog || started !== dialog || event.detail > 1) return
@@ -599,23 +605,17 @@ export class StDialog extends StElement {
     return html`<dialog
       part="dialog"
       aria-labelledby=${this.heading ? 'heading' : nothing}
+      aria-describedby=${this.about ? 'about' : nothing}
       @cancel=${this.#cancel}
       @close=${this.#closed}
       @pointerdown=${(event: PointerEvent) => {
         this.#pressed = event.target
       }}
-      @click=${this.#backdrop}
+      @click=${(event: MouseEvent) => this.#backdrop(event, event.currentTarget as HTMLDialogElement)}
     >
-      <header part="header">
-        <h2 id="heading" part="heading">${this.heading}</h2>
-        <button class="close" type="button" aria-label=${this.closeLabel} @click=${() => this.close('button')}>
-          <span aria-hidden="true">×</span>
-        </button>
-      </header>
+      ${dialogHead(this)}
       <div class="body" part="body"><slot></slot></div>
-      <footer part="actions" ?hidden=${!this.hasActions}>
-        <slot name="actions"></slot>
-      </footer>
+      ${dialogFoot(this)}
     </dialog>`
   }
 }

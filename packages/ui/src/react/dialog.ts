@@ -2,14 +2,18 @@
 // Written by scripts/wrappers.ts from elements.json: edit those, never this file.
 import { wrap } from '../internal/react'
 import type { Wrapper } from '../internal/react'
-import type { StCloseEvent } from '../dialog'
+import type { StCloseEvent, StBackEvent } from '../dialog'
 import '../dialog'
 
-export type { StCloseEvent } from '../dialog'
+export type { StCloseEvent, StBackEvent } from '../dialog'
 
 export interface DialogProps {
   readonly open?: boolean | undefined
   readonly heading?: string | undefined
+  /** Under the heading: what it is for, in a line. */
+  readonly about?: string | undefined
+  /** The step before, by name: a button over the heading that fires `st-back`. */
+  readonly back?: string | undefined
   readonly size?: 'default' | 'wide' | undefined
   readonly closeLabel?: string | undefined
   readonly native?: boolean | undefined
@@ -20,8 +24,10 @@ export interface DialogProps {
   readonly initialFocus?: HTMLElement | null | undefined
   readonly returnFocus?: HTMLElement | null | undefined
   readonly onStClose?: ((event: StCloseEvent) => void) | undefined
+  readonly onStBack?: ((event: StBackEvent) => void) | undefined
 }
 
 export const Dialog: Wrapper<DialogProps> = wrap<DialogProps>('st-dialog', {
-  onStClose: 'st-close'
+  onStClose: 'st-close',
+  onStBack: 'st-back'
 })

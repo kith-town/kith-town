@@ -20,7 +20,8 @@ export interface TextFloorOptions extends GateEntry {
 }
 
 const SOURCE = /\.(css|astro|svelte|vue|tsx?)$/
-const SKIP =
+/** Files whose text is no page's: tests, generated code, and pictures drawn at build (`og/`). */
+export const TEXT_SKIP: RegExp =
   /(?:(?:^|\/)(?:__tests__|e2e|test|generated|og)\/|\.(?:test|e2e|gen|generated|d)\.[^.]+$)/
 
 // `font-size`, the `font` shorthand, and a token named for text (`--st-text-sm`).
@@ -53,7 +54,7 @@ export function smallText(source: string, min = 12): string[] {
 export function runTextFloor(context: CheckContext, options: TextFloorOptions): number {
   const min = options.min ?? 12
   const source = options.source ?? SOURCE
-  const skip = options.skipFile ?? SKIP
+  const skip = options.skipFile ?? TEXT_SKIP
   const files = (options.paths ?? listedPaths)(context.root).filter(
     path => source.test(path) && !skip.test(path)
   )

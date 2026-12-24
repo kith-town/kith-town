@@ -13,7 +13,7 @@ import type { BackupImporter, StImportErrorEvent } from './backup-tools'
 import type { Space, BoxTone } from './box'
 import type { ButtonVariant } from './button'
 import type { ConfirmFirst } from './confirm'
-import type { StCloseEvent } from './dialog'
+import type { StCloseEvent, StBackEvent } from './dialog'
 import type { DiscordReplySample } from './discord-reply'
 import type { FieldType } from './field'
 import type { StampVariant } from './jrvs-works-stamp'
@@ -144,6 +144,10 @@ declare module 'svelte/elements' {
     'st-dialog': Base & {
       readonly open?: boolean | undefined
       readonly heading?: string | undefined
+      /** Under the heading: what it is for, in a line. */
+      readonly about?: string | undefined
+      /** The step before, by name: a button over the heading that fires `st-back`. */
+      readonly back?: string | undefined
       readonly size?: 'default' | 'wide' | undefined
       readonly 'close-label'?: string | undefined
       readonly native?: boolean | undefined
@@ -154,6 +158,7 @@ declare module 'svelte/elements' {
       readonly initialFocus?: HTMLElement | null | undefined
       readonly returnFocus?: HTMLElement | null | undefined
       readonly 'onst-close'?: (event: StCloseEvent) => void
+      readonly 'onst-back'?: (event: StBackEvent) => void
     }
     'st-discord-reply': Base & {
       readonly reply?: DiscordReplySample | undefined
