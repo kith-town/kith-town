@@ -20,6 +20,7 @@ import { Button } from '@kithtown/ui/react/button'
 import { Confirm } from '@kithtown/ui/react/confirm'
 import { AttachDiscord, AttachedSignIns } from '../components/AttachedSignIns.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
+import { useMissing } from '../missing.tsx'
 import { LeaveKith } from '../components/LeaveKith.tsx'
 import { ZoneSelect } from '../components/ZoneSelect.tsx'
 import { signOut } from '../sign-out.ts'
@@ -304,6 +305,7 @@ function Tokens() {
   const client = useQueryClient()
   const tokens = useTokens()
   const [name, setName] = useState('')
+  const needs = useMissing({ 'token-name': !name.trim() && 'Say what it’s for.' })
   const [made, setMade] = useState<string | null>(null)
   const [revoking, setRevoking] = useState<ApiToken | null>(null)
   const make = useMutation({
@@ -379,20 +381,23 @@ function Tokens() {
           className="row form"
           onSubmit={e => {
             e.preventDefault()
-            if (name.trim()) make.mutate(name.trim())
+            if (needs.ready()) make.mutate(name.trim())
           }}
         >
           <input
+            id="token-name"
             className="token-name"
+            {...needs.mark('token-name')}
             value={name}
             maxLength={60}
             placeholder="What it’s for"
             aria-label="Token name"
             onChange={e => setName(e.currentTarget.value)}
           />
-          <SubmitButton variant="secondary" sending={make.isPending} disabled={!name.trim()}>
+          <SubmitButton variant="secondary" sending={make.isPending}>
             Make a token
           </SubmitButton>
+          {needs.say('token-name')}
         </form>
         {make.error ? <Failed>{make.error.message}</Failed> : null}
         {revoke.error ? <Failed>{revoke.error.message}</Failed> : null}

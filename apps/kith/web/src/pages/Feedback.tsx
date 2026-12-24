@@ -4,6 +4,7 @@ import { useFeedback, useMe } from '../api.ts'
 import { cameFrom } from '../came-from.ts'
 import { Header } from '../components/Header.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
+import { useMissing } from '../missing.tsx'
 import { signInHref } from '../signin.ts'
 import { SplitPage } from '../components/SplitPage.tsx'
 import { Failed } from '../components/Notice.tsx'
@@ -53,6 +54,7 @@ function FeedbackForm() {
   const send = useFeedback()
   const [kind, setKind] = useState<'suggestion' | 'report'>('suggestion')
   const [text, setText] = useState('')
+  const needs = useMissing({ 'feedback-note': !text.trim() && 'Write your note first.' })
   const [sent, setSent] = useState(false)
   return (
     <section className="panel">
@@ -62,7 +64,7 @@ function FeedbackForm() {
         onSubmit={e => {
           e.preventDefault()
           const note = text.trim()
-          if (!note) return
+          if (!needs.ready()) return
           send.mutate(
             { kind, text: note, page: cameFrom() },
             {
@@ -101,9 +103,13 @@ function FeedbackForm() {
             <span>Something broken</span>
           </label>
         </div>
-        <label className="field" style={{ flex: 'none' }}>
-          <span className="visually-hidden">Your note</span>
+        <div className="field" style={{ flex: 'none' }}>
+          <label className="visually-hidden" htmlFor="feedback-note">
+            Your note
+          </label>
           <textarea
+            id="feedback-note"
+            {...needs.mark('feedback-note')}
             value={text}
             maxLength={2000}
             onChange={e => {
@@ -111,11 +117,12 @@ function FeedbackForm() {
               setSent(false)
             }}
           />
-        </label>
+          {needs.say('feedback-note')}
+        </div>
         {send.error ? <Failed>{send.error.message}</Failed> : null}
         {sent ? <p className="notice">Thanks. It goes up within the hour.</p> : null}
         <div className="row">
-          <SubmitButton variant="primary" sending={send.isPending} disabled={!text.trim()}>
+          <SubmitButton variant="primary" sending={send.isPending}>
             Send
           </SubmitButton>
         </div>

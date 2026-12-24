@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type Ref } from 'react'
 import { useParams } from '@tanstack/react-router'
 import { Button } from '@kithtown/ui/react/button'
 import {
@@ -15,6 +15,8 @@ import { useCircleChanges, useCircleSignups } from '../circle-log.ts'
 import { PersonPick, ServerSelect } from '../components/ServerPick.tsx'
 import { ZoneSelect } from '../components/ZoneSelect.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
+import { useMissing } from '../missing.tsx'
+import { useKeepsPlace } from '../said.ts'
 import { happened } from '../format.ts'
 import { zoneName } from '../zone.ts'
 import { CircleFrame } from './CirclePage.tsx'
@@ -33,9 +35,18 @@ const EVERYDAY = new Set([
 type Outcome = 'saved' | { refused: string } | null
 
 /** What came of saving a setting, beside it. */
-function Said({ id, outcome }: { id: string; outcome: Outcome }) {
+function Said({
+  id,
+  outcome,
+  place
+}: {
+  id: string
+  outcome: Outcome
+  /** Where the keyboard goes once its Save has. */
+  place?: Ref<HTMLDivElement>
+}) {
   return (
-    <div id={id}>
+    <div id={id} ref={place}>
       <p role="status" className="muted">
         {outcome === 'saved' ? 'Saved.' : null}
       </p>
@@ -286,9 +297,15 @@ function FieldSettingRow({
   const inputId = `setting-${field.key}`
   const saidId = `said-${field.key}`
   const wrong = outcome !== null && outcome !== 'saved'
+  const place = useKeepsPlace<HTMLDivElement>(changed)
+  const picks = field.kind === 'channel' || field.kind === 'role' || field.kind === 'zone'
+  const needs = useMissing({
+    [inputId]: changed && !draft.trim() && (picks ? 'Pick one first.' : 'Type something first.')
+  })
+  const described = needs.mark(inputId, saidId)['aria-describedby']
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    if (changed && draft.trim()) save(draft.trim())
+    if (changed && needs.ready()) save(draft.trim())
   }
   return (
     <form className="stack" style={{ gap: 6 }} onSubmit={submit}>
@@ -300,6 +317,7 @@ function FieldSettingRow({
               circleId={circleId}
               id={inputId}
               what={field.kind}
+              describedBy={described}
               value={draft}
               onChange={setDraft}
               blank={shown(field.fallback) ? `Default: ${shown(field.fallback)}` : 'Not set'}
@@ -309,6 +327,7 @@ function FieldSettingRow({
               id={inputId}
               value={draft}
               blank={`Default: ${zoneName(shown(field.fallback))}`}
+              {...(described ? { describedBy: described } : {})}
               onChange={setDraft}
             />
           ) : (
@@ -317,7 +336,7 @@ function FieldSettingRow({
               value={draft}
               disabled={!field.writable}
               aria-invalid={wrong}
-              aria-describedby={saidId}
+              {...needs.mark(inputId, saidId)}
               placeholder={shown(field.fallback) ? `Default: ${shown(field.fallback)}` : 'Not set'}
               {...(field.kind === 'number'
                 ? { type: 'number', min: 1, ...(field.max ? { max: field.max } : {}) }
@@ -325,16 +344,17 @@ function FieldSettingRow({
               onChange={e => setDraft(e.target.value)}
             />
           )}
+          {needs.say(inputId)}
         </div>
-        {field.writable ? (
-          <SubmitButton sending={busy} disabled={!changed || !draft.trim()}>
+        {field.writable && changed ? (
+          <SubmitButton sending={busy}>
             Save
             {/* Ten buttons say Save: read out, each says what. */}
             <span className="visually-hidden"> {field.label.toLowerCase()}</span>
           </SubmitButton>
         ) : null}
       </div>
-      <Said id={saidId} outcome={outcome === 'saved' && changed ? null : outcome} />
+      <Said place={place} id={saidId} outcome={outcome === 'saved' && changed ? null : outcome} />
       <p className="muted" style={{ fontSize: 13 }}>
         {field.help}
         {field.caveat ? ` ${field.caveat}` : ''}

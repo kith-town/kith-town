@@ -15,6 +15,8 @@ import {
   useSurveyTemplates,
   type SurveyTemplate
 } from '../survey-templates.ts'
+import { useMissing } from '../missing.tsx'
+import { useKeepsPlace } from '../said.ts'
 import { SendButton } from './SendButton.tsx'
 import { Failed } from './Notice.tsx'
 
@@ -196,12 +198,20 @@ export function NewSurveyForm({
       )
     )
 
-  const ready = draft.title.trim() !== '' && draft.questions.every(q => q.prompt.trim() !== '')
+  const needs = useMissing({
+    'survey-title': !draft.title.trim() && 'Give it a title.',
+    ...Object.fromEntries(
+      draft.questions.map((q, i) => [`survey-q${i}`, !q.prompt.trim() && 'Write the question.'])
+    )
+  })
+  const full = draft.questions.length >= MAX_QUESTIONS
+  const own = from !== null && !from.builtIn
+  const place = useKeepsPlace<HTMLDivElement>(!own || changed)
   const builtIn = templates.data?.templates.filter(t => t.builtIn) ?? []
   const yours = templates.data?.templates.filter(t => !t.builtIn) ?? []
   const error = send.error ?? save.error ?? remove.error ?? templates.error
   const outcome = (
-    <div role="status">
+    <div role="status" ref={place}>
       {said ? <p className="notice">{said}</p> : null}
       {error ? <Failed>{error.message}</Failed> : null}
     </div>
@@ -255,8 +265,7 @@ export function NewSurveyForm({
               <SendButton
                 size="sm"
                 sending={busy}
-                disabled={!ready}
-                onClick={() => copy('template')}
+                onClick={() => needs.ready() && copy('template')}
               >
                 Make a copy
               </SendButton>
@@ -269,20 +278,25 @@ export function NewSurveyForm({
           </div>
         ) : null}
         {at === 'template' ? outcome : null}
-        <label className="stack" style={{ gap: 4 }}>
-          Title
+        <div className="stack" style={{ gap: 4 }}>
+          <label htmlFor="survey-title">Title</label>
           <input
+            id="survey-title"
+            {...needs.mark('survey-title')}
             value={draft.title}
             maxLength={MAX_TITLE}
             placeholder="Session zero"
             onChange={e => change({ title: e.currentTarget.value })}
           />
-        </label>
+          {needs.say('survey-title')}
+        </div>
         {draft.questions.map((q, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: every field is controlled, so a question holds nothing of its own
           <fieldset key={i} className="stack" style={{ gap: 6 }}>
             <legend>Question {i + 1}</legend>
             <textarea
+              id={`survey-q${i}`}
+              {...needs.mark(`survey-q${i}`)}
               rows={1}
               style={{ minHeight: 0, fieldSizing: 'content' }}
               value={q.prompt}
@@ -290,6 +304,7 @@ export function NewSurveyForm({
               aria-label={`Question ${i + 1}`}
               onChange={e => set(i, { prompt: e.currentTarget.value })}
             />
+            {needs.say(`survey-q${i}`)}
             <div className="row">
               <select
                 aria-label="Answered by"
@@ -331,37 +346,38 @@ export function NewSurveyForm({
           </fieldset>
         ))}
         <div className="row">
-          <Button
-            disabled={draft.questions.length >= MAX_QUESTIONS}
-            onClick={() => change({ questions: [...draft.questions, blankQuestion()] })}
-          >
-            Add a question
-          </Button>
-          {from && !from.builtIn ? (
-            <SendButton
-              sending={busy}
-              disabled={!ready || !changed}
-              onClick={() => {
-                setAt('foot')
-                store(from, surveyOf(draft))
-              }}
-            >
-              Save changes to the template
-            </SendButton>
+          {full ? null : (
+            <Button onClick={() => change({ questions: [...draft.questions, blankQuestion()] })}>
+              Add a question
+            </Button>
+          )}
+          {own ? (
+            changed ? (
+              <SendButton
+                sending={busy}
+                onClick={() => {
+                  if (!needs.ready()) return
+                  setAt('foot')
+                  store(from, surveyOf(draft))
+                }}
+              >
+                Save changes to the template
+              </SendButton>
+            ) : null
           ) : (
-            <SendButton sending={busy} disabled={!ready} onClick={() => copy('foot')}>
+            <SendButton sending={busy} onClick={() => needs.ready() && copy('foot')}>
               Save as a template
             </SendButton>
           )}
-          <SendButton
-            variant="primary"
-            sending={busy}
-            disabled={!ready || players === 0}
-            onClick={sendIt}
-          >
-            Send to {players} {players === 1 ? 'player' : 'players'}
-          </SendButton>
+          {players > 0 ? (
+            <SendButton variant="primary" sending={busy} onClick={() => needs.ready() && sendIt()}>
+              Send to {players} {players === 1 ? 'player' : 'players'}
+            </SendButton>
+          ) : null}
         </div>
+        {full ? (
+          <p className="muted">That’s {MAX_QUESTIONS} questions, the most one takes.</p>
+        ) : null}
         {players === 0 ? <p className="muted">The campaign has no players to ask yet.</p> : null}
         {at === 'foot' ? outcome : null}
         <SafetyCredits questions={surveyOf(draft).questions} />

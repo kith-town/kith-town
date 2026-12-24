@@ -29,6 +29,7 @@ import { ZoneSelect } from '../components/ZoneSelect.tsx'
 import { useDraftKey, useKeptEdit } from '../kept-edit.ts'
 import { shownZone, zoneName } from '../zone.ts'
 import { useJustNow } from '../said.ts'
+import { hoursMissing, useMissing } from '../missing.tsx'
 import { SendButton } from '../components/SendButton.tsx'
 import { Failed, Unloaded } from '../components/Notice.tsx'
 
@@ -258,8 +259,13 @@ function SettingsForm({ kept, plan }: { kept: string; plan: CampaignPlan }) {
         .then(draftOf)
     )
   }
+  const needs = useMissing({
+    'cs-name': !draft.name.trim() && 'Give it a name.',
+    ...(Number(draft.intervalWeeks) >= 1 ? hoursMissing('cs', draft) : {})
+  })
   const save = async (event: FormEvent) => {
     event.preventDefault()
+    if (!needs.ready()) return
     edit.reset()
     show.reset()
     setUnread(null)
@@ -327,6 +333,7 @@ function SettingsForm({ kept, plan }: { kept: string; plan: CampaignPlan }) {
     <div className={wide ? 'field wide' : 'field'}>
       <label htmlFor={`cs-${key}`}>{label}</label>
       {input}
+      {needs.say(`cs-${key}`)}
       {HINTS[key] ? (
         <p className="hint" id={`cs-${key}-hint`}>
           {HINTS[key]}
@@ -339,7 +346,7 @@ function SettingsForm({ kept, plan }: { kept: string; plan: CampaignPlan }) {
       id={`cs-${key}`}
       value={draft[key]}
       onChange={e => set(key, e.target.value)}
-      {...hinted(key)}
+      {...needs.mark(`cs-${key}`, hinted(key)['aria-describedby'])}
       {...extra}
     />
   )
@@ -366,7 +373,7 @@ function SettingsForm({ kept, plan }: { kept: string; plan: CampaignPlan }) {
           <h2>Campaign</h2>
         </div>
         <div className="panel-body form-grid">
-          {field('name', 'Name', text('name', { maxLength: 100, required: true }), true)}
+          {field('name', 'Name', text('name', { maxLength: 100 }), true)}
           {field(
             'gameId',
             'Game system',
@@ -452,6 +459,7 @@ function SettingsForm({ kept, plan }: { kept: string; plan: CampaignPlan }) {
               {...(oneClock ? { startsLabel: 'Starts' } : {})}
               value={draft}
               usualMinutes={plan.usualMinutes}
+              needs={needs}
               onChange={hours => {
                 setSaved(false)
                 setDraft(d => ({ ...d, ...hours }))

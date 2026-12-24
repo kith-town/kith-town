@@ -28,7 +28,8 @@ test('a session moves to another day, and says what becomes of who was out', asy
   await page.getByRole('button', { name: 'Change time or place' }).click()
   const form = page.getByRole('form', { name: 'Change time or place' })
   const send = form.getByRole('button', { name: 'Change session and tell the party' })
-  await expect(send).toBeDisabled()
+  // Nothing to send yet, so no button for it.
+  await expect(send).toHaveCount(0)
   await form.getByLabel('Day', { exact: true }).fill(await dayOf(page, WEEK + DAY))
   await expect(form).toContainText(
     'Cleo can’t make the old time. At the new one, they count as coming unless they say they can’t.'

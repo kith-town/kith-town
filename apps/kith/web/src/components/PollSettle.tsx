@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { usePollSettle } from '../inbox.ts'
 import { fullWhen, stamp } from '../format.ts'
+import { useMissing } from '../missing.tsx'
 import { SubmitButton } from './SubmitButton.tsx'
 import { SendButton } from './SendButton.tsx'
 import { Failed } from './Notice.tsx'
@@ -42,6 +43,8 @@ export function PollSettle({
   // The one date in front, when only one is: a tie is the GM's to break.
   const leading = dates.filter(date => date.proposed)
   const [picked, setPicked] = useState(leading.length === 1 ? (leading[0]?.id ?? null) : null)
+  const first = `settle-${pollId}-first`
+  const needs = useMissing({ [first]: !picked && 'Pick a date.' })
   const send = (dateId: string | null) =>
     settle.mutate(
       { pollId, dateId },
@@ -87,15 +90,16 @@ export function PollSettle({
       style={{ gap: 8 }}
       onSubmit={event => {
         event.preventDefault()
-        if (picked) send(picked)
+        if (needs.ready()) send(picked)
       }}
     >
       <fieldset className="poll-dates">
         <legend>{movesSession ? 'New date for the session' : 'First day of the campaign'}</legend>
-        {dates.map(date => (
+        {dates.map((date, i) => (
           <label key={date.id} className="check">
             <input
               type="radio"
+              {...(i === 0 ? { id: first, ...needs.mark(first) } : {})}
               name={`settle-${pollId}`}
               checked={picked === date.id}
               onChange={() => setPicked(date.id)}
@@ -106,10 +110,11 @@ export function PollSettle({
             </span>
           </label>
         ))}
+        {needs.say(first)}
       </fieldset>
       {failed}
       <div className="row">
-        <SubmitButton variant="primary" sending={settle.isPending} disabled={!picked}>
+        <SubmitButton variant="primary" sending={settle.isPending}>
           Pick this date
         </SubmitButton>
         <SendButton sending={settle.isPending} onClick={() => send(null)}>

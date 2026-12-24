@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useMe } from '../api.ts'
 import { clearText, draftKey, hashOf, keepText, readText } from '../drafts.ts'
 import { useRecap } from '../inbox.ts'
+import { useMissing } from '../missing.tsx'
 import { SubmitButton } from './SubmitButton.tsx'
 import { SendButton } from './SendButton.tsx'
 import { Failed } from './Notice.tsx'
@@ -60,11 +61,13 @@ function Form({
     if (body === before) clearText(draft)
     else keepText(draft, body)
   }, [draft, before, body])
+  const needs = useMissing({ [field]: !body.trim() && 'Write what happened first.' })
   return (
     <form
       className="panel inbox-form"
       onSubmit={event => {
         event.preventDefault()
+        if (!needs.ready()) return
         // A promise answers even a form already left, so its draft goes with it.
         recap.mutateAsync({ sessionId, body, ...(written ? { logId: written.id } : {}) }, {}).then(
           () => {
@@ -83,8 +86,9 @@ function Form({
           maxLength={4000}
           readOnly={recap.isPending}
           onChange={event => setBody(event.target.value)}
-          required
+          {...needs.mark(field)}
         />
+        {needs.say(field)}
       </div>
       {written && tellsDiscord ? (
         <p className="muted">If it’s already up in Discord, it stays there as it was.</p>
@@ -97,13 +101,11 @@ function Form({
       ) : null}
       {recap.error ? <Failed>{recap.error.message}</Failed> : null}
       <div className="row">
-        <SubmitButton
-          variant="primary"
-          sending={recap.isPending}
-          disabled={body.trim() === '' || body === before}
-        >
-          {written ? 'Save the change' : 'Save the recap'}
-        </SubmitButton>
+        {written && body === before ? null : (
+          <SubmitButton variant="primary" sending={recap.isPending}>
+            {written ? 'Save the change' : 'Save the recap'}
+          </SubmitButton>
+        )}
         <SendButton type="button" sending={recap.isPending} onClick={onClose}>
           Cancel
         </SendButton>

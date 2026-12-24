@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, type CampaignPlan } from '../api.ts'
 import { onDay, time } from '../format.ts'
+import { hoursMissing, useMissing } from '../missing.tsx'
 import { HoursFields, NO_HOURS, spanOf, type Hours } from './HoursFields.tsx'
 import { OverlapAsk, overlapping } from './Overlap.tsx'
 import { usePlaceFields, type PlaceSaid } from './PlaceFields.tsx'
@@ -57,9 +58,14 @@ export function AddSession({ plan }: { plan: CampaignPlan }) {
   const [asking, setAsking] = useState<ReturnType<typeof overlapping>>(null)
   const [draft, setDraft] = useState(EMPTY)
   const [said, setSaid] = useState<string | null>(null)
-  if (plan.state === 'CONCLUDED') return null
   // Kith.town numbers the sessions of a slot, and none before the campaign starts.
   const named = plan.cadence.stated || plan.state === 'FORMING'
+  const needs = useMissing({
+    'as-title': named && !draft.title.trim() && 'Give it a name.',
+    ...hoursMissing('as', draft.hours),
+    ...where.missing
+  })
+  if (plan.state === 'CONCLUDED') return null
   const set = (change: Partial<Draft>) => {
     setSaid(null)
     setDraft(d => ({ ...d, ...change }))
@@ -86,6 +92,7 @@ export function AddSession({ plan }: { plan: CampaignPlan }) {
   }
   const submit = (event: FormEvent) => {
     event.preventDefault()
+    if (!needs.ready()) return
     const other = span && overlapping(plan, span)
     if (other) setAsking(other)
     else send()
@@ -113,23 +120,23 @@ export function AddSession({ plan }: { plan: CampaignPlan }) {
                 value={draft.title}
                 maxLength={60}
                 placeholder="Session 0"
-                required={named}
+                {...needs.mark('as-title')}
                 onChange={e => set({ title: e.target.value })}
               />
+              {needs.say('as-title')}
             </div>
             <HoursFields
               id="as"
               value={draft.hours}
               usualMinutes={plan.usualMinutes}
+              needs={needs}
               onChange={hours => set({ hours })}
             />
-            {where.fields}
+            {where.fields(needs)}
           </div>
           {add.error ? <Failed>{add.error.message}</Failed> : null}
           <div className="row">
-            <SubmitButton sending={add.isPending} disabled={!span}>
-              Add session
-            </SubmitButton>
+            <SubmitButton sending={add.isPending}>Add session</SubmitButton>
           </div>
           <OverlapAsk
             plan={plan}

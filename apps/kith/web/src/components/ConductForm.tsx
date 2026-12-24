@@ -75,9 +75,11 @@ export function ConductForm({
         <>
           {save.error ? <Failed>{save.error.message}</Failed> : null}
           <div className="row">
-            <SubmitButton variant="primary" sending={save.isPending} disabled={!changed}>
-              Save
-            </SubmitButton>
+            {changed ? (
+              <SubmitButton variant="primary" sending={save.isPending}>
+                Save
+              </SubmitButton>
+            ) : null}
             <SendButton onClick={onDone} sending={save.isPending}>
               Cancel
             </SendButton>
