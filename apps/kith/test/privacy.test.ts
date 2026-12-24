@@ -221,7 +221,7 @@ describe('delete-my-data', () => {
       "INSERT INTO site_backports (site, site_campaign_id, campaign_id, gm_user_id, uncovered_at) VALUES ('salvageunion', 'g-1', 'age-of-umbra', '1001', 1)"
     ).run()
 
-    // A suggest-or-report note waiting to be filed.
+    // A suggest-or-report note waiting to be emailed.
     await env.DB.prepare(
       "INSERT INTO feedback (sender, source, kind, text, created_at) VALUES ('1001', 'site', 'suggestion', 'An idea.', 1)"
     ).run()
