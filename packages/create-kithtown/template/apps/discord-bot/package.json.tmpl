@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "cf dev",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "bun check --no-script",
     "test": "bun test tests",
     "register": "bun src/register.ts",
     "deploy": "cf deploy --mode production"

@@ -12,7 +12,7 @@
   "scripts": {
     "dev": "cf dev",
     "deploy": "bun run build && cf deploy --mode production",
-    "typecheck": "tsc --noEmit && bun run --filter @kith/web typecheck",
+    "typecheck": "bun check --no-script && bun run --filter @kith/web typecheck",
     "test": "bun run build && vitest run ${KITH_TEST_SHARD:+--shard=$KITH_TEST_SHARD}",
     "test:watch": "vitest",
     "e2e": "playwright test",

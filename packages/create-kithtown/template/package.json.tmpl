@@ -19,7 +19,7 @@
     "dev": "bun --filter web dev",
     "build": "bun --filter web build",
     "preview": "bun --filter web preview",
-    "typecheck": "tsc --noEmit && bun --filter web --filter discord-bot typecheck",
+    "typecheck": "bun check --no-script && bun --filter web --filter discord-bot typecheck",
     "lint": "biome lint .",
     "format": "biome format --write .",
     "test": "bun --filter web --filter discord-bot --filter game-reference test",

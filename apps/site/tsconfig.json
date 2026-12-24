@@ -1,6 +1,6 @@
 {
   // Astro's own settings for the .astro files; `bun run typecheck` checks the
-  // .ts modules with tsc (astro check does not support TypeScript 7 yet).
+  // .ts modules with `bun check` (astro check does not support TypeScript 7 yet).
   "extends": "astro/tsconfigs/strict",
   "compilerOptions": {
     "lib": ["ESNext", "DOM", "DOM.Iterable"],

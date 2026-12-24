@@ -703,7 +703,7 @@
     "build": "bun -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && bunup && bun scripts/tag-types.ts",
     "test": "bun test",
     "e2e": "playwright test",
-    "typecheck": "tsc --noEmit -p ."
+    "typecheck": "bun check --no-script -p ."
   },
   "dependencies": {
     "@kithtown/core": "workspace:*",
