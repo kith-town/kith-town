@@ -13,7 +13,7 @@
     "dev": "cf dev",
     "deploy": "bun run build && cf deploy --mode production",
     "typecheck": "tsc --noEmit && bun run --filter @kith/web typecheck",
-    "test": "bun run build && vitest run",
+    "test": "bun run build && vitest run ${KITH_TEST_SHARD:+--shard=$KITH_TEST_SHARD}",
     "test:watch": "vitest",
     "e2e": "playwright test",
     "shot": "shot --base http://localhost:4420 --serve '[ -d dist ] || bun run build; bunx cf dev --port 4420'",
