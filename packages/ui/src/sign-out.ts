@@ -10,9 +10,13 @@
 //     end: signal => fetch('/auth/sign-out/', { method: 'POST', signal }).then(refuseUnlessOk)
 //   })
 //
+// What the kit's own editors keep in the tab (a wiki page not saved yet) is always one of
+// them: the player is warned of it, and it goes with the rest.
+//
 // It is for a signed-in player pressing Sign out. Work made without an account,
 // and a session that lapsed by itself, never come through here.
 import { confirmDialog } from './confirm'
+import { clearDrafts, draftNames } from './internal/drafts'
 import { deepActive } from './internal/modal'
 import { focusBack, waysBack } from './internal/refocus'
 
@@ -134,8 +138,11 @@ async function clearAll(kept: readonly KeptHere[]): Promise<void> {
   if (failed !== undefined) throw failed.reason
 }
 
+const DRAFTS: KeptHere = { unsaved: draftNames, clear: clearDrafts }
+
 async function run(options: SignOutHereOptions): Promise<SignOutHereAnswer> {
-  const { kept, end, sendWithinMs = 5000, endWithinMs = 15_000, ask = askToLose } = options
+  const { end, sendWithinMs = 5000, endWithinMs = 15_000, ask = askToLose } = options
+  const kept = [...options.kept, DRAFTS]
   /** What the player said may be lost. */
   let agreed: readonly string[] = []
   let sent = false

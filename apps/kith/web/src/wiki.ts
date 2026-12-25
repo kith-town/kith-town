@@ -1,7 +1,8 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { KINDS, kindNamed, nameKey } from '../../src/wiki-words.ts'
 import { api, uploadTo } from './api.ts'
 import type { Schemas } from './schemas.ts'
+
+export { byKind, finder, kindOne } from '@kithtown/core/kith'
 
 export type WikiRow = Schemas['WikiRow']
 export type WikiPage = Schemas['WikiPage']
@@ -120,33 +121,6 @@ export function useWikiEdits(slug: string) {
       onSettled: refresh
     })
   }
-}
-
-/** "NPC": a kind of page, for one of them. One of the campaign's own is its own name. */
-export const kindOne = (kind: string): string => kindNamed(kind)?.one ?? kind
-
-/** The kinds that have a page, in their order, the campaign's own last: each with its pages. */
-export function byKind(pages: WikiRow[]): { id: string; many: string; pages: WikiRow[] }[] {
-  const own = [...new Set(pages.map(page => page.kind))]
-    .filter(kind => !kindNamed(kind))
-    .sort((a, b) => a.localeCompare(b))
-    .map(kind => ({ id: kind, many: kind }))
-  return [...KINDS, ...own]
-    .map(({ id, many }) => ({ id, many, pages: pages.filter(page => page.kind === id) }))
-    .filter(kind => kind.pages.length > 0)
-}
-
-/** The page a title in `[[ ]]` leads to: what one is called now before what another was. */
-export function finder(pages: WikiRow[]): (title: string) => WikiRow | undefined {
-  const byTitle = new Map<string, WikiRow>()
-  const add = (title: string, page: WikiRow) => {
-    const key = nameKey(title)
-    if (!byTitle.has(key)) byTitle.set(key, page)
-  }
-  for (const page of [...pages].sort((a, b) => Number(a.hidden) - Number(b.hidden)))
-    add(page.title, page)
-  for (const page of pages) for (const old of page.oldTitles) add(old, page)
-  return title => byTitle.get(nameKey(title))
 }
 
 /** The longest side of a picture worth keeping: it is shown at 240px, on screens of up to four dots to one. */

@@ -9,6 +9,7 @@ import './people'
 import './safety'
 import './sign-in'
 import './tab'
+import './wiki'
 
 export { elementMarkup, renderElement, renderToString } from '../ssr'
 export type { AttributeValue } from '../ssr'

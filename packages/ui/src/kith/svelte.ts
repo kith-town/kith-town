@@ -16,6 +16,7 @@ import type {
   CampaignCardWaiting
 } from './campaign-card'
 import type { SafetySend } from './safety'
+import type { WikiDoor, WikiGo, WikiView } from './wiki'
 import type { KithSideReader } from './side'
 import type { CampaignPersonShown } from './people'
 import type { LinkChoice, LinkTable } from './link-dialog'
@@ -107,6 +108,19 @@ declare module 'svelte/elements' {
       readonly 'x-card'?: boolean | undefined
       readonly runner?: string | undefined
       readonly runs?: boolean | undefined
+    }
+    'st-wiki': Base & {
+      /** The site's way to Kith.town (`wikiDoor`); the same one while the campaign is the same. */
+      readonly door?: WikiDoor | undefined
+      /** What is open; none is the whole list. */
+      readonly view?: WikiView | undefined
+      /** The address of a view on the site. */
+      readonly to?: ((view: WikiView) => string) | undefined
+      readonly runner?: string | undefined
+      /** The site's name for this reader in this campaign, which words not saved yet are kept under. */
+      readonly drafts?: string | undefined
+      /** A press in the wiki opened a view: put it in the address. */
+      readonly 'onst-wiki-go'?: (event: CustomEvent<WikiGo>) => void
     }
     'st-kith-tab': Base & {
       /** The campaign's Kith.town side; the same one while the campaign is the same. */

@@ -34,26 +34,38 @@ const SITE_ONLY_READS: ReadonlyArray<readonly [RegExp, string]> = [
     /^\/homes\/[^/]+\/lines$/,
     'A campaign’s lines and veils are read on kith.town and its game’s own site.'
   ],
-  [/^\/homes\/[^/]+\/wiki(\/|$)/, 'A campaign’s wiki is read on kith.town.'],
+  [
+    /^\/homes\/[^/]+\/wiki(\/|$)/,
+    'A campaign’s wiki is read on kith.town and its game’s own site.'
+  ],
   [/^\/me\/data$/, 'Download your data on kith.town.'],
   [/^\/me\/email-reminders$/, 'Email reminders are set on kith.town.'],
   [/^\/campaigns\/[^/]+\/invite$/, 'A campaign’s invite link is read and replaced on kith.town.']
 ]
 
 /**
- * What a game site's gateway carries beside those, for the Safety tab of a
- * campaign's page there: its lines and veils. Reading and adding are for anybody in the
- * campaign, changing one or taking it off for its GM; the routes decide who that is, as on kith.town.
+ * What a game site's gateway carries beside those, for the Safety and Wiki tabs of a
+ * campaign's page there: its lines and veils, and its wiki. Whatever somebody in the campaign may
+ * do there on kith.town, and what its GM alone may: the routes decide who that is, as on kith.town.
  */
-const SITE_SAFETY: ReadonlyArray<readonly [string, RegExp]> = [
+const SITE_TABS: ReadonlyArray<readonly [string, RegExp]> = [
   ['GET', /^\/homes\/[^/]+\/lines$/],
   ['POST', /^\/homes\/[^/]+\/lines$/],
   ['PUT', /^\/homes\/[^/]+\/lines\/[^/]+$/],
-  ['DELETE', /^\/homes\/[^/]+\/lines\/[^/]+$/]
+  ['DELETE', /^\/homes\/[^/]+\/lines\/[^/]+$/],
+  ['GET', /^\/homes\/[^/]+\/wiki$/],
+  ['POST', /^\/homes\/[^/]+\/wiki$/],
+  ['GET', /^\/homes\/[^/]+\/wiki\/[^/]+$/],
+  ['PUT', /^\/homes\/[^/]+\/wiki\/[^/]+$/],
+  ['DELETE', /^\/homes\/[^/]+\/wiki\/[^/]+$/],
+  ['PUT', /^\/homes\/[^/]+\/wiki\/[^/]+\/hidden$/],
+  ['GET', /^\/homes\/[^/]+\/wiki\/[^/]+\/history(\/[^/]+)?$/],
+  ['POST', /^\/homes\/[^/]+\/wiki\/[^/]+\/history\/[^/]+$/],
+  ['POST', /^\/homes\/[^/]+\/wiki-pictures$/]
 ]
 
-export function siteSafetyAllows(method: string, path: string): boolean {
-  return SITE_SAFETY.some(([m, pattern]) => m === method && pattern.test(path))
+export function siteTabsAllow(method: string, path: string): boolean {
+  return SITE_TABS.some(([m, pattern]) => m === method && pattern.test(path))
 }
 
 /** May another door make this request at all, before `/v1` reads it. `path` is under `/v1`. */

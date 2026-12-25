@@ -148,6 +148,63 @@ afterEach(async () => {
   await wipe()
 })
 
+describe('a campaign’s wiki, for its Wiki tab on a game site', () => {
+  const WIKI = '/homes/umbra/wiki'
+  const page = { title: 'Oda Marrow', kind: 'npc', summary: '', body: 'A guard.', pictureUrl: null }
+  const send = (method: string, body: unknown) => ({ method, body: JSON.stringify(body) })
+  const add = async (viewer: string, more: object = {}): Promise<string> => {
+    const added = await call(WIKI, { viewer, ...send('POST', { ...page, ...more }) })
+    expect(added.status).toBe(201)
+    return `${WIKI}/${((await added.json()) as { slug: string }).slug}`
+  }
+
+  it('lets everybody in it read and write, and only its GM hide and delete', async () => {
+    const at = await add(ROWAN)
+    const read = (await (await call(at, { viewer: ADA })).json()) as {
+      id: string
+      version: string
+      body: string
+    }
+    expect(read.body).toBe('A guard.')
+    const change = {
+      ...page,
+      body: 'A smith.',
+      id: read.id,
+      version: read.version,
+      given: read.body
+    }
+    expect((await call(at, { viewer: ROWAN, ...send('PUT', change) })).status).toBe(200)
+    // Begun from a save that isn't the last any more.
+    expect((await call(at, { viewer: ADA, ...send('PUT', change) })).status).toBe(409)
+    const saves = (await (await call(`${at}/history`, { viewer: ROWAN })).json()) as {
+      edits: unknown[]
+    }
+    expect(saves.edits).toHaveLength(2)
+    const hide = send('PUT', { hidden: true })
+    expect((await call(`${at}/hidden`, { viewer: ROWAN, ...hide })).status).toBe(403)
+    expect((await call(`${at}/hidden`, { viewer: ADA, ...hide })).status).toBe(200)
+    expect((await call(at, { viewer: ROWAN })).status).toBe(404)
+    const now = (await (await call(at, { viewer: ADA })).json()) as { version: string }
+    const gone = send('DELETE', { id: read.id, version: now.version })
+    expect((await call(at, { viewer: ADA, ...gone })).status).toBe(200)
+  })
+
+  it('never tells a player what the GM keeps', async () => {
+    const at = await add(ADA, { gmNotes: 'She is the wolf.' })
+    expect(await (await call(at, { viewer: ADA })).json()).toMatchObject({
+      gmNotes: 'She is the wolf.'
+    })
+    expect(await (await call(at, { viewer: ROWAN })).text()).not.toContain('wolf')
+  })
+
+  it('has none for anybody else', async () => {
+    await env.DB.prepare('DELETE FROM campaign_members WHERE user_id = ?').bind(ROWAN).run()
+    expect((await call(WIKI, { viewer: ROWAN })).status).toBe(404)
+    expect((await call(WIKI, { viewer: STRANGER })).status).toBe(401)
+    expect((await call(WIKI)).status).toBe(401)
+  })
+})
+
 describe('a campaign’s safety tools, for its Safety tab on a game site', () => {
   const LINES = '/homes/umbra/lines'
   const line = (kind: string, body: string) => ({
