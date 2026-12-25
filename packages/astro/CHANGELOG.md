@@ -1,12 +1,16 @@
 # @kithtown/astro
 
-## 5.4.0
+## 5.5.0
+
+### Minor Changes
+
+- [#560](https://github.com/kith-town/kith-town/pull/560) [`6e0afb4`](https://github.com/kith-town/kith-town/commit/6e0afb422de73ed47231a0f4e29abba6e82cd7f4) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The shared text is shorter and plainer: the Kith.town tab, the link dialog, Safety, the stop sign, sign-in and sign-out, the empty and offline states, the account emails and the privacy page's shared sections. A site whose tests look for the old words changes them. `readReleaseNotes` takes `titles: false`, which leaves out the changes from before the first release note, and `words`, which rewords or drops one already merged. A how-to topic's `lede` can be empty.
 
 ### Patch Changes
 
-- Updated dependencies []:
-  - @kithtown/api@5.4.0
-  - @kithtown/core@5.4.0
+- Updated dependencies [[`46d169f`](https://github.com/kith-town/kith-town/commit/46d169f97f758fa641afa67d53e1e824e16bacba), [`6e0afb4`](https://github.com/kith-town/kith-town/commit/6e0afb422de73ed47231a0f4e29abba6e82cd7f4), [`04b34de`](https://github.com/kith-town/kith-town/commit/04b34de468d5b803a60c8680a633fe75e21298c3)]:
+  - @kithtown/core@5.5.0
+  - @kithtown/api@5.5.0
 
 ## 5.3.0
 

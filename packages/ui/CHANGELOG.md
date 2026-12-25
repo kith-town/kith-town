@@ -1,11 +1,19 @@
 # @kithtown/ui
 
-## 5.4.0
+## 5.5.0
+
+### Minor Changes
+
+- [#563](https://github.com/kith-town/kith-town/pull/563) [`46d169f`](https://github.com/kith-town/kith-town/commit/46d169f97f758fa641afa67d53e1e824e16bacba) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A game site can answer `KithSite.characters`: who plays which character on a linked campaign, asked each time Kith.town shows them, so none is copied and none can be out of date. `charactersOf` checks what it is asked. A site with it needs no `syncKithSeat`. Where a site can't say, a seat and a wiki page have `characterAway`, the site's name, and `<st-wiki>` says the character couldn't be loaded.
+
+- [#560](https://github.com/kith-town/kith-town/pull/560) [`6e0afb4`](https://github.com/kith-town/kith-town/commit/6e0afb422de73ed47231a0f4e29abba6e82cd7f4) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The shared text is shorter and plainer: the Kith.town tab, the link dialog, Safety, the stop sign, sign-in and sign-out, the empty and offline states, the account emails and the privacy page's shared sections. A site whose tests look for the old words changes them. `readReleaseNotes` takes `titles: false`, which leaves out the changes from before the first release note, and `words`, which rewords or drops one already merged. A how-to topic's `lede` can be empty.
+
+- [#562](https://github.com/kith-town/kith-town/pull/562) [`04b34de`](https://github.com/kith-town/kith-town/commit/04b34de468d5b803a60c8680a633fe75e21298c3) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `<st-campaign-people>` puts each player's character first and the player's name under it, with "No character yet" (`no-character-label`) for a player without one. `<st-wiki>` says the same on the page of a player who has no character, which Kith.town now marks with `noCharacter`.
 
 ### Patch Changes
 
-- Updated dependencies []:
-  - @kithtown/core@5.4.0
+- Updated dependencies [[`46d169f`](https://github.com/kith-town/kith-town/commit/46d169f97f758fa641afa67d53e1e824e16bacba), [`6e0afb4`](https://github.com/kith-town/kith-town/commit/6e0afb422de73ed47231a0f4e29abba6e82cd7f4), [`04b34de`](https://github.com/kith-town/kith-town/commit/04b34de468d5b803a60c8680a633fe75e21298c3)]:
+  - @kithtown/core@5.5.0
 
 ## 5.3.0
 
