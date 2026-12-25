@@ -41,7 +41,7 @@ export function SettingsTab() {
         <>
           {/* Keyed by the table and its circle, so moving to another of either starts its form afresh. */}
           <SettingsForm key={kept} kept={kept} plan={plan.data} part="main" />
-          <Conclude plan={plan.data} />
+          <Conclude key={plan.data.id} plan={plan.data} />
         </>
       ) : null}
     </>

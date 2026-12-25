@@ -25,6 +25,8 @@ export interface MemberTable {
     /** As Kith writes it on a calendar: the campaign's name, then the session's own. */
     readonly title?: string | undefined
     readonly campaignName?: string | null | undefined
+    /** Its GM's word to the party. */
+    readonly note?: string | null | undefined
     readonly canAnswer: boolean
     readonly myIntent: CampaignCardAnswer | null
     readonly tally: CampaignCardTally
@@ -79,6 +81,7 @@ export function memberCampaign(table: MemberTable): CampaignCardData {
     logoUrl: null,
     next: next?.startsAt ?? null,
     sessionName: next ? nameOf(next) : undefined,
+    note: next?.note,
     players: 0,
     capacity: null,
     role: (table.gm ?? table.runs) ? 'gm' : 'player',

@@ -39,6 +39,9 @@ export const AgendaEntry = z
     dayLabel: z.string(),
     state: z.string(),
     location: z.string().nullable(),
+    note: z.string().nullable().optional().openapi({
+      description: 'Its GM’s word to the party. Null when there is none, or it isn’t yours to read.'
+    }),
     campaignId: z.string().nullable(),
     campaignName: z.string().nullable(),
     rosterSize: z.number().int(),

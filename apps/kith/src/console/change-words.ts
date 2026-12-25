@@ -56,6 +56,7 @@ const FIELDS: Readonly<Record<string, string>> = {
   discordChannelId: 'Discord channel',
   discordRoleId: 'Discord role',
   discordVoiceChannelId: 'voice channel',
+  backOn: 'return date',
   dayOfHour: 'reminders',
   playerDms: 'reminders'
 }
@@ -170,6 +171,10 @@ export function changeLine(row: AuditRow, names: Names): string {
       return `${who} added ${night}.`
     case 'session.move':
       return `${who} changed when or where ${night} is.`
+    case 'session.note':
+      return words(detail.after)
+        ? `${who} wrote a note on ${night}.`
+        : `${who} took the note off ${night}.`
     case 'session.title':
       return `${who} named ${night}.`
     case 'session.lock':

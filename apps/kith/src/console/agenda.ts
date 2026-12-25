@@ -49,6 +49,8 @@ export interface AgendaRow {
   endsAt: number
   state: string
   location: string | null
+  /** Its GM's word to the party. */
+  note: string | null
   campaignId: string | null
   campaignName: string | null
   /** How many people the roster holds, so a tally reads against something. */
@@ -149,6 +151,7 @@ export async function agendaBetween(
         dayLabel: dayLabelOf(row.session.startsAt, timeZone),
         state: row.session.state,
         location: row.session.location ?? null,
+        note: row.session.note,
         campaignId: row.session.campaignId,
         campaignName: row.campaign?.name ?? null,
         rosterSize,

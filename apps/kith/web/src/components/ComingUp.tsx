@@ -28,6 +28,7 @@ export function ComingUp({
     useParty(plan.id).data?.clashes.map(one => [one.sessionId, awayWords(one.away)])
   )
   const known = new Map(rows.map(row => [row.sessionId, row]))
+  const notes = new Map(plan.upcoming.map(session => [session.sessionId, session.note]))
   const off = new Set(plan.calledOff.map(session => session.sessionId))
   const sessions = [...plan.upcoming.slice(skip), ...plan.calledOff].sort(
     (a, b) => a.startsAt - b.startsAt
@@ -65,6 +66,7 @@ export function ComingUp({
               </Link>
             }
             under={[row?.location ?? null, clashes.get(session.sessionId) ?? null]}
+            note={notes.get(session.sessionId)}
             status={
               isOff ? (
                 <span className="pill out">Called off</span>

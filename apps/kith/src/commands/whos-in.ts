@@ -7,7 +7,7 @@ import { isAtTable, placesOf } from '../campaigns/claims.ts'
 import { sessionRosterOf } from '../campaigns/roster.ts'
 import { flakeFor, flakeLine } from '../campaigns/flake.ts'
 import { campaignTarget, sessionTitle } from '../projection/target.ts'
-import { escapeMarkdown } from '../attendance/render.ts'
+import { escapeMarkdown, noteText } from '../discord/markdown.ts'
 import { loadProjectionTarget } from '../projection/target.ts'
 
 /**
@@ -41,6 +41,8 @@ export interface WhosIn {
   title: string
   startsAt: number
   state: string
+  /** Its GM's word to the party. */
+  note?: string | null
   rows: WhosInRow[]
 }
 
@@ -97,6 +99,7 @@ export async function whosIn(
     title: sessionTitle(target),
     startsAt: target.session.startsAt,
     state: target.session.state,
+    note: target.session.note,
     rows
   }
 }
@@ -152,6 +155,7 @@ export function renderWhosIn(answer: WhosIn, asOf: Date): string {
     { notes: false, names: false }
   ]) {
     const lines = [`**${escapeMarkdown(answer.title)}** — <t:${answer.startsAt}:F>`]
+    if (answer.note) lines.push(noteText(answer.note))
     if (answer.state !== 'SCHEDULED') lines.push(`-# ${answer.state.toLowerCase()}`)
 
     for (const [label, intent] of groups) {

@@ -4,9 +4,10 @@ import { db, schema } from '../../db/index.ts'
 import type { ChangeOutcome } from '../../sessions/change.ts'
 import { placeAsked, SNOWFLAKE } from './campaign-routes.ts'
 import { Id, body, json, refusal, refuse, writeGuard, type V1Env } from './http.ts'
+import { noteSession, SESSION_NOTE_MAX } from '../../sessions/note.ts'
 import { BUSY, NOT_YOURS, sessionToRun } from './session-routes.ts'
 
-/** Another time or place for a session, by whoever runs it. Who may is `sessionToRun`'s rule. */
+/** Another time or place for a session, or a note about it, by whoever runs it. Who may is `sessionToRun`'s rule. */
 const changeRoute = createRoute({
   method: 'post',
   path: '/sessions/{id}/change',
@@ -78,7 +79,46 @@ const NOT_CHANGED = {
   readonly ['conflict' | 'invalid' | 'not_found', string]
 >
 
+const noteRoute = createRoute({
+  method: 'put',
+  path: '/sessions/{id}/note',
+  middleware: [writeGuard] as const,
+  summary:
+    'Write the party a note about a session you run: shown with it, and sent with its reminder',
+  request: {
+    params: Id,
+    ...body(
+      z
+        .object({
+          note: z.string().trim().max(SESSION_NOTE_MAX).openapi({
+            description: 'One line. Empty takes it off.'
+          })
+        })
+        .strict()
+    )
+  },
+  responses: {
+    200: json(z.object({ note: z.string().nullable() }), 'Saved'),
+    400: refusal('Too long'),
+    401: refusal('Not signed in'),
+    403: refusal('Not sent from Kith.town'),
+    404: refusal('Not a session you run'),
+    409: refusal('It has been played or called off'),
+    415: refusal('Not JSON')
+  }
+})
+
 export function sessionChangeRoutes(v1: OpenAPIHono<V1Env>) {
+  v1.openapi(noteRoute, async c => {
+    const userId = c.get('userId')!
+    const { id } = c.req.valid('param')
+    if (!(await sessionToRun(c.env, id, userId))) return refuse(c, 'not_found', NOT_YOURS)
+    const saved = await noteSession(c.env, id, c.req.valid('json').note, userId)
+    if (saved === 'no-session') return refuse(c, 'not_found', NOT_YOURS)
+    if (saved === 'over') return refuse(c, 'conflict', NOT_CHANGED.over[1])
+    return c.json(saved, 200)
+  })
+
   v1.openapi(changeRoute, async c => {
     const userId = c.get('userId')!
     const { id } = c.req.valid('param')

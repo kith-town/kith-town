@@ -65,6 +65,7 @@ export const comingUp = {
       day: z.string(),
       dayLabel: z.string(),
       state: z.string(),
+      note: z.string().nullable().optional(),
       inJeopardy: z.boolean()
     })
   ),

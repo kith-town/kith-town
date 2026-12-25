@@ -145,10 +145,12 @@ export async function agendaFor(
     if (!wanted) continue
     const circleId = circles.get(row.campaignId) ?? HOME_CIRCLE
     const role = myCampaigns.get(row.campaignId) ?? null
+    // Where it meets can be somebody's home, and its note is for the party: only for its table and whoever runs its circle.
+    const inIt = mine || runsCircle(viewer, circleId)
     rows.push({
       ...row,
-      // Where it meets can be somebody's home: only for its table and whoever runs its circle.
-      location: mine || runsCircle(viewer, circleId) ? row.location : null,
+      location: inIt ? row.location : null,
+      note: inIt ? row.note : null,
       mine,
       canAnswer: mine && !ghost && takesIntent(row),
       ghost,

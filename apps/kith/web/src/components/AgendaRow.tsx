@@ -277,6 +277,7 @@ export function AgendaRow({
         away,
         answer && row.ghost && !off ? NOT_PLAYING : null
       ]}
+      note={row.note}
       status={
         <>
           {off ? null : <TallySquares tally={countedTally(row)} />}

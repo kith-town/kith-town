@@ -364,15 +364,61 @@ export function useCampaignMove(id: string) {
 export function useCampaignTransition(id: string) {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (to: CampaignState) =>
+    /** `backOn` with a break: the day it comes back. */
+    mutationFn: (move: { to: CampaignState; backOn?: string }) =>
       api<{ changed: boolean; membersAdded: number; plan: CampaignPlan }>(
         `/api/v1/campaigns/${encodeURIComponent(id)}/transition`,
         {
           method: 'POST',
-          body: { to }
+          body: move
         }
       ),
     onSuccess: ({ plan }) => afterCampaignChange(client, id, plan)
+  })
+}
+
+/** Another day for a break to end, or null for when its GM says. */
+export function useBackOn(id: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (backOn: string | null) =>
+      api<{ plan: CampaignPlan }>(`/api/v1/campaigns/${encodeURIComponent(id)}/back-on`, {
+        method: 'PUT',
+        body: { backOn }
+      }),
+    onSuccess: ({ plan }) => afterCampaignChange(client, id, plan)
+  })
+}
+
+/** Both days, YYYY-MM-DD on the campaign's own calendar, and every one between. */
+export interface DateRange {
+  from: string
+  until: string
+}
+
+/** What skipping those dates would call off, asked at the press. */
+export const useSkipAsk = (id: string) =>
+  useMutation({
+    mutationFn: (range: DateRange) =>
+      api<{ sessions: { sessionId: string | null; name: string; startsAt: number }[] }>(
+        `/api/v1/campaigns/${encodeURIComponent(id)}/skip?${new URLSearchParams({ ...range })}`
+      )
+  })
+
+/** Calls it all off. */
+export function useSkipDates(id: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (range: DateRange) =>
+      api<{ off: unknown[]; plan: CampaignPlan }>(
+        `/api/v1/campaigns/${encodeURIComponent(id)}/skip`,
+        { method: 'POST', body: range }
+      ),
+    onSuccess: ({ plan }) => {
+      afterCampaignChange(client, id, plan)
+      // A session on hold asked its GM there.
+      void client.invalidateQueries({ queryKey: ['inbox'] })
+    }
   })
 }
 

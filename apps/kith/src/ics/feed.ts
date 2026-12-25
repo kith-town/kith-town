@@ -24,6 +24,9 @@ export interface Feed {
   events: IcsEvent[]
 }
 
+/** What an event leaves out for somebody not in the campaign: where it meets, and its GM's note. */
+const PARTY_ONLY = { location: null, description: null }
+
 /**
  * Whose feed a token opens: their own token, or one they had before a merge
  * (`feed_aliases`), so a calendar subscribed then still updates.
@@ -98,14 +101,14 @@ export async function feedFor(
           .then(rows => rows.map(row => row.id))
       : []
 
-  // Somebody not at this public table: like its own calendar, without where it meets.
+  // Somebody not at this public table: like its own calendar, without what is for the party.
   const placeless = campaignId !== undefined && !campaigns.includes(campaignId)
   const events: IcsEvent[] = []
   for (const id of sessionIds) {
     const target = await loadProjectionTarget(env, id)
     if (!target) continue
     const event = await icsEventFor(target)
-    events.push(placeless ? { ...event, location: null } : event)
+    events.push(placeless ? { ...event, ...PARTY_ONLY } : event)
   }
 
   return {
@@ -140,8 +143,8 @@ export async function tableFeedFor(env: Env, campaignId: string): Promise<Feed |
   const events: IcsEvent[] = []
   for (const { id } of sessionIds) {
     const target = await loadProjectionTarget(env, id)
-    // Anyone can subscribe to this feed, so it leaves out where the table meets.
-    if (target) events.push({ ...(await icsEventFor(target)), location: null })
+    // Anyone can subscribe to this feed, so it leaves out what is for the party.
+    if (target) events.push({ ...(await icsEventFor(target)), ...PARTY_ONLY })
   }
   return { name: campaign.name, events }
 }

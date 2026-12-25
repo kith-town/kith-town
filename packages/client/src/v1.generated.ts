@@ -2558,6 +2558,107 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/campaigns/{id}/back-on": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change the day a break ends by itself */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description In its own zone. Null for when its GM brings it back. */
+                        backOn: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            plan: components["schemas"]["CampaignPlan"];
+                        };
+                    };
+                };
+                /** @description Not a day it can come back */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not sent from Kith.town */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not a campaign you run */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description It isn’t on a break */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not JSON */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/campaigns/{id}/transition": {
         parameters: {
             query?: never;
@@ -2585,6 +2686,8 @@ export type paths = {
                     "application/json": {
                         /** @enum {string} */
                         to: "FORMING" | "RUNNING" | "HIATUS" | "CONCLUDED";
+                        /** @description Only with HIATUS: the day it comes back by itself, in its own zone. `PUT /campaigns/{id}/back-on` changes it later. */
+                        backOn?: string | null;
                     };
                 };
             };
@@ -2602,7 +2705,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description Not a state */
+                /** @description Not a state, or not a day it can come back */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -7269,6 +7372,107 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/sessions/{id}/note": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Write the party a note about a session you run: shown with it, and sent with its reminder */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description One line. Empty takes it off. */
+                        note: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            note: string | null;
+                        };
+                    };
+                };
+                /** @description Too long */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not sent from Kith.town */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not a session you run */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description It has been played or called off */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not JSON */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sessions/{id}/change": {
         parameters: {
             query?: never;
@@ -7655,6 +7859,190 @@ export type paths = {
             };
         };
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/campaigns/{id}/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The sessions of a campaign you run that skipping these dates would call off */
+        get: {
+            parameters: {
+                query: {
+                    /** @description YYYY-MM-DD. */
+                    from: string;
+                    /** @description YYYY-MM-DD. */
+                    until: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description What falls on them */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description Soonest first. */
+                            sessions: {
+                                /** @description Null for a regular session that isn’t made yet. */
+                                sessionId: string | null;
+                                name: string;
+                                startsAt: number;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Not dates to come within a year */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not a campaign you run */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The campaign isn’t running */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Skip a range of dates: call off every session of a campaign you run that falls on them
+         * @description Both days are in the range, on the campaign’s own clock. A regular session too far ahead to be made yet is called off too, and each can go back on.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description YYYY-MM-DD. */
+                        from: string;
+                        /** @description YYYY-MM-DD. */
+                        until: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description What was called off */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description Soonest first. */
+                            off: {
+                                /** @description Null for a regular session that isn’t made yet. */
+                                sessionId: string | null;
+                                name: string;
+                                startsAt: number;
+                            }[];
+                            plan: components["schemas"]["CampaignPlan"];
+                        };
+                    };
+                };
+                /** @description Not dates to come within a year */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not sent from Kith.town */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not a campaign you run */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The campaign isn’t running, or its regular time has just changed */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not JSON */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -10824,6 +11212,8 @@ export type components = {
             dayLabel: string;
             state: string;
             location: string | null;
+            /** @description Its GM’s word to the party. Null when there is none, or it isn’t yours to read. */
+            note?: string | null;
             campaignId: string | null;
             campaignName: string | null;
             rosterSize: number;
@@ -10933,6 +11323,8 @@ export type components = {
             /** @description Your invite to its circle’s Discord server, while you play in the campaign and aren’t there yet. */
             invite: string | null;
             channelUrl: string | null;
+            /** @description On a break, the day it comes back, as YYYY-MM-DD; null when nobody has said. */
+            backOn?: string | null;
             /** @description The circle that runs it; `slug` is null without a public page. */
             circle: {
                 id: string;
@@ -11009,6 +11401,8 @@ export type components = {
             endsAt: number;
             state: string;
             location: string | null;
+            /** @description Its GM’s word to the party. Null when there is none. */
+            note?: string | null;
             attendance: {
                 person: components["schemas"]["Person"];
                 /** @enum {string|null} */
@@ -11415,6 +11809,8 @@ export type components = {
             state: "FORMING" | "RUNNING" | "HIATUS" | "CONCLUDED";
             /** @description Where it may go from here. Empty once concluded. */
             nextStates: ("FORMING" | "RUNNING" | "HIATUS" | "CONCLUDED")[];
+            /** @description On a break, the day it comes back by itself, as YYYY-MM-DD in its own zone; null for when its GM says. */
+            backOn: string | null;
             /** @description The game it plays, as its page names it: "Daggerheart". */
             system: string | null;
             quorum: number | null;
@@ -11493,6 +11889,7 @@ export type components = {
                 day: string;
                 dayLabel: string;
                 state: string;
+                note?: string | null;
                 inJeopardy: boolean;
             }[];
             /** @description Sessions to come that were called off, which can go back on. */
@@ -11904,6 +12301,8 @@ export type components = {
             endsAt: number;
             state: string;
             location: string | null;
+            /** @description Your word to the party, shown with it and sent with its reminder. */
+            note: string | null;
             /** @description It has a place of its own, rather than its campaign’s usual one. */
             placeSaid: boolean;
             /** @description The voice channel it meets in, where it has one of its own. */
@@ -11950,6 +12349,8 @@ export type components = {
                 playWithout: boolean;
                 /** @description Its time and place can change: it is to come. Locked, only its closing time and place. */
                 change: boolean;
+                /** @description It is still to come: its note can change. */
+                note: boolean;
                 cancel: boolean;
                 /** @description It was called off, and its time is to come. */
                 restore: boolean;

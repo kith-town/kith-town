@@ -6,12 +6,11 @@ import { circleOf } from '../../circles/index.ts'
 import { claimedElsewhere } from '../../circles/discord-ids.ts'
 import { isProjectable } from '../../projection/target.ts'
 import { beginAfter } from '../../campaigns/begin.ts'
-import { IllegalTransition, transition } from '../../campaigns/lifecycle.ts'
 import { regularSessions } from '../../campaigns/regular-move.ts'
 import { InvalidCampaign, updateCampaign, type CampaignInput } from '../../campaigns/write.ts'
 import { campaignPage } from '../../console/campaign.ts'
 import { circleZone } from '../../campaigns/clock.ts'
-import { healDayOf, materialiseHorizon } from '../../campaigns/materialise.ts'
+import { healDayOf } from '../../campaigns/materialise.ts'
 import { db, schema } from '../../db/index.ts'
 import { SETTING_DEFAULTS, SETTING_KEYS, settingOr } from '../../db/settings.ts'
 import type { Env } from '../../env.ts'
@@ -42,7 +41,6 @@ import { MoveRefused, moveTable } from '../../circles/move.ts'
  * voice channel and its test flag, stays with whoever runs the circle: a GM
  * of one table must not point it at another table's channel.
  */
-const STATE = z.enum(['FORMING', 'RUNNING', 'HIATUS', 'CONCLUDED'])
 const WIRING = ['discordChannelId', 'discordRoleId', 'discordVoiceChannelId', 'staging'] as const
 export const SNOWFLAKE = z.string().regex(/^\d{15,21}$/, 'a Discord id')
 /** The game a campaign plays, in its GM's words. */
@@ -122,6 +120,12 @@ const CampaignEdit = z
   })
   .strict()
 
+/** A plain date, on the campaign's own calendar. */
+export const DAY = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'That isn’t a date.')
+  .openapi({ description: 'YYYY-MM-DD.' })
+
 const MOVING = { move: 'all', 'move-after-next': 'rest', leave: 'none' } as const
 
 const planRoute = createRoute({
@@ -152,28 +156,6 @@ const editRoute = createRoute({
     ),
     404: refusal('Not a campaign you run'),
     409: refusal('Its address can’t carry a game system; the other fields are saved'),
-    415: refusal('Not JSON')
-  }
-})
-
-const transitionRoute = createRoute({
-  method: 'post',
-  path: '/campaigns/{id}/transition',
-  middleware: [writeGuard] as const,
-  summary: 'Move a campaign along its life: rest it, bring it back or conclude it',
-  description:
-    'A forming campaign starts by itself with its first regular session (a regular time, or a numbered session), which puts everybody signed up to it on its roster.',
-  request: { params: Id, ...body(z.object({ to: STATE }).strict()) },
-  responses: {
-    200: json(
-      z.object({ changed: z.boolean(), membersAdded: z.number().int(), plan: CampaignPlan }),
-      'Where it is now, and whether that moved it'
-    ),
-    400: refusal('Not a state'),
-    401: refusal('Not signed in'),
-    403: refusal('Not sent from Kith.town'),
-    404: refusal('Not a campaign you run'),
-    409: refusal('It can’t go there from where it is'),
     415: refusal('Not JSON')
   }
 })
@@ -287,7 +269,7 @@ const NOT_ADDED = {
   ]
 } as const
 
-const NOT_YOURS = 'You don’t run this campaign, or it’s gone.'
+export const NOT_YOURS = 'You don’t run this campaign, or it’s gone.'
 
 /** Whether somebody runs the campaign's whole circle, not only this table, asked afresh for a write. A Discord failure is "no". */
 function runsCircle(env: Env, userId: PersonId, circleId: string): Promise<boolean> {
@@ -403,7 +385,7 @@ function plan(c: Context<V1Env>, found: CampaignPlan | undefined) {
 }
 
 /** Whoever joined its roster just now is at its linked game sites' campaigns too, at once. */
-function seatOnSites(c: Context<V1Env>, campaignId: string, joined: string[]) {
+export function seatOnSites(c: Context<V1Env>, campaignId: string, joined: string[]) {
   const keepAlive = keepAliveOf(c)
   if (keepAlive) for (const player of joined) syncSitesAfter(c.env, campaignId, player, keepAlive)
 }
@@ -538,32 +520,5 @@ export function campaignRoutes(v1: OpenAPIHono<V1Env>) {
     }
     const [code, message] = NOT_ADDED[added.why]
     return refuse(c, code, message)
-  })
-
-  v1.openapi(transitionRoute, async c => {
-    const userId = c.get('userId')!
-    const campaign = await campaignToRun(c.env, c.req.valid('param').id, userId)
-    if (!campaign) return refuse(c, 'not_found', NOT_YOURS)
-    try {
-      const moved = await transition(c.env, campaign.id, c.req.valid('json').to, userId)
-      seatOnSites(c, campaign.id, moved.joined)
-      // Its sessions now, rather than on the hour: whoever brought it back is looking for them.
-      if (moved.changed && moved.to === 'RUNNING')
-        // It has started whatever happens here: the hourly clock makes them if this can't.
-        await materialiseHorizon(c.env, new Date(), campaign.id).catch((error: unknown) =>
-          console.error('making the sessions of a campaign brought back', campaign.id, error)
-        )
-      const now = await planOf(c.env, campaign.id, userId)
-      if (!now) return refuse(c, 'not_found', NOT_YOURS)
-      return c.json({ changed: moved.changed, membersAdded: moved.membersAdded, plan: now }, 200)
-    } catch (error) {
-      if (error instanceof IllegalTransition)
-        return refuse(
-          c,
-          'conflict',
-          'The campaign’s status changed since you opened this page. Reload it, then try again.'
-        )
-      throw error
-    }
   })
 }

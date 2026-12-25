@@ -47,6 +47,47 @@ const HALF_WEEK = 3.5 * DAY_SECONDS
 const CLOCKS = 2 * 3600
 
 /**
+ * The sessions up to the first evening not made yet, and those far past it: dates skipped months
+ * ahead are called off before the clock gets there (`src/sessions/skip.ts`), and nothing starts after them.
+ */
+export function nearAndFar<S extends Regular>(
+  regular: RegularSessions<S>,
+  { wasEvery, now }: { wasEvery: number; now: number }
+): { near: RegularSessions<S>; far: Regular[] } {
+  const { made, others, off, byHand } = regular
+  const all = [...made, ...others, ...off]
+    .filter(one => !byHand.includes(one.number))
+    .sort((a, b) => a.number - b.number)
+  const at = all.findIndex((one, i) => {
+    const last = all[i - 1]
+    if (!last) return false
+    const between = one.number - last.number - 1
+    const hands = byHand.filter(hand => hand > last.number && hand < one.number).length
+    // One that stands (put back on) waits longer: a session its GM named may have the evening before it.
+    const evenings = off.some(({ number }) => number === one.number) ? 1.5 : 3.5
+    return (
+      between > hands &&
+      one.startsAt - Math.max(now, last.startsAt) > evenings * wasEvery * 7 * DAY_SECONDS
+    )
+  })
+  const first = all[at]
+  if (!first) return { near: regular, far: [] }
+  const far = all.slice(at)
+  const isNear = (one: Regular) => !far.includes(one)
+  const numbers = [...all.slice(0, at).map(one => one.number), ...byHand]
+  return {
+    near: {
+      made: made.filter(isNear),
+      others: others.filter(isNear),
+      off: off.filter(isNear),
+      highest: Math.max(...numbers.filter(number => number < first.number)),
+      byHand
+    },
+    far
+  }
+}
+
+/**
  * Where a new slot starts counting from, and where the sessions that move go.
  *
  * Every session keeps its number, a week called off stays off, and the first
@@ -54,7 +95,7 @@ const CLOCKS = 2 * 3600
  * never two in a week, and never a week without one.
  */
 export function newSlot<S extends Regular>(
-  { made, others, off, highest, byHand }: RegularSessions<S>,
+  regular: RegularSessions<S>,
   {
     anchor,
     intervalWeeks,
@@ -74,6 +115,8 @@ export function newSlot<S extends Regular>(
     wasEvery?: number
   }
 ): NewSlot<S> {
+  const { near, far } = nearAndFar(regular, { wasEvery, now })
+  const { made, others, off, highest, byHand } = near
   const stepDays = intervalWeeks * 7
   const evening = (from: number, steps: number) =>
     sameTimeDaysLater(from, steps * stepDays, timezone)
@@ -202,7 +245,7 @@ export function newSlot<S extends Regular>(
       }))
       .filter(({ session, startsAt }) => startsAt !== session.startsAt),
     kept: lead
-      ? [...others, ...off]
+      ? [...others, ...off, ...far]
           .filter(one => one.startsAt > now && !byHand.includes(one.number))
           .map(one => ({
             number: one.number,

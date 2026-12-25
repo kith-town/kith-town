@@ -227,6 +227,7 @@ async function planOf(env: Env, sessionId: string, viewer: PersonId) {
       unlock: mayUnlock(detail),
       playWithout: open && (held || waiting),
       change: open && !detail.resting && detail.startsAt > Date.now() / 1000,
+      note: open,
       cancel: open,
       restore: await mayRestore(env, sessionId),
       neverHappened: detail.state === 'PLAYED',

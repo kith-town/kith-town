@@ -31,6 +31,7 @@ export type SessionAct =
   | { act: 'unlock' }
   | { act: 'play'; out: string }
   | { act: 'restore' }
+  | { act: 'note'; note: string }
   | ({ act: 'change' } & SessionChange)
   | { act: 'cancel'; played?: boolean }
   | { act: 'poll'; slots: { startsAt: number; endsAt: number }[] }
@@ -90,7 +91,7 @@ export function useSessionAct(id: string, campaignId: string | null) {
     mutationFn: (action: SessionAct) => {
       const { act, ...body } = action
       return api<unknown>(`/api/v1/sessions/${encodeURIComponent(id)}/${act}`, {
-        method: 'POST',
+        method: act === 'note' ? 'PUT' : 'POST',
         body
       })
     },

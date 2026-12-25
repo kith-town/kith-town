@@ -44,6 +44,9 @@ export const SessionPlan = z
     endsAt: z.number().int(),
     state: z.string(),
     location: z.string().nullable(),
+    note: z.string().nullable().openapi({
+      description: 'Your word to the party, shown with it and sent with its reminder.'
+    }),
     placeSaid: z.boolean().openapi({
       description: 'It has a place of its own, rather than its campaign’s usual one.'
     }),
@@ -97,6 +100,7 @@ export const SessionPlan = z
         description:
           'Its time and place can change: it is to come. Locked, only its closing time and place.'
       }),
+      note: z.boolean().openapi({ description: 'It is still to come: its note can change.' }),
       cancel: z.boolean(),
       restore: z.boolean().openapi({ description: 'It was called off, and its time is to come.' }),
       neverHappened: z.boolean(),

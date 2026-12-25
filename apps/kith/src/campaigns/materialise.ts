@@ -21,7 +21,7 @@ import { circleZone } from './clock.ts'
 import { armAssume } from '../attendance/assume.ts'
 import { armDayOf, dayOfInstant, dayOfJob } from '../attendance/day-of.ts'
 import { enforceEventCap } from './event-cap.ts'
-import { occurrencesFrom } from './recurrence.ts'
+import { occurrencesFrom, type Occurrence } from './recurrence.ts'
 import { remainingSessions } from './roster.ts'
 import { PUBLISHED } from '../projection/target.ts'
 
@@ -170,24 +170,9 @@ async function materialiseOne(
     if (numbers.has(occurrence.number)) continue
     const sessionId = freeSlotId(campaign.id, occurrence.number, specials)
 
-    const { campaigns } = schema
     const inserted = await db(env)
       .insert(schema.sessions)
-      .values({
-        id: sessionId,
-        kind: 'campaign_session',
-        campaignId: campaign.id,
-        number: occurrence.number,
-        startsAt: occurrence.startsAt,
-        // Its regular day changed since this run read it: the null refuses an evening of the old one.
-        endsAt: sql`(SELECT CASE WHEN ${campaigns.recurrenceAnchor} = ${campaign.recurrenceAnchor}
-          AND ${campaigns.intervalWeeks} = ${campaign.intervalWeeks} THEN ${occurrence.endsAt} END
-          FROM ${campaigns} WHERE ${campaigns.id} = ${campaign.id})`,
-        // As it is now, not as this run read it: a new usual place moves only the sessions already there.
-        location: sql`(SELECT CASE WHEN ${schema.campaigns.locationType} = 'voice' THEN NULL
-          ELSE coalesce(${schema.campaigns.usualPlace}, ${PLACEHOLDER_LOCATION}) END
-          FROM ${schema.campaigns} WHERE ${schema.campaigns.id} = ${campaign.id})`
-      })
+      .values(regularSession(campaign, sessionId, occurrence))
       // Never `do update`. See the note at the top: an existing session was
       // moved by somebody, and this runs every hour.
       .onConflictDoNothing()
@@ -211,6 +196,30 @@ async function materialiseOne(
   }
 
   return made
+}
+
+/** The row of a regular evening, made ahead or called off before it was (`src/sessions/skip.ts`). */
+export function regularSession(
+  campaign: typeof schema.campaigns.$inferSelect,
+  id: string,
+  { number, startsAt, endsAt }: Occurrence
+) {
+  const { campaigns } = schema
+  return {
+    id,
+    kind: 'campaign_session' as const,
+    campaignId: campaign.id,
+    number,
+    startsAt,
+    // Its regular day changed since the campaign was read: the null refuses an evening of the old one.
+    endsAt: sql<number>`(SELECT CASE WHEN ${campaigns.recurrenceAnchor} = ${campaign.recurrenceAnchor}
+      AND ${campaigns.intervalWeeks} = ${campaign.intervalWeeks} THEN ${endsAt} END
+      FROM ${campaigns} WHERE ${campaigns.id} = ${campaign.id})`,
+    // As it is now, not as it was read: a new usual place moves only the sessions already there.
+    location: sql<string | null>`(SELECT CASE WHEN ${campaigns.locationType} = 'voice' THEN NULL
+      ELSE coalesce(${campaigns.usualPlace}, ${PLACEHOLDER_LOCATION}) END
+      FROM ${campaigns} WHERE ${campaigns.id} = ${campaign.id})`
+  }
 }
 
 /**

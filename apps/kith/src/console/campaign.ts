@@ -7,6 +7,7 @@ import { remainingSessions, rosterOf, type RosterMember } from '../campaigns/ros
 import type { CampaignState } from '../campaigns/lifecycle.ts'
 import { agendaBetween, windowAround, type AgendaRow } from './agenda.ts'
 import { campaignZone } from '../campaigns/clock.ts'
+import { longDay } from '../campaigns/days.ts'
 import { circleOf } from '../circles/index.ts'
 
 /**
@@ -54,6 +55,8 @@ export interface CampaignPage {
    * one without needing to know why.
    */
   nextStates: CampaignState[]
+  /** On a break, the day it comes back by itself. */
+  backOn: string | null
   gameId: string | null
   gameName: string | null
   quorum: number | null
@@ -121,6 +124,7 @@ export async function campaignPage(
     name: campaign.name,
     state: campaign.state,
     nextStates: nextStatesOf(campaign.state),
+    backOn: campaign.backOn,
     gameId: campaign.gameId,
     gameName: row.gameName,
     quorum: campaign.quorum,
@@ -142,7 +146,7 @@ export async function campaignPage(
     roster: await rosterOf(env, campaignId),
     upcoming,
     calledOff: ahead.filter(row => row.state === 'CANCELLED'),
-    upcomingNote: noteFor(campaign.state, cadence, remaining, upcoming.length, ahead.length)
+    upcomingNote: noteFor(campaign, cadence, remaining, upcoming.length, ahead.length)
   }
 }
 
@@ -194,7 +198,7 @@ function nextStatesOf(state: CampaignState): CampaignState[] {
 }
 
 function noteFor(
-  state: CampaignState,
+  { state, backOn }: Pick<typeof schema.campaigns.$inferSelect, 'state' | 'backOn'>,
   cadence: Cadence,
   remaining: number | null,
   upcoming: number,
@@ -208,7 +212,7 @@ function noteFor(
     return 'Nothing on the calendar yet. Add each Session 0 here, and set a regular time in Settings when you’re ready.'
   }
   if (state === 'HIATUS') {
-    return 'It’s on a break, so no sessions show until you bring it back.'
+    return `It’s on a break, so no sessions show until ${backOn ? longDay(backOn) : 'you bring it back'}.`
   }
   if (ahead > 0) {
     return 'Every session ahead is called off. Put one back on, or add another.'

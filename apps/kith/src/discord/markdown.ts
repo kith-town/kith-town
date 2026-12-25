@@ -37,3 +37,8 @@ export function placeText(place: string): string {
     .map((part, i) => (i % 2 ? part : escapeMarkdown(part)))
     .join('')
 }
+
+/** A session's note from its GM, for a post: a line of its own, set apart from Kith's words. */
+export function noteText(note: string): string {
+  return `> ${placeText(note).replace(/^[#>-]/, '\\$&')}`
+}

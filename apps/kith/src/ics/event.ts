@@ -27,6 +27,7 @@ export async function icsEventFor(target: ProjectionTarget): Promise<IcsEvent> {
     endsAt: session.endsAt,
     summary: sessionTitle(target),
     location: session.location ?? null,
+    description: session.note,
     // A session nobody has confirmed is `TENTATIVE`, which is a real ICS status
     // and reads in a client exactly as it reads in Discord. `CANCELLED` is
     // emitted rather than the event being dropped: dropping it leaves the event

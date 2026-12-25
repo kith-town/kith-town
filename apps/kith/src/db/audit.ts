@@ -16,6 +16,9 @@
 /** A session is off, said before it was to be played. */
 export const SESSION_CANCELLED = 'session.cancel'
 
+/** Its GM wrote the party a note about it, changed it or took it off (`src/sessions/note.ts`). */
+export const SESSION_NOTED = 'session.note'
+
 /** A session's date changed. Written wherever a session moves, by anybody. */
 export const SESSION_MOVED = 'session.move'
 

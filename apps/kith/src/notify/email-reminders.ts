@@ -283,7 +283,13 @@ export async function emailDayOf(
         row.userId,
         `day-of:${target.session.startsAt}`,
         `${title} is ${day}`,
-        [`${title} is ${day}: ${inZone(startsAt, zone)}.`, ask, '', `${SITE}/inbox`]
+        [
+          `${title} is ${day}: ${inZone(startsAt, zone)}.`,
+          ...(target.session.note ? ['', `Note: ${target.session.note}`, ''] : []),
+          ask,
+          '',
+          `${SITE}/inbox`
+        ]
       )
       if (outcome === 'sent') sent.push(row.userId)
     }

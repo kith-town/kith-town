@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { comingDay, dayInMonth, inDays, time } from '../format.ts'
+import { SessionNote } from './SessionNote.tsx'
 
 /**
  * How a session looks in any list of them: its day and hour, what it is, how it stands where that
@@ -10,6 +11,7 @@ export function SessionLine({
   startsAt,
   title,
   under = [],
+  note,
   status,
   out,
   action,
@@ -22,6 +24,8 @@ export function SessionLine({
   title: ReactNode
   /** The smaller words under its title. */
   under?: (ReactNode | null)[]
+  /** Its GM's word to the party. */
+  note?: string | null | undefined
   status?: ReactNode
   /** Who can't make it: the one thing on it in red. */
   out?: string | null
@@ -56,6 +60,7 @@ export function SessionLine({
             ))}
           </p>
         ) : null}
+        {off ? null : <SessionNote note={note} />}
       </div>
       <p className="session-status">{status}</p>
       <p className="session-out">{out}</p>

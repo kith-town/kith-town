@@ -56,6 +56,8 @@ export interface SessionDetail {
   endsAt: number
   state: string
   location: string | null
+  /** Its GM's word to the party. */
+  note: string | null
   /** Whether that is its own, or its campaign's usual one. */
   placeSaid: boolean
   voiceChannelId: string | null
@@ -104,6 +106,7 @@ export async function sessionDetail(
     endsAt: session.endsAt,
     state: session.state,
     location: session.location ?? null,
+    note: session.note,
     // Moved on a calendar, it has a place in words and no type of its own.
     placeSaid:
       session.locationType !== null ||

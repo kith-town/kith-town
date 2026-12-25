@@ -40,6 +40,7 @@ import { pollSettleRoutes } from './poll-settle-routes.ts'
 import { circleRoutes } from './circle-routes.ts'
 import { discordPickRoutes } from './discord-pick-routes.ts'
 import { tableRoutes } from './table-routes.ts'
+import { campaignLifeRoutes } from './campaign-life-routes.ts'
 import { campaignRoutes } from './campaign-routes.ts'
 import { rosterRoutes } from './roster-routes.ts'
 import { inviteRoutes } from './invite-routes.ts'
@@ -58,6 +59,7 @@ import { makeCampaignRoutes } from './make-campaign-routes.ts'
 import { circleAdminRoutes } from './circle-admin-routes.ts'
 import { sessionChangeRoutes } from './session-change-routes.ts'
 import { sessionRecordRoutes } from './session-record-routes.ts'
+import { skipRoutes } from './skip-routes.ts'
 import { sessionRoutes } from './session-routes.ts'
 import { tableWritesRoutes } from './table-writes-routes.ts'
 import {
@@ -434,6 +436,7 @@ export function v1Routes(door: V1Door = SITE_DOOR) {
   pollSettleRoutes(v1)
   tableRoutes(v1)
   campaignRoutes(v1)
+  campaignLifeRoutes(v1)
   makeOnRoutes(v1)
   rosterRoutes(v1)
   inviteRoutes(v1)
@@ -453,6 +456,7 @@ export function v1Routes(door: V1Door = SITE_DOOR) {
   sessionRoutes(v1)
   sessionChangeRoutes(v1)
   sessionRecordRoutes(v1)
+  skipRoutes(v1)
   tableWritesRoutes(v1)
   circleRoutes(v1)
   discordPickRoutes(v1)

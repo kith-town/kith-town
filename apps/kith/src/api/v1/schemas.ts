@@ -128,6 +128,9 @@ export const Listing = z
         'Your invite to its circle’s Discord server, while you play in the campaign and aren’t there yet.'
     }),
     channelUrl: z.string().nullable(),
+    backOn: z.string().nullable().optional().openapi({
+      description: 'On a break, the day it comes back, as YYYY-MM-DD; null when nobody has said.'
+    }),
     circle: z
       .object({ id: z.string(), name: z.string(), slug: z.string().nullable() })
       .openapi({ description: 'The circle that runs it; `slug` is null without a public page.' })
@@ -237,6 +240,9 @@ export const Session = z
     endsAt: z.number().int(),
     state: z.string(),
     location: z.string().nullable(),
+    note: z.string().nullable().optional().openapi({
+      description: 'Its GM’s word to the party. Null when there is none.'
+    }),
     attendance: z.array(
       z.object({ person: Person, intent: z.enum(['in', 'out', 'maybe']).nullable() })
     )
@@ -421,6 +427,10 @@ export const CampaignPlan = z
     nextStates: z
       .array(CampaignStateEnum)
       .openapi({ description: 'Where it may go from here. Empty once concluded.' }),
+    backOn: z.string().nullable().openapi({
+      description:
+        'On a break, the day it comes back by itself, as YYYY-MM-DD in its own zone; null for when its GM says.'
+    }),
     system: z
       .string()
       .nullable()

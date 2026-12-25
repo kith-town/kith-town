@@ -51,6 +51,7 @@ export const session = (number: number, startsAt: number, over: Record<string, u
   endsAt: startsAt + 14_400,
   state: 'SCHEDULED',
   location: null,
+  note: null,
   placeSaid: false,
   voiceChannelId: null,
   campaignId: 'lantern',
@@ -76,6 +77,7 @@ export const session = (number: number, startsAt: number, over: Record<string, u
     unlock: false,
     playWithout: false,
     change: true,
+    note: true,
     cancel: true,
     restore: false,
     neverHappened: false
@@ -91,6 +93,7 @@ export const upcoming = (number: number, startsAt: number) => ({
   startsAt,
   endsAt: startsAt + 14_400,
   state: 'SCHEDULED',
+  note: null,
   inJeopardy: false
 })
 export const plan = (sessions: object[], calledOff: object[] = []) => ({
@@ -126,6 +129,7 @@ export const plan = (sessions: object[], calledOff: object[] = []) => ({
   regular: { made: [], others: [], off: [], highest: 0, byHand: [] },
   upcoming: sessions,
   calledOff,
+  backOn: null,
   upcomingNote: null
 })
 export const tables = {
