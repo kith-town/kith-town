@@ -19,58 +19,13 @@
  * A site whose builds need more hands `workersBuilds` its own table.
  */
 
-import { spawnSync } from 'node:child_process'
-import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import type { BuildEnv, Shell } from './shell'
 
-/** The build's variables (`process.env`, or a test's stand-in). */
-export type BuildEnv = Record<string, string | undefined>
-
-/** What the commands touch outside themselves, so a site's tests can stand in for it. */
-export interface Shell {
-  /** Run a command with the build's output; throws when it fails. */
-  run(cmd: readonly string[], opts?: { cwd?: string; env?: BuildEnv }): void
-  /** A command's output, or null when it fails. */
-  read(cmd: readonly string[], cwd?: string): string | null
-  /** A file's text. */
-  file(path: string): string
-}
-
-/** The real shell: child processes run from `root`, their output the build's. */
-export function nodeShell(root: string): Shell {
-  return {
-    run(cmd, opts = {}) {
-      process.stdout.write(`$ ${cmd.join(' ')}\n`)
-      const [bin = '', ...args] = cmd
-      const proc = spawnSync(bin, args, {
-        cwd: opts.cwd ?? root,
-        env: { ...process.env, ...opts.env },
-        stdio: 'inherit'
-      })
-      if (proc.status !== 0) throw new Error(`${cmd.join(' ')} ${why(proc)}`)
-    },
-    read(cmd, cwd = root) {
-      const [bin = '', ...args] = cmd
-      const proc = spawnSync(bin, args, { cwd, encoding: 'utf8' })
-      if (proc.status === 0) return proc.stdout
-      if (proc.error) process.stderr.write(`${cmd.join(' ')} ${why(proc)}\n`)
-      return null
-    },
-    file: path => readFileSync(path, 'utf8')
-  }
-}
-
-/** Why a process failed: its exit code, the signal that killed it, or why it never started. */
-function why(proc: {
-  status: number | null
-  signal: NodeJS.Signals | null
-  error?: Error
-}): string {
-  if (proc.error) return `could not run: ${proc.error.message}`
-  if (proc.signal) return `was killed by ${proc.signal}`
-  return `exited ${proc.status}`
-}
+export type { BuildEnv, Shell } from './shell'
+export { nodeShell } from './shell'
 
 function git(sh: Shell, args: readonly string[]): string {
   const out = sh.read(['git', ...args])
@@ -331,6 +286,19 @@ export interface DeployStaging {
   readonly headers?: string
 }
 
+/**
+ * The live site's hashed files, kept in the next release for a day (`kithtown gates carry-assets`),
+ * so a page from just before a deploy still finds its styles and scripts.
+ */
+export interface DeployCarry {
+  /** Where production answers: `https://lantern.town`. */
+  readonly production: string
+  /** Where staging answers. Absent: a staging deploy carries nothing. */
+  readonly staging?: string
+  /** The folder of content-hashed files, as it is served. Default Astro's `/_astro/`. */
+  readonly prefix?: string
+}
+
 /** The site's Worker: its build and its deploy. */
 export interface DeploySite {
   /** The site's folder, relative to the root, where its wrangler config is: `apps/web`. */
@@ -365,6 +333,8 @@ export interface DeploySite {
   /** Runs after `wrangler deploy` on the production branch: a smoke check, say. `targetOf(env)` says where it went. */
   readonly afterDeploy?: BuildCommand
   readonly database?: DeployDatabase
+  /** The last release's hashed files, kept in this one. Only with `cf`, whose build is in one place. */
+  readonly carry?: DeployCarry
   /** A Preview per branch (the `preview` command). Absent: no `preview` command. */
   readonly preview?: DeployPreview
 }
@@ -434,7 +404,7 @@ export function deployBuildEnv(
  *
  * - `build`: the site's build, its commit (and off production its Preview's origin) set;
  * - `deploy` (production only): the database's migrations, so the Worker never runs ahead of its
- *   tables, `wrangler deploy`, then `afterDeploy`;
+ *   tables, the live release's hashed files (`site.carry`), `wrangler deploy`, then `afterDeploy`;
  * - `preview` (never production): the Previews' database, then `wrangler preview` under the
  *   branch's name, checked to answer where the build linked;
  * - `deploy-bot` (production only): the bot's `wrangler deploy`, then its `afterDeploy`.
@@ -452,6 +422,7 @@ export function deployPreset(options: DeployPresetOptions): Record<string, Build
   const production = options.production ?? 'main'
   const { site, bot, cf = false } = options
   if (cf && site.preview) throw new Error('site.preview is on wrangler alone: leave it out with cf')
+  if (site.carry && !cf) throw new Error('site.carry is on cf alone')
   const siteDir = join(options.root, site.dir)
   const builtConfig = cf ? `${site.dir}/${CF_BUILT_CONFIG}` : site.builtConfig
   const migrate = (name: string, sh: Shell, flags: readonly string[] = []): void => {
@@ -547,6 +518,12 @@ export function deployPreset(options: DeployPresetOptions): Record<string, Build
           execute({ command: triggers.map(t => `DROP TRIGGER IF EXISTS ${t};`).join(' ') })
         migrate(name, sh, envFlags(staging))
         if (sql) execute({ file: sql })
+      }
+      const live = staging ? site.carry?.staging : site.carry?.production
+      if (live) {
+        const folder = `${CF_OUTPUT}/assets`
+        const from = [`--site=${live}`, `--prefix=${site.carry?.prefix ?? '/_astro/'}`]
+        sh.run(['bunx', 'kithtown', 'gates', 'carry-assets', folder, ...from], { cwd: siteDir })
       }
       sh.run(
         cf

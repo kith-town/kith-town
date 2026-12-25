@@ -376,6 +376,29 @@ describe('deployPreset', () => {
     expect(() => deployPreset({ ...options, cf: true })).toThrow('site.preview')
   })
 
+  test('carries the live release’s files from the site it deploys to, just before it ships', () => {
+    const { sh, ran } = fakeShell()
+    const site = {
+      dir: 'apps/web',
+      worker: 'lantern',
+      commitVar: 'PUBLIC_COMMIT_REF',
+      carry: { production: 'https://lantern.town', prefix: '/assets/' }
+    }
+    const named = { ...sh, file: () => JSON.stringify({ name: 'lantern' }) }
+    deployPreset({ root: '/repo', cf: true, site }).deploy?.({ WORKERS_CI_BRANCH: 'main' }, named)
+    expect(ran.map(r => r.cmd)).toEqual([
+      'bunx kithtown gates carry-assets .cloudflare/output/v1/workers/default/assets --site=https://lantern.town --prefix=/assets/',
+      'bunx cf deploy --prebuilt --force'
+    ])
+    // Staging has its own files: without its address nothing is carried into it.
+    ran.length = 0
+    const staging = { vars: {}, worker: 'lantern' }
+    const env = { WORKERS_CI_BRANCH: 'main', TARGET: 'staging' }
+    deployPreset({ root: '/repo', cf: true, site: { ...site, staging } }).deploy?.(env, named)
+    expect(ran.map(r => r.cmd)).toEqual(['bunx cf deploy --prebuilt --force'])
+    expect(() => deployPreset({ root: '/repo', site })).toThrow('site.carry')
+  })
+
   test('a staging deploy refuses the live Worker’s own Workers Builds build', () => {
     const { sh, ran } = fakeShell()
     const commands = deployPreset({

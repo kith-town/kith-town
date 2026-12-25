@@ -8,6 +8,7 @@ import { urlsetXml } from '@kithtown/astro/urlset'
 import { loadAbout } from '@kithtown/core'
 import { howToIndexHtml, howToTopicHtml } from '@kithtown/core/how-to'
 import { themeHeadScript } from '@kithtown/ui/theme-toggle'
+import { firstLoadHeadScript } from '@kithtown/worker/errors/browser'
 import type { Plugin } from 'vite'
 import { HOW_TO } from '../src/how-to.ts'
 import { MODE } from './src/mode-options.ts'
@@ -89,6 +90,18 @@ function modeHead(): Plugin {
                 injectTo: 'head'
               }
             ]
+    }
+  }
+}
+
+/** Ahead of the page's own files: a stylesheet or script a deploy is still bringing reloads the page. */
+function firstLoad(): Plugin {
+  return {
+    name: 'kith-first-load',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler: () => [{ tag: 'script', children: firstLoadHeadScript(), injectTo: 'head-prepend' }]
     }
   }
 }
@@ -189,7 +202,7 @@ function ownOrigin(): Plugin {
 
 export default defineConfig({
   define: { KITH_ORIGIN: JSON.stringify(ORIGIN) },
-  plugins: [react(), changelog(), about(), modeHead(), ownOrigin(), ownPages()],
+  plugins: [react(), changelog(), about(), modeHead(), firstLoad(), ownOrigin(), ownPages()],
   publicDir: '../public',
   build: {
     outDir: '../dist',

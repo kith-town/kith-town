@@ -67,6 +67,8 @@ observability.installChunkRecovery()
 
 `installChunkRecovery` reloads the page once when a script it loads on demand is gone after a deploy. Offline it leaves the page alone and the import fails, so handle that where you import.
 
+`firstLoadHeadScript()` is an inline script for the top of the head, ahead of every stylesheet: a page whose own stylesheet or script fails while it first loads (a deploy still reaching everywhere) reloads, three times at most, then not again for five minutes.
+
 Never logged: a page's query or hash (stripped from every URL in a report), what a player wrote, an address (the rate limiter's key only).
 
 MIT. Part of [the Kith Framework](https://dev.kith.town).

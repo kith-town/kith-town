@@ -14,8 +14,8 @@ set -euo pipefail
 target="${1:-production}"
 # database: the id of the D1 database this target in cloudflare.config.ts binds; cf takes no names.
 case "$target" in
-  production) database=6d2002e5-7c34-48ee-8177-7d29422160ce ;; # orrey
-  staging) database=957ed674-0c84-4e8c-a25b-3c93af0faf87; export KITH_ORIGIN=https://staging.kith.town ;;
+  production) database=6d2002e5-7c34-48ee-8177-7d29422160ce live=https://kith.town ;; # orrey
+  staging) database=957ed674-0c84-4e8c-a25b-3c93af0faf87 live=https://staging.kith.town; export KITH_ORIGIN=$live ;;
   *) echo "bin/deploy: production or staging, not '$target'" >&2; exit 2 ;;
 esac
 : "${CLOUDFLARE_API_TOKEN:?set CLOUDFLARE_API_TOKEN (a key in the kith-town-ci 1Password Environment, loaded by the shared Deploy)}"
@@ -35,6 +35,8 @@ bunx cf d1 migrations apply "$database" --dir drizzle
 if [ "$target" = staging ]; then
   bunx cf d1 query "$database" --sql="$(cat staging.sql)"
 fi
+# The live release's hashed files stay in this one for a day: a page from just before the deploy still finds its styles.
+bun ../../packages/gates/dist/bin.js carry-assets dist --site="$live" --prefix=/assets/
 # --force: the config wins over a dashboard edit; without it cf stops here, the database already migrated.
 # Cloudflare sometimes answers its queue settings with an unknown error (10013) that passes in seconds, the Worker
 # already up. Deploying again is safe, so that error alone gets two more tries; anything else stops here.

@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { carryAssets } from './carry-assets'
 import { botOnly, noRulesText } from './hygiene'
 import type { GatesConfig } from './registry'
 import { GatesConfigError, gatesConfigProblems, runGates } from './registry'
@@ -22,7 +23,8 @@ export function configOrder(bun: boolean = isBun()): readonly string[] {
 
 const USAGE = `Usage:
   kithtown-gates [ids…] [--profile=<p> | --fast] [--areas=a,b] [--skip=a,b] [--jobs=N] [--list] [--verbose] [--config=<file>]
-  kithtown-gates hygiene [--only=no-rules-text,bot-only]`
+  kithtown-gates hygiene [--only=no-rules-text,bot-only]
+  kithtown-gates carry-assets <build folder> --site=<https://…> --prefix=</assets/>`
 
 /** Where `main` reads and prints. */
 export interface CliOptions {
@@ -43,6 +45,29 @@ export async function main(argv: readonly string[], options: CliOptions = {}): P
   if (argv[0] === 'hygiene') {
     // The CLI's sets take no exemptions; a site that needs one builds the set in its own script.
     return runRuleSets([noRulesText(), botOnly()], argv.slice(1), { root: cwd, ...io })
+  }
+  if (argv[0] === 'carry-assets') {
+    const value = (name: string): string | undefined =>
+      argv.find(arg => arg.startsWith(`--${name}=`))?.slice(name.length + 3)
+    const dir = argv.slice(1).find(arg => !arg.startsWith('--'))
+    const site = value('site')
+    const prefix = value('prefix')
+    if (!dir || !site || !prefix) {
+      error(USAGE)
+      return 2
+    }
+    try {
+      await carryAssets({
+        dir: resolve(cwd, dir),
+        site,
+        prefix,
+        ...(options.log ? { log: options.log } : {})
+      })
+      return 0
+    } catch (caught) {
+      error(`✗ carry-assets: ${caught instanceof Error ? caught.message : String(caught)}`)
+      return 1
+    }
   }
   const flag = argv.find(arg => arg.startsWith('--config='))
   const rest = argv.filter(arg => arg !== flag)
