@@ -102,10 +102,10 @@ export class StShare extends StElement {
         accent-color: var(--_brand);
         cursor: inherit;
       }
+      /* An answer that can't be taken still says why, so its words are muted, never faded. */
       input[type='radio']:disabled,
       input[type='radio']:disabled ~ .words {
         cursor: not-allowed;
-        opacity: 0.55;
       }
       .words {
         display: flex;
@@ -119,6 +119,9 @@ export class StShare extends StElement {
       [part='description'] {
         color: var(--_ink-muted);
         font-size: var(--_text-sm);
+      }
+      input[type='radio']:disabled ~ .words [part='label'] {
+        color: var(--_ink-muted);
       }
       [part='item'] {
         display: contents;

@@ -32,7 +32,7 @@ describe('notationProblem', () => {
     for (const notation of ['4d6+2L', '5d10+2S{7}', '1d20-1H', '3d6*2!']) {
       expect(notationProblem(notation)).toContain('last')
     }
-    expect(notationProblem('2d6+')).toContain('dice notation')
+    expect(notationProblem('2d6+')).toBe('The notation ends where more is expected.')
   })
 
   test('names what is wrong', () => {
@@ -45,9 +45,10 @@ describe('notationProblem', () => {
   })
 
   test('holds every die form to the caps', () => {
-    for (const notation of ['101d%', '101dF', '101g6', '101DD6', '9999999d%']) {
+    for (const notation of ['101d%', '101dF', '101g6', '101DD6']) {
       expect(notationProblem(notation)).toContain('dice in a roll')
     }
+    expect(notationProblem('9999999d%')).toContain('at most 10000 dice')
     expect(notationProblem('2DD1001')).toContain('sides')
   })
 
@@ -64,6 +65,13 @@ describe('notationProblem', () => {
     expect(notationProblem('100d6!!{>0}')).toContain('top face')
     expect(notationProblem('100d6x>1')).toContain('top face')
     expect(notationProblem('3d{a,b,c}')).toContain('numbered')
+  })
+
+  test('refuses arithmetic a list of dice and a sum cannot show', () => {
+    for (const notation of ['(1d8+4)*2', '1d6*1d6', '{1d20,1d20}kl+5']) {
+      expect(notationProblem(notation)).toContain('added or taken away')
+    }
+    expect(notationProblem('1d20-1d4+2')).toBeNull()
   })
 
   test('trims what it is given', () => {
@@ -96,7 +104,9 @@ describe('rollNotation', () => {
   test('says why when it refuses', () => {
     expect(rollNotation('101d6')).toEqual({ problem: notationProblem('101d6') ?? '' })
     expect(rollNotation('fireball')).toHaveProperty('problem')
-    expect(rollNotation('5d3U')).toEqual({ problem: expect.stringContaining('can’t be rolled') })
+    expect(rollNotation('5d3U')).toEqual({
+      problem: '5 dice cannot all differ on a die of 3 faces.'
+    })
   })
 
   test('refuses a roll that grows past the pool, or a total too big to show', () => {
