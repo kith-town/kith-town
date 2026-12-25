@@ -85,7 +85,7 @@
         "@kithtown/core": "workspace:*",
         "@kithtown/ui": "workspace:*",
         "@lit-labs/ssr": "4.1.0",
-        "@randsum/ui": "10.0.0",
+        "@randsum/ui": "10.1.0",
         "astro": "^7.5.2",
         "lit": "^3.3.3",
         "marked": "^18.4.2",
@@ -113,14 +113,14 @@
     },
     "packages/api": {
       "name": "@kithtown/api",
-      "version": "5.1.0",
+      "version": "5.2.0",
       "dependencies": {
         "@kithtown/core": "workspace:^",
       },
     },
     "packages/astro": {
       "name": "@kithtown/astro",
-      "version": "5.1.0",
+      "version": "5.2.0",
       "dependencies": {
         "@astrojs/sitemap": "^3.7.8",
         "@kithtown/api": "workspace:^",
@@ -145,10 +145,10 @@
     },
     "packages/bot": {
       "name": "@kithtown/bot",
-      "version": "5.1.0",
+      "version": "5.2.0",
       "dependencies": {
-        "@randsum/discord": "10.0.0",
-        "@randsum/roller": "~10.0.0",
+        "@randsum/discord": "10.1.0",
+        "@randsum/roller": "~10.1.0",
       },
       "devDependencies": {
         "discord-api-types": "0.38.64",
@@ -156,29 +156,29 @@
     },
     "packages/client": {
       "name": "@kithtown/client",
-      "version": "5.1.0",
+      "version": "5.2.0",
     },
     "packages/core": {
       "name": "@kithtown/core",
-      "version": "5.1.0",
+      "version": "5.2.0",
     },
     "packages/create-kithtown": {
       "name": "create-kithtown",
-      "version": "5.1.0",
+      "version": "5.2.0",
       "bin": {
         "create-kithtown": "./dist/bin.js",
       },
     },
     "packages/gates": {
       "name": "@kithtown/gates",
-      "version": "5.1.0",
+      "version": "5.2.0",
       "bin": {
         "kithtown-gates": "./dist/bin.js",
       },
     },
     "packages/kithtown": {
       "name": "kithtown",
-      "version": "5.1.0",
+      "version": "5.2.0",
       "bin": {
         "kithtown": "./bin/kithtown.js",
       },
@@ -214,7 +214,7 @@
     },
     "packages/rules": {
       "name": "@kithtown/rules",
-      "version": "5.1.0",
+      "version": "5.2.0",
       "bin": {
         "kithtown-rules": "./dist/bin.js",
       },
@@ -230,7 +230,7 @@
     },
     "packages/ui": {
       "name": "@kithtown/ui",
-      "version": "5.1.0",
+      "version": "5.2.0",
       "dependencies": {
         "@kithtown/core": "workspace:*",
         "lit": "^3.3.3",
@@ -263,7 +263,7 @@
     },
     "packages/worker": {
       "name": "@kithtown/worker",
-      "version": "5.1.0",
+      "version": "5.2.0",
       "dependencies": {
         "@kithtown/client": "workspace:^",
         "@kithtown/core": "workspace:^",
@@ -811,13 +811,13 @@
 
     "@poppinss/exception": ["@poppinss/exception@1.2.3", "", {}, "sha512-dCED+QRChTVatE9ibtoaxc+WkdzOSjYTKi/+uacHWIsfodVfpsueo3+DKpgU5Px8qXjgmXkSvhXvSCz3fnP9lw=="],
 
-    "@randsum/discord": ["@randsum/discord@10.0.0", "", { "dependencies": { "@discordjs/builders": "1.15.0", "@randsum/roller": "~10.0.0", "discord-api-types": "0.38.63" } }, "sha512-xY4xMunofo16iWsuCkgjYCq/MsxgjDKFvvkaebk7PoNDDZcZ1LEXeqPNAlcdxnuBjtuQiJAgyCYl5n3w0R54ow=="],
+    "@randsum/discord": ["@randsum/discord@10.1.0", "", { "dependencies": { "@discordjs/builders": "1.15.0", "@randsum/roller": "~10.1.0", "discord-api-types": "0.38.63" } }, "sha512-6GovTco1PxIdL1hH2KcMvolAigQuBPJCTZO57smowWsPfO9h5QXz4iBH9no1gBHXTnvT8FdghE4V0wUnEXXlHg=="],
 
-    "@randsum/games": ["@randsum/games@10.0.0", "", { "dependencies": { "@randsum/roller": "~10.0.0" } }, "sha512-0fpDSM6YiAZOMsMXhNjXLx9gY07JcbWFURlt0sOjKupTiDrN8lOxo80XL+HY+ydpoUFPmrF5LNdbRj3oTrOYQQ=="],
+    "@randsum/games": ["@randsum/games@10.1.0", "", { "dependencies": { "@randsum/roller": "~10.1.0" } }, "sha512-MOp20LtZyrLvAgdgre5Qk4pNtRQg3V3/OgDgtOPF3w8Uvsw866oqlqB5EQULotBHAuYlV3+K46JLTN1PxQY1bg=="],
 
-    "@randsum/roller": ["@randsum/roller@10.0.0", "", {}, "sha512-xJ4f0JTSN1xVWTiiBtH9BCuJJCmgknHXxFch+JEFy8n91lfZsIYorhpvVvBhhUJO/4OU4ycqW7g+wE6ebqpDeQ=="],
+    "@randsum/roller": ["@randsum/roller@10.1.0", "", {}, "sha512-Dr0Kyd2loVFhyGTwWSmxO2josrPa9TrnosRBveoslmtplvpGF1oFgUJREfm3ZY33an0IrBlTOGpvyeIogOgYUg=="],
 
-    "@randsum/ui": ["@randsum/ui@10.0.0", "", { "dependencies": { "@randsum/games": "~10.0.0", "@randsum/roller": "~10.0.0", "lit": "3.3.3" }, "peerDependencies": { "@lit-labs/ssr": ">=3", "astro": ">=5", "react": ">=18", "react-native": ">=0.76", "svelte": ">=5", "vue": ">=3.3" }, "optionalPeers": ["@lit-labs/ssr", "astro", "react", "react-native", "svelte", "vue"] }, "sha512-TDRHKsGD//n0R0N2ycFvdcaP6amtKmtyVmmn9RcSoazecbEEBA1dwsVR8okVOHo7l952/l2P5RZP2zFoHPb9UA=="],
+    "@randsum/ui": ["@randsum/ui@10.1.0", "", { "dependencies": { "@randsum/games": "~10.1.0", "@randsum/roller": "~10.1.0", "lit": "3.3.3" }, "peerDependencies": { "@lit-labs/ssr": ">=3", "astro": ">=5", "react": ">=18", "react-native": ">=0.76", "svelte": ">=5", "vue": ">=3.3" }, "optionalPeers": ["@lit-labs/ssr", "astro", "react", "react-native", "svelte", "vue"] }, "sha512-0L59MHY/6hPKk89mg1EFUfef8BOMbAeEW1NsrDxoMfQrJp5Nd4zw7jydtGVbdN5eMFy5I3Qu/g+RzBpqpEs30A=="],
 
     "@resvg/resvg-js": ["@resvg/resvg-js@2.6.2", "", { "optionalDependencies": { "@resvg/resvg-js-android-arm-eabi": "2.6.2", "@resvg/resvg-js-android-arm64": "2.6.2", "@resvg/resvg-js-darwin-arm64": "2.6.2", "@resvg/resvg-js-darwin-x64": "2.6.2", "@resvg/resvg-js-linux-arm-gnueabihf": "2.6.2", "@resvg/resvg-js-linux-arm64-gnu": "2.6.2", "@resvg/resvg-js-linux-arm64-musl": "2.6.2", "@resvg/resvg-js-linux-x64-gnu": "2.6.2", "@resvg/resvg-js-linux-x64-musl": "2.6.2", "@resvg/resvg-js-win32-arm64-msvc": "2.6.2", "@resvg/resvg-js-win32-ia32-msvc": "2.6.2", "@resvg/resvg-js-win32-x64-msvc": "2.6.2" } }, "sha512-xBaJish5OeGmniDj9cW5PRa/PtmuVU3ziqrbr5xJj901ZDN4TosrVaNZpEiLZAxdfnhAe7uQ7QFWfjPe9d9K2Q=="],
 
