@@ -562,9 +562,6 @@ export function createBrowserObservability(
   }
 }
 
-/** sessionStorage key: how often this tab reloaded for a first load with a file missing, and when. */
-const FIRST_LOAD_KEY = 'first-load-reloads'
-
 /**
  * An inline head script that reloads a page whose own stylesheet or script fails while it first
  * loads, before any code of the app runs to notice ({@link ChunkRecoveryDeps} covers the rest).
@@ -575,10 +572,10 @@ const FIRST_LOAD_KEY = 'first-load-reloads'
  *
  * Put it in the head ahead of every stylesheet and script. It hears same-origin
  * `<link rel="stylesheet">` and `<script src>` alone, until the page's `load`; it tries three
- * times, 1.5 seconds apart, then leaves the page as it is until five minutes after the last. Offline, or with no
- * session storage to count in, it does nothing.
+ * times, 1.5 seconds apart, then leaves the page as it is until five minutes after the last.
+ * Offline, or with no session storage to count in, it does nothing.
  */
 export function firstLoadHeadScript(): string {
-  const key = JSON.stringify(FIRST_LOAD_KEY)
-  return `(function(){var w=0;function f(e){var t=e.target,u=t&&(t.tagName==='SCRIPT'?t.src:t.tagName==='LINK'&&t.rel==='stylesheet'?t.href:'');if(!u||w||u.indexOf(location.origin+'/')||navigator.onLine===false)return;try{var n=Date.now(),s=JSON.parse(sessionStorage.getItem(${key})||'null');if(!s||!(n-s.at>=0&&n-s.at<300000))s={n:0};if(s.n>=3)return;s.n++;s.at=n;sessionStorage.setItem(${key},JSON.stringify(s))}catch(x){return}w=1;setTimeout(function(){location.reload()},1500)}addEventListener('error',f,true);addEventListener('load',function(){removeEventListener('error',f,true)})})()`
+  // `first-load-reloads`: how often this tab has reloaded for this, and when last.
+  return `(function(){var w=0;function f(e){var t=e.target,u=t&&(t.tagName==='SCRIPT'?t.src:t.tagName==='LINK'&&t.rel==='stylesheet'?t.href:'');if(!u||w||u.indexOf(location.origin+'/')||navigator.onLine===false)return;try{var n=Date.now(),s=JSON.parse(sessionStorage.getItem('first-load-reloads')||'null');if(!s||!(n-s.at>=0&&n-s.at<300000))s={n:0};if(s.n>=3)return;s.n++;s.at=n;sessionStorage.setItem('first-load-reloads',JSON.stringify(s))}catch(x){return}w=1;setTimeout(function(){location.reload()},1500)}addEventListener('error',f,true);addEventListener('load',function(){removeEventListener('error',f,true)})})()`
 }
