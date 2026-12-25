@@ -18,6 +18,9 @@ import { canAct } from './visibility.ts'
  */
 export type WikiPage = typeof wikiPages.$inferSelect
 
+/** A page's `sheetMark` while its player has no character yet: it has their own name. */
+export const NO_CHARACTER = 'none'
+
 /** Who plays a character's page now. */
 export interface Playing {
   person: PersonId
@@ -97,8 +100,11 @@ export function readerOf(
     const key = nameKey(title)
     if (!byTitle.has(key)) byTitle.set(key, page)
   }
-  // One players see before one they don't, and what a page is called now before what one was.
-  for (const page of [...pages].sort((a, b) => a.hidden - b.hidden)) add(page.title, page)
+  // One players see before one they don't, one somebody named before one with a player's own name,
+  // and what a page is called now before what one was.
+  const unnamed = (page: WikiPage) => Number(page.sheetMark === NO_CHARACTER)
+  for (const page of [...pages].sort((a, b) => a.hidden - b.hidden || unnamed(a) - unnamed(b)))
+    add(page.title, page)
   for (const page of pages)
     for (const old of page.oldTitles) if (gm || !old.gm) add(old.title, page)
   return { campaignId, person, gm, pages, playing, find: title => byTitle.get(nameKey(title)) }

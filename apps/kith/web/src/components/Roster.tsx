@@ -5,7 +5,7 @@ import type { Seat } from '../api.ts'
 /** Discord's own default face, for a seat whose person is told only to the party. */
 const ANONYMOUS_AVATAR = 'https://cdn.discordapp.com/embed/avatars/0.png'
 
-/** The roster as a table: Discord faces, characters, the GM lit, and for its GM what each has `said`. */
+/** The roster as a table: Discord faces, each character over who plays them, the GM lit, and for its GM what each has `said`. */
 export function RosterRows({
   seats,
   empty,
@@ -22,8 +22,7 @@ export function RosterRows({
       <thead className="visually-hidden">
         <tr>
           <th>Avatar</th>
-          <th>Player</th>
-          <th>Character</th>
+          <th>Character and player</th>
           {said ? <th>Next session</th> : null}
         </tr>
       </thead>
@@ -46,28 +45,30 @@ export function RosterRows({
                 }}
               />
             </td>
-            <td className="roster-user">
-              {seat.person?.name ?? <span className="muted">A player</span>}
-              {seat.state === 'waitlisted' ? <span className="muted"> (waitlist)</span> : null}
-            </td>
-            <td className="roster-character">
+            <td className="roster-who">
+              <strong>
+                {seat.role === 'gm' ? (
+                  (seat.person?.name ?? 'A GM')
+                ) : seat.character && seat.sheetUrl ? (
+                  <a
+                    // Through the hand-off only your own: it would make you an account there.
+                    href={seat.mine ? throughHandOff(seat.sheetUrl) : seat.sheetUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {seat.character}
+                  </a>
+                ) : (
+                  (seat.character ?? <span className="muted">No character yet</span>)
+                )}
+              </strong>
               {seat.role === 'gm' ? (
-                <span className="gm-word">GM</span>
+                <small className="gm-word">GM</small>
               ) : (
-                <>
-                  {seat.character && seat.sheetUrl ? (
-                    <a
-                      // Through the hand-off only your own: it would make you an account there.
-                      href={seat.mine ? throughHandOff(seat.sheetUrl) : seat.sheetUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {seat.character}
-                    </a>
-                  ) : (
-                    (seat.character ?? <span className="muted">No character yet</span>)
-                  )}
-                </>
+                <small className="muted">
+                  {seat.person?.name ?? 'A player'}
+                  {seat.state === 'waitlisted' ? ' (waitlist)' : null}
+                </small>
               )}
             </td>
             {said ? (

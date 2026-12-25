@@ -5,6 +5,7 @@ import { db, schema } from '../db/index.ts'
 import { wikiPages } from '../db/wiki-tables.ts'
 import type { Env } from '../env.ts'
 import { titleOf } from '../hub/wiki-characters.ts'
+import { NO_CHARACTER } from '../hub/wiki-pages.ts'
 import type { PersonId } from '../people.ts'
 import { fingerprint } from '../projection/fingerprint.ts'
 import type { Site } from '../sites.ts'
@@ -157,6 +158,8 @@ export async function forgetCharactersOf(
   for (const [sheet, whose] of sheets) marks.set(await fingerprint(sheet), whose)
   const knownTitles = new Set([...known].map(name => nameKey(titleOf(name))))
   const theirPages = pages.filter(({ campaignId, title, sheetMark }) => {
+    // Under their own name, which is no character's.
+    if (sheetMark === NO_CHARACTER) return false
     const byName = titled.get(at(campaignId, nameKey(title)))
     return (
       (sheetMark === null ? undefined : marks.get(sheetMark)) ??

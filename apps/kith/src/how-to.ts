@@ -251,7 +251,7 @@ export const HOW_TO: HowTo = {
       steps: [
         {
           title: 'Press “New page”.',
-          text: 'Give it a title and a kind. Each player’s character already has a page.'
+          text: 'Give it a title and a kind. Each player already has one, named after their character.'
         },
         {
           title: 'Link pages with [[.',

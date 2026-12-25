@@ -129,5 +129,6 @@ const rowOf = (page: FakeWikiPage): List['pages'][number] => ({
   summary: page.summary,
   pictureUrl: page.pictureUrl,
   hidden: page.hidden,
-  player: null
+  player: null,
+  noCharacter: false
 })

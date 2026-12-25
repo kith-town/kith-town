@@ -149,6 +149,8 @@ export interface WikiRow extends Titled {
   readonly pictureUrl: string | null
   /** On a character's page, who plays them. */
   readonly player: Named | null
+  /** That player has no character yet, so the page has their own name. */
+  readonly noCharacter?: boolean | undefined
 }
 
 export interface WikiList {
@@ -193,7 +195,7 @@ export interface WikiPage extends WikiRow {
   /** Unix seconds. */
   readonly changedAt: number | null
   readonly sheetUrl: string | null
-  /** A character in the party now, which says what it is called. */
+  /** A player's in the party now, which says what it is called. */
   readonly played: boolean
   readonly mayWrite: boolean
   readonly mayRun: boolean

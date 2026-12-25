@@ -1,6 +1,6 @@
 // <st-campaign-people>: who runs a campaign and who is in it, for the side of
 // its page and for the invite to it. Whoever runs it comes first, then the
-// players with their characters; the `actions` slot under them is for the one
+// players, each under their character; the `actions` slot under them is for the one
 // thing to press, such as Invite or Join.
 //
 //   <st-campaign-people .people=${[
@@ -20,7 +20,10 @@ export interface CampaignPersonShown {
   /** Runs the campaign. */
   readonly runs?: boolean | undefined
   readonly avatarUrl?: string | null | undefined
-  /** Under the name: who they play, or that they have nobody yet. */
+  /**
+   * Who a player plays, over their own name: without one, `no-character-label`. For whoever runs
+   * it, a line under their name.
+   */
   readonly detail?: string | null | undefined
   /** Their character's page: `detail` becomes a link to it. */
   readonly href?: string | null | undefined
@@ -68,14 +71,17 @@ export class StCampaignPeople extends StElement {
         font-weight: 600;
         object-fit: cover;
       }
-      .name,
-      .detail {
+      .first,
+      .under {
         display: block;
       }
-      .name {
+      .first {
         font-weight: 600;
       }
-      .detail,
+      .nobody {
+        color: var(--_ink-muted);
+      }
+      .under,
       p {
         color: var(--_ink-muted);
         font-size: var(--_text-sm);
@@ -99,7 +105,8 @@ export class StCampaignPeople extends StElement {
     people: { type: Array },
     runsLabel: { type: String, attribute: 'runs-label' },
     playersLabel: { type: String, attribute: 'players-label' },
-    emptyLabel: { type: String, attribute: 'empty-label' }
+    emptyLabel: { type: String, attribute: 'empty-label' },
+    noCharacterLabel: { type: String, attribute: 'no-character-label' }
   }
 
   /** Everybody in it, in the order to show them. Unset draws no list: it isn't known yet. */
@@ -110,12 +117,15 @@ export class StCampaignPeople extends StElement {
   declare playersLabel: string
   /** In place of the players while there are none. Empty leaves their part out. */
   declare emptyLabel: string
+  /** Over a player who has nobody to play yet. */
+  declare noCharacterLabel: string
 
   constructor() {
     super()
     this.runsLabel = 'Run by'
     this.playersLabel = 'Players'
     this.emptyLabel = 'Nobody has joined yet.'
+    this.noCharacterLabel = 'No character yet'
   }
 
   protected override render(): TemplateResult {
@@ -140,20 +150,23 @@ export class StCampaignPeople extends StElement {
     </section>`
   }
 
-  #person({ name, avatarUrl, detail, href }: CampaignPersonShown): TemplateResult {
+  #person({ name, runs, avatarUrl, detail, href }: CampaignPersonShown): TemplateResult {
     const face = safeUrl(avatarUrl ?? null)
     const link = safeUrl(href ?? null)
+    const words = detail && (link ? html`<a href=${link}>${detail}</a>` : detail)
+    const first = runs ? name : words || html`<span class="nobody">${this.noCharacterLabel}</span>`
+    const under = runs ? words : name
     return html`<li part="person">
       ${
         face
           ? html`<img class="face" src=${face} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" />`
           : html`<span class="face" aria-hidden="true">${initials(name)}</span>`
       }
-      <span><span class="name">${name}</span>${
-        detail
-          ? html`<span class="detail">${link ? html`<a href=${link}>${detail}</a>` : detail}</span>`
-          : nothing
-      }</span>
+      <span
+        ><span class="first">${first}</span>${
+          under ? html`<span class="under">${under}</span>` : nothing
+        }</span
+      >
     </li>`
   }
 }

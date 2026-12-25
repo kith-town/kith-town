@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
 import { readable } from '../cms/client.ts'
 import { db, schema } from '../db/index.ts'
 import { wikiPages } from '../db/wiki-tables.ts'
@@ -8,6 +8,7 @@ import { fingerprint } from '../projection/fingerprint.ts'
 import { nameKey, sameName } from '../wiki-words.ts'
 import { campaignRoster } from './home-base.ts'
 import {
+  NO_CHARACTER,
   type Playing,
   type WikiPage,
   addressFor,
@@ -17,12 +18,15 @@ import {
 } from './wiki-pages.ts'
 
 /**
- * The wiki's pages, with one for each player's character in the party (Jrvs, 2026-12-25). The party
- * is kept in several places and written from three sites, so its pages are made and renamed here, as
- * the wiki is read, rather than by each of those.
+ * The wiki's pages, with one for each player in the party, named after their character (Jrvs,
+ * 2026-12-25). The party is kept in several places and written from three sites, so its pages are
+ * made and renamed here, as the wiki is read, rather than by each of those.
  *
  * The same sheet under a new name is the same character, and so is a page nobody has written on:
  * those take the new name. Any other new name is a new character, and the old page stays.
+ *
+ * A player with no character yet, and no page from one before, has a page under their own name
+ * ({@link NO_CHARACTER}), which their character then takes over with whatever is on it.
  */
 export async function followParty(
   env: Env,
@@ -48,10 +52,14 @@ export async function followParty(
     undefined
   )
   for (const { person: who, character, sheetUrl, role, state } of roster) {
-    const name = character && titleOf(character)
-    if (role !== 'player' || state !== 'in' || !who || !name) continue
+    if (role !== 'player' || state !== 'in' || !who) continue
     const person = who.id as PersonId
-    const sheetMark = sheetUrl === null ? null : await fingerprint(sheetUrl)
+    const played = (character && titleOf(character)) || null
+    const name = played ?? (titleOf(who.name) || 'A player')
+    const sheetMark =
+      played === null ? NO_CHARACTER : sheetUrl === null ? null : await fingerprint(sheetUrl)
+    // Their page from a character before is a page of theirs still.
+    if (played === null && hasOneFromBefore(rows, person)) continue
     const page = pageOf(rows, playing, person, name, sheetMark)
     if (!sure) {
       if (page) playing.set(page.id, { person, sheetUrl })
@@ -89,15 +97,32 @@ export async function followParty(
       oldTitles: sameName(page.title, name) ? page.oldTitles : withOldTitle(page, name),
       playerId: person,
       // A sheet that is no longer shared still says who it was.
-      sheetMark: sheetMark ?? page.sheetMark
+      sheetMark: sheetMark ?? (page.sheetMark === NO_CHARACTER ? null : page.sheetMark)
     }
     if (page.title === name && page.playerId === person && page.sheetMark === now.sheetMark)
       continue
     Object.assign(page, now)
     await d.update(wikiPages).set(now).where(eq(wikiPages.id, page.id))
   }
-  return { rows, playing }
+  if (!sure) return { rows, playing }
+  // Of somebody who has left, or whose character has another page.
+  const idle = rows.filter(
+    page => page.sheetMark === NO_CHARACTER && untouched(page) && !playing.has(page.id)
+  )
+  for (const { id } of idle)
+    await d
+      .delete(wikiPages)
+      .where(and(eq(wikiPages.id, id), isNull(wikiPages.changedAt), eq(wikiPages.gmNotes, '')))
+  return { rows: rows.filter(page => !idle.includes(page)), playing }
 }
+
+/** Nobody has written on it. */
+const untouched = (page: WikiPage) => page.changedAt === null && page.gmNotes === ''
+
+const isShown = (page: WikiPage) => page.kind === 'character' && page.hidden === 0
+
+const hasOneFromBefore = (rows: WikiPage[], person: PersonId) =>
+  rows.some(page => isShown(page) && page.playerId === person && page.sheetMark !== NO_CHARACTER)
 
 /** A character's name as a title: what a link can't hold is left out. */
 export const titleOf = (name: string): string =>
@@ -106,7 +131,7 @@ export const titleOf = (name: string): string =>
     .replace(/\s+/g, ' ')
     .trim()
 
-/** The page of the character somebody plays, or none yet. One the GM hid is not it: they would have none to read. */
+/** The page of somebody in the party, or none yet. One the GM hid is not it: they would have none to read. */
 function pageOf(
   rows: WikiPage[],
   playing: ReadonlyMap<string, Playing>,
@@ -114,16 +139,17 @@ function pageOf(
   name: string,
   sheetMark: string | null
 ): WikiPage | undefined {
-  const free = rows.filter(
-    page => page.kind === 'character' && page.hidden === 0 && !playing.has(page.id)
-  )
+  const free = rows.filter(page => isShown(page) && !playing.has(page.id))
   const theirs = free.filter(page => page.playerId === person)
   const named = (page: WikiPage) => nameKey(page.title) === nameKey(name)
-  return (
-    theirs.find(named) ??
-    theirs.find(page => sheetMark !== null && page.sheetMark === sheetMark) ??
-    theirs.find(page => page.changedAt === null && page.gmNotes === '') ??
-    // Written by hand before they had one.
-    free.find(page => page.playerId === null && named(page))
-  )
+  // Two accounts made one can have left two: the one written on is it.
+  const own = theirs.filter(page => page.sheetMark === NO_CHARACTER)
+  const before = own.find(page => !untouched(page)) ?? own[0]
+  if (sheetMark === NO_CHARACTER) return before
+  const same =
+    theirs.find(named) ?? theirs.find(page => sheetMark !== null && page.sheetMark === sheetMark)
+  if (same) return same
+  // Written by hand before they had one.
+  const byHand = free.find(page => page.playerId === null && named(page))
+  return before ? (byHand ?? before) : (theirs.find(untouched) ?? byHand)
 }
