@@ -89,7 +89,7 @@ test('with every campaign counting silence as coming, nothing needs an answer', 
   await expect(page.locator('.halves-main article.session-row')).toContainText('1 can’t make it')
   await expect(page.getByText('Needs your answer')).toHaveCount(0)
   await page.goto('/inbox')
-  await expect(page.getByText('Nothing’s waiting on you.')).toBeVisible()
+  await expect(page.getByText('Nothing to answer.')).toBeVisible()
 })
 
 test('an empty inbox says when an answer is still needed', async ({ page }) => {
@@ -112,7 +112,7 @@ test('a ghost is told they aren’t down to play, with nothing to press', async 
   })
   await page.goto('/agenda')
   const only = page.locator('.halves-main article.session-row')
-  await expect(only).toContainText('You’re not down to play at the moment.')
+  await expect(only).toContainText('You’re marked as not playing in this campaign.')
   await expect(only.getByRole('button')).toHaveCount(0)
 })
 
@@ -272,7 +272,7 @@ test('an empty inbox promises nothing when the agenda can’t be read', async ({
   })
   await page.goto('/inbox')
   await expect(page.getByText('Nothing in your Inbox.')).toBeVisible()
-  await expect(page.getByText('Nothing’s waiting on you.')).toHaveCount(0)
+  await expect(page.getByText('Nothing to answer.')).toHaveCount(0)
 })
 
 test('a forming campaign’s own GM isn’t asked to sign up for a seat', async ({ page }) => {

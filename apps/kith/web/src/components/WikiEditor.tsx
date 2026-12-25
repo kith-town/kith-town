@@ -16,7 +16,7 @@ import { HiddenEye } from './WikiBits.tsx'
 import { useWikiHere } from './WikiLink.tsx'
 
 const WHO = [
-  { value: 'all', label: 'Everybody in the campaign' },
+  { value: 'all', label: 'Everyone in the campaign' },
   { value: 'gm', label: 'Only the GM' }
 ] as const
 /** In the list of kinds, one that isn't there yet. */
@@ -239,7 +239,7 @@ function Form({
               <strong>
                 {theirs.changedBy?.name ?? 'Somebody'} saved this page while you were writing.
               </strong>{' '}
-              Saving yours now replaces what is here:
+              Saving yours replaces theirs:
             </p>
             <div className="wiki-theirs">
               {theirs.summary ? <p className="muted">{theirs.summary}</p> : null}
@@ -326,7 +326,7 @@ function Form({
           />
         </div>
         <div className="field">
-          <label htmlFor="wiki-body">What everybody knows</label>
+          <label htmlFor="wiki-body">What everyone knows</label>
           <LinkingText
             id="wiki-body"
             className="wiki-body"

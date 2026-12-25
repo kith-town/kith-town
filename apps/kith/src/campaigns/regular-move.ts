@@ -466,7 +466,7 @@ export function regularMovedNotice(
         ),
       ...(more > 0 ? [`And ${more} more after that.`] : []),
       '',
-      'If you said you were out of one of these, that no longer counts. Say so again if you still are.'
+      'If you said you were out of one of these, that doesn’t count anymore. If you still can’t make it, say so again.'
     ].join('\n'),
     components: [],
     allowed_mentions: { parse: [], roles: campaign?.discordRoleId ? [campaign.discordRoleId] : [] }

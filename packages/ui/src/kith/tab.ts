@@ -217,10 +217,13 @@ export class StKithTab extends StElement {
     if (why === 'setup')
       return (
         this.setupLabel ??
-        `This campaign isn’t on Kith.town yet, ${missing} A new one takes a moment to be added, or until its ${this.runner} first signs in at kith.town.`
+        `This campaign isn’t on Kith.town yet. If it’s new, give it a minute. If not, its ${this.runner} needs to sign in at kith.town.`
       )
     if (why === 'away')
-      return this.awayLabel ?? `Kith.town isn’t answering just now, ${missing} ${this.playsOnLabel}`
+      return (
+        this.awayLabel ??
+        'Kith.town is down, so the schedule and recaps aren’t here. Everything else works.'
+      )
     if (says) return `${says} ${this.playsOnLabel}`
     if (this.unseatedLabel) return this.unseatedLabel
     return this.runs

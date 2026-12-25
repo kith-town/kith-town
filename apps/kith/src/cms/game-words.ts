@@ -213,9 +213,7 @@ export async function putGameWords(
   if (changed.length === 0) return now
 
   if (!GAME_SLUG.test(campaign.id))
-    throw new WordsConflict(
-      'This campaign’s address can’t carry words: ask Jrvs to give it a plain one'
-    )
+    throw new WordsConflict('This campaign’s address doesn’t work here. Write to admin@kith.town.')
   const entry = await entryOf(env, campaign.id)
   // An entry that may be a catalog game's (it says so, or doesn't say and a game has that id) is never taken over.
   if (
@@ -224,9 +222,7 @@ export async function putGameWords(
     (entry.data.category === 'board_game' ||
       (entry.data.category !== 'campaign' && (await catalogHas(env, campaign.id))))
   ) {
-    throw new WordsConflict(
-      'This campaign’s address is a game’s in the catalog too: ask Jrvs to rename one of them'
-    )
+    throw new WordsConflict('This campaign’s address doesn’t work here. Write to admin@kith.town.')
   }
   const set = (fields: readonly (typeof FIELDS)[number][], from: GameWords) =>
     Object.fromEntries(fields.map(f => [KEY[f], from[f]]))

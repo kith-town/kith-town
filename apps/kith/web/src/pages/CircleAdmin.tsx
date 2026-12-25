@@ -140,10 +140,9 @@ function TestCircle({ id }: { id: string }) {
           This circle is for testing
         </label>
         <p className="muted">
-          Every campaign in a test circle is a test: only its GM sees it on the site, nothing goes
-          on the Kith.town calendar, and its posts go to its Staging channel, or its scheduling
-          channel when it has none. Turning it off makes them all real again. It can only change
-          before any of its campaigns has something scheduled.
+          Makes every campaign in this circle a test. Only the GM sees them, and they post to the
+          Staging channel, or the scheduling channel if there isn’t one. You can’t change this once
+          something is scheduled.
         </p>
         {staging.error ? <Failed>{staging.error.message}</Failed> : null}
       </div>

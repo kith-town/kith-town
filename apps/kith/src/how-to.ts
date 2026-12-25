@@ -26,12 +26,12 @@ export const HOW_TO: HowTo = {
       title: 'Join a campaign',
       summary: 'What an invite does, how to ask to join, and what a waitlist means.',
       group: 'playing',
-      lede: 'Your GM sends you a link. Open it, sign in, and you have a seat. Nobody has to approve it.',
+      lede: 'Open the link your GM sent you and sign in. You’re in.',
       steps: [
         { title: 'Open the link.', text: 'It says whose campaign it is before you join.' },
         {
           title: 'Sign in.',
-          text: 'With Discord, Google or an email address. You come back to the invite afterwards.'
+          text: 'With Discord, Google or an email address.'
         },
         {
           title: 'Press “Join as a player”.',
@@ -40,15 +40,15 @@ export const HOW_TO: HowTo = {
       ],
       notes: [
         '**No seats left?** If the campaign has no regular sessions yet, you go on its waitlist. Once it has, ask your GM to make room.',
-        '**Does it use Discord?** Once you’re in the campaign, an invite to its server waits in your Inbox and on the campaign’s page. If you add Discord to your account later, you get it then.',
-        '**No link?** Some campaigns are public, and listed here once you’re signed in. “Ask to join” on a campaign’s page asks its GM for a seat, and you’re told when they answer. You can add a message, for example if you’re only curious for now.'
+        '**Does it use Discord?** The server invite is in your Inbox and on the campaign’s page. You need Discord on your account to get it.',
+        '**No link?** Sign in to see public campaigns, and press “Ask to join” on one. You can add a message. You’ll hear when the GM answers.'
       ],
       action: { label: 'Open your Agenda', href: '/agenda' }
     },
     {
       slug: 'say-if-youre-coming',
       title: 'Say if you’re coming',
-      summary: 'Silence counts as yes. One “can’t” is enough to stop and ask.',
+      summary: 'You’re in unless you say you can’t.',
       group: 'playing',
       lede: 'Once a campaign plays regularly, you’re down as coming to every session unless you say you can’t.',
       steps: [
@@ -66,8 +66,8 @@ export const HOW_TO: HowTo = {
         }
       ],
       notes: [
-        '**Save everybody some asking:** on [your account](/account), tick the days you can usually play and add the dates you’re away. Only the GMs of your campaigns see them. You still say yourself when you can’t make a session.',
-        '**Some campaigns do need a yes:** one that’s still finding its players, or one where the GM has set how many it needs. Those ask you.'
+        '**Set your days:** on [your account](/account), pick the days you can usually play and add the dates you’re away. Only your GMs see them. You still need to say when you can’t make a session.',
+        '**Some campaigns need a yes:** new ones without a regular time, and ones where the GM set a minimum number of players.'
       ],
       action: { label: 'Open your Agenda', href: '/agenda' }
     },
@@ -76,14 +76,14 @@ export const HOW_TO: HowTo = {
       title: 'Get reminders',
       summary: 'Discord, email or your own calendar.',
       group: 'playing',
-      lede: 'Pick whichever you’ll notice. Your [Inbox](/inbox) keeps anything that needs an answer either way.',
+      lede: 'Pick any of these. Everything is in your [Inbox](/inbox) too.',
       lists: [
         {
           heading: 'On your account',
           items: [
             '**Email:** reminders, date polls, and word that a session moved or is off. It’s off until you turn it on, and needs an email or Google sign-in.',
             '**Calendar:** copy a link into your calendar app, and your sessions show up and stay up to date.',
-            '**Discord messages:** ask the bot to DM you reminders, date polls, recaps, and word that a session moved or is off. It can for a campaign with a Discord server you’re in. Or turn its messages off: a survey from your GM still comes.'
+            '**Discord messages:** the bot can DM you reminders, date polls, recaps and changes, if you’re in the campaign’s server. You can turn that off. Surveys from your GM still come by DM.'
           ]
         },
         {
@@ -101,23 +101,23 @@ export const HOW_TO: HowTo = {
       title: 'Run a campaign',
       summary: 'A campaign, your players, a first date.',
       group: 'running',
-      lede: 'It’s free, and you can do all of it without Discord.',
+      lede: 'It’s free. You don’t need Discord.',
       steps: [
         {
           title: 'Create a campaign.',
-          text: 'Open Campaigns, choose “You run”, and give it a name and a game system. It accepts sign-ups right away. “Also create on” gives it a page on SalvageUnion.io or Duality.town as well, for its character sheets.'
+          text: 'Open Campaigns, choose “You run”, and give it a name and a game system. “Also create on” gives it a page on SalvageUnion.io or Duality.town as well, for its character sheets.'
         },
         {
           title: 'Send your players the invite link.',
-          text: 'It’s on the campaign’s Party tab. Everyone who opens it and joins takes a seat, with nothing for you to approve.'
+          text: 'It’s on the campaign’s Party tab. Everyone who opens it and joins takes a seat.'
         },
         {
           title: 'Or let people ask.',
-          text: 'Change who can see the campaign to “Anyone” in Settings, and people can ask to join from its page. You say yes or no in your Inbox or on the Party tab. The switch there says whether people can ask at all. Your invite link works either way.'
+          text: 'In Settings, let “Anyone” see the campaign. People can ask to join from its page, and you answer in your Inbox or on the Party tab. You can turn that off on the Party tab. Your invite link always works.'
         },
         {
           title: 'Play your Session 0.',
-          text: 'The checklist on the campaign’s Overview has a line for it. Add as many as you need, each with its own name and date. If you don’t know a day that works, press “Find a date” there: you offer some days, your players say which they can make, and the one you pick goes on the calendar. If they’ve said on their accounts when they can play, it suggests days that suit them.'
+          text: 'Add it from the checklist on the Overview. Add as many as you need. No date yet? Press “Find a date” and offer some days. Your players answer, and you pick one.'
         },
         {
           title: 'Set the regular time.',
@@ -137,7 +137,7 @@ export const HOW_TO: HowTo = {
       title: 'When somebody can’t make it',
       summary: 'Your choices, and what your players are told.',
       group: 'running',
-      lede: 'One “I can’t make it” puts the session on hold. Players can see that it’s on hold, but no message goes out until you choose.',
+      lede: 'When a player says they can’t make it, the session goes on hold until you decide. Players see the hold, but don’t get a message.',
       steps: [
         {
           title: 'Kith.town asks you.',
@@ -146,14 +146,14 @@ export const HOW_TO: HowTo = {
         { title: 'You choose.', text: 'Play without them, find another date, or call it off.' },
         {
           title: 'Your players hear the answer.',
-          text: 'If you play without them, the session shows as on again. For another date you pick the days that might work, and your players answer in their Inbox. Calling it off takes the session off everyone’s calendar. Players who turned email on get an email, and with Discord it’s posted in the campaign’s channel too.'
+          text: 'Play without them, and the session is back on. Find another date, and you pick some days for your players to answer. Call it off, and it leaves everyone’s calendar. It’s emailed to players who turned email on, and posted in Discord if you use it.'
         }
       ],
       notes: [
         '**Called it off by mistake?** Until it was due to start, press “Put it back on” beside it on the campaign’s Sessions tab.',
         '**When the answers are in,** pick the date in your Inbox, or keep the one it has. To end a poll early, open the session and press “Stop this poll”.',
         '**Locked the date too soon?** Open the session and press “Unlock the date”, and players can answer again.',
-        '**Didn’t answer at all?** That counts as coming, so remind your players to say when they can’t.',
+        '**Didn’t answer at all?** That counts as coming.',
         '**Happy to play with fewer?** Set how many players the campaign needs under “More” in its Settings. Then it counts yeses instead.'
       ],
       action: { label: 'Open your Inbox', href: '/inbox' }
@@ -161,9 +161,9 @@ export const HOW_TO: HowTo = {
     {
       slug: 'connect-discord',
       title: 'Connect Discord',
-      summary: 'What it adds. You can play without it.',
+      summary: 'Optional.',
       group: 'running',
-      lede: 'If your group already talks on Discord, Kith.town can post there and take answers there. If it doesn’t, skip this.',
+      lede: 'Kith.town can post to your Discord, and your players can answer there. If you don’t use Discord, skip this.',
       lists: [
         {
           heading: 'With Discord',
@@ -194,14 +194,14 @@ export const HOW_TO: HowTo = {
       title: 'Circle, campaign, session',
       summary: 'What the three words mean here.',
       group: 'everyone',
-      lede: 'Three words cover everything on Kith.town.',
+      lede: '',
       lists: [
         {
           heading: 'The words',
           items: [
             '**Circle:** a group of people who play together, and all their campaigns. Yours comes with your first campaign. Create another when you run games for a second group.',
             '**Campaign:** one story with one set of players. A one-shot is a campaign with one session.',
-            '**Session:** one evening of a campaign, with a date and a list of who’s coming.'
+            '**Session:** one meeting of a campaign.'
           ]
         },
         {
@@ -218,13 +218,13 @@ export const HOW_TO: HowTo = {
     {
       slug: 'playing-on-a-game-site',
       title: 'Playing on a game site',
-      summary: 'What stays there, and what comes here.',
+      summary: 'What’s on each site.',
       group: 'everyone',
       lede: '[SalvageUnion.io](https://salvageunion.io) and [Duality.town](https://duality.town) are where you play those games. Your Kith.town account signs you in to both.',
       lists: [
         {
           heading: 'On the game site',
-          items: ['Characters and their sheets', 'Rules', 'Fights, dice and what’s on the table']
+          items: ['Characters and their sheets', 'Rules', 'Fights, dice and what’s in play']
         },
         {
           heading: 'On Kith.town',
@@ -236,9 +236,9 @@ export const HOW_TO: HowTo = {
         }
       ],
       notes: [
-        '**One press takes you there.** A campaign linked to one on a game site has a button to it at the top of its page here.',
+        'The button at the top of a linked campaign opens it on the game site.',
         '**You see it there too.** Your campaign’s page on the game site has a Kith.town tab, with the next session and your answer to it.',
-        '**Playing something else?** Kith.town works for any game. You just won’t have sheets linked to it.'
+        '**Playing something else?** Kith.town works for any game. Only these two have sheets.'
       ],
       action: { label: 'Open your Agenda', href: '/agenda' }
     },
@@ -247,7 +247,7 @@ export const HOW_TO: HowTo = {
       title: 'Write the wiki',
       summary: 'Who can change a page, how to link one, and what players never see.',
       group: 'everyone',
-      lede: 'Every campaign has a Wiki tab for its characters, NPCs, places, items and lore. Everybody in the campaign can write in it, and nobody else can read it.',
+      lede: 'Every campaign has a Wiki tab for its characters, NPCs, places, items and lore. Everyone in the campaign can write in it, and nobody else can read it.',
       steps: [
         {
           title: 'Press “New page”.',
@@ -264,16 +264,16 @@ export const HOW_TO: HowTo = {
       ],
       notes: [
         '**Your character’s page** can be changed only by you and your GM.',
-        '**If you’re the GM,** you can hide a page, or keep GM notes on one that players read. They never see either: a link to a hidden page looks like plain words to them. Only you can hide or delete pages.'
+        '**If you’re the GM,** you can hide or delete pages, and keep GM notes on any page. Players can’t see hidden pages or GM notes.'
       ],
       action: { label: 'Open Home', href: '/' }
     },
     {
       slug: 'play-it-safe',
       title: 'Play it safe',
-      summary: 'Agree what’s welcome before you play, and look after each other while you do.',
+      summary: 'Safety tools for before, during and after a session.',
       group: 'everyone',
-      lede: 'A game goes further when everybody trusts the table. That takes a talk before the first session, a way to stop, and a word afterwards.',
+      lede: 'Talk before the first session. Stop when you need to. Check in after.',
       steps: [
         {
           title: 'Before: agree what you’re making.',
@@ -281,7 +281,7 @@ export const HOW_TO: HowTo = {
         },
         {
           title: 'Before: say what stays out.',
-          text: `A line is a subject that never comes up. A veil is one that can happen, but out of view. Nobody has to explain theirs, and anybody can add one later. From ${credit('lines-and-veils')}. Your campaign’s Safety tab keeps the list, here and on its game site, and never says who added what. A GM can also ask privately, with the Session Zero Checklist on the Surveys tab.`
+          text: `A line is a subject that never comes up. A veil is one that can happen, but out of view. Nobody has to explain theirs, and anyone can add one later. From ${credit('lines-and-veils')}. Your campaign’s Safety tab keeps the list, here and on its game site, and never says who added what. A GM can also ask privately, with the Session Zero Checklist on the Surveys tab.`
         },
         {
           title: 'During: stop when you need to.',
@@ -289,7 +289,7 @@ export const HOW_TO: HowTo = {
         },
         {
           title: 'During: leave when you need to.',
-          text: `Anybody can take a break or go home, at any time, and the others don’t press them to stay. From ${credit('open-door')}.`
+          text: `Anyone can take a break or leave, at any time. From ${credit('open-door')}.`
         },
         {
           title: 'After: a star and a wish.',
@@ -298,8 +298,8 @@ export const HOW_TO: HowTo = {
       ],
       notes: [
         '**Set the tone.** [Write your code of conduct](/coc), and every campaign you run shows it. A campaign can have one of its own too, under “Code of conduct” in its Settings.',
-        '**Running it?** Go first. Name a line of your own, and press the Stop Sign on your own scene if it needs it, so everybody sees that it’s fine to.',
-        `**Where these come from:** The ${credit('safety-toolkit')}, which has many more, and ${credit('daggerheart')}. The words here are ours, and the ideas are theirs.`
+        '**Running it?** Go first. Add a line of your own.',
+        `**Where these come from:** The ${credit('safety-toolkit')}, which has many more, and ${credit('daggerheart')}.`
       ],
       action: { label: 'Open your Agenda', href: '/agenda' }
     },
@@ -314,7 +314,7 @@ export const HOW_TO: HowTo = {
       notes: [
         '**In Discord?** Type **/stop-sign** or **/x-card** in your campaign’s server, or in a DM with Kith.town’s bot if you’re in the campaign here. It goes up at once, and only you see the answer.',
         '**No Discord?** Only open pages show the pause, so say out loud that you’re stopping.',
-        '**Take the time you need.** You or your GM press Resume play when everybody is ready.',
+        '**Take the time you need.** Your GM or the person who pressed it can resume play.',
         `Based on ${credit('x-card')}. [Play it safe](/how-to-use/play-it-safe) has more like it.`
       ]
     }

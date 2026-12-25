@@ -59,7 +59,7 @@ export function attachRoutes(
     c.header('set-cookie', clear(MERGE_COOKIE))
     if (answer.merge !== true) return c.json({ merged: false })
     if (!(await getUser(c.env, await personOfDiscord(c.env, offer.discordId))))
-      return c.json({ error: 'That Discord is no longer on Kith.' }, 409)
+      return c.json({ error: 'That Discord is no longer on Kith.town.' }, 409)
     if ((await join(c.env, offer.accountId, offer.discordId, true)) !== 'attached')
       return c.json({ error: 'Another account linked that Discord first.' }, 409)
     const person = await personOfDiscord(c.env, offer.discordId)

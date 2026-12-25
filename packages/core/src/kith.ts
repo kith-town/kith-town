@@ -26,9 +26,9 @@ export const KITH_PRIVACY_URL: string = `${KITH_SITE}/privacy`
 /** Kith.town's account as `privacyBasics`' `signIn`, for a site that signs in through it. */
 export const KITH_ACCOUNT: CentralAccount = { name: 'Kith.town', url: KITH_ACCOUNT_URL }
 
-/** What `site`'s settings page shows for what lives on Kith.town. */
-export function kithAccountSettings(site: string): AccountSettings {
-  return accountSettings(site, KITH_ACCOUNT)
+/** What a site’s settings page shows for what lives on Kith.town. */
+export function kithAccountSettings(_site: string): AccountSettings {
+  return accountSettings(KITH_ACCOUNT)
 }
 
 export interface KithTopicOptions {
@@ -46,7 +46,7 @@ export function kithTopic({ site, keeps, action }: KithTopicOptions): HowToTopic
     title: `${site} and Kith.town`,
     summary: 'One account, and what lives on which site.',
     group: 'everyone',
-    lede: `${site} is where you play. Kith.town looks after who’s in a campaign and when it meets. One account signs you in to both.`,
+    lede: `Characters and play are on ${site}. Scheduling is on Kith.town. One account signs you in to both.`,
     lists: [
       { heading: `On ${site}`, items: keeps },
       {

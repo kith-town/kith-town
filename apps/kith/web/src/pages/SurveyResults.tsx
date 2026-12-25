@@ -103,7 +103,7 @@ function Side({
               activeOptions={{ exact: true }}
               aria-current={one ? undefined : 'true'}
             >
-              Everybody
+              Everyone
             </Link>
             {survey.answers.map(({ person }) => (
               <Link

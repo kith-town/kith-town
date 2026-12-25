@@ -328,7 +328,7 @@ describe('a GM without Discord', () => {
       cookie: gm.cookie,
       body: { choice: 'move', startsAt: evening.startsAt }
     })
-    expect(((await asked.json()) as { message: string }).message).toContain('everybody’s inbox')
+    expect(((await asked.json()) as { message: string }).message).toContain('everyone’s inbox')
     await tick()
     await tick()
     expect(to(/When can you play Embers/).sort()).toEqual(['gale@example.com', 'pip@example.com'])
@@ -516,7 +516,7 @@ describe('a GM without Discord', () => {
     await env.DB.prepare("UPDATE jobs SET attempts = 1 WHERE id LIKE '%:moved:%'").run()
     await go(startsAt)
     await tick()
-    expect(emails.at(-1)!.text).toContain('after all')
+    expect(emails.at(-1)!.text).toMatch(/Session 1 is on [^.]+\.$/m)
     // Moved and back before the clock looked: nobody heard, so nobody is written to.
     const before = emails.length
     await go(later)

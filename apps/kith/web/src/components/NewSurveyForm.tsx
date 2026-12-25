@@ -179,7 +179,7 @@ export function NewSurveyForm({
     setAt('foot')
     send
       .mutateAsync(surveyOf(draft), {
-        onSuccess: () => setSaid('Sent. Each player has it in their Inbox and by DM.')
+        onSuccess: () => setSaid('Sent to every player.')
       })
       .then(
         () => land(kept, { text }),

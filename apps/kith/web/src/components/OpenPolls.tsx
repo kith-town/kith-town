@@ -7,7 +7,7 @@ import { PollSettle } from './PollSettle.tsx'
 
 const WAITING: Record<CampaignRecord['polls'][number]['waitingOn'], string> = {
   responses: 'Waiting for answers',
-  gm: 'Enough have answered, but the GM hasn’t marked those dates',
+  gm: 'Enough players answered. The GM hasn’t picked a date.',
   organiser: 'Ready to settle'
 }
 

@@ -47,7 +47,7 @@ function Leave({ id, name }: { id: string; name: string }) {
       <Confirm
         open={asking}
         heading={`Leave ${name}?`}
-        message="You leave its party here and on any game site it is linked to. To play again you need an invite."
+        message="You leave here and on its game site. You’ll need an invite to come back."
         confirmLabel="Leave campaign"
         cancelLabel="Cancel"
         danger

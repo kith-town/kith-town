@@ -11,18 +11,21 @@ import { themeHeadScript } from '@kithtown/ui/theme-toggle'
 import { firstLoadHeadScript } from '@kithtown/worker/errors/browser'
 import type { Plugin } from 'vite'
 import { HOW_TO } from '../src/how-to.ts'
+import { noteWords } from './release-words.ts'
 import { MODE } from './src/mode-options.ts'
 
 /**
- * What's new (`/changelog`): the `Release note:` lines of Kith's changes on main (the titles of
- * those from before the first one), a day at a time, read from git at build and shipped as
+ * What's new (`/changelog`): the `Release note:` lines of Kith's changes on main, some reworded since
+ * (release-words.ts), a day at a time, read from git at build and shipped as
  * `/release-notes.json` (the deploy checks out the whole history for it).
  */
 function changelog(): Plugin {
   const read = () =>
     JSON.stringify(
       readReleaseNotes(fileURLToPath(new URL('.', import.meta.url)), {
-        scopes: ['kith']
+        scopes: ['kith'],
+        titles: false,
+        words: noteWords
       }).slice(0, 60)
     )
   return {
@@ -117,7 +120,7 @@ function ownPages(): Plugin {
     {
       file: 'about.html',
       title: 'About Kith.town',
-      description: 'Who makes Kith.town, and why.',
+      description: 'Who makes Kith.town.',
       body: ''
     },
     {

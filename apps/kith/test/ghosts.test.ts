@@ -150,7 +150,7 @@ describe('a ghost', () => {
     // And another answer is refused, in words, rather than kept and ignored.
     const res = await call('PUT', '/sessions/umbra-next/rsvp', OLD, { intent: 'out' })
     expect(res.status).toBe(409)
-    expect(await res.text()).toContain('You’re not down to play at the moment.')
+    expect(await res.text()).toContain('You’re marked as not playing in this campaign.')
   })
 
   it("is still on the GM's roster, marked, and a bot is found and made one", async () => {

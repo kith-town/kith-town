@@ -1705,7 +1705,7 @@ describe('states and reference', () => {
     expect(shadow(none).querySelector('[part="actions"]')?.hasAttribute('hidden')).toBe(true)
     const titled = await mount('<st-state kind="offline" heading=""></st-state>')
     expect(shadow(titled).querySelector('h2')).toBeNull()
-    expect(text(titled)).toContain('Pages you have opened before still work')
+    expect(text(titled)).toContain('Reconnect to load this page.')
   })
 
   test('st-state loading with no words still says it is loading', async () => {

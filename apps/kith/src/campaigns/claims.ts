@@ -128,7 +128,8 @@ export const ON_ROSTER =
   'You’re already on this campaign’s roster, so there’s nothing to sign up for.'
 
 /** What a ghost is told: their answer would count for nothing. */
-export const NOT_PLAYING = 'You’re not down to play at the moment. Tell your GM if that’s wrong.'
+export const NOT_PLAYING =
+  'You’re marked as not playing in this campaign. If that’s wrong, tell your GM.'
 
 /** Whether they keep a seat at this table without playing (`ghosts.ts`). */
 export async function isGhostAt(env: Env, campaignId: string, userId: PersonId): Promise<boolean> {

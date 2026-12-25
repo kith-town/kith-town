@@ -198,9 +198,7 @@ function SessionZeros({ home }: { home: CampaignHome }) {
           ))}
         </ul>
       ) : (
-        <p className="muted">
-          Everybody signed up is asked to it. If one evening isn’t enough, add more.
-        </p>
+        <p className="muted">Everyone signed up is asked to it. Add more if you need them.</p>
       )}
     </Item>
   )
@@ -237,7 +235,7 @@ function FindDate({ plan, home }: { plan: CampaignPlan; home: CampaignHome }) {
       <p className="muted">
         {poll
           ? `You’ve asked the party about ${poll.dates.length === 1 ? '1 day' : `${poll.dates.length} days`}.${poll.closesAt && poll.closesAt * 1000 > Date.now() ? ` They can answer until ${stamp(poll.closesAt)}.` : ''}`
-          : 'Don’t know when everybody’s free? Offer some days and let them say. The one you pick becomes a Session 0.'}
+          : 'Offer some days. The one you pick becomes a Session 0.'}
       </p>
       <Unloaded what="Whether a date poll is open" query={record} />
       {asking ? (
@@ -310,8 +308,8 @@ function RegularTime({ plan }: { plan: CampaignPlan }) {
     >
       <p className="muted">
         {anchor !== null && !stated
-          ? `The first day is ${onDay(anchor)}. Say how often it repeats, and the sessions go on everybody’s agenda.`
-          : 'Set it when you’re ready, and the sessions go on everybody’s agenda.'}
+          ? `The first day is ${onDay(anchor)}. Say how often it repeats, and the sessions go on everyone’s agenda.`
+          : 'Set it when you’re ready, and the sessions go on everyone’s agenda.'}
       </p>
     </Item>
   )

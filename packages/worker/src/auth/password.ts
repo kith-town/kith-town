@@ -279,8 +279,8 @@ export function linkMail(
   const { subject, lead, ignore, button } = {
     reset: {
       subject: `Reset your ${site} password`,
-      lead: `Someone asked to reset the password for your ${site} account. Open this link to choose a new one. It works once, for the next hour.`,
-      ignore: 'If it wasn’t you, ignore this email: your password stays as it is.',
+      lead: `Open this link to reset your ${site} password. It works once, for an hour.`,
+      ignore: 'If you didn’t ask for this, ignore it.',
       button: 'Choose a new password'
     },
     verify: {

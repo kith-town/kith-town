@@ -203,8 +203,7 @@ const untouched = (campaignId: string) => [
 
 const SETTLED =
   'It already has sessions or a poll posted in its circle’s server, so it stays where it is.'
-const TESTS =
-  'It has players, sessions or a poll already, so it can’t go to a test circle: only organisers see what is there.'
+const TESTS = 'It has players, sessions or a poll already, so it can’t go to a test circle.'
 const PEOPLE =
   'People have signed up to it in its circle’s server already, so it stays where it is: they would not be in the new one.'
 

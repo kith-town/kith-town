@@ -7,7 +7,7 @@ export function takesIntent(session: { state: string }): boolean {
 export function intentClosed(state: string): string {
   switch (state) {
     case 'LOCKED':
-      return 'This session’s settled. Talk to whoever’s running it.'
+      return 'This session’s settled. Talk to the GM.'
     case 'CANCELLED':
       return 'This session was called off.'
     default:

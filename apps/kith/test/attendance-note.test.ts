@@ -199,13 +199,13 @@ describe('submitting the modal', () => {
 
   it('retires a submission Kith no longer understands', async () => {
     const stale = await submitNote({ id: '1001', name: 'Ada' }, 'hello', 'hermuz:note:1')
-    expect(stale.data.content).toMatch(/retired/)
+    expect(stale.data.content).toMatch(/buttons don’t work/)
 
     const gone = await submitNote(
       { id: '1001', name: 'Ada' },
       'hello',
       'o1:attend-note::no-such-session'
     )
-    expect(gone.data.content).toMatch(/retired/)
+    expect(gone.data.content).toMatch(/buttons don’t work/)
   })
 })

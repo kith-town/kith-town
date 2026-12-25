@@ -60,10 +60,10 @@ export function AskDays({
       ) : (
         <>
           {offer.errorUpdateCount > 0 ? (
-            <Unloaded what="The next few evenings" query={offer} />
+            <Unloaded what="Days to suggest" query={offer} />
           ) : (
             <p className="muted" role="status">
-              Looking for the next few evenings.
+              Looking for days to suggest.
             </p>
           )}
           <div className="row">
@@ -116,9 +116,7 @@ function Days({
     [ticks]:
       slots.length > MAX_DAYS
         ? `Ask about ${MAX_DAYS} days at most.`
-        : suggested.length > 0 &&
-          slots.length + added.length === 0 &&
-          'Tick a day, or add one of your own.',
+        : suggested.length > 0 && slots.length + added.length === 0 && 'Pick a day, or add one.',
     ...daysMissing(`ask-${id}`, added)
   })
   const note = (slot: Slot | null) => {

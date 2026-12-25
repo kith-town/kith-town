@@ -172,7 +172,7 @@ describe('the reminder once people answer', () => {
       '**ON HOLD** <@&umbra-role> **Age of Umbra — Session 12**'
     )
     expect(payload.content).toContain('**Can’t make it (1)** — Bob')
-    expect(payload.content).toContain('on hold while the GM decides')
+    expect(payload.content).toContain('on hold until the GM decides')
     // Bob can still take it back.
     expect(labels(payload)).toEqual(['Hell yeah', 'I can’t make it'])
   })

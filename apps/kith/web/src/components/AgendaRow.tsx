@@ -44,7 +44,7 @@ export const needsAnswer = (row: Row) =>
   row.canAnswer && row.myIntent === null && !silenceIsYes(row) && !row.quorum.met
 
 const ASKING = 'It’s on hold while the party picks another date.'
-const GM_DECIDES = 'It’s on hold while the GM decides whether to play, move it or call it off.'
+const GM_DECIDES = 'On hold until the GM decides.'
 
 /** Why it's on hold, where somebody else is out: with everybody back in only its GM can say it's on, and nobody has to act. */
 export function holdLine(row: Row): string | null {
@@ -66,9 +66,7 @@ export function outLine(row: Row, gm = 'Your GM'): string {
   if (row.moving) return row.inJeopardy ? ASKING : 'The party is picking another date.'
   // Played without you already, so what holds it up is somebody else.
   if (row.excused) return row.inJeopardy ? GM_DECIDES : `${gm} knows, and it’s on without you.`
-  return row.role === 'gm'
-    ? 'It’s on hold until you decide.'
-    : `${gm} knows, and will decide whether to play, move it or call it off.`
+  return row.role === 'gm' ? 'It’s on hold until you decide.' : `${gm} knows, and will decide.`
 }
 
 /** The next session that is on, what follows it, and those called off before it: whoever hasn't heard is still to be told. */
@@ -116,7 +114,8 @@ export function CalledOff({
 }
 
 /** What a ghost reads where their answer would be. */
-export const NOT_PLAYING = 'You’re not down to play at the moment. Tell your GM if that’s wrong.'
+export const NOT_PLAYING =
+  'You’re marked as not playing in this campaign. If that’s wrong, tell your GM.'
 
 /** Whether an answer to it still changes anything. */
 export const takesAnswers = (row: Row): boolean =>

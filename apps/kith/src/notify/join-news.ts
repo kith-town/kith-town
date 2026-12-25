@@ -112,9 +112,9 @@ const PLACE_WORDS: Record<Answered, (name: string) => string> = {
   waitlisted: name =>
     `You’re on the waitlist for ${name}. Every seat is taken, so Kith.town tells you when one opens up.`,
   declined: name =>
-    `Not this time: whoever runs ${name} can’t take you right now. An invite link from them still works.`,
+    `The GM of ${name} can’t take you right now. An invite link from them still works.`,
   'left-out': name =>
-    `${name} has started, and no seat came up for you. If one opens, whoever runs it can still invite you.`
+    `${name} has started, and no seat came up for you. If one opens, the GM can still invite you.`
 }
 
 const PLACE_SUBJECT: Record<Answered, (name: string) => string> = {

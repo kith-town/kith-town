@@ -139,13 +139,13 @@ describe('the button and the modal', () => {
 
     expect(answer.type).toBe(InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE)
     expect(answer.data.flags).toBe(MessageFlags.EPHEMERAL)
-    expect(answer.data.content).toContain('Only whoever ran it')
+    expect(answer.data.content).toContain('Only the GM')
   })
 
   it('degrades a click on a post whose session is gone', async () => {
     await env.DB.prepare('DELETE FROM sessions').run()
     const answer = await send(await click(GM))
-    expect(answer.data.content).toContain('don’t do anything now')
+    expect(answer.data.content).toContain('don’t work')
   })
 })
 
@@ -200,7 +200,7 @@ describe('submitting one', () => {
 
     // Asked again on submit: a permission checked only at the first step of a
     // multi-step interaction is a permission not checked at all.
-    expect(answer.data.content).toContain('Only whoever ran it')
+    expect(answer.data.content).toContain('Only the GM')
     expect(await sessionLogs(env, SESSION_ID)).toEqual([])
     expect(posts).toEqual([])
   })
@@ -278,6 +278,6 @@ describe('submitting one', () => {
   it('degrades a submit whose session is gone', async () => {
     await env.DB.prepare('DELETE FROM sessions').run()
     const answer = await send(await submit(GM, 'a recap'))
-    expect(answer.data.content).toContain('don’t do anything now')
+    expect(answer.data.content).toContain('don’t work')
   })
 })

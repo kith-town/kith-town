@@ -8,7 +8,11 @@ import { SendButton } from './SendButton.tsx'
 /** Its campaign was deleted on the game site it was made on: its GM concludes it here, or keeps it. */
 export function SiteGone({ item, shell, onDone }: EntryProps<'site-gone'>) {
   const client = useQueryClient()
-  const [confirming, setConfirming] = useState(false)
+  const [asking, setAsking] = useState<'conclude' | 'keep' | null>(null)
+  const decide = (choice: 'conclude' | 'keep') => {
+    setAsking(null)
+    answer.mutate(choice)
+  }
   const name = item.table?.name ?? 'This campaign'
   const answer = useMutation({
     mutationFn: (choice: 'conclude' | 'keep') =>
@@ -23,30 +27,35 @@ export function SiteGone({ item, shell, onDone }: EntryProps<'site-gone'>) {
   })
   return shell(
     `${name} was deleted on ${item.site}`,
+    <>It’s still on Kith.town. Conclude it, or keep running it here.</>,
     <>
-      It is still a campaign on Kith.town. Conclude it, which keeps its record, or keep it going
-      here, which takes its {item.site} characters off its seats.
-    </>,
-    <>
-      <SendButton slot="actions" sending={answer.isPending} onClick={() => setConfirming(true)}>
+      <SendButton slot="actions" sending={answer.isPending} onClick={() => setAsking('conclude')}>
         Conclude campaign
       </SendButton>
-      <SendButton slot="actions" sending={answer.isPending} onClick={() => answer.mutate('keep')}>
+      <SendButton slot="actions" sending={answer.isPending} onClick={() => setAsking('keep')}>
         Keep campaign
       </SendButton>
     </>,
-    <Confirm
-      open={confirming}
-      heading={`Conclude ${name}?`}
-      message="It ends for good and keeps its record. A concluded campaign can’t be started again."
-      confirmLabel="Conclude campaign"
-      cancelLabel="Cancel"
-      danger
-      onStConfirm={() => {
-        setConfirming(false)
-        answer.mutate('conclude')
-      }}
-      onStCancel={() => setConfirming(false)}
-    />
+    <>
+      <Confirm
+        open={asking === 'conclude'}
+        heading={`Conclude ${name}?`}
+        message="It ends for good and keeps its record. A concluded campaign can’t be started again."
+        confirmLabel="Conclude campaign"
+        cancelLabel="Cancel"
+        danger
+        onStConfirm={() => decide('conclude')}
+        onStCancel={() => setAsking(null)}
+      />
+      <Confirm
+        open={asking === 'keep'}
+        heading={`Keep ${name}?`}
+        message={`Its ${item.site} characters come off their seats.`}
+        confirmLabel="Keep campaign"
+        cancelLabel="Cancel"
+        onStConfirm={() => decide('keep')}
+        onStCancel={() => setAsking(null)}
+      />
+    </>
   )
 }

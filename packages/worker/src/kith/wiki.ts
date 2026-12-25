@@ -68,7 +68,7 @@ export async function answerKithWiki(
     if (no.status === 401)
       return say(
         404,
-        `Kith.town doesn’t have you in this campaign yet: ask your ${runner} for its invite.`
+        `You’re not in this campaign on Kith.town yet. Ask your ${runner} for an invite.`
       )
     return say(no.status, runner === 'GM' ? no.message : no.message.replace(/\bGM\b/g, runner))
   }

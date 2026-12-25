@@ -30,14 +30,14 @@ function escapeMarkdown(text: string): string {
 
 /**
  * The stop sign's words for a game (`stopSignWords('The Age of Umbra')`), or
- * for "the table" with no name. The game's name is escaped for Discord.
+ * for "the game" with no name. The game's name is escaped for Discord.
  */
 export function stopSignWords(game?: string, { xCard }: StopSignNaming = {}): StopSignWords {
-  const where = game?.trim() ? escapeMarkdown(game.trim()) : 'the table'
+  const where = game?.trim() ? escapeMarkdown(game.trim()) : 'the game'
   return {
     title: `${xCard ? 'X-Card' : 'Stop Sign'}: the game is paused`,
-    body: `Someone at ${where} pressed the ${xCard ? 'X-Card' : 'Stop Sign'}. Step out of character and check in with each other. Nobody needs to say why.`,
-    note: 'Play resumes when the table is ready.'
+    body: `Someone in ${where} pressed the ${xCard ? 'X-Card' : 'Stop Sign'}. Step out of character and check in with each other. Nobody has to say why.`,
+    note: 'Play resumes when everyone is ready.'
   }
 }
 
@@ -53,5 +53,5 @@ export function stopSignContent(game?: string, naming?: StopSignNaming): string 
 /** Play is on again, for the channel that heard the stop sign: never who took it down. */
 export function stopResumedContent(game?: string, { xCard }: StopSignNaming = {}): string {
   const where = game?.trim() ? escapeMarkdown(game.trim()) : 'the game'
-  return `▶️ **The ${xCard ? 'X-Card' : 'Stop Sign'} is down.** ${where.charAt(0).toUpperCase()}${where.slice(1)} is ready to play on.`
+  return `▶️ **The ${xCard ? 'X-Card' : 'Stop Sign'} is down.** ${where.charAt(0).toUpperCase()}${where.slice(1)} can keep playing.`
 }

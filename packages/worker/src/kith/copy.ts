@@ -121,8 +121,7 @@ const AWAY: KithChange = {
 const UNSURE: KithChange = {
   ok: false,
   why: 'unsure',
-  message:
-    'Kith.town didn’t finish answering, so this may or may not be done. Look again in a minute, or try again.'
+  message: 'Kith.town didn’t answer. This might have worked. Check in a minute.'
 }
 const GONE: KithChange = {
   ok: false,

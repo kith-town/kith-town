@@ -31,14 +31,12 @@
 
 <h2 id="stores">What it stores</h2>
 <p>
-  Kith.town is a campaign hub: GMs run their campaigns here, and players answer, sign up and see
-  what’s next. It is also the one account that signs you in to SalvageUnion.io and Duality.town.
-  For that it keeps:
+  Kith.town runs campaigns, and signs you in to SalvageUnion.io and Duality.town. For that it keeps:
 </p>
 <ul>
   <li><strong>Your sign-ins.</strong> Your Discord user id, if you sign in with Discord (Discord’s <code>identify</code> scope alone: never your email or your servers). If you make an account with an email address, or add one to your account: the address, a one-way hash of your password (never the password), when you confirmed the address, and short-lived one-way hashes of the links it emails you. If you sign in with Google, or link it: Google’s id for your account, the address Google confirmed for it, and your name and picture as Google gives them, nothing else.</li>
-  <li><strong>Your name and picture</strong> as Discord or Google gives them (the Discord avatar as its short id, not the image), cached so posts can name you. Kith.town treats these as a copy, never as the truth.</li>
-  <li><strong>Your campaigns.</strong> The circles, campaigns and sessions you run or play in; which campaigns you asked to join, when, any message you sent with it, and what whoever runs them answered; an invite to a campaign’s Discord server, if one was made for you; what you said about each session (in, out, maybe, any note) and afterwards whether you came; when one changes, the date you last knew, until you’ve read the news; your answers to a campaign’s surveys; the survey templates and the code of conduct you save; the suggestions you leave with your name on them.</li>
+  <li><strong>Your name and picture</strong> as Discord or Google gives them (the Discord avatar as its short id, not the image), cached so posts can name you.</li>
+  <li><strong>Your campaigns.</strong> The circles, campaigns and sessions you run or play in; which campaigns you asked to join, when, any message you sent with it, and what their GMs answered; an invite to a campaign’s Discord server, if one was made for you; what you said about each session (in, out, maybe, any note) and afterwards whether you came; when one changes, the date you last knew, until you’ve read the news; your answers to a campaign’s surveys; the survey templates and the code of conduct you save; the suggestions you leave with your name on them.</li>
   <li><strong>Your characters.</strong> For each campaign you play in: your character’s name and a link to its sheet, if it has one. You put them there, or SalvageUnion.io or Duality.town does as you play there.</li>
   <li><strong>What you write in a campaign.</strong> Its wiki’s pages, with each save you make, when, and your name on it, so any of them can be read again and put back; the pictures you add to them; and your recaps of its sessions. When you delete your account, your characters’ pages go with it. Other pages stay, as they are the campaign’s, without your name.</li>
   <li><strong>When you can play.</strong> If you say so on your Account: the days of the week you can usually play, the dates you are away, and the time zone they are in. No reason is asked for or kept.</li>
@@ -47,10 +45,10 @@
   <li><strong>Calendar feed.</strong> A random token that lets a calendar app subscribe to your games.</li>
   <li><strong>Stop signs.</strong> When you press a game’s stop sign: that you pressed it, for which game, when, and who its GM was. The alert in Discord never names you. Only whoever is the campaign’s GM at that moment is told it was you, by email, Discord message and in their Inbox.</li>
   <li><strong>Anonymous suggestions</strong> are stored with no name and only the day they were left, so nobody, the GM included, can tell who wrote one.</li>
-  <li><strong>Lines and veils</strong> can be read by everybody in the campaign. They are stored with no name. The GM is sent a note that there is a new one, which has no name, repeats none of it, and keeps only the day.</li>
+  <li><strong>Lines and veils</strong> can be read by everyone in the campaign. They are stored with no name. The GM is sent a note that there is a new one, which has no name, repeats none of it, and keeps only the day.</li>
   <li><strong>Suggest or report.</strong> A note about Kith.town itself waits up to an hour, then is emailed to feedback@kith.town with no name on it and kept in that inbox; its text is deleted here. Your id stays beside it for a day, to hold you to five a day; a note that could not be sent within a week is dropped.</li>
   <li><strong>Game site campaigns.</strong> For a campaign you run on SalvageUnion.io or Duality.town: the site’s own id for it, the Kith.town campaign that stands for it in your circle, and whether it is linked. A campaign made this way stays out of sight until you first sign in to Kith.town.</li>
-  <li><strong>Discord facts.</strong> Which servers it has seen you in, to the day (where you used a command or a button), and whether Discord refused a DM to you, so Kith.town uses the channel instead. When you open a page of a campaign you aren’t in, whether you have its role in its Discord server, asked of Discord by your Discord id and kept 12 hours at most: anybody with the role can press its stop sign.</li>
+  <li><strong>Discord facts.</strong> Which servers it has seen you in, to the day (where you used a command or a button), and whether Discord refused a DM to you, so Kith.town uses the channel instead. When you open a page of a campaign you aren’t in, whether you have its role in its Discord server, asked of Discord by your Discord id and kept 12 hours at most: anyone with the role can press its stop sign.</li>
   <li><strong>Sign-in limits.</strong> How often sign-in is tried, by a one-way hash of the address and of the network it came from, kept a day at most, so nobody can guess passwords or flood an inbox.</li>
   <li><strong>Error reports.</strong> When a page breaks in your browser: the error’s message, where in Kith.town’s code it happened, the page’s address without anything after a <code>?</code> or <code>#</code>, and your browser’s name, version and system. These go to Cloudflare’s logs so the bug can be fixed, not to the database.</li>
 </ul>
@@ -84,12 +82,12 @@
 <h2 id="who-sees">Who can see what</h2>
 <ul>
   <li><strong>Your answers and seat</strong> in a campaign: its GM and its other players.</li>
-  <li><strong>Your character</strong> in a campaign: anybody who can see the campaign sees its name, and only the people in it, and whoever runs its circle, see the link to its sheet.</li>
-  <li><strong>A campaign’s wiki:</strong> the people in the campaign. Hidden pages and GM notes: only its GM. A picture added to a page opens for anybody who has its exact address.</li>
-  <li><strong>Survey answers:</strong> only whoever runs that campaign.</li>
-  <li><strong>When you can play:</strong> only whoever runs a campaign you are in, until the dates are over.</li>
+  <li><strong>Your character</strong> in a campaign: anyone who can see the campaign sees its name, and only the people in it, and its circle’s GM, see the link to its sheet.</li>
+  <li><strong>A campaign’s wiki:</strong> the people in the campaign. Hidden pages and GM notes: only its GM. A picture added to a page opens for anyone who has its exact address.</li>
+  <li><strong>Survey answers:</strong> only that campaign’s GMs and its circle’s GM.</li>
+  <li><strong>When you can play:</strong> only the GMs of campaigns you are in and of their circles, until the dates are over.</li>
   <li><strong>Survey templates you save:</strong> nobody but you.</li>
-  <li><strong>Your code of conduct:</strong> anybody signed in who can see a campaign you run.</li>
+  <li><strong>Your code of conduct:</strong> anyone signed in who can see a campaign you run.</li>
   <li><strong>Your email address:</strong> nobody but you. GMs and players never see it.</li>
   <li><strong>A circle’s or campaign’s public page</strong> shows only what its GM publishes there, and its characters’ names.</li>
   <li><strong>Posts in Discord</strong> are ordinary Discord messages, seen by whoever can read that channel.</li>
@@ -99,14 +97,10 @@
 <ul>
   <li><strong>Cloudflare</strong> hosts Kith.town, stores its database (D1), logs its errors and sends its email, Suggest or report notes included.</li>
   <li><strong>Discord</strong> signs you in if you choose it, and carries the bot’s posts and DMs, under Discord’s own privacy policy.</li>
-  <li><strong>Google</strong> signs you in if you choose it. Gmail holds our inbox, where Suggest or report notes and anything else you write to us is kept.</li>
+  <li><strong>Google</strong> signs you in if you choose it. Gmail holds Kith.town’s inbox, where Suggest or report notes and anything else you write to me is kept.</li>
   <li><strong>GitHub</strong> hosts the public issues that older Suggest or report notes became. New ones are emailed instead.</li>
   <li><strong>SalvageUnion.io and Duality.town</strong> are part of the same family. When you sign in there through Kith.town, they learn your Kith.town account id, name and picture, and nothing else. If you press the stop sign of a campaign that is on one of them too, that site is told it was you, so it can show the pause and tell the GM.</li>
 </ul>
-<p>
-  Kith.town’s database is the source of truth for scheduling: what you see in Discord and in
-  a calendar are copies it writes outward.
-</p>
 
 <h2 id="how-long">How long it is kept</h2>
 <ul>
@@ -138,7 +132,7 @@
 <p>
   <strong>Deactivate account</strong> switches your account off. You are signed out everywhere,
   your calendar feed stops working, no email or DM reaches you, and the
-  campaigns only you run are hidden from everybody, on Kith.town and on the game sites. The
+  campaigns only you run are hidden from everyone, on Kith.town and on the game sites. The
   characters in them stay with their players. You stay on the roster of the campaigns you play
   in, and their GMs are told that you deactivated your account. Nothing is erased: sign in to Kith.town again and
   it all comes back. You can still sign in to SalvageUnion.io and
@@ -166,14 +160,14 @@
 </p>
 
 <h2 id="who-runs-it">Who runs it</h2>
-<p>Kith.town is run by one person, Jrvs, as part of JRVS.works, a small family of tools for tabletop games. It is not a company, and it has no investors, advertisers or data deals.</p>
+<p>Kith.town is run by one person, Jrvs, as part of JRVS.works. It’s not a company. It has no advertisers and doesn’t sell data.</p>
 <p>Jrvs is responsible for the data described here. Write to <a href="mailto:admin@kith.town">admin@kith.town</a> about anything on this page.</p>
 
 <h2 id="email">Email</h2>
 <p>Kith.town sends email only when you ask it to: the links to confirm your address and to reset your password, and a campaign’s reminders if you turn them on on your Account. Reminders are off until you do, and each one says how to turn them off.</p>
-<p>Your address is never shown to other players, never given to anybody else, and never used for anything but this mail and signing you in.</p>
+<p>Your address is never shown to other players, never given to anyone else, and never used for anything but this mail and signing you in.</p>
 <p>Turning reminders on also brings a campaign’s date polls, and word that a session has moved, is on hold or is off.</p>
-<p>A GM gets one more kind: when a player presses a game’s stop sign, its GM is told by email so they can act. If nothing reaches the GM, anybody else who runs the circle is emailed instead, if they have an address here, without who pressed it.</p>
+<p>A GM gets one more kind: when a player presses a game’s stop sign, its GM is told by email so they can act. If nothing reaches the GM, anyone else who runs the circle is emailed instead, if they have an address here, without who pressed it.</p>
 
 <h2 id="never">What it never does</h2>
 <p>Kith.town never:</p>
@@ -182,7 +176,7 @@
   <li>shows ads or uses advertising or cross-site tracking cookies;</li>
   <li>sends marketing email or newsletters;</li>
   <li>trains an AI model on what you make or write;</li>
-  <li>reads your data except to answer a request from you or to fix a fault you are hit by.</li>
+  <li>reads your data, except to answer you or fix a bug you hit.</li>
 </ul>
 
 <h2 id="your-rights">Your rights</h2>
@@ -193,4 +187,4 @@
 <p>Kith.town is not meant for children under 13 and does not knowingly hold data about them. If you think a child under 13 has an account, write to <a href="mailto:admin@kith.town">admin@kith.town</a> and it will be deleted.</p>
 
 <h2 id="changes">Changes</h2>
-<p>When this page changes, the date at its top changes with it. A change that takes away a promise made here is never applied to what you already gave the site without asking you first.</p>
+<p>When this page changes, the date at its top changes with it. If a change takes away a promise, I’ll ask you before it applies to anything you already gave the site.</p>

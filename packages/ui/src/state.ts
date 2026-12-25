@@ -18,19 +18,19 @@ export const STATE_COPY: Readonly<
 > = {
   empty: {
     heading: 'Nothing here yet',
-    message: 'When there is something to show, it will appear here.'
+    message: ''
   },
   loading: { heading: 'Loading', message: '' },
   'not-found': { heading: 'Page not found', message: 'This page does not exist, or it has moved.' },
   offline: {
     heading: 'You are offline',
-    message: 'Pages you have opened before still work. Reconnect to load this one.'
+    message: 'Reconnect to load this page.'
   },
   // For something that would not load: put "Try again" in `actions`.
   error: { heading: 'This didn’t load', message: 'Something went wrong. Try again in a moment.' },
   'sign-in-unavailable': {
     heading: 'Sign-in is unavailable',
-    message: 'Signing in is not working right now. Everything else on the site still works.'
+    message: 'Sign-in is down right now. Everything else works.'
   }
 }
 

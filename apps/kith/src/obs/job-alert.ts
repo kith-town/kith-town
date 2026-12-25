@@ -44,7 +44,7 @@ export async function jobFailed(
         targetId: 'alert:jobs',
         label,
         payload: words(
-          `Kith.town has tried a job (\`${job.kind}\`) ${tries} times and it keeps failing. If others fail today they are only logged: look for "job failed" in Kith’s errors in Cloudflare.`
+          `Kith.town has tried a job (\`${job.kind}\`) ${tries} times and it keeps failing. If others fail today they are only logged: look for "job failed" in Kith.town’s errors in Cloudflare.`
         )
       })
       return
@@ -56,7 +56,7 @@ export async function jobFailed(
       payload: words(
         [
           `Kith.town can’t post in the Discord channel of **${escapeMarkdown(campaign.name)}**, so its players are missing a reminder, a notice or a recap. Discord says the channel is gone, or Kith.town isn’t allowed to post there.`,
-          `Let Kith.town post there again, or have whoever runs its circle pick another channel on its Settings tab: ${CURRENT_ORIGIN}/games/${encodeURIComponent(campaign.id)}/settings`
+          `Let Kith.town post there again, or have the circle’s GM pick another channel on its Settings tab: ${CURRENT_ORIGIN}/games/${encodeURIComponent(campaign.id)}/settings`
         ].join('\n')
       )
     }

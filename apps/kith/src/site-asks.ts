@@ -117,7 +117,7 @@ async function make(
     return 'done'
 
   if (!(await canAct(env, viewer, { circleId: circleOf(campaign), campaignId: id })))
-    throw new AskRefused('forbidden', 'Only whoever runs this campaign on Kith.town can do that.')
+    throw new AskRefused('forbidden', 'Only this campaign’s GM on Kith.town can do that.')
   switch (change.change) {
     case 'remove': {
       const person = await currentPerson(env, change.person as PersonId)

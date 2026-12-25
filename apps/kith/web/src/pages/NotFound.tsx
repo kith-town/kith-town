@@ -3,22 +3,17 @@ import { useEffect } from 'react'
 import { Header } from '../components/Header.tsx'
 import { GetJarvis } from '../components/GetJarvis.tsx'
 import { NobodyHere } from '../components/Stage.tsx'
-import { useMe } from '../api.ts'
 import { captureException } from '../observability.ts'
 import { usePageTitle } from '../title.ts'
 
 /** A wrong address, under the site header like any other page. */
 export function NotFoundPage() {
   usePageTitle('Page not found')
-  const signedIn = useMe().data?.signedIn === true
   return (
     <>
       <Header />
       <NobodyHere title="There’s no page here.">
-        <p className="muted">
-          The page you followed has moved, or never was.
-          {signedIn ? ' Your campaigns are where you left them.' : ''}
-        </p>
+        <p className="muted">That link is wrong, or the page moved.</p>
         <Link to="/" className="btn primary">
           Back to Kith.town
         </Link>
@@ -40,8 +35,8 @@ export function Broken({ error }: ErrorComponentProps) {
       <CatchBoundary getResetKey={() => 'header'} errorComponent={() => null}>
         <Header />
       </CatchBoundary>
-      <NobodyHere title="Huh. That broke.">
-        <p className="muted">This page didn’t load, so give it a sec and try again.</p>
+      <NobodyHere title="This page didn’t load.">
+        <p className="muted">Try again.</p>
         <Link to="/" className="btn primary">
           Back to Kith.town
         </Link>

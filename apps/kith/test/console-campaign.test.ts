@@ -645,7 +645,7 @@ describe('a record with nothing in it', () => {
 
     expect(history.sessions).toEqual([])
     expect(history.members.map(member => member.played)).toEqual([0, 0, 0])
-    expect(history.note).toContain('History starts empty')
+    expect(history.note).toContain('No sessions played yet')
   })
 
   it('states no proportion at all below the threshold', async () => {

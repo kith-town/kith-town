@@ -197,9 +197,6 @@ function Links({ home, runs }: { home: CampaignHome; runs: boolean }) {
   return (
     <section className="panel" id="links">
       <h2 className="panel-head label">Links</h2>
-      {links.length === 0 ? (
-        <p className="panel-body muted">Your map, your rules, wherever you play.</p>
-      ) : null}
       {links.map(link => (
         <LinkRow
           key={link.id}

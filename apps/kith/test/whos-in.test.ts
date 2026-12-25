@@ -371,7 +371,7 @@ describe('a roster too big to send', () => {
     expect(content.length).toBeLessThanOrEqual(1900)
     // The counts are the part that must survive.
     expect(content).toContain('**In** — 120')
-    expect(content).toContain('not from any post')
+    expect(content).toContain('As of <t:')
 
     // The only test in the repo that needs longer than the five-second default.
     // A hundred and twenty people is the whole point of it, and a loaded runner

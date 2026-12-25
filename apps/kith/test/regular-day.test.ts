@@ -561,7 +561,7 @@ describe('news still waiting when the day moves', () => {
     await moveSession(testEnv(), 'umbra-s6', { startsAt: at, endsAt: at + HOUR })
     const [moved] = posts.filter(post => post.includes('Moved.'))
     expect(moved).toContain(`<t:${WED + 7 * DAY}:F>`)
-    expect(moved).toContain('no longer counts')
+    expect(moved).toContain('doesn’t count anymore')
   })
 
   it('goes no further than a year', async () => {

@@ -20,12 +20,12 @@ export interface SiteCopy {
 export const SITE_COPY = {
   /**
    * The front page a stranger sees: Kith as a hub for any GM (open sign-up, Jrvs 2026-12-12 mockups),
-   * in Jrvs's own voice (Jrvs 2026-12-16: casual, first person, a joke where one fits).
+   * in plain words (Jrvs 2026-12-25: only what a reader can check, and no jokes Claude wrote).
    */
   front: {
     title: 'Scheduling is the real BBEG.',
     kicker: null,
-    body: 'Kith.town does the scheduling half of your game: who’s in, which night, and what happens when somebody bails. Free for any GM. I built it because my own table couldn’t agree on a Tuesday.'
+    body: 'Kith.town handles the scheduling for your campaign: who’s in, which night, and what happens when somebody bails. It’s free.'
   },
   home: { title: 'Home', kicker: null, body: null },
   games: { title: 'Campaigns', kicker: null, body: null },

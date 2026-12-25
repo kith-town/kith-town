@@ -150,5 +150,5 @@ test('a circle’s owner who plays under another GM manages the list, and has th
   await page.goto(SAFETY)
   await expect(page.getByRole('button', { name: 'Edit Spiders' })).toBeVisible()
   await expect(page.locator('#suggestions')).toBeVisible()
-  await expect(page.getByText('except your GM')).toBeVisible()
+  await expect(page.getByText('Only your GM sees it was you.')).toBeVisible()
 })

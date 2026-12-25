@@ -203,7 +203,7 @@ export class StSafety extends StElement {
     const stays = same !== undefined && same.kind !== kind
     this.said = {
       at: 'lines',
-      words: stays ? `“${same.body}” is a line already, so it stays one.` : `Added to the ${kind}s.`
+      words: stays ? `“${same.body}” is already a line.` : `Added to the ${kind}s.`
     }
     // Ready for the next.
     field.value = ''
@@ -285,12 +285,8 @@ export class StSafety extends StElement {
       <p>
         ${
           this.runs
-            ? html`When somebody presses the ${the}, the game pauses for everyone. Only you can see
-              who it was. Don’t ask why: change the scene, or call a break and check in with them in
-              private.`
-            : html`Press the red button in the corner of the page whenever you need the game to stop.
-              It pauses for everyone, and you don’t have to say why. Nobody is told it was you,
-              except your ${this.runner}.`
+            ? html`The ${the} pauses the game for everyone. Only you see who pressed it. Don’t ask why. Change the scene, or take a break and check in with them in private.`
+            : html`Press the red button in the corner to stop the game. You don’t have to say why. Only your ${this.runner} sees it was you.`
         }
       </p>
       <slot></slot>
@@ -315,7 +311,7 @@ export class StSafety extends StElement {
           : html`<p class="muted" part="note" role="status">
               ${
                 this.kept === null
-                  ? 'Lines and veils, the code of conduct and the suggestion box are kept on Kith.town, and this campaign isn’t there yet. Until it is, agree on them out loud before you play.'
+                  ? 'This campaign isn’t on Kith.town yet, so there are no lines and veils, code of conduct or suggestion box here.'
                   : 'Loading lines and veils…'
               }
             </p>`
@@ -472,10 +468,10 @@ export class StSafety extends StElement {
             </details>`
       }
       <p class="small" part="note">
-        Everybody in the campaign can read the list. ${
+        Everyone in the campaign can read the list. ${
           runs
             ? 'Nobody is told who added one.'
-            : `Your ${this.runner} is told there’s a new one, but never who added it. To change one or take it off, ask your ${this.runner}.`
+            : `Your ${this.runner} sees there’s a new one, but not who added it. Ask your ${this.runner} to change or remove one.`
         }
       </p>
     </form>`
@@ -534,11 +530,7 @@ export class StSafety extends StElement {
         >
         <p class="small" part="note">
           Only your ${this.runner} reads this.
-          ${
-            this.anonymous
-              ? 'Kith.town keeps no name with it, only the day.'
-              : 'Your name goes with it.'
-          }
+          ${this.anonymous ? 'No name is saved, only the day.' : 'Your name goes with it.'}
         </p>
         ${this.#outcome('suggest', 'suggest')}
         <div class="acts">

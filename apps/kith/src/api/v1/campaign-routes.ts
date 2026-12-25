@@ -418,7 +418,7 @@ export function campaignRoutes(v1: OpenAPIHono<V1Env>) {
       return refuse(
         c,
         'forbidden',
-        'Only whoever runs its circle can change its Discord channels, its role or whether it is a test.'
+        'Only the circle’s GM can change its Discord channels, its role or whether it is a test.'
       )
     }
     // A table's channels and role are its own circle's, never another circle's. Only the ids this edit changes are asked.
@@ -470,7 +470,7 @@ export function campaignRoutes(v1: OpenAPIHono<V1Env>) {
     if (!campaign) return refuse(c, 'not_found', NOT_YOURS)
     // Out of one circle and into another: whoever runs both, never a table's GM alone.
     if (!(await runsCircle(c.env, userId, circleOf(campaign))))
-      return refuse(c, 'forbidden', 'Only whoever runs its circle can move it to another.')
+      return refuse(c, 'forbidden', 'Only the circle’s GM can move it to another.')
     const to = await circleToRun(c.env, c.req.valid('json').circleId, userId)
     if (!to)
       return refuse(c, 'not_found', 'You don’t run the circle you’re moving it to, or it’s gone.')

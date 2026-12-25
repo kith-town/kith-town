@@ -44,9 +44,9 @@ describe('privacyBasics', () => {
 })
 
 describe('kithAccountSettings', () => {
-  test('links to Kith.town and names the site', () => {
+  test('links to Kith.town and names the account', () => {
     const words = kithAccountSettings('Ex.town')
     expect(words.href).toBe(KITH_ACCOUNT_URL)
-    expect(words.body).toContain('Ex.town')
+    expect(words.body).toContain('your Kith.town account')
   })
 })

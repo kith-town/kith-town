@@ -150,21 +150,21 @@ const SESSION_ZERO: SurveyTemplate = {
       'If the dice say so, so be it',
       'Only at a big moment',
       'Only if I agree to it',
-      'I’d rather it was off the cards'
+      'No, leave it out'
     ]),
     AGAINST_EACH_OTHER,
     LINES,
     VEILS,
     from(
       choice(
-        'Anybody can press the Stop Sign at any time, without saying why. When somebody does, what should we do first?',
+        'Anyone can press the Stop Sign at any time, without saying why. When somebody does, what should we do first?',
         WHEN_STOPPED
       ),
       'x-card',
       'safety-toolkit'
     ),
     OPEN_DOOR,
-    text('Do you have a character in mind? A sentence is plenty, and so is “not yet”.'),
+    text('Do you have a character in mind?'),
     WHEN,
     ABSENCES,
     text(
@@ -215,7 +215,7 @@ const SESSION_ZERO_DUALITY: SurveyTemplate = {
     ),
     from(
       text(
-        'Which of these tones do you want, and which should we leave out? Heroic, hopeful, funny, cosy, eerie, tragic, romantic, grim.'
+        'Which of these tones do you want, and which should we leave out? Heroic, hopeful, funny, cozy, eerie, tragic, romantic, grim.'
       ),
       'cats',
       'daggerheart'
@@ -234,7 +234,7 @@ const SESSION_ZERO_DUALITY: SurveyTemplate = {
     ),
     from(
       choice(
-        'Anybody can use the X-Card (the Stop Sign) at any time, without saying why. When somebody does, what should we do first?',
+        'Anyone can use the X-Card (the Stop Sign) at any time, without saying why. When somebody does, what should we do first?',
         WHEN_STOPPED
       ),
       'x-card',

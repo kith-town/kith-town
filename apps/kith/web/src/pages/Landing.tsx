@@ -37,7 +37,11 @@ export function Landing() {
   return (
     <div className="show" data-st-mode="dark">
       <Top about={!homes.isPending && slides.length > 0} />
-      {homes.isPending ? null : slides.length === 0 ? <Empty /> : <Slides slides={slides} />}
+      {homes.isPending ? null : slides.length === 0 ? (
+        <Empty loaded={homes.data !== undefined} />
+      ) : (
+        <Slides slides={slides} />
+      )}
     </div>
   )
 }
@@ -61,7 +65,7 @@ function Top({ about }: { about: boolean }) {
 }
 
 /** With no games anyone may see, the lit table holds the room. */
-function Empty() {
+function Empty({ loaded }: { loaded: boolean }) {
   return (
     <>
       <main>
@@ -69,7 +73,7 @@ function Empty() {
         <div className="show-slide-words" style={{ position: 'relative' }}>
           <h1>Campaigns on Kith.town</h1>
           <p className="show-tagline">
-            Most campaigns only show to the folks playing in them. Nothing personal.
+            {loaded ? 'No public campaigns right now.' : 'They didn’t load. Try again.'}
           </p>
         </div>
       </main>

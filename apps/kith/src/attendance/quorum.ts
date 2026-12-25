@@ -271,7 +271,7 @@ export function quorumLine(quorum: Quorum, outButton = 'Out'): string | undefine
     if (state === 'LOCKED') {
       return `**It’s on.** ${roster} on the roster, ${out} out. Locked in, so answers are closed.`
     }
-    return `**It’s on.** ${roster} on the roster, ${out} out. Silence means yes; hit **${outButton}** if you can’t make it.`
+    return `**It’s on.** ${roster} on the roster, ${out} out. You’re in unless you hit **${outButton}**.`
   }
 
   if (required === null) return undefined

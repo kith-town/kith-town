@@ -179,7 +179,7 @@ describe('signOutHere', () => {
 })
 
 test('the warning names the first three, and counts the rest', () => {
-  expect(unsavedMessage(['Rook'])).toContain('yet: Rook. ')
-  expect(unsavedMessage(['Rook', 'Wren'])).toContain('yet: Rook and Wren. ')
-  expect(unsavedMessage(['a', 'b', 'c', 'd', 'e'])).toContain('yet: a, b, c and 2 more. ')
+  expect(unsavedMessage(['Rook'])).toContain('account: Rook. ')
+  expect(unsavedMessage(['Rook', 'Wren'])).toContain('account: Rook and Wren. ')
+  expect(unsavedMessage(['a', 'b', 'c', 'd', 'e'])).toContain('account: a, b, c and 2 more. ')
 })

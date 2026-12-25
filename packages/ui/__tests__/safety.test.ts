@@ -100,7 +100,7 @@ test('a veil that is a line already is said to stay one', async () => {
   fill(element, '#subject', 'spiders')
   button(element, 'Add as a veil').click()
   await settled(element)
-  expect(words(element)).toContain('“Spiders” is a line already, so it stays one.')
+  expect(words(element)).toContain('“Spiders” is already a line.')
 })
 
 test('a common one goes in the field, not on the list', async () => {
@@ -288,7 +288,7 @@ test('Kith.town away says why, and tries again', async () => {
 
 test('a campaign Kith.town doesn’t have says so', async () => {
   const { element } = await mount([null])
-  expect(words(element)).toContain('this campaign isn’t there yet')
+  expect(words(element)).toContain('This campaign isn’t on Kith.town yet')
 })
 
 test('a code of conduct is drawn from its Markdown, and nothing in it is HTML', async () => {

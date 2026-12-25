@@ -248,7 +248,7 @@ export class StCampaignCard extends StElement {
     this.sessionLabel = 'Session'
     this.nothingLabel = 'Nothing scheduled yet'
     this.concludedLabel = 'This campaign has concluded.'
-    this.setUpLabel = 'Set its day on Kith.town and Kith.town asks everyone who’s in.'
+    this.setUpLabel = 'Set a day on Kith.town.'
     this.whoLabel = 'Who’s coming'
     this.answerLabel = 'Your answer'
     this.inLabel = 'In'
@@ -257,8 +257,7 @@ export class StCampaignCard extends StElement {
     this.channelLabel = 'Discord'
     this.channelOpenLabel = 'Open'
     this.channelNameLabel = 'The campaign’s channel'
-    this.noChannelLabel =
-      'No channel yet. Pick one on Kith.town and rolls, reminders and recaps go there.'
+    this.noChannelLabel = 'No channel yet. Pick one on Kith.town for reminders and recaps.'
     this.comingLabel = 'Coming up'
     this.recapLabel = 'Last recap'
     this.kithLabel = 'Open on Kith.town'

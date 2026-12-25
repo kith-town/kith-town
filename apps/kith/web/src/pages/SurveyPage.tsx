@@ -65,7 +65,8 @@ function Answers({ survey }: { survey: MySurvey }) {
     <form className="panel" onSubmit={submit}>
       <div className="panel-body stack survey-answers gap-16">
         <p className="muted">
-          Only whoever runs {survey.table} sees your answers. Skip any you’d rather not answer.
+          Only the GM of {survey.table} and its circle’s GM see your answers. Skip any you’d rather
+          not answer.
         </p>
         {survey.questions.map(q =>
           q.kind === 'text' ? (
@@ -111,7 +112,7 @@ function Answers({ survey }: { survey: MySurvey }) {
         )}
         {saved ? (
           <p className="notice" role="status">
-            Sent to whoever runs {survey.table}. You can change your answers until it closes.
+            Sent to the GM of {survey.table}. You can change your answers until it closes.
           </p>
         ) : null}
         {answer.error ? <Failed>{answer.error.message}</Failed> : null}

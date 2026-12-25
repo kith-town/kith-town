@@ -125,7 +125,10 @@ async function networkFirst(request, url) {
   } catch {
     return (
       (await cache.match(request)) ??
-      Response.json({ error: "You're offline, and Kith has no copy of this yet." }, { status: 503 })
+      Response.json(
+        { error: "You're offline, and Kith.town has no copy of this yet." },
+        { status: 503 }
+      )
     )
   }
 }

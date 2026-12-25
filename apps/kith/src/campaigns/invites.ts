@@ -496,10 +496,10 @@ async function full(env: Env, campaignId: string): Promise<boolean> {
 
 /** Each refusal in a player's words. */
 export const INVITE_REFUSALS = {
-  unknown: 'That invite link isn’t one Kith.town knows. Ask whoever runs the campaign for theirs.',
-  revoked: 'That invite link was replaced. Ask whoever runs the campaign for the new one.',
+  unknown: 'That invite link isn’t one Kith.town knows. Ask the GM for theirs.',
+  revoked: 'That invite link was replaced. Ask the GM for the new one.',
   ended: 'That campaign has ended, so it isn’t taking players.',
-  full: 'That campaign is full. Ask whoever runs it whether a seat opens up.',
-  removed: 'You were taken off that campaign. Ask whoever runs it if you’d like back on.',
+  full: 'That campaign is full. Ask the GM whether a seat opens up.',
+  removed: 'You were taken off that campaign. Ask the GM if you’d like back on.',
   left: 'You left that campaign. Follow an invite to play in it again.'
 } as const

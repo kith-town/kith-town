@@ -76,7 +76,7 @@ export function Agenda() {
         {agenda.isSuccess && !agenda.isPlaceholderData && rows.length === 0 && view === 'list' ? (
           <p className="empty">
             {scope === 'mine'
-              ? 'Nothing in your campaigns in the next six weeks. Enjoy the quiet.'
+              ? 'Nothing in the next six weeks.'
               : 'Nothing public in the next six weeks.'}{' '}
             <Link to="/games">See every campaign</Link>
           </p>

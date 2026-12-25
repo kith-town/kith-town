@@ -157,7 +157,7 @@ describe('the audit row', () => {
 describe('what the page says a change costs', () => {
   it('says shrinking the horizon deletes nothing', async () => {
     const horizon = (await settingsView(env)).find(f => f.key === SETTING_KEYS.horizonSessions)
-    expect(horizon?.caveat).toContain('does not delete sessions already made')
+    expect(horizon?.caveat).toContain('doesn’t delete any sessions')
   })
 
   it('gives every field its default, so a blank one is not a mystery', async () => {

@@ -345,7 +345,7 @@ test('filled in by somebody who can’t hide it, it says who will read it', asyn
     from: 'your NPC'
   })
   const { element } = await mount(view)
-  expect(words(editorOf(element))).toContain('everybody in it can read this once you save')
+  expect(words(editorOf(element))).toContain('everyone in it can read this once you save')
 })
 
 test('begun again, it has the NPC’s words as they are now, unless somebody wrote in it', async () => {

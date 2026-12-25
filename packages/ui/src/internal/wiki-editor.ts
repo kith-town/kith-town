@@ -343,7 +343,7 @@ export class StWikiEditor extends StElement {
                   ?disabled=${locked}
                   label="Who can see it"
                   .options=${[
-                    { value: 'all', label: 'Everybody in the campaign' },
+                    { value: 'all', label: 'Everyone in the campaign' },
                     { value: 'gm', label: `Only the ${this.runner}` }
                   ]}
                   .value=${words.hidden ? 'gm' : 'all'}
@@ -410,7 +410,7 @@ export class StWikiEditor extends StElement {
     if (this.left.filled && this.words.hidden && !this.list.mayRun)
       return html`<p class="notice" role="status">
         Filled in from ${this.left.filled}. You aren’t this campaign’s ${this.runner} on Kith.town,
-        so everybody in it can read this once you save, and your private notes are left out.
+        so everyone in it can read this once you save, and your private notes are left out.
       </p>`
     return html`<p class="notice" role="status">
       ${
@@ -427,7 +427,7 @@ export class StWikiEditor extends StElement {
         <strong
           >${theirs.changedBy?.name ?? 'Somebody'} saved this page while you were writing.</strong
         >
-        Saving yours now replaces what is here:
+        Saving yours replaces theirs:
       </p>
       <div class="theirs" tabindex="0" role="group" aria-label="The page as it is now">
         ${this.#otherwise(theirs).map(one => html`<p><strong>${one}</strong></p>`)}
@@ -454,7 +454,7 @@ export class StWikiEditor extends StElement {
         ? ''
         : hidden
           ? 'It’s hidden from players.'
-          : 'Everybody in the campaign can see it.',
+          : 'Everyone in the campaign can see it.',
       pictureUrl === words.pictureUrl
         ? ''
         : pictureUrl
@@ -546,7 +546,7 @@ export class StWikiEditor extends StElement {
   #text(which: 'body' | 'gmNotes', locked: boolean): TemplateResult {
     const notes = which === 'gmNotes'
     return html`<st-wiki-text
-      label=${notes ? `${this.runner} notes` : 'What everybody knows'}
+      label=${notes ? `${this.runner} notes` : 'What everyone knows'}
       hint=${notes ? nothing : '[[ links a page. **bold**, *italic*, # heading, - list.'}
       most=${WIKI_LIMITS[which]}
       self=${this.page?.slug ?? nothing}

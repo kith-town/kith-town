@@ -68,7 +68,7 @@ test('who came is ticked on the session’s own page', async ({ page }) => {
   const main = page.locator('main')
   await expect(main).toContainText('Who came')
   await expect(main).not.toContainText('Who’s coming')
-  await expect(main).toContainText('Kith.town guessed this from what people said.')
+  await expect(main).toContainText('Based on what people answered.')
   await expect(main).toContainText('1 came')
   await main.getByRole('checkbox', { name: 'Sam' }).check()
   await expect(main).toContainText('2 came')

@@ -151,7 +151,7 @@ export function NewDay({
             </label>
           ) : null}
           <p className="muted">
-            If they move, whoever said they can’t make one is asked again
+            Anyone who said they can’t make it gets asked again
             {change.tells
               ? ', and the party gets one message in Discord'
               : ', and whoever turned email on gets one email'}

@@ -184,13 +184,13 @@ export class StLinkDialog extends StElement {
     if (this.away)
       return {
         heading: 'Kith.town isn’t answering',
-        lead: 'Kith.town isn’t answering just now. Campaigns are kept there, so you can’t start a new one until it’s back. Try again soon. The campaigns you already have here carry on as usual.',
+        lead: 'Kith.town is down, so you can’t start a campaign right now. Your other campaigns still work.',
         action: 'Try again'
       }
     if (this.signedOut)
       return {
         heading: 'Sign in to start a campaign',
-        lead: 'Campaigns are kept on Kith.town, so you need an account to start one. Sign in or create one here and it’s linked for you. You go on running your campaigns right here.',
+        lead: 'You need a Kith.town account to start a campaign. Sign in or create one.',
         action: 'Sign in'
       }
     if (this.linked)
@@ -201,7 +201,7 @@ export class StLinkDialog extends StElement {
       }
     return {
       heading: 'Link to Kith.town',
-      lead: 'Campaigns are kept on Kith.town, so link your account before you start one. It takes one press, you only do it once, and you go on running your campaigns right here.',
+      lead: 'You need a Kith.town account linked to start a campaign. You only do this once.',
       action: 'Link and start a campaign'
     }
   }
@@ -274,13 +274,16 @@ export class StLinkDialog extends StElement {
   /** Nobody can act on it before they have an account, so signed out it isn't said. */
   #deletion(): TemplateResult {
     return html`<section class="deletion" part="deletion">
-          <h3 part="side-heading">If you delete your Kith.town account</h3>
+          <h3 part="side-heading">If you deactivate your Kith.town account</h3>
           <p>
-            The campaigns only you run go from ${this.site} too, for everyone in them. Everyone keeps their
-            ${this.site} account, and ${this.returns}. Sign in to Kith.town again and they come back.
+            Campaigns only you run disappear from ${this.site} too. ${sentence(this.returns)}Sign in to Kith.town again to bring them back.
           </p>
         </section>`
   }
 }
+
+/** The site's own clause as a sentence, or nothing where it gave none. */
+const sentence = (clause: string): string =>
+  clause ? `${clause.charAt(0).toUpperCase()}${clause.slice(1)}. ` : ''
 
 define('st-link-dialog', StLinkDialog)

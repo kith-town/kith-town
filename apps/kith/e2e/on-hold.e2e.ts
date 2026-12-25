@@ -10,12 +10,12 @@ const held = {
 }
 
 for (const [name, over, says] of [
-  ['a player', {}, 'It’s on hold while the GM decides whether to play'],
-  ['whoever is out', { myIntent: 'out' }, 'Your GM knows, and will decide whether to play'],
+  ['a player', {}, 'On hold until the GM decides.'],
+  ['whoever is out', { myIntent: 'out' }, 'Your GM knows, and will decide.'],
   [
     'whoever is played without',
     { myIntent: 'out', excused: true },
-    'It’s on hold while the GM decides'
+    'On hold until the GM decides.'
   ],
   ['a GM with nothing to answer', { role: 'gm', canAnswer: false }, 'on hold until you decide'],
   ['a player, with a poll open', { moving: true }, 'on hold while the party picks another date']

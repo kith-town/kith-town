@@ -623,7 +623,7 @@ describe('where asking meets the rest', () => {
     await settle()
     expect(await inbox(NEW)).toMatchObject([{ kind: 'place', place: 'declined' }])
     expect(sent.find(message => message.to === `dm-${NEW}`)?.body.content).toContain(
-      'Not this time'
+      'can’t take you right now'
     )
     expect((await api('POST', `/asks/${id}/seen`, await as(NEW), {})).status).toBe(200)
     expect(await inbox(NEW)).toEqual([])

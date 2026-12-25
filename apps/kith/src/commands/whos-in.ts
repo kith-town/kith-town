@@ -143,7 +143,7 @@ export function renderWhosIn(answer: WhosIn, asOf: Date): string {
     ['Not heard from', null]
   ]
 
-  const asOfLine = `-# Read from Kith.town as of <t:${Math.floor(asOf.getTime() / 1000)}:t>, not from any post.`
+  const asOfLine = `-# As of <t:${Math.floor(asOf.getTime() / 1000)}:t>.`
 
   // Longest first: the whole table with notes, then without, then counts only.
   // An interaction response over Discord's ceiling is not a shortened answer, it

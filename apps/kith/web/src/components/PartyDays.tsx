@@ -51,7 +51,7 @@ export function PartyDays({
     now: Math.floor(Date.now() / 1000)
   })
   const can = (clashes: number) =>
-    clashes ? `${party.said.length - clashes} of ${party.said.length} can` : 'suits everybody'
+    clashes ? `${party.said.length - clashes} of ${party.said.length} can` : 'suits everyone'
   return (
     <div className="stack gap-4">
       {days.length ? (
@@ -77,7 +77,7 @@ export function PartyDays({
           </div>
         </>
       ) : (
-        <p className="muted">No day in the next four weeks suits anybody who has said.</p>
+        <p className="muted">No day in the next four weeks suits anyone who has said.</p>
       )}
       {party.quiet.length ? (
         <p className="muted small">

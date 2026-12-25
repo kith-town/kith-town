@@ -48,8 +48,7 @@ export function MakeOn({ plan }: { plan: CampaignPlan }) {
         ) : (
           <>
             <p className="muted">
-              Make this campaign on a game site too, for its character sheets. You run it there with
-              your account, and its players get their seat there.
+              Create this campaign on a game site too. Your players get seats there.
             </p>
             <div className="row">
               <select

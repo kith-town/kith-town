@@ -105,8 +105,7 @@ const FIELDS: Omit<SettingField, 'value' | 'fallback'>[] = [
     label: 'Invite channel',
     kind: 'channel',
     help: 'The channel a new person’s invite opens on. Blank uses the scheduling channel.',
-    caveat:
-      'The bot needs the Create Invite permission here, or nobody who joins a campaign is invited, and Kith.town tells the admin.',
+    caveat: 'The bot needs the Create Invite permission in this channel.',
     writable: true
   },
   {
@@ -114,7 +113,7 @@ const FIELDS: Omit<SettingField, 'value' | 'fallback'>[] = [
     label: 'Time zone',
     kind: 'zone',
     help: 'The time zone sessions repeat in and reminders go out in, for each campaign that hasn’t picked its own in its Settings.',
-    caveat: 'Everybody still sees times in their own time zone. It moves no session already made.',
+    caveat: 'Everyone still sees times in their own time zone. It moves no session already made.',
     writable: true
   },
   {
@@ -122,8 +121,7 @@ const FIELDS: Omit<SettingField, 'value' | 'fallback'>[] = [
     label: 'Sessions ahead',
     kind: 'number',
     help: 'How many upcoming sessions each campaign keeps on its agenda and calendar.',
-    caveat:
-      'Lowering it does not delete sessions already made; Kith.town adds no new ones until it catches up.',
+    caveat: 'Lowering this doesn’t delete any sessions.',
     writable: true
   },
   {
@@ -131,7 +129,6 @@ const FIELDS: Omit<SettingField, 'value' | 'fallback'>[] = [
     label: 'Day-of reminder hour',
     kind: 'hour',
     help: 'When a campaign’s reminder goes up in its channel on the day, on the campaign’s clock. A campaign can set its own in its Settings.',
-    caveat: 'Reminders not yet sent move to the new hour.',
     writable: true
   },
   {

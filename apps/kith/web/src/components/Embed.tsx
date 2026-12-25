@@ -27,9 +27,7 @@ export function Embed({ id }: { id: string }) {
       <div className="panel-body stack gap-16">
         {campaign ? (
           <>
-            <p className="muted">
-              Paste this anywhere that takes HTML and the card shows up there, linking back here.
-            </p>
+            <p className="muted">Paste this into any site that takes HTML.</p>
             <div className="row gap-24" style={{ alignItems: 'flex-start' }}>
               <CampaignCard
                 campaign={campaign}

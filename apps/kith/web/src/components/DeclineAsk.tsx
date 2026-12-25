@@ -15,7 +15,7 @@ export function DeclineAsk({
     <Confirm
       open={name !== null}
       heading={name ? `Say not this time to ${name}?` : ''}
-      message="They’re told, and can’t ask to join this campaign again. Your invite link still lets them in if you change your mind."
+      message="They get told, and can’t ask again. Your invite link still works for them."
       confirmLabel="Not this time"
       cancelLabel="Cancel"
       onStConfirm={() => {

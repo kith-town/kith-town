@@ -202,10 +202,7 @@ function compose(
   // gets its tally, because there "on" is not the default.
   if (detail.dayOf && verdict.rule === 'unanimous') {
     if (off === 'veto') {
-      lines.push(
-        '',
-        '-# Somebody can’t make it, so it’s on hold while the GM decides: play without them, find a new date, or call it off.'
-      )
+      lines.push('', '-# Somebody can’t make it, so it’s on hold until the GM decides.')
     }
   } else {
     const quorum = quorumLine(verdict, detail.dayOf ? CANT_MAKE_IT : 'Out')
@@ -213,12 +210,7 @@ function compose(
   }
 
   // The day-of post has no Refresh: every click rewrites it with a fresh reading.
-  lines.push(
-    '',
-    detail.dayOf
-      ? `-# As of <t:${unix(asOf)}:R>.`
-      : `-# As of <t:${unix(asOf)}:R>. Refresh for a fresh reading.`
-  )
+  lines.push('', `-# As of <t:${unix(asOf)}:R>.`)
   return lines.join('\n')
 }
 
