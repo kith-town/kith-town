@@ -1,8 +1,8 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useNavigate, useParams } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { Button } from '@kithtown/ui/react/button'
-import { useCircles, useMakeCircle, useMe, type Circle } from '../api.ts'
-import { CircleGames } from '../components/CircleGames.tsx'
+import { useMakeCircle, useMe } from '../api.ts'
+import { useCirclesIRun } from '../circles.ts'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { useMissing } from '../missing.tsx'
 import { LinkRow } from '../components/LinkRow.tsx'
@@ -13,32 +13,9 @@ import { usePageTitle } from '../title.ts'
 import { browserZone } from '../zone.ts'
 import { Failed, Unloaded } from '../components/Notice.tsx'
 
-/** The circles you run: the ones you are the GM of, which are the ones you own. */
-export function useCirclesIRun(): {
-  circles: Circle[]
-  loaded: boolean
-  error: Error | null
-  /** The latest read failed, whether or not an earlier list stands. */
-  failed: Error | null
-  retry: () => Promise<unknown>
-  query: ReturnType<typeof useCircles>
-} {
-  const circles = useCircles()
-  return {
-    circles: (circles.data ?? []).filter(c => c.role !== 'member'),
-    loaded: !circles.isPending,
-    // Only when there is no list at all: one read before stands while a later read fails.
-    error: circles.isLoadingError ? circles.error : null,
-    failed: circles.error,
-    retry: circles.refetch,
-    query: circles
-  }
-}
-
 /**
- * Start a circle: a name now, then its first campaign; a Discord server whenever, from its Settings.
- * Anybody signed in may; a circle is one server's space, owned by whoever
- * started it.
+ * Start another circle: a second group, with campaigns and a Discord server of its own. The first
+ * is made with somebody's first campaign, so nobody has to come here to begin.
  */
 export function StartCircle() {
   const make = useMakeCircle()
@@ -63,8 +40,8 @@ export function StartCircle() {
       </div>
       <form className="panel-body stack gap-8" onSubmit={submit}>
         <p className="muted">
-          A circle is your group: its campaigns and the people in them. Name it, then create your
-          first campaign. You can connect a Discord server whenever you like.
+          A circle is a group you play with. Another one keeps its campaigns apart, with a Discord
+          server of its own if you connect one.
         </p>
         <div className="row">
           <input
@@ -173,9 +150,6 @@ export function CircleFrame({ id, children }: { id: string; children: ReactNode 
           <Link to="/circles/$id/settings" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
             Settings
           </Link>
-          <Link to="/circles/$id/games" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
-            Game systems
-          </Link>
           <Link to="/circles/$id/changes" params={{ id }} activeProps={{ 'aria-current': 'page' }}>
             Changes
           </Link>
@@ -187,15 +161,5 @@ export function CircleFrame({ id, children }: { id: string; children: ReactNode 
         {children}
       </div>
     </SplitPage>
-  )
-}
-
-/** A circle's games: what a campaign made in it can play. */
-export function CircleGamesTab() {
-  const { id } = useParams({ from: '/shell/circles/$id/games' })
-  return (
-    <CircleFrame id={id}>
-      <CircleGames key={id} circleId={id} />
-    </CircleFrame>
   )
 }

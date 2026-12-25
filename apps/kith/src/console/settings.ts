@@ -36,7 +36,7 @@ export class InvalidSetting extends Error {
 }
 
 /** `channel`, `role` and `person` are Discord ids, picked from the circle's server on the page. */
-export type SettingKind = 'text' | 'number' | 'zone' | 'channel' | 'role' | 'person'
+export type SettingKind = 'text' | 'number' | 'hour' | 'zone' | 'channel' | 'role' | 'person'
 
 export interface SettingField {
   key: string
@@ -53,8 +53,6 @@ export interface SettingField {
   value: unknown
   /** The value used when nothing is written, so a blank field is not a mystery. */
   fallback: unknown
-  /** For a number: the largest value that means anything. */
-  max?: number
   /**
    * False for `discord.guild_id`. Re-pointing the guild from a web form is not a
    * setting, it is a migration — `scripts/adopt-ids.ts` owns it, and every id in
@@ -131,9 +129,8 @@ const FIELDS: Omit<SettingField, 'value' | 'fallback'>[] = [
   {
     key: SETTING_KEYS.dayOfHour,
     label: 'Day-of reminder hour',
-    kind: 'number',
-    help: 'The hour (1 to 23, in the campaign’s time zone) a campaign’s reminder goes up in its channel on the day. A campaign can set its own in its Settings.',
-    max: 23,
+    kind: 'hour',
+    help: 'When a campaign’s reminder goes up in its channel on the day, on the campaign’s clock. A campaign can set its own in its Settings.',
     caveat: 'Reminders not yet sent move to the new hour.',
     writable: true
   },
@@ -274,10 +271,12 @@ function parse(field: Omit<SettingField, 'value' | 'fallback'>, value: unknown):
       if (!Number.isInteger(n) || n <= 0) {
         throw new InvalidSetting(`${field.label} is a whole number of one or more`)
       }
-      if (field.max !== undefined && n > field.max) {
-        throw new InvalidSetting(`${field.label} is at most ${field.max}`)
-      }
       return n
+    }
+    case 'hour': {
+      if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > 23)
+        throw new InvalidSetting(`${field.label} is an hour of the day, 0 to 23`)
+      return value
     }
     case 'zone': {
       const zone = typeof value === 'string' ? value.trim() : ''

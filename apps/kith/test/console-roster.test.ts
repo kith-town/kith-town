@@ -13,7 +13,7 @@ import { api, as } from './helpers.ts'
 import { addCampaign, bothIds } from './rows.ts'
 
 /**
- * Rosters and games, entered from the dashboard the same way everything else
+ * Rosters, entered from the dashboard the same way everything else
  * is: through a domain function, with the audit row in the same batch.
  */
 const app = createApp()
@@ -33,7 +33,6 @@ const send = async (method: string, path: string, body?: unknown) =>
 
 const member = (userId: string, body: unknown = {}) =>
   send('PUT', `/campaigns/${CAMPAIGN}/members/${userId}`, body)
-const games = `/circles/${FIRST_CIRCLE_ID}/games`
 
 function audit() {
   return db(env).select().from(schema.auditLog).orderBy(asc(schema.auditLog.createdAt)).all()
@@ -189,54 +188,6 @@ describe('the roster', () => {
   })
 })
 
-describe('games', () => {
-  it('creates one at an id derived from the name', async () => {
-    const response = await send('POST', games, {
-      name: 'Mörk Borg',
-      minPlayers: 3,
-      maxPlayers: 5,
-      defaultDurationMinutes: 240
-    })
-
-    expect(response.status).toBe(201)
-    expect(await db(env).select().from(schema.games).get()).toMatchObject({
-      id: 'm-rk-borg',
-      name: 'Mörk Borg',
-      maxPlayers: 5
-    })
-    expect((await audit()).map(row => row.action)).toEqual(['game.create'])
-  })
-
-  it('edits one at the id it has', async () => {
-    await send('POST', games, { name: 'Twilight Imperium', maxPlayers: 6 })
-    const [game] = await db(env).select().from(schema.games).all()
-    await send('PUT', `${games}/${game?.id}`, { name: 'Twilight Imperium', maxPlayers: 8 })
-
-    expect(await db(env).select().from(schema.games).get()).toMatchObject({ maxPlayers: 8 })
-    expect((await audit()).map(row => row.action)).toEqual(['game.create', 'game.update'])
-  })
-
-  it('refuses a game that needs more players than it seats', async () => {
-    const response = await send('POST', games, { name: 'Impossible', minPlayers: 6, maxPlayers: 5 })
-
-    // The CHECK says this too. Saying it here as well turns a constraint failure
-    // into a sentence somebody can act on.
-    expect(response.status).toBe(400)
-    expect(await response.json()).toMatchObject({
-      error: { message: expect.stringContaining('more players than it seats') }
-    })
-    expect(await audit()).toEqual([])
-  })
-
-  it('refuses a nameless game and a nonsense count', async () => {
-    expect((await send('POST', games, { name: '  ' })).status).toBe(400)
-    expect((await send('POST', games, { name: 'X', minPlayers: 0 })).status).toBe(400)
-    // No name at all used to be a 500 on create.
-    expect((await send('POST', games, { minPlayers: 3 })).status).toBe(400)
-    expect(await db(env).select().from(schema.games).all()).toEqual([])
-  })
-})
-
 describe('all of it is for whoever runs the circle', () => {
   it('answers everybody else as though there were nothing there', async () => {
     roles = []
@@ -245,8 +196,7 @@ describe('all of it is for whoever runs the circle', () => {
     for (const [method, path, body] of [
       ['GET', `/campaigns/${CAMPAIGN}/members`, undefined],
       ['PUT', `/campaigns/${CAMPAIGN}/members/${STRANGER}`, {}],
-      ['DELETE', `/campaigns/${CAMPAIGN}/members/${STRANGER}`, {}],
-      ['POST', games, { name: 'X' }]
+      ['DELETE', `/campaigns/${CAMPAIGN}/members/${STRANGER}`, {}]
     ] as const) {
       expect((await send(method, path, body)).status, path).toBe(404)
     }

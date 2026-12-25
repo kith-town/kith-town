@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
-import { useCircleGames, useHomes, useMyTables, type Circle, type TableToRun } from '../api.ts'
+import { useHomes, useMyTables, type Circle, type TableToRun } from '../api.ts'
 import { GAME_SITES, type GameSite, useMakeTable } from '../make-on.ts'
 import { Button } from '@kithtown/ui/react/button'
 import { useCampaignLists } from '../components/CampaignsSide.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { useMissing } from '../missing.tsx'
-import { StartCircle, useCirclesIRun } from './CirclePage.tsx'
+import { useCirclesIRun } from '../circles.ts'
+import { GameSystem } from '../components/GameSystem.tsx'
+import { StartCircle } from './CirclePage.tsx'
 import { Failed, Unloaded } from '../components/Notice.tsx'
 import { bySoonest, type OwnGame, OwnRows } from '../components/GameGrid.tsx'
 
@@ -31,9 +33,10 @@ const unlisted = (table: TableToRun): OwnGame => ({
 export function YouRun() {
   const tables = useMyTables()
   const { run: rows = [], everRan } = useCampaignLists()
-  const { circles, loaded, error, query } = useCirclesIRun()
+  const { circles, shown, loaded, error, query } = useCirclesIRun()
   const search = useSearch({ from: '/shell/games' })
-  const starting = search.new === true || (loaded && !error && circles.length === 0)
+  const starting = search.new === true
+  const making = loaded && !error && !starting
   const listed = useHomes()
   const homes = listed.data?.games ?? []
   const plays = homes.some(g => g.mine)
@@ -42,8 +45,8 @@ export function YouRun() {
     <>
       {search.connect ? (
         <Failed>
-          That server link expired, or it was somebody else’s. Start again from the circle’s
-          settings.
+          That server link expired, or it was somebody else’s. Start again from Discord in a
+          campaign’s Settings.
         </Failed>
       ) : null}
       <Unloaded what="Your campaigns" query={tables} />
@@ -52,42 +55,41 @@ export function YouRun() {
       {tables.isSuccess && rows.length === 0 ? (
         <p className="empty">
           {everRan ? 'The campaigns you ran have concluded.' : 'You don’t run a campaign yet.'}{' '}
-          {/* Each says what the form under it does, so neither shows while there is none. */}
-          {circles.length && !starting
-            ? `Create ${everRan ? 'the next' : 'your first'} one here. `
-            : null}
+          {/* Said only while the form it speaks of is under it. */}
+          {making ? `Create ${everRan ? 'the next' : 'your first'} one here. ` : null}
           {plays ? (
             <>
               The ones you play in are under{' '}
               <Link to="/games" search={{ show: 'yours' }}>
                 Yours
               </Link>
-              .{' '}
-            </>
-          ) : null}
-          {starting && !circles.length ? (
-            <>
-              Create a circle to start one in
-              {plays ? null : (
-                <>
-                  , or{' '}
-                  <Link to="/games" search={{ show: 'others' }}>
-                    find one to play in
-                  </Link>
-                </>
-              )}
               .
             </>
-          ) : null}
+          ) : everRan ? null : (
+            <>
+              Or{' '}
+              <Link to="/games" search={{ show: 'others' }}>
+                find one to play in
+              </Link>
+              .
+            </>
+          )}
         </p>
       ) : null}
       {games.length ? <OwnRows games={bySoonest(games)} /> : null}
       {starting ? <StartCircle /> : null}
       {/* Keyed by the circle asked for, so one just started is the one picked. */}
-      {circles.length && !starting ? (
-        <MakeTable key={search.circle} circles={circles} asked={search.circle} />
+      {making ? <MakeTable key={search.circle} circles={circles} asked={search.circle} /> : null}
+      {making && circles.length ? (
+        <p className="muted small">
+          Playing with a second group?{' '}
+          <Link to="/games" search={{ show: 'run', new: true }}>
+            Create a circle for it
+          </Link>
+          .
+        </p>
       ) : null}
-      {circles.length === 1 ? (
+      {shown && circles.length === 1 ? (
         <div className="row">
           <Button href={`/circles/${encodeURIComponent(circles[0]!.id)}/settings`}>
             Circle settings
@@ -113,21 +115,20 @@ export function YouRun() {
 }
 
 /**
- * A new campaign in a circle you run. It starts forming, taking sign-ups, and
- * opens on its Overview; its Settings tab sets how it runs.
+ * A new campaign, for anybody: a first one brings its circle with it, and only somebody with several
+ * is asked which. It starts forming, taking sign-ups, and opens on its Overview; its Settings tab
+ * sets how it runs.
  */
 function MakeTable({ circles, asked }: { circles: Circle[]; asked: string | undefined }) {
-  const [picked, setCircleId] = useState(asked ?? circles[0]!.id)
+  const [picked, setCircleId] = useState(asked)
   // The list can change under the form (a refetch, a circle no longer yours):
   // a pick that has gone falls back to the first circle still on it.
-  const circleId = circles.some(c => c.id === picked) ? picked : circles[0]!.id
+  const circleId = circles.some(c => c.id === picked) ? picked : circles[0]?.id
   const [name, setName] = useState('')
-  const [pickedGame, setGameId] = useState('')
-  const games = useCircleGames(circleId)
-  // A game is kept only while it is one of the shown circle's games, so one
-  // picked in a circle that has since left the list goes with it.
-  const gameId = (games.data ?? []).some(g => g.id === pickedGame) ? pickedGame : ''
+  /** What they typed, once they have; until then, the game of the site it's made on too. */
+  const [typed, setTyped] = useState<string | null>(null)
   const [alsoOn, setAlsoOn] = useState<GameSite | ''>('')
+  const system = typed ?? GAME_SITES.find(site => site.id === alsoOn)?.game ?? ''
   /** A table made here that its game site refused or couldn't be reached for: said, not skipped past. */
   const [notThere, setNotThere] = useState<{ id: string; refusal: string } | null>(null)
   const make = useMakeTable(circleId)
@@ -138,13 +139,18 @@ function MakeTable({ circles, asked }: { circles: Circle[]; asked: string | unde
     if (!needs.ready()) return
     setNotThere(null)
     make.mutate(
-      { name: name.trim(), ...(gameId ? { gameId } : {}), ...(alsoOn ? { alsoOn } : {}) },
+      {
+        name: name.trim(),
+        ...(system.trim() ? { system: system.trim() } : {}),
+        ...(alsoOn ? { alsoOn } : {})
+      },
       {
         onSuccess: ({ id, also }) => {
           if (also && 'refusal' in also) {
             // Made here: the form is cleared, so making it again can't make a second table.
             setNotThere({ id, refusal: also.refusal })
             setName('')
+            setTyped(null)
             setAlsoOn('')
           } else void navigate({ to: '/games/$slug', params: { slug: id } })
         }
@@ -170,14 +176,7 @@ function MakeTable({ circles, asked }: { circles: Circle[]; asked: string | unde
           {circles.length > 1 ? (
             <div className="field" style={{ flex: '1 1 160px' }}>
               <label htmlFor="make-circle">Circle</label>
-              <select
-                id="make-circle"
-                value={circleId}
-                onChange={e => {
-                  setCircleId(e.target.value)
-                  setGameId('')
-                }}
-              >
+              <select id="make-circle" value={circleId} onChange={e => setCircleId(e.target.value)}>
                 {circles.map(c => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -199,14 +198,7 @@ function MakeTable({ circles, asked }: { circles: Circle[]; asked: string | unde
           </div>
           <div className="field" style={{ flex: '1 1 160px' }}>
             <label htmlFor="make-game">Game system</label>
-            <select id="make-game" value={gameId} onChange={e => setGameId(e.target.value)}>
-              <option value="">Not yet</option>
-              {(games.data ?? []).map(g => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
-                </option>
-              ))}
-            </select>
+            <GameSystem id="make-game" value={system} onChange={setTyped} />
           </div>
           <div className="field" style={{ flex: '1 1 160px' }}>
             <label htmlFor="make-also">Also create on</label>
@@ -225,14 +217,6 @@ function MakeTable({ circles, asked }: { circles: Circle[]; asked: string | unde
           </div>
           <SubmitButton sending={make.isPending}>Create campaign</SubmitButton>
         </div>
-        {games.data?.length === 0 ? (
-          <p className="muted small">
-            No game systems to pick from yet.{' '}
-            <Link to="/circles/$id/games" params={{ id: circleId }}>
-              Add the ones you play
-            </Link>
-          </p>
-        ) : null}
         <p className="muted small">
           Only people with your invite link can join. To let anyone sign up, change who can see it
           in Settings. Made on a game site too, it’s yours there as well, linked to this one.

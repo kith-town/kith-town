@@ -53,7 +53,7 @@ import { accountRoutes } from './account-routes.ts'
 import { dmRoutes } from './dm-routes.ts'
 import { peopleRoutes } from './people-routes.ts'
 import { recordRoutes } from './record-routes.ts'
-import { circleGamesRoutes } from './circle-games-routes.ts'
+import { makeCampaignRoutes } from './make-campaign-routes.ts'
 import { circleAdminRoutes } from './circle-admin-routes.ts'
 import { sessionChangeRoutes } from './session-change-routes.ts'
 import { sessionRecordRoutes } from './session-record-routes.ts'
@@ -446,7 +446,7 @@ export function v1Routes(door: V1Door = SITE_DOOR) {
   dmRoutes(v1)
   accountRoutes(v1)
   peopleRoutes(v1)
-  circleGamesRoutes(v1)
+  makeCampaignRoutes(v1)
   circleAdminRoutes(v1)
   sessionRoutes(v1)
   sessionChangeRoutes(v1)

@@ -17,7 +17,7 @@ import { updateCampaign } from './campaigns/write.ts'
 import { canAct } from './hub/visibility.ts'
 import type { PersonId } from './people.ts'
 import { settleCampaigns } from './privacy/switch-off.ts'
-import { circleFor } from './site-campaigns.ts'
+import { myCampaigns } from './circles/own.ts'
 import { SITE_CAMPAIGN_ID_LIMIT, SITE_NAME_LIMIT } from './site-limits.ts'
 import { linkedElsewhere } from './site-gone.ts'
 import { copiedOn, NEXT_NUMBER } from './site-links.ts'
@@ -269,7 +269,7 @@ async function intoTheirCircle(
     .first<{ id: string; game: string | null; settings: string }>()
   if (from === null) return []
   // The one theirs from now on go in is made first, so it never takes the old GM's settings.
-  await circleFor(env, site, gm)
+  await myCampaigns(env, gm, site)
   const fits = await env.DB.prepare(
     `SELECT ci.id FROM circles ci WHERE ${own} AND ${settings} = ?2 ORDER BY ci.created_at, ci.id`
   )

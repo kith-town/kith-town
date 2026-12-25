@@ -445,24 +445,6 @@ describe('organisers writing a listing', () => {
     const audit = await db(env).select().from(schema.auditLog).all()
     expect(audit.map(a => a.action)).toContain('campaign.listing')
   })
-
-  it('edits the catalog entry', async () => {
-    await makeGm(env, '1003')
-    const ok = await call(
-      'PATCH',
-      `/api/v1/circles/${FIRST_CIRCLE_ID}/games/arcs/catalog`,
-      await as('1003'),
-      { summary: 'Space knives.', category: 'board' }
-    )
-    expect(ok.status).toBe(200)
-    const bad = await call(
-      'PATCH',
-      `/api/v1/circles/${FIRST_CIRCLE_ID}/games/arcs/catalog`,
-      await as('1003'),
-      { category: 'card' }
-    )
-    expect(bad.status).toBe(400)
-  })
 })
 
 describe("each game's home base", () => {

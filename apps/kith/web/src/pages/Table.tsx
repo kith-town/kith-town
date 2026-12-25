@@ -11,7 +11,7 @@ import { Failed } from '../components/Notice.tsx'
 export const VIS_LABEL: Record<Visibility, string> = {
   public: 'Anyone',
   members: 'Only the party',
-  organisers: 'Only whoever runs the circle'
+  organisers: 'Only you'
 }
 
 /**

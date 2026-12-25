@@ -96,21 +96,10 @@ describe('making a circle a test circle', () => {
       await api('POST', '/circles/second/campaigns', cookie, { name: 'Umbra' })
     ).json()) as { id: string }
     expect(await staging('campaigns', made.id)).toBe(1)
-    expect(
-      (await api('POST', '/circles/second/games', cookie, { name: 'Mothership' })).status
-    ).toBe(201)
-    expect(
-      (await db(env).select().from(schema.games).where(eq(schema.games.name, 'Mothership')).get())
-        ?.staging
-    ).toBe(1)
 
     expect((await api('PATCH', `/campaigns/${made.id}`, cookie, { staging: false })).status).toBe(
       400
     )
-    expect(
-      (await api('PUT', '/circles/second/games/cairn', cookie, { name: 'Cairn', staging: false }))
-        .status
-    ).toBe(400)
     expect(await staging('campaigns', made.id)).toBe(1)
   })
 
@@ -118,10 +107,7 @@ describe('making a circle a test circle', () => {
     const cookie = await as('owner-2')
     await api('PUT', '/circles/second/staging', cookie, { staging: true })
     const made = (await (
-      await api('POST', '/circles/second/campaigns', cookie, {
-        name: 'Umbra',
-        gameId: 'cairn'
-      })
+      await api('POST', '/circles/second/campaigns', cookie, { name: 'Umbra' })
     ).json()) as {
       id: string
     }

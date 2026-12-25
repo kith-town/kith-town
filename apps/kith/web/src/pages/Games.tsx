@@ -1,13 +1,10 @@
 import { Link, useSearch } from '@tanstack/react-router'
-import { useState } from 'react'
 import { SITE_COPY } from '../../../src/site-copy.ts'
-import { useGames, useHomes, useMe, type CatalogEntry } from '../api.ts'
-import { CatalogEditor } from '../components/CatalogEditor.tsx'
+import { useHomes } from '../api.ts'
 import { CampaignsSide, useCampaignLists } from '../components/CampaignsSide.tsx'
 import { GhostMain, Ghosts } from '../components/Ghosts.tsx'
 import { bySoonest, GameGrid } from '../components/GameGrid.tsx'
 import { useTogether } from '../together.ts'
-import { Button } from '@kithtown/ui/react/button'
 import { SplitPage } from '../components/SplitPage.tsx'
 import { Unloaded } from '../components/Notice.tsx'
 import type { Show } from '../search.ts'
@@ -57,7 +54,6 @@ export function Games() {
         {show === 'run' ? <YouRun /> : <Unloaded what="The campaigns" query={homes} />}
         {list?.length === 0 && show !== 'run' ? <p className="empty">{NONE[show]}</p> : null}
         {list?.length ? <GameGrid games={show === 'yours' ? bySoonest(list) : list} /> : null}
-        {show === 'run' ? <Catalog /> : null}
       </div>
     </SplitPage>
   )
@@ -83,50 +79,3 @@ const RunOne = () => (
     Run a campaign
   </Link>
 )
-
-/**
- * Organisers only: every system and board game Kith knows, home base or not,
- * so a summary or cover can be set before the first day is on the calendar.
- */
-function Catalog() {
-  const me = useMe().data
-  const organiser = me?.signedIn === true && me.organiser
-  return organiser ? <EveryGame /> : null
-}
-
-function EveryGame() {
-  const games = useGames().data?.games ?? []
-  if (games.length === 0) return null
-  return (
-    <section className="stack gap-16">
-      <h2 className="label">Every game Kith.town knows</h2>
-      <div className="panel">
-        {games.map(game => (
-          <CatalogRow key={game.id} game={game} />
-        ))}
-      </div>
-    </section>
-  )
-}
-
-function CatalogRow({ game }: { game: CatalogEntry }) {
-  const [editing, setEditing] = useState(false)
-  return (
-    <div className="panel-row" style={{ flexWrap: 'wrap' }}>
-      <span className="label" style={{ width: 90 }}>
-        {game.category === 'board' ? 'Board game' : 'TTRPG'}
-      </span>
-      <span style={{ flex: '1 1 200px', fontWeight: 600 }}>{game.name}</span>
-      {editing ? null : (
-        <Button size="sm" label={`Edit ${game.name}`} onClick={() => setEditing(true)}>
-          Edit
-        </Button>
-      )}
-      {editing ? (
-        <div style={{ flex: '1 1 100%' }}>
-          <CatalogEditor game={game} done={() => setEditing(false)} />
-        </div>
-      ) : null}
-    </div>
-  )
-}

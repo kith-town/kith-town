@@ -6,29 +6,26 @@ import {
   useCircleSettings,
   useCircleStaging,
   useCircles,
-  useConnectServer,
   type CircleSetting
 } from '../api.ts'
 import { useCircleChanges } from '../circle-log.ts'
+import { ConnectServer } from '../components/ConnectServer.tsx'
 import { PersonPick, ServerSelect } from '../components/ServerPick.tsx'
 import { ZoneSelect } from '../components/ZoneSelect.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { useMissing } from '../missing.tsx'
 import { useKeepsPlace } from '../said.ts'
-import { happened } from '../format.ts'
+import { happened, HOURS, hourLabel } from '../format.ts'
 import { zoneName } from '../zone.ts'
 import { CircleFrame } from './CirclePage.tsx'
 import { SendButton } from '../components/SendButton.tsx'
 import { Failed, Unloaded } from '../components/Notice.tsx'
 
 /** What a GM sets up a circle with; the rest are folded away under them. */
-const EVERYDAY = new Set([
-  'discord.scheduling_channel_id',
-  'discord.admin_user_id',
-  'timezone',
-  'attendance.day_of_hour',
-  'horizon.sessions'
-])
+const EVERYDAY = new Set(['discord.scheduling_channel_id', 'timezone'])
+/** What means nothing until the circle has a server. */
+const ON_DISCORD = new Set(['channel', 'role'])
+const SERVER = 'discord.guild_id'
 
 type Outcome = 'saved' | { refused: string } | null
 
@@ -72,8 +69,14 @@ function SettingsBody({ id }: { id: string }) {
         : edit.isSuccess
           ? 'saved'
           : null
+  const circles = useCircles()
+  // Not known yet, or not readable, hides nothing.
+  const connected = circles.data?.find(c => c.id === id)?.connected ?? true
+  const fields = settings.data?.filter(
+    ({ key, kind }) => connected || !(ON_DISCORD.has(kind) || key === SERVER)
+  )
   const rows = (which: (field: CircleSetting) => boolean) =>
-    settings.data?.filter(which).map(field => (
+    fields?.filter(which).map(field => (
       <SettingRow
         // The zone may be filled in from this browser while the page is open (FillZones).
         key={`${id}:${field.key}${field.kind === 'zone' ? `:${shown(field.value)}` : ''}`}
@@ -100,75 +103,12 @@ function SettingsBody({ id }: { id: string }) {
       ) : null}
       {settings.data ? (
         <details className="panel more-settings">
-          <summary className="panel-head label">Testing and advanced</summary>
+          <summary className="panel-head label">More</summary>
           <div className="panel-body stack gap-24">{rows(field => !EVERYDAY.has(field.key))}</div>
           {id === FIRST_CIRCLE_ID ? null : <TestCircle id={id} />}
         </details>
       ) : null}
     </CircleFrame>
-  )
-}
-
-const CONNECTED: Record<string, { text: string; error?: true }> = {
-  connected: {
-    text: 'You’re hooked up. Kith.town’s commands show up in your server within the hour.'
-  },
-  taken: {
-    text: 'That server already belongs to another circle, and a server only gets one.',
-    error: true
-  },
-  already: { text: 'This circle has its server already.', error: true },
-  cancelled: { text: 'Nothing added, since Discord’s page got cancelled.', error: true },
-  failed: { text: 'Discord didn’t confirm which server that was. Try again.', error: true }
-}
-
-/**
- * A circle with no server yet: the button that adds Kith's bot to yours.
- * Discord lets only somebody who may manage a server add a bot to it, and asks
- * which server; Kith then learns which one it was. Back here, a line says how it went.
- */
-function ConnectServer({ id }: { id: string }) {
-  const circle = useCircles().data?.find(c => c.id === id)
-  const connect = useConnectServer(id)
-  const outcome =
-    typeof window === 'undefined'
-      ? null
-      : new URLSearchParams(window.location.search).get('connect')
-  const said = outcome ? CONNECTED[outcome] : undefined
-  return (
-    <>
-      {said?.error ? (
-        <Failed>{said.text}</Failed>
-      ) : said ? (
-        <p className="notice" role="status">
-          {said.text}
-        </p>
-      ) : null}
-      {circle && !circle.connected ? (
-        <section className="panel">
-          <div className="panel-head label">
-            <h2>Discord server (optional)</h2>
-          </div>
-          <div className="panel-body stack gap-8">
-            <p className="muted">
-              Everything works without one. If your group has a Discord server, connect it and
-              Kith.town’s bot posts your sessions, polls and reminders there too. You’ll need
-              permission to manage the server.
-            </p>
-            <div className="row">
-              <SendButton
-                variant="primary"
-                sending={connect.isPending}
-                onClick={() => connect.mutate()}
-              >
-                Connect a Discord server
-              </SendButton>
-            </div>
-            {connect.error ? <Failed>{connect.error.message}</Failed> : null}
-          </div>
-        </section>
-      ) : null}
-    </>
   )
 }
 
@@ -200,10 +140,10 @@ function TestCircle({ id }: { id: string }) {
           This circle is for testing
         </label>
         <p className="muted">
-          Every campaign and game in a test circle is a test: only its GM sees it on the site,
-          nothing goes on the Kith.town calendar, and its posts go to its Staging channel, or its
-          scheduling channel when it has none. Turning it off makes them all real again. It can only
-          change before any of its campaigns has something scheduled.
+          Every campaign in a test circle is a test: only its GM sees it on the site, nothing goes
+          on the Kith.town calendar, and its posts go to its Staging channel, or its scheduling
+          channel when it has none. Turning it off makes them all real again. It can only change
+          before any of its campaigns has something scheduled.
         </p>
         {staging.error ? <Failed>{staging.error.message}</Failed> : null}
       </div>
@@ -223,7 +163,7 @@ function SettingRow(props: {
   field: CircleSetting
   busy: boolean
   outcome: Outcome
-  save: (value: string, done?: () => void) => void
+  save: (value: string | number, done?: () => void) => void
 }) {
   return props.field.kind === 'person' && props.field.writable ? (
     <PersonSettingRow {...props} />
@@ -244,21 +184,18 @@ function PersonSettingRow({
   field: CircleSetting
   busy: boolean
   outcome: Outcome
-  save: (value: string, done?: () => void) => void
+  save: (value: string | number, done?: () => void) => void
 }) {
   const now = shown(field.value)
   const circle = useCirclePeople(circleId).data
   const known = [circle?.owner, ...(circle?.people ?? [])].find(p => p?.id === now)
   return (
     <div className="stack gap-8">
-      <p>
-        <span className="label">{field.label}</span>{' '}
-        {now ? (known?.name ?? 'Somebody not in one of its campaigns') : 'Not set'}
-      </p>
       <PersonPick
         circleId={circleId}
         id={`setting-${field.key}`}
-        label={now ? 'Change to' : 'Pick somebody'}
+        label={field.label}
+        placeholder={`${now ? (known?.name ?? 'Somebody not in one of its campaigns') : 'Not set'}. Start typing a name`}
         action="Make admin"
         otherwise="You can pick them once they’re in one of its campaigns."
         busy={busy}
@@ -284,7 +221,7 @@ function FieldSettingRow({
   field: CircleSetting
   busy: boolean
   outcome: Outcome
-  save: (value: string, done?: () => void) => void
+  save: (value: string | number, done?: () => void) => void
 }) {
   const [draft, setDraft] = useState(shown(field.value))
   const changed = draft.trim() !== shown(field.value)
@@ -292,14 +229,14 @@ function FieldSettingRow({
   const saidId = `said-${field.key}`
   const wrong = outcome !== null && outcome !== 'saved'
   const place = useKeepsPlace<HTMLDivElement>(changed)
-  const picks = field.kind === 'channel' || field.kind === 'role' || field.kind === 'zone'
+  const picks = field.kind !== 'text' && field.kind !== 'number'
   const needs = useMissing({
     [inputId]: changed && !draft.trim() && (picks ? 'Pick one first.' : 'Type something first.')
   })
   const described = needs.mark(inputId, saidId)['aria-describedby']
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    if (changed && needs.ready()) save(draft.trim())
+    if (changed && needs.ready()) save(field.kind === 'hour' ? Number(draft) : draft.trim())
   }
   return (
     <form className="stack gap-8" onSubmit={submit}>
@@ -324,6 +261,23 @@ function FieldSettingRow({
               {...(described ? { describedBy: described } : {})}
               onChange={setDraft}
             />
+          ) : field.kind === 'hour' ? (
+            <select
+              id={inputId}
+              value={draft}
+              aria-describedby={described}
+              onChange={e => setDraft(e.target.value)}
+            >
+              {/* Once one is picked there is no going back to none: the default is an hour like the others. */}
+              {shown(field.value) === '' ? (
+                <option value="">{hourLabel(Number(field.fallback))}, the default</option>
+              ) : null}
+              {HOURS.map(hour => (
+                <option key={hour} value={String(hour)}>
+                  {hourLabel(hour)}
+                </option>
+              ))}
+            </select>
           ) : (
             <input
               id={inputId}
@@ -332,9 +286,7 @@ function FieldSettingRow({
               aria-invalid={wrong}
               {...needs.mark(inputId, saidId)}
               placeholder={shown(field.fallback) ? `Default: ${shown(field.fallback)}` : 'Not set'}
-              {...(field.kind === 'number'
-                ? { type: 'number', min: 1, ...(field.max ? { max: field.max } : {}) }
-                : {})}
+              {...(field.kind === 'number' ? { type: 'number', min: 1 } : {})}
               onChange={e => setDraft(e.target.value)}
             />
           )}

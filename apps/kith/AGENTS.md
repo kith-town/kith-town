@@ -46,7 +46,7 @@ Its first specification and older issues are in the archived
   circle's settings: `circleOf(row)`, `targetCircle(target)`. A view with no row reads
   `HOME_CIRCLE`. One circle's GM never acts on another's games (`canAct`), and on
   the hub, which lists every circle's tables, never see another's hidden ones
-  (`canSee(..., circleId)`). Anybody may start a circle; its server is connected only by
+  (`canSee(..., circleId)`). Anybody may start a circle, and a first campaign makes one unasked (`src/circles/own.ts`); its server is connected only by
   adding the bot, and learned from Discord's code exchange (`src/circles/connect.ts`).
 - **The command surface is seven commands**, registered globally: each is about the person
   asking, never the server. Administration belongs in the dashboard. If a new

@@ -203,7 +203,7 @@ function Page({ name }: { name: string }) {
       sideLabel="The campaign"
       side={
         tab.label === 'Settings' ? (
-          <SettingsSide />
+          <SettingsSide slug={slug} />
         ) : tab.label === 'Wiki' ? (
           <WikiSide slug={slug} />
         ) : (

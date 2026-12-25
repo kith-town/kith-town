@@ -8,6 +8,7 @@ import { rearmStatements } from '../jobs/arm.ts'
 import { circleHour } from '../attendance/day-of.ts'
 import { circleZone } from '../campaigns/clock.ts'
 import { stagingIsSettled } from '../projection/staging.ts'
+import { GAME_WORD_LIMITS, gameWordsOf, putGameWords, WordsConflict } from '../cms/game-words.ts'
 import { FIRST_CIRCLE_ID, circleOf } from './index.ts'
 
 /**
@@ -20,8 +21,8 @@ import { FIRST_CIRCLE_ID, circleOf } from './index.ts'
  * (`stagingIsSettled`): once it has sessions or a poll, Kith has posted
  * them in the old circle's server, and moving would strand them there. Its
  * Discord channel, role and voice channel are the old server's, so they are
- * cleared for the new circle's own to be picked; its game is one of the old
- * circle's games, so it is cleared too. Everything else (roster, signups,
+ * cleared for the new circle's own to be picked; a game picked from the old
+ * circle's list stays as its name (`keepGame`). Everything else (roster, signups,
  * pages, links) is the table's own and goes with it, and the rows that name
  * their circle beside the table's (its words, its surveys) move with it.
  *
@@ -91,6 +92,7 @@ export async function moveTable(
         .from(schema.campaigns)
         .where(and(eq(schema.campaigns.id, campaignId), eq(schema.campaigns.circleId, to.id)))
     )
+  if (campaign.gameId) await keepGame(env, campaign, campaign.gameId, actor)
   // Whether or not it has a server: one connected meanwhile didn't see them, and the job looks.
   const invites = await movingWith(env, campaignId, to.id)
   // One write: the checks again inside the update, so a poll, session or signup made since is
@@ -160,6 +162,28 @@ export async function moveTable(
   if (moved.length === 0)
     throw new MoveRefused('It changed while it was being moved. Look again, then try once more.')
   return 'moved'
+}
+
+/** A game picked from its circle's old list, kept in the campaign's own words where it has none. */
+async function keepGame(
+  env: Env,
+  campaign: typeof schema.campaigns.$inferSelect,
+  gameId: string,
+  actor: PersonId
+) {
+  const { games } = schema
+  const game = await db(env)
+    .select({ name: games.name })
+    .from(games)
+    .where(eq(games.id, gameId))
+    .get()
+  if (!game || (await gameWordsOf(env, campaign)).system !== null) return
+  try {
+    const system = game.name.slice(0, GAME_WORD_LIMITS.system)
+    await putGameWords(env, campaign, { system }, actor)
+  } catch (error) {
+    if (!(error instanceof WordsConflict)) throw error
+  }
 }
 
 /** No session or poll. */

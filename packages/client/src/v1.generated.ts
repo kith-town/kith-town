@@ -196,7 +196,97 @@ export type paths = {
             };
         };
         put?: never;
-        post?: never;
+        /**
+         * Make a campaign, with you as its GM. It starts forming, taking sign-ups
+         * @description It goes in the first circle you started, or in one Kith.town makes for you with your first campaign.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name: string;
+                        /** @description The game it plays, in your words, as its page names it: "Daggerheart". */
+                        system?: string;
+                        /**
+                         * @description A game site to make it on too, with your account there: salvageunion.io or Duality.town.
+                         * @enum {string}
+                         */
+                        alsoOn?: "salvageunion" | "duality-town";
+                    };
+                };
+            };
+            responses: {
+                /** @description Made */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description Its address: /games/{id}. */
+                            id: string;
+                            /** @description Asked to make it on a game site too: its page there, or why it isn’t made there (the campaign is made here either way). */
+                            also?: {
+                                /** @enum {string} */
+                                site: "salvageunion" | "duality-town";
+                                url: string;
+                            } | {
+                                /** @enum {string} */
+                                site: "salvageunion" | "duality-town";
+                                refusal: string;
+                                /**
+                                 * @description It is still being made there, and will be linked by itself.
+                                 * @enum {boolean}
+                                 */
+                                slow?: true;
+                            };
+                        };
+                    };
+                };
+                /** @description No name, or a name already taken */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not sent from Kith.town */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not JSON */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -270,8 +360,8 @@ export type paths = {
                 content: {
                     "application/json": {
                         name?: string;
-                        /** @description One of its circle’s games, or null. */
-                        gameId?: string | null;
+                        /** @description The game it plays, in your words, as its page names it: "Daggerheart". */
+                        system?: string | null;
                         /** @description Unix seconds; set with intervalWeeks, or both null. */
                         recurrenceAnchor?: number | null;
                         intervalWeeks?: number | null;
@@ -351,6 +441,15 @@ export type paths = {
                 };
                 /** @description Not a campaign you run */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Its address can’t carry a game system; the other fields are saved */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2312,7 +2411,7 @@ export type paths = {
         get?: never;
         /**
          * Move a campaign to another circle you run: out of one with a Discord server, only before anybody signs up and before it has sessions or a poll
-         * @description Its Discord channel, role, voice channel and game are the old circle’s, so they are cleared; pick the new circle’s own. Out of a circle with no server it goes with its players, sessions and polls.
+         * @description Its Discord channel, role and voice channel are the old circle’s, so they are cleared; pick the new circle’s own. Out of a circle with no server it goes with its players, sessions and polls.
          */
         put: {
             parameters: {
@@ -6028,8 +6127,8 @@ export type paths = {
                 content: {
                     "application/json": {
                         name: string;
-                        /** @description One of the circle’s games. */
-                        gameId?: string | null;
+                        /** @description The game it plays, in your words, as its page names it: "Daggerheart". */
+                        system?: string;
                         /**
                          * @description A game site to make it on too, with your account there: salvageunion.io or Duality.town.
                          * @enum {string}
@@ -6066,7 +6165,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description No name, a name already taken, or not one of its games */
+                /** @description No name, or a name already taken */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -6114,329 +6213,6 @@ export type paths = {
             };
         };
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/circles/{id}/games": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** A circle’s games, and which of its campaigns play each */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Its games */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            games: components["schemas"]["CircleGame"][];
-                        };
-                    };
-                };
-                /** @description A malformed id */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not a circle you run */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        /** Add a game to a circle you run */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        name: string;
-                        minPlayers?: number | null;
-                        maxPlayers?: number | null;
-                        defaultDurationMinutes?: number | null;
-                        /** @description A test game. Only before any campaign plays it. */
-                        staging?: boolean;
-                    };
-                };
-            };
-            responses: {
-                /** @description Its games now */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            games: components["schemas"]["CircleGame"][];
-                        };
-                    };
-                };
-                /** @description Not a game Kith.town can keep, or a name another circle’s game has */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not sent from Kith.town */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not a circle you run */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description It already has a game by that name */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not JSON */
-                415: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/circles/{id}/games/{gameId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Change one of a circle’s games */
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                    gameId: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        name: string;
-                        minPlayers?: number | null;
-                        maxPlayers?: number | null;
-                        defaultDurationMinutes?: number | null;
-                        /** @description A test game. Only before any campaign plays it. */
-                        staging?: boolean;
-                    };
-                };
-            };
-            responses: {
-                /** @description Its games now */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            games: components["schemas"]["CircleGame"][];
-                        };
-                    };
-                };
-                /** @description Not a game Kith.town can keep */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not sent from Kith.town */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not a circle you run, or not its game */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not JSON */
-                415: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        post?: never;
-        /** Delete one of a circle’s games that no campaign plays */
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                    gameId: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Its games now */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            games: components["schemas"]["CircleGame"][];
-                        };
-                    };
-                };
-                /** @description A malformed id */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not sent from Kith.town */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not a circle you run, or not its game */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description A campaign plays it */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
         options?: never;
         head?: never;
         patch?: never;
@@ -7711,7 +7487,10 @@ export type paths = {
             cookie?: never;
         };
         get?: never;
-        /** Who may see a campaign you run */
+        /**
+         * Who may see a campaign you run: anyone, or only its party
+         * @description A campaign made on a game site is `organisers` until its GM has signed in here. Nobody picks that by hand.
+         */
         put: {
             parameters: {
                 query?: never;
@@ -7726,7 +7505,7 @@ export type paths = {
                 content: {
                     "application/json": {
                         /** @enum {string} */
-                        visibility: "public" | "members" | "organisers";
+                        visibility: "public" | "members";
                     };
                 };
             };
@@ -8100,102 +7879,6 @@ export type paths = {
         options?: never;
         head?: never;
         patch?: never;
-        trace?: never;
-    };
-    "/circles/{id}/games/{gameId}/catalog": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** What the games page says about one of a circle’s games */
-        patch: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                    gameId: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        /** @enum {string} */
-                        category?: "ttrpg" | "board";
-                        summary?: string | null;
-                        coverUrl?: string | null;
-                    };
-                };
-            };
-            responses: {
-                /** @description Saved */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            /** @enum {boolean} */
-                            ok: true;
-                        };
-                    };
-                };
-                /** @description Not something Kith.town can keep */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not sent from Kith.town */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not a circle you run, or not its game */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not JSON */
-                415: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
         trace?: never;
     };
     "/circles": {
@@ -11550,8 +11233,8 @@ export type components = {
             state: "FORMING" | "RUNNING" | "HIATUS" | "CONCLUDED";
             /** @description Where it may go from here. Empty once concluded. */
             nextStates: ("FORMING" | "RUNNING" | "HIATUS" | "CONCLUDED")[];
-            gameId: string | null;
-            gameName: string | null;
+            /** @description The game it plays, as its page names it: "Daggerheart". */
+            system: string | null;
             quorum: number | null;
             capacity: number | null;
             maxSessions: number | null;
@@ -11620,11 +11303,6 @@ export type components = {
             canMakeOn: boolean;
             /** @description Whether you run its circle, and so may change its Discord channels, role and test flag. */
             runsCircle: boolean;
-            /** @description Its circle’s games, to pick from. */
-            games: {
-                id: string;
-                name: string;
-            }[];
             upcoming: {
                 sessionId: string;
                 title: string;
@@ -11980,29 +11658,15 @@ export type components = {
             bot: boolean;
             characters: string[];
         };
-        CircleGame: {
-            id: string;
-            name: string;
-            minPlayers: number | null;
-            maxPlayers: number | null;
-            defaultDurationMinutes: number | null;
-            staging: boolean;
-            /** @description The campaigns that play it: it can’t be deleted while any do. */
-            tables: {
-                id: string;
-                name: string;
-            }[];
-        };
         CircleSetting: {
             key: string;
             label: string;
             /** @enum {string} */
-            kind: "text" | "number" | "zone" | "channel" | "role" | "person";
+            kind: "text" | "number" | "hour" | "zone" | "channel" | "role" | "person";
             help: string;
             caveat?: string;
             value?: unknown;
             fallback?: unknown;
-            max?: number;
             writable: boolean;
         };
         CircleChange: {

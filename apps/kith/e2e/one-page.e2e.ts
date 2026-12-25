@@ -20,9 +20,9 @@ for (const [before, now] of [
   ['/roster', '/party'],
   ['/record', '/sessions#past'],
   ['/surveys', '/surveys'],
-  ['/page', '/settings#page'],
+  ['/page', '/settings/page'],
   ['/campaign', '/settings'],
-  ['/reminders', '/settings#reminders'],
+  ['/reminders', '/settings/reminders'],
   ['/sessions/s1', '/sessions/s1']
 ] as const)
   test(`/tables/<campaign>${before} opens ${now || 'Overview'}`, async ({ page }) => {

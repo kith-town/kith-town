@@ -7,7 +7,6 @@ import { listingFor } from '../src/hub/listings.ts'
 import { loadProjectionTarget } from '../src/projection/target.ts'
 import { isStagingParent, publishesEvent, siteVisibility } from '../src/projection/staging.ts'
 import { createCampaign, updateCampaign } from '../src/campaigns/write.ts'
-import { putGame } from '../src/campaigns/roster-write.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 
 /**
@@ -127,9 +126,6 @@ describe('choosing a test', () => {
     expect(await isStagingParent(env, { campaignId: id })).toBe(true)
     await updateCampaign(env, id, { staging: false }, 'jrvs')
     expect(await isStagingParent(env, { campaignId: id })).toBe(false)
-
-    await putGame(env, 'fresh-game', { name: 'Fresh game', staging: true }, 'jrvs')
-    expect(await isStagingParent(env, { gameId: 'fresh-game' })).toBe(true)
   })
 
   it('cannot change once there are sessions, so nothing posted is left behind', async () => {
@@ -141,31 +137,5 @@ describe('choosing a test', () => {
     )
     // Saying what it already is, is not a change.
     await updateCampaign(env, 'test-rpg', { staging: true }, 'jrvs')
-    await putGame(env, 'test-ti', { name: 'Test TI', staging: true }, 'jrvs')
-  })
-})
-
-describe('a game another circle holds', () => {
-  it('is not written over by a console game of the same name', async () => {
-    await run(
-      "INSERT OR IGNORE INTO circles (id, name, slug) VALUES ('second', 'Second', 'second')"
-    )
-    await run(
-      "INSERT INTO games (id, name, circle_id) VALUES ('mothership', 'Mothership', 'second')"
-    )
-    try {
-      await expect(putGame(env, undefined, { name: 'Mothership' }, 'jrvs')).rejects.toThrow(
-        /another circle/
-      )
-      const row = await env.DB.prepare(
-        "SELECT circle_id FROM games WHERE id = 'mothership'"
-      ).first<{
-        circle_id: string
-      }>()
-      expect(row?.circle_id).toBe('second')
-    } finally {
-      await run("DELETE FROM games WHERE circle_id = 'second'")
-      await run("DELETE FROM circles WHERE id = 'second'")
-    }
   })
 })

@@ -32,7 +32,7 @@ const kept = (page: Page) =>
   )
 
 for (const [what, path, label, before] of [
-  ['pitch', '/games/lantern/settings', 'The pitch (Markdown)', 'A road, a lamp.'],
+  ['pitch', '/games/lantern/settings/page', 'The pitch (Markdown)', 'A road, a lamp.'],
   ['campaign’s settings', '/games/lantern/settings', 'Name', 'The Lantern Road'],
   ['survey', '/games/lantern/surveys', 'Question 1', ''],
   ['suggestion', '/games/lantern-road/safety', 'Your suggestion', '']
@@ -58,7 +58,7 @@ for (const [what, path, label, before] of [
 
 test('a pitch left unsaved says when another was saved since', async ({ page }) => {
   await standIn(page, answers())
-  await page.goto('/games/lantern/settings')
+  await page.goto('/games/lantern/settings/page')
   await page.getByLabel('The pitch (Markdown)').fill('Mine')
   await standIn(page, answers({ 'GET /campaigns/lantern/words': { ...words, pitch: 'Theirs' } }))
   await page.reload()
@@ -98,12 +98,13 @@ test('a pitch another GM saved is said though the form opened from what was read
       'GET /campaigns/lantern/words': route => route.fulfill({ json: { ...words, pitch } })
     })
   )
-  await page.goto('/games/lantern/settings')
+  await page.goto('/games/lantern/settings/page')
   await page.getByLabel('The pitch (Markdown)').fill('Mine')
   await page.getByRole('link', { name: 'Sessions', exact: true }).click()
   pitch = 'Theirs'
   await page.clock.fastForward(60_000)
   await page.getByRole('link', { name: 'Settings', exact: true }).click()
+  await page.getByRole('link', { name: 'Public page' }).click()
   await expect(page.getByText('Something else was saved since')).toBeVisible()
   await page.getByRole('button', { name: 'Discard' }).first().click()
   await expect(page.getByLabel('The pitch (Markdown)')).toHaveValue('Theirs')
@@ -201,15 +202,20 @@ test('a pitch saved after its tab was left isn’t offered again', async ({ page
       }
     })
   )
-  await page.goto('/games/lantern/settings')
+  await page.goto('/games/lantern/settings/page')
   await page.getByLabel('The pitch (Markdown)').fill('Mine\n')
-  await page.locator('#page').getByRole('button', { name: 'Save', exact: true }).first().click()
+  await page
+    .locator('.halves-main')
+    .getByRole('button', { name: 'Save', exact: true })
+    .first()
+    .click()
   await page.getByRole('link', { name: 'Sessions', exact: true }).click()
   const answered = page.waitForResponse('**/campaigns/lantern/words')
   answer()
   await answered
   await expect.poll(async () => ((await kept(page)) as string[]).length).toBe(0)
   await page.getByRole('link', { name: 'Settings', exact: true }).click()
+  await page.getByRole('link', { name: 'Public page' }).click()
   await expect(page.getByLabel('The pitch (Markdown)')).toHaveValue('Mine')
   await expect(page.getByText(HERE)).toHaveCount(0)
 })
@@ -246,12 +252,17 @@ test('a pitch form opened while its save is on its way starts from what was save
       }
     })
   )
-  await page.goto('/games/lantern/settings')
+  await page.goto('/games/lantern/settings/page')
   const pitch = page.getByLabel('The pitch (Markdown)')
   await pitch.fill('Mine\n')
-  await page.locator('#page').getByRole('button', { name: 'Save', exact: true }).first().click()
+  await page
+    .locator('.halves-main')
+    .getByRole('button', { name: 'Save', exact: true })
+    .first()
+    .click()
   await page.getByRole('link', { name: 'Sessions', exact: true }).click()
   await page.getByRole('link', { name: 'Settings', exact: true }).click()
+  await page.getByRole('link', { name: 'Public page' }).click()
   await expect(page.getByText(HERE)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Discard' }).first()).toBeDisabled()
   answer()

@@ -103,6 +103,8 @@ export function changeLine(row: AuditRow, names: Names): string {
         : `${who} moved ${campaign} to this circle.`
     case 'campaign.words':
     case 'campaign.media':
+      if (String(detail.changed) === 'system')
+        return `${who} changed the game system of ${campaign}.`
       return `${who} changed what the page of ${campaign} says.`
     case 'campaign.conduct':
       return words(detail.after)

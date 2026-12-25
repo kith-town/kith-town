@@ -421,8 +421,10 @@ export const CampaignPlan = z
     nextStates: z
       .array(CampaignStateEnum)
       .openapi({ description: 'Where it may go from here. Empty once concluded.' }),
-    gameId: z.string().nullable(),
-    gameName: z.string().nullable(),
+    system: z
+      .string()
+      .nullable()
+      .openapi({ description: 'The game it plays, as its page names it: "Daggerheart".' }),
     quorum: z.number().int().nullable(),
     capacity: z.number().int().nullable(),
     maxSessions: z.number().int().nullable(),
@@ -464,9 +466,6 @@ export const CampaignPlan = z
       description:
         'Whether you run its circle, and so may change its Discord channels, role and test flag.'
     }),
-    games: z
-      .array(z.object({ id: z.string(), name: z.string() }))
-      .openapi({ description: 'Its circle’s games, to pick from.' }),
     ...comingUp
   })
   .openapi('CampaignPlan')
@@ -551,18 +550,3 @@ export const CampaignRecord = z
   })
   .openapi('CampaignRecord')
 export type CampaignRecord = z.infer<typeof CampaignRecord>
-
-/** One of a circle's games, with the tables that play it, for its Games page. */
-export const CircleGame = z
-  .object({
-    id: z.string(),
-    name: z.string(),
-    minPlayers: z.number().int().nullable(),
-    maxPlayers: z.number().int().nullable(),
-    defaultDurationMinutes: z.number().int().nullable(),
-    staging: z.boolean(),
-    tables: z
-      .array(z.object({ id: z.string(), name: z.string() }))
-      .openapi({ description: 'The campaigns that play it: it can’t be deleted while any do.' })
-  })
-  .openapi('CircleGame')

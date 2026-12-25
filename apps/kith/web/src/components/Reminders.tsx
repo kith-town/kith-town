@@ -3,13 +3,11 @@ import { Button } from '@kithtown/ui/react/button'
 import { useCampaignEdit, type CampaignPlan } from '../api.ts'
 import { SaveRow } from './SaveRow.tsx'
 import { useJustNow } from '../said.ts'
-import { hourLabel } from '../format.ts'
+import { HOURS, hourLabel } from '../format.ts'
 import { zoneName } from '../zone.ts'
 
-const HOURS = Array.from({ length: 24 }, (_, hour) => hour)
-
 interface Draft {
-  /** "" for the circle's hour. */
+  /** "" for the default. */
   hour: string
   playerDms: boolean
 }
@@ -68,7 +66,7 @@ export function RemindersForm({ plan }: { plan: CampaignPlan }) {
             aria-describedby="rm-hour-hint"
             onChange={e => set({ hour: e.target.value })}
           >
-            <option value="">The circle’s hour ({hourLabel(plan.circleDayOfHour)})</option>
+            <option value="">{hourLabel(plan.circleDayOfHour)}, the default</option>
             {HOURS.map(hour => (
               <option key={hour} value={String(hour)}>
                 {hourLabel(hour)}

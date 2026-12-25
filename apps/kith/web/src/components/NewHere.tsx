@@ -3,7 +3,7 @@ import { useHomes, useMe } from '../api.ts'
 
 /**
  * Whether somebody has nothing here yet: `new` to Kith.town, or a `circle` with
- * no campaign in it. Undefined while Kith.town is still asked, null for anybody
+ * no campaign in it, which they needn't know they have. Undefined while Kith.town is still asked, null for anybody
  * who plays, runs, asked for or waits on something.
  */
 export function useNewHere(): 'new' | 'circle' | null | undefined {
@@ -22,7 +22,7 @@ export function NewHere({ who }: { who: 'new' | 'circle' }) {
     <div className="empty stack gap-12">
       <p>
         {who === 'circle'
-          ? 'Your circle has no campaign yet.'
+          ? 'You don’t run a campaign yet.'
           : 'You’re not in a campaign yet. Got an invite? Open the link your GM sent you.'}
       </p>
       <div className="row">

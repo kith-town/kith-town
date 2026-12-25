@@ -18,8 +18,9 @@
  * site lists the ones it may offer (`GET /v1/site-campaigns`, `tablesToLink`)
  * and names the pick as `campaignId`, which then stands for the campaign.
  */
-import { and, asc, eq, inArray, isNull, like, ne, or, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import { SiteCampaignStart } from './api/v1/site-contract.ts'
+import { myCampaigns } from './circles/own.ts'
 import { db, schema } from './db/index.ts'
 import { mintId } from './db/ids.ts'
 import type { Env } from './env.ts'
@@ -31,11 +32,6 @@ import { copiedOn } from './site-links.ts'
 import type { SiteSide } from './site-linking.ts'
 import { siteNamesOf } from './site-names.ts'
 import { KITH_ID, lacksMethod, SITE_IDS, SITES, siteSays, type Site, withTimeout } from './sites.ts'
-
-/** The circle a GM's site tables go in. */
-const MY_CAMPAIGNS = 'My campaigns'
-/** Its names: one made before Kith said "campaign" is still "My tables". */
-const CIRCLE_NAMES = [MY_CAMPAIGNS, 'My tables']
 
 /** What a site asks for: its own id for the campaign, its name, and the table its GM picked, if one. */
 export interface SiteCampaignInput {
@@ -424,61 +420,6 @@ async function wasPicked(
 }
 
 /**
- * The circle a GM's site tables go in: their own "My campaigns" (the back-port
- * made one for most site GMs), made the first time. Never a server's circle
- * or a test one, so nobody else, organisers included, sees a table its GM
- * has not yet signed in for. Its slug is the id's mark, like the back-port's,
- * never anything of the GM's: circle pages are public, so a slug must not
- * say who made a campaign on a site. Two asks at once may each make one; the
- * oldest stays and the other, still empty, goes.
- */
-export async function circleFor(env: Env, site: Site, gm: string): Promise<string> {
-  const d = db(env)
-  const mine = and(
-    eq(schema.circles.ownerUserId, gm),
-    inArray(schema.circles.name, CIRCLE_NAMES),
-    isNull(schema.circles.guildId),
-    eq(schema.circles.staging, 0),
-    like(schema.circles.slug, 'tables-%')
-  )
-  const first = () =>
-    d
-      .select({ id: schema.circles.id })
-      .from(schema.circles)
-      .where(mine)
-      .orderBy(asc(schema.circles.createdAt), asc(schema.circles.id))
-      .get()
-  const owned = await first()
-  if (owned) return owned.id
-
-  const id = mintId()
-  // A circle somebody named "Tables …" may hold the short slug: the whole id then.
-  for (const slug of [`tables-${id.slice(0, 6)}`, `tables-${id}`]) {
-    const made = await d
-      .insert(schema.circles)
-      .values({ id, name: MY_CAMPAIGNS, slug, ownerUserId: gm })
-      .onConflictDoNothing()
-      .returning({ id: schema.circles.id })
-    if (made[0]) break
-  }
-  const kept = await first()
-  if (!kept) throw new Error(`No "${MY_CAMPAIGNS}" circle for ${gm}.`)
-  if (kept.id !== id) {
-    await d.delete(schema.circles).where(eq(schema.circles.id, id))
-    return kept.id
-  }
-  await d.insert(schema.auditLog).values({
-    id: crypto.randomUUID(),
-    actorUserId: null,
-    action: 'circle.create',
-    targetType: 'circle',
-    targetId: id,
-    detail: { name: MY_CAMPAIGNS, site }
-  })
-  return id
-}
-
-/**
  * The Kith table for a campaign `gm` made on `site`: the one already made for
  * it, or a new one, hidden until they have signed in. The caller then runs
  * `bringOnto(env, gm)`, which shows it to a GM who has and asks the site to
@@ -514,7 +455,7 @@ export async function siteCampaign(
   }
 
   const d = db(env)
-  const circleId = await circleFor(env, site, gm)
+  const circleId = await myCampaigns(env, gm, site)
   const base = slugOf(input.name)
   // Always a marked id: a hidden table never takes a name a GM on Kith may want, and a
   // second try picks another mark in the unlikely case the first was taken meanwhile.

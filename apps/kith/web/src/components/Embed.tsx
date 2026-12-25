@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from '@tanstack/react-router'
 import { Button } from '@kithtown/ui/react/button'
 import { CampaignCard } from '@kithtown/ui/kith/react/campaign-card'
 import { ApiError } from '../api.ts'
@@ -21,7 +22,7 @@ export function Embed({ id }: { id: string }) {
     ? `<iframe src="${location.origin}/embed/${encodeURIComponent(id)}" title="${attribute(campaign.name)} on Kith.town" width="320" height="300" style="border:0"></iframe>`
     : ''
   return (
-    <section className="panel">
+    <section className="panel" id="embed">
       <h2 className="panel-head label">Embed card</h2>
       <div className="panel-body stack gap-16">
         {campaign ? (
@@ -66,8 +67,11 @@ export function Embed({ id }: { id: string }) {
           </>
         ) : card.isPending && card.errorUpdateCount === 0 ? null : none ? (
           <p className="muted">
-            Only a public campaign that’s running or signing up gets a card. Choose “Anyone” under
-            Who can see it, above, and it shows up here.
+            Only a public campaign that’s running or signing up gets a card. Choose “Anyone” under{' '}
+            <Link to="/games/$slug/settings" params={{ slug: id }} hash="campaign">
+              Who can see it
+            </Link>{' '}
+            and it shows up here.
           </p>
         ) : (
           <Unloaded what="The embed card" query={card} />

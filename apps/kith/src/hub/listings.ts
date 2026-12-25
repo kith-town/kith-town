@@ -11,6 +11,7 @@ import { nextEvening } from '../campaigns/recurrence.ts'
 import type { Visibility } from '../db/schema.ts'
 import { personFrom, type Person } from './people.ts'
 import { canSee, runsCircle, type Viewer } from './visibility.ts'
+import { isQuiet } from '../circles/own.ts'
 import { wordsOfCampaigns } from '../cms/game-words.ts'
 import { siteVisibility } from '../projection/staging.ts'
 import { asksOf } from '../campaigns/join-requests.ts'
@@ -305,9 +306,9 @@ async function cardsOf(env: Env, seen: SeenRow[], { userId }: Viewer): Promise<S
         held: false,
         circle: {
           id: circleId,
-          name: circle?.name ?? '',
-          // A test circle has no public page.
-          slug: circle?.staging === 0 ? circle.slug : null
+          name: circle && !isQuiet(circle) ? circle.name : '',
+          // A test circle has no public page, and one nobody named has none to go to.
+          slug: circle?.staging === 0 && !isQuiet(circle) ? circle.slug : null
         }
       },
       member,

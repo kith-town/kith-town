@@ -8,22 +8,20 @@ import { openPollFromConsole } from '../../console/polls.ts'
 import { db, schema } from '../../db/index.ts'
 import { MAX_DATES } from '../../polls/parse-dates.ts'
 import { InvalidKnowledge, addLink, removeLink } from '../../hub/knowledge.ts'
-import { InvalidListing, updateCatalogEntry, updateListing } from '../../hub/write.ts'
+import { InvalidListing, updateListing } from '../../hub/write.ts'
 import { Id, body, json, refusal, refuse, writeGuard, type V1Env } from './http.ts'
 import { circleToRun } from './circle-routes.ts'
 import { campaignToRun } from './table-routes.ts'
 
 /**
  * The writes the console made for the site, moved under `/v1`: who may see a
- * table, its links, its forming poll, and a game's catalog
- * entry. Each calls the console's own function; who may is `canAct` on the
+ * table, its links and its forming poll. Each calls the console's own function; who may is `canAct` on the
  * row's circle (and, for a table, its GMs), asked afresh.
  */
 const Visibility = z.enum(['public', 'members', 'organisers'])
 const Ok = z.object({ ok: z.literal(true) })
 const TableParams = z.object({ kind: z.enum(['campaign']), id: z.string().min(1).max(80) })
 const LinkParams = TableParams.extend({ linkId: z.string().min(1).max(80) })
-const GameParams = z.object({ id: z.string().min(1).max(80), gameId: z.string().min(1).max(80) })
 
 const writeRefusals = {
   400: refusal('Not something Kith.town can keep'),
@@ -37,8 +35,13 @@ const listingRoute = createRoute({
   method: 'put',
   path: '/tables/{kind}/{id}/listing',
   middleware: [writeGuard] as const,
-  summary: 'Who may see a campaign you run',
-  request: { params: TableParams, ...body(z.object({ visibility: Visibility }).strict()) },
+  summary: 'Who may see a campaign you run: anyone, or only its party',
+  description:
+    'A campaign made on a game site is `organisers` until its GM has signed in here. Nobody picks that by hand.',
+  request: {
+    params: TableParams,
+    ...body(z.object({ visibility: z.enum(['public', 'members']) }).strict())
+  },
   responses: { 200: json(Ok, 'Saved'), ...writeRefusals }
 })
 
@@ -116,30 +119,6 @@ const formingPollRoute = createRoute({
     ...writeRefusals,
     409: refusal('A poll is open for it already'),
     500: refusal('Kith.town has nowhere to post it yet')
-  }
-})
-
-const catalogRoute = createRoute({
-  method: 'patch',
-  path: '/circles/{id}/games/{gameId}/catalog',
-  middleware: [writeGuard] as const,
-  summary: 'What the games page says about one of a circle’s games',
-  request: {
-    params: GameParams,
-    ...body(
-      z
-        .object({
-          category: z.enum(['ttrpg', 'board']).optional(),
-          summary: z.string().max(600).nullable().optional(),
-          coverUrl: z.string().max(2000).nullable().optional()
-        })
-        .strict()
-    )
-  },
-  responses: {
-    200: json(Ok, 'Saved'),
-    ...writeRefusals,
-    404: refusal('Not a circle you run, or not its game')
   }
 })
 
@@ -237,25 +216,5 @@ export function tableWritesRoutes(v1: OpenAPIHono<V1Env>) {
     if (result.ok) return c.json({ id: result.pollId }, 201)
     if (result.status === 409) return refuse(c, 'conflict', result.error)
     return refuse(c, 'invalid', result.error)
-  })
-
-  v1.openapi(catalogRoute, async c => {
-    const userId = c.get('userId')!
-    const { id, gameId } = c.req.valid('param')
-    const circleId = await circleToRun(c.env, id, userId)
-    if (!circleId) return refuse(c, 'not_found', 'You don’t run this circle, or it’s gone.')
-    const game = await db(c.env)
-      .select({ circleId: schema.games.circleId })
-      .from(schema.games)
-      .where(eq(schema.games.id, gameId))
-      .get()
-    if (!game || circleOf(game) !== circleId)
-      return refuse(c, 'not_found', 'That circle has no such game.')
-    try {
-      await updateCatalogEntry(c.env, gameId, c.req.valid('json'), userId)
-    } catch (error) {
-      return invalid(c, error)
-    }
-    return c.json({ ok: true as const }, 200)
   })
 }

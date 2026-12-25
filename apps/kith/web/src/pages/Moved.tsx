@@ -1,12 +1,12 @@
 import { Navigate, useParams, useRouterState } from '@tanstack/react-router'
 
-/** Where each of a campaign's old tabs is now, and the part of Settings that was one. */
+/** Where each of a campaign's old tabs is now, and the page of Settings that was one. */
 const NOW = {
   roster: { to: '/games/$slug/party' },
   record: { to: '/games/$slug/sessions', hash: 'past' },
   surveys: { to: '/games/$slug/surveys' },
-  reminders: { to: '/games/$slug/settings', hash: 'reminders' },
-  page: { to: '/games/$slug/settings', hash: 'page' },
+  reminders: { to: '/games/$slug/settings/$part', part: 'reminders' },
+  page: { to: '/games/$slug/settings/$part', part: 'page' },
   campaign: { to: '/games/$slug/settings' }
 } as const
 
@@ -26,6 +26,11 @@ export function Moved() {
     )
   const now = tab in NOW ? NOW[tab as keyof typeof NOW] : { to: '/games/$slug' as const }
   return (
-    <Navigate {...now} params={{ slug }} hash={hash || ('hash' in now ? now.hash : '')} replace />
+    <Navigate
+      {...now}
+      params={{ slug, ...('part' in now ? { part: now.part } : {}) }}
+      hash={hash || ('hash' in now ? now.hash : '')}
+      replace
+    />
   )
 }

@@ -9,7 +9,7 @@ export type CampaignEdit = Partial<
   Pick<
     CampaignPlan,
     | 'name'
-    | 'gameId'
+    | 'system'
     | 'quorum'
     | 'capacity'
     | 'maxSessions'

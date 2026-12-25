@@ -34,8 +34,16 @@ export type {
 } from '@kithtown/worker/kith'
 
 export const SITES = {
-  salvageunion: { name: 'SalvageUnion.io', binding: (env: Env) => env.SALVAGEUNION },
-  'duality-town': { name: 'Duality.town', binding: (env: Env) => env.DUALITY_TOWN }
+  salvageunion: {
+    name: 'SalvageUnion.io',
+    game: 'Salvage Union',
+    binding: (env: Env) => env.SALVAGEUNION
+  },
+  'duality-town': {
+    name: 'Duality.town',
+    game: 'Daggerheart',
+    binding: (env: Env) => env.DUALITY_TOWN
+  }
 } as const
 
 export type Site = keyof typeof SITES
