@@ -336,6 +336,18 @@ test('a page begun from the site’s own NPC is hidden until its GM says otherwi
   expect(draftNames()).toEqual([])
 })
 
+test('filled in by somebody who can’t hide it, it says who will read it', async () => {
+  const view = startWikiPage('ada/1', {
+    title: 'Hob',
+    kind: 'npc',
+    about: 'A lamplighter.',
+    gmNotes: 'Lit the fire.',
+    from: 'your NPC'
+  })
+  const { element } = await mount(view)
+  expect(words(editorOf(element))).toContain('everybody in it can read this once you save')
+})
+
 test('begun again, it has the NPC’s words as they are now, unless somebody wrote in it', async () => {
   const begin = (about: string) =>
     startWikiPage('ada/1', { title: 'Hob', kind: 'npc', about, from: 'your NPC' })

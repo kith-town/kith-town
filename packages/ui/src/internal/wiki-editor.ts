@@ -406,6 +406,12 @@ export class StWikiEditor extends StElement {
 
   #notice(): TemplateResult | typeof nothing {
     if (!this.left || this.theirs) return nothing
+    // Its site's runner, and not Kith.town's: what was filled in to be hidden can't be.
+    if (this.left.filled && this.words.hidden && !this.list.mayRun)
+      return html`<p class="notice" role="status">
+        Filled in from ${this.left.filled}. You aren’t this campaign’s ${this.runner} on Kith.town,
+        so everybody in it can read this once you save, and your private notes are left out.
+      </p>`
     return html`<p class="notice" role="status">
       ${
         this.left.filled
