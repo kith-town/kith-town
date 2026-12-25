@@ -8,6 +8,7 @@ import '../styles/global.css'
 import { speculationRulesScript } from 'kithtown/astro/head-tags'
 import Footer from 'kithtown/ui/astro/footer'
 import Page from 'kithtown/ui/astro/page'
+import { firstLoadHeadScript } from 'kithtown/worker/errors/browser'
 
 interface Props {
   title: string
@@ -41,6 +42,8 @@ const footerLinks = [
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    {/* Ahead of the page's own files: one a deploy is still bringing reloads the page. */}
+    <script is:inline set:html={firstLoadHeadScript()} />
     <title>{pageTitle}</title>
     <meta name="description" content={description} />
     {noindex && <meta name="robots" content="noindex" />}

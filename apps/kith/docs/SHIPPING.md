@@ -24,7 +24,7 @@ with **merge `pr`**, staging on merge and **production by hand**. The `## Shippi
 3. **Merge:** squash, by auto-merge once the checks are green.
 4. **Deploy:** when the `CI` workflow passes on main (all three checks),
    `deploy-kith.yml` deploys the commit to [staging](#staging) if anything since Kith's last staging deploy
-   touches Kith and it is still main's head (`bin/deploy staging`: build, D1 migrations, `cf deploy`), then
+   touches Kith and it is still main's head (`bin/deploy staging`: build, D1 migrations, the last release's styles and scripts kept for a day, `cf deploy`), then
    checks `https://staging.kith.town/healthz` answers: 200 when the Worker and its database do, 503
    when the database doesn't.
 5. **Production:** Actions > Deploy Kith > Run workflow, on main (or

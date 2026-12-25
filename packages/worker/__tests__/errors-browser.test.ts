@@ -4,6 +4,7 @@ import {
   ABANDONED_VIEW_TRANSITIONS,
   createBrowserObservability,
   ERROR_REPORT_PATH,
+  firstLoadHeadScript,
   MAX_REPORTS_PER_PAGE
 } from '../src/errors/browser'
 
@@ -595,5 +596,74 @@ describe('installChunkRecovery', () => {
     firePreloadError(target)
 
     expect(reloads()).toBe(0)
+  })
+})
+
+describe('firstLoadHeadScript', () => {
+  /** Runs the script as a page's head would; each `load()` is one page load in the same tab. */
+  function tab({ online = true, storage = fakeStorage() as Storage | null } = {}) {
+    let now = 1_000_000
+    let reloads = 0
+    const load = () => {
+      const heard = new Map<string, (event: unknown) => void>()
+      new Function(
+        'addEventListener',
+        'removeEventListener',
+        'location',
+        'navigator',
+        'sessionStorage',
+        'Date',
+        'setTimeout',
+        firstLoadHeadScript()
+      )(
+        (type: string, listener: (event: unknown) => void) => heard.set(type, listener),
+        (type: string) => heard.delete(type),
+        { origin: 'https://lantern.town', reload: () => (reloads += 1) },
+        { onLine: online },
+        storage,
+        { now: () => now },
+        (run: () => void) => run()
+      )
+      return {
+        fail: (target: object) => heard.get('error')?.({ target }),
+        done: () => heard.get('load')?.({})
+      }
+    }
+    return { load, reloads: () => reloads, wait: (ms: number) => (now += ms) }
+  }
+  const sheet = { tagName: 'LINK', rel: 'stylesheet', href: 'https://lantern.town/assets/a.css' }
+  const script = { tagName: 'SCRIPT', src: 'https://lantern.town/assets/a.js' }
+
+  test('a missing stylesheet or script reloads the page, three times at most', () => {
+    const page = tab()
+    const first = page.load()
+    first.fail(sheet)
+    // Both files of one page are one reload.
+    first.fail(script)
+    expect(page.reloads()).toBe(1)
+    // However slowly each one fails.
+    for (let i = 0; i < 4; i++) {
+      page.wait(120_000)
+      page.load().fail(script)
+    }
+    expect(page.reloads()).toBe(3)
+    page.wait(300_000)
+    page.load().fail(sheet)
+    expect(page.reloads()).toBe(4)
+  })
+
+  test('leaves pictures, other sites, a loaded page, and a page it cannot count for alone', () => {
+    const page = tab()
+    const load = page.load()
+    load.fail({ tagName: 'IMG', src: 'https://lantern.town/a.png' })
+    load.fail({ tagName: 'SCRIPT', src: 'https://lantern.town.evil/a.js' })
+    load.fail({ tagName: 'LINK', rel: 'preload', href: sheet.href })
+    load.done()
+    load.fail(sheet)
+    const offline = tab({ online: false })
+    offline.load().fail(sheet)
+    const denied = tab({ storage: null })
+    denied.load().fail(sheet)
+    expect([page, offline, denied].map(t => t.reloads())).toEqual([0, 0, 0])
   })
 })

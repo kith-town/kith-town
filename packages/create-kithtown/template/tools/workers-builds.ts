@@ -29,7 +29,9 @@ const run = workersBuilds(
       worker: '{{worker}}',
       commitVar: 'PUBLIC_COMMIT_REF',
       commitLength: 12,
-      database: { production: DATABASE.id }
+      database: { production: DATABASE.id },
+      // The last release's styles and scripts stay a day: a page from just before a deploy still finds them.
+      carry: { production: 'https://{{domain}}' }
     },
     bot: {
       dir: BOT,
