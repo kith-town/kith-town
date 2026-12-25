@@ -18729,7 +18729,7 @@
                   "name": {},
                   "sheetUrl": {}
                 },
-                "description": "name (text, or null to take the character off: from a game site, only one of its own), sheetUrl (https, optional)"
+                "description": "name (text, or null to take the character off), sheetUrl (https, optional). Changes nothing from a game site, which Kith asks for its characters"
               }
             }
           }

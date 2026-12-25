@@ -20,7 +20,7 @@
  *   - {@link kithNamesHere}: Kith's names for somebody, less this site's own
  *     accounts, as sign-in reads them;
  *   - {@link siteGateway}, {@link kithTableOf}, {@link linkKithTable},
- *     {@link answerKithSession}, {@link syncKithSeat}, {@link pressKithStop} and
+ *     {@link answerKithSession}, {@link pressKithStop} and
  *     {@link resumeKithStop}: Kith's gateway as a signed-in player, each refusal a {@link KithRefusal}
  *     with a code the site turns into its own words;
  *   - {@link campaignCopyOf}, {@link linkAskOf}, {@link askKithChange} and {@link newestCopy}: the
@@ -330,12 +330,12 @@ export interface KithSite<Made extends { url: string } = { url: string }> {
   link?(ask: SiteLinkAsk): Promise<SiteLinkAnswer>
   /**
    * Who plays which character on the site's campaign linked to Kith's, as it is this moment
-   * ({@link charactersOf}). Kith asks each time it shows them and keeps none, so a site with this
-   * has no need of {@link syncKithSeat}. A player left out has no character there. A site that
-   * can't say, or has no such campaign, refuses or throws, never answers an empty list: Kith then
-   * says the characters couldn't be loaded.
+   * ({@link charactersOf}). Kith asks each time it shows them and keeps none until the campaign is
+   * over. A player left out has no character there. A site that can't say, or has no such
+   * campaign, refuses or throws, never answers an empty list: Kith then says the characters
+   * couldn't be loaded.
    */
-  characters?(input: CharactersInput): Promise<KithSiteAnswer<{ characters: PlayedCharacter[] }>>
+  characters(input: CharactersInput): Promise<KithSiteAnswer<{ characters: PlayedCharacter[] }>>
 }
 
 /**
@@ -352,10 +352,10 @@ export function seatedOf(raw: unknown): { names: string[]; kithCampaignId: strin
 /**
  * Before a site deletes the account of `viewer` ({@link KITH_PERSON}): their
  * characters from the site go from Kith too (`names`: every one they have
- * here, cut as {@link syncKithSeat} cuts them). Throws a {@link KithRefusal} when Kith
+ * here, cut as Kith cuts them). Throws a {@link KithRefusal} when Kith
  * could not do it, so the site keeps the account and asks the player to try
- * again. A page of theirs still open may put one back (`syncKithSeat`) until the
- * account is gone: ask once more then, best effort. With no binding (a preview), or for somebody Kith cannot name (a test
+ * again. A campaign that ends meanwhile keeps who played whom in it: ask once more when the
+ * account is gone, best effort. With no binding (a preview), or for somebody Kith cannot name (a test
  * account), Kith holds nothing of theirs.
  */
 export async function forgetKithCharacters(
@@ -485,62 +485,8 @@ function answered(next: AgendaEntry, intent: KithIntent): AgendaEntry {
 /** Kith's limit on a character's name (`CHARACTER_LIMITS` in Kith's hub). */
 const KITH_NAME_LIMIT = 80
 
-/** Kith's limit on a sheet link (`CHARACTER_LIMITS` in Kith's hub). */
-const KITH_SHEET_URL_LIMIT = 500
-
 /** A character's name as a seat keeps it: trimmed again once cut, so the two compare equal. */
 const seatName = (name: string): string => name.trim().slice(0, KITH_NAME_LIMIT).trim()
-
-/** A sheet link Kith keeps (http or https, within its limit), or null. */
-function sheetUrlOf(url: string | null): string | null {
-  if (url === null || url.length > KITH_SHEET_URL_LIMIT) return null
-  return /^https?:\/\//i.test(url) ? url : null
-}
-
-/** A character as a player's seat on Kith shows it. */
-export interface KithSeatCharacter {
-  name: string
-  /** Its sheet's address on the site, or null when it is private. */
-  sheetUrl: string | null
-}
-
-/**
- * Put the viewer's character on their player's seat at the Kith table, when
- * the seat says otherwise: what Kith holds is the record, so a seat cleared or
- * edited there is put right. Null takes the site's own character off the seat,
- * for a player who plays none now, and leaves any other. Nothing for a GM's
- * seat or a blank name. Answers whether the seat now shows it; Kith refusing
- * or away answers false and changes nothing here.
- */
-export async function syncKithSeat(
-  kith: KithBinding | undefined,
-  viewer: string,
-  campaignId: string,
-  character: KithSeatCharacter | null
-): Promise<boolean> {
-  const name = character && seatName(character.name)
-  const sheetUrl = character && sheetUrlOf(character.sheetUrl)
-  if (kith === undefined || name === '') return false
-  try {
-    const client = siteGateway(kith, viewer)
-    if (character === null) {
-      // Kith knows whose it is, on a seat its roster doesn't show too (a ghost's).
-      await client.character(campaignId, { name: null, sheetUrl: null })
-      return true
-    }
-    const { roster } = await client.roster(campaignId)
-    const seat = roster.find(s => s.mine && s.role === 'player')
-    if (seat === undefined) return false
-    // One Kith doesn't know for a site's is sent again, so it can be taken off later.
-    const same =
-      seat.character === name && seat.sheetUrl === sheetUrl && seat.characterSite !== undefined
-    if (!same) await client.character(campaignId, { name, sheetUrl })
-    return true
-  } catch (error) {
-    console.warn('[kith] putting a character on its Kith seat failed', error)
-    return false
-  }
-}
 
 /** The stop sign's half of Kith's gateway, for a site: refusals as {@link KithRefusal}. */
 async function stopCall<T>(

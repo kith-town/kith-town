@@ -8,7 +8,7 @@ import { gatewayFetch, VIEWER_HEADER } from '../src/gateway/index.ts'
 import { putOwnCharacter } from '../src/hub/characters.ts'
 import { followParty } from '../src/hub/wiki-characters.ts'
 import type { Site } from '../src/sites.ts'
-import { addCampaign, addMember, addPerson } from './rows.ts'
+import { addCampaign, addMember, addPerson, keepFrom } from './rows.ts'
 import { setWords } from './words-fixture.ts'
 
 /**
@@ -57,7 +57,10 @@ const save = (
   name: string,
   sheetUrl: string | null,
   from?: Site
-) => putOwnCharacter(env, campaignId, userId, { name, sheetUrl }, from)
+) =>
+  from
+    ? keepFrom(from, campaignId, userId, { name, sheetUrl })
+    : putOwnCharacter(env, campaignId, userId, { name, sheetUrl })
 
 /** What the record says of a person at a table, oldest first. */
 async function record(campaignId: string, userId = ME): Promise<string> {
@@ -149,32 +152,6 @@ describe('a site forgetting its characters', () => {
     expect(elsewhere).toContain('duality.town')
     expect(elsewhere).not.toMatch(/Vex|salvageunion/)
     expect(await record('private', OTHER)).toContain('Wren')
-  })
-
-  it('taken off by its site once the campaign concluded, it keeps its name as the record', async () => {
-    const seat = () =>
-      env.DB.prepare(
-        "SELECT character_name AS name, character_sheet_url AS sheet FROM campaign_members WHERE campaign_id = 'shared' AND user_id = ?"
-      )
-        .bind(ME)
-        .first()
-    await save('shared', ME, 'Wren', SU, 'salvageunion')
-    await env.DB.prepare("UPDATE campaigns SET state = 'CONCLUDED' WHERE id = 'shared'").run()
-    await putOwnCharacter(env, 'shared', ME, null, 'salvageunion')
-    expect(await seat()).toEqual({ name: 'Wren', sheet: null })
-    // Put right by its player, the site changes nothing but its own sheet's link.
-    await save('shared', ME, 'Wrenna', SU)
-    await save('shared', ME, 'Moth', SU, 'salvageunion')
-    await save('shared', ME, 'Moth', null, 'duality-town')
-    expect(await seat()).toEqual({ name: 'Wrenna', sheet: SU })
-    await save('shared', ME, 'Moth', null, 'salvageunion')
-    expect(await seat()).toEqual({ name: 'Wrenna', sheet: null })
-    await save('shared', ME, 'Wrenna', SU, 'salvageunion')
-    expect(await seat()).toEqual({ name: 'Wrenna', sheet: null })
-    await putOwnCharacter(env, 'shared', ME, null)
-    expect(await seat()).toEqual({ name: null, sheet: null })
-    await save('shared', ME, 'Moth', SU, 'salvageunion')
-    expect(await seat()).toEqual({ name: null, sheet: null })
   })
 
   it('knows a private one by the site that saved it, whatever it is called since', async () => {

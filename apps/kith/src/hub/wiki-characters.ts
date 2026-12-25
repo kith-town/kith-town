@@ -28,7 +28,7 @@ import {
  * A player with no character yet, and no page from one before, has a page under their own name
  * ({@link NO_CHARACTER}), which their character then takes over with whatever is on it.
  *
- * While their game site can't say whom somebody plays, nothing of theirs is made, renamed or taken away.
+ * While their game site can't say whom somebody plays, or whether its sheet is shared, nothing of theirs is made, renamed or taken away.
  */
 export async function followParty(
   env: Env,
@@ -59,6 +59,7 @@ export async function followParty(
     sheetUrl,
     characterFrom,
     characterAway,
+    sheetAway,
     ...seat
   } of roster) {
     const { role, state } = seat
@@ -68,6 +69,13 @@ export async function followParty(
       for (const page of rows)
         if (isShown(page) && page.playerId === person)
           playing.set(page.id, { person, sheetUrl: null, away: characterAway })
+      continue
+    }
+    if (sheetAway) {
+      // Its sheet is what tells their page by another name: the pages stay as they are.
+      for (const page of rows)
+        if (isShown(page) && page.playerId === person)
+          playing.set(page.id, { person, sheetUrl: null })
       continue
     }
     const played = (character && titleOf(character)) || null

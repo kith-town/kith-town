@@ -1,7 +1,10 @@
 /** Rows a test puts in D1, each with what the row must have and the rest up to the test. */
 import { env } from 'cloudflare:test'
+import { and, eq, isNotNull } from 'drizzle-orm'
 import { db, schema } from '../src/db/index.ts'
-import { type DiscordId, discordIdIn } from '../src/people.ts'
+import { type DiscordId, type PersonId, discordIdIn } from '../src/people.ts'
+import { putOwnCharacter } from '../src/hub/characters.ts'
+import type { Site } from '../src/sites.ts'
 import { type CampaignSeed, type SessionSeed, seedStatements } from '../src/db/seed-sql.ts'
 
 /** The usual table, for {@link seedRun}: its id is `age-of-umbra`. */
@@ -114,4 +117,45 @@ export async function addSession(
       ...over
     })
   return id
+}
+
+/** A character on somebody's seat or signup as `site` had it when Kith wrote it down (`keepCharacters`). */
+export async function keepFrom(
+  site: Site,
+  campaignId: string,
+  userId: string,
+  character: { name: string; sheetUrl?: string | null }
+): Promise<'saved' | 'not-a-player'> {
+  const { name, sheetUrl = null } = character
+  const outcome = await putOwnCharacter(env, campaignId, userId as PersonId, { name, sheetUrl })
+  if (outcome === 'not-a-player') return outcome
+  const { campaignMembers: members, signups } = schema
+  const from = { characterSite: site }
+  await db(env)
+    .update(members)
+    .set(from)
+    .where(
+      and(
+        eq(members.campaignId, campaignId),
+        eq(members.userId, userId as PersonId),
+        isNotNull(members.characterName)
+      )
+    )
+  await db(env)
+    .update(signups)
+    .set(from)
+    .where(
+      and(
+        eq(signups.targetId, campaignId),
+        eq(signups.userId, userId as PersonId),
+        isNotNull(signups.characterName)
+      )
+    )
+  await env.DB.prepare(
+    `UPDATE audit_log SET detail = json_set(detail, '$.after.characterSite', ?1)
+     WHERE rowid = (SELECT max(rowid) FROM audit_log WHERE action = 'member.character')`
+  )
+    .bind(site)
+    .run()
+  return outcome
 }

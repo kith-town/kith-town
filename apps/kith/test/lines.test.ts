@@ -159,7 +159,8 @@ describe('lines and veils', () => {
     const [item, ...rest] = await waiting('1004')
     expect(rest).toEqual([])
     expect(item).toMatchObject({ kind: 'lines', table: { id: 'umbra' } })
-    expect(JSON.stringify(item)).not.toMatch(/spiders|wounds|ada/i)
+    // Its suggestion's random id aside, which can spell anything.
+    expect(JSON.stringify({ ...item, suggestionId: '' })).not.toMatch(/spiders|wounds|ada/i)
     expect(await waiting('1001')).toEqual([])
     // The circle's owner runs it too, but isn't in it: the list isn't theirs to open.
     expect(await waiting('1003')).toEqual([])
