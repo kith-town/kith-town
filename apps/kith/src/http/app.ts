@@ -2,7 +2,6 @@ import type { PersonId } from '../people.ts'
 import { Hono } from 'hono'
 import { SIGNATURE_HEADER, TIMESTAMP_HEADER, verifyDiscordRequest } from '@kithtown/bot/verify'
 import { legacyRedirect } from './legacy-host.ts'
-import { API_HOSTS, tokenDoorFetch } from '../api/token-door.ts'
 import { connectServer, readConnectState, serverOfCode } from '../circles/connect.ts'
 import { noteSeen } from '../circles/visits.ts'
 import { circleToRun } from '../api/v1/circle-routes.ts'
@@ -61,7 +60,6 @@ import { accountRoutes, backOn, onAgain, passingThrough } from './account-routes
 import { attachRoutes } from './attach-routes.ts'
 import { executionOf } from './execution.ts'
 import { getUser, rememberUser, personOfDiscord } from '../db/users.ts'
-import { confirmClaimsFor } from '../hub/interest-claims.ts'
 import { ERROR_REPORT_PATH, handleErrorReport } from '@kithtown/worker/errors'
 import { track } from '../obs/funnel.ts'
 import { isOff } from '../privacy/switch-off.ts'
@@ -70,8 +68,6 @@ import { feedsPanel, rotateFeedToken } from '../ics/feeds-panel.ts'
 import { v1Routes } from '../api/v1/routes.ts'
 import { circlePage, gameAppRoutes } from './game-apps.ts'
 import { mediaRoutes } from './media-routes.ts'
-import { storedWatch } from '../google/watch.ts'
-import { armSync } from '../google/sync.ts'
 import { DIRECTORY_HEADERS, directory } from '../api/v1/site.ts'
 import { embedCard } from './embed.ts'
 import { health } from './health.ts'
@@ -112,14 +108,6 @@ async function afterSignIn(
 
 export function createApp() {
   const app = new Hono<{ Bindings: Env; Variables: { userId: PersonId } }>()
-
-  // api.kith.town is the token door, and nothing else (src/api/token-door.ts).
-  app.use('*', async (c, next) => {
-    if (API_HOSTS.includes(new URL(c.req.url).hostname))
-      return tokenDoorFetch(c.req.raw, c.env, executionOf(c))
-    await next()
-    return undefined
-  })
 
   app.use('*', async (c, next) => {
     const to = legacyRedirect(c.req.method, new URL(c.req.url))
@@ -370,8 +358,7 @@ export function createApp() {
     c.header('set-cookie', c.req.query('attach') ? attachCookie() : clear(ATTACH_COOKIE), {
       append: true
     })
-    await track(c.env, 'signin.start', {
-      persist: false,
+    track('signin.start', {
       detail: next?.includes('signup=')
         ? 'from a signup button'
         : next
@@ -421,15 +408,8 @@ export function createApp() {
     if (!opened) return c.html(loginLinkPage(undefined), 400)
     await closeEarlier(c.env, c.req.header('cookie'))
     c.header('set-cookie', kitSessionCookie(opened))
-    await track(c.env, 'signin.done', { userId, detail: '/console link' })
+    track('signin.done', { userId, detail: '/console link' })
     await afterSignIn(c, userId)
-    if (who.username) {
-      try {
-        await confirmClaimsFor(c.env, { id: userId, username: who.username })
-      } catch (error) {
-        console.warn('sign-in: could not confirm interest claims', userId, error)
-      }
-    }
     return c.redirect(safeNext(typeof form.next === 'string' ? form.next : undefined) ?? '/', 303)
   })
 
@@ -455,7 +435,7 @@ export function createApp() {
     // they came from, which offers another way in. Only for this browser's own
     // state, so nobody can bounce somebody else around with a crafted link.
     if (!code && returned && expected && returned === expected && c.req.query('error')) {
-      await track(c.env, 'signin.cancelled', { detail: c.req.query('error') ?? null })
+      track('signin.cancelled', { detail: c.req.query('error') ?? null })
       const next = nextFromCookie(readCookie(c.req.header('cookie'), NEXT_COOKIE)) ?? '/'
       c.header('set-cookie', clear(STATE_COOKIE))
       c.header('set-cookie', clear(NEXT_COOKIE), { append: true })
@@ -516,30 +496,18 @@ export function createApp() {
             409
           )
         const person = await rememberUser(c.env, user)
-        await track(c.env, 'signin.done', { userId: person, detail: `attach:${attached}` })
+        track('signin.done', { userId: person, detail: `attach:${attached}` })
         if (attached === 'merge') {
           c.header('set-cookie', await mergeCookie(c.env, attaching, user.id, new Date()), {
             append: true
           })
           return c.redirect('/account?merge=discord', 302)
         }
-        try {
-          await confirmClaimsFor(c.env, { id: person, username: user.username })
-        } catch (error) {
-          console.warn('attach: could not confirm interest claims', person, error)
-        }
         await afterSignIn(c, person)
         return c.redirect('/account?attached=discord', 302)
       }
       // Who they are, and nothing to act as them later: Kith keeps no Discord token.
       const person = await rememberUser(c.env, user)
-      // Names they left while signed out (an Interested by typed username)
-      // are theirs now. Never in the way of the sign-in itself.
-      try {
-        await confirmClaimsFor(c.env, { id: person, username: user.username })
-      } catch (error) {
-        console.warn('sign-in: could not confirm interest claims', person, error)
-      }
 
       c.header('set-cookie', clear(STATE_COOKIE))
       const opened = await stillHeld(
@@ -561,14 +529,14 @@ export function createApp() {
       c.header('set-cookie', kitSessionCookie(opened), { append: true })
       const fresh = await freshCookie(c.env, opened, new Date())
       if (fresh) c.header('set-cookie', fresh, { append: true })
-      await track(c.env, 'signin.done', { userId: person, detail: 'discord' })
+      track('signin.done', { userId: person, detail: 'discord' })
       const next = nextFromCookie(readCookie(c.req.header('cookie'), NEXT_COOKIE))
       await afterSignIn(c, person, next)
       c.header('set-cookie', clear(NEXT_COOKIE), { append: true })
       return c.redirect(next ?? '/inbox', 302)
     } catch (error) {
       console.error('console login failed', error)
-      await track(c.env, 'signin.failed', { detail: String(error).slice(0, 200) })
+      track('signin.failed', { detail: String(error).slice(0, 200) })
       c.header('set-cookie', clear(STATE_COOKIE))
       const resume = handOffResume(c.req.header('cookie'))
       if (resume) {
@@ -715,41 +683,6 @@ export function createApp() {
       405
     )
   )
-
-  /**
-   * Google's push. **Above the asset fallback**, or it would be a 404 served
-   * from `public/`.
-   *
-   * The body is never read. Google's push has none, and the day it does it is
-   * still a signal rather than data: what changed is whatever the list call
-   * says changed, never whatever arrived in a request anybody can send.
-   *
-   * A push that does not match the stored channel is **404, not 401**. A 401
-   * confirms the channel exists to whoever guessed the URL, and the channel id
-   * and token are the only things standing between a stranger and the ability
-   * to make Kith call Google.
-   *
-   * Nothing here reaches Google. A flood of pushes costs one D1 insert each and
-   * cannot become a flood of API calls — the insert collapses by minute, so a
-   * single drag in Google, which produces a burst, becomes one sync.
-   */
-  app.post('/google/notifications', async c => {
-    const channelId = c.req.header('x-goog-channel-id')
-    const token = c.req.header('x-goog-channel-token')
-    const watch = await storedWatch(c.env)
-
-    if (!watch || !channelId || channelId !== watch.channelId || token !== watch.token) {
-      return c.body(null, 404)
-    }
-
-    // The handshake Google sends when a channel opens. Acked and ignored: there
-    // is nothing to sync yet, and syncing on it would list the whole calendar
-    // every time a channel is renewed.
-    if (c.req.header('x-goog-resource-state') === 'sync') return c.body(null, 200)
-
-    await armSync(c.env)
-    return c.body(null, 200)
-  })
 
   // Console SPA and anything else static.
   app.all('*', c => c.env.ASSETS.fetch(c.req.raw))

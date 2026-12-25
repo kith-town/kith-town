@@ -88,15 +88,10 @@ function usePurpose(asks: boolean): { heading?: string; reason?: string; waiting
   const listing = home.data?.home.listing
   if (!listing) return {}
   const gm = listing.lead?.name ?? 'its GM'
-  return way.action === 'in'
-    ? {
-        heading: `Join ${listing.name}`,
-        reason: `Create an account or sign in, and Kith.town asks ${gm} for you.`
-      }
-    : {
-        heading: `Interested in ${listing.name}?`,
-        reason: `Create an account or sign in, and Kith.town lets ${gm} know.`
-      }
+  return {
+    heading: `Join ${listing.name}`,
+    reason: `Create an account or sign in, and Kith.town asks ${gm} for you.`
+  }
 }
 
 /** The site header over the form, as on every page. */

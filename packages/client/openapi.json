@@ -9,10 +9,6 @@
     {
       "url": "https://kith.town/api/v1",
       "description": "kith.town, signed in with its cookie"
-    },
-    {
-      "url": "https://api.kith.town/v1",
-      "description": "api.kith.town, with a token made on your Account (Authorization: Bearer kith_…)"
     }
   ],
   "components": {
@@ -1616,6 +1612,13 @@
                   }
                 ]
               },
+              "message": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "What they said as they asked."
+              },
               "full": {
                 "type": "boolean",
                 "description": "Every seat is taken: let in, they go on the waitlist of a forming one; a running one can’t let them in."
@@ -1629,6 +1632,7 @@
               "table",
               "askId",
               "person",
+              "message",
               "full"
             ]
           },
@@ -2840,14 +2844,6 @@
           "name": {
             "type": "string"
           },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "run",
-              "play",
-              "tracked"
-            ]
-          },
           "state": {
             "type": "string",
             "enum": [
@@ -3043,9 +3039,6 @@
             ],
             "description": "Its regular sessions, to say what a new regular day would do to them."
           },
-          "autoResolvePolls": {
-            "type": "boolean"
-          },
           "dayOfHour": {
             "type": [
               "integer",
@@ -3224,7 +3217,6 @@
           "id",
           "circleId",
           "name",
-          "kind",
           "state",
           "nextStates",
           "gameId",
@@ -3240,7 +3232,6 @@
           "circleTimezone",
           "usualPlace",
           "regular",
-          "autoResolvePolls",
           "dayOfHour",
           "circleDayOfHour",
           "playerDms",
@@ -3391,12 +3382,20 @@
                 },
                 "askedAt": {
                   "type": "integer"
+                },
+                "message": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What they said as they asked."
                 }
               },
               "required": [
                 "id",
                 "person",
-                "askedAt"
+                "askedAt",
+                "message"
               ]
             },
             "description": "Who asks to join it and waits for an answer: `PUT /asks/{id}`."
@@ -3735,9 +3734,6 @@
               ]
             }
           },
-          "autoResolvePolls": {
-            "type": "boolean"
-          },
           "schedule": {
             "type": "object",
             "properties": {
@@ -3792,7 +3788,6 @@
           "members",
           "note",
           "polls",
-          "autoResolvePolls",
           "schedule"
         ]
       },
@@ -4545,158 +4540,6 @@
           "line"
         ]
       },
-      "SignupFunnel": {
-        "type": "object",
-        "properties": {
-          "counts": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "step": {
-                  "type": "string"
-                },
-                "n": {
-                  "type": "integer"
-                }
-              },
-              "required": [
-                "step",
-                "n"
-              ]
-            }
-          },
-          "notJoined": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "person": {
-                  "$ref": "#/components/schemas/Person"
-                },
-                "letInAt": {
-                  "type": [
-                    "integer",
-                    "null"
-                  ]
-                },
-                "inviteExpiresAt": {
-                  "type": [
-                    "integer",
-                    "null"
-                  ]
-                }
-              },
-              "required": [
-                "person",
-                "letInAt",
-                "inviteExpiresAt"
-              ]
-            }
-          },
-          "failures": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "at": {
-                  "type": "integer"
-                },
-                "step": {
-                  "type": "string"
-                },
-                "person": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/Person"
-                    },
-                    {
-                      "type": [
-                        "object",
-                        "null"
-                      ]
-                    }
-                  ]
-                },
-                "target": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "detail": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                }
-              },
-              "required": [
-                "at",
-                "step",
-                "person",
-                "target",
-                "detail"
-              ]
-            }
-          },
-          "unconfirmed": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "username": {
-                  "type": "string"
-                },
-                "target": {
-                  "type": "string"
-                },
-                "at": {
-                  "type": "integer"
-                }
-              },
-              "required": [
-                "username",
-                "target",
-                "at"
-              ]
-            }
-          },
-          "pages": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "target": {
-                  "type": "string"
-                },
-                "signedOut": {
-                  "type": "number"
-                },
-                "signedIn": {
-                  "type": "number"
-                },
-                "signups": {
-                  "type": "number"
-                }
-              },
-              "required": [
-                "target",
-                "signedOut",
-                "signedIn",
-                "signups"
-              ]
-            }
-          }
-        },
-        "required": [
-          "counts",
-          "notJoined",
-          "failures",
-          "unconfirmed",
-          "pages"
-        ]
-      },
       "SessionPlan": {
         "type": "object",
         "properties": {
@@ -4822,36 +4665,6 @@
               "null"
             ]
           },
-          "sync": {
-            "type": "object",
-            "properties": {
-              "state": {
-                "type": "string",
-                "enum": [
-                  "not-projected",
-                  "synced",
-                  "failing"
-                ]
-              },
-              "syncedAt": {
-                "type": [
-                  "integer",
-                  "null"
-                ]
-              },
-              "lastError": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              }
-            },
-            "required": [
-              "state",
-              "syncedAt",
-              "lastError"
-            ]
-          },
           "logs": {
             "type": "array",
             "items": {
@@ -4966,7 +4779,6 @@
           "roster",
           "threadUrl",
           "eventUrl",
-          "sync",
           "logs",
           "can",
           "tellsDiscord",
@@ -5123,67 +4935,6 @@
           "id",
           "name",
           "avatarUrl"
-        ]
-      },
-      "ApiTokens": {
-        "type": "object",
-        "properties": {
-          "tokens": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ApiToken"
-            }
-          }
-        },
-        "required": [
-          "tokens"
-        ]
-      },
-      "ApiToken": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "createdAt": {
-            "type": "integer",
-            "description": "Unix seconds."
-          },
-          "lastUsedAt": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "description": "Unix seconds, to the hour."
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "createdAt",
-          "lastUsedAt"
-        ]
-      },
-      "MadeToken": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/ApiToken"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "token": {
-                "type": "string",
-                "description": "Shown this once. Kith.town keeps only its hash."
-              }
-            },
-            "required": [
-              "token"
-            ]
-          }
         ]
       },
       "SiteSession": {
@@ -6288,14 +6039,6 @@
                     "minLength": 1,
                     "maxLength": 100
                   },
-                  "kind": {
-                    "type": "string",
-                    "enum": [
-                      "run",
-                      "play",
-                      "tracked"
-                    ]
-                  },
                   "gameId": {
                     "type": [
                       "string",
@@ -6376,9 +6119,6 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 10000
-                  },
-                  "autoResolvePolls": {
-                    "type": "boolean"
                   },
                   "dayOfHour": {
                     "type": [
@@ -12089,15 +11829,6 @@
                     "minLength": 1,
                     "maxLength": 100
                   },
-                  "kind": {
-                    "type": "string",
-                    "enum": [
-                      "run",
-                      "play",
-                      "tracked"
-                    ],
-                    "description": "Run (Kith.town schedules it), unless said otherwise."
-                  },
                   "gameId": {
                     "type": [
                       "string",
@@ -12986,65 +12717,6 @@
           },
           "404": {
             "description": "Not a circle you run",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/circles/{id}/signups": {
-      "get": {
-        "summary": "Where people get stuck on the way into a circle, over the last 30 days",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 80
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Its funnel",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SignupFunnel"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "A malformed id",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not signed in",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not a circle you run, or one with no funnel yet",
             "content": {
               "application/json": {
                 "schema": {
@@ -15985,188 +15657,6 @@
         }
       }
     },
-    "/me/tokens": {
-      "get": {
-        "summary": "Your API tokens, without the tokens themselves; kith.town only",
-        "responses": {
-          "200": {
-            "description": "Your tokens",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiTokens"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not signed in",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not kith.town’s own door",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "summary": "Make an API token for api.kith.town; the answer is the only time it is shown",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 60
-                  }
-                },
-                "required": [
-                  "name"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "The new token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MadeToken"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "No name, or a name too long",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not signed in",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not sent from Kith.town",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Already 10 tokens; revoke one first",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Not JSON",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/me/tokens/{id}": {
-      "delete": {
-        "summary": "Revoke one of your API tokens: it stops working at once",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 40
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Your tokens now",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiTokens"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not signed in",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not sent from Kith.town",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not one of your tokens",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/session": {
       "get": {
         "summary": "Who is looking, for the site’s chrome; anybody may ask",
@@ -16745,7 +16235,7 @@
     },
     "/campaigns/{id}/signup": {
       "put": {
-        "summary": "Ask to join a campaign accepting sign-ups (seat or waitlist: its GM answers), say you’re Interested, or give any of it back",
+        "summary": "Ask to join a campaign accepting sign-ups (seat or waitlist: its GM answers, and reads the message), or give it back",
         "parameters": [
           {
             "schema": {
@@ -16770,9 +16260,13 @@
                     "enum": [
                       "seat",
                       "waitlist",
-                      "interested",
                       "out"
                     ]
+                  },
+                  "message": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "description": "Something to say to whoever answers the ask."
                   }
                 },
                 "required": [
@@ -16795,7 +16289,6 @@
                       "enum": [
                         "seated",
                         "waitlisted",
-                        "interested",
                         "asked",
                         "unchanged",
                         "withdrawn",
@@ -16873,123 +16366,6 @@
           },
           "415": {
             "description": "Not JSON",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/campaigns/{id}/interest": {
-      "post": {
-        "summary": "Interested by typed Discord username, for somebody who could not sign in; public listings only",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 80
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "username": {}
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Noted, unconfirmed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "ok": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "username": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "ok",
-                    "username"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Not a Discord username",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not from this origin",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not a public listing",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "It isn’t accepting sign-ups",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Not JSON",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Kith.town is not taking names for this right now",
             "content": {
               "application/json": {
                 "schema": {
@@ -17803,16 +17179,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "/views": {
-      "post": {
-        "summary": "One public page opened, for the visit counts: { page: front | game, id? }. Always 204; only this origin’s own requests count",
-        "responses": {
-          "204": {
-            "description": "Counted, or not"
           }
         }
       }

@@ -116,7 +116,7 @@ describe('switching an account off', () => {
     await env.DB.prepare('UPDATE jobs SET run_at = 1').run()
     const sent: unknown[] = []
     const OUTBOX = {
-      sendBatch: async (batch: { body: unknown }[]) => void sent.push(...batch.map(m => m.body))
+      send: async (body: unknown) => void sent.push(body)
     } as unknown as Env['OUTBOX']
     await drainJobs(testEnv({ OUTBOX }))
     expect(await jobs()).toEqual([
@@ -127,7 +127,7 @@ describe('switching an account off', () => {
       // Projecting it takes it down.
       { id: 'session.project:mine-s1', state: 'done', later: 0 }
     ])
-    expect(sent).toHaveLength(2)
+    expect(sent).toHaveLength(1)
 
     // Back: what was held is let go, and a reminder that is late by now is dropped.
     await env.DB.prepare('UPDATE sessions SET starts_at = 5 WHERE id = ?').bind('mine-s1').run()
@@ -398,12 +398,15 @@ describe('the edges of switching off', () => {
   })
 
   it('voids a take-down that comes after the campaign shows again', async () => {
-    const link = () =>
-      count("SELECT count(*) AS n FROM calendar_links WHERE session_id = 'mine-s1'")
-    await env.DB.prepare(
-      "INSERT INTO calendar_links (session_id, gcal_event_id) VALUES ('mine-s1', 'e1')"
-    ).run()
-    await project({ kind: 'gcal.delete', sessionId: 'mine-s1', hidden: true }, testEnv())
-    expect(await link()).toBe(1)
+    // A test's, so nothing would put it back up: the take-down itself has to be dropped.
+    await env.DB.batch([
+      env.DB.prepare("UPDATE campaigns SET staging = 1 WHERE id = 'mine'"),
+      env.DB.prepare("UPDATE sessions SET discord_event_id = 'e1' WHERE id = 'mine-s1'")
+    ])
+    await project({ kind: 'discord.event.delete', sessionId: 'mine-s1', hidden: true }, testEnv())
+    const { event } = (await env.DB.prepare(
+      "SELECT discord_event_id AS event FROM sessions WHERE id = 'mine-s1'"
+    ).first<{ event: string | null }>())!
+    expect(event).toBe('e1')
   })
 })

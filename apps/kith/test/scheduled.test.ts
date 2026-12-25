@@ -10,13 +10,8 @@ describe('the clock', () => {
     expect(ticksDueAt(new Date('2026-09-13T10:00:00Z'))).toEqual(['drain', 'horizon'])
   })
 
-  it('renews Google watch channels at 04:00 UTC and reconciles at 05:30 UTC', () => {
-    expect(ticksDueAt(new Date('2026-09-13T04:00:00Z'))).toEqual([
-      'drain',
-      'horizon',
-      'watch-renew'
-    ])
-    expect(ticksDueAt(new Date('2026-09-13T05:30:00Z'))).toEqual(['drain', 'reconcile'])
+  it('ages out old counts once a day, at 04:00 UTC', () => {
+    expect(ticksDueAt(new Date('2026-09-13T04:00:00Z'))).toEqual(['drain', 'horizon', 'prune'])
     expect(ticksDueAt(new Date('2026-09-13T05:00:00Z'))).toEqual(['drain', 'horizon'])
   })
 

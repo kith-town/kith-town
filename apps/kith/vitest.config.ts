@@ -5,7 +5,7 @@ import { defineConfig } from 'vitest/config'
 /**
  * Tests run inside workerd with the real bindings from cloudflare.config.ts: a
  * throwaway D1 with the migrations applied, the two Durable Object classes,
- * and the outbox queue. Nothing here touches Discord or Google.
+ * and the outbox queue. Nothing here touches Discord.
  */
 export default defineConfig(async () => {
   const migrations = await readD1Migrations(path.join(import.meta.dirname, 'drizzle'))

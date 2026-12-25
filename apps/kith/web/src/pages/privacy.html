@@ -38,11 +38,11 @@
 <ul>
   <li><strong>Your sign-ins.</strong> Your Discord user id, if you sign in with Discord (Discord’s <code>identify</code> scope alone: never your email or your servers). If you make an account with an email address, or add one to your account: the address, a one-way hash of your password (never the password), when you confirmed the address, and short-lived one-way hashes of the links it emails you. If you sign in with Google, or link it: Google’s id for your account, the address Google confirmed for it, and your name and picture as Google gives them, nothing else.</li>
   <li><strong>Your name and picture</strong> as Discord or Google gives them (the Discord avatar as its short id, not the image), cached so posts can name you. Kith.town treats these as a copy, never as the truth.</li>
-  <li><strong>Your campaigns.</strong> The circles, campaigns and sessions you run or play in; which campaigns you asked to join, when, and what whoever runs them answered; an invite to a campaign’s Discord server, if one was made for you; what you said about each session (in, out, maybe, any note) and afterwards whether you came; when one changes, the date you last knew, until you’ve read the news; your answers to a campaign’s surveys; the survey templates and the code of conduct you save; the suggestions you leave with your name on them.</li>
+  <li><strong>Your campaigns.</strong> The circles, campaigns and sessions you run or play in; which campaigns you asked to join, when, any message you sent with it, and what whoever runs them answered; an invite to a campaign’s Discord server, if one was made for you; what you said about each session (in, out, maybe, any note) and afterwards whether you came; when one changes, the date you last knew, until you’ve read the news; your answers to a campaign’s surveys; the survey templates and the code of conduct you save; the suggestions you leave with your name on them.</li>
   <li><strong>Your characters.</strong> For each campaign you play in: your character’s name and a link to its sheet, if it has one. You put them there, or SalvageUnion.io or Duality.town does as you play there.</li>
   <li><strong>Your settings.</strong> Whether the bot may DM you, whether Kith.town emails you reminders, which reminders it has already sent you, so none is sent twice, and the time zone you choose to see times in, if you choose one. While you get reminders by email and haven’t chosen one, also the time zone your browser was last in, so the times in them are yours.</li>
   <li><strong>Sign-in sessions.</strong> For each browser you are signed in on, a one-way hash of its cookie and when it runs out (30 days, renewed while you keep using Kith.town).</li>
-  <li><strong>Calendar feed and API tokens.</strong> A random calendar feed token that lets a calendar app subscribe to your games, and for each API token you make its name, when it was made and last used, and a one-way hash of it. Kith.town never keeps the token itself.</li>
+  <li><strong>Calendar feed.</strong> A random token that lets a calendar app subscribe to your games.</li>
   <li><strong>Stop signs.</strong> When you press a game’s stop sign: that you pressed it, for which game, when, and who its GM was. The alert in Discord never names you. Only whoever is the campaign’s GM at that moment is told it was you, by email, Discord message and in their Inbox.</li>
   <li><strong>Anonymous suggestions</strong> are stored with no name and only the day they were left, so nobody, the GM included, can tell who wrote one.</li>
   <li><strong>Lines and veils</strong> can be read by everybody in the campaign. They are stored with no name. The GM is sent a note that there is a new one, which has no name, repeats none of it, and keeps only the day.</li>
@@ -70,7 +70,8 @@
 </ul>
 <p>
   A game’s page may install a service worker so it opens quickly and offline, and the sign-in
-  page remembers, for that tab only, which page you left from. A campaign page you are writing
+  page remembers, for that tab only, which page you left from. A message you write to a GM before
+  signing in is kept in your browser until it is sent. A campaign page you are writing
   is kept in your browser until you save it, cancel or sign out. So is the shape
   of the pages you last saw, until you sign out, so the next one is drawn in place: the width of
   your account button, how tall their names and the part about your next session were, whether you
@@ -94,7 +95,7 @@
 <ul>
   <li><strong>Cloudflare</strong> hosts Kith.town, stores its database (D1), logs its errors and sends its email, Suggest or report notes included.</li>
   <li><strong>Discord</strong> signs you in if you choose it, and carries the bot’s posts and DMs, under Discord’s own privacy policy.</li>
-  <li><strong>Google</strong> signs you in if you choose it. Kith.town also writes game times to its own Google calendar, never to a personal one. Gmail holds our inbox, where Suggest or report notes and anything else you write to us is kept.</li>
+  <li><strong>Google</strong> signs you in if you choose it. Gmail holds our inbox, where Suggest or report notes and anything else you write to us is kept.</li>
   <li><strong>GitHub</strong> hosts the public issues that older Suggest or report notes became. New ones are emailed instead.</li>
   <li><strong>SalvageUnion.io and Duality.town</strong> are part of the same family. When you sign in there through Kith.town, they learn your Kith.town account id, name and picture, and nothing else. If you press the stop sign of a campaign that is on one of them too, that site is told it was you, so it can show the pause and tell the GM.</li>
 </ul>
@@ -118,7 +119,7 @@
   <li>how you sign in: link Discord and Google, add an email and password, and take off one you added;</li>
   <li>email: whether Kith.town emails you a campaign’s reminders, date polls and changes (off until you turn it on);</li>
   <li>Discord: whether the bot may DM you about the campaigns you play in;</li>
-  <li>your calendar feeds and API tokens, and new ones that stop the old at once;</li>
+  <li>your calendar feeds, and new ones that stop the old at once;</li>
   <li>your account: deactivate it, and sign in again to bring it back;</li>
   <li>your data: download it, or delete it permanently with your account.</li>
 </ul>
@@ -127,11 +128,11 @@
 <h2 id="export-delete">Getting it, or deleting it</h2>
 <p>
   <strong>Download my data</strong> on your Account gives you all of it as one file, less your
-  feed token and API token hashes.
+  feed token.
 </p>
 <p>
   <strong>Deactivate account</strong> switches your account off. You are signed out everywhere,
-  your calendar feed and API tokens stop working, no email or DM reaches you, and the
+  your calendar feed stops working, no email or DM reaches you, and the
   campaigns only you run are hidden from everybody, on Kith.town and on the game sites. The
   characters in them stay with their players. You stay on the roster of the campaigns you play
   in, and their GMs are told that you deactivated your account. Nothing is erased: sign in to Kith.town again and

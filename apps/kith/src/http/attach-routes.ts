@@ -13,7 +13,6 @@ import { getUser, personOfDiscord } from '../db/users.ts'
 import { settleCampaigns } from '../privacy/switch-off.ts'
 import { googleOffered, SIGN_IN_PAGE } from '../console/hand-off.ts'
 import type { Env } from '../env.ts'
-import { confirmClaimsFor } from '../hub/interest-claims.ts'
 import { AUTH_PATHS } from '@kithtown/worker/auth'
 import { track } from '../obs/funnel.ts'
 import type { PersonId } from '../people.ts'
@@ -64,14 +63,8 @@ export function attachRoutes(
     if ((await join(c.env, offer.accountId, offer.discordId, true)) !== 'attached')
       return c.json({ error: 'Another account linked that Discord first.' }, 409)
     const person = await personOfDiscord(c.env, offer.discordId)
-    await track(c.env, 'signin.done', { userId: person, detail: 'attach:merged' })
+    track('signin.done', { userId: person, detail: 'attach:merged' })
     const merged = await getUser(c.env, person)
-    if (merged?.username)
-      try {
-        await confirmClaimsFor(c.env, { id: person, username: merged.username })
-      } catch (error) {
-        console.warn('merge: could not confirm interest claims', person, error)
-      }
     // What a switched-off account ran is run by somebody here again; the hourly settle is the net.
     await settleCampaigns(c.env).catch(error => console.error('merge: settling failed', error))
     await afterSignIn(c, person)

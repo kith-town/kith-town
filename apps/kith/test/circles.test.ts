@@ -6,10 +6,8 @@ import { db, schema } from '../src/db/index.ts'
 import {
   SETTING_KEYS,
   clearSetting,
-  getGlobalSetting,
   getSetting,
   requireGuildId,
-  setGlobalSetting,
   setSetting
 } from '../src/db/settings.ts'
 import { putSetting } from '../src/console/settings.ts'
@@ -310,17 +308,5 @@ describe("a row reads its own circle's settings", () => {
     expect(await channelOf(env, { campaign: { ...target.campaign!, staging: 1 } })).toBe(
       'first-staging'
     )
-  })
-
-  it("keeps the Kith calendar's keys out of any circle", async () => {
-    await expect(getSetting(env, SETTING_KEYS.googleSyncToken, FIRST_CIRCLE_ID)).rejects.toThrow(
-      /Kith-wide/
-    )
-    await expect(
-      setSetting(env, SETTING_KEYS.googleSyncToken, 't', FIRST_CIRCLE_ID)
-    ).rejects.toThrow(/Kith-wide/)
-    await setGlobalSetting(env, SETTING_KEYS.googleSyncToken, 'token-1')
-    expect(await getGlobalSetting(env, SETTING_KEYS.googleSyncToken)).toBe('token-1')
-    await setGlobalSetting(env, SETTING_KEYS.googleSyncToken, null)
   })
 })

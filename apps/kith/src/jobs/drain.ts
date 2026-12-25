@@ -6,7 +6,7 @@ import { and, lte } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { enqueueProjection, enqueueUnprojection } from '../projection/outbox.ts'
-import { surfacesFor } from '../campaigns/event-cap.ts'
+import { takesEvent } from '../campaigns/event-cap.ts'
 import { postAndThread } from '../attendance/post-and-thread.ts'
 import { startSessionThread } from '../attendance/thread.ts'
 import { DAY_OF_JOB, armDayOf, isDayOf } from '../attendance/day-of.ts'
@@ -38,12 +38,10 @@ import { correctionPost } from '../attendance/register-post.ts'
 import { dmPoll, postCloseNotice, postPollPost } from '../polls/post.ts'
 import { applyFollowUp } from '../polls/canonise.ts'
 import { APPLY_JOB, type ApplyPayload } from '../polls/apply-job.ts'
-import { SYNC_JOB, runSync } from '../google/sync.ts'
 import { isResting, loadProjectionTarget, targetCircle } from '../projection/target.ts'
 import { dmOnce, runnerOf } from '../discord/admin-dm.ts'
 import { WATCH_JOB, inviteToServer, watchForJoin } from '../hub/server-invite.ts'
 import { INVITE_JOB } from './invite.ts'
-import { CONFIRM_JOB, TELL_JOB, confirmClaimsNow, tellAboutClaim } from '../hub/interest-claims.ts'
 import { roleOutcome } from '../obs/role-alert.ts'
 import { ROLE_JOB, giveGameRole } from '../hub/game-role.ts'
 import { HOME_CIRCLE } from '../circles/index.ts'
@@ -126,10 +124,10 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
         await enqueueUnprojection(env, sessionId)
         return
       }
-      // Google always; Discord only while this session is one of its campaign's
-      // next two. A scheduled event further out than that is a slot spent on
-      // something nobody is looking at yet.
-      await enqueueProjection(env, sessionId, await surfacesFor(env, sessionId, new Date()))
+      // Only while this session is one of its campaign's next two. A scheduled
+      // event further out than that is a slot spent on something nobody is
+      // looking at yet.
+      if (await takesEvent(env, sessionId, new Date())) await enqueueProjection(env, sessionId)
       return
     }
 
@@ -515,22 +513,6 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
     case STOP_RESUMED_JOB:
       return sayResumed(env, job.payload)
 
-    /** A typed username from somebody who fell off sign-in: match it, and tell the GM. */
-    case TELL_JOB: {
-      const { claimId } = job.payload as { claimId?: string }
-      if (!claimId) throw new Error(`${TELL_JOB} job ${job.id} has no claimId`)
-      await tellAboutClaim(env, claimId)
-      return
-    }
-
-    /** Somebody signed in whose username has typed-name claims waiting. */
-    case CONFIRM_JOB: {
-      const { userId } = job.payload as { userId?: PersonId }
-      if (!userId) throw new Error(`${CONFIRM_JOB} job ${job.id} has no userId`)
-      await confirmClaimsNow(env, await currentPerson(env, userId))
-      return
-    }
-
     /** Somebody asks to join a campaign: tell whoever answers it. */
     case ASK_JOB: {
       const { askId } = job.payload as { askId?: string }
@@ -581,10 +563,10 @@ async function runJob(job: typeof schema.jobs.$inferSelect, env: Env): Promise<v
       return
     }
 
-    // Google says something on the calendar changed. What changed is whatever the
-    // list call says changed: the push carried no body, and this job holds none either.
-    case SYNC_JOB:
-      await runSync(env)
+    // Left from before the Google Calendar sync and names typed as interested were removed.
+    case 'gcal.sync':
+    case 'interest.tell':
+    case 'interest.confirm':
       return
 
     default:

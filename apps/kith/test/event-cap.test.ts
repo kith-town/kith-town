@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
-import { DISCORD_EVENT_HORIZON, enforceEventCap, surfacesFor } from '../src/campaigns/event-cap.ts'
+import { DISCORD_EVENT_HORIZON, enforceEventCap, takesEvent } from '../src/campaigns/event-cap.ts'
 import { materialiseHorizon } from '../src/campaigns/materialise.ts'
 import type { OutboxMessage } from '../src/env.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
@@ -12,9 +12,9 @@ import { outboxInto } from './outbox.ts'
 import { addSession } from './rows.ts'
 
 /**
- * Discord holds two upcoming events per campaign; D1 and Google run further
- * ahead. What is worth testing is the boundary: the third session is Google-only
- * while it is third, and becomes Discord's the moment the first one passes.
+ * Discord holds two upcoming events per campaign; D1 runs further ahead. What is
+ * worth testing is the boundary: the third session has no event while it is
+ * third, and becomes Discord's the moment the first one passes.
  */
 const CAMPAIGN = 'age-of-umbra'
 const NOW = new Date('2026-09-14T12:00:00Z')
@@ -50,17 +50,15 @@ beforeEach(async () => {
   await db(env).insert(schema.campaigns).values(campaign)
 })
 
-describe('which surfaces a session is published to', () => {
-  it('gives the next two both surfaces and everything after them Google alone', async () => {
+describe('which sessions take a Discord event', () => {
+  it('the next two do, and nothing after them', async () => {
     await session('s1', 3)
     await session('s2', 17)
     await session('s3', 31)
 
-    expect(await surfacesFor(env, 's1', NOW)).toEqual(['discord', 'google'])
-    expect(await surfacesFor(env, 's2', NOW)).toEqual(['discord', 'google'])
-    // Google has no per-guild cap and no disposability, so there is no reason to
-    // keep the calendar short — somebody subscribing wants to see October.
-    expect(await surfacesFor(env, 's3', NOW)).toEqual(['google'])
+    expect(await takesEvent(env, 's1', NOW)).toBe(true)
+    expect(await takesEvent(env, 's2', NOW)).toBe(true)
+    expect(await takesEvent(env, 's3', NOW)).toBe(false)
   })
 
   it('counts upcoming only, so a past session does not use up a slot', async () => {
@@ -68,11 +66,11 @@ describe('which surfaces a session is published to', () => {
     await session('s1', 3)
     await session('s2', 17)
 
-    expect(await surfacesFor(env, 's1', NOW)).toContain('discord')
-    expect(await surfacesFor(env, 's2', NOW)).toContain('discord')
+    expect(await takesEvent(env, 's1', NOW)).toBe(true)
+    expect(await takesEvent(env, 's2', NOW)).toBe(true)
   })
 
-  it('gives a one-off both, having no campaign to be third in', async () => {
+  it('a one-off does, having no campaign to be third in', async () => {
     await db(env)
       .insert(schema.sessions)
       .values({
@@ -83,7 +81,7 @@ describe('which surfaces a session is published to', () => {
         endsAt: nowSeconds + 90 * 86_400 + 3600
       })
 
-    expect(await surfacesFor(env, 'one-off', NOW)).toEqual(['discord', 'google'])
+    expect(await takesEvent(env, 'one-off', NOW)).toBe(true)
   })
 
   it('holds the horizon at two', () => {
@@ -181,7 +179,7 @@ describe('the hourly tick, with the cap', () => {
 
     await materialiseHorizon(e, NOW)
 
-    // Nothing was made, and the third session is correctly Google-only: no
+    // Nothing was made, and the third session has no event yet: no
     // upsert for it, and no retraction because it never had an event.
     expect(sent).toEqual([])
   })

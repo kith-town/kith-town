@@ -53,15 +53,15 @@ export const useAgenda = (scope: 'mine' | 'public') =>
     placeholderData: keepPreviousData
   })
 
-/** Ask to play, say you're Interested, or take either back. */
+/** Ask to play, with something to say to its GM or not, or take it back. */
 export function useSignup(listing: Pick<Listing, 'kind' | 'id'>) {
   const client = useQueryClient()
   return useMutation({
     // In is `seat` to the API: an ask, for whoever runs it to answer.
-    mutationFn: (action: 'in' | 'interested' | 'out') =>
+    mutationFn: ({ action, message }: { action: 'in' | 'out'; message?: string }) =>
       api<unknown>(`/api/v1/campaigns/${encodeURIComponent(listing.id)}/signup`, {
         method: 'PUT',
-        body: { action: action === 'in' ? 'seat' : action }
+        body: { action: action === 'in' ? 'seat' : action, ...(message ? { message } : {}) }
       }),
     onSuccess: () => {
       // Read the listing again rather than trust the answer: a write sees its table's own circle, the page the site's.
@@ -72,17 +72,6 @@ export function useSignup(listing: Pick<Listing, 'kind' | 'id'>) {
       void client.invalidateQueries({ queryKey: ['homes'] })
       void client.invalidateQueries({ queryKey: ['me'] })
     }
-  })
-}
-
-/** Interested by typed Discord username, for somebody who fell off sign-in. */
-export function useInterestClaim(listing: Pick<Listing, 'kind' | 'id'>) {
-  return useMutation({
-    mutationFn: (username: string) =>
-      api<{ ok: true; username: string }>(
-        `/api/v1/campaigns/${encodeURIComponent(listing.id)}/interest`,
-        { method: 'POST', body: { username } }
-      )
   })
 }
 

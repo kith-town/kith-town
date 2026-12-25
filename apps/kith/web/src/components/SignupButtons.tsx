@@ -2,14 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { useMe, useSignup, type Listing } from '../api.ts'
 import {
   clearSignupParams,
-  forgetLeftForSignIn,
-  leftForSignIn,
-  noteLeftForSignIn,
+  keepAskMessage,
   pendingSignup,
-  signInCancelled,
-  signUpThroughSignIn
+  signUpThroughSignIn,
+  takeAskMessage
 } from '../signin.ts'
-import { InterestByName } from './InterestByName.tsx'
+import { AskToJoin } from './AskToJoin.tsx'
 import { GetJarvis } from './GetJarvis.tsx'
 import { Button } from '@kithtown/ui/react/button'
 import { SendButton } from './SendButton.tsx'
@@ -49,10 +47,12 @@ const UNDO: Partial<Record<keyof typeof MINE, { label: string; ask?: (gm: string
 /**
  * The one control for joining a campaign, used on cards and on a game's page.
  * "Ask to join" asks whoever runs it for a seat (Jrvs, 2026-12-22: people ask
- * to join, and it is approved), and says so until they answer. "Interested" asks for
- * nothing: it lets them know, while the campaign is forming. Signed out, both are the
- * sign-in buttons, and one press is the whole thing: sign-in brings you back to this
- * page and what you pressed is done for you.
+ * to join, and it is approved), with a message if you have one, and says so until they
+ * answer. Signed out, sending it signs you in first: that brings you back to this page
+ * and the ask is made for you.
+ *
+ * Nobody marks themselves Interested any more. Whoever did keeps saying so until they
+ * ask or take it back.
  *
  * Whoever is in it is shown the invite to its Discord server until they're there.
  */
@@ -64,30 +64,22 @@ export function SignupButtons({ listing, big = false }: { listing: Listing; big?
   const full = listing.capacity !== null && listing.taken >= listing.capacity
   const takes = listing.open
 
-  // Back from Discord with a signup riding along for this listing: make it,
+  const [asking, setAsking] = useState(false)
+  const [message, setMessage] = useState('')
+
+  // Back from sign-in with a signup riding along for this listing: make it,
   // once. Read from the address once, since it is cleared straight after.
   const [intent] = useState(() => pendingSignup(listing))
-  const [cancelled] = useState(() => intent !== undefined && signInCancelled())
-  // Fell off: cancelled on Discord, or back on this page still signed out
-  // after leaving for sign-in (the Back button restores the page as it was,
-  // so pageshow looks again).
-  const [fellOff, setFellOff] = useState(() => cancelled || leftForSignIn(listing))
-  const { kind, id } = listing
-  useEffect(() => {
-    const look = () => setFellOff(cancelled || leftForSignIn({ kind, id }))
-    window.addEventListener('pageshow', look)
-    return () => window.removeEventListener('pageshow', look)
-  }, [kind, id, cancelled])
-  useEffect(() => {
-    if (me?.signedIn) forgetLeftForSignIn()
-  }, [me?.signedIn])
   const finished = useRef(false)
   useEffect(() => {
     if (!intent || !me || finished.current) return
     finished.current = true
-    if (me.signedIn && takes && !listing.mine) signup.mutate(intent)
+    const kept = me.signedIn ? takeAskMessage(listing) : ''
+    // Still in the form, should sending it fail.
+    setMessage(kept)
+    if (me.signedIn && takes && !listing.mine) signup.mutate({ action: 'in', message: kept })
     clearSignupParams()
-  }, [intent, me, takes, listing.mine, signup])
+  }, [intent, me, takes, listing, signup])
 
   const closed = (
     <span className="pill">{full && !forming ? 'Full' : 'Not accepting sign-ups'}</span>
@@ -95,12 +87,24 @@ export function SignupButtons({ listing, big = false }: { listing: Listing; big?
   const play = full ? 'Join the waitlist' : 'Ask to join'
   const gm = listing.lead?.name ?? 'The GM'
   const who = listing.lead ? `${gm}, the GM,` : gm
-  const what = (
-    <p className="muted signup-note">
-      {forming
-        ? `${who} says yes or no. “Interested” asks for no seat: it just lets the GM know.`
-        : `${who} says yes or no.`}
-    </p>
+  const what = <p className="muted signup-note">{who} says yes or no.</p>
+  const form = (
+    <AskToJoin
+      open={asking}
+      name={listing.name}
+      gm={gm}
+      send={me?.signedIn ? 'Send' : 'Sign in and send'}
+      message={message}
+      onMessage={setMessage}
+      onClose={() => setAsking(false)}
+      onSend={() => {
+        setAsking(false)
+        const says = message.trim()
+        if (me?.signedIn) return signup.mutate({ action: 'in', message: says })
+        keepAskMessage(listing, says)
+        window.location.assign(signUpThroughSignIn(listing))
+      }}
+    />
   )
 
   if (!me?.signedIn) {
@@ -108,26 +112,12 @@ export function SignupButtons({ listing, big = false }: { listing: Listing; big?
     return (
       <div className="stack gap-8">
         <div className="row">
-          <Button
-            variant="primary"
-            className={bigClass}
-            href={signUpThroughSignIn(listing, 'in')}
-            onClick={() => noteLeftForSignIn(listing)}
-          >
+          <Button variant="primary" className={bigClass} onClick={() => setAsking(true)}>
             {play}
           </Button>
-          {forming ? (
-            <Button
-              className={bigClass}
-              href={signUpThroughSignIn(listing, 'interested')}
-              onClick={() => noteLeftForSignIn(listing)}
-            >
-              Interested
-            </Button>
-          ) : null}
         </div>
         {what}
-        {fellOff && forming ? <InterestByName listing={listing} /> : null}
+        {form}
       </div>
     )
   }
@@ -155,7 +145,7 @@ export function SignupButtons({ listing, big = false }: { listing: Listing; big?
       variant="primary"
       className={bigClass}
       sending={signup.isPending}
-      onClick={() => signup.mutate('in')}
+      onClick={() => setAsking(true)}
     >
       {play}
     </SendButton>
@@ -176,7 +166,7 @@ export function SignupButtons({ listing, big = false }: { listing: Listing; big?
               question={undo.ask?.(gm)}
               className={bigClass}
               sending={signup.isPending}
-              onSure={() => signup.mutate('out')}
+              onSure={() => signup.mutate({ action: 'out' })}
             />
           )}
         </div>
@@ -188,6 +178,7 @@ export function SignupButtons({ listing, big = false }: { listing: Listing; big?
             Open Discord channel
           </Button>
         ) : null}
+        {mine === 'interested' && takes ? form : null}
         {error}
       </div>
     )
@@ -196,19 +187,9 @@ export function SignupButtons({ listing, big = false }: { listing: Listing; big?
   if (!takes) return closed
   return (
     <div className="stack gap-8">
-      <div className="row">
-        {ask}
-        {forming ? (
-          <SendButton
-            className={bigClass}
-            sending={signup.isPending}
-            onClick={() => signup.mutate('interested')}
-          >
-            Interested
-          </SendButton>
-        ) : null}
-      </div>
+      <div className="row">{ask}</div>
       {busy ?? what}
+      {form}
       {error}
     </div>
   )

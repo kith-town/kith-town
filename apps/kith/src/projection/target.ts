@@ -74,8 +74,8 @@ export function sessionTitle(target: ProjectionTarget): string {
 }
 
 /**
- * Where it is: the session's own location. Both fingerprints read this, so
- * moving it moves the Discord event and the Google event together.
+ * Where it is: the session's own location. The fingerprint reads this, so
+ * moving it moves the Discord event.
  */
 export function locationOf({ session }: ProjectionTarget): string | null {
   return session.location ?? null
@@ -93,16 +93,18 @@ export function placeOf({ session, campaign }: ProjectionTarget) {
 }
 
 /**
- * A fingerprint per surface, over exactly what that surface renders — because
- * the whole point of a fingerprint is to skip a write that would change
- * nothing. A shared one made moving the voice channel rewrite the *Google*
- * event, moving its `updated` for a field Google never showed, which is the
- * one thing phase 7's return path must not have to explain.
+ * What the Discord event shows, exactly: its fingerprint is over this, so a
+ * write that would change nothing is skipped. Adding, dropping or renaming a
+ * field here rewrites every live event once.
  */
 export function discordProjectedContent(target: ProjectionTarget) {
   const { session } = target
   return {
-    ...googleProjectedContent(target),
+    title: sessionTitle(target),
+    startsAt: session.startsAt,
+    endsAt: session.endsAt,
+    location: locationOf(target),
+    state: session.state,
     /**
      * The event's description carries `orrey:session:<id>`, which is how an
      * event Kith already made is recognised when every record of its id has
@@ -131,26 +133,11 @@ export function sessionLink({ campaign }: ProjectionTarget): string | null {
   return campaign ? `${SITE}/games/${encodeURIComponent(campaign.id)}` : null
 }
 
-/** The site people use. Not PUBLIC_ORIGIN, which is where Google pushes to. */
+/** The site people use. */
 const SITE = ORIGIN
-
-export function googleProjectedContent(target: ProjectionTarget) {
-  const { session } = target
-  return {
-    title: sessionTitle(target),
-    startsAt: session.startsAt,
-    endsAt: session.endsAt,
-    location: locationOf(target),
-    state: session.state
-  }
-}
 
 export function discordFingerprint(target: ProjectionTarget): Promise<string> {
   return fingerprint(discordProjectedContent(target))
-}
-
-export function googleFingerprint(target: ProjectionTarget): Promise<string> {
-  return fingerprint(googleProjectedContent(target))
 }
 
 /** The states of a campaign whose sessions go out to calendars (`isProjectable`). */

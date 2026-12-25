@@ -6,8 +6,7 @@ const account = async (page: Page, signIns: object, discord = true) => {
   await standIn(page, {
     'GET /session': { ...SIGNED_IN, discord },
     'GET /me/dms': { botDms: true, always: false },
-    'GET /me/email-reminders': { emailReminders: false, address: null, answered: true },
-    'GET /me/tokens': { tokens: [] }
+    'GET /me/email-reminders': { emailReminders: false, address: null, answered: true }
   })
   await page.route('**/console/me/**', route => {
     const path = new URL(route.request().url()).pathname

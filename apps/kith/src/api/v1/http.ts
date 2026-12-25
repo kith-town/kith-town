@@ -11,10 +11,10 @@ export type V1Env = { Bindings: Env; Variables: { userId: PersonId | undefined; 
 
 /**
  * Which door a request came through: kith.town's own (`site`, the viewer off
- * the sign-in cookie), a sister site's, through the KithGateway service
- * binding (`src/gateway/`), named by the binding, or a token's at api.kith.town.
+ * the sign-in cookie), or a sister site's, through the KithGateway service
+ * binding (`src/gateway/`), named by the binding.
  */
-export type Via = 'site' | 'token' | `gateway:${string}`
+export type Via = 'site' | `gateway:${string}`
 
 type Code = z.infer<typeof ErrorBody>['error']['code']
 const STATUS = {
@@ -42,7 +42,7 @@ export const origin = (c: Context<V1Env>) =>
 
 /**
  * Whether a request came through a door other than kith.town's own (the
- * gateway, the token door). Only a door that says so: a route mounted without
+ * gateway). Only a door that says so: a route mounted without
  * one is treated as the site's.
  */
 export const otherDoor = (c: Context<V1Env>) => {
@@ -61,18 +61,6 @@ export const json = <T extends z.ZodTypeAny>(schema: T, description: string) => 
   description
 })
 export const Id = z.object({ id: z.string().min(1).max(80) })
-
-/**
- * Only this origin's JSON, signed in or not: for the one write a stranger may
- * make (a typed username on a public listing). On the route, not global, so an
- * unknown path or method still answers 404 first.
- */
-export const originGuard: MiddlewareHandler<V1Env> = async (c, next) => {
-  const refusedWrite = foreignWrite(c)
-  if (refusedWrite) return refusedWrite
-  await next()
-  return undefined
-}
 
 /** Put on every write route, so an unknown path or method still answers 404 first. */
 export const writeGuard: MiddlewareHandler<V1Env> = async (c, next) => {
@@ -112,8 +100,7 @@ export const uploadGuard: MiddlewareHandler<V1Env> = async (c, next) => {
 
 /** The half of the write guard that asks where a request came from. */
 function foreignOrigin(c: Context<V1Env>) {
-  // Another door rides no cookie: a service binding is no browser, and a token
-  // is sent by hand, so there is no origin to ask.
+  // Another door rides no cookie: a service binding is no browser, so there is no origin to ask.
   // Only a door that names itself is excused: a route mounted without one keeps the check.
   if (otherDoor(c)) return undefined
   const fetchSite = c.req.header('sec-fetch-site')

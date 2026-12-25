@@ -23,11 +23,8 @@ import { logsForSession, type LogEntry } from './logs.ts'
  * of its own, and the month grid clicks through to the same rail. So this is
  * shaped for a rail: everything about one session, all at once, read-only.
  *
- * **Nothing here calls Discord or Google.** The links are URLs assembled from
- * ids, never a fetch, and the sync state is what `calendar_links` says with the
- * timestamp it says it at. Kith's database is the source of truth and the
- * projector is what writes that row; a console that asked Google would be
- * showing a projection as though it were the thing projected.
+ * **Nothing here calls Discord.** The links are URLs assembled from ids, never
+ * a fetch: Kith's database is the source of truth.
  */
 export interface RosterEntry {
   userId: PersonId
@@ -49,13 +46,6 @@ export interface RosterEntry {
   corrected: boolean
   note: string | null
 }
-
-/**
- * Projection state is **ambient**, which is why the design puts it in the rail
- * rather than behind a button: it is a thing to glance at, not a thing to ask
- * for.
- */
-export type SyncState = 'not-projected' | 'synced' | 'failing'
 
 export interface SessionDetail {
   sessionId: string
@@ -83,11 +73,6 @@ export interface SessionDetail {
    * failure. Nothing here dresses it up as one.
    */
   eventUrl: string | null
-  sync: {
-    state: SyncState
-    syncedAt: number | null
-    lastError: string | null
-  }
   /**
    * What was written down about the evening, oldest first — the same rows the
    * modal writes, read back. Empty is the ordinary state: most sessions have
@@ -110,12 +95,6 @@ export async function sessionDetail(
   const { session } = target
   const rows = await attendanceRows(env, sessionId, { ghosts: true })
   const guildId = await getSetting<string>(env, SETTING_KEYS.guildId, targetCircle(target))
-
-  const link = await db(env)
-    .select()
-    .from(schema.calendarLinks)
-    .where(eq(schema.calendarLinks.sessionId, sessionId))
-    .get()
 
   return {
     sessionId,
@@ -146,7 +125,6 @@ export async function sessionDetail(
       guildId && session.discordEventId
         ? `https://discord.com/events/${guildId}/${session.discordEventId}`
         : null,
-    sync: syncStateOf(link),
     logs: await logsForSession(env, sessionId),
     resting: isResting(target),
     tellsDiscord: await tellsDiscord(env, target)
@@ -197,21 +175,4 @@ export async function rosterFor(
       note: row.note
     }
   })
-}
-
-/**
- * What the row says, not what Google says.
- *
- * A session with no `calendar_links` row has not been projected — which is an
- * ordinary state, not an error. A row whose `last_error` is set and whose
- * `synced_at` is older than the attempt is failing. Everything else is synced.
- */
-export function syncStateOf(
-  link: { syncedAt: number | null; lastError: string | null } | undefined
-): { state: SyncState; syncedAt: number | null; lastError: string | null } {
-  if (!link) return { state: 'not-projected', syncedAt: null, lastError: null }
-  if (link.lastError) {
-    return { state: 'failing', syncedAt: link.syncedAt, lastError: link.lastError }
-  }
-  return { state: 'synced', syncedAt: link.syncedAt, lastError: null }
 }

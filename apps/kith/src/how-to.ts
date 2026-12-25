@@ -41,7 +41,7 @@ export const HOW_TO: HowTo = {
       notes: [
         '**No seats left?** If the campaign has no regular sessions yet, you go on its waitlist. Once it has, ask your GM to make room.',
         '**Does it use Discord?** Once you’re in the campaign, an invite to its server waits in your Inbox and on the campaign’s page. If you add Discord to your account later, you get it then.',
-        '**No link?** Some campaigns are public, and listed here once you’re signed in. “Ask to join” on a campaign’s page asks its GM for a seat, and you’re told when they answer. One with no regular sessions yet has “Interested” too, which asks for nothing: it just lets the GM know.'
+        '**No link?** Some campaigns are public, and listed here once you’re signed in. “Ask to join” on a campaign’s page asks its GM for a seat, and you’re told when they answer. You can add a message, for example if you’re only curious for now.'
       ],
       action: { label: 'Open your Agenda', href: '/agenda' }
     },

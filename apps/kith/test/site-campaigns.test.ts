@@ -344,11 +344,10 @@ describe('a table the GM already has on Kith', () => {
   }
   const offered = async () => (await tablesToLink(env, GM)).map(t => t.campaignId)
 
-  it('is offered to its GM alone, and never one ended, a test, hosted elsewhere or on a site already', async () => {
+  it('is offered to its GM alone, and never one ended, a test or on a site already', async () => {
     await table('mine')
     await table('over', { state: 'CONCLUDED' })
     await table('testing', { staging: 1 })
-    await table('elsewhere', { kind: 'play' })
     await table('on-site')
     await db(env).insert(schema.links).values({
       id: 'l-1',

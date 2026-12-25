@@ -266,6 +266,7 @@ async function asks(
           table: { id: campaign.id, name: campaign.name },
           askId: ask.id,
           person,
+          message: ask.message,
           full: await isFull(env, campaign.id)
         }
       ]

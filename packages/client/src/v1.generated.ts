@@ -270,8 +270,6 @@ export type paths = {
                 content: {
                     "application/json": {
                         name?: string;
-                        /** @enum {string} */
-                        kind?: "run" | "play" | "tracked";
                         /** @description One of its circle’s games, or null. */
                         gameId?: string | null;
                         /** @description Unix seconds; set with intervalWeeks, or both null. */
@@ -292,7 +290,6 @@ export type paths = {
                         capacity?: number | null;
                         maxSessions?: number | null;
                         firstSessionNumber?: number;
-                        autoResolvePolls?: boolean;
                         /** @description The day-of reminder’s hour; null for its circle’s. */
                         dayOfHour?: number | null;
                         /** @description DM its players the day-of reminder, a date poll and a recap, as well as the channel. */
@@ -5195,11 +5192,6 @@ export type paths = {
                 content: {
                     "application/json": {
                         name: string;
-                        /**
-                         * @description Run (Kith.town schedules it), unless said otherwise.
-                         * @enum {string}
-                         */
-                        kind?: "run" | "play" | "tracked";
                         /** @description One of the circle’s games. */
                         gameId?: string | null;
                         /**
@@ -5829,71 +5821,6 @@ export type paths = {
                     };
                 };
                 /** @description Not a circle you run */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/circles/{id}/signups": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Where people get stuck on the way into a circle, over the last 30 days */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Its funnel */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["SignupFunnel"];
-                    };
-                };
-                /** @description A malformed id */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not a circle you run, or one with no funnel yet */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -8303,196 +8230,6 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
-    "/me/tokens": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Your API tokens, without the tokens themselves; kith.town only */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Your tokens */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiTokens"];
-                    };
-                };
-                /** @description Not signed in */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not kith.town’s own door */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        /** Make an API token for api.kith.town; the answer is the only time it is shown */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        name: string;
-                    };
-                };
-            };
-            responses: {
-                /** @description The new token */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MadeToken"];
-                    };
-                };
-                /** @description No name, or a name too long */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not sent from Kith.town */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Already 10 tokens; revoke one first */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not JSON */
-                415: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/me/tokens/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Revoke one of your API tokens: it stops working at once */
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Your tokens now */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiTokens"];
-                    };
-                };
-                /** @description Not signed in */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not sent from Kith.town */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not one of your tokens */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/session": {
         parameters: {
             query?: never;
@@ -9121,7 +8858,7 @@ export type paths = {
             cookie?: never;
         };
         get?: never;
-        /** Ask to join a campaign accepting sign-ups (seat or waitlist: its GM answers), say you’re Interested, or give any of it back */
+        /** Ask to join a campaign accepting sign-ups (seat or waitlist: its GM answers, and reads the message), or give it back */
         put: {
             parameters: {
                 query?: never;
@@ -9135,7 +8872,9 @@ export type paths = {
                 content: {
                     "application/json": {
                         /** @enum {string} */
-                        action: "seat" | "waitlist" | "interested" | "out";
+                        action: "seat" | "waitlist" | "out";
+                        /** @description Something to say to whoever answers the ask. */
+                        message?: string;
                     };
                 };
             };
@@ -9148,7 +8887,7 @@ export type paths = {
                     content: {
                         "application/json": {
                             /** @enum {string} */
-                            outcome: "seated" | "waitlisted" | "interested" | "asked" | "unchanged" | "withdrawn" | "not-claimed";
+                            outcome: "seated" | "waitlisted" | "asked" | "unchanged" | "withdrawn" | "not-claimed";
                             listing: components["schemas"]["Listing"] | null;
                         };
                     };
@@ -9210,108 +8949,6 @@ export type paths = {
             };
         };
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/campaigns/{id}/interest": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Interested by typed Discord username, for somebody who could not sign in; public listings only */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        username?: unknown;
-                    };
-                };
-            };
-            responses: {
-                /** @description Noted, unconfirmed */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            /** @enum {boolean} */
-                            ok: true;
-                            username: string;
-                        };
-                    };
-                };
-                /** @description Not a Discord username */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not from this origin */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not a public listing */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description It isn’t accepting sign-ups */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not JSON */
-                415: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Kith.town is not taking names for this right now */
-                429: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
         delete?: never;
         options?: never;
         head?: never;
@@ -9970,40 +9607,6 @@ export type paths = {
             };
         };
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/views": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** One public page opened, for the visit counts: { page: front | game, id? }. Always 204; only this origin’s own requests count */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Counted, or not */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
         delete?: never;
         options?: never;
         head?: never;
@@ -10946,6 +10549,8 @@ export type components = {
             } | null;
             askId: string;
             person: components["schemas"]["Person"] & unknown;
+            /** @description What they said as they asked. */
+            message: string | null;
             /** @description Every seat is taken: let in, they go on the waitlist of a forming one; a running one can’t let them in. */
             full: boolean;
         } | {
@@ -11253,8 +10858,6 @@ export type components = {
             circleId: string;
             name: string;
             /** @enum {string} */
-            kind: "run" | "play" | "tracked";
-            /** @enum {string} */
             state: "FORMING" | "RUNNING" | "HIATUS" | "CONCLUDED";
             /** @description Where it may go from here. Empty once concluded. */
             nextStates: ("FORMING" | "RUNNING" | "HIATUS" | "CONCLUDED")[];
@@ -11303,7 +10906,6 @@ export type components = {
                 /** @description The numbers its GM’s own sessions have, added by hand. */
                 byHand: number[];
             };
-            autoResolvePolls: boolean;
             /** @description The day-of reminder’s hour; null for its circle’s. */
             dayOfHour: number | null;
             /** @description Its circle’s day-of hour, which it uses while `dayOfHour` is null. */
@@ -11389,6 +10991,8 @@ export type components = {
                 id: string;
                 person: components["schemas"]["Person"];
                 askedAt: number;
+                /** @description What they said as they asked. */
+                message: string | null;
             }[];
             /** @description Every seat is taken. */
             full: boolean;
@@ -11478,7 +11082,6 @@ export type components = {
                     proposed: boolean;
                 }[];
             }[];
-            autoResolvePolls: boolean;
             /** @description How its sessions have moved and confirmed. */
             schedule: {
                 /** @description The session that moved most; null when nothing ever has. */
@@ -11680,35 +11283,6 @@ export type components = {
             /** @description The change in a plain sentence. */
             line: string;
         };
-        SignupFunnel: {
-            counts: {
-                step: string;
-                n: number;
-            }[];
-            notJoined: {
-                person: components["schemas"]["Person"];
-                letInAt: number | null;
-                inviteExpiresAt: number | null;
-            }[];
-            failures: {
-                at: number;
-                step: string;
-                person: components["schemas"]["Person"] & (Record<string, never> | null);
-                target: string | null;
-                detail: string | null;
-            }[];
-            unconfirmed: {
-                username: string;
-                target: string;
-                at: number;
-            }[];
-            pages: {
-                target: string;
-                signedOut: number;
-                signedIn: number;
-                signups: number;
-            }[];
-        };
         SessionPlan: {
             sessionId: string;
             title: string;
@@ -11744,12 +11318,6 @@ export type components = {
             }[];
             threadUrl: string | null;
             eventUrl: string | null;
-            sync: {
-                /** @enum {string} */
-                state: "not-projected" | "synced" | "failing";
-                syncedAt: number | null;
-                lastError: string | null;
-            };
             logs: {
                 id: number;
                 author: string;
@@ -11817,21 +11385,6 @@ export type components = {
             id: string;
             name: string;
             avatarUrl: string | null;
-        };
-        ApiTokens: {
-            tokens: components["schemas"]["ApiToken"][];
-        };
-        ApiToken: {
-            id: string;
-            name: string;
-            /** @description Unix seconds. */
-            createdAt: number;
-            /** @description Unix seconds, to the hour. */
-            lastUsedAt: number | null;
-        };
-        MadeToken: components["schemas"]["ApiToken"] & {
-            /** @description Shown this once. Kith.town keeps only its hash. */
-            token: string;
         };
         SiteSession: {
             /** @enum {boolean} */

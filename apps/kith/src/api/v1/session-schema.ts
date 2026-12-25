@@ -72,11 +72,6 @@ export const SessionPlan = z
     ),
     threadUrl: z.string().nullable(),
     eventUrl: z.string().nullable(),
-    sync: z.object({
-      state: z.enum(['not-projected', 'synced', 'failing']),
-      syncedAt: z.number().int().nullable(),
-      lastError: z.string().nullable()
-    }),
     logs: z.array(
       z.object({
         id: z.number().int(),

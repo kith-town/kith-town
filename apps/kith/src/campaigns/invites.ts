@@ -111,14 +111,14 @@ async function liveCode(env: Env, campaignId: string): Promise<string | undefine
 }
 
 /**
- * Whether a table may have an invite link: one Kith runs, and not a test (its
- * own flag or its circle's), since a test table is only its circle's GM's.
+ * Whether a table may have an invite link: any but a test (its own flag
+ * or its circle's), since a test table is only its circle's GM's.
  */
 export async function takesInvites(
   env: Env,
-  campaign: { kind: string; staging: number; circleId: string | null }
+  campaign: { staging: number; circleId: string | null }
 ): Promise<boolean> {
-  if (campaign.kind !== 'run' || campaign.staging === 1) return false
+  if (campaign.staging === 1) return false
   return !(await circleIsStaging(env, circleOf(campaign)))
 }
 
@@ -146,7 +146,6 @@ export async function inviteTarget(env: Env, code: string): Promise<InviteTarget
       id: schema.campaigns.id,
       name: schema.campaigns.name,
       state: schema.campaigns.state,
-      kind: schema.campaigns.kind,
       staging: schema.campaigns.staging,
       circleId: schema.campaigns.circleId
     })
@@ -154,7 +153,7 @@ export async function inviteTarget(env: Env, code: string): Promise<InviteTarget
     .innerJoin(schema.campaigns, eq(schema.campaigns.id, schema.campaignInvites.campaignId))
     .where(and(eq(schema.campaignInvites.code, code), isNull(schema.campaigns.offAt)))
     .get()
-  // To anybody holding its link, a test table, or one Kith doesn't run, isn't there.
+  // To anybody holding its link, a test table isn't there.
   if (!row || !(await takesInvites(env, row))) return { ok: false, why: 'unknown' }
   if (row.revokedAt !== null) return { ok: false, why: 'revoked' }
   if (row.state === 'CONCLUDED') return { ok: false, why: 'ended' }
@@ -406,7 +405,7 @@ export async function takeSeat(
       return takeSeat(env, { ...table, state: now.state }, userId, stillOpen, from)
     }
     if (outcome !== 'seated' && outcome !== 'waitlisted') return { ok: false, why: 'unknown' }
-    await track(env, 'signup.made', {
+    track('signup.made', {
       userId,
       target: campaignTarget(campaignId),
       detail: outcome
@@ -433,7 +432,7 @@ export async function takeSeat(
       .get()
     return raced ? { ok: true, campaignId, outcome: 'already' } : { ok: false, why: 'full' }
   }
-  await track(env, 'signup.made', { userId, target: campaignTarget(campaignId), detail: 'roster' })
+  track('signup.made', { userId, target: campaignTarget(campaignId), detail: 'roster' })
   // The game's Discord role, as a signup gets it, so its channel is theirs to see.
   await rearm(d, [roleJob(userId, campaignId)])
   return { ok: true, campaignId, outcome: 'seated' }

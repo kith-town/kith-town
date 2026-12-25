@@ -27,10 +27,9 @@ const PRODUCTION: Target = {
   name: 'kith',
   // On, so nothing pointing at the workers.dev address breaks.
   workersDev: true,
-  // kith.town, its two old hostnames, which redirect page loads there (src/http/legacy-host.ts),
-  // and the token door, /v1 for anybody's program (src/api/token-door.ts). A deploy creates each
-  // one's DNS record and certificate; kith.town and alxjrvs.com have to be zones in this account.
-  domains: ['kith.town', 'kith.alxjrvs.com', 'orrey.alxjrvs.com', 'api.kith.town'],
+  // kith.town, its two old hostnames, which redirect page loads there (src/http/legacy-host.ts).
+  // A deploy creates each one's DNS record and certificate; kith.town and alxjrvs.com have to be zones in this account.
+  domains: ['kith.town', 'kith.alxjrvs.com', 'orrey.alxjrvs.com'],
   // D1 databases cannot be renamed, so the database keeps the product's old name.
   database: { name: 'orrey', id: '6d2002e5-7c34-48ee-8177-7d29422160ce' },
   // The bucket EmDash wrote to: Kith keeps it when kith-cms is retired.
@@ -43,12 +42,6 @@ const PRODUCTION: Target = {
   vars: {
     // `cf dev` overrides it from .dev.vars.
     ENVIRONMENT: 'production',
-    // Where Google pushes calendar notifications. The cron has no request to
-    // take an origin from, so it is stated here. Google refuses to deliver to
-    // an unverified domain — this hostname has to be verified once in the
-    // Google console before a real channel can be opened, which is not code and
-    // no test can stand in for it.
-    PUBLIC_ORIGIN: 'https://kith.alxjrvs.workers.dev',
     // #alerts in Kith.town's server: Kith's own trouble (src/obs/tell-admin.ts).
     // Left out of staging on purpose, so its trouble never lands there.
     ALERTS_CHANNEL_ID: '1584932099792830495'
@@ -60,7 +53,7 @@ const PRODUCTION: Target = {
 const STAGING: Target = {
   name: 'kith-staging',
   workersDev: false,
-  domains: ['staging.kith.town', 'api.staging.kith.town'],
+  domains: ['staging.kith.town'],
   database: { name: 'kith-staging', id: '957ed674-0c84-4e8c-a25b-3c93af0faf87' },
   bucket: 'kith-media-staging',
   queue: 'kith-outbox-staging',
@@ -68,7 +61,7 @@ const STAGING: Target = {
   rateLimitNamespace: '2003',
   salvageunion: 'su-srd-staging',
   dualityTown: 'duality-town-staging',
-  vars: { ENVIRONMENT: 'staging', PUBLIC_ORIGIN: 'https://staging.kith.town' }
+  vars: { ENVIRONMENT: 'staging' }
 }
 
 /** What a mode builds. A mistyped one throws: falling through would ship it to production. */
@@ -122,7 +115,6 @@ export default defineConfig((ctx: ConfigContext) => {
           '/ics/*',
           // A circle's public page, for its own link preview.
           '/c/*',
-          '/google/*',
           '/healthz',
           // The browser's error reports (src/http/app.ts).
           '/__errors',
@@ -137,13 +129,7 @@ export default defineConfig((ctx: ConfigContext) => {
           // button sends a signed-out visitor to (src/console/hand-off.ts).
           '/auth/*',
           '/sign-in',
-          '/sign-in/',
-          // The token door answers on api.kith.town (src/api/token-door.ts): its
-          // root and /v1 must reach the Worker. On kith.town the Worker hands "/"
-          // straight back to the assets.
-          '/',
-          '/v1',
-          '/v1/*'
+          '/sign-in/'
         ]
       },
 
@@ -157,8 +143,8 @@ export default defineConfig((ctx: ConfigContext) => {
           maxBatchSize: 10,
           maxBatchTimeout: 10,
           maxRetries: MAX_RETRIES,
-          // Seconds between tries, so five retries outlast a short D1, Discord or
-          // Google failure instead of all landing inside it.
+          // Seconds between tries, so five retries outlast a short D1 or
+          // Discord failure instead of all landing inside it.
           retryDelay: 60
         })
       ],
@@ -170,7 +156,7 @@ export default defineConfig((ctx: ConfigContext) => {
         DB: bindings.d1(target.database),
         // Uploaded media, served at /media/<key> (src/cms/client.ts).
         MEDIA: bindings.r2({ name: target.bucket }),
-        // Outbound projection only: Google Calendar and Discord *scheduled events*.
+        // Outbound projection only: Discord *scheduled events*.
         // Discord messages are send-only and never queued for reconciliation.
         OUTBOX: bindings.queue({ name: target.queue }),
         // Cloudflare Email Sending (kith.town is onboarded, so any recipient): the stop sign's

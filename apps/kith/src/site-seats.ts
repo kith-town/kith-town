@@ -153,7 +153,6 @@ async function seatOrUnseat(env: Env, job: SeatJob, changes: number): Promise<vo
   // A test table stays off the sites, as it stays off everything live.
   const campaign = await db(env)
     .select({
-      kind: schema.campaigns.kind,
       staging: schema.campaigns.staging,
       state: schema.campaigns.state,
       circleId: schema.campaigns.circleId,

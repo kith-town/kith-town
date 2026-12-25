@@ -131,9 +131,6 @@ export function SessionBody({
                 <a href={plan.eventUrl}>Discord event</a>
               </>
             ) : null}
-            {plan.sync.state === 'failing'
-              ? ` · Calendar sync failing: ${plan.sync.lastError ?? 'no reason given'}`
-              : ''}
           </p>
           <SessionMoves plan={plan} polls onCalledOff={onCalledOff} onChanged={onChanged} />
         </div>

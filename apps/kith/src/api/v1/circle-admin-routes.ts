@@ -1,22 +1,16 @@
 import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
-import { HOME_CIRCLE } from '../../circles/index.ts'
 import { auditPage } from '../../console/audit.ts'
 import { changeLine, namesIn } from '../../console/change-words.ts'
 import { InvalidSetting, putSetting, settingsView } from '../../console/settings.ts'
 import type { Env } from '../../env.ts'
-import { funnelView } from '../../obs/funnel.ts'
-import { viewsByPage } from '../../obs/views.ts'
 import { Id, body, json, refusal, refuse, writeGuard, type V1Env } from './http.ts'
-import { CircleChange, CircleSetting, SignupFunnel } from './schemas.ts'
+import { CircleChange, CircleSetting } from './schemas.ts'
 import { circleToRun } from './circle-routes.ts'
 
 /**
- * A circle's own administration, on its Circle page: its settings, what has
- * changed in it, and its sign-ups (the funnel). The console's
- * functions, told which circle; who may is `canAct` on it, asked afresh.
- *
- * The funnel is still the first circle's, since what it counts names no circle
- * yet; another circle is told so rather than shown the first circle's.
+ * A circle's own administration, on its Circle page: its settings and what has
+ * changed in it. The console's functions, told which circle; who may is
+ * `canAct` on it, asked afresh.
  */
 const Settings = z.object({ settings: z.array(CircleSetting) })
 const SettingParams = z.object({ id: z.string().min(1).max(80), key: z.string().min(1).max(80) })
@@ -85,21 +79,7 @@ const changesRoute = createRoute({
   }
 })
 
-const signupsRoute = createRoute({
-  method: 'get',
-  path: '/circles/{id}/signups',
-  summary: 'Where people get stuck on the way into a circle, over the last 30 days',
-  request: { params: Id },
-  responses: {
-    200: json(SignupFunnel, 'Its funnel'),
-    400: refusal('A malformed id'),
-    401: refusal('Not signed in'),
-    404: refusal('Not a circle you run, or one with no funnel yet')
-  }
-})
-
 const NOT_YOURS = 'You don’t run this circle, or it’s gone.'
-const NO_FUNNEL = 'This circle’s sign-ups aren’t counted apart yet, so it has no funnel of its own.'
 
 async function settingsOf(env: Env, circleId: string) {
   return Settings.parse({ settings: await settingsView(env, circleId) })
@@ -142,18 +122,6 @@ export function circleAdminRoutes(v1: OpenAPIHono<V1Env>) {
         rows: page.rows.map(row => ({ ...row, line: changeLine(row, names) })),
         cursor: page.cursor
       },
-      200
-    )
-  })
-
-  v1.openapi(signupsRoute, async c => {
-    const userId = c.get('userId')
-    if (!userId) return refuse(c, 'unauthenticated', 'Sign in first.')
-    const circleId = await circleToRun(c.env, c.req.valid('param').id, userId)
-    if (!circleId) return refuse(c, 'not_found', NOT_YOURS)
-    if (circleId !== HOME_CIRCLE) return refuse(c, 'not_found', NO_FUNNEL)
-    return c.json(
-      SignupFunnel.parse({ ...(await funnelView(c.env)), pages: await viewsByPage(c.env) }),
       200
     )
   })

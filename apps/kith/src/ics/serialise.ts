@@ -10,7 +10,7 @@
  * event that quietly is not there.
  */
 export interface IcsEvent {
-  /** `eventIdFor(sessionId)` with an `@orrey` suffix — the Google event's identity. */
+  /** `eventIdFor(sessionId)` with an `@orrey` suffix. */
   uid: string
   sequence: number
   startsAt: number

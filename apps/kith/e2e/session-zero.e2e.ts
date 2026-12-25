@@ -44,7 +44,6 @@ const record = {
   sessions: [],
   members: [],
   note: '',
-  autoResolvePolls: false,
   schedule: { mostRescheduled: null, averageLeadSeconds: null, confirmed: 0 },
   polls: [],
   log: []

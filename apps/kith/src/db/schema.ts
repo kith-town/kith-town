@@ -247,7 +247,7 @@ export const campaigns = sqliteTable(
      */
     circleId: text('circle_id').references(() => circles.id),
     name: text('name').notNull(),
-    /** run = we play it here, play = someone else runs it, tracked = calendar only. */
+    /** Retired: always `run`. Drop it once no code live in production reads it. */
     kind: text('kind', { enum: ['run', 'play', 'tracked'] }).notNull(),
     discordChannelId: text('discord_channel_id'),
     discordRoleId: text('discord_role_id'),
@@ -298,9 +298,8 @@ export const campaigns = sqliteTable(
       .notNull()
       .default('FORMING'),
     /**
-     * Whether a date poll for this campaign may close itself. Off by default,
-     * and read live rather than copied onto a poll when it opens: turned off, the
-     * *next* click respects that, not the next poll.
+     * Retired: whether a date poll could close itself. Nothing reads or writes it
+     * now; the column stays until a later migration drops it.
      */
     autoResolvePolls: integer('auto_resolve_polls').notNull().default(0),
     /**
@@ -371,7 +370,7 @@ export const sessions = sqliteTable(
     campaignId: text('campaign_id').references(() => campaigns.id, { onDelete: 'cascade' }),
     /**
      * A one-off's parent. A game day gets a session row so that attendance, the
-     * thread, the Discord event and the Google event reuse the machinery they
+     * thread and the Discord event reuse the machinery they
      * already have rather than growing a second copy of it.
      */
     gameDayId: text('game_day_id').references(() => gameDays.id, { onDelete: 'cascade' }),
@@ -390,7 +389,7 @@ export const sessions = sqliteTable(
      * The episode's name, given after it is played by the table's GM or an
      * organiser ("The One Where the Mech Fell Over"). Optional, and words a
      * person reads rather than state a rule reads; it lives here rather than in
-     * `words` because it belongs to one session row (docs/CMS.md). Only an unnumbered session's reaches Discord and Google (`sessionTitle`).
+     * `words` because it belongs to one session row (docs/CMS.md). Only an unnumbered session's reaches Discord and the calendar feeds (`sessionTitle`).
      */
     title: text('title'),
     /**
@@ -537,9 +536,8 @@ export const sessionLogs = sqliteTable(
 )
 
 /**
- * One Google event per session, at an id Kith mints (`src/google/event-id.ts`),
- * so an upsert is `insert`, and on 409 `update`. The fingerprint makes the write
- * skippable, and tells Kith's own echo from a human's edit.
+ * Retired with the Google Calendar sync: one Google event per session. Nothing
+ * reads or writes it now; a later migration drops it.
  */
 export const calendarLinks = sqliteTable('calendar_links', {
   sessionId: text('session_id')
@@ -561,10 +559,9 @@ export const calendarLinks = sqliteTable('calendar_links', {
  * Everything Kith has put into the world, and whether it is still there.
  *
  * Kith's database is the source of truth, so anything Kith published must stay
- * findable from it. Today it is not: `calendar_links` cascades off `sessions`,
- * so deleting a session destroys the only record that a Google event exists out
- * there, and `sessions.discord_event_id` goes with it. After that no reconcile
- * can account for what is still on the calendar. That is #73.
+ * findable from it. `sessions.discord_event_id` alone is not enough:
+ * deleting a session destroys it, and after that no reconcile can account for
+ * the event that is still up. That is #73.
  *
  * So this table holds **no foreign key**. `target_id` is a plain string, not a
  * `references()`, and that absence is the entire point: a row that cascades
@@ -581,6 +578,7 @@ export const publications = sqliteTable(
   {
     /** Derived: `<surface>:<kind>:<target_id>`. Two claims for one thing collide. */
     id: text('id').primaryKey(),
+    // `google` is on rows from before the Google Calendar sync was removed; nothing writes it.
     surface: text('surface', { enum: ['discord', 'google', 'email'] }).notNull(),
     /**
      * `thread` joins these in phase 3. There is no CHECK on this column, so
@@ -679,11 +677,9 @@ export const signups = sqliteTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     /**
-     * `in` holds a place; `waitlisted` is queued behind capacity; `interested`
-     * would like to come but holds no seat and is never promoted into one;
-     * `out` withdrew. The column has no CHECK, so `interested` needed no
-     * migration: switching between In and Interested is un-signing up and
-     * signing up again.
+     * `in` holds a place; `waitlisted` is queued behind capacity; `out` withdrew.
+     * `interested` holds no seat and is no longer written: people ask to join with a
+     * message instead. A row from before is still shown to its GM, and to them.
      */
     state: text('state', { enum: ['in', 'waitlisted', 'interested', 'out'] })
       .notNull()
@@ -778,6 +774,8 @@ export const joinRequests = sqliteTable(
     state: text('state', { enum: ['pending', 'approved', 'declined'] })
       .notNull()
       .default('pending'),
+    /** What they said to whoever answers, if anything. */
+    message: text('message'),
     askedAt: integer('asked_at').notNull().default(now),
     decidedAt: integer('decided_at'),
     /** Who answered. Null while it waits, or when an invite got them in first. */
@@ -792,14 +790,9 @@ export const joinRequests = sqliteTable(
 )
 
 /**
- * "I'm interested", from somebody who didn't finish signing in with Discord.
- *
- * Jrvs, 2026-12-09: signing up goes through Discord sign-in first; only when
- * somebody falls off it are they offered this, a typed Discord username. It is
- * a claim, not an identity: it holds no seat, gives no role, and shows to
- * whoever runs the game as unconfirmed. It becomes a real Interested signup
- * when somebody signs in with that username (`src/hub/interest-claims.ts`).
- * Discord remains the only identity system.
+ * Retired: Discord usernames typed by people who didn't finish signing in. Nothing
+ * writes it. Drop it, and the code that moves, exports and deletes its rows, in a
+ * release after this one is live.
  */
 export const interestClaims = sqliteTable(
   'interest_claims',
@@ -1048,11 +1041,6 @@ export function singleNamesGame(day: { kind: string; gameId: string | null }): b
  * that rule written where it cannot be raced. Two `/reschedule` calls a second
  * apart would otherwise open two polls on the same session, each with a live
  * select, and nothing later in the phase could tell which one counted.
- *
- * There is deliberately **no `auto_resolve` column here**. #38 specifies that
- * flag as `campaigns.auto_resolve_polls`, and a poll-level copy would have to be
- * written by an opening path that does not exist for another nine PRs. The
- * auto-resolve slice reads the campaign's flag live, through `campaign_id`.
  */
 export const datePolls = sqliteTable(
   'date_polls',
@@ -1072,7 +1060,7 @@ export const datePolls = sqliteTable(
     targetSessionId: text('target_session_id').references(() => sessions.id, {
       onDelete: 'cascade'
     }),
-    /** Whose roster the quorum rule counts, and whose auto-resolve flag applies. */
+    /** Whose roster the quorum rule counts. */
     campaignId: text('campaign_id').references(() => campaigns.id, { onDelete: 'cascade' }),
     /** What would be played on the day this poll is looking for. */
     gameId: text('game_id').references(() => games.id, { onDelete: 'set null' }),

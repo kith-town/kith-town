@@ -6,7 +6,6 @@ import { numberedSessions } from '../campaigns/materialise.ts'
 import { remainingSessions, rosterOf, type RosterMember } from '../campaigns/roster.ts'
 import type { CampaignState } from '../campaigns/lifecycle.ts'
 import { agendaBetween, windowAround, type AgendaRow } from './agenda.ts'
-import { syncStateOf, type SyncState } from './session-detail.ts'
 import { campaignZone } from '../campaigns/clock.ts'
 import { circleOf } from '../circles/index.ts'
 
@@ -25,11 +24,8 @@ import { circleOf } from '../circles/index.ts'
  * been at — and a page holding both at once is a page where neither failure is
  * legible.
  *
- * Nothing here calls Discord or Google. The channel link is a URL assembled from
- * ids and the sync chip is `syncStateOf` reading the `calendar_links` row that
- * the projector wrote, exactly as the session rail does it. Kith's database is
- * the source of truth; a console that asked Google would be showing a projection
- * as though it were the thing projected.
+ * Nothing here calls Discord. The channel link is a URL assembled from ids:
+ * Kith's database is the source of truth.
  */
 const HORIZON_DAYS = 365
 
@@ -48,15 +44,9 @@ export interface Cadence {
   stated: boolean
 }
 
-/** An agenda row with the chip the session rail introduced. */
-export interface UpcomingSession extends AgendaRow {
-  sync: { state: SyncState; syncedAt: number | null; lastError: string | null }
-}
-
 export interface CampaignPage {
   id: string
   name: string
-  kind: 'run' | 'play' | 'tracked'
   state: CampaignState
   /**
    * Where it may go from here, read off the one edge map rather than restated.
@@ -79,9 +69,9 @@ export interface CampaignPage {
   /** A test campaign: posts go to Staging (src/projection/staging.ts). */
   staging: boolean
   roster: RosterMember[]
-  upcoming: UpcomingSession[]
+  upcoming: AgendaRow[]
   /** The ones to come that were called off, apart from what is coming: they can go back on. */
-  calledOff: UpcomingSession[]
+  calledOff: AgendaRow[]
   /**
    * Why `upcoming` is empty, in words, or null when it is not empty.
    *
@@ -129,7 +119,6 @@ export async function campaignPage(
   return {
     id: campaign.id,
     name: campaign.name,
-    kind: campaign.kind,
     state: campaign.state,
     nextStates: nextStatesOf(campaign.state),
     gameId: campaign.gameId,
@@ -171,7 +160,7 @@ async function upcomingFor(
   campaignId: string,
   asOf: Date,
   timeZone: string
-): Promise<UpcomingSession[]> {
+): Promise<AgendaRow[]> {
   // The window opens at the caller's `asOf`, not at the clock's. Everything in
   // this file takes the instant as an argument so a test — and the ICS feed in
   // `p6/15` — can ask what the page said on a Tuesday in November without
@@ -179,19 +168,7 @@ async function upcomingFor(
   const { from, to } = windowAround(asOf, HORIZON_DAYS)
   const { rows } = await agendaBetween(env, from, to, asOf, timeZone)
 
-  const mine = rows.filter(row => row.campaignId === campaignId)
-  if (mine.length === 0) return []
-
-  const links = await db(env)
-    .select()
-    .from(schema.calendarLinks)
-    .all()
-    .then(all => new Map(all.map(link => [link.sessionId, link])))
-
-  return mine.map(row => ({
-    ...row,
-    sync: syncStateOf(links.get(row.sessionId))
-  }))
+  return rows.filter(row => row.campaignId === campaignId)
 }
 
 /**

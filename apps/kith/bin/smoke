@@ -57,8 +57,4 @@ else
   esac
 fi
 
-if [ "$base" = "$LIVE" ]; then
-  check https://api.kith.town/v1 200 "api.kith.town" 'Kith.town /v1'
-fi
-
 exit "$fail"

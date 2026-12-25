@@ -36,7 +36,14 @@ export const RosterMembers = z
           'Who has signed up and isn’t on the roster yet, while it is forming. Empty once it starts.'
       }),
     joining: z
-      .array(z.object({ id: z.string(), person: Person, askedAt: z.number().int() }))
+      .array(
+        z.object({
+          id: z.string(),
+          person: Person,
+          askedAt: z.number().int(),
+          message: z.string().nullable().openapi({ description: 'What they said as they asked.' })
+        })
+      )
       .openapi({ description: 'Who asks to join it and waits for an answer: `PUT /asks/{id}`.' }),
     full: z.boolean().openapi({ description: 'Every seat is taken.' }),
     acceptingSignups: z.boolean().openapi({

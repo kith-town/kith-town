@@ -1276,15 +1276,8 @@ describe("the site's writes under /api/v1", () => {
       outcome: 'asked',
       listing: { taken: 0, mine: 'asked' }
     })
-    const second = await call('PUT', '/api/v1/campaigns/hollowmere/signup', await as('1002'), {
-      action: 'interested'
-    })
-    expect(await second.json()).toMatchObject({
-      outcome: 'interested',
-      listing: { interested: 1, mine: 'interested' }
-    })
-    // Interested gives nothing: it isn't one of theirs in the list.
-    const { games } = (await (await call('GET', '/api/v1/homes', await as('1002'))).json()) as {
+    // An ask gives nothing: it isn't one of theirs in the list.
+    const { games } = (await (await call('GET', '/api/v1/homes', await as('1001'))).json()) as {
       games: { slug: string; mine: boolean }[]
     }
     expect(games.find(game => game.slug === 'hollowmere')?.mine).toBe(false)
@@ -1296,6 +1289,14 @@ describe("the site's writes under /api/v1", () => {
     expect(
       (await call('PUT', '/api/v1/campaigns/hollowmere/signup', await as('1003'), { action: 'in' }))
         .status
+    ).toBe(400)
+    // Being only curious goes in the ask's message now.
+    expect(
+      (
+        await call('PUT', '/api/v1/campaigns/hollowmere/signup', await as('1003'), {
+          action: 'interested'
+        })
+      ).status
     ).toBe(400)
     const hidden = await call('PUT', '/api/v1/campaigns/secret/signup', await as('1003'), {
       action: 'seat'
@@ -1315,7 +1316,7 @@ describe("the site's writes under /api/v1", () => {
       testEnv()
     )
     expect(foreign.status).toBe(403)
-    expect((await db(env).select().from(schema.signups).all()).map(r => r.userId)).toEqual(['1002'])
+    expect(await db(env).select().from(schema.signups).all()).toEqual([])
     expect((await db(env).select().from(schema.joinRequests).all()).map(r => r.userId)).toEqual([
       '1001'
     ])
@@ -1460,8 +1461,7 @@ describe("the site's writes under /api/v1", () => {
     await makeGm(env, '1003')
     const rowan = await as('1003')
     expect(
-      (await call('PUT', '/api/v1/campaigns/elsewhere/signup', rowan, { action: 'interested' }))
-        .status
+      (await call('PUT', '/api/v1/campaigns/elsewhere/signup', rowan, { action: 'seat' })).status
     ).toBe(404)
     expect(
       (await call('POST', '/api/v1/homes/elsewhere/suggestions', rowan, { body: 'hi' })).status
@@ -1645,7 +1645,12 @@ describe('being on the roster of a campaign still forming', () => {
   it('counts as signed up, whatever their own signup says, and takes a seat', async () => {
     const d = db(env)
     const path = '/api/v1/campaigns/hollowmere/signup'
-    await call('PUT', path, await as('1001'), { action: 'interested' })
+    await d.insert(schema.signups).values({
+      targetType: 'campaign_forming',
+      targetId: 'hollowmere',
+      userId: '1001',
+      state: 'interested'
+    })
     await d
       .insert(schema.campaignMembers)
       .values({ campaignId: 'hollowmere', userId: '1001', role: 'player' })

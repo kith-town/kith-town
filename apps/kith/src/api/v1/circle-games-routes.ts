@@ -48,10 +48,6 @@ const makeTableRoute = createRoute({
       z
         .object({
           name: z.string().trim().min(1).max(100),
-          kind: z
-            .enum(['run', 'play', 'tracked'])
-            .optional()
-            .openapi({ description: 'Run (Kith.town schedules it), unless said otherwise.' }),
           gameId: z
             .string()
             .min(1)
@@ -175,7 +171,7 @@ export function circleGamesRoutes(v1: OpenAPIHono<V1Env>) {
     const userId = c.get('userId')!
     const circleId = await circleToRun(c.env, c.req.valid('param').id, userId)
     if (!circleId) return refuse(c, 'not_found', NOT_YOURS)
-    const { name, kind, gameId, alsoOn } = c.req.valid('json')
+    const { name, gameId, alsoOn } = c.req.valid('json')
     if (gameId && !(await gameIn(c.env, circleId, gameId)))
       return refuse(c, 'invalid', 'That isn’t one of this circle’s games.')
     // A table of a test game is a test table: it posts to Staging, like its game.
@@ -193,7 +189,6 @@ export function circleGamesRoutes(v1: OpenAPIHono<V1Env>) {
         c.env,
         {
           name,
-          kind: kind ?? 'run',
           ...(gameId ? { gameId } : {}),
           ...(testGame ? { staging: true } : {})
         },

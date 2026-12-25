@@ -1,4 +1,3 @@
-import { sendView } from './views.ts'
 import {
   Navigate,
   Outlet,
@@ -52,7 +51,7 @@ import { Inbox } from './pages/Inbox.tsx'
 import { CircleGamesTab } from './pages/CirclePage.tsx'
 import { SafetyTab } from './pages/SafetyTab.tsx'
 import { SessionTab } from './pages/SessionTab.tsx'
-import { CircleChangesTab, CircleSettingsTab, CircleSignupsTab } from './pages/CircleAdmin.tsx'
+import { CircleChangesTab, CircleSettingsTab } from './pages/CircleAdmin.tsx'
 import { farewell } from './farewell.ts'
 import { signInHref } from './signin.ts'
 import { SignInPage } from './pages/SignIn.tsx'
@@ -370,12 +369,6 @@ const circleChanges = createRoute({
   component: CircleChangesTab,
   staticData: { title: 'Circle' }
 })
-const circleSignups = createRoute({
-  getParentRoute: () => shell,
-  path: '/circles/$id/signups',
-  component: CircleSignupsTab,
-  staticData: { title: 'Circle' }
-})
 const coc = createRoute({
   getParentRoute: () => shell,
   path: '/coc',
@@ -551,7 +544,6 @@ const routeTree = rootRoute.addChildren([
     circleSettings,
     circleGames,
     circleChanges,
-    circleSignups,
     account,
     coc,
     whatsNew,
@@ -582,7 +574,6 @@ for (const act of ['pointerdown', 'keydown', 'click'])
 
 router.subscribe('onResolved', ({ fromLocation, toLocation }) => {
   noteCameFrom(fromLocation?.pathname)
-  sendView(toLocation.pathname)
   // An old address goes on to its new one by itself: that is still the first page.
   if (!fromLocation || !touched) firstPage()
   else if (fromLocation.href !== toLocation.href) arrived()

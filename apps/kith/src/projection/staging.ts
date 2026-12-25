@@ -20,7 +20,6 @@ import { placeOf, type ProjectionTarget } from './target.ts'
  * - a test game's **own** channel is used as it is. It is the organiser who
  *   points it at a channel under Staging, the same way a real game is pointed
  *   at its own.
- * - nothing goes on the **Google calendar**, which people subscribe to.
  * - a **Discord scheduled event** goes up only as a voice event in the test
  *   campaign's own voice channel (`src/sessions/places.ts` offers no other). Discord shows an event only to people who
  *   can see its channel, so one in a Staging voice channel stays there; an
@@ -193,10 +192,9 @@ export async function setCircleStaging(
   ])
 }
 
-/** Whether a test may be published to this surface at all. Real games always may. */
-export function publishesTo(target: ProjectionTarget, surface: 'discord' | 'google'): boolean {
+/** Whether it may have a Discord event: a test only in its own voice channel, a real game always. */
+export function publishesEvent(target: ProjectionTarget): boolean {
   if (!isStaging(target)) return true
-  if (surface === 'google') return false
   const place = placeOf(target)
   return place.locationType === 'voice' && Boolean(place.voiceChannelId)
 }

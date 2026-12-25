@@ -27,7 +27,7 @@ import { deleteScheduledEvent, isUnknownEvent, listScheduledEvents } from './res
  * - every upcoming session of a game day that is seated, locked or played.
  *
  * Test games are not special here. The queue consumer applies
- * `publishesTo` (src/projection/staging.ts) to every upsert, so a test only
+ * `publishesEvent` (src/projection/staging.ts) to every upsert, so a test only
  * ever gets the voice event in its own Staging channel.
  *
  * It never touches an event Kith did not make: the only events it deletes
@@ -120,13 +120,13 @@ async function reconcileCircle(
   }
 
   for (const id of wanted) {
-    await enqueueProjection(env, id, ['discord'])
+    await enqueueProjection(env, id)
     result.upserts.push(id)
   }
 
   for (const [id] of held) {
     if (wanted.has(id)) continue
-    await enqueueUnprojection(env, id, ['discord'])
+    await enqueueUnprojection(env, id)
     result.deletes.push(id)
   }
 

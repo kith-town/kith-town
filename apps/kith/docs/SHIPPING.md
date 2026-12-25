@@ -49,8 +49,7 @@ its own database (`kith-staging`), bucket and queue, bound to
 `TARGET`'s one place is `bin/deploy`'s argument: `bin/deploy staging` builds with
 `KITH_ORIGIN=https://staging.kith.town` (what `src/origins.ts` and `@kithtown/core/kith` read),
 migrates `kith-staging` and deploys with `--mode staging`. A new binding reaches both; what
-differs goes in both `PRODUCTION` and `STAGING`. Google Calendar is off there while
-`GOOGLE_CALENDAR_ID` is unset.
+differs goes in both `PRODUCTION` and `STAGING`.
 
 It signs in with the live Discord application (`https://staging.kith.town/console/callback` is one
 of its redirects), and everything it sends to Discord goes to one channel, #staging-general in

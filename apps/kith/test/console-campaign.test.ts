@@ -33,7 +33,6 @@ let roles = [ORGANISER_ROLE]
 
 const valid = {
   name: 'Age of Umbra',
-  kind: 'run',
   discordChannelId: 'chan-1',
   discordRoleId: 'role-1',
   recurrenceAnchor: seconds,
@@ -118,11 +117,9 @@ describe('entering a campaign', () => {
     ])
   })
 
-  it('seats whoever makes it as its GM, but only at one Kith.town runs', async () => {
+  it('seats whoever makes it as its GM', async () => {
     const gms = async () =>
       (await db(env).select().from(schema.campaignMembers).all()).filter(row => row.role === 'gm')
-    await create({ ...valid, name: 'Elsewhere', kind: 'tracked' })
-    expect(await gms()).toHaveLength(0)
     await create(valid)
     expect(await gms()).toMatchObject([{ campaignId: 'age-of-umbra' }])
   })
@@ -145,11 +142,9 @@ describe('entering a campaign', () => {
     expect(await audit()).toEqual([])
   })
 
-  it('refuses a body missing the two things a campaign cannot be without', async () => {
-    // Each of these used to be a 500: no kind reached the NOT NULL constraint,
-    // and no name reached `slugify(undefined)`. A bad request wearing a fault's
-    // clothes is a bad request nobody reports.
-    expect(await refusal(create({ ...valid, kind: undefined }))).toContain('kind')
+  it('refuses a body with no name', async () => {
+    // This used to be a 500: no name reached `slugify(undefined)`. A bad request
+    // wearing a fault's clothes is a bad request nobody reports.
     expect(await refusal(create({ ...valid, name: undefined }))).toContain('name')
     expect(await db(env).select().from(schema.campaigns).all()).toEqual([])
   })
@@ -164,7 +159,7 @@ describe('entering a campaign', () => {
     expect(await refusal(create({ ...valid, intervalWeeks: undefined }))).toBeDefined()
 
     // Neither half is fine: the campaign simply is not materialised.
-    expect(await refusal(create({ name: 'Occasional', kind: 'run' }))).toBeUndefined()
+    expect(await refusal(create({ name: 'Occasional' }))).toBeUndefined()
   })
 })
 
@@ -341,35 +336,6 @@ describe('what is coming', () => {
     expect(row?.tally).toMatchObject({ in: 1, noReply: 2 })
     expect(row?.rosterSize).toBe(3)
     expect(row?.quorum).toBeDefined()
-  })
-
-  it('says a projection has not happened rather than inventing a chip', async () => {
-    await planned()
-    await played(1, 1)
-
-    expect((await page())!.upcoming[0]?.sync).toEqual({
-      state: 'not-projected',
-      syncedAt: null,
-      lastError: null
-    })
-  })
-
-  it('shows the failure the projector recorded, never one it asks Google for', async () => {
-    await planned()
-    const id = await played(1, 1)
-    await db(env)
-      .insert(schema.calendarLinks)
-      .values({
-        sessionId: id,
-        gcalEventId: 'ev-1',
-        syncedAt: seconds - 3600,
-        lastError: '403'
-      })
-
-    expect((await page())!.upcoming[0]?.sync).toMatchObject({
-      state: 'failing',
-      lastError: '403'
-    })
   })
 })
 
@@ -803,45 +769,5 @@ describe('the open polls', () => {
     await candidate('p1', 'd1', 7, ['a', 'b'])
 
     expect((await campaignPolls(env, 'umbra')).polls).toEqual([])
-  })
-})
-
-describe('the auto-resolve toggle', () => {
-  it('writes exactly one audit row and touches no open poll', async () => {
-    await planned()
-    await opened('p1')
-    await candidate('p1', 'd1', 7, ['a', 'b', 'c'])
-
-    await edit({ autoResolvePolls: true }, 'umbra')
-
-    expect((await campaignPolls(env, 'umbra')).autoResolvePolls).toBe(true)
-
-    // One row, through the same `updateCampaign` every other campaign field goes
-    // through. A second write path for one boolean is a second thing to review.
-    const rows = await audit()
-    expect(rows).toHaveLength(1)
-    expect(rows[0]).toMatchObject({
-      action: 'campaign.update',
-      targetId: 'umbra'
-    })
-
-    // Turning it on is a statement about the *next* click, not about the polls
-    // already open. Nothing here closed, canonised or re-decided one.
-    const polls = await db(env).select().from(schema.datePolls).all()
-    expect(polls.map(poll => poll.status)).toEqual(['open'])
-    const dates = await db(env).select().from(schema.pollDates).all()
-    expect(dates.map(date => date.outcome)).toEqual(['open'])
-  })
-
-  it('turns off again, and is read live rather than copied onto a poll', async () => {
-    await planned({ autoResolvePolls: 1 })
-    await opened('p1')
-
-    await edit({ autoResolvePolls: false }, 'umbra')
-
-    // An organiser who turns it off expects the next click to respect that, not
-    // the next poll. Nothing copies the flag onto `date_polls`, and this is what
-    // would fail if something started.
-    expect((await campaignPolls(env, 'umbra')).autoResolvePolls).toBe(false)
   })
 })

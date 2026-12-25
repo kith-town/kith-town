@@ -2,7 +2,7 @@ import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
-import { eventIdFor } from '../src/google/event-id.ts'
+import { eventIdFor } from '../src/ics/event-id.ts'
 import { loadProjectionTarget } from '../src/projection/target.ts'
 import { icsEventFor } from '../src/ics/event.ts'
 import {
@@ -192,14 +192,12 @@ describe('the zone', () => {
 })
 
 describe('the event', () => {
-  it('carries the UID the Google event carries', async () => {
+  it('carries the UID subscribed calendars already hold', async () => {
     await seed()
     const target = (await loadProjectionTarget(env, 'age-of-umbra-s12'))!
 
     const ics = await icsEventFor(target)
 
-    // One identity across both projections, so a support question about either
-    // can be answered from the other.
     expect(ics.uid).toBe(`${await eventIdFor('age-of-umbra-s12')}@orrey`)
   })
 

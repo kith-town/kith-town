@@ -61,6 +61,7 @@ export function Asking({
                 <span className="stack gap-4">
                   <Named person={ask.person} />
                   <span className="muted small">Asked {ago(ask.askedAt)}</span>
+                  {ask.message ? <span className="ask-message">“{ask.message}”</span> : null}
                 </span>
                 <span className="row gap-8">
                   <SendButton

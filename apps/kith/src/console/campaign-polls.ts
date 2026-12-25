@@ -17,9 +17,7 @@ import { circleOf } from '../circles/index.ts'
  * this list through `settlePoll` (`src/polls/settle.ts`), which takes the same
  * lock as the post's Canonise, so a date is never chosen twice.
  *
- * Nothing in this file writes. `waitingOn` restates `autoResolve`'s three
- * questions for display, deliberately without calling it: `autoResolve` closes
- * polls, and a page load must never be the thing that decides a date.
+ * Nothing in this file writes: a page load must never be the thing that decides a date.
  */
 export interface PollDateRow {
   pollDateId: string
@@ -42,8 +40,7 @@ export interface PollDateRow {
  *
  * `gm-not-available` is the one worth naming. A threshold crossed by five
  * players on a night the GM cannot make is not a win, it is a scheduling
- * accident, and a poll that closed itself on one would have to be reopened by
- * hand. The page says which of the three it is rather than showing a row that
+ * accident. The page says which of the three it is rather than showing a row that
  * looks stuck.
  */
 export type WaitingOn = 'responses' | 'gm' | 'organiser'
@@ -70,25 +67,16 @@ export interface OpenPoll {
 }
 
 export interface CampaignPolls {
-  /**
-   * The campaign's own flag, read live. It is written through `updateCampaign`
-   * like every other campaign field, so the toggle lands in `audit_log` with
-   * everything else and there is no second write path to review.
-   */
-  autoResolvePolls: boolean
   polls: OpenPoll[]
 }
 
 export async function campaignPolls(env: Env, campaignId: string): Promise<CampaignPolls> {
   const campaign = await db(env)
-    .select({
-      autoResolvePolls: schema.campaigns.autoResolvePolls,
-      circleId: schema.campaigns.circleId
-    })
+    .select({ circleId: schema.campaigns.circleId })
     .from(schema.campaigns)
     .where(eq(schema.campaigns.id, campaignId))
     .get()
-  if (!campaign) return { autoResolvePolls: false, polls: [] }
+  if (!campaign) return { polls: [] }
 
   const polls = await db(env)
     .select()
@@ -97,9 +85,7 @@ export async function campaignPolls(env: Env, campaignId: string): Promise<Campa
     .orderBy(asc(schema.datePolls.createdAt))
     .all()
 
-  if (polls.length === 0) {
-    return { autoResolvePolls: campaign.autoResolvePolls === 1, polls: [] }
-  }
+  if (polls.length === 0) return { polls: [] }
 
   const guildId = await getSetting<string>(env, SETTING_KEYS.guildId, circleOf(campaign))
   const rosterSizes = new Map<string, number>()
@@ -144,7 +130,6 @@ export async function campaignPolls(env: Env, campaignId: string): Promise<Campa
   const now = Math.floor(Date.now() / 1000)
 
   return {
-    autoResolvePolls: campaign.autoResolvePolls === 1,
     polls: polls.map(poll => {
       const mine = dates.filter(date => date.pollId === poll.id)
       const rosterSize = rosterSizes.get(poll.id) ?? 0
@@ -191,7 +176,7 @@ export async function campaignPolls(env: Env, campaignId: string): Promise<Campa
 }
 
 /**
- * The three states, in the order `autoResolve` asks them.
+ * The three states, in order.
  *
  * No rule proposing anything is waiting on responses. A rule proposing a date
  * the GM has not marked is waiting on the GM. A rule proposing a date the GM

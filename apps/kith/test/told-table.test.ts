@@ -18,7 +18,6 @@ import { applyOutcomes } from '../src/polls/canonise.ts'
 import { moveSession } from '../src/polls/move.ts'
 import { project } from '../src/queue/consumer.ts'
 import { cancelSession } from '../src/sessions/lifecycle.ts'
-import { googleEnv, testKeyPem } from './google.ts'
 import { api, as, testEnv } from './helpers.ts'
 import { outboxInto } from './outbox.ts'
 import { resetSettings } from './reset-settings.ts'
@@ -30,7 +29,6 @@ import { addCampaign, addPerson } from './rows.ts'
  * never told something untrue.
  */
 const HOUR = 3600
-const pem = await testKeyPem()
 const SESSION = 'umbra-s1'
 const DAY_OF = `session.day-of:${SESSION}`
 const PROJECT = `session.project:${SESSION}`
@@ -466,16 +464,13 @@ describe.each([
 
 describe('a campaign that stops', () => {
   it.each(['HIATUS', 'CONCLUDED'] as const)(
-    'reminds nobody and comes off the calendars when it goes to %s',
+    'reminds nobody and takes its Discord event down when it goes to %s',
     async to => {
       await armDayOf()
       await transition(env, 'umbra', to)
       await drain()
       expect(inChannel()).toEqual([])
-      expect(outbox).toEqual([
-        { kind: 'discord.event.delete', sessionId: SESSION },
-        { kind: 'gcal.delete', sessionId: SESSION }
-      ])
+      expect(outbox).toEqual([{ kind: 'discord.event.delete', sessionId: SESSION }])
     }
   )
 
@@ -488,10 +483,7 @@ describe('a campaign that stops', () => {
     await transition(env, 'umbra', 'RUNNING')
     expect(await job(DAY_OF)).toMatchObject({ state: 'pending' })
     await again(PROJECT)
-    expect(outbox).toEqual([
-      { kind: 'discord.event.upsert', sessionId: SESSION },
-      { kind: 'gcal.upsert', sessionId: SESSION }
-    ])
+    expect(outbox).toEqual([{ kind: 'discord.event.upsert', sessionId: SESSION }])
     await again(DAY_OF)
     expect(inChannel()).toHaveLength(1)
   })
@@ -547,27 +539,24 @@ describe('a campaign that stops', () => {
     expect(await waiting()).toEqual([])
   })
 
-  it.each(['discord.event.delete', 'gcal.delete'] as const)(
-    'keeps what is up when a %s from the rest comes late',
-    async kind => {
-      await db(env).update(schema.sessions).set({ discordEventId: 'event-1' })
-      const calls: string[] = []
-      globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-        calls.push(init?.method ?? 'GET')
-        return Response.json({ id: 'event-1', access_token: 't', expires_in: 3600 })
-      }) as typeof fetch
-      const e = googleEnv(pem)
+  it('keeps what is up when a take-down from the rest comes late', async () => {
+    const late = { kind: 'discord.event.delete', sessionId: SESSION } as const
+    await db(env).update(schema.sessions).set({ discordEventId: 'event-1' })
+    const calls: string[] = []
+    globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push(init?.method ?? 'GET')
+      return Response.json({ id: 'event-1' })
+    }) as typeof fetch
 
-      await project({ kind, sessionId: SESSION }, e)
-      expect(calls).not.toContain('DELETE')
-      expect(calls).toContain(kind === 'gcal.delete' ? 'POST' : 'PATCH')
+    await project(late, env)
+    expect(calls).not.toContain('DELETE')
+    expect(calls).toContain('PATCH')
 
-      // Resting still, it comes down.
-      await db(env).update(schema.campaigns).set({ state: 'HIATUS' })
-      await project({ kind, sessionId: SESSION }, e)
-      expect(calls).toContain('DELETE')
-    }
-  )
+    // Resting still, it comes down.
+    await db(env).update(schema.campaigns).set({ state: 'HIATUS' })
+    await project(late, env)
+    expect(calls).toContain('DELETE')
+  })
 
   it('still takes down a Discord event past the next two, and leaves one under way', async () => {
     // An id of its own: the queue may still be taking an earlier test's event down by the usual one.

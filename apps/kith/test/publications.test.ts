@@ -94,10 +94,10 @@ describe('the ledger', () => {
     // known id, so they have no window to guard and never claim — and a `record`
     // that only updated would write nothing at all for them, which is exactly
     // the loss this table exists to prevent.
-    const eventRef: PublicationRef = { surface: 'google', kind: 'event', targetId: SESSION_ID }
-    await record(env, eventRef, 'gcal-1')
+    const eventRef: PublicationRef = { surface: 'discord', kind: 'event', targetId: SESSION_ID }
+    await record(env, eventRef, 'evt-1')
 
-    expect(await find(env, eventRef)).toMatchObject({ state: 'published', remoteId: 'gcal-1' })
+    expect(await find(env, eventRef)).toMatchObject({ state: 'published', remoteId: 'evt-1' })
     expect(await standing(env, SESSION_ID)).toHaveLength(1)
   })
 

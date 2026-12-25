@@ -46,10 +46,6 @@ const { binding, state } = fakeKith()
 state.up = false // Kith can't be reached
 ```
 
-Kith lets in only the sites it names, and through the gateway it shows what a player sees and takes their own answers (a session, a poll, a sign-up); running a table stays on kith.town. Anybody else's program uses a token, made on [their Profile](https://kith.town/profile), at `api.kith.town/v1`, with every read its person may make and the same answers:
-
-```ts
-const kith = kithClient({ baseUrl: 'https://api.kith.town/v1', headers: { authorization: `Bearer ${token}` } })
-```
+Kith lets in only the sites it names, and through the gateway it shows what a player sees and takes their own answers (a session, a poll, a sign-up); running a table stays on kith.town.
 
 MIT. Part of [the Kith Framework](https://dev.kith.town).

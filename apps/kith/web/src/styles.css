@@ -2286,26 +2286,10 @@ p[role='status']:empty {
   gap: 8px;
 }
 
-/* The fallback under the signup buttons when somebody fell off sign-in: one
-   line of words and one short row. */
-.interest-by-name {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px 12px;
-  font-size: var(--text-ui);
-  max-width: 34rem;
-}
-.interest-by-name-row {
-  display: flex;
-  gap: 8px;
-}
-.interest-by-name input {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-.interest-by-name st-button {
-  white-space: nowrap;
+.ask-message {
+  display: block;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
 }
 .error-text {
   color: var(--out);
@@ -3115,10 +3099,6 @@ a.month-session:hover {
   object-fit: contain;
   border-radius: var(--radius);
   border: 1px solid var(--border);
-}
-.token-name {
-  flex: 1 1 240px;
-  max-width: 420px;
 }
 .feed-url {
   flex: 1;

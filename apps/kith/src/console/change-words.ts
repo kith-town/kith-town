@@ -51,7 +51,6 @@ const FIELDS: Readonly<Record<string, string>> = {
   quorum: 'players needed',
   capacity: 'seats',
   maxSessions: 'planned sessions',
-  autoResolvePolls: 'date polls',
   locationType: 'usual place',
   usualPlace: 'usual place',
   discordChannelId: 'Discord channel',

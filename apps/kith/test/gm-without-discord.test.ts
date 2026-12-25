@@ -1184,7 +1184,6 @@ describe('a GM without Discord', () => {
     const evening = await start(id, gm.cookie)
     const poll = await moving(gm.cookie, player.cookie, evening)
     const [first, second] = poll.dates.map(date => date.id) as [string, string]
-    await db(env).update(schema.campaigns).set({ autoResolvePolls: 1 })
     await db(env)
       .update(schema.pollDates)
       .set({ startsAt: Math.floor(Date.now() / 1000) - 60 })
@@ -1207,7 +1206,8 @@ describe('a GM without Discord', () => {
     expect(await firstEvening(id)).toMatchObject({ startsAt: evening.startsAt })
     // A tick on the one that has gone is no answer about those left.
     expect(await pollIn(player.cookie)).toMatchObject({ answered: false })
-    for (const { cookie } of [gm, player]) await answer(poll.pollId, cookie, [second])
+    expect((await settle(poll.pollId, gm.cookie, first)).status).not.toBe(200)
+    expect((await settle(poll.pollId, gm.cookie, second)).status).toBe(200)
     await tick()
     expect((await firstEvening(id))?.startsAt).not.toBe(evening.startsAt)
   })

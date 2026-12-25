@@ -6,12 +6,11 @@ import { listingFor, type Listing } from '../../hub/listings.ts'
 import { canAct, type Viewer } from '../../hub/visibility.ts'
 import { loadProjectionTarget } from '../../projection/target.ts'
 import { takesIntent } from '../../sessions/takes-intent.ts'
-import { campaignTarget, track } from '../../obs/funnel.ts'
 import { INVITE_REFUSALS, joinAsPlayer } from '../../campaigns/invites.ts'
 import { askToJoin, withdrawAsk } from '../../campaigns/join-requests.ts'
 import { leaveTable } from '../../campaigns/leave.ts'
 import { keptOff } from '../../campaigns/seat-record.ts'
-import { joinForming, leaveForming, type FormingOutcome } from '../../campaigns/forming-signup.ts'
+import { leaveForming, type FormingOutcome } from '../../campaigns/forming-signup.ts'
 import {
   isAtTable,
   isGhostAt,
@@ -87,15 +86,15 @@ export async function answerSession(
 /**
  * Sign up to a campaign accepting signups. `seat` and `waitlist` ask to play in it,
  * for whoever runs it to answer (`askToJoin`); somebody who runs it themselves is in
- * at once. `interested` needs no answer and gives nothing: no seat, no role, nothing
- * only its people see. `out` gives any of it back.
+ * at once. `message` is what they say to whoever answers. `out` gives it back.
  */
 export async function signUp(
   env: Env,
   campaignId: string,
   actor: { person: PersonId },
-  action: 'seat' | 'waitlist' | 'interested' | 'out',
-  viewer: Viewer
+  action: 'seat' | 'waitlist' | 'out',
+  viewer: Viewer,
+  message?: string
 ): Promise<{ ok: true; outcome: SignUpOutcome; listing: Listing | undefined } | Refused> {
   const person = actor.person
   const done = async (outcome: SignUpOutcome) => ({
@@ -124,34 +123,18 @@ export async function signUp(
   // Somebody whoever runs it took off doesn't put themselves back, here as by an invite.
   if (await keptOff(env, campaignId, person))
     return { refused: 'closed', message: INVITE_REFUSALS.removed }
-  if (action === 'interested') {
-    const outcome = await joinForming(env, campaignId, person, 'interested')
-    if (outcome === 'not-forming')
-      return {
-        refused: 'closed',
-        message: 'That campaign plays regularly now. Ask to join it if you’d like to play.'
-      }
-    if (outcome === 'no-such-campaign') return { refused: 'unknown', message: NO_LISTING }
-    if (outcome === 'interested')
-      await track(env, 'signup.made', {
-        userId: person,
-        target: campaignTarget(campaignId),
-        detail: outcome
-      })
-    return done(outcome)
-  }
   // Whoever runs its circle has nobody to ask.
   if (await canAct(env, person, { circleId: listing.circle.id, campaignId })) {
     const joined = await joinAsPlayer(env, { campaignId, state: listing.state }, person)
     if (!joined.ok) return { refused: 'closed', message: INVITE_REFUSALS[joined.why] }
     return done(joined.outcome === 'already' ? 'unchanged' : joined.outcome)
   }
-  const asked = await askToJoin(env, campaignId, person)
+  const asked = await askToJoin(env, campaignId, person, message)
   return asked === 'declined' ? { refused: 'closed', message: NOT_THIS_TIME } : done(asked)
 }
 
 export type SignUpOutcome =
-  'seated' | 'waitlisted' | 'interested' | 'asked' | 'unchanged' | 'withdrawn' | 'not-claimed'
+  'seated' | 'waitlisted' | 'asked' | 'unchanged' | 'withdrawn' | 'not-claimed'
 
 const NO_LISTING = 'This campaign isn’t public, or it’s gone.'
 export const NOT_ACCEPTING = 'That campaign isn’t accepting sign-ups right now.'

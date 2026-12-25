@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
-  type ApiToken,
   type FeedsPanel,
   useAccountSettled,
   useBotDms,
@@ -10,8 +9,7 @@ import {
   useSetBotDms,
   useSetEmailReminders,
   useSetTimezone,
-  useSiteAccounts,
-  useTokens
+  useSiteAccounts
 } from '../account.ts'
 import { Link, useRouterState } from '@tanstack/react-router'
 import { api, useMe } from '../api.ts'
@@ -34,7 +32,7 @@ import { SplitPage } from '../components/SplitPage.tsx'
 /**
  * Your account: who you are signed in as and your sign-ins, the
  * email Kith.town may send you, whether the bot may DM you, your calendar
- * feeds, your API tokens, your game site accounts, and your data. Settings
+ * feeds, your game site accounts, and your data. Settings
  * here hold for SalvageUnion.io and Duality.town too, which sign in through
  * Kith.town and link here. The old
  * `/profile` address redirects here.
@@ -88,8 +86,6 @@ export function Account() {
 
             <Feeds />
 
-            <Tokens />
-
             <SiteAccounts />
 
             <section className="panel" id="data">
@@ -97,9 +93,8 @@ export function Account() {
               <div className="panel-body">
                 <p className="muted">
                   Kith.town keeps your sign-ins, name and picture, your campaigns, answers and
-                  seats, your code of conduct, these settings, your feed token and the hashes of
-                  your API tokens. It never sells or shares them.{' '}
-                  <a href="/privacy">Privacy at Kith.town</a>
+                  seats, your code of conduct, these settings and your feed token. It never sells or
+                  shares them. <a href="/privacy">Privacy at Kith.town</a>
                 </p>
                 <div className="row">
                   <Button href="/api/v1/me/data">Download my data</Button>
@@ -128,7 +123,6 @@ const PARTS = [
   ['bot-dms', 'Bot DMs'],
   ['conduct', 'Your code of conduct'],
   ['feeds', 'Calendar feeds'],
-  ['tokens', 'API tokens'],
   ['site-accounts', 'Your game site accounts'],
   ['data', 'Your data'],
   ['leave', 'Leave Kith.town']
@@ -296,129 +290,6 @@ function BotDms() {
         </p>
         {set.error ? <Failed>{set.error.message}</Failed> : null}
       </div>
-    </section>
-  )
-}
-
-/**
- * Your API tokens, for a program of your own to read `api.kith.town/v1` as
- * you: your games, sessions and polls, and your own answers. A new token is
- * shown once, here; Kith keeps only its hash.
- */
-function Tokens() {
-  const client = useQueryClient()
-  const tokens = useTokens()
-  const [name, setName] = useState('')
-  const needs = useMissing({ 'token-name': !name.trim() && 'Say what it’s for.' })
-  const [made, setMade] = useState<string | null>(null)
-  const [revoking, setRevoking] = useState<ApiToken | null>(null)
-  const make = useMutation({
-    mutationFn: (tokenName: string) =>
-      api<ApiToken & { token: string }>('/api/v1/me/tokens', {
-        method: 'POST',
-        body: { name: tokenName }
-      }),
-    onSuccess: token => {
-      setMade(token.token)
-      setName('')
-      void client.invalidateQueries({ queryKey: ['tokens'] })
-    }
-  })
-  const revoke = useMutation({
-    mutationFn: (id: string) =>
-      api<{ tokens: ApiToken[] }>(`/api/v1/me/tokens/${encodeURIComponent(id)}`, {
-        method: 'DELETE',
-        body: {}
-      }),
-    onSuccess: answer => client.setQueryData(['tokens'], answer)
-  })
-  if (!tokens.data) return <Unloaded what="Your API tokens" query={tokens} />
-  return (
-    <section className="panel" id="tokens">
-      <h2 className="panel-head label">API tokens</h2>
-      <div className="panel-body stack gap-12">
-        <p className="muted">
-          A token lets a program of yours read your games, sessions and polls at{' '}
-          <code>api.kith.town/v1</code>, and answer them as you. It can’t run a campaign.
-        </p>
-        {made ? (
-          <div className="notice stack gap-8">
-            <span>Your new token. Copy it now, because Kith.town won’t show it again.</span>
-            <input
-              className="feed-url"
-              readOnly
-              value={made}
-              aria-label="Your new token"
-              onFocus={e => e.currentTarget.select()}
-            />
-            <div className="row">
-              <Button variant="quiet" onClick={() => setMade(null)}>
-                Done
-              </Button>
-            </div>
-          </div>
-        ) : null}
-        {tokens.data.tokens.length > 0 ? (
-          <ul className="plan-list">
-            {tokens.data.tokens.map(token => (
-              <li key={token.id}>
-                <strong>{token.name}</strong>
-                <span className="row gap-8" style={{ flex: 1, justifyContent: 'flex-end' }}>
-                  <span className="muted">
-                    Made {day(token.createdAt)}
-                    {token.lastUsedAt ? `, last used ${day(token.lastUsedAt)}` : ', never used'}
-                  </span>
-                  <SendButton
-                    variant="quiet"
-                    label={`Revoke ${token.name}`}
-                    sending={revoke.isPending}
-                    onClick={() => setRevoking(token)}
-                  >
-                    Revoke
-                  </SendButton>
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        <form
-          className="row form"
-          onSubmit={e => {
-            e.preventDefault()
-            if (needs.ready()) make.mutate(name.trim())
-          }}
-        >
-          <input
-            id="token-name"
-            className="token-name"
-            {...needs.mark('token-name')}
-            value={name}
-            maxLength={60}
-            placeholder="What it’s for"
-            aria-label="Token name"
-            onChange={e => setName(e.currentTarget.value)}
-          />
-          <SubmitButton variant="secondary" sending={make.isPending}>
-            Make a token
-          </SubmitButton>
-          {needs.say('token-name')}
-        </form>
-        {make.error ? <Failed>{make.error.message}</Failed> : null}
-        {revoke.error ? <Failed>{revoke.error.message}</Failed> : null}
-      </div>
-      <Confirm
-        open={revoking !== null}
-        heading="Revoke this token?"
-        message={`Anything using "${revoking?.name ?? ''}" gets locked out right away.`}
-        confirmLabel="Revoke"
-        cancelLabel="Cancel"
-        danger
-        onStConfirm={() => {
-          if (revoking) revoke.mutate(revoking.id)
-          setRevoking(null)
-        }}
-        onStCancel={() => setRevoking(null)}
-      />
     </section>
   )
 }

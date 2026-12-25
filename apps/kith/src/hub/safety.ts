@@ -102,10 +102,7 @@ export const STOP_SIGN_JOB = 'stop-sign.deliver'
 const SAME_PRESS_SECONDS = 120
 /** One person's taps this close are one press: longer than their page waits for an answer. */
 const TAP_SECONDS = 30
-/**
- * Links in the email point at the site people use. Not PUBLIC_ORIGIN, which is
- * where Google pushes to and is still the workers.dev hostname.
- */
+/** Links in the email point at the site people use. */
 const SITE = ORIGIN
 /**
  * How long a press is still worth delivering. An alert that turns up in the

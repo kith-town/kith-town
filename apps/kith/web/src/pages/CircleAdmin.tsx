@@ -1,8 +1,6 @@
 import { useState, type FormEvent, type Ref } from 'react'
 import { useParams } from '@tanstack/react-router'
-import { Button } from '@kithtown/ui/react/button'
 import {
-  ApiError,
   useCirclePeople,
   useCircleSettingEdit,
   useCircleSettings,
@@ -11,7 +9,7 @@ import {
   useConnectServer,
   type CircleSetting
 } from '../api.ts'
-import { useCircleChanges, useCircleSignups } from '../circle-log.ts'
+import { useCircleChanges } from '../circle-log.ts'
 import { PersonPick, ServerSelect } from '../components/ServerPick.tsx'
 import { ZoneSelect } from '../components/ZoneSelect.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
@@ -394,78 +392,6 @@ export function CircleChangesTab() {
                   Older changes
                 </SendButton>
               </div>
-            ) : null}
-          </div>
-        </section>
-      ) : null}
-    </CircleFrame>
-  )
-}
-
-const STEP: Record<string, string> = {
-  'signin.cancelled': 'Gave up signing in',
-  'signin.failed': 'Sign-in failed',
-  'signin.done': 'Signed in',
-  'signup.made': 'Signed up',
-  'signup.asked': 'Asked to join',
-  'door.let-in': 'Invited to the server',
-  'door.asked': 'Invite Kith.town couldn’t make',
-  'door.joined': 'Joined the server',
-  'role.given': 'Given a campaign’s role',
-  'role.failed': 'Role Kith.town couldn’t give',
-  'door.invite-revoke-failed': 'Invite Kith.town couldn’t revoke',
-  'claim.noted': 'Name typed',
-  'claim.confirmed': 'Name confirmed'
-}
-
-/** A circle's Sign-ups tab: how people come in, and where they get stuck on the way. */
-export function CircleSignupsTab() {
-  const { id } = useParams({ from: '/shell/circles/$id/signups' })
-  const funnel = useCircleSignups(id)
-  const notHere = funnel.error instanceof ApiError && funnel.error.status === 404
-  return (
-    <CircleFrame id={id}>
-      {notHere ? <p className="empty">{funnel.error?.message}</p> : null}
-      {notHere ? null : <Unloaded what="This circle’s sign-ups" query={funnel} />}
-      {funnel.data ? (
-        <section className="panel">
-          <div className="panel-head label">
-            <h2>The last 30 days</h2>
-          </div>
-          <div className="panel-body stack gap-12">
-            <ul className="plan-list">
-              {funnel.data.counts
-                .filter(c => c.n > 0)
-                .map(c => (
-                  <li key={c.step}>
-                    <span>
-                      <strong className="num">{c.n}</strong> {STEP[c.step] ?? c.step}
-                    </span>
-                  </li>
-                ))}
-            </ul>
-            {funnel.data.counts.every(c => c.n === 0) ? (
-              <p className="empty">Nobody’s come in yet.</p>
-            ) : null}
-            {funnel.data.notJoined.length ? (
-              <p className="muted small">
-                Invited and not in the server two days on:{' '}
-                {funnel.data.notJoined.map(n => n.person.name).join(', ')}.
-              </p>
-            ) : null}
-            {funnel.data.failures.length ? (
-              <ul className="change-list">
-                {funnel.data.failures.map(f => (
-                  <li key={`${f.at}:${f.step}:${f.person?.id ?? ''}`}>
-                    <span className="muted num">{happened(f.at)}</span>
-                    <span>
-                      {STEP[f.step] ?? f.step}
-                      {f.person ? `: ${f.person.name}` : ''}
-                      {f.detail ? ` (${f.detail})` : ''}
-                    </span>
-                  </li>
-                ))}
-              </ul>
             ) : null}
           </div>
         </section>

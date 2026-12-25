@@ -82,7 +82,7 @@ beforeEach(async () => {
   await resetSettings()
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
   await seedRun(
-    { name: 'Age of Umbra', kind: 'run', discordChannelId: 'chan-1', discordRoleId: 'role-1' },
+    { name: 'Age of Umbra', discordChannelId: 'chan-1', discordRoleId: 'role-1' },
     { number: 12, startsAt: STARTS_AT, endsAt: STARTS_AT + 4 * 3600, location: 'The Wreck' }
   )
   await env.DB.prepare("UPDATE sessions SET thread_id = 'thread-1'").run()

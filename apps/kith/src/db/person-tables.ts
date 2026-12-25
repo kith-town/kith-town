@@ -6,10 +6,9 @@ import { person, users } from './people-tables.ts'
 const now = sql`(unixepoch())`
 
 /**
- * A person's API tokens, for `api.kith.town/v1` (phase 13): each one is that
- * person, to any program they hand it to, through the token door's reads and
- * player answers only (`src/api/doors.ts`). Kith keeps a token's SHA-256, never
- * the token: it is shown once, when it is made. Revoking one deletes its row.
+ * Retired: a person's API tokens, for `api.kith.town`. Nothing makes or takes one.
+ * Drop it, and the code that exports and deletes its rows, in a release after this
+ * one is live.
  */
 export const apiTokens = sqliteTable(
   'api_tokens',

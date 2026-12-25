@@ -411,7 +411,6 @@ export const CampaignPlan = z
     id: z.string(),
     circleId: z.string(),
     name: z.string(),
-    kind: z.enum(['run', 'play', 'tracked']),
     state: CampaignStateEnum,
     nextStates: z
       .array(CampaignStateEnum)
@@ -428,7 +427,6 @@ export const CampaignPlan = z
       .nullable()
       .openapi({ description: 'Sessions left to play, or null when it is open-ended.' }),
     ...schedule,
-    autoResolvePolls: z.boolean(),
     dayOfHour: z
       .number()
       .int()
@@ -524,7 +522,6 @@ export const CampaignRecord = z
         )
       })
     ),
-    autoResolvePolls: z.boolean(),
     schedule: z
       .object({
         mostRescheduled: z
@@ -596,52 +593,3 @@ export const CircleChange = z
     line: z.string().openapi({ description: 'The change in a plain sentence.' })
   })
   .openapi('CircleChange')
-
-/** Where people get stuck on the way in. Mirrors `FunnelView` in src/obs/funnel.ts, with views by page. */
-export const SignupFunnel = z
-  .object({
-    counts: z.array(z.object({ step: z.string(), n: z.number().int() })),
-    notJoined: z.array(
-      z.object({
-        person: Person,
-        letInAt: z.number().int().nullable(),
-        inviteExpiresAt: z.number().int().nullable()
-      })
-    ),
-    failures: z.array(
-      z.object({
-        at: z.number().int(),
-        step: z.string(),
-        person: Person.nullable(),
-        target: z.string().nullable(),
-        detail: z.string().nullable()
-      })
-    ),
-    unconfirmed: z.array(
-      z.object({ username: z.string(), target: z.string(), at: z.number().int() })
-    ),
-    pages: z.array(
-      z.object({
-        target: z.string(),
-        signedOut: z.number(),
-        signedIn: z.number(),
-        signups: z.number()
-      })
-    )
-  })
-  .openapi('SignupFunnel')
-
-export const ApiToken = z
-  .object({
-    id: z.string(),
-    name: z.string(),
-    createdAt: z.number().int().openapi({ description: 'Unix seconds.' }),
-    lastUsedAt: z.number().int().nullable().openapi({ description: 'Unix seconds, to the hour.' })
-  })
-  .openapi('ApiToken')
-
-export const ApiTokens = z.object({ tokens: z.array(ApiToken) }).openapi('ApiTokens')
-
-export const MadeToken = ApiToken.extend({
-  token: z.string().openapi({ description: 'Shown this once. Kith.town keeps only its hash.' })
-}).openapi('MadeToken')

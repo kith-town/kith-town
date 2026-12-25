@@ -142,7 +142,12 @@ async function rosterOf(env: Env, campaignId: string) {
       .get()
   ])
   return RosterMembers.parse({
-    joining: asks.map(({ ask, person }) => ({ id: ask.id, person, askedAt: ask.askedAt })),
+    joining: asks.map(({ ask, person }) => ({
+      id: ask.id,
+      person,
+      askedAt: ask.askedAt,
+      message: ask.message
+    })),
     full,
     acceptingSignups: campaign?.accepting === 1,
     asks: (await gmOf(env, campaignId)) ?? null,
@@ -285,8 +290,7 @@ export function rosterRoutes(v1: OpenAPIHono<V1Env>) {
           ...(edit.ghost === undefined ? {} : { ghost: edit.ghost })
         },
         actor,
-        // Somebody else runs a tracked one, and Kith.town asks nobody about it.
-        campaign.kind === 'run'
+        true
       )
     } catch (error) {
       if (error instanceof LastGm) return refuse(c, 'conflict', needsGm(campaign.name))
@@ -318,7 +322,7 @@ export function rosterRoutes(v1: OpenAPIHono<V1Env>) {
     const left = await leaveTable(c.env, campaign.id, userId, { actor })
     if (left === 'runs' || left === 'ended')
       try {
-        await removeMember(c.env, campaign.id, userId, actor, { keepGm: campaign.kind === 'run' })
+        await removeMember(c.env, campaign.id, userId, actor, { keepGm: true })
       } catch (error) {
         if (error instanceof LastGm) return refuse(c, 'conflict', needsGm(campaign.name))
         throw error

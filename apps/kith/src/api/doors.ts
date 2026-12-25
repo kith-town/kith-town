@@ -1,12 +1,9 @@
 /**
  * What a door other than kith.town's own may ask `/v1` for. The gateway
- * (`src/gateway/`) and the token door (`src/api/token-door.ts`) both take a
- * person on another's word, a sister site's or a token's, so both carry
- * only the writes a player makes with a button: their own answers, nothing
- * that runs a table. The token door carries every read its person may make;
- * the gateway, which takes a site's word for who is asking, only what a
- * player reads (`src/gateway/`). Running a table or a circle, and making
- * tokens, stay on kith.town behind Kith's own sign-in. One exception, outside
+ * (`src/gateway/`) takes a person on a sister site's word, so it carries
+ * only the writes a player makes with a button, their own answers and nothing
+ * that runs a table, and only what a player reads. Running a table or a circle
+ * stays on kith.town behind Kith's own sign-in. One exception, outside
  * this list: the gateway's `POST /v1/site-campaigns` (`src/site-campaigns.ts`),
  * the Kith side of a campaign a GM just made on that site. It makes a table
  * only in that GM's own "My campaigns" circle, and the site is a first-party
@@ -28,7 +25,6 @@ const PLAYER_WRITES: ReadonlyArray<readonly [string, RegExp]> = [
 
 /** Routes no other door reads either, and why: how you sign in to Kith, and everything it holds about you. */
 const SITE_ONLY_READS: ReadonlyArray<readonly [RegExp, string]> = [
-  [/^\/me\/tokens(\/|$)/, 'Tokens are made and revoked on kith.town.'],
   [/^\/circles\/[^/]+\/connect$/, 'A server is connected on kith.town.'],
   [
     /^\/circles\/[^/]+\/server(\/|$)/,

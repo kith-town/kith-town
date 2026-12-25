@@ -50,7 +50,6 @@ const count = (description: string) =>
 const CampaignEdit = z
   .object({
     name: z.string().trim().min(1).max(100).optional(),
-    kind: z.enum(['run', 'play', 'tracked']).optional(),
     gameId: z
       .string()
       .min(1)
@@ -88,7 +87,6 @@ const CampaignEdit = z
     capacity: count('Most players it seats; null for no limit.'),
     maxSessions: z.number().int().min(1).max(1000).nullable().optional(),
     firstSessionNumber: z.number().int().min(0).max(10000).optional(),
-    autoResolvePolls: z.boolean().optional(),
     dayOfHour: z
       .number()
       .int()
@@ -360,7 +358,6 @@ export async function planOf(
     },
     timezone: campaign.timezone,
     circleTimezone: await circleZone(env, circleId),
-    autoResolvePolls: campaign.autoResolvePolls === 1,
     dayOfHour: campaign.dayOfHour,
     circleDayOfHour: await settingOr<number>(
       env,
