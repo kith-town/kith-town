@@ -720,6 +720,7 @@ describe('where asking meets the rest', () => {
   })
 
   it('draws nothing from the words of an ask in the GM’s DM', () => {
+    expect(quoted('  - a \\[b](c)')).toEqual(['>   \\- a \\\\\\[b\\](c)'])
     expect(quoted('# Hi\n[Approve](https://evil.example) <@1> *you*')).toEqual([
       '> \\# Hi',
       '> \\[Approve\\](https://evil.example) \\<@1> \\*you\\*'

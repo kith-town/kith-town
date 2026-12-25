@@ -24,12 +24,7 @@ export function escapeMarkdown(text: string): string {
  * draw, so no link hidden behind other words, no mention, and no heading or list.
  */
 export function quoted(text: string): string[] {
-  return text.split('\n').map(
-    line =>
-      `> ${escapeMarkdown(line)
-        .replace(/[[\]<]/g, '\\$&')
-        .replace(/^(\s*)([#>-])/, '$1\\$2')}`
-  )
+  return text.split('\n').map(line => `> ${line.replace(/[*_`~|\\[\]<]|(?<=^\s*)[#>-]/g, '\\$&')}`)
 }
 
 /**
