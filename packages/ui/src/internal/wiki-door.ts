@@ -88,6 +88,8 @@ export interface WikiDraft {
   readonly base: WikiBase | null
   /** Filled in from something of the site's: what to call it. */
   readonly filled?: string
+  /** Somebody has written in it since. */
+  readonly touched?: boolean
 }
 
 export const NO_WORDS: WikiWords = {

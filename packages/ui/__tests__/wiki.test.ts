@@ -336,6 +336,23 @@ test('a page begun from the site’s own NPC is hidden until its GM says otherwi
   expect(draftNames()).toEqual([])
 })
 
+test('begun again, it has the NPC’s words as they are now, unless somebody wrote in it', async () => {
+  const begin = (about: string) =>
+    startWikiPage('ada/1', { title: 'Hob', kind: 'npc', about, from: 'your NPC' })
+  const { element } = await mount({}, { mayRun: true })
+  const open = async (view: WikiView): Promise<HTMLInputElement> => {
+    element.view = {}
+    await settled(element)
+    element.view = view
+    await settled(element)
+    return pick(editorOf(element), 'input[name="summary"]', '') as HTMLInputElement
+  }
+  begin('A lamplighter.')
+  expect((await open(begin('A thief.'))).value).toBe('A thief.')
+  type(editorOf(element), 'input[name="summary"]', 'A thief, once.')
+  expect((await open(begin('A baker.'))).value).toBe('A thief, once.')
+})
+
 test('a title the wiki has already is said, with the way to it', async () => {
   const { element } = await mount({ new: 'oda marrow' })
   expect(words(editorOf(element))).toContain('has a page with that title already: Oda Marrow')
