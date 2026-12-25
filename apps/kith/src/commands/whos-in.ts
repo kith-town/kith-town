@@ -5,6 +5,7 @@ import { db, schema } from '../db/index.ts'
 import { campaignZone } from '../campaigns/clock.ts'
 import { isAtTable, placesOf } from '../campaigns/claims.ts'
 import { sessionRosterOf } from '../campaigns/roster.ts'
+import { COMMAND_MS, NOBODY, charactersOn, keptAt } from '../site-characters.ts'
 import { flakeFor, flakeLine } from '../campaigns/flake.ts'
 import { campaignTarget, sessionTitle } from '../projection/target.ts'
 import { escapeMarkdown, noteText } from '../discord/markdown.ts'
@@ -29,6 +30,8 @@ export interface WhosInRow {
   userId: PersonId
   name: string
   characterName: string | null
+  /** The game site that couldn't say whom they play, by its name. */
+  characterAway?: string
   role: 'gm' | 'player' | null
   intent: 'in' | 'out' | 'maybe' | null
   note: string | null
@@ -69,7 +72,11 @@ export async function whosIn(
   const campaignId = target.session.campaignId
   if (!campaignId || !(await isAtTable(env, campaignId, userId))) return 'not-yours'
 
-  const roster = await sessionRosterOf(env, campaignId)
+  const [roster, characters, kept] = await Promise.all([
+    sessionRosterOf(env, campaignId),
+    charactersOn(env, campaignId, COMMAND_MS),
+    keptAt(env, campaignId)
+  ])
   const register = await db(env)
     .select({
       userId: schema.attendance.userId,
@@ -83,10 +90,16 @@ export async function whosIn(
   const rows: WhosInRow[] = []
   for (const member of roster) {
     const said = register.find(row => row.userId === member.userId)
+    const seat = kept.get(member.userId) ?? NOBODY
+    const { name, away } =
+      member.role === 'gm'
+        ? { name: seat.characterName, away: undefined }
+        : characters.of(member.userId, seat)
     rows.push({
       userId: member.userId,
       name: member.name,
-      characterName: member.characterName,
+      characterName: name,
+      ...(away ? { characterAway: away } : {}),
       role: member.role,
       intent: said?.intent ?? null,
       note: said?.note ?? null,
@@ -191,6 +204,7 @@ function describe(row: WhosInRow, detail: { notes: boolean }): string {
   const name = escapeMarkdown(row.name)
   const parts = [row.role === 'gm' ? `**${name}** (GM)` : name]
   if (row.characterName) parts.push(`as ${escapeMarkdown(row.characterName)}`)
+  if (row.characterAway) parts.push(`(character couldn’t be loaded from ${row.characterAway})`)
   if (detail.notes && row.note) parts.push(`— ${escapeMarkdown(row.note)}`)
   // Information for the organiser, never a consequence: it sits after the name
   // and changes nothing about where the person is grouped.

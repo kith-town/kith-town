@@ -1,6 +1,18 @@
 import { z } from '@hono/zod-openapi'
 import { Person, orNull } from './schemas.ts'
 
+/** Who somebody plays, as the campaign's game site says now, or as written on Kith. */
+const Playing = {
+  characterName: z.string().nullable(),
+  characterSite: z.string().optional().openapi({
+    description: 'The game site it is from, by its name: it is changed there.'
+  }),
+  characterAway: z.string().optional().openapi({
+    description:
+      'The game site that couldn’t say whom they play just now, by its name: `characterName` is null, and not because there is none.'
+  })
+}
+
 /** A table's roster, for its Party tab. */
 export const RosterMembers = z
   .object({
@@ -8,7 +20,7 @@ export const RosterMembers = z
       z.object({
         person: Person,
         role: z.enum(['gm', 'player']),
-        characterName: z.string().nullable(),
+        ...Playing,
         ghost: z.boolean().openapi({
           description:
             'Holds the seat but no longer plays: left out of attendance, DMs, recaps, reminders, surveys and polls.'
@@ -24,7 +36,7 @@ export const RosterMembers = z
       .array(
         z.object({
           person: Person,
-          characterName: z.string().nullable(),
+          ...Playing,
           state: z.enum(['in', 'waitlisted', 'interested', 'held']).openapi({
             description:
               'in: joins the roster when it starts; waitlisted: behind its full seats; interested: holds no seat. Never held any more.'

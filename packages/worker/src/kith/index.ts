@@ -13,6 +13,7 @@
  *   - {@link provisionInput}, {@link adoptInput} and {@link seatedOf}: what Kith
  *     sends, checked, since an RPC caller's types are not enforced on the wire;
  *   - {@link shownOf} and {@link renamedOf}: what `KithSite.shown` and `renamed` are told, checked;
+ *   - {@link charactersOf}: which campaign's characters `KithSite.characters` is asked for, checked;
  *   - {@link stoppedOf}, {@link StopState} and {@link tellStop}: the stop sign, which Kith runs for
  *     every site, as a site's live room keeps it;
  *   - {@link forgetKithCharacters}: a deleted account's characters off Kith too;
@@ -50,7 +51,7 @@ import { DISCORD_ID, isDiscord, isKithPerson, kithNames } from './names'
 import { KithRefusal, passOn, refuse } from './refusal'
 import type { StoppedAnswer, StoppedInput } from './stop'
 import type { SeatInput, UnseatInput } from './seats'
-import type { RenamedInput, ShownInput } from './told'
+import type { CharactersInput, RenamedInput, ShownInput } from './told'
 import { KITH_CAMPAIGN_ID } from './told'
 
 export type { KithChange, KithLinkAsk } from './copy'
@@ -85,8 +86,8 @@ export { kithSafety, safetyChangeOf } from './safety'
 export type { SeatInput, UnseatInput } from './seats'
 export type { KithStartRefusalCode } from './start'
 export { KithStartRefusal, kithCampaignName, kithPicks, kithSaidNo, pickOnKith } from './start'
-export type { RenamedInput, ShownInput } from './told'
-export { KITH_CAMPAIGN_ID, renamedOf, shownOf } from './told'
+export type { CharactersInput, RenamedInput, ShownInput } from './told'
+export { charactersOf, KITH_CAMPAIGN_ID, renamedOf, shownOf } from './told'
 export type { KithWikiOptions } from './wiki'
 export { answerKithWiki } from './wiki'
 
@@ -277,6 +278,15 @@ export interface SiteAccount {
   url: string
 }
 
+/** A player's character on a site's campaign, as it is there now. */
+export interface PlayedCharacter {
+  /** The player, as the site names people to Kith: their Discord id, or `account:<id>`. */
+  person: string
+  name: string
+  /** Its sheet's address on the site, or null when it is private. */
+  sheetUrl: string | null
+}
+
 /** What Kith sends `KithSite.adopt`: the game as the site names it (`gameId` or `campaignId`). */
 export type AdoptCall = KithPersonInput & { kithCampaignId: string } & (
     | { gameId: string }
@@ -318,6 +328,14 @@ export interface KithSite<Made extends { url: string } = { url: string }> {
   campaign?(copy: CampaignCopy): Promise<CopyAnswer>
   /** Link a campaign of the site's to Kith's, or make one ({@link linkAskOf}), and say what it has. */
   link?(ask: SiteLinkAsk): Promise<SiteLinkAnswer>
+  /**
+   * Who plays which character on the site's campaign linked to Kith's, as it is this moment
+   * ({@link charactersOf}). Kith asks each time it shows them and keeps none, so a site with this
+   * has no need of {@link syncKithSeat}. A player left out has no character there. A site that
+   * can't say, or has no such campaign, refuses or throws, never answers an empty list: Kith then
+   * says the characters couldn't be loaded.
+   */
+  characters?(input: CharactersInput): Promise<KithSiteAnswer<{ characters: PlayedCharacter[] }>>
 }
 
 /**

@@ -18,6 +18,15 @@ import { isFull } from '../../campaigns/forming-signup.ts'
 import { waitingAsks } from '../../campaigns/join-requests.ts'
 import { Id, body, json, keepAliveOf, refusal, refuse, writeGuard, type V1Env } from './http.ts'
 import { syncSitesAfter } from '../../site-seats.ts'
+import {
+  type Characters,
+  NOBODY,
+  type Played,
+  changedOn,
+  charactersOn,
+  notLoaded
+} from '../../site-characters.ts'
+import { SITES } from '../../sites.ts'
 import { RosterMembers } from './roster-schema.ts'
 import { campaignToRun } from './table-routes.ts'
 
@@ -77,7 +86,9 @@ const putRoute = createRoute({
     401: refusal('Not signed in'),
     403: refusal('Not sent from Kith.town'),
     404: refusal('Not a campaign you run'),
-    409: refusal('It would have no GM, or you’d stop being able to run it'),
+    409: refusal(
+      'It would have no GM, you’d stop being able to run it, or the character is a game site’s'
+    ),
     415: refusal('Not JSON')
   }
 })
@@ -104,6 +115,13 @@ const LOCKED_OUT =
 
 const needsGm = (name: string) => `${name} needs a GM. Make somebody else GM first.`
 
+/** Its character, as the Party tab has it. */
+const playing = ({ name, site, away }: Played) => ({
+  characterName: name,
+  ...(site ? { characterSite: SITES[site].name } : {}),
+  ...(away ? { characterAway: away } : {})
+})
+
 /** The roster as `rosterRows` reads it (joined order), with each person's face. */
 async function rosterOf(env: Env, campaignId: string) {
   const seated = await db(env)
@@ -120,6 +138,9 @@ async function rosterOf(env: Env, campaignId: string) {
       userId: schema.campaignMembers.userId,
       role: schema.campaignMembers.role,
       characterName: schema.campaignMembers.characterName,
+      characterSheetUrl: schema.campaignMembers.characterSheetUrl,
+      characterSetAt: schema.campaignMembers.characterSetAt,
+      characterSite: schema.campaignMembers.characterSite,
       username: schema.users.username,
       globalName: schema.users.globalName,
       avatar: schema.users.avatar,
@@ -132,7 +153,8 @@ async function rosterOf(env: Env, campaignId: string) {
     .where(eq(schema.campaignMembers.campaignId, campaignId))
     .orderBy(schema.campaignMembers.joinedAt)
     .all()
-  const [asks, full, campaign] = await Promise.all([
+  const [characters, asks, full, campaign] = await Promise.all([
+    charactersOn(env, campaignId),
     waitingAsks(env, campaignId),
     isFull(env, campaignId),
     db(env)
@@ -151,7 +173,7 @@ async function rosterOf(env: Env, campaignId: string) {
     full,
     acceptingSignups: campaign?.accepting === 1,
     asks: (await gmOf(env, campaignId)) ?? null,
-    signups: await signedUp(env, campaignId, new Set(seated.map(row => row.userId))),
+    signups: await signedUp(env, campaignId, new Set(seated.map(row => row.userId)), characters),
     members: rows.map(r => ({
       person: {
         id: r.userId,
@@ -159,7 +181,10 @@ async function rosterOf(env: Env, campaignId: string) {
         avatarUrl: avatarUrl(r.discordId, r.avatar ?? null)
       },
       role: r.role,
-      characterName: r.characterName,
+      // A GM's is only what is written here.
+      ...(r.role === 'gm'
+        ? { characterName: r.characterName }
+        : playing(characters.of(r.userId, r))),
       ghost: r.ghost === 1,
       bot: r.bot === 1
     }))
@@ -170,13 +195,21 @@ async function rosterOf(env: Env, campaignId: string) {
  * Everybody signed up to a campaign still forming who isn't on its roster yet,
  * those with a place first, then the queue in its own order, then the interested.
  */
-async function signedUp(env: Env, campaignId: string, onRoster: Set<PersonId>) {
+async function signedUp(
+  env: Env,
+  campaignId: string,
+  onRoster: Set<PersonId>,
+  characters: Characters
+) {
   const { campaigns, signups, users } = schema
   const rows = await db(env)
     .select({
       userId: signups.userId,
       state: signups.state,
       characterName: signups.characterName,
+      characterSheetUrl: signups.characterSheetUrl,
+      characterSetAt: signups.characterSetAt,
+      characterSite: signups.characterSite,
       username: users.username,
       globalName: users.globalName,
       avatar: users.avatar,
@@ -204,7 +237,7 @@ async function signedUp(env: Env, campaignId: string, onRoster: Set<PersonId>) {
         name: row.globalName ?? row.username ?? 'Someone',
         avatarUrl: avatarUrl(row.discordId, row.avatar ?? null)
       },
-      characterName: row.characterName,
+      ...playing(characters.of(row.userId, row)),
       state: row.state
     }))
     .sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state))
@@ -271,12 +304,18 @@ export function rosterRoutes(v1: OpenAPIHono<V1Env>) {
           )
         )
         .get()
-    const playing = (row: Awaited<ReturnType<typeof seatOf>>) =>
+    const plays = (row: Awaited<ReturnType<typeof seatOf>>) =>
       row?.role === 'player' && row.ghost !== 1
     /** Whose answers a session counts: anybody on it but a ghost. */
     const counted = (row: Awaited<ReturnType<typeof seatOf>>) =>
       row !== undefined && row.ghost !== 1
     const before = await seatOf()
+    // One from a game site is that site's to change, and would show over any written here.
+    if (edit.characterName !== undefined && (edit.role ?? before?.role) !== 'gm') {
+      const { site, away } = (await charactersOn(c.env, campaign.id)).of(userId, NOBODY)
+      if (site) return refuse(c, 'conflict', changedOn(SITES[site].name))
+      if (away) return refuse(c, 'conflict', notLoaded(away))
+    }
     try {
       await putMember(
         c.env,
@@ -304,7 +343,7 @@ export function rosterRoutes(v1: OpenAPIHono<V1Env>) {
     const after = await seatOf()
     // Whose answers count has changed: an "I can't make it" from a new ghost holds nothing up.
     if (counted(before) !== counted(after)) await settleUpcoming(c.env, campaign.id, 'leave')
-    if (keepAlive && !playing(before) && playing(after))
+    if (keepAlive && !plays(before) && plays(after))
       syncSitesAfter(c.env, campaign.id, userId, keepAlive)
     return roster(c, await rosterOf(c.env, campaign.id))
   })

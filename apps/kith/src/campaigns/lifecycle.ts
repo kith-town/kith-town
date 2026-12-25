@@ -1,5 +1,6 @@
 import type { PersonId } from '../people.ts'
 import { and, eq, gt, notInArray, sql } from 'drizzle-orm'
+import { keepJob } from '../site-characters.ts'
 import { placeJob } from '../jobs/place.ts'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -187,6 +188,8 @@ export async function transition(
   const newcomers = joining.map(signup => signup.userId).filter(userId => !onRoster.has(userId))
   const rearmed = [
     ...(await upcomingJobs(env, campaign, to)),
+    // Its sites are asked who played whom, for good.
+    ...(to === 'CONCLUDED' ? [keepJob(campaignId)] : []),
     // Its signups are its players now: on its linked game sites' campaigns too.
     ...newcomers.map(userId => placeJob(userId, campaignId, 'counted')),
     ...queued.map(({ userId }) => placeJob(userId, campaignId, 'counted')),

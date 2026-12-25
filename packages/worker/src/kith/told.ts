@@ -25,6 +25,12 @@ export interface RenamedInput {
   name: string
 }
 
+/** The campaign whose characters Kith asks for, as Kith and as the site know it, for `KithSite.characters`. */
+export interface CharactersInput {
+  kithCampaignId: string
+  siteCampaignId: string
+}
+
 /** `shown`'s input, checked, or null when it is ill-formed. */
 export function shownOf(raw: unknown): ShownInput | null {
   const { kithCampaignId, shown } = (raw ?? {}) as Partial<Record<keyof ShownInput, unknown>>
@@ -38,4 +44,14 @@ export function renamedOf(raw: unknown): RenamedInput | null {
   if (typeof kithCampaignId !== 'string' || typeof name !== 'string' || name.trim() === '')
     return null
   return KITH_CAMPAIGN_ID.test(kithCampaignId) ? { kithCampaignId, name: name.trim() } : null
+}
+
+/** `characters`' input, checked, or null when it is ill-formed. */
+export function charactersOf(raw: unknown): CharactersInput | null {
+  const { kithCampaignId, siteCampaignId } = (raw ?? {}) as Partial<
+    Record<keyof CharactersInput, unknown>
+  >
+  if (typeof kithCampaignId !== 'string' || !KITH_CAMPAIGN_ID.test(kithCampaignId)) return null
+  if (typeof siteCampaignId !== 'string' || siteCampaignId === '') return null
+  return { kithCampaignId, siteCampaignId }
 }

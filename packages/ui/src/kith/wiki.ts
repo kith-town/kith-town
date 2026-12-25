@@ -34,7 +34,7 @@ import { StElement, define, emit } from '../internal/element'
 import { markdown } from '../internal/markdown'
 import type { WikiLinker } from '../internal/markdown'
 import { tokens } from '../internal/styles'
-import { bits, gmOnly, mentionsOf, pictureOf, tryAgain } from '../internal/wiki-bits'
+import { bits, gmOnly, mentionsOf, pictureOf, playedBy, tryAgain } from '../internal/wiki-bits'
 import { WikiRefusal, dateOf, draftOf, sameWords, whyOf, wordsOf } from '../internal/wiki-door'
 import type { WikiDoor, WikiDraft } from '../internal/wiki-door'
 import { look } from '../internal/wiki-look'
@@ -593,8 +593,5 @@ export class StWiki extends StElement {
     ></st-wiki-history>`
   }
 }
-
-const playedBy = ({ player, noCharacter }: WikiRow): string =>
-  noCharacter ? 'No character yet' : player ? `Played by ${player.name}` : ''
 
 define('st-wiki', StWiki)

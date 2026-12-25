@@ -27,7 +27,6 @@ export interface RosterMember {
   name: string
   /** Null for a signup: they have no seat until the campaign starts. */
   role: 'gm' | 'player' | null
-  characterName: string | null
 }
 
 export async function rosterOf(env: Env, campaignId: string): Promise<RosterMember[]> {
@@ -76,7 +75,6 @@ async function members(env: Env, campaignId: string): Promise<RosterMember[]> {
     .select({
       userId: schema.campaignMembers.userId,
       role: schema.campaignMembers.role,
-      characterName: schema.campaignMembers.characterName,
       username: schema.users.username,
       globalName: schema.users.globalName,
       discordId: schema.users.discordId
@@ -92,8 +90,7 @@ async function members(env: Env, campaignId: string): Promise<RosterMember[]> {
     userId: row.userId,
     discordId: row.discordId,
     name: displayName(row),
-    role: row.role,
-    characterName: row.characterName
+    role: row.role
   }))
 }
 
@@ -101,7 +98,6 @@ async function claimants(env: Env, campaignId: string): Promise<RosterMember[]> 
   const rows = await db(env)
     .select({
       userId: schema.signups.userId,
-      characterName: schema.signups.characterName,
       username: schema.users.username,
       globalName: schema.users.globalName,
       discordId: schema.users.discordId
@@ -123,8 +119,7 @@ async function claimants(env: Env, campaignId: string): Promise<RosterMember[]> 
     userId: row.userId,
     discordId: row.discordId,
     name: displayName(row),
-    role: null,
-    characterName: row.characterName
+    role: null
   }))
 }
 

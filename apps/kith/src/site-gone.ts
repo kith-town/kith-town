@@ -20,11 +20,15 @@ import { SITE_ORIGINS } from './origins.ts'
 import type { PersonId } from './people.ts'
 import { enqueueUnprojection } from './projection/outbox.ts'
 import { SITE_IDS, SITES, type Site, withTimeout } from './sites.ts'
+import { keepCharacters, takeCharactersOff } from './site-characters.ts'
 import { copiedOn } from './site-links.ts'
 import { siteNamesOf } from './site-names.ts'
 
 /** What became of Kith's campaign: gone too, its GM asked, or left as it is. */
 export type SiteGoneAnswer = { outcome: 'removed' | 'asked' | 'kept' }
+
+/** The site can't say who plays whom, which would be lost with the link: ask again. */
+export class CharactersUnsaid extends Error {}
 
 export async function siteCampaignGone(
   env: Env,
@@ -40,6 +44,8 @@ export async function siteCampaignGone(
     .bind(campaignId, FIRST_CIRCLE_ID)
     .first<{ state: string; circle_id: string }>()
   if (!campaign || campaign.state === 'CONCLUDED') {
+    // Over, and its record not written yet (`keepForGood`).
+    if (campaign && link !== undefined) await keepOrRefuse(env, campaignId, site)
     const over = link === undefined ? [] : await deadTies(env, site, campaignId, link)
     if (over !== 'unsure' && over.length > 0) await env.DB.batch(over)
     return { outcome: 'kept' }
@@ -57,6 +63,8 @@ export async function siteCampaignGone(
   const letGo = ties === 'unsure' ? [] : ties
   // Still played on the other site: nothing here is over.
   if (elsewhere === 'yes') {
+    if (link !== undefined)
+      letGo.push(...takeCharactersOff(env, site, Math.floor(Date.now() / 1000), '?4', campaignId))
     if (letGo.length > 0) await env.DB.batch(letGo)
     return { outcome: 'kept' }
   }
@@ -86,6 +94,8 @@ export async function siteCampaignGone(
     ])
     if (gone.at(-1)?.meta.changes) return { outcome: 'removed' }
   }
+  // Who played whom, while the site still has it: its GM may conclude the campaign yet.
+  if (link !== undefined) await keepOrRefuse(env, campaignId, site)
   // The question names one site: asked before of another, that one's waits for the same answer.
   const before = await db(env).query.siteGone.findFirst({
     where: eq(schema.siteGone.campaignId, campaignId)
@@ -100,6 +110,13 @@ export async function siteCampaignGone(
     ).bind(campaignId, site)
   ])
   return { outcome: 'asked' }
+}
+
+async function keepOrRefuse(env: Env, campaignId: string, site: Site): Promise<void> {
+  if (await keepCharacters(env, campaignId, site)) return
+  throw new CharactersUnsaid(
+    `${SITES[site].name} couldn’t say who plays whom, so nothing was deleted. Try again in a few minutes.`
+  )
 }
 
 export const LET_GO_JOB = 'site.let-go'
@@ -362,17 +379,7 @@ async function charactersOff(
     console.error(`${site} could not say whether it still has`, campaignId, error)
     throw new NotYet(3600, `${site} can’t say yet`)
   }
-  const off = (table: string, seats: string) =>
-    env.DB.prepare(
-      `UPDATE ${table} SET character_name = NULL, character_sheet_url = NULL,
-         character_site = NULL, character_set_at = unixepoch()
-       WHERE ${seats} AND EXISTS (SELECT 1 FROM campaigns WHERE id = ?1 AND state != 'CONCLUDED')
-         AND character_site = ?2 AND coalesce(character_set_at, 0) <= ?3`
-    ).bind(campaignId, site, goneAt)
-  await env.DB.batch([
-    off('campaign_members', 'campaign_id = ?1'),
-    off('signups', "target_type = 'campaign_forming' AND target_id = ?1")
-  ])
+  await env.DB.batch(takeCharactersOff(env, site, goneAt, '?4', campaignId))
 }
 
 /** A campaign's (`?1`) dates still to come. */

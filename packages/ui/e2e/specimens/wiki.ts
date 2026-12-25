@@ -69,6 +69,11 @@ const PAGES: readonly WikiPage[] = [
     noCharacter: true,
     played: true
   }),
+  page('brindle', 'Brindle', 'character', {
+    player: { name: 'Cy' },
+    characterAway: 'example.test',
+    played: true
+  }),
   ODA,
   page('salt-gate', 'Salt Gate', 'place', { summary: 'Where the ferry lands.' }),
   page('first-keeper', 'The first keeper', 'lore'),

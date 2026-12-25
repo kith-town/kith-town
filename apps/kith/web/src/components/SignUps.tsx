@@ -8,6 +8,7 @@ import { useAccepting, type RosterAsk, type RosterSignup } from '../roster.ts'
 import { useListPlace } from '../said.ts'
 import { Face } from './Face.tsx'
 import { DeclineAsk } from './DeclineAsk.tsx'
+import { Character } from './Character.tsx'
 import { SendButton } from './SendButton.tsx'
 import { Failed } from './Notice.tsx'
 
@@ -18,11 +19,14 @@ import { Failed } from './Notice.tsx'
 
 function Named({
   person,
-  as
+  as,
+  away
 }: {
   person: Person
   /** Who they play, or null for nobody yet. Left out, they have no seat to play one in. */
   as?: string | null
+  /** The game site that couldn't say, by its name. */
+  away?: string | undefined
 }) {
   return (
     <span className="person">
@@ -32,7 +36,9 @@ function Named({
           person.name
         ) : (
           <>
-            <strong>{as ?? <span className="muted">No character yet</span>}</strong>
+            <strong>
+              <Character name={as} away={away} />
+            </strong>
             <small className="muted">{person.name}</small>
           </>
         )}
@@ -206,7 +212,9 @@ export function SignUps({
                     <li key={s.person.id}>
                       <Named
                         person={s.person}
-                        {...(state === 'interested' ? {} : { as: s.characterName })}
+                        {...(state === 'interested'
+                          ? {}
+                          : { as: s.characterName, away: s.characterAway })}
                       />
                       {state === 'interested' ? null : (
                         <SendButton

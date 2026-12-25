@@ -52,6 +52,7 @@ import { REST_NOTICE_JOB, postRestNotice } from '../campaigns/rest-notice.ts'
 import { settlePlace } from '../campaigns/place.ts'
 import { PLACE_JOB } from './place.ts'
 import { LET_GO_JOB, letGoAgain } from '../site-gone.ts'
+import { KEEP_JOB, keepForGood } from '../site-characters.ts'
 import { SITE_SEAT_JOB, askSiteAgain } from '../site-seats.ts'
 import { SURVEY_DM_JOB, dmSurvey } from '../surveys/index.ts'
 import {
@@ -67,6 +68,7 @@ const BATCH = 25
 const ASKS_SITES = new Map([[PLACE_JOB, settlePlace]])
   .set(SITE_SEAT_JOB, askSiteAgain)
   .set(LET_GO_JOB, letGoAgain)
+  .set(KEEP_JOB, keepForGood)
 
 /**
  * Runs every minute. Claims due jobs with a lease so a slow run and the next

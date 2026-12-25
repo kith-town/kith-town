@@ -23,7 +23,8 @@ import {
   writeGuard,
   type V1Env
 } from './http.ts'
-import { SITE_IDS } from '../../sites.ts'
+import { NOBODY, changedOn, charactersOn, notLoaded } from '../../site-characters.ts'
+import { SITES, SITE_IDS } from '../../sites.ts'
 import { ASK_MESSAGE_MAX } from '../../campaigns/ask-message.ts'
 import { Listing, orNull } from './schemas.ts'
 import { freshViewerIn, viewerIn } from './viewer.ts'
@@ -264,6 +265,7 @@ const characterRoute = createRoute({
     401: refusal('Not signed in'),
     403: refusal('Not a player there, or not from this origin'),
     404: refusal('Not one you can see'),
+    409: refusal('It is a game site’s to change, or one that couldn’t say'),
     415: refusal('Not JSON')
   }
 })
@@ -471,6 +473,11 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
       throw error
     }
     const site = SITE_IDS.find(one => c.get('via') === `gateway:${one}`)
+    if (!site) {
+      const now = (await charactersOn(c.env, listing.id)).of(actor.person, NOBODY)
+      if (now.site) return refuse(c, 'conflict', changedOn(SITES[now.site].name))
+      if (now.away) return refuse(c, 'conflict', notLoaded(now.away))
+    }
     const outcome = await putOwnCharacter(c.env, listing.id, actor.person, input, site)
     if (outcome === 'not-a-player')
       return refuse(c, 'forbidden', 'Only players in this campaign can add a character.')

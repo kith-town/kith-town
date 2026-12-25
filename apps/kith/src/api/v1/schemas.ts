@@ -196,6 +196,10 @@ export const Seat = z
     sheetUrl: z.string().nullable(),
     mine: z.boolean(),
     characterSite: z.string().optional(),
+    characterAway: z.string().optional().openapi({
+      description:
+        'The game site that couldn’t say whom they play just now, by its name: `character` is null, and not because there is none.'
+    }),
     signup: z.literal(true).optional().openapi({ description: 'Not yet on the roster.' }),
     role: z.enum(['gm', 'player']),
     state: z.enum(['in', 'waitlisted'])

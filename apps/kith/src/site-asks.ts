@@ -29,7 +29,7 @@ import type { Env } from './env.ts'
 import { canAct } from './hub/visibility.ts'
 import type { PersonId } from './people.ts'
 import { handOver } from './site-changed.ts'
-import { siteCampaignGone } from './site-gone.ts'
+import { CharactersUnsaid, siteCampaignGone } from './site-gone.ts'
 import { linkOf, NEXT_NUMBER, type SiteLink } from './site-links.ts'
 import type { Site } from './sites.ts'
 
@@ -143,7 +143,12 @@ async function make(
       if ((await inviteOf(env, id, viewer)) === change.replaces) await resetInvite(env, id, viewer)
       return 'done'
     case 'delete': {
-      const { outcome } = await siteCampaignGone(env, site, id, viewer, link.id)
+      const { outcome } = await siteCampaignGone(env, site, id, viewer, link.id).catch(
+        (error: unknown) => {
+          if (error instanceof CharactersUnsaid) throw new AskRefused('conflict', error.message)
+          throw error
+        }
+      )
       // Kept here, it may take more than that site did.
       await fillSeats(env, id)
       return outcome

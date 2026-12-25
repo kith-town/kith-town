@@ -52,6 +52,9 @@ const Row = z
     player: orNull(Person).openapi({ description: 'On a character’s page, who plays them.' }),
     noCharacter: z.boolean().openapi({
       description: 'That player has no character yet, so the page has their own name.'
+    }),
+    characterAway: z.string().optional().openapi({
+      description: 'The game site that couldn’t say whom they play just now, by its name.'
     })
   })
   .openapi('WikiRow')

@@ -3024,7 +3024,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description It would have no GM, or you’d stop being able to run it */
+                /** @description It would have no GM, you’d stop being able to run it, or the character is a game site’s */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -10531,6 +10531,15 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description It is a game site’s to change, or one that couldn’t say */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 /** @description Not JSON */
                 415: {
                     headers: {
@@ -11353,6 +11362,8 @@ export type components = {
             sheetUrl: string | null;
             mine: boolean;
             characterSite?: string;
+            /** @description The game site that couldn’t say whom they play just now, by its name: `character` is null, and not because there is none. */
+            characterAway?: string;
             /**
              * @description Not yet on the roster.
              * @enum {boolean}
@@ -11915,6 +11926,10 @@ export type components = {
                 /** @enum {string} */
                 role: "gm" | "player";
                 characterName: string | null;
+                /** @description The game site it is from, by its name: it is changed there. */
+                characterSite?: string;
+                /** @description The game site that couldn’t say whom they play just now, by its name: `characterName` is null, and not because there is none. */
+                characterAway?: string;
                 /** @description Holds the seat but no longer plays: left out of attendance, DMs, recaps, reminders, surveys and polls. */
                 ghost: boolean;
                 /** @description Whether Discord says this account is a bot. */
@@ -11926,6 +11941,10 @@ export type components = {
             signups: {
                 person: components["schemas"]["Person"];
                 characterName: string | null;
+                /** @description The game site it is from, by its name: it is changed there. */
+                characterSite?: string;
+                /** @description The game site that couldn’t say whom they play just now, by its name: `characterName` is null, and not because there is none. */
+                characterAway?: string;
                 /**
                  * @description in: joins the roster when it starts; waitlisted: behind its full seats; interested: holds no seat. Never held any more.
                  * @enum {string}
@@ -12127,6 +12146,8 @@ export type components = {
             player: components["schemas"]["Person"] | null;
             /** @description That player has no character yet, so the page has their own name. */
             noCharacter: boolean;
+            /** @description The game site that couldn’t say whom they play just now, by its name. */
+            characterAway?: string;
         };
         WikiPage: components["schemas"]["WikiRow"] & {
             /** @description What a change to it names. Its address can go to another page, its id never does. */
@@ -12269,6 +12290,8 @@ export type components = {
             /** @description Whether Discord says this account is a bot. A bot is made a ghost where it sits. */
             bot: boolean;
             characters: string[];
+            /** @description The game sites that couldn’t say whom they play just now, by name. */
+            charactersAway: string[];
         };
         CircleSetting: {
             key: string;

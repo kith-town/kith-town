@@ -193,8 +193,10 @@ const as = (table: Table) => (table.role === 'gm' ? ' (GM)' : table.signedUp ? '
 /** The ones a row names: the first two, or all three, since "1 more" is no shorter than a name. */
 const named = (seats: Table[]) => (seats.length <= NAMED + 1 ? seats : seats.slice(0, NAMED))
 
-function playing(characters: string[], seats: Table[]): string {
+function playing({ characters, charactersAway }: PersonAtYourTables, seats: Table[]): string {
   const [first, ...rest] = characters
+  if (!first && charactersAway.length)
+    return `Couldn’t load their character from ${charactersAway.join(' or ')}`
   if (!first) return seats.every(table => table.role === 'gm') ? '' : 'No character yet'
   return `Plays ${first}${rest.length ? ` and ${rest.length} more` : ''}`
 }
@@ -211,7 +213,7 @@ function PersonRow({
   const more = seats.slice(shown.length)
   const players = seats.filter(table => table.role === 'player' && !table.signedUp)
   const beneath = [
-    playing(row.characters, seats),
+    playing(row, seats),
     row.botDms && row.dms === 'closed' ? 'Bot DMs don’t reach them' : ''
   ].filter(Boolean)
   return (

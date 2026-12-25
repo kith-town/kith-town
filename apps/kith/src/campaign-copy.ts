@@ -18,6 +18,7 @@ import type { Env } from './env.ts'
 import { avatarUrl } from './hub/people.ts'
 import { rearm } from './jobs/arm.ts'
 import type { PersonId } from './people.ts'
+import { takeCharactersOff } from './site-characters.ts'
 import { letGoJob } from './site-gone.ts'
 import { NEXT_NUMBER } from './site-links.ts'
 import { siteNamesOf } from './site-names.ts'
@@ -237,7 +238,10 @@ export async function confirm(env: Env, linkId: string, number: number): Promise
 /** The site's campaign is gone without Kith hearing: no longer linked, and its page no longer one of Kith's. */
 async function unlinked(env: Env, site: Site, linkId: string, campaignId: string): Promise<void> {
   console.error(`${site} has no campaign for this one any more`, campaignId)
-  await db(env).delete(schema.siteLinks).where(eq(schema.siteLinks.id, linkId))
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM site_links WHERE id = ?').bind(linkId),
+    ...takeCharactersOff(env, site, Math.floor(Date.now() / 1000), '?4', campaignId)
+  ])
   await rearm(db(env), [letGoJob(campaignId, site)])
   await fillSeats(env, campaignId)
 }

@@ -135,8 +135,14 @@ function Search({ q, onSearch }: { q: string; onSearch: (words: string) => void 
   )
 }
 
-const playedBy = ({ player, noCharacter }: WikiRow) =>
-  noCharacter ? 'No character yet' : player ? `Played by ${player.name}` : ''
+const playedBy = ({ player, noCharacter, characterAway }: WikiRow) =>
+  characterAway
+    ? `Couldn’t load their character from ${characterAway}`
+    : noCharacter
+      ? 'No character yet'
+      : player
+        ? `Played by ${player.name}`
+        : ''
 
 /** What a page says of itself in a list: its line, or who plays it. */
 function Row({ slug, page }: { slug: string; page: WikiRow }) {
