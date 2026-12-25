@@ -215,6 +215,7 @@ export const RECORDS: Specimens = {
           'a session named with a link',
           { sessionName: `https://example.test/${'lantern'.repeat(12)}` }
         ],
+        ['a note from its GM', { note: 'Level up before Saturday.' }],
         ['locked', { standing: 'locked', answer: undefined, said: 'maybe' }],
         ['on hold, one called off', { standing: 'hold', calledOff: [1_789_000_000] }],
         ['short', { standing: 'short', needs: 1 }],

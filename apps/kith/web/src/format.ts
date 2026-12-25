@@ -168,6 +168,14 @@ export function dayOf(unix: number): string {
   return isoDay(new Date(unix * 1000))
 }
 
+/** A plain date as somebody would say it: "Monday, January 4", of "2027-01-04". */
+export function plainDay(day: string): string {
+  return new Intl.DateTimeFormat(undefined, {
+    ...{ weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' },
+    ...(day.slice(0, 4) === isoDay(new Date()).slice(0, 4) ? {} : { year: 'numeric' })
+  }).format(new Date(`${day}T12:00:00Z`))
+}
+
 const dayMedium = inZone({ dateStyle: 'medium' })
 
 /** A plain date: "Dec 22, 2026". */

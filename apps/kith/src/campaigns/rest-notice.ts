@@ -13,6 +13,7 @@ import {
   recordFailure,
   release
 } from '../projection/publications.ts'
+import { longDay } from './days.ts'
 import type { CampaignState } from './lifecycle.ts'
 
 /**
@@ -39,34 +40,70 @@ export function restNotice(
     return []
   const { jobs } = schema
   const d = db(env)
-  // Never tried: one that was may have reached Discord, so the channel needs the word that follows.
-  const unsent = and(
-    eq(jobs.kind, REST_NOTICE_JOB),
-    eq(jobs.state, 'pending'),
-    eq(jobs.attempts, 0),
-    sql`json_extract(${jobs.payload}, '$.campaignId') = ${campaign.id}`
-  )
+  const unsent = unsentFor(campaign.id)
   const said = sql`json_extract(${jobs.payload}, '$.to')`
   const both = d
     .select({ n: sql`count(DISTINCT ${said})` })
     .from(jobs)
     .where(unsent)
-  // Two presses at once read the same row, and arm the one job.
-  const id = `${REST_NOTICE_JOB}:${campaign.id}:${to}:${campaign.updatedAt}`
   return [
-    d
-      .insert(jobs)
-      .values({
-        id,
-        kind: REST_NOTICE_JOB,
-        payload: { campaignId: campaign.id, to },
-        idempotencyKey: id,
-        runAt: Math.floor(Date.now() / 1000) + WAIT_SECONDS
-      })
-      .onConflictDoNothing(),
+    armed(env, campaign, to),
     // One of each, unsent: neither has anything to say. Settled in the batch, as the clock may take either first.
     d.delete(jobs).where(and(unsent, sql`(${both}) > 1`))
   ]
+}
+
+/** For the batch that gives a break another return date: the word that says when. One still waiting reads it itself. */
+export async function newDateNotice(env: Env, campaign: typeof schema.campaigns.$inferSelect) {
+  if (campaign.discordChannelId === null || campaign.staging === 1) return []
+  const waiting = await db(env)
+    .select({ id: schema.jobs.id })
+    .from(schema.jobs)
+    .where(waitingFor(campaign.id))
+    .get()
+  return waiting ? [] : [armed(env, campaign, 'HIATUS', { redated: true })]
+}
+
+/** Not sent yet, whatever it says. */
+function waitingFor(campaignId: string) {
+  const { jobs } = schema
+  // Never tried: one that was may have reached Discord, so the channel needs the word that follows.
+  return and(
+    eq(jobs.kind, REST_NOTICE_JOB),
+    eq(jobs.state, 'pending'),
+    eq(jobs.attempts, 0),
+    sql`json_extract(${jobs.payload}, '$.campaignId') = ${campaignId}`
+  )
+}
+
+/** The same, less news of a date alone. */
+function unsentFor(campaignId: string) {
+  const { jobs } = schema
+  return and(
+    waitingFor(campaignId),
+    // News of a date alone: its channel has heard of the break already, and still has to hear that it's over.
+    sql`json_extract(${jobs.payload}, '$.redated') IS NULL`
+  )
+}
+
+function armed(
+  env: Env,
+  campaign: typeof schema.campaigns.$inferSelect,
+  to: CampaignState,
+  more: { redated?: true } = {}
+) {
+  // Two presses at once read the same row, and arm the one job.
+  const id = `${REST_NOTICE_JOB}:${campaign.id}:${to}:${campaign.updatedAt}`
+  return db(env)
+    .insert(schema.jobs)
+    .values({
+      id,
+      kind: REST_NOTICE_JOB,
+      payload: { campaignId: campaign.id, to, ...more },
+      idempotencyKey: id,
+      runAt: Math.floor(Date.now() / 1000) + WAIT_SECONDS
+    })
+    .onConflictDoNothing()
 }
 
 /** The job: say it once, and only while it is still so. */
@@ -97,7 +134,7 @@ export async function postRestNotice(env: Env, jobId: string, payload: unknown):
       postMessage(env, channel, {
         content:
           to === 'HIATUS'
-            ? `**${name} is on a break.** Its sessions are off everybody’s calendar until it’s back.`
+            ? `**${name} is on a break${campaign.backOn ? ` until ${longDay(campaign.backOn)}` : ''}.** Its sessions are off everybody’s calendar until ${campaign.backOn ? 'then' : 'it’s back'}.`
             : `**${name} is back on.** Its sessions are on everybody’s calendar again.`,
         allowed_mentions: { parse: [], roles: [] },
         ...once

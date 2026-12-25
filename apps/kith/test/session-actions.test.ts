@@ -141,6 +141,7 @@ describe("a session's own actions", () => {
       unlock: false,
       playWithout: false,
       change: false,
+      note: false,
       cancel: false,
       restore: false,
       neverHappened: true

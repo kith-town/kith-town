@@ -5,6 +5,7 @@ import { tellStops } from '../hub/stop-now.ts'
 import { settleCampaigns } from '../privacy/switch-off.ts'
 import type { Env } from '../env.ts'
 import { drainJobs } from '../jobs/drain.ts'
+import { endBreaks } from '../campaigns/break.ts'
 import { beginRegular } from '../campaigns/begin.ts'
 import { materialiseHorizon } from '../campaigns/materialise.ts'
 import { reconcileDiscordEvents } from '../discord/reconcile.ts'
@@ -73,6 +74,12 @@ export async function handleScheduled(event: ScheduledController, env: Env): Pro
           await beginRegular(env)
         } catch (error) {
           console.error('begin: campaigns not started', error)
+        }
+        // And any whose break ends today, so its sessions are made below.
+        try {
+          await endBreaks(env, new Date(event.scheduledTime))
+        } catch (error) {
+          console.error('break: campaigns not brought back', error)
         }
         // Every RUNNING campaign with a cadence, out to the horizon. It inserts
         // and never updates, and the ids are derived, so running it twice in an

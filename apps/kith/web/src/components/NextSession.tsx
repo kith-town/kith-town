@@ -14,6 +14,7 @@ import {
 } from './AgendaRow.tsx'
 import { Failed } from './Notice.tsx'
 import { Refused } from './Refused.tsx'
+import { SessionNote } from './SessionNote.tsx'
 import { TallySquares } from './Squares.tsx'
 
 /** The next session, on Home and on its campaign's Overview: when, who is coming, and your own answer. */
@@ -61,6 +62,7 @@ export function NextSession({
             {yours ? <span className="gm-word">GM</span> : null}
           </p>
         ) : null}
+        <SessionNote note={row.note} />
       </div>
       {/* As tall as the pill, which comes and goes. */}
       <div className="row gap-12" style={{ minHeight: 22 }}>

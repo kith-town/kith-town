@@ -10,6 +10,7 @@ import { ChangeSession } from './ChangeSession.tsx'
 import { hoursAt } from './HoursFields.tsx'
 import { Failed } from './Notice.tsx'
 import { SendButton } from './SendButton.tsx'
+import { NoteForm } from './SessionNote.tsx'
 import { StopPoll } from './StopPoll.tsx'
 
 /** What was just done to a session, said outside its panel, which may be another's by then. */
@@ -97,7 +98,7 @@ const OnSessions = ({ id }: { id: string | null }) =>
   )
 
 /**
- * What its GM can do with a session: change its time or place, play without somebody, lock and unlock its date, call
+ * What its GM can do with a session: change its time or place, write a note about it, play without somebody, lock and unlock its date, call
  * it off, put it back on, or say a played one never happened. `polls` also asks the party for another date.
  */
 export function SessionMoves({
@@ -115,8 +116,9 @@ export function SessionMoves({
   const act = useSessionAct(plan.sessionId, plan.campaignId)
   const [asking, setAsking] = useState<Asked | null>(null)
   /** The one form open under the buttons. */
-  const [form, setForm] = useState<'change' | 'poll' | null>(null)
-  const turn = (which: 'change' | 'poll') => setForm(open => (open === which ? null : which))
+  const [form, setForm] = useState<'change' | 'poll' | 'note' | null>(null)
+  const turn = (which: 'change' | 'poll' | 'note') =>
+    setForm(open => (open === which ? null : which))
   const ask = asking ? asks(plan)[asking] : null
   const minutes = Math.round((plan.endsAt - plan.startsAt) / 60)
   const run = (action: SessionAct, done?: () => void) =>
@@ -125,6 +127,7 @@ export function SessionMoves({
   const changing = changes && form === 'change'
   const asksDays = polls && plan.can.poll
   const polling = asksDays && form === 'poll'
+  const noting = plan.can.note && form === 'note'
   // Opened below its button, so the keyboard goes to the first field.
   const { opened } = useOpening(polling)
   // A refused form says so under its own button; anything else, or a form it no longer has, above the buttons.
@@ -132,9 +135,12 @@ export function SessionMoves({
     act.isError && act.variables.act === which ? act.error.message : null
   const pollRefused = polling ? refusal('poll') : null
   const changeRefused = changing ? refusal('change') : null
+  const noteRefused = noting ? refusal('note') : null
   return (
     <>
-      {act.isError && !pollRefused && !changeRefused ? <Failed>{act.error.message}</Failed> : null}
+      {act.isError && !pollRefused && !changeRefused && !noteRefused ? (
+        <Failed>{act.error.message}</Failed>
+      ) : null}
       <div className="row">
         {plan.can.playWithout ? (
           <SendButton
@@ -176,6 +182,16 @@ export function SessionMoves({
             {ANOTHER}
           </SendButton>
         ) : null}
+        {plan.can.note ? (
+          <SendButton
+            type="button"
+            expanded={noting}
+            sending={act.isPending}
+            onClick={() => turn('note')}
+          >
+            {plan.note ? 'Change the note' : 'Add a note'}
+          </SendButton>
+        ) : null}
         {/* One button that turns: the keyboard stays on it, and nothing is asked, since it can be turned back.
             Not so for an open date poll, which locking closes for good. */}
         {plan.can.lock || plan.can.unlock ? (
@@ -212,7 +228,11 @@ export function SessionMoves({
           ? 'The date is locked. Answers are closed until you unlock it.'
           : act.isSuccess && act.variables.act === 'unlock' && plan.state !== 'LOCKED'
             ? 'The date is unlocked. Answers are open again.'
-            : ''}
+            : act.isSuccess && act.variables.act === 'note'
+              ? act.variables.note
+                ? 'The note is saved.'
+                : 'The note is off.'
+              : ''}
       </p>
       {changing ? (
         <ChangeSession
@@ -225,6 +245,15 @@ export function SessionMoves({
               onChanged({ plan, words })
             })
           }
+          close={() => setForm(null)}
+        />
+      ) : null}
+      {noting ? (
+        <NoteForm
+          note={plan.note}
+          busy={act.isPending}
+          refused={noteRefused}
+          send={note => run({ act: 'note', note }, () => setForm(null))}
           close={() => setForm(null)}
         />
       ) : null}

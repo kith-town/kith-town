@@ -73,6 +73,8 @@ export interface Listing {
    * in it: where the site points them next.
    */
   channelUrl: string | null
+  /** On a break, the day it comes back by itself: YYYY-MM-DD in its own zone. */
+  backOn: string | null
   /** The circle whose table it is: on the hub, every circle's tables are listed together. */
   circle: { id: string; name: string; slug: string | null }
 }
@@ -304,6 +306,7 @@ async function cardsOf(env: Env, seen: SeenRow[], { userId }: Viewer): Promise<S
         where: campaign.locationType === 'voice' ? 'voice' : null,
         mine: standing(userId, row.claim, signedUp, ask?.state),
         held: false,
+        backOn: campaign.backOn,
         circle: {
           id: circleId,
           name: circle && !isQuiet(circle) ? circle.name : '',

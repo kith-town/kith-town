@@ -126,6 +126,8 @@ export const HOW_TO: HowTo = {
       ],
       notes: [
         '**After a session,** open it from the campaign’s Sessions tab to check who came and write the recap. Your players read it on the Overview, and anyone who came can add their own under yours.',
+        '**Something to tell your players?** Open a session and press “Add a note”. They see it with the session, and it goes out with the reminder.',
+        '**Holidays coming up?** “Skip dates” on the Sessions tab calls off every session between two days at once. For longer, take a break in Settings and say which day you’re back on.',
         '**Already running it here?** “More” in its Settings can make it on a game site too, and your players get their seats there.'
       ],
       action: { label: 'Open Campaigns you run', href: '/circles' }

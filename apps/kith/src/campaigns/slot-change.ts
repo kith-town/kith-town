@@ -5,7 +5,7 @@ import { usualMinutes, YEAR_SECONDS } from '../sessions/add.ts'
 import { campaignZone } from './clock.ts'
 import { InvalidCampaign } from './invalid.ts'
 import { heldTimes, isHeld } from './materialise.ts'
-import { newSlot, type Moving, type Regular } from './new-slot.ts'
+import { nearAndFar, newSlot, type Moving, type Regular } from './new-slot.ts'
 import { occurrencesFrom } from './recurrence.ts'
 import { inTheWay, regularSessions, type Moves } from './regular-move.ts'
 import type { CampaignInput } from './write.ts'
@@ -77,7 +77,10 @@ export async function slotChange(
         seen: regular.seen
       }
     }
-    const first = await numberCarriedOn(env, after, anchor, intervalWeeks)
+    const { near, far } = nearAndFar(regular, { wasEvery, now })
+    // Dates skipped far ahead have used numbers the evenings before them still need.
+    const reached = far.length ? near.highest : undefined
+    const first = await numberCarriedOn(env, after, anchor, intervalWeeks, reached)
     return {
       changes: first === undefined ? {} : { firstSessionNumber: first },
       moves: [],
@@ -124,14 +127,16 @@ async function numberCarriedOn(
   env: Env,
   campaign: typeof schema.campaigns.$inferSelect,
   anchor: number,
-  intervalWeeks: number
+  intervalWeeks: number,
+  /** The highest number used, where not every one counts. */
+  reached?: number
 ): Promise<number | undefined> {
   const used = await db(env)
     .select({ highest: max(schema.sessions.number) })
     .from(schema.sessions)
     .where(eq(schema.sessions.campaignId, campaign.id))
     .get()
-  const highest = used?.highest ?? null
+  const highest = reached ?? used?.highest ?? null
   if (highest === null) return undefined
   const now = new Date()
   const held = (await heldTimes(env, campaign.id, now)).filter(one => one.regular)

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { useCampaign, meets } from '../campaign.ts'
+import { useCampaign, meets, untilBack } from '../campaign.ts'
 import { useCampaignConduct } from '../conduct.ts'
 import { useCampaignPlan } from '../api.ts'
 import { useInviteLink } from '../roster.ts'
@@ -45,7 +45,15 @@ function Known({ overview }: { overview: boolean }) {
       ) : null}
       <div className="beside-only">
         <p className="side-line">
-          {[STATE[listing.state as keyof typeof STATE], system].filter(Boolean).join(', ')}
+          {[
+            listing.state in STATE
+              ? `${STATE[listing.state as keyof typeof STATE]}${untilBack(listing)}`
+              : null,
+            // After a date, a comma would read as part of it.
+            system
+          ]
+            .filter(Boolean)
+            .join(untilBack(listing) ? ' · ' : ', ')}
         </p>
         <p className="side-line">
           {[meets(listing).join(', '), where].filter(Boolean).join(' · ')}

@@ -210,6 +210,7 @@ export async function sessionOf(
     endsAt: session.endsAt,
     state: session.state,
     location: session.location,
+    note: session.note,
     attendance: answers.map(a => ({ person: personFrom(a.user), intent: a.intent }))
   })
 }

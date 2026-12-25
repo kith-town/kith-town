@@ -42,6 +42,8 @@ export interface CampaignCardData {
   readonly session?: number | null | undefined
   /** What the next session is called, said in place of its number: "Session 0". */
   readonly sessionName?: string | undefined
+  /** Its GM's word to the party about the next session: "Level up before Saturday". */
+  readonly note?: string | null | undefined
   /** Who is at the table and their answer for the next session. */
   readonly attendance?: readonly CampaignCardSeat[] | undefined
   /** How many said each answer, when the names are not given (`attendance` wins). */

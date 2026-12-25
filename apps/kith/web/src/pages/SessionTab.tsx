@@ -7,6 +7,7 @@ import { fullWhen, listed } from '../format.ts'
 import { Failed, Unloaded } from '../components/Notice.tsx'
 import { Refused } from '../components/Refused.tsx'
 import { awayWords, useParty } from '../availability.ts'
+import { SessionNote } from '../components/SessionNote.tsx'
 import { useIntent } from '../api.ts'
 import { useCampaign } from '../campaign.ts'
 import { Answers, silenceIsYes, takesAnswers } from '../components/AgendaRow.tsx'
@@ -120,6 +121,7 @@ export function SessionBody({
           <div>
             <p className="when">{fullWhen(plan.startsAt, plan.endsAt)}</p>
             {plan.location ? <p>{plan.location}</p> : null}
+            <SessionNote note={plan.note} />
           </div>
           <p className="muted small">
             {standing(plan)}

@@ -2,7 +2,7 @@ import { useParams } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import type { Schemas } from './schemas.ts'
 import { api, useMe, type Listing } from './api.ts'
-import { cadence, zoneShort } from './format.ts'
+import { cadence, plainDay, zoneShort } from './format.ts'
 
 type HomeBase = Schemas['HomeBase']
 
@@ -47,6 +47,10 @@ export function useCampaign() {
       (home?.roster.some(seat => seat.mine && !seat.signup) ?? false)
   }
 }
+
+/** On a break with a day it's back: " until Monday, January 4", to go after the words for the break. */
+export const untilBack = ({ state, backOn }: Pick<Listing, 'state' | 'backOn'>): string =>
+  state === 'HIATUS' && backOn ? ` until ${plainDay(backOn)}` : ''
 
 /** Its regular day and time, or the day it is set to begin, with the zone that is in: somebody may keep other hours than it does. */
 export function meets(listing: Listing): string[] {

@@ -17,7 +17,7 @@ import { renderDayOfPost } from './render.ts'
 import { channelOf } from './thread.ts'
 import { NotYet } from '../jobs/not-yet.ts'
 import { getSetting, SETTING_KEYS } from '../db/settings.ts'
-import { escapeMarkdown } from '../discord/markdown.ts'
+import { escapeMarkdown, noteText } from '../discord/markdown.ts'
 import { sessionTitle } from '../projection/target.ts'
 import { dmPlayers, messageUrl } from './player-dm.ts'
 
@@ -135,6 +135,7 @@ export async function dmDayOf(
     label: `day-of-dm:${target.session.startsAt}`,
     content: [
       `**${escapeMarkdown(sessionTitle(target))}** is today, <t:${target.session.startsAt}:t>.`,
+      ...(target.session.note ? [noteText(target.session.note)] : []),
       where ? `${ask} on its post: ${where}` : `${ask} in your Kith.town inbox: ${ORIGIN}/inbox`
     ].join('\n')
   })

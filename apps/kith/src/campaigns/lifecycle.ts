@@ -69,7 +69,9 @@ export async function transition(
   env: Env,
   campaignId: string,
   to: CampaignState,
-  actor: PersonId | null = null
+  actor: PersonId | null = null,
+  /** For a break, the day it comes back by itself (`break.ts`); null for when its GM says. */
+  backOn: string | null = null
 ): Promise<TransitionResult> {
   const d = db(env)
   const campaign = await d
@@ -113,6 +115,7 @@ export async function transition(
     .update(schema.campaigns)
     .set({
       state: to,
+      backOn: to === 'HIATUS' ? backOn : null,
       ...(firstEvening === undefined ? {} : { recurrenceAnchor: firstEvening }),
       updatedAt: sql`(unixepoch())`
     })
@@ -124,7 +127,12 @@ export async function transition(
     action: 'campaign.transition',
     targetType: 'campaign',
     targetId: campaignId,
-    detail: { before: from, after: to, membersAdded: joining.length }
+    detail: {
+      before: from,
+      after: to,
+      membersAdded: joining.length,
+      ...(to === 'HIATUS' && backOn ? { backOn } : {})
+    }
   })
 
   const { joinRequests, signups: claims } = schema

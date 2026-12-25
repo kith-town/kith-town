@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { useCampaignPlan, type AgendaRow as Row, type CampaignHome } from '../api.ts'
-import { meets, useCampaign } from '../campaign.ts'
+import { meets, untilBack, useCampaign } from '../campaign.ts'
 import { AgendaRow, CalledOff, nextOn } from '../components/AgendaRow.tsx'
 import { CampaignConduct } from '../components/CampaignConduct.tsx'
 import { HearHow } from '../components/HearHow.tsx'
@@ -58,7 +58,7 @@ function Home({ home, runs, plays }: { home: CampaignHome; runs: boolean; plays:
       {stopped && !(runs && listing.state === 'HIATUS') ? (
         <p className="notice narrow-only">
           {listing.state === 'HIATUS'
-            ? 'This campaign is on a break.'
+            ? `This campaign is on a break${untilBack(listing)}.`
             : 'This campaign has concluded.'}
         </p>
       ) : null}

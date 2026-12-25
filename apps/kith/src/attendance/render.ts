@@ -1,7 +1,7 @@
 import { encodeCustomId } from '../discord/custom-id.ts'
 import { ButtonStyle, ComponentType } from '../discord/types.ts'
 import { sessionTitle, type ProjectionTarget } from '../projection/target.ts'
-import { escapeMarkdown, placeText } from '../discord/markdown.ts'
+import { escapeMarkdown, noteText, placeText } from '../discord/markdown.ts'
 
 export { escapeMarkdown }
 import { ORIGIN } from '../origins.ts'
@@ -144,6 +144,8 @@ function compose(
     : [heading(target), when(session.startsAt, session.endsAt)]
 
   if (session.location) lines.push(placeText(session.location))
+  // The GM's word. Kept in every pass: its length is capped (`SESSION_NOTE_MAX`).
+  if (session.note) lines.push(noteText(session.note))
   lines.push('')
 
   const labels = detail.dayOf

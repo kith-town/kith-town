@@ -855,6 +855,15 @@ st-segmented::part(option) {
 .session-what .gm-word {
   font-size: var(--text-meta);
 }
+/* Its GM's word to the party: read whole, under where and when. */
+.session-note {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+.session-row .session-note {
+  margin-top: 4px;
+  font-size: var(--text-meta);
+}
 .session-status {
   grid-area: status;
   display: flex;
@@ -3611,6 +3620,18 @@ st-sign-in [part='switch'] + [part='switch']::before {
 .step p {
   margin: 0;
   font-size: var(--text-ui);
+}
+/* What a step asks for before its button. */
+.step-fields {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 8px;
+}
+.break-day {
+  flex: none;
+  max-width: 320px;
 }
 .step > :is(.btn, st-button) {
   flex: none;

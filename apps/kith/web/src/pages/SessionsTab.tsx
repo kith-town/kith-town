@@ -10,6 +10,7 @@ import { OpenPolls } from '../components/OpenPolls.tsx'
 import { PastSessions } from '../components/PastSessions.tsx'
 import { SaidNotice, type Said } from '../components/SessionMoves.tsx'
 import { comingDay, sessionOf } from '../format.ts'
+import { SkipDates } from '../components/SkipDates.tsx'
 import { sessionZeros } from '../session-zero.ts'
 import { useSessionPlan } from '../session.ts'
 import { SessionBody } from './SessionTab.tsx'
@@ -104,6 +105,7 @@ function Run({ id, home }: { id: string; home: CampaignHome | undefined }) {
             onChanged={setLast}
           />
           <AddSession plan={plan.data} zeros={home ? sessionZeros(home).length : 0} />
+          <SkipDates key={id} plan={plan.data} />
           <PastSessions id={id} past={past} canName={home?.canName ?? true} record={record.data} />
         </>
       ) : null}

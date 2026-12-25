@@ -459,6 +459,19 @@ describe('memberCampaign', () => {
     ]
   }
 
+  test('carries the note its GM wrote the party, which the card shows whole', async () => {
+    const next = { ...TABLE.next!, note: 'Level up before Saturday' }
+    const card = new StCampaignCard()
+    card.variant = 'member'
+    card.campaign = memberCampaign({ ...TABLE, next })
+    document.body.append(card)
+    await card.updateComplete
+    expect(card.shadowRoot?.querySelector('[part=note]')?.textContent).toBe(next.note)
+    card.campaign = memberCampaign(TABLE)
+    await card.updateComplete
+    expect(card.shadowRoot?.querySelector('[part=note]')).toBeNull()
+  })
+
   test("is a player's card: next session, tally, their open answer, channel, dates and newest recap", () => {
     const card = memberCampaign(TABLE)
     expect(card).toMatchObject({

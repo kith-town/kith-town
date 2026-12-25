@@ -472,6 +472,7 @@ export class StCampaignCard extends StElement {
       <span class="label">${this.#nextWord(game)}</span>
       <span class="when">${when(game.next, this.timeZone)}</span>
       ${sub ? html`<span class="muted">${sub}</span>` : nothing}
+      ${game.note ? html`<span part="note">${game.note}</span>` : nothing}
       ${standing ? html`<span part="standing">${standing}</span>` : nothing}
       ${
         !canAnswer && game.said
