@@ -1048,6 +1048,10 @@
           "characterSite": {
             "type": "string"
           },
+          "characterAway": {
+            "type": "string",
+            "description": "The game site that couldn’t say whom they play just now, by its name: `character` is null, and not because there is none."
+          },
           "signup": {
             "type": "boolean",
             "enum": [
@@ -3338,6 +3342,14 @@
                     "null"
                   ]
                 },
+                "characterSite": {
+                  "type": "string",
+                  "description": "The game site it is from, by its name: it is changed there."
+                },
+                "characterAway": {
+                  "type": "string",
+                  "description": "The game site that couldn’t say whom they play just now, by its name: `characterName` is null, and not because there is none."
+                },
                 "ghost": {
                   "type": "boolean",
                   "description": "Holds the seat but no longer plays: left out of attendance, DMs, recaps, reminders, surveys and polls."
@@ -3376,6 +3388,14 @@
                     "string",
                     "null"
                   ]
+                },
+                "characterSite": {
+                  "type": "string",
+                  "description": "The game site it is from, by its name: it is changed there."
+                },
+                "characterAway": {
+                  "type": "string",
+                  "description": "The game site that couldn’t say whom they play just now, by its name: `characterName` is null, and not because there is none."
                 },
                 "state": {
                   "type": "string",
@@ -4172,6 +4192,10 @@
           "noCharacter": {
             "type": "boolean",
             "description": "That player has no character yet, so the page has their own name."
+          },
+          "characterAway": {
+            "type": "string",
+            "description": "The game site that couldn’t say whom they play just now, by its name."
           }
         },
         "required": [
@@ -4752,6 +4776,13 @@
             "items": {
               "type": "string"
             }
+          },
+          "charactersAway": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The game sites that couldn’t say whom they play just now, by name."
           }
         },
         "required": [
@@ -4763,7 +4794,8 @@
           "dms",
           "botDms",
           "bot",
-          "characters"
+          "characters",
+          "charactersAway"
         ]
       },
       "CircleSetting": {
@@ -9723,7 +9755,7 @@
             }
           },
           "409": {
-            "description": "It would have no GM, or you’d stop being able to run it",
+            "description": "It would have no GM, you’d stop being able to run it, or the character is a game site’s",
             "content": {
               "application/json": {
                 "schema": {
@@ -18756,6 +18788,16 @@
           },
           "404": {
             "description": "Not one you can see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It is a game site’s to change, or one that couldn’t say",
             "content": {
               "application/json": {
                 "schema": {

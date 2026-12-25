@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { throughHandOff } from '../../../src/hand-off-sites.ts'
 import type { Seat } from '../api.ts'
+import { Character } from './Character.tsx'
 
 /** Discord's own default face, for a seat whose person is told only to the party. */
 const ANONYMOUS_AVATAR = 'https://cdn.discordapp.com/embed/avatars/0.png'
@@ -59,7 +60,7 @@ export function RosterRows({
                     {seat.character}
                   </a>
                 ) : (
-                  (seat.character ?? <span className="muted">No character yet</span>)
+                  <Character name={seat.character} away={seat.characterAway} />
                 )}
               </strong>
               {seat.role === 'gm' ? (

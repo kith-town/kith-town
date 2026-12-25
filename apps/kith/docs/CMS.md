@@ -42,7 +42,9 @@ row when it is created, and no `words` entry: its page shows D1's name until som
 `player` is the player's Discord username or user id. A player can write
 their own character on the game's home base; that is kept on their roster row
 (`campaign_members.character_*`) and wins over a `words` entry for the same
-player (`src/hub/characters.ts`).
+player (`src/hub/characters.ts`). In a campaign linked to a game site, that site
+is asked whom each player plays every time one is shown (`src/site-characters.ts`);
+its answer wins over both, and Kith keeps it only once the campaign is over.
 
 **Where Kith reads it** (`src/cms/`): a campaign's tagline, pitch, hero,
 sound, system and logo (`src/hub/listings.ts`); a game's summary and cover

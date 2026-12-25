@@ -43,6 +43,8 @@ export const wikiPages = sqliteTable(
     playerId: person('player_id').references(() => users.id, { onDelete: 'set null' }),
     /** A hash of the sheet that character had, to know them by under a new name, or `NO_CHARACTER`. */
     sheetMark: text('sheet_mark'),
+    /** The game site that character was from, so it goes when their account there does. */
+    characterSite: text('character_site'),
     /** New with every save of what players read, and of the GM's notes: whoever saves says which they began from. */
     version: text('version').notNull(),
     notesVersion: text('notes_version').notNull(),

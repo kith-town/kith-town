@@ -16,10 +16,9 @@ import { Failed } from './Notice.tsx'
 
 /**
  * A player's own character: a name and a link to their sheet. Shut
- * until they open it, so the roster stays a roster. One from the game site the
- * campaign is linked to is changed there, as the site writes its own over it; one no longer played
- * there can be taken off here. Once the campaign is `over` it takes no more names from the site, so
- * it is changed here.
+ * until they open it, so the roster stays a roster. One from the game site the campaign is linked
+ * to is changed there. Once the campaign is `over`, who played whom is written on its roster, and
+ * is changed here.
  */
 export function YourCharacter({
   slug,
@@ -53,21 +52,27 @@ export function YourCharacter({
   )
 
   const { characterSite } = seat
+  if (seat.characterAway)
+    return (
+      <div className="panel-body">
+        <p className="muted">
+          Couldn’t load your character from {seat.characterAway}. Try again in a few minutes.
+        </p>
+      </div>
+    )
   const link = links.find(({ url }) => siteOfCampaignLink(url) === characterSite)
   // A signup may not see the campaign's links, and is only ever from a site linked now.
   if (!over && seat.character && characterSite && (link || seat.signup)) {
     const site = HAND_OFF_SITE_NAMES[characterSite]
     const there = link?.url ?? seat.sheetUrl ?? HAND_OFF_SITES[characterSite]
     return (
-      <div className="panel-body stack gap-8">
+      <div className="panel-body">
         <p className="muted">
           Your character comes from {site}.{' '}
           <a href={there && throughHandOff(there)} target="_blank" rel="noopener noreferrer">
             Change character there
           </a>
         </p>
-        {save.error ? <Failed>{save.error.message}</Failed> : null}
-        <div className="row">{takeOff}</div>
       </div>
     )
   }

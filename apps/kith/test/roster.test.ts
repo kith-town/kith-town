@@ -54,8 +54,8 @@ describe('where a roster comes from', () => {
       .values({ targetType: 'campaign_forming', targetId: CAMPAIGN, userId: '9', state: 'in' })
 
     expect(await rosterOf(env, CAMPAIGN)).toEqual([
-      { userId: '1', discordId: '1', name: 'Ada', role: 'gm', characterName: null },
-      { userId: '2', discordId: '2', name: 'Bob', role: 'player', characterName: 'Hollow' }
+      { userId: '1', discordId: '1', name: 'Ada', role: 'gm' },
+      { userId: '2', discordId: '2', name: 'Bob', role: 'player' }
     ])
   })
 
@@ -93,7 +93,7 @@ describe('where a roster comes from', () => {
     // Nobody is GM of a campaign that has not started, and the waitlist is the
     // queue behind the roster rather than part of it.
     expect(await rosterOf(env, CAMPAIGN)).toEqual([
-      { userId: '1', discordId: '1', name: 'Ada', role: null, characterName: null }
+      { userId: '1', discordId: '1', name: 'Ada', role: null }
     ])
   })
 

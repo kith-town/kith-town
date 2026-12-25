@@ -21,6 +21,7 @@ import { PersonPick } from './ServerPick.tsx'
 import { Asking, SignUps } from './SignUps.tsx'
 import { useServerParts } from '../places.ts'
 import { SubmitButton } from './SubmitButton.tsx'
+import { Character } from './Character.tsx'
 import { SendButton } from './SendButton.tsx'
 import { Failed, Unloaded } from './Notice.tsx'
 
@@ -286,7 +287,9 @@ function Row({
   makeGhost: () => void
   ask: (what: Asked['what']) => void
 }) {
-  const { person, characterName, role } = member
+  const { person, characterName, characterSite, characterAway, role } = member
+  // One from a game site is changed there.
+  const theirs = characterSite !== undefined || characterAway !== undefined
   const [editing, setEditing] = useState(false)
   const [character, setCharacter] = useState('')
   const row = useRef<HTMLLIElement>(null)
@@ -323,7 +326,9 @@ function Row({
           </>
         ) : (
           <>
-            <strong>{characterName ?? <span className="muted">No character yet</span>}</strong>
+            <strong>
+              <Character name={characterName} away={characterAway} />
+            </strong>
             <p className="muted">{person.name}</p>
           </>
         )}
@@ -356,13 +361,13 @@ function Row({
         </form>
       ) : (
         <div className="short-row-acts">
-          {inMenu ? null : (
+          {inMenu || theirs ? null : (
             <Button size="sm" label={`${words}: ${person.name}`} onClick={open}>
               {words}
             </Button>
           )}
           <Menu label={`More for ${person.name}`}>
-            {inMenu ? (
+            {inMenu && !theirs ? (
               <button type="button" onClick={press(open)}>
                 {words}
               </button>

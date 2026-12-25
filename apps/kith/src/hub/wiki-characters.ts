@@ -27,6 +27,8 @@ import {
  *
  * A player with no character yet, and no page from one before, has a page under their own name
  * ({@link NO_CHARACTER}), which their character then takes over with whatever is on it.
+ *
+ * While their game site can't say whom somebody plays, nothing of theirs is made, renamed or taken away.
  */
 export async function followParty(
   env: Env,
@@ -51,9 +53,23 @@ export async function followParty(
     true,
     undefined
   )
-  for (const { person: who, character, sheetUrl, role, state } of roster) {
+  for (const {
+    person: who,
+    character,
+    sheetUrl,
+    characterFrom,
+    characterAway,
+    ...seat
+  } of roster) {
+    const { role, state } = seat
     if (role !== 'player' || state !== 'in' || !who) continue
     const person = who.id as PersonId
+    if (characterAway !== undefined) {
+      for (const page of rows)
+        if (isShown(page) && page.playerId === person)
+          playing.set(page.id, { person, sheetUrl: null, away: characterAway })
+      continue
+    }
     const played = (character && titleOf(character)) || null
     const name = played ?? (titleOf(who.name) || 'A player')
     const sheetMark =
@@ -80,6 +96,7 @@ export async function followParty(
             kind: 'character',
             playerId: person,
             sheetMark,
+            characterSite: characterFrom ?? null,
             version: crypto.randomUUID(),
             notesVersion: crypto.randomUUID()
           })
@@ -97,9 +114,15 @@ export async function followParty(
       oldTitles: sameName(page.title, name) ? page.oldTitles : withOldTitle(page, name),
       playerId: person,
       // A sheet that is no longer shared still says who it was.
-      sheetMark: sheetMark ?? (page.sheetMark === NO_CHARACTER ? null : page.sheetMark)
+      sheetMark: sheetMark ?? (page.sheetMark === NO_CHARACTER ? null : page.sheetMark),
+      characterSite: characterFrom ?? null
     }
-    if (page.title === name && page.playerId === person && page.sheetMark === now.sheetMark)
+    if (
+      page.title === name &&
+      page.playerId === person &&
+      page.sheetMark === now.sheetMark &&
+      page.characterSite === now.characterSite
+    )
       continue
     Object.assign(page, now)
     await d.update(wikiPages).set(now).where(eq(wikiPages.id, page.id))

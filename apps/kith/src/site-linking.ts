@@ -17,6 +17,7 @@ import { SITE_ORIGINS } from './origins.ts'
 import type { PersonId } from './people.ts'
 import { followOnto } from './site-arrival.ts'
 import { asPerson } from './campaign-copy.ts'
+import { takeCharactersOff } from './site-characters.ts'
 import { linkBetween, NEXT_NUMBER } from './site-links.ts'
 import { kithPersonOf } from './site-names.ts'
 import { lacksMethod, SITE_IDS, SITES, type Site, siteSays, withTimeout } from './sites.ts'
@@ -80,7 +81,16 @@ export async function makeLink(
   const run = (sql: string, ...more: (string | number | null)[]) =>
     env.DB.prepare(sql).bind(campaignId, ...more)
   await env.DB.batch([
-    // Either of them may have been linked to another.
+    // Either of them may have been linked to another, whose characters are no longer the site's to say.
+    ...takeCharactersOff(
+      env,
+      site,
+      Math.floor(Date.now() / 1000),
+      `SELECT campaign_id FROM site_links
+       WHERE site = ?1 AND site_campaign_id = ?4 AND campaign_id != ?5`,
+      siteCampaignId,
+      campaignId
+    ),
     run(
       `DELETE FROM site_links WHERE site = ?2
          AND (campaign_id = ?1) != (site_campaign_id = ?3)`,

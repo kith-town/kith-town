@@ -8,36 +8,10 @@ import { titleOf } from '../hub/wiki-characters.ts'
 import { NO_CHARACTER } from '../hub/wiki-pages.ts'
 import type { PersonId } from '../people.ts'
 import { fingerprint } from '../projection/fingerprint.ts'
+import { linksTo, siteOfSheet } from '../site-hosts.ts'
 import type { Site } from '../sites.ts'
 import { nameKey } from '../wiki-words.ts'
 import { dropPictures, picturesOf } from './wiki-pictures.ts'
-
-/** Every address a site's sheets have had, its Worker's own included: a link saved under any still names it. */
-const HOSTS: Record<Site, readonly string[]> = {
-  salvageunion: [
-    'salvageunion.io',
-    'intheunionnow.com',
-    'su-srd.alxjrvs.workers.dev',
-    'staging.salvageunion.io'
-  ],
-  'duality-town': [
-    'duality.town',
-    'daggerheart.town',
-    'duality-town.alxjrvs.workers.dev',
-    'staging.duality.town'
-  ]
-}
-
-const SITES = Object.keys(HOSTS) as Site[]
-
-/** Whether a sheet's link is to the site. */
-export function linksTo(site: Site, url: string): boolean {
-  try {
-    return HOSTS[site].includes(new URL(url).hostname.replace(/^www\./, ''))
-  } catch {
-    return false
-  }
-}
 
 const text = (value: unknown): string | null =>
   typeof value === 'string' && value.trim() ? value.trim() : null
@@ -55,7 +29,7 @@ function owned(site: Site, { sheet, from }: Played): boolean | null {
   if (sheet === null) return from === null ? null : from === site
   if (linksTo(site, sheet)) return true
   // Saved from there under an address not listed, a preview's say, unless it is another site's.
-  return from === site && !SITES.some(other => linksTo(other, sheet))
+  return from === site && siteOfSheet(sheet) === undefined
 }
 
 /** A character as a roster row or a signup keeps it. */
@@ -124,7 +98,8 @@ export async function forgetCharactersOf(
         id: wikiPages.id,
         campaignId: wikiPages.campaignId,
         title: wikiPages.title,
-        sheetMark: wikiPages.sheetMark
+        sheetMark: wikiPages.sheetMark,
+        characterSite: wikiPages.characterSite
       })
       .from(wikiPages)
       .where(eq(wikiPages.playerId, person))
@@ -157,9 +132,10 @@ export async function forgetCharactersOf(
   const marks = new Map<string, boolean>()
   for (const [sheet, whose] of sheets) marks.set(await fingerprint(sheet), whose)
   const knownTitles = new Set([...known].map(name => nameKey(titleOf(name))))
-  const theirPages = pages.filter(({ campaignId, title, sheetMark }) => {
+  const theirPages = pages.filter(({ campaignId, title, sheetMark, characterSite }) => {
     // Under their own name, which is no character's.
     if (sheetMark === NO_CHARACTER) return false
+    if (characterSite !== null) return characterSite === site
     const byName = titled.get(at(campaignId, nameKey(title)))
     return (
       (sheetMark === null ? undefined : marks.get(sheetMark)) ??

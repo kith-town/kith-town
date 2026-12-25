@@ -19,6 +19,7 @@ import {
   kithNamesHere,
   provisionInput,
   seatedOf,
+  charactersOf,
   renamedOf,
   shownOf,
   siteGateway,
@@ -559,6 +560,16 @@ describe('renamedOf', () => {
     expect(renamedOf({ kithCampaignId: 'not one', name: 'The Long Road' })).toBeNull()
     expect(renamedOf({ kithCampaignId: 'c-1', name: ' ' })).toBeNull()
     expect(renamedOf(null)).toBeNull()
+  })
+})
+
+describe('charactersOf', () => {
+  it('reads the campaign as Kith and as the site name it', () => {
+    const asked = { kithCampaignId: 'c-1', siteCampaignId: 'g1' }
+    expect(charactersOf({ ...asked, more: 1 })).toEqual(asked)
+    expect(charactersOf({ ...asked, kithCampaignId: 'not one' })).toBeNull()
+    expect(charactersOf({ ...asked, siteCampaignId: '' })).toBeNull()
+    expect(charactersOf(null)).toBeNull()
   })
 })
 

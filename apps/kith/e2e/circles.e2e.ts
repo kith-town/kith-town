@@ -41,6 +41,7 @@ const person = (name: string, tables: object[], more: object = {}) => ({
   botDms: true,
   bot: false,
   characters: [],
+  charactersAway: [],
   ...more
 })
 const ADA = person('Ada', [seat(ROAD, { role: 'gm' }), seat(MARSH, { role: 'gm' })])

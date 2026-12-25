@@ -70,6 +70,8 @@ export interface PageRow {
   player: Person | null
   /** That player has no character yet, so the page has their own name. */
   noCharacter: boolean
+  /** The game site that couldn't say whom they play just now, by its name. */
+  characterAway?: string
 }
 
 export async function peopleOf(env: Env, ids: (PersonId | null)[]): Promise<Map<string, Person>> {
@@ -84,19 +86,23 @@ export async function peopleOf(env: Env, ids: (PersonId | null)[]): Promise<Map<
   return new Map(rows.map(row => [row.id, personFrom(row)]))
 }
 
-const rowOf = (reader: Reader, page: WikiPage, people: Map<string, Person>): PageRow => ({
-  slug: page.slug,
-  title: page.title,
-  oldTitles: page.oldTitles
-    .filter(old => (reader.gm || !old.gm) && !sameName(old.title, page.title))
-    .map(old => old.title),
-  kind: page.kind,
-  summary: page.summary,
-  pictureUrl: page.pictureUrl,
-  hidden: page.hidden === 1,
-  player: (page.playerId && people.get(page.playerId)) || null,
-  noCharacter: page.sheetMark === NO_CHARACTER && reader.playing.has(page.id)
-})
+const rowOf = (reader: Reader, page: WikiPage, people: Map<string, Person>): PageRow => {
+  const playing = reader.playing.get(page.id)
+  return {
+    slug: page.slug,
+    title: page.title,
+    oldTitles: page.oldTitles
+      .filter(old => (reader.gm || !old.gm) && !sameName(old.title, page.title))
+      .map(old => old.title),
+    kind: page.kind,
+    summary: page.summary,
+    pictureUrl: page.pictureUrl,
+    hidden: page.hidden === 1,
+    player: (page.playerId && people.get(page.playerId)) || null,
+    noCharacter: page.sheetMark === NO_CHARACTER && playing !== undefined && !playing.away,
+    ...(playing?.away ? { characterAway: playing.away } : {})
+  }
+}
 
 /** Its pages, or those with every word of a search in them. */
 export async function listPages(env: Env, reader: Reader, search = ''): Promise<PageRow[]> {

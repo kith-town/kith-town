@@ -3,8 +3,6 @@
 For every coding agent. The repo root's `AGENTS.md` covers the kit, review and merging; this
 file covers Kith: the rules that are easy to violate by accident. `web/` is its site, beside the
 Worker. It takes the kit from the workspace, so a kit change and Kith's use of it land together.
-Its first specification and older issues are in the archived
-[alxjrvs/kith-town](https://github.com/alxjrvs/kith-town/issues/1).
 
 ## Invariants
 
@@ -19,9 +17,12 @@ Its first specification and older issues are in the archived
   R2 bucket. A campaign's wiki has its own tables too, as every save of a page is kept
   (`src/hub/wiki.ts`). EmDash (kith-cms) is retired: never bring back a CMS binding. Anything a
   rule reads (rosters, attendance, schedules, signups, visibility of a table) stays in
-  its own tables. A player's own character stays on their roster row, and a session's
+  its own tables. A character written by hand stays on its player's roster row, and a session's
   episode name on the session row. The site's own copy (its front page, the games hub)
   is neither: it is code, in `src/site-copy.ts`, and changes by pull request. `docs/CMS.md`.
+- **A game site's characters are read, never copied** (Jrvs, Dec 25). Show one through
+  `charactersOn` (`src/site-characters.ts`), never off a roster row or signup. From a site that
+  is `away`, say it couldn't be loaded, never "none" or an old name.
 - **A campaign never needs Discord** (Jrvs, Dec 22: "That is just a helpful addition").
   A circle may have no server and a person no Discord, so whatever a post, DM or button
   does can also be done and heard of on Kith.town (the Inbox, the campaign's tabs, email
@@ -85,8 +86,6 @@ Its first specification and older issues are in the archived
   site. Every read of the scheduling channel goes through `src/projection/staging.ts`.
   Everything made in a test circle (`circles.staging`, never Kith's own) is a test; its
   scheduling channel is a test server's, so a test there may fall back to it.
-- **No needless scrolling** (Jrvs): a page scrolls only when its content demands it. On a short page
-  the footer sits at the foot of the screen (`#root` is a screen-tall column), in the flow, never fixed.
 - Every component id goes through `src/discord/custom-id.ts` (the kit's `customIds`), and a new
   action joins its `ACTIONS`. Unknown ids must degrade to the retired-post response, never to
   "interaction failed". The request check and command registration are the kit's too

@@ -310,10 +310,9 @@ export const campaigns = sqliteTable(
      * zone (`src/campaigns/break.ts`). Null for a break its GM ends, and off one.
      */
     backOn: text('back_on'),
-    /**
-     * Retired: whether a date poll could close itself. Nothing reads or writes it
-     * now; the column stays until a later migration drops it.
-     */
+    /** Concluded, when who played whom was written on its roster (`src/site-characters.ts`). */
+    charactersKeptAt: integer('characters_kept_at'),
+    /** Retired: nothing reads or writes it. The column stays until a later migration drops it. */
     autoResolvePolls: integer('auto_resolve_polls').notNull().default(0),
     /**
      * The hour of the day-of reminder, on the session's own day in its

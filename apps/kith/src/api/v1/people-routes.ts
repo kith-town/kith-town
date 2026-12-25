@@ -9,6 +9,7 @@ import { json, refusal, refuse, type V1Env } from './http.ts'
 import { Person } from './schemas.ts'
 import { tablesOf } from './table-routes.ts'
 import { placesAt } from '../../campaigns/claims.ts'
+import { NOBODY, type Played, charactersOn, keptAt } from '../../site-characters.ts'
 import { learnBots } from '../../campaigns/ghosts.ts'
 
 /**
@@ -64,7 +65,10 @@ export const PersonAtYourTables = z
       description:
         'Whether Discord says this account is a bot. A bot is made a ghost where it sits.'
     }),
-    characters: z.array(z.string())
+    characters: z.array(z.string()),
+    charactersAway: z.array(z.string()).openapi({
+      description: 'The game sites that couldn’t say whom they play just now, by name.'
+    })
   })
   .openapi('PersonAtYourTables')
 
@@ -101,7 +105,6 @@ export async function peopleOf(env: Env, userId: PersonId, now: Date): Promise<P
       campaignId: schema.campaignMembers.campaignId,
       userId: schema.campaignMembers.userId,
       role: schema.campaignMembers.role,
-      character: schema.campaignMembers.characterName,
       ghost: schema.campaignMembers.ghost,
       bot: schema.users.bot,
       username: schema.users.username,
@@ -126,13 +129,13 @@ export async function peopleOf(env: Env, userId: PersonId, now: Date): Promise<P
       .where(inArray(schema.users.id, some))
       .all())
       known.set(user.id, user)
-  const signedUp = places.flatMap(({ campaignId, userId: id, characterName }) => {
+  const signedUp = places.flatMap(({ campaignId, userId: id }) => {
     const user = known.get(id)
     if (!user) return []
     const { bot, username, globalName, avatar, discordId, dmState, botDms } = user
     return [
       {
-        ...{ campaignId, userId: id, character: characterName, role: 'player' as const, ghost: 0 },
+        ...{ campaignId, userId: id, role: 'player' as const, ghost: 0 },
         ...{ bot, username, globalName, avatar, discordId, dmState, botDms }
       }
     ]
@@ -207,6 +210,14 @@ export async function peopleOf(env: Env, userId: PersonId, now: Date): Promise<P
       })
   }
 
+  const playedAt = new Map(
+    await Promise.all(
+      ids.map(async id => {
+        const [characters, kept] = await Promise.all([charactersOn(env, id), keptAt(env, id)])
+        return [id, { characters, kept }] as const
+      })
+    )
+  )
   const people = new Map<string, PeopleAtYourTables['people'][number]>()
   for (const [seat, waiting] of [
     ...seats.map(row => [row, false] as const),
@@ -232,7 +243,8 @@ export async function peopleOf(env: Env, userId: PersonId, now: Date): Promise<P
           // As `dmPlayers` reads it: somebody who never signed in has not said no.
           botDms: seat.botDms !== 0,
           bot: seat.bot === 1,
-          characters: []
+          characters: [],
+          charactersAway: []
         }
         people.set(seat.userId, made)
         return made
@@ -244,8 +256,14 @@ export async function peopleOf(env: Env, userId: PersonId, now: Date): Promise<P
       ghost: seat.ghost === 1,
       signedUp: waiting
     })
-    if (seat.character && !entry.characters.includes(seat.character))
-      entry.characters.push(seat.character)
+    const here = playedAt.get(seat.campaignId)
+    const kept = here?.kept.get(seat.userId) ?? NOBODY
+    const { name, away }: Played =
+      seat.role === 'gm' || !here
+        ? { name: kept.characterName, sheetUrl: null }
+        : here.characters.of(seat.userId, kept)
+    if (name && !entry.characters.includes(name)) entry.characters.push(name)
+    if (away && !entry.charactersAway.includes(away)) entry.charactersAway.push(away)
   }
 
   for (const entry of people.values()) entry.tables.sort((a, b) => a.name.localeCompare(b.name))

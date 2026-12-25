@@ -9,6 +9,7 @@ import { isMemberOf, isPlayingIn } from './membership.ts'
 import { personFrom, type Person } from './people.ts'
 import { canAct, runsCircle, type Viewer } from './visibility.ts'
 import { SITE_IDS, type Site } from '../sites.ts'
+import { type Played, charactersOn } from '../site-characters.ts'
 import { charactersFor, type CmsCharacter } from '../cms/content.ts'
 import { playedBy } from '../logs/own-recap.ts'
 import { withoutLinks } from '../wiki-words.ts'
@@ -40,8 +41,12 @@ export interface Seat {
   sheetUrl: string | null
   /** This seat is the viewer's own, and its character theirs to write. */
   mine: boolean
-  /** On the viewer's own: the game site its character was last saved from, if one was. */
+  /** On the viewer's own: the game site its character is from, or was saved from. */
   characterSite?: Site
+  /** The game site anybody's is from. Kith's own to know: the API leaves it out. */
+  characterFrom?: Site
+  /** The game site that couldn't say whom they play just now, by its name. */
+  characterAway?: string
   /** Held by a signup while the campaign forms, not yet on its roster. */
   signup?: true
   role: 'gm' | 'player'
@@ -330,10 +335,10 @@ export async function campaignRoster(
   viewerId: string | undefined
 ): Promise<Seat[]> {
   const d = db(env)
-  // A character is kept in the words table, per game and player (docs/CMS.md),
-  // or by the player themselves on this page. Theirs wins once they've
-  // written it; until then the CMS's wins over the name given at signup.
-  const [members, characters] = await Promise.all([
+  // A character is its game site's to say, where the campaign has one. One written by hand is in
+  // the words table, per game and player (docs/CMS.md), or is the player's own from this page:
+  // theirs wins once they've written it; until then the CMS's wins over the name given at signup.
+  const [members, characters, now] = await Promise.all([
     d
       .select({ member: schema.campaignMembers, user: schema.users })
       .from(schema.campaignMembers)
@@ -341,7 +346,8 @@ export async function campaignRoster(
       .where(eq(schema.campaignMembers.campaignId, listing.id))
       .orderBy(asc(schema.campaignMembers.joinedAt))
       .all(),
-    charactersFor(env, listing.id)
+    charactersFor(env, listing.id),
+    charactersOn(env, listing.id)
   ])
   const characterOf = (
     user: { id: PersonId; discordId: DiscordId | null; username: string | null },
@@ -361,21 +367,22 @@ export async function campaignRoster(
   ) => {
     const person = showPeople || role === 'gm' ? personFrom(user) : null
     // One a GM played before they ran it is kept, not shown: they may play again one day.
-    const { character, sheetUrl } =
-      role === 'gm'
-        ? { character: null, sheetUrl: null }
-        : row.characterSetAt !== null
-          ? { character: row.characterName, sheetUrl: row.characterSheetUrl }
-          : characterOf(user, row.characterName)
+    const played: Played = role === 'gm' ? { name: null, sheetUrl: null } : now.of(user.id, row)
+    const { character, sheetUrl } = played.unsaid
+      ? characterOf(user, played.name)
+      : { character: played.name, sheetUrl: played.sheetUrl }
     const mine = viewerId !== undefined && row.userId === viewerId && role === 'player'
-    const characterSite = mine ? SITE_IDS.find(site => site === row.characterSite) : undefined
+    const savedFrom =
+      played.site ?? (character ? SITE_IDS.find(site => site === row.characterSite) : undefined)
     return {
       person,
       character,
       // A sheet can say whose it is, which is the table's to know.
       sheetUrl: showPeople || mine ? sheetUrl : null,
       mine,
-      ...(characterSite ? { characterSite } : {}),
+      ...(mine && savedFrom ? { characterSite: savedFrom } : {}),
+      ...(savedFrom ? { characterFrom: savedFrom } : {}),
+      ...(played.away ? { characterAway: played.away } : {}),
       role
     }
   }

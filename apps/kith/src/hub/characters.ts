@@ -2,7 +2,7 @@ import type { PersonId } from '../people.ts'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
-import { linksTo } from '../privacy/characters.ts'
+import { linksTo } from '../site-hosts.ts'
 import type { Site } from '../sites.ts'
 
 /**

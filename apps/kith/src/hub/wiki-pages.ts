@@ -25,6 +25,8 @@ export const NO_CHARACTER = 'none'
 export interface Playing {
   person: PersonId
   sheetUrl: string | null
+  /** The game site that couldn't say whom they play just now: this may be the page of one from before. */
+  away?: string
 }
 
 export interface Reader {

@@ -1,7 +1,7 @@
 // What the parts of <st-wiki> (../kith/wiki.ts) all draw: a page's picture, the mark on what
 // only its GM sees, and the look of both.
 import { kindOne } from '@kithtown/core/kith'
-import type { WikiMention } from '@kithtown/core/kith'
+import type { WikiMention, WikiRow } from '@kithtown/core/kith'
 import { css, html, nothing, svg } from 'lit'
 import type { CSSResult, TemplateResult } from 'lit'
 
@@ -219,3 +219,13 @@ export const bits: CSSResult = css`
     border-color: var(--_danger-ink);
   }
 `
+
+/** Who plays the character a page is of, if it is of one. */
+export const playedBy = ({ player, noCharacter, characterAway }: WikiRow): string =>
+  characterAway && player
+    ? `Played by ${player.name}. Their character couldn’t be loaded from ${characterAway} just now.`
+    : noCharacter
+      ? 'No character yet'
+      : player
+        ? `Played by ${player.name}`
+        : ''

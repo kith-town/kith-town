@@ -151,6 +151,8 @@ export interface WikiRow extends Titled {
   readonly player: Named | null
   /** That player has no character yet, so the page has their own name. */
   readonly noCharacter?: boolean | undefined
+  /** The game site that couldn't say whom that player plays just now, by its name. */
+  readonly characterAway?: string | undefined
 }
 
 export interface WikiList {

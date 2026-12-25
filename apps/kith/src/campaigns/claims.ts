@@ -62,7 +62,6 @@ function formingPlaces(env: Env, which: SQL) {
       campaignId: schema.campaigns.id,
       staging: schema.campaigns.staging,
       userId: schema.signups.userId,
-      characterName: schema.signups.characterName,
       botDms: schema.users.botDms,
       dmState: schema.users.dmState,
       offAt: schema.users.offAt
