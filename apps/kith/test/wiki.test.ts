@@ -131,6 +131,14 @@ describe('the wiki', () => {
     expect((await page(BRAM, other)).kind).toBe('Factions')
   })
 
+  it('has an address for every title, though it holds only a mark or no Latin letter', async () => {
+    const slugs: string[] = []
+    for (const title of ['Règles de la maison', 'ガス', 'カス', 'Правила', 'Глава 1'])
+      slugs.push(await add(ADA, { title }))
+    expect(slugs).toEqual(['regles-de-la-maison', 'page', 'page-2', 'page-3', '1'])
+    expect(await page(ADA, 'page-2')).toMatchObject({ title: 'カス' })
+  })
+
   it('keeps only pictures uploaded to Kith.town', async () => {
     const outside = { ...blank, title: 'X', pictureUrl: 'https://example.com/x.png' }
     expect((await send('POST', ADA, '', outside)).status).toBe(400)
