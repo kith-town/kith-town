@@ -12125,6 +12125,8 @@ export type components = {
             hidden: boolean;
             /** @description On a character’s page, who plays them. */
             player: components["schemas"]["Person"] | null;
+            /** @description That player has no character yet, so the page has their own name. */
+            noCharacter: boolean;
         };
         WikiPage: components["schemas"]["WikiRow"] & {
             /** @description What a change to it names. Its address can go to another page, its id never does. */
@@ -12138,7 +12140,7 @@ export type components = {
             changedBy: components["schemas"]["Person"] | null;
             changedAt: number | null;
             sheetUrl: string | null;
-            /** @description A character in the party now, which says what it is called. */
+            /** @description A player’s in the party now, which says what it is called. */
             played: boolean;
             mayWrite: boolean;
             /** @description Yours to hide and delete: you are its GM. */

@@ -140,6 +140,7 @@ declare module 'svelte/elements' {
       readonly 'runs-label'?: string | undefined
       readonly 'players-label'?: string | undefined
       readonly 'empty-label'?: string | undefined
+      readonly 'no-character-label'?: string | undefined
     }
     'st-link-dialog': Base & {
       readonly open?: boolean | undefined

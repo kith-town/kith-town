@@ -1272,6 +1272,11 @@
         "name": "emptyLabel",
         "type": "string",
         "attribute": "empty-label"
+      },
+      {
+        "name": "noCharacterLabel",
+        "type": "string",
+        "attribute": "no-character-label"
       }
     ],
     "events": []

@@ -20,9 +20,21 @@ describe('<st-campaign-people>', () => {
       { name: 'Mira', runs: true }
     ])
     expect(labels(root)).toEqual(['Run by', 'Players'])
-    expect([...root.querySelectorAll('.name')].map(name => name.textContent)).toEqual([
+    expect([...root.querySelectorAll('.first')].map(first => first.textContent)).toEqual([
       'Mira',
-      'Tomas'
+      'Oriel'
+    ])
+  })
+
+  test('a player is under their character, or under that they have none', async () => {
+    const root = await mount([{ name: 'Tomas', detail: 'Oriel' }, { name: 'Ada' }])
+    expect([...root.querySelectorAll('.first')].map(first => first.textContent)).toEqual([
+      'Oriel',
+      'No character yet'
+    ])
+    expect([...root.querySelectorAll('.under')].map(under => under.textContent)).toEqual([
+      'Tomas',
+      'Ada'
     ])
   })
 

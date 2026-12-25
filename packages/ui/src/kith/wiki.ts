@@ -414,7 +414,7 @@ export class StWiki extends StElement {
 
   /** What a page says of itself in a list: its line, or who plays it. */
   #row(page: WikiRow): TemplateResult {
-    const line = page.summary || (page.player ? `Played by ${page.player.name}` : '')
+    const line = page.summary || playedBy(page)
     return this.#link(
       { page: page.slug },
       html`${pictureOf(page)}<span><b>${page.title}</b>${line ? html`<small>${line}</small>` : nothing}</span
@@ -486,7 +486,7 @@ export class StWiki extends StElement {
       <article class="box" part="section">
         <div class="words">
           <h2 id="title" part="heading" tabindex="-1">${page.title}</h2>
-          ${page.player ? html`<p class="small">Played by ${page.player.name}</p>` : nothing}
+          ${playedBy(page) ? html`<p class="small">${playedBy(page)}</p>` : nothing}
           ${page.hidden ? gmOnly() : nothing}
           ${page.summary ? html`<p class="muted">${page.summary}</p>` : nothing}
           ${
@@ -593,5 +593,8 @@ export class StWiki extends StElement {
     ></st-wiki-history>`
   }
 }
+
+const playedBy = ({ player, noCharacter }: WikiRow): string =>
+  noCharacter ? 'No character yet' : player ? `Played by ${player.name}` : ''
 
 define('st-wiki', StWiki)

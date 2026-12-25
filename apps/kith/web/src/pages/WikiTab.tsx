@@ -135,9 +135,12 @@ function Search({ q, onSearch }: { q: string; onSearch: (words: string) => void 
   )
 }
 
+const playedBy = ({ player, noCharacter }: WikiRow) =>
+  noCharacter ? 'No character yet' : player ? `Played by ${player.name}` : ''
+
 /** What a page says of itself in a list: its line, or who plays it. */
 function Row({ slug, page }: { slug: string; page: WikiRow }) {
-  const line = page.summary || (page.player ? `Played by ${page.player.name}` : '')
+  const line = page.summary || playedBy(page)
   return (
     <Link to="/games/$slug/wiki/$page" params={{ slug, page: page.slug }}>
       <WikiPicture page={page} />
@@ -246,7 +249,7 @@ function Article({ page }: { page: WikiPage }) {
     <article className="panel wiki-page">
       <div className="wiki-words">
         <h2>{page.title}</h2>
-        {page.player ? <p className="muted small">Played by {page.player.name}</p> : null}
+        {playedBy(page) ? <p className="muted small">{playedBy(page)}</p> : null}
         {page.hidden ? <HiddenMark /> : null}
         {page.summary ? <p className="wiki-lead">{page.summary}</p> : null}
         {page.body ? (

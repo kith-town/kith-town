@@ -24,6 +24,7 @@ interface Row {
   hidden: boolean
   oldTitles: string[]
   player: { name: string } | null
+  noCharacter: boolean
 }
 interface View extends Row {
   id: string
@@ -46,8 +47,11 @@ const read = async <T>(who: string, path = ''): Promise<T> => {
   expect(res.status).toBe(200)
   return res.json()
 }
-const list = async (who: string, q = '') =>
+const everyPage = async (who: string, q = '') =>
   (await read<{ pages: Row[] }>(who, q && `?q=${encodeURIComponent(q)}`)).pages
+/** Without those of players who have no character yet, which every campaign has. */
+const list = async (who: string, q = '') =>
+  (await everyPage(who, q)).filter(page => !page.noCharacter)
 const titles = async (who: string, q = '') => (await list(who, q)).map(page => page.title)
 const page = (who: string, slug: string) => read<View>(who, `/${slug}`)
 const send = async (method: string, who: string, path: string, body: object) =>
@@ -407,11 +411,68 @@ describe('a character’s page', () => {
     expect(await titles(BRAM)).toEqual(['Rook', 'Wren'])
   })
 
+  it('has the player’s own name until they have a character, who takes it over', async () => {
+    expect(await everyPage(BRAM)).toMatchObject([
+      { title: 'Ada', kind: 'character', noCharacter: true, player: { name: 'Ada' } },
+      { title: 'Bram', kind: 'character', noCharacter: true, player: { name: 'Bram' } }
+    ])
+    expect(await page(ADA, 'ada')).toMatchObject({ played: true, mayWrite: true, sheetUrl: null })
+    const oda = await add(BRAM, { title: 'Oda', body: 'Owed by [[Ada]].' })
+    await save(ADA, 'ada', { body: 'A driver, I think.' })
+    await plays(ADA, 'Rook', 'https://example.com/rook')
+    expect((await everyPage(BRAM)).map(one => one.title)).toEqual(['Bram', 'Oda', 'Rook'])
+    expect(await page(BRAM, 'ada')).toMatchObject({
+      title: 'Rook',
+      noCharacter: false,
+      body: 'A driver, I think.',
+      mentions: [{ title: 'Oda' }]
+    })
+    expect((await page(BRAM, oda)).body).toBe('Owed by [[Ada]].')
+    // Between characters, that page is still theirs.
+    await plays(ADA, null)
+    expect((await everyPage(BRAM)).map(one => one.title)).toEqual(['Bram', 'Oda', 'Rook'])
+  })
+
+  it('goes with a player who never had a character, unless somebody wrote on it', async () => {
+    expect(await everyPage(MORGAN)).toHaveLength(2)
+    await save(BRAM, 'bram', { body: 'Late, always.' })
+    for (const who of [ADA, BRAM])
+      await call('POST', '/api/v1/campaigns/umbra/leave', await as(who), {})
+    expect((await everyPage(MORGAN)).map(one => one.title)).toEqual(['Bram'])
+  })
+
+  it('is the one written by hand before, where there is one', async () => {
+    await save(BRAM, 'bram', { body: 'Late, always.' })
+    for (const [who, name] of [
+      [ADA, 'Rook'],
+      [BRAM, 'Wren']
+    ] as const) {
+      await add(MORGAN, { title: name, kind: 'character', body: 'Drives.' })
+      await plays(who, name)
+    }
+    // What was written on one of their own stays.
+    expect(await everyPage(ADA)).toMatchObject([
+      { title: 'Bram', noCharacter: false },
+      { title: 'Rook', player: { name: 'Ada' } },
+      { title: 'Wren', player: { name: 'Bram' } }
+    ])
+  })
+
+  it('leaves links to a page somebody named the same leading there', async () => {
+    const npc = await add(MORGAN, { title: 'Zed', body: 'Sells rope.' })
+    const oda = await add(BRAM, { title: 'Oda', body: 'Owes [[Zed]].' })
+    await addMember('umbra', ZED)
+    expect(await everyPage(ZED)).toHaveLength(5)
+    expect((await page(ZED, npc)).mentions).toMatchObject([{ title: 'Oda' }])
+    expect((await page(ZED, 'zed-2')).mentions).toEqual([])
+    expect(oda).toBe('oda')
+  })
+
   it('says nothing of a hidden page of the same name', async () => {
     await add(MORGAN, { title: 'Rook', body: 'The real one.', hidden: true })
     await plays(ADA, 'Rook')
-    expect(await list(ADA)).toMatchObject([{ slug: 'rook', kind: 'character' }])
-    expect((await page(ADA, 'rook')).body).toBe('')
+    expect(await list(ADA)).toMatchObject([{ slug: 'ada', title: 'Rook', kind: 'character' }])
+    expect((await page(ADA, 'ada')).body).toBe('')
   })
 
   it('is made once, however many look at once', async () => {

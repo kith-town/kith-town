@@ -49,7 +49,10 @@ const Row = z
     summary: z.string(),
     pictureUrl: z.string().nullable(),
     hidden: z.boolean().openapi({ description: 'Only its GM is ever told of one that is.' }),
-    player: orNull(Person).openapi({ description: 'On a character’s page, who plays them.' })
+    player: orNull(Person).openapi({ description: 'On a character’s page, who plays them.' }),
+    noCharacter: z.boolean().openapi({
+      description: 'That player has no character yet, so the page has their own name.'
+    })
   })
   .openapi('WikiRow')
 
@@ -85,7 +88,7 @@ const Page = Row.extend({
   sheetUrl: z.string().nullable(),
   played: z
     .boolean()
-    .openapi({ description: 'A character in the party now, which says what it is called.' }),
+    .openapi({ description: 'A player’s in the party now, which says what it is called.' }),
   mayWrite: z.boolean(),
   mayRun: z.boolean().openapi({ description: 'Yours to hide and delete: you are its GM.' }),
   mentions: z.array(Mention)
@@ -288,7 +291,7 @@ export function wikiRoutes(v1: OpenAPIHono<V1Env>) {
         return refuse(
           c,
           'conflict',
-          'This character is in the party, so their page stays while they are.'
+          'This player is in the party, so their page stays while they are.'
         )
       case 'taken':
         return refuse(c, 'conflict', `There’s already a page called ${outcome.title}.`)

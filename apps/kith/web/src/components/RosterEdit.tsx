@@ -315,12 +315,17 @@ function Row({
     <li ref={row}>
       <Face person={person} />
       <div className="short-row-words">
-        <strong>{person.name}</strong>
-        {gm ? <span className="gm-word"> GM</span> : null}
-        {editing ? null : (
-          <p className="muted">
-            {characterName ?? (gm ? 'Runs the campaign' : 'No character yet')}
-          </p>
+        {gm ? (
+          <>
+            <strong>{person.name}</strong>
+            <span className="gm-word"> GM</span>
+            {editing ? null : <p className="muted">{characterName ?? 'Runs the campaign'}</p>}
+          </>
+        ) : (
+          <>
+            <strong>{characterName ?? <span className="muted">No character yet</span>}</strong>
+            <p className="muted">{person.name}</p>
+          </>
         )}
       </div>
       {editing ? (

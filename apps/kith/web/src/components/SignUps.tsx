@@ -16,13 +16,26 @@ import { Failed } from './Notice.tsx'
  * with their answer, and the one switch for whether its page takes asks at all.
  */
 
-function Named({ person, as = null }: { person: Person; as?: string | null }) {
+function Named({
+  person,
+  as
+}: {
+  person: Person
+  /** Who they play, or null for nobody yet. Left out, they have no seat to play one in. */
+  as?: string | null
+}) {
   return (
     <span className="person">
       <Face person={person} />
       <span>
-        {person.name}
-        {as ? <span className="muted"> as {as}</span> : null}
+        {as === undefined ? (
+          person.name
+        ) : (
+          <>
+            <strong>{as ?? <span className="muted">No character yet</span>}</strong>
+            <small className="muted">{person.name}</small>
+          </>
+        )}
       </span>
     </span>
   )
@@ -191,7 +204,10 @@ export function SignUps({
                 <ul className="people-list">
                   {people.map(s => (
                     <li key={s.person.id}>
-                      <Named person={s.person} as={s.characterName} />
+                      <Named
+                        person={s.person}
+                        {...(state === 'interested' ? {} : { as: s.characterName })}
+                      />
                       {state === 'interested' ? null : (
                         <SendButton
                           size="sm"

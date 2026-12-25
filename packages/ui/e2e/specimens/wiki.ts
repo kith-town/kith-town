@@ -64,6 +64,11 @@ const PAGES: readonly WikiPage[] = [
     played: true,
     sheetUrl: 'https://example.test/sheet'
   }),
+  page('ada-grey', 'Ada Grey', 'character', {
+    player: { name: 'Ada Grey' },
+    noCharacter: true,
+    played: true
+  }),
   ODA,
   page('salt-gate', 'Salt Gate', 'place', { summary: 'Where the ferry lands.' }),
   page('first-keeper', 'The first keeper', 'lore'),
@@ -75,7 +80,7 @@ const EDITS: readonly WikiEdit[] = [
   { id: 1, by: null, at: 1_765_000_000, gmOnly: true, current: false }
 ]
 
-/** A Kith.town of five pages, and one more for its GM. */
+/** A Kith.town of six pages, and one more for its GM. */
 function door(
   runs: boolean,
   pages: readonly WikiPage[] = runs ? [...PAGES, HOB] : PAGES

@@ -19,6 +19,7 @@ import { personFrom, type Person } from './people.ts'
 import { followParty } from './wiki-characters.ts'
 import {
   type Database,
+  NO_CHARACTER,
   type OfCampaign,
   type Reader,
   type WikiPage,
@@ -67,6 +68,8 @@ export interface PageRow {
   hidden: boolean
   /** On a character's page, who plays them. */
   player: Person | null
+  /** That player has no character yet, so the page has their own name. */
+  noCharacter: boolean
 }
 
 export async function peopleOf(env: Env, ids: (PersonId | null)[]): Promise<Map<string, Person>> {
@@ -91,7 +94,8 @@ const rowOf = (reader: Reader, page: WikiPage, people: Map<string, Person>): Pag
   summary: page.summary,
   pictureUrl: page.pictureUrl,
   hidden: page.hidden === 1,
-  player: (page.playerId && people.get(page.playerId)) || null
+  player: (page.playerId && people.get(page.playerId)) || null,
+  noCharacter: page.sheetMark === NO_CHARACTER && reader.playing.has(page.id)
 })
 
 /** Its pages, or those with every word of a search in them. */

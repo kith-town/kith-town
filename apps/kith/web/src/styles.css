@@ -1324,20 +1324,20 @@ label.row:has(> input:is([type='checkbox'], [type='radio'])) {
   color: var(--lead);
   font-weight: 600;
 }
-.roster-user {
-  font-family: var(--font-small);
+.roster-who {
+  overflow-wrap: anywhere;
 }
-.roster-character {
-  font-weight: 600;
+.roster-who > :is(strong, small) {
+  display: block;
+}
+.roster-who > small {
+  font-size: var(--text-meta);
 }
 .roster td.roster-said {
   text-align: right;
   font-size: var(--text-meta);
 }
 @media (min-width: 641px) {
-  .roster-user {
-    width: 38%;
-  }
   .roster-said {
     white-space: nowrap;
   }
@@ -3086,6 +3086,11 @@ a.month-session:hover {
 .person img {
   border-radius: 50%;
   flex: none;
+}
+.person small {
+  display: block;
+  font-size: var(--text-meta);
+  font-weight: 400;
 }
 .pitch-row {
   display: grid;

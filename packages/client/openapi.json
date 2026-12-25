@@ -4168,6 +4168,10 @@
               }
             ],
             "description": "On a character’s page, who plays them."
+          },
+          "noCharacter": {
+            "type": "boolean",
+            "description": "That player has no character yet, so the page has their own name."
           }
         },
         "required": [
@@ -4178,7 +4182,8 @@
           "summary",
           "pictureUrl",
           "hidden",
-          "player"
+          "player",
+          "noCharacter"
         ]
       },
       "WikiPage": {
@@ -4237,7 +4242,7 @@
               },
               "played": {
                 "type": "boolean",
-                "description": "A character in the party now, which says what it is called."
+                "description": "A player’s in the party now, which says what it is called."
               },
               "mayWrite": {
                 "type": "boolean"

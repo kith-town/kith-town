@@ -12,6 +12,7 @@ export interface CampaignPeopleProps {
   readonly runsLabel?: string | undefined
   readonly playersLabel?: string | undefined
   readonly emptyLabel?: string | undefined
+  readonly noCharacterLabel?: string | undefined
 }
 
 export const CampaignPeople: Wrapper<CampaignPeopleProps> =

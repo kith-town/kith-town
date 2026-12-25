@@ -351,7 +351,7 @@ export const RECORDS: Specimens = {
       markup: html`<st-campaign-people .people=${[
         { name: 'Mira Voss', runs: true },
         { name: 'Tomas', detail: 'Oriel the Lamplighter', href: '#oriel' },
-        { name: 'Ada Grey', detail: 'No character yet' }
+        { name: 'Ada Grey' }
       ]}><st-button slot="actions">Invite players</st-button></st-campaign-people>`
     },
     {

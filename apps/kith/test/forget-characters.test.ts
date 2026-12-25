@@ -120,6 +120,9 @@ describe('a site forgetting its characters', () => {
     expect((await pages()).sort()).toEqual([
       `by-hand: Ash (${ME})`,
       `elsewhere: Wren (${ME})`,
+      // With no character there now, their pages have their own name.
+      `old-link: Ada (${ME})`,
+      `private: Ada (${ME})`,
       `private: Wren (${OTHER})`,
       `shared: Ash (${ME})`,
       `third-party: Wren (${ME})`
