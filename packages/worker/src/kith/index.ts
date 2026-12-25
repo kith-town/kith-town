@@ -26,7 +26,8 @@
  *     copy a site keeps of a linked campaign, and how it asks Kith to change one;
  *   - {@link kithPicks}, {@link pickOnKith} and {@link KithStartRefusal}: starting a campaign that
  *     Kith keeps, and why it can't be;
- *   - {@link kithSafety}: what a campaign's Safety tab reads and writes there.
+ *   - {@link kithSafety}: what a campaign's Safety tab reads and writes there;
+ *   - {@link answerKithWiki}: its Wiki tab's requests, answered.
  *
  * Unbound, away or refusing, Kith shows nothing and the site's game plays on.
  */
@@ -86,6 +87,8 @@ export type { KithStartRefusalCode } from './start'
 export { KithStartRefusal, kithCampaignName, kithPicks, kithSaidNo, pickOnKith } from './start'
 export type { RenamedInput, ShownInput } from './told'
 export { KITH_CAMPAIGN_ID, renamedOf, shownOf } from './told'
+export type { KithWikiOptions } from './wiki'
+export { answerKithWiki } from './wiki'
 
 /** Why Kith provisioning or adoption refused: Kith shows the GM the message. */
 export class ProvisionRefusal extends Error {

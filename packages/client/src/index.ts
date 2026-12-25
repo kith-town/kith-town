@@ -134,6 +134,46 @@ export interface KithClient {
   ): Promise<Answer<'/homes/{slug}/lines/{id}', 'put'>>
   /** Take one off, for the campaign's GM. */
   removeLine(slug: string, id: string): Promise<Answer<'/homes/{slug}/lines/{id}', 'delete'>>
+  /**
+   * The wiki of a campaign you are in, as you may read it: every page, or those a search finds.
+   * Its writes are anybody's in the campaign, but a character's page is its player's and the GM's,
+   * and hiding and deleting are the GM's. Not through a token.
+   */
+  wiki(slug: string, search?: string): Promise<Answer<'/homes/{slug}/wiki', 'get'>>
+  wikiPage(slug: string, page: string): Promise<Answer<'/homes/{slug}/wiki/{page}', 'get'>>
+  addWikiPage(slug: string, body: Body<'/homes/{slug}/wiki', 'post'>): Promise<WikiSaved>
+  /** Change a page, naming the save it was begun from: `conflict` when somebody has saved it since. */
+  saveWikiPage(
+    slug: string,
+    page: string,
+    body: Body<'/homes/{slug}/wiki/{page}', 'put'>
+  ): Promise<WikiSaved>
+  hideWikiPage(slug: string, page: string, hidden: boolean): Promise<WikiSaved>
+  removeWikiPage(
+    slug: string,
+    page: string,
+    from: Body<'/homes/{slug}/wiki/{page}', 'delete'>
+  ): Promise<Answer<'/homes/{slug}/wiki/{page}', 'delete'>>
+  /** Every save of a page, newest first. */
+  wikiHistory(
+    slug: string,
+    page: string
+  ): Promise<Answer<'/homes/{slug}/wiki/{page}/history', 'get'>>
+  /** A page as one save left it. */
+  wikiEdit(
+    slug: string,
+    page: string,
+    edit: number
+  ): Promise<Answer<'/homes/{slug}/wiki/{page}/history/{edit}', 'get'>>
+  /** Put a page back as one save left it. */
+  putWikiBack(
+    slug: string,
+    page: string,
+    edit: number,
+    from: Body<'/homes/{slug}/wiki/{page}/history/{edit}', 'post'>
+  ): Promise<WikiSaved>
+  /** Keep a picture for a page; the answer is its address on Kith.town, `/media/<key>`. */
+  wikiPicture(slug: string, picture: ArrayBuffer, type: string): Promise<{ url: string }>
   /** The codes of conduct a campaign goes by: its own, and its GMs'. */
   conduct(slug: string): Promise<Answer<'/homes/{slug}/conduct', 'get'>>
   /** Leave its GM a suggestion, with your name or without. */
@@ -235,6 +275,9 @@ export interface KithClient {
    */
   changeCampaign(link: string, change: CampaignChange): Promise<CampaignChanged>
 }
+
+/** Where a page of a campaign's wiki is, once it is saved. */
+export type WikiSaved = Answer<'/homes/{slug}/wiki/{page}', 'put'>
 
 /** A game site's own campaign, as `siteCampaign` sends it. */
 export interface SiteCampaignBody {
@@ -350,14 +393,15 @@ export function kithClient(options: KithClientOptions = {}): KithClient {
   ): Promise<T> {
     const headers = new Headers(options.headers)
     headers.set('accept', 'application/json')
-    if (body !== undefined) headers.set('content-type', 'application/json')
+    const file = body instanceof Blob
+    if (body !== undefined) headers.set('content-type', file ? body.type : 'application/json')
     const response = await send(
       new Request(`${base}${path}`, {
         method,
         headers,
         // Only when asked: a Worker's Request has historically refused the field.
         ...(options.credentials ? { credentials: options.credentials } : {}),
-        ...(body === undefined ? {} : { body: JSON.stringify(body) })
+        ...(body === undefined ? {} : { body: file ? body : JSON.stringify(body) })
       })
     )
     const text = await response.text()
@@ -394,6 +438,22 @@ export function kithClient(options: KithClientOptions = {}): KithClient {
     addLine: (slug, body) => call('POST', `/homes/${id(slug)}/lines`, body),
     changeLine: (slug, line, body) => call('PUT', `/homes/${id(slug)}/lines/${id(line)}`, body),
     removeLine: (slug, line) => call('DELETE', `/homes/${id(slug)}/lines/${id(line)}`, {}),
+    wiki: (slug, search) =>
+      call('GET', `/homes/${id(slug)}/wiki${search ? `?q=${id(search)}` : ''}`),
+    wikiPage: (slug, page) => call('GET', `/homes/${id(slug)}/wiki/${id(page)}`),
+    addWikiPage: (slug, body) => call('POST', `/homes/${id(slug)}/wiki`, body),
+    saveWikiPage: (slug, page, body) => call('PUT', `/homes/${id(slug)}/wiki/${id(page)}`, body),
+    hideWikiPage: (slug, page, hidden) =>
+      call('PUT', `/homes/${id(slug)}/wiki/${id(page)}/hidden`, { hidden }),
+    removeWikiPage: (slug, page, from) =>
+      call('DELETE', `/homes/${id(slug)}/wiki/${id(page)}`, from),
+    wikiHistory: (slug, page) => call('GET', `/homes/${id(slug)}/wiki/${id(page)}/history`),
+    wikiEdit: (slug, page, edit) =>
+      call('GET', `/homes/${id(slug)}/wiki/${id(page)}/history/${edit}`),
+    putWikiBack: (slug, page, edit, from) =>
+      call('POST', `/homes/${id(slug)}/wiki/${id(page)}/history/${edit}`, from),
+    wikiPicture: (slug, picture, type) =>
+      call('POST', `/homes/${id(slug)}/wiki-pictures`, new Blob([picture], { type })),
     conduct: slug => call('GET', `/homes/${id(slug)}/conduct`),
     suggest: (slug, body) => call('POST', `/homes/${id(slug)}/suggestions`, body),
     character: (slug, body) => call('PUT', `/homes/${id(slug)}/character`, body),

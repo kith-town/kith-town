@@ -755,6 +755,19 @@
       }
     },
     "./astro/ghost": "./astro/Ghost.astro",
+    "./kith/wiki": {
+      "import": {
+        "types": "./dist/kith/wiki.d.ts",
+        "default": "./dist/kith/wiki.js"
+      }
+    },
+    "./kith/react/wiki": {
+      "import": {
+        "types": "./dist/kith/react/wiki.d.ts",
+        "default": "./dist/kith/react/wiki.js"
+      }
+    },
+    "./kith/astro/wiki": "./astro/kith/Wiki.astro",
     "./kith/tab": {
       "import": {
         "types": "./dist/kith/tab.d.ts",

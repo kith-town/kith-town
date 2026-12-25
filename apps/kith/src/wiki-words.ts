@@ -1,60 +1,21 @@
 /**
- * The wiki's own small language, for the site and the server alike: the kinds a page may be, and
- * `[[Title]]` or `[[Title|other words]]`, a link to the page with that title.
+ * The wiki's own small language, for the site and the server alike. What a game site needs of it
+ * too is the kit's (`@kithtown/core/kith`); here is what only the server does with a text's links.
  */
+import { wikiLinks, withoutLinks } from '@kithtown/core/kith'
 
-/** Every campaign's kinds, in order: what one page of it is, and what many are. */
-export const KINDS = [
-  { id: 'character', one: 'Character', many: 'Characters' },
-  { id: 'npc', one: 'NPC', many: 'NPCs' },
-  { id: 'place', one: 'Place', many: 'Places' },
-  { id: 'item', one: 'Item', many: 'Items' },
-  { id: 'lore', one: 'Lore', many: 'Lore' }
-] as const
-
-export const WIKI_LIMITS = {
-  title: 120,
-  kind: 40,
-  summary: 160,
-  body: 50_000,
-  gmNotes: 20_000,
-  pages: 1000
-} as const
-
-/** The biggest picture a wiki page takes. */
-export const WIKI_PICTURE_BYTES = 10 * 1024 * 1024
-export const WIKI_PICTURE_TYPES = [
-  'image/png',
-  'image/jpeg',
-  'image/webp',
-  'image/gif',
-  'image/avif'
-] as const
-
-export const kindNamed = (kind: string) => KINDS.find(one => one.id === kind)
-
-/** Whether two titles, or two kinds, are the same name. */
-export const sameName = (a: string, b: string): boolean => nameKey(a) === nameKey(b)
-export const nameKey = (name: string): string =>
-  name.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase()
-
-export const wikiLinks = (): RegExp => /\[\[([^[\]|\n]{1,160})(?:\|([^[\]\n]{1,300}))?\]\]/g
-
-export interface WikiLink {
-  title: string
-  words: string
-}
-
-/** Every link in a text, in order. */
-export const linksIn = (text: string): WikiLink[] =>
-  [...text.matchAll(wikiLinks())].map(([, title = '', words]) => ({
-    title: title.trim(),
-    words: (words ?? title).trim()
-  }))
-
-/** The words of a text with its links read as plain words, for wherever a link can't go. */
-export const withoutLinks = (text: string): string =>
-  text.replace(wikiLinks(), (_, title: string, words?: string) => (words ?? title).trim())
+export {
+  WIKI_KINDS as KINDS,
+  WIKI_LIMITS,
+  WIKI_PICTURE_BYTES,
+  WIKI_PICTURE_TYPES,
+  kindNamed,
+  linksIn,
+  nameKey,
+  sameName,
+  wikiLinks,
+  withoutLinks
+} from '@kithtown/core/kith'
 
 /**
  * A text as somebody may have it who can open only the pages `known` says. A link anywhere else

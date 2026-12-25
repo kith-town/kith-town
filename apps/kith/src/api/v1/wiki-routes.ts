@@ -17,12 +17,21 @@ import {
 import { historyOf, putBackEdit, readEdit } from '../../hub/wiki-history.ts'
 import type { Reader } from '../../hub/wiki-pages.ts'
 import { WIKI_LIMITS, WIKI_PICTURE_BYTES, WIKI_PICTURE_TYPES } from '../../wiki-words.ts'
-import { body, json, refusal, refuse, uploadGuard, writeGuard, type V1Env } from './http.ts'
+import {
+  body,
+  json,
+  otherDoor,
+  refusal,
+  refuse,
+  uploadGuard,
+  writeGuard,
+  type V1Env
+} from './http.ts'
 import { Person, orNull } from './schemas.ts'
 import { freshViewerIn } from './viewer.ts'
 import { actorOf } from './writes.ts'
 
-/** A campaign's wiki (`src/hub/wiki.ts`): for the people in it alone, on kith.town. */
+/** A campaign's wiki (`src/hub/wiki.ts`): for the people in it alone, on kith.town and its game's own site. */
 const Slug = z.object({ slug: z.string().min(1).max(80) })
 const PageAt = Slug.extend({ page: z.string().min(1).max(80) })
 const EditAt = PageAt.extend({ edit: z.coerce.number().int().positive() })
@@ -371,13 +380,14 @@ export function wikiRoutes(v1: OpenAPIHono<V1Env>) {
     const type = (c.req.header('content-type') ?? '').split(';')[0]!.trim().toLowerCase()
     if (!WIKI_PICTURE_TYPES.some(one => one === type))
       return refuse(c, 'unsupported', 'Kith.town keeps PNG, JPEG, WebP, GIF and AVIF pictures.')
-    // Its length up front, so one too big is refused before it is read.
-    const length = Number(c.req.header('content-length'))
+    // Its length up front, so one too big is refused before it is read. A game site has read it whole.
+    const read = otherDoor(c) ? await c.req.arrayBuffer() : undefined
+    const length = read?.byteLength ?? Number(c.req.header('content-length'))
     if (!Number.isFinite(length) || length <= 0)
       return refuse(c, 'invalid', 'Send the picture with its length.')
     if (length > WIKI_PICTURE_BYTES) return refuse(c, 'invalid', 'That picture is over 10 MB.')
     try {
-      const picture = await c.req.arrayBuffer()
+      const picture = read ?? (await c.req.arrayBuffer())
       const url = await upload(
         c.env,
         type,

@@ -26,6 +26,9 @@ import {
 } from './index'
 import { json, refuse } from './testing-answers'
 import { changed, firstCopy } from './testing-copy'
+import { type FakeWikiPage, wikiAnswer } from './testing-wiki'
+
+export type { FakeWikiPage } from './testing-wiki'
 
 type Lines = Answer<'/homes/{slug}/lines', 'get'>
 type Intent = 'in' | 'out' | 'maybe'
@@ -78,6 +81,8 @@ export interface FakeKithState {
   characters: FakeKithSent[]
   /** The campaign's lines and veils. */
   lines: Lines['lines']
+  /** The pages of its wiki, hidden ones too. */
+  wiki: FakeWikiPage[]
   /** The codes of conduct it goes by. */
   conduct: Answer<'/homes/{slug}/conduct', 'get'>
   /** What was left in its suggestion box. */
@@ -129,6 +134,7 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
     stopsUp: new Map(),
     characters: [],
     lines: [],
+    wiki: [],
     conduct: { campaign: null, gms: [] },
     suggestions: [],
     free: true,
@@ -392,6 +398,12 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
       return json<Answer<'/campaigns/{id}/leave', 'post'>>({ ok: true })
     }
     if (state.membersOnly && !sits(viewer)) return refuse(404, 'not_found')
+    const wiki = `/homes/${campaignId}/wiki`
+    if (route.includes(` ${wiki}`)) {
+      if (!sits(viewer)) return refuse(404, 'not_found')
+      const at = route.replace(wiki, '')
+      return wikiAnswer({ route: at, viewer, gm: viewer === gm, sent, pages: state.wiki })
+    }
     const line = route.match(/^DELETE \/homes\/([^/]+)\/lines\/([^/]+)$/)
     if (line !== null && line[1] === campaignId) {
       if (!sits(viewer)) return refuse(404, 'not_found')

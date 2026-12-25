@@ -1140,6 +1140,52 @@
     "events": []
   },
   {
+    "module": "kith/wiki",
+    "name": "Wiki",
+    "tag": "st-wiki",
+    "types": {
+      "kith/wiki": ["WikiDoor", "WikiGo", "WikiView"]
+    },
+    "reexportTypes": true,
+    "props": [
+      {
+        "name": "door",
+        "type": "WikiDoor",
+        "astro": false,
+        "doc": "The site's way to Kith.town (`wikiDoor`); the same one while the campaign is the same."
+      },
+      {
+        "name": "view",
+        "type": "WikiView",
+        "astro": false,
+        "doc": "What is open; none is the whole list."
+      },
+      {
+        "name": "to",
+        "type": "(view: WikiView) => string",
+        "astro": false,
+        "doc": "The address of a view on the site."
+      },
+      {
+        "name": "runner",
+        "type": "string"
+      },
+      {
+        "name": "drafts",
+        "type": "string",
+        "doc": "The site's name for this reader in this campaign, which words not saved yet are kept under."
+      }
+    ],
+    "events": [
+      {
+        "name": "onStWikiGo",
+        "event": "st-wiki-go",
+        "type": "CustomEvent<WikiGo>",
+        "doc": "A press in the wiki opened a view: put it in the address."
+      }
+    ]
+  },
+  {
     "module": "kith/tab",
     "name": "KithTab",
     "tag": "st-kith-tab",

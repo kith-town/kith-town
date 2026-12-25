@@ -102,3 +102,37 @@ export type SafetyChange =
     }
   | { readonly act: 'remove'; readonly id: string }
   | { readonly act: 'suggest'; readonly body: string; readonly anonymous: boolean }
+
+export type {
+  WikiAct,
+  WikiAnswers,
+  WikiAsk,
+  WikiAsks,
+  WikiEdit,
+  WikiFrom,
+  WikiKind,
+  WikiLink,
+  WikiList,
+  WikiMention,
+  WikiPage,
+  WikiRow,
+  WikiView,
+  WikiWriting
+} from './kith-wiki'
+export {
+  byKind,
+  finder,
+  kindNamed,
+  kindOne,
+  linksIn,
+  nameKey,
+  sameName,
+  WIKI_KINDS,
+  WIKI_LIMITS,
+  WIKI_PICTURE_BYTES,
+  WIKI_PICTURE_TYPES,
+  wikiLinks,
+  wikiQuery,
+  wikiViewOf,
+  withoutLinks
+} from './kith-wiki'

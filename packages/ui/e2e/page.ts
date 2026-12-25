@@ -9,8 +9,9 @@ import { CONTROLS } from './specimens/controls'
 import { LAYOUT } from './specimens/layout'
 import { RECORDS } from './specimens/records'
 import type { Specimen, Specimens } from './specimens/specimen'
+import { WIKI } from './specimens/wiki'
 
-const ALL: Specimens = { ...CONTROLS, ...LAYOUT, ...RECORDS }
+const ALL: Specimens = { ...CONTROLS, ...LAYOUT, ...RECORDS, ...WIKI }
 
 /** What the page offers the spec. */
 export interface SpecimenPage {
