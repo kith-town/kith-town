@@ -1,5 +1,20 @@
 # kithtown
 
+## 5.3.0
+
+### Patch Changes
+
+- Updated dependencies [[`4b8982a`](https://github.com/kith-town/kith-town/commit/4b8982a0fdc1e7e1aa203581c474aba137fb0012), [`26438d8`](https://github.com/kith-town/kith-town/commit/26438d845edd3617766d03df721033b9a48f2866), [`2d05048`](https://github.com/kith-town/kith-town/commit/2d0504886d8bcb35d407378a6bcc7bf6ba35e3e9), [`7f17fbf`](https://github.com/kith-town/kith-town/commit/7f17fbf5590b6af92377f83ab24c7f9641716592), [`c04da94`](https://github.com/kith-town/kith-town/commit/c04da94b048fb0af0445b119077874233ffa22ea), [`a0abf92`](https://github.com/kith-town/kith-town/commit/a0abf926582fbbd0b316eda9135720794b58d075)]:
+  - @kithtown/client@5.3.0
+  - @kithtown/ui@5.3.0
+  - @kithtown/worker@5.3.0
+  - @kithtown/core@5.3.0
+  - @kithtown/api@5.3.0
+  - @kithtown/astro@5.3.0
+  - @kithtown/bot@5.3.0
+  - @kithtown/gates@5.3.0
+  - @kithtown/rules@5.3.0
+
 ## 5.2.1
 
 ### Patch Changes
