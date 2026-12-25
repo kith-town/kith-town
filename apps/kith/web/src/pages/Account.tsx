@@ -20,6 +20,7 @@ import { SignIns } from '../components/SignIns.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { useMissing } from '../missing.tsx'
 import { LeaveKith } from '../components/LeaveKith.tsx'
+import { WhenYouCanPlay } from '../components/WhenYouCanPlay.tsx'
 import { ZoneSelect } from '../components/ZoneSelect.tsx'
 import { browserZone, zoneName } from '../zone.ts'
 import { SendButton } from '../components/SendButton.tsx'
@@ -31,7 +32,7 @@ import { SplitPage } from '../components/SplitPage.tsx'
 
 /**
  * Your account: who you are signed in as and your sign-ins, the
- * email Kith.town may send you, whether the bot may DM you, your calendar
+ * email Kith.town may send you, when you can play, whether the bot may DM you, your calendar
  * feeds, your game site accounts, and your data. Settings
  * here hold for SalvageUnion.io and Duality.town too, which sign in through
  * Kith.town and link here. The old
@@ -68,6 +69,8 @@ export function Account() {
 
             <Times chosen={me.data.timezone ?? null} />
 
+            <WhenYouCanPlay />
+
             <EmailReminders />
 
             {discord ? <BotDms /> : null}
@@ -93,8 +96,8 @@ export function Account() {
               <div className="panel-body">
                 <p className="muted">
                   Kith.town keeps your sign-ins, name and picture, your campaigns, answers and
-                  seats, your code of conduct, these settings and your feed token. It never sells or
-                  shares them. <a href="/privacy">Privacy at Kith.town</a>
+                  seats, when you can play, your code of conduct, these settings and your feed
+                  token. It never sells or shares them. <a href="/privacy">Privacy at Kith.town</a>
                 </p>
                 <div className="row">
                   <Button href="/api/v1/me/data">Download my data</Button>
@@ -119,6 +122,7 @@ export function Account() {
 const PARTS = [
   ['sign-in', 'How you sign in'],
   ['times', 'Times'],
+  ['can-play', 'When you can play'],
   ['email', 'Email'],
   ['bot-dms', 'Bot DMs'],
   ['conduct', 'Your code of conduct'],

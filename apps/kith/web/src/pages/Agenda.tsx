@@ -81,7 +81,14 @@ export function Agenda() {
             <Link to="/games">See every campaign</Link>
           </p>
         ) : null}
-        {silence ? <p className="muted">{silence}</p> : null}
+        {silence ? (
+          <p className="muted">
+            {silence}{' '}
+            <Link to="/account" hash="can-play">
+              Say when you’re away
+            </Link>
+          </p>
+        ) : null}
         {view === 'list' && rows.length ? <SquaresKey rows={rows} /> : null}
         {view === 'month' ? (
           <AgendaMonth

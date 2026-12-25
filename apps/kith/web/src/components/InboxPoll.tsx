@@ -1,4 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { Link } from '@tanstack/react-router'
+import { useAvailability } from '../availability.ts'
 import { Button } from '@kithtown/ui/react/button'
 import { type InboxItem, usePollAnswer } from '../inbox.ts'
 import { fullWhen, spoken, stamp } from '../format.ts'
@@ -116,6 +118,7 @@ function Dates({
   onRefused: (error: Error) => void
 }) {
   const answer = usePollAnswer()
+  const own = useAvailability().data
   const said = item.dates.filter(date => date.mine).map(date => date.id)
   const [ticked, setTicked] = useState<readonly string[]>(said)
   // Answered somewhere else while this was open: start from that.
@@ -165,6 +168,14 @@ function Dates({
           </label>
         ))}
       </fieldset>
+      {own && own.days.length + own.away.length === 0 ? (
+        <p className="muted small">
+          <Link to="/account" hash="can-play">
+            Say which days you can usually play
+          </Link>
+          , and your GM can start from those next time.
+        </p>
+      ) : null}
       <div className="row">
         <SubmitButton variant="primary" sending={answer.isPending}>
           {ticked.length > 0 ? 'Save my dates' : 'None of these work'}

@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { Button } from '@kithtown/ui/react/button'
+import { clashOf } from '../../../src/availability/fits.ts'
+import { type Party, useClashes, useParty } from '../availability.ts'
 import { dayOf, fullWhen } from '../format.ts'
 import { type DaysToOffer, useDaysToOffer } from '../inbox.ts'
 import { useMissing } from '../missing.tsx'
@@ -30,20 +32,31 @@ function clash({ startsAt, endsAt }: Slot, busy: DaysToOffer['busy']): string | 
  */
 export function AskDays({
   session,
+  campaignId,
   busy,
   onAsk,
   onClose
 }: {
   session: { id: string; startsAt: number }
+  campaignId: string | null
   busy: boolean
   onAsk: (slots: Slot[]) => void
   onClose: () => void
 }) {
   const offer = useDaysToOffer(session.id, session.startsAt)
+  // Which days start ticked depends on it, so it comes first, unless it won't come.
+  const party = useParty(campaignId)
   return (
     <div className="panel inbox-form stack gap-8">
-      {offer.data ? (
-        <Days offer={offer.data} session={session} busy={busy} onAsk={onAsk} onClose={onClose} />
+      {offer.data && !party.isLoading ? (
+        <Days
+          offer={offer.data}
+          party={party.data}
+          session={session}
+          busy={busy}
+          onAsk={onAsk}
+          onClose={onClose}
+        />
       ) : (
         <>
           {offer.errorUpdateCount > 0 ? (
@@ -64,18 +77,26 @@ export function AskDays({
 
 function Days({
   offer: { suggested, busy: others, minutes },
+  party,
   session: { id, startsAt },
   busy,
   onAsk,
   onClose
 }: {
   offer: DaysToOffer
+  party: Party | undefined
   session: { id: string; startsAt: number }
   busy: boolean
   onAsk: (slots: Slot[]) => void
   onClose: () => void
 }) {
-  const [off, setOff] = useState<readonly number[]>([])
+  const clashes = useClashes(party)
+  // A day somebody is away can't suit everybody, so it is theirs to tick.
+  const [off, setOff] = useState<readonly number[]>(() =>
+    suggested
+      .map(day => day.startsAt)
+      .filter(at => party?.said.some(who => clashOf(who, at) === 'away'))
+  )
   const blank = (key: number): Day => ({ ...hoursAt(startsAt, minutes), day: '', key })
   const [added, setAdded] = useState<Day[]>(() => (suggested.length === 0 ? [blank(0)] : []))
   const spans = added.map(day => spanOf(day))
@@ -101,7 +122,9 @@ function Days({
     ...daysMissing(`ask-${id}`, added)
   })
   const note = (slot: Slot | null) => {
-    const said = slot && clash(slot, others)
+    if (!slot) return null
+    const mine = clash(slot, others)
+    const said = [mine && `${mine}.`, clashes(slot.startsAt)].filter(Boolean).join(' ')
     return said ? <span className="muted">{said}</span> : null
   }
   return (

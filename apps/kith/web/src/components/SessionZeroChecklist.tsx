@@ -244,6 +244,7 @@ function FindDate({ plan, home }: { plan: CampaignPlan; home: CampaignHome }) {
         <div ref={opened}>
           <AskForDays
             id="find"
+            campaignId={slug}
             name="Find a date"
             label="The days that might work"
             hours={NO_HOURS}

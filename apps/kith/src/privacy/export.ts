@@ -1,3 +1,4 @@
+import { personAvailability } from '../db/availability-table.ts'
 import { unreadNews as newsTable } from '../db/news-table.ts'
 import { wikiEdits, wikiPages } from '../db/wiki-tables.ts'
 import { withoutLinks } from '../wiki-words.ts'
@@ -71,7 +72,8 @@ export async function exportUserData(
     unreadNews,
     siteSeats,
     wiki,
-    feedback
+    feedback,
+    whenYouCanPlay
   ] = await Promise.all([
     d.select().from(schema.campaignMembers).where(eq(schema.campaignMembers.userId, person)).all(),
     d.select().from(schema.attendance).where(eq(schema.attendance.userId, person)).all(),
@@ -189,7 +191,18 @@ export async function exportUserData(
       })
       .from(schema.feedback)
       .where(eq(schema.feedback.sender, person))
-      .all()
+      .all(),
+    // As kept: away dates that are over stay until they next save theirs.
+    d
+      .select({
+        days: personAvailability.days,
+        away: personAvailability.away,
+        timezone: personAvailability.timezone,
+        updatedAt: personAvailability.updatedAt
+      })
+      .from(personAvailability)
+      .where(eq(personAvailability.userId, person))
+      .get()
   ])
 
   return {
@@ -214,6 +227,7 @@ export async function exportUserData(
     surveyAnswers,
     surveyTemplates,
     codeOfConduct: await conductOf(env, person),
+    whenYouCanPlay: whenYouCanPlay ?? null,
     circleVisits,
     serverRequests,
     // Without who answered: that is somebody else's id.

@@ -246,6 +246,7 @@ export function SessionMoves({
         <div ref={opened}>
           <AskForDays
             id="poll"
+            campaignId={plan.campaignId}
             name={ANOTHER}
             label="Pick the days that might work. The party says which they can make, and you settle on one."
             hours={hoursAt(plan.startsAt, minutes)}

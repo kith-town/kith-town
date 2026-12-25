@@ -204,6 +204,7 @@ describe('the conversion', () => {
 const SINCE = [
   'survey_templates.user_id',
   'person_conduct.user_id',
+  'person_availability.user_id',
   'stop_signs.gm_user_id',
   'seat_asks.user_id',
   'site_seats.user_id',

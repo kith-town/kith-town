@@ -1,3 +1,4 @@
+import { MAX_AWAY } from './availability/fits.ts'
 import type { Env } from './env.ts'
 import type { DiscordId, PersonId } from './people.ts'
 import { oneCharacter } from './campaigns/signup-character.ts'
@@ -45,6 +46,7 @@ export const PERSON_COLUMNS: readonly (readonly [table: string, column: string])
   ['survey_answers', 'user_id'],
   ['survey_templates', 'user_id'],
   ['person_conduct', 'user_id'],
+  ['person_availability', 'user_id'],
   ['site_backports', 'gm_user_id'],
   ['site_links', 'gm_user_id'],
   ['feedback', 'sender'],
@@ -255,6 +257,18 @@ function reconcile(env: Env, from: PersonId, to: PersonId): D1PreparedStatement[
       `UPDATE seat_asks SET asked_at = max(asked_at, (SELECT asked_at FROM seat_asks f
          WHERE f.campaign_id = seat_asks.campaign_id AND f.user_id = ?2))
        WHERE user_id = ?1 AND campaign_id IN (SELECT campaign_id FROM seat_asks WHERE user_id = ?2)`
+    ).bind(to, from),
+    // The dates either of them is away, the soonest of them if that is more than fit, and the days of the week `to` said, or else `from`.
+    env.DB.prepare(
+      `UPDATE person_availability SET
+         days = CASE WHEN person_availability.days = '[]' THEN f.days ELSE person_availability.days END,
+         away = (SELECT json_group_array(json(value)) FROM (
+           SELECT value FROM (SELECT value FROM json_each(person_availability.away)
+             UNION SELECT value FROM json_each(f.away))
+           WHERE value ->> 'until' >= date('now', '-1 day')
+           ORDER BY value ->> 'from' LIMIT ${MAX_AWAY}))
+       FROM (SELECT days, away FROM person_availability WHERE user_id = ?2) f
+       WHERE user_id = ?1`
     ).bind(to, from),
     // The merged answer, and whatever was recorded on the other's row. An "out" the GM hasn't played without still holds.
     env.DB.prepare(

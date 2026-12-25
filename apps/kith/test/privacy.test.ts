@@ -215,6 +215,10 @@ describe('delete-my-data', () => {
     await env.DB.prepare(
       "INSERT INTO person_conduct (user_id, body) VALUES ('1001', 'Be kind.')"
     ).run()
+    // When they can play.
+    await env.DB.prepare(
+      "INSERT INTO person_availability (user_id, days, timezone) VALUES ('1001', '[5]', 'UTC')"
+    ).run()
 
     // A campaign of theirs on a game site, waiting to be linked to its table here.
     await env.DB.prepare(
@@ -249,6 +253,7 @@ describe('delete-my-data', () => {
       'funnel_events',
       'interest_claims',
       'join_requests',
+      'person_availability',
       'person_conduct',
       'seat_asks',
       'session_logs',
@@ -287,6 +292,7 @@ describe('delete-my-data', () => {
       survey_answers: 1,
       survey_templates: 1,
       person_conduct: 1,
+      person_availability: 1,
       site_backports: 1,
       feedback: 1,
       empty_circles: 0
@@ -520,6 +526,7 @@ describe('delete my data, from the console', () => {
       'funnel_events',
       'interest_claims',
       'join_requests',
+      'person_availability',
       'person_conduct',
       'seat_asks',
       'session_logs',

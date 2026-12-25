@@ -9,6 +9,7 @@ import { loadProjectionTarget } from '../projection/target.ts'
 import { attendanceRows } from '../attendance/rows.ts'
 import { channelOf } from '../attendance/thread.ts'
 import { quorumOf } from '../attendance/quorum.ts'
+import { withoutAway } from '../availability/kept.ts'
 import { rosterOf } from '../campaigns/roster.ts'
 import { openPoll, type OpenResult } from './open.ts'
 import type { ParsedDate } from './parse-dates.ts'
@@ -145,7 +146,12 @@ export async function openRescheduleFor(
   // Picked days too: a drain that finishes a press cut off can come to them late.
   const dates =
     picked?.filter(day => day.startsAt * 1000 > now.getTime()) ??
-    proposalsFor(session, { timezone: await targetZone(env, target), now })
+    // Nobody has seen these yet: a day somebody is away can't win a poll that takes everybody.
+    (await withoutAway(
+      env,
+      roster.map(row => row.userId),
+      proposalsFor(session, { timezone: await targetZone(env, target), now })
+    ))
   if (dates.length === 0) return { ok: false, reason: 'no-dates' }
 
   const actor = await actorFor(env, by, roster[0]!.userId)

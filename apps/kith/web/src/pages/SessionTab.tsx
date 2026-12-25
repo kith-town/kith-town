@@ -6,6 +6,7 @@ import { holdingUp, type Said, SaidNotice, SessionMoves } from '../components/Se
 import { fullWhen, listed } from '../format.ts'
 import { Failed, Unloaded } from '../components/Notice.tsx'
 import { Refused } from '../components/Refused.tsx'
+import { awayWords, useParty } from '../availability.ts'
 import { useIntent } from '../api.ts'
 import { useCampaign } from '../campaign.ts'
 import { Answers, silenceIsYes, takesAnswers } from '../components/AgendaRow.tsx'
@@ -103,6 +104,9 @@ export function SessionBody({
   // Somebody who no longer plays keeps their old answer, which counts for nothing: last, and without it.
   const roster = [...plan.roster.filter(r => !r.ghost), ...plan.roster.filter(r => r.ghost)]
   const party = usePartyOf(roster)
+  const away = useParty(plan.campaignId).data?.clashes.find(
+    one => one.sessionId === plan.sessionId
+  )?.away
   // One given a name of its own, such as an episode's, is still its number in every sentence.
   const own = useCampaign().home?.past.find(one => one.sessionId === plan.sessionId)?.title
   return (
@@ -132,6 +136,9 @@ export function SessionBody({
               </>
             ) : null}
           </p>
+          {away && plan.state !== 'CANCELLED' && plan.state !== 'PLAYED' ? (
+            <p>{awayWords(away)} that day, with no answer yet.</p>
+          ) : null}
           <SessionMoves plan={plan} polls onCalledOff={onCalledOff} onChanged={onChanged} />
         </div>
       </section>
