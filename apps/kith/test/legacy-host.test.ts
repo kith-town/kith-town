@@ -23,7 +23,6 @@ describe('legacyRedirect', () => {
     for (const path of [
       '/interactions',
       '/ics/abc.ics',
-      '/google/push',
       '/healthz',
       '/api/v1/session',
       '/console/callback?code=x',

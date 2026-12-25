@@ -43,6 +43,7 @@ export const InboxItem = z
       ...inboxBase,
       askId: z.string(),
       person: Person.openapi({ description: 'Who asks to join the campaign.' }),
+      message: z.string().nullable().openapi({ description: 'What they said as they asked.' }),
       full: z.boolean().openapi({
         description:
           'Every seat is taken: let in, they go on the waitlist of a forming one; a running one can’t let them in.'

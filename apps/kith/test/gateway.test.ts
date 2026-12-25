@@ -425,7 +425,6 @@ describe('writes', () => {
       '/circles/kith/settings',
       '/circles/kith/changes',
       '/circles/kith/door',
-      '/circles/kith/signups',
       '/circles/kith/organisers'
     ]) {
       expect((await call(path, { viewer: ADA })).status, path).toBe(403)
@@ -457,8 +456,6 @@ describe('writes', () => {
     expect(gatewayAllows('PUT', '/campaigns/c/signup')).toBe(true)
     expect(gatewayAllows('POST', '/homes/h/stop')).toBe(true)
     expect(gatewayAllows('PUT', '/homes/h/character')).toBe(true)
-    expect(gatewayAllows('POST', '/views')).toBe(false)
-    expect(gatewayAllows('POST', '/campaigns/c/interest')).toBe(false)
     expect(gatewayAllows('PUT', '/sessions/s/rsvp/extra')).toBe(false)
     expect(gatewayAllows('DELETE', '/campaigns/c/members/u')).toBe(false)
   })

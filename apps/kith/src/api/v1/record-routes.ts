@@ -10,8 +10,7 @@ import { campaignToRun } from './table-routes.ts'
  * A table's record, on its Sessions and Party tabs: the sessions it has played and who came, each
  * member's attendance once there is enough of it to mean something, how its
  * sessions have moved and confirmed, and its open date polls. Read-only, for whoever runs the table (`canAct` on the
- * campaign); its polls' auto-resolve switch is a field of the Settings tab's
- * `PATCH`. The same functions the console read, parsed through the schema so
+ * campaign). The same functions the console read, parsed through the schema so
  * a wider row never leaks a field.
  */
 const recordRoute = createRoute({
@@ -44,7 +43,6 @@ export function recordRoutes(v1: OpenAPIHono<V1Env>) {
         sessions: [...history.sessions].sort((a, b) => b.startsAt - a.startsAt),
         members: history.members,
         note: history.note,
-        autoResolvePolls: polls.autoResolvePolls,
         schedule,
         polls: polls.polls.map(poll => ({
           ...poll,

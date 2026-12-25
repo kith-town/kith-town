@@ -10,7 +10,8 @@ const now = sql`(unixepoch())`
  * made; somebody let into the server, arrived, given their game's role; a
  * typed name left and confirmed. Jrvs, 2026-12-09: "make sure we have
  * observability" on signing up and signing in, so it's plain where people get
- * stuck. Read by the console's Sign-ups panel; kept 90 days.
+ * stuck. Retired: the steps go to the Worker's
+ * logs (`src/obs/funnel.ts`), and the daily prune empties this; then it can be dropped.
  *
  * Not the audit log: that is what people decided. This is what happened to
  * somebody on their way in, including the things that went wrong.

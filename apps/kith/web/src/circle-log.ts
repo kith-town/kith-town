@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery } from '@tanstack/react-query'
 import { api } from './api.ts'
 import type { Schemas } from './schemas.ts'
 
@@ -14,16 +14,5 @@ export const useCircleChanges = (id: string) =>
         `/api/v1/circles/${encodeURIComponent(id)}/changes${pageParam ? `?cursor=${encodeURIComponent(pageParam)}` : ''}`
       ),
     getNextPageParam: last => last.cursor ?? undefined,
-    retry: false
-  })
-
-/** Where people get stuck on the way in. */
-export type SignupFunnel = Schemas['SignupFunnel']
-
-export const useCircleSignups = (id: string, ask = true) =>
-  useQuery({
-    queryKey: ['circle-signups', id],
-    enabled: ask,
-    queryFn: () => api<SignupFunnel>(`/api/v1/circles/${encodeURIComponent(id)}/signups`),
     retry: false
   })

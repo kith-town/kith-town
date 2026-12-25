@@ -241,7 +241,7 @@ export async function inviteToServer(
         target: [schema.serverRequests.userId, schema.serverRequests.circleId],
         set: { state: 'approved', joinedAt: null, updatedAt: sql`(unixepoch())` }
       })
-    await track(env, 'door.asked', {
+    track('door.asked', {
       userId,
       target: circleTarget(circleId),
       detail: invite.reason
@@ -250,7 +250,7 @@ export async function inviteToServer(
     return 'refused'
   }
   await keepInvite(env, userId, circleId, invite)
-  await track(env, 'door.let-in', { userId, target: circleTarget(circleId) })
+  track('door.let-in', { userId, target: circleTarget(circleId) })
   return 'invited'
 }
 
@@ -297,7 +297,7 @@ async function dropInvite(env: Env, userId: PersonId, circleId: string): Promise
     } catch (error) {
       // Used or gone already is as good; anything else is for whoever reads the funnel.
       if (asDiscordFailure(error)?.status !== 404)
-        await track(env, 'door.invite-revoke-failed', {
+        track('door.invite-revoke-failed', {
           userId,
           target: circleTarget(circleId),
           detail: `Revoke discord.gg/${code} in Discord, or give the bot Manage Channels. ${String(error).slice(0, 120)}`
@@ -349,7 +349,7 @@ async function markJoined(env: Env, request: Request): Promise<void> {
       [...new Set(places.map(place => place.campaignId))].map(id => roleJob(userId, id))
     )
   ])
-  await track(env, 'door.joined', { userId, target: circleTarget(circleId) })
+  track('door.joined', { userId, target: circleTarget(circleId) })
 }
 
 /**

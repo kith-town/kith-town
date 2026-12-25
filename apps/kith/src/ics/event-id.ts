@@ -1,12 +1,10 @@
 /**
- * Google lets the client choose an event id, within base32hex (`a-v`, `0-9`,
- * 5–1024 chars). Kith mints one deterministically from its own session id, so
- * an upsert is `insert`, and on 409 `update` — no lookup, no duplicate, and a
- * retried queue message lands on the same event.
+ * A session's id on people's calendars, made from its own id, so a feed read
+ * again updates the event it already gave rather than adding a second.
  *
- * The `orrey:` prefix is the product's old name, kept on purpose: every event
- * already in Google was minted from it, and a new prefix would mint new ids and
- * put every game on the calendar twice.
+ * The `orrey:` prefix is the product's old name, kept on purpose: subscribed
+ * calendars already hold ids minted from it, and a new prefix would show every
+ * session twice.
  */
 const ALPHABET = '0123456789abcdefghijklmnopqrstuv'
 
@@ -16,10 +14,6 @@ export async function eventIdFor(sessionId: string): Promise<string> {
     new TextEncoder().encode(`orrey:${sessionId}`)
   )
   return base32hex(new Uint8Array(digest)).slice(0, 32)
-}
-
-export function isValidEventId(id: string): boolean {
-  return /^[0-9a-v]{5,1024}$/.test(id)
 }
 
 function base32hex(bytes: Uint8Array): string {

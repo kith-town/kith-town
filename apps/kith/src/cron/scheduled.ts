@@ -8,22 +8,18 @@ import { drainJobs } from '../jobs/drain.ts'
 import { beginRegular } from '../campaigns/begin.ts'
 import { materialiseHorizon } from '../campaigns/materialise.ts'
 import { reconcileDiscordEvents } from '../discord/reconcile.ts'
-import { noGoogle } from '../google/calendar.ts'
-import { renewWatchIfDue } from '../google/watch.ts'
-import { reconcile } from '../google/sync.ts'
 import { sweepBackports } from '../backport.ts'
 import { sweepFeedback } from '../feedback.ts'
 
 /**
- * The clock. One cron expression, every minute, and the five logical schedules
+ * The clock. One cron expression, every minute, and the logical schedules
  * derived from the time it fired — because Workers Free caps an *account* at
  * five cron triggers and this account has other Workers holding most of them.
  * Dispatching by time costs nothing: the minute tick runs anyway.
  */
 import { pruneFunnel } from '../obs/funnel.ts'
-import { pruneViews } from '../obs/views.ts'
 
-export type Tick = 'drain' | 'horizon' | 'watch-renew' | 'reconcile' | 'backports' | 'feedback'
+export type Tick = 'drain' | 'horizon' | 'prune' | 'backports' | 'feedback'
 
 /** Which schedules fire for a minute, in the order they should run. UTC. */
 export function ticksDueAt(when: Date): Tick[] {
@@ -31,8 +27,7 @@ export function ticksDueAt(when: Date): Tick[] {
   const hour = when.getUTCHours()
   const ticks: Tick[] = ['drain']
   if (minute === 0) ticks.push('horizon')
-  if (hour === 4 && minute === 0) ticks.push('watch-renew')
-  if (hour === 5 && minute === 30) ticks.push('reconcile')
+  if (hour === 4 && minute === 0) ticks.push('prune')
   if (minute === 45) ticks.push('backports')
   if (minute === 23) ticks.push('feedback')
   return ticks
@@ -96,32 +91,13 @@ export async function handleScheduled(event: ScheduledController, env: Env): Pro
         }
         break
 
-      case 'watch-renew':
-        // Google `events.watch` channels have a ~7-day TTL and do not auto-renew,
-        // so this opens one when there is none and replaces one before it
-        // lapses. Daily against a weekly TTL and a two-day window, so a tick
-        // that fails has two more before anything is missed.
-        if (!noGoogle(env)) await renewWatchIfDue(env, Math.floor(event.scheduledTime / 1000))
+      case 'prune':
         // The way-in log keeps 90 days (src/obs/funnel.ts). Daily is plenty.
         try {
           await pruneFunnel(env, Math.floor(event.scheduledTime / 1000))
         } catch (error) {
           console.error('funnel: prune failed', error)
         }
-        try {
-          await pruneViews(env, new Date(event.scheduledTime))
-        } catch (error) {
-          console.error('views: prune failed', error)
-        }
-        break
-
-      case 'reconcile':
-        // Full reconcile: the whole calendar through the same classifier the
-        // pushes use, with no `syncToken`. `events.watch` is not completely
-        // reliable, and a nightly pass is what makes an unreliable channel
-        // merely slow. Never messages — a change it finds goes through the same
-        // handlers, and those decide what is worth saying.
-        if (!noGoogle(env)) await reconcile(env)
         break
 
       case 'backports':

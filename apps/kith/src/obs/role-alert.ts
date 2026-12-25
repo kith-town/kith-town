@@ -27,19 +27,16 @@ export async function roleOutcome(
   outcome: RoleOutcome
 ): Promise<void> {
   if (outcome === 'given') {
-    await track(env, 'role.given', { userId, target: campaignTarget(campaignId) })
+    track('role.given', { userId, target: campaignTarget(campaignId) })
     return
   }
   const words = WORDS[outcome]
   if (!words) return
-  await track(env, 'role.failed', { userId, target: campaignTarget(campaignId), detail: outcome })
+  track('role.failed', { userId, target: campaignTarget(campaignId), detail: outcome })
   const day = new Date().toISOString().slice(0, 10)
   const label = `${outcome}:${day}`
   const payload = {
-    content:
-      outcome === 'no-permission'
-        ? `${words}\n\nThe console’s Sign-ups panel lists everybody it affected.`
-        : `${words}\n\nCampaign: \`${campaignId}\`. The console’s Sign-ups panel lists everybody it affected.`,
+    content: `${words}\n\nCampaign: \`${campaignId}\`.${outcome === 'no-permission' ? ' Others today may have the same trouble: this is said once a day.' : ''}`,
     components: [],
     allowed_mentions: { parse: [], roles: [] }
   }

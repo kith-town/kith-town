@@ -6,8 +6,7 @@ import {
   SETTING_KEYS,
   getSetting,
   requireGuildId,
-  setSetting,
-  setGlobalSetting
+  setSetting
 } from '../src/db/settings.ts'
 
 /**
@@ -19,6 +18,8 @@ const RETIRED_KEYS = [
   'gameday.lock_lead_hours',
   'discord.organiser_role_id'
 ]
+/** Kith's own, in no circle: retired with the Google Calendar sync, and its row still there. */
+const KITHS_OWN = 'google.sync_token'
 const MIGRATED_KEYS = new Set([...CIRCLE_KEYS, ...RETIRED_KEYS])
 import { adoptionStatements } from '../src/db/seed-sql.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
@@ -67,17 +68,6 @@ describe('settings', () => {
     expect(await getSetting(env, SETTING_KEYS.timezone, FIRST_CIRCLE_ID)).toBe('America/New_York')
   })
 
-  it("keeps Kith's own keys global and the rest on the circle", async () => {
-    await setGlobalSetting(env, SETTING_KEYS.googleSyncToken, 'cursor')
-    await setSetting(env, SETTING_KEYS.timezone, 'Europe/Paris', FIRST_CIRCLE_ID)
-    const global = await env.DB.prepare('SELECT key FROM settings').all<{ key: string }>()
-    const circle = await env.DB.prepare(
-      "SELECT key FROM circle_settings WHERE circle_id = 'kith'"
-    ).all<{ key: string }>()
-    expect(global.results.map(r => r.key)).toEqual([SETTING_KEYS.googleSyncToken])
-    expect(circle.results.map(r => r.key)).toEqual([SETTING_KEYS.timezone])
-  })
-
   it("reads each circle's own value", async () => {
     await env.DB.prepare(
       "INSERT OR IGNORE INTO circles (id, name, slug) VALUES ('second', 'Second', 'second')"
@@ -108,9 +98,7 @@ describe('settings', () => {
       env.DB.prepare(
         "INSERT INTO settings (key, value, updated_at) VALUES (?, '12', unixepoch() - 60)"
       ).bind(SETTING_KEYS.jeopardyLeadHours),
-      env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, \'"token-1"\')').bind(
-        SETTING_KEYS.googleSyncToken
-      )
+      env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, \'"token-1"\')').bind(KITHS_OWN)
     ])
 
     for (const query of settle()) await env.DB.prepare(query).run()
@@ -120,7 +108,7 @@ describe('settings', () => {
     const left = await env.DB.prepare('SELECT key FROM settings ORDER BY key').all<{
       key: string
     }>()
-    expect(left.results.map(r => r.key)).toEqual([SETTING_KEYS.googleSyncToken])
+    expect(left.results.map(r => r.key)).toEqual([KITHS_OWN])
   })
 
   it("copies and removes every one of a circle's keys in migration 0031, and none of Kith's own", () => {

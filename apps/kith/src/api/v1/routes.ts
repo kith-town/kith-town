@@ -39,7 +39,6 @@ import { makeOnRoutes } from './make-on-routes.ts'
 import { pollSettleRoutes } from './poll-settle-routes.ts'
 import { circleRoutes } from './circle-routes.ts'
 import { discordPickRoutes } from './discord-pick-routes.ts'
-import { tokenRoutes } from './token-routes.ts'
 import { tableRoutes } from './table-routes.ts'
 import { campaignRoutes } from './campaign-routes.ts'
 import { rosterRoutes } from './roster-routes.ts'
@@ -453,7 +452,6 @@ export function v1Routes(door: V1Door = SITE_DOOR) {
   tableWritesRoutes(v1)
   circleRoutes(v1)
   discordPickRoutes(v1)
-  tokenRoutes(v1)
   siteRoutes(v1)
   siteWrites(v1)
   describeSites(v1)
@@ -466,12 +464,7 @@ export function v1Routes(door: V1Door = SITE_DOOR) {
       description: 'Your games on Kith.town: people, time and words.'
     },
     servers: [
-      { url: 'https://kith.town/api/v1', description: 'kith.town, signed in with its cookie' },
-      {
-        url: 'https://api.kith.town/v1',
-        description:
-          'api.kith.town, with a token made on your Account (Authorization: Bearer kith_…)'
-      }
+      { url: 'https://kith.town/api/v1', description: 'kith.town, signed in with its cookie' }
     ]
   })
 

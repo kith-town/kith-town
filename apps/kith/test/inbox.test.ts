@@ -81,7 +81,7 @@ beforeEach(async () => {
   await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
   await setSetting(env, SETTING_KEYS.timezone, 'America/New_York', FIRST_CIRCLE_ID)
   await seedRun(
-    { name: 'Age of Umbra', kind: 'run', discordChannelId: 'chan-1', discordRoleId: 'role-1' },
+    { name: 'Age of Umbra', discordChannelId: 'chan-1', discordRoleId: 'role-1' },
     { number: 12, startsAt: STARTS_AT, endsAt: STARTS_AT + 3 * 3600, location: 'The Wreck' }
   )
   await env.DB.prepare('DELETE FROM jobs').run()

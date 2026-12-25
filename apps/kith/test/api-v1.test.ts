@@ -200,7 +200,6 @@ describe('GET /api/v1/openapi.json', () => {
       '/campaigns/{id}',
       '/campaigns/{id}/circle',
       '/campaigns/{id}/conduct',
-      '/campaigns/{id}/interest',
       '/campaigns/{id}/invite',
       '/campaigns/{id}/leave',
       '/campaigns/{id}/media',
@@ -237,7 +236,6 @@ describe('GET /api/v1/openapi.json', () => {
       '/circles/{id}/server/people',
       '/circles/{id}/settings',
       '/circles/{id}/settings/{key}',
-      '/circles/{id}/signups',
       '/circles/{id}/staging',
       '/copy',
       '/directory/campaigns',
@@ -270,8 +268,6 @@ describe('GET /api/v1/openapi.json', () => {
       '/me/tables',
       '/me/timezone',
       '/me/timezone/seen',
-      '/me/tokens',
-      '/me/tokens/{id}',
       '/polls/{id}',
       '/polls/{id}/response',
       '/polls/{id}/settle',
@@ -305,8 +301,7 @@ describe('GET /api/v1/openapi.json', () => {
       '/tables/{kind}/{id}/links',
       '/tables/{kind}/{id}/links/{linkId}',
       '/tables/{kind}/{id}/listing',
-      '/tables/{kind}/{id}/pages/{slug}',
-      '/views'
+      '/tables/{kind}/{id}/pages/{slug}'
     ])
     expect(Object.keys(doc.components.schemas)).toEqual(
       expect.arrayContaining(['Me', 'Circle', 'Person', 'Error'])

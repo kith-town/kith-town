@@ -147,7 +147,7 @@ describe('delete-my-data', () => {
     // tested is that the receipt says so, because a receipt that undercounts is
     // how a later phase's table goes unnoticed.
     await seedRun(
-      { name: 'Age of Umbra', kind: 'run' },
+      { name: 'Age of Umbra' },
       {
         number: 12,
         startsAt: Date.parse('2026-09-20T19:00:00Z') / 1000,

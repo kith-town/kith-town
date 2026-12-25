@@ -9,13 +9,11 @@ export type CampaignEdit = Partial<
   Pick<
     CampaignPlan,
     | 'name'
-    | 'kind'
     | 'gameId'
     | 'quorum'
     | 'capacity'
     | 'maxSessions'
     | 'firstSessionNumber'
-    | 'autoResolvePolls'
     | 'dayOfHour'
     | 'timezone'
     | 'playerDms'

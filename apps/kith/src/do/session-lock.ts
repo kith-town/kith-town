@@ -5,7 +5,6 @@ import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { SESSION_CONFIRMED, SESSION_VETOED } from '../db/audit.ts'
 import { type Actor, actingPerson, rememberUser } from '../db/users.ts'
-import { onlyEdits } from '../google/inbound.ts'
 import { attendanceRows } from '../attendance/rows.ts'
 import { crossesThreshold, quorumOf, vetoed } from '../attendance/quorum.ts'
 import { loadProjectionTarget } from '../projection/target.ts'
@@ -240,46 +239,6 @@ export class SessionLock extends DurableObject<Env> {
    */
   async readIntents(sessionId: string): Promise<AttendanceRow[]> {
     return this.serialise(() => this.settle(sessionId))
-  }
-
-  /**
-   * A drag in Google, applied to the row.
-   *
-   * Behind the same queue as every click, because a drag in Google and a click
-   * on the post are two writers to one session and the whole point of this
-   * object is that there is only ever one.
-   *
-   * It is `moveSession` — the same function a resolved poll and a reschedule
-   * call — so the audit row, the re-armed jobs, the notice and the projection
-   * are the ones that already exist, not a second set that could drift from
-   * them.
-   */
-  async moveFromGoogle(move: {
-    sessionId: string
-    startsAt: number
-    endsAt: number
-    location: string | null
-    /** The session as it was read to tell what the calendar changed. */
-    was: { startsAt: number; endsAt: number; location: string | null }
-  }): Promise<boolean> {
-    return this.serialise(async () => {
-      const { sessions } = schema
-      const now = await db(this.env)
-        .select({
-          startsAt: sessions.startsAt,
-          endsAt: sessions.endsAt,
-          location: sessions.location
-        })
-        .from(sessions)
-        .where(eq(sessions.id, move.sessionId))
-        .get()
-      if (!now) return false
-      // What the calendar left alone may have been changed on the site while this waited.
-      const { startsAt, endsAt, location } = onlyEdits(move, move.was, now)
-      // Unsaid, it stays wherever it is.
-      const place = location === now.location ? {} : { location }
-      return moveSession(this.env, move.sessionId, { startsAt, endsAt, ...place })
-    })
   }
 
   /**

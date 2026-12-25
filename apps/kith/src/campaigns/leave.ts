@@ -35,7 +35,7 @@ export async function leaveTable(
   const d = db(env)
   const { campaignMembers, campaigns, signups } = schema
   const campaign = await d
-    .select({ state: campaigns.state, kind: campaigns.kind })
+    .select({ state: campaigns.state })
     .from(campaigns)
     .where(eq(campaigns.id, campaignId))
     .get()
@@ -89,7 +89,7 @@ export async function leaveTable(
     if (!seat) await settleUpcoming(env, campaignId, 'leave')
   }
   try {
-    await removeMember(env, campaignId, userId, actor, { via, keepGm: campaign.kind === 'run' })
+    await removeMember(env, campaignId, userId, actor, { via, keepGm: true })
   } catch (error) {
     // Made its only GM a moment ago.
     if (error instanceof LastGm) return 'runs'

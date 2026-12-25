@@ -7,7 +7,7 @@
  * cutover seeds the first circle.
  *
  *   node --experimental-strip-types scripts/seed-session.ts \
- *     --name "Age of Umbra" --kind run \
+ *     --name "Age of Umbra" \
  *     --from ops/adopted-ids.json --role-name "Age of Umbra" --channel-name age-of-umbra \
  *     --number 12 --starts 2026-09-20T19:00:00Z --hours 4 --location "The Wreck" \
  *     > ops/seed-session.sql
@@ -54,10 +54,6 @@ function fail(message: string): never {
 }
 
 const name = value('name') ?? fail("--name is the campaign's name, as it reads in Discord.")
-const kind = value('kind') as CampaignSeed['kind']
-if (kind !== undefined && !['run', 'play', 'tracked'].includes(kind)) {
-  fail('--kind is run, play or tracked.')
-}
 
 const startsIso = value('starts') ?? fail('--starts is an ISO time, e.g. 2026-09-20T19:00:00Z.')
 const startsAt = Math.floor(Date.parse(startsIso) / 1000)
@@ -113,7 +109,6 @@ const voiceChannelId = value('voice') ?? findChannel(value('voice-name'), ['voic
 const campaign: CampaignSeed = {
   id: value('id') ?? slugify(name),
   name,
-  ...(kind === undefined ? {} : { kind }),
   ...((value('channel') ?? findChannel(value('channel-name'), ['text']))
     ? { discordChannelId: value('channel') ?? findChannel(value('channel-name'), ['text']) }
     : {}),

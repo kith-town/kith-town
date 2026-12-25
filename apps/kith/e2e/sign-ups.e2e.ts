@@ -24,18 +24,18 @@ const home = (over: object = {}, roster: object[] = []) => ({
 })
 
 for (const [name, over, says, buttons] of [
-  ['nobody yet', {}, /asks for no seat/, ['Ask to join', 'Interested']],
+  ['nobody yet', {}, / answers\./, ['Ask to join']],
   ['asked', { mine: 'asked' }, /you’re told when they do/, ['Withdraw request']],
   ['said not this time', { mine: 'declined' }, /invite link from them still works/, []],
   [
-    'interested',
+    'interested, from before',
     { mine: 'interested' },
     /don’t have a seat/,
     ['Ask to join', 'Not interested any more']
   ],
   ['on the waitlist', { mine: 'waitlisted' }, /told when one opens up/, ['Leave the waitlist']],
   ['running', { state: 'RUNNING' }, / says yes or no\./, ['Ask to join']],
-  ['full', { taken: 5, capacity: 5 }, /asks for no seat/, ['Join the waitlist', 'Interested']]
+  ['full', { taken: 5, capacity: 5 }, / says yes or no\./, ['Join the waitlist']]
 ] as const) {
   test(`a campaign’s page says where you stand: ${name}`, async ({ page }) => {
     await standIn(page, {
@@ -52,6 +52,33 @@ for (const [name, over, says, buttons] of [
     }
   })
 }
+
+test('asking to join can carry a message, and needs none', async ({ page }) => {
+  const sent: unknown[] = []
+  let mine: string | null = null
+  await standIn(page, {
+    'GET /session': SIGNED_IN,
+    'GET /me': me,
+    'GET /homes/lantern-road': (route: Route) => route.fulfill({ json: home({ mine }) }),
+    'PUT /campaigns/lantern-road/signup': (route: Route) => {
+      sent.push(route.request().postDataJSON())
+      mine = 'asked'
+      return route.fulfill({ json: { outcome: 'asked' } })
+    }
+  })
+  await page.goto('/games/lantern-road')
+  const ask = page.locator('st-dialog[open]')
+  await page.getByRole('button', { name: 'Ask to join' }).click()
+  await ask.getByRole('button', { name: 'Cancel' }).click()
+  await expect(ask).toHaveCount(0)
+  expect(sent).toEqual([])
+
+  await page.getByRole('button', { name: 'Ask to join' }).click()
+  await ask.getByLabel(/^Message to /).fill('  Only curious for now.  ')
+  await ask.getByRole('button', { name: 'Send' }).click()
+  await expect(page.getByRole('button', { name: 'Withdraw request' })).toBeVisible()
+  expect(sent).toEqual([{ action: 'seat', message: 'Only curious for now.' }])
+})
 
 test('a campaign not accepting sign-ups has no way in on its page', async ({ page }) => {
   await standIn(page, {
@@ -128,7 +155,10 @@ test('signed out, asking to join leads to a form that says what it is for', asyn
   // Every tab of it shows somebody signed out the same page.
   await page.goto('/games/lantern-road/party')
   await expect(page.getByText('4 seats open')).toBeVisible()
-  await page.getByRole('link', { name: 'Ask to join' }).click()
+  await page.getByRole('button', { name: 'Ask to join' }).click()
+  const ask = page.locator('st-dialog[open]')
+  await ask.getByLabel(/^Message to /).fill('I can play most Thursdays.')
+  await ask.getByRole('button', { name: 'Sign in and send' }).click()
   const name = CAMPAIGN_HOME.listing.name
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Join ${name}`)
   const form = page.locator('st-sign-in')
@@ -149,7 +179,14 @@ const party = (over: object = {}) => ({
     { person: person('p-2', 'Wren'), characterName: null, state: 'in' },
     { person: person('p-3', 'Eli'), characterName: null, state: 'interested' }
   ],
-  joining: [{ id: 'ask-1', person: person('p-4', 'Dov'), askedAt: 1_780_000_000 }],
+  joining: [
+    {
+      id: 'ask-1',
+      person: person('p-4', 'Dov'),
+      askedAt: 1_780_000_000,
+      message: 'Only curious for now.\nIs it weekly?'
+    }
+  ],
   full: false,
   acceptingSignups: true,
   ...over
@@ -181,6 +218,7 @@ test('Party lists who asks to join, and a no is asked once first', async ({ page
   })
   await expect(asking).toContainText('Dov')
   await expect(page.getByRole('heading', { name: 'Interested' })).toBeVisible()
+  await expect(page.getByText('Only curious for now.')).toBeVisible()
   await asking.getByRole('button', { name: 'Not this time' }).click()
   const sure = page.locator('st-confirm[open]')
   await expect(page.getByText('can’t ask to join this campaign again')).toBeVisible()

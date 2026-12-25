@@ -36,9 +36,7 @@ const GUILD_ONLY = 2
 /**
  * Kith's mark on a scheduled event, carried in the description.
  *
- * Google needs no equivalent: its event id is derived from the session id, so an
- * insert that lands twice lands on the same event. Discord hands out its own
- * ids, so the only way to recognise an event Kith already made — after a crash
+ * Discord hands out its own ids, so the only way to recognise an event Kith already made — after a crash
  * between the POST and the write that was going to remember it — is to have
  * written something into the event that says whose it is.
  *
@@ -138,8 +136,8 @@ async function upsert(env: Env, target: ProjectionTarget, guildId: string): Prom
 
   // The redelivery case, and the "nothing actually changed" case: a write that
   // would set what is already set is a rate-limit slot spent for nothing. The
-  // record of it is not skippable, though — see the same guard in the Google
-  // projector for why.
+  // record of it is not skippable, though: an event whose record was lost has to
+  // get it back, or nothing could take it down later.
   if (session.discordEventId && session.discordEventFingerprint === fingerprint) {
     await ensureRecorded(env, session.id, session.discordEventId)
     return

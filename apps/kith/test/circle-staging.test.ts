@@ -120,7 +120,6 @@ describe('making a circle a test circle', () => {
     const made = (await (
       await api('POST', '/circles/second/campaigns', cookie, {
         name: 'Umbra',
-        kind: 'run',
         gameId: 'cairn'
       })
     ).json()) as {
@@ -140,12 +139,7 @@ describe('making a circle a test circle', () => {
     const cookie = await as('owner-2')
     await api('PUT', '/circles/second/staging', cookie, { staging: true })
     await expect(
-      createCampaign(
-        env as Env,
-        { name: 'Lantern', kind: 'run', staging: false },
-        'owner-2',
-        'second'
-      )
+      createCampaign(env as Env, { name: 'Lantern', staging: false }, 'owner-2', 'second')
     ).rejects.toThrow(InvalidCampaign)
   })
 

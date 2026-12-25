@@ -48,15 +48,12 @@ function forSite(): { site?: string } {
  * the signup when you come back. `for` names the listing so a page with
  * several cards finishes only the one pressed.
  */
-export type SignupAction = 'in' | 'interested'
-
 export function signUpThroughSignIn(
   listing: { kind: string; id: string },
-  action: SignupAction,
   path: string = currentPath()
 ): string {
   const url = new URL(path, 'https://kith.invalid')
-  url.searchParams.set('signup', action)
+  url.searchParams.set('signup', 'in')
   url.searchParams.set('for', `${listing.kind}:${listing.id}`)
   url.searchParams.delete('signin')
   return signUpHref(url.pathname + url.search)
@@ -66,39 +63,26 @@ export function signUpThroughSignIn(
 export const RUN_ONE = '/games?show=run'
 
 /** What signing in is on the way to, read from its `to`: joining a campaign, or running one. */
-export function wayTo(
-  to: string | null
-): { run: true } | { campaign: string; action: SignupAction } | null {
+export function wayTo(to: string | null): { run: true } | { campaign: string } | null {
   if (to === RUN_ONE) return { run: true }
   if (!to?.startsWith('/')) return null
   try {
     const { pathname, searchParams } = new URL(to, 'https://kith.invalid')
     // Any of the campaign's tabs: signed out, each shows the same page.
     const slug = /^\/games\/([^/]+)(?:\/[^/]+)?\/?$/.exec(pathname)?.[1]
-    const action = searchParams.get('signup')
-    if (!slug || (action !== 'in' && action !== 'interested')) return null
-    return { campaign: decodeURIComponent(slug), action }
+    if (!slug || searchParams.get('signup') !== 'in') return null
+    return { campaign: decodeURIComponent(slug) }
   } catch {
     // Not an address: the form goes nowhere it doesn't know either.
     return null
   }
 }
 
-/** The signup a sign-in brought back for this listing, if any. */
-export function pendingSignup(listing: { kind: string; id: string }): SignupAction | undefined {
-  if (typeof window === 'undefined') return undefined
+/** Whether a sign-in brought back an ask to join this listing. */
+export function pendingSignup(listing: { kind: string; id: string }): boolean {
+  if (typeof window === 'undefined') return false
   const params = new URLSearchParams(window.location.search)
-  if (params.get('for') !== `${listing.kind}:${listing.id}`) return undefined
-  const action = params.get('signup')
-  return action === 'in' || action === 'interested' ? action : undefined
-}
-
-/** Sign-in came back without finishing (Cancel on Discord's page). */
-export function signInCancelled(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    new URLSearchParams(window.location.search).get('signin') === 'cancelled'
-  )
+  return params.get('for') === `${listing.kind}:${listing.id}` && params.get('signup') === 'in'
 }
 
 /** Take the sign-in leftovers off the address bar, so a reload doesn't repeat them. */
@@ -110,32 +94,35 @@ export function clearSignupParams(): void {
 }
 
 /**
- * Pressing a signup button signed out leaves a note in this tab. Coming back
- * to the page still signed out (the Back button, say) with the note there is
- * how the page knows somebody fell off sign-in, and offers the fallback.
+ * What somebody signed out wrote to a GM, kept in this browser until sign-in brings them
+ * back and it is sent. Not only this tab: confirming an email address opens another.
  */
-const LEFT_FOR_SIGN_IN = 'kith_left_for_sign_in'
+const ASK_MESSAGE = 'kith_ask_message'
 
-export function noteLeftForSignIn(listing: { kind: string; id: string }): void {
+export function keepAskMessage(listing: { kind: string; id: string }, message: string): void {
   try {
-    sessionStorage.setItem(LEFT_FOR_SIGN_IN, `${listing.kind}:${listing.id}`)
+    if (message)
+      localStorage.setItem(
+        ASK_MESSAGE,
+        JSON.stringify({ for: `${listing.kind}:${listing.id}`, message })
+      )
+    else localStorage.removeItem(ASK_MESSAGE)
   } catch {
-    // Private mode: the cancel redirect still offers the fallback.
+    // Private mode: the ask still goes, without it.
   }
 }
 
-export function leftForSignIn(listing: { kind: string; id: string }): boolean {
+/** Reads it once: it is gone after. */
+export function takeAskMessage(listing: { kind: string; id: string }): string {
   try {
-    return sessionStorage.getItem(LEFT_FOR_SIGN_IN) === `${listing.kind}:${listing.id}`
+    const kept = JSON.parse(localStorage.getItem(ASK_MESSAGE) ?? 'null') as {
+      for?: unknown
+      message?: unknown
+    } | null
+    if (kept?.for !== `${listing.kind}:${listing.id}`) return ''
+    localStorage.removeItem(ASK_MESSAGE)
+    return typeof kept.message === 'string' ? kept.message : ''
   } catch {
-    return false
-  }
-}
-
-export function forgetLeftForSignIn(): void {
-  try {
-    sessionStorage.removeItem(LEFT_FOR_SIGN_IN)
-  } catch {
-    // nothing to forget
+    return ''
   }
 }

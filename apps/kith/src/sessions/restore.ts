@@ -82,7 +82,7 @@ export async function restoreSession(
   if (await aboutToMove(env, session)) return 'moving'
 
   const d = db(env)
-  const { attendance, auditLog, calendarLinks, jobs, sessions } = schema
+  const { attendance, auditLog, jobs, sessions } = schema
   // A regular evening's number is its own, and the next ones belong to the evenings after it.
   const regular = campaign.recurrenceAnchor !== null && campaign.intervalWeeks !== null
   if (regular && number !== null) {
@@ -164,11 +164,6 @@ export async function restoreSession(
             inArray(attendance.userId, rule === 'unanimous' ? vetoes : [])
           )
         ),
-      // Written afresh even if it reads as it did before: the entry itself came down.
-      d
-        .update(calendarLinks)
-        .set({ fingerprint: null })
-        .where(eq(calendarLinks.sessionId, sessionId)),
       // A date poll asked for before it was called off: a new "out" asks its GM again.
       d
         .update(jobs)

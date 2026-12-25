@@ -5,16 +5,11 @@ import type { Context } from 'hono'
 import { HOME_CIRCLE, circleOf, circleOfCampaign } from '../../circles/index.ts'
 import { db, schema } from '../../db/index.ts'
 import { InvalidCharacter, characterFrom, putOwnCharacter } from '../../hub/characters.ts'
-import { addClaim, normaliseUsername } from '../../hub/interest-claims.ts'
-import { listingFor } from '../../hub/listings.ts'
 import { type GameRef, gameFor, gameNamed, pressStopSign } from '../../hub/safety.ts'
 import { hasPressUp, holdsRole } from '../../hub/role-holder.ts'
 import { gmsOf, isIn, liftStopSign, oweSites, stopNow, tellSites } from '../../hub/stop-now.ts'
+import { listingFor } from '../../hub/listings.ts'
 import { SUGGESTION_MAX, leaveSuggestion } from '../../hub/suggestions.ts'
-import { ANONYMOUS } from '../../hub/visibility.ts'
-import { track } from '../../obs/funnel.ts'
-import { viewTarget } from '../../obs/view-target.ts'
-import { countView } from '../../obs/views.ts'
 import { FEEDBACK_REFUSAL, feedback, feedbackKind, publicPage } from '../../feedback.ts'
 import { SESSION_TITLE_MAX, nameSession } from '../../sessions/title.ts'
 import {
@@ -22,7 +17,6 @@ import {
   body,
   json,
   keepAliveOf,
-  originGuard,
   refusal,
   refuse,
   refused,
@@ -30,9 +24,10 @@ import {
   type V1Env
 } from './http.ts'
 import { SITE_IDS } from '../../sites.ts'
+import { ASK_MESSAGE_MAX } from '../../campaigns/ask-message.ts'
 import { Listing, orNull } from './schemas.ts'
 import { freshViewerIn, viewerIn } from './viewer.ts'
-import { NOT_ACCEPTING, actorOf, signUp } from './writes.ts'
+import { actorOf, signUp } from './writes.ts'
 
 /**
  * kith.town's own writes under `/v1` (p10/6): the rest of what the site's
@@ -53,23 +48,22 @@ const signupRoute = createRoute({
   path: '/campaigns/{id}/signup',
   middleware: [writeGuard] as const,
   summary:
-    'Ask to join a campaign accepting sign-ups (seat or waitlist: its GM answers), say you’re Interested, or give any of it back',
+    'Ask to join a campaign accepting sign-ups (seat or waitlist: its GM answers, and reads the message), or give it back',
   request: {
     params: Id,
-    ...body(z.object({ action: z.enum(['seat', 'waitlist', 'interested', 'out']) }))
+    ...body(
+      z.object({
+        action: z.enum(['seat', 'waitlist', 'out']),
+        message: z.string().trim().max(ASK_MESSAGE_MAX).optional().openapi({
+          description: 'Something to say to whoever answers the ask.'
+        })
+      })
+    )
   },
   responses: {
     200: json(
       z.object({
-        outcome: z.enum([
-          'seated',
-          'waitlisted',
-          'interested',
-          'asked',
-          'unchanged',
-          'withdrawn',
-          'not-claimed'
-        ]),
+        outcome: z.enum(['seated', 'waitlisted', 'asked', 'unchanged', 'withdrawn', 'not-claimed']),
         listing: orNull(Listing)
       }),
       'What happened, and the listing now'
@@ -78,24 +72,6 @@ const signupRoute = createRoute({
     ...Signed,
     404: refusal('Not one you can see'),
     409: refusal('It isn’t accepting sign-ups, is full, or its GM said not this time')
-  }
-})
-
-const interestRoute = createRoute({
-  method: 'post',
-  path: '/campaigns/{id}/interest',
-  middleware: [originGuard] as const,
-  summary:
-    'Interested by typed Discord username, for somebody who could not sign in; public listings only',
-  request: { params: Id, ...body(z.object({ username: z.unknown().optional() })) },
-  responses: {
-    200: json(z.object({ ok: z.literal(true), username: z.string() }), 'Noted, unconfirmed'),
-    400: refusal('Not a Discord username'),
-    403: refusal('Not from this origin'),
-    404: refusal('Not a public listing'),
-    409: refusal('It isn’t accepting sign-ups'),
-    415: refusal('Not JSON'),
-    429: refusal('Kith.town is not taking names for this right now')
   }
 })
 
@@ -292,14 +268,6 @@ const characterRoute = createRoute({
   }
 })
 
-const viewRoute = createRoute({
-  method: 'post',
-  path: '/views',
-  summary:
-    'One public page opened, for the visit counts: { page: front | game, id? }. Always 204; only this origin’s own requests count',
-  responses: { 204: { description: 'Counted, or not' } }
-})
-
 /**
  * A writer's viewer in the circle of the home base at `slug` (a campaign's,
  * else a board game's), asked afresh. The stop sign takes the cached answer:
@@ -331,16 +299,13 @@ async function writerAt(
 }
 
 export function siteWrites(v1: OpenAPIHono<V1Env>): void {
-  // Reads (`/views`) use the site's home-circle viewer; a write asks afresh, in the row's own circle.
-  const viewer = (env: V1Env['Bindings'], userId: PersonId | undefined) =>
-    viewerIn(env, userId, HOME_CIRCLE)
-
   v1.openapi(signupRoute, async c => {
     const actor = await actorOf(c.env, c.get('userId')!)
     if (!actor) return refuse(c, 'unauthenticated', 'Sign in first.')
     const { id } = c.req.valid('param')
     const writer = await freshViewerIn(c.env, actor.person, await circleOfCampaign(c.env, id))
-    const outcome = await signUp(c.env, id, actor, c.req.valid('json').action, writer)
+    const { action, message } = c.req.valid('json')
+    const outcome = await signUp(c.env, id, actor, action, writer, message)
     if ('refused' in outcome) return refused(c, outcome)
     return c.json(
       {
@@ -349,36 +314,6 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
       },
       200
     )
-  })
-
-  v1.openapi(interestRoute, async c => {
-    const { id } = c.req.valid('param')
-    const listing = await listingFor(c.env, 'campaign', id, ANONYMOUS)
-    if (!listing) return refuse(c, 'not_found', 'This campaign isn’t public, or it’s gone.')
-    if (!listing.open) return refuse(c, 'conflict', NOT_ACCEPTING)
-    const username = normaliseUsername(c.req.valid('json').username)
-    if (!username) {
-      return refuse(
-        c,
-        'invalid',
-        'That doesn’t look like a Discord username. It’s the name under your display name, like jarvis_42.'
-      )
-    }
-    const outcome = await addClaim(c.env, 'campaign_forming', id, username)
-    if (outcome === 'full' || outcome === 'busy') {
-      // Logged, not written: anybody can ask, and this is the path that stops them writing.
-      await track(c.env, 'claim.refused', {
-        target: `campaign:${id}`,
-        detail: outcome,
-        persist: false
-      })
-      return refuse(
-        c,
-        'rate_limited',
-        'Kith.town can’t take a name for this right now. Sign in instead.'
-      )
-    }
-    return c.json({ ok: true as const, username }, 200)
   })
 
   v1.openapi(titleRoute, async c => {
@@ -540,27 +475,5 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
     if (outcome === 'not-a-player')
       return refuse(c, 'forbidden', 'Only players in this campaign can add a character.')
     return c.json({ ok: true as const }, 200)
-  })
-
-  /**
-   * Never in anybody's way, so never a refusal: a request from elsewhere, or
-   * with no Origin at all (a script), counts for nothing.
-   */
-  v1.openapi(viewRoute, async c => {
-    const here = new URL(c.req.url).origin
-    const fetchSite = c.req.header('sec-fetch-site')
-    if (c.req.header('origin') !== here || (fetchSite && fetchSite !== 'same-origin'))
-      return c.body(null, 204)
-    let input: Record<string, unknown> = {}
-    try {
-      const parsed = (await c.req.json()) as unknown
-      if (parsed && typeof parsed === 'object') input = parsed as Record<string, unknown>
-    } catch {
-      return c.body(null, 204)
-    }
-    const userId = c.get('userId')
-    const target = await viewTarget(c.env, input, await viewer(c.env, userId))
-    if (target) await countView(c.env, target, Boolean(userId))
-    return c.body(null, 204)
   })
 }

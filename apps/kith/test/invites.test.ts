@@ -255,12 +255,8 @@ describe("a campaign's invite link", () => {
     expect((await api('POST', `/invites/${code}`, await as('new-1'), {})).status).toBe(200)
   })
 
-  it('has none in a test campaign, or one Kith does not run', async () => {
+  it('has none in a test campaign', async () => {
     await env.DB.prepare("UPDATE campaigns SET staging = 1 WHERE id = 'hollowmere'").run()
-    expect((await api('GET', '/campaigns/hollowmere/invite', await as('gm-1'))).status).toBe(409)
-    await env.DB.prepare(
-      "UPDATE campaigns SET staging = 0, kind = 'tracked' WHERE id = 'hollowmere'"
-    ).run()
     expect((await api('GET', '/campaigns/hollowmere/invite', await as('gm-1'))).status).toBe(409)
   })
 

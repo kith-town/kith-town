@@ -10,7 +10,7 @@ import { SESSION_COOKIE } from '../src/console/cookies.ts'
 import { InteractionResponseType, InteractionType } from '../src/discord/types.ts'
 import { encodeCustomId } from '../src/discord/custom-id.ts'
 import { fakeDiscord } from './discord.ts'
-import { sessionDetail, syncStateOf } from '../src/console/session-detail.ts'
+import { sessionDetail } from '../src/console/session-detail.ts'
 import { resetSettings } from './reset-settings.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { makeGm } from './gm.ts'
@@ -157,48 +157,6 @@ describe('the roster', () => {
   })
 })
 
-describe('the projection state', () => {
-  it('reads as not projected when there is no link row', async () => {
-    await seed()
-    expect((await sessionDetail(env, 's'))!.sync).toEqual({
-      state: 'not-projected',
-      syncedAt: null,
-      lastError: null
-    })
-  })
-
-  it('reads as failing when last_error is set', async () => {
-    await seed()
-    await db(env)
-      .insert(schema.calendarLinks)
-      .values({ sessionId: 's', gcalEventId: 'g1', syncedAt: START - 3600, lastError: 'boom' })
-
-    expect((await sessionDetail(env, 's'))!.sync).toMatchObject({
-      state: 'failing',
-      lastError: 'boom'
-    })
-  })
-
-  it('reads as synced otherwise, with the timestamp the row says', async () => {
-    await seed()
-    await db(env)
-      .insert(schema.calendarLinks)
-      .values({ sessionId: 's', gcalEventId: 'g1', syncedAt: START - 60 })
-
-    expect((await sessionDetail(env, 's'))!.sync).toEqual({
-      state: 'synced',
-      syncedAt: START - 60,
-      lastError: null
-    })
-  })
-
-  it('is a pure reading of the row', () => {
-    expect(syncStateOf(undefined).state).toBe('not-projected')
-    expect(syncStateOf({ syncedAt: 1, lastError: null }).state).toBe('synced')
-    expect(syncStateOf({ syncedAt: 1, lastError: 'x' }).state).toBe('failing')
-  })
-})
-
 describe('the links', () => {
   it('assembles them from ids and calls nothing', async () => {
     await seed({ threadId: 'thread-1', discordEventId: 'event-1' })
@@ -215,7 +173,6 @@ describe('the links', () => {
     // missing is the system working. Nothing dresses it up as an error.
     const detail = (await sessionDetail(env, 's'))!
     expect(detail.eventUrl).toBeNull()
-    expect(detail.sync.state).toBe('not-projected')
   })
 
   it('has neither when the guild id has never been seeded', async () => {

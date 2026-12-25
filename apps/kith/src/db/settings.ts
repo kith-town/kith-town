@@ -42,7 +42,7 @@ export const SETTING_KEYS = {
   /** IANA zone for recurrence and reminders. */
   timezone: 'timezone',
   /**
-   * How many sessions ahead the materialiser keeps in D1 and on Google. The
+   * How many sessions ahead the materialiser keeps in D1 and on the calendar feeds. The
    * Discord horizon is separate and much shorter — two per campaign, because
    * scheduled events are capped per guild and treated as disposable.
    */
@@ -58,24 +58,7 @@ export const SETTING_KEYS = {
   /** How many hours before a session each reminder goes out. Descending. */
   reminderStepsHours: 'reminder.steps_hours',
   /** How long a date poll takes answers for, in hours. */
-  pollWindowHours: 'poll.window_hours',
-  /**
-   * The open push channel on the Kith calendar: its id, resource id, shared
-   * token and expiry.
-   *
-   * One row because there is exactly one calendar. The token is the channel's
-   * shared secret — it is what the webhook compares an incoming push against —
-   * so it is stored here and appears in no log line.
-   */
-  googleWatch: 'google.watch',
-  /**
-   * Google's own cursor into the Kith calendar.
-   *
-   * Absent means "list everything next time", which is the honest starting
-   * state and also the recovery: Google expires these on its own schedule, and
-   * a `410 Gone` clears this row rather than raising anything.
-   */
-  googleSyncToken: 'google.sync_token'
+  pollWindowHours: 'poll.window_hours'
 } as const
 
 /** Used when the setting has not been written. Stated here, next to the key. */
@@ -104,33 +87,21 @@ export function isTimeZone(zone: string): boolean {
 
 export type SettingKey = (typeof SETTING_KEYS)[keyof typeof SETTING_KEYS] | (string & {})
 
-/**
- * Kith-wide keys: there is one Kith calendar, so its push channel and sync
- * cursor belong to no circle. Every other key is a circle's (phase 9), and the
- * server itself is the circle's `guild_id` column rather than a row.
- */
-const GLOBAL_KEYS: ReadonlySet<string> = new Set([
-  SETTING_KEYS.googleWatch,
-  SETTING_KEYS.googleSyncToken
-])
+/** Every key kept in `circle_settings`: the server itself is the circle's `guild_id` column. */
 export const CIRCLE_KEYS: ReadonlySet<string> = new Set(
-  Object.values(SETTING_KEYS).filter(key => !GLOBAL_KEYS.has(key) && key !== SETTING_KEYS.guildId)
+  Object.values(SETTING_KEYS).filter(key => key !== SETTING_KEYS.guildId)
 )
-
-/** A Kith-wide key: the Kith calendar's push channel and sync cursor. */
-export type GlobalSettingKey = typeof SETTING_KEYS.googleWatch | typeof SETTING_KEYS.googleSyncToken
 
 /**
  * Read one circle's setting. Every caller names the circle of the row it is
  * working on (`circleOf`), so a second circle's game never reads the first's
- * channels or clock. The Kith calendar's keys are `getGlobalSetting`'s.
+ * channels or clock.
  */
 export async function getSetting<T>(
   env: Env,
   key: SettingKey,
   circleId: string
 ): Promise<T | undefined> {
-  if (GLOBAL_KEYS.has(key)) throw new Error(`${key} is Kith-wide: read it with getGlobalSetting`)
   const d = db(env)
   if (key === SETTING_KEYS.guildId) {
     const row = await d
@@ -140,17 +111,12 @@ export async function getSetting<T>(
       .get()
     return (row?.guildId ?? undefined) as T | undefined
   }
-  if (CIRCLE_KEYS.has(key)) {
-    const row = await d
-      .select({ value: schema.circleSettings.value })
-      .from(schema.circleSettings)
-      .where(and(eq(schema.circleSettings.circleId, circleId), eq(schema.circleSettings.key, key)))
-      .get()
-    return row?.value as T | undefined
-  }
-  // A key that is neither (a smoke tally, an unknown key) still lives in
-  // `settings`, as it did before circles.
-  return getGlobalSetting<T>(env, key as GlobalSettingKey)
+  const row = await d
+    .select({ value: schema.circleSettings.value })
+    .from(schema.circleSettings)
+    .where(and(eq(schema.circleSettings.circleId, circleId), eq(schema.circleSettings.key, key)))
+    .get()
+  return row?.value as T | undefined
 }
 
 /** One setting of many circles in one read, for a list: the circles that have written it. */
@@ -174,12 +140,6 @@ export async function getSettings<T>(
   return new Map(rows.flat().map(row => [row.circleId, row.value as T]))
 }
 
-/** Read one of the Kith calendar's keys, which belong to no circle. */
-export async function getGlobalSetting<T>(env: Env, key: GlobalSettingKey): Promise<T | undefined> {
-  const row = await db(env).select().from(schema.settings).where(eq(schema.settings.key, key)).get()
-  return row?.value as T | undefined
-}
-
 /**
  * The statements that write one setting, for a caller with a batch of its own
  * (the console's `putSetting`, which writes its audit row in the same batch).
@@ -196,44 +156,25 @@ export function settingWrites(
   value: unknown,
   circleId: string
 ): [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]] {
-  if (GLOBAL_KEYS.has(key)) throw new Error(`${key} is Kith-wide: write it with setGlobalSetting`)
   const d = db(env)
   const cleared = value === null || value === undefined
   if (key === SETTING_KEYS.guildId) {
     return [circleColumn(env, circleId, { guildId: cleared ? null : String(value) })]
   }
-  if (CIRCLE_KEYS.has(key)) {
-    const write = cleared
-      ? d
-          .delete(schema.circleSettings)
-          .where(
-            and(eq(schema.circleSettings.circleId, circleId), eq(schema.circleSettings.key, key))
-          )
-      : d
-          .insert(schema.circleSettings)
-          .values({ circleId, key, value })
-          .onConflictDoUpdate({
-            target: [schema.circleSettings.circleId, schema.circleSettings.key],
-            set: { value, updatedAt: sql`(unixepoch())` }
-          })
-    return [write]
-  }
-  return globalWrite(env, key as GlobalSettingKey, cleared ? null : value)
-}
-
-function globalWrite(env: Env, key: GlobalSettingKey, value: unknown): [BatchItem<'sqlite'>] {
-  const d = db(env)
-  return [
-    value === null || value === undefined
-      ? d.delete(schema.settings).where(eq(schema.settings.key, key))
-      : d
-          .insert(schema.settings)
-          .values({ key, value })
-          .onConflictDoUpdate({
-            target: schema.settings.key,
-            set: { value, updatedAt: sql`(unixepoch())` }
-          })
-  ]
+  const write = cleared
+    ? d
+        .delete(schema.circleSettings)
+        .where(
+          and(eq(schema.circleSettings.circleId, circleId), eq(schema.circleSettings.key, key))
+        )
+    : d
+        .insert(schema.circleSettings)
+        .values({ circleId, key, value })
+        .onConflictDoUpdate({
+          target: [schema.circleSettings.circleId, schema.circleSettings.key],
+          set: { value, updatedAt: sql`(unixepoch())` }
+        })
+  return [write]
 }
 
 /**
@@ -265,18 +206,6 @@ export async function setSetting(
   circleId: string
 ): Promise<void> {
   await db(env).batch(settingWrites(env, key, value, circleId))
-}
-
-export async function setGlobalSetting(
-  env: Env,
-  key: GlobalSettingKey,
-  value: unknown
-): Promise<void> {
-  await db(env).batch(globalWrite(env, key, value))
-}
-
-export async function clearGlobalSetting(env: Env, key: GlobalSettingKey): Promise<void> {
-  await db(env).batch(globalWrite(env, key, null))
 }
 
 /**

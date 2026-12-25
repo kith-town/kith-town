@@ -538,7 +538,7 @@ describe('one invite path through Kith', () => {
       expect((await api('POST', `/invites/${code}`, await as(NEW), {})).status).toBe(200)
     })
 
-    it('lets nobody taken off sign themselves up again, and tells no site of mere Interest', async () => {
+    it('lets nobody taken off sign themselves up again, and tells no site of somebody only Interested', async () => {
       await env.DB.prepare("UPDATE campaigns SET visibility = 'public' WHERE id = 'forming'").run()
       await newcomer()
       await signUp(NEW)
@@ -550,8 +550,12 @@ describe('one invite path through Kith', () => {
       expect(again.status).toBe(409)
 
       vouched = ['duality-town:forming:p-1']
-      for (const action of ['interested', 'out'])
-        await api('PUT', '/campaigns/forming/signup', await as('p-1'), { action })
+      await signUp('p-1')
+      await db(env)
+        .update(schema.signups)
+        .set({ state: 'interested' })
+        .where(eq(schema.signups.userId, 'p-1'))
+      await api('PUT', '/campaigns/forming/signup', await as('p-1'), { action: 'out' })
       await env.DB.prepare('DELETE FROM jobs WHERE payload LIKE ?').bind(`%${NEW}%`).run()
       await drainJobs(bindings())
       expect(unseats).toEqual([])
@@ -618,16 +622,6 @@ describe('one invite path through Kith', () => {
       expect((await viaSite('/campaigns/hollowmere/seat', NEW)).status).toBe(200)
     })
 
-    it('takes them off the sites though they are Interested since', async () => {
-      await env.DB.prepare("UPDATE campaigns SET visibility = 'public' WHERE id = 'forming'").run()
-      await signUp('p-1')
-      vouched = ['duality-town:forming:p-1']
-      for (const action of ['out', 'interested'])
-        await api('PUT', '/campaigns/forming/signup', await as('p-1'), { action })
-      await drainJobs(bindings())
-      expect(unseats.map(u => u.site)).toEqual(['duality-town'])
-    })
-
     it('tells the other sites of a page only opened as just that', async () => {
       await newcomer()
       const site = { site: 'salvageunion' }
@@ -637,7 +631,7 @@ describe('one invite path through Kith', () => {
       ])
     })
 
-    it('stays left at a forming campaign though they are Interested since', async () => {
+    it('stays left at a forming campaign, unlike whoever was only ever Interested', async () => {
       await env.DB.prepare("UPDATE campaigns SET visibility = 'public' WHERE id = 'forming'").run()
       await newcomer()
       const other = '300000000000000077'
@@ -645,9 +639,12 @@ describe('one invite path through Kith', () => {
         .insert(schema.users)
         .values({ ...bothIds(other), username: 'other', globalName: 'Other', feedToken: 'to' })
       await signUp(NEW)
-      for (const action of ['out', 'interested'])
-        await api('PUT', '/campaigns/forming/signup', await as(NEW), { action })
-      await api('PUT', '/campaigns/forming/signup', await as(other), { action: 'interested' })
+      await api('PUT', '/campaigns/forming/signup', await as(NEW), { action: 'out' })
+      await signUp(other)
+      await db(env)
+        .update(schema.signups)
+        .set({ state: 'interested' })
+        .where(eq(schema.signups.userId, other))
       vouched = [`salvageunion:forming:${NEW}`, `salvageunion:forming:${other}`]
       const opens = async (who: string) =>
         (await viaSite('/campaigns/forming/seat', who, { site: 'salvageunion' }, opened)).status
@@ -696,7 +693,7 @@ describe('one invite path through Kith', () => {
       await api('PUT', '/campaigns/forming/signup', await as('p-1'), { action: 'out' })
       await env.DB.prepare('UPDATE campaigns SET created_at = 500').run()
       await env.DB.prepare('UPDATE audit_log SET created_at = 1000').run()
-      await api('PUT', '/campaigns/forming/signup', await as('p-1'), { action: 'interested' })
+      await env.DB.prepare('UPDATE signups SET updated_at = 1000').run()
       vouched = ['duality-town:forming:p-1']
       await drainJobs(bindings())
       expect(unseats.map(u => u.input.leftAt)).toEqual([1000])

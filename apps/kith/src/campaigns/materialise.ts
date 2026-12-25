@@ -215,7 +215,7 @@ async function materialiseOne(
 
 /**
  * Four hours, when neither the campaign nor its game says. It is a placeholder in the
- * only sense that matters — the Discord event and the Google event both carry an
+ * only sense that matters — the Discord event and the calendar feeds both carry an
  * end time, and a wrong one is better than a missing one, which Discord rejects.
  */
 export const DEFAULT_DURATION_MINUTES = 240

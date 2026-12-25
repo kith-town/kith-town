@@ -15,7 +15,7 @@ import { SETTING_KEYS, getSetting } from '../db/settings.ts'
 import { discordOf } from '../db/users.ts'
 import { dmOnce } from '../discord/admin-dm.ts'
 import { encodeCustomId } from '../discord/custom-id.ts'
-import { escapeMarkdown } from '../discord/markdown.ts'
+import { escapeMarkdown, quoted } from '../discord/markdown.ts'
 import { ButtonStyle, ComponentType } from '../discord/types.ts'
 import type { Env } from '../env.ts'
 import { postOnce } from '../obs/tell-admin.ts'
@@ -45,6 +45,7 @@ export async function askPayload(env: Env, facts: AskFacts): Promise<MessagePayl
     `**${name}**${handle ? ` (@${escapeMarkdown(handle)})` : ''} asks to join **${escapeMarkdown(campaign.name)}**.`
   ]
   if (ask.state === 'pending') {
+    if (ask.message) lines.push('', ...quoted(ask.message))
     const button = (label: string, arg: 'in' | 'no', style: number) => ({
       type: ComponentType.BUTTON,
       style,
@@ -168,7 +169,7 @@ const about = ({ ask, campaign }: AskFacts) => ({
 export async function emailAsk(env: Env, askId: string, again: boolean): Promise<void> {
   const facts = await askById(env, askId)
   if (!env.EMAIL || facts?.ask.state !== 'pending') return
-  const { campaign, person } = facts
+  const { ask, campaign, person } = facts
   let missed = 0
   for (const to of await askedOf(env, facts)) {
     const sent = await emailClaimed(
@@ -178,7 +179,9 @@ export async function emailAsk(env: Env, askId: string, again: boolean): Promise
       'ask',
       `${person.name} asks to join ${campaign.name}`,
       [
-        `${person.name} asks to join ${campaign.name}. Let them in, or say not this time:`,
+        `${person.name} asks to join ${campaign.name}.`,
+        ...(ask.message ? [`They say: “${ask.message}”`] : []),
+        'Let them in, or say not this time:',
         `${SITE}/inbox`
       ],
       again

@@ -69,7 +69,6 @@ export const session = (number: number, startsAt: number, over: Record<string, u
   ],
   threadUrl: null,
   eventUrl: null,
-  sync: { state: 'synced', syncedAt: null, lastError: null },
   logs: [],
   can: {
     poll: true,
@@ -98,7 +97,6 @@ export const plan = (sessions: object[], calledOff: object[] = []) => ({
   id: 'lantern',
   circleId: 'a',
   name: 'The Lantern Road',
-  kind: 'run',
   state: 'RUNNING',
   nextStates: [],
   gameId: null,
@@ -112,7 +110,6 @@ export const plan = (sessions: object[], calledOff: object[] = []) => ({
   usualMinutes: 240,
   timezone: null,
   circleTimezone: 'Europe/London',
-  autoResolvePolls: false,
   dayOfHour: null,
   circleDayOfHour: 9,
   playerDms: false,

@@ -21,7 +21,6 @@ export interface CampaignSeed {
   /** Defaults to the slug of the name — Kith's own id, not a snowflake. */
   id?: string | undefined
   name: string
-  kind?: 'run' | 'play' | 'tracked' | undefined
   discordChannelId?: string | null | undefined
   discordRoleId?: string | null | undefined
   colour?: number | null | undefined
@@ -97,7 +96,8 @@ export function seedStatements(campaign: CampaignSeed, session: SessionSeed): st
    */
   const columns: { column: string; value: string; spoken: boolean }[] = [
     { column: 'name', value: lit(campaign.name), spoken: true },
-    { column: 'kind', value: lit(campaign.kind ?? 'run'), spoken: campaign.kind !== undefined },
+    // Retired, and still required by the table.
+    { column: 'kind', value: lit('run'), spoken: false },
     {
       column: 'location_type',
       value: lit(locationType),
@@ -128,7 +128,7 @@ export function seedStatements(campaign: CampaignSeed, session: SessionSeed): st
 
     // And ask for the projection. One standing job row per session, re-armed by
     // every re-seed: the clock picks it up within the minute and it becomes the
-    // outbox messages for Discord and Google. A job rather than a direct send
+    // an outbox message for Discord. A job rather than a direct send
     // because the seed reaches D1 through wrangler and has no queue binding —
     // and because time-based work Kith can inspect and re-run lives in D1.
     projectionJob('session.project', sessionId),

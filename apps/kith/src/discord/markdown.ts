@@ -20,6 +20,19 @@ export function escapeMarkdown(text: string): string {
 }
 
 /**
+ * A stranger's own words over several lines, quoted: what they wrote and nothing it could
+ * draw, so no link hidden behind other words, no mention, and no heading or list.
+ */
+export function quoted(text: string): string[] {
+  return text.split('\n').map(
+    line =>
+      `> ${escapeMarkdown(line)
+        .replace(/[[\]<]/g, '\\$&')
+        .replace(/^(\s*)([#>-])/, '$1\\$2')}`
+  )
+}
+
+/**
  * Where a session meets, for a post. An address on the web is left as it is:
  * a backslash inside one would be part of the link.
  */

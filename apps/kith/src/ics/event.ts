@@ -1,19 +1,17 @@
 import type { Env } from '../env.ts'
 import { SETTING_DEFAULTS, SETTING_KEYS, settingOr } from '../db/settings.ts'
-import { eventIdFor } from '../google/event-id.ts'
+import { eventIdFor } from './event-id.ts'
 import { sessionTitle, type ProjectionTarget } from '../projection/target.ts'
 import type { IcsEvent } from './serialise.ts'
 import { HOME_CIRCLE } from '../circles/index.ts'
 
 /**
  * One session as an ICS event, from the same session-plus-campaign shape the
- * Google projector already loads.
+ * Discord projector loads.
  *
- * The `UID` is `eventIdFor(session.id)` with an `@orrey` suffix, so the ICS
- * event and the Google event carry one identity and a support question about
- * either can be answered from the other. Whether a client merges two
- * subscriptions sharing a UID is the client's business; Kith does not rely on
- * that and does not promise it.
+ * The `UID` is `eventIdFor(session.id)` with an `@orrey` suffix. Whether a
+ * client merges two subscriptions sharing a UID is the client's business; Kith
+ * does not rely on that and does not promise it.
  *
  * `@orrey` is the product's old name, kept on purpose: subscribed calendars
  * already hold these UIDs, and a new suffix would show every game twice.

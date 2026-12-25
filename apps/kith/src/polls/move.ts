@@ -145,7 +145,7 @@ export async function moveSession(
    *
    * `carryOver` already clears every intent when a *poll* resolves, for the reason
    * it states: a stale "out" about a Tuesday is not an answer about a Thursday. A
-   * move made any other way — the console, a `p7/12` edit somebody made in Google
+   * move made any other way — the console
    * — did not, and since `p8/3` that is not a cosmetic difference: an `out` is the
    * one intent that now *does* something, so one left behind vetoed the new date
    * the moment it existed, and the date after that, for ever.
@@ -202,9 +202,8 @@ export async function moveSession(
       : (unsaid?.was ?? (await owedSince(d, sessionId))?.was.startsAt)
 
   // The move, on the record. Written here rather than at each caller because a
-  // session moves from three places — a poll that resolved, a reschedule, and
-  // from `p7/12` an edit somebody made in Google — and a trail with a hole in it
-  // for one of them is a statistic that undercounts without ever looking wrong.
+  // session moves from two places — a poll that resolved, and a reschedule —
+  // and a trail with a hole in it for one of them is a statistic that undercounts without ever looking wrong.
   await db(env)
     .insert(schema.auditLog)
     .values({
@@ -324,8 +323,8 @@ export async function changesOf(d: Db, sessionId: string): Promise<string> {
 
 /**
  * Word of a new date, closing time or place by email, for whoever turned that
- * on: a job of its own, in the batch that writes the change, so it goes for a
- * drag in Google too and whatever Discord says to the notice. Before the batch
+ * on: a job of its own, in the batch that writes the change, so it goes
+ * whatever Discord says to the notice. Before the batch
  * clears who is out, which it notes. Each is new news, even to a date it has
  * been on before. One made before the last was heard of keeps what people
  * know, and `told` says when some of them may have been sent it already.

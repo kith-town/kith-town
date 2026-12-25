@@ -148,7 +148,6 @@ export async function tablesToLink(
         eq(schema.campaignMembers.userId, gm),
         eq(schema.campaignMembers.role, 'gm'),
         only === undefined ? undefined : eq(schema.campaigns.id, only),
-        eq(schema.campaigns.kind, 'run'),
         eq(schema.campaigns.staging, 0),
         sql`coalesce(${schema.circles.staging}, 0) = 0`,
         ne(schema.campaigns.state, 'CONCLUDED'),

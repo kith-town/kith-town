@@ -3,15 +3,11 @@ import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { SETTING_KEYS, getSetting } from '../db/settings.ts'
 import { circleOfCampaign } from '../circles/index.ts'
-import {
-  enqueueProjection,
-  enqueueUnprojection,
-  type ProjectionSurface
-} from '../projection/outbox.ts'
+import { enqueueProjection, enqueueUnprojection } from '../projection/outbox.ts'
 
 /**
- * Discord's horizon is two upcoming events per campaign. D1 and Google run as
- * far ahead as `horizon.sessions` says.
+ * Discord's horizon is two upcoming events per campaign. D1 runs as far ahead
+ * as `horizon.sessions` says, and so do the calendar feeds.
  *
  * The reason is a platform limit and a design decision that agree with each
  * other. Discord allows a hundred scheduled events per guild, and Kith treats
@@ -19,34 +15,24 @@ import {
  * because COMPLETED and CANCELED are terminal and fire on their own. Four
  * campaigns times two is eight against a cap of a hundred, and the headroom is
  * deliberate: phase 4 mints a replacement every time a lapsed session moves.
- *
- * Google has no such limit and no such disposability, so there is no reason to
- * keep the calendar short. Somebody subscribing to the Kith calendar wants to
- * see October.
  */
 export const DISCORD_EVENT_HORIZON = 2
 
 /**
- * Which surfaces this session should be published to. Google always; Discord
- * only while the session is one of its campaign's next two.
- *
- * A one-off has no campaign to be third in, so it always gets both.
+ * Whether this session should have a Discord event: only while it is one of its
+ * campaign's next two. A one-off has no campaign to be third in, so it always does.
  */
-export async function surfacesFor(
-  env: Env,
-  sessionId: string,
-  now: Date
-): Promise<ProjectionSurface[]> {
+export async function takesEvent(env: Env, sessionId: string, now: Date): Promise<boolean> {
   const session = await db(env)
     .select({ campaignId: schema.sessions.campaignId })
     .from(schema.sessions)
     .where(eq(schema.sessions.id, sessionId))
     .get()
 
-  if (!session?.campaignId) return ['discord', 'google']
+  if (!session?.campaignId) return true
 
   const nearest = await upcoming(env, session.campaignId, now, DISCORD_EVENT_HORIZON)
-  return nearest.some(row => row.id === sessionId) ? ['discord', 'google'] : ['google']
+  return nearest.some(row => row.id === sessionId)
 }
 
 /**
@@ -68,7 +54,7 @@ export async function enforceEventCap(env: Env, campaignId: string, now: Date): 
   const inside = new Set(nearest.map(row => row.id))
 
   for (const row of nearest) {
-    if (!row.discordEventId) await enqueueProjection(env, row.id, ['discord'])
+    if (!row.discordEventId) await enqueueProjection(env, row.id)
   }
 
   // Anything still holding an event that is no longer one of the next two. Past
@@ -87,7 +73,7 @@ export async function enforceEventCap(env: Env, campaignId: string, now: Date): 
     .all()
 
   for (const row of overflow) {
-    if (!inside.has(row.id)) await enqueueUnprojection(env, row.id, ['discord'])
+    if (!inside.has(row.id)) await enqueueUnprojection(env, row.id)
   }
 }
 

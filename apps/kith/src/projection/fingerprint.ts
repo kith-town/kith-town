@@ -1,9 +1,7 @@
 /**
  * A content fingerprint is what makes an outbound projection skippable: the
- * queue may deliver the same message many times, and a write to Discord or
- * Google that changes nothing is still a write — a rate-limit slot spent, and
- * in Google's case an `updated` timestamp that phase 7's return path would have
- * to tell apart from a human's edit.
+ * queue may deliver the same message many times, and a write to Discord that
+ * changes nothing is still a write — a rate-limit slot spent.
  *
  * So: hash the content Kith intends the remote object to have, store the hash
  * next to the id it wrote, and skip when they match.

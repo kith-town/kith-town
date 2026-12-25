@@ -300,12 +300,3 @@ describe("a circle's changes", () => {
     expect(rest).toMatchObject({ rows: [{ targetId: 'elsewhere' }], cursor: null })
   })
 })
-
-describe("a circle's sign-ups", () => {
-  it('shows the funnel to whoever runs the first circle, and has none for another', async () => {
-    const read = async (circle: string, who: string) =>
-      (await api('GET', `/circles/${circle}/signups`, await as(who))).status
-    expect(await read(FIRST_CIRCLE_ID, 'owner-1')).toBe(200)
-    expect(await read('second', 'owner-2')).toBe(404)
-  })
-})

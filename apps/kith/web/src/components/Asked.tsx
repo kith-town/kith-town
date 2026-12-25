@@ -27,7 +27,7 @@ export function Asked({ game }: { game: GameSummary }) {
         label="Withdraw request"
         question={`${game.lead?.name ?? 'Its GM'} no longer sees it. You can ask again.`}
         sending={signup.isPending}
-        onSure={() => signup.mutate('out')}
+        onSure={() => signup.mutate({ action: 'out' })}
       />
       {signup.error ? <Failed>{signup.error.message}</Failed> : null}
     </section>

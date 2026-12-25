@@ -44,14 +44,6 @@ export interface Env {
   // Vars
   ENVIRONMENT: 'development' | 'staging' | 'production'
   /**
-   * Where Google should push to.
-   *
-   * A request can be asked for its own origin; the cron cannot — it has no
-   * request — and the cron is what opens and renews the channel. So the public
-   * hostname is configuration rather than something derived at the callsite.
-   */
-  PUBLIC_ORIGIN: string
-  /**
    * The Discord channel Kith's own trouble is said in, #alerts in its server
    * (`tellKithOnce`, src/obs/tell-admin.ts). Used in production
    * only, and unset on staging: elsewhere the first circle's admin is told.
@@ -78,9 +70,6 @@ export interface Env {
    */
   GOOGLE_SIGN_IN_CLIENT_ID?: string
   GOOGLE_SIGN_IN_CLIENT_SECRET?: string
-  GOOGLE_CALENDAR_ID: string
-  GOOGLE_SERVICE_ACCOUNT_EMAIL: string
-  GOOGLE_SERVICE_ACCOUNT_KEY: string
   CONSOLE_SESSION_SECRET: string
 }
 
@@ -90,7 +79,5 @@ export interface Env {
  * `hidden` marks a delete made because its campaign was hidden: void once that shows again.
  */
 export type OutboxMessage =
-  | { kind: 'gcal.upsert'; sessionId: string }
-  | { kind: 'gcal.delete'; sessionId: string; hidden?: true }
   | { kind: 'discord.event.upsert'; sessionId: string }
   | { kind: 'discord.event.delete'; sessionId: string; hidden?: true }

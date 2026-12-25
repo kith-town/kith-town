@@ -5,7 +5,7 @@ import { channelOf } from '../src/attendance/thread.ts'
 import { catalog } from '../src/hub/catalog.ts'
 import { listingFor } from '../src/hub/listings.ts'
 import { loadProjectionTarget } from '../src/projection/target.ts'
-import { isStagingParent, publishesTo, siteVisibility } from '../src/projection/staging.ts'
+import { isStagingParent, publishesEvent, siteVisibility } from '../src/projection/staging.ts'
 import { createCampaign, updateCampaign } from '../src/campaigns/write.ts'
 import { putGame } from '../src/campaigns/roster-write.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
@@ -88,14 +88,12 @@ describe('where a test posts', () => {
 })
 
 describe('what a test publishes', () => {
-  it('puts nothing on the calendar and no server-wide event up', async () => {
+  it('puts no server-wide event up', async () => {
     const test = (await loadProjectionTarget(env, 'test-s1'))!
-    expect(publishesTo(test, 'google')).toBe(false)
-    expect(publishesTo(test, 'discord')).toBe(false)
+    expect(publishesEvent(test)).toBe(false)
 
     const real = (await loadProjectionTarget(env, 'real-s1'))!
-    expect(publishesTo(real, 'google')).toBe(true)
-    expect(publishesTo(real, 'discord')).toBe(true)
+    expect(publishesEvent(real)).toBe(true)
   })
 
   it("allows a Discord event only in the test campaign's own voice channel", async () => {
@@ -103,8 +101,7 @@ describe('what a test publishes', () => {
       "UPDATE campaigns SET location_type = 'voice', discord_voice_channel_id = 'staging-voice' WHERE id = 'test-rpg'"
     )
     const test = (await loadProjectionTarget(env, 'test-s1'))!
-    expect(publishesTo(test, 'discord')).toBe(true)
-    expect(publishesTo(test, 'google')).toBe(false)
+    expect(publishesEvent(test)).toBe(true)
   })
 })
 
@@ -126,7 +123,7 @@ describe('who sees a test on the site', () => {
 
 describe('choosing a test', () => {
   it('can be chosen while nothing is scheduled', async () => {
-    const id = await createCampaign(env, { name: 'Fresh', kind: 'run', staging: true }, 'jrvs')
+    const id = await createCampaign(env, { name: 'Fresh', staging: true }, 'jrvs')
     expect(await isStagingParent(env, { campaignId: id })).toBe(true)
     await updateCampaign(env, id, { staging: false }, 'jrvs')
     expect(await isStagingParent(env, { campaignId: id })).toBe(false)

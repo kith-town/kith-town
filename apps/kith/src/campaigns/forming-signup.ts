@@ -26,7 +26,6 @@ const TARGET = 'campaign_forming'
 export type FormingOutcome =
   | 'seated'
   | 'waitlisted'
-  | 'interested'
   | 'unchanged'
   | 'withdrawn'
   | 'not-claimed'
@@ -37,7 +36,7 @@ export async function joinForming(
   env: Env,
   campaignId: string,
   userId: PersonId,
-  prefer: 'seat' | 'waitlist' | 'interested' = 'seat',
+  prefer: 'seat' | 'waitlist' = 'seat',
   /** Not when they only opened their page on a game site that seats them. */
   asked = true
 ): Promise<FormingOutcome> {
@@ -48,14 +47,10 @@ export async function joinForming(
   const existing = await claimOf(env, campaignId, userId)
   if (existing && existing.state !== 'out') return 'unchanged'
 
-  // Interested holds no seat, so it is never promoted and never counted, and
-  // `accepted()` in lifecycle.ts leaves it off the roster when the game starts.
   const state =
-    prefer === 'interested'
-      ? sql`'interested'`
-      : prefer === 'waitlist' && campaign.capacity !== null
-        ? sql`'waitlisted'`
-        : seatOrQueue(campaignId, campaign.capacity)
+    prefer === 'waitlist' && campaign.capacity !== null
+      ? sql`'waitlisted'`
+      : seatOrQueue(campaignId, campaign.capacity)
 
   const d = db(env)
   const signedUp = d
@@ -82,17 +77,15 @@ export async function joinForming(
       }
     })
   // Its player from now on, if it is a seat: on its linked game sites too.
-  if (prefer === 'interested') await signedUp
-  else
-    await d.batch([
-      signedUp,
-      rearmStatement(d, [placeJob(userId, campaignId, 'counted')]),
-      ...(asked ? [asksForSeat(d, campaignId, userId)] : []),
-      ...(await backOnIt(env, d, campaignId, userId))
-    ])
+  await d.batch([
+    signedUp,
+    rearmStatement(d, [placeJob(userId, campaignId, 'counted')]),
+    ...(asked ? [asksForSeat(d, campaignId, userId)] : []),
+    ...(await backOnIt(env, d, campaignId, userId))
+  ])
 
   const row = await claimOf(env, campaignId, userId)
-  return row?.state === 'in' ? 'seated' : row?.state === 'interested' ? 'interested' : 'waitlisted'
+  return row?.state === 'in' ? 'seated' : 'waitlisted'
 }
 
 /**

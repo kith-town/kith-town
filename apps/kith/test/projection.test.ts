@@ -4,12 +4,7 @@ import type { Env, OutboxMessage } from '../src/env.ts'
 import { drainJobs } from '../src/jobs/drain.ts'
 import { handleQueueBatch, project } from '../src/queue/consumer.ts'
 import { enqueueProjection, enqueueUnprojection } from '../src/projection/outbox.ts'
-import {
-  discordFingerprint,
-  googleFingerprint,
-  loadProjectionTarget,
-  sessionTitle
-} from '../src/projection/target.ts'
+import { discordFingerprint, loadProjectionTarget, sessionTitle } from '../src/projection/target.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { seedRun } from './rows.ts'
@@ -18,10 +13,7 @@ import { seedRun } from './rows.ts'
 function outbox() {
   const sent: OutboxMessage[] = []
   const queue = {
-    send: async (body: OutboxMessage) => void sent.push(body),
-    sendBatch: async (batch: Iterable<{ body: OutboxMessage }>) => {
-      for (const { body } of batch) sent.push(body)
-    }
+    send: async (body: OutboxMessage) => void sent.push(body)
   }
   return { sent, env: { ...env, OUTBOX: queue as unknown as Env['OUTBOX'] } as Env }
 }
@@ -44,7 +36,6 @@ function batchOf(...bodies: OutboxMessage[]) {
 
 const campaign = {
   name: 'Age of Umbra',
-  kind: 'run',
   discordChannelId: '100',
   discordRoleId: '200'
 } as const
@@ -52,16 +43,16 @@ const campaign = {
 /**
  * A week out, off the real clock rather than a date typed into this file.
  *
- * `session.project` asks `surfacesFor(env, id, new Date())` whether the session is
+ * `session.project` asks `takesEvent(env, id, new Date())` whether the session is
  * one of its campaign's next two, because a Discord scheduled event further out
  * than that is a slot spent on an evening nobody is looking at yet. A session
  * dated `2026-09-20` was in that campaign's future when this file was written and
  * in its past from the 21st — from which point Discord was dropped from every
- * projection here and two tests asserted a surface that no longer went out.
+ * projection here and two tests asserted a message that no longer went out.
  *
  * Same shape as every clock bomb this repo has found: a dated artefact minted at a
  * frozen date, under code that reads the clock. The fixture moves with the clock
- * instead, so what these tests are about — that the job becomes two messages, once
+ * instead, so what these tests are about — that the job becomes one message, once
  * — stops depending on what day they are run.
  */
 const startsAt = Math.floor(Date.now() / 1000) + 7 * 86_400
@@ -91,44 +82,34 @@ beforeEach(async () => {
 })
 
 describe('the producer', () => {
-  it('asks both surfaces at once — neither is downstream of the other', async () => {
+  it('asks for the Discord event to be put up, or taken down', async () => {
     const { sent, env: testEnv } = outbox()
     await enqueueProjection(testEnv, SESSION_ID)
+    await enqueueUnprojection(testEnv, SESSION_ID)
 
     expect(sent).toEqual([
       { kind: 'discord.event.upsert', sessionId: SESSION_ID },
-      { kind: 'gcal.upsert', sessionId: SESSION_ID }
-    ])
-  })
-
-  it('can ask one surface alone, and can ask for an unprojection', async () => {
-    const { sent, env: testEnv } = outbox()
-    await enqueueProjection(testEnv, SESSION_ID, ['google'])
-    await enqueueUnprojection(testEnv, SESSION_ID, ['discord'])
-
-    expect(sent).toEqual([
-      { kind: 'gcal.upsert', sessionId: SESSION_ID },
       { kind: 'discord.event.delete', sessionId: SESSION_ID }
     ])
   })
 
   it('carries an id and nothing else, so a projector always reads current state', async () => {
     const { sent, env: testEnv } = outbox()
-    await enqueueProjection(testEnv, SESSION_ID, ['discord'])
+    await enqueueProjection(testEnv, SESSION_ID)
 
     expect(Object.keys(sent[0] ?? {}).sort()).toEqual(['kind', 'sessionId'])
   })
 })
 
 describe('the job that arms it', () => {
-  it("turns the seed's standing job into outbox messages, once", async () => {
+  it("turns the seed's standing job into an outbox message, once", async () => {
     await seed()
     // The seed also arms the attendance post; that one has its own test file.
     await onlyProjectionJobs()
     const { sent, env: testEnv } = outbox()
 
     expect(await drainJobs(testEnv)).toBe(1)
-    expect(sent.map(m => m.kind)).toEqual(['discord.event.upsert', 'gcal.upsert'])
+    expect(sent.map(m => m.kind)).toEqual(['discord.event.upsert'])
 
     // The job is done; the next minute's drain does not re-project.
     sent.length = 0
@@ -147,7 +128,7 @@ describe('the job that arms it', () => {
     sent.length = 0
 
     expect(await drainJobs(testEnv)).toBe(1)
-    expect(sent).toHaveLength(2)
+    expect(sent).toHaveLength(1)
     // Still one job row — re-armed in place, not a second one piling up.
     const rows = await env.DB.prepare('SELECT COUNT(*) AS n FROM jobs').first<{ n: number }>()
     expect(rows?.n).toBe(1)
@@ -156,7 +137,10 @@ describe('the job that arms it', () => {
 
 describe('the consumer spine', () => {
   it('acks a message whose session is gone rather than filling the DLQ', async () => {
-    const { batch, messages } = batchOf({ kind: 'gcal.upsert', sessionId: 'no-such-session' })
+    const { batch, messages } = batchOf({
+      kind: 'discord.event.upsert',
+      sessionId: 'no-such-session'
+    })
     await handleQueueBatch(batch, env, {} as ExecutionContext)
 
     expect(messages[0]?.ack).toHaveBeenCalledOnce()
@@ -183,19 +167,36 @@ describe('the consumer spine', () => {
 
   it('handles every message in a batch independently', async () => {
     await seed()
-    // The first cannot be projected — no calendar has been set up, so the
-    // Google projector throws. The second has no session at all. One retries,
-    // one acks, and neither decides anything for the other.
+    await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
+    globalThis.fetch = (() => Promise.reject(new Error('Discord is down'))) as typeof fetch
+    // The first cannot be projected: Discord is down. The second has no session
+    // at all. One retries, one acks, and neither decides anything for the other.
     const { batch, messages } = batchOf(
-      { kind: 'gcal.upsert', sessionId: SESSION_ID },
-      { kind: 'gcal.upsert', sessionId: 'no-such-session' }
+      { kind: 'discord.event.upsert', sessionId: SESSION_ID },
+      { kind: 'discord.event.upsert', sessionId: 'no-such-session' }
     )
-    await handleQueueBatch(batch, env, {} as ExecutionContext)
+    await handleQueueBatch(
+      batch,
+      { ...env, DISCORD_BOT_TOKEN: 'bot-token' },
+      {} as ExecutionContext
+    )
 
     expect(messages[0]?.retry).toHaveBeenCalledOnce()
     expect(messages[0]?.ack).not.toHaveBeenCalled()
     expect(messages[1]?.ack).toHaveBeenCalledOnce()
     expect(messages[1]?.retry).not.toHaveBeenCalled()
+  })
+
+  it('lets go of a message left from the Google Calendar sync', async () => {
+    await seed()
+    const { batch, messages } = batchOf({
+      kind: 'gcal.upsert',
+      sessionId: SESSION_ID
+    } as unknown as OutboxMessage)
+    await handleQueueBatch(batch, env, {} as ExecutionContext)
+
+    expect(messages[0]?.ack).toHaveBeenCalledOnce()
+    expect(messages[0]?.retry).not.toHaveBeenCalled()
   })
 
   it('still retracts what a concluded campaign already published', async () => {
@@ -204,14 +205,16 @@ describe('the consumer spine', () => {
 
     // The upsert is gated — nothing new gets published. The delete is not, or a
     // concluded campaign's events would stay up forever with an ack saying the
-    // work was done. Neither projector can run here (Discord is down, no calendar),
-    // so reaching them at all is what the throw proves.
-    await expect(
-      project({ kind: 'gcal.upsert', sessionId: SESSION_ID }, env)
-    ).resolves.toBeUndefined()
-    await expect(project({ kind: 'gcal.delete', sessionId: SESSION_ID }, env)).rejects.toThrow()
+    // work was done. Discord is down here, so reaching it at all is what the throw
+    // proves.
     await setSetting(env, SETTING_KEYS.guildId, 'g1', FIRST_CIRCLE_ID)
     globalThis.fetch = (() => Promise.reject(new Error('Discord is down'))) as typeof fetch
+    await expect(
+      project(
+        { kind: 'discord.event.upsert', sessionId: SESSION_ID },
+        { ...env, DISCORD_BOT_TOKEN: 'bot-token' }
+      )
+    ).resolves.toBeUndefined()
     await env.DB.prepare("UPDATE sessions SET discord_event_id = 'evt-1'").run()
     await expect(
       project(
@@ -230,7 +233,7 @@ describe('the consumer spine', () => {
     // Nothing throws, nothing is written: a redelivered message for a concluded
     // campaign must not put its old sessions back on a calendar.
     await expect(
-      project({ kind: 'gcal.upsert', sessionId: SESSION_ID }, env)
+      project({ kind: 'discord.event.upsert', sessionId: SESSION_ID }, env)
     ).resolves.toBeUndefined()
   })
 
@@ -247,27 +250,28 @@ describe('the consumer spine', () => {
 describe('the fingerprint', () => {
   it('is stable for equal content and moves when the session moves', async () => {
     await seed()
-    const first = await googleFingerprint((await loadProjectionTarget(env, SESSION_ID))!)
-    const again = await googleFingerprint((await loadProjectionTarget(env, SESSION_ID))!)
+    const first = await discordFingerprint((await loadProjectionTarget(env, SESSION_ID))!)
+    const again = await discordFingerprint((await loadProjectionTarget(env, SESSION_ID))!)
     expect(again).toBe(first)
 
     await seed({ startsAt: session.startsAt + 3600 })
-    const moved = await googleFingerprint((await loadProjectionTarget(env, SESSION_ID))!)
+    const moved = await discordFingerprint((await loadProjectionTarget(env, SESSION_ID))!)
     expect(moved).not.toBe(first)
   })
 
   it('covers the location, which is what an EXTERNAL event shows', async () => {
     await seed()
-    const before = await googleFingerprint((await loadProjectionTarget(env, SESSION_ID))!)
+    const before = await discordFingerprint((await loadProjectionTarget(env, SESSION_ID))!)
 
     await seed({ location: 'Somewhere else' })
-    expect(await googleFingerprint((await loadProjectionTarget(env, SESSION_ID))!)).not.toBe(before)
+    expect(await discordFingerprint((await loadProjectionTarget(env, SESSION_ID))!)).not.toBe(
+      before
+    )
   })
 
-  it("is per surface: a voice-channel change is Discord's business alone", async () => {
+  it('covers a voice channel, which the event shows', async () => {
     await seed()
     const before = await loadProjectionTarget(env, SESSION_ID)
-    const google = await googleFingerprint(before!)
     const discord = await discordFingerprint(before!)
 
     await env.DB.prepare(
@@ -275,10 +279,7 @@ describe('the fingerprint', () => {
     ).run()
     const after = (await loadProjectionTarget(env, SESSION_ID))!
 
-    // Discord renders it, so Discord rewrites. Google never showed it, and a
-    // pointless write there moves `updated` for phase 7 to explain away.
     expect(await discordFingerprint(after)).not.toBe(discord)
-    expect(await googleFingerprint(after)).toBe(google)
   })
 
   it('titles a numbered session after its campaign', async () => {

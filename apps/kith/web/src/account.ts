@@ -121,15 +121,6 @@ export const useFeeds = () =>
     retry: false
   })
 
-export type ApiToken = Schemas['ApiToken']
-
-export const useTokens = () =>
-  useQuery({
-    queryKey: ['tokens'],
-    queryFn: () => api<{ tokens: ApiToken[] }>('/api/v1/me/tokens'),
-    retry: false
-  })
-
 /** One game site, as `/console/me/sites` answers it (`src/sites.ts`, `SiteAccount`). */
 type SiteRow =
   | { site: string; name: string; held: boolean; url: string }
@@ -179,7 +170,6 @@ export function useAccountSettled(discord: boolean | undefined): boolean {
     useEmailReminders(),
     useBotDms(discord === true),
     useFeeds(),
-    useTokens(),
     useSiteAccounts()
   ].some(query => query.isLoading)
   if (!settled && discord !== undefined && !loading) setSettled(true)

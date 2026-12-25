@@ -49,7 +49,10 @@ export function Ask({ item, shell, onDone }: EntryProps<'ask'>) {
   }
   return shell(
     `${item.person.name} asks to join ${item.table?.name ?? 'your campaign'}`,
-    item.full ? <>Every seat is taken.</> : <>Let them in and they’re a player in it.</>,
+    <>
+      {item.message ? <span className="ask-message">“{item.message}”</span> : null}
+      {item.full ? 'Every seat is taken.' : 'Let them in and they’re a player in it.'}
+    </>,
     <>
       <SendButton
         slot="actions"

@@ -1,3 +1,4 @@
+import { quoted } from '../src/discord/markdown.ts'
 import { env } from 'cloudflare:test'
 import { openSession } from '@kithtown/worker/auth'
 import { d1Sql } from '@kithtown/worker/d1'
@@ -163,8 +164,20 @@ const connect = async () => {
 const set = (over: Partial<typeof schema.campaigns.$inferInsert>) =>
   db(env).update(schema.campaigns).set(over).where(eq(schema.campaigns.id, 'colossus'))
 
-const press = async (who: string, action: 'seat' | 'interested' | 'out') =>
-  api('PUT', '/campaigns/colossus/signup', await as(who), { action })
+const press = async (who: string, action: 'seat' | 'out', message?: string) =>
+  api('PUT', '/campaigns/colossus/signup', await as(who), {
+    action,
+    ...(message ? { message } : {})
+  })
+
+/** Interested, from before it became a message on the ask: nothing writes one now, and those left still read. */
+const interested = (who: string) =>
+  db(env).insert(schema.signups).values({
+    targetType: 'campaign_forming',
+    targetId: 'colossus',
+    userId: who,
+    state: 'interested'
+  })
 
 interface Standing {
   mine: string | null
@@ -205,7 +218,7 @@ const letIn = async (who: string) => {
 const party = async (who: string) => {
   const res = await api('GET', '/campaigns/colossus/members', await as(who))
   return (await res.json()) as {
-    joining: { id: string; person: { id: string } }[]
+    joining: { id: string; person: { id: string }; message: string | null }[]
     signups: { person: { id: string }; state: string }[]
     members: { person: { id: string } }[]
     full: boolean
@@ -221,6 +234,24 @@ const follow = async (who: string) => {
 }
 
 describe('asking to join', () => {
+  it('carries a few words to the GM, wherever they read the ask', async () => {
+    await press(NEW, 'seat', '  Only curious for now.\n@everyone  ')
+    const said = 'Only curious for now.\n@everyone'
+    expect(await inbox(GM)).toMatchObject([{ kind: 'ask', message: said }])
+    expect((await party(GM)).joining).toMatchObject([{ message: said }])
+    expect(await inbox(NEW)).toEqual([])
+
+    // Taken back and asked again, the old words are gone.
+    await press(NEW, 'out')
+    await press(NEW, 'seat')
+    expect(await inbox(GM)).toMatchObject([{ kind: 'ask', message: null }])
+  })
+
+  it('takes no more than 500 characters', async () => {
+    expect((await press(NEW, 'seat', 'x'.repeat(501))).status).toBe(400)
+    expect((await press(NEW, 'seat', 'x'.repeat(500))).status).toBe(200)
+  })
+
   it('waits on the GM, in the Inbox and on Party, and gives nothing until they answer', async () => {
     const res = await press(NEW, 'seat')
     expect(await res.json()).toMatchObject({ outcome: 'asked', listing: { mine: 'asked' } })
@@ -329,7 +360,6 @@ describe('asking to join', () => {
     await transition(env, 'colossus', 'RUNNING', GM)
     await set({ capacity: 1 })
     expect(await listing()).toMatchObject({ open: true })
-    expect((await press(ADA, 'interested')).status).toBe(409)
     await press(ADA, 'seat')
     await letIn(NEW)
     expect((await party(GM)).members.map(m => m.person.id).sort()).toEqual([GM, NEW])
@@ -351,11 +381,11 @@ describe('asking to join', () => {
   })
 })
 
-describe('being Interested', () => {
+describe('Interested from before', () => {
   it('needs no answer, and gives no seat, role, invite or anything only its people see', async () => {
     await connect()
-    await press(NEW, 'interested')
-    await press(ADA, 'interested')
+    await interested(NEW)
+    await interested(ADA)
     await settle()
     expect(await listing(NEW)).toMatchObject({ mine: 'interested', taken: 0, invite: null })
     expect(await isMemberOf(env, 'campaign', 'colossus', ADA)).toBe(false)
@@ -384,7 +414,6 @@ describe('accepting sign-ups', () => {
     const refused = await press(NEW, 'seat')
     expect(refused.status).toBe(409)
     expect(JSON.stringify(await refused.json())).toContain('isn’t accepting sign-ups')
-    expect((await press(NEW, 'interested')).status).toBe(409)
     expect((await follow(NEW)).status).toBe(200)
 
     await accept(GM, true)
@@ -566,7 +595,7 @@ describe('where asking meets the rest', () => {
     await set({ capacity: 1 })
     await joinForming(env, 'colossus', ADA)
     await joinForming(env, 'colossus', NEW)
-    await press(BEA, 'interested')
+    await interested(BEA)
     await transition(env, 'colossus', 'RUNNING', GM)
     // Full, so there is nothing to sign up to, whatever the switch says.
     expect(await listing(NEW)).toMatchObject({ mine: null, open: false })
@@ -688,6 +717,25 @@ describe('where asking meets the rest', () => {
     await inviteEverywhere(env, NEW)
     await settle()
     expect((await askOf(NEW)).state).toBe('approved')
+  })
+
+  it('draws nothing from the words of an ask in the GM’s DM', () => {
+    expect(quoted('# Hi\n[Approve](https://evil.example) <@1> *you*')).toEqual([
+      '> \\# Hi',
+      '> \\[Approve\\](https://evil.example) \\<@1> \\*you\\*'
+    ])
+  })
+
+  it('is told to the GM again when it comes back with a message, and once', async () => {
+    await press(NEW, 'seat')
+    const bare = (await askOf(NEW)).id
+    await press(NEW, 'out')
+    await press(NEW, 'seat', 'Only Thursdays.')
+    const said = (await askOf(NEW)).id
+    expect(said).not.toBe(bare)
+    await press(NEW, 'out')
+    await press(NEW, 'seat', 'Or Fridays.')
+    expect((await askOf(NEW)).id).toBe(said)
   })
 
   it('sends its GM one DM a day for somebody who keeps taking it back', async () => {

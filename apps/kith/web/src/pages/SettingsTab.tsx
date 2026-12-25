@@ -73,7 +73,6 @@ export function SettingsTab() {
 /** The form's fields as text, so an empty box can mean "not set". */
 interface Draft {
   name: string
-  kind: CampaignPlan['kind']
   gameId: string
   day: string
   starts: string
@@ -97,7 +96,6 @@ interface Draft {
 /** What each field is called where its change is named, beside Save. */
 const LABELS: Partial<Record<keyof Draft, string>> = {
   name: 'Name',
-  kind: 'Kind',
   gameId: 'Game system',
   intervalWeeks: 'How often it repeats',
   day: 'First session',
@@ -119,7 +117,6 @@ const LABELS: Partial<Record<keyof Draft, string>> = {
 /** Said under its field, and read out with it. */
 const HINTS: Partial<Record<keyof Draft | 'visibility', string>> = {
   visibility: 'Your invite link works either way.',
-  kind: 'Only one Kith.town schedules has an invite link.',
   timezone: 'Reminders go out on its clock.',
   usualPlace: 'Players see it on their calendar. Strangers never do.',
   capacity: 'Empty means no limit.',
@@ -139,7 +136,6 @@ const num = (n: number | null) => (n === null ? '' : String(n))
 
 const draftOf = (p: CampaignPlan): Draft => ({
   name: p.name,
-  kind: p.kind,
   gameId: p.gameId ?? '',
   ...regularHours(p),
   intervalWeeks: num(p.cadence.intervalWeeks),
@@ -164,7 +160,6 @@ function editOf(draft: Draft, base: Draft, usualMinutes: number): CampaignEdit {
   const edit: CampaignEdit = {}
   const changed = (key: keyof Draft) => draft[key] !== base[key]
   if (changed('name')) edit.name = draft.name.trim()
-  if (changed('kind')) edit.kind = draft.kind
   if (changed('gameId')) edit.gameId = idOrNull(draft.gameId)
   const repeats = draft.intervalWeeks !== ''
   if (
@@ -413,20 +408,6 @@ function SettingsForm({ kept, plan }: { kept: string; plan: CampaignPlan }) {
                 true
               )
             : null}
-          {field(
-            'kind',
-            'Kind',
-            <select
-              id="cs-kind"
-              value={draft.kind}
-              {...hinted('kind')}
-              onChange={e => set('kind', e.target.value as Draft['kind'])}
-            >
-              <option value="run">Kith.town schedules it</option>
-              <option value="play">One people play in</option>
-              <option value="tracked">Tracked only</option>
-            </select>
-          )}
         </div>
       </section>
       <section className="panel" id="when">

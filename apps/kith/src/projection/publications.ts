@@ -14,9 +14,8 @@ import { fingerprint } from './fingerprint.ts'
  * has the same window, and under send-only a duplicate post cannot be tidied
  * away afterwards.
  *
- * Google is immune because its id is derived from the session id, so an insert
- * that lands twice lands on the same event. Discord has no equivalent, so this
- * table is the equivalent: **claim before the call, record after it.** A claim
+ * Discord hands out its own ids, so nothing on its side can tell the second from
+ * the first. This table can: **claim before the call, record after it.** A claim
  * is a row saying "someone is already publishing this"; it is written first, so
  * a crash leaves the claim rather than an unrecorded object.
  *
@@ -25,7 +24,7 @@ import { fingerprint } from './fingerprint.ts'
  * can still say what to take down.
  */
 export interface PublicationRef {
-  surface: 'discord' | 'google' | 'email'
+  surface: 'discord' | 'email'
   kind: 'event' | 'message' | 'thread'
   targetId: string
   /**

@@ -11,7 +11,7 @@ Its first specification and older issues are in the archived
 - **Messages are send-only.** Never call the channel message-edit endpoint. The only write
   to an existing message is `UPDATE_MESSAGE` (type 7) as the response to an interaction
   that came *from* that message.
-- **Kith's database is the source of truth.** Discord and Google are projections. Never
+- **Kith's database is the source of truth.** Discord is a projection. Never
   read state back out of a Discord message.
 - **Words live in D1's `words` table; state lives in its own tables.** Every word people
   write about their own tables (game copy, characters, knowledge pages, links) is
@@ -38,7 +38,8 @@ Its first specification and older issues are in the archived
   and starting a campaign leaves it alone. Nobody starts one by hand (Jrvs, Dec 24): it starts
   with its first regular session (`src/campaigns/begin.ts`). A place never waits on Discord: it is what
   arms the invite to the circle's server (`src/hub/server-invite.ts`), then, or once they
-  attach a Discord or the circle connects a server. Interested gives nothing at all.
+  attach a Discord or the circle connects a server. Being only curious goes in the ask's
+  optional message; the `interested` signups left from before are read, never written.
 - **A row knows its circle.** Every campaign, game and date poll names its
   circle when it is made (`test/circle-inserts.test.ts` holds it), and reads only its own
   circle's settings: `circleOf(row)`, `targetCircle(target)`. A view with no row reads
@@ -77,9 +78,9 @@ Its first specification and older issues are in the archived
   DMs fall back to the approvals channel or the thread (a player's, to their Inbox), never in front of the table. Kith's own
   trouble (a job that keeps failing) goes to #alerts, `ALERTS_CHANNEL_ID`, naming no campaign
   (`tellKithOnce`, `src/obs/tell-admin.ts`).
-- **Never write to the user's Social calendar.** Kith writes only to the Kith calendar.
+- **Kith writes to nobody's calendar.** People subscribe to its feeds (`src/ics/`), whose ids never change.
 - **Test games never reach prod.** A campaign or game marked `staging` posts only to the
-  Staging channels, stays off Google and server-wide events, and is organisers-only on the
+  Staging channels, stays off server-wide events, and is organisers-only on the
   site. Every read of the scheduling channel goes through `src/projection/staging.ts`.
   Everything made in a test circle (`circles.staging`, never Kith's own) is a test; its
   scheduling channel is a test server's, so a test there may fall back to it.
@@ -92,13 +93,12 @@ Its first specification and older issues are in the archived
 
 ## Shape
 
-One Worker, four entry points: HTTP (interactions + site and /api/v1 + ICS, and `api.kith.town`,
-the token door, `src/api/token-door.ts`), a queue consumer
+One Worker, four entry points: HTTP (interactions + site and /api/v1 + ICS), a queue consumer
 (outbound projection), cron (the clock), and `KithGateway` (`src/gateway/`), the
-service binding the sister sites call `/v1` through. The gateway and the token door take
+service binding the sister sites call `/v1` through. The gateway takes
 reads and a player's own answers only (`src/api/doors.ts`), plus one write a site makes as
 a GM: the Kith side of a campaign made on that site (`POST /v1/site-campaigns`,
-`src/site-campaigns.ts`: a new table, or one that GM picks from those they run); running a table, and making tokens, stay on kith.town. Time-based work lives in the D1 `jobs` table,
+`src/site-campaigns.ts`: a new table, or one that GM picks from those they run); running a table stays on kith.town. Time-based work lives in the D1 `jobs` table,
 not in a queue, so it can be inspected and re-run.
 
 Domain tables arrive with the change that uses them: don't add schema ahead of it.

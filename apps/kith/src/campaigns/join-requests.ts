@@ -81,10 +81,16 @@ export async function asksOf(
 
 /**
  * The same all day for an ask taken back and made again, since what tells the GM is sent
- * once for an id: it is in their Inbox, and the DM they have already answers it. Once
+ * once for an id: it is in their Inbox, and the DM they have already answers it. One with a
+ * message is not the one without, so words added on a second try still reach them. Once
  * anything came of it (let in, seated, taken off), the next is an ask of its own.
  */
-async function nextAskId(env: Env, campaignId: string, userId: PersonId): Promise<string> {
+async function nextAskId(
+  env: Env,
+  campaignId: string,
+  userId: PersonId,
+  said: boolean
+): Promise<string> {
   if ((await askState(env, campaignId, userId)) === 'approved') return crypto.randomUUID()
   const { auditLog } = schema
   const row = await db(env)
@@ -99,7 +105,9 @@ async function nextAskId(env: Env, campaignId: string, userId: PersonId): Promis
     )
     .get()
   const day = new Date().toISOString().slice(0, 10)
-  const named = new TextEncoder().encode([campaignId, userId, day, row?.n ?? 0].join(':'))
+  const named = new TextEncoder().encode(
+    [campaignId, userId, day, row?.n ?? 0, ...(said ? ['said'] : [])].join(':')
+  )
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', named))
   return [...hash.slice(0, 16)].map(byte => byte.toString(16).padStart(2, '0')).join('')
 }
@@ -108,18 +116,28 @@ async function nextAskId(env: Env, campaignId: string, userId: PersonId): Promis
 export async function askToJoin(
   env: Env,
   campaignId: string,
-  userId: PersonId
+  userId: PersonId,
+  message?: string
 ): Promise<'asked' | 'unchanged' | 'declined'> {
   const d = db(env)
   const { joinRequests } = schema
-  const id = await nextAskId(env, campaignId, userId)
+  const says = message || null
+  const id = await nextAskId(env, campaignId, userId, says !== null)
   const [asked] = await d
     .insert(joinRequests)
-    .values({ id, campaignId, userId })
+    .values({ id, campaignId, userId, message: says })
     .onConflictDoUpdate({
       target: [joinRequests.campaignId, joinRequests.userId],
       // In it before and out since: a new ask, so its GM is asked again.
-      set: { id, state: 'pending', askedAt: now(), decidedAt: null, decidedBy: null, place: null },
+      set: {
+        id,
+        state: 'pending',
+        message: says,
+        askedAt: now(),
+        decidedAt: null,
+        decidedBy: null,
+        place: null
+      },
       setWhere: eq(joinRequests.state, 'approved')
     })
     .returning({ id: joinRequests.id })
@@ -127,7 +145,7 @@ export async function askToJoin(
     return (await askState(env, campaignId, userId)) === 'declined' ? 'declined' : 'unchanged'
   await rearm(d, [{ id: `${ASK_JOB}:${id}`, kind: ASK_JOB, payload: { askId: id }, runAt: now() }])
   await armNews(env, { what: 'ask', askId: id })
-  await track(env, 'signup.asked', { userId, target: campaignTarget(campaignId) })
+  track('signup.asked', { userId, target: campaignTarget(campaignId) })
   return 'asked'
 }
 

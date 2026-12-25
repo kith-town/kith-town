@@ -32,8 +32,7 @@ const UNSPLIT: Record<string, string> = {
   Moved: 'on its way to the campaign',
   Tables: 'on its way to the list of campaigns',
   CircleSettingsTab: 'in the circle’s, from CirclePage',
-  CircleChangesTab: 'in the circle’s, from CirclePage',
-  CircleSignupsTab: 'in the circle’s, from CirclePage'
+  CircleChangesTab: 'in the circle’s, from CirclePage'
 }
 
 /** What draws the `SplitPage` around the pages the router gives no whole window, and your home. */

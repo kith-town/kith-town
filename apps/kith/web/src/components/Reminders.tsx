@@ -12,13 +12,11 @@ interface Draft {
   /** "" for the circle's hour. */
   hour: string
   playerDms: boolean
-  autoResolvePolls: boolean
 }
 
 const draftOf = (p: CampaignPlan): Draft => ({
   hour: p.dayOfHour === null ? '' : String(p.dayOfHour),
-  playerDms: p.playerDms,
-  autoResolvePolls: p.autoResolvePolls
+  playerDms: p.playerDms
 })
 
 /** When a campaign's day-of reminder goes, and whether its players are DMed too. */
@@ -29,8 +27,7 @@ export function RemindersForm({ plan }: { plan: CampaignPlan }) {
   const [saved, setSaved] = useJustNow()
   const changed = [
     ...(draft.hour !== base.hour ? ['Day-of reminder'] : []),
-    ...(draft.playerDms !== base.playerDms ? ['Bot DMs'] : []),
-    ...(draft.autoResolvePolls !== base.autoResolvePolls ? ['How date polls settle'] : [])
+    ...(draft.playerDms !== base.playerDms ? ['Bot DMs'] : [])
   ]
 
   const save = (event: FormEvent) => {
@@ -40,10 +37,7 @@ export function RemindersForm({ plan }: { plan: CampaignPlan }) {
         ...(draft.hour !== base.hour
           ? { dayOfHour: draft.hour === '' ? null : Number(draft.hour) }
           : {}),
-        ...(draft.playerDms !== base.playerDms ? { playerDms: draft.playerDms } : {}),
-        ...(draft.autoResolvePolls !== base.autoResolvePolls
-          ? { autoResolvePolls: draft.autoResolvePolls }
-          : {})
+        ...(draft.playerDms !== base.playerDms ? { playerDms: draft.playerDms } : {})
       },
       {
         onSuccess: now => {
@@ -63,7 +57,7 @@ export function RemindersForm({ plan }: { plan: CampaignPlan }) {
   return (
     <form className="panel" onSubmit={save}>
       <div className="panel-head label">
-        <h2>Reminders and polls</h2>
+        <h2>Reminders</h2>
       </div>
       <div className="panel-body stack gap-16">
         <div className="field" style={{ maxWidth: 320 }}>
@@ -100,21 +94,6 @@ export function RemindersForm({ plan }: { plan: CampaignPlan }) {
             them in their Inbox either way, and in an email if they turned that on. A player who
             asked for bot DMs gets them without this, one who turned them off gets none, and a test
             campaign never DMs anyone.
-          </p>
-        </div>
-        <div>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={draft.autoResolvePolls}
-              aria-describedby="rm-polls-hint"
-              onChange={e => set({ autoResolvePolls: e.target.checked })}
-            />{' '}
-            Settle date polls on their own
-          </label>
-          <p className="hint" id="rm-polls-hint">
-            A poll closes as soon as enough people can make a day and you can too. Otherwise it
-            waits for you to pick.
           </p>
         </div>
         <SaveRow

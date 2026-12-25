@@ -53,7 +53,6 @@ import { KITH_ID } from '../sites.ts'
  */
 export interface CampaignInput {
   name: string
-  kind: 'run' | 'play' | 'tracked'
   gameId?: string | null
   discordChannelId?: string | null
   discordRoleId?: string | null
@@ -73,7 +72,6 @@ export interface CampaignInput {
   maxSessions?: number | null
   firstSessionNumber?: number
   /** Whether a date poll for this campaign may close itself. Off by default. */
-  autoResolvePolls?: boolean
   /** A test campaign: its posts go to the Staging channels (src/projection/staging.ts). */
   staging?: boolean
   /** The day-of reminder's hour, 0 to 23, or null for its circle's. */
@@ -91,10 +89,7 @@ export { InvalidCampaign }
  * means rebuilding a referenced table and in D1 that cascades its children away
  * (docs/GOTCHAS.md). They live here instead, in the code that writes the column,
  * which is where #77 said they would.
- */
-const KINDS = ['run', 'play', 'tracked'] as const
-
-/**
+ *
  * `merged` is the row as it will be *after* this request, which is not the same
  * as the request. A PATCH sends only what changed, so checking a rule against
  * the body alone refuses `{intervalWeeks: 3}` in a campaign that already has an
@@ -106,9 +101,6 @@ export function validate(
 ): void {
   if (input.name !== undefined && input.name.trim() === '') {
     throw new InvalidCampaign('a campaign needs a name')
-  }
-  if (input.kind !== undefined && !KINDS.includes(input.kind)) {
-    throw new InvalidCampaign(`kind is run, play or tracked — not ${JSON.stringify(input.kind)}`)
   }
   if (input.timezone != null && !isTimeZone(input.timezone)) {
     throw new InvalidCampaign('that is not a time zone Kith.town knows')
@@ -151,15 +143,10 @@ export async function createCampaign(
   actor: PersonId,
   circleId: string = HOME_CIRCLE
 ): Promise<string> {
-  // Required on a create in a way they are not on an edit. Without this, a body
-  // with no kind reached the NOT NULL constraint as a 500, and one with no name
-  // reached `slugify(undefined)` — both of which are a bad request wearing a
-  // fault's clothes.
+  // Required on a create in a way it is not on an edit. Without this, a body
+  // with no name reached `slugify(undefined)`: a bad request wearing a fault's clothes.
   if (typeof input.name !== 'string' || input.name.trim() === '') {
     throw new InvalidCampaign('a campaign needs a name')
-  }
-  if (input.kind === undefined) {
-    throw new InvalidCampaign('a campaign needs a kind: run, play or tracked')
   }
   validate(input)
   // Everything made in a test circle is a test.
@@ -186,19 +173,12 @@ export async function createCampaign(
       // The circle it was made in: the dashboard names it; the console's is `HOME_CIRCLE`.
       circleId,
       name: input.name,
-      kind: input.kind,
+      kind: 'run',
       ...columns(input)
     }),
     // Whoever makes it is its GM, until they hand it over on Party: with none,
     // a player who can't make it puts a session on hold and nobody is asked.
-    // One Kith.town doesn't run has a GM of its own.
-    ...(input.kind === 'run'
-      ? [
-          d
-            .insert(schema.campaignMembers)
-            .values({ campaignId: id, userId: actor, role: 'gm' as const })
-        ]
-      : []),
+    d.insert(schema.campaignMembers).values({ campaignId: id, userId: actor, role: 'gm' }),
     d.insert(schema.auditLog).values({
       id: crypto.randomUUID(),
       actorUserId: actor,
@@ -510,7 +490,6 @@ async function newUsualPlace(
  */
 const WRITABLE = [
   'name',
-  'kind',
   'gameId',
   'discordChannelId',
   'discordRoleId',
@@ -526,7 +505,6 @@ const WRITABLE = [
   'capacity',
   'maxSessions',
   'firstSessionNumber',
-  'autoResolvePolls',
   'staging',
   'dayOfHour',
   'playerDms',
@@ -542,10 +520,7 @@ function columns(input: Partial<CampaignInput>): CampaignColumns {
     // The console sends a checkbox; the column is an integer, like every other
     // boolean in this schema.
     ;(out as Record<string, unknown>)[field] =
-      field === 'autoResolvePolls' ||
-      field === 'staging' ||
-      field === 'playerDms' ||
-      field === 'acceptingSignups'
+      field === 'staging' || field === 'playerDms' || field === 'acceptingSignups'
         ? input[field]
           ? 1
           : 0

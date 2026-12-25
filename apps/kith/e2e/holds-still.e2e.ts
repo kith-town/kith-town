@@ -442,8 +442,7 @@ test('Account draws its panels together', async ({ page }) => {
       emailReminders: false,
       address: 'ash@example.test',
       answered: false
-    },
-    '/api/v1/me/tokens': { tokens: [] }
+    }
   })
   await page.goto('/account')
   await expect(page.getByRole('heading', { name: 'Your account' })).toBeVisible()
@@ -451,7 +450,6 @@ test('Account draws its panels together', async ({ page }) => {
   await expect(page.locator('.ghost-row')).toHaveCount(3)
   release()
   await expect(page.getByRole('heading', { name: 'Leave Kith.town' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'API tokens' })).toBeVisible()
 })
 
 test('I can’t make it changes the button’s words and moves nothing', async ({ page }) => {

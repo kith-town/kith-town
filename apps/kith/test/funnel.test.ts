@@ -1,14 +1,14 @@
 import { env } from 'cloudflare:test'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
-import { circleTarget, funnelView, pruneFunnel, track } from '../src/obs/funnel.ts'
+import { pruneFunnel, track } from '../src/obs/funnel.ts'
 import { roleOutcome } from '../src/obs/role-alert.ts'
 import { fakeDiscord } from './discord.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { bothIds } from './rows.ts'
 
-/** The way in, written down: counts, people stuck, failures, and the admin told. */
+/** The way in, said in the logs, and the admin told when a role can't be given. */
 await fakeDiscord()
 let dms: string[] = []
 
@@ -25,6 +25,7 @@ beforeEach(async () => {
   }) as typeof fetch
   for (const t of [
     'funnel_events',
+    'page_views',
     'server_requests',
     'interest_claims',
     'publications',
@@ -41,59 +42,33 @@ beforeEach(async () => {
 })
 
 describe('the funnel', () => {
-  it('counts each step over 30 days and forgets anything past 90', async () => {
-    await track(env, 'signin.start', { persist: false })
-    await track(env, 'signin.done', { userId: '2001' })
+  it('says each step as one line in the logs', () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    track('signin.done', { userId: '2001' })
+    expect(log).toHaveBeenCalledWith(
+      JSON.stringify({ funnel: 'signin.done', userId: '2001', target: null, detail: null })
+    )
+    log.mockRestore()
+  })
+
+  it('forgets what was counted before, past 90 days', async () => {
     await env.DB.prepare(
-      "INSERT INTO funnel_events (id, at, step) VALUES ('old', unixepoch() - 100 * 86400, 'signin.start')"
+      `INSERT INTO funnel_events (id, at, step) VALUES
+        ('old', unixepoch() - 100 * 86400, 'signin.start'),
+        ('new', unixepoch() - 10 * 86400, 'signin.start')`
     ).run()
-    const view = await funnelView(env)
-    // Started is logged only: anybody can start one.
-    expect(view.counts.find(c => c.step === 'signin.start')).toBeUndefined()
-    expect(view.counts.find(c => c.step === 'signin.done')?.n).toBe(1)
+    await env.DB.prepare(
+      `INSERT INTO page_views (day, target, signed_in, n) VALUES
+        (date('now', '-100 days'), 'front', 0, 1), (date('now', '-10 days'), 'front', 0, 1)`
+    ).run()
     await pruneFunnel(env)
-    expect(await env.DB.prepare("SELECT id FROM funnel_events WHERE id = 'old'").first()).toBeNull()
+    const ids = await env.DB.prepare('SELECT id FROM funnel_events').all<{ id: string }>()
+    expect(ids.results.map(row => row.id)).toEqual(['new'])
+    const days = await env.DB.prepare('SELECT count(*) AS n FROM page_views').first<{ n: number }>()
+    expect(days?.n).toBe(1)
   })
 
-  it("is the first circle's: another circle's door stays out of it", async () => {
-    await track(env, 'door.asked', {
-      userId: '2001',
-      target: circleTarget('second'),
-      detail: 'elsewhere'
-    })
-    await track(env, 'door.asked', {
-      userId: '2001',
-      target: circleTarget(FIRST_CIRCLE_ID),
-      detail: 'here'
-    })
-    await track(env, 'door.asked', { userId: '2001', detail: 'before doors were per circle' })
-    const view = await funnelView(env)
-    expect(view.counts.find(c => c.step === 'door.asked')?.n).toBe(2)
-    expect(view.failures.map(f => f.detail).sort()).toEqual([
-      'before doors were per circle',
-      'here'
-    ])
-  })
-
-  it("never gets in the way: a step for somebody Kith doesn't know is logged, not thrown", async () => {
-    await expect(track(env, 'signin.done', { userId: 'nobody' })).resolves.toBeUndefined()
-  })
-
-  it("lists somebody let in two days ago who hasn't arrived", async () => {
-    await db(env)
-      .insert(schema.serverRequests)
-      .values({
-        userId: '2001',
-        state: 'approved',
-        decidedAt: Math.floor(Date.now() / 1000) - 3 * 86_400,
-        inviteCode: 'inv1',
-        inviteExpiresAt: Math.floor(Date.now() / 1000) + 4 * 86_400
-      })
-    const view = await funnelView(env)
-    expect(view.notJoined.map(r => r.person.name)).toEqual(['Newcomer'])
-  })
-
-  it("records a role Kith couldn't give, and DMs the admin once a day per campaign", async () => {
+  it('DMs the admin once a day per campaign', async () => {
     await setSetting(env, SETTING_KEYS.adminUserId, '1009', FIRST_CIRCLE_ID)
     await roleOutcome(env, '2001', 'colossus', 'no-permission')
     await roleOutcome(env, '2001', 'colossus', 'no-permission')
@@ -101,12 +76,6 @@ describe('the funnel', () => {
     expect(dms[0]).toContain('Manage Roles')
     await roleOutcome(env, '2001', 'colossus', 'no-role')
     expect(dms).toHaveLength(2)
-    const view = await funnelView(env)
-    expect(view.failures.map(f => f.detail).sort()).toEqual([
-      'no-permission',
-      'no-permission',
-      'no-role'
-    ])
   })
 
   it('tells the admin once about a missing permission, whichever campaign hit it', async () => {
@@ -121,6 +90,5 @@ describe('the funnel', () => {
     await roleOutcome(env, '2001', 'colossus', 'not-in-server')
     await roleOutcome(env, '2001', 'colossus', 'no-role-linked')
     expect(dms).toEqual([])
-    expect((await funnelView(env)).failures).toEqual([])
   })
 })
