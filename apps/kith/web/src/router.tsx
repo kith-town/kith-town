@@ -1,4 +1,12 @@
 import {
+  SHOWS,
+  agendaSearch,
+  runSearch,
+  wikiSearch,
+  type GamesSearch,
+  type Show
+} from './search.ts'
+import {
   Navigate,
   Outlet,
   createRootRoute,
@@ -40,7 +48,6 @@ import { People } from './pages/People.tsx'
 import { SurveysTab } from './pages/SurveysTab.tsx'
 import { SurveyPage } from './pages/SurveyPage.tsx'
 import { SurveyResults } from './pages/SurveyResults.tsx'
-import { GameKnowledgePage, TableKnowledgePage } from './pages/KnowledgePage.tsx'
 import { Broken, NotFoundPage } from './pages/NotFound.tsx'
 import { Privacy } from './pages/Privacy.tsx'
 import { HowToTopicPage, HowToUse } from './pages/HowToUse.tsx'
@@ -50,6 +57,7 @@ import { Conduct } from './pages/Conduct.tsx'
 import { Inbox } from './pages/Inbox.tsx'
 import { CircleGamesTab } from './pages/CirclePage.tsx'
 import { SafetyTab } from './pages/SafetyTab.tsx'
+import { WikiPageTab, WikiTab } from './pages/WikiTab.tsx'
 import { SessionTab } from './pages/SessionTab.tsx'
 import { CircleChangesTab, CircleSettingsTab } from './pages/CircleAdmin.tsx'
 import { farewell } from './farewell.ts'
@@ -160,29 +168,6 @@ const find = createRoute({
     throw redirect({ to: '/games', replace: true })
   }
 })
-/** The lists on Campaigns. */
-export type Show = 'yours' | 'run' | 'others' | 'concluded'
-const SHOWS: readonly unknown[] = ['yours', 'run', 'others', 'concluded'] satisfies Show[]
-
-/**
- * Which campaigns, and what brought somebody there: `gone`, a page that isn't there for them. For
- * those you run, the circle a new one goes in; `new`, a new circle first; `connect`, a server link
- * that ran out.
- */
-export interface GamesSearch {
-  show?: Show
-  gone?: true
-  circle?: string
-  new?: true
-  connect?: 'expired'
-}
-const runSearch = (search: Record<string, unknown>): Omit<GamesSearch, 'show' | 'gone'> => ({
-  ...(typeof search.circle === 'string' || typeof search.circle === 'number'
-    ? { circle: String(search.circle) }
-    : {}),
-  ...('new' in search ? { new: true as const } : {}),
-  ...(search.connect === 'expired' ? { connect: 'expired' as const } : {})
-})
 const games = createRoute({
   getParentRoute: () => shell,
   path: '/games',
@@ -228,6 +213,21 @@ const session = createRoute({
   component: SessionTab,
   staticData: { title: 'Session' }
 })
+const wiki = createRoute({
+  getParentRoute: () => campaign,
+  path: '/wiki',
+  component: WikiTab,
+  validateSearch: wikiSearch,
+  staticData: { title: 'Wiki' }
+})
+const wikiPage = createRoute({
+  getParentRoute: () => campaign,
+  path: '/wiki/$page',
+  component: WikiPageTab,
+  validateSearch: (search: Record<string, unknown>): { history?: true } =>
+    search.history === true ? { history: true } : {},
+  staticData: { title: 'Wiki' }
+})
 const safety = createRoute({
   getParentRoute: () => campaign,
   path: '/safety',
@@ -257,15 +257,13 @@ const surveyResults = createRoute({
   staticData: { title: 'Survey' }
 })
 
-/** A new page arrives with the title typed on the home base. */
-const titleSearch = (search: Record<string, unknown>): { title?: string } =>
-  typeof search.title === 'string' ? { title: search.title } : {}
-
+/** A campaign's pages were here before the wiki had them: each kept its address in it. */
 const gamePage = createRoute({
   getParentRoute: () => shell,
   path: '/games/$slug/$page',
-  component: GameKnowledgePage,
-  validateSearch: titleSearch
+  beforeLoad: ({ params }) => {
+    throw redirect({ to: '/games/$slug/wiki/$page', params, replace: true })
+  }
 })
 const inbox = createRoute({
   getParentRoute: () => shell,
@@ -274,20 +272,6 @@ const inbox = createRoute({
   staticData: { title: 'Inbox' }
 })
 
-/** The agenda as a list or a month; `month` is YYYY-MM. Anything else reads as the list. */
-export interface AgendaSearch {
-  view?: 'list' | 'month'
-  month?: string
-  /** Everything you can see, not your campaigns alone. */
-  all?: true
-}
-const agendaSearch = (search: Record<string, unknown>): AgendaSearch => ({
-  ...(search.view === 'month' ? { view: 'month' as const } : {}),
-  ...(typeof search.month === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(search.month)
-    ? { month: search.month }
-    : {}),
-  ...(search.all === true ? { all: true as const } : {})
-})
 const agenda = createRoute({
   getParentRoute: () => shell,
   path: '/agenda',
@@ -412,8 +396,15 @@ const table = createRoute({
 const knowledge = createRoute({
   getParentRoute: () => shell,
   path: '/table/$kind/$id/$slug',
-  component: TableKnowledgePage,
-  validateSearch: titleSearch
+  // Game days are retired: a day's old page link goes to the list of games.
+  beforeLoad: ({ params: { kind, id, slug } }) => {
+    if (kind !== 'campaign') throw redirect({ to: '/games', replace: true })
+    throw redirect({
+      to: '/games/$slug/wiki/$page',
+      params: { slug: id, page: slug },
+      replace: true
+    })
+  }
 })
 
 /** The slideshow of Kith's own games, for anyone; About links here. */
@@ -529,7 +520,17 @@ const routeTree = rootRoute.addChildren([
     home,
     find,
     games,
-    campaign.addChildren([overview, party, sessions, session, safety, surveys, settings]),
+    campaign.addChildren([
+      overview,
+      party,
+      sessions,
+      session,
+      wiki,
+      wikiPage,
+      safety,
+      surveys,
+      settings
+    ]),
     surveyResults,
     gamePage,
     inbox,

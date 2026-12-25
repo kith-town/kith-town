@@ -156,6 +156,8 @@ export function changeLine(row: AuditRow, names: Names): string {
       return `${who} took a link off ${campaign}.`
     case 'page.put':
       return `${who} saved ${title ? `the page “${title}”` : 'a page'} of ${campaign}.`
+    case 'page.media':
+      return `${who} added a picture to the wiki of ${campaign}.`
     case 'page.remove':
       return `${who} deleted ${title ? `the page “${title}”` : 'a page'} of ${campaign}.`
     case 'survey.send':

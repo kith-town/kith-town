@@ -533,7 +533,7 @@ describe("each game's home base", () => {
     expect(home.upcoming.map(r => r.sessionId)).toEqual(['s1'])
   })
 
-  it("takes a game's words, characters, sheets and pages from its words", async () => {
+  it("takes a game's words, characters and sheets from its words", async () => {
     await runHollowmere()
     await setWords({
       games: [
@@ -556,17 +556,6 @@ describe("each game's home base", () => {
             game: 'hollowmere',
             player: 'ada',
             sheet: 'https://sheets.example/vess'
-          }
-        }
-      ],
-      pages: [
-        {
-          slug: 'house-rules',
-          data: {
-            title: 'House rules',
-            game: 'hollowmere',
-            visibility: 'members',
-            content: [{ _type: 'block', style: 'h2', children: [{ text: 'Dice' }] }]
           }
         }
       ],
@@ -600,12 +589,6 @@ describe("each game's home base", () => {
         sheetUrl: 'https://sheets.example/vess'
       })
       expect(home.links?.map(l => l.label)).toContain('Foundry')
-      expect(home.pages?.map(p => p.slug)).toContain('house-rules')
-      // Off the table: the members-only page is not listed.
-      const outside = (await (await call('GET', '/api/v1/homes/hollowmere')).json()) as {
-        home: Home
-      }
-      expect(outside.home.pages?.map(p => p.slug) ?? []).not.toContain('house-rules')
     } finally {
       await setWords(null)
     }
@@ -1201,17 +1184,6 @@ describe("the site's views under /api/v1", () => {
           }
         }
       ],
-      pages: [
-        {
-          slug: 'house-rules',
-          data: {
-            title: 'House rules',
-            game: 'hollowmere',
-            visibility: 'public',
-            content: [{ _type: 'block', style: 'normal', children: [{ text: 'Dice.' }] }]
-          }
-        }
-      ],
       links: [
         {
           slug: 'l',
@@ -1239,16 +1211,11 @@ describe("the site's views under /api/v1", () => {
 
   afterEach(async () => {
     await setWords(null)
-    await env.DB.prepare('DELETE FROM pages').run()
   })
 
-  it("serves the site's copy and a public page, and hides another campaign's", async () => {
+  it("serves the site's copy", async () => {
     const copy = (await body('/api/v1/copy')) as { json: { copy: Record<string, unknown> } }
     expect(copy.json.copy.home).toMatchObject({ title: SITE_COPY.home.title })
-    expect(await body('/api/v1/tables/campaign/hollowmere/pages/house-rules')).toMatchObject({
-      status: 200
-    })
-    expect(await body('/api/v1/tables/campaign/secret/pages/x')).toMatchObject({ status: 404 })
   })
 
   it('never hands a renewed session to a response any cache may keep', async () => {
@@ -1565,7 +1532,7 @@ describe("the hub, with every circle's campaigns (phase 14)", () => {
     expect(await table(await as('1003'))).toBe(false)
   })
 
-  it('lets its GM add a page and a link, as whoever runs its circle can', async () => {
+  it('lets its GM add a link, as whoever runs its circle can', async () => {
     const gm = await as('1003')
     const at = '/api/v1/tables/campaign/den-open'
     const canEdit = async () =>
@@ -1575,23 +1542,6 @@ describe("the hub, with every circle's campaigns (phase 14)", () => {
       .insert(schema.campaignMembers)
       .values({ campaignId: 'den-open', userId: '1003', role: 'gm' })
     expect(await canEdit()).toBe(true)
-
-    const page = async (method: string, cookie: string, slug: string, visibility = 'members') =>
-      (
-        await call(
-          method,
-          `${at}/pages/${slug}`,
-          cookie,
-          method === 'PUT' ? { title: 'Secrets', body: 'x', visibility } : {}
-        )
-      ).status
-    expect(await page('PUT', gm, 'house-rules')).toBe(200)
-    // One kept to whoever runs the circle: its GM can't see it, so can't write over it, delete it or make one.
-    expect(await page('PUT', await as('1002'), 'secrets', 'organisers')).toBe(200)
-    expect(await page('PUT', gm, 'secrets')).toBe(400)
-    expect(await page('DELETE', gm, 'secrets')).toBe(404)
-    expect(await page('PUT', gm, 'mine', 'organisers')).toBe(400)
-    expect(await page('DELETE', await as('1002'), 'secrets')).toBe(200)
 
     const link = (cookie: string, visibility: string) =>
       call('POST', `${at}/links`, cookie, {

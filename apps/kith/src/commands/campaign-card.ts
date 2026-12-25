@@ -4,6 +4,7 @@ import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { GAME_WORD_LIMITS, gameWordsOf } from '../cms/game-words.ts'
 import { HOME_CIRCLE } from '../circles/index.ts'
+import { withoutLinks } from '../wiki-words.ts'
 import { canAct } from '../hub/visibility.ts'
 import { siteVisibility } from '../projection/staging.ts'
 import { MAX_CHOICES } from './whos-in.ts'
@@ -105,7 +106,7 @@ export async function campaignCard(
         .select({ body: schema.sessionLogs.body, startsAt: schema.sessions.startsAt })
         .from(schema.sessionLogs)
         .innerJoin(schema.sessions, eq(schema.sessions.id, schema.sessionLogs.sessionId))
-        .where(eq(schema.sessions.campaignId, campaign.id))
+        .where(and(eq(schema.sessions.campaignId, campaign.id), eq(schema.sessionLogs.byPlayer, 0)))
         .orderBy(desc(schema.sessionLogs.createdAt), desc(schema.sessionLogs.id))
         .get()) ?? null)
     : null
@@ -119,7 +120,7 @@ export async function campaignCard(
       tagline: words.tagline,
       channelId: home,
       sessions,
-      recap
+      recap: recap && { ...recap, body: withoutLinks(recap.body) }
     }
   }
 }

@@ -6,6 +6,7 @@ import { db, schema } from '../src/db/index.ts'
 import type { Env } from '../src/env.ts'
 import { gatewayFetch, VIEWER_HEADER } from '../src/gateway/index.ts'
 import { putOwnCharacter } from '../src/hub/characters.ts'
+import { followParty } from '../src/hub/wiki-characters.ts'
 import type { Site } from '../src/sites.ts'
 import { addCampaign, addMember, addPerson } from './rows.ts'
 import { setWords } from './words-fixture.ts'
@@ -102,6 +103,27 @@ describe('a site forgetting its characters', () => {
       'third-party': 'Wren'
     })
     expect(await seats(OTHER)).toEqual({ private: 'Wren' })
+  })
+
+  it('takes their pages out of each wiki, one of a character since replaced too', async () => {
+    const tables = ['private', 'shared', 'old-link', 'elsewhere', 'by-hand', 'third-party']
+    const pages = async () => {
+      const wikis = await Promise.all(tables.map(async id => (await followParty(env, id)).rows))
+      return wikis.flat().map(page => `${page.campaignId}: ${page.title} (${page.playerId})`)
+    }
+    expect(await pages()).toHaveLength(7)
+    // Written on, so the next character's page is another.
+    await env.DB.prepare("UPDATE wiki_pages SET changed_at = 1 WHERE campaign_id = 'shared'").run()
+    await save('shared', ME, 'Ash', null)
+    expect(await pages()).toHaveLength(8)
+    await ask(['Wren'])
+    expect((await pages()).sort()).toEqual([
+      `by-hand: Ash (${ME})`,
+      `elsewhere: Wren (${ME})`,
+      `private: Wren (${OTHER})`,
+      `shared: Ash (${ME})`,
+      `third-party: Wren (${ME})`
+    ])
   })
 
   it('takes only its own when the other site asks', async () => {

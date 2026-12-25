@@ -9,16 +9,16 @@ import { GameMarks } from '../components/GameMarks.tsx'
 import { OnABreak } from '../components/Lifecycle.tsx'
 import { NextSession } from '../components/NextSession.tsx'
 import { Unloaded } from '../components/Notice.tsx'
+import { Linked } from '../components/WikiLink.tsx'
 import { RosterRows } from '../components/Roster.tsx'
 import { SessionZeroChecklist } from '../components/SessionZeroChecklist.tsx'
 import { type Said, SaidNotice, SessionMoves } from '../components/SessionMoves.tsx'
 import { TheirAnswer } from '../components/TheirAnswer.tsx'
-import { ToPage } from '../components/To.tsx'
 import { onDay } from '../format.ts'
 import { Markdown } from '../markdown.tsx'
 import { useSessionPlan, type SessionPlan } from '../session.ts'
 import { RunBy } from './Poster.tsx'
-import { LinkRow, NewLink, NewPage, VIS_LABEL } from './Table.tsx'
+import { LinkRow, NewLink } from './Table.tsx'
 
 /** How many sessions after the next one show here: the rest are a tab away. */
 const AFTER = 2
@@ -121,7 +121,6 @@ function Home({ home, runs, plays }: { home: CampaignHome; runs: boolean; plays:
 
       {next ? <After rows={later} home={home} runs={runs} /> : null}
 
-      <Pages home={home} runs={runs} />
       <Links home={home} runs={runs} />
       {/* On the Safety tab, for the people in it. */}
       {inIt ? null : <CampaignConduct slug={id} />}
@@ -148,10 +147,10 @@ function Where({ home }: { home: CampaignHome }) {
   )
 }
 
-/** The last session somebody wrote up. */
+/** The last session somebody wrote up, in its GM's words where there are any. */
 function LastTime({ home }: { home: CampaignHome }) {
   const last = home.past.find(session => session.recaps.length > 0)
-  const recap = last?.recaps.at(-1)
+  const recap = last?.recaps.filter(one => !one.byPlayer).at(-1) ?? last?.recaps.at(-1)
   if (!last || !recap) return null
   const name = last.title ?? (last.number === null ? 'A session' : `Session ${last.number}`)
   return (
@@ -166,7 +165,9 @@ function LastTime({ home }: { home: CampaignHome }) {
         <p style={{ fontWeight: 600 }}>
           {name}, {onDay(last.startsAt)}
         </p>
-        <p className="last-recap">{recap.body}</p>
+        <p className="last-recap">
+          <Linked text={recap.body} />
+        </p>
       </div>
     </section>
   )
@@ -186,32 +187,6 @@ function After({ rows, home, runs }: { rows: Row[]; home: CampaignHome; runs: bo
         <AgendaRow key={row.sessionId} row={row} within={name} opens={runs} />
       ))}
       {rows.length ? null : <p className="panel-body muted">Nothing else on the calendar yet.</p>}
-    </section>
-  )
-}
-
-function Pages({ home, runs }: { home: CampaignHome; runs: boolean }) {
-  const { pages, listing } = home
-  if (!pages.length && !runs) return null
-  return (
-    <section className="panel" id="pages">
-      <div className="panel-head label">
-        <h2>Pages</h2>
-      </div>
-      {pages.length === 0 ? (
-        <p className="panel-body muted">
-          House rules, a recap of the world, anything your players should find again.
-        </p>
-      ) : null}
-      {pages.map(page => (
-        <div key={page.slug} className="link-row">
-          <ToPage kind="campaign" id={listing.id} slug={page.slug}>
-            {page.title}
-          </ToPage>
-          {runs ? <span className="pill">{VIS_LABEL[page.visibility]}</span> : null}
-        </div>
-      ))}
-      {runs ? <NewPage kind="campaign" id={listing.id} /> : null}
     </section>
   )
 }

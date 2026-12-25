@@ -177,41 +177,6 @@ describe("a campaign's own writes", () => {
     ).toBe(404)
   })
 
-  it('writes and deletes its knowledge pages', async () => {
-    const cookie = await as('gm-1')
-    expect(
-      (
-        await api('PUT', '/tables/campaign/hollowmere/pages/house-rules', cookie, {
-          title: 'House rules',
-          body: 'Be kind.'
-        })
-      ).status
-    ).toBe(200)
-    expect(
-      (
-        await api('PUT', '/tables/campaign/hollowmere/pages/Bad Slug', cookie, {
-          title: 'x',
-          body: ''
-        })
-      ).status
-    ).toBe(400)
-    // The campaign's Party tab is at that address.
-    expect(
-      (
-        await api('PUT', '/tables/campaign/hollowmere/pages/party', cookie, {
-          title: 'Party',
-          body: ''
-        })
-      ).status
-    ).toBe(400)
-    expect(
-      (await api('DELETE', '/tables/campaign/hollowmere/pages/house-rules', cookie, {})).status
-    ).toBe(200)
-    expect(
-      (await api('DELETE', '/tables/campaign/hollowmere/pages/house-rules', cookie, {})).status
-    ).toBe(404)
-  })
-
   it("opens a forming campaign's date poll", async () => {
     await setSetting(env, SETTING_KEYS.schedulingChannelId, 'chan-1', FIRST_CIRCLE_ID)
     const res = await api('POST', '/campaigns/hollowmere/poll', await as('gm-1'), {

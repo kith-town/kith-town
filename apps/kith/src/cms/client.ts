@@ -45,6 +45,14 @@ export async function published(
   collection: string,
   now = Date.now()
 ): Promise<CmsEntry[]> {
+  return (await read(env, collection, now)) ?? []
+}
+
+/** Whether a collection can be read now, for what would write from it: `published` answers a failed read with none. */
+export const readable = async (env: Env, collection: string): Promise<boolean> =>
+  (await read(env, collection, Date.now())) !== undefined
+
+async function read(env: Env, collection: string, now: number): Promise<CmsEntry[] | undefined> {
   const hit = cache.get(collection)
   if (hit && now - hit.at < CMS_TTL_MS) return hit.entries
   const begun = resets
@@ -55,7 +63,7 @@ export async function published(
   } catch (error) {
     // A failure is not kept: the next request tries again.
     console.error(`words: reading ${collection} failed`, error)
-    return []
+    return undefined
   }
 }
 

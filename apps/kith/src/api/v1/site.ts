@@ -279,10 +279,10 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
       TableView.parse({
         listing,
         member,
-        // Its GMs write its pages and links too, as the writes let them.
+        // Its GMs write its links too, as the writes let them.
         canEdit: Boolean(await campaignToRun(c.env, id, v.userId)),
         links: await linksFor(c.env, kind, id, v, member, listing.circle.id),
-        pages: await pagesFor(c.env, kind, id, v, member, listing.circle.id)
+        pages: await pagesFor(c.env, { id, circleId: listing.circle.id }, v.userId)
       }),
       200
     )
@@ -294,8 +294,7 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
     const missing = 'You can’t open this page, or it’s gone.'
     const listing = await listingFor(c.env, kind, id, v)
     if (!listing) return refuse(c, 'not_found', missing)
-    const member = await isMemberOf(c.env, kind, id, v.userId)
-    const page = await pageFor(c.env, kind, id, slug, v, member, listing.circle.id)
+    const page = await pageFor(c.env, { id, circleId: listing.circle.id }, slug, v.userId)
     return page ? c.json({ page: Page.parse(page) }, 200) : refuse(c, 'not_found', missing)
   })
 
@@ -360,7 +359,14 @@ export function siteRoutes(v1: OpenAPIHono<V1Env>): void {
   })
 
   v1.openapi(homeRoute, async c => {
-    const home = await homeBase(c.env, c.req.valid('param').slug, await viewer(c), origin(c))
+    const home = await homeBase(
+      c.env,
+      c.req.valid('param').slug,
+      await viewer(c),
+      origin(c),
+      new Date(),
+      !otherDoor(c)
+    )
     if (!home) return refuse(c, 'not_found', 'You can’t open this game, or it’s gone.')
     return c.json({ asOf: unixNow(), home: HomeBase.parse(home) }, 200)
   })

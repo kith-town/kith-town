@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Button } from '@kithtown/ui/react/button'
 import { stamp } from '../format.ts'
 import { type SessionPlan, useCame } from '../session.ts'
+import { Linked } from './WikiLink.tsx'
 import { RecapForm } from './RecapForm.tsx'
 import { useOpening } from '../opening.ts'
 import { Failed } from './Notice.tsx'
@@ -104,18 +105,21 @@ export function Recaps({ plan }: { plan: SessionPlan }) {
   const [writing, setWriting] = useState<number | 'new' | null>(null)
   const { opener, opened } = useOpening(writing)
   const close = () => setWriting(null)
+  // A player's own is not the GM's, who still has theirs to write.
+  const written = plan.logs.filter(log => !log.byPlayer)
+  const logs = [...written, ...plan.logs.filter(log => log.byPlayer)]
   const add = (
     <Button
       ref={opener('new')}
       type="button"
-      {...(plan.logs.length === 0 ? { variant: 'primary' as const } : {})}
+      {...(written.length === 0 ? { variant: 'primary' as const } : {})}
       onClick={() => setWriting('new')}
     >
-      {plan.logs.length === 0 ? 'Write the recap' : 'Add another recap'}
+      {written.length === 0 ? 'Write the recap' : 'Add another recap'}
     </Button>
   )
   // The last one's own button and the one for another stand side by side.
-  const last = plan.logs.at(-1)
+  const last = logs.at(-1)
   const beside = plan.can.recap && writing === null && last?.mine ? last.id : null
   if (plan.logs.length === 0 && !plan.can.recap) return null
   return (
@@ -124,12 +128,12 @@ export function Recaps({ plan }: { plan: SessionPlan }) {
         <h2>Recap</h2>
       </div>
       <div className="panel-body stack gap-12">
-        {plan.logs.length === 0 && writing === null ? (
+        {logs.length === 0 && writing === null ? (
           <p className="muted">
             Nobody’s written it up. Your players read it on the campaign’s page.
           </p>
         ) : null}
-        {plan.logs.map(log =>
+        {logs.map(log =>
           writing === log.id ? (
             <div key={log.id} ref={opened}>
               <RecapForm
@@ -145,7 +149,9 @@ export function Recaps({ plan }: { plan: SessionPlan }) {
               <span className="muted small">
                 {log.authorName}, {stamp(log.createdAt)}
               </span>
-              <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{log.body}</p>
+              <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+                <Linked text={log.body} />
+              </p>
               {plan.can.recap && log.mine ? (
                 <div className="row">
                   <Button ref={opener(log.id)} type="button" onClick={() => setWriting(log.id)}>

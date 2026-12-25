@@ -1,14 +1,7 @@
 import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { published, resetCmsCache } from '../src/cms/client.ts'
-import {
-  charactersFor,
-  cmsGames,
-  linksForGame,
-  mediaUrl,
-  pagesForGame,
-  plainText
-} from '../src/cms/content.ts'
+import { charactersFor, cmsGames, linksForGame, mediaUrl, plainText } from '../src/cms/content.ts'
 import { createApp } from '../src/http/app.ts'
 import type { Env } from '../src/env.ts'
 import { setWords } from './words-fixture.ts'
@@ -114,22 +107,16 @@ describe('reading the words', () => {
     expect(chars.size).toBe(3)
   })
 
-  it("orders a game's pages and links, and reads an unknown visibility as members", async () => {
+  it("reads a game's links, one with no visibility as members", async () => {
     await setWords({
-      pages: [
-        { slug: 'two', data: { title: 'Two', game: 'g', order: 2, visibility: 'everyone' } },
-        { slug: 'one', data: { title: 'One', game: 'g', order: 1, visibility: 'public' } }
-      ],
       links: [
         { slug: 'l', data: { label: 'VTT', url: 'https://vtt.example', game: 'g', kind: 'vtt' } },
         { slug: 'm', data: { label: 'Bad', url: 'ftp://x', game: 'g' } }
       ]
     })
-    expect((await pagesForGame(e, 'g')).map(p => [p.slug, p.visibility])).toEqual([
-      ['one', 'public'],
-      ['two', 'members']
+    expect((await linksForGame(e, 'g')).map(l => [l.label, l.visibility])).toEqual([
+      ['VTT', 'members']
     ])
-    expect((await linksForGame(e, 'g')).map(l => l.label)).toEqual(['VTT'])
   })
 
   it("serves uploaded media from Kith's own origin", () => {

@@ -10,7 +10,7 @@ import { useTogether } from '../together.ts'
 import { Button } from '@kithtown/ui/react/button'
 import { SplitPage } from '../components/SplitPage.tsx'
 import { Unloaded } from '../components/Notice.tsx'
-import type { Show } from '../router.tsx'
+import type { Show } from '../search.ts'
 import { usePageTitle } from '../title.ts'
 import { YouRun } from './YouRun.tsx'
 

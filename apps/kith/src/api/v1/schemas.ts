@@ -201,9 +201,12 @@ export const Seat = z
 
 export const Recap = z
   .object({
+    id: z.number().int(),
     author: Person,
     body: z.string(),
-    writtenAt: z.number().int().openapi({ description: 'Unix seconds.' })
+    writtenAt: z.number().int().openapi({ description: 'Unix seconds.' }),
+    byPlayer: z.boolean().openapi({ description: 'A player’s own, not its GM’s.' }),
+    mine: z.boolean()
   })
   .openapi('Recap')
 
@@ -215,8 +218,11 @@ export const PastSession = z
     title: z.string().nullable(),
     recaps: z.array(Recap).openapi({
       description:
-        'What was written about it, oldest first; empty unless you sit in the campaign or run its circle.'
-    })
+        'What was written about it, the GM’s before the players’ own and each oldest first; empty unless you sit in the campaign or run its circle.'
+    }),
+    mayRecap: z
+      .boolean()
+      .openapi({ description: 'You played it, and have written nothing about it yet.' })
   })
   .openapi('PastSession')
 
@@ -560,36 +566,3 @@ export const CircleGame = z
       .openapi({ description: 'The campaigns that play it: it can’t be deleted while any do.' })
   })
   .openapi('CircleGame')
-
-/** One of a circle's settings, for its Circle page. Mirrors `SettingField` in src/console/settings.ts. */
-export const CircleSetting = z
-  .object({
-    key: z.string(),
-    label: z.string(),
-    kind: z.enum(['text', 'number', 'zone', 'channel', 'role', 'person']),
-    help: z.string(),
-    caveat: z.string().optional(),
-    value: z.unknown(),
-    fallback: z.unknown(),
-    max: z.number().optional(),
-    writable: z.boolean()
-  })
-  .openapi('CircleSetting')
-
-/** One change in a circle, newest first. Mirrors `AuditRow` in src/console/audit.ts, with its line. */
-export const CircleChange = z
-  .object({
-    id: z.string(),
-    actorUserId: z
-      .string()
-      .nullable()
-      .openapi({ description: 'Null is Kith.town itself: the clock.' }),
-    actorName: z.string().nullable(),
-    action: z.string(),
-    targetType: z.string(),
-    targetId: z.string(),
-    detail: z.unknown(),
-    createdAt: z.number().int(),
-    line: z.string().openapi({ description: 'The change in a plain sentence.' })
-  })
-  .openapi('CircleChange')

@@ -1,8 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate, useParams } from '@tanstack/react-router'
 import { useTableEdits, type Table as TableData, type Visibility } from '../api.ts'
-import { hashOf } from '../drafts.ts'
-import { ToPage } from '../components/To.tsx'
 import { Button } from '@kithtown/ui/react/button'
 import { Removable } from '../components/Removable.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
@@ -188,65 +186,5 @@ export function NewLink({
         </Button>
       </div>
     </form>
-  )
-}
-
-/** A campaign's tabs have these addresses (the server's TAB_NAMES). */
-const TABS: ReadonlySet<string> = new Set([
-  'overview',
-  'party',
-  'sessions',
-  'safety',
-  'surveys',
-  'settings'
-])
-
-/**
- * A page's address, from its title. Letters it can't hold leave a mark of the whole title
- * instead, so two titles never share one and the same title finds the same draft again.
- */
-export function addressOf(title: string): string {
-  const plain = title.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
-  if (!plain) return ''
-  const words = (most: number) =>
-    plain
-      .replace(/[^a-z0-9]+/g, '-')
-      .slice(0, most)
-      .replace(/^-+|-+$/g, '')
-  if (TABS.has(words(60))) return `${words(60)}-page`
-  if (words(60) && !/[^a-z\P{L}]/u.test(plain)) return words(60)
-  return `${words(48) || 'page'}-${(hashOf(title.trim().toLowerCase().normalize('NFC')) >>> 0).toString(36)}`
-}
-
-export function NewPage({ kind, id }: { kind: string; id: string }) {
-  const [open, setOpen] = useState(false)
-  const [title, setTitle] = useState('')
-  const slug = addressOf(title)
-  if (!open)
-    return (
-      <div className="panel-body row add-row">
-        <Button onClick={() => setOpen(true)}>Write a page</Button>
-      </div>
-    )
-  return (
-    <div
-      className="panel-body row"
-      style={{ borderTop: '1px solid var(--border)', alignItems: 'flex-end' }}
-    >
-      <div className="field">
-        <label htmlFor="np-title">New page title</label>
-        <input
-          id="np-title"
-          value={title}
-          onChange={e => setTitle(e.target.value)}
-          placeholder="House rules"
-        />
-      </div>
-      {slug ? (
-        <ToPage kind={kind} id={id} slug={slug} title={title} className="btn primary">
-          Start writing
-        </ToPage>
-      ) : null}
-    </div>
   )
 }

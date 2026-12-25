@@ -66,7 +66,8 @@ function Run({ id, home }: { id: string; home: CampaignHome | undefined }) {
     home?.past ??
     (record.data?.sessions ?? []).map(({ sessionId, number, title, startsAt }) => ({
       ...{ sessionId, number, title, startsAt },
-      recaps: []
+      recaps: [],
+      mayRecap: false
     }))
   return (
     <>

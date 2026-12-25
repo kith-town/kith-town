@@ -15,6 +15,7 @@ import { addPerson } from './rows.ts'
  * row its own: a members-only rules link must never reach a public reader.
  */
 const app = createApp()
+const LORE = { kind: 'lore', summary: '', pictureUrl: null }
 const ORGANISER_ROLE = 'role-organiser'
 const later = Math.floor(Date.now() / 1000) + 7 * 86_400
 
@@ -31,7 +32,7 @@ beforeEach(async () => {
 
   for (const table of [
     'links',
-    'pages',
+    'wiki_pages',
     'attendance',
     'signups',
     'campaign_members',
@@ -104,14 +105,16 @@ describe('links and pages', () => {
       url: 'https://vtt.example.com',
       kind: 'vtt'
     })
-    await call('PUT', '/api/v1/tables/campaign/hollowmere/pages/setting', boss, {
+    await call('POST', '/api/v1/homes/hollowmere/wiki', boss, {
+      ...LORE,
       title: 'The setting',
-      body: '# Hollowmere\nA fen town.',
-      visibility: 'public'
+      body: 'A fen town.',
+      hidden: true
     })
-    await call('PUT', '/api/v1/tables/campaign/hollowmere/pages/house-rules', boss, {
+    await call('POST', '/api/v1/homes/hollowmere/wiki', boss, {
+      ...LORE,
       title: 'House rules',
-      body: 'No PvP.'
+      body: 'No PvP, says [[Rowan|the GM]].'
     })
   })
 
@@ -123,7 +126,7 @@ describe('links and pages', () => {
     }
     expect(table.member).toBe(false)
     expect(table.links.map(l => l.label)).toEqual(['Session zero form'])
-    expect(table.pages.map(p => p.slug)).toEqual(['setting'])
+    expect(table.pages).toEqual([])
     expect((await call('GET', '/api/v1/tables/campaign/hollowmere/pages/house-rules')).status).toBe(
       404
     )
@@ -140,32 +143,21 @@ describe('links and pages', () => {
     }
     expect(table.member).toBe(true)
     expect(table.links.map(l => l.kind)).toEqual(['other', 'vtt'])
-    expect(table.pages.map(p => p.slug)).toEqual(['house-rules', 'setting'])
+    expect(table.pages.map(p => p.slug)).toEqual(['house-rules'])
     const page = (await (
       await call('GET', '/api/v1/tables/campaign/hollowmere/pages/house-rules', await as('1001'))
     ).json()) as {
       page: { body: string; updatedBy: { name: string } }
     }
-    expect(page.page).toMatchObject({ body: 'No PvP.', updatedBy: { name: 'Rowan' } })
+    expect(page.page).toMatchObject({ body: 'No PvP, says the GM.', updatedBy: { name: 'Rowan' } })
   })
 
-  it("hides a hidden campaign's pages, even the public ones", async () => {
-    await makeGm(env, '1003')
-    await call('PUT', '/api/v1/tables/campaign/secret/pages/notes', await as('1003'), {
-      title: 'Notes',
-      body: '',
-      visibility: 'public'
-    })
-    expect((await call('GET', '/api/v1/tables/campaign/secret')).status).toBe(404)
-    expect((await call('GET', '/api/v1/tables/campaign/secret/pages/notes')).status).toBe(404)
-  })
-
-  it('is written only by whoever runs the campaign, with https links and tidy addresses', async () => {
+  it('is written only by whoever runs the campaign, with https links', async () => {
     expect(
       (
-        await call('PUT', '/api/v1/tables/campaign/hollowmere/pages/x', await as('1001'), {
-          title: 'X',
-          body: ''
+        await call('POST', '/api/v1/tables/campaign/hollowmere/links', await as('1001'), {
+          label: 'x',
+          url: 'https://example.com'
         })
       ).status
     ).toBe(404)
@@ -181,29 +173,12 @@ describe('links and pages', () => {
     ).toBe(400)
     expect(
       (
-        await call('PUT', '/api/v1/tables/campaign/hollowmere/pages/Bad Slug', boss, {
-          title: 'X',
-          body: ''
-        })
-      ).status
-    ).toBe(400)
-    expect(
-      (
         await call('POST', '/api/v1/tables/campaign/nope/links', boss, {
           label: 'x',
           url: 'https://example.com'
         })
       ).status
     ).toBe(404)
-    // Game days are retired: a table is a campaign.
-    expect(
-      (
-        await call('PUT', '/api/v1/tables/game-day/nope/pages/notes', boss, {
-          title: 'X',
-          body: ''
-        })
-      ).status
-    ).toBe(400)
 
     const { links } = (await (
       await call('GET', '/api/v1/tables/campaign/hollowmere', boss)
@@ -212,12 +187,7 @@ describe('links and pages', () => {
       (await call('DELETE', `/api/v1/tables/campaign/hollowmere/links/${links[0]!.id}`, boss, {}))
         .status
     ).toBe(200)
-    expect(
-      (await call('DELETE', '/api/v1/tables/campaign/hollowmere/pages/setting', boss, {})).status
-    ).toBe(200)
     const actions = (await db(env).select().from(schema.auditLog).all()).map(a => a.action)
-    expect(actions).toEqual(
-      expect.arrayContaining(['link.add', 'link.remove', 'page.put', 'page.remove'])
-    )
+    expect(actions).toEqual(expect.arrayContaining(['link.add', 'link.remove']))
   })
 })

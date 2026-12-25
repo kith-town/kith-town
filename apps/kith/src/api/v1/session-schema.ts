@@ -79,7 +79,8 @@ export const SessionPlan = z
         authorName: z.string(),
         body: z.string(),
         createdAt: z.number().int(),
-        mine: z.boolean().openapi({ description: 'You wrote it, so you can change it.' })
+        mine: z.boolean().openapi({ description: 'You wrote it, so you can change it.' }),
+        byPlayer: z.boolean().openapi({ description: 'A player’s own, not its GM’s.' })
       })
     ),
     can: z.object({

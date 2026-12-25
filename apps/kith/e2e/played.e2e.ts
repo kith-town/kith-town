@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { type Route, expect, test } from '@playwright/test'
 import { CAMPAIGN_HOME } from './campaign-home'
 import { DAY, me, NOW, plan, session, tables } from './lantern'
 import { SIGNED_IN, standIn } from './stand-in'
@@ -87,7 +87,16 @@ test('who came is ticked on the session’s own page', async ({ page }) => {
 test('a recap is written on the session’s page, kept while unsaved, and put right', async ({
   page
 }) => {
-  let logs: object[] = []
+  // A player's own doesn't stand for the GM's.
+  const theirs = {
+    ...log,
+    id: 9,
+    body: 'I dropped it.',
+    createdAt: NOW,
+    mine: false,
+    byPlayer: true
+  }
+  let logs: object[] = [theirs]
   await standIn(page, {
     'GET /session': SIGNED_IN,
     'GET /me': me,
@@ -95,11 +104,11 @@ test('a recap is written on the session’s page, kept while unsaved, and put ri
     'GET /campaigns/lantern/plan': plan([]),
     'GET /sessions/s3/plan': route => route.fulfill({ json: played({ logs }) }),
     'POST /sessions/s3/recap': route => {
-      logs = [{ ...log, ...route.request().postDataJSON(), createdAt: NOW, mine: true }]
+      logs = [theirs, { ...log, ...route.request().postDataJSON(), createdAt: NOW, mine: true }]
       return route.fulfill({ status: 201, json: { body: log.body } })
     },
     'PUT /sessions/s3/recap/7': route => {
-      logs = [{ ...log, ...route.request().postDataJSON(), createdAt: NOW, mine: true }]
+      logs = [theirs, { ...log, ...route.request().postDataJSON(), createdAt: NOW, mine: true }]
       return route.fulfill({ json: { body: 'x' } })
     }
   })
@@ -172,9 +181,26 @@ test('players read a recap under its past session', async ({ page }) => {
             number: 3,
             startsAt: NOW - 2 * DAY,
             title: null,
-            recaps: [{ author: SIGNED_IN.user, body: 'The lamp went out.', writtenAt: NOW - DAY }]
+            recaps: [
+              {
+                id: 1,
+                author: { id: 'gm-1', name: 'Rowan', avatarUrl: null },
+                body: 'The lamp went out.',
+                writtenAt: NOW - DAY,
+                byPlayer: false,
+                mine: false
+              }
+            ],
+            mayRecap: true
           },
-          { sessionId: 's2', number: 2, startsAt: NOW - 9 * DAY, title: 'Oil', recaps: [] }
+          {
+            sessionId: 's2',
+            number: 2,
+            startsAt: NOW - 9 * DAY,
+            title: 'Oil',
+            recaps: [],
+            mayRecap: false
+          }
         ]
       }
     }
@@ -189,4 +215,62 @@ test('players read a recap under its past session', async ({ page }) => {
   await expect(past).toContainText('The lamp went out.')
   await past.getByRole('button', { name: 'Close the recap' }).click()
   await expect(past).not.toContainText('The lamp went out.')
+})
+
+test('a player adds their own recap under the GM’s, and puts it right', async ({ page }) => {
+  const recap = (id: number, name: string, body: string, mine: boolean) => ({
+    id,
+    author: { id: mine ? 'person-1' : 'gm-1', name, avatarUrl: null },
+    body,
+    writtenAt: NOW - DAY,
+    byPlayer: mine,
+    mine
+  })
+  const recaps = [recap(1, 'Rowan', 'The lamp went out.', false)]
+  const keep = (route: Route) => {
+    const { body } = route.request().postDataJSON() as { body: string }
+    recaps.splice(1, 1, recap(2, 'Ada', body, true))
+    return route.fulfill({ json: { body } })
+  }
+  await standIn(page, {
+    'GET /session': SIGNED_IN,
+    'GET /me': me,
+    'GET /homes/lantern-road/wiki': { pages: [], mayRun: false, namesakes: [] },
+    'GET /homes/lantern-road': route =>
+      route.fulfill({
+        json: {
+          asOf: NOW,
+          home: {
+            ...CAMPAIGN_HOME,
+            past: [
+              {
+                sessionId: 's3',
+                number: 3,
+                startsAt: NOW - 2 * DAY,
+                title: null,
+                recaps,
+                mayRecap: recaps.length === 1
+              }
+            ]
+          }
+        }
+      }),
+    'POST /sessions/s3/recap': keep,
+    'PUT /sessions/s3/recap/2': keep
+  })
+  await page.goto('/games/lantern-road/sessions')
+  const past = page.locator('#past')
+  await past.getByRole('button', { name: 'Add your recap' }).click()
+  await page.getByLabel('What happened').fill('I dropped the lamp.')
+  await page.getByRole('button', { name: 'Save the recap' }).click()
+  await expect(past.locator('.past-recap p')).toHaveText([
+    'The lamp went out.',
+    'I dropped the lamp.'
+  ])
+  await expect(past.getByRole('button', { name: 'Add your recap' })).toHaveCount(0)
+  await expect(past.getByRole('button', { name: 'Edit your recap' })).toHaveCount(1)
+  await past.getByRole('button', { name: 'Edit your recap' }).click()
+  await page.getByLabel('What happened').fill('The lamp dropped itself.')
+  await page.getByRole('button', { name: 'Save the change' }).click()
+  await expect(past).toContainText('The lamp dropped itself.')
 })

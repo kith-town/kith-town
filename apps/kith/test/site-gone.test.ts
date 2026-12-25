@@ -161,10 +161,10 @@ describe('a campaign deleted on its game site', () => {
 
   it('asks when something was written for it here', async () => {
     await env.DB.prepare(
-      "INSERT INTO pages (target_type, target_id, slug, title) VALUES ('campaign', 'mine', 'npcs', 'NPCs')"
+      "INSERT INTO wiki_pages (id, campaign_id, slug, title, kind, version, notes_version, changed_at) VALUES ('p', 'mine', 'npcs', 'NPCs', 'lore', 'v', 'n', 1)"
     ).run()
     expect(await gone()).toBe('asked')
-    await env.DB.prepare('DELETE FROM pages').run()
+    await env.DB.prepare('DELETE FROM wiki_pages').run()
   })
 
   it.each([

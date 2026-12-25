@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { useHomes, useMe, useMyTables } from '../api.ts'
-import type { Show } from '../router.tsx'
+import type { Show } from '../search.ts'
 import { Counted, SideNav } from './SideNav.tsx'
 
 export const VIEWS: Record<Show, string> = {

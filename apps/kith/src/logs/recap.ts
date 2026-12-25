@@ -10,6 +10,7 @@ import { dmPlayers } from '../attendance/player-dm.ts'
 import { db, schema } from '../db/index.ts'
 import { rearm } from '../jobs/arm.ts'
 import { and, eq, sql } from 'drizzle-orm'
+import { withoutLinks } from '../wiki-words.ts'
 
 export const RECAP_POST_JOB = 'recap.post'
 export const RECAP_DM_JOB = 'recap.dm'
@@ -85,6 +86,8 @@ async function sameRecap(env: Env, entry: { sessionId: string; authorId: PersonI
         eq(sessionLogs.sessionId, entry.sessionId),
         eq(sessionLogs.author, entry.authorId),
         eq(sessionLogs.body, body),
+        // Not one of their own from when they played.
+        eq(sessionLogs.byPlayer, 0),
         // One put right since (`rewriteRecap`) went out in other words: these are new to Discord.
         sql`NOT EXISTS (SELECT 1 FROM ${jobs} WHERE ${jobs.id} = ${`${RECAP_POST_JOB}:`} || ${sessionLogs.id}
           AND json_extract(${jobs.payload}, '$.sent') <> ${await fingerprint(body)})`
@@ -112,7 +115,7 @@ export async function postRecap(env: Env, logId: number): Promise<void> {
   // of its own — which is also why the body keeps the newlines a note would
   // lose.
   const head = `**Recap** — ${escapeMarkdown(sessionTitle(target))}\n\n`
-  const parts = inParts(escapeMarkdown(log.body), MESSAGE_MAX - head.length)
+  const parts = inParts(escapeMarkdown(withoutLinks(log.body)), MESSAGE_MAX - head.length)
   for (const [n, part] of parts.entries()) {
     await postNoticeOnce(env, target, `recap:${log.id}:${n}`, {
       content: n === 0 ? head + part : part,
@@ -184,7 +187,7 @@ export async function dmRecap(env: Env, logId: number): Promise<void> {
   // Escaped first, then cut, so the DM stays inside Discord's 2000 characters however much markdown it had.
   const head = `**Recap**: ${escapeMarkdown(sessionTitle(target))}\n\n`
   const room = 1990 - head.length
-  const escaped = escapeMarkdown(log.body)
+  const escaped = escapeMarkdown(withoutLinks(log.body))
   // A cut never ends on a lone backslash, which would escape the ellipsis.
   const body =
     escaped.length > room

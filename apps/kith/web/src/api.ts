@@ -144,18 +144,7 @@ export const useTable = (kind: string, id: string) =>
     retry: false
   })
 
-export const usePage = (kind: string, id: string, slug: string, enabled = true) =>
-  useQuery({
-    queryKey: ['page', kind, id, slug],
-    queryFn: () =>
-      api<{ page: Page }>(
-        `/api/v1/tables/${kind}/${encodeURIComponent(id)}/pages/${encodeURIComponent(slug)}`
-      ),
-    retry: false,
-    enabled
-  })
-
-/** Writes to a table's links and pages, for whoever runs it. */
+/** Writes to a table's links, for whoever runs it. */
 export function useTableEdits(kind: string, id: string) {
   const client = useQueryClient()
   const base = `/api/v1/tables/${kind}/${encodeURIComponent(id)}`
@@ -176,26 +165,6 @@ export function useTableEdits(kind: string, id: string) {
           body: {},
           keepalive: true
         }),
-      onSuccess: refresh
-    }),
-    putPage: useMutation({
-      mutationFn: ({
-        slug,
-        ...page
-      }: {
-        slug: string
-        title: string
-        body: string
-        visibility: Visibility
-      }) => api(`${base}/pages/${encodeURIComponent(slug)}`, { method: 'PUT', body: page }),
-      onSuccess: (_data, vars) => {
-        refresh()
-        void client.invalidateQueries({ queryKey: ['page', kind, id, vars.slug] })
-      }
-    }),
-    removePage: useMutation({
-      mutationFn: (slug: string) =>
-        api(`${base}/pages/${encodeURIComponent(slug)}`, { method: 'DELETE', body: {} }),
       onSuccess: refresh
     })
   }
@@ -308,13 +277,17 @@ const BY_EXTENSION: Record<string, string> = {
 }
 
 /** Keeps a file for a table's page and answers where it is served (`/media/<key>`). */
-export async function uploadMedia(id: string, file: File): Promise<string> {
+export const uploadMedia = (id: string, file: File): Promise<string> =>
+  uploadTo(`/api/v1/campaigns/${encodeURIComponent(id)}/media`, file)
+
+/** Sends a file, and answers where Kith.town serves it from now. */
+export async function uploadTo(path: string, file: File): Promise<string> {
   const byName = BY_EXTENSION[file.name.slice(file.name.lastIndexOf('.') + 1).toLowerCase()]
   const type =
     file.type && file.type !== 'application/octet-stream'
       ? file.type
       : (byName ?? 'application/octet-stream')
-  const response = await fetch(`/api/v1/campaigns/${encodeURIComponent(id)}/media`, {
+  const response = await fetch(path, {
     method: 'POST',
     credentials: 'same-origin',
     headers: { 'content-type': type },

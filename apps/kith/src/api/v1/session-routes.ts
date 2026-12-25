@@ -1,4 +1,7 @@
+import { circleOfCampaign } from '../../circles/index.ts'
 import type { PersonId } from '../../people.ts'
+import { wikiAsIs, wordsFor } from '../../hub/wiki-pages.ts'
+import { withoutLinks } from '../../wiki-words.ts'
 import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
 import { and, eq } from 'drizzle-orm'
 import { openPollFromConsole } from '../../console/polls.ts'
@@ -206,9 +209,18 @@ async function planOf(env: Env, sessionId: string, viewer: PersonId) {
       and(eq(schema.datePolls.targetSessionId, sessionId), eq(schema.datePolls.status, 'open'))
     )
     .all()
+  // Whoever runs its circle may be a player here, or not in it at all: a link can name a hidden page.
+  const id = detail.logs.length ? detail.campaignId : null
+  const wiki = id
+    ? await wikiAsIs(env, { id, circleId: await circleOfCampaign(env, id) }, viewer)
+    : undefined
+  const words = (text: string) => (wiki ? wordsFor(wiki, text) : withoutLinks(text))
   return SessionPlan.parse({
     ...detail,
-    logs: detail.logs.map(log => ({ ...log, mine: log.author === viewer })),
+    logs: detail.logs.map(log => {
+      const mine = log.author === viewer
+      return { ...log, body: mine ? log.body : words(log.body), mine, byPlayer: log.byPlayer === 1 }
+    }),
     can: {
       poll: open && detail.state !== 'LOCKED' && polls.length === 0,
       lock: open && detail.state !== 'LOCKED' && !held,

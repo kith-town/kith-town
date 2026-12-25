@@ -4,11 +4,10 @@ import type { Context } from 'hono'
 import { circleOf } from '../../circles/index.ts'
 import type { Env } from '../../env.ts'
 import type { PersonId } from '../../people.ts'
-import { pagesForGame } from '../../cms/content.ts'
 import { openPollFromConsole } from '../../console/polls.ts'
 import { db, schema } from '../../db/index.ts'
 import { MAX_DATES } from '../../polls/parse-dates.ts'
-import { InvalidKnowledge, addLink, putPage, removeLink, removePage } from '../../hub/knowledge.ts'
+import { InvalidKnowledge, addLink, removeLink } from '../../hub/knowledge.ts'
 import { InvalidListing, updateCatalogEntry, updateListing } from '../../hub/write.ts'
 import { Id, body, json, refusal, refuse, writeGuard, type V1Env } from './http.ts'
 import { circleToRun } from './circle-routes.ts'
@@ -16,7 +15,7 @@ import { campaignToRun } from './table-routes.ts'
 
 /**
  * The writes the console made for the site, moved under `/v1`: who may see a
- * table, its links and knowledge pages, its forming poll, and a game's catalog
+ * table, its links, its forming poll, and a game's catalog
  * entry. Each calls the console's own function; who may is `canAct` on the
  * row's circle (and, for a table, its GMs), asked afresh.
  */
@@ -24,7 +23,6 @@ const Visibility = z.enum(['public', 'members', 'organisers'])
 const Ok = z.object({ ok: z.literal(true) })
 const TableParams = z.object({ kind: z.enum(['campaign']), id: z.string().min(1).max(80) })
 const LinkParams = TableParams.extend({ linkId: z.string().min(1).max(80) })
-const PageParams = TableParams.extend({ slug: z.string().min(1).max(60) })
 const GameParams = z.object({ id: z.string().min(1).max(80), gameId: z.string().min(1).max(80) })
 
 const writeRefusals = {
@@ -72,35 +70,6 @@ const removeLinkRoute = createRoute({
   summary: 'Take a link off a campaign you run',
   request: { params: LinkParams },
   responses: { 200: json(Ok, 'Removed'), ...writeRefusals }
-})
-
-const putPageRoute = createRoute({
-  method: 'put',
-  path: '/tables/{kind}/{id}/pages/{slug}',
-  middleware: [writeGuard] as const,
-  summary: 'Write one of a campaign’s knowledge pages',
-  request: {
-    params: PageParams,
-    ...body(
-      z
-        .object({
-          title: z.string().min(1).max(120),
-          body: z.string().max(50_000),
-          visibility: Visibility.optional()
-        })
-        .strict()
-    )
-  },
-  responses: { 200: json(Ok, 'Saved'), ...writeRefusals }
-})
-
-const removePageRoute = createRoute({
-  method: 'delete',
-  path: '/tables/{kind}/{id}/pages/{slug}',
-  middleware: [writeGuard] as const,
-  summary: 'Delete one of a campaign’s knowledge pages',
-  request: { params: PageParams },
-  responses: { 200: json(Ok, 'Deleted'), ...writeRefusals }
 })
 
 const formingPollRoute = createRoute({
@@ -182,20 +151,6 @@ function invalid(c: Context<V1Env>, error: unknown) {
   throw error
 }
 
-/** A page kept to whoever runs the circle: a campaign's GM who doesn't can't see it, so may not write over it. */
-async function isCirclesOwn(env: Env, id: string, slug: string): Promise<boolean> {
-  const { pages } = schema
-  const page = await db(env)
-    .select({ visibility: pages.visibility })
-    .from(pages)
-    .where(and(eq(pages.targetType, 'campaign'), eq(pages.targetId, id), eq(pages.slug, slug)))
-    .get()
-  return page?.visibility === 'organisers'
-}
-
-const TAKEN =
-  'This campaign has a page at that address already, which you can’t write over. Copy your words, then write a new page from the campaign’s page, under another title.'
-
 const runsItsCircle = async (
   env: Env,
   campaign: typeof schema.campaigns.$inferSelect,
@@ -260,46 +215,6 @@ export function tableWritesRoutes(v1: OpenAPIHono<V1Env>) {
     } catch (error) {
       return invalid(c, error)
     }
-    return c.json({ ok: true as const }, 200)
-  })
-
-  v1.openapi(putPageRoute, async c => {
-    const userId = c.get('userId')!
-    const { kind, id, slug } = c.req.valid('param')
-    const campaign = await campaignToRun(c.env, id, userId)
-    if (!campaign) return refuse(c, 'not_found', NOT_YOURS)
-    // An imported page of that address is the one shown: written over, this one could never be read.
-    if ((await pagesForGame(c.env, id)).some(page => page.slug === slug))
-      return refuse(c, 'invalid', TAKEN)
-    const wanted = c.req.valid('json').visibility === 'organisers'
-    if (
-      (wanted || (await isCirclesOwn(c.env, id, slug))) &&
-      !(await runsItsCircle(c.env, campaign, userId))
-    )
-      return refuse(
-        c,
-        'invalid',
-        wanted
-          ? 'Only whoever runs its circle can keep a page to themselves. Pick who else can read it.'
-          : TAKEN
-      )
-    try {
-      await putPage(c.env, kind, id, slug, c.req.valid('json'), userId)
-    } catch (error) {
-      return invalid(c, error)
-    }
-    return c.json({ ok: true as const }, 200)
-  })
-
-  v1.openapi(removePageRoute, async c => {
-    const userId = c.get('userId')!
-    const { kind, id, slug } = c.req.valid('param')
-    const campaign = await campaignToRun(c.env, id, userId)
-    if (!campaign) return refuse(c, 'not_found', NOT_YOURS)
-    const hidden =
-      (await isCirclesOwn(c.env, id, slug)) && !(await runsItsCircle(c.env, campaign, userId))
-    if (hidden || !(await removePage(c.env, kind, id, slug, userId)))
-      return refuse(c, 'not_found', 'That campaign has no such page.')
     return c.json({ ok: true as const }, 200)
   })
 

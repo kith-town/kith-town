@@ -1,8 +1,10 @@
 import { Fragment, type ReactNode } from 'react'
+import { WikiLink } from './components/WikiLink.tsx'
 
 /**
  * A small Markdown renderer for knowledge pages: headings, paragraphs, lists,
- * quotes, rules, **bold**, *italic*, `code` and [links](https://…).
+ * quotes, rules, **bold**, *italic*, `code`, [links](https://…), and
+ * [[links]] to the wiki where there is one.
  *
  * It builds React elements and never sets HTML, so whatever an organiser types
  * is text. Links are kept only when they are http(s) or mailto.
@@ -74,7 +76,7 @@ export function Markdown({ source }: { source: string }) {
 
 // `_emphasis_` only counts at a word boundary, so snake_case stays snake_case.
 const TOKEN =
-  /(`[^`]+`)|(\*\*[^*]+\*\*)|(\*[^*\s][^*]*\*|(?<![\w])_[^_\s][^_]*_(?![\w]))|(\[[^\]]+\]\([^)\s]+\))/g
+  /(`[^`]+`)|(\*\*[^*]+\*\*)|(\*[^*\s][^*]*\*|(?<![\w])_[^_\s][^_]*_(?![\w]))|(\[\[[^[\]\n]+\]\])|(\[[^\]]+\]\([^)\s]+\))/g
 
 const ESCAPED: Record<string, string> = { '<': '%3C', '>': '%3E', '"': '%22', "'": '%27' }
 
@@ -93,8 +95,9 @@ export function inline(text: string): ReactNode {
     if (at > last) out.push(text.slice(last, at))
     const token = match[0]
     if (match[1]) out.push(<code key={n++}>{token.slice(1, -1)}</code>)
-    else if (match[2]) out.push(<strong key={n++}>{token.slice(2, -2)}</strong>)
-    else if (match[3]) out.push(<em key={n++}>{token.slice(1, -1)}</em>)
+    else if (match[2]) out.push(<strong key={n++}>{inline(token.slice(2, -2))}</strong>)
+    else if (match[3]) out.push(<em key={n++}>{inline(token.slice(1, -1))}</em>)
+    else if (match[4]) out.push(<WikiLink key={n++} text={token} />)
     else {
       const [, label, href] = token.match(/^\[([^\]]+)\]\(([^)\s]+)\)$/) ?? []
       const to = href && linkTo(href)

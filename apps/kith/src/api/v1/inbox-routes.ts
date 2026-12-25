@@ -1,6 +1,7 @@
 import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
 import { declineDate } from '../../campaigns/ready-to-date.ts'
 import { answerAsk, askById, seePlace } from '../../campaigns/join-requests.ts'
+import { writeOwnRecap } from '../../logs/own-recap.ts'
 import { writeRecap } from '../../logs/recap.ts'
 import { answerGone } from '../../site-gone.ts'
 import { loadProjectionTarget } from '../../projection/target.ts'
@@ -147,14 +148,16 @@ const recapRoute = createRoute({
   method: 'post',
   path: '/sessions/{id}/recap',
   middleware: [writeGuard] as const,
-  summary: 'Write up a session you ran; it is posted in the session’s thread',
+  summary:
+    'Write up a session you ran, which is posted in its thread, or one you played, once, for the campaign’s page alone',
   request: { params: Id, ...body(z.object({ body: z.string().max(4000) })) },
   responses: {
     201: json(z.object({ body: z.string() }), 'Written'),
     400: refusal('Nothing to write down'),
     401: refusal('Not signed in'),
     403: refusal('Not sent from Kith.town'),
-    404: refusal('Not a session you ran'),
+    404: refusal('Not a session you ran or played'),
+    409: refusal('You wrote one of it already'),
     415: refusal('Not JSON')
   }
 })
@@ -323,16 +326,20 @@ export function inboxRoutes(v1: OpenAPIHono<V1Env>): void {
   })
 
   v1.openapi(recapRoute, async c => {
-    const outcome = await writeRecap(c.env, {
+    const entry = {
       sessionId: c.req.valid('param').id,
       authorId: c.get('userId')!,
       body: c.req.valid('json').body
-    })
+    }
+    const asGm = await writeRecap(c.env, entry)
+    const outcome = asGm.outcome === 'not-yours' ? await writeOwnRecap(c.env, entry) : asGm
     switch (outcome.outcome) {
       case 'written':
         return c.json({ body: outcome.body }, 201)
       case 'nothing-written':
         return refuse(c, 'invalid', 'Nothing to write down.')
+      case 'already':
+        return refuse(c, 'conflict', 'You’ve written a recap of this one. Change that one instead.')
       default:
         return refuse(c, 'not_found', 'This session isn’t yours to see, or it’s gone.')
     }

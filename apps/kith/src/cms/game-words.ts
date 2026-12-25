@@ -333,7 +333,10 @@ export async function upload(
   sent: string,
   body: ArrayBuffer,
   actor: PersonId,
-  campaignId: string
+  campaignId: string,
+  /** Cut to a link card's and an app icon's sizes too, as an image a campaign's page wears. */
+  cuts = true,
+  action: 'campaign.media' | 'page.media' = 'campaign.media'
 ): Promise<string | null> {
   const type = uploadType(sent)
   if (!type) throw new InvalidWords(`Kith.town keeps ${UPLOAD_TYPES.join(', ')}`)
@@ -346,16 +349,21 @@ export async function upload(
     httpMetadata: { contentType: type, cacheControl: 'public, max-age=31536000, immutable' },
     customMetadata: { campaign: campaignId, by: actor }
   })
-  if (cutsImage(type)) await bakeCuts(env, key, body)
+  if (cuts && cutsImage(type)) await bakeCuts(env, key, body)
   await db(env)
     .insert(schema.auditLog)
     .values({
       id: crypto.randomUUID(),
       actorUserId: actor,
-      action: 'campaign.media',
+      action,
       targetType: 'campaign',
       targetId: campaignId,
-      detail: { key, type, bytes: body.byteLength }
+      // A wiki's picture may be a hidden page's, and the record is read by others than its GM.
+      detail: {
+        ...(action === 'page.media' ? {} : { key }),
+        type,
+        bytes: body.byteLength
+      }
     })
   return `/media/${key}`
 }

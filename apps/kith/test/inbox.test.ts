@@ -461,12 +461,12 @@ describe('a recap that is due', () => {
     expect(await inbox('gm-1')).toEqual([])
   })
 
-  it('is not asked of a player, and an empty one writes nothing', async () => {
+  it('is not asked of a player, whose own leaves the GM asked, and an empty one writes nothing', async () => {
     await played()
     expect(
       (await api('POST', `/sessions/${SESSION_ID}/recap`, await as('p-1'), { body: 'Mine.' }))
         .status
-    ).toBe(404)
+    ).toBe(201)
     expect(
       (await api('POST', `/sessions/${SESSION_ID}/recap`, await as('gm-1'), { body: '   ' })).status
     ).toBe(400)

@@ -1,4 +1,6 @@
 import { unreadNews as newsTable } from '../db/news-table.ts'
+import { wikiEdits, wikiPages } from '../db/wiki-tables.ts'
+import { withoutLinks } from '../wiki-words.ts'
 import { and, eq, gt, or, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -68,6 +70,7 @@ export async function exportUserData(
     seatAsks,
     unreadNews,
     siteSeats,
+    wiki,
     feedback
   ] = await Promise.all([
     d.select().from(schema.campaignMembers).where(eq(schema.campaignMembers.userId, person)).all(),
@@ -159,6 +162,22 @@ export async function exportUserData(
     d.select().from(schema.seatAsks).where(eq(schema.seatAsks.userId, person)).all(),
     d.select().from(newsTable).where(eq(newsTable.userId, person)).all(),
     d.select().from(schema.siteSeats).where(eq(schema.siteSeats.userId, person)).all(),
+    // Each save they made of a page in a campaign's wiki.
+    d
+      .select({
+        campaignId: wikiPages.campaignId,
+        title: wikiEdits.title,
+        summary: wikiEdits.summary,
+        body: wikiEdits.body,
+        gmNotes: wikiEdits.gmNotes,
+        notesChanged: wikiEdits.notesChanged,
+        pictureUrl: wikiEdits.pictureUrl,
+        at: wikiEdits.at
+      })
+      .from(wikiEdits)
+      .innerJoin(wikiPages, eq(wikiPages.id, wikiEdits.pageId))
+      .where(eq(wikiEdits.personId, person))
+      .all(),
     // Suggest-or-report notes: the text until it is emailed, then only that it was.
     d
       .select({
@@ -180,6 +199,12 @@ export async function exportUserData(
     attendance,
     signups,
     sessionLogs,
+    // A player's save carries the GM's notes, and the titles behind links they were never told of.
+    wikiSaves: wiki.map(({ notesChanged, gmNotes, body, ...save }) => ({
+      ...save,
+      body: withoutLinks(body),
+      ...(notesChanged ? { gmNotes: withoutLinks(gmNotes) } : {})
+    })),
     // Without who their GM was: that is somebody else's id.
     stopSigns: stopSigns.map(({ gmUserId: _, ...sign }) => sign),
     suggestions,

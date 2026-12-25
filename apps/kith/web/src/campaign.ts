@@ -39,7 +39,7 @@ export function useCampaign() {
     /** Has the Safety tab: in it or interested, or runs it. */
     safety: home !== undefined && (home.member || home.canName),
     /**
-     * In the game, a place in one still forming too: whose lines and veils they are (`hasLines`).
+     * In the game, a place in one still forming too: whose lines and veils, and wiki, they are (`hasLines`).
      */
     plays:
       leads ||

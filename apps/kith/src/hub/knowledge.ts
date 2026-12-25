@@ -6,12 +6,15 @@ import { FIRST_CIRCLE_ID, type Visibility } from '../db/schema.ts'
 import { personFrom, type Person } from './people.ts'
 import { canSee, isVisibility, type Viewer } from './visibility.ts'
 import { targetType } from './membership.ts'
-import { linksForGame, pagesForGame, toMarkdown } from '../cms/content.ts'
+import { linksForGame } from '../cms/content.ts'
+import { withoutLinks } from '../wiki-words.ts'
+import { type WikiPage, wikiAsIs } from './wiki-pages.ts'
 
 /**
- * A table's links and knowledge pages: reads for the site, writes for
- * organisers. Each row is checked against its own visibility on the way out,
- * so a members-only rules link never reaches somebody reading a public table.
+ * A campaign's links: reads for the site, writes for whoever runs it. Each row is
+ * checked against its own visibility on the way out, so a members-only rules link
+ * never reaches somebody reading a public campaign. Its pages are its wiki
+ * (`./wiki.ts`), which `/v1` still tells of here as it did before there was one.
  */
 type Kind = 'campaign'
 
@@ -33,7 +36,7 @@ export interface PageSummary {
 export interface Page extends PageSummary {
   body: string
   updatedBy: Person | null
-  /** Where it is written: the words table (imported from EmDash), or Kith's own editor (a game day, or a campaign page not moved over yet). */
+  /** Where it is written: always Kith's own, since the wiki. */
   source: 'cms' | 'kith'
 }
 
@@ -45,10 +48,8 @@ export class InvalidKnowledge extends Error {
 }
 
 /**
- * A campaign's links and pages are kept in the words table (docs/CMS.md), under the
- * campaign's id as their `game`. Ones still in D1 from before are shown after
- * them, until they are moved over; a D1 page whose slug EmDash also has is
- * hidden by EmDash's. A game day's stay in D1.
+ * A campaign's links brought over from EmDash are in the words table (docs/CMS.md),
+ * under the campaign's id as their `game`; those added here are shown after them.
  */
 async function cmsLinks(env: Env, kind: Kind, id: string): Promise<TableLink[]> {
   if (kind !== 'campaign') return []
@@ -90,87 +91,44 @@ export async function linksFor(
   return [...fromCms, ...fromD1].filter(link => canSee(link.visibility, viewer, member, circleId))
 }
 
+/** The campaign's wiki as `/v1` has always told of its pages. Nobody outside it has any. */
 export async function pagesFor(
   env: Env,
-  kind: Kind,
-  id: string,
-  viewer: Viewer,
-  member: boolean,
-  circleId: string = FIRST_CIRCLE_ID
+  campaign: { id: string; circleId: string },
+  viewer: PersonId | undefined
 ): Promise<PageSummary[]> {
-  const [rows, cmsPages] = await Promise.all([
-    db(env)
-      .select({
-        slug: schema.pages.slug,
-        title: schema.pages.title,
-        visibility: schema.pages.visibility,
-        updatedAt: schema.pages.updatedAt
-      })
-      .from(schema.pages)
-      .where(and(eq(schema.pages.targetType, targetType(kind)), eq(schema.pages.targetId, id)))
-      .orderBy(asc(schema.pages.title))
-      .all(),
-    kind === 'campaign' ? pagesForGame(env, id) : []
-  ])
-  const fromCms: PageSummary[] = cmsPages.map(({ slug, title, visibility, updatedAt }) => ({
-    slug,
-    title,
-    visibility,
-    updatedAt
-  }))
-  const taken = new Set(fromCms.map(p => p.slug))
-  return [...fromCms, ...rows.filter(row => !taken.has(row.slug))].filter(row =>
-    canSee(row.visibility, viewer, member, circleId)
-  )
+  const reader = viewer && (await wikiAsIs(env, campaign, viewer))
+  return reader ? reader.pages.map(summaryOf) : []
 }
 
 export async function pageFor(
   env: Env,
-  kind: Kind,
-  id: string,
+  campaign: { id: string; circleId: string },
   slug: string,
-  viewer: Viewer,
-  member: boolean,
-  circleId: string = FIRST_CIRCLE_ID
+  viewer: PersonId | undefined
 ): Promise<Page | undefined> {
-  if (kind === 'campaign') {
-    const cms = (await pagesForGame(env, id)).find(p => p.slug === slug)
-    if (cms) {
-      if (!canSee(cms.visibility, viewer, member, circleId)) return undefined
-      return {
-        slug: cms.slug,
-        title: cms.title,
-        visibility: cms.visibility,
-        updatedAt: cms.updatedAt,
-        body: toMarkdown(cms.content),
-        updatedBy: null,
-        source: 'cms'
-      }
-    }
-  }
-  const row = await db(env)
-    .select({ page: schema.pages, user: schema.users })
-    .from(schema.pages)
-    .leftJoin(schema.users, eq(schema.pages.updatedBy, schema.users.id))
-    .where(
-      and(
-        eq(schema.pages.targetType, targetType(kind)),
-        eq(schema.pages.targetId, id),
-        eq(schema.pages.slug, slug)
-      )
-    )
-    .get()
-  if (!row || !canSee(row.page.visibility, viewer, member, circleId)) return undefined
+  const reader = viewer && (await wikiAsIs(env, campaign, viewer))
+  const page = reader && reader.pages.find(one => one.slug === slug)
+  if (!page) return undefined
+  const by = page.changedBy
+  const user = by
+    ? await db(env).select().from(schema.users).where(eq(schema.users.id, by)).get()
+    : undefined
   return {
-    slug: row.page.slug,
-    title: row.page.title,
-    visibility: row.page.visibility,
-    updatedAt: row.page.updatedAt,
-    body: row.page.body,
-    updatedBy: row.user ? personFrom(row.user) : null,
+    ...summaryOf(page),
+    // Whoever asks here has no wiki to follow its links in.
+    body: withoutLinks(page.body),
+    updatedBy: user ? personFrom(user) : null,
     source: 'kith'
   }
 }
+
+export const summaryOf = (page: WikiPage): PageSummary => ({
+  slug: page.slug,
+  title: page.title,
+  visibility: page.hidden ? 'organisers' : 'members',
+  updatedAt: page.changedAt ?? page.createdAt
+})
 
 const LINK_KINDS = ['vtt', 'sheet', 'rules', 'doc', 'discord', 'other'] as const
 
@@ -234,77 +192,6 @@ export async function removeLink(env: Env, linkId: string, actor: PersonId): Pro
   await d.batch([
     d.delete(schema.links).where(eq(schema.links.id, linkId)),
     audit(d, actor, 'link.remove', 'link', linkId, { before })
-  ])
-  return true
-}
-
-/** A campaign's own tabs, at the addresses its pages share: `/games/<id>/party`. */
-export const TAB_NAMES: ReadonlySet<string> = new Set([
-  'overview',
-  'party',
-  'sessions',
-  'safety',
-  'surveys',
-  'settings'
-])
-
-export async function putPage(
-  env: Env,
-  kind: Kind,
-  id: string,
-  slug: string,
-  input: Record<string, unknown>,
-  actor: PersonId
-): Promise<void> {
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 60) {
-    throw new InvalidKnowledge('the page’s address is lowercase words joined by hyphens')
-  }
-  if (TAB_NAMES.has(slug)) throw new InvalidKnowledge('a campaign’s tab has that address')
-  const title = requiredText(input.title, 'title', 120)
-  const body = typeof input.body === 'string' ? input.body : ''
-  if (body.length > 50_000) throw new InvalidKnowledge('a page is at most 50,000 characters')
-  const visibility = input.visibility === undefined ? 'members' : input.visibility
-  if (!isVisibility(visibility))
-    throw new InvalidKnowledge('visibility is public, members or organisers')
-
-  const row = { title, body, visibility, updatedBy: actor }
-  const d = db(env)
-  await d.batch([
-    d
-      .insert(schema.pages)
-      .values({ targetType: targetType(kind), targetId: id, slug, ...row })
-      .onConflictDoUpdate({
-        target: [schema.pages.targetType, schema.pages.targetId, schema.pages.slug],
-        set: { ...row, updatedAt: sql`(unixepoch())` }
-      }),
-    audit(d, actor, 'page.put', 'page', `${targetType(kind)}:${id}:${slug}`, {
-      title,
-      visibility,
-      length: body.length
-    })
-  ])
-}
-
-export async function removePage(
-  env: Env,
-  kind: Kind,
-  id: string,
-  slug: string,
-  actor: PersonId
-): Promise<boolean> {
-  const d = db(env)
-  const where = and(
-    eq(schema.pages.targetType, targetType(kind)),
-    eq(schema.pages.targetId, id),
-    eq(schema.pages.slug, slug)
-  )
-  const before = await d.select().from(schema.pages).where(where).get()
-  if (!before) return false
-  await d.batch([
-    d.delete(schema.pages).where(where),
-    audit(d, actor, 'page.remove', 'page', `${targetType(kind)}:${id}:${slug}`, {
-      title: before.title
-    })
   ])
   return true
 }

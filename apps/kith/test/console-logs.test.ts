@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
+import type { PersonId } from '../src/people.ts'
 import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
 import { drainJobs } from '../src/jobs/drain.ts'
@@ -203,7 +204,9 @@ describe("the dashboard's door on to the writer", () => {
     expect((await sessionLogs(env, 'umbra-s12'))[0]?.body).toBe('One thing.\n\nAnd another.')
   })
 
-  it('refuses the same person the modal refuses', async () => {
+  it('keeps a player’s as their own, and posts it nowhere', async () => {
+    // In the campaign before the session, whose date is fixed here.
+    await env.DB.prepare('UPDATE campaign_members SET joined_at = 0').run()
     const res = await send(
       'POST',
       '/api/v1/sessions/umbra-s12/recap',
@@ -211,10 +214,19 @@ describe("the dashboard's door on to the writer", () => {
       PLAYER
     )
 
-    // Somebody else's session answers as though there were none.
-    expect(res.status).toBe(404)
-    expect(await sessionLogs(env, 'umbra-s12')).toEqual([])
+    expect(res.status).toBe(201)
+    expect(await sessionLogs(env, 'umbra-s12')).toMatchObject([{ body: 'Mine now.', byPlayer: 1 }])
+    await drainJobs(env)
     expect(posts).toEqual([])
+  })
+
+  it('is the GM’s in the very words they wrote as a player', async () => {
+    await db(env)
+      .insert(schema.sessionLogs)
+      .values({ sessionId: 'umbra-s12', author: GM as PersonId, body: 'We ran.', byPlayer: 1 })
+    const res = await send('POST', '/api/v1/sessions/umbra-s12/recap', { body: 'We ran.' })
+    expect(res.status).toBe(201)
+    expect((await sessionLogs(env, 'umbra-s12')).map(log => log.byPlayer)).toEqual([1, 0])
   })
 
   it('writes nothing for an empty box, and says so', async () => {

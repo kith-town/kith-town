@@ -36,7 +36,7 @@ for (const [state, button, says] of [
   })
 
 for (const canEdit of [true, false])
-  test(`empty Pages and Links ${canEdit ? 'invite its GM to write' : 'are left out for a player'}`, async ({
+  test(`empty Links ${canEdit ? 'invite its GM to add one' : 'are left out for a player'}`, async ({
     page
   }) => {
     await standIn(page, {
@@ -47,42 +47,6 @@ for (const canEdit of [true, false])
     await page.goto('/games/lantern-road')
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     const shown = canEdit ? 1 : 0
-    await expect(page.getByRole('button', { name: 'Write a page' })).toHaveCount(shown)
     await expect(page.getByRole('button', { name: 'Add a link' })).toHaveCount(shown)
     await expect(page.getByRole('heading', { name: 'Links', exact: true })).toHaveCount(shown)
-  })
-
-test('titles that differ only in a mark have their own addresses', async ({ page }) => {
-  await standIn(page, {
-    'GET /session': SIGNED_IN,
-    'GET /me': me,
-    'GET /homes/lantern-road': { asOf: 0, home: { ...CAMPAIGN_HOME, canEdit: true, canName: true } }
-  })
-  await page.goto('/games/lantern-road')
-  await page.getByRole('button', { name: 'Write a page' }).click()
-  const link = page.getByRole('link', { name: 'Start writing' })
-  await page.getByLabel('New page title').fill('ガス')
-  const first = await link.getAttribute('href')
-  await page.getByLabel('New page title').fill('カス')
-  await expect(link).not.toHaveAttribute('href', first ?? '')
-})
-
-for (const [title, address] of [
-  ['Règles de la maison', /\/lantern-road\/regles-de-la-maison/],
-  ['Правила', /\/lantern-road\/page-[a-z0-9]+/],
-  ['Глава 1', /\/lantern-road\/1-[a-z0-9]+/]
-] as const)
-  test(`a page called ${title} has an address`, async ({ page }) => {
-    await standIn(page, {
-      'GET /session': SIGNED_IN,
-      'GET /me': me,
-      'GET /homes/lantern-road': {
-        asOf: 0,
-        home: { ...CAMPAIGN_HOME, canEdit: true, canName: true }
-      }
-    })
-    await page.goto('/games/lantern-road')
-    await page.getByRole('button', { name: 'Write a page' }).click()
-    await page.getByLabel('New page title').fill(title)
-    await expect(page.getByRole('link', { name: 'Start writing' })).toHaveAttribute('href', address)
   })

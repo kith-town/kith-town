@@ -262,7 +262,8 @@ describe('delete-my-data', () => {
       'survey_answers',
       'survey_templates',
       'unread_news',
-      'users'
+      'users',
+      'wiki_pages'
     ])
     expect(receipt.removed).toEqual({
       users: 1,
@@ -276,6 +277,7 @@ describe('delete-my-data', () => {
       sign_in_accounts: 1,
       sign_in_sessions: 1,
       session_logs: 1,
+      wiki_pages: 0,
       interest_claims: 1,
       funnel_events: 1,
       stop_signs: 1,
@@ -531,7 +533,8 @@ describe('delete my data, from the console', () => {
       'survey_answers',
       'survey_templates',
       'unread_news',
-      'users'
+      'users',
+      'wiki_pages'
     ])
     expect(body.said).toContain('users (1)')
   })

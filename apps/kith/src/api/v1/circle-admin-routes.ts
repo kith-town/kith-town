@@ -4,7 +4,7 @@ import { changeLine, namesIn } from '../../console/change-words.ts'
 import { InvalidSetting, putSetting, settingsView } from '../../console/settings.ts'
 import type { Env } from '../../env.ts'
 import { Id, body, json, refusal, refuse, writeGuard, type V1Env } from './http.ts'
-import { CircleChange, CircleSetting } from './schemas.ts'
+import { CircleChange, CircleSetting } from './circle-admin-schema.ts'
 import { circleToRun } from './circle-routes.ts'
 
 /**

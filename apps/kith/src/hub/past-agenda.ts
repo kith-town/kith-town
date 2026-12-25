@@ -44,7 +44,10 @@ export async function pastAgenda(
       .from(sessions)
       .innerJoin(campaigns, eq(sessions.campaignId, campaigns.id))
       .innerJoin(campaignMembers, eq(campaignMembers.campaignId, campaigns.id))
-      .leftJoin(sessionLogs, eq(sessionLogs.sessionId, sessions.id))
+      .leftJoin(
+        sessionLogs,
+        and(eq(sessionLogs.sessionId, sessions.id), eq(sessionLogs.byPlayer, 0))
+      )
       .where(
         and(
           played,

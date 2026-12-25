@@ -1,4 +1,6 @@
 import { unreadNews } from '../db/news-table.ts'
+import { wikiPages } from '../db/wiki-tables.ts'
+import { dropPictures, picturesOf } from './wiki-pictures.ts'
 import { renamePerson } from '../people-move.ts'
 import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
@@ -84,6 +86,20 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
     .delete(schema.sessionLogs)
     .where(eq(schema.sessionLogs.author, person))
     .returning({ id: schema.sessionLogs.id })
+
+  // Their characters' pages in a campaign's wiki, with their history. Any other page is everybody's
+  // who wrote on it: it stays, and each save of theirs loses their name with their own row.
+  const wiki = await d
+    .select({ id: wikiPages.id })
+    .from(wikiPages)
+    .where(eq(wikiPages.playerId, person))
+    .all()
+  const pictures = await picturesOf(
+    env,
+    wiki.map(page => page.id)
+  )
+  await d.delete(wikiPages).where(eq(wikiPages.playerId, person))
+  await dropPictures(env, person, pictures)
 
   // Their stop sign presses, and the suggestions they put their name to. An
   // anonymous suggestion was never theirs on record, so there is nothing of
@@ -324,6 +340,7 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
       site_seats: siteSeats.length,
       unread_news: news.length,
       session_logs: logs.length,
+      wiki_pages: wiki.length,
       stop_signs: stopSigns.length,
       suggestions: suggestions.length,
       feedback: feedbackNotes.length,
