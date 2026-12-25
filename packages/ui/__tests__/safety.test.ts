@@ -297,14 +297,31 @@ test('a code of conduct is drawn from its Markdown, and nothing in it is HTML', 
   const { element } = await mount([
     { ...KEPT, conduct: { campaign: body, gms: [{ name: 'Mira', body: 'Hi' }] } }
   ])
-  const drawn = shadow(element).querySelector('.prose')
-  expect(drawn?.querySelector('h4')?.textContent).toBe('Us')
+  const drawn = shadow(element).querySelector('[aria-labelledby="conduct"] .prose')
+  expect(drawn?.querySelector('h3')?.textContent).toBe('Us')
   expect(drawn?.querySelector('li strong')?.textContent).toBe('Be')
   expect(drawn?.querySelector('img')).toBeNull()
   expect([...(drawn?.querySelectorAll('a') ?? [])].map(a => a.getAttribute('href'))).toEqual([
     'https://a.example'
   ])
   expect(words(element)).toContain('From Mira, for every campaign they run')
+})
+
+test('each code of conduct has a box of its own, open, and one nobody wrote has none', async () => {
+  const boxes = async (conduct: CampaignSafety['conduct'], attributes = ''): Promise<string[]> => {
+    const { element } = await mount([{ ...KEPT, runs: attributes !== '', conduct }], attributes)
+    expect(shadow(element).querySelector('slot[name="conduct"] details')).toBeNull()
+    return [...shadow(element).querySelectorAll('slot[name="conduct"] h2')].map(
+      heading => heading.textContent ?? ''
+    )
+  }
+  const gms = [{ name: 'Mira', body: 'Hi' }]
+  const [general, specific] = ['Mediator general code of conduct', 'Game-specific code of conduct']
+  const mediator = 'runs runner="Mediator"'
+  expect(await boxes({ campaign: 'Be kind.', gms }, mediator)).toEqual([general, specific])
+  expect(await boxes({ campaign: null, gms }, mediator)).toEqual([general])
+  expect(await boxes({ campaign: 'Be kind.', gms: [] })).toEqual([specific])
+  expect(await boxes({ campaign: null, gms: [] }, mediator)).toEqual([])
 })
 
 test('the cards are in two stacks, the list first, for a player and for their GM', async () => {

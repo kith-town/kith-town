@@ -269,7 +269,7 @@ export class StSafety extends StElement {
   protected override render(): TemplateResult {
     const { kept, runs } = this
     // Two stacks side by side, so a short card leaves no gap under it. They are fixed, not
-    // packed by height: opening a form or a code of conduct moves only what is under it.
+    // packed by height: opening a form moves only what is under it.
     return html`<div class="stack">${kept ? this.#lines(kept) : this.#waiting()}</div>
       <div class="stack">
         ${this.#sign()}
@@ -481,38 +481,33 @@ export class StSafety extends StElement {
     </form>`
   }
 
-  #conduct({ campaignId, conduct, runs }: CampaignSafety): TemplateResult | typeof nothing {
-    const all = [
-      ...(conduct.campaign === null
-        ? []
-        : [{ title: 'For this campaign', body: conduct.campaign }]),
-      ...conduct.gms.map(({ name, body }) => ({
-        title: `From ${name}, for every campaign they run`,
-        body
-      }))
-    ]
-    if (all.length === 0 && !runs) return nothing
+  /** A box for each one somebody has written, and none for one nobody has. */
+  #conduct({ campaignId, conduct, runs }: CampaignSafety): TemplateResult[] {
     const page = `${KITH_SITE}/tables/${encodeURIComponent(campaignId)}/page`
-    return html`<section part="section" aria-labelledby="conduct">
-      <h2 id="conduct" part="heading">Code of conduct</h2>
-      ${all.length === 0 ? html`<p>None yet.</p>` : nothing}
-      ${all.map(
-        ({ title, body }) => html`<details part="conduct">
-          <summary part="summary">${title}</summary>
-          <div class="prose">${markdown(body)}</div>
-        </details>`
-      )}
-      ${
-        runs
-          ? html`<p class="small" part="note">
-              Write
-              <a href=${page} target="_blank" rel="noopener">this campaign’s own</a>, or
-              <a href="${KITH_SITE}/coc" target="_blank" rel="noopener">yours for every campaign you run</a>,
-              on Kith.town.
-            </p>`
-          : nothing
-      }
-    </section>`
+    const link = (href: string, words: string): TemplateResult | typeof nothing =>
+      runs
+        ? html`<p class="small" part="note">
+            <a href=${href} target="_blank" rel="noopener">${words}</a>
+          </p>`
+        : nothing
+    const boxes = conduct.gms.map(
+      (
+        { name, body },
+        at
+      ) => html`<section part="section conduct" aria-labelledby="gm-${at} from-${at}">
+        <h2 id="gm-${at}" part="heading">${this.runner} general code of conduct</h2>
+        <p id="from-${at}" class="muted" part="means">From ${name}, for every campaign they run</p>
+        <div class="prose">${markdown(body)}</div>
+        ${link(`${KITH_SITE}/coc`, 'Edit yours on Kith.town')}
+      </section>`
+    )
+    if (conduct.campaign !== null)
+      boxes.push(html`<section part="section conduct" aria-labelledby="conduct">
+        <h2 id="conduct" part="heading">Game-specific code of conduct</h2>
+        <div class="prose">${markdown(conduct.campaign)}</div>
+        ${link(page, 'Edit it on Kith.town')}
+      </section>`)
+    return boxes
   }
 
   #box(): TemplateResult {
