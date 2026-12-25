@@ -103,11 +103,11 @@ export const HOW_TO: HowTo = {
       lede: 'It’s free, and you can do all of it without Discord.',
       steps: [
         {
-          title: 'Start a circle.',
+          title: 'Create a circle.',
           text: 'That’s your group. You name it once, and all your campaigns live in it.'
         },
         {
-          title: 'Make a campaign.',
+          title: 'Create a campaign.',
           text: 'Give it a name and a game system. It accepts sign-ups right away. “Also create on” gives it a page on SalvageUnion.io or Duality.town as well, for its character sheets.'
         },
         {
@@ -131,7 +131,7 @@ export const HOW_TO: HowTo = {
         '**After a session,** open it from the campaign’s Sessions tab to check who came and write the recap. Your players read it on the Overview.',
         '**Already running it here?** Settings can make it on a game site too, and your players get their seats there.'
       ],
-      action: { label: 'Open Campaigns you run', href: '/tables' }
+      action: { label: 'Open Campaigns you run', href: '/circles' }
     },
     {
       slug: 'when-somebody-cant-make-it',
@@ -151,7 +151,7 @@ export const HOW_TO: HowTo = {
         }
       ],
       notes: [
-        '**Called it off by mistake?** Until it was due to start, open it from the campaign’s Sessions tab and press “Put session back on”.',
+        '**Called it off by mistake?** Until it was due to start, press “Put it back on” beside it on the campaign’s Sessions tab.',
         '**When the answers are in,** pick the date in your Inbox, or keep the one it has. To end a poll early, open the session and press “Stop this poll”.',
         '**Locked the date too soon?** Open the session and press “Unlock the date”, and players can answer again.',
         '**Didn’t answer at all?** That counts as coming, so remind your players to say when they can’t.',
@@ -188,7 +188,7 @@ export const HOW_TO: HowTo = {
         '**Your players get an invite:** once your circle has a server, everyone in one of its campaigns who has Discord on their account is invited to it.',
         '**To connect:** open Campaigns, choose “You run”, then Circle settings, and press “Connect a Discord server”. You need permission to add a bot to that server.'
       ],
-      action: { label: 'Open Campaigns you run', href: '/tables' }
+      action: { label: 'Open Campaigns you run', href: '/circles' }
     },
     {
       slug: 'circle-campaign-session',
@@ -214,7 +214,7 @@ export const HOW_TO: HowTo = {
           ]
         }
       ],
-      action: { label: 'Open Campaigns you run', href: '/tables' }
+      action: { label: 'Open Campaigns you run', href: '/circles' }
     },
     {
       slug: 'playing-on-a-game-site',
@@ -237,6 +237,7 @@ export const HOW_TO: HowTo = {
         }
       ],
       notes: [
+        '**One press takes you there.** A campaign linked to one on a game site has a button to it at the top of its page here.',
         '**You see it there too.** Your campaign’s page on the game site has a Kith.town tab, with the next session and your answer to it.',
         '**Playing something else?** Kith.town works for any game. You just won’t have sheets linked to it.'
       ],

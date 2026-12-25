@@ -1,6 +1,6 @@
 // <st-campaign-row>: a campaign its reader is in, as one row of a list of
 // them: a small square picture, its name, when it meets next (or how it
-// stands), the game it plays and its seats, and a mark where its reader runs
+// stands), the game it plays, its seats and how many are open in words, and a mark where its reader runs
 // it (`role: 'gm'`). The whole row is a link.
 //
 //   <st-campaign-row .campaign=${campaign}></st-campaign-row>
@@ -13,9 +13,11 @@ import type { CampaignCardData } from '../internal/campaign-card-data'
 import { when } from '../internal/campaign-card-dates'
 import { campaignWord, cssString, initial, safeUrl } from '../internal/campaign-card-text'
 import { StElement, define } from '../internal/element'
+import { heading } from '../internal/heading'
+import { seatWords } from '../internal/campaign-card-seats'
 import { ring, tokens } from '../internal/styles'
 
-/** Seats drawn as squares up to this many; a bigger table gets the count alone. */
+/** Seats drawn as squares up to this many; a bigger table gets the words alone. */
 const MOST_SQUARES = 8
 
 export class StCampaignRow extends StElement {
@@ -60,7 +62,7 @@ export class StCampaignRow extends StElement {
         gap: 2px;
         min-inline-size: 0;
       }
-      h3 {
+      .name {
         margin: 0;
         overflow: hidden;
         font: 700 var(--_text-md) / 1.3 var(--_font-display);
@@ -81,13 +83,19 @@ export class StCampaignRow extends StElement {
         margin-inline-start: var(--_space-2);
       }
       .seats {
+        display: grid;
+        justify-items: end;
+        gap: var(--_space-1);
+        color: var(--_ink-muted);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .squares {
         display: flex;
         flex-wrap: wrap;
         justify-content: flex-end;
         gap: 3px;
         max-inline-size: 57px;
-        color: var(--_ink-muted);
-        font-variant-numeric: tabular-nums;
       }
       .seats i {
         inline-size: 9px;
@@ -119,7 +127,11 @@ export class StCampaignRow extends StElement {
     formingLabel: { type: String, attribute: 'forming-label' },
     breakLabel: { type: String, attribute: 'break-label' },
     endedLabel: { type: String, attribute: 'ended-label' },
-    gmLabel: { type: String, attribute: 'gm-label' }
+    seatLabel: { type: String, attribute: 'seat-label' },
+    seatsLabel: { type: String, attribute: 'seats-label' },
+    fullLabel: { type: String, attribute: 'full-label' },
+    gmLabel: { type: String, attribute: 'gm-label' },
+    headingLevel: { type: Number, attribute: 'heading-level' }
   }
 
   /** The campaign. Without one the row draws nothing. */
@@ -133,8 +145,15 @@ export class StCampaignRow extends StElement {
   declare formingLabel: string
   declare breakLabel: string
   declare endedLabel: string
+  /** After how many are left: "1 seat open", "2 seats open". */
+  declare seatLabel: string
+  declare seatsLabel: string
+  /** In place of them, once every seat is taken. */
+  declare fullLabel: string
   /** Marks one its reader runs. */
   declare gmLabel: string
+  /** The level its name has among the page's headings, 2 to 6. */
+  declare headingLevel: number
 
   constructor() {
     super()
@@ -142,7 +161,11 @@ export class StCampaignRow extends StElement {
     this.formingLabel = 'Forming'
     this.breakLabel = 'On a break'
     this.endedLabel = 'Concluded'
+    this.seatLabel = 'seat open'
+    this.seatsLabel = 'seats open'
+    this.fullLabel = 'Full'
     this.gmLabel = 'GM'
+    this.headingLevel = 3
   }
 
   #stands(game: CampaignCardData): string {
@@ -167,7 +190,7 @@ export class StCampaignRow extends StElement {
         >${picture ? nothing : initial(game.name)}</span
       >
       <span class="words">
-        <h3 part="name">${game.name}</h3>
+        ${heading(this.headingLevel, game.name)}
         <span class="next" part="next">${this.#stands(game)}</span>
         ${
           game.system || game.role === 'gm'
@@ -187,12 +210,14 @@ export class StCampaignRow extends StElement {
           : html`<span class="seats" part="seats"
               >${
                 capacity <= MOST_SQUARES
-                  ? Array.from(
-                      { length: capacity },
-                      (_, i) => html`<i class=${i < players ? '' : 'empty'} aria-hidden="true"></i>`
-                    )
-                  : html`<span aria-hidden="true">${players}/${capacity}</span>`
-              }<span class="visually-hidden">${players} of ${capacity} seats taken</span></span
+                  ? html`<span class="squares" aria-hidden="true"
+                      >${Array.from(
+                        { length: capacity },
+                        (_, i) => html`<i class=${i < players ? '' : 'empty'}></i>`
+                      )}</span
+                    >`
+                  : nothing
+              }<span>${seatWords(players, capacity, this)}</span></span
             >`
       }
     </a>`

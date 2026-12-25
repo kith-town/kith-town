@@ -296,14 +296,19 @@ const agenda = createRoute({
   staticData: { title: 'Agenda' },
   validateSearch: agendaSearch
 })
-/** Where whoever runs a campaign worked on it, before each had one page: every old link goes on from here. */
+/** Where whoever ran a campaign worked on it, before each had one page. Somebody who runs none has nothing to do there. */
+function Tables() {
+  const search = tables.useSearch()
+  const me = useMe().data
+  const runs = me?.signedIn === true && me.runsTable
+  const show = runs || Object.keys(search).length ? 'run' : 'yours'
+  return <Navigate to="/games" search={{ show, ...search }} replace />
+}
 const tables = createRoute({
   getParentRoute: () => shell,
   path: '/tables',
   validateSearch: runSearch,
-  beforeLoad: ({ search }) => {
-    throw redirect({ to: '/games', search: { show: 'run', ...search }, replace: true })
-  }
+  component: Tables
 })
 const moved = createRoute({
   getParentRoute: () => shell,

@@ -1,26 +1,43 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
-import { useCircleGames, useHomes, useMyTables, type Circle } from '../api.ts'
+import { useCircleGames, useHomes, useMyTables, type Circle, type TableToRun } from '../api.ts'
 import { GAME_SITES, type GameSite, useMakeTable } from '../make-on.ts'
 import { Button } from '@kithtown/ui/react/button'
-import { cardArt } from '../art.ts'
-import { CampaignThumb } from '../components/CampaignThumb.tsx'
-import { STATE } from '../components/Lifecycle.tsx'
+import { useCampaignLists } from '../components/CampaignsSide.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { useMissing } from '../missing.tsx'
 import { StartCircle, useCirclesIRun } from './CirclePage.tsx'
 import { Failed, Unloaded } from '../components/Notice.tsx'
+import { bySoonest, type OwnGame, OwnRows } from '../components/GameGrid.tsx'
+
+/** One the hub's lists leave out, such as a test: what is known of it, as they would have it. */
+const unlisted = (table: TableToRun): OwnGame => ({
+  unlisted: true,
+  ...{ slug: table.id, name: table.name, state: table.state, runs: table.runs },
+  ...{ kind: 'campaign', url: `/games/${encodeURIComponent(table.id)}`, label: null },
+  ...{
+    open: false,
+    mine: false,
+    askedAt: null,
+    lead: null,
+    next: null,
+    players: 0,
+    capacity: null
+  },
+  ...{ tagline: null, pitch: null, imageUrl: null, logoUrl: null, soundUrl: null }
+})
 
 /** Campaigns' "You run": the ones you GM, every one in a circle you run, and where a new one is made. */
 export function YouRun() {
   const tables = useMyTables()
-  const rows = tables.data ?? []
+  const { run: rows = [], everRan } = useCampaignLists()
   const { circles, loaded, error, query } = useCirclesIRun()
   const search = useSearch({ from: '/shell/games' })
   const starting = search.new === true || (loaded && !error && circles.length === 0)
-  const homes = useHomes().data?.games ?? []
+  const listed = useHomes()
+  const homes = listed.data?.games ?? []
   const plays = homes.some(g => g.mine)
-  const artOf = (id: string) => cardArt(homes.find(g => g.slug === id)?.imageUrl ?? null)
+  const games = rows.map(table => homes.find(g => g.slug === table.id) ?? unlisted(table))
   return (
     <>
       {search.connect ? (
@@ -30,12 +47,15 @@ export function YouRun() {
         </Failed>
       ) : null}
       <Unloaded what="Your campaigns" query={tables} />
+      {tables.data ? <Unloaded what="When they meet next" query={listed} /> : null}
       {query.data ? null : <Unloaded what="Your circles" query={query} />}
       {tables.isSuccess && rows.length === 0 ? (
         <p className="empty">
-          You don’t run a campaign yet.{' '}
+          {everRan ? 'The campaigns you ran have concluded.' : 'You don’t run a campaign yet.'}{' '}
           {/* Each says what the form under it does, so neither shows while there is none. */}
-          {circles.length && !starting ? 'Make your first one here. ' : null}
+          {circles.length && !starting
+            ? `Create ${everRan ? 'the next' : 'your first'} one here. `
+            : null}
           {plays ? (
             <>
               The ones you play in are under{' '}
@@ -47,7 +67,7 @@ export function YouRun() {
           ) : null}
           {starting && !circles.length ? (
             <>
-              Start a circle to make one
+              Create a circle to start one in
               {plays ? null : (
                 <>
                   , or{' '}
@@ -61,25 +81,7 @@ export function YouRun() {
           ) : null}
         </p>
       ) : null}
-      {rows.length ? (
-        <ul className="table-list">
-          {rows.map(table => (
-            <li key={table.id}>
-              <Link to="/games/$slug" params={{ slug: table.id }}>
-                <CampaignThumb url={artOf(table.id)} />
-                <span className="table-list-words">
-                  <span className="table-list-name">{table.name}</span>
-                  <span className="muted">
-                    {[STATE[table.state], table.runs ? 'You run it' : 'In your circle']
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </span>
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      {games.length ? <OwnRows games={bySoonest(games)} /> : null}
       {starting ? <StartCircle /> : null}
       {/* Keyed by the circle asked for, so one just started is the one picked. */}
       {circles.length && !starting ? (
@@ -112,7 +114,7 @@ export function YouRun() {
 
 /**
  * A new campaign in a circle you run. It starts forming, taking sign-ups, and
- * opens on its Overview, where it is started; its Settings tab sets how it runs.
+ * opens on its Overview; its Settings tab sets how it runs.
  */
 function MakeTable({ circles, asked }: { circles: Circle[]; asked: string | undefined }) {
   const [picked, setCircleId] = useState(asked ?? circles[0]!.id)
@@ -152,7 +154,7 @@ function MakeTable({ circles, asked }: { circles: Circle[]; asked: string | unde
   return (
     <section className="panel">
       <div className="panel-head label">
-        <h2>Make a campaign</h2>
+        <h2>Create a campaign</h2>
       </div>
       <form className="panel-body stack gap-12" onSubmit={submit}>
         {make.isError ? <Failed>{make.error.message}</Failed> : null}
@@ -233,8 +235,7 @@ function MakeTable({ circles, asked }: { circles: Circle[]; asked: string | unde
         ) : null}
         <p className="muted small">
           Only people with your invite link can join. To let anyone sign up, change who can see it
-          in Settings. Start it from its Overview. Made on a game site too, it’s yours there as
-          well, linked to this one.
+          in Settings. Made on a game site too, it’s yours there as well, linked to this one.
         </p>
       </form>
     </section>

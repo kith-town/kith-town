@@ -65,7 +65,7 @@ export function StartCircle() {
       </div>
       <form className="panel-body stack gap-8" onSubmit={submit}>
         <p className="muted">
-          A circle is your group: its campaigns and the people in them. Name it, then make your
+          A circle is your group: its campaigns and the people in them. Name it, then create your
           first campaign. You can connect a Discord server whenever you like.
         </p>
         <div className="row">
@@ -135,7 +135,7 @@ export function CircleFrame({ id, children }: { id: string; children: ReactNode 
     <SplitPage
       over={
         <Link to="/games" search={{ show: 'run' }} className="halves-back">
-          Campaigns you run
+          Campaigns
         </Link>
       }
       name={circle ? `${circle.name} settings` : loaded ? 'Circle settings' : '\u00a0'}
@@ -164,7 +164,7 @@ export function CircleFrame({ id, children }: { id: string; children: ReactNode 
           ) : null}
           <div className="row">
             {/* One circle per Discord server (MAX_OWNED_CIRCLES each): /games?show=run&new is where another one starts. */}
-            <Button href="/games?show=run&new">Start a circle</Button>
+            <Button href="/games?show=run&new">Create a circle</Button>
           </div>
         </>
       }

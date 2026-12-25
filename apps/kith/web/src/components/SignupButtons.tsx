@@ -94,11 +94,12 @@ export function SignupButtons({ listing, big = false }: { listing: Listing; big?
   )
   const play = full ? 'Join the waitlist' : 'Ask to join'
   const gm = listing.lead?.name ?? 'The GM'
+  const who = listing.lead ? `${gm}, the GM,` : gm
   const what = (
     <p className="muted signup-note">
       {forming
-        ? `${gm} answers. “Interested” asks for no seat: it just lets the GM know.`
-        : `${gm} answers.`}
+        ? `${who} says yes or no. “Interested” asks for no seat: it just lets the GM know.`
+        : `${who} says yes or no.`}
     </p>
   )
 

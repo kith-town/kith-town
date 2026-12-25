@@ -77,6 +77,7 @@ export interface CampaignCardProps {
   readonly pendingLabel?: string | undefined
   readonly awayLabel?: string | undefined
   readonly unseatedLabel?: string | undefined
+  readonly headingLevel?: number | undefined
   readonly remindersHref?: string | undefined
   /** Member variant: the reader picked an answer; save it and hand back `campaign` with it. */
   readonly onStAnswer?: ((event: CustomEvent<CampaignCardAnswerDetail>) => void) | undefined

@@ -84,7 +84,7 @@ function Known({ overview }: { overview: boolean }) {
             <h2>For you</h2>
             {listing.visibility === 'public' ? (
               <Link {...to} search={{ as: 'stranger' }}>
-                View as a stranger
+                See the public page
               </Link>
             ) : null}
             <CopyInvite id={slug} />

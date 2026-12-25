@@ -140,7 +140,17 @@ describe('st-campaign-card', () => {
     const said = (part: string): string | undefined =>
       row.shadowRoot?.querySelector(`[part="${part}"]`)?.textContent?.trim()
     expect(said('next')).toMatch(/^Fri, Dec 25, 7:00.PM$/)
-    expect(said('seats')).toContain('3 of 5 seats taken')
+    expect(said('seats')).toBe('2 seats open')
+    expect(row.shadowRoot?.querySelectorAll('.squares i:not(.empty)').length).toBe(3)
+    row.campaign = { ...GAME, players: 5 }
+    await row.updateComplete
+    expect(said('seats')).toBe('Full')
+    // A page that has no h2 over its campaigns says so.
+    expect(row.shadowRoot?.querySelector('h3')).not.toBeNull()
+    row.headingLevel = 2
+    await row.updateComplete
+    expect(row.shadowRoot?.querySelector('h2')?.textContent).toBe(GAME.name)
+    expect(row.shadowRoot?.querySelector('h3')).toBeNull()
     row.campaign = { ...GAME, state: 'HIATUS' }
     await row.updateComplete
     expect(said('next')).toBe('On a break')

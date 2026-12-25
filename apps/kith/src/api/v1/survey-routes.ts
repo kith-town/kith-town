@@ -1,6 +1,6 @@
 import { type PersonId, discordIdIn } from '../../people.ts'
 import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
-import { eq } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import { db, schema } from '../../db/index.ts'
 import { SAFETY_CREDIT_IDS } from '../../safety-credits.ts'
 import { avatarUrl, personFrom } from '../../hub/people.ts'
@@ -64,12 +64,17 @@ const SurveyResult = z
     answered: z
       .number()
       .int()
-      .openapi({ description: 'How many of the campaign’s players now have answered.' })
+      .openapi({ description: 'How many of the campaign’s players now have answered.' }),
+    waiting: z.array(Person).openapi({
+      description:
+        'The players the campaign has now who haven’t answered: of a closed one, those who were in it by then.'
+    })
   })
   .openapi('SurveyResult')
 
 const TableSurveys = z
   .object({
+    campaign: z.string().openapi({ description: 'The campaign’s name.' }),
     surveys: z.array(SurveyResult),
     players: z
       .number()
@@ -191,11 +196,39 @@ const NOT_ASKED = 'This survey isn’t yours to answer, or it’s gone.'
 async function tableSurveys(env: V1Env['Bindings'], campaignId: string) {
   const { surveys, players } = await surveysOf(env, campaignId)
   const now = new Set(players)
+  const d = db(env)
+  const campaign = await d
+    .select({ name: schema.campaigns.name })
+    .from(schema.campaigns)
+    .where(eq(schema.campaigns.id, campaignId))
+    .get()
+  // Only a survey sent has somebody to wait for.
+  const people =
+    surveys.length && players.length
+      ? await d
+          .select({ user: schema.users, joinedAt: schema.campaignMembers.joinedAt })
+          .from(schema.users)
+          .leftJoin(
+            schema.campaignMembers,
+            and(
+              eq(schema.campaignMembers.userId, schema.users.id),
+              eq(schema.campaignMembers.campaignId, campaignId)
+            )
+          )
+          .where(inArray(schema.users.id, players))
+          .all()
+      : []
   return TableSurveys.parse({
+    campaign: campaign?.name ?? 'A campaign',
     players: players.length,
     surveys: surveys.map(({ survey, answers }) => ({
       ...survey,
       answered: answers.filter(a => now.has(a.answer.userId)).length,
+      waiting: people
+        // One who joined after it closed was never asked.
+        .filter(({ joinedAt }) => survey.closedAt === null || (joinedAt ?? 0) <= survey.closedAt)
+        .filter(({ user }) => !answers.some(a => a.answer.userId === user.id))
+        .map(({ user }) => personFrom(user)),
       answers: answers.map(a => ({
         person: a.user
           ? personFrom(a.user)

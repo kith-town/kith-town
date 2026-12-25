@@ -1,17 +1,13 @@
-import { shownZone } from '../zone.ts'
-import { Link, useNavigate, useSearch } from '@tanstack/react-router'
+import { Link, useSearch } from '@tanstack/react-router'
 import { useState } from 'react'
 import { SITE_COPY } from '../../../src/site-copy.ts'
-import { useGames, useHomes, useMe, type CatalogEntry, type GameSummary } from '../api.ts'
+import { useGames, useHomes, useMe, type CatalogEntry } from '../api.ts'
 import { CatalogEditor } from '../components/CatalogEditor.tsx'
-import { cardArt } from '../art.ts'
 import { CampaignsSide, useCampaignLists } from '../components/CampaignsSide.tsx'
 import { GhostMain, Ghosts } from '../components/Ghosts.tsx'
+import { bySoonest, GameGrid } from '../components/GameGrid.tsx'
 import { useTogether } from '../together.ts'
 import { Button } from '@kithtown/ui/react/button'
-import type { CampaignCardData } from '@kithtown/ui/kith/campaign-card'
-import { CampaignCard } from '@kithtown/ui/kith/react/campaign-card'
-import { CampaignRow } from '@kithtown/ui/kith/react/campaign-row'
 import { SplitPage } from '../components/SplitPage.tsx'
 import { Unloaded } from '../components/Notice.tsx'
 import type { Show } from '../router.tsx'
@@ -132,89 +128,5 @@ function CatalogRow({ game }: { game: CatalogEntry }) {
         </div>
       ) : null}
     </div>
-  )
-}
-
-/** A plain press stays in the app; anything else (a new tab, a copied link) is the browser's. */
-export function useOpenGame(slug: string) {
-  const navigate = useNavigate()
-  return (event: MouseEvent) => {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-      return
-    event.preventDefault()
-    void navigate({ to: '/games/$slug', params: { slug } })
-  }
-}
-
-/** A campaign as the kit's card and row take it. */
-const cardOf = (game: GameSummary): CampaignCardData => ({
-  slug: game.slug,
-  name: game.name,
-  state: game.state === 'FORMING' || game.state === 'HIATUS' ? game.state : 'RUNNING',
-  concluded: game.state === 'CONCLUDED',
-  open: game.open,
-  system: game.label,
-  tagline: game.tagline,
-  url: `/games/${encodeURIComponent(game.slug)}`,
-  imageUrl: cardArt(game.imageUrl),
-  logoUrl: game.logoUrl,
-  next: game.next,
-  players: game.players,
-  capacity: game.capacity,
-  lead: game.lead?.name ?? null,
-  asked: Boolean(game.askedAt)
-})
-
-/** A campaign you aren't in, as the same card the front page shows, with its GM. */
-function GameCard({ game }: { game: GameSummary }) {
-  return (
-    <CampaignCard
-      campaign={cardOf(game)}
-      byLabel=""
-      nextLabel="Next"
-      timeZone={shownZone()}
-      onClick={useOpenGame(game.slug)}
-    />
-  )
-}
-
-/** A campaign you are in, as one row: its name, when it meets next, its system and its seats. */
-function OwnRow({ game }: { game: GameSummary }) {
-  return (
-    <CampaignRow
-      campaign={{ ...cardOf(game), mine: true, ...(game.runs ? { role: 'gm' as const } : {}) }}
-      timeZone={shownZone()}
-      onClick={useOpenGame(game.slug)}
-    />
-  )
-}
-
-/** Yours, the soonest to meet first and those with nothing on the calendar last. */
-export const bySoonest = (games: GameSummary[]) =>
-  [...games].sort(
-    (a, b) => (a.next ?? Number.POSITIVE_INFINITY) - (b.next ?? Number.POSITIVE_INFINITY)
-  )
-
-/** Campaigns: yours as rows, then the rest as cards. */
-export function GameGrid({ games }: { games: GameSummary[] }) {
-  const mine = games.filter(game => game.mine)
-  const rest = games.filter(game => !game.mine)
-  return (
-    <>
-      {mine.length ? (
-        <div className="grid own-campaigns">
-          {mine.map(game => (
-            <OwnRow key={game.slug} game={game} />
-          ))}
-        </div>
-      ) : null}
-      {rest.length ? (
-        <div className="grid">
-          {rest.map(game => (
-            <GameCard key={game.slug} game={game} />
-          ))}
-        </div>
-      ) : null}
-    </>
   )
 }

@@ -5,6 +5,7 @@ import { Confirm } from '@kithtown/ui/react/confirm'
 import { type SignInMethod as Method, useSignIns } from '../account.ts'
 import { ApiError, api } from '../api.ts'
 import { useMissing } from '../missing.tsx'
+import { signOut } from '../sign-out.ts'
 import { SendButton } from './SendButton.tsx'
 import { SubmitButton } from './SubmitButton.tsx'
 import { Failed, Unloaded } from './Notice.tsx'
@@ -38,7 +39,17 @@ export function SignIns() {
     onSuccess: () => client.invalidateQueries()
   })
   const came = useCameBack()
-  if (!signIns.data) return <Unloaded what="How you sign in" query={signIns} />
+  // The way out is there also when how they sign in can't be read.
+  if (!signIns.data)
+    return (
+      <section className="panel" id="sign-in">
+        <h2 className="panel-head label">How you sign in</h2>
+        <div className="panel-body stack gap-12">
+          <Unloaded what="How you sign in" query={signIns} />
+          <SignOut />
+        </div>
+      </section>
+    )
   const { attached, elsewhere, has, own, fresh, google } = signIns.data
   const again = signInAgain('/account', own)
   const takeOff = (method: Method) =>
@@ -125,6 +136,7 @@ export function SignIns() {
             ) : null}
           </Failed>
         ) : null}
+        <SignOut />
       </div>
       <Confirm
         open={asking !== null}
@@ -140,6 +152,21 @@ export function SignIns() {
         onStCancel={() => setAsking(null)}
       />
     </section>
+  )
+}
+
+/** Out of Kith.town, in this browser. */
+function SignOut() {
+  const leave = useMutation({ mutationFn: () => signOut('/console/logout') })
+  return (
+    <>
+      <div className="row">
+        <SendButton sending={leave.isPending} onClick={() => leave.mutate()}>
+          Sign out
+        </SendButton>
+      </div>
+      {leave.error ? <Failed>{leave.error.message}</Failed> : null}
+    </>
   )
 }
 

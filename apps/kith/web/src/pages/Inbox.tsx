@@ -175,7 +175,7 @@ export const InboxBlank = () => (
 )
 
 const KIND: Record<Exclude<InboxItem['kind'], 'place'>, { label: string; tone: StatusTone }> = {
-  'on-hold': { label: 'On hold', tone: 'danger' },
+  'on-hold': { label: 'On hold', tone: 'warning' },
   short: { label: 'Short of players', tone: 'warning' },
   ask: { label: 'Asking to join', tone: 'warning' },
   'server-invite': { label: 'Discord invite', tone: 'brand' },
@@ -359,8 +359,8 @@ function OnHold({ item, shell, onDone }: EntryProps<'on-hold'>) {
   return shell(
     `${who} can’t make ${title}`,
     <>
-      {stamp(item.session.startsAt)}. Everyone else counts as coming. The table can see it’s on
-      hold, but no message goes out until you pick.
+      {stamp(item.session.startsAt)}. Everyone else counts as coming. The party can see it’s on
+      hold. No message goes out until you pick.
     </>,
     <>
       <SendButton
@@ -394,8 +394,8 @@ function OnHold({ item, shell, onDone }: EntryProps<'on-hold'>) {
         message={
           confirming === 'play'
             ? item.tellsDiscord && item.session.startsAt * 1000 > Date.now()
-              ? `The table is told ${title} is on.`
-              : `${title} shows as on for the whole table.`
+              ? `The party is told ${title} is on.`
+              : `${title} shows as on for the whole party.`
             : off.message
         }
         confirmLabel={confirming === 'play' ? 'Play without them' : off.label}

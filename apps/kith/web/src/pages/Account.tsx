@@ -23,7 +23,6 @@ import { SubmitButton } from '../components/SubmitButton.tsx'
 import { useMissing } from '../missing.tsx'
 import { LeaveKith } from '../components/LeaveKith.tsx'
 import { ZoneSelect } from '../components/ZoneSelect.tsx'
-import { signOut } from '../sign-out.ts'
 import { browserZone, zoneName } from '../zone.ts'
 import { SendButton } from '../components/SendButton.tsx'
 import { GhostBox, GhostMain, Ghosts } from '../components/Ghosts.tsx'
@@ -44,7 +43,6 @@ export function Account() {
   const me = useMe()
   const settled = useAccountSettled(me.data?.signedIn ? me.data.discord : undefined)
   const together = useHeldWhile(!settled)
-  const leave = useMutation({ mutationFn: () => signOut('/console/logout') })
   // Asked before this page is drawn (router.tsx), so only signing out in another tab is left.
   if (!me.data?.signedIn) return <AccountBlank />
 
@@ -105,11 +103,7 @@ export function Account() {
                 </p>
                 <div className="row">
                   <Button href="/api/v1/me/data">Download my data</Button>
-                  <SendButton sending={leave.isPending} onClick={() => leave.mutate()}>
-                    Sign out
-                  </SendButton>
                 </div>
-                {leave.error ? <Failed>{leave.error.message}</Failed> : null}
               </div>
             </section>
 
@@ -128,14 +122,14 @@ export function Account() {
 
 /** Its parts, in order. */
 const PARTS = [
-  ['sign-in', 'Sign-in'],
+  ['sign-in', 'How you sign in'],
   ['times', 'Times'],
   ['email', 'Email'],
   ['bot-dms', 'Bot DMs'],
-  ['conduct', 'Code of conduct'],
+  ['conduct', 'Your code of conduct'],
   ['feeds', 'Calendar feeds'],
   ['tokens', 'API tokens'],
-  ['site-accounts', 'Game site accounts'],
+  ['site-accounts', 'Your game site accounts'],
   ['data', 'Your data'],
   ['leave', 'Leave Kith.town']
 ] as const
@@ -216,7 +210,7 @@ function Feeds() {
           {feeds.data.links.map(link => (
             <li key={link.url}>
               <strong>{link.label}</strong>
-              <span className="row gap-8" style={{ flex: 1, justifyContent: 'flex-end' }}>
+              <span className="row gap-8 feed-line">
                 <input
                   className="feed-url"
                   readOnly

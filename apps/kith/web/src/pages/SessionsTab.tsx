@@ -96,7 +96,12 @@ function Run({ id, home }: { id: string; home: CampaignHome | undefined }) {
             />
           ) : null}
           {/* The next session is listed with the rest when its own panel can't show it. */}
-          <ComingUp plan={plan.data} rows={home?.upcoming ?? []} skip={nextPlan.data ? 1 : 0} />
+          <ComingUp
+            plan={plan.data}
+            rows={home?.upcoming ?? []}
+            skip={nextPlan.data ? 1 : 0}
+            onChanged={setLast}
+          />
           <AddSession plan={plan.data} zeros={home ? sessionZeros(home).length : 0} />
           <PastSessions id={id} past={past} canName={home?.canName ?? true} record={record.data} />
         </>

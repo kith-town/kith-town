@@ -23,6 +23,7 @@ import { KITH_ACCOUNT_URL } from '@kithtown/core/kith'
 import { css, html, nothing, svg } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
 import { StElement, define, emit } from '../internal/element'
+import { heading } from '../internal/heading'
 import { relFor } from '../internal/rel'
 import { tokens } from '../internal/styles'
 import { stampMark } from '../internal/kithtown-stamp-mark'
@@ -123,7 +124,8 @@ export class StCampaignCard extends StElement {
     loadingLabel: { type: String, attribute: 'loading-label' },
     pendingLabel: { type: String, attribute: 'pending-label' },
     awayLabel: { type: String, attribute: 'away-label' },
-    unseatedLabel: { type: String, attribute: 'unseated-label' }
+    unseatedLabel: { type: String, attribute: 'unseated-label' },
+    headingLevel: { type: Number, attribute: 'heading-level' }
   }
 
   /** The campaign, as Kith's public directory gives it. Without one the card draws nothing. */
@@ -222,6 +224,8 @@ export class StCampaignCard extends StElement {
   declare pendingLabel: string
   declare awayLabel: string
   declare unseatedLabel: string
+  /** The level its name has among the page's headings, 2 to 6. */
+  declare headingLevel: number
 
   constructor() {
     super()
@@ -273,6 +277,7 @@ export class StCampaignCard extends StElement {
     this.pendingLabel = 'Kith.town is still setting this campaign up. Check back in a minute.'
     this.awayLabel = 'Kith.town isn’t answering right now. Your campaign here still works.'
     this.unseatedLabel = 'You don’t have a seat at this campaign on Kith.town yet.'
+    this.headingLevel = 3
   }
 
   protected override render(): TemplateResult | typeof nothing {
@@ -315,7 +320,7 @@ export class StCampaignCard extends StElement {
         }
       </div>
       <div class="words" part="words">
-        <h3 part="name">${game.name}</h3>
+        ${heading(this.headingLevel, game.name)}
         ${line ? html`<p class="line" part="line">${line}</p>` : nothing}
         ${game.lead ? html`<p class="gm" part="gm">${this.gmLabel} ${game.lead}</p>` : nothing}
         ${game.system ? html`<span class="system" part="system">${game.system}</span>` : nothing}

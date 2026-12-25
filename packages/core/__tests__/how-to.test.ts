@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import type { HowTo } from '../src/how-to'
 import {
+  howToArticleHtml,
+  howToNavHtml,
   howToHref,
   howToIndexHtml,
   howToLinks,
@@ -56,6 +58,20 @@ describe('How to use', () => {
     expect(html).toContain('A &amp; B')
     expect(html).toContain('Next: <a href="/how-to-use/the-stop-sign/">The Stop Sign</a>')
     expect(howToTopicHtml(howTo, 'the-stop-sign')).not.toContain('Next:')
+  })
+
+  test('a site with a side of its own draws the words and the topic list apart', () => {
+    const article = howToArticleHtml(howTo, 'join')
+    const nav = howToNavHtml(howTo, 'join')
+    expect(article).not.toContain('<nav')
+    expect(nav).toStartWith('<nav class="st-how-to-nav"')
+    expect(nav.match(/aria-current/g)).toHaveLength(1)
+    const whole = howToTopicHtml(howTo, 'join')
+    expect(whole).toContain(
+      article.slice(article.indexOf('<article'), article.lastIndexOf('</div>'))
+    )
+    expect(whole).toContain(nav.slice(nav.indexOf('<p>')))
+    expect(howToNavHtml(howTo)).not.toContain('aria-current')
   })
 
   test('refuses a topic it does not have and a link it cannot carry', () => {

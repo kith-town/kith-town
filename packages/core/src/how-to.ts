@@ -105,22 +105,45 @@ export function howToIndexHtml(howTo: HowTo): string {
   return `<div class="st-how-to-index">${groups.join('')}</div>`
 }
 
-/** One topic's page, under the site's own heading: its words, then the topic list (beside them where there is room). */
+/**
+ * One topic's page, under the site's own heading: its words, then the topic list (beside them
+ * where there is room). A site whose pages have a side of their own puts `howToArticleHtml` on
+ * the page and `howToNavHtml` in the side.
+ */
 export function howToTopicHtml(howTo: HowTo, slug: string): string {
+  return `<div class="st-how-to-topic">${articleOf(howTo, slug)}<nav aria-label="How to use">${listOf(howTo, slug)}</nav></div>`
+}
+
+/** One topic's words alone, for a page that has the topic list in its side. */
+export function howToArticleHtml(howTo: HowTo, slug: string): string {
+  return `<div class="st-how-to-topic">${articleOf(howTo, slug)}</div>`
+}
+
+/** The topic list alone, for a page's side, with the topic at `slug` marked. It wears the side's own roles. */
+export function howToNavHtml(howTo: HowTo, slug?: string): string {
+  return `<nav class="st-how-to-nav" aria-label="How to use">${listOf(howTo, slug)}</nav>`
+}
+
+function listOf(howTo: HowTo, slug: string | undefined): string {
+  return groupsOf(howTo)
+    .map(
+      ({ name, topics }) =>
+        `<p>${escapeHtml(name)}</p><ul>${topics
+          .map(
+            one =>
+              `<li><a href="${hrefOf(howToHref(howTo, one.slug))}"${one.slug === slug ? ' aria-current="page"' : ''}>${escapeHtml(one.title)}</a></li>`
+          )
+          .join('')}</ul>`
+    )
+    .join('')
+}
+
+function articleOf(howTo: HowTo, slug: string): string {
   const ordered = inOrder(howTo)
   const at = ordered.findIndex(topic => topic.slug === slug)
   const topic = ordered[at]
   if (!topic) throw new RangeError(`How to use has no topic "${slug}"`)
   const next = ordered[at + 1]
-  const list = groupsOf(howTo).map(
-    ({ name, topics }) =>
-      `<p>${escapeHtml(name)}</p><ul>${topics
-        .map(
-          one =>
-            `<li><a href="${hrefOf(howToHref(howTo, one.slug))}"${one === topic ? ' aria-current="page"' : ''}>${escapeHtml(one.title)}</a></li>`
-        )
-        .join('')}</ul>`
-  )
   const steps = topic.steps?.length
     ? `<ol class="st-how-to-steps">${topic.steps
         .map(step => `<li><strong>${inline(step.title)}</strong><p>${inline(step.text)}</p></li>`)
@@ -138,7 +161,7 @@ export function howToTopicHtml(howTo: HowTo, slug: string): string {
   const onward = next
     ? `<span>Next: <a href="${hrefOf(howToHref(howTo, next.slug))}">${escapeHtml(next.title)}</a></span>`
     : ''
-  return `<div class="st-how-to-topic"><article><p class="st-how-to-lede">${inline(topic.lede)}</p>${steps}${lists}${notes}<p class="st-how-to-foot"><a class="st-how-to-action" href="${hrefOf(topic.action.href)}">${escapeHtml(topic.action.label)}</a>${onward}</p></article><nav aria-label="How to use">${list.join('')}</nav></div>`
+  return `<article><p class="st-how-to-lede">${inline(topic.lede)}</p>${steps}${lists}${notes}<p class="st-how-to-foot"><a class="st-how-to-action" href="${hrefOf(topic.action.href)}">${escapeHtml(topic.action.label)}</a>${onward}</p></article>`
 }
 
 /**

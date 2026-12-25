@@ -27,6 +27,16 @@ export function Table() {
   return <Navigate to="/games" replace />
 }
 
+/** What a link can be, in words. */
+const LINK_KIND: Record<string, string> = {
+  vtt: 'Virtual tabletop',
+  sheet: 'Character sheet',
+  rules: 'Rules',
+  doc: 'Document',
+  discord: 'Discord',
+  other: 'Other'
+}
+
 export function LinkRow({
   link,
   canEdit,
@@ -44,8 +54,8 @@ export function LinkRow({
   const edits = useTableEdits(kind, id)
   const words = (
     <>
-      <span className="label" style={{ width: 64 }}>
-        {link.kind}
+      <span className="label" style={{ width: 120 }}>
+        {LINK_KIND[link.kind] ?? link.kind}
       </span>
       <a
         href={throughHandOff(link.url)}
@@ -107,7 +117,7 @@ export function NewLink({
   }
   if (!open)
     return (
-      <div className="panel-body row">
+      <div className="panel-body row add-row">
         <Button
           onClick={() => {
             needs.reset()
@@ -147,12 +157,11 @@ export function NewLink({
         <div className="field">
           <label htmlFor="nl-kind">Kind</label>
           <select id="nl-kind" value={linkKind} onChange={e => setLinkKind(e.target.value)}>
-            <option value="vtt">Virtual tabletop</option>
-            <option value="sheet">Character sheet</option>
-            <option value="rules">Rules</option>
-            <option value="doc">Document</option>
-            <option value="discord">Discord</option>
-            <option value="other">Other</option>
+            {Object.entries(LINK_KIND).map(([value, words]) => (
+              <option key={value} value={value}>
+                {words}
+              </option>
+            ))}
           </select>
         </div>
         <div className="field">
@@ -215,7 +224,7 @@ export function NewPage({ kind, id }: { kind: string; id: string }) {
   const slug = addressOf(title)
   if (!open)
     return (
-      <div className="panel-body row">
+      <div className="panel-body row add-row">
         <Button onClick={() => setOpen(true)}>Write a page</Button>
       </div>
     )

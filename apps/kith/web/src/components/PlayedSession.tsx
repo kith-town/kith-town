@@ -5,6 +5,7 @@ import { type SessionPlan, useCame } from '../session.ts'
 import { RecapForm } from './RecapForm.tsx'
 import { useOpening } from '../opening.ts'
 import { Failed } from './Notice.tsx'
+import { usePartyOf } from './TheirAnswer.tsx'
 
 /** Who came to a session that has been played: a tick for each person, saved as it is pressed. */
 export function WhoCame({ plan }: { plan: SessionPlan }) {
@@ -29,64 +30,71 @@ export function WhoCame({ plan }: { plan: SessionPlan }) {
   }
   // A ghost was never down to come, unless somebody wrote that they did.
   const asked = plan.roster.filter(r => r.attended !== null || (r.onRoster && !r.ghost))
+  const party = usePartyOf(asked)
   const guessed = asked.some(r => r.attended !== null && !r.corrected)
   return (
     <section className="panel">
       <div className="panel-head label">
         <h2>Who came</h2>
       </div>
-      <div className="panel-body stack gap-12">
-        {guessed ? (
-          <p className="muted">
-            Kith.town guessed this from what people said. Change anybody it got wrong.
-          </p>
-        ) : null}
-        {asked.map(r =>
-          refused[r.userId] ? (
-            <Failed key={r.userId}>
-              {r.name}: {refused[r.userId]}
-            </Failed>
-          ) : null
-        )}
-        {asked.length ? (
-          <ul className="people-list">
-            {asked.map(r => (
-              <li key={r.userId}>
-                <label className="check">
-                  <input
-                    type="checkbox"
-                    checked={(r.userId in pressed ? pressed[r.userId] : r.attended) === true}
-                    onChange={event => press(r.userId, event.target.checked)}
-                  />
-                  <span>{r.name}</span>
-                </label>
-                {r.intent === 'out' || r.note || r.attended === null ? (
-                  <span className="muted">
-                    {[
-                      r.attended === null ? 'Not written down' : null,
-                      r.intent === 'out' ? 'Said they couldn’t' : null,
-                      r.note
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </span>
-                ) : null}
-                {r.attended === null ? (
-                  <Button type="button" onClick={() => press(r.userId, false)}>
-                    Didn’t come
-                  </Button>
-                ) : blank.includes(r.userId) ? (
-                  <Button type="button" onClick={() => press(r.userId, null)}>
-                    Clear mark
-                  </Button>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="empty">Nobody’s on its roster.</p>
-        )}
-      </div>
+      {guessed || Object.keys(refused).length ? (
+        <div className="panel-body">
+          {guessed ? (
+            <p className="muted">
+              Kith.town guessed this from what people said. Change anybody it got wrong.
+            </p>
+          ) : null}
+          {asked.map(r =>
+            refused[r.userId] ? (
+              <Failed key={r.userId}>
+                {r.name}: {refused[r.userId]}
+              </Failed>
+            ) : null
+          )}
+        </div>
+      ) : null}
+      {party.length ? (
+        <ul className="short-rows ruled who-came">
+          {party.map(({ who: r, gm, face }) => (
+            <li key={r.userId}>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={(r.userId in pressed ? pressed[r.userId] : r.attended) === true}
+                  onChange={event => press(r.userId, event.target.checked)}
+                />
+                {face}
+                <span>
+                  <strong>{r.name}</strong>
+                  {gm ? <span className="gm-word"> GM</span> : null}
+                </span>
+              </label>
+              {r.intent === 'out' || r.note || r.attended === null ? (
+                <span className="muted">
+                  {[
+                    r.attended === null ? 'Not written down' : null,
+                    r.intent === 'out' ? 'Said they couldn’t' : null,
+                    r.note
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+              ) : null}
+              {r.attended === null ? (
+                <Button type="button" onClick={() => press(r.userId, false)}>
+                  Didn’t come
+                </Button>
+              ) : blank.includes(r.userId) ? (
+                <Button type="button" onClick={() => press(r.userId, null)}>
+                  Clear mark
+                </Button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="panel-body muted">Nobody’s on its roster.</p>
+      )}
     </section>
   )
 }
@@ -96,6 +104,19 @@ export function Recaps({ plan }: { plan: SessionPlan }) {
   const [writing, setWriting] = useState<number | 'new' | null>(null)
   const { opener, opened } = useOpening(writing)
   const close = () => setWriting(null)
+  const add = (
+    <Button
+      ref={opener('new')}
+      type="button"
+      {...(plan.logs.length === 0 ? { variant: 'primary' as const } : {})}
+      onClick={() => setWriting('new')}
+    >
+      {plan.logs.length === 0 ? 'Write the recap' : 'Add another recap'}
+    </Button>
+  )
+  // The last one's own button and the one for another stand side by side.
+  const last = plan.logs.at(-1)
+  const beside = plan.can.recap && writing === null && last?.mine ? last.id : null
   if (plan.logs.length === 0 && !plan.can.recap) return null
   return (
     <section className="panel">
@@ -130,6 +151,7 @@ export function Recaps({ plan }: { plan: SessionPlan }) {
                   <Button ref={opener(log.id)} type="button" onClick={() => setWriting(log.id)}>
                     Edit recap
                   </Button>
+                  {beside === log.id ? add : null}
                 </div>
               ) : null}
             </div>
@@ -139,17 +161,8 @@ export function Recaps({ plan }: { plan: SessionPlan }) {
           <div ref={opened}>
             <RecapForm sessionId={plan.sessionId} onSaved={close} onClose={close} />
           </div>
-        ) : plan.can.recap ? (
-          <div className="row">
-            <Button
-              ref={opener('new')}
-              type="button"
-              {...(plan.logs.length === 0 ? { variant: 'primary' as const } : {})}
-              onClick={() => setWriting('new')}
-            >
-              {plan.logs.length === 0 ? 'Write the recap' : 'Add another recap'}
-            </Button>
-          </div>
+        ) : plan.can.recap && beside === null ? (
+          <div className="row">{add}</div>
         ) : null}
       </div>
     </section>

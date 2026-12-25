@@ -80,7 +80,7 @@ function Seats({ listing: { state, open, capacity, taken } }: { listing: Listing
   return (
     <li>
       <SeatSquares taken={taken} capacity={capacity} />
-      {free ? `${free} of ${capacity} seats open` : `All ${capacity} seats taken`}
+      {free === 0 ? 'Full' : free === 1 ? '1 seat open' : `${free} seats open`}
     </li>
   )
 }

@@ -3742,6 +3742,10 @@
       "TableSurveys": {
         "type": "object",
         "properties": {
+          "campaign": {
+            "type": "string",
+            "description": "The campaign’s name."
+          },
           "surveys": {
             "type": "array",
             "items": {
@@ -3754,6 +3758,7 @@
           }
         },
         "required": [
+          "campaign",
           "surveys",
           "players"
         ]
@@ -3818,6 +3823,13 @@
           "answered": {
             "type": "integer",
             "description": "How many of the campaign’s players now have answered."
+          },
+          "waiting": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Person"
+            },
+            "description": "The players the campaign has now who haven’t answered: of a closed one, those who were in it by then."
           }
         },
         "required": [
@@ -3828,7 +3840,8 @@
           "createdAt",
           "closedAt",
           "answers",
-          "answered"
+          "answered",
+          "waiting"
         ]
       },
       "SurveyQuestion": {

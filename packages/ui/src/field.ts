@@ -49,7 +49,7 @@ export class StField extends StElement {
         padding: var(--_space-2) var(--_space-3);
         border: var(--_border) solid var(--_line-strong);
         border-radius: var(--_radius);
-        background: var(--_raised);
+        background: var(--st-field-ground, var(--_raised));
         color: var(--_ink);
         font: var(--_text-input) / 1.4 var(--_font-body);
         inline-size: 100%;

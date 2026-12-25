@@ -60,7 +60,7 @@ for (const path of ['/', '/inbox']) {
     await standIn(page, start(false, 1))
     await page.goto(path)
     await expect(page.locator('main')).toContainText('Your circle has no campaign yet.')
-    await expect(page.getByRole('link', { name: 'Make a campaign' })).toHaveAttribute(
+    await expect(page.getByRole('link', { name: 'Create a campaign' })).toHaveAttribute(
       'href',
       '/games?show=run'
     )

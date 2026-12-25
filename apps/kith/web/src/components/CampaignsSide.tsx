@@ -13,13 +13,18 @@ export const VIEWS: Record<Show, string> = {
 /** The campaigns each list on Campaigns has, and how many you run. */
 export function useCampaignLists() {
   const all = useHomes().data?.games
-  const run = useMyTables().data
+  const tables = useMyTables().data
   const live = all?.filter(game => game.state !== 'CONCLUDED')
   return {
     yours: live?.filter(game => game.mine),
     others: live?.filter(game => !game.mine),
     concluded: all?.filter(game => game.state === 'CONCLUDED'),
-    run
+    // One that has concluded is under Concluded, unless that list hasn't got it: a test one is only here.
+    run: tables?.filter(
+      table => table.state !== 'CONCLUDED' || (all && !all.some(game => game.slug === table.id))
+    ),
+    /** Has run one at all, concluded or not. */
+    everRan: tables ? tables.length > 0 : undefined
   }
 }
 
@@ -27,7 +32,7 @@ export function useCampaignLists() {
 export function CampaignsSide({ current }: { current: Show | undefined }) {
   const lists = useCampaignLists()
   const me = useMe().data
-  const runsOne = lists.run ? lists.run.length > 0 : me?.signedIn === true && me.runsTable
+  const runsOne = lists.everRan ?? (me?.signedIn === true && me.runsTable)
   return (
     <SideNav label="Which campaigns">
       <div>

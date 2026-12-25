@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useAgenda, useCircles, type AgendaRow as Row } from '../api.ts'
 import { AgendaMonth } from '../components/AgendaMonth.tsx'
-import { AgendaRow, nextOn, silenceIsYes } from '../components/AgendaRow.tsx'
+import { AgendaRow, countedTally, nextOn, silenceIsYes } from '../components/AgendaRow.tsx'
 import { dayOf, listed, monthName } from '../format.ts'
 import { GhostBox, GhostMain, Ghosts } from '../components/Ghosts.tsx'
 import { useTogether } from '../together.ts'
@@ -82,6 +82,7 @@ export function Agenda() {
           </p>
         ) : null}
         {silence ? <p className="muted">{silence}</p> : null}
+        {view === 'list' && rows.length ? <SquaresKey rows={rows} /> : null}
         {view === 'month' ? (
           <AgendaMonth
             rows={rows}
@@ -170,6 +171,29 @@ export const AgendaBlank = () => (
   </AgendaFrame>
 )
 
+/** What each square in the list stands for. */
+function SquaresKey({ rows }: { rows: Row[] }) {
+  const quiet = rows.some(row => row.state !== 'CANCELLED' && countedTally(row).noReply > 0)
+  const kinds = [
+    ['in', 'Coming'],
+    ['maybe', 'Maybe'],
+    ['out', 'Can’t make it'],
+    ...(quiet ? [['', 'No answer yet']] : [])
+  ]
+  return (
+    <p className="row muted small gap-16">
+      {kinds.map(([kind, label]) => (
+        <span key={label} className="row gap-8">
+          <span className="squares" aria-hidden="true">
+            <span className={kind} />
+          </span>
+          {label}
+        </span>
+      ))}
+    </p>
+  )
+}
+
 function ListView({
   rows,
   circleName
@@ -201,26 +225,6 @@ function ListView({
           </div>
         </section>
       ))}
-      {rows.length ? (
-        <p className="row muted small gap-16">
-          Reading the squares:
-          {(
-            [
-              ['in', 'In'],
-              ['maybe', 'Maybe'],
-              ['out', 'Out'],
-              ['', 'No answer yet']
-            ] as const
-          ).map(([kind, label]) => (
-            <span key={label} className="row gap-8">
-              <span className="squares" aria-hidden="true">
-                <span className={kind} />
-              </span>
-              {label}
-            </span>
-          ))}
-        </p>
-      ) : null}
     </>
   )
 }

@@ -21,7 +21,7 @@ const answers = (over: Parameters<typeof standIn>[1] = {}) => ({
   'GET /me/survey-templates': { templates: [] },
   'GET /campaigns/lantern/plan': plan([]),
   'GET /campaigns/lantern/words': words,
-  'GET /campaigns/lantern/surveys': { players: 2, surveys: [] },
+  'GET /campaigns/lantern/surveys': { campaign: 'Lantern', players: 2, surveys: [] },
   'GET /homes/lantern-road': { asOf: 0, home: CAMPAIGN_HOME },
   'POST /homes/lantern-road/suggestions': { ok: true },
   ...over
@@ -145,7 +145,9 @@ for (const sent of [true, false])
       answers({
         'POST /campaigns/lantern/surveys': async route => {
           await waiting
-          return sent ? route.fulfill({ json: { players: 2, surveys: [] } }) : failed(route)
+          return sent
+            ? route.fulfill({ json: { campaign: 'Lantern', players: 2, surveys: [] } })
+            : failed(route)
         }
       })
     )
@@ -213,7 +215,10 @@ test('a pitch saved after its tab was left isn’t offered again', async ({ page
 })
 
 test('a survey sent in one tab goes from another that had it', async ({ page, context }) => {
-  await standIn(page, answers({ 'POST /campaigns/lantern/surveys': { players: 2, surveys: [] } }))
+  await standIn(
+    page,
+    answers({ 'POST /campaigns/lantern/surveys': { campaign: 'Lantern', players: 2, surveys: [] } })
+  )
   await page.goto('/games/lantern/surveys')
   await page.getByLabel('Title').fill('Session zero')
   await page.getByLabel('Question 1', { exact: true }).fill('Lines?')

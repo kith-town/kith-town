@@ -30,6 +30,7 @@ const UNSPLIT: Record<string, string> = {
   SignedIn: 'the way back from signing in',
   Table: 'on its way to the campaign',
   Moved: 'on its way to the campaign',
+  Tables: 'on its way to the list of campaigns',
   CircleSettingsTab: 'in the circle’s, from CirclePage',
   CircleChangesTab: 'in the circle’s, from CirclePage',
   CircleSignupsTab: 'in the circle’s, from CirclePage'

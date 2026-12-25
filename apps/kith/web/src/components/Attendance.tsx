@@ -20,8 +20,12 @@ export function Attendance({ id }: { id: string }) {
                   <li key={m.userId}>
                     <strong>{m.name}</strong>
                     <span className="muted num">
-                      Came to {m.attended} of {m.played}
-                      {m.rate !== null ? ` (${Math.round(m.rate * 100)}%)` : ''}
+                      {m.played
+                        ? `Came to ${m.attended} of ${m.played}`
+                        : data.sessions.length
+                          ? 'Not written down yet'
+                          : 'Nothing played yet'}
+                      {m.played && m.rate !== null ? ` (${Math.round(m.rate * 100)}%)` : ''}
                       {m.noShowStreak > 1
                         ? ` · said in and didn’t come the last ${m.noShowStreak}`
                         : ''}

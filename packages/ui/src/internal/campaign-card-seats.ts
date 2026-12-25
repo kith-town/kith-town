@@ -13,11 +13,15 @@ interface SeatWords {
   readonly seatsLabel: string
 }
 
+/** "2 seats open", "1 seat open", or that it is full. */
+export function seatWords(players: number, capacity: number, words: SeatWords): string {
+  const left = Math.max(0, capacity - players)
+  if (left === 0) return words.fullLabel
+  return `${left} ${left === 1 ? words.seatLabel : words.seatsLabel}`
+}
+
 /** "2 seats open", behind a square for each seat, the taken ones filled. */
 export function seatsLeft(players: number, capacity: number, words: SeatWords): TemplateResult {
-  const left = Math.max(0, capacity - players)
-  const says =
-    left === 0 ? words.fullLabel : `${left} ${left === 1 ? words.seatLabel : words.seatsLabel}`
   const squares =
     capacity <= MOST_SQUARES
       ? html`<span class="seats" part="seats" aria-hidden="true"
@@ -27,5 +31,5 @@ export function seatsLeft(players: number, capacity: number, words: SeatWords): 
           )}</span
         >`
       : nothing
-  return html`<span class="open-seats">${squares}${says}</span>`
+  return html`<span class="open-seats">${squares}${seatWords(players, capacity, words)}</span>`
 }

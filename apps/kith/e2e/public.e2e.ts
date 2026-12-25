@@ -51,5 +51,5 @@ test('a page for people who have signed in asks them to, then comes back to it',
   page
 }) => {
   await page.goto('/tables/')
-  await expect(page).toHaveURL(/\/sign-in\/?\?to=%2Fgames%3Fshow%3Drun$/)
+  await expect(page).toHaveURL(/\/sign-in\/?\?to=%2Ftables%2F$/)
 })

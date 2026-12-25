@@ -102,7 +102,7 @@ function KnowledgePage({
 
   const back = (
     <ToTable kind={kind} id={id} className="halves-back">
-      Back to {table.data?.listing.name ?? 'the campaign'}
+      {table.data?.listing.name ?? 'Campaign'}
     </ToTable>
   )
 

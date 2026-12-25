@@ -5,6 +5,7 @@ export { decodeLinkCode, encodeLinkCode, streamCharacter, VELLUM_APP_URL, vellum
 export {
   localDay,
   longDay,
+  readerDay,
   sessionDay,
   sessionHour,
   sessionWhen,

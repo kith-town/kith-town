@@ -71,14 +71,13 @@ export function usePlaceFields({
   const placed = channels.some(c => c.id === where)
   const place = saying(picked)
   const was = saying(UNTOUCHED)
-  const label =
+  const hint =
     plan.locationType === 'external' && plan.usualPlace
-      ? 'The place (empty: the usual one)'
-      : channels.length === 0
-        ? 'Where (optional)'
-        : usual === null
-          ? 'The place (optional)'
-          : 'The place'
+      ? 'Leave it empty for the usual one.'
+      : channels.length === 0 || usual === null
+        ? 'You can leave it empty.'
+        : null
+  const hintId = `${id}-location-hint`
   return {
     place,
     changed: place.location !== was.location || place.voiceChannelId !== was.voiceChannelId,
@@ -113,16 +112,21 @@ export function usePlaceFields({
         ) : null}
         {asks && !placed ? (
           <div className="field" style={{ flex: '1 1 200px' }}>
-            <label htmlFor={`${id}-location`}>{label}</label>
+            <label htmlFor={`${id}-location`}>Place</label>
             <input
               id={`${id}-location`}
               value={picked.location ?? wordsNow}
               maxLength={100}
-              {...needs.mark(`${id}-location`)}
+              {...needs.mark(`${id}-location`, hint ? hintId : undefined)}
               placeholder={usual === null ? (plan.usualPlace ?? undefined) : undefined}
               // Typed before the channels were read, it is still somewhere else.
               onChange={e => setPicked({ location: e.target.value, where: ELSEWHERE })}
             />
+            {hint ? (
+              <p className="hint" id={hintId}>
+                {hint}
+              </p>
+            ) : null}
             {needs.say(`${id}-location`)}
           </div>
         ) : null}

@@ -139,17 +139,14 @@ export function zoneShort(unix: number): string {
   return parts.find(part => part.type === 'timeZoneName')?.value ?? ''
 }
 
-const dayMonthOnly = inZone({ day: 'numeric', month: 'short' })
-
-/** How long ago something started waiting: "just now", "12 min ago", "3 h ago", then the day. */
+/** How long ago something started waiting: "just now", "12 min ago", "3 h ago", then the day, as history has it. */
 export function ago(unix: number, now = Date.now()): string {
   const minutes = Math.floor((now - unix * 1000) / 60_000)
   if (minutes < 1) return 'just now'
   if (minutes < 60) return `${minutes} min ago`
   const hours = Math.floor(minutes / 60)
   if (hours < 24) return `${hours} h ago`
-  if (hours < 48) return '1 day ago'
-  return dayMonthOnly.format(new Date(unix * 1000))
+  return onDay(unix)
 }
 
 /** The day of the week something starts on: "Thursday". */

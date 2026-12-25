@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { throughHandOff } from '../../../src/hand-off-sites.ts'
 import type { Seat } from '../api.ts'
 
@@ -13,7 +14,7 @@ export function RosterRows({
   seats: Seat[]
   empty: string
   /** What somebody said of the next session, by their id. Only its GM is told who can't make it. */
-  said?: ReadonlyMap<string, string> | undefined
+  said?: ReadonlyMap<string, ReactNode> | undefined
 }) {
   if (seats.length === 0) return <p className="panel-body muted">{empty}</p>
   const table = (
@@ -64,15 +65,13 @@ export function RosterRows({
                       {seat.character}
                     </a>
                   ) : (
-                    (seat.character ?? <span className="muted">—</span>)
+                    (seat.character ?? <span className="muted">No character yet</span>)
                   )}
                 </>
               )}
             </td>
             {said ? (
-              <td className="roster-said muted">
-                {(seat.person && said.get(seat.person.id)) ?? ''}
-              </td>
+              <td className="roster-said">{seat.person ? said.get(seat.person.id) : null}</td>
             ) : null}
           </tr>
         ))}

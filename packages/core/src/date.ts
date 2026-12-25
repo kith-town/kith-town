@@ -4,15 +4,28 @@
  * policy's date). It reads the same in every country, unlike 12/22/2026.
  */
 export function longDay(day: string): string {
+  return inWords(day, 'en-GB')
+}
+
+function inWords(day: string, locale: string | undefined): string {
   const at = new Date(`${day}T00:00:00Z`)
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(at.getTime()))
     throw new TypeError(`Not a YYYY-MM-DD day: "${day}"`)
-  return at.toLocaleDateString('en-GB', {
+  return at.toLocaleDateString(locale, {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
     timeZone: 'UTC'
   })
+}
+
+/**
+ * The same day in the reader's own order: `December 22, 2026` in the United States, `22 December
+ * 2026` in Britain. For a page drawn in their browser; one built ahead doesn't know who reads it,
+ * so it writes `longDay`.
+ */
+export function readerDay(day: string, locale?: string): string {
+  return inWords(day, locale)
 }
 
 /** Cities the zone list still keeps under a name they no longer go by. */

@@ -135,7 +135,7 @@ test('one still forming names the day it is set to begin', async ({ page }) => {
 test('a running one with every seat taken says so, not that it takes nobody', async ({ page }) => {
   await standIn(page, signedIn({ ...listing({ open: false, taken: 5, capacity: 5 }), ...OUT }))
   await page.goto('/games/lantern-road')
-  await expect(page.getByText('All 5 seats taken')).toBeVisible()
+  await expect(page.getByText('Full', { exact: true })).toBeVisible()
   await expect(page.getByText('Not accepting sign-ups')).toHaveCount(0)
 })
 
