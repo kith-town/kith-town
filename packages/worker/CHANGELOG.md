@@ -1,5 +1,17 @@
 # @kithtown/worker
 
+## 5.4.0
+
+### Minor Changes
+
+- [#558](https://github.com/kith-town/kith-town/pull/558) [`98ec79e`](https://github.com/kith-town/kith-town/commit/98ec79e58b8037ca6068bd9571a8c659f9f2276c) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A page stays styled through a deploy. `kithtown gates carry-assets` (`site.carry` in `deployPreset`) keeps the last release's hashed files in the next one for a day, and `firstLoadHeadScript()` reloads a page whose own stylesheet or script a deploy is still bringing.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @kithtown/client@5.4.0
+  - @kithtown/core@5.4.0
+
 ## 5.3.0
 
 ### Minor Changes
