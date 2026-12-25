@@ -33,10 +33,43 @@ for (const [before, now] of [
   })
 
 test('the list of those you run moved to Campaigns', async ({ page }) => {
-  await standIn(page, { ...as(true), 'GET /homes': { asOf: 0, games: [] } })
+  await standIn(page, {
+    ...as(true),
+    'GET /session': { ...SIGNED_IN, runsTable: true },
+    'GET /homes': { asOf: 0, games: [] }
+  })
   for (const path of ['/tables', '/circles']) {
     await page.goto(path)
     await expect(page).toHaveURL(/\/games\?show=run$/)
+  }
+})
+
+test('for a player, who runs none, the old list of campaigns is theirs', async ({ page }) => {
+  await standIn(page, { ...as(false), 'GET /homes': { asOf: 0, games: [] } })
+  await page.goto('/tables')
+  await expect(page).toHaveURL(/\/games\?show=yours$/)
+})
+
+test('one linked to a game site opens there from the top of every tab', async ({ page }) => {
+  const link = {
+    id: 'l1',
+    label: 'The Lantern Road',
+    url: 'https://duality.town/campaigns/abc/',
+    kind: 'other',
+    visibility: 'members',
+    position: 0
+  }
+  const answers = as(false)
+  await standIn(page, {
+    ...answers,
+    'GET /homes/lantern-road': { asOf: 0, home: { ...CAMPAIGN_HOME, links: [link] } }
+  })
+  for (const tab of ['', '/party', '/sessions']) {
+    await page.goto(`${HERE}${tab}`)
+    await expect(page.getByRole('link', { name: 'Open on Duality.town' })).toHaveAttribute(
+      'href',
+      'https://duality.town/auth/hand-off/?from=kith&to=%2Fcampaigns%2Fabc%2F'
+    )
   }
 })
 

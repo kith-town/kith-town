@@ -70,7 +70,14 @@ function ChangeForm({ session, busy, refused, send, close, plan }: Props & { pla
   const changed = redated || (span !== null && span.endsAt !== session.endsAt) || where.changed
   // Emptied is something to put right, not nothing to save.
   const unsaved = changed || span === null || Object.values(where.missing).some(Boolean)
-  const needs = useMissing({ ...hoursMissing('ch', hours), ...where.missing })
+  const needs = useMissing({
+    ...hoursMissing('ch', hours),
+    ...where.missing,
+    // Its day stays as it is once locked, so there it is said beside the first that can change.
+    ...(unsaved
+      ? {}
+      : { [locked ? 'ch-ends' : 'ch-day']: 'Nothing to change yet. Pick another time or place.' })
+  })
   const out = listed(outOf(session))
   const go = () => {
     if (!span) return
@@ -89,7 +96,7 @@ function ChangeForm({ session, busy, refused, send, close, plan }: Props & { pla
   }
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    if (!unsaved || !needs.ready() || !span) return
+    if (!needs.ready() || !span) return
     const other = overlapping(plan, span, session.sessionId)
     // One it already overlapped isn't news when only its place changes.
     if (other && (redated || span.endsAt !== session.endsAt)) setAsking(other)
@@ -132,11 +139,9 @@ function ChangeForm({ session, busy, refused, send, close, plan }: Props & { pla
       ) : null}
       {refused ? <Failed>{refused}</Failed> : null}
       <div className="row">
-        {unsaved ? (
-          <SubmitButton sending={busy}>
-            {session.tellsDiscord ? 'Change session and tell the party' : 'Change session'}
-          </SubmitButton>
-        ) : null}
+        <SubmitButton sending={busy}>
+          {session.tellsDiscord ? 'Change session and tell the party' : 'Change session'}
+        </SubmitButton>
         <SendButton type="button" sending={busy} onClick={close}>
           Cancel
         </SendButton>

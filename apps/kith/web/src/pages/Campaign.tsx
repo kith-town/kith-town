@@ -14,6 +14,7 @@ import { CampaignSide } from '../components/CampaignSide.tsx'
 import { GhostMain, GhostName, Ghosts, Named } from '../components/Ghosts.tsx'
 import { Header } from '../components/Header.tsx'
 import { LinkRow } from '../components/LinkRow.tsx'
+import { OnSites, OnSitesRoom, sitesOf } from '../components/OnSites.tsx'
 import { MembersOnly } from '../components/MembersOnly.tsx'
 import { Unloaded } from '../components/Notice.tsx'
 import { SettingsSide } from '../components/SettingsSide.tsx'
@@ -22,7 +23,7 @@ import { SplitPage } from '../components/SplitPage.tsx'
 import { useGameApp } from '../pwa.ts'
 import { usePageTitle } from '../title.ts'
 import { useTogetherInside } from '../together.ts'
-import { keepRan, ranBefore } from '../was-signed-in.ts'
+import { keepRan, keepSites, ranBefore, sitesBefore } from '../was-signed-in.ts'
 import { Poster, PosterBlank } from './Poster.tsx'
 
 /** A campaign's tabs, in order. Everybody in it has the first four; its GM has them all. */
@@ -85,6 +86,14 @@ export function CampaignFrame() {
   useEffect(() => {
     if (signedIn && known) keepRan(slug, runs)
   }, [signedIn, known, slug, runs])
+  const links = here?.links
+  useEffect(() => {
+    if (signedIn && links)
+      keepSites(
+        slug,
+        sitesOf(links).map(({ site }) => site)
+      )
+  }, [signedIn, slug, links])
 
   // An old address must never dead-end (Jrvs): a campaign this person cannot see goes to the list
   // of campaigns, or signed out is asked to sign in. Any other failure says so.
@@ -161,6 +170,7 @@ function Page({ name }: { name: string }) {
       : listing.mine === 'in' && listing.state !== 'FORMING'
         ? listing.invite !== null
         : listing.mine !== null || listing.open)
+  const links = home?.links ?? []
   return (
     <SplitPage
       over={
@@ -180,7 +190,14 @@ function Page({ name }: { name: string }) {
           <CampaignSide overview={tab === TABS[0]} waiting={false} />
         )
       }
-      actions={wayIn ? <SignupButtons listing={listing} /> : undefined}
+      actions={
+        wayIn || sitesOf(links).length ? (
+          <>
+            {wayIn ? <SignupButtons listing={listing} /> : null}
+            <OnSites links={links} />
+          </>
+        ) : undefined
+      }
       tabs={
         <CampaignTabs
           slug={slug}
@@ -241,6 +258,7 @@ export function CampaignBlank() {
   // Asked for at once, not after who is here.
   useHome(slug)
   const [gm] = useState(() => ranBefore(slug))
+  const [sites] = useState(() => sitesBefore(slug))
   const { tab } = useTab()
   return (
     <SplitPage
@@ -248,6 +266,7 @@ export function CampaignBlank() {
       name={<GhostName of={`name:${slug}`} />}
       sideLabel="The campaign"
       side={<CampaignSide overview={tab === TABS[0]} waiting />}
+      actions={sites.length ? <OnSitesRoom sites={sites} /> : undefined}
       tabs={<CampaignTabs slug={slug} current={tab.label} gm={gm} />}
     >
       <GhostMain />

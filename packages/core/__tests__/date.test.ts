@@ -1,5 +1,13 @@
 import { describe, expect, test } from 'bun:test'
-import { localDay, longDay, sessionDay, sessionHour, sessionWhen, zoneLabel } from '../src/index'
+import {
+  localDay,
+  longDay,
+  readerDay,
+  sessionDay,
+  sessionHour,
+  sessionWhen,
+  zoneLabel
+} from '../src/index'
 
 describe('longDay', () => {
   test('writes the day, the month in words and the year', () => {
@@ -10,6 +18,12 @@ describe('longDay', () => {
     expect(() => longDay('2026-13-40')).toThrow('Not a YYYY-MM-DD day')
     expect(() => longDay('22/12/2026')).toThrow('Not a YYYY-MM-DD day')
   })
+})
+
+test('readerDay writes the day in the order its reader does', () => {
+  expect(readerDay('2026-12-02', 'en-US')).toBe('December 2, 2026')
+  expect(readerDay('2026-12-02', 'en-GB')).toBe('2 December 2026')
+  expect(() => readerDay('22/12/2026')).toThrow('Not a YYYY-MM-DD day')
 })
 
 test('a time zone is its city, with its offset on that day', () => {

@@ -398,7 +398,7 @@ export const RECORDS: Specimens = {
     {
       state: 'when it meets, and how one stands',
       markup: html`<st-campaign-row .campaign=${{ ...CAMPAIGN, mine: true }}></st-campaign-row>
-        <st-campaign-row .campaign=${{ ...CAMPAIGN, mine: true, role: 'gm' }}></st-campaign-row>
+        <st-campaign-row .campaign=${{ ...CAMPAIGN, mine: true, role: 'gm', players: 5 }}></st-campaign-row>
         <st-campaign-row .campaign=${{ ...CAMPAIGN, mine: true, state: 'HIATUS', name: 'The Extraordinarily Long Winter of the Drowned Lantern Caravan' }}></st-campaign-row>`
     }
   ],

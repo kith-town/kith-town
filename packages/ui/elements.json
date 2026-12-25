@@ -508,6 +508,11 @@
         "attribute": "unseated-label"
       },
       {
+        "name": "headingLevel",
+        "type": "number",
+        "attribute": "heading-level"
+      },
+      {
         "name": "remindersHref",
         "type": "string",
         "attribute": "reminders-href"
@@ -569,9 +574,29 @@
         "attribute": "ended-label"
       },
       {
+        "name": "seatLabel",
+        "type": "string",
+        "attribute": "seat-label"
+      },
+      {
+        "name": "seatsLabel",
+        "type": "string",
+        "attribute": "seats-label"
+      },
+      {
+        "name": "fullLabel",
+        "type": "string",
+        "attribute": "full-label"
+      },
+      {
         "name": "gmLabel",
         "type": "string",
         "attribute": "gm-label"
+      },
+      {
+        "name": "headingLevel",
+        "type": "number",
+        "attribute": "heading-level"
       }
     ],
     "events": [

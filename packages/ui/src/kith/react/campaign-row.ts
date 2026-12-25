@@ -13,7 +13,11 @@ export interface CampaignRowProps {
   readonly formingLabel?: string | undefined
   readonly breakLabel?: string | undefined
   readonly endedLabel?: string | undefined
+  readonly seatLabel?: string | undefined
+  readonly seatsLabel?: string | undefined
+  readonly fullLabel?: string | undefined
   readonly gmLabel?: string | undefined
+  readonly headingLevel?: number | undefined
   readonly onClick?: ((event: MouseEvent) => void) | undefined
 }
 

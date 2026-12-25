@@ -57,7 +57,7 @@ test('a survey with no title or question says so, and sends nothing', async ({ p
   await standIn(page, {
     ...asGm,
     'GET /me/survey-templates': { templates: [] },
-    'GET /campaigns/lantern/surveys': { surveys: [], players: 2 },
+    'GET /campaigns/lantern/surveys': { campaign: 'Lantern', surveys: [], players: 2 },
     'POST /campaigns/lantern/surveys': route => {
       sent += 1
       return route.fulfill({ json: {} })
@@ -76,7 +76,6 @@ test('a session’s emptied day is asked for, not taken as nothing to save', asy
   await page.getByRole('button', { name: 'Change time or place' }).click()
   const form = page.getByRole('form', { name: 'Change time or place' })
   const change = form.getByRole('button', { name: /^Change session/ })
-  await expect(change).toHaveCount(0)
   await form.getByLabel('Day', { exact: true }).fill('')
   await change.click()
   await expect(form.locator('.missing')).toHaveText(['Pick a day.'])

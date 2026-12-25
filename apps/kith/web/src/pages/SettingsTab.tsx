@@ -555,8 +555,8 @@ function SettingsForm({ kept, plan }: { kept: string; plan: CampaignPlan }) {
                   This is a test campaign
                 </label>
                 <p className="hint" id="cs-staging-hint">
-                  It posts only to the Staging channels. This can change until it has sessions or
-                  polls.
+                  It posts only to its circle’s test channel. This can change until it has sessions
+                  or polls.
                 </p>
               </div>
             </>

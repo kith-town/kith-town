@@ -78,6 +78,7 @@ declare module 'svelte/elements' {
       readonly 'pending-label'?: string | undefined
       readonly 'away-label'?: string | undefined
       readonly 'unseated-label'?: string | undefined
+      readonly 'heading-level'?: number | undefined
       readonly 'reminders-href'?: string | undefined
       /** Member variant: the reader picked an answer; save it and hand back `campaign` with it. */
       readonly 'onst-answer'?: (event: CustomEvent<CampaignCardAnswerDetail>) => void
@@ -90,7 +91,11 @@ declare module 'svelte/elements' {
       readonly 'forming-label'?: string | undefined
       readonly 'break-label'?: string | undefined
       readonly 'ended-label'?: string | undefined
+      readonly 'seat-label'?: string | undefined
+      readonly 'seats-label'?: string | undefined
+      readonly 'full-label'?: string | undefined
       readonly 'gm-label'?: string | undefined
+      readonly 'heading-level'?: number | undefined
     }
     'st-campaign': Base & {
       readonly 'rail-label'?: string | undefined

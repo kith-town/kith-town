@@ -13,6 +13,7 @@ const survey = {
   createdAt: NOW - 3 * DAY,
   closedAt: null,
   answered: 3,
+  waiting: [person('p-4', 'Nell')],
   questions: [
     {
       id: 'q1',
@@ -72,7 +73,11 @@ async function open(page: Page, path: string, over: Parameters<typeof standIn>[1
     'GET /campaigns/lantern-road/plan': waiting,
     'GET /campaigns/lantern-road/members': members,
     'GET /campaigns/lantern-road/invite': { url: 'https://kith.town/i/abc', code: 'abc' },
-    'GET /campaigns/lantern-road/surveys': { players: 4, surveys: [survey] },
+    'GET /campaigns/lantern-road/surveys': {
+      campaign: 'The Lantern Road',
+      players: 4,
+      surveys: [survey]
+    },
     'GET /listings/campaign/lantern-road': { asOf: NOW, listing },
     ...over
   })
@@ -108,7 +113,7 @@ test('the Session 0 checklist ticks off what is there, and nothing starts the ca
   await list.getByRole('switch', { name: 'Accepting sign-ups' }).click()
   await expect.poll(() => sent).toEqual({ acceptingSignups: false })
   await list.getByRole('link', { name: 'Add another' }).click()
-  await expect(page.getByLabel('Name (empty: the next number)')).toHaveValue('Session 0, part 3')
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Session 0, part 3')
 })
 
 test('with no Session 0 yet, the checklist offers one', async ({ page }) => {
@@ -123,7 +128,7 @@ test('with no Session 0 yet, the checklist offers one', async ({ page }) => {
     }
   })
   await page.getByRole('link', { name: 'Add a Session 0' }).click()
-  await expect(page.getByLabel('Name (empty: the next number)')).toHaveValue('Session 0')
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Session 0')
 })
 
 test('a survey’s answers have their own page, by question or by player', async ({ page }) => {
@@ -138,6 +143,7 @@ test('a survey’s answers have their own page, by question or by player', async
     /Grim0/
   ])
   await expect(page.getByText('Spiders, please.')).toBeVisible()
+  await expect(page.locator('.halves-side')).toContainText('Nell')
   await page.getByRole('link', { name: 'Cleo' }).click()
   await expect(page.locator('.answers dd')).toHaveText(['Eerie', /Old inns/, 'Skipped'])
   await expect(page.getByText('Spiders, please.')).toHaveCount(0)

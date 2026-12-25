@@ -11395,6 +11395,8 @@ export type components = {
             };
         };
         TableSurveys: {
+            /** @description The campaign’s name. */
+            campaign: string;
             surveys: components["schemas"]["SurveyResult"][];
             /** @description How many players the campaign has now: who each open survey asks. */
             players: number;
@@ -11416,6 +11418,8 @@ export type components = {
             }[];
             /** @description How many of the campaign’s players now have answered. */
             answered: number;
+            /** @description The players the campaign has now who haven’t answered: of a closed one, those who were in it by then. */
+            waiting: components["schemas"]["Person"][];
         };
         SurveyQuestion: {
             id: string;

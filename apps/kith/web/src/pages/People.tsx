@@ -125,11 +125,6 @@ export function People() {
             Nobody here by that name.
           </p>
         ) : null}
-        {rows.length ? (
-          <p className="hint">
-            The last figure is how many sessions they came to, of those played since they joined.
-          </p>
-        ) : null}
         {ghostSeats.length ? (
           <section className="panel">
             <div className="panel-head label">
@@ -240,7 +235,7 @@ function PersonRow({
         {beneath.length ? <p className="muted">{beneath.join('. ')}</p> : null}
       </div>
       <span className="people-played muted num">
-        {row.played ? `${row.attended} of ${row.played} played` : 'Nothing played yet'}
+        {row.played ? `Came to ${row.attended} of ${row.played}` : 'Nothing played yet'}
       </span>
       <div className="short-row-acts">
         {more.length || players.length ? (

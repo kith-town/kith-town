@@ -38,11 +38,7 @@ function Sent({ slug, data: { surveys, players } }: { slug: string; data: TableS
       <ul className="table-list">
         {surveys.map(survey => (
           <li key={survey.id}>
-            <Link
-              to="/games/$slug/surveys/$surveyId"
-              params={{ slug, surveyId: survey.id }}
-              className="sent-survey"
-            >
+            <Link to="/games/$slug/surveys/$surveyId" params={{ slug, surveyId: survey.id }}>
               <span className="table-list-words">
                 <span className="table-list-name">{survey.title}</span>
                 <span className="muted num">

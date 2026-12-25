@@ -63,7 +63,7 @@ function Answers({ survey }: { survey: MySurvey }) {
   }
   return (
     <form className="panel" onSubmit={submit}>
-      <div className="panel-body stack gap-16">
+      <div className="panel-body stack survey-answers gap-16">
         <p className="muted">
           Only whoever runs {survey.table} sees your answers. Skip any you’d rather not answer.
         </p>

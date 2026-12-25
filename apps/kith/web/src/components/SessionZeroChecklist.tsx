@@ -86,7 +86,7 @@ export function SessionZeroChecklist({ plan, home }: { plan: CampaignPlan; home:
       </ul>
       <div className="panel-foot">
         {plan.staging ? (
-          <p className="muted">A test campaign: it posts only to the Staging channels.</p>
+          <p className="muted">A test campaign: it posts only to its circle’s test channel.</p>
         ) : null}
       </div>
     </section>

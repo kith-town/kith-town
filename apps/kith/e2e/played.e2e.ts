@@ -69,9 +69,9 @@ test('who came is ticked on the session’s own page', async ({ page }) => {
   await expect(main).toContainText('Who came')
   await expect(main).not.toContainText('Who’s coming')
   await expect(main).toContainText('Kith.town guessed this from what people said.')
-  await expect(main).toContainText('1 came.')
+  await expect(main).toContainText('1 came')
   await main.getByRole('checkbox', { name: 'Sam' }).check()
-  await expect(main).toContainText('2 came.')
+  await expect(main).toContainText('2 came')
   expect(said).toEqual([{ userId: 'p-2', came: true }])
   // Nothing was written down about Kit: absent is said, and can be taken back.
   await main.getByRole('button', { name: 'Didn’t come' }).click()

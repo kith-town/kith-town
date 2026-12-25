@@ -28,13 +28,14 @@ test('a session moves to another day, and says what becomes of who was out', asy
   await page.getByRole('button', { name: 'Change time or place' }).click()
   const form = page.getByRole('form', { name: 'Change time or place' })
   const send = form.getByRole('button', { name: 'Change session and tell the party' })
-  // Nothing to send yet, so no button for it.
-  await expect(send).toHaveCount(0)
+  // Nothing to send yet, and it says so.
+  await send.click()
+  await expect(form).toContainText('Nothing to change yet. Pick another time or place.')
   await form.getByLabel('Day', { exact: true }).fill(await dayOf(page, WEEK + DAY))
   await expect(form).toContainText(
     'Cleo can’t make the old time. At the new one, they count as coming unless they say they can’t.'
   )
-  await form.getByLabel(/^Where/).fill('The Attic')
+  await form.getByLabel('Place', { exact: true }).fill('The Attic')
   await send.click()
   const said = page.getByRole('status').filter({ hasText: 'Session 4 is now' })
   await expect(said).toContainText('at its new place. The party will be told in Discord.')
@@ -81,7 +82,7 @@ test('one with a place of its own can go back to its campaign’s channel', asyn
   await page.goto('/games/lantern/sessions/s4')
   await page.getByRole('button', { name: 'Change time or place' }).click()
   const form = page.getByRole('form', { name: 'Change time or place' })
-  await expect(form.getByLabel(/^The place/)).toHaveValue('Cleo’s house')
+  await expect(form.getByLabel('Place', { exact: true })).toHaveValue('Cleo’s house')
   await form.getByLabel('Where').selectOption({ label: 'Usual channel' })
   await form.getByRole('button', { name: 'Change session and tell the party' }).click()
   await expect(form).toHaveCount(0)

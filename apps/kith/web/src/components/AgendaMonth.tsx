@@ -158,7 +158,7 @@ function InDay({
   const gm = row.role === 'gm'
   const session = sessionOf(row.title, row.campaignName ?? '')
   return children({
-    className: `month-session ${tone}${gm ? ' gm' : ''}`,
+    className: `month-session ${tone}`,
     children: (
       <>
         <span className="visually-hidden">
@@ -171,7 +171,11 @@ function InDay({
             .join(', ')}
         </span>
         <span aria-hidden="true">
-          <span className="num">{time(row.startsAt)}</span> {session ? row.campaignName : row.title}
+          <span className="num">
+            {time(row.startsAt)}
+            {gm ? <span className="gm-word"> GM</span> : null}
+          </span>{' '}
+          {session ? row.campaignName : row.title}
           {session ? <span className="muted"> {session}</span> : null}
         </span>
       </>

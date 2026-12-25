@@ -1,6 +1,6 @@
 import { Fragment } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { longDay } from '@kithtown/core'
+import { readerDay } from '@kithtown/core'
 import { inline } from '../markdown.tsx'
 import { Ghosts } from '../components/Ghosts.tsx'
 import { useHeldWhile } from '@kithtown/ui/react/held'
@@ -47,7 +47,7 @@ export function WhatsNew() {
         <SideNav label="Latest days" beside>
           {days.data?.slice(0, 7).map(day => (
             <a key={day.date} href={`#${day.date}`}>
-              {longDay(day.date)}
+              {readerDay(day.date)}
             </a>
           ))}
         </SideNav>
@@ -60,7 +60,7 @@ export function WhatsNew() {
         {days.data?.map(day => (
           <section key={day.date} id={day.date}>
             <h2>
-              <time dateTime={day.date}>{longDay(day.date)}</time>
+              <time dateTime={day.date}>{readerDay(day.date)}</time>
             </h2>
             {KINDS.map(([kind, name]) => {
               const notes = day.notes.filter(note => note.kind === kind)

@@ -8,6 +8,7 @@
 const KEY = 'kith.account-width'
 const HEIGHTS_KEY = 'kith.heights'
 const RUNS_KEY = 'kith.runs'
+const SITES_KEY = 'kith.on-sites'
 const FREE_KEY = 'kith.free'
 
 /** The width to hold for the account button, or null where nobody was signed in. */
@@ -28,6 +29,7 @@ export function keepAccountWidth(width: number | null): void {
       localStorage.removeItem(KEY)
       localStorage.removeItem(HEIGHTS_KEY)
       localStorage.removeItem(RUNS_KEY)
+      localStorage.removeItem(SITES_KEY)
       localStorage.removeItem(FREE_KEY)
     }
   } catch {
@@ -117,5 +119,30 @@ export function keepRan(campaign: string, ran: boolean): void {
     )
   } catch {
     // Storage is off: the last two tabs come in with the name.
+  }
+}
+
+/** The game sites this campaign was on last time (`Sites`), so their buttons have their room from the first frame. */
+export function sitesBefore(campaign: string): string[] {
+  try {
+    const kept: unknown = JSON.parse(localStorage.getItem(SITES_KEY) ?? '{}')
+    const sites = (kept as Record<string, unknown> | null)?.[campaign]
+    return Array.isArray(sites) ? sites.filter(site => typeof site === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+export function keepSites(campaign: string, sites: readonly string[]): void {
+  if (sitesBefore(campaign).join() === sites.join()) return
+  try {
+    const kept = Object.entries(JSON.parse(localStorage.getItem(SITES_KEY) ?? '{}') as object)
+    const rest = kept.filter(([id]) => id !== campaign).slice(1 - RUNS_KEPT)
+    localStorage.setItem(
+      SITES_KEY,
+      JSON.stringify(Object.fromEntries(sites.length ? [...rest, [campaign, sites]] : rest))
+    )
+  } catch {
+    // Storage is off: the buttons come in with the name.
   }
 }

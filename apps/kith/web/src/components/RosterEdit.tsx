@@ -15,6 +15,7 @@ import {
   type RosterSignup
 } from '../roster.ts'
 import { useCopy, useListPlace } from '../said.ts'
+import { useNarrow } from '../narrow.ts'
 import { Face } from './Face.tsx'
 import { PersonPick } from './ServerPick.tsx'
 import { Asking, SignUps } from './SignUps.tsx'
@@ -272,7 +273,7 @@ function question(asked: Asked | null) {
   }
 }
 
-/** One person: who they are and who they play, the button for that, and the rest under More. */
+/** One person: who they are and who they play, the button for that, and the rest under More. On a phone it is all under More. */
 function Row({
   member,
   busy,
@@ -306,6 +307,8 @@ function Row({
     )
   }
   const gm = role === 'gm'
+  const inMenu = useNarrow() || (gm && !characterName)
+  const words = `${characterName ? 'Edit' : 'Add'} character`
   const press = (act: () => void) => () => {
     if (!busy) act()
   }
@@ -349,19 +352,15 @@ function Row({
         </form>
       ) : (
         <div className="short-row-acts">
-          {gm && !characterName ? null : (
-            <Button
-              size="sm"
-              label={`${characterName ? 'Edit' : 'Add'} character: ${person.name}`}
-              onClick={open}
-            >
-              {characterName ? 'Edit character' : 'Add character'}
+          {inMenu ? null : (
+            <Button size="sm" label={`${words}: ${person.name}`} onClick={open}>
+              {words}
             </Button>
           )}
           <Menu label={`More for ${person.name}`}>
-            {gm && !characterName ? (
+            {inMenu ? (
               <button type="button" onClick={press(open)}>
-                Add character
+                {words}
               </button>
             ) : null}
             <button type="button" onClick={press(() => ask(gm ? 'player' : 'gm'))}>

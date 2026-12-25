@@ -3,7 +3,7 @@ import { ApiError, useCirclePublicPage, useMe } from '../api.ts'
 import { signInHref } from '../signin.ts'
 import { usePageTitle } from '../title.ts'
 import { Header } from '../components/Header.tsx'
-import { GameGrid } from './Games.tsx'
+import { GameGrid } from '../components/GameGrid.tsx'
 import { NotFoundPage } from './NotFound.tsx'
 import { SplitPage } from '../components/SplitPage.tsx'
 import { Unloaded } from '../components/Notice.tsx'
@@ -53,7 +53,7 @@ export function CirclePublic() {
                   ) : null}
                 </p>
               ) : null}
-              {live.length ? <GameGrid games={live} /> : null}
+              {live.length ? <GameGrid games={live} level={2} /> : null}
               {data.hidden > 0 && data.games.length > 0 ? (
                 <p className="muted">
                   {data.hidden === 1

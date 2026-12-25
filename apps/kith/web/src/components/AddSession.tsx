@@ -124,19 +124,24 @@ export function AddSession({
               ? `Everybody signed up is asked to it. Add as many as you need. Clear the name to make it Session ${plan.firstSessionNumber}, the first regular one.`
               : plan.cadence.stated
                 ? 'A Session 0, a special or an extra evening. To replace a regular session, call it off first.'
-                : 'A Session 0, or whenever you next play. Leave the name empty to number it.'}
+                : 'A Session 0, or whenever you next play.'}
           </p>
           <div className="row">
             <div className="field" style={{ flex: '1 1 200px' }}>
-              <label htmlFor="as-title">{named ? 'Name' : 'Name (empty: the next number)'}</label>
+              <label htmlFor="as-title">Name</label>
               <input
                 id="as-title"
                 value={title}
                 maxLength={60}
                 placeholder="Session 0"
-                {...needs.mark('as-title')}
+                {...needs.mark('as-title', named ? undefined : 'as-title-hint')}
                 onChange={e => set({ title: e.target.value })}
               />
+              {named ? null : (
+                <p className="hint" id="as-title-hint">
+                  Leave it empty for the next number.
+                </p>
+              )}
               {needs.say('as-title')}
             </div>
             <HoursFields

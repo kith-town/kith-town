@@ -80,6 +80,9 @@ export class StSearch extends StElement {
         color: var(--_ink);
         font: var(--_text-input) / 1.3 var(--_font-body);
       }
+      input:focus-visible {
+        ${ringInside}
+      }
       :host([variant='hero']) input {
         min-block-size: 3.5rem;
         padding-inline: var(--_space-4);

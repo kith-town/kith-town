@@ -236,7 +236,7 @@ test('a page shows its parts and the footer once every answer is in, not one by 
     await page.route(`**${path}`, route => route.fulfill({ json: CAMPAIGN[path] }))
   await page.goto('/games?show=run')
   const footer = page.locator('st-footer.site-footer')
-  const row = page.locator('.table-list-name')
+  const row = page.locator('st-campaign-row')
   await expect(page.getByRole('heading', { level: 1, name: 'Campaigns' })).toBeVisible()
   await expect(row).toBeAttached()
   await expect(row).toBeHidden()

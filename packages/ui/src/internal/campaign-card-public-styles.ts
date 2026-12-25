@@ -96,7 +96,7 @@ export const publicStyles: CSSResult = css`
     gap: var(--_space-1);
     padding: calc(var(--_space-5) + 2px) var(--_space-4) var(--_space-3);
   }
-  h3 {
+  .name {
     margin: 0;
     font: 700 var(--_text-lg) / 1.15 var(--_font-display);
     letter-spacing: -0.02em;

@@ -10,7 +10,7 @@ import { RUN_ONE, signUpHref } from '../signin.ts'
 import { ModeArt } from '../components/ModeArt.tsx'
 import { Header } from '../components/Header.tsx'
 import { clearFarewell, farewell } from '../farewell.ts'
-import { useOpenGame } from './Games.tsx'
+import { useOpenGame } from '../components/GameGrid.tsx'
 
 /** The first circle's slug, as drizzle/0027_circles.sql made it (its id, `FIRST_CIRCLE_ID`, too): Kith's own tables. */
 const HOME_CIRCLE_SLUG = 'kith'

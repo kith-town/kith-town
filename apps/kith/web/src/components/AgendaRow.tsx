@@ -244,7 +244,7 @@ export function AgendaRow({
     within !== null ? (
       // On its campaign's own page, a link would only lead back there.
       runs ? (
-        toSession(session ?? row.title, 'title-link')
+        toSession(session ?? row.title, 'title-link to-session')
       ) : (
         <strong>{session ?? row.title}</strong>
       )

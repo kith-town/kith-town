@@ -55,7 +55,7 @@ export function Asking({
       </div>
       <div className="panel-body stack gap-8">
         {asks.length ? (
-          <ul className="people-list" ref={list}>
+          <ul className="people-list asking" ref={list}>
             {asks.map(ask => (
               <li key={ask.id}>
                 <span className="stack gap-4">

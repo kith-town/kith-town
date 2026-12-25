@@ -1,7 +1,7 @@
 /*
  * @kithtown/ui how-to: the look of a site's "How to use" section, over the HTML
- * `howToIndexHtml` and `howToTopicHtml` (`@kithtown/core/how-to`) return. It is a
- * page stylesheet, so the pages need no script. It reads the --st-* role tokens.
+ * `howToIndexHtml`, `howToTopicHtml`, `howToArticleHtml` and `howToNavHtml`
+ * (`@kithtown/core/how-to`) return. It is a page stylesheet, so the pages need no script. It reads the --st-* role tokens.
  *
  * Its selectors carry their class's weight, unlike page.css's: every site here
  * dresses bare `h2`, `p` and `a`, and those rules would win over a :where() and
@@ -16,7 +16,7 @@
   min-inline-size: 0;
   padding: var(--st-space-3, 0.75rem) var(--st-space-4, 1rem);
   border: 1px solid var(--st-line, #d5d9d0);
-  border-radius: var(--st-radius, 0.5rem);
+  border-radius: var(--st-radius-lg, 0.75rem);
   background: var(--st-raised, #fff);
 }
 :is(.st-how-to-group, .st-how-to-lists) h2 {
@@ -25,12 +25,12 @@
     700 var(--st-text-lg, 1.25rem) / 1.3
     var(--st-font-display, var(--st-font-body, system-ui, sans-serif));
 }
-:is(.st-how-to-index, .st-how-to-topic) :is(ul, ol) {
+:is(.st-how-to-index, .st-how-to-topic, .st-how-to-nav) :is(ul, ol) {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-:is(.st-how-to-index, .st-how-to-topic) :is(p, li) {
+:is(.st-how-to-index, .st-how-to-topic, .st-how-to-nav) :is(p, li) {
   margin: 0;
 }
 .st-how-to-group li {
@@ -54,15 +54,15 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--st-space-6, 2.5rem);
 }
-.st-how-to-topic > nav > p {
+:is(.st-how-to-topic > nav, .st-how-to-nav) > p {
   color: var(--st-ink-muted, #5b6258);
   font-size: var(--st-text-sm, 0.875rem);
   font-weight: 600;
 }
-.st-how-to-topic > nav > ul + p {
+:is(.st-how-to-topic > nav, .st-how-to-nav) > ul + p {
   padding-block-start: var(--st-space-3, 0.75rem);
 }
-.st-how-to-topic > nav a {
+:is(.st-how-to-topic > nav, .st-how-to-nav) a {
   display: block;
   margin-inline: -0.5rem;
   padding: 0.3rem 0.5rem;
@@ -70,10 +70,10 @@
   color: var(--st-ink, #1b1f1a);
   text-decoration: none;
 }
-.st-how-to-topic > nav a:hover {
+:is(.st-how-to-topic > nav, .st-how-to-nav) a:hover {
   text-decoration: underline;
 }
-.st-how-to-topic > nav [aria-current] {
+:is(.st-how-to-topic > nav, .st-how-to-nav) [aria-current] {
   background: var(--st-raised, #fff);
   box-shadow: inset 0 0 0 1px var(--st-line-strong, #7a8276);
   font-weight: 600;
@@ -135,7 +135,7 @@
   text-decoration: none;
 }
 @media (width >= 52rem) {
-  .st-how-to-topic {
+  .st-how-to-topic:has(> nav) {
     grid-template-columns: 14rem minmax(0, 1fr);
   }
   .st-how-to-topic > nav {

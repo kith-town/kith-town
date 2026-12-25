@@ -34,7 +34,7 @@ for (const [name, over, says, buttons] of [
     ['Ask to join', 'Not interested any more']
   ],
   ['on the waitlist', { mine: 'waitlisted' }, /told when one opens up/, ['Leave the waitlist']],
-  ['running', { state: 'RUNNING' }, / answers\./, ['Ask to join']],
+  ['running', { state: 'RUNNING' }, / says yes or no\./, ['Ask to join']],
   ['full', { taken: 5, capacity: 5 }, /asks for no seat/, ['Join the waitlist', 'Interested']]
 ] as const) {
   test(`a campaign’s page says where you stand: ${name}`, async ({ page }) => {
@@ -127,7 +127,7 @@ test('signed out, asking to join leads to a form that says what it is for', asyn
   })
   // Every tab of it shows somebody signed out the same page.
   await page.goto('/games/lantern-road/party')
-  await expect(page.getByText('4 of 5 seats open')).toBeVisible()
+  await expect(page.getByText('4 seats open')).toBeVisible()
   await page.getByRole('link', { name: 'Ask to join' }).click()
   const name = CAMPAIGN_HOME.listing.name
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Join ${name}`)
@@ -228,7 +228,10 @@ test('somebody signed up can be taken out before it starts', async ({ page }) =>
   await expect(page.getByText('Wren is out of the campaign.')).toBeVisible()
 })
 
-test('making somebody a ghost is said beside the party, and undone there', async ({ page }) => {
+test('making somebody a ghost is said beside the party, and undone there', async ({
+  page,
+  isMobile
+}) => {
   const seated = (ghost: boolean) =>
     party({
       joining: [],
@@ -255,7 +258,8 @@ test('making somebody a ghost is said beside the party, and undone there', async
   await page.getByRole('button', { name: /^Make a ghost/ }).click()
   await expect(page.getByText('Ada is a ghost now. They keep their seat.')).toBeVisible()
   // The row went: the keyboard is on the one that took its place.
-  await expect(page.getByRole('button', { name: 'Add character: Bram' })).toBeFocused()
+  const next = isMobile ? 'More for Bram' : 'Add character: Bram'
+  await expect(page.getByRole('button', { name: next })).toBeFocused()
   await page.getByRole('button', { name: 'Undo', exact: true }).click()
   await expect(page.getByText('Ada is back in the party.')).toBeVisible()
   expect(sent).toEqual([{ ghost: true }, { ghost: false }])

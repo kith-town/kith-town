@@ -75,14 +75,14 @@ export const look: CSSResult = css`
   label {
     display: grid;
     gap: var(--_space-1);
-    font-weight: 600;
+    font: 600 var(--_text-sm) / 1.4 var(--_font-body);
   }
   label.pick {
     display: flex;
     align-items: center;
     gap: var(--_space-2);
     min-block-size: var(--_tap);
-    font-weight: 400;
+    font: 400 var(--_text-md) / 1.4 var(--_font-body);
   }
   input:not([type]),
   textarea {
@@ -91,7 +91,7 @@ export const look: CSSResult = css`
     padding: var(--_space-2) var(--_space-3);
     border: var(--_border) solid var(--_line-strong);
     border-radius: var(--_radius);
-    background: var(--_raised);
+    background: var(--st-field-ground, var(--_raised));
     color: var(--_ink);
     font: var(--_text-md) / 1.4 var(--_font-body);
   }

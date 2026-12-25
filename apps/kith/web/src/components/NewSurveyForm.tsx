@@ -221,7 +221,7 @@ export function NewSurveyForm({
       <div className="panel-head label">
         <h2>Send a survey</h2>
       </div>
-      <form className="panel-body stack form gap-12" onSubmit={e => e.preventDefault()}>
+      <form className="panel-body stack form survey-form gap-12" onSubmit={e => e.preventDefault()}>
         <StillHere left={here ? { discard: () => start(from) } : null} busy={busy} />
         <label className="stack gap-4">
           Start from
@@ -281,7 +281,7 @@ export function NewSurveyForm({
             {...needs.mark('survey-title')}
             value={draft.title}
             maxLength={MAX_TITLE}
-            placeholder="Session zero"
+            placeholder="Session 0"
             onChange={e => change({ title: e.currentTarget.value })}
           />
           {needs.say('survey-title')}
@@ -294,7 +294,7 @@ export function NewSurveyForm({
               id={`survey-q${i}`}
               {...needs.mark(`survey-q${i}`)}
               rows={1}
-              style={{ minHeight: 0, fieldSizing: 'content' }}
+              style={{ minHeight: 44, fieldSizing: 'content' }}
               value={q.prompt}
               maxLength={500}
               aria-label={`Question ${i + 1}`}
@@ -341,12 +341,21 @@ export function NewSurveyForm({
             ) : null}
           </fieldset>
         ))}
-        <div className="row">
-          {full ? null : (
+        {full ? (
+          <p className="muted">That’s {MAX_QUESTIONS} questions, the most one takes.</p>
+        ) : (
+          <div className="row">
             <Button onClick={() => change({ questions: [...draft.questions, blankQuestion()] })}>
               Add a question
             </Button>
-          )}
+          </div>
+        )}
+        <div className="row">
+          {players > 0 ? (
+            <SendButton variant="primary" sending={busy} onClick={() => needs.ready() && sendIt()}>
+              Send to {players} {players === 1 ? 'player' : 'players'}
+            </SendButton>
+          ) : null}
           {own ? (
             changed ? (
               <SendButton
@@ -365,15 +374,7 @@ export function NewSurveyForm({
               Save as a template
             </SendButton>
           )}
-          {players > 0 ? (
-            <SendButton variant="primary" sending={busy} onClick={() => needs.ready() && sendIt()}>
-              Send to {players} {players === 1 ? 'player' : 'players'}
-            </SendButton>
-          ) : null}
         </div>
-        {full ? (
-          <p className="muted">That’s {MAX_QUESTIONS} questions, the most one takes.</p>
-        ) : null}
         {players === 0 ? <p className="muted">The campaign has no players to ask yet.</p> : null}
         {at === 'foot' ? outcome : null}
         <SafetyCredits questions={surveyOf(draft).questions} />

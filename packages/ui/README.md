@@ -143,6 +143,7 @@ a neutral fallback, so an unthemed page still reads.
 | `--st-ring`, `--st-ring-edge` | the two parts of the focus ring, light then dark, so it shows on any ground (optional). `@kithtown/ui/focus.css` draws the same ring on the site's own controls |
 | `--st-dialog-radius`, `--st-dialog-head`, `--st-dialog-on-head`, `--st-heading-case`, `--st-button-case` | corners, head and lettering of dialogs, questions and safety cards (optional) |
 | `--st-pages-stick`, `--st-pages-ground` | `sticky` keeps a sheet's or campaign's row of pages at the top of a phone, on that ground (optional) |
+| `--st-field-ground` | the ground of a text field, where it isn't `--st-raised` (optional) |
 | `--st-font-body`, `--st-font-display`, `--st-font-mono` | type |
 | `--st-radius`, `--st-radius-lg`, `--st-shadow`, `--st-texture` | shape, depth, ground pattern |
 | `--st-text-*`, `--st-space-1`…`6`, `--st-tap`, `--st-motion` | scale (optional) |

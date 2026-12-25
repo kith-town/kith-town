@@ -201,6 +201,16 @@ describe('answering one', () => {
     expect((await inbox(ADA)).some(i => i.kind === 'survey')).toBe(false)
   })
 
+  it('of a closed one, waits for nobody who joined since', async () => {
+    const { id } = await send()
+    await env.DB.prepare('UPDATE surveys SET closed_at = 1000 WHERE id = ?').bind(id).run()
+    await env.DB.prepare('UPDATE campaign_members SET joined_at = 2000').run()
+    const { surveys } = (await (await call('GET', '/campaigns/umbra/surveys', GM)).json()) as {
+      surveys: { waiting: unknown[] }[]
+    }
+    expect(surveys[0]!.waiting).toEqual([])
+  })
+
   it("keeps each player's answers from the others; the GM reads them all", async () => {
     const { id } = await send()
     await call('PUT', `/surveys/${id}/answers`, ADA, { answers: { q1: 'Spiders' } })
@@ -214,11 +224,16 @@ describe('answering one', () => {
     expect((await call('GET', `/surveys/${id}`, STRANGER)).status).toBe(404)
     expect((await call('GET', `/surveys/${id}`, GM)).status).toBe(404)
     const results = (await (await call('GET', '/campaigns/umbra/surveys', GM)).json()) as {
+      campaign: string
+      players: number
       surveys: {
         answered: number
+        waiting: { id: string }[]
         answers: { person: { name: string }; answers: Record<string, string> }[]
       }[]
     }
+    expect(results.campaign).toBe('Umbra')
+    expect(results.surveys[0]!.waiting).toHaveLength(results.players - 1)
     expect(results.surveys[0]!.answered).toBe(1)
     expect(results.surveys[0]!.answers).toEqual([
       expect.objectContaining({

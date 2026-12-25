@@ -35,6 +35,9 @@ export function SaidNotice({ said, after = '' }: { said: Said | null; after?: st
   ) : null
 }
 
+/** What asking the party to move it is called, on its button and its form. */
+const ANOTHER = 'Ask for another date'
+
 type Asked = 'play' | 'lock' | 'cancel' | 'restore' | 'never'
 
 /** Those of them the GM hasn't already decided to play without. */
@@ -46,7 +49,7 @@ const playLabel = (plan: SessionPlan) =>
   holdingUp(plan).length ? 'Play without them' : 'Play as planned'
 
 /** The asks before an action the table hears about. */
-const asks = (
+export const asks = (
   plan: SessionPlan
 ): Record<
   Asked,
@@ -97,7 +100,7 @@ const OnSessions = ({ id }: { id: string | null }) =>
 
 /**
  * What its GM can do with a session: change its time or place, play without somebody, lock and unlock its date, call
- * it off, put it back on, or say a played one never happened. `polls` also asks the table for another day.
+ * it off, put it back on, or say a played one never happened. `polls` also asks the party for another date.
  */
 export function SessionMoves({
   plan,
@@ -113,16 +116,21 @@ export function SessionMoves({
 }) {
   const act = useSessionAct(plan.sessionId, plan.campaignId)
   const [asking, setAsking] = useState<Asked | null>(null)
-  const [changing, setChanging] = useState(false)
+  /** The one form open under the buttons. */
+  const [form, setForm] = useState<'change' | 'poll' | null>(null)
+  const turn = (which: 'change' | 'poll') => setForm(open => (open === which ? null : which))
   const ask = asking ? asks(plan)[asking] : null
   const run = (action: SessionAct, done?: () => void) =>
     act.mutate(action, done ? { onSuccess: done } : {})
   const changes = plan.can.change && plan.campaignId !== null
+  const changing = changes && form === 'change'
+  const asksDays = polls && plan.can.poll
+  const polling = asksDays && form === 'poll'
   // A refused form says so under its own button; anything else, or a form it no longer has, above the buttons.
   const refusal = (which: SessionAct['act']) =>
     act.isError && act.variables.act === which ? act.error.message : null
-  const pollRefused = plan.can.poll && !(changes && changing) ? refusal('poll') : null
-  const changeRefused = changes && changing ? refusal('change') : null
+  const pollRefused = polling ? refusal('poll') : null
+  const changeRefused = changing ? refusal('change') : null
   return (
     <>
       {act.isError && !pollRefused && !changeRefused ? <Failed>{act.error.message}</Failed> : null}
@@ -152,9 +160,19 @@ export function SessionMoves({
             type="button"
             expanded={changing}
             sending={act.isPending}
-            onClick={() => setChanging(open => !open)}
+            onClick={() => turn('change')}
           >
             Change time or place
+          </SendButton>
+        ) : null}
+        {asksDays ? (
+          <SendButton
+            type="button"
+            expanded={polling}
+            sending={act.isPending}
+            onClick={() => turn('poll')}
+          >
+            {ANOTHER}
           </SendButton>
         ) : null}
         {/* One button that turns: the keyboard stays on it, and nothing is asked, since it can be turned back.
@@ -195,18 +213,18 @@ export function SessionMoves({
             ? 'The date is unlocked. Answers are open again.'
             : ''}
       </p>
-      {changes && changing ? (
+      {changing ? (
         <ChangeSession
           session={plan}
           busy={act.isPending}
           refused={changeRefused}
           send={(change, words) =>
             run({ act: 'change', ...change }, () => {
-              setChanging(false)
+              setForm(null)
               onChanged({ plan, words })
             })
           }
-          close={() => setChanging(false)}
+          close={() => setForm(null)}
         />
       ) : null}
       {plan.openPollIds.length ? (
@@ -223,12 +241,18 @@ export function SessionMoves({
           />
         </div>
       ) : null}
-      {polls && plan.can.poll && !(changes && changing) ? (
+      {polling ? (
         <PollForm
           busy={act.isPending}
           refused={pollRefused}
           session={plan}
-          open={(slots, done) => act.mutate({ act: 'poll', slots }, { onSuccess: done })}
+          open={slots =>
+            run({ act: 'poll', slots }, () => {
+              setForm(null)
+              onChanged({ plan, words: `The party is asked for another date for ${plan.name}.` })
+            })
+          }
+          close={() => setForm(null)}
         />
       ) : null}
       <Confirm
@@ -258,12 +282,14 @@ function PollForm({
   busy,
   refused,
   session,
-  open
+  open,
+  close
 }: {
   busy: boolean
   refused: string | null
   session: { startsAt: number; endsAt: number }
-  open: (slots: { startsAt: number; endsAt: number }[], done: () => void) => void
+  open: (slots: { startsAt: number; endsAt: number }[]) => void
+  close: () => void
 }) {
   const usualMinutes = Math.round((session.endsAt - session.startsAt) / 60)
   const blank = (key: number): Day => ({
@@ -276,11 +302,18 @@ function PollForm({
   const needs = useMissing(daysMissing('poll', days))
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    if (needs.ready()) open(slots, () => setDays([blank(0)]))
+    if (needs.ready()) open(slots)
   }
+  // Opened below its button, so the keyboard goes to the first field.
+  const form = useRef<HTMLFormElement>(null)
+  useEffect(() => {
+    form.current?.querySelector<HTMLElement>('input, select')?.focus()
+  }, [])
   return (
-    <form className="stack gap-8" onSubmit={submit}>
-      <p className="label">Ask the party for a day: the ones that might work</p>
+    <form ref={form} className="stack gap-8" aria-label={ANOTHER} onSubmit={submit}>
+      <p className="muted">
+        Pick the days that might work. The party says which they can make, and you settle on one.
+      </p>
       <DayRows
         id="poll"
         days={days}
@@ -296,6 +329,9 @@ function PollForm({
           </Button>
         ) : null}
         <SubmitButton sending={busy}>Ask the party</SubmitButton>
+        <SendButton type="button" sending={busy} onClick={close}>
+          Cancel
+        </SendButton>
       </div>
       {refused ? <Failed>{refused}</Failed> : null}
     </form>

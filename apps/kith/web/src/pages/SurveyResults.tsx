@@ -24,7 +24,7 @@ export function SurveyResults() {
   const together = useTogether(surveyId)
   const survey = surveys.data?.surveys.find(one => one.id === surveyId)
   usePageTitle(survey?.title)
-  const back = <Back slug={slug} />
+  const back = <Back slug={slug} campaign={surveys.data?.campaign} />
   if (surveys.data && !survey)
     return (
       <SplitPage over={back} name="No such survey">
@@ -59,9 +59,9 @@ export function SurveyResults() {
   )
 }
 
-const Back = ({ slug }: { slug: string }) => (
+const Back = ({ slug, campaign }: { slug: string; campaign: string | undefined }) => (
   <Link to="/games/$slug/surveys" params={{ slug }} className="halves-back">
-    Surveys
+    {campaign ? `${campaign} surveys` : 'Surveys'}
   </Link>
 )
 
@@ -118,6 +118,14 @@ function Side({
           </div>
         </SideNav>
       ) : null}
+      {survey.waiting.length ? (
+        <div>
+          <h2 className="side-head">
+            {survey.closedAt === null ? 'Not answered yet' : 'Didn’t answer'}
+          </h2>
+          <p className="side-line">{survey.waiting.map(person => person.name).join(', ')}</p>
+        </div>
+      ) : null}
     </>
   )
 }
@@ -150,19 +158,26 @@ function All({ survey }: { survey: Survey }) {
     )
   return survey.questions.map(q => {
     const said = survey.answers.filter(a => a.answers[q.id])
+    const skipped = survey.answers.filter(a => !a.answers[q.id])
     return (
       <section key={q.id} className="panel answers">
         <h2>{q.prompt}</h2>
         {said.length === 0 ? (
           <p className="muted">Nobody answered this one.</p>
         ) : q.kind === 'choice' ? (
-          <Choices question={q} said={said} />
+          <Choices question={q} said={said} skipped={skipped} />
         ) : (
           <dl>
             {said.map(a => (
               <div key={a.person.id}>
                 <dt>{a.person.name}</dt>
                 <dd>{a.answers[q.id]}</dd>
+              </div>
+            ))}
+            {skipped.map(a => (
+              <div key={a.person.id}>
+                <dt>{a.person.name}</dt>
+                <dd className="muted">Skipped</dd>
               </div>
             ))}
           </dl>
@@ -173,7 +188,15 @@ function All({ survey }: { survey: Survey }) {
 }
 
 /** Each choice with how many picked it, a bar as long as their share, and who they are. */
-function Choices({ question, said }: { question: Question; said: Answer[] }) {
+function Choices({
+  question,
+  said,
+  skipped
+}: {
+  question: Question
+  said: Answer[]
+  skipped: Answer[]
+}) {
   return (
     <ul className="choices">
       {(question.choices ?? []).map(choice => {
@@ -191,6 +214,13 @@ function Choices({ question, said }: { question: Question; said: Answer[] }) {
           </li>
         )
       })}
+      {skipped.length ? (
+        <li className="none">
+          <span className="choice">Skipped</span>
+          <span className="num">{skipped.length}</span>
+          <span className="muted">{skipped.map(a => a.person.name).join(', ')}</span>
+        </li>
+      ) : null}
     </ul>
   )
 }

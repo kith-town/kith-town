@@ -9,6 +9,7 @@ import { Refused } from '../components/Refused.tsx'
 import { useIntent } from '../api.ts'
 import { useCampaign } from '../campaign.ts'
 import { Answers, silenceIsYes, takesAnswers } from '../components/AgendaRow.tsx'
+import { TheirAnswer, usePartyOf } from '../components/TheirAnswer.tsx'
 
 /** How it stands, where that isn't the usual: simply on. */
 const STATE: Record<string, string> = {
@@ -18,14 +19,15 @@ const STATE: Record<string, string> = {
   CANCELLED: 'Called off'
 }
 
-const INTENT = { in: 'In', out: 'Out', maybe: 'Maybe' } as const
-
 /** Where it stands, in words. */
 function standing(plan: SessionPlan): string {
   const q = plan.quorum
   const out = listed(outOf(plan))
   if (plan.state === 'CANCELLED') return 'It’s called off.'
-  if (plan.state === 'PLAYED') return `${plan.roster.filter(r => r.attended).length} came.`
+  if (plan.state === 'PLAYED') {
+    const missed = plan.roster.filter(r => r.attended === false).length
+    return `${plan.roster.filter(r => r.attended).length} came${missed ? `, ${missed} didn’t` : ''}.`
+  }
   if (plan.openPollIds.length)
     return plan.state === 'JEOPARDY'
       ? 'It’s on hold while the party picks another date.'
@@ -74,7 +76,7 @@ function YourAnswer({ sessionId }: { sessionId: string }) {
   const intent = useIntent()
   if (!row?.canAnswer || !takesAnswers(row)) return null
   return (
-    <>
+    <div className="panel-body">
       <div className="row gap-12">
         <span>Your answer</span>
         <Answers row={row} intent={intent} simple={silenceIsYes(row)} />
@@ -84,7 +86,7 @@ function YourAnswer({ sessionId }: { sessionId: string }) {
           <Refused error={intent.error} />
         </Failed>
       ) : null}
-    </>
+    </div>
   )
 }
 
@@ -98,17 +100,16 @@ export function SessionBody({
   onCalledOff?: (plan: SessionPlan) => void
   onChanged: (said: Said) => void
 }) {
-  const q = plan.quorum
   // Somebody who no longer plays keeps their old answer, which counts for nothing: last, and without it.
   const roster = [...plan.roster.filter(r => !r.ghost), ...plan.roster.filter(r => r.ghost)]
-  // Once it's over, silence is no answer: they may have joined since.
-  const over = plan.state === 'CANCELLED' || plan.state === 'PLAYED'
-  const silent = q.rule === 'unanimous' && !over ? 'No answer, so in' : 'No answer yet'
+  const party = usePartyOf(roster)
+  // One given a name of its own, such as an episode's, is still its number in every sentence.
+  const own = useCampaign().home?.past.find(one => one.sessionId === plan.sessionId)?.title
   return (
     <>
       <section className="panel">
         <div className="panel-head label">
-          <h2>{plan.name}</h2>
+          <h2>{own && own !== plan.name ? `${plan.name}, ${own}` : plan.name}</h2>
           <span className="muted">{STATE[plan.state]}</span>
         </div>
         <div className="panel-body stack gap-12">
@@ -144,30 +145,24 @@ export function SessionBody({
           <div className="panel-head label">
             <h2>Who’s coming</h2>
           </div>
-          <div className="panel-body stack">
-            <YourAnswer sessionId={plan.sessionId} />
-            {roster.length ? (
-              <ul className="people-list">
-                {roster.map(r => (
-                  <li key={r.userId}>
-                    <span>{r.name}</span>
-                    <span className={r.intent && !r.ghost ? `answer ${r.intent}` : 'muted'}>
-                      {r.ghost
-                        ? 'Ghost'
-                        : r.intent
-                          ? INTENT[r.intent]
-                          : r.onRoster
-                            ? silent
-                            : 'No answer yet'}
-                      {r.note && !r.ghost ? ` · ${r.note}` : ''}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="empty">Nobody’s in the party yet.</p>
-            )}
-          </div>
+          <YourAnswer sessionId={plan.sessionId} />
+          {party.length ? (
+            <ul className="short-rows ruled">
+              {party.map(({ who, gm, face }) => (
+                <li key={who.userId}>
+                  {face}
+                  <div className="short-row-words">
+                    <strong>{who.name}</strong>
+                    {gm ? <span className="gm-word"> GM</span> : null}
+                    {who.note && !who.ghost ? <p className="muted">{who.note}</p> : null}
+                  </div>
+                  <TheirAnswer plan={plan} who={who} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="panel-body muted">Nobody’s in the party yet.</p>
+          )}
         </section>
       )}
       <Recaps plan={plan} />

@@ -91,7 +91,7 @@ function PastRow({
   if (editing) {
     return (
       <li className="past-session">
-        <span className="num muted past-date">{onDay(session.startsAt)}</span>
+        <strong className="num past-date">{onDay(session.startsAt)}</strong>
         <form
           ref={opened}
           className="row past-edit"
@@ -135,28 +135,30 @@ function PastRow({
     session.title ?? (session.number === null ? 'A session' : `Session ${session.number}`)
   // Rows repeat these buttons, so each says which session it is for.
   const called = `${title}, ${onDay(session.startsAt)}`
+  // A name of its own leaves its number to the line under it, with who came.
+  const under = [
+    session.title && session.number !== null ? `Session ${session.number}` : null,
+    played ? `${played.came} came` : null,
+    played?.missed ? `${played.missed} didn’t` : null,
+    played?.unrecorded ? `${played.unrecorded} not written down` : null
+  ].filter(Boolean)
   return (
     <li className="past-session">
-      <span className="num muted past-date">{onDay(session.startsAt)}</span>
-      <span className="past-title">
+      <strong className="num past-date">{onDay(session.startsAt)}</strong>
+      <div className="past-title">
         {played ? (
-          <>
-            <Link
-              to="/games/$slug/sessions/$sessionId"
-              params={{ slug: id, sessionId: session.sessionId }}
-            >
-              {title}
-            </Link>
-            <span className="muted num">
-              {' '}
-              · {played.came} came{played.missed ? `, ${played.missed} didn’t` : ''}
-              {played.unrecorded ? `, ${played.unrecorded} not written down` : ''}
-            </span>
-          </>
+          <Link
+            className="title-link to-session"
+            to="/games/$slug/sessions/$sessionId"
+            params={{ slug: id, sessionId: session.sessionId }}
+          >
+            {title}
+          </Link>
         ) : (
-          title
+          <strong>{title}</strong>
         )}
-      </span>
+        {under.length ? <p className="muted num">{under.join(', ')}</p> : null}
+      </div>
       {session.recaps.length ? (
         <Button
           className="past-name"
