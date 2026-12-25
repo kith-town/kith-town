@@ -159,6 +159,13 @@ describe("a circle's settings", () => {
     expect(
       (await api('PUT', `/circles/${FIRST_CIRCLE_ID}/settings/${H}`, cookie, { value: -1 })).status
     ).toBe(400)
+    const hour = `/circles/${FIRST_CIRCLE_ID}/settings/${SETTING_KEYS.dayOfHour}`
+    for (const [value, status] of [
+      [24, 400],
+      ['', 400],
+      [0, 200]
+    ])
+      expect((await api('PUT', hour, cookie, { value })).status).toBe(status)
   })
 
   it("are nobody else's: a campaign's GM, a player, another circle's owner, nobody signed in", async () => {

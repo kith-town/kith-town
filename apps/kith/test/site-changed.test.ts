@@ -1,4 +1,4 @@
-import { circleFor } from '../src/site-campaigns.ts'
+import { myCampaigns } from '../src/circles/own.ts'
 import { createExecutionContext, env, waitOnExecutionContext } from 'cloudflare:test'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { updateCampaign } from '../src/campaigns/write.ts'
@@ -164,7 +164,7 @@ describe('a campaign changed on its game site', () => {
     ).all()
     expect(zone.results).toEqual([{ key: 'timezone', value: '"America/New_York"' }])
     // Not where the campaigns they make themselves will go.
-    expect(await circleFor(env, 'salvageunion', PLAYER)).not.toBe(
+    expect(await myCampaigns(env, PLAYER, 'salvageunion')).not.toBe(
       await env.DB.prepare('SELECT circle_id FROM campaigns').first('circle_id')
     )
     expect(await changed({ siteCampaignId: 'g1', name: 'Mine still' })).toBe('none')

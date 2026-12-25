@@ -34,7 +34,6 @@ function useAddSession(id: string) {
         // A first regular session puts everybody signed up on its roster.
         ['roster-members', id],
         ['agenda'],
-        ['games'],
         ['inbox'],
         ['home'],
         ['homes']

@@ -1,7 +1,7 @@
 import type { PersonId } from '../../people.ts'
 import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
 import type { Context } from 'hono'
-import { eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { circleOf } from '../../circles/index.ts'
 import { claimedElsewhere } from '../../circles/discord-ids.ts'
 import { isProjectable } from '../../projection/target.ts'
@@ -17,6 +17,7 @@ import { SETTING_DEFAULTS, SETTING_KEYS, settingOr } from '../../db/settings.ts'
 import type { Env } from '../../env.ts'
 import { organiserSeenIn } from '../../hub/organiser-seen.ts'
 import { canAct } from '../../hub/visibility.ts'
+import { GAME_WORD_LIMITS, WordsConflict, gameWordsOf, putGameWords } from '../../cms/game-words.ts'
 import { CURRENT_ORIGIN } from '../../http/legacy-host.ts'
 import { Id, body, json, keepAliveOf, refusal, refuse, writeGuard, type V1Env } from './http.ts'
 import { syncSitesAfter } from '../../site-seats.ts'
@@ -44,19 +45,17 @@ import { MoveRefused, moveTable } from '../../circles/move.ts'
 const STATE = z.enum(['FORMING', 'RUNNING', 'HIATUS', 'CONCLUDED'])
 const WIRING = ['discordChannelId', 'discordRoleId', 'discordVoiceChannelId', 'staging'] as const
 export const SNOWFLAKE = z.string().regex(/^\d{15,21}$/, 'a Discord id')
+/** The game a campaign plays, in its GM's words. */
+export const System = z.string().trim().max(GAME_WORD_LIMITS.system).openapi({
+  description: 'The game it plays, in your words, as its page names it: "Daggerheart".'
+})
 const count = (description: string) =>
   z.number().int().min(0).max(1000).nullable().optional().openapi({ description })
 
 const CampaignEdit = z
   .object({
     name: z.string().trim().min(1).max(100).optional(),
-    gameId: z
-      .string()
-      .min(1)
-      .max(80)
-      .nullable()
-      .optional()
-      .openapi({ description: 'One of its circle’s games, or null.' }),
+    system: System.nullable().optional(),
     recurrenceAnchor: z
       .number()
       .int()
@@ -152,6 +151,7 @@ const editRoute = createRoute({
       'Not sent from Kith.town, or a Discord setting only whoever runs its circle may change'
     ),
     404: refusal('Not a campaign you run'),
+    409: refusal('Its address can’t carry a game system; the other fields are saved'),
     415: refusal('Not JSON')
   }
 })
@@ -185,7 +185,7 @@ const moveRoute = createRoute({
   summary:
     'Move a campaign to another circle you run: out of one with a Discord server, only before anybody signs up and before it has sessions or a poll',
   description:
-    'Its Discord channel, role, voice channel and game are the old circle’s, so they are cleared; pick the new circle’s own. Out of a circle with no server it goes with its players, sessions and polls.',
+    'Its Discord channel, role and voice channel are the old circle’s, so they are cleared; pick the new circle’s own. Out of a circle with no server it goes with its players, sessions and polls.',
   request: {
     params: Id,
     ...body(z.object({ circleId: z.string().min(1).max(80) }).strict())
@@ -319,6 +319,22 @@ export async function placeAsked(
     : 'Kith.town can’t find that voice channel for this campaign.'
 }
 
+/**
+ * Said in its GM's words, a campaign's game is no longer the one picked from its circle's old list,
+ * whose name would show again wherever theirs is empty. It keeps the length it took from that one.
+ */
+async function leaveCatalog(env: Env, { id, gameId }: { id: string; gameId: string | null }) {
+  if (gameId === null) return
+  const { campaigns } = schema
+  await db(env)
+    .update(campaigns)
+    .set({
+      gameId: null,
+      durationMinutes: sql`coalesce(${campaigns.durationMinutes}, (SELECT default_duration_minutes FROM games WHERE id = ${gameId}))`
+    })
+    .where(and(eq(campaigns.id, id), eq(campaigns.gameId, gameId)))
+}
+
 /** The plan, read afresh, as `CampaignPlan` says it, so a wider row can't leak a field. */
 export async function planOf(
   env: Env,
@@ -337,13 +353,11 @@ export async function planOf(
   const { made, others, off, highest, byHand } = await regularSessions(env, campaignId, now)
   const played = others.filter(one => one.startsAt <= now).sort((a, b) => b.startsAt - a.startsAt)
   const isBefore = (one: { number: number }) => one.number < (made[0]?.number ?? 0)
-  const games = await db(env)
-    .select({ id: schema.games.id, name: schema.games.name, circleId: schema.games.circleId })
-    .from(schema.games)
-    .all()
+  const { system } = await gameWordsOf(env, campaign)
   return CampaignPlan.parse({
     ...page,
     circleId,
+    system: system ?? page.gameName,
     usualMinutes: await usualMinutes(env, campaign),
     // Of those played, only the last one says how soon the next can be: and, played out of turn, the last numbered before it.
     regular: {
@@ -380,11 +394,7 @@ export async function planOf(
     makingOn: await makingOn(env, campaign.id),
     canMakeOn: (await tablesToLink(env, userId, campaign.id)).length > 0,
     // What the form shows is the site's flag; the write asks afresh (`runsCircle`).
-    runsCircle: await organiserSeenIn(env, userId, circleId),
-    games: games
-      .filter(g => circleOf(g) === circleId)
-      .map(({ id, name }) => ({ id, name }))
-      .sort((a, b) => a.name.localeCompare(b.name))
+    runsCircle: await organiserSeenIn(env, userId, circleId)
   })
 }
 
@@ -429,28 +439,6 @@ export function campaignRoutes(v1: OpenAPIHono<V1Env>) {
         'Only whoever runs its circle can change its Discord channels, its role or whether it is a test.'
       )
     }
-    // An explicit null unlinks the game: there is then none to agree with.
-    const gameId = edit.gameId !== undefined ? edit.gameId : campaign.gameId
-    if (gameId && (edit.gameId || edit.staging !== undefined)) {
-      const game = await db(c.env)
-        .select({ circleId: schema.games.circleId, staging: schema.games.staging })
-        .from(schema.games)
-        .where(eq(schema.games.id, gameId))
-        .get()
-      if (edit.gameId && (!game || circleOf(game) !== circleId))
-        return refuse(c, 'invalid', 'That isn’t one of its circle’s games.')
-      // A test game is played at test tables, and only there: either way round, its posts would land in the wrong channel.
-      const testTable = edit.staging ?? campaign.staging === 1
-      if (game && (game.staging === 1) !== testTable) {
-        return refuse(
-          c,
-          'invalid',
-          testTable
-            ? 'A test campaign plays a test game.'
-            : 'A test game is played only in a test campaign.'
-        )
-      }
-    }
     // A table's channels and role are its own circle's, never another circle's. Only the ids this edit changes are asked.
     const newIds = (['discordChannelId', 'discordRoleId', 'discordVoiceChannelId'] as const)
       .filter(key => edit[key] !== undefined && edit[key] !== campaign[key])
@@ -463,7 +451,7 @@ export function campaignRoutes(v1: OpenAPIHono<V1Env>) {
       )
     }
     try {
-      const { sessionsMade = 'leave', ...input } = edit
+      const { sessionsMade = 'leave', system, ...input } = edit
       await updateCampaign(
         c.env,
         campaign.id,
@@ -471,7 +459,12 @@ export function campaignRoutes(v1: OpenAPIHono<V1Env>) {
         userId,
         MOVING[sessionsMade]
       )
+      if (system !== undefined) {
+        await putGameWords(c.env, campaign, { system }, userId)
+        await leaveCatalog(c.env, campaign)
+      }
     } catch (error) {
+      if (error instanceof WordsConflict) return refuse(c, 'conflict', error.message)
       if (error instanceof InvalidCampaign) return refuse(c, 'invalid', error.message)
       throw error
     }

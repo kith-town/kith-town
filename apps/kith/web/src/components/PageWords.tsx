@@ -22,19 +22,19 @@ export function PageWords({ id }: { id: string }) {
   )
 }
 
-type Draft = Record<keyof GameWords, string>
+/** Its game system is one of its Settings (`GameSystem`). */
+type Field = Exclude<keyof GameWords, 'system'>
+type Draft = Record<Field, string>
 const draftOf = (w: GameWords): Draft => ({
   tagline: w.tagline ?? '',
-  system: w.system ?? '',
   pitch: w.pitch ?? '',
   heroUrl: w.heroUrl ?? '',
   logoUrl: w.logoUrl ?? '',
   soundUrl: w.soundUrl ?? ''
 })
 
-const LABELS: Record<keyof GameWords, string> = {
+const LABELS: Record<Field, string> = {
   tagline: 'Tagline',
-  system: 'Game system, in your words',
   pitch: 'The pitch',
   heroUrl: 'Cover image',
   logoUrl: 'Logo',
@@ -68,22 +68,13 @@ function WordsForm({ id, kept, words }: { id: string; kept: string; words: GameW
       <div className="panel-body stack gap-16">
         <StillHere left={form.left} busy={busy} />
         <div className="row">
-          <div className="field">
+          <div className="field" style={{ flex: '1 1 260px' }}>
             <label htmlFor="tw-tagline">Tagline</label>
             <input
               id="tw-tagline"
               value={draft.tagline}
               maxLength={140}
               onChange={e => set('tagline')(e.target.value)}
-            />
-          </div>
-          <div className="field" style={{ flex: '0 1 220px' }}>
-            <label htmlFor="tw-system">Game system, in your words</label>
-            <input
-              id="tw-system"
-              value={draft.system}
-              maxLength={80}
-              onChange={e => set('system')(e.target.value)}
             />
           </div>
         </div>

@@ -128,7 +128,7 @@ export function Conclude({ plan }: { plan: CampaignPlan }) {
   return (
     <section className="panel" id="conclude">
       <div className="panel-head label">
-        <h2>Conclude campaign</h2>
+        <h2>Break or conclude</h2>
       </div>
       <ul className="steps">
         {can('HIATUS') ? (

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Confirm } from '@kithtown/ui/react/confirm'
 import { useCampaignMove, type CampaignPlan } from '../api.ts'
-import { useCirclesIRun } from '../pages/CirclePage.tsx'
+import { useCirclesIRun } from '../circles.ts'
 import { Failed } from './Notice.tsx'
 import { useMissing } from '../missing.tsx'
 import { SendButton } from './SendButton.tsx'
@@ -11,7 +11,7 @@ import { SendButton } from './SendButton.tsx'
  * so a table made in the wrong one goes to the server its game is played on.
  * Out of a circle with a server, only while it is being set up (the API refuses once
  * anybody signs up or it has sessions or a poll); its
- * channels, role and game are the old circle's, so they are cleared.
+ * channels and role are the old circle's, so they are cleared.
  */
 export function MoveCircle({ plan }: { plan: CampaignPlan }) {
   const { circles } = useCirclesIRun()
@@ -24,7 +24,7 @@ export function MoveCircle({ plan }: { plan: CampaignPlan }) {
   const needs = useMissing({ 'move-circle': !picked && 'Pick a circle to move it to.' })
   if (!others.length) return null
   return (
-    <section className="panel">
+    <section className="panel" id="circle">
       <div className="panel-head label">
         <h2>Circle</h2>
         <span role="status">{said ?? ''}</span>
@@ -33,8 +33,8 @@ export function MoveCircle({ plan }: { plan: CampaignPlan }) {
         <p className="muted">
           Move the campaign to another circle you run. From a circle with a Discord server, only
           before anybody signs up and before it has sessions or a poll; from one without, at any
-          time, players and all. Its game system, and its Discord channel and role if it has them,
-          are then picked in the new circle.
+          time, players and all. Its Discord channel and role, if it has them, are then picked in
+          the new circle.
         </p>
         <div className="row">
           <select
@@ -64,7 +64,7 @@ export function MoveCircle({ plan }: { plan: CampaignPlan }) {
       <Confirm
         open={asking && picked !== undefined}
         heading={picked ? `Move the campaign to ${picked.name}?` : ''}
-        message="Its game system is cleared, and its Discord channel and role if it has them, for the new circle’s own to be picked. Its players keep their places, and Kith.town invites them to that circle’s Discord server if it has one."
+        message="Its Discord channel and role, if it has them, are cleared for the new circle’s own to be picked. Its players keep their places, and Kith.town invites them to that circle’s Discord server if it has one."
         confirmLabel="Move campaign"
         cancelLabel="Cancel"
         onStConfirm={() => {

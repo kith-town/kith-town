@@ -33,7 +33,7 @@ import { Moved } from './pages/Moved.tsx'
 import { Overview } from './pages/Overview.tsx'
 import { PartyTab } from './pages/PartyTab.tsx'
 import { SessionsTab } from './pages/SessionsTab.tsx'
-import { SettingsTab } from './pages/SettingsTab.tsx'
+import { SettingsPart, SettingsTab } from './pages/SettingsTab.tsx'
 import { Join } from './pages/Join.tsx'
 import { Invite } from './pages/Invite.tsx'
 import { Feedback } from './pages/Feedback.tsx'
@@ -55,7 +55,6 @@ import { WhatsNew } from './pages/WhatsNew.tsx'
 import { About } from './pages/About.tsx'
 import { Conduct } from './pages/Conduct.tsx'
 import { Inbox } from './pages/Inbox.tsx'
-import { CircleGamesTab } from './pages/CirclePage.tsx'
 import { SafetyTab } from './pages/SafetyTab.tsx'
 import { WikiPageTab, WikiTab } from './pages/WikiTab.tsx'
 import { SessionTab } from './pages/SessionTab.tsx'
@@ -108,7 +107,8 @@ function PublicOnly() {
     window.location.search
   ])
   // What only its GM opens is asked for by its GM: they sign in and are back at it.
-  const gms = /^\/games\/[^/]+\/(?:surveys(?:\/[^/]+)?|settings|sessions\/[^/]+)\/?$/.test(path)
+  const gms =
+    /^\/games\/[^/]+\/(?:surveys(?:\/[^/]+)?|settings(?:\/[^/]+)?|sessions\/[^/]+)\/?$/.test(path)
   const game = gms ? null : path.match(/^\/(?:games|table\/campaign)\/([^/]+)/)
   if (game)
     return <Navigate to="/games/$slug" params={{ slug: decodeURIComponent(game[1]!) }} replace />
@@ -246,6 +246,13 @@ const settings = createRoute({
   component: SettingsTab,
   staticData: { title: 'Settings' }
 })
+/** What Settings keep behind links of their own: `web/src/settings-parts.ts`. */
+const settingsPart = createRoute({
+  getParentRoute: () => campaign,
+  path: '/settings/$part',
+  component: SettingsPart,
+  staticData: { title: 'Settings' }
+})
 
 /** One survey's answers, everybody's or one player's: a page of its own, not a tab. */
 const surveyResults = createRoute({
@@ -328,18 +335,19 @@ const circles = createRoute({
     throw redirect({ to: '/games', search: { show: 'run', ...search }, replace: true })
   }
 })
+const toCircleSettings = ({ params }: { params: { id: string } }) => {
+  throw redirect({ to: '/circles/$id/settings', params, replace: true })
+}
 const circlePage = createRoute({
   getParentRoute: () => shell,
   path: '/circles/$id',
-  beforeLoad: ({ params }) => {
-    throw redirect({ to: '/circles/$id/settings', params, replace: true })
-  }
+  beforeLoad: toCircleSettings
 })
+/** A circle kept a list of games until a campaign named its own. */
 const circleGames = createRoute({
   getParentRoute: () => shell,
   path: '/circles/$id/games',
-  component: CircleGamesTab,
-  staticData: { title: 'Circle' }
+  beforeLoad: toCircleSettings
 })
 const circleSettings = createRoute({
   getParentRoute: () => shell,
@@ -529,7 +537,8 @@ const routeTree = rootRoute.addChildren([
       wikiPage,
       safety,
       surveys,
-      settings
+      settings,
+      settingsPart
     ]),
     surveyResults,
     gamePage,

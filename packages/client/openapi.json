@@ -2884,17 +2884,12 @@
             },
             "description": "Where it may go from here. Empty once concluded."
           },
-          "gameId": {
+          "system": {
             "type": [
               "string",
               "null"
-            ]
-          },
-          "gameName": {
-            "type": [
-              "string",
-              "null"
-            ]
+            ],
+            "description": "The game it plays, as its page names it: \"Daggerheart\"."
           },
           "quorum": {
             "type": [
@@ -3139,25 +3134,6 @@
             "type": "boolean",
             "description": "Whether you run its circle, and so may change its Discord channels, role and test flag."
           },
-          "games": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string"
-                },
-                "name": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "id",
-                "name"
-              ]
-            },
-            "description": "Its circle’s games, to pick from."
-          },
           "upcoming": {
             "type": "array",
             "items": {
@@ -3237,8 +3213,7 @@
           "name",
           "state",
           "nextStates",
-          "gameId",
-          "gameName",
+          "system",
           "quorum",
           "capacity",
           "maxSessions",
@@ -3265,7 +3240,6 @@
           "makingOn",
           "canMakeOn",
           "runsCircle",
-          "games",
           "upcoming",
           "calledOff",
           "upcomingNote"
@@ -4609,66 +4583,6 @@
           "characters"
         ]
       },
-      "CircleGame": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "minPlayers": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "maxPlayers": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "defaultDurationMinutes": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "staging": {
-            "type": "boolean"
-          },
-          "tables": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string"
-                },
-                "name": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "id",
-                "name"
-              ]
-            },
-            "description": "The campaigns that play it: it can’t be deleted while any do."
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "minPlayers",
-          "maxPlayers",
-          "defaultDurationMinutes",
-          "staging",
-          "tables"
-        ]
-      },
       "CircleSetting": {
         "type": "object",
         "properties": {
@@ -4683,6 +4597,7 @@
             "enum": [
               "text",
               "number",
+              "hour",
               "zone",
               "channel",
               "role",
@@ -4697,9 +4612,6 @@
           },
           "value": {},
           "fallback": {},
-          "max": {
-            "type": "number"
-          },
           "writable": {
             "type": "boolean"
           }
@@ -6188,6 +6100,155 @@
             }
           }
         }
+      },
+      "post": {
+        "summary": "Make a campaign, with you as its GM. It starts forming, taking sign-ups",
+        "description": "It goes in the first circle you started, or in one Kith.town makes for you with your first campaign.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "system": {
+                    "type": "string",
+                    "maxLength": 80,
+                    "description": "The game it plays, in your words, as its page names it: \"Daggerheart\"."
+                  },
+                  "alsoOn": {
+                    "type": "string",
+                    "enum": [
+                      "salvageunion",
+                      "duality-town"
+                    ],
+                    "description": "A game site to make it on too, with your account there: salvageunion.io or Duality.town."
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Made",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "Its address: /games/{id}."
+                    },
+                    "also": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "site": {
+                              "type": "string",
+                              "enum": [
+                                "salvageunion",
+                                "duality-town"
+                              ]
+                            },
+                            "url": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "site",
+                            "url"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "site": {
+                              "type": "string",
+                              "enum": [
+                                "salvageunion",
+                                "duality-town"
+                              ]
+                            },
+                            "refusal": {
+                              "type": "string"
+                            },
+                            "slow": {
+                              "type": "boolean",
+                              "enum": [
+                                true
+                              ],
+                              "description": "It is still being made there, and will be linked by itself."
+                            }
+                          },
+                          "required": [
+                            "site",
+                            "refusal"
+                          ]
+                        }
+                      ],
+                      "description": "Asked to make it on a game site too: its page there, or why it isn’t made there (the campaign is made here either way)."
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No name, or a name already taken",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not sent from Kith.town",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Not JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/campaigns/{id}": {
@@ -6264,14 +6325,13 @@
                     "minLength": 1,
                     "maxLength": 100
                   },
-                  "gameId": {
+                  "system": {
                     "type": [
                       "string",
                       "null"
                     ],
-                    "minLength": 1,
                     "maxLength": 80,
-                    "description": "One of its circle’s games, or null."
+                    "description": "The game it plays, in your words, as its page names it: \"Daggerheart\"."
                   },
                   "recurrenceAnchor": {
                     "type": [
@@ -6462,6 +6522,16 @@
           },
           "404": {
             "description": "Not a campaign you run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Its address can’t carry a game system; the other fields are saved",
             "content": {
               "application/json": {
                 "schema": {
@@ -8713,7 +8783,7 @@
     "/campaigns/{id}/circle": {
       "put": {
         "summary": "Move a campaign to another circle you run: out of one with a Discord server, only before anybody signs up and before it has sessions or a poll",
-        "description": "Its Discord channel, role, voice channel and game are the old circle’s, so they are cleared; pick the new circle’s own. Out of a circle with no server it goes with its players, sessions and polls.",
+        "description": "Its Discord channel, role and voice channel are the old circle’s, so they are cleared; pick the new circle’s own. Out of a circle with no server it goes with its players, sessions and polls.",
         "parameters": [
           {
             "schema": {
@@ -13292,14 +13362,10 @@
                     "minLength": 1,
                     "maxLength": 100
                   },
-                  "gameId": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "minLength": 1,
+                  "system": {
+                    "type": "string",
                     "maxLength": 80,
-                    "description": "One of the circle’s games."
+                    "description": "The game it plays, in your words, as its page names it: \"Daggerheart\"."
                   },
                   "alsoOn": {
                     "type": "string",
@@ -13389,7 +13455,7 @@
             }
           },
           "400": {
-            "description": "No name, a name already taken, or not one of its games",
+            "description": "No name, or a name already taken",
             "content": {
               "application/json": {
                 "schema": {
@@ -13430,470 +13496,6 @@
           },
           "415": {
             "description": "Not JSON",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/circles/{id}/games": {
-      "get": {
-        "summary": "A circle’s games, and which of its campaigns play each",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 80
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Its games",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "games": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/CircleGame"
-                      }
-                    }
-                  },
-                  "required": [
-                    "games"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "A malformed id",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not signed in",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not a circle you run",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "summary": "Add a game to a circle you run",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 80
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 100
-                  },
-                  "minPlayers": {
-                    "type": [
-                      "integer",
-                      "null"
-                    ],
-                    "minimum": 1,
-                    "maximum": 100
-                  },
-                  "maxPlayers": {
-                    "type": [
-                      "integer",
-                      "null"
-                    ],
-                    "minimum": 1,
-                    "maximum": 100
-                  },
-                  "defaultDurationMinutes": {
-                    "type": [
-                      "integer",
-                      "null"
-                    ],
-                    "minimum": 1,
-                    "maximum": 1440
-                  },
-                  "staging": {
-                    "type": "boolean",
-                    "description": "A test game. Only before any campaign plays it."
-                  }
-                },
-                "required": [
-                  "name"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Its games now",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "games": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/CircleGame"
-                      }
-                    }
-                  },
-                  "required": [
-                    "games"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Not a game Kith.town can keep, or a name another circle’s game has",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not signed in",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not sent from Kith.town",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not a circle you run",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "It already has a game by that name",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Not JSON",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/circles/{id}/games/{gameId}": {
-      "put": {
-        "summary": "Change one of a circle’s games",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 80
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 80
-            },
-            "required": true,
-            "name": "gameId",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 100
-                  },
-                  "minPlayers": {
-                    "type": [
-                      "integer",
-                      "null"
-                    ],
-                    "minimum": 1,
-                    "maximum": 100
-                  },
-                  "maxPlayers": {
-                    "type": [
-                      "integer",
-                      "null"
-                    ],
-                    "minimum": 1,
-                    "maximum": 100
-                  },
-                  "defaultDurationMinutes": {
-                    "type": [
-                      "integer",
-                      "null"
-                    ],
-                    "minimum": 1,
-                    "maximum": 1440
-                  },
-                  "staging": {
-                    "type": "boolean",
-                    "description": "A test game. Only before any campaign plays it."
-                  }
-                },
-                "required": [
-                  "name"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Its games now",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "games": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/CircleGame"
-                      }
-                    }
-                  },
-                  "required": [
-                    "games"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Not a game Kith.town can keep",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not signed in",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not sent from Kith.town",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not a circle you run, or not its game",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Not JSON",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "summary": "Delete one of a circle’s games that no campaign plays",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 80
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 80
-            },
-            "required": true,
-            "name": "gameId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Its games now",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "games": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/CircleGame"
-                      }
-                    }
-                  },
-                  "required": [
-                    "games"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "A malformed id",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not signed in",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not sent from Kith.town",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not a circle you run, or not its game",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "A campaign plays it",
             "content": {
               "application/json": {
                 "schema": {
@@ -15428,7 +15030,8 @@
     },
     "/tables/{kind}/{id}/listing": {
       "put": {
-        "summary": "Who may see a campaign you run",
+        "summary": "Who may see a campaign you run: anyone, or only its party",
+        "description": "A campaign made on a game site is `organisers` until its GM has signed in here. Nobody picks that by hand.",
         "parameters": [
           {
             "schema": {
@@ -15463,8 +15066,7 @@
                     "type": "string",
                     "enum": [
                       "public",
-                      "members",
-                      "organisers"
+                      "members"
                     ]
                   }
                 },
@@ -15962,140 +15564,6 @@
           },
           "500": {
             "description": "Kith.town has nowhere to post it yet",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/circles/{id}/games/{gameId}/catalog": {
-      "patch": {
-        "summary": "What the games page says about one of a circle’s games",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 80
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 80
-            },
-            "required": true,
-            "name": "gameId",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "category": {
-                    "type": "string",
-                    "enum": [
-                      "ttrpg",
-                      "board"
-                    ]
-                  },
-                  "summary": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "maxLength": 600
-                  },
-                  "coverUrl": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "maxLength": 2000
-                  }
-                },
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Saved",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "ok": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    }
-                  },
-                  "required": [
-                    "ok"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Not something Kith.town can keep",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not signed in",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not sent from Kith.town",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not a circle you run, or not its game",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "415": {
-            "description": "Not JSON",
             "content": {
               "application/json": {
                 "schema": {

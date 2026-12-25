@@ -11,8 +11,7 @@ import { bothIds } from './rows.ts'
 
 /**
  * The writes the console made for the site, under /v1: a table's visibility,
- * links, pages and forming poll, for its GMs and its circle; a game's catalog
- * entry, for its circle.
+ * links, pages and forming poll, for its GMs and its circle.
  */
 const app = createApp()
 
@@ -141,13 +140,12 @@ describe("a campaign's own writes", () => {
         ).status
       ).toBe(404)
     }
-    expect(
-      (
-        await api('PUT', '/tables/campaign/hollowmere/listing', await as('gm-1'), {
-          visibility: 'everyone'
-        })
-      ).status
-    ).toBe(400)
+    // `organisers` is a game site's copy before its GM has signed in, never a choice.
+    for (const visibility of ['everyone', 'organisers'])
+      expect(
+        (await api('PUT', '/tables/campaign/hollowmere/listing', await as('gm-1'), { visibility }))
+          .status
+      ).toBe(400)
   })
 
   it("adds and removes its links, and never another campaign's", async () => {
@@ -194,54 +192,5 @@ describe("a campaign's own writes", () => {
         })
       ).status
     ).toBe(404)
-  })
-})
-
-describe("a game's catalog entry", () => {
-  it('is changed by whoever runs its circle, and only there', async () => {
-    expect(
-      (
-        await api(
-          'PATCH',
-          `/circles/${FIRST_CIRCLE_ID}/games/mothership/catalog`,
-          await as('owner-1'),
-          { category: 'board' }
-        )
-      ).status
-    ).toBe(200)
-    expect(
-      (await db(env).select().from(schema.games).where(eq(schema.games.id, 'mothership')).get())
-        ?.category
-    ).toBe('board')
-    expect(
-      (
-        await api(
-          'PATCH',
-          `/circles/${FIRST_CIRCLE_ID}/games/theirs/catalog`,
-          await as('owner-1'),
-          { category: 'board' }
-        )
-      ).status
-    ).toBe(404)
-    expect(
-      (
-        await api(
-          'PATCH',
-          `/circles/${FIRST_CIRCLE_ID}/games/mothership/catalog`,
-          await as('gm-1'),
-          { category: 'ttrpg' }
-        )
-      ).status
-    ).toBe(404)
-    expect(
-      (
-        await api(
-          'PATCH',
-          `/circles/${FIRST_CIRCLE_ID}/games/mothership/catalog`,
-          await as('owner-1'),
-          {}
-        )
-      ).status
-    ).toBe(400)
   })
 })

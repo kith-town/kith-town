@@ -98,17 +98,13 @@ export const HOW_TO: HowTo = {
     {
       slug: 'run-a-campaign',
       title: 'Run a campaign',
-      summary: 'A circle, a campaign, your players, a first date.',
+      summary: 'A campaign, your players, a first date.',
       group: 'running',
       lede: 'It’s free, and you can do all of it without Discord.',
       steps: [
         {
-          title: 'Create a circle.',
-          text: 'That’s your group. You name it once, and all your campaigns live in it.'
-        },
-        {
           title: 'Create a campaign.',
-          text: 'Give it a name and a game system. It accepts sign-ups right away. “Also create on” gives it a page on SalvageUnion.io or Duality.town as well, for its character sheets.'
+          text: 'Open Campaigns, choose “You run”, and give it a name and a game system. It accepts sign-ups right away. “Also create on” gives it a page on SalvageUnion.io or Duality.town as well, for its character sheets.'
         },
         {
           title: 'Send your players the invite link.',
@@ -129,7 +125,7 @@ export const HOW_TO: HowTo = {
       ],
       notes: [
         '**After a session,** open it from the campaign’s Sessions tab to check who came and write the recap. Your players read it on the Overview, and anyone who came can add their own under yours.',
-        '**Already running it here?** Settings can make it on a game site too, and your players get their seats there.'
+        '**Already running it here?** “More” in its Settings can make it on a game site too, and your players get their seats there.'
       ],
       action: { label: 'Open Campaigns you run', href: '/circles' }
     },
@@ -142,7 +138,7 @@ export const HOW_TO: HowTo = {
       steps: [
         {
           title: 'Kith.town asks you.',
-          text: 'It’s in your Inbox, and in a Discord message if your circle has Discord.'
+          text: 'It’s in your Inbox, and in a Discord message if you’ve connected Discord.'
         },
         { title: 'You choose.', text: 'Play without them, find another date, or call it off.' },
         {
@@ -155,7 +151,7 @@ export const HOW_TO: HowTo = {
         '**When the answers are in,** pick the date in your Inbox, or keep the one it has. To end a poll early, open the session and press “Stop this poll”.',
         '**Locked the date too soon?** Open the session and press “Unlock the date”, and players can answer again.',
         '**Didn’t answer at all?** That counts as coming, so remind your players to say when they can’t.',
-        '**Happy to play with fewer?** Set how many players the campaign needs in its Settings. Then it counts yeses instead.'
+        '**Happy to play with fewer?** Set how many players the campaign needs under “More” in its Settings. Then it counts yeses instead.'
       ],
       action: { label: 'Open your Inbox', href: '/inbox' }
     },
@@ -185,8 +181,8 @@ export const HOW_TO: HowTo = {
         }
       ],
       notes: [
-        '**Your players get an invite:** once your circle has a server, everyone in one of its campaigns who has Discord on their account is invited to it.',
-        '**To connect:** open Campaigns, choose “You run”, then Circle settings, and press “Connect a Discord server”. You need permission to add a bot to that server.'
+        '**Your players get an invite:** once you’ve connected a server, everyone in your campaigns who has Discord on their account is invited to it.',
+        '**To connect:** open your campaign, choose Settings, then Discord, and press “Connect a Discord server”. You need permission to add a bot to that server.'
       ],
       action: { label: 'Open Campaigns you run', href: '/circles' }
     },
@@ -200,7 +196,7 @@ export const HOW_TO: HowTo = {
         {
           heading: 'The words',
           items: [
-            '**Circle:** a group of people who play together, and all their campaigns.',
+            '**Circle:** a group of people who play together, and all their campaigns. Yours comes with your first campaign. Create another when you run games for a second group.',
             '**Campaign:** one story with one set of players. A one-shot is a campaign with one session.',
             '**Session:** one evening of a campaign, with a date and a list of who’s coming.'
           ]
@@ -298,7 +294,7 @@ export const HOW_TO: HowTo = {
         }
       ],
       notes: [
-        '**Set the tone.** [Write your code of conduct](/coc), and every campaign you run shows it. A campaign can have one of its own too, in its Settings.',
+        '**Set the tone.** [Write your code of conduct](/coc), and every campaign you run shows it. A campaign can have one of its own too, under “Code of conduct” in its Settings.',
         '**Running it?** Go first. Name a line of your own, and press the Stop Sign on your own scene if it needs it, so everybody sees that it’s fine to.',
         `**Where these come from:** The ${credit('safety-toolkit')}, which has many more, and ${credit('daggerheart')}. The words here are ours, and the ideas are theirs.`
       ],

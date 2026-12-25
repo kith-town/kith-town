@@ -8,6 +8,9 @@ import type { z } from '@hono/zod-openapi'
 import { SiteLinkAnswer, type SiteCampaignStart } from './api/v1/site-contract.ts'
 import { fillSeats } from './campaigns/fill-seats.ts'
 import { lastSeatChange } from './campaigns/seat-record.ts'
+import { eq } from 'drizzle-orm'
+import { gameWordsOf, putGameWords } from './cms/game-words.ts'
+import { db, schema } from './db/index.ts'
 import { ensureUser } from './db/users.ts'
 import type { Env } from './env.ts'
 import { SITE_ORIGINS } from './origins.ts'
@@ -127,9 +130,28 @@ export async function makeLink(
     run('DELETE FROM site_shown WHERE campaign_id = ?1 AND site = ?2', site),
     ...also
   ])
+  // Newly linked: its game is known, so its GM needn't say. Never again, or one they cleared comes back.
+  if (!before) await nameGameOf(env, campaignId, site, gm)
   // Linked before, with room for fewer.
   if (before && before.takes !== null && (side.takes === null || side.takes > before.takes))
     await fillSeats(env, campaignId)
+}
+
+/** The site's game, as the system of a campaign that names none. */
+async function nameGameOf(env: Env, campaignId: string, site: Site, gm: PersonId): Promise<void> {
+  const campaign = await db(env)
+    .select()
+    .from(schema.campaigns)
+    .where(eq(schema.campaigns.id, campaignId))
+    .get()
+  if (!campaign || campaign.gameId !== null) return
+  try {
+    if ((await gameWordsOf(env, campaign)).system === null)
+      await putGameWords(env, campaign, { system: SITES[site].game }, gm)
+  } catch (error) {
+    // Linked all the same: a name its GM can type.
+    console.error(`${site}’s game not named`, campaignId, error)
+  }
 }
 
 /**

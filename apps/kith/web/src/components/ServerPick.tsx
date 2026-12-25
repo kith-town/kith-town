@@ -91,6 +91,7 @@ export function PersonPick({
   id,
   label,
   action,
+  placeholder = 'Start typing a name',
   otherwise,
   busy = false,
   suggestions = [],
@@ -100,6 +101,7 @@ export function PersonPick({
   id: string
   label: string
   action: string
+  placeholder?: string
   /** What to do about somebody the search doesn't find. */
   otherwise: string
   busy?: boolean
@@ -136,7 +138,7 @@ export function PersonPick({
           ref={box}
           value={q}
           autoComplete="off"
-          placeholder="Start typing a name"
+          placeholder={placeholder}
           onChange={e => setQ(e.target.value)}
         />
       </div>
@@ -156,7 +158,7 @@ export function PersonPick({
       ) : found.length && (typed === '' || typed.length >= 2) ? (
         <ul
           className="person-pick-list"
-          aria-label={typed === '' ? 'People in the circle’s campaigns' : 'People found'}
+          aria-label={typed === '' ? 'People in your campaigns' : 'People found'}
         >
           {found.map(p => (
             <li key={p.id}>
@@ -182,7 +184,7 @@ export function PersonPick({
         </p>
       ) : (
         <p className="muted small" role="status">
-          Nobody by that name in {server ? 'the server' : 'your circle’s campaigns'}. {otherwise}
+          Nobody by that name in {server ? 'the server' : 'your campaigns'}. {otherwise}
         </p>
       )}
     </div>

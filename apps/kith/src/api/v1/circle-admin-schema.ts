@@ -5,12 +5,11 @@ export const CircleSetting = z
   .object({
     key: z.string(),
     label: z.string(),
-    kind: z.enum(['text', 'number', 'zone', 'channel', 'role', 'person']),
+    kind: z.enum(['text', 'number', 'hour', 'zone', 'channel', 'role', 'person']),
     help: z.string(),
     caveat: z.string().optional(),
     value: z.unknown(),
     fallback: z.unknown(),
-    max: z.number().optional(),
     writable: z.boolean()
   })
   .openapi('CircleSetting')

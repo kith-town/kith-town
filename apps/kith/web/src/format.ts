@@ -99,6 +99,9 @@ export function monthName(month: string): string {
 }
 
 /** An hour of the day, 0 to 23, as the reader's clock writes it: "9:00 AM", or "09:00". */
+/** Every hour of a day, for a list of them. */
+export const HOURS = Array.from({ length: 24 }, (_, hour) => hour)
+
 export function hourLabel(hour: number): string {
   return clockUtc.format(new Date(Date.UTC(2000, 0, 1, hour)))
 }

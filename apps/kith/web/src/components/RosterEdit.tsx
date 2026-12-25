@@ -413,7 +413,7 @@ function AddMember({
           <PersonPick
             circleId={circleId}
             id="add-member"
-            label={byLink ? 'Or add somebody from your circle’s other campaigns' : 'Who?'}
+            label={byLink ? 'Or add somebody from your other campaigns' : 'Who?'}
             action="Add"
             otherwise={
               linkBelow

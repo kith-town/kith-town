@@ -76,7 +76,7 @@ test('a new circle is made on the clock of the browser it is made in', async ({ 
       return route.fulfill({ status: 201, json: circle('den', { timezoneSet: true }) })
     }
   })
-  await page.goto('/circles')
+  await page.goto('/circles?new')
   await page.getByLabel('Circle name').fill('The Den')
   await page.getByRole('button', { name: 'Create circle' }).click()
   await expect(page).toHaveURL(/\/games\?show=run&circle=den$/)

@@ -25,7 +25,7 @@ export function MakeOn({ plan }: { plan: CampaignPlan }) {
   const nameOf = (id: string) => GAME_SITES.find(s => s.id === id)?.name
   if (!plan.canMakeOn && !making && !made) return null
   return (
-    <section className="panel">
+    <section className="panel" id="game-site">
       <div className="panel-head label">
         <h2>On a game site</h2>
       </div>

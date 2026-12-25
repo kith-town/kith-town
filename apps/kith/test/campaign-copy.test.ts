@@ -1,4 +1,5 @@
 import { createExecutionContext, env, waitOnExecutionContext } from 'cloudflare:test'
+import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { alsoMakeOn } from '../src/also-make.ts'
 import { bringOnto, sweepBackports } from '../src/backport.ts'
@@ -7,8 +8,10 @@ import { isFull, joinForming } from '../src/campaigns/forming-signup.ts'
 import { resetInvite } from '../src/campaigns/invites.ts'
 import { putMember, removeMember } from '../src/campaigns/roster-write.ts'
 import { updateCampaign } from '../src/campaigns/write.ts'
+import { db, schema } from '../src/db/index.ts'
 import type { Env } from '../src/env.ts'
 import { listingFor } from '../src/hub/listings.ts'
+import { gameWordsOf, putGameWords } from '../src/cms/game-words.ts'
 import { makeLink } from '../src/site-linking.ts'
 import { gatewayFetch, VIEWER_HEADER } from '../src/gateway/index.ts'
 import { tellRenames } from '../src/site-changed.ts'
@@ -595,6 +598,24 @@ describe('linking', () => {
     expect([su.adopt.mock.calls.length, su.link.mock.calls.length]).toEqual([0, 0])
     const page = await env.DB.prepare('SELECT url FROM links').all()
     expect(page.results).toEqual([{ url: side.url }])
+  })
+
+  it('names its game, and never again once its GM has cleared it', async () => {
+    await signIn(GM)
+    const made = await start()
+    const campaign = async () => {
+      const row = await db(env)
+        .select()
+        .from(schema.campaigns)
+        .where(eq(schema.campaigns.id, made.body.campaignId))
+        .get()
+      if (!row) throw new Error('no campaign')
+      return row
+    }
+    expect((await gameWordsOf(env, await campaign())).system).toBe('Salvage Union')
+    await putGameWords(env, await campaign(), { system: null }, GM as never)
+    await start()
+    expect((await gameWordsOf(env, await campaign())).system).toBeNull()
   })
 
   it('adds its page though the site refused it once', async () => {

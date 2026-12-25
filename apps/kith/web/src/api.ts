@@ -14,7 +14,6 @@ export type { CampaignEdit, CampaignPlan, CampaignState }
 export type Person = Schemas['Person']
 export type Visibility = Schemas['Visibility']
 export type Listing = Schemas['Listing']
-export type CatalogEntry = Schemas['CatalogEntry']
 /** One session on the agenda. */
 export type AgendaRow = Schemas['AgendaEntry']
 /** One seat at a table: the person (when signed in) and who they play. */
@@ -41,9 +40,6 @@ export const useListing = (kind: string, id: string) =>
       api<{ asOf: number; listing: Listing }>(`/api/v1/listings/${kind}/${encodeURIComponent(id)}`),
     retry: false
   })
-
-export const useGames = () =>
-  useQuery({ queryKey: ['games'], queryFn: () => api<{ games: CatalogEntry[] }>('/api/v1/games') })
 
 export const useAgenda = (scope: 'mine' | 'public') =>
   useQuery({
@@ -109,22 +105,6 @@ export function useListingEdit(listing: Pick<Listing, 'kind' | 'id'>) {
       // Its card, on the same tab, is drawn from the directory.
       for (const what of ['home', 'homes', 'directory'])
         void client.invalidateQueries({ queryKey: [what] })
-    }
-  })
-}
-
-export function useCatalogEdit(game: Pick<CatalogEntry, 'id' | 'circleId'>) {
-  const client = useQueryClient()
-  return useMutation({
-    mutationFn: (patch: Partial<Pick<CatalogEntry, 'category' | 'summary' | 'coverUrl'>>) =>
-      api(
-        `/api/v1/circles/${encodeURIComponent(game.circleId)}/games/${encodeURIComponent(game.id)}/catalog`,
-        { method: 'PATCH', body: patch }
-      ),
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: ['games'] })
-      void client.invalidateQueries({ queryKey: ['home'] })
-      void client.invalidateQueries({ queryKey: ['homes'] })
     }
   })
 }
@@ -256,7 +236,6 @@ export function useGameWordsEdit(id: string) {
       void client.invalidateQueries({ queryKey: ['table', 'campaign', id] })
       void client.invalidateQueries({ queryKey: ['home'] })
       void client.invalidateQueries({ queryKey: ['homes'] })
-      void client.invalidateQueries({ queryKey: ['games'] })
       void client.invalidateQueries({ queryKey: ['directory'] })
     }
   })
@@ -342,10 +321,13 @@ function afterCampaignChange(
 ) {
   client.setQueryData(['campaign-plan', id], plan)
   for (const queryKey of [
-    ...['campaign-record', 'session-places', 'roster-members'].map(what => [what, id]),
+    ...['game-words', 'campaign-record', 'session-places', 'roster-members'].map(what => [
+      what,
+      id
+    ]),
     ...['listing', 'table'].map(what => [what, 'campaign', id]),
     // Its state or visibility decides whether it has a public card.
-    ...['session-plan', 'my-tables', 'people', 'agenda', 'games', 'directory'].map(what => [what]),
+    ...['session-plan', 'my-tables', 'people', 'agenda', 'directory'].map(what => [what]),
     // The page around its tabs, and its card.
     ['home', id],
     ['homes']
@@ -366,7 +348,7 @@ export function useCampaignEdit(id: string) {
   })
 }
 
-/** Move a table to another circle you run; its channels, role and game are the new circle's to pick. */
+/** Move a table to another circle you run; its channels and role are the new circle's to pick. */
 export function useCampaignMove(id: string) {
   const client = useQueryClient()
   return useMutation({
@@ -375,10 +357,7 @@ export function useCampaignMove(id: string) {
         method: 'PUT',
         body: { circleId }
       }),
-    onSuccess: plan => {
-      afterCampaignChange(client, id, plan)
-      void client.invalidateQueries({ queryKey: ['circle-games'] })
-    }
+    onSuccess: plan => afterCampaignChange(client, id, plan)
   })
 }
 
@@ -406,47 +385,6 @@ export const useCampaignRecord = (id: string) =>
     queryFn: () => api<CampaignRecord>(`/api/v1/campaigns/${encodeURIComponent(id)}/record`),
     retry: false
   })
-
-/** One of a circle's games. */
-export type CircleGame = Schemas['CircleGame']
-
-export type CircleGameInput = Partial<Omit<CircleGame, 'id' | 'tables'>> & { name: string }
-
-export const useCircleGames = (id: string) =>
-  useQuery({
-    queryKey: ['circle-games', id],
-    queryFn: () => api<{ games: CircleGame[] }>(`/api/v1/circles/${encodeURIComponent(id)}/games`),
-    select: data => data.games,
-    retry: false
-  })
-
-/** Adds a game (no gameId), changes one, or deletes one (remove); the answer is the circle's games now. */
-export function useCircleGameEdit(id: string) {
-  const client = useQueryClient()
-  return useMutation({
-    mutationFn: ({
-      gameId,
-      remove,
-      input
-    }: {
-      gameId?: string
-      remove?: boolean
-      input?: CircleGameInput
-    }) => {
-      const base = `/api/v1/circles/${encodeURIComponent(id)}/games`
-      if (!gameId) return api<{ games: CircleGame[] }>(base, { method: 'POST', body: input })
-      return api<{ games: CircleGame[] }>(`${base}/${encodeURIComponent(gameId)}`, {
-        method: remove ? 'DELETE' : 'PUT',
-        body: remove ? {} : input
-      })
-    },
-    onSuccess: data => {
-      client.setQueryData(['circle-games', id], data)
-      void client.invalidateQueries({ queryKey: ['games'] })
-      void client.invalidateQueries({ queryKey: ['campaign-plan'] })
-    }
-  })
-}
 
 /** One of a circle's settings. */
 export type CircleSetting = Schemas['CircleSetting']
@@ -517,17 +455,8 @@ export function useCircleStaging(id: string) {
     onSettled: () => {
       void client.invalidateQueries({ queryKey: ['circles'] })
       void client.invalidateQueries({ queryKey: ['circle-changes', id] })
-      void client.invalidateQueries({ queryKey: ['circle-games', id] })
-      // Every table and game in it changed too.
-      for (const key of [
-        'campaign-plan',
-        'table',
-        'home',
-        'homes',
-        'my-tables',
-        'agenda',
-        'games'
-      ]) {
+      // Every table in it changed too.
+      for (const key of ['campaign-plan', 'table', 'home', 'homes', 'my-tables', 'agenda']) {
         void client.invalidateQueries({ queryKey: [key] })
       }
     }

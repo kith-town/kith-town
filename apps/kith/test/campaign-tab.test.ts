@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db, schema } from '../src/db/index.ts'
 import { createApp } from '../src/http/app.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
+import type { PersonId } from '../src/people.ts'
+import { moveTable } from '../src/circles/move.ts'
 import { resetSettings } from './reset-settings.ts'
 import { api, as } from './helpers.ts'
 import { bothIds } from './rows.ts'
@@ -21,8 +23,8 @@ type Plan = {
   nextStates: string[]
   runsCircle: boolean
   quorum: number | null
-  gameId: string | null
-  games: { id: string }[]
+  system: string | null
+  usualMinutes?: number
   discordChannelId: string | null
   roster: unknown[]
 }
@@ -95,7 +97,6 @@ describe("a campaign's Campaign tab", () => {
       nextStates: ['CONCLUDED'],
       runsCircle: false
     })
-    expect(gm.games.map(g => g.id)).toEqual(['mothership'])
     const owner = (await (
       await api('GET', '/campaigns/hollowmere/plan', await as('owner-1'))
     ).json()) as Plan
@@ -119,16 +120,41 @@ describe("a campaign's Campaign tab", () => {
   it('lets its GM change how it runs, in the audit log under their name', async () => {
     const res = await api('PATCH', '/campaigns/hollowmere', await as('gm-1'), {
       quorum: 3,
-      gameId: 'mothership'
+      system: 'Mothership'
     })
     expect(res.status).toBe(200)
-    expect((await res.json()) as Plan).toMatchObject({ quorum: 3, gameId: 'mothership' })
+    expect((await res.json()) as Plan).toMatchObject({ quorum: 3, system: 'Mothership' })
     const audit = await db(env)
       .select()
       .from(schema.auditLog)
       .where(eq(schema.auditLog.action, 'campaign.update'))
       .all()
     expect(audit.map(a => a.actorUserId)).toEqual(['gm-1'])
+    // Its page says it too, and clearing it leaves none.
+    const words = await api('GET', '/campaigns/hollowmere/words', await as('gm-1'))
+    expect(await words.json()).toMatchObject({ system: 'Mothership' })
+    const cleared = await api('PATCH', '/campaigns/hollowmere', await as('gm-1'), { system: null })
+    expect((await cleared.json()) as Plan).toMatchObject({ quorum: 3, system: null })
+  })
+
+  it('lets go of a game picked from its circle’s old list, but not of its length', async () => {
+    await env.DB.prepare(
+      "UPDATE games SET default_duration_minutes = 200 WHERE id = 'mothership'"
+    ).run()
+    await env.DB.prepare(
+      "UPDATE campaigns SET game_id = 'mothership' WHERE id = 'hollowmere'"
+    ).run()
+    const before = await api('GET', '/campaigns/hollowmere/plan', await as('gm-1'))
+    expect((await before.json()) as Plan).toMatchObject({ system: 'Mothership' })
+    const cleared = await api('PATCH', '/campaigns/hollowmere', await as('gm-1'), { system: null })
+    expect((await cleared.json()) as Plan).toMatchObject({ system: null, usualMinutes: 200 })
+  })
+
+  it('keeps the name of that game when it moves to another circle', async () => {
+    await env.DB.prepare("UPDATE campaigns SET game_id = 'theirs' WHERE id = 'elsewhere'").run()
+    expect(await moveTable(env, 'elsewhere', FIRST_CIRCLE_ID, 'owner-2' as PersonId)).toBe('moved')
+    const plan = await api('GET', '/campaigns/elsewhere/plan', await as('owner-1'))
+    expect((await plan.json()) as Plan).toMatchObject({ system: 'Theirs' })
   })
 
   it('keeps its Discord channels, role and test flag for whoever runs its circle', async () => {
@@ -146,11 +172,8 @@ describe("a campaign's Campaign tab", () => {
     expect(((await res.json()) as Plan).discordChannelId).toBe('123456789012345678')
   })
 
-  it("refuses another circle's game, a field it doesn't keep, and a half-set cadence", async () => {
+  it("refuses a field it doesn't keep, and a half-set cadence", async () => {
     const cookie = await as('owner-1')
-    expect((await api('PATCH', '/campaigns/hollowmere', cookie, { gameId: 'theirs' })).status).toBe(
-      400
-    )
     expect((await api('PATCH', '/campaigns/hollowmere', cookie, { state: 'RUNNING' })).status).toBe(
       400
     )
@@ -160,25 +183,6 @@ describe("a campaign's Campaign tab", () => {
     expect(
       (await api('PATCH', '/campaigns/hollowmere', cookie, { discordChannelId: '#general' })).status
     ).toBe(400)
-  })
-
-  it('keeps test games in test campaigns, either way round', async () => {
-    const cookie = await as('owner-1')
-    await env.DB.prepare("UPDATE games SET staging = 1 WHERE id = 'mothership'").run()
-    expect(
-      (await api('PATCH', '/campaigns/hollowmere', cookie, { gameId: 'mothership' })).status
-    ).toBe(400)
-    expect(
-      (
-        await api('PATCH', '/campaigns/hollowmere', cookie, {
-          gameId: 'mothership',
-          staging: true
-        })
-      ).status
-    ).toBe(200)
-    expect((await api('PATCH', '/campaigns/hollowmere', cookie, { staging: false })).status).toBe(
-      400
-    )
   })
 
   it("won't point a campaign at another circle's channel, but lets it keep its own", async () => {

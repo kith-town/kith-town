@@ -92,7 +92,7 @@ export function People() {
             </span>
           </div>
         ) : null}
-        <Unloaded what="The people in your circles" query={everybody} />
+        <Unloaded what="The people you play with" query={everybody} />
         {ghost.isError ? <Failed>{ghost.error.message}</Failed> : null}
         <div className="said-line">
           <p role="status">{said?.words ?? ''}</p>

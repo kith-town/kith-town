@@ -56,10 +56,10 @@ for (const path of ['/', '/inbox']) {
     await expect(page.locator('main')).not.toContainText(NOT_IN_ONE)
   })
 
-  test(`${path} sends a circle with no campaign to make one`, async ({ page }) => {
+  test(`${path} sends somebody whose circle has no campaign to make one`, async ({ page }) => {
     await standIn(page, start(false, 1))
     await page.goto(path)
-    await expect(page.locator('main')).toContainText('Your circle has no campaign yet.')
+    await expect(page.locator('main')).toContainText('You don’t run a campaign yet.')
     await expect(page.getByRole('link', { name: 'Create a campaign' })).toHaveAttribute(
       'href',
       '/games?show=run'

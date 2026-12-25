@@ -28,7 +28,7 @@ import { Failed, Unloaded } from './Notice.tsx'
 const SEEN_BY = {
   public: 'Anyone can see it and ask to join.',
   members: 'Only its party can see it, so people join with your invite link.',
-  organisers: 'Only whoever runs the circle can see it, so people join with your invite link.'
+  organisers: 'Only you can see it, so people join with your invite link.'
 } as const
 
 /** Who has signed up: "2 signed up, 1 on the waitlist". The first are its players, on its roster already or not yet. */
@@ -102,7 +102,7 @@ export function SessionZeroChecklist({ plan, home }: { plan: CampaignPlan; home:
       </ul>
       <div className="panel-foot">
         {plan.staging ? (
-          <p className="muted">A test campaign: it posts only to its circle’s test channel.</p>
+          <p className="muted">A test campaign: it posts only to the test channel.</p>
         ) : null}
       </div>
     </section>

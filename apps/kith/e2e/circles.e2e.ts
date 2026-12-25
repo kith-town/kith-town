@@ -67,6 +67,33 @@ const SETTINGS = {
       value: null,
       fallback: null,
       writable: true
+    },
+    {
+      key: 'discord.scheduling_channel_id',
+      label: 'Scheduling channel',
+      kind: 'channel',
+      help: 'Where it posts.',
+      value: null,
+      fallback: null,
+      writable: true
+    },
+    {
+      key: 'discord.admin_user_id',
+      label: 'Admin',
+      kind: 'person',
+      help: 'Who is told.',
+      value: null,
+      fallback: null,
+      writable: true
+    },
+    {
+      key: 'attendance.day_of_hour',
+      label: 'Reminder hour',
+      kind: 'hour',
+      help: 'When it reminds.',
+      value: null,
+      fallback: 8,
+      writable: true
     }
   ]
 }
@@ -78,9 +105,6 @@ const run = (page: Page, circles: object[], tables: object[], people: object[]) 
     'GET /me/tables': { tables },
     'GET /me/inbox': { asOf: 0, items: [] },
     'GET /homes': { asOf: 0, games: [] },
-    'GET /circles/attic/games': {
-      games: [{ id: 'g', name: 'Lanternfall', staging: false, tables: [{ id: 'road', name: 'x' }] }]
-    },
     'GET /circles/attic/settings': SETTINGS,
     'GET /circles/cellar/settings': SETTINGS,
     'GET /me/people': { people }
@@ -103,7 +127,7 @@ test('People lists every player in every campaign, signed up ones too', async ({
   ])
 })
 
-test('one circle’s settings are a button on Campaigns', async ({ page }) => {
+test('one circle’s settings are a button on Campaigns, once it has a server', async ({ page }) => {
   await run(page, [ATTIC], [ROAD, TIDE], [ADA])
   await page.goto('/games?show=run')
   await page.getByRole('link', { name: 'Circle settings' }).click()
@@ -112,9 +136,18 @@ test('one circle’s settings are a button on Campaigns', async ({ page }) => {
   await expect(
     page.locator('main').getByRole('link', { name: 'Campaigns', exact: true })
   ).toBeVisible()
-  await page.getByRole('link', { name: 'Game systems' }).last().click()
-  await expect(page).toHaveURL(/\/circles\/attic\/games$/)
-  await expect(page.getByText('Lanternfall')).toBeVisible()
+})
+
+test('a circle with nothing to set is never spoken of', async ({ page }) => {
+  await run(page, [{ ...ATTIC, connected: false }], [ROAD], [ADA])
+  await page.goto('/games?show=run')
+  await expect(page.getByRole('button', { name: 'Create campaign' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Circle settings' })).toHaveCount(0)
+  await expect(page.getByLabel('Circle', { exact: true })).toHaveCount(0)
+  await expect(page.locator('main')).not.toContainText('The Attic')
+  // The one way to a second.
+  await page.getByRole('link', { name: 'Create a circle for it' }).click()
+  await expect(page.getByLabel('Circle name')).toBeVisible()
 })
 
 test('several circles are picked from by name', async ({ page }) => {
@@ -125,16 +158,17 @@ test('several circles are picked from by name', async ({ page }) => {
   await expect(page).toHaveURL(/\/circles\/cellar\/settings$/)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('The Cellar settings')
   // A save refused in one circle isn't said in the next.
+  await page.getByText('More', { exact: true }).click()
   await page.getByLabel('Sessions ahead').fill('9')
   await page.getByRole('button', { name: 'Save sessions ahead' }).click()
   await expect(page.getByLabel('Sessions ahead')).toHaveAccessibleDescription('No such route.')
   await page.getByRole('combobox', { name: 'Circle', exact: true }).selectOption('attic')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('The Attic settings')
-  await expect(page.getByLabel('Sessions ahead')).toBeVisible()
+  await expect(page.getByLabel('Sessions ahead')).toHaveValue('4')
   await expect(page.getByText('No such route.')).toHaveCount(0)
 })
 
-test('a circle’s setting says it is saved beside itself, and the testing ones wait below', async ({
+test('a circle’s setting says it is saved beside itself, under More but for the first two', async ({
   page
 }) => {
   await run(page, [ATTIC], [ROAD], [ADA])
@@ -144,18 +178,43 @@ test('a circle’s setting says it is saved beside itself, and the testing ones 
     })
   )
   await page.goto('/circles/attic/settings')
+  await expect(page.getByLabel('Scheduling channel')).toBeVisible()
+  await expect(page.getByLabel('Test channel')).toBeHidden()
+  await page.getByText('More', { exact: true }).click()
+  await expect(page.getByLabel('Test channel')).toBeVisible()
   await page.getByLabel('Sessions ahead').fill('6')
   await page.getByRole('button', { name: 'Save sessions ahead' }).click()
   await expect(page.getByLabel('Sessions ahead')).toHaveAccessibleDescription('Saved.')
-  await expect(page.getByLabel('Test channel')).toBeHidden()
-  await page.getByText('Testing and advanced').click()
-  await expect(page.getByLabel('Test channel')).toBeVisible()
+})
+
+test('a circle’s admin says when it isn’t set, and its hour is a list of times', async ({
+  page
+}) => {
+  await run(page, [ATTIC], [ROAD], [ADA])
+  let sent: unknown
+  await page.route('**/api/v1/circles/attic/settings/*', route => {
+    sent = route.request().postDataJSON()
+    return route.fulfill({ json: SETTINGS })
+  })
+  await page.goto('/circles/attic/settings')
+  await page.getByText('More', { exact: true }).click()
+  await expect(page.getByLabel('Admin')).toHaveAttribute(
+    'placeholder',
+    'Not set. Start typing a name'
+  )
+  const hour = page.getByLabel('Reminder hour')
+  await expect(hour.locator('option:checked')).toHaveText('8:00 AM, the default')
+  await hour.selectOption('18')
+  await page.getByRole('button', { name: 'Save reminder hour' }).click()
+  await expect.poll(() => sent).toEqual({ value: 18 })
 })
 
 for (const [from, to] of [
   ['/circles', /\/games\?show=run$/],
   ['/circles?new', /\/games\?show=run&new=true$/],
-  ['/circles/attic', /\/circles\/attic\/settings$/]
+  ['/circles/attic', /\/circles\/attic\/settings$/],
+  // Until a campaign named its own game, a circle kept a list of them.
+  ['/circles/attic/games', /\/circles\/attic\/settings$/]
 ] as const)
   test(`${from} still opens`, async ({ page }) => {
     await run(page, [ATTIC], [ROAD], [ADA])
@@ -199,5 +258,23 @@ test('somebody who runs nothing yet is offered a campaign to run', async ({ page
   // Only somebody who runs one has people in it.
   await expect(side(page).getByRole('link', { name: 'People' })).toHaveCount(0)
   await page.locator('main').getByRole('link', { name: 'Run a campaign' }).click()
-  await expect(page.getByLabel('Circle name')).toBeVisible()
+  // The campaign itself, with no circle to make first.
+  await expect(page.getByLabel('Circle name')).toHaveCount(0)
+  let made: unknown
+  await page.route('**/api/v1/campaigns', route => {
+    made = route.request().postDataJSON()
+    return route.fulfill({ status: 201, json: { id: 'road' } })
+  })
+  await page.getByLabel('Name', { exact: true }).fill('The Lantern Road')
+  await page.getByLabel('Also create on').selectOption('duality-town')
+  await expect(page.getByLabel('Game system')).toHaveValue('Daggerheart')
+  // Emptied, it stays so.
+  await page.getByLabel('Game system').fill('')
+  await expect(page.getByLabel('Game system')).toHaveValue('')
+  await page.getByLabel('Game system').fill('Lanternfall')
+  await page.getByLabel('Also create on').selectOption('')
+  await expect(page.getByLabel('Game system')).toHaveValue('Lanternfall')
+  await page.getByRole('button', { name: 'Create campaign' }).click()
+  await expect(page).toHaveURL(/\/games\/road$/)
+  expect(made).toEqual({ name: 'The Lantern Road', system: 'Lanternfall' })
 })

@@ -2858,6 +2858,10 @@ a.month-session:hover {
   background: var(--panel);
   font-weight: 600;
 }
+/* A box of the page above it. On a phone's row it is one like the others. */
+.side-nav .side-under {
+  padding-left: 24px;
+}
 .table-tabs {
   display: flex;
   flex-wrap: nowrap;

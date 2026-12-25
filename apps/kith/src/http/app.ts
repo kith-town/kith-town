@@ -207,7 +207,7 @@ export function createApp() {
    * Nothing on this path writes anything, and nothing on it logs the token.
    */
   app.get('/ics/:feedToken/all.ics', c => ics(c, c.req.param('feedToken')))
-  app.get('/ics/:feedToken/campaign/:file', c => {
+  app.get('/ics/:feedToken/campaign/:file', async c => {
     /**
      * The extension is stripped here rather than written into the pattern.
      *

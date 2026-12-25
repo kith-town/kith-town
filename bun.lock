@@ -113,14 +113,14 @@
     },
     "packages/api": {
       "name": "@kithtown/api",
-      "version": "5.2.0",
+      "version": "5.2.1",
       "dependencies": {
         "@kithtown/core": "workspace:^",
       },
     },
     "packages/astro": {
       "name": "@kithtown/astro",
-      "version": "5.2.0",
+      "version": "5.2.1",
       "dependencies": {
         "@astrojs/sitemap": "^3.7.8",
         "@kithtown/api": "workspace:^",
@@ -145,7 +145,7 @@
     },
     "packages/bot": {
       "name": "@kithtown/bot",
-      "version": "5.2.0",
+      "version": "5.2.1",
       "dependencies": {
         "@randsum/discord": "10.1.0",
         "@randsum/roller": "~10.1.0",
@@ -156,29 +156,29 @@
     },
     "packages/client": {
       "name": "@kithtown/client",
-      "version": "5.2.0",
+      "version": "5.2.1",
     },
     "packages/core": {
       "name": "@kithtown/core",
-      "version": "5.2.0",
+      "version": "5.2.1",
     },
     "packages/create-kithtown": {
       "name": "create-kithtown",
-      "version": "5.2.0",
+      "version": "5.2.1",
       "bin": {
         "create-kithtown": "./dist/bin.js",
       },
     },
     "packages/gates": {
       "name": "@kithtown/gates",
-      "version": "5.2.0",
+      "version": "5.2.1",
       "bin": {
         "kithtown-gates": "./dist/bin.js",
       },
     },
     "packages/kithtown": {
       "name": "kithtown",
-      "version": "5.2.0",
+      "version": "5.2.1",
       "bin": {
         "kithtown": "./bin/kithtown.js",
       },
@@ -214,7 +214,7 @@
     },
     "packages/rules": {
       "name": "@kithtown/rules",
-      "version": "5.2.0",
+      "version": "5.2.1",
       "bin": {
         "kithtown-rules": "./dist/bin.js",
       },
@@ -230,7 +230,7 @@
     },
     "packages/ui": {
       "name": "@kithtown/ui",
-      "version": "5.2.0",
+      "version": "5.2.1",
       "dependencies": {
         "@kithtown/core": "workspace:*",
         "lit": "^3.3.3",
@@ -263,7 +263,7 @@
     },
     "packages/worker": {
       "name": "@kithtown/worker",
-      "version": "5.2.0",
+      "version": "5.2.1",
       "dependencies": {
         "@kithtown/client": "workspace:^",
         "@kithtown/core": "workspace:^",

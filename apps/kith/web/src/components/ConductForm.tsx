@@ -104,7 +104,7 @@ export function CampaignConductForm({ id }: { id: string }) {
   const save = useSaveCampaignConduct(id)
   return (
     <section className="panel">
-      <h2 className="panel-head label">Code of conduct for this campaign</h2>
+      <h2 className="panel-head label">Code of conduct</h2>
       <div className="panel-body stack">
         <p className="muted">
           Only for this campaign. Its page shows this first, then{' '}

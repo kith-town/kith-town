@@ -95,7 +95,7 @@ function PlanLine({ id }: { id: string }) {
   const plan = useCampaignPlan(id).data
   return plan ? (
     <p className="side-line beside-only">
-      {[STATE[plan.state], plan.gameName].filter(Boolean).join(', ')}
+      {[STATE[plan.state], plan.system].filter(Boolean).join(', ')}
     </p>
   ) : null
 }
