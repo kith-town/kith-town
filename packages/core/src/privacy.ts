@@ -55,7 +55,7 @@ export function privacyBasics({ site, contact, signIn }: PrivacyBasicsOptions): 
       id: 'who-runs-it',
       heading: 'Who runs it',
       paragraphs: [
-        `${site} is run by one person, Jrvs, as part of JRVS.works, a small family of tools for tabletop games. It is not a company, and it has no investors, advertisers or data deals.`,
+        `${site} is run by one person, Jrvs, as part of JRVS.works. It’s not a company. It has no advertisers and doesn’t sell data.`,
         `Jrvs is responsible for the data described here. Write to ${contact} about anything on this page.`
       ]
     },
@@ -69,7 +69,7 @@ export function privacyBasics({ site, contact, signIn }: PrivacyBasicsOptions): 
         'shows ads or uses advertising or cross-site tracking cookies;',
         'sends marketing email or newsletters;',
         'trains an AI model on what you make or write;',
-        'reads your data except to answer a request from you or to fix a fault you are hit by.'
+        'reads your data, except to answer you or fix a bug you hit.'
       ]
     },
     {
@@ -91,7 +91,7 @@ export function privacyBasics({ site, contact, signIn }: PrivacyBasicsOptions): 
       id: 'changes',
       heading: 'Changes',
       paragraphs: [
-        'When this page changes, the date at its top changes with it. A change that takes away a promise made here is never applied to what you already gave the site without asking you first.'
+        'When this page changes, the date at its top changes with it. If a change takes away a promise, I’ll ask you before it applies to anything you already gave the site.'
       ]
     }
   ]
@@ -109,7 +109,7 @@ function emailParagraphs(site: string, signIn: PrivacySignIn): string[] {
     ]
   return [
     `${site} sends email only when you ask it to: the links to confirm your address and to reset your password, and a campaign’s reminders if you turn them on on your Account. Reminders are off until you do, and each one says how to turn them off.`,
-    'Your address is never shown to other players, never given to anybody else, and never used for anything but this mail and signing you in.'
+    'Your address is never shown to other players, never given to anyone else, and never used for anything but this mail and signing you in.'
   ]
 }
 
@@ -126,10 +126,10 @@ export interface AccountSettings {
 }
 
 /** @internal */
-export function accountSettings(site: string, account: CentralAccount): AccountSettings {
+export function accountSettings(account: CentralAccount): AccountSettings {
   return {
     heading: 'Sign-in, email and notifications',
-    body: `You sign in to ${site} with your ${account.name} account. There you can link Discord and Google, add an email and password, and choose the email and reminders you get, once, for every site. ${site} sends no email of its own.`,
+    body: `You sign in with your ${account.name} account. Change your sign-ins, email and reminders there.`,
     label: `Open your ${account.name} account`,
     href: account.url
   }

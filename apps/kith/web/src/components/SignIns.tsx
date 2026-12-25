@@ -252,7 +252,7 @@ function AddEmail({ fresh, own }: { fresh: boolean; own: string }) {
         {needs.say('sign-in-email')}
       </div>
       <p className="muted small" id="sign-in-email-hint">
-        We’ll email you a link to choose a password.
+        Kith.town will email you a link to choose a password.
       </p>
       <div className="row">
         <SubmitButton variant="primary" sending={send.isPending}>
@@ -350,9 +350,8 @@ function MergeOffer() {
           answers of its own. Merge them with this account into one person?
         </p>
         <p>
-          Merging happens on Kith.town only. If both have characters on SalvageUnion.io or
-          Duality.town, they stay in two accounts there: Discord opens one, and your email or Google
-          the other.
+          This only merges Kith.town. If both have characters on a game site, those stay in two
+          accounts: one opens with Discord, the other with your email or Google.
         </p>
         <div className="row">
           <SendButton
@@ -376,8 +375,7 @@ function MergeOffer() {
     return <p className="notice">That offer ran out. Link Discord again.</p>
   return (
     <p className="muted small">
-      Kith.town works without Discord. Link it to see your campaigns’ Discord servers and be
-      mentioned in their channels.
+      Optional. Link it to join your campaigns’ servers and get mentioned there.
     </p>
   )
 }

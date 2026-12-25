@@ -96,7 +96,7 @@ test('Find a date starts from the days that suit the party, and says who can’t
   })
   await page.goto('/games/lantern-road#find-a-date')
   const item = page.locator('#find-a-date')
-  const offered = item.getByRole('button', { name: /suits everybody/ })
+  const offered = item.getByRole('button', { name: /suits everyone/ })
   await expect(offered).toHaveCount(4)
   await expect(item).toContainText('Ines hasn’t said when they can play.')
   await offered.first().click()

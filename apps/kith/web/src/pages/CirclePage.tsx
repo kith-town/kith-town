@@ -40,8 +40,7 @@ export function StartCircle() {
       </div>
       <form className="panel-body stack gap-8" onSubmit={submit}>
         <p className="muted">
-          A circle is a group you play with. Another one keeps its campaigns apart, with a Discord
-          server of its own if you connect one.
+          A circle is a group you play with. Each one can have its own Discord server.
         </p>
         <div className="row">
           <input

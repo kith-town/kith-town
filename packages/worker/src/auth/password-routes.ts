@@ -259,7 +259,7 @@ export async function signUp(
         errorMessage:
           left === 'gone'
             ? 'We couldn’t send the email to confirm your address, so your account isn’t made yet. Try again in a while.'
-            : 'We couldn’t send the email to confirm your address. Your account may be made: in a while, reset your password, which confirms your address too. If no email comes, create your account again.'
+            : 'We couldn’t send the confirmation email. Wait a bit, then reset your password. If no email comes, create your account again.'
       },
       503
     )

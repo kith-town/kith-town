@@ -228,10 +228,10 @@ async function noteFor(
     // is, and the sentence should be about the history rather than the roster.
     return (await hasHistory(env, campaignId))
       ? 'Nothing to count here yet.'
-      : 'Nothing played yet. History starts empty, so these numbers say nothing useful for the first couple of months.'
+      : 'No sessions played yet.'
   }
   if (members.length > 0 && members.every(member => !member.enough)) {
-    return `Fewer than ${ENOUGH} played sessions each, which is too few to read a proportion from. The table below is the whole record.`
+    return 'Not enough sessions for percentages yet. The table has all of them.'
   }
   return null
 }

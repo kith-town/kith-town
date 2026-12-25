@@ -561,7 +561,7 @@ export class StSignIn extends StElement {
       ${this.reason && this.#asks ? html`<p part="reason">${this.reason}</p>` : nothing}
       ${
         this.for !== null && this.site
-          ? html`<p part="for">One account for ${this.for} and its sibling sites, kept by ${this.site}.</p>`
+          ? html`<p part="for">Sign in with your ${this.site} account.</p>`
           : this.account
             ? html`<p part="for">This is your ${this.account} account: one sign-in for every ${this.account} site.</p>`
             : nothing
@@ -575,7 +575,7 @@ export class StSignIn extends StElement {
       ${
         this.verified
           ? html`<p part="notice">
-            Thanks: your address is confirmed. <a href=${this.destination ?? '/'}>Carry on</a>
+            Your email is confirmed. <a href=${this.destination ?? '/'}>Continue</a>
           </p>`
           : nothing
       }

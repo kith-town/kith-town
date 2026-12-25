@@ -97,6 +97,6 @@ describe('a campaign’s wiki on a game site', () => {
         { error: { code: 'unauthenticated', message: 'Sign in first.' } },
         { status: 401 }
       )
-    expect((await ask(PLAYER, { act: 'list' })).errorMessage).toContain('ask your Mediator')
+    expect((await ask(PLAYER, { act: 'list' })).errorMessage).toContain('Ask your Mediator')
   })
 })

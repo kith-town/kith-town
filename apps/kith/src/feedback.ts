@@ -19,7 +19,7 @@ export const feedback = feedbackDesk({
 export const FEEDBACK_REFUSAL: Record<FeedbackRefusal, string> = {
   short: 'Say a little more: ten characters at least.',
   long: 'Keep it under 2,000 characters.',
-  limit: 'That’s five today. Thanks for all of them: try again tomorrow.'
+  limit: 'That’s five today. Try again tomorrow.'
 }
 
 export const feedbackKind = (raw: unknown): FeedbackKind =>

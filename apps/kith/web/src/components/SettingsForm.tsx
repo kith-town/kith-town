@@ -354,7 +354,7 @@ export function SettingsForm({
                 ) : null}
                 <p className="hint">
                   {weeks >= 1
-                    ? 'Kith.town adds these sessions for you. A new end time changes the ones still to come too, and with a new day or start you’re asked whether they move. '
+                    ? 'Kith.town adds these sessions for you. If you change the day or start, it asks whether to move them. A new end time applies to all upcoming sessions. '
                     : 'Pick how often it repeats and Kith.town adds its sessions for you. '}
                   You can add a single session on Sessions.
                 </p>

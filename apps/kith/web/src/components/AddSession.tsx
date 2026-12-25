@@ -121,9 +121,9 @@ export function AddSession({
         <form className="panel-body stack gap-12" onSubmit={submit}>
           <p className="muted">
             {plan.state === 'FORMING'
-              ? `Everybody signed up is asked to it. Add as many as you need. Clear the name to make it Session ${plan.firstSessionNumber}, the first regular one.`
+              ? `Everyone signed up is asked to it. Add as many as you need. Clear the name to make it Session ${plan.firstSessionNumber}, the first regular one.`
               : plan.cadence.stated
-                ? 'A Session 0, a special or an extra evening. To replace a regular session, call it off first.'
+                ? 'A Session 0, a special or an extra session. To replace a regular session, call it off first.'
                 : 'A Session 0, or whenever you next play.'}
           </p>
           <div className="row">

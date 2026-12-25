@@ -82,7 +82,7 @@ describe('clicking In / Out / Maybe', () => {
       })
     const rewrite = await click('out', { id: '1001', name: 'Ada' })
     expect(rewrite.type).toBe(InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE)
-    expect(rewrite.data.content).toContain('You’re not down to play at the moment.')
+    expect(rewrite.data.content).toContain('You’re marked as not playing in this campaign.')
     expect(await db(env).select().from(schema.attendance).all()).toMatchObject([{ intent: 'in' }])
   })
 
@@ -179,7 +179,7 @@ describe('clicks that cannot be honoured', () => {
     const answer = await click('in', { id: '1001', name: 'Ada' })
 
     expect(answer.type).toBe(InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE)
-    expect(answer.data.content).toMatch(/retired/)
+    expect(answer.data.content).toMatch(/buttons don’t work/)
   })
 
   it('keeps a Session 0 to the people with a place, before the table starts', async () => {
@@ -194,11 +194,11 @@ describe('clicks that cannot be honoured', () => {
 
   it('retires an id Kith minted but no longer understands', async () => {
     const answer = await click('sideways', { id: '1001', name: 'Ada' })
-    expect(answer.data.content).toMatch(/retired/)
+    expect(answer.data.content).toMatch(/buttons don’t work/)
   })
 
   it('retires a click with no session on it', async () => {
     const answer = await click('in', { id: '1001', name: 'Ada' }, '')
-    expect(answer.data.content).toMatch(/retired/)
+    expect(answer.data.content).toMatch(/buttons don’t work/)
   })
 })

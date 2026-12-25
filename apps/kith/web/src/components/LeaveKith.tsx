@@ -85,13 +85,12 @@ export function LeaveKith({
         onStCancel={() => setAsking(null)}
       >
         <p>
-          You are signed out everywhere on Kith.town, its emails and DMs stop, and the campaigns
-          only you run are hidden from everybody, here and on SalvageUnion.io and Duality.town. Your
-          accounts and characters on those sites stay as they are.
+          This signs you out, stops emails and DMs, and hides the campaigns only you run, on all
+          three sites. Your game site accounts and characters stay.
         </p>
         <p style={{ marginTop: 12 }}>
-          You stay on the roster of the campaigns you play in until their GM takes you off, and
-          their GMs are told. Sign in to Kith.town again and it all comes back.
+          You keep your seats, and your GMs are told. Sign in to Kith.town again to bring it all
+          back.
         </p>
       </Confirm>
       <Confirm
@@ -108,7 +107,7 @@ export function LeaveKith({
           and Duality.town accounts are not deleted,{' '}
           {discord
             ? 'but only the Discord you sign in with now opens them afterwards.'
-            : 'but nothing will open them afterwards: this account is how you sign in to them, and signing up again starts new, empty ones.'}
+            : 'but you won’t be able to sign in to them again.'}
         </p>
         <p style={{ marginTop: 12 }}>
           Download or delete what you have there first,{' '}

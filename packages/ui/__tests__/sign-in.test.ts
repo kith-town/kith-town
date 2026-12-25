@@ -265,7 +265,7 @@ describe('st-sign-in', () => {
     const markup = `<st-sign-in site="Kith.town" sites='{"su":"SalvageUnion.io"}'></st-sign-in>`
     const su = await mount(markup, '/sign-in/?site=su&to=/auth/hand-off/')
     expect(part(su, 'heading')?.textContent).toBe('Sign in to SalvageUnion.io')
-    expect(part(su, 'for')?.textContent).toContain('kept by Kith.town')
+    expect(part(su, 'for')?.textContent).toContain('your Kith.town account')
     const odd = await mount(markup, '/sign-in/?site=evil')
     expect(part(odd, 'heading')?.textContent).toBe('Sign in to Kith.town')
     expect(part(odd, 'for')).toBeNull()

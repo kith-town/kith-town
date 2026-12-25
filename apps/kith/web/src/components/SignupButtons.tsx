@@ -38,7 +38,7 @@ const UNDO: Partial<Record<keyof typeof MINE, { label: string; ask?: (gm: string
   },
   waitlisted: {
     label: 'Leave the waitlist',
-    ask: () => 'You give up your place in line. To come back you ask again, from the end of it.'
+    ask: () => 'You lose your place in line.'
   },
   interested: { label: 'Not interested any more' },
   asked: { label: 'Withdraw request', ask: gm => `${gm} no longer sees it. You can ask again.` }

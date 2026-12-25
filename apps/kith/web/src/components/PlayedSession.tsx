@@ -41,9 +41,7 @@ export function WhoCame({ plan }: { plan: SessionPlan }) {
       {guessed || Object.keys(refused).length ? (
         <div className="panel-body">
           {guessed ? (
-            <p className="muted">
-              Kith.town guessed this from what people said. Change anybody it got wrong.
-            </p>
+            <p className="muted">Based on what people answered. Change anyone who’s wrong.</p>
           ) : null}
           {asked.map(r =>
             refused[r.userId] ? (
@@ -128,11 +126,7 @@ export function Recaps({ plan }: { plan: SessionPlan }) {
         <h2>Recap</h2>
       </div>
       <div className="panel-body stack gap-12">
-        {logs.length === 0 && writing === null ? (
-          <p className="muted">
-            Nobody’s written it up. Your players read it on the campaign’s page.
-          </p>
-        ) : null}
+        {logs.length === 0 && writing === null ? <p className="muted">No recap yet.</p> : null}
         {logs.map(log =>
           writing === log.id ? (
             <div key={log.id} ref={opened}>

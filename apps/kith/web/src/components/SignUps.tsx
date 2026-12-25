@@ -87,7 +87,7 @@ export function Asking({
         {asks.length && full ? (
           <p className="muted small">
             {forming
-              ? 'Every seat is taken, so letting somebody in puts them on the waitlist.'
+              ? 'Full. Anyone you let in goes on the waitlist.'
               : 'Every seat is taken. Raise the most it seats on Settings to let somebody in.'}
           </p>
         ) : null}
@@ -217,7 +217,7 @@ export function SignUps({
         </p>
         {signups.some(s => s.state === 'in') ? (
           <p className="muted small">
-            Everybody signed up joins the party once the campaign has a regular time.
+            Everyone signed up joins the party once the campaign has a regular time.
           </p>
         ) : null}
         {forming && !players && !signups.length ? (

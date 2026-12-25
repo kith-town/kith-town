@@ -100,7 +100,7 @@ const removeRoute = createRoute({
 
 const NOT_YOURS = 'You don’t run this campaign, or it’s gone.'
 const LOCKED_OUT =
-  'That would take away your own say over this campaign. Ask whoever runs its circle, or make somebody else its GM first.'
+  'That would take away your own say over this campaign. Ask the circle’s GM, or make somebody else its GM first.'
 
 const needsGm = (name: string) => `${name} needs a GM. Make somebody else GM first.`
 

@@ -139,7 +139,7 @@ describe('what is on the list', () => {
   it('is empty for somebody on no rosters, and that is an answer', async () => {
     await addPerson('nobody')
     expect(await upcomingFor(env, 'nobody', ASOF)).toEqual([])
-    expect(renderUpcoming([], ASOF)).toContain('Nothing coming up')
+    expect(renderUpcoming([], ASOF)).toContain('No sessions on the calendar')
   })
 
   it("carries the caller's own intent, and nobody else's", async () => {
@@ -308,7 +308,7 @@ describe('the command', () => {
     )
 
     expect(((await res.json()) as { data: { content: string } }).data.content).toContain(
-      'Nothing coming up'
+      'No sessions on the calendar'
     )
   })
 

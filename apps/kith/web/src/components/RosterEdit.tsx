@@ -196,7 +196,7 @@ export function RosterEdit({ id }: { id: string }) {
             {gms.length > 1 && asksOne ? (
               <p className="hint">
                 When a player can’t make it, Kith.town asks {asksOne.person.name}, one of its{' '}
-                {gms.length} GMs. Another GM, or whoever runs its circle, can change that by making{' '}
+                {gms.length} GMs. Another GM, or the circle’s GM, can change that by making{' '}
                 {asksOne.person.name} a player.
               </p>
             ) : null}
@@ -254,8 +254,7 @@ function question(asked: Asked | null) {
   if (asked?.what === 'gm')
     return {
       heading: `Make ${name} a GM?`,
-      message:
-        'They can change everything about the campaign, its party included. They stop counting as a player.',
+      message: 'They can change everything in the campaign, and no longer count as a player.',
       confirmLabel: 'Make GM'
     }
   if (asked?.what === 'player')
@@ -517,8 +516,8 @@ function InvitePanel({ id, link }: { id: string; link: ReturnType<typeof useInvi
               </SendButton>
             </div>
             <p className="muted small">
-              Whoever opens it and signs in joins as a player, with nothing for you to approve, here
-              and on any game site campaign linked to it.
+              Anyone who opens this and signs in joins as a player, here and on the linked game
+              site.
             </p>
             <p className="muted" role="status">
               {reset.isSuccess ? 'This is the new link. The old one has stopped working.' : ''}

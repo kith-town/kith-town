@@ -265,7 +265,7 @@ describe('st-kith-tab', () => {
   test('says why there is no campaign, in Kith.town’s words where it gave some', async () => {
     const said = async (side: KithSide, attributes = '') =>
       words((await mount(new KithSideReader(site(side).calls), attributes)).root)
-    expect(await said(AWAY)).toContain('Kith.town isn’t answering just now')
+    expect(await said(AWAY)).toContain('Kith.town is down')
     expect(await said({ table: null, why: 'unseated', says: 'It is full.' })).toContain(
       'It is full. The campaign here still works.'
     )

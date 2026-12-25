@@ -394,7 +394,10 @@ export function changedNotice(
       ...(moved
         ? ['', 'If you were out on the old day, say so again if you can’t make this one.']
         : cleared
-          ? ['', 'If you said you were out, that no longer counts. Say so again if you still are.']
+          ? [
+              '',
+              'If you said you were out, that doesn’t count anymore. If you still can’t make it, say so again.'
+            ]
           : [])
     ].join('\n'),
     components: [],

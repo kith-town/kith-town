@@ -88,10 +88,8 @@ export function RemindersForm({ plan }: { plan: CampaignPlan }) {
             Have the Discord bot DM its players too
           </label>
           <p className="hint" id="rm-dms-hint">
-            The day-of reminder, date polls and recaps, for a campaign on Discord. Everybody has
-            them in their Inbox either way, and in an email if they turned that on. A player who
-            asked for bot DMs gets them without this, one who turned them off gets none, and a test
-            campaign never DMs anyone.
+            The bot DMs players reminders, date polls and recaps. Each player can turn this off on
+            their account.
           </p>
         </div>
         <SaveRow
@@ -140,8 +138,7 @@ export function Feed({ plan }: { plan: CampaignPlan }) {
               </Button>
             </div>
             <p className="muted small">
-              Anyone with this address sees its sessions, without where they meet. Its players also
-              have it among their own feeds on Account.
+              Anyone with this address sees its sessions, without where they meet.
             </p>
           </>
         ) : (

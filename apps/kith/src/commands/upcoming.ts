@@ -140,11 +140,7 @@ async function intentsOf(
  */
 export function renderUpcoming(entries: UpcomingEntry[], asOf: Date, total?: number): string {
   if (entries.length === 0) {
-    return [
-      '**Nothing coming up.**',
-      'None of your campaigns has a session on the calendar. That’s the real answer, not a glitch.',
-      'If you expected something, its campaign may not have put it on the calendar yet.'
-    ].join('\n')
+    return 'No sessions on the calendar.'
   }
 
   const lines = entries.map(entry => `- ${line(entry)}`)
@@ -157,8 +153,8 @@ export function renderUpcoming(entries: UpcomingEntry[], asOf: Date, total?: num
   return [
     `**Upcoming — ${shown} ${shown === 1 ? 'session' : 'sessions'}**`,
     ...lines,
-    ...(dropped > 0 ? [`-# ${dropped} more beyond these. Ask again nearer the time.`] : []),
-    `-# As of <t:${Math.floor(asOf.getTime() / 1000)}:t>. Read fresh every time you ask.`
+    ...(dropped > 0 ? [`-# ${dropped} more beyond these.`] : []),
+    `-# As of <t:${Math.floor(asOf.getTime() / 1000)}:t>.`
   ].join('\n')
 }
 

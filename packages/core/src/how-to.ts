@@ -21,7 +21,7 @@ export interface HowToTopic {
   /** One line under its name in the section's list. */
   readonly summary: string
   readonly group: HowToGroup
-  /** The answer in a sentence or two, before any steps. */
+  /** The answer in a sentence or two, before any steps. `''` where the lists say it all. */
   readonly lede: string
   readonly steps?: readonly { readonly title: string; readonly text: string }[] | undefined
   /** Side by side where there is room: what they see, what only you see. */
@@ -161,7 +161,7 @@ function articleOf(howTo: HowTo, slug: string): string {
   const onward = next
     ? `<span>Next: <a href="${hrefOf(howToHref(howTo, next.slug))}">${escapeHtml(next.title)}</a></span>`
     : ''
-  return `<article><p class="st-how-to-lede">${inline(topic.lede)}</p>${steps}${lists}${notes}<p class="st-how-to-foot"><a class="st-how-to-action" href="${hrefOf(topic.action.href)}">${escapeHtml(topic.action.label)}</a>${onward}</p></article>`
+  return `<article>${topic.lede ? `<p class="st-how-to-lede">${inline(topic.lede)}</p>` : ''}${steps}${lists}${notes}<p class="st-how-to-foot"><a class="st-how-to-action" href="${hrefOf(topic.action.href)}">${escapeHtml(topic.action.label)}</a>${onward}</p></article>`
 }
 
 /**
@@ -242,7 +242,7 @@ export function stopSignTopic({
         text: 'Nobody else is.'
       }
     ],
-    notes: ['**Take the time you need.** The game starts again when you’re ready.'],
+    notes: [`**Take the time you need.** Your ${gm} or the person who pressed it can resume play.`],
     action
   }
 }

@@ -285,7 +285,7 @@ describe('an evening on hold', () => {
     expect(res.status).toBe(200)
     expect(await res.json()).toMatchObject({
       outcome: 'asking',
-      message: expect.stringContaining('asked about 2 days')
+      message: expect.stringContaining('a poll with 2 days')
     })
     const dates = await db(env).select().from(schema.pollDates).all()
     expect(dates.map(date => date.startsAt).sort()).toEqual([later(2).startsAt, later(5).startsAt])

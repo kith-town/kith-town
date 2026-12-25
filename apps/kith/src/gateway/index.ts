@@ -121,7 +121,7 @@ function gatewayRefusal(method: string, path: string): string | undefined {
     (method === 'GET' || method === 'HEAD') &&
     !PLAYER_READS.some(pattern => pattern.test(path))
   ) {
-    return 'Through the gateway, Kith.town shows what a player sees. Whoever runs a campaign reads the rest on kith.town.'
+    return 'Through the gateway, Kith.town shows what a player sees. The GM reads the rest on kith.town.'
   }
   return otherDoorRefusal(method, path)
 }

@@ -301,7 +301,7 @@ export function gmAskPayload(
       `**${escapeMarkdown(sessionTitle(target))}**, <t:${session.startsAt}:F>`,
       `${who} can’t make it. Play without them, find another date, or call it off?`,
       '',
-      '-# The table can see it’s on hold. No message goes out until you pick.'
+      '-# It’s on hold until you pick.'
     ].join('\n'),
     components: [
       {

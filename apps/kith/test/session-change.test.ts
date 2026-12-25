@@ -269,7 +269,7 @@ describe('changing a session', () => {
     await drainJobs(testEnv())
     const said = posts.filter(p => p.includes('When it is now.'))
     expect(said).toHaveLength(1)
-    expect(said[0]).toContain('Say so again if you still are.')
+    expect(said[0]).toContain('If you still can’t make it, say so again.')
   })
 
   it('says how it stands when the last notice may or may not have gone out', async () => {
@@ -529,7 +529,7 @@ describe('changing a session', () => {
     await db(env).update(schema.sessions).set({ state: 'JEOPARDY' })
     const [heard] = await told()
     expect(heard).toContain('Moved.')
-    expect(heard).not.toContain('no longer counts')
+    expect(heard).not.toContain('doesn’t count anymore')
   })
 
   it('names the usual place when a voice campaign’s session loses its own on a calendar', async () => {

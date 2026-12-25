@@ -190,8 +190,8 @@ export async function dmPoll(
     content: [
       `**${escapeMarkdown(poll.table)}** ${poll.poll.targetSessionId ? 'needs a new date' : 'is looking for its first day'}.`,
       where
-        ? `Tick every one you can make: ${where}`
-        : `Tick every one you can make in your Kith.town inbox: ${ORIGIN}/inbox`
+        ? `Pick every one you can make: ${where}`
+        : `Pick every one you can make in your Kith.town inbox: ${ORIGIN}/inbox`
     ].join('\n')
   })
 }

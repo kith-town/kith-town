@@ -16,5 +16,5 @@ export function rewrite(content: string, components: Json[] = []): Json {
 }
 
 export function retiredPost(): Json {
-  return ephemeral('This post is retired, so its buttons don’t do anything now. Try `/upcoming`.')
+  return ephemeral('This post is old and its buttons don’t work. Try `/upcoming`.')
 }

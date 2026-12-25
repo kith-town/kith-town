@@ -158,7 +158,7 @@ async function emailMoved(
       !back
         ? `${title} has moved to ${at(startsAt)}. It was ${at(from)}.`
         : recant
-          ? `${title} is on ${at(startsAt)} after all, whatever you heard since.`
+          ? `${title} is on ${at(startsAt)}.`
           : only
             ? `${title} is on ${at(startsAt)}, as before. It was moved and put back.`
             : `${title} still starts ${at(startsAt)}.`,
@@ -395,7 +395,7 @@ async function emailOnHold(env: Env, sessionId: string, again: boolean): Promise
     clockOf(target),
     at => [
       `Somebody can’t make ${title}, ${at(startsAt)}. Play without them, find another date, or call it off?`,
-      'Your players can see it’s on hold. No message goes out until you pick.',
+      'It’s on hold until you pick.',
       '',
       `${SITE}/inbox`
     ]
@@ -437,7 +437,7 @@ async function emailPollOpen(env: Env, pollId: string, again: boolean): Promise<
     campaign,
     at => [
       ask,
-      `Tick every date you can make${poll.closesAt ? ` by ${at(poll.closesAt)}` : ''}, in your Kith.town inbox:`,
+      `Pick every date you can make${poll.closesAt ? ` by ${at(poll.closesAt)}` : ''}, in your Kith.town inbox:`,
       `${SITE}/inbox`
     ]
   )

@@ -263,7 +263,7 @@ describe('the submission', () => {
     const res = await app.fetch(await submit(id, '2026-10-01 19:00'), discord.env(env))
 
     expect(((await res.json()) as { data: { content: string } }).data.content).toContain(
-      'going to everybody’s Kith.town inbox'
+      'going to everyone’s Kith.town inbox'
     )
     expect(await polls()).toMatchObject([{ status: 'open', discordChannelId: null }])
   })
@@ -273,7 +273,9 @@ describe('the submission', () => {
       await submit('no-such-session', '2026-10-01 19:00'),
       discord.env(env)
     )
-    expect(((await res.json()) as { data: { content: string } }).data.content).toContain('retired')
+    expect(((await res.json()) as { data: { content: string } }).data.content).toContain(
+      'buttons don’t work'
+    )
   })
 })
 

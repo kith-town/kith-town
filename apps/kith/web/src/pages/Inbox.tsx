@@ -84,7 +84,7 @@ export function Inbox() {
               </>
             ) : (
               <>
-                Nothing’s waiting on you. Nice. <Link to="/agenda">See what’s coming</Link>
+                Nothing to answer. <Link to="/agenda">See what’s coming</Link>
               </>
             )}
           </p>
@@ -318,7 +318,7 @@ function InboxEntry({
     case 'survey':
       return shell(
         item.title,
-        <>Only whoever runs the campaign sees your answers.</>,
+        <>Only the campaign’s GM and its circle’s GM see your answers.</>,
         <Button
           slot="actions"
           variant="primary"
@@ -356,10 +356,7 @@ function OnHold({ item, shell, onDone }: EntryProps<'on-hold'>) {
   const off = callOffAsk(title, item.session.startsAt, item.tellsDiscord)
   return shell(
     `${who} can’t make ${title}`,
-    <>
-      {stamp(item.session.startsAt)}. Everyone else counts as coming. The party can see it’s on
-      hold. No message goes out until you pick.
-    </>,
+    <>{stamp(item.session.startsAt)}. Everyone else counts as coming.</>,
     <>
       <SendButton
         slot="actions"
@@ -418,7 +415,7 @@ function Recap({ item, shell, onDone }: EntryProps<'recap'>) {
   const begun = readText(useRecapDraft(id)) !== undefined
   return shell(
     `Write up ${title}`,
-    <>Played {onDay(startsAt)}. Everybody in the campaign can read it.</>,
+    <>Played {onDay(startsAt)}.</>,
     open ? null : (
       <>
         <SendButton

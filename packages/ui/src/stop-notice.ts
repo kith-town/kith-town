@@ -112,7 +112,7 @@ export class StStopNotice extends StElement {
     return html`<section part="notice" role="alert" aria-label=${name}>
       <p>
         <b>${name}: ${this.game || 'the game'} is paused.</b> Step out of character and check in
-        with each other. Nobody needs to say why.
+        with each other. Nobody has to say why.
       </p>
       ${
         shown

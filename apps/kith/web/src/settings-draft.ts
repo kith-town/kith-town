@@ -49,11 +49,10 @@ export const LABELS: Partial<Record<keyof Draft, string>> = {
 export const HINTS: Partial<Record<keyof Draft | 'visibility', string>> = {
   visibility: 'Your invite link works either way.',
   timezone: 'Reminders go out on its clock.',
-  usualPlace: 'Players see it on their calendar. Strangers never do.',
+  usualPlace: 'Only players see this.',
   capacity: 'Empty means no limit.',
-  quorum: 'Empty means everybody.',
-  maxSessions: 'Empty means open-ended.',
-  firstSessionNumber: 'The ones after it count up from there.'
+  quorum: 'Empty means everyone.',
+  maxSessions: 'Empty means open-ended.'
 }
 export const WEEKS = [1, 2, 3, 4, 6, 8]
 export const everyWeeks = (weeks: number) => (weeks === 1 ? 'Every week' : `Every ${weeks} weeks`)

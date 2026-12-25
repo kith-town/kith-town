@@ -95,9 +95,9 @@ export function Account() {
               <h2 className="panel-head label">Your data</h2>
               <div className="panel-body">
                 <p className="muted">
-                  Kith.town keeps your sign-ins, name and picture, your campaigns, answers and
-                  seats, when you can play, your code of conduct, these settings and your feed
-                  token. It never sells or shares them. <a href="/privacy">Privacy at Kith.town</a>
+                  Your sign-ins, name and picture, campaigns, answers, seats, when you can play,
+                  code of conduct, settings and calendar links. Never sold or shared.{' '}
+                  <a href="/privacy">Privacy at Kith.town</a>
                 </p>
                 <div className="row">
                   <Button href="/api/v1/me/data">Download my data</Button>
@@ -168,8 +168,7 @@ export const AccountBlank = () => (
 
 const WhatForAll = () => (
   <p className="muted st-stands">
-    These settings are yours on Kith.town, SalvageUnion.io and Duality.town at once. Your{' '}
-    <a href="/inbox">Inbox</a> always shows what is waiting for you, whatever you choose here.
+    These apply on all three sites. Your <a href="/inbox">Inbox</a> always shows everything.
   </p>
 )
 
@@ -242,7 +241,7 @@ function Feeds() {
       <Confirm
         open={confirming}
         heading="Make new links?"
-        message="Every link above stops working right away, and you’ll have to hand each subscribed calendar its new one yourself."
+        message="The old links stop working. You’ll need to add the new ones to your calendar app."
         confirmLabel="Make new links"
         cancelLabel="Cancel"
         danger
@@ -289,9 +288,7 @@ function BotDms() {
         <p className="muted small">
           The bot can DM you about a campaign with a Discord server you’re in.
         </p>
-        <p className="muted small">
-          Surveys from your GM still come by DM, since only you can answer them.
-        </p>
+        <p className="muted small">Surveys from your GM still come by DM.</p>
         {set.error ? <Failed>{set.error.message}</Failed> : null}
       </div>
     </section>
@@ -312,8 +309,7 @@ function SiteAccounts() {
       <h2 className="panel-head label">Your game site accounts</h2>
       <div className="panel-body">
         <p className="muted">
-          Each game site keeps its own account, which you open by signing in with Kith.town.
-          Download or delete one on its site; what you delete below leaves them as they are.
+          Your game site accounts are separate. Download or delete them on each site.
         </p>
         <ul className="plan-list">
           {sites.data.sites.map(row => (
@@ -360,8 +356,7 @@ function Times({ chosen }: { chosen: string | null }) {
           />
         </div>
         <p className="muted small">
-          Every time on Kith.town and in its emails is in this time zone, and so are the times you
-          pick. Discord shows its own in the time zone of your device.
+          Used for every time on Kith.town and in emails. Discord uses your device’s time zone.
         </p>
         {set.error ? <Failed>{set.error.message}</Failed> : null}
       </div>
@@ -397,15 +392,12 @@ function EmailReminders() {
             </>
           ) : null}
         </label>
+        {address ? null : (
+          <p className="muted small">Link Google or add an email above to get them by email.</p>
+        )}
         <p className="muted small">
-          {address
-            ? 'Your Inbox shows them too, with or without this.'
-            : 'Link Google or add an email above to get them by email. Your Inbox shows them either way.'}
-        </p>
-        <p className="muted small">
-          Besides these, Kith.town emails you only the confirm and reset links you ask for, and a
-          Stop Sign pressed in a campaign you run. Never marketing or newsletters, and your address
-          is never shown to other players.
+          You also get confirm and reset links, and Stop Signs in campaigns you run. No marketing.
+          Other players can’t see your address.
         </p>
         {set.error ? <Failed>{set.error.message}</Failed> : null}
       </div>

@@ -216,7 +216,7 @@ describe('the Stop Sign', () => {
 
     expect(posted).toHaveLength(1)
     expect(posted[0]!.channel).toBe('umbra-chan')
-    expect(posted[0]!.body.content).toContain('Someone at The Age of Umbra pressed the Stop Sign.')
+    expect(posted[0]!.body.content).toContain('Someone in The Age of Umbra pressed the Stop Sign.')
     expect(posted[0]!.body.content).not.toContain('Ada')
     expect(posted[0]!.body.allowed_mentions).toEqual({ parse: [], roles: [] })
 
@@ -282,7 +282,7 @@ describe('the Stop Sign', () => {
   it("sends a board game's alert to the scheduling channel", async () => {
     await call('POST', '/api/v1/homes/arcs/stop', await as('1001'), {})
     expect(posted.map(p => p.channel)).toEqual(['sched-1'])
-    expect(posted[0]!.body.content).toContain('Someone at Arcs')
+    expect(posted[0]!.body.content).toContain('Someone in Arcs')
   })
 
   it('needs somebody signed in, on a game they can see, sending JSON', async () => {

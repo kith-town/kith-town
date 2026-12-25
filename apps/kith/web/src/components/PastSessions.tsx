@@ -37,10 +37,7 @@ export function PastSessions({
   const [all, setAll] = useState(
     () => past.findIndex(session => anchor(session.sessionId) === at) >= FIRST
   )
-  if (past.length === 0)
-    return record ? (
-      <p className="muted">Who came and what happened show here after your first session.</p>
-    ) : null
+  if (past.length === 0) return record ? <p className="muted">No sessions yet.</p> : null
   const moved = record && movedMost(record.schedule)
   const came = new Map(record?.sessions.map(session => [session.sessionId, session]))
   const shown = all ? past : past.slice(0, FIRST)

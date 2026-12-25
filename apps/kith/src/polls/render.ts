@@ -245,8 +245,8 @@ export function pollClosedNotice(view: PollView): MessagePayload {
       ...dates.map((date, i) => tally(date, i, view.rosterSize)),
       '',
       best > 0
-        ? 'Whoever runs it settles the date, with the last button on the poll above or in their Kith.town Inbox.'
-        : 'Nobody can make any of these. Oof. Whoever runs it can close the poll, with its last button or in their Kith.town Inbox, or leave it open.'
+        ? 'The GM can pick the date with the last button on the poll above, or in their Inbox.'
+        : 'Nobody can make any of these. The GM can close the poll with its last button, or in their Inbox.'
     ].join('\n'),
     components: [],
     allowed_mentions: { parse: [], roles: [] }

@@ -44,7 +44,7 @@ export function InboxPoll({
           ? `You can make ${mine} of ${item.dates.length} dates. `
           : item.answered
             ? 'You said none of the dates work. '
-            : 'Tick every date you can make. '
+            : 'Pick every date you can make. '
         : item.over
           ? 'It has stopped taking answers. '
           : null}

@@ -19,19 +19,12 @@ export function Feedback() {
   return (
     <>
       <Header coal />
-      <SplitPage
-        name="Suggest or report"
-        sideLabel="About feedback"
-        side={<p className="side-tagline">Got an idea for Kith.town, or found something broken?</p>}
-      >
+      <SplitPage name="Suggest or report">
         <div className="stack halves-main" aria-busy={me.isPending}>
           {me.data?.signedIn ? <FeedbackForm /> : null}
           {me.data && !me.data.signedIn ? (
             <>
-              <p className="muted">
-                Sign in to send it: that keeps it to five notes a day each. Your name is never on
-                it.
-              </p>
+              <p className="muted">Sign in to send feedback. Your name isn’t on it. Five a day.</p>
               <div className="row">
                 <Button variant="primary" href={signInHref()}>
                   Sign in
@@ -76,8 +69,8 @@ function FeedbackForm() {
         }}
       >
         <p className="muted" style={{ margin: 0 }}>
-          It’s emailed to whoever runs Kith.town, with no name on it. If you’d like an answer, say
-          how to reach you.
+          This gets emailed to me without your name. If you want an answer, leave a way to reach
+          you.
         </p>
         <div className="row gap-16">
           <label className="row gap-8">

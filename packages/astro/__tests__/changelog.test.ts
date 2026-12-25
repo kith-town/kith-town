@@ -194,6 +194,24 @@ describe('releaseNotesFromLog', () => {
     ])
   })
 
+  test('leaves out the titles from before the first note, and rewords or drops a note, when asked', () => {
+    const log =
+      commit('2026-12-24\tfeat(web): one (#3)', 'Release note: Wordy.\nRelease note: Kept.') +
+      commit('2026-12-24\tfix(web): two (#2)', 'Release note: Dropped.') +
+      commit('2026-12-23\tfeat(web): an older thing (#1)')
+    const words = (note: string): string | null =>
+      note === 'Dropped.' ? null : note.replace('Wordy', 'Plain')
+    expect(releaseNotesFromLog(log, { scopes: ['web'], titles: false, words })).toEqual([
+      {
+        date: '2026-12-24',
+        notes: [
+          { kind: 'new', text: 'Plain.' },
+          { kind: 'new', text: 'Kept.' }
+        ]
+      }
+    ])
+  })
+
   test('a change taken back takes its note with it', () => {
     const log =
       commit('2026-12-24\tRevert "feat(web): a thing (#1)" (#2)') +

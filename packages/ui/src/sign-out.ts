@@ -60,7 +60,7 @@ export function unsavedMessage(unsaved: readonly string[]): string {
   const names = [...unsaved.slice(0, NAMED), ...(more > 0 ? [`${more} more`] : [])]
   const last = names.pop() ?? ''
   const list = names.length === 0 ? last : `${names.join(', ')} and ${last}`
-  return `Not saved to your account yet: ${list}. Signing out removes your work from this browser, so these changes would be lost.`
+  return `Not saved to your account: ${list}. If you sign out now, you lose these changes.`
 }
 
 const askToLose = (unsaved: readonly string[]): Promise<boolean> =>

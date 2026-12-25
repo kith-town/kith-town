@@ -44,14 +44,14 @@ for (const path of ['/', '/inbox']) {
       'href',
       '/games?show=run'
     )
-    await expect(main).not.toContainText('Nothing’s waiting on you')
+    await expect(main).not.toContainText('Nothing to answer')
   })
 
   test(`${path} doesn’t say so to somebody on a waitlist`, async ({ page }) => {
     await standIn(page, start(true))
     await page.goto(path)
     await expect(page.locator('main')).toContainText(
-      path === '/' ? 'The Lantern Road' : 'Nothing’s waiting on you.'
+      path === '/' ? 'The Lantern Road' : 'Nothing to answer.'
     )
     await expect(page.locator('main')).not.toContainText(NOT_IN_ONE)
   })
@@ -79,7 +79,7 @@ test('an address still to confirm says one thing, and says when it isn’t yet',
   const main = page.locator('main')
   await expect(main.getByRole('heading', { name: 'Check your email' })).toBeVisible()
   await expect(main).toContainText(
-    'Open the link we sent to quinn@kith.invalid. Then come back here and you’ll go straight on.'
+    'Open the link sent to quinn@kith.invalid. Then come back here and you’ll go straight on.'
   )
   await expect(main).not.toContainText('Signed in')
   await expect(main.getByRole('button', { name: 'Send the link again' })).toBeVisible()

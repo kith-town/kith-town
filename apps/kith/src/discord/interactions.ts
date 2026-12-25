@@ -89,7 +89,7 @@ export async function handleInteraction(
       return handleModal(interaction, env)
 
     default:
-      return ephemeral('Kith.town has no idea what to do with that.')
+      return ephemeral('That didn’t work. Try again.')
   }
 }
 
@@ -252,7 +252,7 @@ async function openDatePoll(interaction: Interaction, env: Env, sessionId: strin
     )
   }
   const days = dates.length === 1 ? '1 day' : `${dates.length} days`
-  const to = channelId ? 'up in the channel' : 'to everybody’s Kith.town inbox'
+  const to = channelId ? 'up in the channel' : 'to everyone’s Kith.town inbox'
   return ephemeral(`On it. ${days} going ${to} now.`)
 }
 
@@ -497,7 +497,7 @@ async function handleNoGame(
 
   const runner = await runnerOf(env, { campaignId: target.session.campaignId })
   const allowed = actor.id === runner || actor.id === (await adminUser(env, targetCircle(target)))
-  if (!allowed) return ephemeral('Only whoever ran the session can say it didn’t happen.')
+  if (!allowed) return ephemeral('Only the GM can say it didn’t happen.')
 
   const actorId = await rememberUser(env, actor.user)
   const title = `**${sessionTitle(target)}**`
@@ -627,7 +627,7 @@ async function handleAttended(
   // The campaign's GM answers this; a session with no campaign fails closed.
   const allowed = target.campaign ? await isGm(env, target.campaign.id, actor.id) : false
   if (!allowed) {
-    return ephemeral('Only whoever ran the session can correct the register.')
+    return ephemeral('Only the GM can change who came.')
   }
 
   const lock = env.SESSION_LOCK.get(env.SESSION_LOCK.idFromName(sessionId))
@@ -785,7 +785,7 @@ async function handleRecap(
   if (!target) return retiredPost()
 
   const may = await mayRecap(env, target.session.campaignId, sessionId, actor.id)
-  if (may === 'no') return ephemeral('Only whoever ran it can write the recap.')
+  if (may === 'no') return ephemeral('Only the GM can write the recap.')
 
   return {
     type: InteractionResponseType.MODAL,
@@ -801,7 +801,7 @@ async function handleRecap(
               custom_id: RECAP_INPUT,
               style: TextInputStyle.PARAGRAPH,
               label: 'What happened?',
-              placeholder: 'They took the Wreck. Then the tide came in.',
+              placeholder: 'What happened?',
               max_length: 4000,
               required: false
             }
@@ -839,7 +839,7 @@ async function submitRecap(
     case 'nothing-written':
       return ephemeral('The box was empty, so nothing got saved.')
     case 'not-yours':
-      return ephemeral('Only whoever ran it can write the recap.')
+      return ephemeral('Only the GM can write the recap.')
     default:
       return retiredPost()
   }
@@ -951,7 +951,7 @@ async function handlePrivacy(
     }
 
     case 'cancel':
-      return rewrite('Nothing deleted. Carry on.')
+      return rewrite('Nothing deleted.')
 
     default:
       return retiredPost()

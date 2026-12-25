@@ -35,9 +35,9 @@ const words = (element: Element): string => (element.textContent ?? '').replace(
 
 test('says where campaigns are kept and what a deleted Kith.town account takes', async () => {
   const { element } = await mount()
-  expect(words(part(element, 'lead'))).toStartWith('Campaigns are kept on Kith.town')
+  expect(words(part(element, 'lead'))).toStartWith('You need a Kith.town account linked')
   expect(words(part(element, 'deletion'))).toContain(
-    'The campaigns only you run go from Lantern.example too, for everyone in them. Everyone keeps their Lantern.example account, and characters go back to their owners. Sign in to Kith.town again and they come back.'
+    'Campaigns only you run disappear from Lantern.example too. Characters go back to their owners. Sign in to Kith.town again to bring them back.'
   )
 })
 
@@ -138,7 +138,7 @@ test('with Kith.town away nothing starts: it says to wait, and asks the site to 
   element.addEventListener('st-retry', () => heard.push('st-retry'))
   element.tables = TABLES
   await element.updateComplete
-  expect(words(part(element, 'lead'))).toStartWith('Kith.town isn’t answering')
+  expect(words(part(element, 'lead'))).toStartWith('Kith.town is down')
   expect(element.shadowRoot?.querySelector('st-select')).toBeNull()
   expect(words(part(element, 'link'))).toBe('Try again')
   part(element, 'link').click()

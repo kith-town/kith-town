@@ -66,6 +66,14 @@ export interface ChangelogOptions {
   types?: readonly string[]
 }
 
+/** How `readReleaseNotes` reads: the site's scopes, and what to do with a note as it was written. */
+export interface ReleaseNoteOptions extends ChangelogOptions {
+  /** False leaves out the changes from before the first note, instead of showing their titles. */
+  titles?: boolean
+  /** A note in other words, or null to leave it out: for one already merged. */
+  words?: (note: string) => string | null
+}
+
 const DEFAULT_TYPES: readonly string[] = ['feat', 'fix', 'perf']
 
 /** One title that counts: its day, its time where the log gave one, its kind and its item. */
@@ -268,11 +276,11 @@ function notesIn(message: string, type: string): ReleaseDay['notes'] {
  * note, only what has one counts, whatever its type; the changes before it keep their titles.
  * @internal
  */
-export function releaseNotesFromLog(log: string, options: ChangelogOptions = {}): ReleaseDay[] {
+export function releaseNotesFromLog(log: string, options: ReleaseNoteOptions = {}): ReleaseDay[] {
   const records = log.split(RECORD).slice(1)
   const lines = records.map(record => record.split('\n', 1)[0] ?? '')
   const byLine = changesByLine(lines, { ...options, types: ['[a-z]+'] })
-  const titled = options.types ?? DEFAULT_TYPES
+  const titled = options.titles === false ? [] : (options.types ?? DEFAULT_TYPES)
   const written = records.map((record, index) => {
     const change = byLine.get(index)
     return change ? notesIn(record.slice((lines[index] ?? '').length), change.type) : []
@@ -282,7 +290,10 @@ export function releaseNotesFromLog(log: string, options: ChangelogOptions = {})
   for (const [index, { date, type, text }] of byLine) {
     const notes: ReleaseDay['notes'] =
       index <= firstWritten
-        ? (written[index] ?? [])
+        ? (written[index] ?? []).flatMap(note => {
+            const words = options.words ? options.words(note.text) : note.text
+            return words === null ? [] : [{ ...note, text: words }]
+          })
         : titled.includes(type)
           ? [
               {
@@ -302,9 +313,9 @@ export function releaseNotesFromLog(log: string, options: ChangelogOptions = {})
 /**
  * What changed, in words written for a site's readers: the `Release note:` lines of the messages
  * on `HEAD`'s first-parent history in `cwd`, a day at a time, newest first. Changes from before
- * the first note keep their titles, so a site that starts writing notes loses no history.
+ * the first note keep their titles, unless `titles` is false.
  */
-export function readReleaseNotes(cwd: string, options: ChangelogOptions = {}): ReleaseDay[] {
+export function readReleaseNotes(cwd: string, options: ReleaseNoteOptions = {}): ReleaseDay[] {
   return releaseNotesFromLog(historyOf(cwd, '%x1E%cI%x09%s%n%b'), options)
 }
 

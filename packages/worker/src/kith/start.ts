@@ -31,18 +31,12 @@ export const kithSaidNo = (error: unknown): error is KithError =>
 export type KithStartRefusalCode = 'away' | 'notLinked' | 'unknown' | 'notFree' | 'unsure'
 
 const START: Record<KithStartRefusalCode, readonly [status: number, words: string]> = {
-  away: [
-    503,
-    'Kith.town isn’t answering just now. Campaigns are kept there, so you can’t start one until it’s back. Try again soon.'
-  ],
+  away: [503, 'Kith.town is down, so you can’t start a campaign right now. Try again soon.'],
   notLinked: [
     403,
     'Campaigns are kept on Kith.town: reload this page, then link your account to start one.'
   ],
-  unknown: [
-    403,
-    'You have no open Kith.town account, and campaigns are kept there. Sign in at kith.town, then sign out here and in again to start one.'
-  ],
+  unknown: [403, 'Sign in at kith.town first. Then sign out here and back in.'],
   notFree: [
     409,
     'That campaign can’t be linked: you don’t run it on Kith.town, it has ended, or it is on a game site already.'

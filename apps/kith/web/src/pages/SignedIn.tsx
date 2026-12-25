@@ -66,7 +66,7 @@ function SignedInBody() {
     setChecking(false)
     if (error) setNote(error.message)
     else if (data && data.emailVerified !== true)
-      setNote('Not confirmed yet. Look for our email, and check your spam folder.')
+      setNote('Not confirmed yet. Look for the email, and check your spam folder.')
     else void client.invalidateQueries()
   }
 
@@ -117,9 +117,7 @@ function SignedInBody() {
       <h1>{waiting ? 'Check your email' : `Signed in${who.name ? ` as ${who.name}` : ''}`}</h1>
       {waiting ? (
         <>
-          <p>
-            Open the link we sent to {who.email}. Then come back here and you’ll go straight on.
-          </p>
+          <p>Open the link sent to {who.email}. Then come back here and you’ll go straight on.</p>
           <p>
             <Button variant="primary" disabled={checking} onClick={() => void check()}>
               I’ve confirmed it
@@ -144,7 +142,7 @@ function SignedInBody() {
               {who.email}
               {who.emailVerified
                 ? ' (confirmed)'
-                : ' is not confirmed yet: open the link we emailed you.'}
+                : ' is not confirmed yet: open the link in the email.'}
             </p>
           ) : null}
         </>

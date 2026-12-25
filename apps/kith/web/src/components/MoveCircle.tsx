@@ -31,10 +31,9 @@ export function MoveCircle({ plan }: { plan: CampaignPlan }) {
       </div>
       <div className="panel-body stack gap-8">
         <p className="muted">
-          Move the campaign to another circle you run. From a circle with a Discord server, only
-          before anybody signs up and before it has sessions or a poll; from one without, at any
-          time, players and all. Its Discord channel and role, if it has them, are then picked in
-          the new circle.
+          Move this campaign to another circle you run. If this circle has a Discord server, you can
+          only do it before anyone signs up and before there are sessions or a poll. You’ll need to
+          pick the Discord channel and role again.
         </p>
         <div className="row">
           <select

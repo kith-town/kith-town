@@ -59,7 +59,7 @@ describe('POST /interactions', () => {
       const json = (await res.json()) as { type: number; data: { content: string; flags: number } }
       expect(json.type).toBe(InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE)
       expect(json.data.flags & MessageFlags.EPHEMERAL).toBeTruthy()
-      expect(json.data.content).toMatch(/retired/)
+      expect(json.data.content).toMatch(/buttons don’t work/)
     }
   })
 

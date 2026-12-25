@@ -65,9 +65,7 @@ export function SkipDates({ plan }: { plan: CampaignPlan }) {
         <h2>Skip dates</h2>
       </div>
       <form className="panel-body stack gap-12" onSubmit={submit}>
-        <p className="muted">
-          Holidays or a week away: every session on those dates is called off at once.
-        </p>
+        <p className="muted">Calls off every session on those dates.</p>
         <div className="row">
           <div className="field" style={{ flex: '0 1 180px' }}>
             <label htmlFor="skip-from">First day</label>

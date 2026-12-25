@@ -221,7 +221,7 @@ test('Party lists who asks to join, and a no is asked once first', async ({ page
   await expect(page.getByText('Only curious for now.')).toBeVisible()
   await asking.getByRole('button', { name: 'Not this time' }).click()
   const sure = page.locator('st-confirm[open]')
-  await expect(page.getByText('can’t ask to join this campaign again')).toBeVisible()
+  await expect(page.getByText('can’t ask again')).toBeVisible()
   const put = page.waitForRequest(r => r.method() === 'PUT' && r.url().endsWith('/asks/ask-1'))
   await sure.getByRole('button', { name: 'Not this time' }).click()
   expect((await put).postDataJSON()).toEqual({ answer: 'decline' })

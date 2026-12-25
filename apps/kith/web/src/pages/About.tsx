@@ -40,8 +40,8 @@ export function About() {
         <div className="stack halves-main reading" {...together}>
           <Ghosts when={together} of="words" />
           <p className="side-tagline">
-            Kith.town is a one-person project: built for my own table first, and free for any GM.
-            See the games we play in the <Link to="/slideshow">slideshow</Link>.
+            I made Kith.town, and it’s free. See the public campaigns in the{' '}
+            <Link to="/slideshow">slideshow</Link>.
           </p>
           {about.error ? <Failed>{about.error.message}</Failed> : null}
           {about.data ? (
@@ -67,10 +67,7 @@ export function About() {
           ) : null}
           <section>
             <h2>Special thanks to</h2>
-            <p>
-              The people whose ideas keep our tables kind. Kith.town’s safety tools are built on
-              theirs, in our own words.
-            </p>
+            <p>Kith.town’s safety tools are based on these.</p>
             <ul>
               {SAFETY_CREDIT_IDS.map(id => (
                 <li key={id}>
@@ -79,10 +76,11 @@ export function About() {
               ))}
             </ul>
             <p>
+              How they work on Kith.town:{' '}
               <Link to="/how-to-use/$topic" params={{ topic: 'play-it-safe' }}>
                 Play it safe
-              </Link>{' '}
-              says how each one works here.
+              </Link>
+              .
             </p>
           </section>
           <section>

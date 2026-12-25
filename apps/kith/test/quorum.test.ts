@@ -381,7 +381,7 @@ describe('the veto rule', () => {
 
     expect(line).toContain('**It’s on.**')
     expect(line).toContain('2 on the roster')
-    expect(line).toContain('Silence means yes')
+    expect(line).toContain('You’re in unless you hit')
   })
 
   it('says a vetoed session cannot run as it stands, and names the next step', async () => {

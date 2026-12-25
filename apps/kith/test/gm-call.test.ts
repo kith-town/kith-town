@@ -280,7 +280,7 @@ describe('asking the GM', () => {
     await vetoAndAsk()
 
     expect(posted[0]?.body).toEqual({ recipient_id: 'p-2' })
-    expect((await askAbout('p-2')).data.content).toContain('asked')
+    expect((await askAbout('p-2')).data.content).toContain('Your players get a poll')
   })
 
   it('asks whoever runs the circle when it has no GM and names no admin, and only then', async () => {
@@ -293,7 +293,7 @@ describe('asking the GM', () => {
       await vetoAndAsk()
 
       expect(posted[0]?.body).toEqual({ recipient_id: 'p-2' })
-      expect((await askAbout('p-2')).data.content).toContain('asked')
+      expect((await askAbout('p-2')).data.content).toContain('Your players get a poll')
     } finally {
       await env.DB.prepare('UPDATE circles SET owner_user_id = NULL WHERE id = ?')
         .bind(FIRST_CIRCLE_ID)
@@ -870,7 +870,7 @@ describe('the GM looks for another date', () => {
     await vetoAndAsk()
 
     const res = await askAbout()
-    expect(res.data.content).toContain('asked')
+    expect(res.data.content).toContain('Your players get a poll')
     // The DM stays the GM's control for this date.
     expect(res.data.components).toHaveLength(1)
     await drainJobs(bindings)

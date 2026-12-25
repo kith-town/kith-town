@@ -384,7 +384,7 @@ export function owesEmail(
 
 /** Said where an answer about another day was taken off. */
 export const OUT_NO_LONGER =
-  'If you said you were out, that no longer counts. Say so again if you still are.'
+  'If you said you were out, that doesn’t count anymore. If you still can’t make it, say so again.'
 
 /**
  * What the thread is told. It names the old date as well as the new one, because

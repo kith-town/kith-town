@@ -134,8 +134,8 @@ export async function postRestNotice(env: Env, jobId: string, payload: unknown):
       postMessage(env, channel, {
         content:
           to === 'HIATUS'
-            ? `**${name} is on a break${campaign.backOn ? ` until ${longDay(campaign.backOn)}` : ''}.** Its sessions are off everybody’s calendar until ${campaign.backOn ? 'then' : 'it’s back'}.`
-            : `**${name} is back on.** Its sessions are on everybody’s calendar again.`,
+            ? `**${name} is on a break${campaign.backOn ? ` until ${longDay(campaign.backOn)}` : ''}.** Its sessions are off everyone’s calendar until ${campaign.backOn ? 'then' : 'it’s back'}.`
+            : `**${name} is back on.** Its sessions are on everyone’s calendar again.`,
         allowed_mentions: { parse: [], roles: [] },
         ...once
       })

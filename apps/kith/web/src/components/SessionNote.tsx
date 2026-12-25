@@ -53,7 +53,7 @@ export function NoteForm({
           onChange={e => setText(e.target.value)}
         />
         <p className="hint" id="session-note-hint">
-          Everybody in the campaign sees it with this session, and it goes out with the reminder.
+          Everyone in the campaign sees it with this session, and it goes out with the reminder.
           {note ? ' Empty it to take it off.' : ''}
         </p>
         {needs.say('session-note')}

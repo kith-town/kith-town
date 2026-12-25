@@ -138,9 +138,7 @@ function Root() {
   return (
     <>
       <SkipLink />
-      <Offline>
-        You’re offline. What’s on screen may be old, and nothing you change will save.
-      </Offline>
+      <Offline>You’re offline. Changes won’t save.</Offline>
       {me.data?.signedIn ? <CampaignStop /> : null}
       <Outlet />
       <AfloatStrip />

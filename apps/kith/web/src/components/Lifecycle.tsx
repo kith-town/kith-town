@@ -25,7 +25,7 @@ function move(
   const come =
     planned === 0
       ? 'Its sessions stop'
-      : `${planned === 1 ? 'One planned session comes' : `${planned} planned sessions come`} off everybody’s calendar`
+      : `${planned === 1 ? 'One planned session comes' : `${planned} planned sessions come`} off everyone’s calendar`
   if (to === 'RUNNING') return { label: 'Bring campaign back', heading: `Bring ${plan.name} back?` }
   if (to === 'HIATUS')
     return {

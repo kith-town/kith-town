@@ -113,5 +113,5 @@ function toldTheRest(sent: NonNullable<ReturnType<typeof useStopSign>['data']>):
     return 'Kith.town sent the alert to Discord but couldn’t confirm it went up.'
   if (sent.channel && !sent.postGaveUp)
     return 'Kith.town couldn’t reach Discord just now and will keep trying. Please tell the others yourself too.'
-  return 'Only open pages show it, so tell anybody who isn’t looking at one.'
+  return 'Only open pages show it, so tell anyone who isn’t looking at one.'
 }

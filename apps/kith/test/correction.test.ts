@@ -239,7 +239,7 @@ describe('the toggle', () => {
     // A button that appears to do nothing reads as broken rather than as
     // forbidden, so this is a sentence and not a silent no-op.
     expect(reply.type).toBe(InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE)
-    expect(reply.data.content).toContain('Only whoever ran the session')
+    expect(reply.data.content).toContain('Only the GM')
     expect(await register('p-1')).toMatchObject({ attended: 0, attendedSource: 'auto' })
   })
 
@@ -258,7 +258,7 @@ describe('the toggle', () => {
     await env.DB.prepare('DELETE FROM sessions').run()
 
     const reply = await click(toggleFor('p-1'), GM)
-    expect(reply.data.content).toContain('retired')
+    expect(reply.data.content).toContain('buttons don’t work')
   })
 })
 

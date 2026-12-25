@@ -75,13 +75,12 @@ export const asks = (
     cancel: callOffAsk(plan.name, plan.startsAt, plan.tellsDiscord),
     restore: {
       heading: `Put ${plan.name} back on?`,
-      message: `${plan.tellsDiscord ? 'If the party was told it was off, it’s told it’s on again.' : 'It goes back on everyone’s calendar.'} ${plan.quorum.rule === 'unanimous' && out.length ? `${listed(out)} still can’t make it, so it’s on without them.` : 'What everybody said about it still stands.'}`,
+      message: `${plan.tellsDiscord ? 'If the party was told it was off, it’s told it’s on again.' : 'It goes back on everyone’s calendar.'} ${plan.quorum.rule === 'unanimous' && out.length ? `${listed(out)} still can’t make it, so it’s on without them.` : 'Everyone’s answers stay.'}`,
       label: 'Put session back on'
     },
     never: {
       heading: `Mark ${plan.name} as not played?`,
-      message:
-        'It was marked played but didn’t happen. No notice goes out, and its register is wiped.',
+      message: 'Marks it as not played and clears who came. Nobody gets a message.',
       label: 'Mark as not played',
       danger: true
     }
@@ -259,7 +258,7 @@ export function SessionMoves({
       ) : null}
       {plan.openPollIds.length ? (
         <p className="muted">
-          Everybody answers the date poll in their Inbox, and you settle it{' '}
+          Everyone answers the date poll in their Inbox, and you settle it{' '}
           {polls ? 'under Open date polls, on Sessions' : <OnSessions id={plan.campaignId} />}.
         </p>
       ) : null}

@@ -4,7 +4,7 @@ import { SendButton } from './SendButton.tsx'
 
 const CONNECTED: Record<string, { text: string; error?: true }> = {
   connected: {
-    text: 'You’re hooked up. Kith.town’s commands show up in your server within the hour.'
+    text: 'Connected. The bot’s commands can take up to an hour to show up.'
   },
   taken: {
     text: 'That server already belongs to another circle, and a server only gets one.',
@@ -44,9 +44,8 @@ export function ConnectServer({ id }: { id: string }) {
           </div>
           <div className="panel-body stack gap-8">
             <p className="muted">
-              Everything works without one. If your group has a Discord server, connect it and
-              Kith.town’s bot posts your sessions, polls and reminders there too. You’ll need
-              permission to manage the server.
+              Optional. The bot posts your sessions, polls and reminders to your server. You need
+              permission to manage it.
             </p>
             <div className="row">
               <SendButton

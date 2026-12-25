@@ -153,7 +153,9 @@ describe('the click', () => {
       discord.env(env)
     )
 
-    expect(((await res.json()) as { data: { content: string } }).data.content).toContain('retired')
+    expect(((await res.json()) as { data: { content: string } }).data.content).toContain(
+      'buttons don’t work'
+    )
   })
 })
 

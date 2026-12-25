@@ -127,7 +127,7 @@ export async function dmDayOf(
   const ask =
     target.campaign.state === 'FORMING'
       ? 'Coming? Say so, or that you can’t make it,'
-      : 'Can’t make it? Holler'
+      : 'Can’t make it? Say so'
   await dmPlayers(env, {
     signedUp: true,
     campaignId: target.campaign.id,
@@ -136,7 +136,7 @@ export async function dmDayOf(
     content: [
       `**${escapeMarkdown(sessionTitle(target))}** is today, <t:${target.session.startsAt}:t>.`,
       ...(target.session.note ? [noteText(target.session.note)] : []),
-      where ? `${ask} on its post: ${where}` : `${ask} in your Kith.town inbox: ${ORIGIN}/inbox`
+      where ? `${ask} here: ${where}` : `${ask} in your Kith.town inbox: ${ORIGIN}/inbox`
     ].join('\n')
   })
 }

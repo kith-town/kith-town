@@ -218,8 +218,7 @@ function MakeTable({ circles, asked }: { circles: Circle[]; asked: string | unde
           <SubmitButton sending={make.isPending}>Create campaign</SubmitButton>
         </div>
         <p className="muted small">
-          Only people with your invite link can join. To let anyone sign up, change who can see it
-          in Settings. Made on a game site too, it’s yours there as well, linked to this one.
+          Only people with your invite link can join. You can change that in Settings.
         </p>
       </form>
     </section>

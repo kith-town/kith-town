@@ -159,7 +159,7 @@ export function tableWritesRoutes(v1: OpenAPIHono<V1Env>) {
       return refuse(
         c,
         'invalid',
-        'Only whoever runs its circle can keep a link to themselves. Pick who else sees it.'
+        'Only the circle’s GM can keep a link to themselves. Pick who else sees it.'
       )
     try {
       return c.json({ id: await addLink(c.env, kind, id, c.req.valid('json'), userId) }, 201)

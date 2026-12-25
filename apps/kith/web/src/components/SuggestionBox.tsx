@@ -81,9 +81,7 @@ function Box({ slug, kept }: { slug: string; kept: string }) {
           <span>Leave it anonymously</span>
         </label>
         <p className="muted small" style={{ margin: 0 }}>
-          {anonymous
-            ? 'Kith.town keeps no name with it, only the day, so nobody can tell it was you.'
-            : 'Your name goes with it.'}
+          {anonymous ? 'No name is saved, only the day.' : 'Your name goes with it.'}
         </p>
         <p className="muted small" style={{ margin: 0 }}>
           Based on <SafetyCreditLine id="stars-and-wishes" />.

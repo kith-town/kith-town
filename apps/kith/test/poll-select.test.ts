@@ -226,7 +226,7 @@ describe('the click', () => {
 
     const json = (await res.json()) as { type: number; data: { content: string } }
     expect(json.type).toBe(InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE)
-    expect(json.data.content).toContain('retired')
+    expect(json.data.content).toContain('buttons don’t work')
   })
 
   it('answers the retired-post response for an argument Kith does not act on', async () => {
@@ -237,7 +237,9 @@ describe('the click', () => {
 
     // An id Kith minted but does not act on degrades exactly like one it never
     // minted at all — never to "interaction failed".
-    expect(((await res.json()) as { data: { content: string } }).data.content).toContain('retired')
+    expect(((await res.json()) as { data: { content: string } }).data.content).toContain(
+      'buttons don’t work'
+    )
   })
 
   it('remembers who clicked, because identity is the Discord id', async () => {

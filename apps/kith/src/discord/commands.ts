@@ -70,7 +70,7 @@ export const commands = [
   },
   {
     name: 'campaign',
-    description: "Post one of your campaigns' Kith card here.",
+    description: 'Post a campaign’s card here.',
     type: CHAT_INPUT,
     ...WHERE,
     options: [

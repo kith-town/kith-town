@@ -140,7 +140,7 @@ const NO_LISTING = 'This campaign isn’t public, or it’s gone.'
 export const NOT_ACCEPTING = 'That campaign isn’t accepting sign-ups right now.'
 const LEAVE_ELSEWHERE = 'You’re in that campaign’s party. Leave it from its page instead.'
 const NOT_THIS_TIME =
-  'Whoever runs that campaign said not this time. If they send you an invite link, it still works.'
+  'That campaign’s GM said not this time. If they send you an invite link, it still works.'
 
 /** Out again: off its roster too, for a player on it, since that is being signed up as well. */
 async function unSignUp(env: Env, campaignId: string, person: PersonId): Promise<FormingOutcome> {
