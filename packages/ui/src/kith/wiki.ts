@@ -7,17 +7,15 @@
 //   element.to = view => `?tab=wiki&${wikiQuery(view)}`
 //   <st-wiki drafts="ada/42" runner="Mediator"></st-wiki>
 //
-// Every way about it is a real link, to where `to` says that view is. A plain press opens it here
-// and fires `st-wiki-go`, so the site can put it in the address; Back then sets `view` again.
-// Without `view` and a listener it keeps its place by itself.
+// Every way about it is a real link, to where `to` says. A plain press opens it here and fires
+// `st-wiki-go`, so the site can put it in the address; without a listener it keeps its own place.
 //
 // What is being written is kept in this tab until it is saved, under `drafts`: a name of the
 // site's for this reader and this campaign. `signOutHere` (`../sign-out`) removes it.
 // `startWikiPage` begins a page from something the site has, an NPC, for its GM to look over.
-//
 // It is read again every minute while the page is in sight, but never under somebody writing.
 //
-// Parts, for the site's own look: section, heading, nav.
+// Parts: section, heading, nav.
 import { byKind, finder, wikiQuery } from '@kithtown/core/kith'
 import type {
   WikiAnswers,
@@ -36,7 +34,7 @@ import { StElement, define, emit } from '../internal/element'
 import { markdown } from '../internal/markdown'
 import type { WikiLinker } from '../internal/markdown'
 import { tokens } from '../internal/styles'
-import { bits, gmOnly, mentionsOf, pictureOf } from '../internal/wiki-bits'
+import { bits, gmOnly, mentionsOf, pictureOf, tryAgain } from '../internal/wiki-bits'
 import { WikiRefusal, dateOf, draftOf, sameWords, whyOf, wordsOf } from '../internal/wiki-door'
 import type { WikiDoor, WikiDraft } from '../internal/wiki-door'
 import { look } from '../internal/wiki-look'
@@ -88,7 +86,7 @@ export class StWiki extends StElement {
 
   /** The site's way to Kith.town (`wikiDoor`). Give it the same one while the campaign is the same: a new one reads again. */
   declare door: WikiDoor | undefined
-  /** What is open: a page, one kind, a search. Nothing is the whole list. */
+  /** What is open. Nothing is the whole list. */
   declare view: WikiView | undefined
   /** The address of a view on the site. Defaults to its query on this page. */
   declare to: ((view: WikiView) => string) | undefined
@@ -101,8 +99,8 @@ export class StWiki extends StElement {
   declare found: { readonly q: string; readonly pages: readonly WikiRow[] } | undefined
   /** The page last read, and the address it was asked by. */
   declare page: { readonly at: string; readonly page: WikiPage } | undefined
-  /** Why the last ask of a kind failed. */
-  declare failed: { readonly at: Where | 'hide'; readonly why: string } | undefined
+  /** Why the last ask of each kind failed. */
+  declare failed: ReadonlyMap<Where | 'hide', string>
   declare busy: 'hide' | undefined
   declare editing: boolean
   /** What the search box holds. */
@@ -113,6 +111,7 @@ export class StWiki extends StElement {
     this.runner = 'GM'
     this.drafts = ''
     this.editing = false
+    this.failed = new Map()
     this.typed = ''
   }
 
@@ -162,7 +161,7 @@ export class StWiki extends StElement {
     if (changed.has('door') || page !== (changed.get('view') as WikiView | undefined)?.page) {
       this.editing = false
     }
-    this.failed = undefined
+    this.failed = new Map()
     // The address moved on by itself: a kind was pressed, or Back.
     if (q !== this.typed.trim()) {
       clearTimeout(this.#typing)
@@ -180,7 +179,7 @@ export class StWiki extends StElement {
         ? 'st-wiki-editor'
         : page === undefined
           ? 'nav [aria-current]'
-          : this.failed
+          : this.failed.has('page')
             ? '[role="alert"]'
             : '#title'
     const found = this.renderRoot.querySelector<HTMLElement>(to)
@@ -194,11 +193,7 @@ export class StWiki extends StElement {
   async #read(all = true): Promise<void> {
     const { q, page } = this.#view
     await Promise.all([
-      all || !this.list
-        ? this.#ask('list', { act: 'list' }, list => {
-            this.list = list
-          })
-        : undefined,
+      all || !this.list ? this.#readList() : undefined,
       q
         ? this.#ask('found', { act: 'list', q }, list => {
             this.found = { q, pages: list?.pages ?? [] }
@@ -210,6 +205,12 @@ export class StWiki extends StElement {
             this.page = { at: page, page: answer }
           })
     ])
+  }
+
+  #readList(): Promise<void> {
+    return this.#ask('list', { act: 'list' }, list => {
+      this.list = list
+    })
   }
 
   async #ask<Act extends 'list' | 'page'>(
@@ -227,7 +228,7 @@ export class StWiki extends StElement {
       const answer = await door.ask(ask)
       if (late()) return
       keep(answer)
-      if (this.failed?.at === where) this.failed = undefined
+      this.#fail(where)
     } catch (error) {
       if (late()) return
       // Hidden or deleted since, or the reader isn't in the campaign any more: it goes. When
@@ -235,8 +236,16 @@ export class StWiki extends StElement {
       const gone = error instanceof WikiRefusal && [403, 404].includes(error.status)
       if (gone && where === 'page') this.page = undefined
       if (gone && where === 'list') this.list = undefined
-      if (gone || !this.#has(where)) this.failed = { at: where, why: whyOf(error) }
+      if (gone || !this.#has(where)) this.#fail(where, whyOf(error))
     }
+  }
+
+  /** Keeps why one kind of ask failed, or that it didn't. */
+  #fail(where: Where | 'hide', why?: string): void {
+    const now = new Map(this.failed)
+    if (why === undefined) now.delete(where)
+    else now.set(where, why)
+    this.failed = now
   }
 
   /** Whether there is something to show of what was asked. */
@@ -292,10 +301,9 @@ export class StWiki extends StElement {
     return list.mayRun ? this.#link({ new: title }, words, { part: 'unwritten' }) : words
   }
 
+  /** The list isn't what it was. */
   readonly #changed = (): void => {
-    void this.#ask('list', { act: 'list' }, list => {
-      this.list = list
-    })
+    void this.#readList()
   }
 
   protected override render(): TemplateResult {
@@ -305,8 +313,8 @@ export class StWiki extends StElement {
         The wiki is kept on Kith.town, and this campaign isn’t there yet.
       </p>`
     if (list === undefined)
-      return failed?.at === 'list'
-        ? this.#again(failed.why)
+      return failed.has('list')
+        ? this.#again(failed.get('list'))
         : html`<st-ghost heading lines="6"></st-ghost>`
     const { page, new: starting, kind } = this.#view
     return html`${this.#nav(list)}
@@ -319,19 +327,11 @@ export class StWiki extends StElement {
     }`
   }
 
-  #again(why: string): TemplateResult {
-    return html`<div class="box" part="section">
-      <p class="error" role="alert" tabindex="-1">${why}</p>
-      <div class="acts">
-        <st-button
-          @click=${() => {
-            this.failed = undefined
-            void this.#read()
-          }}
-          >Try again</st-button
-        >
-      </div>
-    </div>`
+  #again(why = ''): TemplateResult {
+    return tryAgain(why, () => {
+      this.failed = new Map()
+      void this.#read()
+    })
   }
 
   #nav(list: WikiList): TemplateResult {
@@ -381,7 +381,7 @@ export class StWiki extends StElement {
           >New page</st-button
         >
       </div>
-      ${failed?.at === 'found' ? this.#again(failed.why) : nothing}
+      ${failed.has('found') ? this.#again(failed.get('found')) : nothing}
       ${
         q || kind || hidden
           ? nothing
@@ -402,7 +402,7 @@ export class StWiki extends StElement {
         </section>`
       )}
       ${
-        shown.length > 0 || failed?.at === 'found'
+        shown.length > 0 || failed.has('found')
           ? nothing
           : from === undefined
             ? html`<st-ghost lines="4"></st-ghost>`
@@ -427,6 +427,7 @@ export class StWiki extends StElement {
     page: WikiPage | undefined,
     start: { readonly title: string; readonly kind?: string } = { title: '' }
   ): TemplateResult {
+    const from = wikiQuery(this.#view)
     const draft = draftOf(this.drafts, page, start.title)
     return html`${keyed(
       draft,
@@ -440,7 +441,7 @@ export class StWiki extends StElement {
         .linker=${this.#linker}
         .rowLink=${(row: WikiRow) => this.#link({ page: row.slug }, row.title)}
         .changed=${this.#changed}
-        .done=${(saved?: string) => void this.#written(page, saved)}
+        .done=${(saved?: string) => void this.#written(from, page, saved)}
         .removed=${() => {
           this.editing = false
           this.page = undefined
@@ -451,8 +452,10 @@ export class StWiki extends StElement {
     )}`
   }
 
-  /** The editor is through: saved at an address, or put away. */
-  async #written(page: WikiPage | undefined, saved: string | undefined): Promise<void> {
+  /** The editor opened `from` a view is through: saved at an address, or put away. */
+  async #written(from: string, page?: WikiPage, saved?: string): Promise<void> {
+    // The reader has gone elsewhere meanwhile, and stays there.
+    if (from !== wikiQuery(this.#view)) return this.#changed()
     this.editing = false
     const { kind } = this.#view
     if (page === undefined) {
@@ -473,12 +476,12 @@ export class StWiki extends StElement {
     const { failed } = this
     const page = this.page?.at === at ? this.page.page : undefined
     if (!page)
-      return failed?.at === 'page'
-        ? this.#again(failed.why)
+      return failed.has('page')
+        ? this.#again(failed.get('page'))
         : html`<st-ghost heading lines="5"></st-ghost>`
     if (this.editing) return this.#editor(list, page)
     return html`${this.#acts(page)}
-      ${failed?.at === 'hide' ? html`<p class="error" role="alert">${failed.why}</p>` : nothing}
+      ${failed.has('hide') ? html`<p class="error" role="alert">${failed.get('hide')}</p>` : nothing}
       ${this.#view.history ? this.#saves(page, at) : nothing}
       <article class="box" part="section">
         <div class="words">
@@ -555,7 +558,7 @@ export class StWiki extends StElement {
     const { door } = this
     if (!door || this.busy) return
     this.busy = 'hide'
-    this.failed = undefined
+    this.#fail('hide')
     let to = at
     let why: string | undefined
     try {
@@ -565,7 +568,7 @@ export class StWiki extends StElement {
     }
     this.busy = undefined
     await this.#moved(door, at, to)
-    if (why !== undefined && door === this.door) this.failed = { at: 'hide', why }
+    if (why !== undefined && door === this.door) this.#fail('hide', why)
   }
 
   /** Reads again what a change was made to, at the address it has now. */

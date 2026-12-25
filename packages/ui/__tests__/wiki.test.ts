@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from 'bun:test'
+import { afterEach, expect, mock, spyOn, test } from 'bun:test'
 import type { WikiAsk, WikiList, WikiPage, WikiView } from '@kithtown/core/kith'
 import { draftNames } from '../src/internal/drafts'
 import { WikiRefusal } from '../src/internal/wiki-door'
@@ -11,8 +11,10 @@ import { signOutHere } from '../src/sign-out'
 
 const realFetch = globalThis.fetch
 afterEach(() => {
+  mock.restore()
   document.body.replaceChildren()
   sessionStorage.clear()
+  localStorage.clear()
   globalThis.fetch = realFetch
 })
 
@@ -168,6 +170,64 @@ test('a campaign not on Kith.town says so; one that can’t be read offers to tr
   element.door = { ask: async () => null as never, picture: async () => '' }
   await settled(element)
   expect(words(element)).toContain('this campaign isn’t there yet')
+})
+
+test('a page’s address with Kith.town away says so too', async () => {
+  const { element } = await mount({ page: 'oda' }, { refuse: () => new WikiRefusal('Away.', 503) })
+  expect(words(element)).toContain('Away.')
+  expect(pick(element, 'st-button', 'Try again')).toBeDefined()
+})
+
+test('a save that lands after its editor was left moves nobody', async () => {
+  const { element, went } = await mount({ page: 'oda' })
+  pick(element, 'st-button', 'Edit').click()
+  await settled(element)
+  type(editorOf(element), '#title', 'Oda')
+  editorOf(element).shadowRoot!.querySelector('form')!.dispatchEvent(new Event('submit'))
+  element.view = { page: 'salt-gate' }
+  await settled(element)
+  expect(went).toEqual([])
+  expect(draftNames()).toEqual([])
+})
+
+test('signing out in another tab puts an open editor away, and nothing of it is kept', async () => {
+  const { element } = await mount({ page: 'oda' })
+  pick(element, 'st-button', 'Edit').click()
+  await settled(element)
+  const editor = editorOf(element)
+  type(editor, '#title', 'Oda')
+  window.dispatchEvent(
+    Object.assign(new Event('storage'), { key: 'st-drafts-cleared', newValue: '1' })
+  )
+  type(editor, '#title', 'Odas')
+  await settled(element)
+  expect(element.editing).toBe(false)
+  expect(draftNames()).toEqual([])
+})
+
+test('a page hidden meanwhile stays hidden', async () => {
+  // happy-dom throws when a dialog beside what has the focus asks where that is.
+  spyOn(HTMLElement.prototype, 'focus').mockImplementation(() => {})
+  let once = true
+  const { element, asked, pages } = await mount(
+    { page: 'oda' },
+    {
+      mayRun: true,
+      refuse: ask => {
+        if (ask.act !== 'save' || !once) return undefined
+        once = false
+        pages[0] = { ...pages[0]!, version: 'v9', hidden: true, kind: 'lore' }
+        return new WikiRefusal('Somebody saved it.', 409)
+      }
+    }
+  )
+  pick(element, 'st-button', 'Edit').click()
+  await settled(element)
+  type(editorOf(element), 'input[name="summary"]', 'Mine.')
+  await submit(element)
+  expect(words(editorOf(element))).toContain('Its kind is Lore.')
+  await submit(element)
+  expect(asked.findLast(ask => ask.act === 'save')).toMatchObject({ words: { hidden: true } })
 })
 
 test('a change sends what it began from, and a player never the GM’s part', async () => {

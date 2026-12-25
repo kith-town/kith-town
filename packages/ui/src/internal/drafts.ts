@@ -4,80 +4,84 @@
 
 /** What everything kept here is under. */
 const PREFIX = 'st-draft:'
-/** Written as drafts are removed: every tab holds its own, and hears of it. */
+/**
+ * When somebody last signed out here. Each tab holds its own drafts: an open one hears of this at
+ * once, and one that wasn't listening drops what is older as soon as it looks.
+ */
 const CLEARED = 'st-drafts-cleared'
 
 interface Kept {
   /** What it is called, for the warning at sign-out. */
   readonly name: string
+  readonly at: number
   readonly value: unknown
 }
 
-const keys = (): string[] => {
+const listeners = new Set<() => void>()
+
+/** Storage throws where it is off, and `sessionStorage` isn't there on a server: nothing is kept then. */
+const quietly = <Value>(does: () => Value, or: Value): Value => {
   try {
-    return Object.keys(sessionStorage).filter(key => key.startsWith(PREFIX))
+    return does()
   } catch {
-    // Storage is off, so nothing is kept.
-    return []
+    return or
   }
 }
 
-const read = (key: string): Kept | undefined => {
-  try {
-    return (JSON.parse(sessionStorage.getItem(key) ?? 'null') as Kept | null) ?? undefined
-  } catch {
-    return undefined
-  }
+const drop = (key: string): void => quietly(() => sessionStorage.removeItem(key), undefined)
+
+/** One kept since the last sign-out; an older one goes. */
+function read(key: string): Kept | undefined {
+  const kept = quietly(() => JSON.parse(sessionStorage.getItem(key) ?? 'null') as Kept | null, null)
+  if (kept === null) return undefined
+  if (kept.at > quietly(() => Number(localStorage.getItem(CLEARED)), 0)) return kept
+  drop(key)
+  return undefined
 }
 
-const drop = (key: string): void => {
-  try {
-    sessionStorage.removeItem(key)
-  } catch {
-    // Nothing kept.
-  }
-}
+const keys = (): string[] =>
+  quietly(() => Object.keys(sessionStorage).filter(key => key.startsWith(PREFIX)), [])
 
-const dropAll = (): void => {
+/** Every draft goes, and whoever has one open is told. */
+function dropAll(): void {
   for (const key of keys()) drop(key)
+  for (const tell of [...listeners]) tell()
 }
 
-let hearing = false
-/** From the first draft on, this tab's go when somebody signs out in another. */
-function hear(): void {
-  if (hearing || typeof window === 'undefined') return
-  hearing = true
+if (typeof window !== 'undefined') {
   window.addEventListener('storage', event => {
     if (event.key === CLEARED && event.newValue !== null) dropAll()
   })
+  // Reading one drops it where somebody signed out meanwhile.
+  for (const key of keys()) read(key)
 }
 
-export function keepDraft(key: string, name: string, value: unknown): void {
-  hear()
-  try {
-    sessionStorage.setItem(PREFIX + key, JSON.stringify({ name, value } satisfies Kept))
-  } catch {
-    // No room, or storage is off: it still saves as it always did.
-  }
+/** Calls `tell` when somebody signs out, here or in another tab; answers how to stop. */
+export function whenCleared(tell: () => void): () => void {
+  listeners.add(tell)
+  return () => listeners.delete(tell)
 }
 
-export function readDraft<Value>(key: string): Value | undefined {
-  hear()
-  return read(PREFIX + key)?.value as Value | undefined
-}
+export const keepDraft = (key: string, name: string, value: unknown): void =>
+  // With no room it still saves as it always did.
+  quietly(
+    () =>
+      sessionStorage.setItem(
+        PREFIX + key,
+        JSON.stringify({ name, at: Date.now(), value } satisfies Kept)
+      ),
+    undefined
+  )
+
+export const readDraft = <Value>(key: string): Value | undefined =>
+  read(PREFIX + key)?.value as Value | undefined
 
 export const clearDraft = (key: string): void => drop(PREFIX + key)
 
 /** What is kept here, by name. */
-export const draftNames = (): string[] =>
-  keys().map(key => read(key)?.name || 'something you were writing')
+export const draftNames = (): string[] => keys().flatMap(key => read(key)?.name ?? [])
 
 export function clearDrafts(): void {
   dropAll()
-  try {
-    localStorage.setItem(CLEARED, String(Date.now()))
-    localStorage.removeItem(CLEARED)
-  } catch {
-    // Storage is off in the other tabs as well.
-  }
+  quietly(() => localStorage.setItem(CLEARED, String(Date.now())), undefined)
 }

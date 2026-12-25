@@ -38,6 +38,13 @@ export const pictureOf = (page: {
 export const gmOnly = (words = 'Hidden'): TemplateResult =>
   html`<span class="gm-only">${drawn(EYE)}${words}</span>`
 
+/** Why something couldn't be read, and a button to ask once more (the element loads `st-button`). */
+export const tryAgain = (why: string, again: () => void): TemplateResult =>
+  html`<div class="box" part="section">
+    <p class="error" role="alert" tabindex="-1">${why}</p>
+    <div class="acts"><st-button @click=${again}>Try again</st-button></div>
+  </div>`
+
 /** Where a page is named: `link` draws the way to another page. */
 export function mentionsOf(
   mentions: readonly WikiMention[],

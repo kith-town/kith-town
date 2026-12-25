@@ -195,8 +195,9 @@ export class StWikiText extends StElement {
     this.on = 0
   }
 
-  async #put(title: string): Promise<void> {
-    const { menu, value } = this
+  /** Puts the link where `menu` was opened: it may have been put away while a page was added. */
+  async #put(title: string, menu = this.menu): Promise<void> {
+    const { value } = this
     if (!menu) return
     // Inside a link already there, that one is changed, and keeps words of its own.
     const rest = value.slice(menu.to)
@@ -212,6 +213,7 @@ export class StWikiText extends StElement {
   }
 
   async #add(title: string, kind: string): Promise<void> {
+    const { menu } = this
     if (!this.door || this.sending) return
     this.sending = true
     this.failed = undefined
@@ -222,7 +224,7 @@ export class StWikiText extends StElement {
         words: this.secret ? { ...words, hidden: true } : words
       })
       this.added?.()
-      await this.#put(title)
+      await this.#put(title, menu)
     } catch (error) {
       this.failed = whyOf(error)
     } finally {

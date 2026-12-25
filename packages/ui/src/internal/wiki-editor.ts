@@ -6,13 +6,14 @@ import {
   WIKI_LIMITS,
   WIKI_PICTURE_TYPES,
   kindNamed,
+  kindOne,
   sameName
 } from '@kithtown/core/kith'
 import type { WikiList, WikiPage, WikiRow } from '@kithtown/core/kith'
 import { css, html, nothing } from 'lit'
 import { live } from 'lit/directives/live.js'
 import type { CSSResultGroup, PropertyDeclarations, PropertyValues, TemplateResult } from 'lit'
-import { clearDraft, keepDraft, readDraft } from './drafts'
+import { clearDraft, keepDraft, readDraft, whenCleared } from './drafts'
 import { StElement, define } from './element'
 import { markdown } from './markdown'
 import type { WikiLinker } from './markdown'
@@ -115,6 +116,9 @@ export class StWikiEditor extends StElement {
 
   /** The words as they are saved, or as a new page starts. */
   #saved: WikiWords = NO_WORDS
+  /** Cancelled, or its writer signed out: nothing of it is kept any more. */
+  #over = false
+  #unhear: (() => void) | undefined
 
   constructor() {
     super()
@@ -124,6 +128,31 @@ export class StWikiEditor extends StElement {
     this.base = null
     this.another = false
     this.deleting = false
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback()
+    this.#unhear = whenCleared(() => this.#giveUp())
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback()
+    this.#unhear?.()
+  }
+
+  /** Puts the words away for good. */
+  #giveUp(): void {
+    this.#over = true
+    clearDraft(this.draft)
+    this.done()
+  }
+
+  /** Saved, or deleted (no address). An editor already left moves nobody. */
+  #through(saved?: string): void {
+    clearDraft(this.draft)
+    if (!this.isConnected) this.changed()
+    else if (saved === undefined) this.removed()
+    else this.done(saved)
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
@@ -151,6 +180,9 @@ export class StWikiEditor extends StElement {
   /** The page as it is now, to words begun from `base`: somebody else's save is shown first. */
   #meet(page: WikiPage, base: WikiBase): void {
     const now = baseOf(page)
+    // Hidden or shown meanwhile, it stays so, unless its writer chose otherwise here.
+    if (this.words.hidden === this.#saved.hidden)
+      this.words = { ...this.words, hidden: page.hidden }
     this.#saved = wordsOf(page)
     // These words were written from what was given then.
     this.base = { ...now, body: base.body }
@@ -164,6 +196,7 @@ export class StWikiEditor extends StElement {
   }
 
   #keep(): void {
+    if (this.#over) return
     const { words, base, left } = this
     if (sameWords(words, this.#saved)) {
       clearDraft(this.draft)
@@ -206,8 +239,7 @@ export class StWikiEditor extends StElement {
               given: base.body
             })
           : await this.door.ask({ act: 'add', words: all })
-      clearDraft(this.draft)
-      this.done(slug)
+      this.#through(slug)
     } catch (error) {
       await this.#refused(error)
     } finally {
@@ -230,8 +262,7 @@ export class StWikiEditor extends StElement {
           now.version !== base.version || (now.notesVersion ?? undefined) !== base.notesVersion
         if (moved && sameWords(this.words, wordsOf(now))) {
           // It was these words that were saved, and only the answer that was lost.
-          clearDraft(this.draft)
-          this.done(now.slug)
+          this.#through(now.slug)
           return
         }
         if (moved) {
@@ -252,8 +283,7 @@ export class StWikiEditor extends StElement {
     this.failed = undefined
     try {
       await this.door.ask({ act: 'remove', page: page.slug, ...this.#from(base ?? baseOf(page)) })
-      clearDraft(this.draft)
-      this.removed()
+      this.#through()
     } catch (error) {
       await this.#refused(error)
       if (this.failed) this.failed = `The page wasn’t deleted. ${this.failed}`
@@ -309,6 +339,7 @@ export class StWikiEditor extends StElement {
             list.mayRun && !played
               ? html`<st-segmented
                   wrap
+                  ?disabled=${locked}
                   label="Who can see it"
                   .options=${[
                     { value: 'all', label: 'Everybody in the campaign' },
@@ -332,10 +363,7 @@ export class StWikiEditor extends StElement {
           >
           <st-button
             ?disabled=${locked}
-            @click=${() => {
-              clearDraft(this.draft)
-              this.done()
-            }}
+            @click=${() => this.#giveUp()}
             >Cancel</st-button
           >
           ${
@@ -395,6 +423,7 @@ export class StWikiEditor extends StElement {
         Saving yours now replaces what is here:
       </p>
       <div class="theirs" tabindex="0" role="group" aria-label="The page as it is now">
+        ${this.#otherwise(theirs).map(one => html`<p><strong>${one}</strong></p>`)}
         ${theirs.summary ? html`<p class="muted">${theirs.summary}</p>` : nothing}
         ${theirs.summary || theirs.body ? nothing : html`<p class="muted">No words yet.</p>`}
         <div class="prose">${markdown(theirs.body, this.linker)}</div>
@@ -406,6 +435,25 @@ export class StWikiEditor extends StElement {
         }
       </div>
     </div>`
+  }
+
+  /** What isn't words, where the page has it otherwise than these. */
+  #otherwise({ title, kind, hidden, pictureUrl }: WikiPage): string[] {
+    const { words } = this
+    return [
+      title === words.title.trim() ? '' : `It’s called ${title}.`,
+      kind === words.kind.trim() ? '' : `Its kind is ${kindOne(kind)}.`,
+      hidden === words.hidden
+        ? ''
+        : hidden
+          ? 'It’s hidden from players.'
+          : 'Everybody in the campaign can see it.',
+      pictureUrl === words.pictureUrl
+        ? ''
+        : pictureUrl
+          ? 'It has another picture.'
+          : 'It has no picture.'
+    ].filter(Boolean)
   }
 
   /** What the page is called, and what kind of thing it is. */
