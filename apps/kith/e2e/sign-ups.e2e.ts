@@ -24,7 +24,7 @@ const home = (over: object = {}, roster: object[] = []) => ({
 })
 
 for (const [name, over, says, buttons] of [
-  ['nobody yet', {}, / answers\./, ['Ask to join']],
+  ['nobody yet', {}, / says yes or no\./, ['Ask to join']],
   ['asked', { mine: 'asked' }, /you’re told when they do/, ['Withdraw request']],
   ['said not this time', { mine: 'declined' }, /invite link from them still works/, []],
   [
