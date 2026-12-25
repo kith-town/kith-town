@@ -1,5 +1,13 @@
 # @kithtown/worker
 
+## 5.2.0
+
+### Patch Changes
+
+- Updated dependencies [[`da734c7`](https://github.com/kith-town/kith-town/commit/da734c7444ad97cd8759e5ce78d641ae0aac5496), [`d31b9c7`](https://github.com/kith-town/kith-town/commit/d31b9c72838ea5aef4429065618f239e8102b293), [`0864696`](https://github.com/kith-town/kith-town/commit/0864696260a86d8b651ff65aa31170dd997f1362), [`aa94071`](https://github.com/kith-town/kith-town/commit/aa940714e711db63057408c801e2c99f3782314b)]:
+  - @kithtown/client@5.2.0
+  - @kithtown/core@5.2.0
+
 ## 5.1.0
 
 ### Minor Changes

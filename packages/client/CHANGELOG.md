@@ -1,5 +1,15 @@
 # @kithtown/client
 
+## 5.2.0
+
+### Minor Changes
+
+- [#545](https://github.com/kith-town/kith-town/pull/545) [`da734c7`](https://github.com/kith-town/kith-town/commit/da734c7444ad97cd8759e5ce78d641ae0aac5496) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Kith.town's API: asking to join takes an optional `message`, which whoever runs the campaign reads on `joining` and on the Inbox's `ask` item. Gone: signing up as `interested`, `POST /campaigns/{id}/interest`, `/me/tokens`, `/circles/{id}/signups`, `/views`, a campaign's `kind` and `autoResolvePolls`, a session's `sync`, and `api.kith.town`.
+
+- [#543](https://github.com/kith-town/kith-town/pull/543) [`d31b9c7`](https://github.com/kith-town/kith-town/commit/d31b9c72838ea5aef4429065618f239e8102b293) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Kith.town's API: the Inbox's `find-date` item and `POST /campaigns/{id}/no-date`, `slots` on a campaign's date poll, and whether somebody has said how they want to hear about sessions (`answered`), and whether they want the bot’s DMs whatever a GM chose (`always`).
+
+- [#547](https://github.com/kith-town/kith-town/pull/547) [`0864696`](https://github.com/kith-town/kith-town/commit/0864696260a86d8b651ff65aa31170dd997f1362) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Players can add their own recap of a session on Kith.town. Each recap says whether a player wrote it (`byPlayer`) and whether it is the reader's own (`mine`), and `<st-campaign-card>` shows the GM's where there is one. The contract has the campaign wiki's routes, for kith.town alone.
+
 ## 5.1.0
 
 ### Minor Changes

@@ -1,6 +1,6 @@
 # create-kithtown
 
-## 5.1.0
+## 5.2.0
 
 No changes in this release.
 
