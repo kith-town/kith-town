@@ -205,6 +205,7 @@ export class StWikiEditor extends StElement {
     const kept: WikiDraft = {
       words,
       base,
+      touched: true,
       ...(left?.filled ? { filled: left.filled } : {})
     }
     keepDraft(this.draft, words.title.trim() || 'a new wiki page', kept)

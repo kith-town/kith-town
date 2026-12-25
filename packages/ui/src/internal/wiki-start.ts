@@ -40,8 +40,8 @@ export function startWikiPage(
     hidden: true
   }
   const key = draftOf(drafts, undefined, named)
-  // One begun before and changed since is still there.
-  if (readDraft(key) === undefined)
+  // One begun before and written in since is still there; one only filled in is filled in again.
+  if (!readDraft<WikiDraft>(key)?.touched)
     keepDraft(key, named, { words, base: null, filled: from } satisfies WikiDraft)
   return { new: named }
 }
