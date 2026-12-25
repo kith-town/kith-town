@@ -1,6 +1,6 @@
 # @kithtown/gates
 
-## 5.2.0
+## 5.2.1
 
 No changes in this release.
 

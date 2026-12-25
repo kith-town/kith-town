@@ -1,5 +1,11 @@
 # @kithtown/bot
 
+## 5.2.1
+
+### Patch Changes
+
+- [#549](https://github.com/kith-town/kith-town/pull/549) [`9ccdfc6`](https://github.com/kith-town/kith-town/commit/9ccdfc6cf15ef9048957f43e2982bf671a58e7ed) Thanks [@alxjrvs](https://github.com/alxjrvs)! - On RANDSUM 10.1.
+
 ## 5.2.0
 
 ### Minor Changes
