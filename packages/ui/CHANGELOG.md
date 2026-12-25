@@ -1,11 +1,22 @@
 # @kithtown/ui
 
-## 5.2.1
+## 5.3.0
+
+### Minor Changes
+
+- [#556](https://github.com/kith-town/kith-town/pull/556) [`26438d8`](https://github.com/kith-town/kith-town/commit/26438d845edd3617766d03df721033b9a48f2866) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A session's note from its GM ("Level up before Saturday"): `note` on an agenda entry, a session and the rows of a campaign's plan, and shown by `<st-campaign-card variant="member">` under the next session (part `note`), with nothing for a site to do. Kith.town's API: `PUT /sessions/{id}/note` writes it; `backOn` on a listing, a plan and `POST /campaigns/{id}/transition` is the day a break ends by itself, which `PUT /campaigns/{id}/back-on` changes; `GET` and `POST /campaigns/{id}/skip` call off every session in a range of dates.
+
+- [#551](https://github.com/kith-town/kith-town/pull/551) [`2d05048`](https://github.com/kith-town/kith-town/commit/2d0504886d8bcb35d407378a6bcc7bf6ba35e3e9) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A campaign's Kith.town wiki on a game site, to read and to write. `<st-wiki>` (`kithtown/kith/ui/wiki`) draws all of it: pages by kind, search, links, GM notes, pictures, history and the editor. Its `door` is `wikiDoor(url)`, which the site's Worker answers with `answerKithWiki` (`kithtown/kith/worker`). `startWikiPage` begins a page from something the site has, like an NPC. The client has the wiki's calls, and `fakeKith` keeps one.
+  
+  `signOutHere` now also warns of a wiki page that isn't saved yet, and removes it.
 
 ### Patch Changes
 
-- Updated dependencies []:
-  - @kithtown/core@5.2.1
+- [#554](https://github.com/kith-town/kith-town/pull/554) [`c04da94`](https://github.com/kith-town/kith-town/commit/c04da94b048fb0af0445b119077874233ffa22ea) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A wiki page filled in with `startWikiPage` by somebody who is not the campaign's GM on Kith.town says that everybody will read it.
+
+- [#553](https://github.com/kith-town/kith-town/pull/553) [`a0abf92`](https://github.com/kith-town/kith-town/commit/a0abf926582fbbd0b316eda9135720794b58d075) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `startWikiPage` fills a page in again from what the site has now, unless somebody has written in it since.
+- Updated dependencies [[`2d05048`](https://github.com/kith-town/kith-town/commit/2d0504886d8bcb35d407378a6bcc7bf6ba35e3e9)]:
+  - @kithtown/core@5.3.0
 
 ## 5.2.0
 

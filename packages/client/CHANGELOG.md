@@ -1,8 +1,18 @@
 # @kithtown/client
 
-## 5.2.1
+## 5.3.0
 
-No changes in this release.
+### Minor Changes
+
+- [#552](https://github.com/kith-town/kith-town/pull/552) [`4b8982a`](https://github.com/kith-town/kith-town/commit/4b8982a0fdc1e7e1aa203581c474aba137fb0012) Thanks [@alxjrvs](https://github.com/alxjrvs)! - Kith.town's API: a campaign's game is its `system`, in its GM's words, on `POST /circles/{id}/campaigns`, `PATCH /campaigns/{id}` and the campaign's plan. New: `POST /campaigns`, which makes one without naming a circle. A circle setting's `kind` can be `hour`. Gone: `/circles/{id}/games`, editing the games catalogue, a plan's `games`, `gameId` and `gameName`, a circle setting's `max`, and choosing `organisers` for who can see a campaign.
+
+- [#556](https://github.com/kith-town/kith-town/pull/556) [`26438d8`](https://github.com/kith-town/kith-town/commit/26438d845edd3617766d03df721033b9a48f2866) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A session's note from its GM ("Level up before Saturday"): `note` on an agenda entry, a session and the rows of a campaign's plan, and shown by `<st-campaign-card variant="member">` under the next session (part `note`), with nothing for a site to do. Kith.town's API: `PUT /sessions/{id}/note` writes it; `backOn` on a listing, a plan and `POST /campaigns/{id}/transition` is the day a break ends by itself, which `PUT /campaigns/{id}/back-on` changes; `GET` and `POST /campaigns/{id}/skip` call off every session in a range of dates.
+
+- [#551](https://github.com/kith-town/kith-town/pull/551) [`2d05048`](https://github.com/kith-town/kith-town/commit/2d0504886d8bcb35d407378a6bcc7bf6ba35e3e9) Thanks [@alxjrvs](https://github.com/alxjrvs)! - A campaign's Kith.town wiki on a game site, to read and to write. `<st-wiki>` (`kithtown/kith/ui/wiki`) draws all of it: pages by kind, search, links, GM notes, pictures, history and the editor. Its `door` is `wikiDoor(url)`, which the site's Worker answers with `answerKithWiki` (`kithtown/kith/worker`). `startWikiPage` begins a page from something the site has, like an NPC. The client has the wiki's calls, and `fakeKith` keeps one.
+  
+  `signOutHere` now also warns of a wiki page that isn't saved yet, and removes it.
+
+- [#555](https://github.com/kith-town/kith-town/pull/555) [`7f17fbf`](https://github.com/kith-town/kith-town/commit/7f17fbf5590b6af92377f83ab24c7f9641716592) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The contract has when people can play: `/me/availability`, and `/campaigns/{id}/availability` for whoever runs one. Both answer on kith.town only.
 
 ## 5.2.0
 

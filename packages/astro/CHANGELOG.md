@@ -1,12 +1,12 @@
 # @kithtown/astro
 
-## 5.2.1
+## 5.3.0
 
 ### Patch Changes
 
-- Updated dependencies []:
-  - @kithtown/api@5.2.1
-  - @kithtown/core@5.2.1
+- Updated dependencies [[`2d05048`](https://github.com/kith-town/kith-town/commit/2d0504886d8bcb35d407378a6bcc7bf6ba35e3e9)]:
+  - @kithtown/core@5.3.0
+  - @kithtown/api@5.3.0
 
 ## 5.2.0
 
