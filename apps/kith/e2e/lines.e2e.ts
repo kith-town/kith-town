@@ -130,8 +130,8 @@ test('its GM takes one off, puts it back, and changes another', async ({ page })
   await expect(form).toHaveCount(0)
   await expect(panel.getByRole('listitem').last()).toContainText('Open wounds')
   await expect(panel.getByRole('button', { name: 'Edit Open wounds' })).toBeFocused()
-  // Nobody has written a code of conduct: where to.
-  await expect(page.getByRole('link', { name: 'this campaign’s own' })).toBeVisible()
+  // Nobody has written a code of conduct: no box for one, for its GM either.
+  await expect(page.locator('#conduct')).toHaveCount(0)
   await expect(page.locator('#suggestions')).toHaveCount(0)
 })
 

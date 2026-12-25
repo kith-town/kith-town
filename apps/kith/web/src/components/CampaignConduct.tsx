@@ -1,30 +1,37 @@
 import { useCampaignConduct } from '../conduct.ts'
 import { Markdown } from '../markdown.tsx'
 
-/** What a campaign goes by: its own code of conduct, then each of its GMs'. Nothing when none has one. */
+/** What a campaign goes by, a box for each: its GMs' own, then the campaign's. No box for one nobody has written. */
 export function CampaignConduct({ slug }: { slug: string }) {
   const { data } = useCampaignConduct(slug)
   if (!data || (data.campaign === null && data.gms.length === 0)) return null
   return (
-    <section className="panel conduct" id="conduct">
-      <h2 className="panel-head label">Code of conduct</h2>
-      <div className="panel-body stack">
-        {data.campaign === null ? null : <One title="For this campaign" body={data.campaign} />}
-        {data.gms.map(gm => (
-          <One key={gm.id} title={`From ${gm.name}, for every campaign they run`} body={gm.body} />
-        ))}
-      </div>
-    </section>
+    <div className="stack" id="conduct">
+      {data.gms.map(gm => (
+        <Box
+          key={gm.id}
+          title="GM general code of conduct"
+          from={`From ${gm.name}, for every campaign they run`}
+          body={gm.body}
+        />
+      ))}
+      {data.campaign === null ? null : (
+        <Box title="Game-specific code of conduct" body={data.campaign} />
+      )}
+    </div>
   )
 }
 
-function One({ title, body }: { title: string; body: string }) {
+function Box({ title, from, body }: { title: string; from?: string; body: string }) {
   return (
-    <details>
-      <summary>{title}</summary>
-      <div className="prose">
-        <Markdown source={body} />
+    <section className="panel">
+      <h2 className="panel-head label">{title}</h2>
+      <div className="panel-body stack">
+        {from ? <p className="muted">{from}</p> : null}
+        <div className="prose">
+          <Markdown source={body} />
+        </div>
       </div>
-    </details>
+    </section>
   )
 }

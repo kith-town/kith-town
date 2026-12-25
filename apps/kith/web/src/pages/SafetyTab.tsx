@@ -1,6 +1,5 @@
 import { useCallback } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
 import { Safety, type SafetySend } from '@kithtown/ui/kith/react/safety'
 import { useCampaign } from '../campaign.ts'
 import { CampaignConduct } from '../components/CampaignConduct.tsx'
@@ -14,7 +13,7 @@ import { changeSafety, safetyOf } from '../safety.ts'
  * which keep what somebody is still writing.
  */
 export function SafetyTab() {
-  const { slug, runs, leads, plays } = useCampaign()
+  const { slug, leads, plays } = useCampaign()
   const conduct = useCampaignConduct(slug).data
   const client = useQueryClient()
   // Read here too, so the page waits for the list, and has it at once on the way back.
@@ -36,14 +35,13 @@ export function SafetyTab() {
       <>
         <CampaignConduct slug={slug} />
         <SuggestionBox slug={slug} />
-        {runs && none ? <WriteConduct slug={slug} /> : null}
       </>
     )
   return (
     <Safety id="lines" runs={leads} send={send}>
-      {none && !runs ? null : (
+      {none ? null : (
         <div slot="conduct">
-          {none ? <WriteConduct slug={slug} /> : <CampaignConduct slug={slug} />}
+          <CampaignConduct slug={slug} />
         </div>
       )}
       {leads ? null : (
@@ -54,20 +52,3 @@ export function SafetyTab() {
     </Safety>
   )
 }
-
-/** For its GM, while nobody has written one. */
-const WriteConduct = ({ slug }: { slug: string }) => (
-  <section className="panel conduct" id="conduct">
-    <h2 className="panel-head label">Code of conduct</h2>
-    <div className="panel-body stack">
-      <p>None yet.</p>
-      <p className="muted small">
-        Write{' '}
-        <Link to="/games/$slug/settings" params={{ slug }} hash="page">
-          this campaign’s own
-        </Link>
-        , or <a href="/coc">yours for every campaign you run</a>.
-      </p>
-    </div>
-  </section>
-)

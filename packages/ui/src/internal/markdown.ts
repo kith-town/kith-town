@@ -42,7 +42,7 @@ function inline(text: string): Piece[] {
   return out
 }
 
-/** `source` drawn, its headings starting at h4. */
+/** `source` drawn, its headings starting at h3, under a box's own. */
 export function markdown(source: string): TemplateResult[] {
   const lines = source.replace(/\r\n?/g, '\n').split('\n')
   const blocks: TemplateResult[] = []
@@ -68,7 +68,7 @@ export function markdown(source: string): TemplateResult[] {
     if (line.trim() === '') at += 1
     else if (heading) {
       const words = inline(heading[2] ?? '')
-      blocks.push(heading[1] === '###' ? html`<h5>${words}</h5>` : html`<h4>${words}</h4>`)
+      blocks.push(heading[1] === '###' ? html`<h4>${words}</h4>` : html`<h3>${words}</h3>`)
       at += 1
     } else if (isRule(line)) {
       blocks.push(html`<hr />`)

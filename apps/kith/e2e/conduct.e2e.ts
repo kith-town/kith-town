@@ -12,14 +12,27 @@ test('a campaign’s page has its own code of conduct, and its GM’s', async ({
     'GET /homes/lantern-road/conduct': { campaign: 'No spoilers.', gms: [ROWAN] }
   })
   await page.goto('/games/lantern-road/safety')
-  const panel = page.locator('#conduct')
-  await expect(panel.locator('summary')).toHaveText([
-    'For this campaign',
-    'From Rowan, for every campaign they run'
+  const boxes = page.locator('#conduct')
+  await expect(boxes.getByRole('heading', { level: 2 })).toHaveText([
+    'GM general code of conduct',
+    'Game-specific code of conduct'
   ])
-  await expect(panel.getByText('It’s a game.')).toBeHidden()
-  await panel.getByText('From Rowan').click()
-  await expect(panel.getByRole('heading', { name: 'Be kind' })).toBeVisible()
+  await expect(boxes.getByText('From Rowan, for every campaign they run')).toBeVisible()
+  // Nothing to open first.
+  await expect(boxes.getByRole('heading', { name: 'Be kind' })).toBeVisible()
+  await expect(boxes.getByText('No spoilers.')).toBeVisible()
+})
+
+test('a code of conduct nobody has written has no box', async ({ page }) => {
+  await standIn(page, {
+    'GET /session': SIGNED_IN,
+    'GET /homes/lantern-road': { asOf: 0, home: CAMPAIGN_HOME },
+    'GET /homes/lantern-road/conduct': { campaign: null, gms: [ROWAN] }
+  })
+  await page.goto('/games/lantern-road/safety')
+  await expect(page.getByRole('heading', { name: /code of conduct/ })).toHaveText([
+    'GM general code of conduct'
+  ])
 })
 
 test('you write yours on its own page, which the header and footer don’t link to', async ({
