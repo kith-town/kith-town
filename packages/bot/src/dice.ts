@@ -4,7 +4,7 @@
  * in its @randsum/games spec, served by `gameCommand`.
  */
 import type { RandomFn } from '@randsum/roller'
-import { isDiceNotation, notationToOptions, roll } from '@randsum/roller'
+import { isDiceNotation, roll, validateNotation } from '@randsum/roller'
 
 export interface DiceLimits {
   /** Dice in the whole roll, before any explode. */
@@ -48,7 +48,7 @@ export interface DiceProblem {
 const GROWS = /explode|compound|penetrate|wild/i
 
 /** Modifiers whose removed dice were thrown away, not rerolled or replaced. */
-const DISCARDS = new Set(['drop', 'keep'])
+const DISCARDS = new Set<string>(['drop', 'keep'])
 
 const REFUSED = 'That isn’t dice notation. Try `2d8+3` or `1d20`.'
 
@@ -59,6 +59,15 @@ const ARITHMETIC_FIRST = /[+\-*]\d+[^\d\sdD+\-*/]/
 const ARITHMETIC_LAST = 'Put `+2` or `-1` last, after the other modifiers: `4d6L+2`, not `4d6+2L`.'
 
 /**
+ * The roller's reason where it cites a rule of the notation, which reads as a sentence (`5d3U`:
+ * "5 dice cannot all differ on a die of 3 faces"). Its other messages are for developers.
+ */
+const IMPOSSIBLE = /": (.+) \(Section [\d.]+\)$/
+
+const SUMS_ONLY =
+  'Only dice added or taken away: `2d8+1d6+3`, without parentheses or dice times dice.'
+
+/**
  * Why the notation can't be rolled, or null when it may be. Reads the
  * roller's own parse, so every die form (`d%`, `dF`, `g6`, `DD6`) is held to
  * the caps. A roll that passes can still be refused by {@link rollNotation}
@@ -67,15 +76,15 @@ const ARITHMETIC_LAST = 'Put `+2` or `-1` last, after the other modifiers: `4d6L
 export function notationProblem(raw: string, limits: DiceLimits = DICE_LIMITS): string | null {
   const notation = raw.trim()
   if (notation.length > limits.length) return `At most ${limits.length} characters.`
-  if (!isDiceNotation(notation)) {
-    return ARITHMETIC_FIRST.test(notation) ? ARITHMETIC_LAST : REFUSED
+  const read = validateNotation(notation)
+  if (!read.valid) {
+    if (ARITHMETIC_FIRST.test(notation)) return ARITHMETIC_LAST
+    const reason = IMPOSSIBLE.exec(read.error.message)?.[1]
+    return reason ? `${reason}.` : REFUSED
   }
-  let groups: ReturnType<typeof notationToOptions>
-  try {
-    groups = notationToOptions(notation)
-  } catch {
-    return REFUSED
-  }
+  // `(1d8+4)*2`, `1d6*1d6`: a card that lists the dice and a sum can't show how it got there.
+  if (read.expression !== undefined) return SUMS_ONLY
+  const groups = read.options
   if (groups.length > limits.groups) return `At most ${limits.groups} groups of dice.`
   let dice = 0
   for (const group of groups) {
@@ -116,23 +125,19 @@ export function rollNotation(
     result = options.randomFn ? roll(notation, { randomFn: options.randomFn }) : roll(notation)
   } catch {
     // The roller's own words are for developers; a player gets the plain refusal.
-    return {
-      problem:
-        'Those dice can’t be rolled that way: `5d3U` asks for more unique faces than a d3 has.'
-    }
+    return { problem: 'Those dice can’t be rolled that way.' }
   }
   if (!Number.isSafeInteger(result.total)) return { problem: 'That total is too big to show.' }
-  const rolled = result.rolls.reduce(
-    (sum, r) => sum + r.rolls.length + r.modifierLogs.reduce((n, log) => n + log.removed.length, 0),
-    0
-  )
-  if (rolled > limits.pool) return { problem: `That roll grew past ${limits.pool} dice.` }
+  if (result.draws.length > limits.pool)
+    return { problem: `That roll grew past ${limits.pool} dice.` }
   return {
     notation,
     total: result.total,
     rolls: result.rolls.map(r => r.rolls),
     dropped: result.rolls.map(r =>
-      r.modifierLogs.filter(log => DISCARDS.has(log.modifier)).flatMap(log => log.removed)
+      r.steps.flatMap(step =>
+        step.kind === 'rolls' && step.modifier && DISCARDS.has(step.modifier) ? step.removed : []
+      )
     ),
     steps: result.rolls.flatMap(r => r.description)
   }
