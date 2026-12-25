@@ -1012,6 +1012,83 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/campaigns/{id}/no-date": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Not now: your Inbox stops offering to find a campaign you GM its first date */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Gone from your Inbox */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            ok: true;
+                        };
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not sent from Kith.town */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not waiting on you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not JSON */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/campaigns/{id}/site-gone": {
         parameters: {
             query?: never;
@@ -4950,6 +5027,9 @@ export type paths = {
                 content: {
                     "application/json": {
                         botDms: boolean;
+                        always?: boolean;
+                        /** @description This is how you want to hear about sessions, so nothing asks you again. */
+                        answers?: boolean;
                     };
                 };
             };
@@ -7362,7 +7442,7 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** Open a date poll to find a forming campaign its first day */
+        /** Open a date poll to find a campaign that is getting ready its first date */
         post: {
             parameters: {
                 query?: never;
@@ -7376,7 +7456,12 @@ export type paths = {
                 content: {
                     "application/json": {
                         /** @description The days that might work, one per line. */
-                        dates: string;
+                        dates?: string;
+                        /** @description The days that might work, each with its start and closing time in Unix seconds. This or `dates`. */
+                        slots?: {
+                            startsAt: number;
+                            endsAt: number;
+                        }[];
                         /** @enum {string} */
                         winRule?: "min_players" | "quorum_of_roster" | "best_available" | "organiser_picks";
                         winThreshold?: number;
@@ -10935,6 +11020,20 @@ export type components = {
             closeOnly: boolean;
         } | {
             /** @enum {string} */
+            kind: "find-date";
+            /** @description Stable for as long as the item waits: kind and what it is about. */
+            id: string;
+            /** @description When it started waiting, unix seconds. */
+            at: number;
+            circleId: string;
+            table: {
+                id: string;
+                name: string;
+            } | null;
+            /** @description How many have joined. */
+            players: number;
+        } | {
+            /** @enum {string} */
             kind: "recap";
             /** @description Stable for as long as the item waits: kind and what it is about. */
             id: string;
@@ -11496,9 +11595,13 @@ export type components = {
         EmailReminders: {
             emailReminders: boolean;
             address: string | null;
+            /** @description You have said whether you want them. Until then a campaign you join asks. */
+            answered: boolean;
         };
         BotDms: {
             botDms: boolean;
+            /** @description Whether or not a campaign’s GM turned its DMs on, and when a session moves or is off too. */
+            always: boolean;
         };
         YourData: {
             [key: string]: unknown;

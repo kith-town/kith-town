@@ -5,32 +5,38 @@ import type { Schemas } from './schemas.ts'
 
 /** What the Account page reads: one query a panel, and whether they have all answered. */
 
-/** Whether the bot may DM you about the tables you play at (`/me/dms`). */
+/** Whether the bot may DM you about the tables you play at (`/me/dms`), and whatever their GMs chose. */
+interface DmChoice {
+  botDms: boolean
+  always: boolean
+}
+
 export const useBotDms = (enabled = true) =>
   useQuery({
     queryKey: ['bot-dms'],
     enabled,
-    queryFn: () => api<{ botDms: boolean }>('/api/v1/me/dms'),
+    queryFn: () => api<DmChoice>('/api/v1/me/dms'),
     retry: false
   })
 
-/** Email reminders: on or off (off unless turned on), and the address they go to. */
+/** Email reminders: on or off (off unless turned on), the address they go to, and whether they ever said. */
+interface EmailChoice {
+  emailReminders: boolean
+  address: string | null
+  answered: boolean
+}
+
 export const useEmailReminders = () =>
   useQuery({
     queryKey: ['email-reminders'],
-    queryFn: () =>
-      api<{ emailReminders: boolean; address: string | null }>('/api/v1/me/email-reminders'),
+    queryFn: () => api<EmailChoice>('/api/v1/me/email-reminders'),
     retry: false
   })
 
 export function useSetEmailReminders() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (emailReminders: boolean) =>
-      api<{ emailReminders: boolean; address: string | null }>('/api/v1/me/email-reminders', {
-        method: 'PUT',
-        body: { emailReminders }
-      }),
+    mutationFn: (emailReminders: boolean) => putEmail(emailReminders),
     onSuccess: now => {
       client.setQueryData(['email-reminders'], now)
       // Turned on, the emails need this browser's time zone (`TellZone`).
@@ -65,11 +71,39 @@ export function useTellZone() {
   })
 }
 
+const putDms = (body: DmChoice & { answers?: boolean }) =>
+  api<DmChoice>('/api/v1/me/dms', { method: 'PUT', body })
+const putEmail = (emailReminders: boolean) =>
+  api<EmailChoice>('/api/v1/me/email-reminders', { method: 'PUT', body: { emailReminders } })
+
+export type HearBy = 'email' | 'discord' | 'here'
+
+/** The one answer to how you want to hear about sessions (`HearHow`), kept as the settings on Account. */
+export function useHearBy(discord: boolean) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: async (by: HearBy) => {
+      // One write each, so none is half kept. Email is off until asked for.
+      if (by === 'email') await putEmail(true)
+      else if (by === 'discord') await putDms({ botDms: true, always: true })
+      // Kept on Kith.town, nor does a GM's choice send any.
+      else if (discord) await putDms({ botDms: false, always: false, answers: true })
+      else await putEmail(false)
+      return by
+    },
+    onSettled: () =>
+      Promise.all(
+        ['email-reminders', 'bot-dms', 'me'].map(key =>
+          client.invalidateQueries({ queryKey: [key] })
+        )
+      )
+  })
+}
+
 export function useSetBotDms() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (botDms: boolean) =>
-      api<{ botDms: boolean }>('/api/v1/me/dms', { method: 'PUT', body: { botDms } }),
+    mutationFn: (choice: DmChoice) => putDms(choice),
     onSuccess: now => client.setQueryData(['bot-dms'], now)
   })
 }

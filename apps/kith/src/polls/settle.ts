@@ -110,8 +110,8 @@ export async function settlePoll(
     if (refused) return refused
     const date = (await pollView(env, pollId, now))?.dates.find(row => row.id === dateId)
     if (!date) return 'no-date'
-    // A session can't move to an evening that has gone. A first day may be past: it's where the count starts.
-    if (poll.targetSessionId && date.startsAt * 1000 <= now.getTime()) return 'past'
+    // Nothing is played on an evening that has gone.
+    if (date.startsAt * 1000 <= now.getTime()) return 'past'
   }
 
   const lock = env.POLL_LOCK.get(env.POLL_LOCK.idFromName(pollId))

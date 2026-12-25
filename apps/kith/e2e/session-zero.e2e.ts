@@ -39,6 +39,16 @@ const zero = row(1, NOW + 6 * DAY, {
   campaignId: 'lantern-road'
 })
 const waiting = { ...plan([]), id: 'lantern-road', state: 'FORMING', nextStates: ['CONCLUDED'] }
+/** No session settled yet. */
+const record = {
+  sessions: [],
+  members: [],
+  note: '',
+  autoResolvePolls: false,
+  schedule: { mostRescheduled: null, averageLeadSeconds: null, confirmed: 0 },
+  polls: [],
+  log: []
+}
 const members = {
   members: [],
   signups: [{ person: cleo, state: 'in', characterName: null }],
@@ -71,6 +81,7 @@ async function open(page: Page, path: string, over: Parameters<typeof standIn>[1
       }
     },
     'GET /campaigns/lantern-road/plan': waiting,
+    'GET /campaigns/lantern-road/record': record,
     'GET /campaigns/lantern-road/members': members,
     'GET /campaigns/lantern-road/invite': { url: 'https://kith.town/i/abc', code: 'abc' },
     'GET /campaigns/lantern-road/surveys': {
@@ -100,6 +111,7 @@ test('the Session 0 checklist ticks off what is there, and nothing starts the ca
   await expect(list.getByRole('heading', { level: 3 })).toHaveText([
     'Players (done)',
     'Session 0 (done)',
+    'Find a date (done)',
     'Survey (done)',
     'Regular time (to do)'
   ])
@@ -129,6 +141,35 @@ test('with no Session 0 yet, the checklist offers one', async ({ page }) => {
   })
   await page.getByRole('link', { name: 'Add a Session 0' }).click()
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Session 0')
+})
+
+test('the Inbox’s link opens the date poll, and sending it leaves its answers a click away', async ({
+  page
+}) => {
+  let polls: object[] = []
+  let sent: { slots: { startsAt: number; endsAt: number }[] } | null = null
+  await open(page, '/games/lantern-road#find-a-date', {
+    'GET /campaigns/lantern-road/record': route => route.fulfill({ json: { ...record, polls } }),
+    'POST /campaigns/lantern-road/poll': route => {
+      sent = route.request().postDataJSON()
+      polls = [
+        { id: 'poll-1', targetSessionId: null, state: 'OPEN', closesAt: NOW + 2 * DAY, dates: [{}] }
+      ]
+      return route.fulfill({ status: 201, json: { id: 'poll-1' } })
+    }
+  })
+  const item = page.locator('#find-a-date')
+  await item.getByLabel(/^Day/).fill(new Date((NOW + 5 * DAY) * 1000).toISOString().slice(0, 10))
+  await item.getByLabel(/^Starts/).fill('19:00')
+  await item.getByLabel(/^Ends/).fill('22:00')
+  await item.getByRole('button', { name: 'Ask the party' }).click()
+  await expect(item).toContainText('You’ve asked the party about 1 day.')
+  expect(sent!.slots).toHaveLength(1)
+  expect(sent!.slots[0]!.endsAt - sent!.slots[0]!.startsAt).toBe(3 * 3600)
+  await expect(item.getByRole('link', { name: 'See the answers' })).toHaveAttribute(
+    'href',
+    '/games/lantern-road/sessions#polls'
+  )
 })
 
 test('a survey’s answers have their own page, by question or by player', async ({ page }) => {

@@ -82,7 +82,7 @@ export const HOW_TO: HowTo = {
           items: [
             '**Email:** reminders, date polls, and word that a session moved or is off. It’s off until you turn it on, and needs an email or Google sign-in.',
             '**Calendar:** copy a link into your calendar app, and your sessions show up and stay up to date.',
-            '**Discord messages:** you can turn off the reminders, date polls and recaps the bot sends you. A survey from your GM still comes.'
+            '**Discord messages:** ask the bot to DM you reminders, date polls, recaps, and word that a session moved or is off. It can for a campaign with a Discord server you’re in. Or turn its messages off: a survey from your GM still comes.'
           ]
         },
         {
@@ -120,7 +120,7 @@ export const HOW_TO: HowTo = {
         },
         {
           title: 'Play your Session 0.',
-          text: 'The checklist on the campaign’s Overview has a line for it. Add as many as you need, each with its own name and date.'
+          text: 'The checklist on the campaign’s Overview has a line for it. Add as many as you need, each with its own name and date. If you don’t know a day that works, press “Find a date” there: you offer some days, your players say which they can make, and the one you pick goes on the calendar.'
         },
         {
           title: 'Set the regular time.',

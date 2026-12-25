@@ -1,6 +1,7 @@
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
+import { refusedOn } from '../db/refused.ts'
 import { mintId } from '../db/ids.ts'
 import { SETTING_KEYS, getSetting } from '../db/settings.ts'
 import { type Actor, actingPerson } from '../db/users.ts'
@@ -125,7 +126,14 @@ export async function openPoll(
         ...(parent ? { campaignId: parent } : {}),
         circleId,
         ...(gameId ? { gameId } : {}),
-        winRule: derived.winRule,
+        // A campaign looks for its first day once at a time: with a poll open for that already,
+        // the null takes the whole batch back.
+        winRule: targetSessionId
+          ? derived.winRule
+          : sql`CASE WHEN EXISTS (SELECT 1 FROM ${schema.datePolls}
+              WHERE ${schema.datePolls.campaignId} = ${parent} AND ${schema.datePolls.status} = 'open'
+                AND ${schema.datePolls.targetSessionId} IS NULL)
+              THEN NULL ELSE ${derived.winRule} END`,
         ...(derived.winThreshold !== undefined ? { winThreshold: derived.winThreshold } : {}),
         openedBy,
         closesAt,
@@ -154,6 +162,7 @@ export async function openPoll(
     // "Select, then insert" races with itself — two `/reschedule` calls a second
     // apart would both see no open poll and both write one — and stopping that
     // is exactly what the index is for.
+    if (refusedOn(error, 'date_polls.win_rule')) return { ok: false, reason: 'already-open' }
     if (isDuplicateOpenPoll(error)) {
       return { ok: false, reason: 'already-open', ...(await openPollFor(env, targetSessionId)) }
     }

@@ -1,3 +1,4 @@
+import { DM_NEVER } from './dm-choice.ts'
 import { eq } from 'drizzle-orm'
 import type { MessagePayload } from '../attendance/render.ts'
 import {
@@ -144,7 +145,7 @@ export async function dmPlace(env: Env, told: Told): Promise<void> {
     .from(schema.users)
     .where(eq(schema.users.id, to))
     .get()
-  if (user?.botDms !== 1 || user.dmState === 'closed') return
+  if (!user || user.botDms === DM_NEVER || user.dmState === 'closed') return
   const { campaign } = facts
   await dmOnce(env, {
     to,

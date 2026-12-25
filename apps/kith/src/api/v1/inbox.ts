@@ -31,6 +31,7 @@ import { goneFromSites } from '../../site-gone.ts'
 import { surveysWaitingOn } from '../../surveys/index.ts'
 import type { Inbox, InboxItem } from './inbox-schemas.ts'
 import { accountsOff } from './inbox-account-off.ts'
+import { datesToFind } from './inbox-dates.ts'
 import { type Note, noteItems } from './inbox-notes.ts'
 import { pollsWaiting } from './inbox-polls.ts'
 import { sessionNews } from './inbox-news.ts'
@@ -60,6 +61,8 @@ export const STOP_SIGN_DAYS = 14
  * - **Date poll**: an open one, for the people it asks until it stops taking
  *   answers, and for whoever runs its campaign once there is a date to pick
  *   (`./inbox-polls.ts`). A campaign with no Discord has it only here.
+ * - **Find a date**: players have joined a campaign of theirs and it has no date
+ *   (`src/campaigns/ready-to-date.ts`), until they open a poll or say not now.
  * - **News**: a session still ahead that moved or is off, until they say Got it
  *   (`./inbox-news.ts`). A campaign with no Discord says it only here.
  * - **Site gone**: a campaign deleted on its game site, for whoever runs it
@@ -91,6 +94,7 @@ export async function inboxOf(
       goneFromSites(env, userId),
       accountsOff(env, userId, seconds),
       pollsWaiting(env, userId, now, acts),
+      datesToFind(env, userId),
       sessionNews(env, userId, seconds)
     ])
   ).flat()

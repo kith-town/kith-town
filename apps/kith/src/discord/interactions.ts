@@ -6,7 +6,7 @@ import { correctionPost, shownAsCame } from '../attendance/register-post.ts'
 import { registerRows, toggledPerson } from '../attendance/assume.ts'
 import { isGm } from '../campaigns/roster.ts'
 import { noAnswerFrom } from '../hub/place.ts'
-import { isAtTable, NO_PLACE } from '../campaigns/claims.ts'
+import { isAtTable } from '../campaigns/claims.ts'
 import { cancelPlayed } from '../sessions/lifecycle.ts'
 import { intentClosed, takesIntent } from '../sessions/takes-intent.ts'
 import { adminUser, runnerOf } from './admin-dm.ts'
@@ -19,6 +19,7 @@ import { issueLoginToken } from '../console/cookies.ts'
 import { mayRecap, writeRecap } from '../logs/recap.ts'
 import {
   answerPoll,
+  POLL_REFUSED,
   refreshPoll,
   applyOverride,
   openOverride,
@@ -714,16 +715,7 @@ async function handlePoll(
     // Refusal is ephemeral and rewrites nothing. A player clicking Canonise on a
     // post the whole server can see must not change what everybody else is
     // looking at — and the same goes for a late answer: the post stays as it is.
-    switch (answer.reason) {
-      case 'refused':
-        return ephemeral('Only the person who opened this poll, or a GM, can close it.')
-      case 'not-at-table':
-        return ephemeral(NO_PLACE)
-      case 'closed':
-        return ephemeral('This poll’s closed, so it’s not taking answers. Ask whoever opened it.')
-      default:
-        return retiredPost()
-    }
+    return answer.reason === 'unknown' ? retiredPost() : ephemeral(POLL_REFUSED[answer.reason])
   }
 
   return { type: InteractionResponseType.UPDATE_MESSAGE, data: answer.payload }

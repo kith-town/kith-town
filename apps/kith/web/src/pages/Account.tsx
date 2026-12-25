@@ -260,7 +260,7 @@ function Feeds() {
 
 /**
  * Whether the bot may DM you about the tables you play at. A table's GM turns
- * those DMs on; this turns them off for you, whatever any GM chose.
+ * those DMs on; this turns them off for you, or on, whatever any GM chose.
  */
 function BotDms() {
   const dms = useBotDms()
@@ -275,10 +275,22 @@ function BotDms() {
             type="checkbox"
             checked={dms.data.botDms}
             disabled={set.isPending}
-            onChange={e => set.mutate(e.target.checked)}
+            onChange={e => set.mutate({ botDms: e.target.checked, always: false })}
           />{' '}
           DM me a campaign’s reminders, date polls and recaps, when its GM sends them
         </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={dms.data.always}
+            disabled={set.isPending}
+            onChange={e => set.mutate({ botDms: true, always: e.target.checked })}
+          />{' '}
+          DM me them whatever its GM chose, and when a session moves or is off
+        </label>
+        <p className="muted small">
+          The bot can DM you about a campaign with a Discord server you’re in.
+        </p>
         <p className="muted small">
           Surveys from your GM still come by DM, since only you can answer them.
         </p>

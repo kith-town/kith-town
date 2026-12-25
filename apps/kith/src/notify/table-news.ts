@@ -33,6 +33,7 @@ import {
 } from './email-reminders.ts'
 import { heard } from './heard.ts'
 import type { ClockOf } from '../campaigns/clock.ts'
+import { NEWS_DM, dmNews } from './news-dm.ts'
 import { emailAsk, emailPlace } from './join-news.ts'
 import { type News, newsJobId } from './news-job.ts'
 
@@ -55,6 +56,9 @@ const about = (target: ProjectionTarget): EmailAbout => ({
 /** Whether any of it is still to come: news of an evening that has gone is noise. */
 const ahead = (seconds: number) => seconds * 1000 > Date.now()
 
+/** Discord shows it in each reader's own zone. */
+const discordTime = (seconds: number) => `<t:${seconds}:F>`
+
 /** The same news to each of them, and an error if anybody has yet to be tried. */
 async function tellAll(
   env: Env,
@@ -65,7 +69,9 @@ async function tellAll(
   title: string,
   clock: ClockOf,
   /** Its words, given how to say a time as that reader's own clock has it. */
-  words: (at: (seconds: number) => string) => readonly string[]
+  words: (at: (seconds: number) => string) => readonly string[],
+  /** Whom a DM may tell too, where they asked for that: nobody for what the bot already DMs some other way. */
+  dms: readonly PersonId[] = []
 ): Promise<void> {
   let missed = 0
   for (const person of people) {
@@ -73,6 +79,9 @@ async function tellAll(
     if ((await emailClaimed(env, subject, person, label, title, words(at), again)) === 'missed')
       missed++
   }
+  for (const person of dms)
+    if ((await dmNews(env, subject, person, label, words(discordTime), again)) === 'missed')
+      missed++
   if (missed > 0) throw new Error(`${label}: ${missed} not told about ${subject.targetId} yet`)
 }
 
@@ -136,11 +145,12 @@ async function emailMoved(
   if (back && !recant && state === 'JEOPARDY') throw new NotYet(120, `${sessionId} is on hold`)
   const title = sessionTitle(target)
   const place = location ?? (channel ? 'its own voice channel' : 'its usual place')
+  const people = await heard(env, target, true)
   await tellAll(
     env,
     again,
     about(target),
-    await heard(env, target, true),
+    people,
     `moved:${move}:${startsAt}`,
     `${title} ${!back || recant ? 'has moved' : closes ? 'has a new closing time' : placed ? 'has a new place' : 'is still on'}`,
     clockOf(target),
@@ -161,7 +171,8 @@ async function emailMoved(
           state === 'LOCKED'
           ? `Your Kith.town agenda: ${SITE}/agenda`
           : `Can’t make ${back ? 'it' : 'the new date'}? Say so on your Kith.town agenda: ${SITE}/agenda`
-    ]
+    ],
+    people
   )
 }
 
@@ -210,7 +221,8 @@ async function emailNewDays(
       }),
       '',
       `If you were out of one of these, say so again on your Kith.town agenda: ${SITE}/agenda`
-    ]
+    ],
+    [...people]
   )
 }
 
@@ -225,11 +237,12 @@ async function emailCalledOff(
   const { startsAt } = target.session
   if (!ahead(startsAt)) return
   const title = sessionTitle(target)
+  const people = await heard(env, target)
   await tellAll(
     env,
     again,
     about(target),
-    await heard(env, target),
+    people,
     label,
     `${title} is off`,
     clockOf(target),
@@ -239,7 +252,8 @@ async function emailCalledOff(
         : `${title} has been called off. It was ${at(told)}, and had just moved to ${at(startsAt)}.`,
       '',
       `What’s next: ${SITE}/agenda`
-    ]
+    ],
+    people
   )
 }
 
@@ -271,11 +285,13 @@ async function emailIsOn(
   // Still being told it's off: those have to hear this too.
   if (back && (await tellingOff(env, sessionId))) throw new NotYet(60, `${sessionId} is being told`)
   const title = sessionTitle(target)
+  const everybody = back ? [] : await heard(env, target)
+  const told = back ? await toldOff(env, sessionId) : { email: everybody, dm: everybody }
   await tellAll(
     env,
     again,
     about(target),
-    back ? await toldOff(env, sessionId) : await heard(env, target),
+    told.email,
     `${what}:${decided}`,
     back ? `${title} is back on` : `${title} is on`,
     clockOf(target),
@@ -285,7 +301,8 @@ async function emailIsOn(
         : `${title} goes ahead as planned: ${at(startsAt)}.`,
       '',
       `Your Kith.town agenda: ${SITE}/agenda`
-    ]
+    ],
+    told.dm
   )
 }
 
@@ -300,8 +317,15 @@ async function tellingOff(env: Env, sessionId: string): Promise<boolean> {
   return off !== undefined
 }
 
-/** Whom an email told this session is off, and none has told since that it is back on. */
-async function toldOff(env: Env, sessionId: string): Promise<PersonId[]> {
+/**
+ * Whom each way of telling still owes that this session is back on: whoever it told it is off
+ * and not since that it is on (the other may have failed alone), and whoever heard it is off
+ * either way and nothing since, who may have changed how they hear.
+ */
+async function toldOff(
+  env: Env,
+  sessionId: string
+): Promise<{ email: PersonId[]; dm: PersonId[] }> {
   const { publications } = schema
   const rows = await db(env)
     .select({
@@ -311,21 +335,40 @@ async function toldOff(env: Env, sessionId: string): Promise<PersonId[]> {
       tried: sql<number>`${publications.remoteId} IS NOT NULL OR ${publications.lastError} IS NOT NULL`
     })
     .from(publications)
-    .where(and(eq(publications.surface, 'email'), eq(publications.targetId, sessionId)))
+    .where(eq(publications.targetId, sessionId))
     .all()
-  const start = `${publicationId({ surface: 'email', kind: 'message', targetId: sessionId })}:`
-  const last = { off: new Map<string, number>(), on: new Map<string, number>() }
-  for (const { id, at, tried } of rows) {
-    // `cancelled:<person>`, `cancelled:<n>:<person>` or `back-on:<at>:<person>`.
-    const label = id.slice(start.length)
-    const said = label.startsWith('cancelled:') ? 'off' : label.startsWith('back-on:') ? 'on' : null
-    if (!said || (said === 'on' && !tried)) continue
-    const person = label.replace(/^(cancelled(:\d{1,4}(?=:))?|back-on:\d+):/, '')
-    last[said].set(person, Math.max(at, last[said].get(person) ?? 0))
+  const message = { kind: 'message', targetId: sessionId } as const
+  // The channel's own posts of it start with neither.
+  const starts = {
+    email: `${publicationId({ ...message, surface: 'email' })}:`,
+    dm: `${publicationId({ ...message, surface: 'discord', label: NEWS_DM })}:`
   }
-  return [...last.off]
-    .filter(([who, at]) => at > (last.on.get(who) ?? 0))
-    .map(([who]) => who as PersonId)
+  /** When each person last heard it is off, and on. */
+  const heardBy = (...ways: (keyof typeof starts)[]) => {
+    const last = { off: new Map<string, number>(), on: new Map<string, number>() }
+    for (const { id, at, tried } of rows) {
+      const way = ways.find(one => id.startsWith(starts[one]))
+      if (!way) continue
+      // `cancelled:<person>`, `cancelled:<n>:<person>` or `back-on:<at>:<person>`.
+      const label = id.slice(starts[way].length)
+      const said = label.startsWith('cancelled:')
+        ? 'off'
+        : label.startsWith('back-on:')
+          ? 'on'
+          : null
+      if (!said || (said === 'on' && !tried)) continue
+      const person = label.replace(/^(cancelled(:\d{1,4}(?=:))?|back-on:\d+):/, '')
+      last[said].set(person, Math.max(at, last[said].get(person) ?? 0))
+    }
+    return [...last.off]
+      .filter(([who, at]) => at > (last.on.get(who) ?? 0))
+      .map(([who]) => who as PersonId)
+  }
+  const either = heardBy('email', 'dm')
+  return {
+    email: [...new Set([...heardBy('email'), ...either])],
+    dm: [...new Set([...heardBy('dm'), ...either])]
+  }
 }
 
 /** Somebody can't make a session, and its GM has to say what happens. Not once they have, or needn't. */

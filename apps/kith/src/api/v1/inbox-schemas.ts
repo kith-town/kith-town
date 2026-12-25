@@ -102,6 +102,16 @@ export const InboxItem = z
         })
       })
       .openapi({ description: 'An open date poll of a campaign you play at or run.' }),
+    z
+      .object({
+        kind: z.literal('find-date'),
+        ...inboxBase,
+        players: z.number().int().openapi({ description: 'How many have joined.' })
+      })
+      .openapi({
+        description:
+          'Players have joined a campaign you GM, and it has never had a session or a date poll. Offered once.'
+      }),
     z.object({ kind: z.literal('recap'), ...inboxBase, session: InboxSession }),
     z
       .object({

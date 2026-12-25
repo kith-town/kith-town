@@ -1,9 +1,17 @@
-import type { ReactNode } from 'react'
-import { Link } from '@tanstack/react-router'
+import { useState, type ReactNode } from 'react'
+import { Link, useRouterState } from '@tanstack/react-router'
 import { Button } from '@kithtown/ui/react/button'
 import { Switch } from '@kithtown/ui/react/switch'
-import { useListing, useTableSurveys, type CampaignHome, type CampaignPlan } from '../api.ts'
-import { dayAndTime, onDay } from '../format.ts'
+import {
+  useCampaignRecord,
+  useListing,
+  useTableSurveys,
+  type CampaignHome,
+  type CampaignPlan
+} from '../api.ts'
+import { dayAndTime, onDay, stamp } from '../format.ts'
+import { useFindDate } from '../inbox.ts'
+import { useOpening } from '../opening.ts'
 import {
   playersOf,
   useAccepting,
@@ -13,7 +21,9 @@ import {
 } from '../roster.ts'
 import { useCopy } from '../said.ts'
 import { sessionZeros } from '../session-zero.ts'
-import { Failed } from './Notice.tsx'
+import { AskForDays } from './AskForDays.tsx'
+import { NO_HOURS } from './HoursFields.tsx'
+import { Failed, Unloaded } from './Notice.tsx'
 
 const SEEN_BY = {
   public: 'Anyone can see it and ask to join.',
@@ -38,20 +48,25 @@ function signupCount({ members, signups }: RosterList): string {
   return said.join(', ') || 'Nobody’s signed up yet'
 }
 
+/** Where the Inbox links to (`NoDateYet`). */
+const FIND_A_DATE = 'find-a-date'
+
 /** One line of the list: whether it is done, what it is, how it stands, and what to do about it. */
 function Item({
+  id,
   name,
   done,
   action,
   children
 }: {
+  id?: string
   name: string
   done: boolean
   action?: ReactNode
   children: ReactNode
 }) {
   return (
-    <li className="step">
+    <li className="step" id={id}>
       <span className={done ? 'tick done' : 'tick'} aria-hidden="true">
         {done ? '✓' : ''}
       </span>
@@ -81,6 +96,7 @@ export function SessionZeroChecklist({ plan, home }: { plan: CampaignPlan; home:
       <ul className="steps">
         <Players plan={plan} />
         <SessionZeros home={home} />
+        <FindDate plan={plan} home={home} />
         <Survey id={plan.id} />
         <RegularTime plan={plan} />
       </ul>
@@ -186,6 +202,63 @@ function SessionZeros({ home }: { home: CampaignHome }) {
           Everybody signed up is asked to it. If one evening isn’t enough, add more.
         </p>
       )}
+    </Item>
+  )
+}
+
+/** Asks the party which days work. The one that wins goes on the calendar as a Session 0. */
+function FindDate({ plan, home }: { plan: CampaignPlan; home: CampaignHome }) {
+  const slug = plan.id
+  const record = useCampaignRecord(slug)
+  const ask = useFindDate(slug)
+  // The Inbox links straight to it.
+  const linked = useRouterState({ select: state => state.location.hash === FIND_A_DATE })
+  const [open, setOpen] = useState(linked)
+  const { opener, opened } = useOpening(open)
+  const poll = record.data?.polls.find(one => one.targetSessionId === null)
+  const asking = open && record.data !== undefined && !poll
+  return (
+    <Item
+      id={FIND_A_DATE}
+      name="Find a date"
+      done={!poll && sessionZeros(home).length > 0}
+      action={
+        poll ? (
+          <Link to="/games/$slug/sessions" params={{ slug }} hash="polls" className="btn">
+            See the answers
+          </Link>
+        ) : record.data && !asking ? (
+          <Button ref={opener()} onClick={() => setOpen(true)}>
+            Find a date
+          </Button>
+        ) : undefined
+      }
+    >
+      <p className="muted">
+        {poll
+          ? `You’ve asked the party about ${poll.dates.length === 1 ? '1 day' : `${poll.dates.length} days`}.${poll.closesAt && poll.closesAt * 1000 > Date.now() ? ` They can answer until ${stamp(poll.closesAt)}.` : ''}`
+          : 'Don’t know when everybody’s free? Offer some days and let them say. The one you pick becomes a Session 0.'}
+      </p>
+      <Unloaded what="Whether a date poll is open" query={record} />
+      {asking ? (
+        <div ref={opened}>
+          <AskForDays
+            id="find"
+            name="Find a date"
+            label="The days that might work"
+            hours={NO_HOURS}
+            usualMinutes={plan.usualMinutes}
+            busy={ask.isPending}
+            refused={ask.error?.message ?? null}
+            open={slots =>
+              ask.mutate(slots, {
+                onSuccess: () => setOpen(false)
+              })
+            }
+            onCancel={() => setOpen(false)}
+          />
+        </div>
+      ) : null}
     </Item>
   )
 }

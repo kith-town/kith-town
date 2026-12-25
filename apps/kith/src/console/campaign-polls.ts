@@ -158,8 +158,8 @@ export async function campaignPolls(env: Env, campaignId: string): Promise<Campa
         outcome: date.outcome
       }))
 
-      // A session can't move to an evening that has gone (`settlePoll`).
-      const ahead = poll.targetSessionId ? rows.filter(row => row.startsAt > now) : rows
+      // Nothing is played on an evening that has gone (`settlePoll`).
+      const ahead = rows.filter(row => row.startsAt > now)
       const decision = decide({
         rule: poll.winRule,
         threshold: poll.winThreshold,

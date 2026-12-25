@@ -3,15 +3,26 @@ import { and, eq, isNull } from 'drizzle-orm'
 import { db, schema } from '../../db/index.ts'
 import { isTimeZone } from '../../db/settings.ts'
 import { body, json, refusal, refuse, writeGuard, type V1Env } from './http.ts'
+import { noteNoEmail, saidNoEmail } from '../../notify/email-choice.ts'
+import { DM_ALWAYS, DM_AS_GM, DM_NEVER } from '../../notify/dm-choice.ts'
 import { emailRemindersOf } from '../../notify/email-reminders.ts'
 
 /**
  * Whether the bot may DM you about the tables you play at: a table's
  * reminder, date poll and recap, when its GM turned those on
  * (`src/attendance/player-dm.ts`). Yours to turn off on Account, whatever any
- * GM chose. A survey sent to you still reaches you: it is only yours.
+ * GM chose, or to ask for from every one. A survey sent to you still reaches you: it is only yours.
  */
-const BotDms = z.object({ botDms: z.boolean() }).openapi('BotDms')
+const BotDms = z
+  .object({
+    botDms: z.boolean(),
+    always: z.boolean().openapi({
+      description:
+        'Whether or not a campaign’s GM turned its DMs on, and when a session moves or is off too.'
+    })
+  })
+  .openapi('BotDms')
+const botDmsOf = (kept: number) => ({ botDms: kept !== DM_NEVER, always: kept === DM_ALWAYS })
 
 const getRoute = createRoute({
   method: 'get',
@@ -25,7 +36,17 @@ const putRoute = createRoute({
   path: '/me/dms',
   middleware: [writeGuard] as const,
   summary: 'Let the bot DM you about the campaigns you play in, or not',
-  request: body(BotDms.strict()),
+  request: body(
+    z
+      .object({
+        botDms: z.boolean(),
+        always: z.boolean().optional(),
+        answers: z.boolean().optional().openapi({
+          description: 'This is how you want to hear about sessions, so nothing asks you again.'
+        })
+      })
+      .strict()
+  ),
   responses: {
     200: json(BotDms, 'Your choice now'),
     401: refusal('Not signed in'),
@@ -40,7 +61,13 @@ const putRoute = createRoute({
  * when you have none Kith can use (Discord only, or not confirmed yet).
  */
 const EmailReminders = z
-  .object({ emailReminders: z.boolean(), address: z.string().nullable() })
+  .object({
+    emailReminders: z.boolean(),
+    address: z.string().nullable(),
+    answered: z.boolean().openapi({
+      description: 'You have said whether you want them. Until then a campaign you join asks.'
+    })
+  })
   .openapi('EmailReminders')
 
 const getEmailRoute = createRoute({
@@ -139,7 +166,8 @@ export function dmRoutes(v1: OpenAPIHono<V1Env>) {
     if (!userId) return refuse(c, 'unauthenticated', 'Sign in first.')
     const choice = await emailRemindersOf(c.env, userId)
     if (!choice) return refuse(c, 'unauthenticated', 'Sign in first.')
-    return c.json({ emailReminders: choice.on, address: choice.address }, 200)
+    const answered = choice.on || (await saidNoEmail(c.env, userId))
+    return c.json({ emailReminders: choice.on, address: choice.address, answered }, 200)
   })
 
   v1.openapi(putEmailRoute, async c => {
@@ -157,7 +185,8 @@ export function dmRoutes(v1: OpenAPIHono<V1Env>) {
       .update(schema.users)
       .set(emailReminders ? { emailReminders: 1 } : { emailReminders: 0, emailTimezone: null })
       .where(eq(schema.users.id, userId))
-    return c.json({ emailReminders, address: before.address }, 200)
+    if (!emailReminders) await noteNoEmail(c.env, userId)
+    return c.json({ emailReminders, address: before.address, answered: true }, 200)
   })
 
   v1.openapi(getRoute, async c => {
@@ -169,18 +198,25 @@ export function dmRoutes(v1: OpenAPIHono<V1Env>) {
       .where(eq(schema.users.id, userId))
       .get()
     if (!user) return refuse(c, 'unauthenticated', 'Sign in first.')
-    return c.json({ botDms: user.botDms === 1 }, 200)
+    return c.json(botDmsOf(user.botDms), 200)
   })
 
   v1.openapi(putRoute, async c => {
     const userId = c.get('userId')!
-    const { botDms } = c.req.valid('json')
+    const { botDms, always = false, answers = always } = c.req.valid('json')
     const updated = await db(c.env)
       .update(schema.users)
-      .set({ botDms: botDms ? 1 : 0 })
+      .set(
+        botDms
+          ? // Asked for again, DMs Discord once refused are worth another try.
+            { botDms: always ? DM_ALWAYS : DM_AS_GM, dmState: 'unknown' }
+          : { botDms: DM_NEVER }
+      )
       .where(eq(schema.users.id, userId))
       .returning({ botDms: schema.users.botDms })
     if (updated.length === 0) return refuse(c, 'unauthenticated', 'Sign in first.')
-    return c.json({ botDms: updated[0]!.botDms === 1 }, 200)
+    // Said how they want to hear: a campaign they join needn't ask.
+    if (answers) await noteNoEmail(c.env, userId)
+    return c.json(botDmsOf(updated[0]!.botDms), 200)
   })
 }

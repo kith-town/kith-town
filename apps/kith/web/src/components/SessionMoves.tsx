@@ -1,18 +1,16 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { Button } from '@kithtown/ui/react/button'
 import { Confirm } from '@kithtown/ui/react/confirm'
 import { CALL_OFF, callOffAsk } from '../call-off.ts'
 import { outOf, useSessionAct, type SessionAct, type SessionPlan } from '../session.ts'
-import { comingDay, listed } from '../format.ts'
+import { listed } from '../format.ts'
+import { useOpening } from '../opening.ts'
+import { AskForDays } from './AskForDays.tsx'
 import { ChangeSession } from './ChangeSession.tsx'
-import { useMissing } from '../missing.tsx'
-import { type Day, DayRows, daysMissing, MAX_DAYS, nextKey } from './DayRows.tsx'
-import { hoursAt, spanOf } from './HoursFields.tsx'
+import { hoursAt } from './HoursFields.tsx'
 import { Failed } from './Notice.tsx'
 import { SendButton } from './SendButton.tsx'
 import { StopPoll } from './StopPoll.tsx'
-import { SubmitButton } from './SubmitButton.tsx'
 
 /** What was just done to a session, said outside its panel, which may be another's by then. */
 export interface Said {
@@ -120,12 +118,15 @@ export function SessionMoves({
   const [form, setForm] = useState<'change' | 'poll' | null>(null)
   const turn = (which: 'change' | 'poll') => setForm(open => (open === which ? null : which))
   const ask = asking ? asks(plan)[asking] : null
+  const minutes = Math.round((plan.endsAt - plan.startsAt) / 60)
   const run = (action: SessionAct, done?: () => void) =>
     act.mutate(action, done ? { onSuccess: done } : {})
   const changes = plan.can.change && plan.campaignId !== null
   const changing = changes && form === 'change'
   const asksDays = polls && plan.can.poll
   const polling = asksDays && form === 'poll'
+  // Opened below its button, so the keyboard goes to the first field.
+  const { opened } = useOpening(polling)
   // A refused form says so under its own button; anything else, or a form it no longer has, above the buttons.
   const refusal = (which: SessionAct['act']) =>
     act.isError && act.variables.act === which ? act.error.message : null
@@ -242,18 +243,24 @@ export function SessionMoves({
         </div>
       ) : null}
       {polling ? (
-        <PollForm
-          busy={act.isPending}
-          refused={pollRefused}
-          session={plan}
-          open={slots =>
-            run({ act: 'poll', slots }, () => {
-              setForm(null)
-              onChanged({ plan, words: `The party is asked for another date for ${plan.name}.` })
-            })
-          }
-          close={() => setForm(null)}
-        />
+        <div ref={opened}>
+          <AskForDays
+            id="poll"
+            name={ANOTHER}
+            label="Pick the days that might work. The party says which they can make, and you settle on one."
+            hours={hoursAt(plan.startsAt, minutes)}
+            usualMinutes={minutes}
+            busy={act.isPending}
+            refused={pollRefused}
+            open={slots =>
+              run({ act: 'poll', slots }, () => {
+                setForm(null)
+                onChanged({ plan, words: `The party is asked for another date for ${plan.name}.` })
+              })
+            }
+            onCancel={() => setForm(null)}
+          />
+        </div>
       ) : null}
       <Confirm
         open={ask !== null}
@@ -274,66 +281,5 @@ export function SessionMoves({
         onStCancel={() => setAsking(null)}
       />
     </>
-  )
-}
-
-/** Another date: the days that might work, each at the session's own hours until somebody changes them. */
-function PollForm({
-  busy,
-  refused,
-  session,
-  open,
-  close
-}: {
-  busy: boolean
-  refused: string | null
-  session: { startsAt: number; endsAt: number }
-  open: (slots: { startsAt: number; endsAt: number }[]) => void
-  close: () => void
-}) {
-  const usualMinutes = Math.round((session.endsAt - session.startsAt) / 60)
-  const blank = (key: number): Day => ({
-    ...hoursAt(session.startsAt, usualMinutes),
-    day: '',
-    key
-  })
-  const [days, setDays] = useState(() => [blank(0)])
-  const slots = days.map(spanOf).filter(span => span !== null)
-  const needs = useMissing(daysMissing('poll', days))
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    if (needs.ready()) open(slots)
-  }
-  // Opened below its button, so the keyboard goes to the first field.
-  const form = useRef<HTMLFormElement>(null)
-  useEffect(() => {
-    form.current?.querySelector<HTMLElement>('input, select')?.focus()
-  }, [])
-  return (
-    <form ref={form} className="stack gap-8" aria-label={ANOTHER} onSubmit={submit}>
-      <p className="muted">
-        Pick the days that might work. The party says which they can make, and you settle on one.
-      </p>
-      <DayRows
-        id="poll"
-        days={days}
-        usualMinutes={usualMinutes}
-        few={1}
-        needs={needs}
-        onChange={setDays}
-      />
-      <div className="row">
-        {days.length < MAX_DAYS ? (
-          <Button type="button" onClick={() => setDays(all => [...all, blank(nextKey(all))])}>
-            Add another day
-          </Button>
-        ) : null}
-        <SubmitButton sending={busy}>Ask the party</SubmitButton>
-        <SendButton type="button" sending={busy} onClick={close}>
-          Cancel
-        </SendButton>
-      </div>
-      {refused ? <Failed>{refused}</Failed> : null}
-    </form>
   )
 }

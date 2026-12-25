@@ -167,6 +167,38 @@ export function useNoRecap() {
   })
 }
 
+/** Open a date poll to find a campaign its first date. */
+export function useFindDate(campaignId: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (slots: { startsAt: number; endsAt: number }[]) =>
+      api<{ id: string }>(`/api/v1/campaigns/${encodeURIComponent(campaignId)}/poll`, {
+        method: 'POST',
+        body: { slots }
+      }),
+    // The poll takes the form's place once the record names it, and refused, somebody else's may be there.
+    onSettled: () =>
+      Promise.all(
+        [['campaign-record', campaignId], ['inbox']].map(queryKey =>
+          client.invalidateQueries({ queryKey })
+        )
+      )
+  })
+}
+
+/** Not now: the Inbox stops offering to find this campaign a date. */
+export function useNoDate() {
+  const refresh = useInboxRefresh()
+  return useMutation({
+    mutationFn: (campaignId: string) =>
+      api(`/api/v1/campaigns/${encodeURIComponent(campaignId)}/no-date`, {
+        method: 'POST',
+        body: {}
+      }),
+    onSettled: refresh
+  })
+}
+
 /** Got it: a session's move, or its being off, leaves the inbox. */
 export function useNewsRead() {
   const refresh = useInboxRefresh()

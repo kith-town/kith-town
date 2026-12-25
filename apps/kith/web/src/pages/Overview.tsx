@@ -4,6 +4,7 @@ import { useCampaignPlan, type AgendaRow as Row, type CampaignHome } from '../ap
 import { meets, useCampaign } from '../campaign.ts'
 import { AgendaRow, CalledOff, nextOn } from '../components/AgendaRow.tsx'
 import { CampaignConduct } from '../components/CampaignConduct.tsx'
+import { HearHow } from '../components/HearHow.tsx'
 import { GameMarks } from '../components/GameMarks.tsx'
 import { OnABreak } from '../components/Lifecycle.tsx'
 import { NextSession } from '../components/NextSession.tsx'
@@ -29,12 +30,12 @@ const AFTER = 2
  * reads what it is about first, and is offered nothing that is its players'.
  */
 export function Overview() {
-  const { home, runs } = useCampaign()
+  const { home, runs, plays } = useCampaign()
   // Without one, there is no Overview (`CampaignFrame`).
-  return home ? <Home home={home} runs={runs} /> : null
+  return home ? <Home home={home} runs={runs} plays={plays} /> : null
 }
 
-function Home({ home, runs }: { home: CampaignHome; runs: boolean }) {
+function Home({ home, runs, plays }: { home: CampaignHome; runs: boolean; plays: boolean }) {
   const { listing, upcoming, roster } = home
   const id = listing.id
   const { next, off, later } = nextOn(upcoming)
@@ -52,6 +53,7 @@ function Home({ home, runs }: { home: CampaignHome; runs: boolean }) {
       <SaidNotice said={said} />
       {runs && (forming || listing.state === 'HIATUS') ? <Where home={home} /> : null}
       {inIt ? null : about}
+      {plays && !runs && listing.state !== 'CONCLUDED' ? <HearHow panel /> : null}
       {/* The side says it, where there is one; a GM's box says a break anywhere. */}
       {stopped && !(runs && listing.state === 'HIATUS') ? (
         <p className="notice narrow-only">

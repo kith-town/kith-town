@@ -145,6 +145,8 @@ export function changeLine(row: AuditRow, names: Names): string {
       return `${who} let ${person} into ${campaign}.`
     case 'ask.decline':
       return `${who} told ${person} not this time for ${campaign}.`
+    case 'campaign.no-date':
+      return `${who} isn’t looking for a first date for ${campaign} yet.`
     case 'invite.mint':
       return `${who} made an invite link for ${campaign}.`
     case 'invite.reset':

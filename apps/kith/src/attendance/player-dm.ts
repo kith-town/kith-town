@@ -4,6 +4,7 @@ import { circleOf } from '../circles/index.ts'
 import { db, schema } from '../db/index.ts'
 import { dmOnce } from '../discord/admin-dm.ts'
 import { rememberDmState } from './dm.ts'
+import { DM_ALWAYS, DM_NEVER } from '../notify/dm-choice.ts'
 import { placesAt } from '../campaigns/claims.ts'
 import { notGhost } from '../campaigns/ghosts.ts'
 
@@ -11,7 +12,7 @@ import { notGhost } from '../campaigns/ghosts.ts'
  * A table's players, DMed as well as told in its channel (phase 11, Jrvs
  * 2026-12-12): the day-of reminder, a date poll opening, and a recap. Only
  * when the table's GM turned it on (`campaigns.player_dms`, its Reminders
- * tab), never for a test table, and never to somebody who said no on Account
+ * tab) or the player asked for it themselves, never for a test table, and never to somebody who said no on Account
  * (`users.bot_dms`) or whose DMs are shut. The channel post is still the
  * thing itself; a DM only points at it, so a missed one loses nothing.
  *
@@ -47,7 +48,7 @@ export async function dmPlayers(
     .from(schema.campaigns)
     .where(eq(schema.campaigns.id, campaignId))
     .get()
-  if (!campaign || campaign.playerDms !== 1 || campaign.staging === 1) return []
+  if (!campaign || campaign.staging === 1) return []
   if (campaign.offAt !== null) return []
   const circleId = circleOf(campaign)
 
@@ -76,7 +77,9 @@ export async function dmPlayers(
   let failed: unknown
   for (const player of players) {
     // Somebody who never signed in has said nothing either way: the roster is the GM's word that they play.
-    if (player.botDms === 0 || player.dmState === 'closed' || player.offAt) continue
+    if (player.botDms === DM_NEVER) continue
+    if (campaign.playerDms !== 1 && player.botDms !== DM_ALWAYS) continue
+    if (player.dmState === 'closed' || player.offAt) continue
     // One player Discord refuses never keeps the DM from the rest. The job fails
     // after them all, and its retry reaches only whoever missed it (`dmOnce`).
     try {

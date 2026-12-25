@@ -85,9 +85,9 @@ export async function autoResolve(
     rule: poll.winRule,
     threshold: poll.winThreshold,
     rosterSize: (await pollRosterSize(env, poll)) ?? 0,
-    // A session can't move to an evening that has gone (`settlePoll`).
+    // Nothing is played on an evening that has gone (`settlePoll`).
     tallies: view.dates
-      .filter(date => !poll.targetSessionId || date.startsAt * 1000 > Date.now())
+      .filter(date => date.startsAt * 1000 > Date.now())
       .map(date => ({ pollDateId: date.id, yes: date.yes }))
   }).won
 

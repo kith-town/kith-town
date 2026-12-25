@@ -388,7 +388,7 @@ describe('the three writes', () => {
 
     expect(res.status).toBe(409)
     expect((await res.json()) as { error: { message: string } }).toMatchObject({
-      error: { message: expect.stringContaining('already a poll open') }
+      error: { message: expect.stringContaining('a date poll open already') }
     })
   })
 

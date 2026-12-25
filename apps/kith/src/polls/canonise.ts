@@ -17,7 +17,7 @@ import { lockSession } from '../sessions/lifecycle.ts'
 import { APPLY_JOB, type ApplyPayload } from './apply-job.ts'
 import { carryOver } from './carry-over.ts'
 import { beginAfter } from '../campaigns/begin.ts'
-import { anchorFrom, isFormingPoll } from './anchor.ts'
+import { type AnchorResult, anchorFrom, isFormingPoll } from './anchor.ts'
 import type { PollView } from './render.ts'
 import type { Interaction } from '../discord/types.ts'
 
@@ -83,8 +83,16 @@ export async function proposal(env: Env, pollId: string): Promise<string[]> {
     rule: poll.winRule,
     threshold: poll.winThreshold,
     rosterSize: (await pollRosterSize(env, poll)) ?? 0,
-    tallies: view.dates.map(date => ({ pollDateId: date.id, yes: date.yes }))
+    tallies: datesAhead(poll, view.dates).map(date => ({ pollDateId: date.id, yes: date.yes }))
   }).won
+}
+
+/** The dates that can still win: nobody's first date is on an evening that has gone (`settlePoll`). */
+export function datesAhead<T extends { startsAt: number }>(
+  poll: { targetSessionId: string | null },
+  dates: T[]
+): T[] {
+  return poll.targetSessionId ? dates : dates.filter(date => date.startsAt * 1000 > Date.now())
 }
 
 /**
@@ -256,10 +264,22 @@ export async function applyOutcomes(
    */
   const forming = !poll.targetSessionId && (await isFormingPoll(env, poll.campaignId))
   if (forming && won.length > 0) {
-    const anchored = await anchorFrom(env, poll.campaignId as string, won)
-    // Two dates cannot both be the slot. The poll stays open and the organiser
-    // picks one.
-    if (anchored === 'too-many') return pollView(env, pollId, new Date())
+    let anchored: AnchorResult
+    try {
+      anchored = await anchorFrom(env, poll.campaignId as string, won, poll.openedBy, [
+        closed,
+        lost,
+        ...marked
+      ])
+    } catch (error) {
+      if (refusedOn(error, 'date_polls.updated_at')) return pollView(env, pollId, new Date())
+      throw error
+    }
+    // Two dates cannot both be the slot, nor one that has gone the first session. The poll
+    // stays open and the organiser picks one.
+    if (anchored !== 'anchored' && anchored !== 'not-forming')
+      // `added`: closed already, with the session it made.
+      return pollView(env, pollId, new Date())
   }
 
   /**

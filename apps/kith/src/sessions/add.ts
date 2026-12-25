@@ -1,4 +1,5 @@
 import { eq, sql } from 'drizzle-orm'
+import type { BatchItem } from 'drizzle-orm/batch'
 import type { PersonId } from '../people.ts'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
@@ -63,8 +64,11 @@ export async function addSession(
   env: Env,
   campaign: typeof schema.campaigns.$inferSelect,
   input: NewSession,
-  actor: PersonId,
-  now = new Date()
+  /** Null once whoever asked for it is gone. */
+  actor: PersonId | null,
+  now = new Date(),
+  /** Written with it, or not at all. */
+  along: (sessionId: string) => BatchItem<'sqlite'>[] = () => []
 ): Promise<AddOutcome> {
   // A paused or finished table's sessions are neither published nor reminded.
   if (!isProjectable({ campaign })) return { ok: false, why: 'not-running' }
@@ -116,7 +120,8 @@ export async function addSession(
       detail: {
         after: { campaignId: campaign.id, title, startsAt, endsAt, location: place.location }
       }
-    })
+    }),
+    ...along(sessionId)
   ])
 
   try {

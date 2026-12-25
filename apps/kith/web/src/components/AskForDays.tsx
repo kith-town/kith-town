@@ -1,0 +1,74 @@
+import { type FormEvent, useState } from 'react'
+import { Button } from '@kithtown/ui/react/button'
+import { useMissing } from '../missing.tsx'
+import { type Day, DayRows, daysMissing, MAX_DAYS, nextKey } from './DayRows.tsx'
+import { type Hours, spanOf } from './HoursFields.tsx'
+import { Failed } from './Notice.tsx'
+import { SendButton } from './SendButton.tsx'
+import { SubmitButton } from './SubmitButton.tsx'
+
+/** The days that might work, for the party to answer. Each starts at the hours given, or at the last one's. */
+export function AskForDays({
+  id,
+  name,
+  label,
+  hours,
+  usualMinutes,
+  busy,
+  refused,
+  open,
+  onCancel
+}: {
+  /** Starts each field's id. */
+  id: string
+  /** The form's own name, the same as the button that opens it. */
+  name: string
+  label: string
+  hours: Hours
+  usualMinutes: number
+  busy: boolean
+  refused: string | null
+  open: (slots: { startsAt: number; endsAt: number }[]) => void
+  onCancel?: () => void
+}) {
+  const blank = (key: number, like = hours): Day => ({ ...like, day: '', key })
+  const [days, setDays] = useState(() => [blank(0)])
+  const slots = days.map(spanOf).filter(span => span !== null)
+  const needs = useMissing(daysMissing(id, days))
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    if (needs.ready()) open(slots)
+  }
+  return (
+    <form className="stack gap-8" aria-label={name} onSubmit={submit}>
+      <p className="muted">{label}</p>
+      <DayRows
+        id={id}
+        days={days}
+        usualMinutes={usualMinutes}
+        few={1}
+        needs={needs}
+        onChange={setDays}
+      />
+      <div className="row">
+        {days.length < MAX_DAYS ? (
+          <Button
+            type="button"
+            onClick={() =>
+              setDays(all => [...all, blank(nextKey(all), hours.starts ? hours : all.at(-1))])
+            }
+          >
+            Add another day
+          </Button>
+        ) : null}
+        <SubmitButton sending={busy}>Ask the party</SubmitButton>
+        {onCancel ? (
+          <SendButton type="button" sending={busy} onClick={onCancel}>
+            Cancel
+          </SendButton>
+        ) : null}
+      </div>
+      {refused ? <Failed>{refused}</Failed> : null}
+    </form>
+  )
+}

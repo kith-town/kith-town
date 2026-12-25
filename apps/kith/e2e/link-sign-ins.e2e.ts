@@ -5,8 +5,8 @@ import { SIGNED_IN, standIn } from './stand-in'
 const account = async (page: Page, signIns: object, discord = true) => {
   await standIn(page, {
     'GET /session': { ...SIGNED_IN, discord },
-    'GET /me/dms': { botDms: true },
-    'GET /me/email-reminders': { emailReminders: false, address: null },
+    'GET /me/dms': { botDms: true, always: false },
+    'GET /me/email-reminders': { emailReminders: false, address: null, answered: true },
     'GET /me/tokens': { tokens: [] }
   })
   await page.route('**/console/me/**', route => {

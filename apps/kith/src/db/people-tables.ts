@@ -28,8 +28,9 @@ export const users = sqliteTable('users', {
     .default('unknown'),
   /**
    * Whether the bot may DM them about tables they play at (a table's
-   * reminder, date poll and recap, when its GM turns those on). 1 unless they
-   * turned it off on Account. A survey of theirs still reaches them.
+   * reminder, date poll and recap): 1 when its GM turns those on, 0 never, 2
+   * whether or not a GM does, with its changes too (`src/notify/dm-choice.ts`).
+   * A survey of theirs still reaches them.
    */
   botDms: integer('bot_dms').notNull().default(1),
   /**
