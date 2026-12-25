@@ -8,12 +8,13 @@ import { putMember } from '../src/campaigns/roster-write.ts'
 import { db, schema } from '../src/db/index.ts'
 import type { Env } from '../src/env.ts'
 import { gatewayFetch, VIEWER_HEADER } from '../src/gateway/index.ts'
+import { putOwnCharacter } from '../src/hub/characters.ts'
 import { mergePeople } from '../src/people-move.ts'
 import type { PersonId } from '../src/people.ts'
 import type { Site } from '../src/sites.ts'
-import { addCampaign, addMember, addPerson, discord } from './rows.ts'
+import { addCampaign, addMember, addPerson, discord, keepFrom } from './rows.ts'
 
-/** A player's character as a game site saves it for them, from the day they sign up. */
+/** A player's character on their seat or signup, from the day they sign up. */
 
 const GM = '900000000000000001'
 const ME = '900000000000000002'
@@ -42,8 +43,13 @@ async function call(
   await waitOnExecutionContext(ctx)
   return res
 }
-const put = (body: unknown, site?: Site) =>
-  call('PUT', '/homes/c/character', body, site ? { site } : {})
+/** Written down from the game site, or taken off by hand. */
+const put = (character: { name: string | null; sheetUrl?: string }, who = ME) => {
+  const { name, sheetUrl } = character
+  return name === null
+    ? putOwnCharacter(env as Env, 'c', who as PersonId, null)
+    : keepFrom('duality-town', 'c', who, { name, sheetUrl: sheetUrl ?? null })
+}
 
 interface Seat {
   person: { id: string } | null
@@ -90,7 +96,7 @@ describe('while the campaign forms', () => {
   it('is kept on the signup, sheet and all, and goes on the roster as it starts', async () => {
     await signup()
     expect(await player()).toMatchObject({ character: null, mine: true, signup: true })
-    expect((await put({ name: 'Wren', sheetUrl: SHEET })).status).toBe(200)
+    expect(await put({ name: 'Wren', sheetUrl: SHEET })).toBe('saved')
     expect(await player()).toMatchObject({
       character: 'Wren',
       sheetUrl: SHEET,
@@ -148,10 +154,10 @@ describe('while the campaign forms', () => {
 
   it('is refused to somebody only interested, and once it runs without them', async () => {
     await signup(ME, 'interested')
-    expect((await put({ name: 'Wren' })).status).toBe(403)
+    expect(await put({ name: 'Wren' })).toBe('not-a-player')
     await env.DB.prepare("UPDATE signups SET state = 'in'").run()
     await env.DB.prepare("UPDATE campaigns SET state = 'RUNNING'").run()
-    expect((await put({ name: 'Wren' })).status).toBe(403)
+    expect(await put({ name: 'Wren' })).toBe('not-a-player')
   })
 
   it('goes with the site’s account, and stays through a merge of two people', async () => {
@@ -159,7 +165,7 @@ describe('while the campaign forms', () => {
     await addPerson(other)
     await signup()
     await signup(other)
-    await call('PUT', '/homes/c/character', { name: 'Wren', sheetUrl: SHEET }, { viewer: other })
+    await put({ name: 'Wren', sheetUrl: SHEET }, other)
     await mergePeople(env, other as PersonId, ME as PersonId, discord(other))
     expect(await player()).toMatchObject({ character: 'Wren', sheetUrl: SHEET })
     await call('POST', '/forget-characters', { names: [] }, { site: 'salvageunion' })
@@ -176,7 +182,7 @@ it('is that of the signup that holds a place, once two people are one', async ()
   await put({ name: 'Ash' })
   await env.DB.prepare("UPDATE signups SET state = 'out'").run()
   await signup(other)
-  await call('PUT', '/homes/c/character', { name: 'Wren', sheetUrl: SHEET }, { viewer: other })
+  await put({ name: 'Wren', sheetUrl: SHEET }, other)
   await mergePeople(env, other as PersonId, ME as PersonId, discord(other))
   expect(await player()).toMatchObject({ character: 'Wren', sheetUrl: SHEET })
 })
@@ -185,7 +191,7 @@ it('is not brought back by a merge once taken off, and goes on a seat that never
   const other = '900000000000000003'
   await addPerson(other)
   await signup(other)
-  await call('PUT', '/homes/c/character', { name: 'Old' }, { viewer: other })
+  await put({ name: 'Old' }, other)
   await env.DB.prepare("UPDATE signups SET state = 'out'").run()
   await signup()
   await put({ name: 'Wren', sheetUrl: SHEET })
@@ -206,8 +212,8 @@ it('is not brought back by a merge once taken off, and goes on a seat that never
 it('taken off is so for the seat it merges into, whatever its signup says', async () => {
   const other = '900000000000000003'
   await addMember('c', other)
-  await call('PUT', '/homes/c/character', { name: 'Old' }, { viewer: other })
-  await call('PUT', '/homes/c/character', { name: null }, { viewer: other })
+  await put({ name: 'Old' }, other)
+  await put({ name: null }, other)
   await addMember('c', ME)
   await mergePeople(env, other as PersonId, ME as PersonId, discord(other))
   expect((await onRoster())?.characterSetAt).not.toBeNull()
@@ -246,7 +252,7 @@ it('is taken off a signup still waiting at the door once the campaign runs', asy
   await signup()
   await put({ name: 'Wren', sheetUrl: SHEET })
   await env.DB.prepare("UPDATE campaigns SET state = 'RUNNING'").run()
-  expect((await put({ name: null })).status).toBe(200)
+  expect(await put({ name: null })).toBe('saved')
   expect(await takeRosterSeat(env, 'c', ME as PersonId, 'invite', true)).toBe(true)
   expect(await onRoster()).toMatchObject({ characterName: null, characterSheetUrl: null })
 })
@@ -254,7 +260,7 @@ it('is taken off a signup still waiting at the door once the campaign runs', asy
 it('is one on the seat and the signup once two people are one', async () => {
   const other = '900000000000000003'
   await addMember('c', other)
-  await call('PUT', '/homes/c/character', { name: 'Ash' }, { viewer: other })
+  await put({ name: 'Ash' }, other)
   await signup()
   await put({ name: 'Wren', sheetUrl: SHEET })
   await mergePeople(env, other as PersonId, ME as PersonId, discord(other))
@@ -269,7 +275,7 @@ it('put on under another name has no sheet, and taken off a GM stays off', async
   expect(await onRoster()).toMatchObject({ characterName: 'Ash', characterSheetUrl: null })
   await put({ name: 'Wren', sheetUrl: SHEET })
   await putMember(env, 'c', { userId: ME as PersonId, role: 'gm' }, GM as PersonId)
-  expect((await put({ name: null })).status).toBe(200)
+  expect(await put({ name: null })).toBe('saved')
   await putMember(env, 'c', { userId: ME as PersonId, role: 'player' }, GM as PersonId)
   expect(await onRoster()).toMatchObject({ characterName: null, characterSheetUrl: null })
 })
@@ -278,7 +284,7 @@ it('is taken off a GM who joined as a player with no signup', async () => {
   await addMember('c', ME)
   await put({ name: 'Wren', sheetUrl: SHEET })
   await putMember(env, 'c', { userId: ME as PersonId, role: 'gm' }, GM as PersonId)
-  expect((await put({ name: null })).status).toBe(200)
+  expect(await put({ name: null })).toBe('saved')
   expect(await onRoster()).toMatchObject({ characterName: null, characterSheetUrl: null })
 })
 
@@ -303,7 +309,7 @@ it('stays off the seat of somebody put on as GM', async () => {
 it('taken off one seat is not brought back by the other’s in a merge', async () => {
   const other = '900000000000000003'
   await addMember('c', other)
-  await call('PUT', '/homes/c/character', { name: 'Old' }, { viewer: other })
+  await put({ name: 'Old' }, other)
   await addMember('c', ME)
   await put({ name: 'Wren' })
   await put({ name: null })
@@ -311,24 +317,12 @@ it('taken off one seat is not brought back by the other’s in a merge', async (
   expect((await player())?.character).toBeNull()
 })
 
-describe('taking one off', () => {
-  it('takes the site’s own, and never another site’s or one written here', async () => {
-    await addMember('c', ME)
-    await put({ name: 'Wren', sheetUrl: SHEET })
-    expect((await put({ name: null }, 'salvageunion')).status).toBe(200)
-    expect((await player())?.character).toBe('Wren')
-    expect((await put({ name: null })).status).toBe(200)
-    expect(await player()).toMatchObject({ character: null, sheetUrl: null })
-    expect(await player()).not.toHaveProperty('characterSite')
-
-    await env.DB.prepare(
-      "UPDATE campaign_members SET character_name = 'Ash', character_sheet_url = ?, character_site = 'kith' WHERE user_id = ?"
-    )
-      .bind(SHEET, ME)
-      .run()
-    expect((await put({ name: null })).status).toBe(200)
-    expect((await player())?.character).toBe('Ash')
-  })
+it('told by a site on an older kit is taken without a word, and changes nothing', async () => {
+  await addMember('c', ME)
+  await put({ name: 'Wren', sheetUrl: SHEET })
+  for (const body of [{ name: 'Old' }, { name: null }])
+    expect((await call('PUT', '/homes/c/character', body)).status).toBe(200)
+  expect(await player()).toMatchObject({ character: 'Wren', sheetUrl: SHEET })
 })
 
 it('keeps a sheet, which can say whose it is, to those who see the people', async () => {

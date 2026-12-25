@@ -2,8 +2,6 @@ import type { PersonId } from '../people.ts'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
-import { linksTo } from '../site-hosts.ts'
-import type { Site } from '../sites.ts'
 
 /**
  * A player's own character on a campaign, written by them on the game's home base:
@@ -51,8 +49,7 @@ export function characterFrom(input: Record<string, unknown>): CharacterInput | 
 }
 
 /**
- * Save the viewer's character on a campaign, or with null take it off: a game
- * site only one last saved from there, else nothing changes.
+ * Save the viewer's character on a campaign, or with null take it off.
  * "not-a-player" when they are no player on its roster, nor signed up while it
  * forms (to take one off, neither on it nor signed up); the caller has already decided
  * they may see it.
@@ -61,9 +58,7 @@ export async function putOwnCharacter(
   env: Env,
   campaignId: string,
   userId: PersonId,
-  input: CharacterInput | null,
-  /** The game site that saved it for them, through the gateway; else they wrote it on Kith. */
-  site?: Site
+  input: CharacterInput | null
 ): Promise<'saved' | 'not-a-player'> {
   const d = db(env)
   const { campaignMembers: members, campaigns, signups } = schema
@@ -91,46 +86,20 @@ export async function putOwnCharacter(
     })
   const setAt = { characterSetAt: sql`(unixepoch())` }
 
-  // Who played whom is a concluded campaign's record: all a site may still do is unshare its sheet.
-  if (site && campaign?.state === 'CONCLUDED') {
-    if (!member) return 'not-a-player'
-    const link = member.characterSheetUrl
-    if (!link || input?.sheetUrl || !linksTo(site, link)) return 'saved'
-    const unshared = { ...kept(member), characterSheetUrl: null }
-    await d.batch([
-      d
-        .update(members)
-        .set({ characterSheetUrl: null })
-        .where(and(seat, eq(members.characterSheetUrl, link))),
-      audit(member, unshared)
-    ])
-    return 'saved'
-  }
-
   if (input === null) {
     // Wherever one is kept: a signup still waiting, or a GM who played, may play one day.
     const rows = [member, signup].filter(row => row !== undefined)
     if (rows.length === 0) return 'not-a-player'
-    const held = rows.find(row =>
-      site
-        ? row.characterSite === site
-        : row.characterName !== null ||
-          row.characterSheetUrl !== null ||
-          row.characterSetAt === null
+    const held = rows.find(
+      row =>
+        row.characterName !== null || row.characterSheetUrl !== null || row.characterSetAt === null
     )
     if (held === undefined) return 'saved'
     // Set too: an older one in the words table must not show in its place.
     const off = { ...NOBODY, ...setAt }
     await d.batch([
-      // A site's own as this is written, not one saved by hand since.
-      d
-        .update(members)
-        .set(off)
-        .where(and(seat, site && eq(members.characterSite, site))),
-      d
-        .update(signups)
-        .set(off)
-        .where(and(claim, site && eq(signups.characterSite, site))),
+      d.update(members).set(off).where(seat),
+      d.update(signups).set(off).where(claim),
       audit(held, NOBODY)
     ])
     return 'saved'
@@ -144,7 +113,7 @@ export async function putOwnCharacter(
   const after: Kept = {
     characterName: input.name,
     characterSheetUrl: input.sheetUrl,
-    characterSite: site ?? (same ? before.characterSite : 'kith')
+    characterSite: same ? before.characterSite : 'kith'
   }
   await d.batch([
     // The roster row for a signup too: it is there if the table started since it was read.

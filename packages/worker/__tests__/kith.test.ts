@@ -22,8 +22,7 @@ import {
   charactersOf,
   renamedOf,
   shownOf,
-  siteGateway,
-  syncKithSeat
+  siteGateway
 } from '@kithtown/worker/kith'
 import { HAND_OFF_TIE_SQL, SIGN_IN_SQL } from '../src/d1'
 import { testDatabase } from '../src/d1/testing'
@@ -418,88 +417,6 @@ describe('answerKithSession', () => {
     expect(await refused(answerKithSession(down, VIEWER, 'c1', 's1', 'in'))).toSatisfy(
       refusal('unreachable')
     )
-  })
-})
-
-describe('syncKithSeat', () => {
-  const seat = {
-    person: null,
-    character: 'Old Name',
-    sheetUrl: null,
-    mine: true,
-    role: 'player',
-    state: 'in'
-  }
-
-  it('puts the character on the player’s seat', async () => {
-    const binding = kith({
-      'GET /campaigns/c1/roster': [200, { roster: [seat] }],
-      'PUT /homes/c1/character': [200, {}]
-    })
-    const synced = await syncKithSeat(binding, VIEWER, 'c1', {
-      name: `  ${'x'.repeat(100)} `,
-      sheetUrl: 'https://site.example/c/1/'
-    })
-    expect(synced).toBe(true)
-    expect(binding.calls.at(-1)?.body).toEqual({
-      name: 'x'.repeat(80),
-      sheetUrl: 'https://site.example/c/1/'
-    })
-  })
-
-  it('sends a name trimmed once cut, and no sheet link Kith would refuse', async () => {
-    const binding = kith({
-      'GET /campaigns/c1/roster': [200, { roster: [seat] }],
-      'PUT /homes/c1/character': [200, {}]
-    })
-    await syncKithSeat(binding, VIEWER, 'c1', {
-      name: `${'x'.repeat(79)} Smith`,
-      sheetUrl: `https://site.example/${'c'.repeat(500)}`
-    })
-    expect(binding.calls.at(-1)?.body).toEqual({
-      name: 'x'.repeat(79),
-      sheetUrl: null
-    })
-  })
-
-  it('writes nothing when the seat says so already', async () => {
-    const binding = kith({
-      'GET /campaigns/c1/roster': [200, { roster: [{ ...seat, characterSite: 'duality-town' }] }]
-    })
-    expect(await syncKithSeat(binding, VIEWER, 'c1', { name: 'Old Name', sheetUrl: null })).toBe(
-      true
-    )
-    expect(binding.calls.map(c => c.method)).toEqual(['GET'])
-  })
-
-  it('says so again when Kith doesn’t know it for a site’s', async () => {
-    const binding = kith({
-      'GET /campaigns/c1/roster': [200, { roster: [seat] }],
-      'PUT /homes/c1/character': [200, {}]
-    })
-    await syncKithSeat(binding, VIEWER, 'c1', { name: 'Old Name', sheetUrl: null })
-    expect(binding.calls.map(c => c.method)).toEqual(['GET', 'PUT'])
-  })
-
-  it('takes the site’s character off for a player who plays none, whatever the roster shows', async () => {
-    const binding = kith({ 'PUT /homes/c1/character': [200, {}] })
-    expect(await syncKithSeat(binding, VIEWER, 'c1', null)).toBe(true)
-    expect(binding.calls.map(c => c.method)).toEqual(['PUT'])
-    expect(binding.calls[0]?.body).toEqual({ name: null, sheetUrl: null })
-  })
-
-  it('answers false for a GM’s seat, a blank name, no binding or Kith away', async () => {
-    const gm = kith({ 'GET /campaigns/c1/roster': [200, { roster: [{ ...seat, role: 'gm' }] }] })
-    expect(await syncKithSeat(gm, VIEWER, 'c1', { name: 'A', sheetUrl: null })).toBe(false)
-    expect(await syncKithSeat(gm, VIEWER, 'c1', { name: ' ', sheetUrl: null })).toBe(false)
-    expect(await syncKithSeat(undefined, VIEWER, 'c1', { name: 'A', sheetUrl: null })).toBe(false)
-    const warned = console.warn
-    console.warn = () => undefined
-    try {
-      expect(await syncKithSeat(kith({}), VIEWER, 'c1', { name: 'A', sheetUrl: null })).toBe(false)
-    } finally {
-      console.warn = warned
-    }
   })
 })
 

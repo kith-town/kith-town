@@ -56,6 +56,7 @@ const keeper = (over: Record<string, unknown> = {}) => {
     renamed: vi.fn(),
     shown: vi.fn(),
     adopt: vi.fn(),
+    characters: vi.fn(async () => ({ ok: true, characters: [] })),
     provision: vi.fn(),
     ...over
   }

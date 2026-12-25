@@ -9,6 +9,9 @@
  *
  * A site that doesn't answer leaves the character unknown (`away`), which is never "none", nor
  * the last one known.
+ *
+ * The record of a campaign that is over keeps its names, but shows a sheet of a site's only while
+ * the site still does: its player may have stopped sharing it since.
  */
 import type { BatchItem } from 'drizzle-orm/batch'
 import { and, eq, sql } from 'drizzle-orm'
@@ -20,7 +23,7 @@ import type { PersonId } from './people.ts'
 import { SITE_ORIGINS } from './origins.ts'
 import { siteOfSheet } from './site-hosts.ts'
 import { kithPersonOf } from './site-names.ts'
-import { SITES, type Site, lacksMethod, withTimeout } from './sites.ts'
+import { SITES, type Site, withTimeout } from './sites.ts'
 
 /** How long a page waits on a site before its characters couldn't be loaded. */
 const PAGE_MS = 3_000
@@ -58,6 +61,8 @@ export interface Played {
   site?: Site
   /** The site that couldn't say, by its name: whom they play isn't known just now. */
   away?: string
+  /** Over, and its site couldn't say whether the sheet is still shared: it isn't shown just now. */
+  sheetAway?: true
   /** Nobody ever said: one from the words table may show. */
   unsaid?: true
 }
@@ -67,11 +72,12 @@ export interface Characters {
   of: (person: PersonId, kept: Kept) => Played
   /** The sites that couldn't say. */
   away: Site[]
+  /** The campaign is over and has its record: only a sheet no longer shared is taken off it. */
+  over: boolean
 }
 
 type There = ReadonlyMap<PersonId, { name: string; sheetUrl: string | null }>
-/** One site's answer. `old`: it is from before it could be asked, and still tells Kith (`putOwnCharacter`). */
-type Answer = { site: Site; there: There | 'away' | 'old' }
+type Answer = { site: Site; there: There | 'away' }
 
 const asKept = (kept: Kept): Played => ({
   name: kept.characterName,
@@ -92,11 +98,14 @@ export async function charactersOn(
 ): Promise<Characters> {
   const { campaigns, siteLinks } = schema
   const links = await db(env)
-    .select({ site: siteLinks.site, siteCampaignId: siteLinks.siteCampaignId })
+    .select({
+      site: siteLinks.site,
+      siteCampaignId: siteLinks.siteCampaignId,
+      keptAt: campaigns.charactersKeptAt
+    })
     .from(siteLinks)
     .innerJoin(campaigns, eq(campaigns.id, siteLinks.campaignId))
-    // Once a campaign over has its record, that is who played whom.
-    .where(and(eq(siteLinks.campaignId, campaignId), sql`${campaigns.charactersKeptAt} IS NULL`))
+    .where(eq(siteLinks.campaignId, campaignId))
     .all()
   const answers = await Promise.all(
     links.map(
@@ -106,9 +115,11 @@ export async function charactersOn(
       })
     )
   )
+  const over = links.some(({ keptAt }) => keptAt !== null)
   return {
+    over,
     away: answers.flatMap(({ site, there }) => (there === 'away' ? [site] : [])),
-    of: (person, kept) => played(answers, person, kept)
+    of: (person, kept) => (over ? recorded : played)(answers, person, kept)
   }
 }
 
@@ -119,11 +130,20 @@ function played(answers: Answer[], person: PersonId, kept: Kept): Played {
   }
   const away = answers.find(({ there }) => there === 'away')
   if (away) return { name: null, sheetUrl: null, away: SITES[away.site].name }
+  // One kept from a site that is asked now: it says there is none.
+  if (answers.some(({ site }) => site === siteOf(kept))) return { name: null, sheetUrl: null }
+  return asKept(kept)
+}
+
+/** Who somebody played on a campaign that is over. */
+function recorded(answers: Answer[], person: PersonId, kept: Kept): Played {
+  const was = asKept(kept)
   const from = answers.find(({ site }) => site === siteOf(kept))
-  if (from === undefined) return asKept(kept)
-  // From before that site was asked: it says there is none now.
-  // One that can't be asked may have left an old one here, which can still be changed here.
-  return from.there === 'old' ? asKept(kept) : { name: null, sheetUrl: null }
+  if (was.sheetUrl === null || from === undefined) return was
+  if (from.there === 'away') return { ...was, sheetUrl: null, sheetAway: true }
+  const theirs = from.there.get(person)
+  const same = theirs?.sheetUrl === was.sheetUrl || theirs?.name === was.name
+  return { ...was, sheetUrl: same ? (theirs?.sheetUrl ?? null) : null }
 }
 
 async function ask(
@@ -131,11 +151,10 @@ async function ask(
   site: Site,
   campaign: { kithCampaignId: string; siteCampaignId: string },
   ms: number
-): Promise<There | 'away' | 'old'> {
+): Promise<There | 'away'> {
   const bound = SITES[site].binding(env)
   try {
-    if (bound === undefined) return 'away'
-    if (bound.characters === undefined) return 'old'
+    if (bound?.characters === undefined) return 'away'
     const answer = await withTimeout(bound.characters(campaign), ms)
     if (answer?.ok !== true || !Array.isArray(answer.characters)) throw new Error('no answer')
     const people = await Promise.all(
@@ -148,7 +167,6 @@ async function ask(
     // Somebody with two accounts there plays the first that has a character.
     return new Map(people.flat().reverse())
   } catch (error) {
-    if (lacksMethod(error)) return 'old'
     console.error(`${site} could not say who plays whom`, campaign.kithCampaignId, error)
     return 'away'
   }
@@ -180,7 +198,8 @@ export async function keepForGood(env: Env, payload: Record<string, unknown>): P
 
 /**
  * Write who plays whom now on the campaign's own rows, while its site can still say. False, with
- * nothing written, when one can't. With `only`, just that site's characters, whatever another says.
+ * nothing written, when one can't. With `only`, just that site's characters, whatever another says:
+ * of a campaign that has its record, only their sheets.
  */
 export async function keepCharacters(env: Env, campaignId: string, only?: Site): Promise<boolean> {
   const d = db(env)
@@ -191,10 +210,16 @@ export async function keepCharacters(env: Env, campaignId: string, only?: Site):
     d.select().from(members).where(eq(members.campaignId, campaignId)).all(),
     d.select().from(signups).where(claimed).all()
   ])
+  if (characters.over && only === undefined) return true
   if (only === undefined ? characters.away.length > 0 : characters.away.includes(only)) return false
   /** What the row should say, or null when it says so. */
   const anew = (person: PersonId, kept: Kept) => {
     const said = characters.of(person, kept)
+    // The record stays, but for a sheet its player stopped sharing: soon nobody can say so.
+    if (characters.over)
+      return siteOf(kept) === only && said.sheetUrl !== kept.characterSheetUrl
+        ? { characterSheetUrl: said.sheetUrl }
+        : null
     const now = only === undefined || said.site === only ? said : { name: null, sheetUrl: null }
     // Nobody of that site's, and no old one of its to take off.
     if (now !== said && (siteOf(kept) !== only || said.name !== null)) return null
@@ -236,6 +261,7 @@ export async function keepCharacters(env: Env, campaignId: string, only?: Site):
 /**
  * What takes a site's characters, saved by `at`, off the campaigns `which` selects (from its `?4`
  * on, `binds`) that aren't over: nothing links them to it any more, so it can't say who they are now.
+ * One that is over keeps its names, without the sheets: it can't say either whether those are shared.
  */
 export function takeCharactersOff(
   env: Env,
@@ -244,17 +270,28 @@ export function takeCharactersOff(
   which: string,
   ...binds: string[]
 ): D1PreparedStatement[] {
-  const off = (table: string, campaign: string) =>
+  const taking = (table: string, set: string, where: string) =>
     env.DB.prepare(
-      `UPDATE ${table} SET character_name = NULL, character_sheet_url = NULL,
-         character_site = NULL, character_set_at = unixepoch()
-       WHERE ${campaign} IN (SELECT id FROM campaigns WHERE state != 'CONCLUDED' AND id IN (${which}))
+      `UPDATE ${table} SET ${set}
+       WHERE ${where}
          AND coalesce(character_site, iif(character_sheet_url LIKE ?3 || '/%', ?1, '')) = ?1
          AND coalesce(character_set_at, 0) <= ?2`
     ).bind(site, at, SITE_ORIGINS[site], ...binds)
+  const off = (table: string, campaign: string) =>
+    taking(
+      table,
+      `character_name = NULL, character_sheet_url = NULL, character_site = NULL,
+         character_set_at = unixepoch()`,
+      `${campaign} IN (SELECT id FROM campaigns WHERE state != 'CONCLUDED' AND id IN (${which}))`
+    )
   return [
     off('campaign_members', 'campaign_id'),
-    off('signups', "target_type = 'campaign_forming' AND target_id")
+    off('signups', "target_type = 'campaign_forming' AND target_id"),
+    taking(
+      'campaign_members',
+      'character_sheet_url = NULL, character_site = ?1',
+      `campaign_id IN (SELECT id FROM campaigns WHERE state = 'CONCLUDED' AND id IN (${which}))`
+    )
   ]
 }
 

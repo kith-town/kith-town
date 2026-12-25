@@ -255,7 +255,7 @@ const characterRoute = createRoute({
         })
         .openapi({
           description:
-            'name (text, or null to take the character off: from a game site, only one of its own), sheetUrl (https, optional)'
+            'name (text, or null to take the character off), sheetUrl (https, optional). Changes nothing from a game site, which Kith asks for its characters'
         })
     )
   },
@@ -472,13 +472,13 @@ export function siteWrites(v1: OpenAPIHono<V1Env>): void {
       if (error instanceof InvalidCharacter) return refuse(c, 'invalid', error.message)
       throw error
     }
-    const site = SITE_IDS.find(one => c.get('via') === `gateway:${one}`)
-    if (!site) {
-      const now = (await charactersOn(c.env, listing.id)).of(actor.person, NOBODY)
-      if (now.site) return refuse(c, 'conflict', changedOn(SITES[now.site].name))
-      if (now.away) return refuse(c, 'conflict', notLoaded(now.away))
-    }
-    const outcome = await putOwnCharacter(c.env, listing.id, actor.person, input, site)
+    // A game site on a kit before 6 still tells Kith of one, which Kith asks it for: nothing to keep.
+    if (SITE_IDS.some(one => c.get('via') === `gateway:${one}`))
+      return c.json({ ok: true as const }, 200)
+    const now = (await charactersOn(c.env, listing.id)).of(actor.person, NOBODY)
+    if (now.site) return refuse(c, 'conflict', changedOn(SITES[now.site].name))
+    if (now.away) return refuse(c, 'conflict', notLoaded(now.away))
+    const outcome = await putOwnCharacter(c.env, listing.id, actor.person, input)
     if (outcome === 'not-a-player')
       return refuse(c, 'forbidden', 'Only players in this campaign can add a character.')
     return c.json({ ok: true as const }, 200)

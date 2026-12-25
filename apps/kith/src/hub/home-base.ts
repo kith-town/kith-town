@@ -47,6 +47,8 @@ export interface Seat {
   characterFrom?: Site
   /** The game site that couldn't say whom they play just now, by its name. */
   characterAway?: string
+  /** It couldn't say whether this one's sheet is still shared. Kith's own to know too. */
+  sheetAway?: true
   /** Held by a signup while the campaign forms, not yet on its roster. */
   signup?: true
   role: 'gm' | 'player'
@@ -383,6 +385,7 @@ export async function campaignRoster(
       ...(mine && savedFrom ? { characterSite: savedFrom } : {}),
       ...(savedFrom ? { characterFrom: savedFrom } : {}),
       ...(played.away ? { characterAway: played.away } : {}),
+      ...(played.sheetAway ? { sheetAway: true as const } : {}),
       role
     }
   }

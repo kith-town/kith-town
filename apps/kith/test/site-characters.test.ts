@@ -13,7 +13,7 @@ import { createApp } from '../src/http/app.ts'
 import { drainJobs } from '../src/jobs/drain.ts'
 import type { PersonId } from '../src/people.ts'
 import { forgetCharactersOf } from '../src/privacy/characters.ts'
-import { charactersOn, keepCharacters } from '../src/site-characters.ts'
+import { charactersOn, keepCharacters, takeCharactersOff } from '../src/site-characters.ts'
 import { CharactersUnsaid, siteCampaignGone } from '../src/site-gone.ts'
 import { makeLink } from '../src/site-linking.ts'
 import { SESSION_COOKIE } from '../src/console/cookies.ts'
@@ -38,11 +38,6 @@ const site = {
   characters,
   linked: async () => true,
   seated: async () => ({ seated: false, gm: null })
-}
-const old = {
-  characters: async () => {
-    throw new TypeError('The RPC receiver does not implement the method "characters".')
-  }
 }
 const on = (bound: unknown = site) =>
   ({ ...env, DUALITY_TOWN: bound, SALVAGEUNION: undefined }) as unknown as Env
@@ -128,14 +123,6 @@ it('waits no longer than it was given', async () => {
   expect((await charactersOn(on(), 'c', 20)).away).toEqual(['duality-town'])
 })
 
-it('goes by what a site from before this told Kith', async () => {
-  await keep(ADA, 'Told', 'duality-town')
-  expect((await seats(old)).Ada).toMatchObject({
-    character: 'Told',
-    characterSite: 'duality-town'
-  })
-})
-
 it('has them on the People page and in /whos-in', async () => {
   await addSession('s1', 'c', Math.floor(Date.now() / 1000) + 86_400)
   const people = async () =>
@@ -202,10 +189,20 @@ it('writes who played whom once the campaign is over, when the site can say', as
   await env.DB.prepare("UPDATE jobs SET run_at = 0 WHERE kind = 'campaign.keep-characters'").run()
   await drainJobs(on())
   expect(await kept()).toEqual({ name: 'Wren', site: 'duality-town' })
-  characters.mockClear()
+  const record = async () => (await seats(site, 'CONCLUDED')).Ada
+  expect(await record()).toMatchObject({ character: 'Wren', sheetUrl: sheet('wren') })
+  // Its name stays, whatever they play since; its sheet only while the site still shows it.
+  there = [{ ...wren, sheetUrl: null }]
+  expect(await record()).toMatchObject({ character: 'Wren', sheetUrl: null })
+  there = [{ ...wren, name: 'Moss', sheetUrl: sheet('moss') }]
+  expect(await record()).toMatchObject({ character: 'Wren', sheetUrl: null })
+  up = false
+  expect(await record()).toMatchObject({ character: 'Wren', sheetUrl: null })
+  expect((await record())?.characterAway).toBeUndefined()
+  up = true
   there = []
-  expect((await seats(site, 'CONCLUDED')).Ada).toMatchObject({ character: 'Wren' })
-  expect(characters).not.toHaveBeenCalled()
+  expect(await keepCharacters(on(), 'c')).toBe(true)
+  expect(await kept()).toEqual({ name: 'Wren', site: 'duality-town' })
 })
 
 it('writes them as the campaign is deleted on its site, for its GM to conclude it with', async () => {
@@ -263,6 +260,37 @@ it('keeps the record of one over whose site campaign goes before it was written'
   await siteCampaignGone(on(), 'duality-town', 'c', GM as PersonId, 'l')
   await drainJobs(on())
   expect(await kept()).toEqual({ name: 'Wren', site: 'duality-town' })
+})
+
+it('takes a sheet no longer shared off the record before the site’s campaign goes', async () => {
+  await transition(on(), 'c', 'CONCLUDED', GM as PersonId)
+  await drainJobs(on())
+  there = [{ ...wren, sheetUrl: null }]
+  await siteCampaignGone(on(), 'duality-town', 'c', GM as PersonId, 'l')
+  expect(await db(env).select().from(schema.siteLinks).all()).toEqual([])
+  expect((await seats(site, 'CONCLUDED')).Ada).toMatchObject({ character: 'Wren', sheetUrl: null })
+})
+
+it('keeps the names, not the sheets, of one over that the site has no more', async () => {
+  await transition(on(), 'c', 'CONCLUDED', GM as PersonId)
+  await drainJobs(on())
+  await env.DB.batch(
+    takeCharactersOff(on(), 'duality-town', Math.floor(Date.now() / 1000), '?4', 'c')
+  )
+  await db(env).delete(schema.siteLinks)
+  expect((await seats(site, 'CONCLUDED')).Ada).toMatchObject({ character: 'Wren', sheetUrl: null })
+})
+
+it('makes no second page while the site of one over is away', async () => {
+  expect(await titles()).toEqual(['Bo', 'Wren'])
+  await env.DB.prepare("UPDATE wiki_pages SET changed_at = 1 WHERE title = 'Wren'").run()
+  there = [{ ...wren, name: 'Wrenna' }]
+  await transition(on(), 'c', 'CONCLUDED', GM as PersonId)
+  await drainJobs(on())
+  up = false
+  expect(await titles()).toEqual(['Bo', 'Wren'])
+  up = true
+  expect(await titles()).toEqual(['Bo', 'Wrenna'])
 })
 
 it('shows no old name once the site’s campaign is linked to another', async () => {
