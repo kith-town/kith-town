@@ -5,24 +5,18 @@ import { Confirm } from '@kithtown/ui/react/confirm'
 import { InboxItem as Item } from '@kithtown/ui/react/inbox-item'
 import { Status, type StatusTone } from '@kithtown/ui/react/status'
 import { useAgenda, useCircles, useIntent } from '../api.ts'
-import {
-  useGmCall,
-  useInbox,
-  useNewsRead,
-  useNoRecap,
-  useSuggestionRead,
-  type InboxItem
-} from '../inbox.ts'
+import { useGmCall, useInbox, useNoRecap, useSuggestionRead, type InboxItem } from '../inbox.ts'
 import { AskDays } from '../components/AskDays.tsx'
 import { RecapForm, useRecapDraft } from '../components/RecapForm.tsx'
 import { readText } from '../drafts.ts'
 import { NewHere, useNewHere } from '../components/NewHere.tsx'
-import { NewsWords, newsTitle } from '../components/NewsWords.tsx'
 import { CALL_OFF, callOffAsk } from '../call-off.ts'
 import { ago, isoDay, listed, onDay, spoken, stamp } from '../format.ts'
 import { needsAnswer } from '../components/AgendaRow.tsx'
 import { type EntryProps, refused } from '../components/InboxEntry.tsx'
 import { ANSWERED, Ask, Place } from '../components/InboxJoining.tsx'
+import { News } from '../components/InboxNews.tsx'
+import { NoDateYet } from '../components/InboxNoDate.tsx'
 import { InboxPoll } from '../components/InboxPoll.tsx'
 import { ToTable } from '../components/To.tsx'
 import { SiteGone } from '../components/InboxSiteGone.tsx'
@@ -122,6 +116,7 @@ const WAITED_ON: ReadonlySet<InboxItem['kind']> = new Set([
   'short',
   'ask',
   'poll',
+  'find-date',
   'answer',
   'survey',
   'stop-sign'
@@ -180,6 +175,7 @@ const KIND: Record<Exclude<InboxItem['kind'], 'place'>, { label: string; tone: S
   ask: { label: 'Asking to join', tone: 'warning' },
   'server-invite': { label: 'Discord invite', tone: 'brand' },
   poll: { label: 'Date poll', tone: 'warning' },
+  'find-date': { label: 'No date yet', tone: 'warning' },
   recap: { label: 'Recap', tone: 'brand' },
   answer: { label: 'Today', tone: 'warning' },
   news: { label: 'News', tone: 'warning' },
@@ -274,6 +270,8 @@ function InboxEntry({
           onRefused={error => onDone(refused(error))}
         />
       )
+    case 'find-date':
+      return <NoDateYet item={item} shell={shell} onDone={onDone} />
     case 'recap':
       return <Recap item={item} shell={shell} onDone={onDone} />
     case 'answer':
@@ -462,29 +460,6 @@ function Recap({ item, shell, onDone }: EntryProps<'recap'>) {
         />
       </div>
     ) : null
-  )
-}
-
-function News({ item, shell, onDone }: EntryProps<'news'>) {
-  const read = useNewsRead()
-  const { session } = item
-  return shell(
-    newsTitle(item),
-    <NewsWords item={item} />,
-    <SendButton
-      slot="actions"
-      label={`Got it: ${newsTitle(item)}`}
-      sending={read.isPending}
-      onClick={() => {
-        onDone(null)
-        read.mutate(
-          { sessionId: session.id, newsId: item.newsId },
-          { onError: error => onDone(refused(error)) }
-        )
-      }}
-    >
-      Got it
-    </SendButton>
   )
 }
 

@@ -121,9 +121,9 @@ export async function postRecap(env: Env, logId: number): Promise<void> {
     })
   }
 
-  // Its players hear it by DM too, when the GM asked for that: from a job, off
+  // Its players hear it by DM too, when the GM or they asked for that: from a job, off
   // the interaction's three seconds.
-  if (target.campaign?.playerDms === 1) {
+  if (target.campaign) {
     await rearm(db(env), [
       {
         id: `${RECAP_DM_JOB}:${log.id}`,

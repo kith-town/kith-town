@@ -60,11 +60,9 @@ export function OpenPolls({ polls }: { polls: CampaignRecord['polls'] }) {
                   pollId={poll.pollId}
                   movesSession={poll.targetSessionId !== null}
                   closeOnly={poll.closeOnly}
-                  // A session can't move to an evening that has gone; a first day may be past.
+                  // Nothing is played on an evening that has gone.
                   dates={poll.dates
-                    .filter(
-                      date => poll.targetSessionId === null || date.startsAt * 1000 > Date.now()
-                    )
+                    .filter(date => date.startsAt * 1000 > Date.now())
                     .map(date => ({ ...date, id: date.pollDateId }))}
                   roster={poll.rosterSize}
                   onCancel={() => setSettling(null)}

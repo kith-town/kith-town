@@ -50,3 +50,8 @@ export const SESSION_UNLOCKED = 'session.unlock'
 export const RESCHEDULE_CHOSEN = 'session.reschedule-chosen'
 /** Its GM said there won't be a recap of it, so the Inbox stops asking (`recapWaived`). */
 export const SESSION_NO_RECAP = 'session.no-recap'
+
+/** Its GM doesn't want help finding a first date, so their Inbox stops offering it (`src/campaigns/ready-to-date.ts`). */
+export const CAMPAIGN_NO_DATE = 'campaign.no-date'
+/** They were asked about email and chose to keep word of sessions on Kith.town (`src/notify/email-choice.ts`). */
+export const PERSON_NO_EMAIL = 'person.no-email'

@@ -58,7 +58,7 @@ export function PollSettle({
                 : 'The poll is closed, with no date picked.'
               : movesSession
                 ? `It moves to ${stamp(date.startsAt)} within the minute.`
-                : `The first day is ${stamp(date.startsAt)}.`
+                : `The first session is ${stamp(date.startsAt)}.`
           )
         },
         onError: error => onRefused?.(error)
@@ -71,7 +71,7 @@ export function PollSettle({
         <p>
           {movesSession
             ? 'That session can’t move any more: it’s locked or over, or every date here has gone.'
-            : 'The campaign has its regular time already.'}
+            : 'No date here can be the first one any more: the campaign has its regular time, or they have all gone.'}
         </p>
         {failed}
         <div className="row">
@@ -93,7 +93,7 @@ export function PollSettle({
       }}
     >
       <fieldset className="poll-dates">
-        <legend>{movesSession ? 'New date for the session' : 'First day of the campaign'}</legend>
+        <legend>{movesSession ? 'New date for the session' : 'Date of the first session'}</legend>
         {dates.map((date, i) => (
           <label key={date.id} className="check">
             <input

@@ -99,10 +99,8 @@ export async function pollsWaiting(
     const open = polls.find(row => row.pollId === poll.id)
     // Settled between the two reads.
     if (!open) continue
-    // A session can't move to an evening that has gone; a first day may be past (`settlePoll`).
-    const dates = open.dates.filter(
-      date => !poll.targetSessionId || date.startsAt * 1000 > now.getTime()
-    )
+    // Nothing is played on an evening that has gone (`settlePoll`).
+    const dates = open.dates.filter(date => date.startsAt * 1000 > now.getTime())
     const closeOnly = dates.length === 0 || open.closeOnly
     const over = closeOnly || isClosedToAnswers(poll, now)
     // The same rule as answering it, so nobody is asked for dates it would refuse.

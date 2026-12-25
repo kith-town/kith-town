@@ -1263,13 +1263,98 @@ describe('a GM without Discord', () => {
     await answer(poll!.pollId, gm.cookie, [poll!.dates[1]!.id])
     expect(await pollIn(gm.cookie)).toMatchObject({ settles: true, roster: 2 })
     expect((await settle(poll!.pollId, gm.cookie, poll!.dates[1]!.id)).status).toBe(200)
+    // It says nothing of how often it plays, so the date is its Session 0, not its regular time.
     const campaign = await db(env)
-      .select({ anchor: schema.campaigns.recurrenceAnchor })
+      .select({ anchor: schema.campaigns.recurrenceAnchor, state: schema.campaigns.state })
       .from(schema.campaigns)
       .where(eq(schema.campaigns.id, id))
       .get()
-    expect(campaign?.anchor).toBe(poll!.dates[1]!.startsAt)
+    expect(campaign).toEqual({ anchor: null, state: 'FORMING' })
+    const [first, ...others] = await db(env).select().from(schema.sessions).all()
+    expect(others).toEqual([])
+    expect(first).toMatchObject({
+      campaignId: id,
+      title: 'Session 0',
+      number: null,
+      startsAt: poll!.dates[1]!.startsAt
+    })
+    const coming = await db(env).select().from(schema.attendance).all()
+    expect(coming.map(row => [row.userId, row.intent]).sort()).toEqual(
+      [
+        [gm.person, 'in'],
+        [player.person, 'in']
+      ].sort()
+    )
     expect(discord).toEqual([])
+  })
+
+  it('looks for one first date at a time, and never picks one that has gone', async () => {
+    const { gm, id } = await runningCampaign()
+    const startsAt = Math.floor(Date.now() / 1000) + 5 * 86_400
+    const ask = (at: number) =>
+      call(`/api/v1/campaigns/${id}/poll`, {
+        method: 'POST',
+        cookie: gm.cookie,
+        body: { slots: [{ startsAt: at, endsAt: at + 3 * 3600 }] }
+      })
+    expect((await ask(startsAt + 400 * 86_400)).status).toBe(400)
+    const both = await Promise.all([ask(startsAt), ask(startsAt)])
+    expect(both.map(res => res.status).sort()).toEqual([201, 409])
+    const [poll] = await db(env).select().from(schema.datePolls).all()
+    const [date] = await db(env).select().from(schema.pollDates).all()
+    await db(env)
+      .update(schema.pollDates)
+      .set({ startsAt: startsAt - 6 * 86_400 })
+    expect((await settle(poll!.id, gm.cookie, date!.id)).status).toBe(409)
+    expect(await db(env).select().from(schema.sessions).all()).toEqual([])
+    // Closed with none picked, another can be opened.
+    expect((await settle(poll!.id, gm.cookie, null)).status).toBe(200)
+    expect((await ask(startsAt)).status).toBe(201)
+  })
+
+  it('tells its GM once that a group is waiting for a date', async () => {
+    const { gm, player, id } = await runningCampaign()
+    const nudge = async (cookie: string) =>
+      (
+        (await (await call('/api/v1/me/inbox', { cookie })).json()) as {
+          items: { kind: string; players?: number }[]
+        }
+      ).items.filter(item => item.kind === 'find-date')
+    const decline = (cookie: string) =>
+      call(`/api/v1/campaigns/${id}/no-date`, { method: 'POST', cookie, body: {} })
+    // One player is not a group yet, unless there is only the one seat.
+    expect(await nudge(gm.cookie)).toEqual([])
+    await db(env).update(schema.campaigns).set({ capacity: 1 }).where(eq(schema.campaigns.id, id))
+    expect(await nudge(gm.cookie)).toMatchObject([{ players: 1 }])
+    await db(env)
+      .update(schema.campaigns)
+      .set({ capacity: null })
+      .where(eq(schema.campaigns.id, id))
+    const second = await signUp('Quill', 'quill@example.com')
+    await db(env)
+      .insert(schema.signups)
+      .values({
+        targetType: 'campaign_forming',
+        targetId: id,
+        userId: second.person as never,
+        state: 'in'
+      })
+    expect(await nudge(gm.cookie)).toMatchObject([{ players: 2, table: { id } }])
+    expect(await nudge(player.cookie)).toEqual([])
+    expect((await decline(player.cookie)).status).toBe(404)
+
+    const day = Math.floor(Date.now() / 1000) + 5 * 86_400
+    await call(`/api/v1/campaigns/${id}/poll`, {
+      method: 'POST',
+      cookie: gm.cookie,
+      body: { slots: [{ startsAt: day, endsAt: day + 3600 }] }
+    })
+    expect(await nudge(gm.cookie)).toEqual([])
+    await db(env).delete(schema.datePolls)
+    expect(await nudge(gm.cookie)).toHaveLength(1)
+    expect((await decline(gm.cookie)).status).toBe(200)
+    expect(await nudge(gm.cookie)).toEqual([])
+    expect((await decline(gm.cookie)).status).toBe(404)
   })
 
   it('leaves no job failing for want of a server', async () => {

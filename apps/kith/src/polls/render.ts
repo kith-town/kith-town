@@ -200,14 +200,17 @@ export function renderOverride(view: PollView, proposed: string[]): MessagePaylo
   return {
     content: [
       `**Closing the poll.**${poll.title ? ` ${escapeMarkdown(poll.title)}` : ''}`,
-      proposed.length
-        ? 'Kith.town picked the dates below by its rule. Fix them if it got it wrong, then hit Apply.'
-        : 'Kith.town’s rule couldn’t pick a winner. Choose the dates yourself, then hit Apply.',
+      dates.length === 0
+        ? 'Every date has gone by. Hit Apply to close it with none picked.'
+        : proposed.length
+          ? 'Kith.town picked the dates below by its rule. Fix them if it got it wrong, then hit Apply.'
+          : 'Kith.town’s rule couldn’t pick a winner. Choose the dates yourself, then hit Apply.',
       '',
       ...dates.map((date, i) => tally(date, i, view.rosterSize))
     ].join('\n'),
     components: [
-      { type: ComponentType.ACTION_ROW, components: [select] },
+      // Discord takes no select with nothing in it.
+      ...(dates.length ? [{ type: ComponentType.ACTION_ROW, components: [select] }] : []),
       {
         type: ComponentType.ACTION_ROW,
         components: [

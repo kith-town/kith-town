@@ -382,9 +382,33 @@ describe('the setting', () => {
     await env.DB.prepare('UPDATE sign_in_accounts SET email_verified_at = ?').bind(Date.now()).run()
 
     const before = await call('/api/v1/me/email-reminders', cookie)
-    expect(await before.json()).toEqual({ emailReminders: false, address: 'bea@example.com' })
+    expect(await before.json()).toEqual({
+      emailReminders: false,
+      address: 'bea@example.com',
+      answered: false
+    })
     const on = await call('/api/v1/me/email-reminders', cookie, { emailReminders: true })
-    expect(await on.json()).toEqual({ emailReminders: true, address: 'bea@example.com' })
+    expect(await on.json()).toEqual({
+      emailReminders: true,
+      address: 'bea@example.com',
+      answered: true
+    })
+  })
+
+  it('asks once: keeping it on Kith.town is an answer too', async () => {
+    await player('1001', { reminders: false })
+    const cookie = await as('1001')
+    const answered = async () =>
+      ((await (await call('/api/v1/me/email-reminders', cookie)).json()) as { answered: boolean })
+        .answered
+    expect(await answered()).toBe(false)
+    for (let i = 0; i < 2; i++)
+      await call('/api/v1/me/email-reminders', cookie, { emailReminders: false })
+    expect(await answered()).toBe(true)
+    const kept = await env.DB.prepare(
+      "SELECT count(*) AS n FROM audit_log WHERE action = 'person.no-email'"
+    ).first()
+    expect(kept).toEqual({ n: 1 })
   })
 
   it('will not turn on with nowhere to send them', async () => {

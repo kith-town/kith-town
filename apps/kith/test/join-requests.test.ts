@@ -311,7 +311,8 @@ describe('asking to join', () => {
     await set({ capacity: 1 })
     await joinForming(env, 'colossus', ADA)
     await press(NEW, 'seat')
-    expect(await inbox(GM)).toMatchObject([{ kind: 'ask', full: true }])
+    // Full, and with no date yet either.
+    expect(await inbox(GM)).toMatchObject([{ kind: 'ask', full: true }, { kind: 'find-date' }])
     const { id } = await askOf(NEW)
     expect(await (await answer(GM, id, 'let-in')).json()).toMatchObject({ place: 'waitlisted' })
     await settle()

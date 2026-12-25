@@ -3,7 +3,7 @@ import { Button } from '@kithtown/ui/react/button'
 import { useMe } from '../api.ts'
 import { useInvite, useJoinInvite, type InvitePreview } from '../roster.ts'
 import { Header } from '../components/Header.tsx'
-import { EmailMe } from '../components/EmailMe.tsx'
+import { HearHow } from '../components/HearHow.tsx'
 import { Unreached } from '../components/Unreached.tsx'
 import { cadence } from '../format.ts'
 import { signInHref } from '../signin.ts'
@@ -69,7 +69,7 @@ export function Invite() {
           ) : join.data ? (
             <>
               <p>{JOINED[join.data.outcome]}</p>
-              {me.data.signedIn && !me.data.discord ? <EmailMe /> : null}
+              {me.data.signedIn ? <HearHow /> : null}
               <Link to="/games/$slug" params={{ slug: join.data.campaignId }}>
                 Open the campaign
               </Link>

@@ -1918,6 +1918,63 @@
               "kind": {
                 "type": "string",
                 "enum": [
+                  "find-date"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "description": "Stable for as long as the item waits: kind and what it is about."
+              },
+              "at": {
+                "type": "integer",
+                "description": "When it started waiting, unix seconds."
+              },
+              "circleId": {
+                "type": "string"
+              },
+              "table": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "players": {
+                "type": "integer",
+                "description": "How many have joined."
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "at",
+              "circleId",
+              "table",
+              "players"
+            ],
+            "description": "Players have joined a campaign you GM, and it has never had a session or a date poll. Offered once."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
                   "recap"
                 ]
               },
@@ -4176,11 +4233,16 @@
               "string",
               "null"
             ]
+          },
+          "answered": {
+            "type": "boolean",
+            "description": "You have said whether you want them. Until then a campaign you join asks."
           }
         },
         "required": [
           "emailReminders",
-          "address"
+          "address",
+          "answered"
         ]
       },
       "BotDms": {
@@ -4188,10 +4250,15 @@
         "properties": {
           "botDms": {
             "type": "boolean"
+          },
+          "always": {
+            "type": "boolean",
+            "description": "Whether or not a campaign’s GM turned its DMs on, and when a session moves or is off too."
           }
         },
         "required": [
-          "botDms"
+          "botDms",
+          "always"
         ]
       },
       "YourData": {
@@ -7128,6 +7195,86 @@
           },
           "401": {
             "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/campaigns/{id}/no-date": {
+      "post": {
+        "summary": "Not now: your Inbox stops offering to find a campaign you GM its first date",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Gone from your Inbox",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not sent from Kith.town",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not waiting on you",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Not JSON",
             "content": {
               "application/json": {
                 "schema": {
@@ -11799,6 +11946,13 @@
                 "properties": {
                   "botDms": {
                     "type": "boolean"
+                  },
+                  "always": {
+                    "type": "boolean"
+                  },
+                  "answers": {
+                    "type": "boolean",
+                    "description": "This is how you want to hear about sessions, so nothing asks you again."
                   }
                 },
                 "required": [
@@ -14849,7 +15003,7 @@
     },
     "/campaigns/{id}/poll": {
       "post": {
-        "summary": "Open a date poll to find a forming campaign its first day",
+        "summary": "Open a date poll to find a campaign that is getting ready its first date",
         "parameters": [
           {
             "schema": {
@@ -14875,6 +15029,28 @@
                     "maxLength": 2000,
                     "description": "The days that might work, one per line."
                   },
+                  "slots": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "startsAt": {
+                          "type": "integer"
+                        },
+                        "endsAt": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "startsAt",
+                        "endsAt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "minItems": 1,
+                    "maxItems": 10,
+                    "description": "The days that might work, each with its start and closing time in Unix seconds. This or `dates`."
+                  },
                   "winRule": {
                     "type": "string",
                     "enum": [
@@ -14895,9 +15071,6 @@
                     "maximum": 1440
                   }
                 },
-                "required": [
-                  "dates"
-                ],
                 "additionalProperties": false
               }
             }

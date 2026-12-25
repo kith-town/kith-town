@@ -98,7 +98,8 @@ export function RemindersForm({ plan }: { plan: CampaignPlan }) {
           <p className="hint" id="rm-dms-hint">
             The day-of reminder, date polls and recaps, for a campaign on Discord. Everybody has
             them in their Inbox either way, and in an email if they turned that on. A player who
-            turned bot DMs off gets none, and a test campaign never DMs anyone.
+            asked for bot DMs gets them without this, one who turned them off gets none, and a test
+            campaign never DMs anyone.
           </p>
         </div>
         <div>

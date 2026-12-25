@@ -6,6 +6,7 @@ import { SETTING_KEYS, setSetting } from '../src/db/settings.ts'
 import { mintId } from '../src/db/ids.ts'
 import { createApp } from '../src/http/app.ts'
 import { encodeCustomId } from '../src/discord/custom-id.ts'
+import { applyOutcomes } from '../src/polls/canonise.ts'
 import { fakeDiscord } from './discord.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
 import { resetSettings } from './reset-settings.ts'
@@ -18,7 +19,7 @@ import { addCampaign, addPerson } from './rows.ts'
 const discord = await fakeDiscord()
 const app = createApp()
 const POLL = 'pollid123456'
-const ANCHOR = Date.parse('2026-10-06T19:00:00Z') / 1000
+const ANCHOR = Math.floor(Date.now() / 86_400_000 + 7) * 86_400 + 19 * 3600
 
 let dates: string[] = []
 
@@ -181,11 +182,96 @@ describe("a forming campaign's poll", () => {
       .insert(schema.pollDates)
       .values({ id, pollId: POLL, startsAt: past, endsAt: past + 4 * 3600 })
 
-    await canoniseWith(id)
+    await applyOutcomes(env, POLL, [id])
 
     // Phase 2's recurrence is an anchor plus an interval: the anchor is where
     // the count starts, not when the next session is.
     expect(await campaignRow()).toMatchObject({ recurrenceAnchor: past })
+  })
+})
+
+describe('a campaign with no regular time, settled from its post', () => {
+  const HOUR = 3600
+  const soon = Math.floor(Date.now() / 1000) + 5 * 86_400
+
+  /** One evening that has gone, and one still to come. */
+  async function gone() {
+    await campaign('FORMING')
+    await db(env).update(schema.campaigns).set({ intervalWeeks: null })
+    await poll({ winRule: 'best_available' })
+    for (const [i, startsAt] of [soon - 6 * 86_400, soon].entries())
+      await db(env)
+        .update(schema.pollDates)
+        .set({ startsAt, endsAt: startsAt + 3 * HOUR })
+        .where(eq(schema.pollDates.id, dates[i]!))
+    await db(env)
+      .insert(schema.pollResponses)
+      .values(dates.map(pollDateId => ({ pollDateId, userId: 'opener', available: 1 })))
+  }
+  const said = async (arg: string, values?: string[]) =>
+    (await app.fetch(await click(arg, values), discord.env(env))).text()
+
+  it('offers only the evenings still to come', async () => {
+    await gone()
+    const view = await said('canon')
+    expect(view).toContain(dates[1])
+    expect(view).not.toContain(dates[0])
+    await said('apply')
+    expect(await db(env).select().from(schema.sessions).all()).toMatchObject([
+      { title: 'Session 0', startsAt: soon }
+    ])
+    expect(await pollRow()).toMatchObject({ status: 'closed' })
+  })
+
+  it('says why when the evening went by while they chose', async () => {
+    await gone()
+    await said('canon')
+    await said('pick', [dates[0]!])
+    expect(await said('apply')).toContain('still to come')
+    expect(await pollRow()).toMatchObject({ status: 'open' })
+    expect(await db(env).select().from(schema.sessions).all()).toEqual([])
+  })
+
+  it('closes with none picked once every evening has gone by', async () => {
+    await gone()
+    await said('canon')
+    await db(env)
+      .update(schema.pollDates)
+      .set({ startsAt: soon - 7 * 86_400 })
+    expect(await said('pick', [dates[1]!])).toContain('Every date has gone by')
+    await said('apply')
+    expect(await pollRow()).toMatchObject({ status: 'closed' })
+    expect(await db(env).select().from(schema.sessions).all()).toEqual([])
+  })
+
+  it('says it is closed when it was settled elsewhere, even with that evening gone', async () => {
+    await gone()
+    await said('canon')
+    await applyOutcomes(env, POLL, [dates[1]!])
+    await db(env)
+      .update(schema.pollDates)
+      .set({ startsAt: soon - 6 * 86_400 })
+      .where(eq(schema.pollDates.id, dates[1]!))
+    await db(env)
+      .update(schema.pollDates)
+      .set({ startsAt: soon, endsAt: soon + 3 * HOUR })
+      .where(eq(schema.pollDates.id, dates[0]!))
+    expect(await said('apply')).toContain('Closed.')
+  })
+
+  it('adds no session when the poll can’t be closed with it', async () => {
+    await gone()
+    await said('canon')
+    await env.DB.prepare(
+      "CREATE TRIGGER no_close BEFORE UPDATE ON date_polls BEGIN SELECT RAISE(ABORT, 'down'); END"
+    ).run()
+    try {
+      await said('apply').catch(() => undefined)
+    } finally {
+      await env.DB.prepare('DROP TRIGGER no_close').run()
+    }
+    expect(await db(env).select().from(schema.sessions).all()).toEqual([])
+    expect(await pollRow()).toMatchObject({ status: 'open' })
   })
 })
 

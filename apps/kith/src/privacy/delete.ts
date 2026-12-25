@@ -3,6 +3,7 @@ import { renamePerson } from '../people-move.ts'
 import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { ALERTED, oweSites, resumedLater } from '../hub/stop-now.ts'
+import { PERSON_NO_EMAIL } from '../db/audit.ts'
 import { personConduct } from '../db/conduct-tables.ts'
 import { db, schema } from '../db/index.ts'
 import { discordOf } from '../db/users.ts'
@@ -205,6 +206,11 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
      WHERE target_type = 'campaign' AND json_extract(detail, '$.userId') = ?`
   )
     .bind(person)
+    .run()
+
+  // How they said they want to hear about sessions.
+  await env.DB.prepare('DELETE FROM audit_log WHERE action = ? AND target_id = ?')
+    .bind(PERSON_NO_EMAIL, person)
     .run()
 
   // The servers Kith has seen them act in.

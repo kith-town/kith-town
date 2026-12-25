@@ -107,10 +107,10 @@ export async function mergePeople(
       to
     ),
     // What either of them chose stays chosen: reminders by email turned on, the
-    // bot's DMs turned off, a time zone picked.
+    // bot's DMs turned off or asked for, a time zone picked.
     env.DB.prepare(
       `UPDATE users SET (email_reminders, bot_dms, timezone, email_timezone) =
-         (SELECT max(f.email_reminders, users.email_reminders), min(f.bot_dms, users.bot_dms),
+         (SELECT max(f.email_reminders, users.email_reminders), CASE WHEN min(f.bot_dms, users.bot_dms) = 0 THEN 0 ELSE max(f.bot_dms, users.bot_dms) END,
                  coalesce(users.timezone, f.timezone), CASE WHEN coalesce(users.timezone, f.timezone) IS NULL THEN coalesce(users.email_timezone, f.email_timezone) END
           FROM users f WHERE f.discord_id = ?2)
        WHERE discord_id = ?1`

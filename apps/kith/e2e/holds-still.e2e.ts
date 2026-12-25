@@ -437,8 +437,12 @@ test('Account draws its panels together', async ({ page }) => {
       fresh: true,
       google: true
     },
-    '/api/v1/me/dms': { botDms: true },
-    '/api/v1/me/email-reminders': { emailReminders: false, address: 'ash@example.test' },
+    '/api/v1/me/dms': { botDms: true, always: false },
+    '/api/v1/me/email-reminders': {
+      emailReminders: false,
+      address: 'ash@example.test',
+      answered: false
+    },
     '/api/v1/me/tokens': { tokens: [] }
   })
   await page.goto('/account')

@@ -1,15 +1,21 @@
 import { eq, sql } from 'drizzle-orm'
+import type { BatchItem } from 'drizzle-orm/batch'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
+import type { PersonId } from '../people.ts'
 import { usualMinutes } from '../sessions/add.ts'
+import { addFirstSession } from './first-session.ts'
 
 /**
  * A winning date that is an anchor rather than a day.
  *
- * The "find the slot" case: a campaign that has not started yet asks when it
- * could run, and the date that wins becomes `campaigns.recurrence_anchor`. The
- * horizon materialiser takes it from there on the next hourly tick and the
- * campaign's first sessions appear without anyone entering a date.
+ * The "find the slot" case: a campaign that has not started yet, and says how often it
+ * repeats, asks when it could run, and the date that wins becomes
+ * `campaigns.recurrence_anchor`. The horizon materialiser takes it from there on the next
+ * hourly tick and the campaign's first sessions appear without anyone entering a date.
+ *
+ * One that doesn't say how often is looking for a day, not a slot: the date that wins is
+ * its first session (`addFirstSession`).
  *
  * **Which branch a poll takes is decided by the campaign's state and nothing
  * else**, and a poll cannot take both: a FORMING campaign's poll sets an anchor,
@@ -19,19 +25,19 @@ import { usualMinutes } from '../sessions/add.ts'
  * plus an interval, and the anchor is where the count starts rather than when
  * the next session is. So nothing here rejects a winning date for being early.
  */
-export type AnchorResult = 'anchored' | 'too-many' | 'not-forming'
+/** `refused`: that date can't be its first session any more, as when it has gone by. */
+export type AnchorResult = 'anchored' | 'added' | 'too-many' | 'refused' | 'not-forming'
 
 export async function anchorFrom(
   env: Env,
   campaignId: string,
-  wonIds: string[]
+  wonIds: string[],
+  openedBy: PersonId | null,
+  /** What closes the poll, written with the first session (`added`). An anchor leaves it to the caller. */
+  closing: [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]
 ): Promise<AnchorResult> {
   const campaign = await db(env)
-    .select({
-      state: schema.campaigns.state,
-      gameId: schema.campaigns.gameId,
-      durationMinutes: schema.campaigns.durationMinutes
-    })
+    .select()
     .from(schema.campaigns)
     .where(eq(schema.campaigns.id, campaignId))
     .get()
@@ -46,11 +52,18 @@ export async function anchorFrom(
   if (wonIds.length !== 1) return 'too-many'
 
   const date = await db(env)
-    .select({ startsAt: schema.pollDates.startsAt, endsAt: schema.pollDates.endsAt })
+    .select({
+      id: schema.pollDates.id,
+      startsAt: schema.pollDates.startsAt,
+      endsAt: schema.pollDates.endsAt
+    })
     .from(schema.pollDates)
     .where(eq(schema.pollDates.id, wonIds[0] as string))
     .get()
   if (!date) return 'too-many'
+
+  if (campaign.intervalWeeks === null)
+    return (await addFirstSession(env, campaign, date, openedBy, closing)) ? 'added' : 'refused'
 
   // The hours people voted on are the hours it keeps.
   const minutes = Math.round((date.endsAt - date.startsAt) / 60)

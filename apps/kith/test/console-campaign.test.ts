@@ -567,7 +567,8 @@ async function opened(pollId: string, over: Partial<typeof schema.datePolls.$inf
 }
 
 async function candidate(pollId: string, id: string, days: number, yeses: string[]) {
-  const startsAt = seconds + days * 86_400
+  // Still to come: one that has gone can't win.
+  const startsAt = Math.floor(Date.now() / 1000) + days * 86_400
   await db(env)
     .insert(schema.pollDates)
     .values({ id, pollId, startsAt, endsAt: startsAt + 4 * 3600 })

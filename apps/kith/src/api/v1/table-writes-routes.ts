@@ -7,6 +7,7 @@ import type { PersonId } from '../../people.ts'
 import { pagesForGame } from '../../cms/content.ts'
 import { openPollFromConsole } from '../../console/polls.ts'
 import { db, schema } from '../../db/index.ts'
+import { MAX_DATES } from '../../polls/parse-dates.ts'
 import { InvalidKnowledge, addLink, putPage, removeLink, removePage } from '../../hub/knowledge.ts'
 import { InvalidListing, updateCatalogEntry, updateListing } from '../../hub/write.ts'
 import { Id, body, json, refusal, refuse, writeGuard, type V1Env } from './http.ts'
@@ -106,7 +107,7 @@ const formingPollRoute = createRoute({
   method: 'post',
   path: '/campaigns/{id}/poll',
   middleware: [writeGuard] as const,
-  summary: 'Open a date poll to find a forming campaign its first day',
+  summary: 'Open a date poll to find a campaign that is getting ready its first date',
   request: {
     params: Id,
     ...body(
@@ -116,7 +117,17 @@ const formingPollRoute = createRoute({
             .string()
             .min(1)
             .max(2000)
+            .optional()
             .openapi({ description: 'The days that might work, one per line.' }),
+          slots: z
+            .array(z.object({ startsAt: z.number().int(), endsAt: z.number().int() }).strict())
+            .min(1)
+            .max(MAX_DATES)
+            .optional()
+            .openapi({
+              description:
+                'The days that might work, each with its start and closing time in Unix seconds. This or `dates`.'
+            }),
           winRule: z
             .enum(['min_players', 'quorum_of_roster', 'best_available', 'organiser_picks'])
             .optional(),

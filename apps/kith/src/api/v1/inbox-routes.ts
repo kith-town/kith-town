@@ -1,4 +1,5 @@
 import { type OpenAPIHono, createRoute, z } from '@hono/zod-openapi'
+import { declineDate } from '../../campaigns/ready-to-date.ts'
 import { answerAsk, askById, seePlace } from '../../campaigns/join-requests.ts'
 import { writeRecap } from '../../logs/recap.ts'
 import { answerGone } from '../../site-gone.ts'
@@ -190,6 +191,21 @@ const newsRoute = createRoute({
   }
 })
 
+const noDateRoute = createRoute({
+  method: 'post',
+  path: '/campaigns/{id}/no-date',
+  middleware: [writeGuard] as const,
+  summary: 'Not now: your Inbox stops offering to find a campaign you GM its first date',
+  request: { params: Id },
+  responses: {
+    200: json(z.object({ ok: z.literal(true) }), 'Gone from your Inbox'),
+    401: refusal('Not signed in'),
+    403: refusal('Not sent from Kith.town'),
+    404: refusal('Not waiting on you'),
+    415: refusal('Not JSON')
+  }
+})
+
 const goneRoute = createRoute({
   method: 'post',
   path: '/campaigns/{id}/site-gone',
@@ -216,6 +232,12 @@ export function inboxRoutes(v1: OpenAPIHono<V1Env>): void {
     const userId = c.get('userId')
     if (!userId) return refuse(c, 'unauthenticated', 'Sign in first.')
     return c.json(Inbox.parse(await inboxOf(c.env, userId, new Date())), 200)
+  })
+
+  v1.openapi(noDateRoute, async c => {
+    if (!(await declineDate(c.env, c.req.valid('param').id, c.get('userId')!)))
+      return refuse(c, 'not_found', 'That isn’t in your Inbox any more.')
+    return c.json({ ok: true as const }, 200)
   })
 
   v1.openapi(goneRoute, async c => {

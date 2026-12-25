@@ -4,12 +4,12 @@ import { db, schema } from '../db/index.ts'
 import { renderOverride, renderPollPost } from './render.ts'
 import { CLOSE_JOB } from './schedule.ts'
 import { autoResolve } from './auto-resolve.ts'
-import { mayCanonise, proposal, stagePicks, staged } from './canonise.ts'
+import { datesAhead, mayCanonise, proposal, stagePicks, staged } from './canonise.ts'
 import { pollView } from './rows.ts'
 import type { Interaction } from '../discord/types.ts'
 import type { MessagePayload } from '../attendance/render.ts'
 import { type Actor, actingPerson } from '../db/users.ts'
-import { isWithoutPlace } from '../campaigns/claims.ts'
+import { isWithoutPlace, NO_PLACE } from '../campaigns/claims.ts'
 import { isFormingPoll } from './anchor.ts'
 import type { PersonId } from '../people.ts'
 
@@ -127,7 +127,7 @@ export async function openOverride(
   pollId: string,
   person: PersonId,
   interaction: Interaction
-): Promise<PollAnswer | { ok: false; reason: 'refused' }> {
+): Promise<PollAnswer | { ok: false; reason: 'refused' | 'pick-one' }> {
   const poll = await loadPoll(env, pollId)
   if (!poll) return { ok: false, reason: 'unknown' }
 
@@ -147,7 +147,10 @@ export async function openOverride(
   const proposed = await proposal(env, pollId)
   const view = await stagePicks(env, pollId, proposed)
   return view
-    ? { ok: true, payload: renderOverride(view, proposed) }
+    ? {
+        ok: true,
+        payload: renderOverride({ ...view, dates: datesAhead(poll, view.dates) }, proposed)
+      }
     : { ok: false, reason: 'unknown' }
 }
 
@@ -158,7 +161,7 @@ export async function pickWinners(
   person: PersonId,
   interaction: Interaction,
   wonIds: string[]
-): Promise<PollAnswer | { ok: false; reason: 'refused' }> {
+): Promise<PollAnswer | { ok: false; reason: 'refused' | 'pick-one' }> {
   const poll = await loadPoll(env, pollId)
   if (!poll) return { ok: false, reason: 'unknown' }
   if (!(await mayCanonise(env, poll, interaction, person))) {
@@ -177,9 +180,11 @@ export async function pickWinners(
   }
 
   const view = await stagePicks(env, pollId, wonIds)
-  return view
-    ? { ok: true, payload: renderOverride(view, wonIds) }
-    : { ok: false, reason: 'unknown' }
+  if (!view) return { ok: false, reason: 'unknown' }
+  // One that has gone stays staged, so Apply can say why.
+  const dates = datesAhead(poll, view.dates)
+  const picked = wonIds.filter(id => dates.some(date => date.id === id))
+  return { ok: true, payload: renderOverride({ ...view, dates }, picked) }
 }
 
 /**
@@ -194,7 +199,7 @@ export async function applyOverride(
   pollId: string,
   person: PersonId,
   interaction: Interaction
-): Promise<PollAnswer | { ok: false; reason: 'refused' }> {
+): Promise<PollAnswer | { ok: false; reason: 'refused' | 'pick-one' }> {
   const poll = await loadPoll(env, pollId)
   if (!poll) return { ok: false, reason: 'unknown' }
   if (!(await mayCanonise(env, poll, interaction, person))) {
@@ -205,7 +210,16 @@ export async function applyOverride(
   // the close that follows it are one unit. Two Apply clicks landing together
   // would otherwise both read `open` and both fire what closing enables.
   const lock = env.POLL_LOCK.get(env.POLL_LOCK.idFromName(pollId))
-  const view = await lock.apply(pollId, await staged(env, pollId))
+  const before = await pollView(env, pollId, new Date())
+  // Settled elsewhere meanwhile, as from the Inbox: the post says so.
+  if (before?.poll.status === 'closed') return { ok: true, payload: renderPollPost(before) }
+  const ahead = datesAhead(poll, before?.dates ?? []).map(date => date.id)
+  // With no evening left there is nothing to pick, whatever was picked before: it closes with none.
+  const picked = ahead.length > 0 ? await staged(env, pollId) : []
+  if (!picked.every(id => ahead.includes(id))) return { ok: false, reason: 'pick-one' }
+  const view = await lock.apply(pollId, picked)
+  // A first date is one evening still to come, so anything else left the poll open.
+  if (view?.poll.status === 'open' && picked.length > 0) return { ok: false, reason: 'pick-one' }
   return view ? { ok: true, payload: renderPollPost(view) } : { ok: false, reason: 'unknown' }
 }
 
@@ -222,6 +236,14 @@ export function isClosedToAnswers(
 ): boolean {
   if (poll.status !== 'open') return true
   return poll.closesAt !== null && poll.closesAt <= Math.floor(now.getTime() / 1000)
+}
+
+/** Why a press on a poll's post did nothing, said to whoever pressed. */
+export const POLL_REFUSED = {
+  refused: 'Only the person who opened this poll, or a GM, can close it.',
+  'not-at-table': NO_PLACE,
+  'pick-one': 'Pick one date that’s still to come, then hit Apply.',
+  closed: 'This poll’s closed, so it’s not taking answers. Ask whoever opened it.'
 }
 
 export { CLOSE_JOB }

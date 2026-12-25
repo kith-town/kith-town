@@ -7,6 +7,7 @@ import { SETTING_KEYS } from '../db/settings.ts'
 import { parseDates, type ParseResult } from '../polls/parse-dates.ts'
 import { openPoll } from '../polls/open.ts'
 import type { WinRule } from '../polls/win-rule.ts'
+import { YEAR_SECONDS } from '../sessions/add.ts'
 import { isStagingParent, campaignChannel, schedulingChannel } from '../projection/staging.ts'
 import { circleForPoll } from '../circles/index.ts'
 
@@ -131,6 +132,11 @@ export async function openPollFromConsole(
     }
   }
 
+  // The date that wins is made a session, which can be no further out (`addSession`).
+  const furthest = Date.now() / 1000 + YEAR_SECONDS
+  if (!body.targetSessionId && parsed.dates.some(date => date.startsAt > furthest))
+    return { ok: false, error: 'Pick days within a year from now.', status: 400 }
+
   // A test campaign's or test game's poll goes to Staging, like its posts.
   const staging = await isStagingParent(env, { campaignId: pollCampaignId, gameId })
   // A campaign's poll, to move a session or to find its first day, goes in the
@@ -168,7 +174,7 @@ export async function openPollFromConsole(
     case 'needs-campaign':
       return {
         ok: false,
-        error: 'a poll moves a session or finds a forming campaign its slot',
+        error: 'This campaign has its regular time already, so it isn’t looking for a first date.',
         status: 400
       }
     case 'no-dates':
@@ -176,6 +182,10 @@ export async function openPollFromConsole(
     case 'already-open':
       // The same sentence the bot gives, because it is the same refusal coming
       // from the same partial unique index.
-      return { ok: false, error: 'there is already a poll open for that', status: 409 }
+      return {
+        ok: false,
+        error: 'There’s a date poll open already. Settle that one first.',
+        status: 409
+      }
   }
 }

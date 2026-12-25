@@ -20,7 +20,8 @@ import { addCampaign, addPerson } from './rows.ts'
 const discord = await fakeDiscord()
 const app = createApp()
 const POLL = 'pollid123456'
-const START = Date.parse('2026-10-01T19:00:00Z') / 1000
+/** Still to come: an evening that has gone can’t win. */
+const START = Math.floor(Date.now() / 86_400_000 + 7) * 86_400 + 19 * 3600
 const GM = 'gm-1'
 
 let dates: string[] = []
