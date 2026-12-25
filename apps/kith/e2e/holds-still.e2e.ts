@@ -437,6 +437,7 @@ test('Account draws its panels together', async ({ page }) => {
       fresh: true,
       google: true
     },
+    '/api/v1/me/availability': { days: [], away: [], timezone: null },
     '/api/v1/me/dms': { botDms: true, always: false },
     '/api/v1/me/email-reminders': {
       emailReminders: false,

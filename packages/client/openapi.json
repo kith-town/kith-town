@@ -4450,6 +4450,149 @@
           "always"
         ]
       },
+      "Availability": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 6
+            },
+            "maxItems": 7,
+            "description": "Days of the week, 0 for Sunday. Empty: they haven’t said."
+          },
+          "away": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "from": {
+                  "type": "string",
+                  "pattern": "^2\\d{3}-\\d{2}-\\d{2}$"
+                },
+                "until": {
+                  "type": "string",
+                  "pattern": "^2\\d{3}-\\d{2}-\\d{2}$"
+                }
+              },
+              "required": [
+                "from",
+                "until"
+              ],
+              "description": "Both days included."
+            }
+          },
+          "timezone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The zone those are days in. Null where nothing is said."
+          }
+        },
+        "required": [
+          "days",
+          "away",
+          "timezone"
+        ]
+      },
+      "PartyAvailability": {
+        "type": "object",
+        "properties": {
+          "said": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "days": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 6
+                  },
+                  "maxItems": 7,
+                  "description": "Days of the week, 0 for Sunday. Empty: they haven’t said."
+                },
+                "away": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "from": {
+                        "type": "string",
+                        "pattern": "^2\\d{3}-\\d{2}-\\d{2}$"
+                      },
+                      "until": {
+                        "type": "string",
+                        "pattern": "^2\\d{3}-\\d{2}-\\d{2}$"
+                      }
+                    },
+                    "required": [
+                      "from",
+                      "until"
+                    ],
+                    "description": "Both days included."
+                  }
+                },
+                "timezone": {
+                  "type": "string",
+                  "description": "The zone those are days in."
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "days",
+                "away",
+                "timezone"
+              ]
+            }
+          },
+          "quiet": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Who hasn’t said, by name, but for you."
+          },
+          "clashes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sessionId": {
+                  "type": "string"
+                },
+                "away": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "sessionId",
+                "away"
+              ]
+            },
+            "description": "Its sessions to come that somebody is away for and hasn’t answered."
+          }
+        },
+        "required": [
+          "said",
+          "quiet",
+          "clashes"
+        ]
+      },
       "YourData": {
         "type": "object",
         "additionalProperties": {}
@@ -13269,6 +13412,201 @@
           },
           "415": {
             "description": "Not JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/availability": {
+      "get": {
+        "summary": "The days you can usually play, and the dates you are away",
+        "responses": {
+          "200": {
+            "description": "What you said",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Availability"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Say which days you can usually play, or when you are away",
+        "description": "The GMs of campaigns you are in see it. It answers no session for you. Whichever you leave out stays as it was.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "days": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 6
+                    },
+                    "maxItems": 7,
+                    "description": "Days of the week, 0 for Sunday. Empty: they haven’t said."
+                  },
+                  "away": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "from": {
+                          "type": "string",
+                          "pattern": "^2\\d{3}-\\d{2}-\\d{2}$"
+                        },
+                        "until": {
+                          "type": "string",
+                          "pattern": "^2\\d{3}-\\d{2}-\\d{2}$"
+                        }
+                      },
+                      "required": [
+                        "from",
+                        "until"
+                      ],
+                      "description": "Both days included."
+                    },
+                    "maxItems": 30
+                  },
+                  "timezone": {
+                    "type": "string",
+                    "maxLength": 80,
+                    "description": "The zone those are days in, unless you chose one on Account."
+                  }
+                },
+                "required": [
+                  "timezone"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What you said, now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Availability"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not days",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not sent from Kith.town",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Not JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/campaigns/{id}/availability": {
+      "get": {
+        "summary": "When a campaign’s people can play, for whoever runs it",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What they said",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartyAvailability"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A malformed id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a campaign you run",
             "content": {
               "application/json": {
                 "schema": {

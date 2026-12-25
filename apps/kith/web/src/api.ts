@@ -80,7 +80,7 @@ export function useIntent() {
         body
       }),
     onSuccess: () => {
-      for (const what of ['agenda', 'home', 'inbox', 'session-plan'])
+      for (const what of ['agenda', 'home', 'inbox', 'session-plan', 'campaign-plan'])
         void client.invalidateQueries({ queryKey: [what] })
     }
   })

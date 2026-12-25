@@ -66,6 +66,7 @@ export const HOW_TO: HowTo = {
         }
       ],
       notes: [
+        '**Save everybody some asking:** on [your account](/account), tick the days you can usually play and add the dates you’re away. Only the GMs of your campaigns see them. You still say yourself when you can’t make a session.',
         '**Some campaigns do need a yes:** one that’s still finding its players, or one where the GM has set how many it needs. Those ask you.'
       ],
       action: { label: 'Open your Agenda', href: '/agenda' }
@@ -116,7 +117,7 @@ export const HOW_TO: HowTo = {
         },
         {
           title: 'Play your Session 0.',
-          text: 'The checklist on the campaign’s Overview has a line for it. Add as many as you need, each with its own name and date. If you don’t know a day that works, press “Find a date” there: you offer some days, your players say which they can make, and the one you pick goes on the calendar.'
+          text: 'The checklist on the campaign’s Overview has a line for it. Add as many as you need, each with its own name and date. If you don’t know a day that works, press “Find a date” there: you offer some days, your players say which they can make, and the one you pick goes on the calendar. If they’ve said on their accounts when they can play, it suggests days that suit them.'
         },
         {
           title: 'Set the regular time.',

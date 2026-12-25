@@ -6011,6 +6011,188 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/me/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The days you can usually play, and the dates you are away */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description What you said */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Availability"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        /**
+         * Say which days you can usually play, or when you are away
+         * @description The GMs of campaigns you are in see it. It answers no session for you. Whichever you leave out stays as it was.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description Days of the week, 0 for Sunday. Empty: they haven’t said. */
+                        days?: number[];
+                        away?: {
+                            from: string;
+                            until: string;
+                        }[];
+                        /** @description The zone those are days in, unless you chose one on Account. */
+                        timezone: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description What you said, now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Availability"];
+                    };
+                };
+                /** @description Not days */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not sent from Kith.town */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not JSON */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/campaigns/{id}/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** When a campaign’s people can play, for whoever runs it */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description What they said */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PartyAvailability"];
+                    };
+                };
+                /** @description A malformed id */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not a campaign you run */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/data": {
         parameters: {
             query?: never;
@@ -11618,6 +11800,37 @@ export type components = {
             botDms: boolean;
             /** @description Whether or not a campaign’s GM turned its DMs on, and when a session moves or is off too. */
             always: boolean;
+        };
+        Availability: {
+            /** @description Days of the week, 0 for Sunday. Empty: they haven’t said. */
+            days: number[];
+            away: {
+                from: string;
+                until: string;
+            }[];
+            /** @description The zone those are days in. Null where nothing is said. */
+            timezone: string | null;
+        };
+        PartyAvailability: {
+            said: {
+                id: string;
+                name: string;
+                /** @description Days of the week, 0 for Sunday. Empty: they haven’t said. */
+                days: number[];
+                away: {
+                    from: string;
+                    until: string;
+                }[];
+                /** @description The zone those are days in. */
+                timezone: string;
+            }[];
+            /** @description Who hasn’t said, by name, but for you. */
+            quiet: string[];
+            /** @description Its sessions to come that somebody is away for and hasn’t answered. */
+            clashes: {
+                sessionId: string;
+                away: string[];
+            }[];
         };
         YourData: {
             [key: string]: unknown;

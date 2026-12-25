@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { Confirm } from '@kithtown/ui/react/confirm'
 import type { AgendaRow as Row, CampaignPlan } from '../api.ts'
+import { awayWords, useParty } from '../availability.ts'
 import { comingDay, sessionOf } from '../format.ts'
 import { useSessionAct, useSessionPlan } from '../session.ts'
 import { AgendaRow } from './AgendaRow.tsx'
@@ -23,6 +24,9 @@ export function ComingUp({
   skip?: number
   onChanged: (said: Said) => void
 }) {
+  const clashes = new Map(
+    useParty(plan.id).data?.clashes.map(one => [one.sessionId, awayWords(one.away)])
+  )
   const known = new Map(rows.map(row => [row.sessionId, row]))
   const off = new Set(plan.calledOff.map(session => session.sessionId))
   const sessions = [...plan.upcoming.slice(skip), ...plan.calledOff].sort(
@@ -37,7 +41,15 @@ export function ComingUp({
         const row = known.get(session.sessionId)
         const isOff = off.has(session.sessionId)
         if (row && !isOff)
-          return <AgendaRow key={session.sessionId} row={row} within={plan.name} opens />
+          return (
+            <AgendaRow
+              key={session.sessionId}
+              row={row}
+              within={plan.name}
+              away={clashes.get(session.sessionId)}
+              opens
+            />
+          )
         return (
           <SessionLine
             key={session.sessionId}
@@ -52,7 +64,7 @@ export function ComingUp({
                 {sessionOf(session.title, plan.name) ?? session.title}
               </Link>
             }
-            under={[row?.location ?? null]}
+            under={[row?.location ?? null, clashes.get(session.sessionId) ?? null]}
             status={
               isOff ? (
                 <span className="pill out">Called off</span>

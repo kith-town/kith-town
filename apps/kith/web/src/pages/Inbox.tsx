@@ -381,6 +381,7 @@ function OnHold({ item, shell, onDone }: EntryProps<'on-hold'>) {
         <AskDays
           key={item.session.startsAt}
           session={item.session}
+          campaignId={item.table?.id ?? null}
           busy={call.isPending}
           onAsk={slots => choose('move', { slots })}
           onClose={() => setPicking(false)}

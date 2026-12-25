@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useAvailability } from './availability.ts'
 import { api, type Me } from './api.ts'
 import type { Schemas } from './schemas.ts'
 
@@ -54,7 +55,11 @@ export function useSetTimezone() {
         method: 'PUT',
         body: { timezone }
       }),
-    onSuccess: () => client.invalidateQueries({ queryKey: ['me'] })
+    onSuccess: () => {
+      // Your days and away dates are in it too.
+      void client.invalidateQueries({ queryKey: ['availability'] })
+      return client.invalidateQueries({ queryKey: ['me'] })
+    }
   })
 }
 
@@ -167,6 +172,7 @@ export function useAccountSettled(discord: boolean | undefined): boolean {
   const [settled, setSettled] = useState(false)
   const loading = [
     useSignIns(),
+    useAvailability(),
     useEmailReminders(),
     useBotDms(discord === true),
     useFeeds(),

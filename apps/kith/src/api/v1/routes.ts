@@ -50,6 +50,7 @@ import { lineRoutes } from './line-routes.ts'
 import { wikiRoutes } from './wiki-routes.ts'
 import { surveyTemplateRoutes } from './survey-template-routes.ts'
 import { accountRoutes } from './account-routes.ts'
+import { availabilityRoutes } from './availability-routes.ts'
 import { dmRoutes } from './dm-routes.ts'
 import { peopleRoutes } from './people-routes.ts'
 import { recordRoutes } from './record-routes.ts'
@@ -444,6 +445,7 @@ export function v1Routes(door: V1Door = SITE_DOOR) {
   wikiRoutes(v1)
   conductRoutes(v1)
   dmRoutes(v1)
+  availabilityRoutes(v1)
   accountRoutes(v1)
   peopleRoutes(v1)
   makeCampaignRoutes(v1)

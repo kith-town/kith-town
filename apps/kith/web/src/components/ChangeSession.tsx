@@ -6,6 +6,7 @@ import { outOf, type SessionChange, type SessionPlan } from '../session.ts'
 import { HoursFields, hoursAt, lengthOf, spanOf, type Hours } from './HoursFields.tsx'
 import { OverlapAsk, overlapping } from './Overlap.tsx'
 import { usePlaceFields } from './PlaceFields.tsx'
+import { PartyNote } from './PartyDays.tsx'
 import { SubmitButton } from './SubmitButton.tsx'
 import { SendButton } from './SendButton.tsx'
 import { Failed, Unloaded } from './Notice.tsx'
@@ -134,6 +135,7 @@ function ChangeForm({ session, busy, refused, send, close, plan }: Props & { pla
             : 'For the new one, they’re asked again.'}
         </p>
       ) : null}
+      <PartyNote campaignId={plan.id} startsAt={redated ? span.startsAt : null} />
       {redated && session.openPollIds.length ? (
         <p className="muted">The date poll closes.</p>
       ) : null}

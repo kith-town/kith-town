@@ -6,6 +6,7 @@ import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { ALERTED, oweSites, resumedLater } from '../hub/stop-now.ts'
 import { PERSON_NO_EMAIL } from '../db/audit.ts'
+import { personAvailability } from '../db/availability-table.ts'
 import { personConduct } from '../db/conduct-tables.ts'
 import { db, schema } from '../db/index.ts'
 import { discordOf } from '../db/users.ts'
@@ -211,6 +212,12 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
     .where(eq(personConduct.userId, person))
     .returning({ userId: personConduct.userId })
 
+  // The days they can usually play, and when they are away.
+  const availability = await d
+    .delete(personAvailability)
+    .where(eq(personAvailability.userId, person))
+    .returning({ userId: personAvailability.userId })
+
   // In the tables' change history: the characters they played, and that the line
   // is about them. Who was put on a table or taken off it stays, by id alone,
   // since a table whose GM took them off still refuses them (`src/campaigns/invites.ts`).
@@ -353,6 +360,7 @@ export async function deleteUserData(env: Env, person: PersonId): Promise<Deleti
       survey_answers: surveyAnswers.length,
       survey_templates: surveyTemplates.length,
       person_conduct: conduct.length,
+      person_availability: availability.length,
       site_backports: backports.length,
       empty_circles: emptyCircles.results.length
     },

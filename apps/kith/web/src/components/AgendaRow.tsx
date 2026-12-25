@@ -207,6 +207,7 @@ export function AgendaRow({
   within = null,
   monthly = false,
   near = false,
+  away = null,
   opens = row.role === 'gm'
 }: {
   row: Row
@@ -221,6 +222,8 @@ export function AgendaRow({
   monthly?: boolean
   /** The next one there is: says how far off. */
   near?: boolean
+  /** For its GM: who is away then and hasn't answered. */
+  away?: string | null | undefined
 }) {
   const intent = useIntent()
   const status = statusOf(row)
@@ -271,6 +274,7 @@ export function AgendaRow({
         within === null ? (name ?? (runs ? toSession('Session page') : null)) : null,
         row.location,
         circle,
+        away,
         answer && row.ghost && !off ? NOT_PLAYING : null
       ]}
       status={

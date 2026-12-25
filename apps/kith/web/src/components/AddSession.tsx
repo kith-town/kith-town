@@ -7,6 +7,7 @@ import { hoursMissing, useMissing } from '../missing.tsx'
 import { HoursFields, NO_HOURS, spanOf, type Hours } from './HoursFields.tsx'
 import { OverlapAsk, overlapping } from './Overlap.tsx'
 import { usePlaceFields, type PlaceSaid } from './PlaceFields.tsx'
+import { PartyNote } from './PartyDays.tsx'
 import { SubmitButton } from './SubmitButton.tsx'
 import { Failed } from './Notice.tsx'
 
@@ -152,6 +153,7 @@ export function AddSession({
             />
             {where.fields(needs)}
           </div>
+          <PartyNote campaignId={plan.id} startsAt={span?.startsAt} />
           {add.error ? <Failed>{add.error.message}</Failed> : null}
           <div className="row">
             <SubmitButton sending={add.isPending}>Add session</SubmitButton>
