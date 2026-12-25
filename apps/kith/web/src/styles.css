@@ -2598,6 +2598,10 @@ a.month-session:hover {
 .check input {
   flex: none;
 }
+/* Each is a finger tall already, so rows of them need no room between. */
+.row:has(> .check) {
+  gap: 0 16px;
+}
 .poll-dates .check {
   display: flex;
 }

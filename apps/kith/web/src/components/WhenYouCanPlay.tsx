@@ -36,7 +36,7 @@ export function WhenYouCanPlay() {
         </p>
         <fieldset>
           <legend>Days you can usually play</legend>
-          <div className="row gap-16" style={{ rowGap: 0 }}>
+          <div className="row">
             {WEEK.map(day => (
               <label key={day} className="check">
                 <input
