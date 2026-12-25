@@ -73,19 +73,20 @@ test('one linked to a game site opens there from the top of every tab', async ({
   }
 })
 
-test('its GM has six tabs, each with its own title', async ({ page }) => {
+test('its GM has seven tabs, each with its own title', async ({ page }) => {
   await standIn(page, as(true))
   await page.goto(HERE)
   await expect(tabs(page)).toHaveText([
     'Overview',
     'Party',
     'Sessions',
+    'Wiki',
     'Safety',
     'Surveys',
     'Settings'
   ])
   await expect(page).toHaveTitle(`${NAME} · Kith.town`)
-  for (const name of ['Party', 'Sessions', 'Safety', 'Surveys', 'Settings']) {
+  for (const name of ['Party', 'Sessions', 'Wiki', 'Safety', 'Surveys', 'Settings']) {
     await tabs(page).filter({ hasText: name }).click()
     await expect(page).toHaveURL(`${HERE}/${name.toLowerCase()}`)
     await expect(page).toHaveTitle(`${name}, ${NAME} · Kith.town`)
@@ -93,11 +94,11 @@ test('its GM has six tabs, each with its own title', async ({ page }) => {
   }
 })
 
-test('a player has four, and a GM’s address opens the first', async ({ page }) => {
+test('a player has five, and a GM’s address opens the first', async ({ page }) => {
   await standIn(page, as(false))
   await page.goto(`${HERE}/settings`)
   await expect(page).toHaveURL(HERE)
-  await expect(tabs(page)).toHaveText(['Overview', 'Party', 'Sessions', 'Safety'])
+  await expect(tabs(page)).toHaveText(['Overview', 'Party', 'Sessions', 'Wiki', 'Safety'])
 })
 
 test('the header has four links, the same on every page', async ({ page }) => {
@@ -116,7 +117,7 @@ test('a player sent their GM’s stranger’s view gets the page itself, menu an
   await page.goto(`${HERE}?as=stranger`)
   await expect(page).toHaveURL(HERE)
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible()
-  await expect(tabs(page)).toHaveCount(4)
+  await expect(tabs(page)).toHaveCount(5)
 })
 
 test('a GM whose list is behind still opens a campaign only they may see', async ({ page }) => {

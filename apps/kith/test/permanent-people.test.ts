@@ -210,7 +210,10 @@ const SINCE = [
   'unread_news.user_id',
   'join_requests.user_id',
   'join_requests.decided_by',
-  'site_links.gm_user_id'
+  'site_links.gm_user_id',
+  'wiki_pages.player_id',
+  'wiki_pages.changed_by',
+  'wiki_edits.person_id'
 ]
 
 it('converts every column that names a person', () => {

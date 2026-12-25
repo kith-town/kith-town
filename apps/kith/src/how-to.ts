@@ -128,7 +128,7 @@ export const HOW_TO: HowTo = {
         }
       ],
       notes: [
-        '**After a session,** open it from the campaign’s Sessions tab to check who came and write the recap. Your players read it on the Overview.',
+        '**After a session,** open it from the campaign’s Sessions tab to check who came and write the recap. Your players read it on the Overview, and anyone who came can add their own under yours.',
         '**Already running it here?** Settings can make it on a game site too, and your players get their seats there.'
       ],
       action: { label: 'Open Campaigns you run', href: '/circles' }
@@ -242,6 +242,32 @@ export const HOW_TO: HowTo = {
         '**Playing something else?** Kith.town works for any game. You just won’t have sheets linked to it.'
       ],
       action: { label: 'Open your Agenda', href: '/agenda' }
+    },
+    {
+      slug: 'write-the-wiki',
+      title: 'Write the wiki',
+      summary: 'Who can change a page, how to link one, and what players never see.',
+      group: 'everyone',
+      lede: 'Every campaign has a Wiki tab for its characters, NPCs, places, items and lore. Everybody in the campaign can write in it, and nobody else can read it.',
+      steps: [
+        {
+          title: 'Press “New page”.',
+          text: 'Give it a title and a kind. Each player’s character already has a page.'
+        },
+        {
+          title: 'Link pages with [[.',
+          text: 'Type two square brackets and the start of a name, then pick the page, or add a new one. It works in recaps too.'
+        },
+        {
+          title: 'Undo with History.',
+          text: 'Every save is kept, and any of them can be put back.'
+        }
+      ],
+      notes: [
+        '**Your character’s page** can be changed only by you and your GM.',
+        '**If you’re the GM,** you can hide a page, or keep GM notes on one that players read. They never see either: a link to a hidden page looks like plain words to them. Only you can hide or delete pages.'
+      ],
+      action: { label: 'Open Home', href: '/' }
     },
     {
       slug: 'play-it-safe',

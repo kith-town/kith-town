@@ -10,7 +10,7 @@ import { Segmented } from '@kithtown/ui/react/segmented'
 import { Unloaded } from '../components/Notice.tsx'
 import { Counted, SideNav } from '../components/SideNav.tsx'
 import { SplitPage } from '../components/SplitPage.tsx'
-import type { AgendaSearch } from '../router.tsx'
+import type { AgendaSearch } from '../search.ts'
 
 const SCOPES = [
   { all: false, label: 'Your campaigns' },

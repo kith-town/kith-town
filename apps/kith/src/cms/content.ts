@@ -172,40 +172,6 @@ export async function charactersFor(env: Env, game: string): Promise<Map<string,
   return out
 }
 
-// --- Knowledge pages ---------------------------------------------------------
-
-export interface CmsPage {
-  slug: string
-  game: string
-  title: string
-  order: number
-  content: PortableText
-  visibility: Vis
-  updatedAt: number
-}
-
-export function toPage(e: CmsEntry): CmsPage | null {
-  const title = str(e.data.title)
-  const game = str(e.data.game)
-  if (!title || !game) return null
-  return {
-    slug: e.slug,
-    game,
-    title,
-    order: int(e.data.order) ?? Number.MAX_SAFE_INTEGER,
-    content: pt(e.data.content),
-    visibility: vis(e.data.visibility),
-    updatedAt: e.updatedAt
-  }
-}
-
-export async function pagesForGame(env: Env, game: string): Promise<CmsPage[]> {
-  return (await published(env, 'pages'))
-    .map(toPage)
-    .filter((p): p is CmsPage => p !== null && p.game === game)
-    .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title))
-}
-
 // --- Links -------------------------------------------------------------------
 
 export const LINK_KINDS = ['vtt', 'sheet', 'rules', 'doc', 'discord', 'other'] as const

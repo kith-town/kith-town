@@ -3,6 +3,7 @@ import { useMe } from '../api.ts'
 import { clearText, draftKey, hashOf, keepText, readText } from '../drafts.ts'
 import { useRecap } from '../inbox.ts'
 import { useMissing } from '../missing.tsx'
+import { LinkingText } from './LinkingText.tsx'
 import { SubmitButton } from './SubmitButton.tsx'
 import { SendButton } from './SendButton.tsx'
 import { Failed } from './Notice.tsx'
@@ -80,12 +81,12 @@ function Form({
     >
       <div className="field">
         <label htmlFor={field}>What happened</label>
-        <textarea
+        <LinkingText
           id={field}
           value={body}
           maxLength={4000}
           readOnly={recap.isPending}
-          onChange={event => setBody(event.target.value)}
+          onText={setBody}
           {...needs.mark(field)}
         />
         {needs.say(field)}

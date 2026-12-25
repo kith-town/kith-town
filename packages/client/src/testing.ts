@@ -264,8 +264,18 @@ export function fakeKith(options: FakeKithOptions = {}): FakeKith {
               startsAt: now - 7 * DAY,
               title: 'The bridge',
               recaps: sits(viewer)
-                ? [{ author: person(players[0] ?? gm), body: 'It held.', writtenAt: now - 6 * DAY }]
-                : []
+                ? [
+                    {
+                      id: 1,
+                      author: person(gm),
+                      body: 'It held.',
+                      writtenAt: now - 6 * DAY,
+                      byPlayer: false,
+                      mine: viewer === gm
+                    }
+                  ]
+                : [],
+              mayRecap: false
             }
           ]
   })

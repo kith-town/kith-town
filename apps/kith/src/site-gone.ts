@@ -198,7 +198,8 @@ const EMPTY = `NOT EXISTS (SELECT 1 FROM sessions WHERE campaign_id = ?1 AND sta
   AND NOT EXISTS (SELECT 1 FROM signups WHERE target_type = 'campaign_forming' AND target_id = ?1 AND state != 'out')
   AND NOT EXISTS (SELECT 1 FROM join_requests WHERE campaign_id = ?1 AND state = 'pending')
   AND NOT EXISTS (SELECT 1 FROM interest_claims WHERE target_type = 'campaign_forming' AND target_id = ?1)
-  AND NOT EXISTS (SELECT 1 FROM pages WHERE target_type = 'campaign' AND target_id = ?1)
+  AND NOT EXISTS (SELECT 1 FROM wiki_pages WHERE campaign_id = ?1
+    AND (changed_at IS NOT NULL OR gm_notes != ''))
   AND NOT EXISTS (SELECT 1 FROM words WHERE collection = 'games' AND slug = ?1)
   AND NOT EXISTS (SELECT 1 FROM suggestions WHERE game_kind = 'campaign' AND game_id = ?1)
   AND NOT EXISTS (SELECT 1 FROM campaign_lines WHERE campaign_id = ?1)

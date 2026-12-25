@@ -54,8 +54,8 @@ export const STOP_SIGN_DAYS = 14
  *   GMs, whoever runs its circle, and the circle's admin.
  * - **Answered**: they were let in or told not this time, or a seat came up on a
  *   waitlist, until they say "Got it"; and the invite to its Discord server, until they use it.
- * - **Recap**: a session played in the last fortnight with nothing written
- *   about it, for its GM (`mayRecap`), until they say there won't be one.
+ * - **Recap**: a session played in the last fortnight that its GM hasn't written
+ *   up, for them (`mayRecap`), until they say there won't be one.
  * - **Survey**: an open survey of a table somebody plays at, until they answer
  *   it (`src/surveys/`). The DM about it went to them too.
  * - **Date poll**: an open one, for the people it asks until it stops taking
@@ -420,7 +420,10 @@ async function recapsDue(env: Env, userId: PersonId, seconds: number): Promise<I
         eq(schema.campaignMembers.userId, userId)
       )
     )
-    .leftJoin(schema.sessionLogs, eq(schema.sessionLogs.sessionId, schema.sessions.id))
+    .leftJoin(
+      schema.sessionLogs,
+      and(eq(schema.sessionLogs.sessionId, schema.sessions.id), eq(schema.sessionLogs.byPlayer, 0))
+    )
     .where(
       and(
         eq(schema.sessions.state, 'PLAYED'),

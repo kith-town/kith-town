@@ -1,20 +1,25 @@
 import { useState } from 'react'
-import { Link } from '@tanstack/react-router'
+import { Link, useRouterState } from '@tanstack/react-router'
 import type { CampaignRecord } from '../api.ts'
 import { onDay } from '../format.ts'
 import { useNameSession, type PastSession } from '../past.ts'
 import { Button } from '@kithtown/ui/react/button'
 import { SubmitButton } from './SubmitButton.tsx'
 import { useOpening } from '../opening.ts'
+import { Linked } from './WikiLink.tsx'
+import { RecapForm } from './RecapForm.tsx'
 import { Failed } from './Notice.tsx'
 
 /** How many evenings show before "Show all". */
 const FIRST = 8
 
+/** Where one is on the page. */
+const anchor = (sessionId: string) => `past-${sessionId}`
+
 /**
  * A campaign's past sessions, newest first, each with its episode name when it
  * has one. The GM or an organiser can name one, or rename it, after the fact, and has its `record`:
- * who came to each, which opens the session itself.
+ * who came to each, which opens the session itself. Whoever played one can add their own recap under the GM's.
  */
 export function PastSessions({
   id,
@@ -27,7 +32,11 @@ export function PastSessions({
   canName: boolean
   record?: CampaignRecord | undefined
 }) {
-  const [all, setAll] = useState(false)
+  // A page of the wiki leads to the recap it is mentioned in.
+  const at = useRouterState({ select: state => state.location.hash })
+  const [all, setAll] = useState(
+    () => past.findIndex(session => anchor(session.sessionId) === at) >= FIRST
+  )
   if (past.length === 0)
     return record ? (
       <p className="muted">Who came and what happened show here after your first session.</p>
@@ -48,6 +57,7 @@ export function PastSessions({
             id={id}
             session={session}
             canName={canName}
+            linkedTo={anchor(session.sessionId) === at}
             played={came.get(session.sessionId)}
           />
         ))}
@@ -75,17 +85,22 @@ function PastRow({
   id,
   session,
   canName,
+  linkedTo,
   played
 }: {
   id: string
   session: PastSession
   canName: boolean
+  /** The address is of this one's recap. */
+  linkedTo: boolean
   played: CampaignRecord['sessions'][number] | undefined
 }) {
   const [editing, setEditing] = useState(false)
   const { opener, opened } = useOpening(editing)
   const [draft, setDraft] = useState(session.title ?? '')
-  const [reading, setReading] = useState(false)
+  const [reading, setReading] = useState(linkedTo)
+  const [writing, setWriting] = useState<number | 'new' | null>(null)
+  const own = useOpening(writing)
   const name = useNameSession()
 
   if (editing) {
@@ -143,7 +158,7 @@ function PastRow({
     played?.unrecorded ? `${played.unrecorded} not written down` : null
   ].filter(Boolean)
   return (
-    <li className="past-session">
+    <li className="past-session" id={anchor(session.sessionId)}>
       <strong className="num past-date">{onDay(session.startsAt)}</strong>
       <div className="past-title">
         {played ? (
@@ -183,14 +198,60 @@ function PastRow({
           {session.title ? 'Rename' : 'Add title'}
         </Button>
       ) : null}
+      {session.mayRecap && writing !== 'new' ? (
+        <Button
+          ref={own.opener('new')}
+          className="past-name"
+          label={`Add your recap: ${called}`}
+          onClick={() => setWriting('new')}
+        >
+          Add your recap
+        </Button>
+      ) : null}
+      {writing === 'new' ? (
+        <div className="past-recap" ref={own.opened}>
+          <RecapForm
+            sessionId={session.sessionId}
+            onSaved={() => {
+              setWriting(null)
+              setReading(true)
+            }}
+            onClose={() => setWriting(null)}
+          />
+        </div>
+      ) : null}
       {reading ? (
         <div className="past-recap stack">
           {session.recaps.map(recap => (
-            <div key={`${recap.writtenAt}-${recap.body}`} className="stack gap-4">
+            <div key={recap.id} className="stack gap-4">
               <span className="muted small">
                 {recap.author.name}, {onDay(recap.writtenAt)}
               </span>
-              <p style={{ whiteSpace: 'pre-wrap' }}>{recap.body}</p>
+              {writing === recap.id ? (
+                <div ref={own.opened}>
+                  <RecapForm
+                    sessionId={session.sessionId}
+                    written={recap}
+                    onSaved={() => setWriting(null)}
+                    onClose={() => setWriting(null)}
+                  />
+                </div>
+              ) : (
+                <p style={{ whiteSpace: 'pre-wrap' }}>
+                  <Linked text={recap.body} />
+                </p>
+              )}
+              {recap.mine && recap.byPlayer && writing !== recap.id ? (
+                <div className="row">
+                  <Button
+                    ref={own.opener(recap.id)}
+                    label={`Edit your recap: ${called}`}
+                    onClick={() => setWriting(recap.id)}
+                  >
+                    Edit your recap
+                  </Button>
+                </div>
+              ) : null}
             </div>
           ))}
         </div>

@@ -1,58 +1,18 @@
-import type { Visibility } from './api.ts'
-
-/**
- * A page being written, kept in this browser until it is saved or cancelled,
- * so Back or a reload never loses it. One per page and per account; signing
- * out takes them all away. `updatedAt` is the saved page it was written from,
- * null for a page that wasn't there yet.
- */
-export interface PageDraft {
-  title: string
-  body: string
-  visibility: Visibility
-  updatedAt: number | null
-}
-
-type Writing = Omit<PageDraft, 'updatedAt'>
-
-/** Whether two hold the same writing: nothing to keep, then. Kith trims a title as it saves it. */
-export const sameWriting = (a: Writing, b: Writing) =>
-  a.title.trim() === b.title.trim() && a.body === b.body && a.visibility === b.visibility
-
 /** What everything kept here is under: `<prefix><person>/<page…>`, each part encoded. */
 const PREFIX = 'kith.draft:'
 
 export const draftKey = (userId: string, ...page: string[]): string =>
   PREFIX + [userId, ...page].map(encodeURIComponent).join('/')
 
-export function readDraft(key: string): PageDraft | undefined {
-  try {
-    const kept = localStorage.getItem(key)
-    return kept ? (JSON.parse(kept) as PageDraft) : undefined
-  } catch {
-    return undefined
-  }
-}
-
-export function keepDraft(key: string, draft: PageDraft): void {
-  try {
-    localStorage.setItem(key, JSON.stringify(draft))
-  } catch {
-    // No room, or storage is off: the page still saves as it always did.
-  }
-}
-
-/** Takes away `writing`, never what another tab has kept in its place since. */
-export function clearDraft(key: string, writing: Writing | undefined): void {
-  const kept = readDraft(key)
-  if (kept && writing && sameWriting(kept, writing)) localStorage.removeItem(key)
-}
-
 /** Only ever read inside a `try`: a browser that blocks storage throws at its very name. */
 export type Where = 'local' | 'session'
 const storage = (where: Where): Storage => (where === 'session' ? sessionStorage : localStorage)
 
-/** Words not saved yet, kept the same way: a recap, a form's changes. In the `session` they go with the tab. */
+/**
+ * Words not saved yet, kept in this browser until they are saved or cancelled, so Back or a reload
+ * never loses them: a page of the wiki, a recap, a form's changes. Signing out takes them all away.
+ * In the `session` they go with the tab.
+ */
 export function readText(key: string, store: Where = 'local'): string | undefined {
   try {
     return storage(store).getItem(key) ?? undefined
@@ -65,7 +25,7 @@ export function keepText(key: string, text: string, store: Where = 'local'): voi
   try {
     storage(store).setItem(key, text)
   } catch {
-    // As for a page.
+    // No room, or storage is off: they still save as they always did.
   }
 }
 

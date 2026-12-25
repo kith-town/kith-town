@@ -5,6 +5,7 @@ import type { Env } from '../env.ts'
 import { fingerprint } from '../projection/fingerprint.ts'
 import type { PersonId } from '../people.ts'
 import { publicationId } from '../projection/publications.ts'
+import { isPlayingIn } from '../hub/membership.ts'
 import { mayRecap, RECAP_POST_JOB, type RecapOutcome } from './recap.ts'
 
 /** Its GM said there won't be a recap of it: the Inbox stops asking for one. */
@@ -36,7 +37,11 @@ export async function rewriteRecap(
   env: Env,
   entry: { sessionId: string; logId: number; author: PersonId; body: string | null }
 ): Promise<RecapOutcome | { outcome: 'going-out' }> {
-  if (!(await playedOf(env, entry.sessionId, entry.author))) return { outcome: 'not-yours' }
+  if (
+    !(await playedOf(env, entry.sessionId, entry.author)) &&
+    !(await ownOf(env, entry.sessionId, entry.author))
+  )
+    return { outcome: 'not-yours' }
   if (!entry.body) return { outcome: 'nothing-written' }
   const { jobs, publications, sessionLogs } = schema
   const theirOwn = and(
@@ -100,4 +105,18 @@ async function playedOf(env: Env, sessionId: string, person: PersonId) {
   return (await mayRecap(env, session.campaignId, sessionId, person)) === 'yes'
     ? session
     : undefined
+}
+
+/** Whether they play in the session's campaign, and so may put right what they wrote about it. */
+async function ownOf(env: Env, sessionId: string, person: PersonId): Promise<boolean> {
+  const { sessions } = schema
+  const session = await db(env)
+    .select({ campaignId: sessions.campaignId })
+    .from(sessions)
+    .where(eq(sessions.id, sessionId))
+    .get()
+  // Marked away since, they still wrote it.
+  return Boolean(
+    session?.campaignId && (await isPlayingIn(env, 'campaign', session.campaignId, person))
+  )
 }

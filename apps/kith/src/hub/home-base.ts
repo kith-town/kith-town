@@ -3,13 +3,16 @@ import { and, asc, desc, eq, inArray, lte, notInArray } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { agendaFor, type HubAgendaRow } from './agenda.ts'
-import { linksFor, pagesFor, type PageSummary, type TableLink } from './knowledge.ts'
+import { linksFor, summaryOf, type PageSummary, type TableLink } from './knowledge.ts'
 import { campaignCards, listingFor, type Listing } from './listings.ts'
 import { isMemberOf, isPlayingIn } from './membership.ts'
 import { personFrom, type Person } from './people.ts'
 import { canAct, runsCircle, type Viewer } from './visibility.ts'
 import { SITE_IDS, type Site } from '../sites.ts'
 import { charactersFor, type CmsCharacter } from '../cms/content.ts'
+import { playedBy } from '../logs/own-recap.ts'
+import { withoutLinks } from '../wiki-words.ts'
+import { type Reader, wikiAsIs, wordsFor } from './wiki-pages.ts'
 
 /**
  * Every game's home base, at `/games/<slug>`.
@@ -79,15 +82,26 @@ export interface PastSession {
   startsAt: number
   /** The episode's name, given afterwards. */
   title: string | null
-  /** What was written about it, oldest first; only for those at the table or running its circle. */
+  /**
+   * What was written about it, the GM's before the players' own and each oldest first; only for
+   * those at the table or running its circle.
+   */
   recaps: Recap[]
+  /** The viewer played it and has written nothing about it yet. */
+  mayRecap: boolean
 }
 
 /** One recap of a session: who wrote it and their words. */
 export interface Recap {
+  id: number
   author: Person
+  /** With `[[links]]` to the campaign's wiki, for the site's own pages; plain words elsewhere. */
   body: string
   writtenAt: number
+  /** A player's own, not its GM's. */
+  byPlayer: boolean
+  /** The viewer wrote it. */
+  mine: boolean
 }
 
 /** Enough for years of a fortnightly game, without letting one page grow forever. */
@@ -133,10 +147,12 @@ export async function homeBase(
   slug: string,
   viewer: Viewer,
   origin: string,
-  now = new Date()
+  now = new Date(),
+  /** Leave links to the wiki in its recaps: for the site's own pages, which draw them. */
+  wikiLinks = false
 ): Promise<HomeBase | undefined> {
   const campaign = await listingFor(env, 'campaign', slug, viewer)
-  return campaign ? campaignHome(env, campaign, viewer, origin, now) : undefined
+  return campaign ? campaignHome(env, campaign, viewer, origin, now, wikiLinks) : undefined
 }
 
 /**
@@ -193,21 +209,24 @@ async function campaignHome(
   listing: Listing,
   viewer: Viewer,
   origin: string,
-  now: Date
+  now: Date,
+  wikiLinks: boolean
 ): Promise<CampaignHome> {
   const circleId = listing.circle.id
   const runs = runsCircle(viewer, circleId)
-  const [member, { asOf, rows }, canName, calendarUrl] = await Promise.all([
+  const [member, { asOf, rows }, canName, calendarUrl, wiki] = await Promise.all([
     isMemberOf(env, 'campaign', listing.id, viewer.userId),
     agendaFor(env, viewer, 'public', now, HORIZON_DAYS, { campaignId: listing.id, underway: true }),
     mayName(env, listing.id, circleId, viewer),
-    calendarUrlFor(env, viewer, origin, listing.id)
+    calendarUrlFor(env, viewer, origin, listing.id),
+    viewer.userId ? wikiAsIs(env, { id: listing.id, circleId }, viewer.userId) : undefined
   ])
-  const [roster, past, links, pages] = await Promise.all([
+  const [roster, past, links] = await Promise.all([
     campaignRoster(env, listing, runs || member, viewer.userId),
-    viewer.userId ? pastSessions(env, listing.id, now, member || runs) : [],
-    linksFor(env, 'campaign', listing.id, viewer, member, circleId),
-    pagesFor(env, 'campaign', listing.id, viewer, member, circleId)
+    viewer.userId
+      ? pastSessions(env, listing.id, now, member || runs, viewer.userId, wikiLinks, wiki)
+      : [],
+    linksFor(env, 'campaign', listing.id, viewer, member, circleId)
   ])
   const underway = rows.find(row => row.startsAt < asOf && playing(row))
   return {
@@ -225,7 +244,7 @@ async function campaignHome(
     canName,
     calendarUrl,
     links,
-    pages
+    pages: wiki?.pages.map(summaryOf) ?? []
   }
 }
 
@@ -238,7 +257,10 @@ async function pastSessions(
   env: Env,
   campaignId: string,
   now: Date,
-  withRecaps: boolean
+  withRecaps: boolean,
+  viewer: PersonId,
+  wikiLinks: boolean,
+  wiki: Reader | undefined
 ): Promise<PastSession[]> {
   const nowUnix = Math.floor(now.getTime() / 1000)
   const d = db(env)
@@ -260,36 +282,50 @@ async function pastSessions(
     .orderBy(desc(schema.sessions.startsAt))
     .limit(PAST_LIMIT)
     .all()
-  const logs =
-    withRecaps && played.length > 0
-      ? await d
-          .select({ log: schema.sessionLogs, user: schema.users })
-          .from(schema.sessionLogs)
-          .innerJoin(schema.users, eq(schema.sessionLogs.author, schema.users.id))
-          .where(
-            inArray(
-              schema.sessionLogs.sessionId,
-              played.map(session => session.sessionId)
+  const ids = played.map(session => session.sessionId)
+  const [logs, mayWrite] =
+    withRecaps && ids.length > 0
+      ? await Promise.all([
+          d
+            .select({ log: schema.sessionLogs, user: schema.users })
+            .from(schema.sessionLogs)
+            .innerJoin(schema.users, eq(schema.sessionLogs.author, schema.users.id))
+            .where(inArray(schema.sessionLogs.sessionId, ids))
+            .orderBy(
+              asc(schema.sessionLogs.byPlayer),
+              asc(schema.sessionLogs.createdAt),
+              asc(schema.sessionLogs.id)
             )
-          )
-          .orderBy(asc(schema.sessionLogs.createdAt), asc(schema.sessionLogs.id))
-          .all()
-      : []
+            .all(),
+          playedBy(env, campaignId, viewer)
+        ])
+      : [[], new Set<string>()]
+  const words = (body: string, mine: boolean) => {
+    if (!wikiLinks || !wiki) return withoutLinks(body)
+    return mine ? body : wordsFor(wiki, body)
+  }
   return played.map(session => ({
     ...session,
+    mayRecap:
+      mayWrite.has(session.sessionId) &&
+      !logs.some(row => row.log.sessionId === session.sessionId && row.log.author === viewer),
     recaps: logs
       .filter(row => row.log.sessionId === session.sessionId)
       .map(row => ({
+        id: row.log.id,
         author: personFrom(row.user),
-        body: row.log.body,
-        writtenAt: row.log.createdAt
+        body: words(row.log.body, row.log.author === viewer),
+        writtenAt: row.log.createdAt,
+        byPlayer: row.log.byPlayer === 1,
+        mine: row.log.author === viewer
       }))
   }))
 }
 
-async function campaignRoster(
+/** Who is in a campaign, and who each plays: the party as every page of it shows it. */
+export async function campaignRoster(
   env: Env,
-  listing: Listing,
+  listing: Pick<Listing, 'id' | 'state'>,
   showPeople: boolean,
   viewerId: string | undefined
 ): Promise<Seat[]> {

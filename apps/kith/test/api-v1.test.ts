@@ -252,6 +252,12 @@ describe('GET /api/v1/openapi.json', () => {
       '/homes/{slug}/stop',
       '/homes/{slug}/stop/lift',
       '/homes/{slug}/suggestions',
+      '/homes/{slug}/wiki',
+      '/homes/{slug}/wiki-pictures',
+      '/homes/{slug}/wiki/{page}',
+      '/homes/{slug}/wiki/{page}/hidden',
+      '/homes/{slug}/wiki/{page}/history',
+      '/homes/{slug}/wiki/{page}/history/{edit}',
       '/invites/{code}',
       '/listings',
       '/listings/{kind}/{id}',
@@ -551,7 +557,14 @@ describe('campaigns and sessions', () => {
       past: { sessionId: string; title: string }[]
     }
     expect(signedIn.past).toEqual([
-      { sessionId: 'u-past', number: 1, startsAt: earlier, title: 'The fog', recaps: [] }
+      {
+        sessionId: 'u-past',
+        number: 1,
+        startsAt: earlier,
+        title: 'The fog',
+        recaps: [],
+        mayRecap: false
+      }
     ])
   })
 

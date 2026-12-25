@@ -496,7 +496,7 @@ describe('a table the GM already has on Kith', () => {
       .values({ campaignId: 'mine', userId: OTHER, role: 'player' })
     await env.DB.batch([
       env.DB.prepare(
-        "INSERT INTO pages (target_type, target_id, slug, title) VALUES ('campaign', 'mine', 'npcs', 'NPCs')"
+        "INSERT INTO wiki_pages (id, campaign_id, slug, title, kind, version, notes_version, changed_at) VALUES ('p', 'mine', 'npcs', 'NPCs', 'lore', 'v', 'n', 1)"
       ),
       env.DB.prepare(
         "INSERT INTO links (id, target_type, target_id, label, url, kind) VALUES ('l', 'campaign', 'mine', 'SalvageUnion.io', 'https://salvageunion.io/campaigns/g-1', 'vtt')"
@@ -505,7 +505,7 @@ describe('a table the GM already has on Kith', () => {
     expect(await offered()).toEqual([])
     await siteCampaignGone(sites(), 'salvageunion', 'mine', GM as PersonId)
     expect(await offered()).toEqual(['mine'])
-    await env.DB.prepare('DELETE FROM pages').run()
+    await env.DB.prepare('DELETE FROM wiki_pages').run()
   })
 
   it('is asked about, never deleted, when its campaign on the site goes and nobody has played', async () => {
@@ -590,7 +590,7 @@ describe('a table the GM already has on Kith', () => {
       .insert(schema.campaignMembers)
       .values({ campaignId: 'mine', userId: OTHER, role: 'player' })
     await env.DB.prepare(
-      "INSERT INTO pages (target_type, target_id, slug, title) VALUES ('campaign', 'mine', 'npcs', 'NPCs')"
+      "INSERT INTO wiki_pages (id, campaign_id, slug, title, kind, version, notes_version, changed_at) VALUES ('p', 'mine', 'npcs', 'NPCs', 'lore', 'v', 'n', 1)"
     ).run()
     await post({ siteCampaignId: 'g-9', name: 'A', campaignId: 'mine' })
     expect(await offered()).toEqual([])
@@ -604,7 +604,7 @@ describe('a table the GM already has on Kith', () => {
     expect(await gone()).toEqual({ outcome: 'asked' })
     expect(await db(env).select().from(schema.links).all()).toEqual([])
     expect(await offered()).toEqual(['mine'])
-    await env.DB.prepare('DELETE FROM pages').run()
+    await env.DB.prepare('DELETE FROM wiki_pages').run()
   })
 
   it('is never passed over in silence for a table the campaign already has', async () => {

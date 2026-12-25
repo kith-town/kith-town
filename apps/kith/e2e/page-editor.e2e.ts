@@ -1,33 +1,24 @@
 import { expect, type Locator, type Page, type Route, test } from '@playwright/test'
+import { CAMPAIGN_HOME } from './campaign-home'
 import { SIGNED_IN, failed, standIn } from './stand-in'
+import { wikiList, wikiPage } from './wiki-pages'
 
-/** Writing a campaign page: nothing goes on one click, and nothing unsaved is lost. */
-const PAGE = '/games/hollowmere/lore'
+/** Writing a page of the wiki: nothing goes on one click, and nothing unsaved is lost. */
+const PAGE = '/games/lantern-road/wiki/bell'
+const AT = '/homes/lantern-road/wiki/bell'
 
 async function campaign(page: Page, over: Record<string, object> = {}) {
   const deletes: string[] = []
   const signOut = { fails: false }
-  const lore = {
-    slug: 'lore',
-    title: 'Lore',
-    visibility: 'members',
-    updatedAt: 1_760_000_000,
-    body: 'The old bell.',
-    updatedBy: null,
-    source: 'kith'
-  }
+  const lore = wikiPage({ title: 'The bell', slug: 'bell', body: 'The old bell.', mayRun: true })
   await standIn(page, {
     'GET /session': SIGNED_IN,
-    'GET /tables/campaign/hollowmere': {
-      listing: { id: 'hollowmere', name: 'Hollowmere' },
-      member: true,
-      canEdit: true,
-      links: [],
-      pages: []
-    },
-    'GET /tables/campaign/hollowmere/pages/lore': { page: lore },
-    'PUT /tables/campaign/hollowmere/pages/lore': { page: lore },
-    'DELETE /tables/campaign/hollowmere/pages/lore': route => {
+    'GET /homes/lantern-road': { asOf: 0, home: CAMPAIGN_HOME },
+    'GET /homes/lantern-road/conduct': { campaign: null, gms: [] },
+    'GET /homes/lantern-road/wiki': (route: Route) => route.fulfill({ json: wikiList([lore]) }),
+    [`GET ${AT}`]: (route: Route) => route.fulfill({ json: lore }),
+    [`PUT ${AT}`]: { slug: 'bell' },
+    [`DELETE ${AT}`]: (route: Route) => {
       deletes.push(route.request().url())
       return failed(route)
     },
@@ -50,7 +41,7 @@ test('deleting a page asks first, and says when it fails', async ({ page }) => {
   await page.goto(PAGE)
   await page.getByRole('button', { name: 'Edit' }).click()
   await page.getByRole('button', { name: 'Delete the page' }).click()
-  await expect(page.getByText('Delete Lore?')).toBeVisible()
+  await expect(page.getByText('Delete The bell?')).toBeVisible()
   await page.locator('st-dialog').getByRole('button', { name: 'Cancel' }).click()
   expect(deletes).toHaveLength(0)
   await page.getByRole('button', { name: 'Delete the page' }).click()
@@ -61,7 +52,7 @@ test('deleting a page asks first, and says when it fails', async ({ page }) => {
 
 test('unsaved writing survives a reload, and goes once saved or cancelled', async ({ page }) => {
   await campaign(page)
-  const body = page.getByLabel(/^Markdown/)
+  const body = page.getByLabel('What everybody knows')
   const write = async () => {
     await page.getByRole('button', { name: 'Edit' }).click()
     await body.fill('The bell rang twice.')
@@ -78,33 +69,33 @@ test('unsaved writing survives a reload, and goes once saved or cancelled', asyn
 
   await write()
   expect(await kept(page)).toHaveLength(1)
-  await page.getByRole('button', { name: 'Save the page' }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(body).toHaveCount(0)
   expect(await kept(page)).toEqual([])
 })
 
 test('saving while offline says so, and leaves the page to write on', async ({ page }) => {
   await campaign(page, {
-    'PUT /tables/campaign/hollowmere/pages/lore': (route: Route) => route.abort()
+    [`PUT ${AT}`]: (route: Route) => route.abort()
   })
   await page.goto(PAGE)
   await page.getByRole('button', { name: 'Edit' }).click()
-  const body = page.getByLabel(/^Markdown/)
+  const body = page.getByLabel('What everybody knows')
   await body.fill('The bell rang twice.')
   await page.context().setOffline(true)
-  await page.getByRole('button', { name: 'Save the page' }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.locator('.notice.error')).toBeVisible()
   await expect(body).toBeEditable()
 })
 
-test('a missing-page answer that isn’t Kith’s opens no empty editor', async ({ page }) => {
+test('an answer that isn’t Kith.town’s opens no empty editor', async ({ page }) => {
   await campaign(page, {
-    'GET /tables/campaign/hollowmere/pages/lore': (route: Route) =>
+    [`GET ${AT}`]: (route: Route) =>
       route.fulfill({ status: 404, contentType: 'text/html', body: '<h1>Not found</h1>' })
   })
   await page.goto(PAGE)
   await expect(page.getByText('didn’t load.')).toBeVisible()
-  await expect(page.getByLabel(/^Markdown/)).toHaveCount(0)
+  await expect(page.getByLabel('What everybody knows')).toHaveCount(0)
 })
 
 test('a second tab shows the saved page, and never clears what the first writes', async ({
@@ -114,7 +105,7 @@ test('a second tab shows the saved page, and never clears what the first writes'
   await campaign(page)
   const second = await context.newPage()
   await campaign(second)
-  const [mine, theirs] = [page, second].map(tab => tab.getByLabel(/^Markdown/)) as [
+  const [mine, theirs] = [page, second].map(tab => tab.getByLabel('What everybody knows')) as [
     Locator,
     Locator
   ]
@@ -146,12 +137,16 @@ test('a draft says when the page has changed under it', async ({ page }) => {
   const { lore } = await campaign(page)
   await page.goto(PAGE)
   await page.getByRole('button', { name: 'Edit' }).click()
-  await page.getByLabel(/^Markdown/).fill('Mine.')
+  await page.getByLabel('What everybody knows').fill('Mine.')
   lore.body = 'Somebody else’s.'
-  lore.updatedAt += 60
+  lore.version = 'v2'
   await page.reload()
   await page.getByRole('button', { name: 'Continue your draft' }).click()
-  await expect(page.getByText('saving this replaces it')).toBeVisible()
+  await expect(page.getByRole('alert')).toContainText(
+    'Bram saved this page while you were writing.'
+  )
+  await expect(page.getByRole('alert')).toContainText('Somebody else’s.')
+  await expect(page.getByRole('button', { name: 'Save mine instead' })).toBeVisible()
 })
 
 test('a page that changes while it is being written says so', async ({ page }) => {
@@ -159,15 +154,19 @@ test('a page that changes while it is being written says so', async ({ page }) =
   const { lore } = await campaign(page)
   await page.goto(PAGE)
   await page.getByRole('button', { name: 'Edit' }).click()
-  await page.getByLabel(/^Markdown/).fill('Mine.')
-  await expect(page.getByText('saving this replaces it')).toHaveCount(0)
+  await page.getByLabel('What everybody knows').fill('Mine.')
+  await expect(page.getByRole('alert')).toHaveCount(0)
   lore.body = 'Somebody else’s.'
-  lore.updatedAt += 60
+  lore.version = 'v2'
   // Coming back to the tab reads the page again.
   await page.clock.fastForward(60_000)
   await page.evaluate("window.dispatchEvent(new Event('visibilitychange'))")
-  await expect(page.getByText('saving this replaces it')).toBeVisible()
-  await expect(page.getByLabel(/^Markdown/)).toHaveValue('Mine.')
+  await expect(page.getByRole('alert')).toContainText(
+    'Bram saved this page while you were writing.'
+  )
+  await expect(page.getByRole('alert')).toContainText('Somebody else’s.')
+  await expect(page.getByRole('button', { name: 'Save mine instead' })).toBeVisible()
+  await expect(page.getByLabel('What everybody knows')).toHaveValue('Mine.')
 })
 
 for (const [what, method] of [
@@ -180,26 +179,26 @@ for (const [what, method] of [
       answer = resolve
     })
     await campaign(page, {
-      [`${method} /tables/campaign/hollowmere/pages/lore`]: async (route: Route) => {
+      [`${method} ${AT}`]: async (route: Route) => {
         await held
-        await route.fulfill({ json: {} })
+        await route.fulfill({ json: { slug: 'bell', ok: true } })
       }
     })
     await page.goto(PAGE)
     await page.getByRole('button', { name: 'Edit' }).click()
-    await page.getByLabel(/^Markdown/).fill('The bell rang twice.')
+    await page.getByLabel('What everybody knows').fill('The bell rang twice.')
     expect(await kept(page)).toHaveLength(1)
     const asked = page.waitForRequest(request => request.method() === method)
-    if (method === 'PUT') await page.getByRole('button', { name: 'Save the page' }).click()
+    if (method === 'PUT') await page.getByRole('button', { name: 'Save', exact: true }).click()
     else {
       await page.getByRole('button', { name: 'Delete the page' }).click()
       await page.getByRole('button', { name: 'Delete', exact: true }).click()
     }
     await asked
     // Nothing typed while it saves, for the save to take away.
-    if (method === 'PUT') await expect(page.getByLabel(/^Markdown/)).not.toBeEditable()
+    if (method === 'PUT') await expect(page.getByLabel('What everybody knows')).not.toBeEditable()
     await page.getByRole('link', { name: 'Kith.town', exact: true }).first().click()
-    await expect(page.getByLabel(/^Markdown/)).toHaveCount(0)
+    await expect(page.getByLabel('What everybody knows')).toHaveCount(0)
     expect(await kept(page)).toHaveLength(1)
     answer()
     await expect.poll(() => kept(page)).toEqual([])
@@ -212,20 +211,20 @@ test('a page reopened before its save lands stops saying it is not saved', async
     answer = resolve
   })
   const { lore } = await campaign(page, {
-    'PUT /tables/campaign/hollowmere/pages/lore': async (route: Route) => {
+    [`PUT ${AT}`]: async (route: Route) => {
       await held
-      const sent = route.request().postDataJSON() as { title: string; body: string }
-      Object.assign(lore, sent, { title: sent.title.trim(), updatedAt: lore.updatedAt + 60 })
-      await route.fulfill({ json: { page: lore } })
+      const sent = route.request().postDataJSON() as { title: string }
+      Object.assign(lore, sent, { title: sent.title.trim(), version: 'v2' })
+      await route.fulfill({ json: { slug: 'bell' } })
     }
   })
   await page.goto(PAGE)
   await page.getByRole('button', { name: 'Edit' }).click()
-  await page.getByLabel('Title').fill('Lore of the bell ')
-  const body = page.getByLabel(/^Markdown/)
+  await page.getByLabel('Title').fill('The old bell ')
+  const body = page.getByLabel('What everybody knows')
   await body.fill('The bell rang twice.')
   const asked = page.waitForRequest(request => request.method() === 'PUT')
-  await page.getByRole('button', { name: 'Save the page' }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
   await asked
   await page.getByRole('link', { name: 'Kith.town', exact: true }).first().click()
   await expect(body).toHaveCount(0)
@@ -236,7 +235,7 @@ test('a page reopened before its save lands stops saying it is not saved', async
   await body.fill('The bell rang thrice.')
   answer()
   await expect(page.getByText('not saved yet')).toHaveCount(0)
-  await expect(page.getByText('saving this replaces it')).toHaveCount(0)
+  await expect(page.getByRole('alert')).toHaveCount(0)
   await expect(body).toHaveValue('The bell rang thrice.')
   expect(await kept(page)).toHaveLength(1)
   await body.fill('The bell rang twice.')
@@ -249,7 +248,7 @@ test('signing out from the header takes unsaved writing away, once it has worked
   const { signOut } = await campaign(page)
   await page.goto(PAGE)
   await page.getByRole('button', { name: 'Edit' }).click()
-  await page.getByLabel(/^Markdown/).fill('The bell rang twice.')
+  await page.getByLabel('What everybody knows').fill('The bell rang twice.')
   const leave = async () => {
     await page.getByRole('button', { name: 'Ada' }).click()
     await page.getByRole('button', { name: 'Sign out' }).click()
@@ -272,11 +271,11 @@ test('a draft is one account’s, and signing out takes it away', async ({ page 
   })
   await page.goto(PAGE)
   await page.getByRole('button', { name: 'Edit' }).click()
-  await page.getByLabel(/^Markdown/).fill('Ada’s secret.')
+  await page.getByLabel('What everybody knows').fill('Ada’s secret.')
   user = { ...user, id: 'person-2', name: 'Grace' }
   await page.reload()
   await expect(page.getByText('The old bell.')).toBeVisible()
-  await expect(page.getByLabel(/^Markdown/)).toHaveCount(0)
+  await expect(page.getByLabel('What everybody knows')).toHaveCount(0)
   expect(await kept(page)).toHaveLength(1)
   await page.goto('/account')
   signOut.fails = true
@@ -299,7 +298,7 @@ test('an open editor hands nothing to another account signed in from another tab
   })
   await page.goto(PAGE)
   await page.getByRole('button', { name: 'Edit' }).click()
-  const body = page.getByLabel(/^Markdown/)
+  const body = page.getByLabel('What everybody knows')
   await body.fill('Ada’s secret.')
   user = { ...user, id: 'person-2', name: 'Grace' }
   await page.clock.fastForward(60_000)
@@ -320,7 +319,7 @@ test('an email account that could not be signed out keeps its writing', async ({
   )
   await page.goto(PAGE)
   await page.getByRole('button', { name: 'Edit' }).click()
-  await page.getByLabel(/^Markdown/).fill('The bell rang twice.')
+  await page.getByLabel('What everybody knows').fill('The bell rang twice.')
   await page.goto('/signed-in')
   await page.getByRole('button', { name: 'Sign out' }).click()
   await expect(page.getByRole('alert')).toContainText('Kith.town couldn’t sign you out')

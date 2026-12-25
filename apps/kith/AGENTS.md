@@ -14,9 +14,10 @@ Its first specification and older issues are in the archived
 - **Kith's database is the source of truth.** Discord is a projection. Never
   read state back out of a Discord message.
 - **Words live in D1's `words` table; state lives in its own tables.** Every word people
-  write about their own tables (game copy, characters, knowledge pages, links) is
+  write about their own tables (game copy, characters, links) is
   an entry of a collection in `words`, read through `src/cms/`; media are in the `MEDIA`
-  R2 bucket. EmDash (kith-cms) is retired: never bring back a CMS binding. Anything a
+  R2 bucket. A campaign's wiki has its own tables too, as every save of a page is kept
+  (`src/hub/wiki.ts`). EmDash (kith-cms) is retired: never bring back a CMS binding. Anything a
   rule reads (rosters, attendance, schedules, signups, visibility of a table) stays in
   its own tables. A player's own character stays on their roster row, and a session's
   episode name on the session row. The site's own copy (its front page, the games hub)

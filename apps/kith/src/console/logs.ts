@@ -18,6 +18,7 @@ export interface LogEntry {
   author: string
   authorName: string
   body: string
+  byPlayer: number
   createdAt: number
 }
 

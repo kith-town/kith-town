@@ -2,9 +2,14 @@ import type { BatchItem } from 'drizzle-orm/batch'
 import { and, asc, eq, sql } from 'drizzle-orm'
 import { resetCmsCache } from '../cms/client.ts'
 import { db, schema } from '../db/index.ts'
+import { wikiPages } from '../db/wiki-tables.ts'
 import type { Env } from '../env.ts'
+import { titleOf } from '../hub/wiki-characters.ts'
 import type { PersonId } from '../people.ts'
+import { fingerprint } from '../projection/fingerprint.ts'
 import type { Site } from '../sites.ts'
+import { nameKey } from '../wiki-words.ts'
+import { dropPictures, picturesOf } from './wiki-pictures.ts'
 
 /** Every address a site's sheets have had, its Worker's own included: a link saved under any still names it. */
 const HOSTS: Record<Site, readonly string[]> = {
@@ -81,8 +86,9 @@ function playedOn(detail: unknown, side: (typeof SIDES)[number]): Played | null 
  * before Kith kept it, a line of the record with only the name), it
  * is whose that name last was at that table, and else the site's when it is one
  * of `names`, their characters' names there.
- * Seats stay, and that they played; only who they played goes. All in one
- * batch, so a call that fails has taken nothing.
+ * Seats stay, and that they played; only who they played goes, and with it the
+ * character's page in the campaign's wiki. All in one batch, so a call that fails
+ * has taken nothing.
  */
 export async function forgetCharactersOf(
   env: Env,
@@ -92,7 +98,7 @@ export async function forgetCharactersOf(
 ): Promise<void> {
   const d = db(env)
   const { campaignMembers: members, signups, auditLog, words } = schema
-  const [user, seats, claims, kept, record] = await Promise.all([
+  const [user, seats, claims, kept, record, pages] = await Promise.all([
     d
       .select({ username: schema.users.username, discordId: schema.users.discordId })
       .from(schema.users)
@@ -111,15 +117,32 @@ export async function forgetCharactersOf(
         )
       )
       .orderBy(asc(auditLog.createdAt), sql`rowid`)
+      .all(),
+    d
+      .select({
+        id: wikiPages.id,
+        campaignId: wikiPages.campaignId,
+        title: wikiPages.title,
+        sheetMark: wikiPages.sheetMark
+      })
+      .from(wikiPages)
+      .where(eq(wikiPages.playerId, person))
       .all()
   ])
 
   // Whose each name last was at each table: the record in order, then the signups and the seats as they are.
   const last = new Map<string, boolean>()
+  // A wiki's page has its character's name as a title, and a hash of the sheet.
+  const titled = new Map<string, boolean>()
+  const sheets = new Map<string, boolean>()
   const at = (campaignId: string, name: string) => JSON.stringify([campaignId, name])
   const note = (campaignId: string, played: Played | null) => {
     const whose = played === null ? null : owned(site, played)
-    if (played?.name && whose !== null) last.set(at(campaignId, played.name), whose)
+    if (played === null || whose === null) return
+    if (played.sheet !== null) sheets.set(played.sheet, whose)
+    if (played.name === null) return
+    last.set(at(campaignId, played.name), whose)
+    titled.set(at(campaignId, nameKey(titleOf(played.name))), whose)
   }
   for (const { campaignId, detail } of record)
     for (const side of SIDES) note(campaignId, playedOn(detail, side))
@@ -129,6 +152,18 @@ export async function forgetCharactersOf(
   const isTheirs = (campaignId: string, played: Played): boolean =>
     owned(site, played) ??
     (played.name !== null && (last.get(at(campaignId, played.name)) ?? known.has(played.name)))
+
+  const marks = new Map<string, boolean>()
+  for (const [sheet, whose] of sheets) marks.set(await fingerprint(sheet), whose)
+  const knownTitles = new Set([...known].map(name => nameKey(titleOf(name))))
+  const theirPages = pages.filter(({ campaignId, title, sheetMark }) => {
+    const byName = titled.get(at(campaignId, nameKey(title)))
+    return (
+      (sheetMark === null ? undefined : marks.get(sheetMark)) ??
+      byName ??
+      knownTitles.has(nameKey(title))
+    )
+  })
 
   const writes: BatchItem<'sqlite'>[] = []
   for (const seat of seats) {
@@ -213,8 +248,15 @@ export async function forgetCharactersOf(
     )
   }
 
+  // With the seats: a page whose character still has one is made again as the wiki is read.
+  for (const { id } of theirPages) writes.push(d.delete(wikiPages).where(eq(wikiPages.id, id)))
+  const pictures = await picturesOf(
+    env,
+    theirPages.map(page => page.id)
+  )
   const [first, ...rest] = writes
   if (first === undefined) return
   await d.batch([first, ...rest])
+  await dropPictures(env, person, pictures)
   resetCmsCache()
 }

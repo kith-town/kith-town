@@ -24,18 +24,3 @@ export function ToTable({ kind, id, ...rest }: Common & { kind: Kind | string; i
     <Link to="/table/$kind/$id" params={{ kind, id }} {...rest} />
   )
 }
-
-export function ToPage({
-  kind,
-  id,
-  slug,
-  title,
-  ...rest
-}: Common & { kind: Kind | string; id: string; slug: string; title?: string }) {
-  const search = title ? { title } : {}
-  return kind === 'campaign' ? (
-    <Link to="/games/$slug/$page" params={{ slug: id, page: slug }} search={search} {...rest} />
-  ) : (
-    <Link to="/table/$kind/$id/$slug" params={{ kind, id, slug }} search={search} {...rest} />
-  )
-}

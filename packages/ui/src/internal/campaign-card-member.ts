@@ -47,7 +47,7 @@ export interface MemberTable {
   readonly recent: readonly {
     readonly number: number | null
     /** Oldest first, as Kith lists them. */
-    readonly recaps: readonly { readonly body: string }[]
+    readonly recaps: readonly { readonly body: string; readonly byPlayer?: boolean }[]
   }[]
 }
 
@@ -63,8 +63,8 @@ export function memberCampaign(table: MemberTable): CampaignCardData {
   const now = Date.now() / 1000
   const quorum = next?.quorum
   const played = table.recent.find(session => session.recaps.length > 0)
-  // Kith lists a session's recaps oldest first: the card shows the latest.
-  const recap = played?.recaps.at(-1)
+  // Kith lists a session's recaps oldest first: the card shows its GM's latest, or a player's.
+  const recap = played?.recaps.filter(one => !one.byPlayer).at(-1) ?? played?.recaps.at(-1)
   const channel = table.channel
   return {
     slug: table.campaignId,

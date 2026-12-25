@@ -30,14 +30,14 @@ function Known({ overview }: { overview: boolean }) {
   const conduct = useCampaignConduct(slug)
   if (conduct.isLoading) return <CampaignSide overview={overview} waiting />
   if (!home) return <PlanLine id={slug} />
-  const { listing, pages, links, member } = home
+  const { listing, links, member } = home
   const where = listing.where === 'voice' ? 'Voice' : listing.where
   const system = listing.system ?? listing.game?.name
   const says = (conduct.data?.campaign ?? null) !== null || Boolean(conduct.data?.gms.length)
   const to = { to: '/games/$slug', params: { slug } } as const
   // For the people in it, both are on the Safety tab.
   const safe = { to: '/games/$slug/safety', params: { slug } } as const
-  const any = plays || says || pages.length > 0 || links.length > 0
+  const any = plays || says || links.length > 0
   return (
     <>
       {listing.heroUrl ? (
@@ -63,11 +63,6 @@ function Known({ overview }: { overview: boolean }) {
             {says ? (
               <Link {...(safety ? safe : to)} activeOptions={{ includeHash: true }} hash="conduct">
                 Code of conduct
-              </Link>
-            ) : null}
-            {pages.length ? (
-              <Link {...to} activeOptions={{ includeHash: true }} hash="pages">
-                <Counted count={pages.length}>Pages</Counted>
               </Link>
             ) : null}
             {links.length ? (

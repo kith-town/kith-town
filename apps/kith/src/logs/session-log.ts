@@ -15,6 +15,8 @@ export interface SessionLog {
   sessionId: string
   author: string
   body: string
+  /** 1 for a player's own, under the GM's. */
+  byPlayer: number
   createdAt: number
 }
 
@@ -29,7 +31,11 @@ export async function addSessionLog(
 
   const [row] = await db(env)
     .insert(schema.sessionLogs)
-    .values({ sessionId: entry.sessionId, author: entry.authorId, body })
+    .values({
+      sessionId: entry.sessionId,
+      author: entry.authorId,
+      body
+    })
     .returning()
 
   return row
