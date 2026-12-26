@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { useCampaign, meets, untilBack } from '../campaign.ts'
 import { useCampaignConduct } from '../conduct.ts'
 import { useCampaignPlan } from '../api.ts'
 import { useInviteLink } from '../roster.ts'
 import { GhostLines } from './Ghosts.tsx'
+import { keepRow, wasRowless } from '../was-signed-in.ts'
 import { STATE } from './Lifecycle.tsx'
 import { Counted, SideNav } from './SideNav.tsx'
 
@@ -13,12 +14,14 @@ import { Counted, SideNav } from './SideNav.tsx'
  * again. On a phone the links alone, in one row, over the Overview they are on.
  */
 export function CampaignSide({ overview, waiting }: { overview: boolean; waiting: boolean }) {
+  const { slug } = useCampaign()
+  const [rowless] = useState(() => wasRowless(slug))
   return waiting ? (
     <>
       <div className="beside-only">
         <GhostLines />
       </div>
-      {overview ? <div className="side-room" /> : null}
+      {overview && !rowless ? <div className="side-room" /> : null}
     </>
   ) : (
     <Known overview={overview} />
@@ -26,18 +29,21 @@ export function CampaignSide({ overview, waiting }: { overview: boolean; waiting
 }
 
 function Known({ overview }: { overview: boolean }) {
-  const { slug, home, runs, plays, safety } = useCampaign()
+  const { slug, home, runs, safety } = useCampaign()
   const conduct = useCampaignConduct(slug)
+  // For the people in it, that is on the Safety tab.
+  const says =
+    !safety && ((conduct.data?.campaign ?? null) !== null || Boolean(conduct.data?.gms.length))
+  const any = home ? says || home.links.length > 0 : undefined
+  useEffect(() => {
+    if (any !== undefined && !conduct.isLoading) keepRow(slug, any)
+  }, [slug, any, conduct.isLoading])
   if (conduct.isLoading) return <CampaignSide overview={overview} waiting />
   if (!home) return <PlanLine id={slug} />
-  const { listing, links, member } = home
+  const { listing, links } = home
   const where = listing.where === 'voice' ? 'Voice' : listing.where
   const system = listing.system ?? listing.game?.name
-  const says = (conduct.data?.campaign ?? null) !== null || Boolean(conduct.data?.gms.length)
   const to = { to: '/games/$slug', params: { slug } } as const
-  // For the people in it, both are on the Safety tab.
-  const safe = { to: '/games/$slug/safety', params: { slug } } as const
-  const any = plays || says || links.length > 0
   return (
     <>
       {listing.heroUrl ? (
@@ -62,14 +68,8 @@ function Known({ overview }: { overview: boolean }) {
       {any ? (
         <SideNav label="On the campaign’s page" beside={!overview}>
           <div>
-            <h2>{member || runs ? 'For players' : 'About the campaign'}</h2>
-            {plays ? (
-              <Link {...safe} activeOptions={{ includeHash: true }} hash="lines">
-                Lines and veils
-              </Link>
-            ) : null}
             {says ? (
-              <Link {...(safety ? safe : to)} activeOptions={{ includeHash: true }} hash="conduct">
+              <Link {...to} activeOptions={{ includeHash: true }} hash="conduct">
                 Code of conduct
               </Link>
             ) : null}

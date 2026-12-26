@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { createPortal } from 'react-dom'
 import { Button } from '@kithtown/ui/react/button'
 import { Dialog } from '@kithtown/ui/react/dialog'
 import { ASK_MESSAGE_MAX } from '../../../src/campaigns/ask-message.ts'
@@ -26,7 +27,8 @@ export function AskToJoin({
   onSend: () => void
 }) {
   const field = useId()
-  return (
+  // Out of the dark header its button is in, so it is drawn as the page's other windows are.
+  return createPortal(
     <Dialog open={open} heading={`Ask to join ${name}`} onStClose={onClose}>
       <div className="field">
         <label htmlFor={field}>Message to {gm} (optional)</label>
@@ -35,12 +37,8 @@ export function AskToJoin({
           rows={3}
           maxLength={ASK_MESSAGE_MAX}
           value={message}
-          aria-describedby={`${field}-hint`}
           onChange={e => onMessage(e.target.value)}
         />
-        <p className="muted small" id={`${field}-hint`}>
-          Only curious for now? You can say so here.
-        </p>
       </div>
       <Button slot="actions" onClick={onClose}>
         Cancel
@@ -48,6 +46,7 @@ export function AskToJoin({
       <Button slot="actions" variant="primary" onClick={onSend}>
         {send}
       </Button>
-    </Dialog>
+    </Dialog>,
+    document.body
   )
 }

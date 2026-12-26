@@ -7,6 +7,7 @@ import { wikiLinks, withoutLinks } from '@kithtown/core/kith'
 export {
   WIKI_KINDS as KINDS,
   WIKI_LIMITS,
+  WIKI_MARKS,
   WIKI_PICTURE_BYTES,
   WIKI_PICTURE_TYPES,
   kindNamed,
@@ -14,6 +15,7 @@ export {
   nameKey,
   sameName,
   wikiLinks,
+  wikiMark,
   withoutLinks
 } from '@kithtown/core/kith'
 

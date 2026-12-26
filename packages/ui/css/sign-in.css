@@ -225,6 +225,12 @@ st-sign-in [part='provider'][data-provider='discord']:is(:hover, :active) {
   background: var(--st-brand, #2f5d46);
   color: var(--st-on-brand, #ffffff);
 }
+/* A link in a button's place: a page's own rules for links don't reach its words. */
+st-sign-in a[part='submit'] {
+  margin-inline-end: 0.75rem;
+  color: var(--st-on-brand, #ffffff);
+  text-decoration: none;
+}
 :where(st-sign-in) :where([part='submit']):where(:disabled) {
   opacity: 0.6;
   cursor: progress;

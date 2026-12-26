@@ -69,7 +69,7 @@ export function SaveRow({
           <SendButton onClick={onDiscard} sending={saving} disabled={disabled}>
             Discard
           </SendButton>
-          <SubmitButton variant="primary" sending={saving} disabled={disabled}>
+          <SubmitButton sending={saving} disabled={disabled}>
             Save
           </SubmitButton>
         </>

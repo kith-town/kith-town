@@ -76,7 +76,7 @@ test('typing [[ links a page, or adds one, from the keyboard', async ({ page }) 
   })
   await page.goto(`${WIKI}/oda`)
   await page.getByRole('button', { name: 'Edit' }).click()
-  const body = page.getByLabel('What everyone knows')
+  const body = page.getByLabel('Page', { exact: true })
   await body.focus()
   await page.keyboard.type('Runs [[hal')
   await expect(page.getByRole('listbox').locator('[role=option]')).toHaveText([
@@ -163,15 +163,15 @@ test('what is written of a hidden page stays its own when a player’s takes the
   })
   await page.goto(`${WIKI}/oda`)
   await page.getByRole('button', { name: 'Edit' }).click()
-  await page.getByLabel('What everyone knows').fill('Two spies.')
+  await page.getByLabel('Page', { exact: true }).fill('Two spies.')
   now = { ...spy, id: 'p2', version: 'v9', hidden: false, body: 'Kind.' }
   await page.reload()
   await page.getByRole('button', { name: 'Edit' }).click()
-  await expect(page.getByLabel('What everyone knows')).toHaveValue('Kind.')
+  await expect(page.getByLabel('Page', { exact: true })).toHaveValue('Kind.')
   now = spy
   await page.reload()
   await page.getByRole('button', { name: 'Continue' }).click()
-  await expect(page.getByLabel('What everyone knows')).toHaveValue('Two spies.')
+  await expect(page.getByLabel('Page', { exact: true })).toHaveValue('Two spies.')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page).toHaveURL(`${WIKI}/oda-2`)
   expect(saved).toMatchObject([{ id: 'p1', version: 'v1', body: 'Two spies.' }])
@@ -192,15 +192,15 @@ test('a page added from what only the GM reads starts hidden', async ({ page }) 
   await page.getByRole('button', { name: 'Edit' }).click()
   for (const [label, name] of [
     ['GM notes', 'The traitor'],
-    ['What everyone knows', 'Joss']
+    ['Page', 'Joss']
   ] as const) {
-    await page.getByLabel(label).fill('')
-    await page.getByLabel(label).focus()
+    await page.getByLabel(label, { exact: true }).fill('')
+    await page.getByLabel(label, { exact: true }).focus()
     await page.keyboard.type(`[[${name}`)
     await page.keyboard.press('Enter')
     // Twice adds it once.
     await page.getByRole('listbox').getByRole('option', { name: 'Lore' }).dblclick()
-    await expect(page.getByLabel(label)).toHaveValue(`[[${name}]]`)
+    await expect(page.getByLabel(label, { exact: true })).toHaveValue(`[[${name}]]`)
   }
   expect(added).toHaveLength(2)
   expect(added[0]).toMatchObject({ title: 'The traitor', hidden: true })
@@ -225,7 +225,7 @@ test('a page asked for by its name leaves another half-written one alone', async
     .click()
   await page.getByLabel('Title').fill('Cinder Halt')
   await page.goto(`${WIKI}?new=Joss`)
-  await page.getByLabel('What everyone knows').fill('A driver.')
+  await page.getByLabel('Page', { exact: true }).fill('A driver.')
   await page.goto(`${WIKI}?new=`)
   await expect(page.getByLabel('Title')).toHaveValue('Cinder Halt')
 })
@@ -311,7 +311,7 @@ for (const mode of ['light', 'dark'] as const)
       ).toBeLessThanOrEqual(0)
     }
     await page.getByRole('button', { name: 'Edit' }).click()
-    await page.getByLabel('What everyone knows').fill('[[h')
+    await page.getByLabel('Page', { exact: true }).fill('[[h')
     await expect(page.getByRole('listbox')).toBeVisible()
     expect(await axeScan(page)).toEqual([])
   })

@@ -27,8 +27,8 @@ export function SessionLine({
   /** Its GM's word to the party. */
   note?: string | null | undefined
   status?: ReactNode
-  /** Who can't make it: the one thing on it in red. */
-  out?: string | null
+  /** How many are coming, and who can't make it: the one thing on it in red. */
+  out?: ReactNode
   action?: ReactNode
   /** Called off: still on the list, and quieter. */
   off?: boolean

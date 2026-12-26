@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAvailability } from './availability.ts'
 import { api, type Me } from './api.ts'
-import type { Schemas } from './schemas.ts'
+import { useYourConduct } from './conduct.ts'
 
 /** What the Account page reads: one query a panel, and whether they have all answered. */
 
@@ -33,18 +33,6 @@ export const useEmailReminders = () =>
     queryFn: () => api<EmailChoice>('/api/v1/me/email-reminders'),
     retry: false
   })
-
-export function useSetEmailReminders() {
-  const client = useQueryClient()
-  return useMutation({
-    mutationFn: (emailReminders: boolean) => putEmail(emailReminders),
-    onSuccess: now => {
-      client.setQueryData(['email-reminders'], now)
-      // Turned on, the emails need this browser's time zone (`TellZone`).
-      return client.invalidateQueries({ queryKey: ['me'] })
-    }
-  })
-}
 
 /** Choose the zone you see times in, or null for wherever you are. */
 export function useSetTimezone() {
@@ -83,33 +71,39 @@ const putEmail = (emailReminders: boolean) =>
 
 export type HearBy = 'email' | 'discord' | 'here'
 
-/** The one answer to how you want to hear about sessions (`HearHow`), kept as the settings on Account. */
+/**
+ * Which of the three they are on, as the settings behind it stand. Null for any other mix, kept from
+ * when each was a setting of its own: email and DMs both, or DMs only where a GM turned them on.
+ */
+export function hearsBy(email: EmailChoice, dms: DmChoice | undefined): HearBy | null {
+  if (email.emailReminders) return dms?.botDms ? null : 'email'
+  if (!dms?.botDms) return 'here'
+  return dms.always ? 'discord' : null
+}
+
+/** The one answer to how you want to hear about sessions (`HearHow`, and Account). */
 export function useHearBy(discord: boolean) {
   const client = useQueryClient()
   return useMutation({
     mutationFn: async (by: HearBy) => {
-      // One write each, so none is half kept. Email is off until asked for.
+      const emails = client.getQueryData<EmailChoice>(['email-reminders'])?.emailReminders === true
+      // What is asked for goes on before the other goes off, so nothing half kept leaves them unreminded.
       if (by === 'email') await putEmail(true)
-      else if (by === 'discord') await putDms({ botDms: true, always: true })
-      // Kept on Kith.town, nor does a GM's choice send any.
-      else if (discord) await putDms({ botDms: false, always: false, answers: true })
-      else await putEmail(false)
+      if (discord) {
+        const on = by === 'discord'
+        // Kept off, nor does a GM's choice send any.
+        await putDms({ botDms: on, always: on, ...(by === 'here' ? { answers: true } : {}) })
+      }
+      if (by !== 'email' && (emails || !discord)) await putEmail(false)
       return by
     },
     onSettled: () =>
       Promise.all(
+        // Turned on, the emails need this browser's time zone (`TellZone`).
         ['email-reminders', 'bot-dms', 'me'].map(key =>
           client.invalidateQueries({ queryKey: [key] })
         )
       )
-  })
-}
-
-export function useSetBotDms() {
-  const client = useQueryClient()
-  return useMutation({
-    mutationFn: (choice: DmChoice) => putDms(choice),
-    onSuccess: now => client.setQueryData(['bot-dms'], now)
   })
 }
 
@@ -176,6 +170,7 @@ export function useAccountSettled(discord: boolean | undefined): boolean {
     useEmailReminders(),
     useBotDms(discord === true),
     useFeeds(),
+    useYourConduct(),
     useSiteAccounts()
   ].some(query => query.isLoading)
   if (!settled && discord !== undefined && !loading) setSettled(true)

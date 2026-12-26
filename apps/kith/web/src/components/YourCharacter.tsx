@@ -147,9 +147,7 @@ export function YourCharacter({
       </div>
       {save.error ? <Failed>{save.error.message}</Failed> : null}
       <div className="row">
-        <SubmitButton variant="primary" sending={save.isPending}>
-          Save character
-        </SubmitButton>
+        <SubmitButton sending={save.isPending}>Save character</SubmitButton>
         <Button onClick={() => setOpen(false)}>Cancel</Button>
       </div>
     </form>

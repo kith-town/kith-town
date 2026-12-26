@@ -1,10 +1,10 @@
 /**
- * A calendar day in words, `22 December 2026` from `2026-12-22`: the one style
+ * A calendar day in words, `December 22, 2026` from `2026-12-22`: the one style
  * every site writes on a page that is the same for everyone (What's new, a
- * policy's date). It reads the same in every country, unlike 12/22/2026.
+ * policy's date), in the American order its spelling has.
  */
 export function longDay(day: string): string {
-  return inWords(day, 'en-GB')
+  return inWords(day, 'en-US')
 }
 
 function inWords(day: string, locale: string | undefined): string {

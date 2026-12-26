@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { Button } from '@kithtown/ui/react/button'
 import { Month } from '@kithtown/ui/react/month'
 import type { AgendaRow as Row } from '../api.ts'
-import { dayOf, isoDay, sessionOf, spoken, time } from '../format.ts'
+import { dayOf, isoDay, monthName, sessionOf, spoken, time } from '../format.ts'
 import { type PastEntry, shiftMonth, usePastMonth } from '../past.ts'
 import { AgendaRow, statusOf } from './AgendaRow.tsx'
 import { Unloaded } from './Notice.tsx'
@@ -59,13 +59,25 @@ export function AgendaMonth({
   const comingThen = coming.filter(picked)
   return (
     <section className="stack agenda-month" aria-label="Month">
-      <div className="row" style={{ justifyContent: 'space-between' }}>
+      <div className="row gap-8 month-head">
+        <h2>
+          {monthName(shown)} {shown.slice(0, 4)}
+        </h2>
         <Button
           size="sm"
+          label="Earlier month"
           disabled={back && !past.data?.earlier}
           onClick={() => onMonth(shiftMonth(shown, -1))}
         >
-          Earlier month
+          ‹
+        </Button>
+        <Button
+          size="sm"
+          label="Later month"
+          disabled={shown >= last}
+          onClick={() => onMonth(shiftMonth(shown, 1))}
+        >
+          ›
         </Button>
         <span className="muted small">
           {count > 0
@@ -76,13 +88,11 @@ export function AgendaMonth({
                 ? 'Nothing this month in the next six weeks.'
                 : 'Nothing this month.'}
         </span>
-        <Button size="sm" disabled={shown >= last} onClick={() => onMonth(shiftMonth(shown, 1))}>
-          Later month
-        </Button>
       </div>
       <Unloaded what="What you’ve played" query={past} />
       <Month
         month={shown}
+        heading=""
         today={today}
         picked={pickedDay}
         onStPick={event => setDay(event.detail.date === pickedDay ? undefined : event.detail.date)}

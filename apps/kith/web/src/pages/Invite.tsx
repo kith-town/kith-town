@@ -1,6 +1,6 @@
 import { Link, useParams } from '@tanstack/react-router'
 import { Button } from '@kithtown/ui/react/button'
-import { useMe } from '../api.ts'
+import { ApiError, useMe } from '../api.ts'
 import { useInvite, useJoinInvite, type InvitePreview } from '../roster.ts'
 import { Header } from '../components/Header.tsx'
 import { HearHow } from '../components/HearHow.tsx'
@@ -54,6 +54,9 @@ export function Invite() {
   if (!me.data) return <Unreached me={me} />
   const failed = !invite.data && invite.errorUpdateCount > 0
   if (invite.isPending && !failed) return null
+  // No such invite, rather than one Kith.town couldn't be asked about.
+  const refusedLink =
+    !invite.data && invite.error instanceof ApiError && [400, 404].includes(invite.error.status)
 
   return (
     <>
@@ -64,7 +67,18 @@ export function Invite() {
         }
       >
         <div className="stack halves-main">
-          {failed || !invite.data ? (
+          {refusedLink ? (
+            <>
+              <p>The link is cut off or mistyped. Ask your GM to send it again.</p>
+              <Button
+                variant="primary"
+                style={{ alignSelf: 'flex-start' }}
+                href="/games?show=others"
+              >
+                See open campaigns
+              </Button>
+            </>
+          ) : failed || !invite.data ? (
             <Unloaded what="This invite" query={invite} />
           ) : join.data ? (
             <>

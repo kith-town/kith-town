@@ -24,7 +24,7 @@ export function Feedback() {
           {me.data?.signedIn ? <FeedbackForm /> : null}
           {me.data && !me.data.signedIn ? (
             <>
-              <p className="muted">Sign in to send feedback. Your name isn’t on it. Five a day.</p>
+              <p className="muted">Sign in to send feedback. Sent without your name.</p>
               <div className="row">
                 <Button variant="primary" href={signInHref()}>
                   Sign in
@@ -111,9 +111,7 @@ function FeedbackForm() {
         {send.error ? <Failed>{send.error.message}</Failed> : null}
         {sent ? <p className="notice">Thanks. It’s sent within the hour.</p> : null}
         <div className="row">
-          <SubmitButton variant="primary" sending={send.isPending}>
-            Send
-          </SubmitButton>
+          <SubmitButton sending={send.isPending}>Send</SubmitButton>
         </div>
       </form>
     </section>

@@ -51,7 +51,7 @@ export function InboxPoll({
       {!item.over && item.closesAt
         ? `${item.asks ? 'Answer' : 'Its players can answer'} by ${stamp(item.closesAt)}. `
         : null}
-      {item.settles ? 'It’s yours to settle.' : null}
+      {item.settles && !item.closeOnly ? 'Pick a date.' : null}
     </>,
     open ? null : (
       <span slot="actions">
@@ -177,7 +177,7 @@ function Dates({
         </p>
       ) : null}
       <div className="row">
-        <SubmitButton variant="primary" sending={answer.isPending}>
+        <SubmitButton sending={answer.isPending}>
           {ticked.length > 0 ? 'Save my dates' : 'None of these work'}
         </SubmitButton>
         <SendButton sending={answer.isPending} onClick={close}>

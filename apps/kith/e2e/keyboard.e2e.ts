@@ -77,7 +77,7 @@ test('a form that takes its button’s place takes the keyboard, and gives it ba
     'GET /session': SIGNED_IN,
     'GET /me/conduct': { yours: null }
   })
-  await page.goto('/coc')
+  await page.goto('/account')
   await page.getByRole('button', { name: 'Write yours' }).press('Enter')
   await expect(page.getByLabel('Your code of conduct')).toBeFocused()
   await page.getByRole('button', { name: 'Cancel' }).press('Enter')
@@ -150,6 +150,7 @@ test('each panel of a campaign is a heading, without what is said beside it', as
     'GET /campaigns/lantern/plan': { ...plan([]), nextStates: ['HIATUS'] }
   })
   await page.goto('/games/lantern/sessions')
+  await page.getByRole('button', { name: 'Add a session' }).click()
   await expect(page.getByRole('heading', { level: 2, name: 'Add a session' })).toBeVisible()
   await page.getByRole('link', { name: 'Settings' }).click()
   await expect(

@@ -97,7 +97,7 @@ describe('the panel', () => {
       links: { label: string; url: string }[]
     }
 
-    expect(body.links.map(link => link.label)).toEqual(['Everything', 'Age of Umbra'])
+    expect(body.links.map(link => link.label)).toEqual(['All your sessions', 'Age of Umbra'])
     expect(body.links[0]?.url).toBe('https://kith.test/ics/tok-ada/all.ics')
     expect(body.links[1]?.url).toBe('https://kith.test/ics/tok-ada/campaign/umbra.ics')
   })
@@ -120,7 +120,20 @@ describe('the panel', () => {
     const body = (await (await send('GET', '/console/me/feeds', 'ada')).json()) as {
       links: { label: string }[]
     }
-    expect(body.links.map(link => link.label)).toEqual(['Everything', 'Age of Umbra'])
+    expect(body.links.map(link => link.label)).toEqual(['All your sessions', 'Age of Umbra'])
+  })
+
+  it('leaves a concluded campaign off, whose old address still answers', async () => {
+    await signedIn('ada', 'tok-ada')
+    await addCampaign('umbra')
+    await db(env).insert(schema.campaignMembers).values({ campaignId: 'umbra', userId: 'ada' })
+    await env.DB.prepare(`UPDATE campaigns SET state = 'CONCLUDED' WHERE id = 'umbra'`).run()
+
+    const body = (await (await send('GET', '/console/me/feeds', 'ada')).json()) as {
+      links: { label: string }[]
+    }
+    expect(body.links.map(link => link.label)).toEqual(['All your sessions'])
+    expect((await feed('tok-ada', 'campaign/umbra.ics')).status).toBe(200)
   })
 
   it('builds the URLs from the request origin, not from a hardcoded host', async () => {
@@ -143,7 +156,7 @@ describe('the panel', () => {
     // Somebody who does not know a subscribed feed refreshes overnight reads a
     // correct feed as a broken one.
     expect(body.lag).toBe(LAG)
-    expect(body.lag).toContain('eight to twenty-four hours')
+    expect(body.lag).toContain('a day')
   })
 
   it("is the holder's own, read off the cookie and never off a query string", async () => {

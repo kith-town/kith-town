@@ -79,7 +79,7 @@ const rules = speculationRulesScript({ exclude: ['/app/*', '/api/*'] })
 
 `@kithtown/astro/changelog` turns `main`'s history into a changelog at build time, so a player who visits once a session can see what moved. `readChangelog(cwd, { scopes, repo })` keeps the `feat`, `fix` and `perf` squash titles under the site's own scopes, one entry a day, newest first, each pull request linked. `changelogItemHtml` renders one item's links. A build with no history gets an empty list, never an error, so clone with full history (`fetch-depth: 0`) where the page matters.
 
-`readReleaseNotes(cwd, { scopes })` reads words written for players instead: each `Release note:` line in a change's commit message, as `Release note (improved): **Agenda.** One line a session.` The kind is `new`, `improved` or `fixed`, or follows from the title's type. Changes from before the site's first note keep their titles, or are left out with `titles: false`; after it, a change without one isn't told. `words` rewords a note already merged, or leaves it out.
+`readReleaseNotes(cwd, { scopes })` reads words written for players instead: each `Release note:` line in a change's commit message, as `Release note (improved): The agenda has one line a session.` The kind is `new`, `improved` or `fixed`, or follows from the title's type. Changes from before the site's first note keep their titles, or are left out with `titles: false`; after it, a change without one isn't told. `words` rewords a note already merged, or leaves it out.
 
 ## Service worker
 

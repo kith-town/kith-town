@@ -89,6 +89,7 @@ test('skipping dates names the sessions before it calls them off', async ({ page
   })
   await page.goto('/games/lantern/sessions')
   const range = { from: dayOf(WEEK), until: BACK }
+  await page.getByRole('button', { name: 'Skip dates' }).click()
   await page.getByLabel('First day').fill(range.from)
   await page.getByLabel('Last day').fill(range.until)
   await page.getByRole('button', { name: 'Skip these dates' }).click()
@@ -126,7 +127,7 @@ test('a session takes a note for the party', async ({ page }) => {
 })
 
 for (const canEdit of [true, false])
-  test(`empty Links ${canEdit ? 'invite its GM to add one' : 'are left out for a player'}`, async ({
+  test(`empty Links are left out${canEdit ? ', and its GM can add one' : ' for a player'}`, async ({
     page
   }) => {
     await standIn(page, {
@@ -136,7 +137,6 @@ for (const canEdit of [true, false])
     })
     await page.goto('/games/lantern-road')
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-    const shown = canEdit ? 1 : 0
-    await expect(page.getByRole('button', { name: 'Add a link' })).toHaveCount(shown)
-    await expect(page.getByRole('heading', { name: 'Links', exact: true })).toHaveCount(shown)
+    await expect(page.getByRole('button', { name: 'Add a link' })).toHaveCount(canEdit ? 1 : 0)
+    await expect(page.getByRole('heading', { name: 'Links', exact: true })).toHaveCount(0)
   })

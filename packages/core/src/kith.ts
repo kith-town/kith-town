@@ -113,9 +113,11 @@ export type {
   WikiKind,
   WikiLink,
   WikiList,
+  WikiMark,
   WikiMention,
   WikiPage,
   WikiRow,
+  WikiSelection,
   WikiView,
   WikiWriting
 } from './kith-wiki'
@@ -129,9 +131,11 @@ export {
   sameName,
   WIKI_KINDS,
   WIKI_LIMITS,
+  WIKI_MARKS,
   WIKI_PICTURE_BYTES,
   WIKI_PICTURE_TYPES,
   wikiLinks,
+  wikiMark,
   wikiQuery,
   wikiViewOf,
   withoutLinks

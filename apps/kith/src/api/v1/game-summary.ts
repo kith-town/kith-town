@@ -18,6 +18,9 @@ export const GameSummary = z
     players: z.number().int(),
     capacity: z.number().int().nullable(),
     next: z.number().int().nullable(),
+    played: z.number().int().nullable().openapi({
+      description: 'How many sessions a concluded campaign of yours played.'
+    }),
     mine: z.boolean(),
     askedAt: z.number().int().nullable().openapi({
       description: 'When you asked to join it, while its GM has yet to answer.'

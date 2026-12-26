@@ -3,6 +3,8 @@ import type { WikiRow } from '../wiki.ts'
 /** What each kind is drawn as where a page has no picture. One of the campaign's own is a page. */
 const SHAPES: Record<string, string> = {
   character: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 21c0-5 3-8 8-8s8 3 8 8',
+  // A mask, as somebody the GM plays.
+  npc: 'M4 5c5 2 11 2 16 0v7c0 5-4 8-8 9-4-1-8-4-8-9zM7.500 11h3M13.500 11h3M9 16c2 1.500 4 1.500 6 0',
   place:
     'M12 21s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12zM12 6.500a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5',
   item: 'm12 3 8 5v8l-8 5-8-5V8zM4 8l8 5 8-5M12 13v8',
@@ -25,7 +27,7 @@ export function WikiPicture({ page }: { page: Pick<WikiRow, 'pictureUrl' | 'kind
       {page.pictureUrl ? (
         <img src={page.pictureUrl} alt="" loading="lazy" />
       ) : (
-        <Drawn d={SHAPES[page.kind === 'npc' ? 'character' : page.kind] ?? PAGE} />
+        <Drawn d={SHAPES[page.kind] ?? PAGE} />
       )}
     </span>
   )

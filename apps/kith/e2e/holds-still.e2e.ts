@@ -99,7 +99,15 @@ const SESSION = {
   campaignId: 'lantern-road',
   rosterSize: 5,
   tally: { in: 3, out: 0, maybe: 1, noReply: 1 },
-  quorum: { rule: 'count', required: 3, saidIn: 3, roster: 5, met: true, confirmed: false },
+  quorum: {
+    rule: 'count',
+    required: 3,
+    saidIn: 3,
+    saidOut: 0,
+    roster: 5,
+    met: true,
+    confirmed: false
+  },
   inJeopardy: false,
   mine: true,
   canAnswer: true,
@@ -130,10 +138,12 @@ test('home leads with the next session, in place from the moment it is drawn', a
   await expect(page.locator('main h1')).toHaveText('')
   await expect(page.locator('.ghost-card')).toHaveCount(3)
   release()
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('The Lantern Road')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Thu, Jan 1, 12:00 AM')
+  await expect(page.locator('.halves-head').getByRole('link')).toHaveText('The Lantern Road')
   const lead = page.locator('.next-session')
-  await expect(lead).toContainText('Session 4, The Old Pier')
-  await expect(lead).toContainText('3 in, 1 maybe, 1 to answer')
+  await expect(lead).toContainText('Session 4')
+  await expect(lead).toContainText('The Old Pier')
+  await expect(lead).toContainText('3 coming, 1 maybe, 1 to answer')
   await expect(lead.getByRole('button', { name: 'In', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true'
@@ -151,7 +161,6 @@ test('home counts silence as in where the campaign does', async ({ page }) => {
   release()
   await page.goto('/')
   const lead = page.locator('.next-session')
-  await expect(lead.getByRole('img', { name: / 0 out, 0 no reply/ })).toBeVisible()
   await expect(lead).not.toContainText('to answer')
   await expect(lead.getByRole('button', { name: 'I can’t make it' })).toBeVisible()
 })
@@ -517,7 +526,7 @@ test('I can’t make it changes the button’s words and moves nothing', async (
     member: true,
     canEdit: false,
     roster: [],
-    upcoming: [row],
+    upcoming: [row, { ...row, sessionId: 's2', startsAt: NEXT + 604_800, endsAt: NEXT + 619_200 }],
     past: [],
     canName: false,
     calendarUrl: null,
@@ -572,7 +581,6 @@ for (const [path, held, answers = AT_HOME] of [
   ['/', ['h1', '.side-parts', '.halves-main'], FREE],
   ['/', ['.side-parts', '.halves-main'], LONG_NAMED],
   ['/games/lantern-road', ['.table-tabs a:last-child', '.halves-main'], LONG_NAMED],
-  ['/coc', ['.halves-main']],
   ['/agenda', ['.halves-side a:last-child', '.halves-main', '.st-stands']],
   ['/account', ['.halves-side a:last-child', '.halves-main', 'p.st-stands']],
   ['/games/lantern-road', ['.table-tabs a:last-child', '.halves-main']]

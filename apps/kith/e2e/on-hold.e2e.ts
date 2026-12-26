@@ -17,7 +17,6 @@ for (const [name, over, says] of [
     { myIntent: 'out', excused: true },
     'On hold until the GM decides.'
   ],
-  ['a GM with nothing to answer', { role: 'gm', canAnswer: false }, 'on hold until you decide'],
   ['a player, with a poll open', { moving: true }, 'on hold while the party picks another date']
 ] as const) {
   test(`on hold, ${name} reads what happens next`, async ({ page }) => {
@@ -39,6 +38,32 @@ for (const [name, over, says] of [
     await expect(only).not.toContainText('decide')
   })
 }
+
+test('on Home, a GM decides a session on hold there and then', async ({ page }) => {
+  let played = false
+  await standIn(page, {
+    'GET /session': SIGNED_IN,
+    'GET /me': me,
+    'GET /me/tables': tables,
+    'GET /agenda': { asOf: NOW, rows: [row(4, WEEK, { ...held, role: 'gm', canAnswer: false })] },
+    'GET /sessions/s4/plan': session(4, WEEK, {
+      state: 'JEOPARDY',
+      roster: [{ ...session(4, WEEK).roster[0], intent: 'out' }],
+      can: { ...session(4, WEEK).can, playWithout: true }
+    }),
+    'POST /sessions/s4/play': route => {
+      played = true
+      return route.fulfill({ json: {} })
+    }
+  })
+  await page.goto('/')
+  const next = page.locator('.next-session')
+  for (const name of ['Change the date', 'Call it off'])
+    await expect(next.getByRole('button', { name })).toBeVisible()
+  await next.getByRole('button', { name: 'Play without them' }).click()
+  await page.locator('st-confirm[open]').getByRole('button', { name: 'Play without them' }).click()
+  await expect.poll(() => played).toBe(true)
+})
 
 test('out while a date poll is open claims no hold on one that is still on', async ({ page }) => {
   await standIn(page, {

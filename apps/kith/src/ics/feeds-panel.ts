@@ -1,5 +1,5 @@
 import type { PersonId } from '../people.ts'
-import { and, asc, eq, isNull } from 'drizzle-orm'
+import { and, asc, eq, isNull, ne } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
 import { feedShows } from './feed.ts'
@@ -34,8 +34,7 @@ export interface FeedsPanel {
   lag: string
 }
 
-export const LAG =
-  'Google refreshes a subscribed ICS feed every eight to twenty-four hours, so a change made now usually shows up there tomorrow.'
+export const LAG = 'Google can take a day to show a change.'
 
 export async function feedsPanel(
   env: Env,
@@ -58,7 +57,14 @@ export async function feedsPanel(
     })
     .from(schema.campaignMembers)
     .innerJoin(schema.campaigns, eq(schema.campaignMembers.campaignId, schema.campaigns.id))
-    .where(and(eq(schema.campaignMembers.userId, userId), isNull(schema.campaigns.offAt)))
+    .where(
+      and(
+        eq(schema.campaignMembers.userId, userId),
+        isNull(schema.campaigns.offAt),
+        // Not offered once it's over. The address somebody already has goes on working.
+        ne(schema.campaigns.state, 'CONCLUDED')
+      )
+    )
     .orderBy(asc(schema.campaigns.name))
     .all()
   // The same tables the feeds themselves carry: a test table only for its GMs.
@@ -70,7 +76,7 @@ export async function feedsPanel(
 
   return {
     links: [
-      { label: 'Everything', url: `${base}/all.ics` },
+      { label: 'All your sessions', url: `${base}/all.ics` },
       ...campaigns.map(campaign => ({
         label: campaign.name,
         url: `${base}/campaign/${encodeURIComponent(campaign.id)}.ics`

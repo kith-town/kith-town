@@ -37,18 +37,18 @@ import { StElement, define, emit } from '../internal/element'
 import { fieldProblems, hidePasswords, signInField } from '../internal/sign-in-field'
 import { SIGN_IN_PATHS } from '../internal/sign-in-paths'
 import type { SignInPaths } from '../internal/sign-in-paths'
-import { FROM_EMAIL, SIGNED_IN, submitWords, VIEWS, viewHeading } from '../internal/sign-in-views'
-import type { SignInView } from '../internal/sign-in-views'
+import * as views from '../internal/sign-in-views'
+import type { SignInView, Status } from '../internal/sign-in-views'
 import { sitePathOf, withTo } from '../internal/site-path'
 import { tokens } from '../internal/styles'
+
+const { FROM_EMAIL, NO_TOKEN, SIGNED_IN, submitWords, VIEWS, viewHeading } = views
 
 export { SIGN_IN_PATHS, sitePathOf }
 export type { SignInPaths, SignInView }
 
 /** A way in it can offer. */
 export type SignInMethod = 'email' | 'google' | 'discord'
-
-type Status = { readonly tone: 'error' | 'ok'; readonly text: string } | null
 
 export class StSignIn extends StElement {
   static override styles: CSSResultGroup = [
@@ -208,11 +208,6 @@ export class StSignIn extends StElement {
     return this.account ? this.#emailToken() : null
   }
 
-  static readonly #noToken: Status = {
-    tone: 'error',
-    text: 'This page needs the link from your email. Open it again from there.'
-  }
-
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (!VIEWS.includes(this.view)) this.view = 'sign-in'
     if (changed.has('view')) {
@@ -228,7 +223,7 @@ export class StSignIn extends StElement {
         this.view === 'sign-in'
           ? null
           : FROM_EMAIL.includes(this.view) && this.#emailToken() === null
-            ? StSignIn.#noToken
+            ? NO_TOKEN
             : null
     }
   }
@@ -393,7 +388,7 @@ export class StSignIn extends StElement {
   async #verify(): Promise<void> {
     if (this.#verifying) return
     if (this.#emailToken() === null) {
-      this.status = StSignIn.#noToken
+      this.status = NO_TOKEN
       return
     }
     this.#verifying = true
@@ -546,7 +541,9 @@ export class StSignIn extends StElement {
         ${this.heading ? nothing : this.#switch('sign-up', this.signUpHref, 'Create an account')}
       </p>`
     if (FROM_EMAIL.includes(this.view) && !this.verified && this.status !== null)
-      return html`<p>${this.#switch('sign-in', this.signInHref, 'Sign in')}</p>`
+      return html`<p>
+        ${this.view === 'reset' && this.#emailToken() === null ? this.#switch('forgot', this.forgotHref, 'Email me a new link', 'submit') : nothing} ${this.#switch('sign-in', this.signInHref, 'Sign in')}
+      </p>`
     if (this.view === 'forgot' || (this.view === 'sign-up' && !this.heading))
       return html`<p>${this.#switch('sign-in', this.signInHref, 'Back to sign in')}</p>`
     return nothing

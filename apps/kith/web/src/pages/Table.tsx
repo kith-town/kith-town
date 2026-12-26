@@ -178,9 +178,7 @@ export function NewLink({
       </div>
       {edits.addLink.error ? <Failed>{edits.addLink.error.message}</Failed> : null}
       <div className="row">
-        <SubmitButton variant="primary" sending={edits.addLink.isPending}>
-          Add the link
-        </SubmitButton>
+        <SubmitButton sending={edits.addLink.isPending}>Add the link</SubmitButton>
         <Button type="button" onClick={() => setOpen(false)}>
           Cancel
         </Button>

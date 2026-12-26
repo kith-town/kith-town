@@ -413,7 +413,7 @@ describe('accepting sign-ups', () => {
     expect(await listing()).toMatchObject({ open: false })
     const refused = await press(NEW, 'seat')
     expect(refused.status).toBe(409)
-    expect(JSON.stringify(await refused.json())).toContain('isn’t accepting sign-ups')
+    expect(JSON.stringify(await refused.json())).toContain('isn’t accepting signups')
     expect((await follow(NEW)).status).toBe(200)
 
     await accept(GM, true)

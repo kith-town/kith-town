@@ -3,14 +3,14 @@ import { Button, type ButtonVariant } from '@kithtown/ui/react/button'
 import { usePressed } from './SendButton.tsx'
 
 /**
- * A form's submit button: the kit's button, plus a hidden native one in front
+ * A form's submit button, its one filled button: the kit's button, plus a hidden native one in front
  * of it. The kit's button is a custom element, which a browser doesn't count
  * as the form's default button, so without the native one Enter in a field
  * would stop submitting (or would submit while the button is disabled).
  * `sending` as on `SendButton`.
  */
 export function SubmitButton({
-  variant,
+  variant = 'primary',
   sending = false,
   disabled = false,
   children
@@ -33,7 +33,7 @@ export function SubmitButton({
         onClick={press}
       />
       <Button
-        {...(variant ? { variant } : {})}
+        variant={variant}
         type="submit"
         busy={mine}
         disabled={!mine && (sending || disabled)}

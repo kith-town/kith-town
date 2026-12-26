@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { useParams } from '@tanstack/react-router'
 import { outOf, useSessionPlan, type SessionPlan } from '../session.ts'
 import { Recaps, WhoCame } from '../components/PlayedSession.tsx'
@@ -11,7 +11,7 @@ import { SessionNote } from '../components/SessionNote.tsx'
 import { useIntent } from '../api.ts'
 import { useCampaign } from '../campaign.ts'
 import { Answers, silenceIsYes, takesAnswers } from '../components/AgendaRow.tsx'
-import { TheirAnswer, usePartyOf } from '../components/TheirAnswer.tsx'
+import { comingCount, TheirAnswer, usePartyOf } from '../components/TheirAnswer.tsx'
 
 /** How it stands, where that isn't the usual: simply on. */
 const STATE: Record<string, string> = {
@@ -22,14 +22,12 @@ const STATE: Record<string, string> = {
 }
 
 /** Where it stands, in words. */
-function standing(plan: SessionPlan): string {
+function standing(plan: SessionPlan): string | null {
   const q = plan.quorum
   const out = listed(outOf(plan))
   if (plan.state === 'CANCELLED') return 'It’s called off.'
-  if (plan.state === 'PLAYED') {
-    const missed = plan.roster.filter(r => r.attended === false).length
-    return `${plan.roster.filter(r => r.attended).length} came${missed ? `, ${missed} didn’t` : ''}.`
-  }
+  // Under Who came.
+  if (plan.state === 'PLAYED') return null
   if (plan.openPollIds.length)
     return plan.state === 'JEOPARDY'
       ? 'It’s on hold while the party picks another date.'
@@ -39,10 +37,31 @@ function standing(plan: SessionPlan): string {
       plan.can.unlock ? ' Answers are closed until you unlock it.' : ''
     }`
   if (q.rule !== 'unanimous')
-    return `${q.saidIn} in${q.required ? ` of the ${q.required} it needs` : ''}.`
+    return q.required ? `${q.saidIn} of the ${q.required} it needs said they’re coming.` : null
   if (!q.met)
     return `${listed(holdingUp(plan)) || 'Somebody'} can’t make it, so it’s on hold until you decide.`
   return out ? `It’s on without ${out}.` : 'Nobody’s said they can’t make it.'
+}
+
+/** Where it stands, with the way to it on Discord. */
+function Standing({ plan }: { plan: SessionPlan }) {
+  const links = [
+    plan.threadUrl ? { to: plan.threadUrl, label: 'Discord thread' } : null,
+    plan.eventUrl ? { to: plan.eventUrl, label: 'Discord event' } : null
+  ].filter(link => link !== null)
+  const says = standing(plan)
+  if (!says && !links.length) return null
+  return (
+    <p className="muted small">
+      {says}
+      {links.map((link, i) => (
+        <Fragment key={link.label}>
+          {i ? ' · ' : ' '}
+          <a href={link.to}>{link.label}</a>
+        </Fragment>
+      ))}
+    </p>
+  )
 }
 
 /**
@@ -123,21 +142,7 @@ export function SessionBody({
             {plan.location ? <p>{plan.location}</p> : null}
             <SessionNote note={plan.note} />
           </div>
-          <p className="muted small">
-            {standing(plan)}
-            {plan.threadUrl ? (
-              <>
-                {' '}
-                <a href={plan.threadUrl}>Discord thread</a>
-              </>
-            ) : null}
-            {plan.eventUrl ? (
-              <>
-                {' · '}
-                <a href={plan.eventUrl}>Discord event</a>
-              </>
-            ) : null}
-          </p>
+          <Standing plan={plan} />
           {away && plan.state !== 'CANCELLED' && plan.state !== 'PLAYED' ? (
             <p>{awayWords(away)} that day, with no answer yet.</p>
           ) : null}
@@ -150,16 +155,18 @@ export function SessionBody({
         <section className="panel">
           <div className="panel-head label">
             <h2>Who’s coming</h2>
+            {plan.state === 'CANCELLED' ? null : (
+              <strong className="num head-count">{comingCount(plan)}</strong>
+            )}
           </div>
           <YourAnswer sessionId={plan.sessionId} />
           {party.length ? (
             <ul className="short-rows ruled">
-              {party.map(({ who, gm, face }) => (
-                <li key={who.userId}>
+              {party.map(({ who, gm, face, names }) => (
+                <li key={who.userId} className={gm ? 'gm' : undefined}>
                   {face}
                   <div className="short-row-words">
-                    <strong>{who.name}</strong>
-                    {gm ? <span className="gm-word"> GM</span> : null}
+                    {names}
                     {who.note && !who.ghost ? <p className="muted">{who.note}</p> : null}
                   </div>
                   <TheirAnswer plan={plan} who={who} />

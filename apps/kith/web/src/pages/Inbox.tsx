@@ -124,12 +124,12 @@ const WAITED_ON: ReadonlySet<InboxItem['kind']> = new Set([
 const GROUPS = [
   {
     id: 'waiting',
-    name: 'Someone is waiting',
+    name: 'Waiting on you',
     has: (item: InboxItem) => WAITED_ON.has(item.kind)
   },
   {
     id: 'later',
-    name: 'When you have time',
+    name: 'Later',
     has: (item: InboxItem) => !WAITED_ON.has(item.kind)
   }
 ]

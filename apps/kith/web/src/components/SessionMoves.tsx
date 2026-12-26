@@ -44,7 +44,7 @@ export const holdingUp = (plan: SessionPlan) =>
   outOf({ ...plan, roster: plan.roster.filter(r => !r.excused) })
 
 /** What going ahead is called: once whoever was out is back in, it's without nobody. */
-const playLabel = (plan: SessionPlan) =>
+export const playLabel = (plan: SessionPlan) =>
   holdingUp(plan).length ? 'Play without them' : 'Play as planned'
 
 /** The asks before an action the table hears about. */
@@ -207,17 +207,18 @@ export function SessionMoves({
           </SendButton>
         ) : null}
         {plan.can.cancel ? (
-          <SendButton type="button" sending={act.isPending} onClick={() => setAsking('cancel')}>
+          <SendButton
+            type="button"
+            variant="quiet"
+            className="call-off"
+            sending={act.isPending}
+            onClick={() => setAsking('cancel')}
+          >
             {CALL_OFF}
           </SendButton>
         ) : null}
         {plan.can.neverHappened ? (
-          <SendButton
-            type="button"
-            variant="danger"
-            sending={act.isPending}
-            onClick={() => setAsking('never')}
-          >
+          <SendButton type="button" sending={act.isPending} onClick={() => setAsking('never')}>
             It never happened
           </SendButton>
         ) : null}

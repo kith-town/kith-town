@@ -439,7 +439,7 @@ export class StSafety extends StElement {
         <input id="subject" part="input" name="body" required maxlength=${LINE_MAX} autocomplete="off" />
       </label>
       <div class="acts">
-        <st-button type="submit" variant="primary" ?disabled=${this.busy}>Add as a line</st-button>
+        <st-button type="submit" ?disabled=${this.busy}>Add as a line</st-button>
         <st-button
           ?disabled=${this.busy}
           @click=${(event: Event) =>

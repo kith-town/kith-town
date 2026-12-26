@@ -60,11 +60,7 @@ test('the agenda asks only where a yes is needed', async ({ page }) => {
   })
   await page.goto('/agenda')
   const rows = page.locator('.halves-main article.session-row')
-  // Nobody is out, so it says nothing: the squares count them.
-  await expect(rows.nth(0).locator('.session-out')).toBeEmpty()
-  await expect(
-    rows.nth(0).getByRole('img', { name: '5 in, 0 maybe, 0 out, 0 no reply' })
-  ).toBeVisible()
+  await expect(rows.nth(0).locator('.session-out')).toHaveText('5 coming')
   await expect(rows.nth(0).getByRole('button')).toHaveCount(1)
   await expect(rows.nth(0).getByRole('button', { name: 'I can’t make it' })).toBeVisible()
   await expect(rows.nth(1)).toContainText('Needs 2 more')

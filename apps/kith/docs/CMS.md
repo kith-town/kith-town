@@ -57,7 +57,7 @@ Reads are cached for 30 seconds per isolate (`CMS_TTL_MS`), so a change made
 in D1 by hand shows within that.
 
 **Codes of conduct are the people's.** There is no site-wide one (Jrvs, 23
-December 2026). A person's own is in `person_conduct`, written at `/coc` and shown
+December 2026). A person's own is in `person_conduct`, written on Account (`/account#conduct`) and shown
 on every campaign they GM; a campaign's own is in `campaign_conduct`, written on
 its Settings. Neither is in `words`: one belongs to a person, not a circle.
 `src/hub/conduct.ts`.

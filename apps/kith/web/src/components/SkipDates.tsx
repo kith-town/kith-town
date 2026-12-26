@@ -4,6 +4,7 @@ import { useSkipAsk, useSkipDates, type CampaignPlan, type DateRange } from '../
 import { comingDay, isoDay, listed, plainDay } from '../format.ts'
 import { useMissing } from '../missing.tsx'
 import { Failed } from './Notice.tsx'
+import { SendButton } from './SendButton.tsx'
 import { SubmitButton } from './SubmitButton.tsx'
 
 const NONE: DateRange = { from: '', until: '' }
@@ -25,7 +26,14 @@ function called(falling: Falling[]): string {
  * A stretch the campaign doesn't play, such as the holidays: every session on those dates is called
  * off at once, after the GM has read which. Each can go back on, like any other called off.
  */
-export function SkipDates({ plan }: { plan: CampaignPlan }) {
+export function SkipDates({
+  plan,
+  onDone
+}: {
+  plan: CampaignPlan
+  /** Shut it, saying what was called off if anything was. */
+  onDone: (said?: string) => void
+}) {
   const ask = useSkipAsk(plan.id)
   const skip = useSkipDates(plan.id)
   const [range, setRange] = useState(NONE)
@@ -38,7 +46,6 @@ export function SkipDates({ plan }: { plan: CampaignPlan }) {
       ? 'Pick the last day.'
       : from && until < from && 'Pick a day after the first.'
   })
-  if (plan.state !== 'RUNNING') return null
   const set = (change: Partial<DateRange>) => {
     setSaid('')
     setRange(was => ({ ...was, ...change }))
@@ -95,6 +102,9 @@ export function SkipDates({ plan }: { plan: CampaignPlan }) {
         {failed ? <Failed>{failed.message}</Failed> : null}
         <div className="row">
           <SubmitButton sending={ask.isPending || skip.isPending}>Skip these dates</SubmitButton>
+          <SendButton sending={ask.isPending || skip.isPending} onClick={() => onDone()}>
+            Cancel
+          </SendButton>
           <span role="status">{said}</span>
         </div>
       </form>
@@ -114,9 +124,7 @@ export function SkipDates({ plan }: { plan: CampaignPlan }) {
           if (!sent) return
           skip.mutate(sent.range, {
             onSuccess: ({ off }) => {
-              setRange(NONE)
-              needs.reset()
-              setSaid(
+              onDone(
                 off.length === 1
                   ? 'One session is called off.'
                   : `${off.length} sessions are called off.`

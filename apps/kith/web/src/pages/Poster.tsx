@@ -71,16 +71,25 @@ function Facts({ listing }: { listing: Listing }) {
   )
 }
 
-function Seats({ listing: { state, open, capacity, taken } }: { listing: Listing }) {
+/** "1 seat open", or "Full": null where it takes nobody, or has no limit. */
+export function seatsFree({ state, open, capacity, taken }: Listing): string | null {
+  if (state === 'CONCLUDED' || capacity === null) return null
+  const free = Math.max(0, capacity - taken)
+  if (!open && (free !== 0 || state === 'FORMING')) return null
+  return free === 0 ? 'Full' : free === 1 ? '1 seat open' : `${free} seats open`
+}
+
+function Seats({ listing }: { listing: Listing }) {
+  const { state, open, capacity, taken } = listing
   if (state === 'CONCLUDED') return <li>Concluded</li>
   const free = capacity === null ? null : Math.max(0, capacity - taken)
   // Once it runs, a full one takes nobody: that it is full says why.
-  if (!open && (free !== 0 || state === 'FORMING')) return <li>Not accepting sign-ups</li>
+  if (!open && (free !== 0 || state === 'FORMING')) return <li>Not accepting signups</li>
   if (capacity === null) return null
   return (
     <li>
       <SeatSquares taken={taken} capacity={capacity} />
-      {free === 0 ? 'Full' : free === 1 ? '1 seat open' : `${free} seats open`}
+      {seatsFree(listing)}
     </li>
   )
 }

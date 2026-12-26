@@ -75,11 +75,7 @@ export function ConductForm({
         <>
           {save.error ? <Failed>{save.error.message}</Failed> : null}
           <div className="row">
-            {changed ? (
-              <SubmitButton variant="primary" sending={save.isPending}>
-                Save
-              </SubmitButton>
-            ) : null}
+            {changed ? <SubmitButton sending={save.isPending}>Save</SubmitButton> : null}
             <SendButton onClick={onDone} sending={save.isPending}>
               Cancel
             </SendButton>
@@ -107,8 +103,8 @@ export function CampaignConductForm({ id }: { id: string }) {
       <h2 className="panel-head label">Code of conduct</h2>
       <div className="panel-body stack">
         <p className="muted">
-          Only for this campaign. Its page shows this first, then{' '}
-          <a href="/coc">the one each GM keeps</a> for every campaign they run.
+          Only for this campaign. Its page shows{' '}
+          <a href="/account#conduct">the one each GM keeps</a> first, then this one.
         </p>
         {conduct.data ? (
           <ConductForm

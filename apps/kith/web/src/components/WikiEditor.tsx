@@ -316,7 +316,7 @@ function Form({
           </div>
         ) : null}
         <div className="field">
-          <label htmlFor="wiki-summary">In one line</label>
+          <label htmlFor="wiki-summary">Summary</label>
           <input
             id="wiki-summary"
             maxLength={WIKI_LIMITS.summary}
@@ -326,11 +326,11 @@ function Form({
           />
         </div>
         <div className="field">
-          <label htmlFor="wiki-body">What everyone knows</label>
+          <label htmlFor="wiki-body">Page</label>
           <LinkingText
             id="wiki-body"
             className="wiki-body"
-            aria-describedby="wiki-marks"
+            marks
             maxLength={WIKI_LIMITS.body}
             value={words.body}
             self={page?.slug}
@@ -338,9 +338,6 @@ function Form({
             readOnly={sending}
             onText={body => set({ body })}
           />
-          <p id="wiki-marks" className="muted small">
-            [[ links a page. **bold**, *italic*, # heading, - list.
-          </p>
         </div>
         {mayRun ? (
           <div className="field wiki-gm">

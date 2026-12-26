@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link } from '@tanstack/react-router'
 import { Confirm } from '@kithtown/ui/react/confirm'
 import type { AgendaRow as Row, CampaignPlan } from '../api.ts'
@@ -16,13 +16,16 @@ export function ComingUp({
   plan,
   rows,
   skip = 0,
-  onChanged
+  onChanged,
+  children
 }: {
   plan: CampaignPlan
   /** The same sessions as its people see them, where this GM is one of them. */
   rows: Row[]
   skip?: number
   onChanged: (said: Said) => void
+  /** What stands under the list. */
+  children?: ReactNode
 }) {
   const clashes = new Map(
     useParty(plan.id).data?.clashes.map(one => [one.sessionId, awayWords(one.away)])
@@ -92,6 +95,7 @@ export function ComingUp({
           {skip ? 'Nothing after it yet.' : (plan.upcomingNote ?? 'Nothing’s coming up.')}
         </p>
       )}
+      {children}
     </section>
   )
 }

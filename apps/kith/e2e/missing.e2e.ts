@@ -25,6 +25,7 @@ test('adding a session with nothing filled in marks each field, and the first on
     }
   })
   await page.goto('/games/lantern/sessions')
+  await page.getByRole('button', { name: 'Add a session' }).click()
   const form = page.locator('#add-session')
   const name = form.getByLabel('Name', { exact: true })
   await expect(form.locator('.missing')).toHaveCount(0)
@@ -46,9 +47,9 @@ test('adding a session with nothing filled in marks each field, and the first on
   await expect(form.locator('.missing')).toHaveCount(0)
   expect(sent).toBe(0)
   await form.getByRole('button', { name: 'Add session' }).click()
-  await expect(form.getByRole('status')).toContainText('Added for')
-  // Sent and emptied, it is a new form: nothing is missing yet.
-  await expect(form.locator('.missing')).toHaveCount(0)
+  // Sent, it is shut, and the line under the list says so.
+  await expect(page.locator('.add-row').getByRole('status')).toContainText('Added for')
+  await expect(form).toHaveCount(0)
   expect(sent).toBe(1)
 })
 

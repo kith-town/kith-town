@@ -8,6 +8,7 @@ import { HoursFields, NO_HOURS, spanOf, type Hours } from './HoursFields.tsx'
 import { OverlapAsk, overlapping } from './Overlap.tsx'
 import { usePlaceFields, type PlaceSaid } from './PlaceFields.tsx'
 import { PartyNote } from './PartyDays.tsx'
+import { SendButton } from './SendButton.tsx'
 import { SubmitButton } from './SubmitButton.tsx'
 import { Failed } from './Notice.tsx'
 
@@ -58,9 +59,12 @@ const EMPTY: Draft = { title: null, hours: NO_HOURS }
  */
 export function AddSession({
   plan,
-  zeros
+  zeros,
+  onDone
 }: {
   plan: CampaignPlan
+  /** Shut it, saying what was added if anything was. */
+  onDone: (said?: string) => void
   /** How many Session 0s it has had, or has coming. */
   zeros: number
 }) {
@@ -68,7 +72,6 @@ export function AddSession({
   const where = usePlaceFields({ plan, id: 'as' })
   const [asking, setAsking] = useState<ReturnType<typeof overlapping>>(null)
   const [draft, setDraft] = useState(EMPTY)
-  const [said, setSaid] = useState<string | null>(null)
   // Kith.town numbers the sessions of a slot.
   const named = plan.cadence.stated
   // Before its regular sessions, one is a Session 0 unless its GM clears the name.
@@ -79,11 +82,7 @@ export function AddSession({
     ...hoursMissing('as', draft.hours),
     ...where.missing
   })
-  if (plan.state === 'CONCLUDED') return null
-  const set = (change: Partial<Draft>) => {
-    setSaid(null)
-    setDraft(d => ({ ...d, ...change }))
-  }
+  const set = (change: Partial<Draft>) => setDraft(d => ({ ...d, ...change }))
   const span = spanOf(draft.hours)
   const send = () => {
     if (!span) return
@@ -96,11 +95,8 @@ export function AddSession({
         ...where.place
       },
       {
-        onSuccess: () => {
-          setDraft(EMPTY)
-          where.reset()
-          setSaid(`Added for ${onDay(startsAt)}, ${time(startsAt)} to ${time(endsAt)}.`)
-        }
+        onSuccess: () =>
+          onDone(`Added for ${onDay(startsAt)}, ${time(startsAt)} to ${time(endsAt)}.`)
       }
     )
   }
@@ -115,64 +111,62 @@ export function AddSession({
     <section className="panel" id="add-session">
       <div className="panel-head label">
         <h2>Add a session</h2>
-        <span role="status">{said ?? ''}</span>
       </div>
-      {plan.state === 'RUNNING' || plan.state === 'FORMING' ? (
-        <form className="panel-body stack gap-12" onSubmit={submit}>
-          <p className="muted">
-            {plan.state === 'FORMING'
-              ? `Everyone signed up is asked to it. Add as many as you need. Clear the name to make it Session ${plan.firstSessionNumber}, the first regular one.`
-              : plan.cadence.stated
-                ? 'A Session 0, a special or an extra session. To replace a regular session, call it off first.'
-                : 'A Session 0, or whenever you next play.'}
-          </p>
-          <div className="row">
-            <div className="field" style={{ flex: '1 1 200px' }}>
-              <label htmlFor="as-title">Name</label>
-              <input
-                id="as-title"
-                value={title}
-                maxLength={60}
-                placeholder="Session 0"
-                {...needs.mark('as-title', named ? undefined : 'as-title-hint')}
-                onChange={e => set({ title: e.target.value })}
-              />
-              {named ? null : (
-                <p className="hint" id="as-title-hint">
-                  Leave it empty for the next number.
-                </p>
-              )}
-              {needs.say('as-title')}
-            </div>
-            <HoursFields
-              id="as"
-              value={draft.hours}
-              usualMinutes={plan.usualMinutes}
-              needs={needs}
-              onChange={hours => set({ hours })}
+      <form className="panel-body stack gap-12" onSubmit={submit}>
+        <p className="muted">
+          {plan.state === 'FORMING'
+            ? `Everyone signed up is asked to it. Add as many as you need. Clear the name to make it Session ${plan.firstSessionNumber}, the first regular one.`
+            : plan.cadence.stated
+              ? 'A Session 0, a special or an extra session. To replace a regular session, call it off first.'
+              : 'A Session 0, or whenever you next play.'}
+        </p>
+        <div className="row">
+          <div className="field" style={{ flex: '1 1 200px' }}>
+            <label htmlFor="as-title">Name</label>
+            <input
+              id="as-title"
+              value={title}
+              maxLength={60}
+              placeholder="Session 0"
+              {...needs.mark('as-title', named ? undefined : 'as-title-hint')}
+              onChange={e => set({ title: e.target.value })}
             />
-            {where.fields(needs)}
+            {named ? null : (
+              <p className="hint" id="as-title-hint">
+                Leave it empty for the next number.
+              </p>
+            )}
+            {needs.say('as-title')}
           </div>
-          <PartyNote campaignId={plan.id} startsAt={span?.startsAt} />
-          {add.error ? <Failed>{add.error.message}</Failed> : null}
-          <div className="row">
-            <SubmitButton sending={add.isPending}>Add session</SubmitButton>
-          </div>
-          <OverlapAsk
-            plan={plan}
-            other={asking}
-            question="Add this as well?"
-            yes="Add session"
-            onYes={() => {
-              setAsking(null)
-              send()
-            }}
-            onNo={() => setAsking(null)}
+          <HoursFields
+            id="as"
+            value={draft.hours}
+            usualMinutes={plan.usualMinutes}
+            needs={needs}
+            onChange={hours => set({ hours })}
           />
-        </form>
-      ) : (
-        <p className="panel-body muted">Bring the campaign back to add a session.</p>
-      )}
+          {where.fields(needs)}
+        </div>
+        <PartyNote campaignId={plan.id} startsAt={span?.startsAt} />
+        {add.error ? <Failed>{add.error.message}</Failed> : null}
+        <div className="row">
+          <SubmitButton sending={add.isPending}>Add session</SubmitButton>
+          <SendButton sending={add.isPending} onClick={() => onDone()}>
+            Cancel
+          </SendButton>
+        </div>
+        <OverlapAsk
+          plan={plan}
+          other={asking}
+          question="Add this as well?"
+          yes="Add session"
+          onYes={() => {
+            setAsking(null)
+            send()
+          }}
+          onNo={() => setAsking(null)}
+        />
+      </form>
     </section>
   )
 }

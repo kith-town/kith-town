@@ -95,8 +95,7 @@ export function SessionZeroChecklist({ plan, home }: { plan: CampaignPlan; home:
       </div>
       <ul className="steps">
         <Players plan={plan} />
-        <SessionZeros home={home} />
-        <FindDate plan={plan} home={home} />
+        <SessionZeros plan={plan} home={home} />
         <Survey id={plan.id} />
         <RegularTime plan={plan} />
       </ul>
@@ -150,7 +149,7 @@ function Players({ plan }: { plan: CampaignPlan }) {
             change.mutate(!on)
           }}
         >
-          {on ? 'Accepting sign-ups' : 'Not accepting sign-ups'}
+          {on ? 'Accepting signups' : 'Not accepting signups'}
         </Switch>
       )}
       {change.isError ? <Failed>{change.error.message}</Failed> : null}
@@ -166,17 +165,38 @@ function Players({ plan }: { plan: CampaignPlan }) {
   )
 }
 
-function SessionZeros({ home }: { home: CampaignHome }) {
+/** Its Session 0s: on a day the GM has in mind, or on the one that wins once the party says which days work. */
+function SessionZeros({ plan, home }: { plan: CampaignPlan; home: CampaignHome }) {
   const zeros = sessionZeros(home)
-  const slug = home.listing.id
+  const slug = plan.id
+  const record = useCampaignRecord(slug)
+  const ask = useFindDate(slug)
+  // The Inbox links straight to it.
+  const linked = useRouterState({ select: state => state.location.hash === FIND_A_DATE })
+  const [open, setOpen] = useState(linked)
+  const { opener, opened } = useOpening(open)
+  const poll = record.data?.polls.find(one => one.targetSessionId === null)
+  const asking = open && record.data !== undefined && !poll
   return (
     <Item
+      id={FIND_A_DATE}
       name="Session 0"
       done={zeros.length > 0}
       action={
-        <Link to="/games/$slug/sessions" params={{ slug }} hash="add-session" className="btn">
-          {zeros.length ? 'Add another' : 'Add a Session 0'}
-        </Link>
+        <div className="row gap-8">
+          {poll ? (
+            <Link to="/games/$slug/sessions" params={{ slug }} hash="polls" className="btn">
+              See the answers
+            </Link>
+          ) : record.data && !asking ? (
+            <Button ref={opener()} onClick={() => setOpen(true)}>
+              Find a date
+            </Button>
+          ) : null}
+          <Link to="/games/$slug/sessions" params={{ slug }} hash="add-session" className="btn">
+            Add a date
+          </Link>
+        </div>
       }
     >
       {zeros.length ? (
@@ -197,46 +217,14 @@ function SessionZeros({ home }: { home: CampaignHome }) {
             </li>
           ))}
         </ul>
-      ) : (
-        <p className="muted">Everyone signed up is asked to it. Add more if you need them.</p>
+      ) : null}
+      {poll ? (
+        <p className="muted">
+          {`You’ve asked the party about ${poll.dates.length === 1 ? '1 day' : `${poll.dates.length} days`}.${poll.closesAt && poll.closesAt * 1000 > Date.now() ? ` They can answer until ${stamp(poll.closesAt)}.` : ''}`}
+        </p>
+      ) : zeros.length ? null : (
+        <p className="muted">Ask the party which days work, or add one you’ve already picked.</p>
       )}
-    </Item>
-  )
-}
-
-/** Asks the party which days work. The one that wins goes on the calendar as a Session 0. */
-function FindDate({ plan, home }: { plan: CampaignPlan; home: CampaignHome }) {
-  const slug = plan.id
-  const record = useCampaignRecord(slug)
-  const ask = useFindDate(slug)
-  // The Inbox links straight to it.
-  const linked = useRouterState({ select: state => state.location.hash === FIND_A_DATE })
-  const [open, setOpen] = useState(linked)
-  const { opener, opened } = useOpening(open)
-  const poll = record.data?.polls.find(one => one.targetSessionId === null)
-  const asking = open && record.data !== undefined && !poll
-  return (
-    <Item
-      id={FIND_A_DATE}
-      name="Find a date"
-      done={!poll && sessionZeros(home).length > 0}
-      action={
-        poll ? (
-          <Link to="/games/$slug/sessions" params={{ slug }} hash="polls" className="btn">
-            See the answers
-          </Link>
-        ) : record.data && !asking ? (
-          <Button ref={opener()} onClick={() => setOpen(true)}>
-            Find a date
-          </Button>
-        ) : undefined
-      }
-    >
-      <p className="muted">
-        {poll
-          ? `You’ve asked the party about ${poll.dates.length === 1 ? '1 day' : `${poll.dates.length} days`}.${poll.closesAt && poll.closesAt * 1000 > Date.now() ? ` They can answer until ${stamp(poll.closesAt)}.` : ''}`
-          : 'Offer some days. The one you pick becomes a Session 0.'}
-      </p>
       <Unloaded what="Whether a date poll is open" query={record} />
       {asking ? (
         <div ref={opened}>

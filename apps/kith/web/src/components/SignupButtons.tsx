@@ -81,9 +81,7 @@ export function SignupButtons({ listing, big = false }: { listing: Listing; big?
     clearSignupParams()
   }, [intent, me, takes, listing, signup])
 
-  const closed = (
-    <span className="pill">{full && !forming ? 'Full' : 'Not accepting sign-ups'}</span>
-  )
+  const closed = <span className="pill">{full && !forming ? 'Full' : 'Not accepting signups'}</span>
   const play = full ? 'Join the waitlist' : 'Ask to join'
   const gm = listing.lead?.name ?? 'The GM'
   const who = listing.lead ? `${gm}, the GM,` : gm

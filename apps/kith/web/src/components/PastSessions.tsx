@@ -125,9 +125,7 @@ function PastRow({
             />
           </div>
           <div className="row gap-8">
-            <SubmitButton variant="primary" sending={name.isPending}>
-              Save
-            </SubmitButton>
+            <SubmitButton sending={name.isPending}>Save</SubmitButton>
             <Button
               onClick={() => {
                 setDraft(session.title ?? '')

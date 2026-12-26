@@ -9,6 +9,7 @@ import { NextSession } from '../components/NextSession.tsx'
 import { NewHere, useNewHere } from '../components/NewHere.tsx'
 import { ToTable } from '../components/To.tsx'
 import { cardArt } from '../art.ts'
+import { dayAndTime } from '../format.ts'
 import { SplitPage } from '../components/SplitPage.tsx'
 import { GhostMain, GhostName, Named, SideParts } from '../components/Ghosts.tsx'
 import { Unloaded } from '../components/Notice.tsx'
@@ -38,19 +39,25 @@ export function Home() {
 
   return (
     <SplitPage
-      over={next ? <span className="halves-back">Your next session</span> : null}
+      over={
+        next ? (
+          next.campaignId ? (
+            <ToTable kind="campaign" id={next.campaignId} className="halves-back">
+              <Named of="home-over">{campaignOf(next)?.name ?? next.title}</Named>
+            </ToTable>
+          ) : (
+            <span className="halves-back">
+              <Named of="home-over">{next.title}</Named>
+            </span>
+          )
+        ) : null
+      }
       name={
         !next ? (
           SITE_COPY.home.title
         ) : (
           <Named of="home-name">
-            {next.campaignId ? (
-              <ToTable kind="campaign" id={next.campaignId} className="title-link">
-                {campaignOf(next)?.name ?? next.title}
-              </ToTable>
-            ) : (
-              next.title
-            )}
+            <span className="one-line">{dayAndTime(next.startsAt)}</span>
           </Named>
         )
       }
@@ -66,6 +73,7 @@ export function Home() {
                   row={next}
                   campaign={campaignOf(next)?.name}
                   gm={campaignOf(next)?.lead?.name}
+                  titled
                 />
               </div>
             </section>
@@ -134,7 +142,13 @@ export function HomeBlank() {
   const [free] = useState(wasFree)
   return (
     <SplitPage
-      over={free ? null : <span className="halves-back">Your next session</span>}
+      over={
+        free ? null : (
+          <span className="halves-back">
+            <GhostName of="home-over" />
+          </span>
+        )
+      }
       name={free ? SITE_COPY.home.title : <GhostName of="home-name" />}
       sideLabel="What is next"
       side={<SideParts of={free ? 'home-free' : 'home'} waiting />}

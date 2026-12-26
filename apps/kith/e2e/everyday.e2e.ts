@@ -89,10 +89,7 @@ test('the Inbox puts people first, and a line or veil names nobody', async ({ pa
   })
   await page.goto('/inbox')
   const main = page.locator('main')
-  await expect(main.getByRole('heading', { level: 2 })).toHaveText([
-    'Someone is waiting',
-    'When you have time'
-  ])
+  await expect(main.getByRole('heading', { level: 2 })).toHaveText(['Waiting on you', 'Later'])
   await expect(main).toContainText('New line or veil in The Lantern Road')
   // Nothing goes to Discord, so the question doesn't say it does.
   await main.getByRole('button', { name: 'Call off session' }).click()

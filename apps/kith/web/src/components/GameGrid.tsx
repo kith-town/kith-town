@@ -30,6 +30,7 @@ const cardOf = (game: GameSummary): CampaignCardData => ({
   imageUrl: cardArt(game.imageUrl),
   logoUrl: game.logoUrl,
   next: game.next,
+  played: game.played ?? undefined,
   players: game.players,
   capacity: game.capacity,
   lead: game.lead?.name ?? null,

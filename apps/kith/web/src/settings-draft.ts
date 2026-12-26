@@ -51,7 +51,6 @@ export const HINTS: Partial<Record<keyof Draft | 'visibility', string>> = {
   timezone: 'Reminders go out on its clock.',
   usualPlace: 'Only players see this.',
   capacity: 'Empty means no limit.',
-  quorum: 'Empty means everyone.',
   maxSessions: 'Empty means open-ended.'
 }
 export const WEEKS = [1, 2, 3, 4, 6, 8]

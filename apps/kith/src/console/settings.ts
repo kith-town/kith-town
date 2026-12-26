@@ -113,7 +113,8 @@ const FIELDS: Omit<SettingField, 'value' | 'fallback'>[] = [
     label: 'Time zone',
     kind: 'zone',
     help: 'The time zone sessions repeat in and reminders go out in, for each campaign that hasn’t picked its own in its Settings.',
-    caveat: 'Everyone still sees times in their own time zone. It moves no session already made.',
+    caveat:
+      'Everyone still sees times in their own time zone. Doesn’t change sessions you already have.',
     writable: true
   },
   {

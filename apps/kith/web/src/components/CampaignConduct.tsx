@@ -6,7 +6,7 @@ export function CampaignConduct({ slug }: { slug: string }) {
   const { data } = useCampaignConduct(slug)
   if (!data || (data.campaign === null && data.gms.length === 0)) return null
   return (
-    <div className="stack" id="conduct">
+    <div className="stack gap-24" id="conduct">
       {data.gms.map(gm => (
         <Box
           key={gm.id}

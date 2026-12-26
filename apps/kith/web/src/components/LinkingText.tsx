@@ -1,6 +1,7 @@
 import { useId, useRef, useState, type ComponentProps, type KeyboardEvent } from 'react'
 import { flushSync } from 'react-dom'
-import { KINDS, nameKey, sameName } from '../../../src/wiki-words.ts'
+import { Button } from '@kithtown/ui/react/button'
+import { KINDS, WIKI_MARKS, nameKey, sameName, wikiMark } from '../../../src/wiki-words.ts'
 import { caretAt } from '../caret.ts'
 import { kindOne, useWikiEdits, type WikiRow } from '../wiki.ts'
 import { Failed } from './Notice.tsx'
@@ -30,13 +31,23 @@ type Area = Omit<ComponentProps<'textarea'>, 'value' | 'onChange' | 'ref'> & {
   self?: string | undefined
   /** Only the GM reads these words: a page added from them starts hidden, as its name may tell. */
   secret?: boolean
+  /** With the buttons that type bold, a heading and the rest over it. */
+  marks?: boolean
 }
 
 /**
  * A text area where `[[` offers the wiki's pages, and to add one that isn't there yet. The words
  * keep the keyboard throughout: arrows choose, Enter or Tab takes, Escape puts the list away.
  */
-export function LinkingText({ value, onText, self, secret = false, onKeyDown, ...area }: Area) {
+export function LinkingText({
+  value,
+  onText,
+  self,
+  secret = false,
+  marks = false,
+  onKeyDown,
+  ...area
+}: Area) {
   const wiki = useWikiHere()
   const { add } = useWikiEdits(wiki?.slug ?? '')
   const box = useRef<HTMLTextAreaElement>(null)
@@ -80,6 +91,18 @@ export function LinkingText({ value, onText, self, secret = false, onKeyDown, ..
     })
     el.focus()
     el.setSelectionRange(menu.from + link.length, menu.from + link.length)
+  }
+
+  /** Types a mark around what is chosen, or takes it off again. */
+  const mark = (which: (typeof WIKI_MARKS)[number]['id']) => {
+    const el = box.current
+    if (!el || el.readOnly) return
+    const next = wikiMark(which, { text: value, from: el.selectionStart, to: el.selectionEnd })
+    if (area.maxLength !== undefined && next.text.length > area.maxLength) return
+    flushSync(() => onText(next.text))
+    el.focus()
+    el.setSelectionRange(next.from, next.to)
+    look()
   }
 
   const typed = menu
@@ -165,62 +188,74 @@ export function LinkingText({ value, onText, self, secret = false, onKeyDown, ..
   }
 
   return (
-    <div className="linking">
-      <textarea
-        {...area}
-        ref={box}
-        value={value}
-        readOnly={area.readOnly || add.isPending}
-        onChange={event => {
-          onText(event.target.value)
-          look()
-        }}
-        onSelect={look}
-        onKeyDown={press}
-        onBlur={close}
-        aria-autocomplete={wiki ? 'list' : undefined}
-        aria-controls={open ? list : undefined}
-        aria-activedescendant={open ? `${list}-${at}` : undefined}
-      />
-      {open && menu ? (
-        <div className="linking-menu" style={{ left: menu.x, top: menu.y }}>
-          {adding === undefined ? null : <p id={`${list}-ask`}>What is {adding}?</p>}
-          <div
-            role="listbox"
-            id={list}
-            {...(adding === undefined
-              ? { 'aria-label': 'Pages to link to' }
-              : { 'aria-labelledby': `${list}-ask` })}
-          >
-            {shown.map((offer, i) => (
-              // biome-ignore lint/a11y/useKeyWithClickEvents: the text area has the keyboard, and takes one with Enter
-              <div
-                key={offer.key}
-                id={`${list}-${i}`}
-                role="option"
-                tabIndex={-1}
-                aria-selected={i === at}
-                // Pressing one leaves the keyboard in the words.
-                onMouseDown={event => event.preventDefault()}
-                onMouseMove={() => setOn(i)}
-                onClick={() => take(offer)}
-              >
-                {offer.page ? <WikiPicture page={offer.page} /> : null}
-                <span>{offer.words}</span>
-                {offer.note ? <small>{offer.note}</small> : null}
-              </div>
-            ))}
-          </div>
+    <>
+      {marks ? (
+        // biome-ignore lint/a11y/useSemanticElements: a row of buttons for the box under it, not fields of the form
+        <div className="row gap-8" role="group" aria-label="Format">
+          {WIKI_MARKS.map(({ id, name }) => (
+            <Button key={id} size="sm" onClick={() => mark(id)}>
+              {name}
+            </Button>
+          ))}
         </div>
       ) : null}
-      <span className="visually-hidden" role="status">
-        {open
-          ? adding === undefined
-            ? `${shown.length} to choose from. ${shown[at]?.words}`
-            : `What is ${adding}? ${shown[at]?.words}`
-          : ''}
-      </span>
-      {add.error ? <Failed>{add.error.message}</Failed> : null}
-    </div>
+      <div className="linking">
+        <textarea
+          {...area}
+          ref={box}
+          value={value}
+          readOnly={area.readOnly || add.isPending}
+          onChange={event => {
+            onText(event.target.value)
+            look()
+          }}
+          onSelect={look}
+          onKeyDown={press}
+          onBlur={close}
+          aria-autocomplete={wiki ? 'list' : undefined}
+          aria-controls={open ? list : undefined}
+          aria-activedescendant={open ? `${list}-${at}` : undefined}
+        />
+        {open && menu ? (
+          <div className="linking-menu" style={{ left: menu.x, top: menu.y }}>
+            {adding === undefined ? null : <p id={`${list}-ask`}>What is {adding}?</p>}
+            <div
+              role="listbox"
+              id={list}
+              {...(adding === undefined
+                ? { 'aria-label': 'Pages to link to' }
+                : { 'aria-labelledby': `${list}-ask` })}
+            >
+              {shown.map((offer, i) => (
+                // biome-ignore lint/a11y/useKeyWithClickEvents: the text area has the keyboard, and takes one with Enter
+                <div
+                  key={offer.key}
+                  id={`${list}-${i}`}
+                  role="option"
+                  tabIndex={-1}
+                  aria-selected={i === at}
+                  // Pressing one leaves the keyboard in the words.
+                  onMouseDown={event => event.preventDefault()}
+                  onMouseMove={() => setOn(i)}
+                  onClick={() => take(offer)}
+                >
+                  {offer.page ? <WikiPicture page={offer.page} /> : null}
+                  <span>{offer.words}</span>
+                  {offer.note ? <small>{offer.note}</small> : null}
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
+        <span className="visually-hidden" role="status">
+          {open
+            ? adding === undefined
+              ? `${shown.length} to choose from. ${shown[at]?.words}`
+              : `What is ${adding}? ${shown[at]?.words}`
+            : ''}
+        </span>
+        {add.error ? <Failed>{add.error.message}</Failed> : null}
+      </div>
+    </>
   )
 }

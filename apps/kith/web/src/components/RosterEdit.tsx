@@ -4,20 +4,25 @@ import { Button } from '@kithtown/ui/react/button'
 import { Confirm } from '@kithtown/ui/react/confirm'
 import { Menu } from '@kithtown/ui/react/menu'
 import { Status } from '@kithtown/ui/react/status'
-import { ApiError, useCampaignPlan, useMe, useMyTables } from '../api.ts'
+import {
+  useCampaignPlan,
+  useCampaignRecord,
+  useMe,
+  useMyTables,
+  type CampaignRecord
+} from '../api.ts'
 import {
   playersOf,
   useInviteLink,
-  useResetInvite,
   useRosterEdit,
   useRosterMembers,
   type RosterMember,
   type RosterSignup
 } from '../roster.ts'
-import { useCopy, useListPlace } from '../said.ts'
+import { useListPlace } from '../said.ts'
 import { useNarrow } from '../narrow.ts'
 import { Face } from './Face.tsx'
-import { PersonPick } from './ServerPick.tsx'
+import { AddMember, InvitePanel, refusesLink } from './RosterInvite.tsx'
 import { Asking, SignUps } from './SignUps.tsx'
 import { useServerParts } from '../places.ts'
 import { SubmitButton } from './SubmitButton.tsx'
@@ -25,14 +30,22 @@ import { Character } from './Character.tsx'
 import { SendButton } from './SendButton.tsx'
 import { Failed, Unloaded } from './Notice.tsx'
 
-/** "4 players and a GM, 1 seat open". */
-function counts(playing: RosterMember[], capacity: number | null | undefined): string {
-  const players = playing.filter(m => m.role === 'player').length
-  const gms = playing.length - players
-  const who = [
-    players === 1 ? '1 player' : `${players} players`,
-    ...(gms ? [gms === 1 ? 'a GM' : `${gms} GMs`] : [])
-  ].join(' and ')
+/** "4 players and a GM, 1 seat open", or "2 signed up, 3 seats open" until its regular sessions begin. */
+function counts(
+  playing: RosterMember[],
+  capacity: number | null | undefined,
+  /** Who has signed up besides, while it forms. */
+  signedUp: number | null
+): string {
+  const players = playing.filter(m => m.role === 'player').length + (signedUp ?? 0)
+  const gms = playing.filter(m => m.role === 'gm').length
+  const who =
+    signedUp !== null
+      ? `${players} signed up`
+      : [
+          players === 1 ? '1 player' : `${players} players`,
+          ...(gms ? [gms === 1 ? 'a GM' : `${gms} GMs`] : [])
+        ].join(' and ')
   if (capacity === null || capacity === undefined) return who
   const open = Math.max(0, capacity - players)
   return `${who}, ${open === 0 ? 'every seat taken' : open === 1 ? '1 seat open' : `${open} seats open`}`
@@ -74,6 +87,7 @@ export function RosterEdit({ id }: { id: string }) {
   const members = useRosterMembers(id)
   const edit = useRosterEdit(id)
   const link = useInviteLink(id)
+  const record = useCampaignRecord(id).data
   const tables = useMyTables()
   const capacity = useCampaignPlan(id).data?.capacity
   const table = (tables.data ?? []).find(t => t.id === id)
@@ -91,7 +105,10 @@ export function RosterEdit({ id }: { id: string }) {
   const [asked, setAsked] = useState<Asked | null>(null)
   const [said, setSaid] = useState<Said | null>(null)
   const seated = members.data?.members ?? []
-  const playing = seated.filter(m => !m.ghost)
+  // Whoever runs it first, as on every tab.
+  const playing = seated
+    .filter(m => !m.ghost)
+    .sort((a, b) => Number(b.role === 'gm') - Number(a.role === 'gm'))
   const ghosts = seated.filter(m => m.ghost)
   const gms = playing.filter(m => m.role === 'gm')
   const asksOne = gms.find(m => m.person.id === members.data?.asks)
@@ -162,7 +179,13 @@ export function RosterEdit({ id }: { id: string }) {
         <section className="panel party">
           <div className="panel-head label">
             <h2>Party</h2>
-            <span className="head-note">{counts(playing, capacity)}</span>
+            <span className="head-note">
+              {counts(
+                playing,
+                capacity,
+                forming ? members.data.signups.filter(one => one.state === 'in').length : null
+              )}
+            </span>
           </div>
           {playing.length ? (
             <ul className="short-rows" ref={party.list}>
@@ -170,6 +193,7 @@ export function RosterEdit({ id }: { id: string }) {
                 <Row
                   key={m.person.id}
                   member={m}
+                  came={record?.members.find(one => one.userId === m.person.id)}
                   busy={edit.isPending}
                   saveCharacter={(characterName, done) =>
                     change(
@@ -203,7 +227,7 @@ export function RosterEdit({ id }: { id: string }) {
             ) : null}
             <AddMember
               circleId={circleId}
-              linkBelow={!refusesLink(link.error)}
+              link={link.data?.url}
               busy={edit.isPending}
               add={(userId, done) =>
                 change(
@@ -276,12 +300,15 @@ function question(asked: Asked | null) {
 /** One person: who they are and who they play, the button for that, and the rest under More. On a phone it is all under More. */
 function Row({
   member,
+  came,
   busy,
   saveCharacter,
   makeGhost,
   ask
 }: {
   member: RosterMember
+  /** How often they came, once anything was played with them in it. */
+  came: CampaignRecord['members'][number] | undefined
   busy: boolean
   saveCharacter: (name: string | null, done: () => void) => void
   makeGhost: () => void
@@ -315,14 +342,14 @@ function Row({
     if (!busy) act()
   }
   return (
-    <li ref={row}>
+    <li ref={row} className={gm ? 'gm' : undefined}>
       <Face person={person} />
       <div className="short-row-words">
         {gm ? (
           <>
             <strong>{person.name}</strong>
             <span className="gm-word"> GM</span>
-            {editing ? null : <p className="muted">{characterName ?? 'Runs the campaign'}</p>}
+            {editing || !characterName ? null : <p className="muted">{characterName}</p>}
           </>
         ) : (
           <>
@@ -330,9 +357,20 @@ function Row({
               <Character name={characterName} away={characterAway} />
             </strong>
             <p className="muted">{person.name}</p>
+            {came && came.noShowStreak > 1 ? (
+              <p className="muted">Said in and didn’t come the last {came.noShowStreak}</p>
+            ) : null}
           </>
         )}
       </div>
+      {came?.played && !gm && !editing ? (
+        <span className="played-count num">
+          <strong>
+            {came.attended} of {came.played}
+          </strong>{' '}
+          played
+        </span>
+      ) : null}
       {editing ? (
         <form
           className="character-edit"
@@ -393,51 +431,6 @@ function Row({
   )
 }
 
-/** Anybody in the server, found by name, once asked for. With no server, the invite link is how new people come in. */
-function AddMember({
-  circleId,
-  linkBelow,
-  busy,
-  add
-}: {
-  circleId: string | undefined
-  /** Whether the invite link is on this page: a test campaign has none, so it isn't pointed to. */
-  linkBelow: boolean
-  busy: boolean
-  add: (userId: string, done: () => void) => void
-}) {
-  const [open, setOpen] = useState(false)
-  // New people come by the link; the box then finds only those in the circle's other campaigns.
-  const byLink = useServerParts(circleId).data?.connected === false && linkBelow
-  return (
-    <>
-      <div className="row">
-        <Button expanded={open} onClick={() => setOpen(now => !now)}>
-          Add a player
-        </Button>
-      </div>
-      {open ? (
-        <>
-          {byLink ? <p>Send your players the invite link below.</p> : null}
-          <PersonPick
-            circleId={circleId}
-            id="add-member"
-            label={byLink ? 'Or add somebody from your other campaigns' : 'Who?'}
-            action="Add"
-            otherwise={
-              linkBelow
-                ? 'Send them the invite link instead.'
-                : 'They need to join your Discord server, or another of its campaigns, first.'
-            }
-            busy={busy}
-            onPick={add}
-          />
-        </>
-      ) : null}
-    </>
-  )
-}
-
 /** Who holds a seat but no longer plays. Each can be brought back. */
 function Ghosts({
   ghosts,
@@ -484,69 +477,6 @@ function Ghosts({
           </li>
         ))}
       </ul>
-    </section>
-  )
-}
-
-/** A campaign Kith.town doesn't run, or a test one, has no invite link. */
-const refusesLink = (error: unknown) => error instanceof ApiError && error.status === 409
-
-/**
- * The table's invite link: whoever opens it, signed in, takes a player's seat.
- * A new link stops the old
- * one; nobody seated leaves.
- */
-function InvitePanel({ id, link }: { id: string; link: ReturnType<typeof useInviteLink> }) {
-  const reset = useResetInvite(id)
-  const [copied, copy] = useCopy()
-  const [replacing, setReplacing] = useState(false)
-  // A table Kith doesn't run, or a test table, has no link: no panel either.
-  if (refusesLink(link.error)) return null
-  return (
-    <section className="panel" id="invite">
-      <h2 className="panel-head label">Invite link</h2>
-      <div className="panel-body stack gap-8">
-        <Unloaded what="The invite link" query={link} />
-        {reset.isError ? <Failed>{reset.error.message}</Failed> : null}
-        {link.data ? (
-          <>
-            <div className="row">
-              <input
-                className="feed-url"
-                readOnly
-                value={link.data.url}
-                aria-label="Invite link"
-                onFocus={e => e.currentTarget.select()}
-              />
-              <Button className="copy" onClick={() => copy(link.data.url)}>
-                {copied ? 'Copied' : 'Copy'}
-              </Button>
-              <SendButton sending={reset.isPending} onClick={() => setReplacing(true)}>
-                New link
-              </SendButton>
-            </div>
-            <p className="muted small">
-              Anyone who opens this and signs in joins as a player, here and on the linked game
-              site.
-            </p>
-            <p className="muted" role="status">
-              {reset.isSuccess ? 'This is the new link. The old one has stopped working.' : ''}
-            </p>
-          </>
-        ) : null}
-      </div>
-      <Confirm
-        open={replacing}
-        heading="Make a new invite link?"
-        message="The old link stops working. Nobody already in the campaign leaves."
-        confirmLabel="Make a new link"
-        cancelLabel="Cancel"
-        onStConfirm={() => {
-          setReplacing(false)
-          reset.mutate()
-        }}
-        onStCancel={() => setReplacing(false)}
-      />
     </section>
   )
 }

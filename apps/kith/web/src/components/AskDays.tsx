@@ -171,9 +171,7 @@ function Days({
         onChange={setAdded}
       />
       <div className="row">
-        <SubmitButton variant="primary" sending={busy}>
-          Ask the party
-        </SubmitButton>
+        <SubmitButton sending={busy}>Ask the party</SubmitButton>
         {rows < MAX_DAYS ? (
           <SendButton
             type="button"

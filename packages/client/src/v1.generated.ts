@@ -197,7 +197,7 @@ export type paths = {
         };
         put?: never;
         /**
-         * Make a campaign, with you as its GM. It starts forming, taking sign-ups
+         * Make a campaign, with you as its GM. It starts forming, taking signups
          * @description It goes in the first circle you started, or in one Kith.town makes for you with your first campaign.
          */
         post: {
@@ -6398,7 +6398,7 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** Make a campaign in a circle you run. It starts forming, taking sign-ups */
+        /** Make a campaign in a circle you run. It starts forming, taking signups */
         post: {
             parameters: {
                 query?: never;
@@ -9794,7 +9794,7 @@ export type paths = {
             cookie?: never;
         };
         get?: never;
-        /** Ask to join a campaign accepting sign-ups (seat or waitlist: its GM answers, and reads the message), or give it back */
+        /** Ask to join a campaign accepting signups (seat or waitlist: its GM answers, and reads the message), or give it back */
         put: {
             parameters: {
                 query?: never;
@@ -9864,7 +9864,7 @@ export type paths = {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description It isn’t accepting sign-ups, is full, or its GM said not this time */
+                /** @description It isn’t accepting signups, is full, or its GM said not this time */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -12498,6 +12498,8 @@ export type components = {
             players: number;
             capacity: number | null;
             next: number | null;
+            /** @description How many sessions a concluded campaign of yours played. */
+            played: number | null;
             mine: boolean;
             /** @description When you asked to join it, while its GM has yet to answer. */
             askedAt: number | null;

@@ -1,8 +1,9 @@
 // <st-wiki-text>: a text area of <st-wiki>'s editor, where `[[` offers the wiki's pages, and to
 // add one that isn't there yet. The words keep the keyboard throughout: arrows choose, Enter or
-// Tab takes, Escape puts the list away. Not a public entry.
-import { WIKI_KINDS, kindOne, nameKey, sameName } from '@kithtown/core/kith'
-import type { WikiList, WikiRow } from '@kithtown/core/kith'
+// Tab takes, Escape puts the list away. With `marks`, buttons over it write the wiki's symbols.
+// Not a public entry.
+import { WIKI_KINDS, WIKI_MARKS, kindOne, nameKey, sameName, wikiMark } from '@kithtown/core/kith'
+import type { WikiList, WikiMark, WikiRow } from '@kithtown/core/kith'
 import { css, html, nothing } from 'lit'
 import { live } from 'lit/directives/live.js'
 import { repeat } from 'lit/directives/repeat.js'
@@ -13,6 +14,7 @@ import { tokens } from './styles'
 import { bits, gmOnly, pictureOf } from './wiki-bits'
 import { whyOf } from './wiki-door'
 import type { WikiDoor } from './wiki-door'
+import '../button'
 
 const MOST = 6
 /** The menu's width, which it keeps inside the box. */
@@ -103,7 +105,7 @@ export class StWikiText extends StElement {
 
   static override properties: PropertyDeclarations = {
     label: { type: String },
-    hint: { type: String },
+    marks: { type: Boolean },
     value: { attribute: false },
     most: { type: Number },
     tall: { type: Boolean },
@@ -123,7 +125,8 @@ export class StWikiText extends StElement {
   }
 
   declare label: string
-  declare hint: string | undefined
+  /** Draws the buttons that write bold, italic, a heading, a list and a link. */
+  declare marks: boolean
   declare value: string
   declare most: number
   declare tall: boolean
@@ -154,6 +157,7 @@ export class StWikiText extends StElement {
   constructor() {
     super()
     this.label = ''
+    this.marks = false
     this.value = ''
     this.most = 0
     this.tall = false
@@ -193,6 +197,24 @@ export class StWikiText extends StElement {
     }
     this.adding = undefined
     this.on = 0
+  }
+
+  /** One of the buttons over the words. */
+  async #mark(mark: WikiMark): Promise<void> {
+    const box = this.#box
+    if (box.readOnly) return
+    const now = wikiMark(mark, {
+      text: this.value,
+      from: box.selectionStart,
+      to: box.selectionEnd
+    })
+    if (this.most && now.text.length > this.most) return
+    this.value = now.text
+    this.says?.(this.value)
+    await this.updateComplete
+    box.focus()
+    box.setSelectionRange(now.from, now.to)
+    if (mark === 'link') this.#look()
   }
 
   /** Puts the link where `menu` was opened: it may have been put away while a page was added. */
@@ -292,6 +314,22 @@ export class StWikiText extends StElement {
     const open = menu !== undefined && offers.length > 0
     const ask = adding === undefined ? '' : `What is ${adding}?`
     return html`<label for="words">${this.notes ? gmOnly(this.label) : this.label}</label>
+      ${
+        this.marks
+          ? html`<div class="acts" role="group" aria-label="Format">
+              ${WIKI_MARKS.map(
+                ({ id, name }) =>
+                  html`<st-button
+                    size="sm"
+                    ?disabled=${this.locked || this.sending}
+                    @mousedown=${(event: Event) => event.preventDefault()}
+                    @click=${() => void this.#mark(id)}
+                    >${name}</st-button
+                  >`
+              )}
+            </div>`
+          : nothing
+      }
       <div class="linking">
         <textarea
           id="words"
@@ -299,7 +337,6 @@ export class StWikiText extends StElement {
           maxlength=${this.most || nothing}
           .value=${live(this.value)}
           ?readonly=${this.locked || this.sending}
-          aria-describedby=${this.hint ? 'hint' : nothing}
           aria-autocomplete=${this.list ? 'list' : nothing}
           aria-controls=${open ? 'offers' : nothing}
           aria-activedescendant=${open ? `offer-${at}` : nothing}
@@ -344,7 +381,6 @@ export class StWikiText extends StElement {
             : nothing
         }
       </div>
-      ${this.hint ? html`<p id="hint" class="small">${this.hint}</p>` : nothing}
       <span class="visually-hidden" role="status"
         >${open ? `${ask || `${offers.length} to choose from.`} ${offers[at]?.words}` : ''}</span
       >

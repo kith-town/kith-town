@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { useHomes, useMe, useMyTables } from '../api.ts'
+import { useCirclesIRun } from '../circles.ts'
 import type { Show } from '../search.ts'
 import { Counted, SideNav } from './SideNav.tsx'
 
@@ -28,10 +29,17 @@ export function useCampaignLists() {
   }
 }
 
-/** Beside Campaigns: which of them to show, and, for whoever runs one, the people in theirs. */
-export function CampaignsSide({ current }: { current: Show | undefined }) {
+const CircleLink = ({ id, children }: { id: string; children: string }) => (
+  <Link to="/circles/$id/settings" params={{ id }}>
+    {children}
+  </Link>
+)
+
+/** Beside Campaigns: which of them to show, and, for whoever runs one, the people in theirs and its circle. */
+export function CampaignsSide({ current }: { current: Show | 'people' | undefined }) {
   const lists = useCampaignLists()
   const me = useMe().data
+  const { circles } = useCirclesIRun()
   const runsOne = lists.everRan ?? (me?.signedIn === true && me.runsTable)
   return (
     <SideNav label="Which campaigns">
@@ -48,8 +56,23 @@ export function CampaignsSide({ current }: { current: Show | undefined }) {
             <Counted count={lists[show]?.length}>{VIEWS[show]}</Counted>
           </Link>
         ))}
-        {runsOne ? <Link to="/people">People</Link> : null}
+        {runsOne ? (
+          <Link to="/people" {...(current === 'people' ? { 'aria-current': 'page' as const } : {})}>
+            People
+          </Link>
+        ) : null}
+        {circles.length === 1 ? <CircleLink id={circles[0]!.id}>Circle</CircleLink> : null}
       </div>
+      {circles.length > 1 ? (
+        <div>
+          <h2>Circles</h2>
+          {circles.map(circle => (
+            <CircleLink key={circle.id} id={circle.id}>
+              {circle.name}
+            </CircleLink>
+          ))}
+        </div>
+      ) : null}
     </SideNav>
   )
 }

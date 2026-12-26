@@ -1,6 +1,7 @@
 import type { DiscordId, PersonId } from '../people.ts'
-import { and, asc, desc, eq, inArray, lte, notInArray } from 'drizzle-orm'
+import { and, asc, count, desc, eq, inArray, lte, notInArray } from 'drizzle-orm'
 import type { Env } from '../env.ts'
+import { chunks } from '../db/chunks.ts'
 import { db, schema } from '../db/index.ts'
 import { agendaFor, type HubAgendaRow } from './agenda.ts'
 import { linksFor, summaryOf, type PageSummary, type TableLink } from './knowledge.ts'
@@ -139,6 +140,8 @@ export interface GameSummary {
   capacity: number | null
   /** Unix seconds of the next session, if one is on the calendar. */
   next: number | null
+  /** How many sessions a concluded campaign of the viewer's played. Null for any other. */
+  played: number | null
   /** The viewer is on it: roster or signup. */
   mine: boolean
   /** Unix seconds of the viewer's ask to join, while nobody has answered it. */
@@ -255,6 +258,29 @@ async function campaignHome(
   }
 }
 
+/** A session that began by then and wasn't called off or left on hold (`wasPlayed` in src/sessions/title.ts). */
+const happened = (nowUnix: number) =>
+  and(
+    notInArray(schema.sessions.state, ['CANCELLED', 'JEOPARDY']),
+    lte(schema.sessions.startsAt, nowUnix)
+  )
+
+/** How many sessions each of these campaigns has played, by its id. */
+async function playedIn(env: Env, ids: string[], now: Date): Promise<Map<string, number>> {
+  const nowUnix = Math.floor(now.getTime() / 1000)
+  const rows = await Promise.all(
+    chunks(ids).map(some =>
+      db(env)
+        .select({ id: schema.sessions.campaignId, n: count() })
+        .from(schema.sessions)
+        .where(and(inArray(schema.sessions.campaignId, some), happened(nowUnix)))
+        .groupBy(schema.sessions.campaignId)
+        .all()
+    )
+  )
+  return new Map(rows.flat().flatMap(row => (row.id === null ? [] : [[row.id, row.n] as const])))
+}
+
 /**
  * Every session of the campaign that has started and was not called off or
  * left in JEOPARDY (`wasPlayed` in src/sessions/title.ts), newest first. A session the clock
@@ -279,13 +305,7 @@ async function pastSessions(
       title: schema.sessions.title
     })
     .from(schema.sessions)
-    .where(
-      and(
-        eq(schema.sessions.campaignId, campaignId),
-        notInArray(schema.sessions.state, ['CANCELLED', 'JEOPARDY']),
-        lte(schema.sessions.startsAt, nowUnix)
-      )
-    )
+    .where(and(eq(schema.sessions.campaignId, campaignId), happened(nowUnix)))
     .orderBy(desc(schema.sessions.startsAt))
     .limit(PAST_LIMIT)
     .all()
@@ -444,6 +464,14 @@ export async function gamesFor(
   const nextFor = (campaignId: string) =>
     agenda.rows.find(r => r.campaignId === campaignId && r.state !== 'CANCELLED')?.startsAt ?? null
 
+  const played = await playedIn(
+    env,
+    campaigns
+      .filter(({ card, member }) => member && card.state === 'CONCLUDED')
+      .map(c => c.card.id),
+    now
+  )
+
   const out = campaigns
     // One circle's games, for its public page; every circle's otherwise.
     .filter(({ card }) => circleId === undefined || card.circle.id === circleId)
@@ -463,6 +491,7 @@ export async function gamesFor(
         players: card.taken,
         capacity: card.capacity,
         next: nextFor(card.id),
+        played: member && card.state === 'CONCLUDED' ? (played.get(card.id) ?? 0) : null,
         // In it: not one they are only interested in, asked to join, or were told not this time by.
         mine: member,
         askedAt,

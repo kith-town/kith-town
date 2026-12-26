@@ -32,11 +32,26 @@ export function WhoCame({ plan }: { plan: SessionPlan }) {
   // A ghost was never down to come, unless somebody wrote that they did.
   const asked = plan.roster.filter(r => r.attended !== null || (r.onRoster && !r.ghost))
   const party = usePartyOf(asked)
-  const guessed = asked.some(r => r.attended !== null && !r.corrected)
+  const cameOf = (r: (typeof asked)[number]) =>
+    r.userId in pressed ? (pressed[r.userId] ?? null) : r.attended
+  // Its players: whoever runs it was there.
+  const players = party.filter(one => !one.gm).map(one => cameOf(one.who))
+  const n = (yes: boolean) => players.filter(one => one === yes).length
+  const count = [
+    n(true) || n(false) ? `${n(true)} came` : null,
+    n(false) ? `${n(false)} didn’t` : null
+  ]
+    .filter(Boolean)
+    .join(', ')
+  // Whoever runs it was there, unless there are several: then each can be put right.
+  const several = party.filter(one => one.gm).length > 1
+  const ticked = party.filter(one => several || !one.gm).map(one => one.who)
+  const guessed = ticked.some(r => r.attended !== null && !r.corrected)
   return (
     <section className="panel">
       <div className="panel-head label">
         <h2>Who came</h2>
+        {count ? <strong className="num head-count">{count}</strong> : null}
       </div>
       {guessed || Object.keys(refused).length ? (
         <div className="panel-body">
@@ -54,42 +69,63 @@ export function WhoCame({ plan }: { plan: SessionPlan }) {
       ) : null}
       {party.length ? (
         <ul className="short-rows ruled who-came">
-          {party.map(({ who: r, gm, face }) => (
-            <li key={r.userId}>
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={(r.userId in pressed ? pressed[r.userId] : r.attended) === true}
-                  onChange={event => press(r.userId, event.target.checked)}
-                />
+          {party.map(({ who: r, gm, face, names }) =>
+            gm && !several ? (
+              <li key={r.userId} className="gm">
                 {face}
-                <span>
-                  <strong>{r.name}</strong>
-                  {gm ? <span className="gm-word"> GM</span> : null}
-                </span>
-              </label>
-              {r.intent === 'out' || r.note || r.attended === null ? (
-                <span className="muted">
-                  {[
-                    r.attended === null ? 'Not written down' : null,
-                    r.intent === 'out' ? 'Said they couldn’t' : null,
-                    r.note
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </span>
-              ) : null}
-              {r.attended === null ? (
-                <Button type="button" onClick={() => press(r.userId, false)}>
-                  Didn’t come
-                </Button>
-              ) : blank.includes(r.userId) ? (
-                <Button type="button" onClick={() => press(r.userId, null)}>
-                  Clear mark
-                </Button>
-              ) : null}
-            </li>
-          ))}
+                <div className="short-row-words">{names}</div>
+              </li>
+            ) : (
+              <li key={r.userId} className={gm ? 'gm' : undefined}>
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={cameOf(r) === true}
+                    onChange={event => press(r.userId, event.target.checked)}
+                  />
+                  {face}
+                  <span className="short-row-words">
+                    {names}
+                    {r.intent === 'out' || r.note ? (
+                      <span className="muted">
+                        {[r.intent === 'out' ? 'Said they couldn’t' : null, r.note]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </span>
+                    ) : null}
+                  </span>
+                </label>
+                {cameOf(r) === null ? (
+                  <>
+                    <span className="muted">Not written down</span>
+                    <Button
+                      type="button"
+                      label={`Didn’t come: ${r.name}`}
+                      onClick={() => press(r.userId, false)}
+                    >
+                      Didn’t come
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <span className={`answer ${cameOf(r) ? 'in' : 'out'}`}>
+                      {cameOf(r) ? 'Came' : 'Didn’t come'}
+                    </span>
+                    {blank.includes(r.userId) ? (
+                      <Button
+                        type="button"
+                        variant="quiet"
+                        label={`Clear mark: ${r.name}`}
+                        onClick={() => press(r.userId, null)}
+                      >
+                        Clear mark
+                      </Button>
+                    ) : null}
+                  </>
+                )}
+              </li>
+            )
+          )}
         </ul>
       ) : (
         <p className="panel-body muted">Nobody’s on its roster.</p>

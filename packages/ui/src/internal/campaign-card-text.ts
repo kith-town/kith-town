@@ -27,7 +27,7 @@ export function initials(name: string): string {
   return letters.map(word => [...(word ?? '')][0]?.toUpperCase() ?? '').join('')
 }
 
-/** The word on a campaign's card: "Signing up" only for a reader who could join it. */
+/** The word on a campaign's card: "Accepting signups" only for a reader who could join it. */
 export type CampaignWord = 'open' | 'forming' | 'running' | 'break' | 'concluded'
 
 export function campaignWord(game: CampaignCardData): CampaignWord {

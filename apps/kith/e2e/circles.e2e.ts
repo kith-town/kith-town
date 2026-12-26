@@ -124,14 +124,16 @@ test('People lists every player in every campaign, signed up ones too', async ({
   // Somebody who has only signed up has no seat to make a ghost of.
   await page.getByRole('button', { name: 'More for Bram' }).click()
   await expect(rows.filter({ hasText: 'Bram' }).getByRole('button', { name: /ghost/ })).toHaveText([
-    'Make a ghost in The Lantern Road'
+    'Make a ghostKeeps the seat. Not counted, asked or reminded.'
   ])
 })
 
-test('one circle’s settings are a button on Campaigns, once it has a server', async ({ page }) => {
+test('one circle’s settings are a link beside Campaigns, once it has a server', async ({
+  page
+}) => {
   await run(page, [ATTIC], [ROAD, TIDE], [ADA])
   await page.goto('/games?show=run')
-  await page.getByRole('link', { name: 'Circle settings' }).click()
+  await side(page).getByRole('link', { name: 'Circle', exact: true }).click()
   await expect(page).toHaveURL(/\/circles\/attic\/settings$/)
   // Its own tabs are over it, and its head has the way back.
   await expect(
@@ -139,23 +141,24 @@ test('one circle’s settings are a button on Campaigns, once it has a server', 
   ).toBeVisible()
 })
 
-test('a circle with nothing to set is never spoken of', async ({ page }) => {
+test('the one circle somebody has is never named on Campaigns, and leads to a second', async ({
+  page
+}) => {
   await run(page, [{ ...ATTIC, connected: false }], [ROAD], [ADA])
   await page.goto('/games?show=run')
   await expect(page.getByRole('button', { name: 'Create campaign' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Circle settings' })).toHaveCount(0)
   await expect(page.getByLabel('Circle', { exact: true })).toHaveCount(0)
   await expect(page.locator('main')).not.toContainText('The Attic')
   // The one way to a second.
-  await page.getByRole('link', { name: 'Create a circle for it' }).click()
+  await side(page).getByRole('link', { name: 'Circle', exact: true }).click()
+  await page.getByRole('link', { name: 'Create a circle' }).click()
   await expect(page.getByLabel('Circle name')).toBeVisible()
 })
 
 test('several circles are picked from by name', async ({ page }) => {
   await run(page, [ATTIC, CELLAR], [ROAD, MARSH], [ADA])
   await page.goto('/games?show=run')
-  await expect(page.getByRole('heading', { name: 'Circle settings' })).toBeVisible()
-  await page.getByRole('link', { name: 'The Cellar' }).click()
+  await side(page).getByRole('link', { name: 'The Cellar' }).click()
   await expect(page).toHaveURL(/\/circles\/cellar\/settings$/)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('The Cellar settings')
   // A save refused in one circle isn't said in the next.

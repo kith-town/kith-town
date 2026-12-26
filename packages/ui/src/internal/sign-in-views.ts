@@ -15,6 +15,15 @@ export const VIEWS: readonly SignInView[] = [
 /** The views an emailed link opens, which need its token. */
 export const FROM_EMAIL: readonly SignInView[] = ['reset', 'verify', 'add-password']
 
+/** What it says under the form. */
+export type Status = { readonly tone: 'error' | 'ok' | 'plain'; readonly text: string } | null
+
+/** To somebody who came to such a page without its link. */
+export const NO_TOKEN: Status = {
+  tone: 'plain',
+  text: 'This page opens from the link in your email.'
+}
+
 /** Of those, the ones for somebody signed in: signing in first comes back to finish. */
 export const SIGNED_IN: readonly SignInView[] = ['verify', 'add-password']
 
