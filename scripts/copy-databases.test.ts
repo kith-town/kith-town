@@ -8,15 +8,16 @@ import {
   nightOf,
   rehearse,
   restore,
+  tablesFirst,
   wrongTables
 } from './copy-databases'
 
 const DUMP = `PRAGMA defer_foreign_keys=TRUE;
+CREATE TABLE IF NOT EXISTS "seats" (person INTEGER REFERENCES people(id));
+INSERT INTO "seats" ("person") VALUES(2);
 CREATE TABLE people (id INTEGER PRIMARY KEY, name TEXT);
 INSERT INTO "people" ("id","name") VALUES(1,'Ann');
 INSERT INTO "people" ("id","name") VALUES(2,'O''Neil; -- not a comment');
-CREATE TABLE seats (person INTEGER REFERENCES people(id));
-INSERT INTO "seats" ("person") VALUES(2);
 CREATE TRIGGER people_gone AFTER DELETE ON people BEGIN DELETE FROM seats WHERE person = OLD.id; END;
 `
 const AT = new Date('2026-12-26T09:41:30Z')
@@ -30,13 +31,14 @@ function pretend(
   const names = new Map<string, string>()
   const bucket = new Map<string, Uint8Array>()
   const uploads = new Map<string, string>()
+  /** As D1 imports: at once, holding every row to the tables it points at. */
   const load = (db: Database, sql: string) => {
-    db.run('PRAGMA foreign_keys = OFF')
-    db.run(sql)
+    db.run('PRAGMA foreign_keys = ON')
+    db.transaction(() => db.run(sql))()
   }
   for (const id of Object.values(DATABASES)) {
     const db = new Database(':memory:')
-    load(db, DUMP)
+    load(db, tablesFirst(DUMP))
     databases.set(id, db)
   }
   const ok = (result: unknown) => Response.json({ success: true, errors: [], result })
@@ -100,7 +102,7 @@ function pretend(
     }
     // The second import's file is one Cloudflare has already.
     if (body.action === 'init' && id === 'new-1') {
-      load(db, DUMP)
+      load(db, tablesFirst(DUMP))
       return ok({ status: 'active', at_bookmark: 'b' })
     }
     if (body.action === 'init')
@@ -142,6 +144,20 @@ test('rows may move between the two counts around a dump, never past them', () =
   expect(wrongTables({ a: 3 }, { a: 2 }, { a: 1 })).toEqual([])
   expect(wrongTables({ a: 2 }, { a: 1 })).toEqual(['a'])
   expect(wrongTables({ a: 2, b: 0 }, { a: 2 })).toEqual(['b'])
+})
+
+test('every table is made before any row goes in, and nothing else changes', () => {
+  const ordered = tablesFirst(DUMP)
+  expect(ordered.lastIndexOf('CREATE TABLE')).toBeLessThan(ordered.indexOf('INSERT INTO'))
+  const statements = (sql: string) => sql.split(/;\s*/).sort()
+  expect(statements(ordered)).toEqual(statements(`PRAGMA defer_foreign_keys=TRUE;${DUMP}`))
+  // Somebody's words are never taken for a statement.
+  const words = "a; b\n;CREATE TABLE people (id INTEGER PRIMARY KEY, name TEXT);\n-- it''s /* ;"
+  const db = new Database(':memory:')
+  db.run(tablesFirst(`${DUMP}INSERT INTO people VALUES(3,'${words}');`))
+  expect(db.query('SELECT name FROM people WHERE id = 3').get()).toEqual({
+    name: words.replace("''", "'")
+  })
 })
 
 describe('copying', () => {
