@@ -12,6 +12,8 @@ interface Target {
   readonly workersDev: boolean
   readonly domains: string[]
   readonly database: { readonly name: string; readonly id: string }
+  /** The cloud region nearest where `database` is served: `served_by_colo` in the Worker's traces. */
+  readonly near: string
   readonly bucket: string
   /** The nightly database copies' bucket, where the site watches for a missing night. */
   readonly copies?: string
@@ -34,6 +36,8 @@ const PRODUCTION: Target = {
   domains: ['kith.town', 'kith.alxjrvs.com', 'orrey.alxjrvs.com'],
   // D1 databases cannot be renamed, so the database keeps the product's old name.
   database: { name: 'orrey', id: '6d2002e5-7c34-48ee-8177-7d29422160ce' },
+  // Served from Miami, which no region is in: South Carolina is the nearest.
+  near: 'gcp:us-east1',
   // The bucket EmDash wrote to: Kith keeps it when kith-cms is retired.
   bucket: 'kith-emdash-media',
   copies: 'db-copies',
@@ -58,6 +62,8 @@ const STAGING: Target = {
   workersDev: false,
   domains: ['staging.kith.town'],
   database: { name: 'kith-staging', id: '957ed674-0c84-4e8c-a25b-3c93af0faf87' },
+  // Served from Virginia.
+  near: 'aws:us-east-1',
   bucket: 'kith-media-staging',
   queue: 'kith-outbox-staging',
   deadLetterQueue: 'kith-outbox-staging-dlq',
@@ -95,11 +101,10 @@ export default defineConfig((ctx: ConfigContext) => {
       compatibilityFlags: ['nodejs_compat'],
       workersDev: target.workersDev,
       domains: target.domains,
-      // Beside the database, which is in eastern North America: a page reads it several times
-      // in a row, and pays the distance once instead of each time. The site's files are still
-      // served near the reader. It moves only what comes over HTTP, not the clock, the queue
-      // or `KithGateway`.
-      placement: { region: 'aws:us-east-1' },
+      // Beside the database: a page reads it several times in a row, and pays the distance once
+      // instead of each time. The site's files are still served near the reader. It moves only
+      // what comes over HTTP, not the clock, the queue or `KithGateway`.
+      placement: { region: target.near },
       // Workers Issues groups this Worker's errors (uncaught throws, 5xx,
       // console.error) so they can be watched; source maps point them at src/.
       // Traces follow a slow request through D1 and the Discord API.
