@@ -21,6 +21,9 @@ const cutOff = (method: string, offline: boolean) =>
       ? 'That didn’t send. Check your connection and try again.'
       : 'Kith.town didn’t answer, so that may not have saved. Check in a new tab before you try again.'
 
+/** How long a change may take before it is given up on, so no press waits for ever. */
+const GIVE_UP_MS = 30_000
+
 export async function api<T>(
   path: string,
   init: {
@@ -32,11 +35,15 @@ export async function api<T>(
   } = {}
 ): Promise<T> {
   const { body, ...rest } = init
+  const method = rest.method ?? 'GET'
   const offline = !navigator.onLine
   const lost = (error: unknown): never => {
-    throw error instanceof TypeError ? new Error(cutOff(rest.method ?? 'GET', offline)) : error
+    const gone =
+      error instanceof TypeError || (error instanceof DOMException && error.name === 'TimeoutError')
+    throw gone ? new Error(cutOff(method, offline)) : error
   }
   const response = await fetch(path, {
+    ...(method === 'GET' ? {} : { signal: AbortSignal.timeout(GIVE_UP_MS) }),
     ...rest,
     credentials: 'same-origin',
     headers: body === undefined ? {} : { 'content-type': 'application/json' },

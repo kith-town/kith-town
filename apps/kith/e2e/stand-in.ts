@@ -14,6 +14,7 @@ export const SIGNED_IN = {
 }
 
 type Answer = object | ((route: Route) => unknown)
+export type Answers = Record<string, Answer>
 
 /** The Worker reads a campaign's name to serve its page, and the specs' own D1 is empty: the plain page. */
 export const plainPages = (page: Page): Promise<unknown> =>
@@ -27,7 +28,7 @@ export const plainPages = (page: Page): Promise<unknown> =>
  * Answers `/api/v1` from a list keyed `GET /path`, for the pages and failures
  * a signed-out visitor to the real Worker can't reach. A path not listed is a 404.
  */
-export async function standIn(page: Page, answers: Record<string, Answer>): Promise<void> {
+export async function standIn(page: Page, answers: Answers): Promise<void> {
   await plainPages(page)
   await page.route('**/api/v1/**', route => {
     const request = route.request()

@@ -3,9 +3,10 @@ import './start-observability.ts'
 import './mode.ts'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { RouterProvider } from '@tanstack/react-router'
 import { clearWithOtherTabs } from './drafts.ts'
+import { keepUnsent } from './in-turn.ts'
 import { router } from './router.tsx'
 import '@kithtown/ui/themes/lantern.css'
 import '@kithtown/ui/how-to.css'
@@ -15,7 +16,15 @@ import './styles.css'
 
 clearWithOtherTabs()
 
-const queryClient = new QueryClient({
+// A change can show on any page, so whatever was read before it is read again when next opened.
+// What is on screen is the change's own to read again. This runs before a change's own handlers:
+// an answer they keep stays fresh.
+const stale = () => {
+  void queryClient.invalidateQueries({ refetchType: 'none' })
+}
+
+const queryClient: QueryClient = new QueryClient({
+  mutationCache: new MutationCache({ onSuccess: stale, onError: stale }),
   defaultOptions: {
     // The data is a reading of D1 and every page says "as of"; a stale tab is
     // refetched when it is looked at again rather than on a timer.
@@ -24,6 +33,8 @@ const queryClient = new QueryClient({
     mutations: { networkMode: 'always' }
   }
 })
+
+keepUnsent(queryClient.getMutationCache())
 
 const root = document.getElementById('root')
 if (!root) throw new Error('index.html has no #root')

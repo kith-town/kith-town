@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from './api.ts'
+import { useWaiting } from './in-turn.ts'
+import { ROSTER, type RosterList } from './roster.ts'
 import type { Schemas } from './schemas.ts'
 
 /** One thing waiting on you. */
@@ -106,14 +108,31 @@ export function usePollSettle() {
   })
 }
 
+interface AskAnswer {
+  askId: string
+  answer: 'let-in' | 'decline'
+}
+
+const ASKS = ['ask-answer']
+
+/** The answers still being saved. */
+export const useAskAnswers = () => useWaiting<AskAnswer>(ASKS)
+
 /** Somebody asking to join a campaign you run: let them in, or not this time. */
 export function useAskAnswer() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: ({ askId, answer }: { askId: string; answer: 'let-in' | 'decline' }) =>
+    mutationKey: ASKS,
+    scope: ROSTER,
+    mutationFn: ({ askId, answer }: AskAnswer) =>
       api<{ outcome: 'let-in' | 'declined'; message: string }>(
         `/api/v1/asks/${encodeURIComponent(askId)}`,
         { method: 'PUT', body: { answer } }
+      ),
+    onSuccess: (_said, { askId }) =>
+      client.setQueriesData<RosterList>(
+        { queryKey: ['roster-members'] },
+        now => now && { ...now, joining: now.joining.filter(ask => ask.id !== askId) }
       ),
     // A new player changes the roster, its sessions' counts and its page: all of it again.
     onSettled: () => {
