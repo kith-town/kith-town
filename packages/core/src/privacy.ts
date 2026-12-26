@@ -56,7 +56,12 @@ export function privacyBasics({ site, contact, signIn }: PrivacyBasicsOptions): 
       heading: 'Who runs it',
       paragraphs: [
         `${site} is run by one person, Jrvs, as part of JRVS.works. It’s not a company. It has no advertisers and doesn’t sell data.`,
-        `Jrvs is responsible for the data described here. Write to ${contact} about anything on this page.`
+        `Jrvs is responsible for the data described here. Write to ${contact} about anything on this page.`,
+        ...(signIn === 'none'
+          ? []
+          : [
+              `Once a week a script counts totals from what is stored, such as how many characters were finished and how many people came back, to see whether ${site} is working for people. It gives me the numbers alone. Nobody reads what you made for it, and they name nobody.`
+            ])
       ]
     },
     { id: 'email', heading: 'Email', paragraphs: emailParagraphs(site, signIn) },

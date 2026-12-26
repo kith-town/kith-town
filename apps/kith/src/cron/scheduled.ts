@@ -10,6 +10,7 @@ import { reconcileDiscordEvents } from '../discord/reconcile.ts'
 import { sweepBackports } from '../sites/backport.ts'
 import { sweepFeedback } from '../feedback.ts'
 import { tellMissingCopy } from '../obs/copies-alert.ts'
+import { postWeeklyUsage } from '../obs/weekly-usage.ts'
 
 /**
  * The clock. One cron expression, every minute, and the logical schedules
@@ -18,7 +19,7 @@ import { tellMissingCopy } from '../obs/copies-alert.ts'
  */
 import { pruneFunnel } from '../obs/funnel.ts'
 
-export type Tick = 'drain' | 'horizon' | 'prune' | 'backports' | 'feedback' | 'copies'
+export type Tick = 'drain' | 'horizon' | 'prune' | 'backports' | 'feedback' | 'copies' | 'usage'
 
 /** Which schedules fire for a minute, in the order they should run. UTC. */
 export function ticksDueAt(when: Date): Tick[] {
@@ -32,6 +33,8 @@ export function ticksDueAt(when: Date): Tick[] {
   // Hours after the nightly copy is due (.github/workflows/copy-databases.yml), which GitHub can start late.
   // Asked again every hour, so Discord being down for one doesn't hide it; it is said once a day.
   if (hour >= 14 && minute === 7) ticks.push('copies')
+  // Mondays, from the same copy. Asked every hour for the same reason, and posted once.
+  if (when.getUTCDay() === 1 && hour >= 14 && minute === 12) ticks.push('usage')
   return ticks
 }
 
@@ -125,6 +128,14 @@ export async function handleScheduled(event: ScheduledController, env: Env): Pro
           await tellMissingCopy(env, new Date(event.scheduledTime))
         } catch (error) {
           console.error('copies: not checked', error)
+        }
+        break
+
+      case 'usage':
+        try {
+          await postWeeklyUsage(env, new Date(event.scheduledTime))
+        } catch (error) {
+          console.error('usage: not posted', error)
         }
         break
     }
