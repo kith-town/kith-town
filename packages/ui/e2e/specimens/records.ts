@@ -41,6 +41,13 @@ const MEMBER: CampaignCardData = {
   upcoming: [NEXT + 168 * HOUR, NEXT + 336 * HOUR],
   recap: { session: 11, text: 'The keeper was the wreck all along.' }
 }
+/** Sites whose colours are not the kit's: a raised ground or an answer's fill of middling lightness. */
+const PALETTES = {
+  'dark, on a raised ground':
+    'color-scheme: dark; --st-ground: #332944; --st-raised: #403552; --st-sunken: #1a1522; --st-line: #6b5d85; --st-ink: #eee8f5; --st-ink-muted: #d5cde2; --st-ink-subtle: #c0b7d0',
+  'light, with its own answer colours':
+    'color-scheme: light; --st-ground: #fbfaf7; --st-raised: #fbfaf7; --st-sunken: #f0ebe0; --st-ink: #282019; --st-ink-muted: #4a4036; --st-ink-subtle: #4a4036; --st-success: #6f8a4a; --st-warning: #c07a2f'
+}
 const REPLY: DiscordReplySample = {
   command: '/lookup keeper',
   accent: 0x2f5d46,
@@ -229,6 +236,12 @@ export const RECORDS: Specimens = {
       state: `member, ${state}`,
       markup: html`<st-campaign-card variant="member" .campaign=${{ ...MEMBER, ...extra }}></st-campaign-card>`
     })),
+    ...Object.entries(PALETTES).flatMap(([palette, roles]) =>
+      (['in', 'maybe', 'out'] as const).map(answer => ({
+        state: `member, ${answer} picked, ${palette}`,
+        markup: html`<div style="${roles}; background: var(--st-ground); color: var(--st-ink)"><st-campaign-card variant="member" .campaign=${{ ...MEMBER, answer }}></st-campaign-card></div>`
+      }))
+    ),
     ...(['loading', 'setup', 'away', 'unseated'] as const).map(waiting => ({
       state: `member, waiting: ${waiting}`,
       markup: html`<st-campaign-card variant="member" waiting=${waiting}></st-campaign-card>`

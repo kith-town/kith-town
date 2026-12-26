@@ -35,6 +35,17 @@ export const reach = (drawn: CSSResult): CSSResult => css`
   inset-inline: 0;
 `
 
+/**
+ * Words on a fill of `tone`: black or white, whichever reads better on it. One of the two clears
+ * 4.5:1 on any colour, so no site's palette can hide them. They part at a luminance of 0.179.
+ */
+export const onTone = (tone: CSSResult): CSSResult => css`
+  color(from ${tone} xyz-d65
+    clamp(0, (0.179 - y) * infinity, 0.9505)
+    clamp(0, (0.179 - y) * infinity, 1)
+    clamp(0, (0.179 - y) * infinity, 1.0891))
+`
+
 export const tokens: CSSResult = css`
   :host {
     --_ground: var(--st-ground, #fbfbf8);

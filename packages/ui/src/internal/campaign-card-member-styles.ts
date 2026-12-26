@@ -4,9 +4,11 @@
 import { css, unsafeCSS } from 'lit'
 import type { CSSResult } from 'lit'
 import { LANTERN } from './lantern-roles'
-import { ring } from './styles'
+import { onTone, ring } from './styles'
 
 const MARK = unsafeCSS(`light-dark(${LANTERN.light.brand}, ${LANTERN.dark.brand})`)
+
+const ON_TONE = onTone(css`var(--_tone)`)
 
 export const memberStyles: CSSResult = css`
   :host([variant='member']) {
@@ -126,7 +128,7 @@ export const memberStyles: CSSResult = css`
   .who li.out {
     box-shadow: none;
     background: var(--_tone);
-    color: var(--_raised);
+    color: ${ON_TONE};
   }
   .answers {
     display: grid;
@@ -143,7 +145,7 @@ export const memberStyles: CSSResult = css`
   .answers button[aria-pressed='true'] {
     border-color: var(--_tone);
     background: var(--_tone);
-    color: var(--_raised);
+    color: ${ON_TONE};
   }
   .channel {
     display: flex;
