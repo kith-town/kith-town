@@ -1,6 +1,6 @@
 # create-kithtown
 
-## 6.0.1
+## 7.0.0
 
 No changes in this release.
 
