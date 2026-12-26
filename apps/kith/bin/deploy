@@ -22,6 +22,8 @@ esac
 : "${CLOUDFLARE_ACCOUNT_ID:?set CLOUDFLARE_ACCOUNT_ID (a key in the kith-town-ci 1Password Environment, loaded by the shared Deploy)}"
 
 bun run build
+# Which commit the site runs, at /release.json: the game sites' builds write the same (packages/gates/src/workers-builds.ts).
+printf '{"commit":"%s"}\n' "${SHA:-$(git rev-parse HEAD)}" > dist/release.json
 if [ "$target" = staging ]; then
   # Search engines never list staging.
   # Under the /* that public/_headers ends with: a second /* would replace it.
