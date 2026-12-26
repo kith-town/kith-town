@@ -155,6 +155,100 @@ test('st-menu: an arrow opens it, a pick closes it with the focus on its button'
   expect(menu.shadowRoot?.activeElement?.getAttribute('aria-label')).toBe('More for Wren')
 })
 
+describe('st-menu native', () => {
+  const open = async () => {
+    document.body.innerHTML = `<st-menu native label="Lantern">
+      <button slot="trigger" id="trigger">Lit</button>
+      <div role="menuitemradio" aria-checked="true" id="lit">Lit</div>
+      <div role="menuitemradio" aria-checked="false" id="spent">Spent</div>
+      <div role="menuitem" aria-disabled="true" id="refill">Refill</div>
+    </st-menu><button id="elsewhere">Elsewhere</button>`
+    const menu = document.querySelector('st-menu') as StMenu
+    await menu.updateComplete
+    const toggles: boolean[] = []
+    menu.addEventListener('st-toggle', event =>
+      toggles.push((event as CustomEvent<{ open: boolean }>).detail.open)
+    )
+    return { menu, toggles }
+  }
+  const lit = (): string | undefined => document.querySelector('[data-highlighted]')?.id
+
+  test('the site’s trigger opens a menu named by the label, placed by the popover', async () => {
+    const { menu, toggles } = await open()
+    const trigger = byId('trigger')
+    expect(trigger.getAttribute('aria-haspopup')).toBe('menu')
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    trigger.click()
+    await settle()
+    expect(menu.open).toBe(true)
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+    expect(menu.shadowRoot?.activeElement?.getAttribute('role')).toBe('menu')
+    expect(menu.shadowRoot?.activeElement?.getAttribute('aria-label')).toBe('Lantern')
+    trigger.click()
+    await settle()
+    expect(menu.open).toBe(false)
+    expect(document.activeElement).toBe(trigger)
+    expect(toggles).toEqual([true, false])
+  })
+
+  test('keys move over radio rows, choose one, and Escape gives the focus back', async () => {
+    const { menu, toggles } = await open()
+    let picked = ''
+    byId('spent').addEventListener('click', () => {
+      picked = 'spent'
+    })
+    press(byId('trigger'), 'ArrowDown')
+    await settle()
+    expect(lit()).toBe('lit')
+    press(byId('lit'), 's')
+    expect(lit()).toBe('spent')
+    press(byId('spent'), 'Enter')
+    await settle()
+    expect([picked, menu.open]).toEqual(['spent', false])
+    expect(document.activeElement?.id).toBe('trigger')
+    press(byId('trigger'), 'ArrowUp')
+    await settle()
+    expect(lit()).toBe('refill')
+    byId('refill').click()
+    await settle()
+    expect(menu.open).toBe(true)
+    press(byId('refill'), 'Escape')
+    await settle()
+    expect([menu.open, lit(), document.activeElement?.id]).toEqual([false, undefined, 'trigger'])
+    expect(toggles).toEqual([true, false, true, false])
+  })
+
+  test('a hidden row is skipped, and the key held on a row does not open it again', async () => {
+    const { menu } = await open()
+    byId('spent').hidden = true
+    press(byId('trigger'), 'ArrowDown')
+    await settle()
+    press(byId('lit'), 'ArrowDown')
+    expect(lit()).toBe('refill')
+    press(byId('refill'), 'Escape')
+    await settle()
+    const held = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      repeat: true,
+      cancelable: true,
+      bubbles: true
+    })
+    byId('trigger').dispatchEvent(held)
+    await settle()
+    expect([held.defaultPrevented, menu.open]).toEqual([true, false])
+  })
+
+  test('a click elsewhere closes it, even one that stops there', async () => {
+    const { menu } = await open()
+    byId('elsewhere').addEventListener('click', event => event.stopPropagation())
+    byId('trigger').click()
+    await settle()
+    byId('elsewhere').click()
+    await settle()
+    expect(menu.open).toBe(false)
+  })
+})
+
 test('st-save-bar stays in view only while something is unsaved', async () => {
   document.body.innerHTML = '<st-save-bar state="unsaved"><button>Save</button></st-save-bar>'
   const bar = document.querySelector('st-save-bar') as StSaveBar

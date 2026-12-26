@@ -88,3 +88,38 @@ test('a menu whose button scrolls away keeps the focus on its item', async ({ pa
   await page.waitForTimeout(200)
   await expect(page.locator('#edit')).toBeFocused()
 })
+
+test('a native menu opens beside the site’s own button, over a card that clips', async ({
+  page
+}) => {
+  await page.evaluate(() => {
+    document.body.innerHTML = `<div id="card" style="margin: 20px; overflow: hidden; height: 40px; width: 300px">
+      <st-menu native label="Lantern" align="start" offset="8">
+        <button slot="trigger" id="trigger" type="button">Lit</button>
+        <div role="menuitem" id="first">Spent</div>
+        <div role="menuitem">Refill</div>
+      </st-menu></div>`
+  })
+  const trigger = page.locator('#trigger')
+  const row = page.locator('#first')
+  await trigger.click()
+  await expect(row).toBeInViewport()
+  const [button, panel] = await Promise.all([
+    trigger.boundingBox(),
+    page.locator('st-menu').evaluate(menu => {
+      const popover = menu.shadowRoot?.querySelector('st-popover')
+      const box = popover?.shadowRoot?.querySelector('.panel')?.getBoundingClientRect()
+      return box === undefined ? null : { x: box.x, y: box.y }
+    })
+  ])
+  if (button === null || panel === null) throw new Error('Nothing is drawn')
+  expect(Math.abs(panel.x - button.x)).toBeLessThanOrEqual(1)
+  expect(Math.abs(panel.y - (button.y + button.height + 8))).toBeLessThanOrEqual(1)
+  await trigger.click()
+  await expect(row).toBeHidden()
+  await page.keyboard.press('Enter')
+  await expect(row).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(row).toBeHidden()
+  await expect(trigger).toBeFocused()
+})

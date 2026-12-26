@@ -185,6 +185,17 @@ export const LAYOUT: Specimens = {
         <a href="#print">Print</a>
         <button type="button" data-danger>Remove</button>
       </st-menu>`
+    },
+    {
+      state: 'native, open',
+      markup: html`<st-menu native label="Condition of the lantern" align="start">
+        <button slot="trigger" type="button">Lit</button>
+        <div role="menuitemradio" aria-checked="true">Lit</div>
+        <div role="menuitemradio" aria-checked="false">Spent</div>
+        <div role="separator"></div>
+        <div role="menuitem" aria-disabled="true">Refill</div>
+      </st-menu>`,
+      act: element => element.querySelector('button')?.click()
     }
   ],
   'st-stop-sign': [

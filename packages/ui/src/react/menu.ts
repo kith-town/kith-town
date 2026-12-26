@@ -10,6 +10,16 @@ export interface MenuProps {
   readonly label?: string | undefined
   /** What the button shows; "More". */
   readonly words?: string | undefined
+  /** A menu of the site's own trigger (slot `trigger`) and `role="menuitem"` rows. */
+  readonly native?: boolean | undefined
+  /** Which edge of the button the list lines up with; `end`. */
+  readonly align?: 'start' | 'center' | 'end' | undefined
+  /** The gap between the button and the list, in pixels; 4. */
+  readonly offset?: number | undefined
+  /** The person opened or closed it. */
+  readonly onStToggle?: ((event: CustomEvent<{ readonly open: boolean }>) => void) | undefined
 }
 
-export const Menu: Wrapper<MenuProps> = wrap<MenuProps>('st-menu')
+export const Menu: Wrapper<MenuProps> = wrap<MenuProps>('st-menu', {
+  onStToggle: 'st-toggle'
+})

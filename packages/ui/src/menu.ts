@@ -10,10 +10,31 @@
 //
 // Up, down, Home and End move among them; pressing one closes the menu and the
 // button has the focus again. `words` says what the button shows ("More");
-// `label` names it, so give each row's its own. Parts: button, list.
+// `label` names it, so give each row's its own. Parts: button, panel, list.
+//
+// `native` makes it a menu of the site's own making, in the site's look: the
+// site writes its trigger (a button) in the `trigger` slot and its rows as
+// children with `role="menuitem"` (or `menuitemradio` with `aria-checked`, and
+// `role="separator"` between groups), each row doing what its click does:
+//
+//   <st-menu native label="More for Wren Ashby">
+//     <button slot="trigger" type="button">⋯</button>
+//     <div role="menuitem" tabindex="-1">Edit</div>
+//   </st-menu>
+//
+// The element runs the menu-button pattern around them, as <st-account-menu
+// native> does: the trigger's ARIA; Enter, Space or the arrows open it on a
+// row, a click on the panel; the arrows, Home, End and typed letters move;
+// choosing, Escape, Tab or a click outside close it (a row with
+// `aria-disabled="true"` is reached but does nothing). The highlighted row
+// carries `data-highlighted`. The panel is <st-popover>'s, in the top layer:
+// `align` and `offset` place it, and `::part(panel)` is the site's to draw.
+//
+// Either way, `st-toggle` says with `{ open }` when the person opens or closes it.
 import { css, html, nothing } from 'lit'
-import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
-import { StElement, define } from './internal/element'
+import type { CSSResultGroup, PropertyDeclarations, PropertyValues, TemplateResult } from 'lit'
+import { StElement, define, emit } from './internal/element'
+import { MenuRows } from './internal/menu-rows'
 import { ringInside, tokens } from './internal/styles'
 import type { StPopover, StToggleEvent } from './popover'
 import './popover'
@@ -49,7 +70,14 @@ export class StMenu extends StElement {
       st-popover::part(panel) {
         padding: var(--_space-1);
       }
-      ::slotted(*) {
+      /* It draws only its panel, in the top layer: no room beside the site's trigger. */
+      :host([native]) st-popover {
+        position: absolute;
+      }
+      .rows {
+        outline: none;
+      }
+      .list ::slotted(*) {
         display: flex;
         align-items: center;
         box-sizing: border-box;
@@ -65,16 +93,16 @@ export class StMenu extends StElement {
         text-decoration: none;
         cursor: pointer;
       }
-      ::slotted(:hover) {
+      .list ::slotted(:hover) {
         background: var(--_sunken);
       }
-      ::slotted(:focus-visible) {
+      .list ::slotted(:focus-visible) {
         ${ringInside}
       }
-      ::slotted([data-danger]) {
+      .list ::slotted([data-danger]) {
         color: var(--_danger-ink);
       }
-      ::slotted([hidden]) {
+      .list ::slotted([hidden]) {
         display: none;
       }
     `
@@ -83,7 +111,10 @@ export class StMenu extends StElement {
   static override properties: PropertyDeclarations = {
     open: { type: Boolean, reflect: true },
     label: { type: String },
-    words: { type: String }
+    words: { type: String },
+    native: { type: Boolean, reflect: true },
+    align: { type: String },
+    offset: { type: Number }
   }
 
   declare open: boolean
@@ -91,14 +122,82 @@ export class StMenu extends StElement {
   declare label: string | undefined
   /** What the button shows. Defaults to "More". */
   declare words: string
+  /** A menu of the site's own trigger (slot `trigger`) and `role="menuitem"` rows. */
+  declare native: boolean
+  /** Which edge of the button the list lines up with: `end` (the default), `start` or `center`. */
+  declare align: 'start' | 'center' | 'end'
+  /** The gap between the button and the list, in pixels. Defaults to 4. */
+  declare offset: number
+
+  /** The menu-button pattern, in `native`. */
+  readonly #menu = new MenuRows(this, {
+    panel: () => this.renderRoot.querySelector<HTMLElement>('.rows'),
+    isOpen: () => this.open,
+    set: open => this.#set(open),
+    drawn: () => this.#drawn()
+  })
 
   constructor() {
     super()
     this.open = false
     this.words = 'More'
-    this.addEventListener('keydown', this.#key)
+    this.native = false
+    this.align = 'end'
+    this.offset = 4
+    this.addEventListener('keydown', event =>
+      this.native ? this.#menu.keydown(event) : this.#key(event)
+    )
+    this.addEventListener('click', event => this.native && this.#menu.clicked(event))
+    this.addEventListener('keyup', event => this.native && this.#menu.keyup(event))
     // Before the item's own handler runs, so a dialog it opens finds the button to come back to.
-    this.addEventListener('click', this.#picked, true)
+    this.addEventListener(
+      'click',
+      event => (this.native ? this.#menu.picked(event) : this.#picked(event)),
+      true
+    )
+  }
+
+  /** Opens or closes it as the person asked, and says so. */
+  #set(open: boolean): void {
+    if (this.open === open) return
+    this.open = open
+    emit(this, 'st-toggle', { open }, false, false)
+  }
+
+  /** `native`: heard on the way down, so a page that stops the click still lets it close. */
+  readonly #outside = (event: Event): void => {
+    if (!this.native || event.composedPath().includes(this)) return
+    // Once the click has done its work: a button of the page's own may have closed it itself.
+    setTimeout(() => this.#set(false), 0)
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback()
+    // Moved while open: listen for outside clicks again.
+    if (this.open) document.addEventListener('click', this.#outside, true)
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback()
+    document.removeEventListener('click', this.#outside, true)
+  }
+
+  /** The panel shows once the menu and the popover have drawn. */
+  async #drawn(): Promise<void> {
+    await this.updateComplete
+    await this.renderRoot.querySelector<StPopover>('st-popover')?.updateComplete
+  }
+
+  protected override updated(changed: PropertyValues<this>): void {
+    if (changed.has('open')) {
+      if (this.open) document.addEventListener('click', this.#outside, true)
+      else document.removeEventListener('click', this.#outside, true)
+    }
+    if (!this.native) return
+    const popover = this.renderRoot.querySelector<StPopover>('st-popover')
+    if (popover !== null) popover.anchor = this.#menu.trigger ?? this
+    this.#menu.wireTrigger()
+    if (changed.has('open') && !this.open) this.#menu.highlight(undefined)
   }
 
   get #items(): HTMLElement[] {
@@ -115,7 +214,7 @@ export class StMenu extends StElement {
     // An item that is off (`aria-disabled`) leaves the menu as it is.
     if (item === undefined || item.getAttribute('aria-disabled') === 'true') return
     this.#button?.focus()
-    this.open = false
+    this.#set(false)
   }
 
   readonly #key = (event: KeyboardEvent): void => {
@@ -141,21 +240,39 @@ export class StMenu extends StElement {
               : at - 1
     if (this.open) items[next]?.focus()
     else {
-      this.open = true
-      // The panel shows once it and the popover have drawn.
-      void this.updateComplete
-        .then(() => this.renderRoot.querySelector<StPopover>('st-popover')?.updateComplete)
-        .then(() => items[next]?.focus())
+      this.#set(true)
+      void this.#drawn().then(() => items[next]?.focus())
     }
   }
 
   protected override render(): TemplateResult {
+    if (this.native)
+      return html`<slot name="trigger" @slotchange=${() => this.requestUpdate()}></slot
+        ><st-popover
+          exportparts="panel"
+          align=${this.align}
+          .offset=${this.offset}
+          .open=${this.open}
+          label=${this.label ?? nothing}
+          ><div
+            class="rows"
+            part="list"
+            role="menu"
+            tabindex="-1"
+            aria-label=${this.label ?? nothing}
+            @pointermove=${this.#menu.pointermove}
+            @pointerleave=${this.#menu.pointerleave}
+          >
+            <slot></slot></div
+        ></st-popover>`
     return html`<st-popover
-      align="end"
+      exportparts="panel"
+      align=${this.align}
+      .offset=${this.offset}
       .open=${this.open}
       label=${this.label ?? this.words}
       @st-toggle=${(event: StToggleEvent) => {
-        this.open = event.detail.open
+        this.#set(event.detail.open)
       }}
     >
       <button
@@ -168,7 +285,7 @@ export class StMenu extends StElement {
       >
         ${this.words}
       </button>
-      <div part="list"><slot></slot></div>
+      <div class="list" part="list"><slot></slot></div>
     </st-popover>`
   }
 }
