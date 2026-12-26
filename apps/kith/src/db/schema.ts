@@ -12,7 +12,6 @@ import { person, users } from './people-tables.ts'
 import { FIRST_CIRCLE_ID } from '../circles/first.ts'
 import { VISIBILITY } from './hub-tables.ts'
 import { circles } from './circle-table.ts'
-import { gameDays, games } from './retired-games.ts'
 import type { SurveyQuestion } from './survey-tables.ts'
 
 export { circles } from './circle-table.ts'
@@ -164,10 +163,6 @@ export const campaigns = sqliteTable(
     /** Where its sessions meet unless one says otherwise, in words; unused for a voice campaign. */
     usualPlace: text('usual_place'),
     /**
-     * Retired, with the catalog of games it pointed to: `system` says what is played.
-     */
-    gameId: text('game_id').references(() => games.id, { onDelete: 'set null' }),
-    /**
      * Unix seconds. Any occurrence of the cadence, maybe long past: the materialiser
      * counts forward from it in `interval_weeks` steps, which makes "session 47" arithmetic.
      */
@@ -272,12 +267,6 @@ export const sessions = sqliteTable(
     id: text('id').primaryKey(),
     kind: text('kind', { enum: ['campaign_session', 'one_off'] }).notNull(),
     campaignId: text('campaign_id').references(() => campaigns.id, { onDelete: 'cascade' }),
-    /**
-     * A one-off's parent. A game day gets a session row so that attendance, the
-     * thread and the Discord event reuse the machinery they
-     * already have rather than growing a second copy of it.
-     */
-    gameDayId: text('game_day_id').references(() => gameDays.id, { onDelete: 'cascade' }),
     /** Session number within the campaign. Display only — never an ordering key. */
     number: integer('number'),
     /** Unix seconds, UTC. The timezone is a rendering concern, held in settings. */
@@ -350,12 +339,11 @@ export const sessions = sqliteTable(
      * Phase 1's CHECK, **untouched**. It still says exactly what it said: a
      * campaign session has a campaign and a one-off does not.
      *
-     * It does not say a one-off has a game day, and it deliberately is not made
-     * to. SQLite cannot alter a CHECK, so any change here — including *removing*
+     * SQLite cannot alter a CHECK, so any change here — including *removing*
      * it — is a rebuild of `sessions`, and `docs/GOTCHAS.md` records that D1
      * ignores `PRAGMA foreign_keys=OFF`: dropping the old table would cascade
-     * away every `attendance` row, every `calendar_links` row, and every
-     * `date_polls` row that targets a session. That is the entire attendance
+     * away every `attendance` row and every `date_polls` row that targets a
+     * session. That is the entire attendance
      * history of the server, deleted to tighten a constraint.
      */
     check(
@@ -537,24 +525,13 @@ export const campaignMembers = sqliteTable(
 /**
  * Claiming a place in something that has not started yet.
  *
- * A signup attaches to a campaign at formation and to a game day. It never
- * attaches to a session — "am I coming to this one?" is attendance, a different
+ * A signup attaches to a campaign at formation. It never attaches to a session — "am I coming to this one?" is attendance, a different
  * question asked of a different audience — and the CHECK is that invariant
  * written where it cannot be argued with.
  *
  * `target_id` is deliberately not a foreign key: it points at whichever table
- * `target_type` names, and the CHECK is what keeps that honest. Both values are
- * in the constraint even though phase 2 writes only the first. Widening a CHECK
- * in SQLite means rebuilding the table, and a rebuild on a table with rows in it
- * is the operation this stack has already had to hand-correct twice — so the
- * constraint states the invariant once, now, rather than being edited later by
- * someone who has stopped thinking about what it is for. `game_days` arrives in
- * phase 5; until then nothing can write a row that points at one, because
- * nothing mints that kind of id.
- *
- * Phase 5 arrived and that foresight held: `src/game-days/signups.ts` writes the
- * second kind of row without a migration, and the CHECK is byte-for-byte the one
- * `0006_roster_and_audit.sql` created.
+ * `target_type` names. Nothing writes `game_day` since board game days went; it
+ * stays in the CHECK because narrowing one means rebuilding the table.
  */
 export const signups = sqliteTable(
   'signups',
@@ -710,9 +687,6 @@ export const datePolls = sqliteTable(
     }),
     /** Whose roster the quorum rule counts. */
     campaignId: text('campaign_id').references(() => campaigns.id, { onDelete: 'cascade' }),
-    /** Retired, with board games. */
-    gameId: text('game_id').references(() => games.id, { onDelete: 'set null' }),
-    gameDayKind: text('game_day_kind', { enum: ['single', 'multi'] }),
     /** What "winning" means for this poll. The rule itself is `src/polls/win-rule.ts`. */
     winRule: text('win_rule', {
       enum: ['min_players', 'quorum_of_roster', 'best_available', 'organiser_picks']
@@ -765,13 +739,6 @@ export const pollDates = sqliteTable(
     outcome: text('outcome', { enum: ['open', 'won', 'lost', 'withdrawn'] })
       .notNull()
       .default('open'),
-    /**
-     * What this date became, once it won. Null for every date that did not, and
-     * null again if the day is deleted — the poll is still a true record of what
-     * people said, and losing that because a day was called off would be losing
-     * the only account of how the date was chosen.
-     */
-    gameDayId: text('game_day_id').references(() => gameDays.id, { onDelete: 'set null' }),
     createdAt: integer('created_at').notNull().default(now)
   },
   t => [

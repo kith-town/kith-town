@@ -9,8 +9,7 @@ import { bothIds } from './rows.ts'
 
 /**
  * `canAct`, the one rule for who may run a circle: its GM (the owner) and,
- * for one campaign, that campaign's GMs. Kith has no role between GM and
- * player, so a retired organiser row grants nothing.
+ * for one campaign, that campaign's GMs. Kith has no role between GM and player.
  */
 const FIRST = FIRST_CIRCLE_ID
 
@@ -23,7 +22,6 @@ beforeEach(async () => {
     .insert(schema.circles)
     .values({ id: 'second', name: 'Second', slug: 'second' })
     .onConflictDoNothing()
-  await env.DB.prepare('DELETE FROM circle_organisers').run()
   await makeGm(env, null, 'second')
   await makeGm(env, 'owner-1', FIRST)
   await db(env)
@@ -57,52 +55,5 @@ describe('canAct', () => {
 
   it('refuses somebody not signed in', async () => {
     expect(await canAct(env, undefined, { circleId: FIRST })).toBe(false)
-  })
-})
-
-describe('migration 0049', () => {
-  const promote = async () => {
-    const migration = env.TEST_MIGRATIONS.find(m => m.name.startsWith('0049_'))
-    if (!migration) throw new Error('no migration 0049')
-    for (const query of migration.queries) await env.DB.prepare(query).run()
-  }
-  const ownerOf = async (id: string) =>
-    (
-      await env.DB.prepare('SELECT owner_user_id AS owner FROM circles WHERE id = ?')
-        .bind(id)
-        .first<{ owner: string | null }>()
-    )?.owner
-
-  it("makes a circle's first organiser who still has an account its GM when it has none", async () => {
-    await db(env)
-      .insert(schema.users)
-      .values([
-        { ...bothIds('first'), feedToken: 't-first' },
-        { ...bothIds('later'), feedToken: 't-later' }
-      ])
-    await env.DB.batch([
-      env.DB.prepare(
-        "INSERT INTO circle_organisers (circle_id, user_id, created_at) VALUES ('second', 'gone', 50)"
-      ),
-      env.DB.prepare(
-        "INSERT INTO circle_organisers (circle_id, user_id, created_at) VALUES ('second', 'later', 200)"
-      ),
-      env.DB.prepare(
-        "INSERT INTO circle_organisers (circle_id, user_id, created_at) VALUES ('second', 'first', 100)"
-      )
-    ])
-    await promote()
-    expect(await ownerOf('second')).toBe('first')
-    expect(await canAct(env, 'first', { circleId: 'second' })).toBe(true)
-    expect(await canAct(env, 'later', { circleId: 'second' })).toBe(false)
-  })
-
-  it('leaves a circle that has a GM, and one with nobody listed', async () => {
-    await env.DB.prepare(
-      "INSERT INTO circle_organisers (circle_id, user_id) VALUES ('kith', 'someone')"
-    ).run()
-    await promote()
-    expect(await ownerOf(FIRST)).toBe('owner-1')
-    expect(await ownerOf('second')).toBeNull()
   })
 })

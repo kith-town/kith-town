@@ -10,7 +10,6 @@ import { as, caller, testEnv } from './helpers.ts'
 import { withLinksBack } from '../src/wiki-words.ts'
 import { addMember, addPerson } from './rows.ts'
 import { pastAgenda } from '../src/hub/past-agenda.ts'
-import { setWords } from './words-fixture.ts'
 
 /** A campaign's wiki: everybody in it writes, and what its GM hides is never hinted at. */
 const call = caller({ env: () => testEnv() })
@@ -682,63 +681,5 @@ describe('the pictures of a character', () => {
       true,
       true
     ])
-  })
-})
-
-describe('the pages a campaign had before', () => {
-  it('are in its wiki, at the address they had', async () => {
-    await setWords({
-      pages: [
-        {
-          slug: 'where',
-          data: {
-            title: 'Where we play',
-            game: 'umbra',
-            content: [
-              { _type: 'block', children: [{ text: 'The old ' }, { text: 'mill.' }] },
-              { _type: 'block', children: [{ text: 'Ring twice.' }] }
-            ]
-          }
-        },
-        { slug: 'x', data: { title: 'Of no campaign', game: 'gone' } }
-      ]
-    })
-    // One GMed by whoever runs its circle, and one, above, that isn't.
-    await db(env).insert(schema.campaigns).values({
-      id: 'lantern',
-      name: 'The Lantern Road',
-      kind: 'run',
-      state: 'RUNNING',
-      visibility: 'public'
-    })
-    await addMember('lantern', ROWAN, { role: 'gm' })
-    await env.DB.prepare(
-      `INSERT INTO pages (target_type, target_id, slug, title, body, visibility, updated_by) VALUES
-       ('campaign', 'umbra', 'rules', 'House rules', 'Be *kind*.', 'public', ?1),
-       ('campaign', 'umbra', 'plan', 'The plan', 'They lose.', 'organisers', ?1),
-       ('campaign', 'lantern', 'plan', 'The plan', 'They win.', 'organisers', ?1),
-       ('campaign', 'umbra', 'where', 'Hidden behind the other', '', 'members', ?1)`
-    )
-      .bind(MORGAN)
-      .run()
-    const { queries } = env.TEST_MIGRATIONS.find(m => m.name.startsWith('0080_'))!
-    const copies = queries.filter(query => query.includes('INSERT'))
-    expect(copies).toHaveLength(3)
-    await env.DB.batch(copies.map(query => env.DB.prepare(query)))
-    expect(await titles(ADA)).toEqual(['House rules', 'Where we play'])
-    expect(await page(ADA, 'where')).toMatchObject({
-      kind: 'lore',
-      body: 'The old mill.\n\nRing twice.'
-    })
-    expect(await page(ADA, 'rules')).toMatchObject({
-      body: 'Be *kind*.',
-      changedBy: { name: 'Morgan' }
-    })
-    // What only its circle's owner could read isn't shown to another GM.
-    expect(await titles(MORGAN)).toEqual(['House rules', 'Where we play'])
-    const kept = await call('GET', '/api/v1/homes/lantern/wiki/plan', await as(ROWAN))
-    expect(await kept.json()).toMatchObject({ hidden: true, body: 'They win.' })
-    expect((await read<{ edits: unknown[] }>(ADA, '/rules/history')).edits).toHaveLength(1)
-    await env.DB.prepare('DELETE FROM pages').run()
   })
 })

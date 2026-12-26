@@ -15,9 +15,12 @@ import { sessions } from './schema.ts'
 import { site } from './site-tables.ts'
 
 /**
- * Tables nothing reads or writes any more. They are here so that `drizzle-kit generate` drops none
- * of them by surprise: dropping one deletes its rows for good, which takes a backup first and
- * Jrvs's word. `schema.ts` leaves them out, so no query can use one.
+ * Tables no code names. Migration 0087 emptied those that held anything. The next migration drops them (Jrvs, Dec 26
+ * 2026), once a release without them is on kith.town, with the columns that point at
+ * `./retired-games.ts`, gone from `schema.ts` already. Until then `drizzle-kit generate` puts those
+ * drops in any migration: take them out by hand. `date_polls.game_id` is in a foreign key of the
+ * table itself, so SQLite won't drop it, and the rebuild drizzle-kit writes instead would take
+ * every `poll_dates` and `poll_responses` row with it (docs/GOTCHAS.md).
  */
 const now = sql`(unixepoch())`
 
@@ -116,7 +119,7 @@ export const discordTokens = sqliteTable('discord_tokens', {
   updatedAt: integer('updated_at').notNull().default(now)
 })
 
-/** The steps of signing in and joining, which go to the logs now. The daily prune empties it. */
+/** The steps of signing in and joining, which go to the logs now. */
 export const funnelEvents = sqliteTable(
   'funnel_events',
   {
@@ -130,7 +133,7 @@ export const funnelEvents = sqliteTable(
   t => [index('funnel_events_at_idx').on(t.at), index('funnel_events_user_idx').on(t.userId, t.at)]
 )
 
-/** Page views. The daily prune empties it. */
+/** Page views. */
 export const pageViews = sqliteTable(
   'page_views',
   {

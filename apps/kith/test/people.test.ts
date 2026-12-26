@@ -174,9 +174,6 @@ describe('People', () => {
 
 describe('Download my data', () => {
   it('is everything about you, less your credentials', async () => {
-    await env.DB.prepare(
-      `INSERT INTO api_tokens (id, user_id, name, hash) VALUES ('tok1', '${ADA}', 'obs', 'secret-hash')`
-    ).run()
     const cookie = `${SESSION_COOKIE}=${await signedIn(testEnv(), ADA, new Date())}`
     const res = await app.fetch(
       new Request('https://kith.test/api/v1/me/data', { headers: { cookie } }),
@@ -189,7 +186,6 @@ describe('Download my data', () => {
       user: { discordId: string }
       seats: unknown[]
       attendance: unknown[]
-      apiTokens: { name: string }[]
       signIn: { sessionsExpireAt: number[] } | null
     }
     expect(data.user.discordId).toBe(ADA)
@@ -199,8 +195,6 @@ describe('Download my data', () => {
     for (const { id } of ids.results) expect(body).not.toContain(id)
     expect(data.seats).toHaveLength(2)
     expect(data.attendance).toHaveLength(2)
-    expect(data.apiTokens).toEqual([expect.objectContaining({ name: 'obs' })])
-    expect(body).not.toContain('secret-hash')
     expect(body).not.toContain('"t1"')
   })
 

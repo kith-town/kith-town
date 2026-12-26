@@ -190,19 +190,3 @@ describe('the headers', () => {
     expect(res.headers.get('cache-control')).toBe('private, max-age=900')
   })
 })
-
-/** A game day, its session, and a signup on the day — never on the session. */
-async function day(id: string, userId: string, state: 'in' | 'out' = 'in') {
-  await db(env)
-    .insert(schema.sessions)
-    .values({
-      id: `gd-${id}`,
-      kind: 'one_off',
-      gameDayId: id,
-      startsAt: START,
-      endsAt: START + 4 * 3600
-    })
-  await db(env)
-    .insert(schema.signups)
-    .values({ targetType: 'game_day', targetId: id, userId, state, position: 1 })
-}

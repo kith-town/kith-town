@@ -62,7 +62,6 @@ beforeEach(async () => {
   }) as typeof fetch
 
   await env.DB.prepare('DELETE FROM publications').run()
-  await env.DB.prepare('DELETE FROM calendar_links').run()
   await env.DB.prepare('DELETE FROM attendance').run()
   await env.DB.prepare('DELETE FROM jobs').run()
   await env.DB.prepare('DELETE FROM sessions').run()

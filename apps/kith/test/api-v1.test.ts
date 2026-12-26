@@ -49,7 +49,6 @@ async function wipe() {
     await env.DB.prepare(`DELETE FROM ${table}`).run()
   }
   await env.DB.prepare('DELETE FROM circle_settings').run()
-  await env.DB.prepare('DELETE FROM circle_organisers').run()
   await env.DB.prepare(`DELETE FROM circles WHERE id <> '${FIRST_CIRCLE_ID}'`).run()
   await resetSettings()
 }
@@ -349,7 +348,6 @@ describe('anything else under /api/v1', () => {
 describe('a cookie whose person is gone', () => {
   it('is refused by /circles/{id} as /me refuses it', async () => {
     const cookie = await as('1002')
-    await env.DB.prepare("DELETE FROM circle_organisers WHERE user_id = '1002'").run()
     // Deleting your data takes your sign-in with it.
     await deleteUserData(env, '1002')
     expect((await get('/me', cookie)).status).toBe(401)

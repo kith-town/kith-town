@@ -17,9 +17,8 @@ import { postWeeklyUsage } from '../obs/weekly-usage.ts'
  * derived from the time it fired. Dispatching by time costs nothing: the
  * minute tick runs anyway.
  */
-import { pruneFunnel } from '../obs/funnel.ts'
 
-export type Tick = 'drain' | 'horizon' | 'prune' | 'backports' | 'feedback' | 'copies' | 'usage'
+export type Tick = 'drain' | 'horizon' | 'backports' | 'feedback' | 'copies' | 'usage'
 
 /** Which schedules fire for a minute, in the order they should run. UTC. */
 export function ticksDueAt(when: Date): Tick[] {
@@ -27,7 +26,6 @@ export function ticksDueAt(when: Date): Tick[] {
   const hour = when.getUTCHours()
   const ticks: Tick[] = ['drain']
   if (minute === 0) ticks.push('horizon')
-  if (hour === 4 && minute === 0) ticks.push('prune')
   if (minute === 45) ticks.push('backports')
   if (minute === 23) ticks.push('feedback')
   // Ten hours after the nightly copy is due (.github/workflows/copy-databases.yml): GitHub starts it hours late.
@@ -89,15 +87,6 @@ export async function handleScheduled(event: ScheduledController, env: Env): Pro
             await reconcileDiscordEvents(env, new Date(event.scheduledTime))
         } catch (error) {
           console.error('discord: event reconcile failed', error)
-        }
-        break
-
-      case 'prune':
-        // The way-in log keeps 90 days (src/obs/funnel.ts). Daily is plenty.
-        try {
-          await pruneFunnel(env, Math.floor(event.scheduledTime / 1000))
-        } catch (error) {
-          console.error('funnel: prune failed', error)
         }
         break
 

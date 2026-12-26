@@ -2,10 +2,9 @@ import { personAvailability } from '../db/availability-table.ts'
 import { unreadNews as newsTable } from '../db/news-table.ts'
 import { wikiEdits, wikiPages } from '../db/wiki-tables.ts'
 import { withoutLinks } from '../wiki-words.ts'
-import { and, eq, gt, or, sql } from 'drizzle-orm'
+import { and, eq, gt, sql } from 'drizzle-orm'
 import type { Env } from '../env.ts'
 import { db, schema } from '../db/index.ts'
-import * as retired from '../db/retired-tables.ts'
 import { discordOf } from '../db/users.ts'
 import { conductOf } from '../hub/conduct.ts'
 import type { PersonId } from '../people.ts'
@@ -56,16 +55,12 @@ export async function exportUserData(
     sessionLogs,
     stopSigns,
     suggestions,
-    interestClaims,
-    funnelEvents,
-    apiTokens,
     surveyAnswers,
     surveyTemplates,
     circleVisits,
     serverRequests,
     joinRequests,
     pollResponses,
-    circlesYouOrganise,
     signIn,
     siteBackports,
     siteLinks,
@@ -80,40 +75,12 @@ export async function exportUserData(
     d.select().from(schema.sessionLogs).where(eq(schema.sessionLogs.author, person)).all(),
     d.select().from(schema.stopSigns).where(eq(schema.stopSigns.userId, person)).all(),
     d.select().from(schema.suggestions).where(eq(schema.suggestions.authorUserId, person)).all(),
-    d
-      .select()
-      .from(retired.interestClaims)
-      .where(
-        user.username
-          ? or(
-              eq(retired.interestClaims.confirmedBy, person),
-              eq(retired.interestClaims.username, user.username.toLowerCase())
-            )
-          : eq(retired.interestClaims.confirmedBy, person)
-      )
-      .all(),
-    d.select().from(retired.funnelEvents).where(eq(retired.funnelEvents.userId, person)).all(),
-    d
-      .select({
-        id: retired.apiTokens.id,
-        name: retired.apiTokens.name,
-        createdAt: retired.apiTokens.createdAt,
-        lastUsedAt: retired.apiTokens.lastUsedAt
-      })
-      .from(retired.apiTokens)
-      .where(eq(retired.apiTokens.userId, person))
-      .all(),
     d.select().from(schema.surveyAnswers).where(eq(schema.surveyAnswers.userId, person)).all(),
     d.select().from(schema.surveyTemplates).where(eq(schema.surveyTemplates.userId, person)).all(),
     d.select().from(schema.circleVisits).where(eq(schema.circleVisits.userId, person)).all(),
     d.select().from(schema.serverRequests).where(eq(schema.serverRequests.userId, person)).all(),
     d.select().from(schema.joinRequests).where(eq(schema.joinRequests.userId, person)).all(),
     d.select().from(schema.pollResponses).where(eq(schema.pollResponses.userId, person)).all(),
-    d
-      .select()
-      .from(retired.circleOrganisers)
-      .where(eq(retired.circleOrganisers.userId, person))
-      .all(),
     // Their sign-in account, and when each browser's session runs out; never a
     // session's id, which is the hash a cookie is checked against.
     d
@@ -217,9 +184,6 @@ export async function exportUserData(
     // Without who their GM was: that is somebody else's id.
     stopSigns: stopSigns.map(({ gmUserId: _, ...sign }) => sign),
     suggestions,
-    interestClaims,
-    funnelEvents,
-    apiTokens,
     surveyAnswers,
     surveyTemplates,
     codeOfConduct: await conductOf(env, person),
@@ -229,7 +193,6 @@ export async function exportUserData(
     // Without who answered: that is somebody else's id.
     joinRequests: joinRequests.map(({ decidedBy: _, ...ask }) => ask),
     pollResponses,
-    circlesYouOrganise,
     siteBackports,
     siteLinks,
     unreadNews,

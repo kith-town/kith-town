@@ -59,7 +59,6 @@ beforeEach(async () => {
   }) as typeof fetch
 
   for (const table of [
-    'calendar_links',
     'attendance',
     'campaign_members',
     'sessions',
