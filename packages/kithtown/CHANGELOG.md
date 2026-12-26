@@ -1,5 +1,11 @@
 # kithtown
 
+## 6.0.1
+
+### Patch Changes
+
+- [#574](https://github.com/kith-town/kith-town/pull/574) [`2e7c4ac`](https://github.com/kith-town/kith-town/commit/2e7c4ac77fdaa5834f36b1871bd78cf709c17394) Thanks [@alxjrvs](https://github.com/alxjrvs)! - `privacyBasics` says that a site with accounts counts weekly totals, which name nobody.
+
 ## 6.0.0
 
 ### Major Changes
