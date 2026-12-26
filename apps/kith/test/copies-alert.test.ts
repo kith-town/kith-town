@@ -6,7 +6,7 @@ import { tellMissingCopy } from '../src/obs/copies-alert.ts'
 import { testEnv } from './helpers.ts'
 import { resetSettings } from './reset-settings.ts'
 
-const NOW = new Date('2026-12-26T14:07:00Z')
+const NOW = new Date('2026-12-26T18:07:00Z')
 const realFetch = globalThis.fetch
 let posts: string[] = []
 
@@ -41,7 +41,7 @@ describe('the nightly database copies', () => {
 
   it('says when last night’s didn’t restore', async () => {
     // Another day: one alert a day at most, and the next test wants its own.
-    const later = new Date('2026-12-28T14:07:00Z')
+    const later = new Date('2026-12-28T18:07:00Z')
     await tellMissingCopy(
       withCopies(
         '2026-12-28T0200Z/manifest.json',

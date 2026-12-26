@@ -23,9 +23,9 @@ describe('the clock', () => {
     expect(ticksDueAt(new Date('2026-09-13T05:23:00Z'))).toEqual(['drain', 'feedback'])
   })
 
-  it('looks for the night’s database copies every hour from 14:07 UTC', () => {
-    expect(ticksDueAt(new Date('2026-09-13T14:07:00Z'))).toEqual(['drain', 'copies'])
-    expect(ticksDueAt(new Date('2026-09-13T13:07:00Z'))).toEqual(['drain'])
+  it('looks for the night’s database copies every hour from 18:07 UTC', () => {
+    expect(ticksDueAt(new Date('2026-09-13T18:07:00Z'))).toEqual(['drain', 'copies'])
+    expect(ticksDueAt(new Date('2026-09-13T17:07:00Z'))).toEqual(['drain'])
   })
 
   it('posts the week’s usage on Mondays, every hour from 14:12 UTC until it is up', () => {

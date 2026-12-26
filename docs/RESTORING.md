@@ -10,7 +10,7 @@ How to get a site's data back after a bad change or a lost database.
 | Nightly copies, R2 `db-copies` | 30 days, one a night | `orrey` (Kith.town), `su-shared` (SalvageUnion.io), `dh-shared` (Duality.town) |
 | SalvageUnion.io's rooms, R2 `su-archive` | 90 days, one a night | Its characters and campaigns, which are not in a database: its `docs/ops/room-backups.md` |
 
-`.github/workflows/copy-databases.yml` makes the copies at 09:41 UTC
+`.github/workflows/copy-databases.yml` makes the copies each morning (due at 07:41 UTC, but GitHub starts it hours late)
 (`scripts/copy-databases.ts`): `<night>/<database>.sql.gz`, then `<night>/manifest.json` with every
 table's row count (`partial.json` instead when one failed: the others in it can still be
 restored) and `<night>/usage.json`, the totals Kith.town posts to Discord on Mondays
@@ -18,7 +18,7 @@ restored) and `<night>/usage.json`, the totals Kith.town posts to Discord on Mon
 bucket refuses to change or delete a copy for 29 days and deletes it after 30. Then every copy
 is restored into a throwaway database, counted again, and that database deleted.
 
-No whole copy by 14:07 UTC, or one that didn't restore, and Kith.town says so in #alerts. Read the run, fix it, and run
+No whole copy by 18:07 UTC, or one that didn't restore, and Kith.town says so in #alerts. Read the run, fix it, and run
 Actions > Copy databases by hand.
 
 ## Which one to use
