@@ -1454,9 +1454,31 @@
         "name": "words",
         "type": "string",
         "doc": "What the button shows; \"More\"."
+      },
+      {
+        "name": "native",
+        "type": "boolean",
+        "doc": "A menu of the site's own trigger (slot `trigger`) and `role=\"menuitem\"` rows."
+      },
+      {
+        "name": "align",
+        "type": "'start' | 'center' | 'end'",
+        "doc": "Which edge of the button the list lines up with; `end`."
+      },
+      {
+        "name": "offset",
+        "type": "number",
+        "doc": "The gap between the button and the list, in pixels; 4."
       }
     ],
-    "events": []
+    "events": [
+      {
+        "name": "onStToggle",
+        "event": "st-toggle",
+        "type": "CustomEvent<{ readonly open: boolean }>",
+        "doc": "The person opened or closed it."
+      }
+    ]
   },
   {
     "module": "prose",

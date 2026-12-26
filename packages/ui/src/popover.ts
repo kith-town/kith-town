@@ -108,6 +108,7 @@ export class StPopover extends StElement {
     hover: { type: Boolean },
     arrow: { type: Boolean },
     label: { type: String },
+    anchor: { attribute: false },
     live: { state: true }
   }
 
@@ -124,6 +125,11 @@ export class StPopover extends StElement {
   declare arrow: boolean
   /** The panel's accessible name. */
   declare label: string | undefined
+  /**
+   * What the panel stands beside, for an element that opens and closes it by itself
+   * (`<st-menu native>`): the popover then only places the panel, and hears no click or Escape.
+   */
+  declare anchor: HTMLElement | undefined
   /** Script runs: the panel goes in the top layer. Server-rendered, it shows in place. */
   declare live: boolean
 
@@ -153,7 +159,7 @@ export class StPopover extends StElement {
   }
 
   readonly #outside = (event: Event): void => {
-    if (!event.composedPath().includes(this)) this.toggle(false)
+    if (this.anchor === undefined && !event.composedPath().includes(this)) this.toggle(false)
   }
 
   /** While open in the top layer, the panel follows its trigger every frame it moves or resizes. */
@@ -161,7 +167,7 @@ export class StPopover extends StElement {
     this.#frame = requestAnimationFrame(this.#follow)
     const panel = this.#panel
     if (!this.open || panel === null || !this.#inTopLayer(panel)) return
-    const anchor = boxOf(this.#trigger() ?? this)
+    const anchor = boxOf(this.anchor ?? this.#trigger() ?? this)
     const box = panel.getBoundingClientRect()
     const key = [
       anchor?.left,
@@ -211,7 +217,7 @@ export class StPopover extends StElement {
       if (!this.open && this.hover && this.#pointerIn) this.#hoverSpent = true
     })
     this.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && this.open) {
+      if (event.key === 'Escape' && this.open && this.anchor === undefined) {
         // preventDefault, too, so a dialog around it stays open.
         event.preventDefault()
         event.stopPropagation()
@@ -387,7 +393,7 @@ export class StPopover extends StElement {
 
   /** Puts the panel beside the trigger on its side, flipped if there is no room there, inside the viewport. */
   #place(panel: HTMLElement): void {
-    const anchored = boxedOf(this.#trigger() ?? this)
+    const anchored = boxedOf(this.anchor ?? this.#trigger() ?? this)
     this.#watch(anchored)
     const anchor = anchored?.getBoundingClientRect()
     // The page's own box, without a classic scrollbar.

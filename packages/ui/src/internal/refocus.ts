@@ -14,9 +14,10 @@ function above(element: Element): Element | null {
 
 /** The button that opens `box`, a menu or panel around the focus, if it is one. */
 function openerOf(box: Element): HTMLElement | null {
-  if (box.localName === 'st-account-menu' || box.localName === 'st-popover') {
+  if (box.matches('st-account-menu, st-menu, st-popover')) {
     const slotted = box.querySelector<HTMLElement>(':scope > [slot="trigger"]')
-    if (slotted === null) return box.shadowRoot?.querySelector<HTMLElement>('.control') ?? null
+    if (slotted === null)
+      return box.shadowRoot?.querySelector<HTMLElement>('.control, .button') ?? null
     return slotted.matches(PRESS) ? slotted : (slotted.querySelector<HTMLElement>(PRESS) ?? slotted)
   }
   if (box.localName === 'details') return box.querySelector<HTMLElement>(':scope > summary')

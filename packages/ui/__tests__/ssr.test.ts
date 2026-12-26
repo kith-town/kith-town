@@ -95,6 +95,14 @@ describe('server rendering', () => {
     expect(written).toContain('<slot>')
   })
 
+  test('a native menu renders the site’s trigger and rows on the server', async () => {
+    const out = await renderToString(
+      '<st-menu native label="More"><button slot="trigger">⋯</button><div role="menuitem">Edit</div></st-menu>'
+    )
+    expect(out).toContain('role="menu"')
+    expect(out).toContain('<button slot="trigger">⋯</button>')
+  })
+
   test('the new elements render on the server', async () => {
     const reply = await renderElement('st-discord-reply', {
       author: 'Bot',
