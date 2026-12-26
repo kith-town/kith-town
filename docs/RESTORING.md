@@ -34,7 +34,8 @@ Actions > Copy databases by hand.
 
 1. Actions > Copy databases > Run workflow: `restore`, the database, and a night (empty for the
    newest). It makes a new database, checks every table's rows and prints its id. It never
-   writes to a live one.
+   writes to a live one. (Loading a `.sql.gz` with `wrangler` instead fails with "no such table":
+   Cloudflare writes rows before the tables they point at, and the script reorders them.)
 2. Look at it with SELECTs before anybody depends on it.
 3. To put a site on it, change the database's id and name in that site's
    `apps/*/cloudflare.config.ts`, everywhere else the old id appears in the repo

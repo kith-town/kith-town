@@ -105,6 +105,30 @@ export async function countDump(sql: string): Promise<Counts> {
   }
 }
 
+/** What a semicolon can hide in (text, a quoted name, a comment), or a semicolon that ends a statement. */
+const SQL_PIECE = /'[^']*'|"[^"]*"|`[^`]*`|\[[^\]]*\]|--[^\n]*|\/\*[\s\S]*?\*\/|;/g
+
+/**
+ * A dump with every table made before any row goes in. Cloudflare's own order puts rows ahead of
+ * tables they point at, which its import then refuses ("no such table").
+ */
+export function tablesFirst(sql: string): string {
+  const tables: string[] = []
+  const others: string[] = []
+  let from = 0
+  const take = (to?: number) => {
+    const statement = sql.slice(from, to)
+    ;(/^\s*CREATE TABLE\s/i.test(statement) ? tables : others).push(statement)
+  }
+  for (const piece of sql.matchAll(SQL_PIECE)) {
+    if (piece[0] !== ';') continue
+    take(piece.index + 1)
+    from = piece.index + 1
+  }
+  take()
+  return ['PRAGMA defer_foreign_keys=TRUE;', ...tables, ...others].join('\n')
+}
+
 /** The tables whose rows in `found` are fewer than both counts around it, or more than both. */
 export function wrongTables(before: Counts, found: Counts, after: Counts = before): string[] {
   const names = new Set([before, found, after].flatMap(counts => Object.keys(counts)))
@@ -318,7 +342,7 @@ async function restoreInto(cf: Client, name: string, copy: Copy, as: string): Pr
   if (sha256(bytes) !== copy.sha256) throw new Error(`${copy.key} is not the file that was saved`)
   const { uuid } = await cf.call<{ uuid: string }>('POST', '/d1/database', { name: as })
   try {
-    await cf.import(uuid, new TextDecoder().decode(Bun.gunzipSync(bytes)))
+    await cf.import(uuid, tablesFirst(new TextDecoder().decode(Bun.gunzipSync(bytes))))
     const wrong = wrongTables(copy.tables, await cf.count(uuid))
     if (wrong.length > 0)
       throw new Error(`${name}: restored with other rows in ${wrong.join(', ')}`)
