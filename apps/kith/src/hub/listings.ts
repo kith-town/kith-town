@@ -99,8 +99,10 @@ export async function listingFor(
   id: string,
   viewer: Viewer
 ): Promise<Listing | undefined> {
-  const rows = await campaignRows(env, eq(schema.campaigns.id, id))
-  const [listing] = await listed(env, await seenRows(env, rows, viewer), viewer)
+  // Its id is all either needs, so they are asked at once.
+  const asked = seatsAt(env, [id], viewer)
+  const [rows] = await Promise.all([campaignRows(env, eq(schema.campaigns.id, id)), asked])
+  const [listing] = await listed(env, await seenRows(env, rows, viewer, asked), viewer)
   return listing
 }
 
@@ -121,7 +123,7 @@ function campaignRows(env: Env, which?: SQL): Promise<CampaignRow[]> {
 /** One campaign the viewer may see, and where they stand in it. */
 export interface SeenCampaign {
   card: Omit<Listing, 'invite' | 'channelUrl'>
-  /** On its roster, signed up or waitlisted: the answer `isMemberOf` gives. */
+  /** On its roster, signed up or waitlisted: the answer its home base gives (`campaignHome`). */
   member: boolean
   /** A GM of it. */
   gm: boolean
@@ -131,38 +133,14 @@ export interface SeenCampaign {
   guildId: string | null
 }
 
-/**
- * The rows the viewer may see, as they see them. Read for all of them at once,
- * never a campaign at a time: each read crosses to the database's region and
- * back, so a list that asked row by row kept the home waiting eight seconds
- * (`test/list-reads.test.ts`).
- */
-async function seenRows(env: Env, all: CampaignRow[], viewer: Viewer) {
-  // Switched off with its GM's account: nobody's to see until they are back.
-  const rows = all.filter(campaign => campaign.offAt === null)
-  if (rows.length === 0) return []
+/** Who is in each of these campaigns or signed up to it, how many it takes, and the viewer's asks to join. */
+async function seatsAt(env: Env, campaignIds: string[], { userId }: Viewer) {
   const d = db(env)
   const { campaignMembers, campaigns, signups, users } = schema
-  const { userId } = viewer
-  const groups = chunks(rows.map(campaign => campaign.id))
-  const [allClaims, allMembers, rooms, asks] = await Promise.all([
+  const [seated, groups, asks] = await Promise.all([
+    // Not in the batch: its two tables share names of columns, which Drizzle mixes up there.
     Promise.all(
-      groups.map(ids =>
-        d
-          .select({ campaignId: signups.targetId, userId: signups.userId, state: signups.state })
-          .from(signups)
-          .where(
-            and(
-              eq(signups.targetType, 'campaign_forming'),
-              inArray(signups.targetId, ids),
-              inArray(signups.state, ['in', 'waitlisted', 'interested'])
-            )
-          )
-          .all()
-      )
-    ),
-    Promise.all(
-      groups.map(ids =>
+      chunks(campaignIds).map(ids =>
         d
           .select({ member: campaignMembers, user: users })
           .from(campaignMembers)
@@ -171,31 +149,78 @@ async function seenRows(env: Env, all: CampaignRow[], viewer: Viewer) {
           .all()
       )
     ),
-    // Its own limit, or a lower one of a game site it is linked to.
+    // One trip for the two: a Worker has six under way at most.
     Promise.all(
-      groups.map(ids =>
-        d
-          .select({
-            id: campaigns.id,
-            takes: sql<number | null>`${sql.raw(takesSql('campaigns.id'))}`
-          })
-          .from(campaigns)
-          .where(inArray(campaigns.id, ids))
-          .all()
+      chunks(campaignIds).map(ids =>
+        d.batch([
+          d
+            .select({ campaignId: signups.targetId, userId: signups.userId, state: signups.state })
+            .from(signups)
+            .where(
+              and(
+                eq(signups.targetType, 'campaign_forming'),
+                inArray(signups.targetId, ids),
+                inArray(signups.state, ['in', 'waitlisted', 'interested'])
+              )
+            ),
+          // Its own limit, or a lower one of a game site it is linked to.
+          d
+            .select({
+              id: campaigns.id,
+              takes: sql<number | null>`${sql.raw(takesSql('campaigns.id'))}`
+            })
+            .from(campaigns)
+            .where(inArray(campaigns.id, ids))
+        ])
       )
     ),
     userId ? asksOf(env, userId) : undefined
   ])
-  const claimsOf = groupedBy(allClaims.flat(), claim => claim.campaignId)
-  const membersOf = groupedBy(allMembers.flat(), ({ member }) => member.campaignId)
-  const takes = new Map(rooms.flat().map(room => [room.id, room.takes]))
+  return {
+    claims: groups.flatMap(([claims]) => claims),
+    members: seated.flat(),
+    rooms: groups.flatMap(([, rooms]) => rooms),
+    asks
+  }
+}
+
+/**
+ * The rows the viewer may see, as they see them. Read for all of them at once,
+ * never a campaign at a time: each read crosses to the database's region and
+ * back, so a list that asked row by row kept the home waiting eight seconds
+ * (`test/list-reads.test.ts`).
+ */
+async function seenRows(
+  env: Env,
+  all: CampaignRow[],
+  viewer: Viewer,
+  asked?: ReturnType<typeof seatsAt>
+) {
+  // Switched off with its GM's account: nobody's to see until they are back.
+  const rows = all.filter(campaign => campaign.offAt === null)
+  if (rows.length === 0) return []
+  const { userId } = viewer
+  const {
+    claims,
+    members: seated,
+    rooms,
+    asks
+  } = await (asked ??
+    seatsAt(
+      env,
+      rows.map(campaign => campaign.id),
+      viewer
+    ))
+  const claimsOf = groupedBy(claims, claim => claim.campaignId)
+  const membersOf = groupedBy(seated, ({ member }) => member.campaignId)
+  const takes = new Map(rooms.map(room => [room.id, room.takes]))
 
   return rows.flatMap(campaign => {
     const claims = claimsOf.get(campaign.id) ?? []
     const members = membersOf.get(campaign.id) ?? []
     const mineClaim = claims.find(c => c.userId === userId)
     const mySeat = members.find(({ member }) => member.userId === userId)?.member
-    // The same answer isMemberOf gives: whoever is only Interested is not in it.
+    // The same answer its home base gives: whoever is only Interested is not in it.
     const member =
       mySeat !== undefined || (mineClaim !== undefined && mineClaim.state !== 'interested')
     if (!canSee(campaign.visibility, viewer, member, circleOf(campaign))) return []

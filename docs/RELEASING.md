@@ -55,9 +55,9 @@ ship without asking (Jrvs, 22 Dec 2026).
 - **`It passed, but shipped …`:** staging moved while the run started. Look at the newer commit as
   in steps 3 and 5. The site is live on it.
 - **The live site is broken:** fix forward, or revert on main and ship the revert. Rolling back
-  has limits, because migrations don't roll back and older game-site code registers a Discord
-  command we removed: never earlier than Kith.town `a889d05`, Duality.town `a3815e9` or
-  SalvageUnion.io `1927739`.
+  has limits: migrations don't roll back, older Kith.town code makes calls the game sites no longer
+  answer, and older game-site code registers a Discord command we removed. Never go earlier than
+  Kith.town `9d6fcbf`, Duality.town `a3815e9` or SalvageUnion.io `1927739`.
 
 ## Traps
 

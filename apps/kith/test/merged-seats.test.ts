@@ -2,9 +2,9 @@ import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { keptOff, lastSeatChange } from '../src/campaigns/seat-record.ts'
 import { FIRST_CIRCLE_ID } from '../src/circles/index.ts'
-import { isMemberOf } from '../src/hub/membership.ts'
 import { mergePeople } from '../src/people-move.ts'
 import type { DiscordId, PersonId } from '../src/people.ts'
+import { isIn } from './helpers.ts'
 
 /** What stands about a seat once two people are one: `stays` goes on, `goes` is folded into them. */
 
@@ -72,7 +72,7 @@ describe('two people become one', () => {
     await off(stays, 'gm')
     await signup(goes, 'waitlisted')
     await merge()
-    expect(await isMemberOf(env, 'campaign', 'c', stays)).toBe(false)
+    expect(await isIn('c', stays)).toBe(false)
     expect(await keptOff(env, 'c', stays)).toBe(true)
   })
 

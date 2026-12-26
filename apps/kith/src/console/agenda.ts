@@ -92,11 +92,30 @@ export async function agendaBetween(
   to: number,
   asOf: Date,
   timeZone: string = SETTING_DEFAULTS[SETTING_KEYS.timezone],
-  { campaignId, underway = false }: AgendaOf = {}
+  of: AgendaOf = {}
 ): Promise<Agenda> {
+  const { rows } = await agendaRead(env, from, to, asOf, timeZone, of)
+  return { asOf: unix(asOf), rows }
+}
+
+/** The same, with what it read on the way: each session's answers, and each campaign's own row. */
+export async function agendaRead(
+  env: Env,
+  from: number,
+  to: number,
+  asOf: Date,
+  /** May still be on its way: it only names the days. */
+  zone: string | Promise<string>,
+  { campaignId, underway = false }: AgendaOf = {}
+): Promise<{
+  asOf: number
+  rows: AgendaRow[]
+  answers: ReadonlyMap<string, Said[]>
+  campaigns: ReadonlyMap<string, typeof schema.campaigns.$inferSelect>
+}> {
   // Half-open. A session starting exactly at `to` belongs to the next window,
   // or a month grid would show the first of next month twice.
-  const rows = await db(env)
+  const read = db(env)
     .select({ session: schema.sessions, campaign: schema.campaigns })
     .from(schema.sessions)
     .leftJoin(schema.campaigns, eq(schema.sessions.campaignId, schema.campaigns.id))
@@ -109,6 +128,7 @@ export async function agendaBetween(
     )
     .orderBy(asc(schema.sessions.startsAt), asc(schema.sessions.id))
     .all()
+  const [rows, timeZone] = await Promise.all([read, zone])
 
   // A campaign on hiatus contributes nothing, for the same reason
   // `isProjectable` refuses to publish it: a console listing a session Kith is
@@ -118,7 +138,8 @@ export async function agendaBetween(
     .map(row => ({ ...row, target: row as ProjectionTarget }))
     .filter(({ target }) => isProjectable(target))
 
-  if (live.length === 0) return { asOf: unix(asOf), rows: [] }
+  if (live.length === 0)
+    return { asOf: unix(asOf), rows: [], answers: new Map(), campaigns: new Map() }
 
   const sessionIds = live.map(({ session }) => session.id)
   const [answers, rosters, moving] = await Promise.all([
@@ -134,6 +155,10 @@ export async function agendaBetween(
 
   return {
     asOf: unix(asOf),
+    answers,
+    campaigns: new Map(
+      live.flatMap(({ campaign }) => (campaign ? [[campaign.id, campaign] as const] : []))
+    ),
     rows: live.map(row => {
       const { on: assigned, ghosts } = rosters.get(row.campaign?.id ?? '') ?? NOBODY
       // A ghost's old answer brings nobody and holds nothing up.
@@ -181,7 +206,7 @@ export function windowAround(asOf: Date, days: number): { from: number; to: numb
   return { from, to: from + days * 86_400 }
 }
 
-interface Said {
+export interface Said {
   userId: PersonId
   intent: 'in' | 'out' | 'maybe' | null
   note: string | null
@@ -314,23 +339,28 @@ async function rosterMembers(env: Env, campaignIds: string[]): Promise<Map<strin
     return seated
   }
   // A campaign is on the list once for each of its sessions.
-  for (const ids of chunks([...new Set(campaignIds)])) {
-    const rows = await db(env)
-      .select({
-        campaignId: schema.campaignMembers.campaignId,
-        userId: schema.campaignMembers.userId,
-        ghost: schema.campaignMembers.ghost
-      })
-      .from(schema.campaignMembers)
-      .where(inArray(schema.campaignMembers.campaignId, ids))
-      .all()
-    for (const row of rows) {
-      if (row.ghost === 1) at(row.campaignId).ghosts.add(row.userId)
-      else at(row.campaignId).on.push(row.userId)
-    }
+  const [rosters, places] = await Promise.all([
+    Promise.all(
+      chunks([...new Set(campaignIds)]).map(ids =>
+        db(env)
+          .select({
+            campaignId: schema.campaignMembers.campaignId,
+            userId: schema.campaignMembers.userId,
+            ghost: schema.campaignMembers.ghost
+          })
+          .from(schema.campaignMembers)
+          .where(inArray(schema.campaignMembers.campaignId, ids))
+          .all()
+      )
+    ),
+    placesAt(env, campaignIds)
+  ])
+  for (const row of rosters.flat()) {
+    if (row.ghost === 1) at(row.campaignId).ghosts.add(row.userId)
+    else at(row.campaignId).on.push(row.userId)
   }
   // Before a table starts, everybody with a place is on it too.
-  for (const place of await placesAt(env, campaignIds)) at(place.campaignId).on.push(place.userId)
+  for (const place of places) at(place.campaignId).on.push(place.userId)
   return campaigns
 }
 

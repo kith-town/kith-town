@@ -28,6 +28,56 @@ const counted = (): Env => {
   return testEnv({ DB })
 }
 const api = caller({ env: counted, base: '/api/v1' })
+
+/**
+ * How many times a page waits for the database, one after another. Trips asked for together are held
+ * until nothing else asks, then made together, so they count as one: six at most, as in a Worker.
+ */
+function inRounds(): { env: () => Env; rounds: () => number } {
+  let rounds = 0
+  const held: (() => void)[] = []
+  const go = () => {
+    rounds += 1
+    for (const trip of held.splice(0, 6)) trip()
+    if (held.length > 0) setTimeout(go, 20)
+  }
+  const turn = () =>
+    new Promise<void>(resolve => {
+      if (held.length === 0) setTimeout(go, 20)
+      held.push(resolve)
+    })
+  const RUNS = new Set<PropertyKey>(['all', 'raw', 'first', 'run'])
+  const real = new WeakMap<object, D1PreparedStatement>()
+  const statement = (of: D1PreparedStatement): D1PreparedStatement => {
+    const held = new Proxy(of, {
+      get(target, key) {
+        if (key === 'bind') return (...to: unknown[]) => statement(target.bind(...to))
+        const value: unknown = Reflect.get(target, key)
+        if (typeof value !== 'function') return value
+        if (!RUNS.has(key)) return value.bind(target)
+        return async (...args: unknown[]) => {
+          await turn()
+          return value.apply(target, args) as unknown
+        }
+      }
+    })
+    real.set(held, of)
+    return held
+  }
+  const DB = new Proxy(env.DB, {
+    get(target, key) {
+      if (key === 'prepare') return (query: string) => statement(target.prepare(query))
+      if (key === 'batch')
+        return async (all: D1PreparedStatement[]) => {
+          await turn()
+          return target.batch(all.map(one => real.get(one) ?? one))
+        }
+      const value: unknown = Reflect.get(target, key)
+      return typeof value === 'function' ? value.bind(target) : value
+    }
+  })
+  return { env: () => testEnv({ DB }), rounds: () => rounds }
+}
 const GM = '1001'
 const PLAYER = '1002'
 
@@ -117,5 +167,34 @@ describe('whose evenings on hold are, read for every circle at once', () => {
     expect(await holds(GM)).toBe(0)
     await env.DB.prepare("UPDATE users SET off_at = 1 WHERE discord_id = '1003'").run()
     expect(await holds(GM)).toBe(1)
+  })
+})
+
+describe('a campaign’s page asks at once for what doesn’t wait on another answer', () => {
+  it.each([
+    ['signed out', undefined, 3],
+    ['its player', PLAYER, 9],
+    ['its GM', GM, 8]
+  ])('%s', async (_, who, most) => {
+    await campaigns(0, 1)
+    await env.DB.batch([
+      env.DB.prepare("UPDATE campaigns SET visibility = 'public'"),
+      ...[-14, 1, 14].map(day =>
+        env.DB.prepare(
+          `INSERT INTO sessions (id, kind, campaign_id, starts_at, ends_at, state)
+           VALUES ('t0-d${day}', 'campaign_session', 't0', unixepoch() + ${day * 86_400}, unixepoch() + ${day * 86_400 + 3600}, 'CONFIRMED')`
+        )
+      )
+    ])
+    const db = inRounds()
+    const read = caller({ env: db.env, base: '/api/v1' })
+    const res = await read('GET', '/homes/t0', who ? await as(who) : undefined)
+    expect(res.status).toBe(200)
+    const { home } = JSON.parse(await res.text()) as {
+      home: { upcoming: unknown[]; roster: unknown[] }
+    }
+    expect(home.upcoming).toHaveLength(2)
+    expect(home.roster).toHaveLength(2)
+    expect(db.rounds()).toBeLessThanOrEqual(most)
   })
 })

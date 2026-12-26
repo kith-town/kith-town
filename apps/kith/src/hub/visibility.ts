@@ -72,28 +72,26 @@ export async function canAct(
 ): Promise<boolean> {
   if (!userId) return false
   const d = db(env)
-
-  const circle = await d
-    .select({ ownerUserId: schema.circles.ownerUserId })
-    .from(schema.circles)
-    .where(eq(schema.circles.id, scope.circleId))
-    .get()
-  if (circle?.ownerUserId === userId) return true
-
-  if (scope.campaignId) {
-    const member = await d
-      .select({ role: schema.campaignMembers.role })
-      .from(schema.campaignMembers)
-      .where(
-        and(
-          eq(schema.campaignMembers.campaignId, scope.campaignId),
-          eq(schema.campaignMembers.userId, userId)
-        )
-      )
-      .get()
-    if (member?.role === 'gm') return true
-  }
-  return false
+  const [circle, member] = await Promise.all([
+    d
+      .select({ ownerUserId: schema.circles.ownerUserId })
+      .from(schema.circles)
+      .where(eq(schema.circles.id, scope.circleId))
+      .get(),
+    scope.campaignId
+      ? d
+          .select({ role: schema.campaignMembers.role })
+          .from(schema.campaignMembers)
+          .where(
+            and(
+              eq(schema.campaignMembers.campaignId, scope.campaignId),
+              eq(schema.campaignMembers.userId, userId)
+            )
+          )
+          .get()
+      : undefined
+  ])
+  return circle?.ownerUserId === userId || member?.role === 'gm'
 }
 
 /** Every circle `canAct` lets them run, in one read: the ones they own. For a list, which can't ask circle by circle. */
