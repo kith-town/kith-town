@@ -8,13 +8,21 @@ import type { KithPersonInput } from './names'
 import { DISCORD_ID, kithNames, kithNamesHere } from './names'
 import { ProvisionRefusal } from './refusal'
 
+/**
+ * How a site names people (its `HandOffConfig`), and its sign-in's `claimWaiting`: only then is an
+ * account made ahead under a Discord username theirs.
+ */
+export interface SiteNaming extends CentralNaming {
+  readonly claimWaiting?: boolean | undefined
+}
+
 /** Somebody as Kith names them, with the Discord username a `claimWaiting` site may know them by. */
 export type KithNamed = KithPersonInput & { username?: string | undefined }
 
 /** A Discord username (lowercase, 2 to 32 of letters, digits, `_` and `.`). */
 const DISCORD_USERNAME: RegExp = /^[a-z0-9_.]{2,32}$/
-const usernameOf = ({ username }: KithNamed): string | undefined =>
-  username !== undefined && DISCORD_USERNAME.test(username) ? username : undefined
+const usernameOf = ({ username }: KithNamed, { claimWaiting }: SiteNaming): string | undefined =>
+  claimWaiting && username !== undefined && DISCORD_USERNAME.test(username) ? username : undefined
 
 /**
  * A Discord avatar, as sign-in keeps one: theirs, under any of their names that
@@ -35,19 +43,18 @@ const isNames = (who: KithNamed | readonly string[]): who is readonly string[] =
  * Every account on this site that one of Kith's names for `who` signs in to, first as sign-in
  * would land. One person may hold two: one tied to Kith from before they had Discord, and one
  * Discord signed in to here. `who` may be only their names, as {@link kithNames} gives them.
- * `handOff` is the site's `HandOffConfig`.
- */
+ *  */
 export async function accountsOfKith(
   sql: Sql,
   who: KithNamed | readonly string[],
-  handOff: CentralNaming
+  naming: SiteNaming
 ): Promise<string[]> {
   const names = await kithNamesHere(sql, isNames(who) ? who : kithNames(who))
   if (names.length === 0) return []
-  const username = isNames(who) ? undefined : usernameOf(who)
+  const username = isNames(who) ? undefined : usernameOf(who, naming)
   const found = new Set<string>()
   for (const tried of [names, ...names]) {
-    const id = await accountIdOfPerson(sql, tried, handOff, undefined, undefined, username)
+    const id = await accountIdOfPerson(sql, tried, naming, undefined, undefined, username)
     if (id !== null) found.add(id)
   }
   return [...found]
@@ -61,20 +68,20 @@ export async function accountsOfKith(
 export async function accountForKith(
   sql: Sql,
   who: CampaignPerson,
-  handOff: CentralNaming,
+  naming: SiteNaming,
   now: number = Date.now()
 ): Promise<{ accountId: string; person: string }> {
   const all = kithNames(who)
   const names = await kithNamesHere(sql, all)
   if (names.length === 0) throw new ProvisionRefusal('Not a Kith.town account')
   const profile = { name: who.name.trim() || null, avatarUrl: avatarOf(all, who.avatarUrl) }
-  const username = usernameOf(who)
+  const username = usernameOf(who, naming)
   const made = await accountForPerson(
     sql,
     names,
     { ...profile, ...(username === undefined ? {} : { username }) },
     now,
-    handOff
+    naming
   )
   const saved = await sql.first<{ name: string | null }>(
     'select name from accounts where account_id = ?',
@@ -92,12 +99,12 @@ export async function personOnCopy(
   sql: Sql,
   copy: CampaignCopy,
   accountId: string,
-  handOff: CentralNaming
+  naming: SiteNaming
 ): Promise<string | null> {
   for (const player of copy.players)
     if (
       player.person === accountId ||
-      (await accountsOfKith(sql, player, handOff)).includes(accountId)
+      (await accountsOfKith(sql, player, naming)).includes(accountId)
     )
       return player.person
   return null

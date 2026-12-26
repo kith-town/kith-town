@@ -168,6 +168,76 @@ describe('linkOnKith', () => {
   })
 })
 
+describe('a campaign changed here as it is linked', () => {
+  /** Kith whose first answer to `path` is lost, though it did what was asked. */
+  const lostOnce = (kith: ReturnType<typeof newKith>, path: string) => {
+    let lost = false
+    return {
+      fetch: async (request: Request) => {
+        const answer = await kith.binding.fetch(request)
+        if (lost || !request.url.endsWith(path)) return answer
+        lost = true
+        throw new TypeError('Network connection lost.')
+      }
+    }
+  }
+
+  it('keeps a name typed after an ask whose answer was lost', async () => {
+    const kith = newKith()
+    const { here, kept } = site()
+    const lost = lostOnce(kith, '/site-campaigns')
+    const linking = quiet(() => linkOnKith(lost, kept, 'row1', { retry: 20 }))
+    await new Promise(resolve => setTimeout(resolve, 5))
+    here.name = 'New'
+    expect((await linking).answer).toBe('linked')
+    expect(kith.state.copy?.name).toBe('New')
+    expect(here.name).toBe('New')
+  })
+
+  it('says so when Kith won’t take the name typed meanwhile', async () => {
+    const kith = newKith()
+    const { here, kept } = site()
+    const typed = {
+      ...kept,
+      take: (copy: CampaignCopy) => {
+        kith.state.up = false
+        return kept.take(copy)
+      },
+      toLink: async (id: string) => {
+        const now = await kept.toLink(id)
+        here.name = 'New'
+        return now
+      }
+    }
+    const { answer, errors } = await quiet(() => linkOnKith(kith.binding, typed, 'row1'))
+    expect(answer).toBe('linked')
+    expect(errors).toEqual(['A name typed as a campaign was linked is lost'])
+  })
+
+  it('takes nothing off Kith that only changed hands here', async () => {
+    const kith = newKith()
+    const { kept } = site()
+    const handed = { ...kept, take: async () => ({ gone: true }) as const }
+    const { answer } = await quiet(() => linkOnKith(kith.binding, handed, 'row1', { retry: 1 }))
+    expect(answer).toBe('away')
+    expect(kith.state.changes).toEqual([])
+  })
+
+  it('keeps a link made anew while a change asked by the last one was refused', async () => {
+    const kith = newKith()
+    const { here, kept } = site()
+    await linkOnKith(kith.binding, kept, 'row1')
+    const first = here.copy
+    kith.state.copy = null
+    const asked = await changeOnKith(kith.binding, kept, { id: 'row1', viewer: GM }, () => {
+      if (first) here.copy = { ...first, link: 'another', number: first.number + 1 }
+      return { change: 'rename', name: 'New' }
+    })
+    expect(asked).toMatchObject({ why: 'gone' })
+    expect(here.copy?.link).toBe('another')
+  })
+})
+
 describe('changeOnKith', () => {
   const rename = () => ({ change: 'rename', name: 'New' }) as const
   const ask = { id: 'row1', viewer: GM }
@@ -230,6 +300,16 @@ describe('changeOnKith', () => {
       changeOnKith(kith.binding, kept, { ...ask, gms: true }, rename)
     )
     expect(answer).toMatchObject({ why: 'theirs' })
+
+    // Theirs there too, and only not linked: never said to be somebody else's.
+    const own = newKith()
+    own.state.free = false
+    const mine = site()
+    mine.here.linked = 'c1'
+    const unlinked = await quiet(() =>
+      changeOnKith(own.binding, mine.kept, { ...ask, gms: true }, rename)
+    )
+    expect(unlinked.answer).toMatchObject({ why: 'away' })
   })
 })
 
@@ -314,6 +394,15 @@ describe('whose account somebody Kith names is', () => {
       await sql.first("select avatar_url as url from accounts where discord_id = '456'")
     ).toEqual({ url: null })
     expect(accountForKith(sql, rook(), HAND_OFF)).rejects.toThrow('Not a Kith.town account')
+  })
+
+  it('goes by a Discord username only where the site’s sign-in does', async () => {
+    const sql = people()
+    sql.sqlite.exec(`insert into accounts (account_id, discord_id, created_at, updated_at)
+      values ('ahead', 'pending:rook', 0, 0)`)
+    const who = rook({ discordId: '100000000000000001', username: 'rook' })
+    expect(await accountsOfKith(sql, who, HAND_OFF)).toEqual([])
+    expect(await accountsOfKith(sql, who, { ...HAND_OFF, claimWaiting: true })).toEqual(['ahead'])
   })
 
   it('knows whom Kith can name', async () => {

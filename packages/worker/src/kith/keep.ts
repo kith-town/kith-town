@@ -95,6 +95,8 @@ export async function linkOnKith(
   if (kith === undefined) return 'away'
   let failed: unknown
   let picks = true
+  // What Kith was first told it is called: an ask whose answer was lost may have made it so.
+  let told: string | undefined
   const tries = retry === null ? [0] : [0, retry]
   while (tries.length > 0) {
     const pause = tries.shift() ?? 0
@@ -106,7 +108,8 @@ export async function linkOnKith(
       const now = await site.toLink(id)
       if (now === null || !(await kithKnows(site.sql, now.gm))) return 'alone'
       picked = now.linked === null && picks ? (pick ?? now.picked) : null
-      return await linkAs(kith, site, id, now, picked)
+      told ??= now.name
+      return await linkAs(kith, site, id, now, picked, told)
     } catch (error) {
       failed = error
       console.warn(`[kith] ${id} was not linked`, error)
@@ -127,7 +130,8 @@ async function linkAs(
   site: KeptCampaigns,
   id: string,
   { siteCampaignId, name, gm, linked, site: side }: CampaignToLink,
-  picked: string | null
+  picked: string | null,
+  told: string
 ): Promise<'linked' | 'alone'> {
   const campaignId = linked ?? picked
   const asked = {
@@ -145,15 +149,22 @@ async function linkAs(
   // Renamed here while Kith was answering, before there was anything to rename there.
   const typed = (await site.toLink(id))?.name ?? name
   if ('gone' in (await site.take(copy))) {
-    // Deleted here while Kith was answering.
+    // Still here, it changed hands meanwhile: its new GM's to link, and Kith's not ours to delete.
+    if ((await site.toLink(id)) !== null) throw new Error('changed hands as it was linked')
     const undone = await askKithChange(kith, gm, copy.link, { change: 'delete' })
     if (!undone.ok) console.warn('[kith] a deleted campaign stays there', undone.why)
     return 'alone'
   }
-  if (campaignId === null && typed !== name) {
+  if (campaignId === null && typed !== told) {
     const change = { change: 'rename', name: kithCampaignName(typed) } as const
     const renamed = await askKithChange(kith, gm, copy.link, change)
-    if (renamed.ok && renamed.copy) await site.take(renamed.copy)
+    if (!renamed.ok)
+      reportError(new Error('A name typed as a campaign was linked is lost'), {
+        where: 'kith.link',
+        id,
+        why: renamed.why
+      })
+    else if (renamed.copy) await site.take(renamed.copy)
   }
   return 'linked'
 }
@@ -193,6 +204,11 @@ const AWAY: NotChangedOnKith = {
   why: 'away',
   status: STATUS.away,
   message: 'Kith.town can’t be reached, so nothing was changed. Try again in a few minutes.'
+}
+const UNLINKED: NotChangedOnKith = {
+  ...AWAY,
+  message:
+    'Kith.town couldn’t link this campaign, so nothing was changed. Try again in a few minutes.'
 }
 const THEIRS: NotChangedOnKith = {
   why: 'theirs',
@@ -236,7 +252,8 @@ export async function changeOnKith(
   if (!answer.ok) {
     const { why, message } = answer
     if (why === 'gone') {
-      await site.letGo(id)
+      // Unless it was linked again while Kith was asked.
+      if ((await site.held(id))?.link === held.link) await site.letGo(id)
       if (asked.change === 'delete') return 'alone'
     }
     return { why, status: STATUS[why], message }
@@ -258,7 +275,8 @@ async function notTheirs(
   if (kith === undefined) return AWAY
   const got = await readKithTable(siteGateway(kith, viewer), kithCampaignId)
   if (got === 'refused') return 'alone'
-  return got === 'away' ? AWAY : THEIRS
+  if (got === 'away') return AWAY
+  return got.runs ? UNLINKED : THEIRS
 }
 
 /**
