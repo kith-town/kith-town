@@ -1,3 +1,36 @@
 # kithtown
 
+## 6.0.0
+
+### Major Changes
+
+- [#570](https://github.com/kith-town/kith-town/pull/570) [`9d6fcbf`](https://github.com/kith-town/kith-town/commit/9d6fcbf17571ebf326435ff736e6bac0f31d4a7a) Thanks [@alxjrvs](https://github.com/alxjrvs)! - The kit is one package, and what no site used is gone.
+  
+  | Gone | Instead |
+  | --- | --- |
+  | `@kithtown/api`, `astro`, `bot`, `client`, `core`, `gates`, `rules`, `ui`, `worker` on npm | `kithtown/api` and so on; `@kithtown/core` is `kithtown`, `@kithtown/ui/kith/…` is `kithtown/kith/ui/…` |
+  | `kithtown/ui/arrive`, `kithtown/ui/data-table` (and its CSS), `kithtown/ui/svelte`, `kithtown/kith/ui/managed-by`, `<st-band>` | Nothing: no site used them |
+  | React wrappers for elements no site draws in React, and Astro wrappers likewise | The element's own tag, after `import 'kithtown/ui/<element>'` |
+  | `sessionDay`, `sessionHour`, `sessionWhen`, `readListFilter`, `writeListFilter`, `hasPicked`, `holdsWords` | The site's own |
+  | `KithClient`'s `agenda`, `answerPoll`, `campaigns`, `campaignSessions`, `character`, `circle`, `directory`, `leave`, `roster`, `seat` | `campaignTable`, `changeCampaign`, and the copy `KithSite.campaign` is sent |
+  | `fakeKith`'s `state.seats`, `state.left`, `state.characters` | `state.seated`, which a test may change |
+  | Options: auth's `callbackOrigin`, `previewSuffix` and `handOff.relayPages`; `speculationRules`' `eagerness`; `csp.maxInlineScripts`; the pack shelf's `reasonMax`; `dropPhotos`' `isKey`; the gates' `ungated`, `skipDirs`, `sharedKeys`, `testFile` and `initCall` | The default each had |
+  | `syncKithSeat`, `KithSeatCharacter` | Nothing: Kith.town asks the site who plays whom |
+  
+  `KithSite.characters` is required. `provision`, `adopt`, `seat`, `unseat`, `seated`, `shown`, `renamed` and `linked` are optional: Kith.town no longer calls them, so a site drops its handlers, and the next major drops them from the type.
+  
+  New: `kithtown/ui/caret`, where a place in a text area's words is drawn.
+
+### Minor Changes
+
+- [#569](https://github.com/kith-town/kith-town/pull/569) [`06f06e5`](https://github.com/kith-town/kith-town/commit/06f06e5b11b00a673ecdd9931385b7ec97b3e430) Thanks [@alxjrvs](https://github.com/alxjrvs)! - From the December 26 design audits of Kith.town and Duality.town:
+  
+  - `st-campaign-row`: a concluded campaign says how many sessions it played (`played` in its data, `played-label`) and one on a break shows seats only while it accepts signups.
+  - `st-campaign-card`: the badge on a campaign you could join says "Accepting signups".
+  - `st-wiki`: five buttons over a page's text write bold, italic, a heading, a list and a link. The fields are Summary and Page. NPCs have an icon of their own. `wikiMark` and `WIKI_MARKS` in core do the same for a site's own form.
+  - `st-safety`: "Add as a line" is a plain button, like "Add as a veil".
+  - `st-sign-in`: a new password's page without its link offers "Email me a new link".
+  - `longDay` writes "December 22, 2026".
+  - How to use: a step's `title` is optional, and `stopSignTopic` has none.
+
 Releases up to 5.5.0 are on [GitHub](https://github.com/kith-town/kith-town/releases).
