@@ -2,15 +2,15 @@
 # Production releases for Kith.town, Duality.town and SalvageUnion.io. How a release goes: docs/RELEASING.md.
 #   scripts/release.sh status [site]       what is live, what waits, what staging runs
 #   scripts/release.sh staged <site> <sha> wait until staging runs that commit
-#   scripts/release.sh ship <site> <sha>   ship what staging runs, which must be that commit
+#   scripts/release.sh ship <site> <sha>   ship what staging runs, which must be that commit, unless the site's nightly is red
 # Sites: kith, duality, su. Only `ship` changes anything. Uses `gh api` alone, so it runs in a cloud thread.
 set -euo pipefail
 
 site() {
   case $1 in
-    kith) repo=kith-town/kith-town workflow=deploy-kith.yml staging=kith-staging bot= ;;
-    duality) repo=kith-town/duality-town workflow=deploy.yml staging=duality-town-staging bot=duality-discord-bot-staging ;;
-    su) repo=kith-town/salvageunion-io workflow=deploy.yml staging=su-srd-staging bot=su-discord-bot-staging ;;
+    kith) repo=kith-town/kith-town workflow=deploy-kith.yml staging=kith-staging bot= nightly= ;;
+    duality) repo=kith-town/duality-town workflow=deploy.yml staging=duality-town-staging bot=duality-discord-bot-staging nightly=nightly.yml ;;
+    su) repo=kith-town/salvageunion-io workflow=deploy.yml staging=su-srd-staging bot=su-discord-bot-staging nightly=e2e-nightly.yml ;;
     *) echo "No site '$1': use kith, duality or su" >&2; exit 2 ;;
   esac
 }
@@ -40,6 +40,31 @@ staged() {
   echo "$now"
 }
 
+# How the site's newest finished nightly on main went: "green …", "red …" or "none" for a site without one.
+# Given the commit to ship, a green nightly counts only if that commit has everything the nightly tested:
+# otherwise the fix that turned it green may not be on staging yet.
+# One being re-run reads "running again": what it showed before no longer counts, nor does the run before it.
+# A cancelled run is red, since that is how a timeout ends. A run where only production-smoke failed is
+# green: that job reads the live site, which the release may be what fixes.
+nightly() {
+  local id conclusion day tested broke has
+  [ -n "$nightly" ] || { echo none; return; }
+  read -r id conclusion day tested <<< "$(gh api "repos/$repo/actions/workflows/$nightly/runs?branch=main&per_page=10" \
+    --jq '[.workflow_runs[] | select(.status == "completed" or .run_attempt > 1)][0] | "\(.id) \(.conclusion) \(.created_at[:10]) \(.head_sha)"')"
+  [ -n "$id" ] || { echo "unknown, GitHub didn't answer"; return; }
+  [ "$conclusion" != null ] || { echo "running again: https://github.com/$repo/actions/runs/$id"; return; }
+  if [ -n "${1:-}" ]; then
+    has=$(gh api "repos/$repo/compare/$tested...$1" --jq .status) || has=unknown
+    [[ $has == ahead || $has == identical ]] ||
+      { echo "for ${tested:0:7}, which $1 doesn't contain: wait for staging to run it"; return; }
+  fi
+  [ "$conclusion" != success ] || { echo "green $day"; return; }
+  broke=$(gh api "repos/$repo/actions/runs/$id/jobs?per_page=100" \
+    --jq '[.jobs[] | select(.conclusion | IN("success", "skipped") | not) | .name] | join(", ")') || broke=
+  [ "$broke" != production-smoke ] || { echo "green $day, except production-smoke, which reads the live site"; return; }
+  echo "red $day (${broke:-$conclusion}): https://github.com/$repo/actions/runs/$id"
+}
+
 # The newest production run, or the newest one that passed when given "&status=success".
 last_run() {
   gh api "repos/$repo/actions/workflows/$workflow/runs?event=workflow_dispatch&per_page=1${1:-}" --jq '.workflow_runs[0].id'
@@ -63,6 +88,7 @@ status() {
   [ -n "$live" ] || { echo "$1: can't read what the last production run shipped" >&2; exit 1; }
   now=$(staged)
   echo "=== $1: live ${live:0:7}, staging ${now:0:7} ${now#* }"
+  echo "Nightly: $(nightly)"
   # It may have shipped the site and failed on its bot, so the live commit can be newer.
   [ "$newest" = "$passed" ] || echo "WARNING: the newest production run didn't pass, so what is live is unsure:" \
     "https://github.com/$repo/actions/runs/$newest"
@@ -95,9 +121,15 @@ wait_staged() {
 }
 
 ship() {
-  local now before run state sent
+  local now before run state sent night
   now=$(staged)
   [[ $now == "$1"*" success" ]] || { echo "Staging has $now, not $1: nothing shipped" >&2; exit 1; }
+  night=$(nightly "$1")
+  [[ $night == green* || $night == none ]] || {
+    echo "The nightly is $night" >&2
+    echo "Nothing shipped. If it is red, fix it on main, then run the nightly again: gh api -X POST repos/$repo/actions/workflows/$nightly/dispatches -f ref=main" >&2
+    exit 1
+  }
   before=$(last_run)
   gh api -X POST "repos/$repo/actions/workflows/$workflow/dispatches" -f ref=main
   run=$before

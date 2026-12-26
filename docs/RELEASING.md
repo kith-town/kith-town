@@ -13,8 +13,8 @@ ship without asking (Jrvs, 22 Dec 2026).
 ## Steps
 
 1. **See what waits:** `scripts/release.sh status`. Per site it prints the live commit, what
-   staging runs, the merges since (`*` is on staging), the migrations and Cloudflare config
-   among them, and any run on main that is going or failed. A site with nothing marked `*`
+   staging runs, how its last nightly went, the merges since (`*` is on staging), the migrations
+   and Cloudflare config among them, and any run on main that is going or failed. A site with nothing marked `*`
    needs no release. One with only CI, test or docs changes can wait for the next real change.
 2. **Get staging current:** wait for a newest commit without a `*` with
    `scripts/release.sh staged <site> <sha>`. Kith.town skips commits that touch nothing of Kith's
@@ -34,7 +34,8 @@ ship without asking (Jrvs, 22 Dec 2026).
    Google sign-in doesn't work on staging, which has no credentials for it.
 6. **Ship, one site at a time, Kith.town first**, then the game sites, which depend on it:
    `scripts/release.sh ship kith <sha>`, then `duality`, then `su`, each with the commit staging
-   runs. It refuses if staging runs anything else, waits for the run (up to 10 minutes) and ends
+   runs. It refuses if staging runs anything else or the site's last nightly on main is red
+   or tested a newer commit, waits for the run (up to 10 minutes) and ends
    in `Live: <sha>`. If Kith.town's fails, don't ship the game sites.
 7. **Look at the live sites** the same way, one changed page each. After a sign-in change, check
    that both Discord and Google sign-in reach their own pages, on every site. Only read: never
@@ -47,6 +48,10 @@ ship without asking (Jrvs, 22 Dec 2026).
   run `scripts/release.sh ship` again, once; re-running only the failed jobs is refused. Anything
   else is a bug: fix it on main, and it ships through staging. A game site can be live with its
   bot still on the old commit, so say so and finish it soon.
+- **`The nightly is red`:** fix what failed on main, run the nightly again on main with the command
+  it prints (about 15 minutes), and ship when that is green. Kith.town has no nightly, and a
+  failed `production-smoke` doesn't count, since it reads the live site. Only a fix for a broken
+  live site goes past a red nightly: start that site's `deploy.yml` on main by hand.
 - **`It passed, but shipped …`:** staging moved while the run started. Look at the newer commit as
   in steps 3 and 5. The site is live on it.
 - **The live site is broken:** fix forward, or revert on main and ship the revert. Rolling back
