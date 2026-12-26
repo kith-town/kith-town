@@ -17,7 +17,7 @@ import { TheirAnswer } from '../components/TheirAnswer.tsx'
 import { onDay } from '../format.ts'
 import { Markdown } from '../markdown.tsx'
 import { useSessionPlan, type SessionPlan } from '../session.ts'
-import { RunBy } from './Poster.tsx'
+import { RunBy, seatsFree } from './Poster.tsx'
 import { LinkRow, NewLink } from './Table.tsx'
 
 /** How many sessions after the next one show here: the rest are a tab away. */
@@ -47,7 +47,7 @@ function Home({ home, runs, plays }: { home: CampaignHome; runs: boolean; plays:
   const inIt = home.member || runs
   // On a break or over, its own box or its side says so: this one waits for a session.
   const stopped = listing.state === 'HIATUS' || listing.state === 'CONCLUDED'
-  const about = <About home={home} />
+  const about = <About home={home} runs={runs} outsider={!inIt} />
   return (
     <>
       <SaidNotice said={said} />
@@ -79,6 +79,7 @@ function Home({ home, runs, plays }: { home: CampaignHome; runs: boolean; plays:
                 campaign={listing.name}
                 gm={listing.lead?.name}
                 within
+                outsider={!inIt}
               />
             ) : off.length ? null : (
               <p className="muted">Nothing on the calendar yet.</p>
@@ -119,7 +120,7 @@ function Home({ home, runs, plays }: { home: CampaignHome; runs: boolean; plays:
         />
       </section>
 
-      {next ? <After rows={later} home={home} runs={runs} /> : null}
+      {later.length ? <After rows={later} home={home} runs={runs} outsider={!inIt} /> : null}
 
       <Links home={home} runs={runs} />
       {/* On the Safety tab, for the people in it. */}
@@ -173,7 +174,17 @@ function LastTime({ home }: { home: CampaignHome }) {
   )
 }
 
-function After({ rows, home, runs }: { rows: Row[]; home: CampaignHome; runs: boolean }) {
+function After({
+  rows,
+  home,
+  runs,
+  outsider
+}: {
+  rows: Row[]
+  home: CampaignHome
+  runs: boolean
+  outsider: boolean
+}) {
   const { id: slug, name } = home.listing
   return (
     <section className="panel">
@@ -184,16 +195,16 @@ function After({ rows, home, runs }: { rows: Row[]; home: CampaignHome; runs: bo
         </Link>
       </div>
       {rows.slice(0, AFTER).map(row => (
-        <AgendaRow key={row.sessionId} row={row} within={name} opens={runs} />
+        <AgendaRow key={row.sessionId} row={row} within={name} opens={runs} outsider={outsider} />
       ))}
-      {rows.length ? null : <p className="panel-body muted">Nothing else on the calendar yet.</p>}
     </section>
   )
 }
 
 function Links({ home, runs }: { home: CampaignHome; runs: boolean }) {
   const { links, listing } = home
-  if (!links.length && !runs) return null
+  // The first is added under what the campaign is about.
+  if (!links.length) return null
   return (
     <section className="panel" id="links">
       <h2 className="panel-head label">Links</h2>
@@ -213,17 +224,28 @@ function Links({ home, runs }: { home: CampaignHome; runs: boolean }) {
 }
 
 /** What it is about: its line, who runs it, its sound, and its pitch. What it plays and when are beside it, or here where nothing is. */
-function About({ home: { listing } }: { home: CampaignHome }) {
+function About({
+  home: { listing, links, canEdit },
+  runs,
+  outsider
+}: {
+  home: CampaignHome
+  runs: boolean
+  outsider: boolean
+}) {
   const { tagline, lead, soundUrl, pitch, circle } = listing
   const facts = [listing.system ?? listing.game?.name, ...meets(listing)].filter(Boolean)
   const says = Boolean(
     tagline || lead || soundUrl || pitch || (circle.id !== 'kith' && circle.name)
   )
-  if (!says && !facts.length) return null
+  const firstLink = runs && !links.length
+  const free = outsider ? seatsFree(listing) : null
+  if (!says && !facts.length && !firstLink && !free) return null
   return (
-    <section className={says ? 'panel' : 'panel narrow-only'}>
+    <section className={says || firstLink || free ? 'panel' : 'panel narrow-only'}>
       <h2 className="panel-head label">About the campaign</h2>
       <div className="panel-body">
+        {free ? <p className="when">{free}</p> : null}
         {tagline ? <p className="side-tagline">{tagline}</p> : null}
         <GameMarks system={null} lead={lead ? `GM: ${lead.name}` : null} soundUrl={soundUrl} />
         {facts.length ? <p className="muted narrow-only">{facts.join(', ')}</p> : null}
@@ -234,6 +256,7 @@ function About({ home: { listing } }: { home: CampaignHome }) {
           </div>
         ) : null}
       </div>
+      {firstLink ? <NewLink kind="campaign" id={listing.id} runsCircle={canEdit} /> : null}
     </section>
   )
 }

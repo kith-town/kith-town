@@ -312,7 +312,7 @@ describe('st-sign-in', () => {
     again.remove()
     const after = await mount('<st-sign-in view="reset"></st-sign-in>', '/reset-password/')
     expect(part(after, 'form')).toBeNull()
-    expect(part(after, 'message')?.textContent).toContain('needs the link from your email')
+    expect(part(after, 'message')?.textContent).toContain('opens from the link in your email')
   })
 
   test('a spent link is forgotten, so a reload asks for a new one', async () => {
@@ -385,13 +385,18 @@ describe('st-sign-in', () => {
   test('reset and verify without a link say so and send nothing', async () => {
     const reset = await mount('<st-sign-in view="reset"></st-sign-in>', '/reset-password/')
     expect(part(reset, 'form')).toBeNull()
-    expect(part(reset, 'message')?.textContent).toContain('needs the link from your email')
+    expect(part(reset, 'message')?.textContent).toContain('opens from the link in your email')
+    const again = reset.querySelector<HTMLElement>('a[part="submit"]')
+    expect(again?.textContent?.trim()).toBe('Email me a new link')
+    again?.click()
+    await reset.updateComplete
+    expect(part(reset, 'heading')?.textContent).toBe('Reset your password')
     reset.remove()
     const verify = await mount('<st-sign-in view="verify"></st-sign-in>', '/verify-email/')
     for (let i = 0; i < 5; i++) await new Promise(resolve => setTimeout(resolve, 0))
     await verify.updateComplete
     expect(calls).toEqual([])
-    expect(part(verify, 'message')?.textContent).toContain('needs the link from your email')
+    expect(part(verify, 'message')?.textContent).toContain('opens from the link in your email')
   })
 
   test('signing in to confirm an email keeps where the link was going', async () => {

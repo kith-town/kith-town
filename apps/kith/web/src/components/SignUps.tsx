@@ -169,7 +169,7 @@ export function SignUps({
   return (
     <section className="panel">
       <div className="panel-head label">
-        <h2>Sign-ups</h2>
+        <h2>Signups</h2>
         {forming ? <span className="num">{placed}</span> : null}
       </div>
       <div className="panel-body stack gap-12">
@@ -182,7 +182,7 @@ export function SignUps({
             change.mutate(!accepting)
           }}
         >
-          {on ? 'Accepting sign-ups' : 'Not accepting sign-ups'}
+          {on ? 'Accepting signups' : 'Not accepting signups'}
         </Switch>
         {change.isError ? <Failed>{change.error.message}</Failed> : null}
         <p className="muted small">

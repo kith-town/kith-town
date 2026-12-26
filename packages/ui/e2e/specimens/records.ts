@@ -138,6 +138,10 @@ export const RECORDS: Specimens = {
       markup: html`<st-sign-in view=${view} methods="email google discord" site="Lanternfall" token="t" reason=${view === 'sign-up' ? 'Sign up to join The Drowned Lantern.' : nothing}></st-sign-in>`
     })),
     {
+      state: 'a new password, without the link from the email',
+      markup: html`<st-sign-in view="reset" site="Lanternfall"></st-sign-in>`
+    },
+    {
       state: 'on the way to something, sent with nothing filled in',
       markup: html`<st-sign-in view="sign-up" methods="email discord" heading="Join The Drowned Lantern" reason="Create an account or sign in, and Lanternfall asks Ada for you."></st-sign-in>`,
       act: element => element.querySelector<HTMLButtonElement>('[part="submit"]')?.click()
@@ -400,7 +404,8 @@ export const RECORDS: Specimens = {
       state: 'when it meets, and how one stands',
       markup: html`<st-campaign-row .campaign=${{ ...CAMPAIGN, mine: true }}></st-campaign-row>
         <st-campaign-row .campaign=${{ ...CAMPAIGN, mine: true, role: 'gm', players: 5 }}></st-campaign-row>
-        <st-campaign-row .campaign=${{ ...CAMPAIGN, mine: true, state: 'HIATUS', name: 'The Extraordinarily Long Winter of the Drowned Lantern Caravan' }}></st-campaign-row>`
+        <st-campaign-row .campaign=${{ ...CAMPAIGN, mine: true, state: 'HIATUS', name: 'The Extraordinarily Long Winter of the Drowned Lantern Caravan' }}></st-campaign-row>
+        <st-campaign-row .campaign=${{ ...CAMPAIGN, mine: true, concluded: true, open: false, next: null, played: 14 }}></st-campaign-row>`
     }
   ],
   'st-month': [

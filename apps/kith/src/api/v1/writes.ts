@@ -137,7 +137,7 @@ export type SignUpOutcome =
   'seated' | 'waitlisted' | 'asked' | 'unchanged' | 'withdrawn' | 'not-claimed'
 
 const NO_LISTING = 'This campaign isn’t public, or it’s gone.'
-export const NOT_ACCEPTING = 'That campaign isn’t accepting sign-ups right now.'
+export const NOT_ACCEPTING = 'That campaign isn’t accepting signups right now.'
 const LEAVE_ELSEWHERE = 'You’re in that campaign’s party. Leave it from its page instead.'
 const NOT_THIS_TIME =
   'That campaign’s GM said not this time. If they send you an invite link, it still works.'

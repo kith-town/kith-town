@@ -32,7 +32,9 @@ export function CirclePublic() {
         side={
           <p className="side-line">
             {data
-              ? `A circle on Kith.town, with ${data.games.length === 1 ? 'one campaign' : `${data.games.length || 'no'} campaigns`} you can see.`
+              ? data.games.length === 1
+                ? '1 campaign'
+                : `${data.games.length || 'No'} campaigns`
               : null}
           </p>
         }

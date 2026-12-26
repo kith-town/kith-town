@@ -33,8 +33,8 @@ export function SurveysTab() {
 function Sent({ slug, data: { surveys, players } }: { slug: string; data: TableSurveys }) {
   if (surveys.length === 0) return null
   return (
-    <section className="stack">
-      <h2 className="label">Sent</h2>
+    <section className="panel">
+      <h2 className="panel-head label">Sent</h2>
       <ul className="table-list">
         {surveys.map(survey => (
           <li key={survey.id}>

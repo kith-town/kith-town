@@ -1,5 +1,4 @@
 import { useCampaign } from '../campaign.ts'
-import { Attendance } from '../components/Attendance.tsx'
 import { LeaveCampaign } from '../components/LeaveCampaign.tsx'
 import { RosterEdit } from '../components/RosterEdit.tsx'
 import { RosterRows } from '../components/Roster.tsx'
@@ -7,7 +6,7 @@ import { YourCharacter } from '../components/YourCharacter.tsx'
 
 /**
  * A campaign's Party tab: who is in it and who they play, your own character, and the way out.
- * Whoever runs it changes the roster here and lets people in; how often each comes is theirs alone.
+ * Whoever runs it changes the roster here and lets people in, and sees how often each came.
  */
 export function PartyTab() {
   const { slug, home, runs } = useCampaign()
@@ -26,7 +25,6 @@ export function PartyTab() {
     return (
       <>
         <RosterEdit id={slug} />
-        <Attendance id={slug} />
         {home && mine ? (
           <section className="panel">
             <h2 className="panel-head label">Your seat</h2>

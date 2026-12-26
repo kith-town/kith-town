@@ -5634,6 +5634,13 @@
               "null"
             ]
           },
+          "played": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "How many sessions a concluded campaign of yours played."
+          },
           "mine": {
             "type": "boolean"
           },
@@ -5666,6 +5673,7 @@
           "players",
           "capacity",
           "next",
+          "played",
           "mine",
           "askedAt",
           "runs",
@@ -6330,7 +6338,7 @@
         }
       },
       "post": {
-        "summary": "Make a campaign, with you as its GM. It starts forming, taking sign-ups",
+        "summary": "Make a campaign, with you as its GM. It starts forming, taking signups",
         "description": "It goes in the first circle you started, or in one Kith.town makes for you with your first campaign.",
         "requestBody": {
           "required": true,
@@ -13889,7 +13897,7 @@
     },
     "/circles/{id}/campaigns": {
       "post": {
-        "summary": "Make a campaign in a circle you run. It starts forming, taking sign-ups",
+        "summary": "Make a campaign in a circle you run. It starts forming, taking signups",
         "parameters": [
           {
             "schema": {
@@ -17861,7 +17869,7 @@
     },
     "/campaigns/{id}/signup": {
       "put": {
-        "summary": "Ask to join a campaign accepting sign-ups (seat or waitlist: its GM answers, and reads the message), or give it back",
+        "summary": "Ask to join a campaign accepting signups (seat or waitlist: its GM answers, and reads the message), or give it back",
         "parameters": [
           {
             "schema": {
@@ -17981,7 +17989,7 @@
             }
           },
           "409": {
-            "description": "It isn’t accepting sign-ups, is full, or its GM said not this time",
+            "description": "It isn’t accepting signups, is full, or its GM said not this time",
             "content": {
               "application/json": {
                 "schema": {

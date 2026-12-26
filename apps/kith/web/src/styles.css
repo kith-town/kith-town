@@ -1,6 +1,6 @@
 /*
  * Lantern: Console's layout and density, in Hearth's warm dark. Type is Plainspoken:
- * Schibsted Grotesk headings over Hanken Grotesk, small text in Bricolage Grotesque, in plain sentence case.
+ * Schibsted Grotesk headings over Hanken Grotesk, in plain sentence case.
  * The colours are the kit's Lantern theme (@kithtown/ui/themes/lantern.css, loaded first in
  * main.tsx), dark or light by the data-st-mode that mode.ts keeps on <html>: what the reader picked
  * with the header's toggle, or the device's setting. Below are Kith's names for its
@@ -80,9 +80,6 @@
   --font-head: 'Schibsted Grotesk', 'Schibsted Grotesk Fallback', system-ui, sans-serif;
   /* Code only: knowledge-page snippets and the page editor. Times and counts use .num. */
   --font-mono: 'Spline Sans Mono', ui-monospace, monospace;
-  /* Small text: labels, list headings, pills, chips and who sits where. */
-  --font-small:
-    'Bricolage Grotesque', 'Bricolage Grotesque Fallback', 'Hanken Grotesk', system-ui, sans-serif;
 
   /*
    * Six sizes of text, and no others: a time or a note, what you read and press, a panel's title, a
@@ -175,8 +172,12 @@ h1 {
   font-weight: 800;
   letter-spacing: -0.025em;
 }
-h2 {
+h2,
+h3 {
   font-size: var(--text-title);
+}
+strong {
+  font-weight: 600;
 }
 button:not([part]),
 input,
@@ -229,7 +230,6 @@ img {
 }
 /* Small headings over a panel or a section: plain words in sentence case, as written. */
 .label {
-  font-family: var(--font-small);
   font-size: var(--text-ui);
   font-weight: 600;
   color: var(--muted);
@@ -752,6 +752,11 @@ st-segmented::part(option) {
   font: inherit;
   letter-spacing: inherit;
 }
+/* What its list comes to. */
+.panel-head > .head-count.head-count {
+  font-weight: 600;
+  color: var(--text);
+}
 /* What stands beside it is about it, not another title. */
 .panel-head > :not(h2, h3, a, st-button, .btn, st-menu, .pill) {
   color: var(--muted);
@@ -855,6 +860,10 @@ st-segmented::part(option) {
 .session-what .gm-word {
   font-size: var(--text-meta);
 }
+/* A finger's room on a link in the small line. */
+.session-what > .muted a {
+  padding-block: 8px;
+}
 /* Its GM's word to the party: read whole, under where and when. */
 .session-note {
   margin: 4px 0 0;
@@ -877,6 +886,17 @@ st-segmented::part(option) {
   grid-area: out;
   font-size: var(--text-meta);
   line-height: 1.4;
+  color: var(--out);
+}
+.coming-count {
+  font-weight: 600;
+  color: var(--text);
+}
+/* The last of a session's buttons, away from the others. */
+.call-off {
+  margin-left: auto;
+}
+.call-off::part(control) {
   color: var(--out);
 }
 .session-answer {
@@ -917,7 +937,7 @@ st-segmented::part(option) {
   .session-status {
     justify-content: flex-end;
   }
-  .session-out {
+  .session-row .session-out {
     text-align: right;
   }
   .session-answer {
@@ -927,19 +947,22 @@ st-segmented::part(option) {
 }
 @media (max-width: 640px) {
   .session-row {
-    grid-template-columns: 96px minmax(0, 1fr);
+    grid-template-columns: 96px minmax(0, 1fr) auto;
     grid-template-areas:
-      'day what'
-      '. status'
-      '. out'
-      '. action';
+      'day what what'
+      'status status action'
+      'out out action';
     gap: 4px 8px;
     padding-block: 12px;
   }
-  .session-answer {
-    margin-top: 4px;
+  .session-status {
+    align-self: end;
   }
-  /* Who can't make it is under the seats it explains. A line is kept for it, so a press moves nothing. */
+  .session-answer {
+    align-self: center;
+    justify-self: end;
+  }
+  /* How many are coming is under their seats. A line is kept for it, so a press moves nothing. */
   .session-out {
     min-height: 18px;
   }
@@ -989,7 +1012,6 @@ st-segmented::part(option) {
   padding: 0 8px;
   border: 1px solid var(--border);
   border-radius: 99px;
-  font-family: var(--font-small);
   font-size: var(--text-meta);
   font-weight: 500;
 }
@@ -2282,6 +2304,19 @@ p[role='status']:empty {
   gap: 12px;
   max-width: 70ch;
 }
+@media (max-width: 640px) {
+  .past-session {
+    gap: 4px 8px;
+  }
+  .past-date {
+    flex-basis: 100%;
+    font-size: var(--text-meta);
+    color: var(--muted);
+  }
+  .past-title {
+    flex-basis: 100%;
+  }
+}
 .past-name {
   flex: 0 0 auto;
 }
@@ -2414,7 +2449,6 @@ body:has(.show, .poster) st-footer.site-footer {
   border-radius: 99px;
   background: var(--accent);
   color: var(--on-accent);
-  font-family: var(--font-small);
   font-size: var(--text-meta);
   font-weight: 700;
 }
@@ -2526,6 +2560,14 @@ a.month-session:hover {
 .month-session.out {
   text-decoration: line-through;
 }
+/* The month's name, the way to the ones beside it, and what is on. */
+.month-head > h2 {
+  margin-right: 8px;
+  font-size: var(--text-date);
+}
+.month-head > .muted {
+  margin-left: auto;
+}
 /* The month's sessions as a list: only on a phone, where a day is too narrow for words. */
 .month-list {
   display: none;
@@ -2542,9 +2584,6 @@ a.month-session:hover {
 
 /* The surveys sent, one a row. */
 .table-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -2555,14 +2594,12 @@ a.month-session:hover {
   gap: 16px;
   min-height: 64px;
   padding: 8px 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--panel);
+  border-top: 1px solid var(--rule);
   color: var(--text);
   text-decoration: none;
 }
 .table-list a:hover {
-  border-color: var(--border-strong);
+  background: var(--raised);
 }
 .table-list-words {
   flex: 1 1 auto;
@@ -2606,6 +2643,16 @@ a.month-session:hover {
 }
 .check input {
   flex: none;
+}
+/* One of a few ways to hear, with what it means under its name. */
+.hear-by .check {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 0;
+}
+.hear-by .check small {
+  display: block;
 }
 /* Each is a finger tall already, so rows of them need no room between. */
 .row:has(> .check) {
@@ -2728,6 +2775,12 @@ a.month-session:hover {
   object-fit: contain;
   align-self: flex-start;
   border-radius: var(--radius-lg);
+}
+/* When Home's next session is, on one line where there is room. */
+@media (min-width: 641px) {
+  .halves-head h1 .one-line {
+    white-space: nowrap;
+  }
 }
 .halves-name {
   font-family: var(--font-head);
@@ -3573,8 +3626,13 @@ st-sign-in [part='switch'] + [part='switch']::before {
 .save-row[state='failed']::part(status) {
   color: var(--out);
 }
-.settings-form {
+.settings-form,
+st-safety {
   gap: 24px;
+}
+/* Nothing to save takes no room between the boxes. */
+.settings-form > .save-row[state='idle'] {
+  margin-top: -24px;
 }
 .settings-form > .save-row:not([state='idle']) {
   border: 1px solid var(--border-strong);
@@ -3801,6 +3859,19 @@ st-sign-in [part='switch'] + [part='switch']::before {
 }
 .short-rows > li > :is(.answer, .muted) {
   text-align: right;
+}
+/* Whoever runs it, first in the list. */
+.short-rows > li.gm {
+  background: var(--lead-wash);
+}
+.short-row-words > .muted {
+  display: block;
+  font-size: var(--text-ui);
+}
+/* How many of its sessions they played. */
+.played-count {
+  margin-left: auto;
+  white-space: nowrap;
 }
 /* The whole name ticks its box. */
 .who-came > li > .check {

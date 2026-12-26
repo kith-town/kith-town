@@ -1,7 +1,10 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { Link } from '@tanstack/react-router'
+import { Button } from '@kithtown/ui/react/button'
+import { Dialog } from '@kithtown/ui/react/dialog'
 import { Menu } from '@kithtown/ui/react/menu'
 import { Status } from '@kithtown/ui/react/status'
+import { CampaignsSide } from '../components/CampaignsSide.tsx'
 import { Face } from '../components/Face.tsx'
 import { GhostMain, Ghosts } from '../components/Ghosts.tsx'
 import { useTogether } from '../together.ts'
@@ -13,9 +16,6 @@ import { Failed, Unloaded } from '../components/Notice.tsx'
 import { SplitPage } from '../components/SplitPage.tsx'
 
 type Table = PersonAtYourTables['tables'][number]
-
-/** How many of somebody's campaigns their row names; the rest are counted, and in its menu. */
-const NAMED = 2
 
 const people = (n: number) => (n === 1 ? '1 person' : `${n} people`)
 
@@ -168,14 +168,7 @@ export function People() {
 }
 
 const PeopleFrame = ({ children }: { children: ReactNode }) => (
-  <SplitPage
-    over={
-      <Link to="/games" className="halves-back">
-        Campaigns
-      </Link>
-    }
-    name="People"
-  >
+  <SplitPage name="People" sideLabel="Which campaigns" side={<CampaignsSide current="people" />}>
     {children}
   </SplitPage>
 )
@@ -189,9 +182,6 @@ export const PeopleBlank = () => (
 
 /** Who they are there, where it isn't a player with a seat. */
 const as = (table: Table) => (table.role === 'gm' ? ' (GM)' : table.signedUp ? ' (signed up)' : '')
-
-/** The ones a row names: the first two, or all three, since "1 more" is no shorter than a name. */
-const named = (seats: Table[]) => (seats.length <= NAMED + 1 ? seats : seats.slice(0, NAMED))
 
 function playing({ characters, charactersAway }: PersonAtYourTables, seats: Table[]): string {
   const [first, ...rest] = characters
@@ -208,9 +198,8 @@ function PersonRow({
   row: PersonAtYourTables
   makeGhost: (table: Table) => void
 }) {
+  const [asking, setAsking] = useState(false)
   const seats = row.tables.filter(table => !table.ghost)
-  const shown = named(seats)
-  const more = seats.slice(shown.length)
   const players = seats.filter(table => table.role === 'player' && !table.signedUp)
   const beneath = [
     playing(row, seats),
@@ -221,18 +210,16 @@ function PersonRow({
       <Face person={row.person} />
       <strong className="people-name">{row.person.name}</strong>
       <div className="short-row-words">
-        {/* "The Rust Road, The Ember Court and 4 more". */}
         <p>
-          {shown.map((table, at) => (
+          {seats.map((table, at) => (
             <Fragment key={table.id}>
-              {at === 0 ? '' : at === shown.length - 1 && !more.length ? ' and ' : ', '}
+              {at === 0 ? '' : at === seats.length - 1 ? ' and ' : ', '}
               <Link to="/games/$slug" params={{ slug: table.id }}>
                 {table.name}
               </Link>
               {as(table)}
             </Fragment>
           ))}
-          {more.length ? ` and ${more.length} more` : ''}
         </p>
         {beneath.length ? <p className="muted">{beneath.join('. ')}</p> : null}
       </div>
@@ -240,20 +227,42 @@ function PersonRow({
         {row.played ? `Came to ${row.attended} of ${row.played}` : 'Nothing played yet'}
       </span>
       <div className="short-row-acts">
-        {more.length || players.length ? (
+        {players.length ? (
           <Menu label={`More for ${row.person.name}`}>
-            {more.map(table => (
-              <Link key={table.id} to="/games/$slug" params={{ slug: table.id }}>
-                Open {table.name}
-              </Link>
-            ))}
-            {players.map(table => (
-              <button key={table.id} type="button" onClick={() => makeGhost(table)}>
-                Make a ghost in {table.name}
-              </button>
-            ))}
+            <button
+              type="button"
+              className="explained"
+              onClick={() => (players.length === 1 ? makeGhost(players[0]!) : setAsking(true))}
+            >
+              <span>
+                Make a ghost
+                <small>Keeps the seat. Not counted, asked or reminded.</small>
+              </span>
+            </button>
           </Menu>
         ) : null}
+        <Dialog
+          open={asking}
+          heading={`Make ${row.person.name} a ghost in which campaign?`}
+          onStClose={() => setAsking(false)}
+        >
+          <div className="stack gap-8">
+            {players.map(table => (
+              <Button
+                key={table.id}
+                onClick={() => {
+                  setAsking(false)
+                  makeGhost(table)
+                }}
+              >
+                {table.name}
+              </Button>
+            ))}
+          </div>
+          <Button slot="actions" onClick={() => setAsking(false)}>
+            Cancel
+          </Button>
+        </Dialog>
       </div>
     </li>
   )

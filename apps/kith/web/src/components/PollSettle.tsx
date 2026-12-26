@@ -113,9 +113,7 @@ export function PollSettle({
       </fieldset>
       {failed}
       <div className="row">
-        <SubmitButton variant="primary" sending={settle.isPending}>
-          Pick this date
-        </SubmitButton>
+        <SubmitButton sending={settle.isPending}>Pick this date</SubmitButton>
         <SendButton sending={settle.isPending} onClick={() => send(null)}>
           {movesSession ? 'Keep the date it has' : 'None of these'}
         </SendButton>

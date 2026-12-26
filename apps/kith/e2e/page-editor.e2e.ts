@@ -52,7 +52,7 @@ test('deleting a page asks first, and says when it fails', async ({ page }) => {
 
 test('unsaved writing survives a reload, and goes once saved or cancelled', async ({ page }) => {
   await campaign(page)
-  const body = page.getByLabel('What everyone knows')
+  const body = page.getByLabel('Page', { exact: true })
   const write = async () => {
     await page.getByRole('button', { name: 'Edit' }).click()
     await body.fill('The bell rang twice.')
@@ -80,7 +80,7 @@ test('saving while offline says so, and leaves the page to write on', async ({ p
   })
   await page.goto(PAGE)
   await page.getByRole('button', { name: 'Edit' }).click()
-  const body = page.getByLabel('What everyone knows')
+  const body = page.getByLabel('Page', { exact: true })
   await body.fill('The bell rang twice.')
   await page.context().setOffline(true)
   await page.getByRole('button', { name: 'Save', exact: true }).click()
@@ -95,7 +95,7 @@ test('an answer that isn’t Kith.town’s opens no empty editor', async ({ page
   })
   await page.goto(PAGE)
   await expect(page.getByText('didn’t load.')).toBeVisible()
-  await expect(page.getByLabel('What everyone knows')).toHaveCount(0)
+  await expect(page.getByLabel('Page', { exact: true })).toHaveCount(0)
 })
 
 test('a second tab shows the saved page, and never clears what the first writes', async ({
@@ -105,7 +105,7 @@ test('a second tab shows the saved page, and never clears what the first writes'
   await campaign(page)
   const second = await context.newPage()
   await campaign(second)
-  const [mine, theirs] = [page, second].map(tab => tab.getByLabel('What everyone knows')) as [
+  const [mine, theirs] = [page, second].map(tab => tab.getByLabel('Page', { exact: true })) as [
     Locator,
     Locator
   ]
@@ -137,7 +137,7 @@ test('a draft says when the page has changed under it', async ({ page }) => {
   const { lore } = await campaign(page)
   await page.goto(PAGE)
   await page.getByRole('button', { name: 'Edit' }).click()
-  await page.getByLabel('What everyone knows').fill('Mine.')
+  await page.getByLabel('Page', { exact: true }).fill('Mine.')
   lore.body = 'Somebody else’s.'
   lore.version = 'v2'
   await page.reload()
@@ -154,7 +154,7 @@ test('a page that changes while it is being written says so', async ({ page }) =
   const { lore } = await campaign(page)
   await page.goto(PAGE)
   await page.getByRole('button', { name: 'Edit' }).click()
-  await page.getByLabel('What everyone knows').fill('Mine.')
+  await page.getByLabel('Page', { exact: true }).fill('Mine.')
   await expect(page.getByRole('alert')).toHaveCount(0)
   lore.body = 'Somebody else’s.'
   lore.version = 'v2'
@@ -166,7 +166,7 @@ test('a page that changes while it is being written says so', async ({ page }) =
   )
   await expect(page.getByRole('alert')).toContainText('Somebody else’s.')
   await expect(page.getByRole('button', { name: 'Save mine instead' })).toBeVisible()
-  await expect(page.getByLabel('What everyone knows')).toHaveValue('Mine.')
+  await expect(page.getByLabel('Page', { exact: true })).toHaveValue('Mine.')
 })
 
 for (const [what, method] of [
@@ -186,7 +186,7 @@ for (const [what, method] of [
     })
     await page.goto(PAGE)
     await page.getByRole('button', { name: 'Edit' }).click()
-    await page.getByLabel('What everyone knows').fill('The bell rang twice.')
+    await page.getByLabel('Page', { exact: true }).fill('The bell rang twice.')
     expect(await kept(page)).toHaveLength(1)
     const asked = page.waitForRequest(request => request.method() === method)
     if (method === 'PUT') await page.getByRole('button', { name: 'Save', exact: true }).click()
@@ -196,9 +196,9 @@ for (const [what, method] of [
     }
     await asked
     // Nothing typed while it saves, for the save to take away.
-    if (method === 'PUT') await expect(page.getByLabel('What everyone knows')).not.toBeEditable()
+    if (method === 'PUT') await expect(page.getByLabel('Page', { exact: true })).not.toBeEditable()
     await page.getByRole('link', { name: 'Kith.town', exact: true }).first().click()
-    await expect(page.getByLabel('What everyone knows')).toHaveCount(0)
+    await expect(page.getByLabel('Page', { exact: true })).toHaveCount(0)
     expect(await kept(page)).toHaveLength(1)
     answer()
     await expect.poll(() => kept(page)).toEqual([])
@@ -221,7 +221,7 @@ test('a page reopened before its save lands stops saying it is not saved', async
   await page.goto(PAGE)
   await page.getByRole('button', { name: 'Edit' }).click()
   await page.getByLabel('Title').fill('The old bell ')
-  const body = page.getByLabel('What everyone knows')
+  const body = page.getByLabel('Page', { exact: true })
   await body.fill('The bell rang twice.')
   const asked = page.waitForRequest(request => request.method() === 'PUT')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
@@ -248,7 +248,7 @@ test('signing out from the header takes unsaved writing away, once it has worked
   const { signOut } = await campaign(page)
   await page.goto(PAGE)
   await page.getByRole('button', { name: 'Edit' }).click()
-  await page.getByLabel('What everyone knows').fill('The bell rang twice.')
+  await page.getByLabel('Page', { exact: true }).fill('The bell rang twice.')
   const leave = async () => {
     await page.getByRole('button', { name: 'Ada' }).click()
     await page.getByRole('button', { name: 'Sign out' }).click()
@@ -271,11 +271,11 @@ test('a draft is one account’s, and signing out takes it away', async ({ page 
   })
   await page.goto(PAGE)
   await page.getByRole('button', { name: 'Edit' }).click()
-  await page.getByLabel('What everyone knows').fill('Ada’s secret.')
+  await page.getByLabel('Page', { exact: true }).fill('Ada’s secret.')
   user = { ...user, id: 'person-2', name: 'Grace' }
   await page.reload()
   await expect(page.getByText('The old bell.')).toBeVisible()
-  await expect(page.getByLabel('What everyone knows')).toHaveCount(0)
+  await expect(page.getByLabel('Page', { exact: true })).toHaveCount(0)
   expect(await kept(page)).toHaveLength(1)
   await page.goto('/account')
   signOut.fails = true
@@ -298,7 +298,7 @@ test('an open editor hands nothing to another account signed in from another tab
   })
   await page.goto(PAGE)
   await page.getByRole('button', { name: 'Edit' }).click()
-  const body = page.getByLabel('What everyone knows')
+  const body = page.getByLabel('Page', { exact: true })
   await body.fill('Ada’s secret.')
   user = { ...user, id: 'person-2', name: 'Grace' }
   await page.clock.fastForward(60_000)
@@ -319,7 +319,7 @@ test('an email account that could not be signed out keeps its writing', async ({
   )
   await page.goto(PAGE)
   await page.getByRole('button', { name: 'Edit' }).click()
-  await page.getByLabel('What everyone knows').fill('The bell rang twice.')
+  await page.getByLabel('Page', { exact: true }).fill('The bell rang twice.')
   await page.goto('/signed-in')
   await page.getByRole('button', { name: 'Sign out' }).click()
   await expect(page.getByRole('alert')).toContainText('Kith.town couldn’t sign you out')

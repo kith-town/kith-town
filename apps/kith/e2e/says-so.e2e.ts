@@ -136,7 +136,7 @@ test('a running one with every seat taken says so, not that it takes nobody', as
   await standIn(page, signedIn({ ...listing({ open: false, taken: 5, capacity: 5 }), ...OUT }))
   await page.goto('/games/lantern-road')
   await expect(page.getByText('Full', { exact: true })).toBeVisible()
-  await expect(page.getByText('Not accepting sign-ups')).toHaveCount(0)
+  await expect(page.getByText('Not accepting signups')).toHaveCount(0)
 })
 
 test('one that isn’t public keeps its day to itself', async ({ page }) => {

@@ -53,7 +53,6 @@ import { Privacy } from './pages/Privacy.tsx'
 import { HowToTopicPage, HowToUse } from './pages/HowToUse.tsx'
 import { WhatsNew } from './pages/WhatsNew.tsx'
 import { About } from './pages/About.tsx'
-import { Conduct } from './pages/Conduct.tsx'
 import { Inbox } from './pages/Inbox.tsx'
 import { SafetyTab } from './pages/SafetyTab.tsx'
 import { WikiPageTab, WikiTab } from './pages/WikiTab.tsx'
@@ -359,11 +358,14 @@ const circleChanges = createRoute({
   component: CircleChangesTab,
   staticData: { title: 'Circle' }
 })
+/** Your own code of conduct had a page to itself: it is written on Account now. */
+const toYourConduct = () => {
+  throw redirect({ to: '/account', hash: 'conduct', replace: true })
+}
 const coc = createRoute({
   getParentRoute: () => shell,
   path: '/coc',
-  component: Conduct,
-  staticData: { title: 'Your code of conduct' }
+  beforeLoad: toYourConduct
 })
 /** What's new: Kith's changes, a day at a time. */
 const whatsNew = createRoute({
@@ -376,9 +378,7 @@ const whatsNew = createRoute({
 const rules = createRoute({
   getParentRoute: () => shell,
   path: '/rules',
-  beforeLoad: () => {
-    throw redirect({ to: '/coc', replace: true })
-  }
+  beforeLoad: toYourConduct
 })
 /** Your account. `/profile` was its address before: it still answers. */
 const account = createRoute({

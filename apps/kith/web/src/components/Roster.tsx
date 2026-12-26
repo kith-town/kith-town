@@ -67,7 +67,7 @@ export function RosterRows({
                 <small className="gm-word">GM</small>
               ) : (
                 <small className="muted">
-                  {seat.person?.name ?? 'A player'}
+                  {seat.person?.name}
                   {seat.state === 'waitlisted' ? ' (waitlist)' : null}
                 </small>
               )}

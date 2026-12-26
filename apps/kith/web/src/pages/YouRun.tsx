@@ -2,7 +2,6 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useHomes, useMyTables, type Circle, type TableToRun } from '../api.ts'
 import { GAME_SITES, type GameSite, useMakeTable } from '../make-on.ts'
-import { Button } from '@kithtown/ui/react/button'
 import { useCampaignLists } from '../components/CampaignsSide.tsx'
 import { SubmitButton } from '../components/SubmitButton.tsx'
 import { useMissing } from '../missing.tsx'
@@ -23,6 +22,7 @@ const unlisted = (table: TableToRun): OwnGame => ({
     askedAt: null,
     lead: null,
     next: null,
+    played: null,
     players: 0,
     capacity: null
   },
@@ -33,7 +33,7 @@ const unlisted = (table: TableToRun): OwnGame => ({
 export function YouRun() {
   const tables = useMyTables()
   const { run: rows = [], everRan } = useCampaignLists()
-  const { circles, shown, loaded, error, query } = useCirclesIRun()
+  const { circles, loaded, error, query } = useCirclesIRun()
   const search = useSearch({ from: '/shell/games' })
   const starting = search.new === true
   const making = loaded && !error && !starting
@@ -80,36 +80,6 @@ export function YouRun() {
       {starting ? <StartCircle /> : null}
       {/* Keyed by the circle asked for, so one just started is the one picked. */}
       {making ? <MakeTable key={search.circle} circles={circles} asked={search.circle} /> : null}
-      {making && circles.length ? (
-        <p className="muted small">
-          Playing with a second group?{' '}
-          <Link to="/games" search={{ show: 'run', new: true }}>
-            Create a circle for it
-          </Link>
-          .
-        </p>
-      ) : null}
-      {shown && circles.length === 1 ? (
-        <div className="row">
-          <Button href={`/circles/${encodeURIComponent(circles[0]!.id)}/settings`}>
-            Circle settings
-          </Button>
-        </div>
-      ) : null}
-      {circles.length > 1 ? (
-        <section className="panel">
-          <h2 className="panel-head label">Circle settings</h2>
-          <ul className="panel-body people-list">
-            {circles.map(circle => (
-              <li key={circle.id}>
-                <Link to="/circles/$id/settings" params={{ id: circle.id }}>
-                  {circle.name}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
     </>
   )
 }

@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { Button } from '@kithtown/ui/react/button'
 import type { CampaignRecord } from '../api.ts'
-import { fullWhen, stamp } from '../format.ts'
+import { stamp } from '../format.ts'
 import { useOpening } from '../opening.ts'
 import { PollSettle } from './PollSettle.tsx'
 
 const WAITING: Record<CampaignRecord['polls'][number]['waitingOn'], string> = {
-  responses: 'Waiting for answers',
-  gm: 'Enough players answered. The GM hasn’t picked a date.',
-  organiser: 'Ready to settle'
+  responses: 'Waiting for answers.',
+  gm: 'Enough of your players answered. Pick a date.',
+  organiser: 'Pick a date.'
 }
 
 /** A campaign's open date polls, each for its GM to settle. Nothing at all while none is. */
@@ -27,11 +27,11 @@ export function OpenPolls({ polls }: { polls: CampaignRecord['polls'] }) {
             <p>
               <strong>{WAITING[poll.waitingOn]}</strong>
               {poll.closesAt ? (
-                <span className="muted"> · closes {stamp(poll.closesAt)}</span>
+                <span className="muted"> Closes {stamp(poll.closesAt)}.</span>
               ) : null}
               {poll.postUrl ? (
                 <>
-                  {' · '}
+                  {' '}
                   <a href={poll.postUrl}>Discord post</a>
                 </>
               ) : null}
@@ -39,18 +39,13 @@ export function OpenPolls({ polls }: { polls: CampaignRecord['polls'] }) {
             <ul className="plan-list">
               {poll.dates.map(date => (
                 <li key={date.pollDateId}>
-                  <span>
-                    {fullWhen(date.startsAt)}
-                    {date.proposed ? <span className="pill in"> Leading</span> : null}
+                  <span className="row gap-8">
+                    {stamp(date.startsAt)}
+                    {date.proposed ? <span className="pill in">Leading</span> : null}
                   </span>
-                  <span className="muted num">
+                  <strong className="num">
                     {date.yes} of {poll.rosterSize} can
-                    {date.gmAvailable === true
-                      ? ' · GM can'
-                      : date.gmAvailable === false
-                        ? ' · GM hasn’t said'
-                        : ''}
-                  </span>
+                  </strong>
                 </li>
               ))}
             </ul>
@@ -70,7 +65,11 @@ export function OpenPolls({ polls }: { polls: CampaignRecord['polls'] }) {
               </div>
             ) : (
               <div className="row">
-                <Button ref={opener(poll.pollId)} onClick={() => setSettling(poll.pollId)}>
+                <Button
+                  ref={opener(poll.pollId)}
+                  variant="primary"
+                  onClick={() => setSettling(poll.pollId)}
+                >
                   Choose date
                 </Button>
               </div>

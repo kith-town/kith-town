@@ -324,7 +324,7 @@ export class StWikiEditor extends StElement {
         ${this.#notice()} ${theirs ? this.#conflict(theirs) : nothing}
         ${played ? nothing : this.#names(locked)}
         <label
-          >In one line
+          >Summary
           <input
             name="summary"
             maxlength=${WIKI_LIMITS.summary}
@@ -546,8 +546,8 @@ export class StWikiEditor extends StElement {
   #text(which: 'body' | 'gmNotes', locked: boolean): TemplateResult {
     const notes = which === 'gmNotes'
     return html`<st-wiki-text
-      label=${notes ? `${this.runner} notes` : 'What everyone knows'}
-      hint=${notes ? nothing : '[[ links a page. **bold**, *italic*, # heading, - list.'}
+      label=${notes ? `${this.runner} notes` : 'Page'}
+      ?marks=${!notes}
       most=${WIKI_LIMITS[which]}
       self=${this.page?.slug ?? nothing}
       ?tall=${!notes}

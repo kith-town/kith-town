@@ -15,7 +15,10 @@ describe('How to use', () => {
     const pages = new Set([...router.matchAll(/path: '([^'$]+)'/g)].map(match => match[1]))
     // One topic linking to another is `howToProblems`' to check.
     const gone = howToLinks(HOW_TO).filter(
-      href => href.startsWith('/') && !href.startsWith(`${HOW_TO.href}/`) && !pages.has(href)
+      href =>
+        href.startsWith('/') &&
+        !href.startsWith(`${HOW_TO.href}/`) &&
+        !pages.has(href.split('#')[0])
     )
     expect(gone).toEqual([])
   })

@@ -384,6 +384,27 @@ test('[[ offers the pages, and Enter takes one', async () => {
   expect(editorOf(element).words.body).toBe('At the [[Salt Gate]]')
 })
 
+test('the buttons over the words write the symbols', async () => {
+  const { element } = await mount({ new: 'Lamp' })
+  const text = editorOf(element).shadowRoot!.querySelector('st-wiki-text') as StWikiText
+  const box = text.shadowRoot!.querySelector('textarea')!
+  box.value = 'Salt Gate'
+  box.dispatchEvent(new Event('input'))
+  await text.updateComplete
+  const press = async (name: string) => {
+    const all = [...text.shadowRoot!.querySelectorAll<HTMLElement>('[role="group"] st-button')]
+    all.find(one => one.textContent === name)!.click()
+    await settled(element)
+  }
+  box.setSelectionRange(0, 9)
+  await press('Bold')
+  expect(editorOf(element).words.body).toBe('**Salt Gate**')
+  await press('Bold')
+  await press('Link a page')
+  expect(editorOf(element).words.body).toBe('[[Salt Gate]]')
+  expect(words(text)).toContain('1 to choose from')
+})
+
 test('an old save can be read and put back', async () => {
   const { element, asked } = await mount({ page: 'oda', history: true })
   const saves = element.shadowRoot!.querySelector('st-wiki-history') as StWikiHistory

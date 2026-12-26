@@ -3,7 +3,7 @@ import { useIntent, type AgendaRow as Row, type Intent } from '../api.ts'
 import { comingDay, listed, sessionOf, spoken } from '../format.ts'
 import { Refused } from './Refused.tsx'
 import { SessionLine } from './SessionLine.tsx'
-import { TallySquares } from './Squares.tsx'
+import { countWords, TallySquares } from './Squares.tsx'
 import { ToTable } from './To.tsx'
 import { SendButton } from './SendButton.tsx'
 import { Failed } from './Notice.tsx'
@@ -32,6 +32,20 @@ export function outWords(row: Row): string | null {
   return `${others} can’t make it`
 }
 
+/** How many are coming, then who can't make it: the names where they are told, else how many. */
+export function Coming({ row }: { row: Row }) {
+  if (row.state === 'CANCELLED') return null
+  const count = countWords({ ...countedTally(row), out: 0 })
+  const out = outWords(row)
+  return (
+    <>
+      {count ? <span className="coming-count">{count}</span> : null}
+      {count && out ? <span className="coming-count">, </span> : null}
+      {out}
+    </>
+  )
+}
+
 /** Silence counts as coming, so a session is on until somebody says they can't make it. */
 export const silenceIsYes = (row: Row) => row.quorum.rule === 'unanimous'
 
@@ -51,9 +65,7 @@ export function holdLine(row: Row): string | null {
   if (!row.inJeopardy) return null
   if (row.moving) return ASKING
   if (row.quorum.saidOut <= (row.myIntent === 'out' ? 1 : 0)) return null
-  return row.role === 'gm'
-    ? 'Somebody can’t make it, so it’s on hold until you decide.'
-    : GM_DECIDES
+  return row.role === 'gm' ? 'It’s on hold until you decide.' : GM_DECIDES
 }
 
 /** What stands under your answer while you're in: why it's on hold, or that you needn't say a thing. */
@@ -207,8 +219,11 @@ export function AgendaRow({
   monthly = false,
   near = false,
   away = null,
+  outsider = false,
   opens = row.role === 'gm'
 }: {
+  /** To somebody not in the campaign, on its own page: how the party answered isn't told. */
+  outsider?: boolean
   row: Row
   /** Whether its page is theirs to open: its GM's, and a circle's owner's on the campaign's own page. */
   opens?: boolean
@@ -279,12 +294,12 @@ export function AgendaRow({
       note={row.note}
       status={
         <>
-          {off ? null : <TallySquares tally={countedTally(row)} />}
+          {off || outsider ? null : <TallySquares tally={countedTally(row)} />}
           {status ? <span className={`pill ${status.tone}`}>{status.label}</span> : null}
-          {short > 0 ? <span className="muted">Needs {short} more</span> : null}
+          {short > 0 && !outsider ? <span className="muted">Needs {short} more</span> : null}
         </>
       }
-      out={outWords(row)}
+      out={outsider ? null : <Coming row={row} />}
       action={
         answer && row.canAnswer && takesAnswers(row) ? (
           <Answers row={row} intent={intent} simple={silenceIsYes(row)} />

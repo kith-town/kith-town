@@ -2,25 +2,24 @@ import { useState, type ReactNode } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   type FeedsPanel,
+  hearsBy,
   useAccountSettled,
   useBotDms,
   useEmailReminders,
   useFeeds,
-  useSetBotDms,
-  useSetEmailReminders,
+  useHearBy,
   useSetTimezone,
   useSiteAccounts
 } from '../account.ts'
-import { Link, useRouterState } from '@tanstack/react-router'
+import { useRouterState } from '@tanstack/react-router'
 import { api, useMe } from '../api.ts'
-import { initials, shortDate as day } from '../format.ts'
+import { initials } from '../format.ts'
 import { Button } from '@kithtown/ui/react/button'
 import { Confirm } from '@kithtown/ui/react/confirm'
 import { SignIns } from '../components/SignIns.tsx'
-import { SubmitButton } from '../components/SubmitButton.tsx'
-import { useMissing } from '../missing.tsx'
 import { LeaveKith } from '../components/LeaveKith.tsx'
 import { WhenYouCanPlay } from '../components/WhenYouCanPlay.tsx'
+import { YourConduct } from '../components/YourConduct.tsx'
 import { ZoneSelect } from '../components/ZoneSelect.tsx'
 import { browserZone, zoneName } from '../zone.ts'
 import { SendButton } from '../components/SendButton.tsx'
@@ -28,11 +27,12 @@ import { GhostBox, GhostMain, Ghosts } from '../components/Ghosts.tsx'
 import { useHeldWhile } from '@kithtown/ui/react/held'
 import { Failed, Unloaded } from '../components/Notice.tsx'
 import { SideNav } from '../components/SideNav.tsx'
+import { useHash } from '../use-hash.ts'
 import { SplitPage } from '../components/SplitPage.tsx'
 
 /**
  * Your account: who you are signed in as and your sign-ins, the
- * email Kith.town may send you, when you can play, whether the bot may DM you, your calendar
+ * times you see, when you can play, how you hear about sessions, your code of conduct, your calendar
  * feeds, your game site accounts, and your data. Settings
  * here hold for SalvageUnion.io and Duality.town too, which sign in through
  * Kith.town and link here. The old
@@ -42,13 +42,14 @@ export function Account() {
   const me = useMe()
   const settled = useAccountSettled(me.data?.signedIn ? me.data.discord : undefined)
   const together = useHeldWhile(!settled)
+  useHash(settled)
   // Asked before this page is drawn (router.tsx), so only signing out in another tab is left.
   if (!me.data?.signedIn) return <AccountBlank />
 
   const user = me.data.user
   const { discord } = me.data
   return (
-    <AccountFrame discord={discord !== null}>
+    <AccountFrame>
       <div className="stack halves-main" {...together}>
         <Ghosts when={together} />
         <div className="row st-stands gap-12">
@@ -71,21 +72,9 @@ export function Account() {
 
             <WhenYouCanPlay />
 
-            <EmailReminders />
+            <HearAbout discord={discord !== null} />
 
-            {discord ? <BotDms /> : null}
-
-            <section className="panel" id="conduct">
-              <h2 className="panel-head label">Your code of conduct</h2>
-              <div className="panel-body">
-                <p className="muted">How you like to play. Every campaign you run shows it.</p>
-                <div className="row">
-                  <Link to="/coc" className="btn">
-                    Read or edit code of conduct
-                  </Link>
-                </div>
-              </div>
-            </section>
+            <YourConduct />
 
             <Feeds />
 
@@ -123,8 +112,7 @@ const PARTS = [
   ['sign-in', 'How you sign in'],
   ['times', 'Times'],
   ['can-play', 'When you can play'],
-  ['email', 'Email'],
-  ['bot-dms', 'Bot DMs'],
+  ['hear', 'How you hear about sessions'],
   ['conduct', 'Your code of conduct'],
   ['feeds', 'Calendar feeds'],
   ['site-accounts', 'Your game site accounts'],
@@ -132,7 +120,7 @@ const PARTS = [
   ['leave', 'Leave Kith.town']
 ] as const
 
-function AccountFrame({ discord, children }: { discord: boolean; children: ReactNode }) {
+function AccountFrame({ children }: { children: ReactNode }) {
   const at = useRouterState({ select: state => state.location.hash })
   return (
     <SplitPage
@@ -140,7 +128,7 @@ function AccountFrame({ discord, children }: { discord: boolean; children: React
       sideLabel="On this page"
       side={
         <SideNav label="On this page">
-          {PARTS.filter(([id]) => discord || id !== 'bot-dms').map(([id, label]) => (
+          {PARTS.map(([id, label]) => (
             <a key={id} href={`#${id}`} aria-current={at === id ? 'location' : undefined}>
               {label}
             </a>
@@ -155,7 +143,7 @@ function AccountFrame({ discord, children }: { discord: boolean; children: React
 
 /** Your account before it is known whose: the words that are the same for everybody. */
 export const AccountBlank = () => (
-  <AccountFrame discord>
+  <AccountFrame>
     <GhostMain>
       <div className="row st-stands gap-12">
         <GhostBox width={40} className="as-avatar" />
@@ -196,43 +184,43 @@ function Feeds() {
     }
   }
   if (!feeds.data) return <Unloaded what="Your calendar feeds" query={feeds} />
+  // The one with everything leads (`feedsPanel`).
+  const [all, ...single] = feeds.data.links
+  const line = (link: FeedsPanel['links'][number]) => (
+    <li key={link.url}>
+      <strong>{link.label}</strong>
+      <span className="row gap-8 feed-line">
+        <input
+          className="feed-url"
+          readOnly
+          value={link.url}
+          aria-label={`${link.label} feed address`}
+          onFocus={e => e.currentTarget.select()}
+        />
+        <Button
+          className="copy"
+          label={`${copied === link.url ? 'Copied' : 'Copy'}: ${link.label} feed address`}
+          onClick={() => void copy(link.url)}
+        >
+          {copied === link.url ? 'Copied' : 'Copy'}
+        </Button>
+      </span>
+    </li>
+  )
   return (
     <section className="panel" id="feeds">
       <h2 className="panel-head label">Calendar feeds</h2>
       <div className="panel-body stack gap-12">
-        <p className="muted">
-          Subscribe a calendar app to one of these to see your sessions in it.
-        </p>
-        <ul className="plan-list">
-          {feeds.data.links.map(link => (
-            <li key={link.url}>
-              <strong>{link.label}</strong>
-              <span className="row gap-8 feed-line">
-                <input
-                  className="feed-url"
-                  readOnly
-                  value={link.url}
-                  aria-label={`${link.label} feed address`}
-                  onFocus={e => e.currentTarget.select()}
-                />
-                <Button
-                  className="copy"
-                  label={`${copied === link.url ? 'Copied' : 'Copy'}: ${link.label} feed address`}
-                  onClick={() => void copy(link.url)}
-                >
-                  {copied === link.url ? 'Copied' : 'Copy'}
-                </Button>
-              </span>
-            </li>
-          ))}
-        </ul>
-        <p className="muted">{feeds.data.lag}</p>
+        <p className="muted">Subscribe to this in a calendar app. {feeds.data.lag}</p>
+        {all ? <ul className="plan-list">{line(all)}</ul> : null}
+        {single.length ? (
+          <details>
+            <summary>One campaign at a time</summary>
+            <ul className="plan-list">{single.map(line)}</ul>
+          </details>
+        ) : null}
         <div className="row">
-          <SendButton
-            variant="danger"
-            sending={rotate.isPending}
-            onClick={() => setConfirming(true)}
-          >
+          <SendButton sending={rotate.isPending} onClick={() => setConfirming(true)}>
             Make new links
           </SendButton>
         </div>
@@ -251,46 +239,6 @@ function Feeds() {
         }}
         onStCancel={() => setConfirming(false)}
       />
-    </section>
-  )
-}
-
-/**
- * Whether the bot may DM you about the tables you play at. A table's GM turns
- * those DMs on; this turns them off for you, or on, whatever any GM chose.
- */
-function BotDms() {
-  const dms = useBotDms()
-  const set = useSetBotDms()
-  if (!dms.data) return <Unloaded what="Your Bot DMs setting" query={dms} />
-  return (
-    <section className="panel" id="bot-dms">
-      <h2 className="panel-head label">Bot DMs</h2>
-      <div className="panel-body stack gap-8">
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={dms.data.botDms}
-            disabled={set.isPending}
-            onChange={e => set.mutate({ botDms: e.target.checked, always: false })}
-          />{' '}
-          DM me a campaign’s reminders, date polls and recaps, when its GM sends them
-        </label>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={dms.data.always}
-            disabled={set.isPending}
-            onChange={e => set.mutate({ botDms: true, always: e.target.checked })}
-          />{' '}
-          DM me them whatever its GM chose, and when a session moves or is off
-        </label>
-        <p className="muted small">
-          The bot can DM you about a campaign with a Discord server you’re in.
-        </p>
-        <p className="muted small">Surveys from your GM still come by DM.</p>
-        {set.error ? <Failed>{set.error.message}</Failed> : null}
-      </div>
     </section>
   )
 }
@@ -364,43 +312,69 @@ function Times({ chosen }: { chosen: string | null }) {
   )
 }
 
-/**
- * Email reminders: a table's attendance reminders by email too, at the address
- * you sign in with. Off unless you turn them on; your Inbox always has them.
- */
-function EmailReminders() {
-  const choice = useEmailReminders()
-  const set = useSetEmailReminders()
-  if (!choice.data) return <Unloaded what="Your email setting" query={choice} />
-  const { address } = choice.data
+/** How you hear about sessions away from Kith.town: one of three, the same as is asked on joining a campaign. */
+function HearAbout({ discord }: { discord: boolean }) {
+  const email = useEmailReminders()
+  const dms = useBotDms(discord)
+  const set = useHearBy(discord)
+  if (!email.data) return <Unloaded what="How you hear about sessions" query={email} />
+  if (discord && !dms.data) return <Unloaded what="How you hear about sessions" query={dms} />
+  const { address, emailReminders } = email.data
+  const now = hearsBy(email.data, dms.data)
+  const chosen = set.isPending ? set.variables : now
+  const choices = [
+    ...(discord
+      ? [
+          {
+            by: 'discord' as const,
+            name: 'Discord DM',
+            says: 'From the bot, for campaigns with a Discord server you’re in.'
+          }
+        ]
+      : []),
+    {
+      by: 'email' as const,
+      name: 'Email',
+      says: address ? `To ${address}.` : 'Add an email or link Google first.'
+    },
+    { by: 'here' as const, name: 'Only here', says: 'In your Inbox.' }
+  ]
   return (
-    <section className="panel" id="email">
-      <h2 className="panel-head label">Email</h2>
-      <div className="panel-body stack gap-8">
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={choice.data.emailReminders}
-            disabled={set.isPending || !address}
-            onChange={e => set.mutate(e.target.checked)}
-          />{' '}
-          Email me a campaign’s reminders, date polls and changes
-          {address ? (
-            <>
-              {' '}
-              at <strong>{address}</strong>
-            </>
-          ) : null}
-        </label>
-        {address ? null : (
-          <p className="muted small">Link Google or add an email above to get them by email.</p>
-        )}
+    <section className="panel" id="hear">
+      <h2 className="panel-head label">How you hear about sessions</h2>
+      <fieldset className="panel-body stack gap-12 hear-by" disabled={set.isPending}>
+        <legend className="visually-hidden">How you hear about sessions</legend>
+        <p>Reminders, date polls and changes.</p>
+        {now === null ? (
+          <p>
+            Right now you get{' '}
+            {emailReminders
+              ? `emails, and Discord DMs${dms.data?.always ? '' : ' when a GM turns them on'}`
+              : 'Discord DMs when a GM turns them on'}
+            . Picking one here changes that.
+          </p>
+        ) : null}
+        {choices.map(({ by, name, says }) => (
+          <label key={by} className="check">
+            <input
+              type="radio"
+              name="hear-by"
+              checked={chosen === by}
+              disabled={by === 'email' && !address}
+              onChange={() => set.mutate(by)}
+            />
+            <span>
+              {name}
+              <small className="muted">{says}</small>
+            </span>
+          </label>
+        ))}
         <p className="muted small">
-          You also get confirm and reset links, and Stop Signs in campaigns you run. No marketing.
-          Other players can’t see your address.
+          {discord ? 'Surveys still come by DM. ' : ''}Confirm and reset links, and Stop Signs in
+          campaigns you run, still come by email.
         </p>
         {set.error ? <Failed>{set.error.message}</Failed> : null}
-      </div>
+      </fieldset>
     </section>
   )
 }

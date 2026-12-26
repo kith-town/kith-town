@@ -125,7 +125,8 @@ test('one at the same time as another asks first, moved or added', async ({ page
   await expect(page.getByRole('status').filter({ hasText: 'Session 4 is now' })).toBeVisible()
   expect(changes).toBe(1)
 
-  const panel = page.locator('section.panel').filter({ hasText: 'Add a session' })
+  await page.getByRole('button', { name: 'Add a session' }).click()
+  const panel = page.locator('#add-session')
   const starts = await page.evaluate(at => {
     const d = new Date(at * 1000)
     return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
@@ -135,7 +136,7 @@ test('one at the same time as another asks first, moved or added', async ({ page
   await panel.getByRole('button', { name: 'Add session' }).click()
   await expect(ask).toContainText('Add this as well?')
   await ask.getByRole('button', { name: 'Add session' }).click()
-  await expect(panel.getByRole('status')).toContainText('Added for')
+  await expect(page.locator('.add-row').getByRole('status')).toContainText('Added for')
   expect(added).toBe(1)
 })
 

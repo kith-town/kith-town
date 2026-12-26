@@ -4,7 +4,7 @@ import { SIGNED_IN, standIn } from './stand-in'
 
 const ROWAN = { id: 'gm-1', name: 'Rowan', body: '## Be kind\n\nIt’s a game.' }
 
-/** Codes of conduct: a campaign's page has its own and its GM's, and `/coc` has yours. */
+/** Codes of conduct: a campaign's page has its own and its GM's, and Account has yours. */
 test('a campaign’s page has its own code of conduct, and its GM’s', async ({ page }) => {
   await standIn(page, {
     'GET /session': SIGNED_IN,
@@ -35,9 +35,7 @@ test('a code of conduct nobody has written has no box', async ({ page }) => {
   ])
 })
 
-test('you write yours on its own page, which the header and footer don’t link to', async ({
-  page
-}) => {
+test('you write yours on Account, and the header and footer don’t link to it', async ({ page }) => {
   let yours: string | null = null
   await standIn(page, {
     'GET /session': SIGNED_IN,
@@ -47,7 +45,7 @@ test('you write yours on its own page, which the header and footer don’t link 
       return route.fulfill({ json: { yours } })
     }
   })
-  await page.goto('/coc')
+  await page.goto('/account')
   await page.getByRole('button', { name: 'Write yours' }).click()
   const words = page.getByLabel('Your code of conduct')
   await words.fill('[Tools](https://example.com/a?b="c") and [not this](javascript:alert)')
@@ -62,5 +60,5 @@ test('you write yours on its own page, which the header and footer don’t link 
   await expect(page.getByText('Bring snacks.')).toBeVisible()
   // The header and the footer are on every page, and a code of conduct is one person's.
   await expect(page.getByRole('link', { name: 'What’s new' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Code of conduct' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Code of conduct', exact: true })).toHaveCount(0)
 })

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import {
   Link,
@@ -9,6 +9,7 @@ import {
   useSearch
 } from '@tanstack/react-router'
 import { ApiError, useCampaignPlan, useMe, useMyTables, type CampaignHome } from '../api.ts'
+import { useHash } from '../use-hash.ts'
 import { useCampaign, useHome } from '../campaign.ts'
 import { CampaignSide } from '../components/CampaignSide.tsx'
 import { GhostMain, GhostName, Ghosts, Named } from '../components/Ghosts.tsx'
@@ -307,17 +308,3 @@ const Back = (): ReactNode => (
     Campaigns
   </Link>
 )
-
-/** Goes to the part of the page its address names once it is there: the browser looked before it was. */
-function useHash(shown: boolean) {
-  const at = useRouterState({
-    select: state => `${state.location.pathname}#${state.location.hash}`
-  })
-  const gone = useRef('')
-  useLayoutEffect(() => {
-    if (!shown || gone.current === at) return
-    gone.current = at
-    const hash = at.slice(at.indexOf('#') + 1)
-    if (hash) document.getElementById(hash)?.scrollIntoView()
-  }, [shown, at])
-}

@@ -25,6 +25,8 @@ export interface CampaignCardData {
   readonly next: number | null
   readonly players: number
   readonly capacity: number | null
+  /** How many sessions it has played, said of one that has concluded. */
+  readonly played?: number | undefined
   /** Its GM's name, where the reader may know it. The public directory names no people. */
   readonly lead?: string | null | undefined
   /** The reader is in it: the card is tagged. */

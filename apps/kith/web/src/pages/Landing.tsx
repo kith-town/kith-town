@@ -273,7 +273,7 @@ function Slide({
               Next session {inDays(game.next)}, {stamp(game.next)}
             </span>
           ) : null}
-          {game.open ? <span className="pill accent">Signing up</span> : null}
+          {game.open ? <span className="pill accent">Accepting signups</span> : null}
         </div>
       </div>
     </article>

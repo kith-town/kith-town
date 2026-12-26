@@ -52,9 +52,7 @@ export function StartCircle() {
             {...needs.mark('circle-name')}
             onChange={e => setName(e.currentTarget.value)}
           />
-          <SubmitButton variant="primary" sending={make.isPending}>
-            Create circle
-          </SubmitButton>
+          <SubmitButton sending={make.isPending}>Create circle</SubmitButton>
           {needs.say('circle-name')}
         </div>
         {make.error ? <Failed>{make.error.message}</Failed> : null}

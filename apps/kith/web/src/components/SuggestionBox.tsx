@@ -93,9 +93,7 @@ function Box({ slug, kept }: { slug: string; kept: string }) {
           </p>
         ) : null}
         <div className="row">
-          <SubmitButton variant="primary" sending={busy}>
-            {busy ? 'Leaving it…' : 'Leave a suggestion'}
-          </SubmitButton>
+          <SubmitButton sending={busy}>{busy ? 'Leaving it…' : 'Leave a suggestion'}</SubmitButton>
         </div>
       </form>
     </section>

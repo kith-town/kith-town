@@ -38,7 +38,7 @@ export interface LanternRoles {
   readonly link: string
 }
 
-/** Lantern's type: Schibsted Grotesk headings over Hanken Grotesk, small text in Bricolage Grotesque. */
+/** Lantern's type: Schibsted Grotesk headings over Hanken Grotesk. */
 export interface LanternFonts {
   readonly body: string
   readonly display: string
@@ -108,7 +108,7 @@ export const LANTERN: Lantern = {
   fonts: {
     body: '"Hanken Grotesk", system-ui, sans-serif',
     display: '"Schibsted Grotesk", "Hanken Grotesk", system-ui, sans-serif',
-    label: '"Bricolage Grotesque", "Hanken Grotesk", system-ui, sans-serif',
+    label: '"Hanken Grotesk", system-ui, sans-serif',
     mono: '"Spline Sans Mono", ui-monospace, monospace'
   }
 }

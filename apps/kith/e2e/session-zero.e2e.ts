@@ -110,7 +110,6 @@ test('the Session 0 checklist ticks off what is there, and nothing starts the ca
   await expect(list.getByRole('heading', { level: 3 })).toHaveText([
     'Players (done)',
     'Session 0 (done)',
-    'Find a date (done)',
     'Survey (done)',
     'Regular time (to do)'
   ])
@@ -121,9 +120,9 @@ test('the Session 0 checklist ticks off what is there, and nothing starts the ca
   await expect(list).toContainText('Session Zero Checklist: 3 of 4 answered.')
   await expect(page.getByRole('button', { name: /start/i })).toHaveCount(0)
   await expect(page.getByText('Forming')).toHaveCount(0)
-  await list.getByRole('switch', { name: 'Accepting sign-ups' }).click()
+  await list.getByRole('switch', { name: 'Accepting signups' }).click()
   await expect.poll(() => sent).toEqual({ acceptingSignups: false })
-  await list.getByRole('link', { name: 'Add another' }).click()
+  await list.getByRole('link', { name: 'Add a date' }).click()
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Session 0, part 3')
 })
 
@@ -138,7 +137,7 @@ test('with no Session 0 yet, the checklist offers one', async ({ page }) => {
       }
     }
   })
-  await page.getByRole('link', { name: 'Add a Session 0' }).click()
+  await page.getByRole('link', { name: 'Add a date' }).click()
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Session 0')
 })
 

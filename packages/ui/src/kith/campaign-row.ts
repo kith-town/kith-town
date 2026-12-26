@@ -1,12 +1,13 @@
 // <st-campaign-row>: a campaign its reader is in, as one row of a list of
 // them: a small square picture, its name, when it meets next (or how it
-// stands), the game it plays, its seats and how many are open in words, and a mark where its reader runs
+// stands), the game it plays, its seats and how many are open in words (what it played, once it
+// has concluded; none on a break that takes nobody), and a mark where its reader runs
 // it (`role: 'gm'`). The whole row is a link.
 //
 //   <st-campaign-row .campaign=${campaign}></st-campaign-row>
 //
 // `campaign` is what `<st-campaign-card>` takes; for a campaign the reader
-// does not know yet, that card. Parts: row, picture, name, next, system, gm, seats.
+// does not know yet, that card. Parts: row, picture, name, next, system, gm, seats, played.
 import { css, html, nothing } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
 import type { CampaignCardData } from '../internal/campaign-card-data'
@@ -130,6 +131,7 @@ export class StCampaignRow extends StElement {
     seatLabel: { type: String, attribute: 'seat-label' },
     seatsLabel: { type: String, attribute: 'seats-label' },
     fullLabel: { type: String, attribute: 'full-label' },
+    playedLabel: { type: String, attribute: 'played-label' },
     gmLabel: { type: String, attribute: 'gm-label' },
     headingLevel: { type: Number, attribute: 'heading-level' }
   }
@@ -150,6 +152,8 @@ export class StCampaignRow extends StElement {
   declare seatsLabel: string
   /** In place of them, once every seat is taken. */
   declare fullLabel: string
+  /** After how many sessions a concluded one played: "14 played". */
+  declare playedLabel: string
   /** Marks one its reader runs. */
   declare gmLabel: string
   /** The level its name has among the page's headings, 2 to 6. */
@@ -164,6 +168,7 @@ export class StCampaignRow extends StElement {
     this.seatLabel = 'seat open'
     this.seatsLabel = 'seats open'
     this.fullLabel = 'Full'
+    this.playedLabel = 'played'
     this.gmLabel = 'GM'
     this.headingLevel = 3
   }
@@ -176,11 +181,32 @@ export class StCampaignRow extends StElement {
     return game.state === 'FORMING' ? this.formingLabel : this.runningLabel
   }
 
+  /** Its seats, while they are news to somebody: one that has concluded says what it played. */
+  #seats(game: CampaignCardData): TemplateResult | typeof nothing {
+    const { capacity, players, played } = game
+    if (game.concluded)
+      return played
+        ? html`<span class="seats" part="played">${played} ${this.playedLabel}</span>`
+        : nothing
+    if (capacity === null || (game.state === 'HIATUS' && !game.open)) return nothing
+    return html`<span class="seats" part="seats"
+      >${
+        capacity <= MOST_SQUARES
+          ? html`<span class="squares" aria-hidden="true"
+              >${Array.from(
+                { length: capacity },
+                (_, i) => html`<i class=${i < players ? '' : 'empty'}></i>`
+              )}</span
+            >`
+          : nothing
+      }<span>${seatWords(players, capacity, this)}</span></span
+    >`
+  }
+
   protected override render(): TemplateResult | typeof nothing {
     const game = this.campaign
     if (!game) return nothing
     const picture = safeUrl(game.imageUrl) ?? safeUrl(game.logoUrl)
-    const { capacity, players } = game
     return html`<a part="row" href=${safeUrl(this.href ?? game.url) ?? nothing}>
       <span
         class="picture"
@@ -204,22 +230,7 @@ export class StCampaignRow extends StElement {
             : nothing
         }
       </span>
-      ${
-        capacity === null
-          ? nothing
-          : html`<span class="seats" part="seats"
-              >${
-                capacity <= MOST_SQUARES
-                  ? html`<span class="squares" aria-hidden="true"
-                      >${Array.from(
-                        { length: capacity },
-                        (_, i) => html`<i class=${i < players ? '' : 'empty'}></i>`
-                      )}</span
-                    >`
-                  : nothing
-              }<span>${seatWords(players, capacity, this)}</span></span
-            >`
-      }
+      ${this.#seats(game)}
     </a>`
   }
 }

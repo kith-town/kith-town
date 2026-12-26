@@ -52,7 +52,7 @@ const makeRoute = createRoute({
   method: 'post',
   path: '/campaigns',
   middleware: [writeGuard] as const,
-  summary: 'Make a campaign, with you as its GM. It starts forming, taking sign-ups',
+  summary: 'Make a campaign, with you as its GM. It starts forming, taking signups',
   description:
     'It goes in the first circle you started, or in one Kith.town makes for you with your first campaign.',
   request: { ...body(NewCampaign) },
@@ -63,7 +63,7 @@ const makeInCircleRoute = createRoute({
   method: 'post',
   path: '/circles/{id}/campaigns',
   middleware: [writeGuard] as const,
-  summary: 'Make a campaign in a circle you run. It starts forming, taking sign-ups',
+  summary: 'Make a campaign in a circle you run. It starts forming, taking signups',
   request: { params: Id, ...body(NewCampaign) },
   responses: { 201: made, ...refusals, 404: refusal('Not a circle you run') }
 })

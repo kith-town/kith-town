@@ -103,7 +103,7 @@ function Form({
       {recap.error ? <Failed>{recap.error.message}</Failed> : null}
       <div className="row">
         {written && body === before ? null : (
-          <SubmitButton variant="primary" sending={recap.isPending}>
+          <SubmitButton sending={recap.isPending}>
             {written ? 'Save the change' : 'Save the recap'}
           </SubmitButton>
         )}

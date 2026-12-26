@@ -128,6 +128,88 @@ export function wikiViewOf(query: Readonly<Record<string, unknown>>): WikiView {
   return view
 }
 
+/** What the editor's buttons write, in the order they stand. */
+export const WIKI_MARKS = [
+  { id: 'bold', name: 'Bold' },
+  { id: 'italic', name: 'Italic' },
+  { id: 'heading', name: 'Heading' },
+  { id: 'list', name: 'List' },
+  { id: 'link', name: 'Link a page' }
+] as const
+export type WikiMark = (typeof WIKI_MARKS)[number]['id']
+
+/** A text with something selected in it, or the keyboard at one place (`from` is `to`). */
+export interface WikiSelection {
+  readonly text: string
+  readonly from: number
+  readonly to: number
+}
+
+const STARS = { bold: '**', italic: '*' } as const
+const LINE_STARTS = { heading: '# ', list: '- ' } as const
+
+/**
+ * The text once a button is pressed, and what is selected then. Pressed again it takes back what
+ * it wrote. A link leaves the keyboard inside its brackets, where the editor offers the pages.
+ */
+export function wikiMark(mark: WikiMark, { text, ...chosen }: WikiSelection): WikiSelection {
+  if (mark === 'heading' || mark === 'list')
+    return startLines(LINE_STARTS[mark], text, chosen.from, chosen.to)
+  const { from, to } = withoutEdges(text, chosen.from, chosen.to)
+  if (mark === 'link') {
+    const words = text.slice(from, to)
+    const title = /[[\]|\n]/.test(words) ? '' : words
+    const at = title ? from : to
+    const inside = at + 2 + title.length
+    return { text: `${text.slice(0, at)}[[${title}]]${text.slice(to)}`, from: inside, to: inside }
+  }
+  const stars = STARS[mark]
+  const before = /\*{0,3}$/.exec(text.slice(0, from))![0].length
+  const after = /^\*{0,3}/.exec(text.slice(to))![0].length
+  const worn = Math.min(before, after)
+  const n = stars.length
+  // One star is italic, two are bold, three are both.
+  if (mark === 'bold' ? worn >= 2 : worn % 2 === 1)
+    return {
+      text: text.slice(0, from - n) + text.slice(from, to) + text.slice(to + n),
+      from: from - n,
+      to: to - n
+    }
+  return {
+    text: text.slice(0, from) + stars + text.slice(from, to) + stars + text.slice(to),
+    from: from + n,
+    to: to + n
+  }
+}
+
+/** The selection without the spaces at its ends: a double click on a word can take the one after it. */
+function withoutEdges(text: string, from: number, to: number): { from: number; to: number } {
+  const chosen = text.slice(from, to)
+  if (!chosen.trim()) return { from, to }
+  return {
+    from: from + chosen.length - chosen.trimStart().length,
+    to: to - chosen.length + chosen.trimEnd().length
+  }
+}
+
+/** Every line the selection touches begins with `start`, or none does when all of them did. */
+function startLines(start: string, text: string, from: number, to: number): WikiSelection {
+  const first = from === 0 ? 0 : text.lastIndexOf('\n', from - 1) + 1
+  // A line picked whole takes its own break, not the line after it.
+  const end = text.indexOf('\n', to > from && text[to - 1] === '\n' ? to - 1 : to)
+  const last = end < 0 ? text.length : end
+  const lines = text.slice(first, last).split('\n')
+  const off = lines.every(line => line.startsWith(start))
+  const now = lines
+    .map(line => {
+      if (off) return line.slice(start.length)
+      return line.startsWith(start) ? line : start + line
+    })
+    .join('\n')
+  const at = first + now.length
+  return { text: text.slice(0, first) + now + text.slice(last), from: at, to: at }
+}
+
 /** A view as an address's query, with no `?`: empty for the whole list. */
 export function wikiQuery(view: WikiView): string {
   const query = new URLSearchParams()

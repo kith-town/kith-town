@@ -38,7 +38,8 @@ export function keepAccountWidth(width: number | null): void {
 }
 
 /** The parts that have others under them: a side that holds what is next, a name. A campaign's name has its own. */
-export type HeldPart = 'home' | 'home-free' | 'home-name' | `name:${string}`
+export type HeldPart =
+  'home' | 'home-free' | 'home-name' | 'home-over' | `name:${string}` | `row:${string}`
 
 /** Newest last; the oldest go once there are more than this. */
 const HEIGHTS_KEPT = 60
@@ -73,6 +74,15 @@ export function keepHeight(part: HeldPart, height: number): void {
     // Storage is off: the usual height is held instead.
   }
 }
+
+/** Whether a campaign had nothing to list over its Overview last time, where that row is one of its own. */
+export const wasRowless = (slug: string): boolean => heightOf(`row:${slug}`) === NO_ROW
+
+export const keepRow = (slug: string, there: boolean): void =>
+  keepHeight(`row:${slug}`, there ? NO_ROW + 1 : NO_ROW)
+
+/** Kept with the heights, which leave out a nought. */
+const NO_ROW = 1
 
 /** Whether Home had no session to lead with last time, so it is only called Home. */
 export function wasFree(): boolean {

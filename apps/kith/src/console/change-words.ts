@@ -117,7 +117,7 @@ export function changeLine(row: AuditRow, names: Names): string {
         : `${who} changed how ${campaign} is listed.`
     case 'campaign.update':
       if (Object.keys(after).join() === 'acceptingSignups')
-        return `${who} ${after.acceptingSignups ? 'opened' : 'closed'} sign-ups for ${campaign}.`
+        return `${who} ${after.acceptingSignups ? 'opened' : 'closed'} signups for ${campaign}.`
       return `${who} changed ${changedFields(after, campaign)}.`
     case 'campaign.transition': {
       const to = STATE_WORDS[String(detail.after)]

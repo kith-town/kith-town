@@ -90,7 +90,7 @@ describe('st-campaign-card', () => {
     expect(root(card).querySelector('.crest')).toBeNull()
   })
 
-  test('a campaign its reader asked to join says that, in place of “Signing up”', async () => {
+  test('a campaign its reader asked to join says that, in place of “Accepting signups”', async () => {
     const card = await mount({ ...GAME, asked: true })
     expect(root(card).querySelector('[part="asked"]')?.textContent).toBe('You asked to join')
     expect(root(card).querySelector('.state.open')).toBeNull()
@@ -115,7 +115,7 @@ describe('st-campaign-card', () => {
 
   test('signing up: the open tag and the seats left, as squares', async () => {
     const card = await mount(GAME)
-    expect(root(card).querySelector('.state.open')?.textContent).toBe('Signing up')
+    expect(root(card).querySelector('.state.open')?.textContent).toBe('Accepting signups')
     expect(root(card).querySelectorAll('.seats i')).toHaveLength(5)
     expect(root(card).querySelectorAll('.seats i.empty')).toHaveLength(2)
     expect(root(card).querySelector('footer')?.textContent).toContain('2 seats open')
@@ -154,6 +154,16 @@ describe('st-campaign-card', () => {
     row.campaign = { ...GAME, state: 'HIATUS' }
     await row.updateComplete
     expect(said('next')).toBe('On a break')
+    expect(said('seats')).toBe('2 seats open')
+    row.campaign = { ...GAME, state: 'HIATUS', open: false }
+    await row.updateComplete
+    expect(said('seats')).toBeUndefined()
+    row.campaign = { ...GAME, concluded: true, open: false, played: 14 }
+    await row.updateComplete
+    expect(said('seats')).toBeUndefined()
+    expect(said('played')).toBe('14 played')
+    row.campaign = { ...GAME, state: 'HIATUS' }
+    await row.updateComplete
     expect(said('gm')).toBeUndefined()
     row.campaign = { ...GAME, role: 'gm' }
     await row.updateComplete

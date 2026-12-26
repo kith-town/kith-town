@@ -1,6 +1,7 @@
-import { useState } from 'react'
-import { Link } from '@tanstack/react-router'
-import { useCampaignPlan, useCampaignRecord, type CampaignHome } from '../api.ts'
+import { useEffect, useState, type ReactNode } from 'react'
+import { Button } from '@kithtown/ui/react/button'
+import { Link, useRouterState } from '@tanstack/react-router'
+import { useCampaignPlan, useCampaignRecord, type CampaignHome, type CampaignPlan } from '../api.ts'
 import { useCampaign } from '../campaign.ts'
 import { AddSession } from '../components/AddSession.tsx'
 import { AgendaRow, nextOn } from '../components/AgendaRow.tsx'
@@ -11,6 +12,7 @@ import { PastSessions } from '../components/PastSessions.tsx'
 import { SaidNotice, type Said } from '../components/SessionMoves.tsx'
 import { comingDay, sessionOf } from '../format.ts'
 import { SkipDates } from '../components/SkipDates.tsx'
+import { useOpening } from '../opening.ts'
 import { sessionZeros } from '../session-zero.ts'
 import { useSessionPlan } from '../session.ts'
 import { SessionBody } from './SessionTab.tsx'
@@ -40,7 +42,13 @@ function Coming({ home }: { home: CampaignHome }) {
         <p className="panel-body muted">Nothing on the calendar yet.</p>
       ) : (
         home.upcoming.map(row => (
-          <AgendaRow key={row.sessionId} row={row} within={home.listing.name} near={row === next} />
+          <AgendaRow
+            key={row.sessionId}
+            row={row}
+            within={home.listing.name}
+            near={row === next}
+            outsider={!home.member}
+          />
         ))
       )}
     </section>
@@ -98,16 +106,88 @@ function Run({ id, home }: { id: string; home: CampaignHome | undefined }) {
             />
           ) : null}
           {/* The next session is listed with the rest when its own panel can't show it. */}
-          <ComingUp
-            plan={plan.data}
-            rows={home?.upcoming ?? []}
-            skip={nextPlan.data ? 1 : 0}
-            onChanged={setLast}
-          />
-          <AddSession plan={plan.data} zeros={home ? sessionZeros(home).length : 0} />
-          <SkipDates key={id} plan={plan.data} />
+          <Planned plan={plan.data} zeros={home ? sessionZeros(home).length : 0}>
+            {buttons => (
+              <ComingUp
+                plan={plan.data}
+                rows={home?.upcoming ?? []}
+                skip={nextPlan.data ? 1 : 0}
+                onChanged={setLast}
+              >
+                {buttons}
+              </ComingUp>
+            )}
+          </Planned>
           <PastSessions id={id} past={past} canName={home?.canName ?? true} record={record.data} />
         </>
+      ) : null}
+    </>
+  )
+}
+
+/** The two forms that change what is planned, shut until asked for: under the list by a button each, or by a link to `#add-session`. */
+function Planned({
+  plan,
+  zeros,
+  children
+}: {
+  plan: CampaignPlan
+  zeros: number
+  /** The list, with the buttons to stand under it. */
+  children: (buttons: ReactNode) => ReactNode
+}) {
+  const hash = useRouterState({ select: state => state.location.hash })
+  const linked = hash === 'add-session' || hash === 'skip-dates' ? hash : null
+  const [open, setOpen] = useState<'add-session' | 'skip-dates' | null>(linked)
+  const [said, setSaid] = useState('')
+  const { opener, opened } = useOpening(open)
+  useEffect(() => {
+    if (linked) setOpen(linked)
+  }, [linked])
+  const adds = plan.state === 'RUNNING' || plan.state === 'FORMING'
+  const skips = plan.state === 'RUNNING'
+  const done = (words = '') => {
+    setSaid(words)
+    setOpen(null)
+  }
+  const press = (which: 'add-session' | 'skip-dates') => () => {
+    setSaid('')
+    setOpen(now => (now === which ? null : which))
+  }
+  return (
+    <>
+      {children(
+        adds ? (
+          <div className="panel-body row add-row">
+            <Button
+              ref={opener('add-session')}
+              expanded={open === 'add-session'}
+              onClick={press('add-session')}
+            >
+              Add a session
+            </Button>
+            {skips ? (
+              <Button
+                ref={opener('skip-dates')}
+                expanded={open === 'skip-dates'}
+                onClick={press('skip-dates')}
+              >
+                Skip dates
+              </Button>
+            ) : null}
+            <span role="status">{said}</span>
+          </div>
+        ) : null
+      )}
+      {adds && open === 'add-session' ? (
+        <div ref={opened}>
+          <AddSession plan={plan} zeros={zeros} onDone={done} />
+        </div>
+      ) : null}
+      {skips && open === 'skip-dates' ? (
+        <div ref={opened}>
+          <SkipDates plan={plan} onDone={done} />
+        </div>
       ) : null}
     </>
   )

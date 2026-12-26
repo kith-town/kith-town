@@ -1,30 +1,18 @@
 import { useState } from 'react'
 import { Button } from '@kithtown/ui/react/button'
-import { ConductForm } from '../components/ConductForm.tsx'
 import { useSaveYourConduct, useYourConduct } from '../conduct.ts'
 import { Markdown } from '../markdown.tsx'
 import { useOpening } from '../opening.ts'
-import { Ghosts } from '../components/Ghosts.tsx'
-import { useTogether } from '../together.ts'
-import { SplitPage } from '../components/SplitPage.tsx'
-import { Unloaded } from '../components/Notice.tsx'
+import { ConductForm } from './ConductForm.tsx'
+import { Unloaded } from './Notice.tsx'
 
-/**
- * Your own code of conduct, to write: every campaign you GM shows it. A GM's is
- * read on their campaigns' pages and nowhere else, and there is no site-wide
- * one (Jrvs, Dec 23), so only the account page and the guide link here.
- */
-export function Conduct() {
+/** Your own code of conduct, on Account: every campaign you GM shows it, and it is read nowhere else (Jrvs, Dec 23). */
+export function YourConduct() {
   const conduct = useYourConduct()
-  const together = useTogether()
-  return (
-    <SplitPage name="Your code of conduct">
-      <div className="stack halves-main" {...together}>
-        <Ghosts when={together} of="words" />
-        <Unloaded what="Your code of conduct" query={conduct} />
-        {conduct.data ? <Yours body={conduct.data.yours} /> : null}
-      </div>
-    </SplitPage>
+  return conduct.data ? (
+    <Yours body={conduct.data.yours} />
+  ) : (
+    <Unloaded what="Your code of conduct" query={conduct} />
   )
 }
 
@@ -33,8 +21,8 @@ function Yours({ body }: { body: string | null }) {
   const [writing, setWriting] = useState(false)
   const { opener, opened } = useOpening(writing)
   return (
-    <section className="panel">
-      <h2 className="panel-head label">Yours</h2>
+    <section className="panel" id="conduct">
+      <h2 className="panel-head label">Your code of conduct</h2>
       <div ref={opened} className="panel-body stack">
         <p className="muted">
           How you like to play. Every campaign you run shows it. For one campaign alone, write that

@@ -11,7 +11,7 @@ import {
 
 describe('longDay', () => {
   test('writes the day, the month in words and the year', () => {
-    expect(longDay('2026-12-02')).toBe('2 December 2026')
+    expect(longDay('2026-12-02')).toBe('December 2, 2026')
   })
 
   test('refuses what is not a day', () => {

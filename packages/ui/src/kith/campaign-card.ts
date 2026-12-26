@@ -137,7 +137,7 @@ export class StCampaignCard extends StElement {
   declare target: string | undefined
   /** The IANA zone its dates are in, when not the reader's browser's own. */
   declare timeZone: string | undefined
-  /** The tag on a campaign the reader could join now: signing up, a seat free, not theirs already. */
+  /** The tag on a campaign the reader could join now: accepting signups, a seat free, not theirs already. */
   declare openLabel: string
   /** The tag on a running one. */
   declare runningLabel: string
@@ -151,7 +151,7 @@ export class StCampaignCard extends StElement {
   /** After a count of one open seat, and of several. */
   declare seatLabel: string
   declare seatsLabel: string
-  /** A campaign signing up with no seat left. */
+  /** A campaign accepting signups with no seat left. */
   declare fullLabel: string
   /** Beside the Kith.town mark at its foot. Empty leaves both out: on Kith.town itself. */
   declare byLabel: string
@@ -230,7 +230,7 @@ export class StCampaignCard extends StElement {
   constructor() {
     super()
     this.variant = 'public'
-    this.openLabel = 'Signing up'
+    this.openLabel = 'Accepting signups'
     this.runningLabel = 'Running'
     this.formingLabel = 'Forming'
     this.breakLabel = 'On a break'

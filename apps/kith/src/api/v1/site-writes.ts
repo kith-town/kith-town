@@ -49,7 +49,7 @@ const signupRoute = createRoute({
   path: '/campaigns/{id}/signup',
   middleware: [writeGuard] as const,
   summary:
-    'Ask to join a campaign accepting sign-ups (seat or waitlist: its GM answers, and reads the message), or give it back',
+    'Ask to join a campaign accepting signups (seat or waitlist: its GM answers, and reads the message), or give it back',
   request: {
     params: Id,
     ...body(
@@ -72,7 +72,7 @@ const signupRoute = createRoute({
     400: refusal('A malformed request'),
     ...Signed,
     404: refusal('Not one you can see'),
-    409: refusal('It isn’t accepting sign-ups, is full, or its GM said not this time')
+    409: refusal('It isn’t accepting signups, is full, or its GM said not this time')
   }
 })
 

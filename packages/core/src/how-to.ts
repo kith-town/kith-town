@@ -23,7 +23,10 @@ export interface HowToTopic {
   readonly group: HowToGroup
   /** The answer in a sentence or two, before any steps. `''` where the lists say it all. */
   readonly lede: string
-  readonly steps?: readonly { readonly title: string; readonly text: string }[] | undefined
+  /** What to press, a sentence each. A `title` stands over its text in bold. */
+  readonly steps?:
+    | readonly { readonly title?: string | undefined; readonly text: string }[]
+    | undefined
   /** Side by side where there is room: what they see, what only you see. */
   readonly lists?:
     | readonly { readonly heading: string; readonly items: readonly string[] }[]
@@ -146,7 +149,10 @@ function articleOf(howTo: HowTo, slug: string): string {
   const next = ordered[at + 1]
   const steps = topic.steps?.length
     ? `<ol class="st-how-to-steps">${topic.steps
-        .map(step => `<li><strong>${inline(step.title)}</strong><p>${inline(step.text)}</p></li>`)
+        .map(
+          step =>
+            `<li>${step.title ? `<strong>${inline(step.title)}</strong>` : ''}<p>${inline(step.text)}</p></li>`
+        )
         .join('')}</ol>`
     : ''
   const lists = topic.lists?.length
@@ -230,19 +236,13 @@ export function stopSignTopic({
     title: `The ${sign}`,
     summary: `Pause the game. Only the ${gm} learns who asked.`,
     group: 'everyone',
-    lede: `Anyone in the game can pause it, at any time, for any reason. You never have to say why.`,
+    lede: 'Anyone in the game can pause it, at any time, and never has to say why.',
     steps: [
-      {
-        title: `Press the ${sign}.`,
-        text: `It’s ${where}. It asks once, so a stray tap does nothing.`
-      },
-      { title: 'The game pauses.', text: `${told} It doesn’t say who pressed it.` },
-      {
-        title: `Your ${gm} is told it was you.`,
-        text: 'Nobody else is.'
-      }
+      { text: `Press the ${sign}, then press it again to confirm. It’s ${where}.` },
+      { text: `The game pauses. ${told}` },
+      { text: `Your ${gm} is told it was you. Nobody else is.` }
     ],
-    notes: [`**Take the time you need.** Your ${gm} or the person who pressed it can resume play.`],
+    notes: [`Your ${gm} or the person who pressed it can resume play.`],
     action
   }
 }

@@ -1,9 +1,18 @@
-/** The attendance squares from the Discord posts, in the site's palette. */
-export function TallySquares({
-  tally
-}: {
-  tally: { in: number; out: number; maybe: number; noReply: number }
-}) {
+type Tally = { in: number; out: number; maybe: number; noReply: number }
+
+/** "3 coming, 1 maybe, 1 can’t", with whoever has yet to answer. Nothing for a session with nobody on it. */
+export const countWords = (tally: Tally): string =>
+  [
+    tally.in || (!tally.noReply && (tally.maybe || tally.out)) ? `${tally.in} coming` : null,
+    tally.maybe ? `${tally.maybe} maybe` : null,
+    tally.out ? `${tally.out} can’t` : null,
+    tally.noReply ? `${tally.noReply} to answer` : null
+  ]
+    .filter(Boolean)
+    .join(', ')
+
+/** The attendance squares from the Discord posts, in the site's palette. The words with them say how many. */
+export function TallySquares({ tally }: { tally: Tally }) {
   const cells = [
     ...Array<string>(tally.in).fill('in'),
     ...Array<string>(tally.maybe).fill('maybe'),
@@ -11,11 +20,7 @@ export function TallySquares({
     ...Array<string>(tally.noReply).fill('')
   ].slice(0, 24)
   return (
-    <span
-      className="squares"
-      role="img"
-      aria-label={`${tally.in} in, ${tally.maybe} maybe, ${tally.out} out, ${tally.noReply} no reply`}
-    >
+    <span className="squares" aria-hidden="true">
       {cells.map((kind, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: fixed cells that never move; the seat number is the key
         <span key={i} className={kind} />

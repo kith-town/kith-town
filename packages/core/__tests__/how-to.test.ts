@@ -95,9 +95,10 @@ describe('How to use', () => {
     })
     expect(topic.summary).toBe('Pause the game. Only the Mediator learns who asked.')
     expect(topic.steps?.at(-1)).toEqual({
-      title: 'Your Mediator is told it was you.',
-      text: 'Nobody else is.'
+      text: 'Your Mediator is told it was you. Nobody else is.'
     })
+    const html = howToTopicHtml({ ...howTo, topics: [topic] }, topic.slug)
+    expect(html).toContain('<li><p>The game pauses. It pauses.</p></li>')
   })
 
   test('names every link once, and what is wrong with the data', () => {

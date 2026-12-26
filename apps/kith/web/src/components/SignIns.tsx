@@ -255,9 +255,7 @@ function AddEmail({ fresh, own }: { fresh: boolean; own: string }) {
         Kith.town will email you a link to choose a password.
       </p>
       <div className="row">
-        <SubmitButton variant="primary" sending={send.isPending}>
-          Send the link
-        </SubmitButton>
+        <SubmitButton sending={send.isPending}>Send the link</SubmitButton>
         <Button variant="quiet" onClick={() => setOpen(false)}>
           Cancel
         </Button>

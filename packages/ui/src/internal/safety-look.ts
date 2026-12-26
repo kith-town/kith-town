@@ -14,7 +14,7 @@ export const look: CSSResult = css`
   .stack {
     display: grid;
     align-content: start;
-    gap: var(--_space-4);
+    gap: inherit;
     min-inline-size: 0;
   }
   section,
