@@ -194,6 +194,25 @@ describe('a campaign changed here as it is linked', () => {
     expect(here.name).toBe('New')
   })
 
+  it('keeps a name typed back while Kith answers for the one between', async () => {
+    const kith = newKith()
+    const { here, kept } = site()
+    const first = here.name
+    let asked = 0
+    const flaky = {
+      fetch: (request: Request) => {
+        if (!request.url.endsWith('/site-campaigns')) return kith.binding.fetch(request)
+        asked++
+        here.name = asked === 1 ? 'Between' : first
+        if (asked === 1) throw new TypeError('Network connection lost.')
+        return kith.binding.fetch(request)
+      }
+    }
+    expect((await quiet(() => linkOnKith(flaky, kept, 'row1', { retry: 1 }))).answer).toBe('linked')
+    expect(here.name).toBe(first)
+    expect(kith.state.copy?.name).toBe(first)
+  })
+
   it('says so when Kith won’t take the name typed meanwhile', async () => {
     const kith = newKith()
     const { here, kept } = site()
@@ -309,7 +328,7 @@ describe('changeOnKith', () => {
     const unlinked = await quiet(() =>
       changeOnKith(own.binding, mine.kept, { ...ask, gms: true }, rename)
     )
-    expect(unlinked.answer).toMatchObject({ why: 'away' })
+    expect(unlinked.answer).toMatchObject({ why: 'refused' })
   })
 })
 

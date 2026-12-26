@@ -155,7 +155,7 @@ async function linkAs(
     if (!undone.ok) console.warn('[kith] a deleted campaign stays there', undone.why)
     return 'alone'
   }
-  if (campaignId === null && typed !== told) {
+  if (campaignId === null && (typed !== told || typed !== name)) {
     const change = { change: 'rename', name: kithCampaignName(typed) } as const
     const renamed = await askKithChange(kith, gm, copy.link, change)
     if (!renamed.ok)
@@ -205,10 +205,11 @@ const AWAY: NotChangedOnKith = {
   status: STATUS.away,
   message: 'Kith.town can’t be reached, so nothing was changed. Try again in a few minutes.'
 }
+// Kith has whoever asked running it, or the circle it is in, and yet wouldn't link it.
 const UNLINKED: NotChangedOnKith = {
-  ...AWAY,
-  message:
-    'Kith.town couldn’t link this campaign, so nothing was changed. Try again in a few minutes.'
+  why: 'refused',
+  status: STATUS.refused,
+  message: 'Kith.town wouldn’t link this campaign, so its name and GM change there.'
 }
 const THEIRS: NotChangedOnKith = {
   why: 'theirs',
