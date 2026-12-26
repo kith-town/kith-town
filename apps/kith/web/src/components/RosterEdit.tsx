@@ -12,13 +12,18 @@ import {
   type CampaignRecord
 } from '../api.ts'
 import {
+  membersAfter,
   playersOf,
+  signupsAfter,
   useInviteLink,
-  useRosterEdit,
   useRosterMembers,
+  useSeatChange,
+  useSeatChanges,
   type RosterMember,
-  type RosterSignup
+  type RosterSignup,
+  type SeatChange
 } from '../roster.ts'
+import { useInTurn } from '../in-turn.ts'
 import { useListPlace } from '../said.ts'
 import { useNarrow } from '../narrow.ts'
 import { Face } from './Face.tsx'
@@ -51,6 +56,9 @@ function counts(
   return `${who}, ${open === 0 ? 'every seat taken' : open === 1 ? '1 seat open' : `${open} seats open`}`
 }
 
+/** Where somebody is in a list, by their id: a list with a change made to it has rows of its own. */
+const at = (list: RosterMember[], userId: string) => list.findIndex(m => m.person.id === userId)
+
 /** What came of the last change, in the panel it was made in, with the way back where there is one. */
 interface Said {
   where: 'party' | 'sign-ups'
@@ -58,14 +66,14 @@ interface Said {
   undo?: () => void
 }
 
-function SaidLine({ said, busy }: { said: Said | null; busy: boolean }) {
+function SaidLine({ said }: { said: Said | null }) {
   return (
     <div className="said-line">
       <p role="status">{said?.words ?? ''}</p>
       {said?.undo ? (
-        <SendButton size="sm" sending={busy} onClick={said.undo}>
+        <Button size="sm" onClick={said.undo}>
           Undo
-        </SendButton>
+        </Button>
       ) : null}
     </div>
   )
@@ -85,7 +93,8 @@ interface Asked {
  */
 export function RosterEdit({ id }: { id: string }) {
   const members = useRosterMembers(id)
-  const edit = useRosterEdit(id)
+  const { change: send, refused } = useInTurn(useSeatChange().mutateAsync)
+  const waiting = useSeatChanges().filter(one => one.campaignId === id)
   const link = useInviteLink(id)
   const record = useCampaignRecord(id).data
   const tables = useMyTables()
@@ -104,7 +113,9 @@ export function RosterEdit({ id }: { id: string }) {
   const navigate = useNavigate()
   const [asked, setAsked] = useState<Asked | null>(null)
   const [said, setSaid] = useState<Said | null>(null)
-  const seated = members.data?.members ?? []
+  const saved = members.data?.members ?? []
+  const seated = membersAfter(saved, waiting)
+  const signups = signupsAfter(members.data?.signups ?? [], waiting)
   // Whoever runs it first, as on every tab.
   const playing = seated
     .filter(m => !m.ghost)
@@ -116,36 +127,30 @@ export function RosterEdit({ id }: { id: string }) {
   const unseated = useListPlace<HTMLUListElement>(ghosts.length, '.party h2')
   // Until its state is known, nothing claims nobody has signed up.
   const forming = table?.state === 'FORMING'
-  type Change = Omit<Parameters<typeof edit.mutate>[0], 'userId'>
   const change = (
-    userId: string,
-    what: Change,
+    who: { id: string; name: string },
+    what: Omit<SeatChange, 'campaignId' | 'userId'>,
     words: (now: RosterMember[]) => string,
     more: { where?: Said['where']; undo?: () => void; done?: () => void } = {}
   ) => {
     setSaid(null)
-    edit.mutate(
-      { userId, ...what },
-      {
-        onSuccess: now => {
-          setSaid({
-            where: more.where ?? 'party',
-            words: words(now.members),
-            ...(more.undo ? { undo: more.undo } : {})
-          })
-          more.done?.()
-        }
-      }
-    )
+    send(who, { campaignId: id, userId: who.id, ...what }, now => {
+      setSaid({
+        where: more.where ?? 'party',
+        words: words(now.members),
+        ...(more.undo ? { undo: more.undo } : {})
+      })
+      more.done?.()
+    })
   }
   const bringBack = (m: RosterMember) => {
-    unseated.going(ghosts.indexOf(m))
-    change(m.person.id, { ghost: false }, () => `${m.person.name} is back in the party.`)
+    unseated.going(at(ghosts, m.person.id))
+    change(m.person, { ghost: false }, () => `${m.person.name} is back in the party.`)
   }
   const makeGhost = (m: RosterMember) => {
-    party.going(playing.indexOf(m))
+    party.going(at(playing, m.person.id))
     change(
-      m.person.id,
+      m.person,
       { ghost: true },
       () => `${m.person.name} is a ghost now. They keep their seat.`,
       { undo: () => bringBack(m) }
@@ -153,16 +158,16 @@ export function RosterEdit({ id }: { id: string }) {
   }
   const answer = ({ who, what }: Asked) => {
     const { id: userId, name } = who.person
+    const place = at(playing, userId)
     if (what !== 'out')
       return change(
-        userId,
+        who.person,
         { role: what },
         () => `${name} is a ${what === 'gm' ? 'GM' : 'player'} now.`
       )
-    const at = playing.findIndex(m => m.person.id === userId)
-    if (at >= 0) party.going(at)
-    change(userId, { remove: true }, () => `${name} is out of the campaign.`, {
-      where: at >= 0 ? 'party' : 'sign-ups',
+    if (place >= 0) party.going(place)
+    change(who.person, { remove: true }, () => `${name} is out of the campaign.`, {
+      where: place >= 0 ? 'party' : 'sign-ups',
       done: () => {
         if (userId === myId) void navigate({ to: '/games' })
       }
@@ -183,7 +188,7 @@ export function RosterEdit({ id }: { id: string }) {
               {counts(
                 playing,
                 capacity,
-                forming ? members.data.signups.filter(one => one.state === 'in').length : null
+                forming ? signups.filter(one => one.state === 'in').length : null
               )}
             </span>
           </div>
@@ -194,10 +199,12 @@ export function RosterEdit({ id }: { id: string }) {
                   key={m.person.id}
                   member={m}
                   came={record?.members.find(one => one.userId === m.person.id)}
-                  busy={edit.isPending}
+                  busy={waiting.some(
+                    one => one.userId === m.person.id && one.characterName !== undefined
+                  )}
                   saveCharacter={(characterName, done) =>
                     change(
-                      m.person.id,
+                      m.person,
                       { characterName },
                       () =>
                         characterName
@@ -215,8 +222,10 @@ export function RosterEdit({ id }: { id: string }) {
             <p className="panel-body muted">Nobody’s in the party yet.</p>
           )}
           <div className="panel-foot">
-            {edit.isError ? <Failed>{edit.error.message}</Failed> : null}
-            <SaidLine said={said?.where === 'party' ? said : null} busy={edit.isPending} />
+            {refused.map(words => (
+              <Failed key={words}>{words}</Failed>
+            ))}
+            <SaidLine said={said?.where === 'party' ? said : null} />
             {/* Only one GM is asked, so handing that over means the one asked standing down. */}
             {gms.length > 1 && asksOne ? (
               <p className="hint">
@@ -228,16 +237,19 @@ export function RosterEdit({ id }: { id: string }) {
             <AddMember
               circleId={circleId}
               link={link.data?.url}
-              busy={edit.isPending}
-              add={(userId, done) =>
-                change(
-                  userId,
-                  { role: 'player' },
-                  now =>
-                    `${now.find(m => m.person.id === userId)?.person.name ?? 'They'} joined the party.`,
-                  { done }
+              busy={waiting.some(one => !one.remove && at(saved, one.userId) < 0)}
+              add={(userId, done) => {
+                setSaid(null)
+                send(
+                  { id: 'add', name: 'Not added' },
+                  { campaignId: id, userId, role: 'player' },
+                  now => {
+                    const name = now.members.find(m => m.person.id === userId)?.person.name
+                    setSaid({ where: 'party', words: `${name ?? 'They'} joined the party.` })
+                    done()
+                  }
                 )
-              }
+              }}
             />
           </div>
         </section>
@@ -248,16 +260,15 @@ export function RosterEdit({ id }: { id: string }) {
           accepting={members.data.acceptingSignups}
           forming={forming}
           players={playersOf(seated).length}
-          signups={members.data.signups}
+          signups={signups}
           link={!refusesLink(link.error)}
-          busy={edit.isPending}
           said={said?.where === 'sign-ups' ? said.words : ''}
           remove={who => setAsked({ who, what: 'out' })}
         />
       ) : null}
       {members.data && settled ? <InvitePanel id={id} link={link} /> : null}
       {settled && ghosts.length ? (
-        <Ghosts ghosts={ghosts} list={unseated.list} busy={edit.isPending} bringBack={bringBack} />
+        <Ghosts ghosts={ghosts} list={unseated.list} bringBack={bringBack} />
       ) : null}
       <Confirm
         open={asked !== null}
@@ -328,9 +339,11 @@ function Row({
     setCharacter(characterName ?? '')
     setEditing(true)
   }
-  // The box goes, so the keyboard is back on what opened it.
+  // The box goes, so the keyboard is back on what opened it, unless it has moved on to another row.
   const close = () => {
+    const { activeElement } = document
     setEditing(false)
+    if (activeElement !== document.body && !row.current?.contains(activeElement)) return
     requestAnimationFrame(() =>
       row.current?.querySelector<HTMLElement>('.short-row-acts :is(st-button, st-menu)')?.focus()
     )
@@ -338,9 +351,6 @@ function Row({
   const gm = role === 'gm'
   const inMenu = useNarrow() || (gm && !characterName)
   const words = `${characterName ? 'Edit' : 'Add'} character`
-  const press = (act: () => void) => () => {
-    if (!busy) act()
-  }
   return (
     <li ref={row} className={gm ? 'gm' : undefined}>
       <Face person={person} />
@@ -406,22 +416,22 @@ function Row({
           )}
           <Menu label={`More for ${person.name}`}>
             {inMenu && !theirs ? (
-              <button type="button" onClick={press(open)}>
+              <button type="button" onClick={open}>
                 {words}
               </button>
             ) : null}
-            <button type="button" onClick={press(() => ask(gm ? 'player' : 'gm'))}>
+            <button type="button" onClick={() => ask(gm ? 'player' : 'gm')}>
               {gm ? 'Make player' : 'Make GM'}
             </button>
             {gm ? null : (
-              <button type="button" className="explained" onClick={press(makeGhost)}>
+              <button type="button" className="explained" onClick={makeGhost}>
                 <span>
                   Make a ghost
                   <small>Keeps the seat. Not counted, asked or reminded.</small>
                 </span>
               </button>
             )}
-            <button type="button" data-danger="" onClick={press(() => ask('out'))}>
+            <button type="button" data-danger="" onClick={() => ask('out')}>
               Take out of the campaign
             </button>
           </Menu>
@@ -435,12 +445,10 @@ function Row({
 function Ghosts({
   ghosts,
   list,
-  busy,
   bringBack
 }: {
   ghosts: RosterMember[]
   list: RefObject<HTMLUListElement | null>
-  busy: boolean
   bringBack: (member: RosterMember) => void
 }) {
   return (
@@ -465,14 +473,9 @@ function Ghosts({
               ) : null}
             </div>
             <div className="short-row-acts">
-              <SendButton
-                size="sm"
-                label={`Bring back ${m.person.name}`}
-                sending={busy}
-                onClick={() => bringBack(m)}
-              >
+              <Button size="sm" label={`Bring back ${m.person.name}`} onClick={() => bringBack(m)}>
                 Bring back
-              </SendButton>
+              </Button>
             </div>
           </li>
         ))}

@@ -431,6 +431,8 @@ export const useCircleSettings = (id: string) =>
 export function useCircleSettingEdit(id: string) {
   const client = useQueryClient()
   return useMutation({
+    // One after another: each answer has every setting, so the last one in must be the last one made.
+    scope: { id: `circle-settings:${id}` },
     mutationFn: ({ key, ...body }: { key: string; value: unknown; onlyIfUnset?: boolean }) =>
       api<{ settings: CircleSetting[] }>(
         `/api/v1/circles/${encodeURIComponent(id)}/settings/${encodeURIComponent(key)}`,

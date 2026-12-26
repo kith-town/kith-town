@@ -20,6 +20,7 @@ import { noteCameFrom } from './came-from.ts'
 import { arrived, firstPage, useRouteTitle } from './title.ts'
 import { showTimesIn } from './zone.ts'
 import { CampaignStop } from './components/CampaignStop.tsx'
+import { Missed } from './components/Missed.tsx'
 import { Header } from './components/Header.tsx'
 import { SkipLink } from './components/SkipLink.tsx'
 import { AfloatStrip } from './components/Afloat.tsx'
@@ -93,6 +94,7 @@ function Shell() {
   return (
     <>
       {poster ? null : <Header coal />}
+      <Missed />
       <Outlet />
     </>
   )

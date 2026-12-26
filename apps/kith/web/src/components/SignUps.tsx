@@ -1,15 +1,16 @@
 import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
+import { Button } from '@kithtown/ui/react/button'
 import { Switch } from '@kithtown/ui/react/switch'
 import { useListing, type Person } from '../api.ts'
 import { ago } from '../format.ts'
-import { useAskAnswer } from '../inbox.ts'
+import { useAskAnswer, useAskAnswers } from '../inbox.ts'
+import { useInTurn } from '../in-turn.ts'
 import { useAccepting, type RosterAsk, type RosterSignup } from '../roster.ts'
 import { useListPlace } from '../said.ts'
 import { Face } from './Face.tsx'
 import { DeclineAsk } from './DeclineAsk.tsx'
 import { Character } from './Character.tsx'
-import { SendButton } from './SendButton.tsx'
 import { Failed } from './Notice.tsx'
 
 /**
@@ -49,7 +50,7 @@ function Named({
 
 /** Who asks to join. Nothing at all while nobody does. */
 export function Asking({
-  asks,
+  asks: all,
   full,
   forming
 }: {
@@ -57,15 +58,21 @@ export function Asking({
   full: boolean
   forming: boolean
 }) {
-  const answer = useAskAnswer()
+  const { change, refused } = useInTurn(useAskAnswer().mutateAsync)
+  const answering = useAskAnswers()
+  // One just answered goes at once, and is back if Kith.town won't have it.
+  const asks = all.filter(ask => !answering.some(one => one.askId === ask.id))
   const [declining, setDeclining] = useState<RosterAsk | null>(null)
-  const said = answer.data?.message
+  const [said, setSaid] = useState('')
   const { list, going } = useListPlace<HTMLUListElement>(asks.length)
   const send = (ask: RosterAsk, how: 'let-in' | 'decline') => {
     going(asks.findIndex(one => one.id === ask.id))
-    answer.mutate({ askId: ask.id, answer: how })
+    setSaid('')
+    change({ id: ask.id, name: ask.person.name }, { askId: ask.id, answer: how }, ({ message }) =>
+      setSaid(message)
+    )
   }
-  if (!asks.length && !said && !answer.isError) return null
+  if (!all.length && !said && !refused.length) return null
   return (
     <section className="panel">
       <div className="panel-head label">
@@ -83,21 +90,19 @@ export function Asking({
                   {ask.message ? <span className="ask-message">“{ask.message}”</span> : null}
                 </span>
                 <span className="row gap-8">
-                  <SendButton
+                  <Button
                     variant="primary"
                     label={`Let them in: ${ask.person.name}`}
-                    sending={answer.isPending}
                     onClick={() => send(ask, 'let-in')}
                   >
                     Let them in
-                  </SendButton>
-                  <SendButton
+                  </Button>
+                  <Button
                     label={`Not this time: ${ask.person.name}`}
-                    sending={answer.isPending}
                     onClick={() => setDeclining(ask)}
                   >
                     Not this time
-                  </SendButton>
+                  </Button>
                 </span>
               </li>
             ))}
@@ -110,9 +115,11 @@ export function Asking({
               : 'Every seat is taken. Raise the most it seats on Settings to let somebody in.'}
           </p>
         ) : null}
-        {answer.isError ? <Failed>{answer.error.message}</Failed> : null}
+        {refused.map(words => (
+          <Failed key={words}>{words}</Failed>
+        ))}
         <p className="muted" role="status">
-          {said ?? ''}
+          {said}
         </p>
       </div>
       <DeclineAsk
@@ -143,7 +150,6 @@ export function SignUps({
   players,
   signups,
   link,
-  busy,
   said,
   remove
 }: {
@@ -154,7 +160,6 @@ export function SignUps({
   signups: RosterSignup[]
   /** Whether it has an invite link. */
   link: boolean
-  busy: boolean
   /** What came of the last time somebody was taken out here. */
   said: string
   /** Takes somebody out, once whoever runs it says yes. */
@@ -217,9 +222,8 @@ export function SignUps({
                           : { as: s.characterName, away: s.characterAway })}
                       />
                       {state === 'interested' ? null : (
-                        <SendButton
+                        <Button
                           size="sm"
-                          sending={busy}
                           onClick={() => {
                             place.going(0)
                             remove(s)
@@ -227,7 +231,7 @@ export function SignUps({
                         >
                           Take out
                           <span className="visually-hidden"> {s.person.name}</span>
-                        </SendButton>
+                        </Button>
                       )}
                     </li>
                   ))}

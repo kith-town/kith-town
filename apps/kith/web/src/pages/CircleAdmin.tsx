@@ -58,16 +58,6 @@ export function CircleSettingsTab() {
 
 function SettingsBody({ id }: { id: string }) {
   const settings = useCircleSettings(id)
-  const edit = useCircleSettingEdit(id)
-  // What came of the last save, for the field it was of alone.
-  const outcome = (key: string): Outcome =>
-    edit.variables?.key !== key
-      ? null
-      : edit.isError
-        ? { refused: edit.error.message }
-        : edit.isSuccess
-          ? 'saved'
-          : null
   const circles = useCircles()
   // Not known yet, or not readable, hides nothing.
   const connected = circles.data?.find(c => c.id === id)?.connected ?? true
@@ -75,19 +65,7 @@ function SettingsBody({ id }: { id: string }) {
     ({ key, kind }) => connected || !(ON_DISCORD.has(kind) || key === SERVER)
   )
   const rows = (which: (field: CircleSetting) => boolean) =>
-    fields?.filter(which).map(field => (
-      <SettingRow
-        // The zone may be filled in from this browser while the page is open (FillZones).
-        key={`${id}:${field.key}${field.kind === 'zone' ? `:${shown(field.value)}` : ''}`}
-        circleId={id}
-        field={field}
-        busy={edit.isPending}
-        outcome={outcome(field.key)}
-        save={(value, done) =>
-          edit.mutate({ key: field.key, value }, done ? { onSuccess: done } : {})
-        }
-      />
-    ))
+    fields?.filter(which).map(field => <SettingRow key={field.key} circleId={id} field={field} />)
   return (
     <CircleFrame id={id}>
       <ConnectServer id={id} />
@@ -117,17 +95,26 @@ const shown = (value: unknown): string =>
       ? ''
       : String(value)
 
-function SettingRow(props: {
-  circleId: string
-  field: CircleSetting
-  busy: boolean
-  outcome: Outcome
-  save: (value: string | number, done?: () => void) => void
-}) {
-  return props.field.kind === 'person' && props.field.writable ? (
+/** One setting. Each has its own save, so none waits for another's. */
+function SettingRow({ circleId, field }: { circleId: string; field: CircleSetting }) {
+  const edit = useCircleSettingEdit(circleId)
+  const props = {
+    circleId,
+    field,
+    busy: edit.isPending,
+    outcome: edit.isError
+      ? { refused: edit.error.message }
+      : edit.isSuccess
+        ? ('saved' as const)
+        : null,
+    save: (value: string | number, done?: () => void) =>
+      edit.mutate({ key: field.key, value }, done ? { onSuccess: done } : {})
+  }
+  return field.kind === 'person' && field.writable ? (
     <PersonSettingRow {...props} />
   ) : (
-    <FieldSettingRow {...props} />
+    // The zone may be filled in from this browser while the page is open (FillZones).
+    <FieldSettingRow key={field.kind === 'zone' ? shown(field.value) : ''} {...props} />
   )
 }
 

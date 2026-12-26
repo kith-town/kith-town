@@ -9,9 +9,9 @@ import { Face } from '../components/Face.tsx'
 import { GhostMain, Ghosts } from '../components/Ghosts.tsx'
 import { useTogether } from '../together.ts'
 import { usePeople, type PersonAtYourTables } from '../people.ts'
-import { useGhostEdit } from '../roster.ts'
+import { useInTurn } from '../in-turn.ts'
+import { peopleAfter, useSeatChange, useSeatChanges } from '../roster.ts'
 import { useListPlace } from '../said.ts'
-import { SendButton } from '../components/SendButton.tsx'
 import { Failed, Unloaded } from '../components/Notice.tsx'
 import { SplitPage } from '../components/SplitPage.tsx'
 
@@ -27,12 +27,13 @@ const people = (n: number) => (n === 1 ? '1 person' : `${n} people`)
  */
 export function People() {
   const everybody = usePeople()
-  const ghost = useGhostEdit()
+  const { change, refused } = useInTurn(useSeatChange().mutateAsync)
+  const now = peopleAfter(everybody.data ?? [], useSeatChanges())
   const [find, setFind] = useState('')
   const [said, setSaid] = useState<{ words: string; undo?: () => void } | null>(null)
   const together = useTogether()
   const query = find.trim().toLowerCase()
-  const found = (everybody.data ?? []).filter(
+  const found = now.filter(
     p =>
       !query ||
       p.person.name.toLowerCase().includes(query) ||
@@ -59,19 +60,15 @@ export function People() {
       ghosts.going(
         ghostSeats.findIndex(seat => seat.person.id === person.id && seat.table.id === table.id)
       )
-    ghost.mutate(
-      { userId: person.id, tableId: table.id, ghost: on },
-      {
-        onSuccess: () =>
-          setSaid(
-            on
-              ? {
-                  words: `${person.name} is a ghost in ${table.name} now. They keep their seat.`,
-                  undo: () => setGhost(person, table, false)
-                }
-              : { words: `${person.name} is back in ${table.name}.` }
-          )
-      }
+    change(person, { userId: person.id, campaignId: table.id, ghost: on }, () =>
+      setSaid(
+        on
+          ? {
+              words: `${person.name} is a ghost in ${table.name} now. They keep their seat.`,
+              undo: () => setGhost(person, table, false)
+            }
+          : { words: `${person.name} is back in ${table.name}.` }
+      )
     )
   }
   return (
@@ -93,13 +90,15 @@ export function People() {
           </div>
         ) : null}
         <Unloaded what="The people you play with" query={everybody} />
-        {ghost.isError ? <Failed>{ghost.error.message}</Failed> : null}
+        {refused.map(words => (
+          <Failed key={words}>{words}</Failed>
+        ))}
         <div className="said-line">
           <p role="status">{said?.words ?? ''}</p>
           {said?.undo ? (
-            <SendButton size="sm" sending={ghost.isPending} onClick={said.undo}>
+            <Button size="sm" onClick={said.undo}>
               Undo
-            </SendButton>
+            </Button>
           ) : null}
         </div>
         {everybody.isSuccess && everybody.data.length === 0 ? (
@@ -112,9 +111,7 @@ export function People() {
                 <PersonRow
                   key={row.person.id}
                   row={row}
-                  makeGhost={table => {
-                    if (!ghost.isPending) setGhost(row.person, table, true)
-                  }}
+                  makeGhost={table => setGhost(row.person, table, true)}
                 />
               ))}
             </ul>
@@ -148,14 +145,13 @@ export function People() {
                     <p className="muted">{table.name}</p>
                   </div>
                   <div className="short-row-acts">
-                    <SendButton
+                    <Button
                       size="sm"
                       label={`Bring back ${person.name} to ${table.name}`}
-                      sending={ghost.isPending}
                       onClick={() => setGhost(person, table, false)}
                     >
                       Bring back
-                    </SendButton>
+                    </Button>
                   </div>
                 </li>
               ))}
