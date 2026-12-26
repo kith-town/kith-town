@@ -2,9 +2,10 @@
 # every night (scripts/copy-databases.ts), then restores each copy into a
 # throwaway database to prove it works. docs/RESTORING.md says how to use one.
 #
-# 09:41 UTC is before 6 AM Eastern all year: an export holds a database up for a moment,
-# so it runs when nobody is playing. Kith.town looks for the night's copy at
-# 14:07 UTC and says so in #alerts when there is none, or it didn't restore
+# Due at 07:41 UTC, 2:41 or 3:41 AM Eastern: an export holds a database up for a moment, so it
+# never runs in the evening, when people play. GitHub starts this repo's schedules 4 to 10 hours
+# late, which makes it the morning. Kith.town looks for the night's copy at
+# 18:07 UTC and says so in #alerts when there is none, or it didn't restore
 # (apps/kith/src/obs/copies-alert.ts), whether this run failed or never started.
 #
 # Run it by hand to copy now, to rehearse, or to restore one database into a new
@@ -14,7 +15,7 @@ name: Copy databases
 
 on:
   schedule:
-    - cron: "41 9 * * *"
+    - cron: "41 7 * * *"
   workflow_dispatch:
     inputs:
       do:

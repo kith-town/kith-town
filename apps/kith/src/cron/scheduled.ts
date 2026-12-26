@@ -30,9 +30,9 @@ export function ticksDueAt(when: Date): Tick[] {
   if (hour === 4 && minute === 0) ticks.push('prune')
   if (minute === 45) ticks.push('backports')
   if (minute === 23) ticks.push('feedback')
-  // Hours after the nightly copy is due (.github/workflows/copy-databases.yml), which GitHub can start late.
+  // Ten hours after the nightly copy is due (.github/workflows/copy-databases.yml): GitHub starts it hours late.
   // Asked again every hour, so Discord being down for one doesn't hide it; it is said once a day.
-  if (hour >= 14 && minute === 7) ticks.push('copies')
+  if (hour >= 18 && minute === 7) ticks.push('copies')
   // Mondays, from the same copy. Asked every hour for the same reason, and posted once.
   if (when.getUTCDay() === 1 && hour >= 14 && minute === 12) ticks.push('usage')
   return ticks
