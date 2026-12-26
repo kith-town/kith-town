@@ -1,7 +1,5 @@
 import { beforeEach, describe, expect, test } from 'bun:test'
-import { arrivals } from '../src/arrive'
 import { confirmDialog } from '../src/confirm'
-import '../src/data-table'
 import { pressable } from '../src/focus'
 import { hold } from '../src/held'
 import '../src/menu'
@@ -105,35 +103,6 @@ test('makeRoom adds the bars at one edge, and puts back what was there', () => {
   style.scrollPaddingBottom = ''
 })
 
-describe('arrivals', () => {
-  test('a new page is named and its heading focused, once it is there', async () => {
-    document.body.innerHTML = '<nav><a id="go" href="#x">Go</a></nav><main><h1>Old</h1></main>'
-    const page = arrivals({ site: 'Lantern.example' })
-    byId('go').focus()
-    page.leave()
-    page.arrive('Gear', 'Wren')
-    await settle()
-    expect(document.title).toBe('Gear · Wren · Lantern.example')
-    expect(document.activeElement?.id).toBe('go')
-    const main = document.querySelector('main') as HTMLElement
-    main.innerHTML = '<h1>New</h1>'
-    await settle(120)
-    expect(document.activeElement?.textContent).toBe('New')
-  })
-
-  test('focus the page placed itself stays', async () => {
-    document.body.innerHTML = '<main><h1>Old</h1></main>'
-    const page = arrivals({ site: 'Lantern.example' })
-    page.leave()
-    const main = document.querySelector('main') as HTMLElement
-    main.innerHTML = '<h1>New</h1><input id="name">'
-    byId('name').focus()
-    page.arrive('New')
-    await settle()
-    expect(document.activeElement?.id).toBe('name')
-  })
-})
-
 test('a notice closed from the keyboard gives focus back to what raised it', async () => {
   document.body.innerHTML =
     '<main><button id="delete">Delete</button><st-toaster></st-toaster></main>'
@@ -212,22 +181,6 @@ test('st-month: a day’s button counts what is in it and says which was pressed
   })
   day?.click()
   expect(date).toBe('2026-12-25')
-})
-
-test('st-data-table names its region, and its cells for a phone', async () => {
-  document.body.innerHTML = `<st-data-table cards><table><caption>People</caption>
-    <thead><tr><th data-sort="text">Name</th><th>Seats</th></tr></thead>
-    <tbody><tr><td>Wren</td><td>2</td></tr></tbody></table></st-data-table>`
-  await settle()
-  const table = document.querySelector('st-data-table')
-  expect(byId(table?.getAttribute('aria-labelledby') ?? '')?.textContent).toBe('People')
-  const cell = table?.querySelectorAll('td')[1]
-  expect([cell?.dataset.label, cell?.getAttribute('role')]).toEqual(['Seats', 'cell'])
-  table?.setAttribute('label', 'Players')
-  expect(table?.getAttribute('aria-label')).toBe('Players')
-  expect(table?.hasAttribute('aria-labelledby')).toBe(false)
-  table?.removeAttribute('label')
-  expect(table?.hasAttribute('aria-label')).toBe(false)
 })
 
 test('st-search offers its starters before anything is typed', async () => {

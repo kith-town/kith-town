@@ -7,8 +7,6 @@ import { assertScanFloor } from './scan'
 export interface TestLayoutOptions extends GateEntry {
   /** The scan floor: fewer test files than this fails (see `assertScanFloor`). */
   readonly floor: number
-  /** What a test file is called. Default `*.test.ts` and `*.test.tsx`. */
-  readonly testFile?: RegExp
   /** The folder every test sits in. Default `__tests__`. */
   readonly testDir?: string
   /**
@@ -24,23 +22,23 @@ export interface TestLayoutOptions extends GateEntry {
 export const BUN_TEST_FILES: RegExp =
   /(\.test|_test|\.spec|_spec)\.(js|jsx|ts|tsx|mjs|cjs|mts|cts)$/
 
-const DEFAULT_TEST_FILE = /\.test\.tsx?$/
+/** What a test file is called. */
+const TEST_FILE = /\.test\.tsx?$/
 
 /** Every test-layout problem in `paths`, and in the workspaces' `scripts`, one per line. */
 export function testLayoutProblems(
   paths: readonly string[],
   scripts: readonly { dir: string; script: string | undefined }[],
-  options: Pick<TestLayoutOptions, 'testFile' | 'testDir' | 'script'> = {}
+  options: Pick<TestLayoutOptions, 'testDir' | 'script'> = {}
 ): string[] {
-  const testFile = options.testFile ?? DEFAULT_TEST_FILE
   const testDir = options.testDir ?? '__tests__'
   return [
     ...paths
-      .filter(path => testFile.test(path) && !path.split('/').includes(testDir))
+      .filter(path => TEST_FILE.test(path) && !path.split('/').includes(testDir))
       .map(path => `${path} is outside a ${testDir}/ directory`),
     ...paths
-      .filter(path => BUN_TEST_FILES.test(path) && !testFile.test(path))
-      .map(path => `${path} is a file bun test runs; name it to match ${testFile}`),
+      .filter(path => BUN_TEST_FILES.test(path) && !TEST_FILE.test(path))
+      .map(path => `${path} is a file bun test runs; name it to match ${TEST_FILE}`),
     ...(options.script === undefined
       ? []
       : scripts
@@ -52,8 +50,7 @@ export function testLayoutProblems(
 /** Runs the test-layout gate at `context.root`. */
 export function runTestLayout(context: CheckContext, options: TestLayoutOptions): number {
   const paths = (options.paths ?? listedPaths)(context.root)
-  const testFile = options.testFile ?? DEFAULT_TEST_FILE
-  const tests = paths.filter(path => testFile.test(path))
+  const tests = paths.filter(path => TEST_FILE.test(path))
   assertScanFloor('test-layout', tests.length, options.floor)
   const scripts = workspaces(context.root).map(({ dir, manifest }) => ({
     dir,

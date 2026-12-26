@@ -23,11 +23,9 @@ import {
   type DiscordUser,
   FAILED_TTL_S,
   FRESH_S,
-  LABEL,
   NoLongerHeld,
   OAUTH_TTL_S,
   type OAuthCookie,
-  STATE_HOST,
   discordAvatar,
   withSlash
 } from './auth-shared'
@@ -103,15 +101,12 @@ export function realDiscord(_c: AuthCtx, a: Account): string | null {
   return a.linkedDiscordId ?? null
 }
 
-export const callbackOrigin = (c: AuthCtx, url: URL): string =>
-  c.config.callbackOrigin?.replace(/\/$/, '') || url.origin
-
 export const discordClient = (c: AuthCtx, url: URL): Discord | null =>
   c.config.discord
     ? new Discord(
         c.config.discord.clientId,
         c.config.discord.clientSecret,
-        `${callbackOrigin(c, url)}${c.paths.callback}`
+        `${url.origin}${c.paths.callback}`
       )
     : null
 
@@ -127,31 +122,6 @@ export const fromPage = (_c: AuthCtx, request: Request): boolean => {
 /** The session cookie. */
 export const sessionSet = (c: AuthCtx, url: URL, value: string, maxAgeS: number): string =>
   setCookie(url, c.sessionCookie, value, maxAgeS)
-
-/**
- * The preview a round trip started on, when it came back here instead: the
- * callback answers it there, Discord's query unchanged. `null` for a state
- * this host keeps.
- */
-export function handOn(c: AuthCtx, url: URL): Response | null {
-  const suffix = previewSuffix(c)
-  if (suffix === null) return null
-  const state = url.searchParams.get('state') ?? ''
-  const at = state.lastIndexOf(STATE_HOST)
-  if (at < 0) return null
-  const host = state.slice(0, at)
-  // One label, then the site's own suffix: nothing else (a `/`, `#`, `@`, a
-  // look-alike domain) can point the redirect at a host the site does not serve.
-  if (host === url.host || !host.endsWith(suffix)) return null
-  if (!LABEL.test(host.slice(0, -suffix.length))) return null
-  return redirect(`https://${host}${c.paths.callback}${url.search}`)
-}
-
-/** The site's preview suffix, when it is one handing on can trust (it starts with `-` or `.`). */
-export function previewSuffix(c: AuthCtx): string | null {
-  const suffix = c.config.previewSuffix?.toLowerCase()
-  return suffix && /^[-.]/.test(suffix) ? suffix : null
-}
 
 /**
  * The cookies that tell the page how a sign-in went: `failedMark`, or `mark` in its place.
@@ -177,9 +147,7 @@ export function failed(
 export function signIn(c: AuthCtx, url: URL): Response {
   const discord = discordClient(c, url)
   if (discord === null) return new Response('Sign-in is not configured here', { status: 503 })
-  // Marked whenever the callback is elsewhere: the callback's own previewSuffix decides.
-  const own = callbackOrigin(c, url) === url.origin
-  const state = own ? generateState() : `${url.host}${STATE_HOST}${generateState()}`
+  const state = generateState()
   const verifier = generateCodeVerifier()
   const to = sitePath(url.searchParams.get('to'), c.frontDoor)
   const link = url.searchParams.get('link') === '1'

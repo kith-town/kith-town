@@ -33,10 +33,10 @@ describe('speculationRules', () => {
     expect(speculationRules({ exclude: ['/app/*'] })).toEqual({ prerender: rule, prefetch: rule })
   })
 
-  test('only prefetches without prerender, at the eagerness asked', () => {
-    expect(speculationRules({ prerender: false, eagerness: 'conservative' })).toEqual({
+  test('only prefetches without prerender', () => {
+    expect(speculationRules({ prerender: false })).toEqual({
       prefetch: [
-        { source: 'document', where: { and: [{ href_matches: '/*' }] }, eagerness: 'conservative' }
+        { source: 'document', where: { and: [{ href_matches: '/*' }] }, eagerness: 'moderate' }
       ]
     })
   })

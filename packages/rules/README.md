@@ -1,4 +1,4 @@
-# @kithtown/rules
+# kithtown/rules
 
 One package for a game's rules text: extract a private repo's PDFs, find a rule with its page, and check a site's data against the books. It holds no rules text: each site points it at its own private rules repo.
 
@@ -7,14 +7,14 @@ One package for a game's rules text: extract a private repo's PDFs, find a rule 
 - `runFind`: the `find` command for a site's own script, with the site's texts and labels.
 - `findExtractDir`: finds the extract (`$RULES_EXTRACT_DIR`, `rules/extracted`, the main checkout's, or a sibling rules repo's). `LAYER_DIR` names its two layers' folders.
 
-## The fidelity lock (`@kithtown/rules/fidelity`)
+## The fidelity lock (`kithtown/rules/fidelity`)
 
 A site that copies rules text word for word can hold every string to the books, and record a verdict for each in a lock that holds no book text, so CI can check it without the books. The comparison with the books is the site's own; the lock and its gate are the kit's.
 
 - Each entry is `"<hash> <stamp> <verdict>[ <reason>]"`; the stamp hashes the book passage, so only the books can produce it.
 - `runLockGate`: the CI gate. It fails on a string with no verdict for its current text, a stale or malformed entry, or a drift count off its baseline.
 
-## A PDF SRD read for its layout (`@kithtown/rules/pdf`)
+## A PDF SRD read for its layout (`kithtown/rules/pdf`)
 
 `kithtown-rules extract` gives a PDF's plain text. A site whose importer needs the layout too (which words are bold, where a line sits, how big a heading is) reads the PDF with `readPdf` instead. Install the optional peer `mupdf` first: it is AGPL-3.0, the MuPDF engine PyMuPDF wraps, so its lines and boxes match a PyMuPDF script's.
 
@@ -23,7 +23,7 @@ A site that copies rules text word for word can hold every string to the books, 
 - `runsMarkdown`: runs to Markdown with `**bold**` and `*italic*`, merging neighbours of one style, nesting a shared outer style and escaping the text's own `*` and `_`.
 
 ```ts
-import { joinLines, readPdf, runsMarkdown } from '@kithtown/rules/pdf'
+import { joinLines, readPdf, runsMarkdown } from 'kithtown/rules/pdf'
 
 const pages = readPdf(readFileSync('rules/srd/SRD.pdf'), {
   skip: line => line.y0 > 745

@@ -2,6 +2,7 @@
   "name": "@kithtown/gates",
   "description": "One registry for every check an SRD site runs: profiles, parallel runs and a pass/fail table, scan floors, rule sets with written exemptions, and the kit's hygiene gates",
   "version": "5.5.0",
+  "private": true,
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -47,9 +48,5 @@
     "build": "bun -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && bunup",
     "test": "bun test",
     "typecheck": "bun check --no-script -p ."
-  },
-  "publishConfig": {
-    "access": "public",
-    "provenance": true
   }
 }

@@ -16,5 +16,5 @@ export default defineConfig({
   sourceBase: './src',
   splitting: true,
   // Peers and Lit stay imports, so a site dedupes them.
-  external: [/^lit/, /^@lit-labs\//, 'react', 'svelte', /^@kithtown\//]
+  external: [/^lit/, /^@lit-labs\//, 'react', /^@kithtown\//]
 })

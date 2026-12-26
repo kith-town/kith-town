@@ -15,8 +15,6 @@ export interface ObservabilityOptions extends GateEntry {
   readonly entries: readonly string[]
   /** The Worker module that routes the report to `handleErrorReport`. */
   readonly worker: string
-  /** The call each entry makes. Default `initBrowserObservability`. */
-  readonly initCall?: string
   /** Also require the Worker to name `ERROR_REPORT_PATH`, so the report's own path is routed. */
   readonly routesReportPath?: boolean
   /** The `_headers` file whose CSP must let the report and Web Analytics through. Absent: no CSP check. */
@@ -96,8 +94,7 @@ export function observabilityProblems(root: string, options: ObservabilityOption
     ...wiringProblems({
       module: { path: options.module, code: codeOf(root, options.module) },
       entries: options.entries.map(path => ({ path, code: codeOf(root, path) })),
-      worker: { path: options.worker, code: worker },
-      initCall: options.initCall
+      worker: { path: options.worker, code: worker }
     })
   )
   if (options.routesReportPath && worker !== null && !/\bERROR_REPORT_PATH\b/.test(worker)) {

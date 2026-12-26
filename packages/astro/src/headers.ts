@@ -268,19 +268,14 @@ export interface CspOptions {
    * policy needs no `'unsafe-inline'` and an inline script the build did not write is blocked.
    */
   readonly hashInlineScripts: true
-  /**
-   * The most distinct inline scripts the build may hash; more fails the build, since it means a
-   * page inlines a script of its own, which should load by URL. Default 12: Astro's runtime and
-   * its directives, with room to spare.
-   */
-  readonly maxInlineScripts?: number
 }
 
 /**
- * The default `maxInlineScripts`.
- * @internal
+ * The most distinct inline scripts the build may hash; more fails the build, since it means a
+ * page inlines a script of its own, which should load by URL. Astro's runtime and its
+ * directives, with room to spare.
  */
-export const MAX_INLINE_SCRIPTS = 12
+const MAX_INLINE_SCRIPTS = 12
 
 /**
  * The distinct executable inline scripts across `pages`' HTML, and any problem: more than

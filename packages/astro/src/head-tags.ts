@@ -49,9 +49,6 @@ export function breadcrumbList(site: string, crumbs: readonly Crumb[]): Record<s
   }
 }
 
-/** How eagerly a browser speculates on a link: on press, on hover, or as soon as it sees it. */
-export type Eagerness = 'conservative' | 'moderate' | 'eager'
-
 /** What the speculation rules load ahead of a click. */
 export interface SpeculationOptions {
   /**
@@ -60,8 +57,6 @@ export interface SpeculationOptions {
    * here too.
    */
   readonly exclude?: readonly string[]
-  /** Default `moderate`: on hover, or a press on touch screens. */
-  readonly eagerness?: Eagerness
   /**
    * Prerender the page (draw it whole) as well as prefetch it. Default `true`: a static,
    * cached page is cheap to draw. A page with work on load should hold it until shown
@@ -81,7 +76,8 @@ export function speculationRules(options: SpeculationOptions = {}): Record<strin
       ...(options.exclude ?? []).map(href_matches => ({ not: { href_matches } }))
     ]
   }
-  const rule = [{ source: 'document', where, eagerness: options.eagerness ?? 'moderate' }]
+  // `moderate`: on hover, or a press on touch screens.
+  const rule = [{ source: 'document', where, eagerness: 'moderate' }]
   return options.prerender === false ? { prefetch: rule } : { prerender: rule, prefetch: rule }
 }
 

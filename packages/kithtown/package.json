@@ -1,6 +1,6 @@
 {
   "name": "kithtown",
-  "description": "The Kith Framework for SRD sites in one install: every @kithtown package as a subpath",
+  "description": "The Kith Framework for SRD sites, in one install",
   "version": "5.5.0",
   "type": "module",
   "license": "MIT",
@@ -12,7 +12,6 @@
   "homepage": "https://dev.kith.town",
   "sideEffects": [
     "./dist/ui/**",
-    "./dist/kith/ui/**",
     "./files/**/*.css"
   ],
   "files": [
@@ -24,8 +23,8 @@
   "bin": {
     "kithtown": "./bin/kithtown.js"
   },
-  "module": "./dist/index.js",
-  "types": "./dist/index.d.ts",
+  "module": "./dist/core/index.js",
+  "types": "./dist/core/index.d.ts",
   "exports": {
     "./api": {
       "import": {
@@ -35,8 +34,8 @@
     },
     "./api/node": {
       "import": {
-        "types": "./dist/api/node/index.d.ts",
-        "default": "./dist/api/node/index.js"
+        "types": "./dist/api/node.d.ts",
+        "default": "./dist/api/node.js"
       }
     },
     "./astro": {
@@ -47,38 +46,38 @@
     },
     "./astro/head-tags": {
       "import": {
-        "types": "./dist/astro/head-tags/index.d.ts",
-        "default": "./dist/astro/head-tags/index.js"
+        "types": "./dist/astro/head-tags.d.ts",
+        "default": "./dist/astro/head-tags.js"
       }
     },
     "./astro/sw": {
       "import": {
-        "types": "./dist/astro/sw/index.d.ts",
-        "default": "./dist/astro/sw/index.js"
+        "types": "./dist/astro/sw.d.ts",
+        "default": "./dist/astro/sw.js"
       }
     },
     "./astro/headers": {
       "import": {
-        "types": "./dist/astro/headers/index.d.ts",
-        "default": "./dist/astro/headers/index.js"
+        "types": "./dist/astro/headers.d.ts",
+        "default": "./dist/astro/headers.js"
       }
     },
     "./astro/urlset": {
       "import": {
-        "types": "./dist/astro/urlset/index.d.ts",
-        "default": "./dist/astro/urlset/index.js"
+        "types": "./dist/astro/urlset.d.ts",
+        "default": "./dist/astro/urlset.js"
       }
     },
     "./astro/changelog": {
       "import": {
-        "types": "./dist/astro/changelog/index.d.ts",
-        "default": "./dist/astro/changelog/index.js"
+        "types": "./dist/astro/changelog.d.ts",
+        "default": "./dist/astro/changelog.js"
       }
     },
     "./astro/og": {
       "import": {
-        "types": "./dist/astro/og/index.d.ts",
-        "default": "./dist/astro/og/index.js"
+        "types": "./dist/astro/og.d.ts",
+        "default": "./dist/astro/og.js"
       }
     },
     "./bot": {
@@ -89,50 +88,50 @@
     },
     "./bot/stop-sign": {
       "import": {
-        "types": "./dist/bot/stop-sign/index.d.ts",
-        "default": "./dist/bot/stop-sign/index.js"
+        "types": "./dist/bot/stop-sign.d.ts",
+        "default": "./dist/bot/stop-sign.js"
       }
     },
     "./bot/credit": {
       "import": {
-        "types": "./dist/bot/credit/index.d.ts",
-        "default": "./dist/bot/credit/index.js"
+        "types": "./dist/bot/credit.d.ts",
+        "default": "./dist/bot/credit.js"
       }
     },
     "./bot/components": {
       "import": {
-        "types": "./dist/bot/components/index.d.ts",
-        "default": "./dist/bot/components/index.js"
+        "types": "./dist/bot/components.d.ts",
+        "default": "./dist/bot/components.js"
       }
     },
     "./bot/custom-id": {
       "import": {
-        "types": "./dist/bot/custom-id/index.d.ts",
-        "default": "./dist/bot/custom-id/index.js"
+        "types": "./dist/bot/custom-id.d.ts",
+        "default": "./dist/bot/custom-id.js"
       }
     },
     "./bot/deploy-commands": {
       "import": {
-        "types": "./dist/bot/deploy-commands/index.d.ts",
-        "default": "./dist/bot/deploy-commands/index.js"
+        "types": "./dist/bot/deploy-commands.d.ts",
+        "default": "./dist/bot/deploy-commands.js"
       }
     },
     "./bot/verify": {
       "import": {
-        "types": "./dist/bot/verify/index.d.ts",
-        "default": "./dist/bot/verify/index.js"
+        "types": "./dist/bot/verify.d.ts",
+        "default": "./dist/bot/verify.js"
       }
     },
     "./bot/relay": {
       "import": {
-        "types": "./dist/bot/relay/index.d.ts",
-        "default": "./dist/bot/relay/index.js"
+        "types": "./dist/bot/relay.d.ts",
+        "default": "./dist/bot/relay.js"
       }
     },
     "./bot/rest": {
       "import": {
-        "types": "./dist/bot/rest/index.d.ts",
-        "default": "./dist/bot/rest/index.js"
+        "types": "./dist/bot/rest.d.ts",
+        "default": "./dist/bot/rest.js"
       }
     },
     "./client": {
@@ -143,33 +142,33 @@
     },
     "./client/testing": {
       "import": {
-        "types": "./dist/client/testing/index.d.ts",
-        "default": "./dist/client/testing/index.js"
+        "types": "./dist/client/testing.d.ts",
+        "default": "./dist/client/testing.js"
       }
     },
     "./client/openapi.json": "./files/client/openapi.json",
     ".": {
       "import": {
-        "types": "./dist/index.d.ts",
-        "default": "./dist/index.js"
+        "types": "./dist/core/index.d.ts",
+        "default": "./dist/core/index.js"
       }
     },
     "./core/privacy": {
       "import": {
-        "types": "./dist/core/privacy/index.d.ts",
-        "default": "./dist/core/privacy/index.js"
+        "types": "./dist/core/privacy.d.ts",
+        "default": "./dist/core/privacy.js"
       }
     },
     "./core/how-to": {
       "import": {
-        "types": "./dist/core/how-to/index.d.ts",
-        "default": "./dist/core/how-to/index.js"
+        "types": "./dist/core/how-to.d.ts",
+        "default": "./dist/core/how-to.js"
       }
     },
     "./kith/core": {
       "import": {
-        "types": "./dist/kith/core/index.d.ts",
-        "default": "./dist/kith/core/index.js"
+        "types": "./dist/core/kith.d.ts",
+        "default": "./dist/core/kith.js"
       }
     },
     "./gates": {
@@ -180,14 +179,14 @@
     },
     "./gates/workers-builds": {
       "import": {
-        "types": "./dist/gates/workers-builds/index.d.ts",
-        "default": "./dist/gates/workers-builds/index.js"
+        "types": "./dist/gates/workers-builds.d.ts",
+        "default": "./dist/gates/workers-builds.js"
       }
     },
     "./gates/playwright": {
       "import": {
-        "types": "./dist/gates/playwright/index.d.ts",
-        "default": "./dist/gates/playwright/index.js"
+        "types": "./dist/gates/playwright.d.ts",
+        "default": "./dist/gates/playwright.js"
       }
     },
     "./gates/biome": "./files/gates/config/format.json",
@@ -205,563 +204,389 @@
     },
     "./rules/pdf": {
       "import": {
-        "types": "./dist/rules/pdf/index.d.ts",
-        "default": "./dist/rules/pdf/index.js"
+        "types": "./dist/rules/pdf.d.ts",
+        "default": "./dist/rules/pdf.js"
       }
     },
     "./ui/account-menu": {
       "import": {
-        "types": "./dist/ui/account-menu/index.d.ts",
-        "default": "./dist/ui/account-menu/index.js"
+        "types": "./dist/ui/account-menu.d.ts",
+        "default": "./dist/ui/account-menu.js"
       }
     },
     "./ui/backup-tools": {
       "import": {
-        "types": "./dist/ui/backup-tools/index.d.ts",
-        "default": "./dist/ui/backup-tools/index.js"
+        "types": "./dist/ui/backup-tools.d.ts",
+        "default": "./dist/ui/backup-tools.js"
       }
     },
     "./ui/box": {
       "import": {
-        "types": "./dist/ui/box/index.d.ts",
-        "default": "./dist/ui/box/index.js"
+        "types": "./dist/ui/box.d.ts",
+        "default": "./dist/ui/box.js"
       }
     },
     "./ui/button": {
       "import": {
-        "types": "./dist/ui/button/index.d.ts",
-        "default": "./dist/ui/button/index.js"
+        "types": "./dist/ui/button.d.ts",
+        "default": "./dist/ui/button.js"
       }
     },
     "./ui/checkbox": {
       "import": {
-        "types": "./dist/ui/checkbox/index.d.ts",
-        "default": "./dist/ui/checkbox/index.js"
+        "types": "./dist/ui/checkbox.d.ts",
+        "default": "./dist/ui/checkbox.js"
       }
     },
     "./ui/citation": {
       "import": {
-        "types": "./dist/ui/citation/index.d.ts",
-        "default": "./dist/ui/citation/index.js"
+        "types": "./dist/ui/citation.d.ts",
+        "default": "./dist/ui/citation.js"
       }
     },
     "./ui/confirm": {
       "import": {
-        "types": "./dist/ui/confirm/index.d.ts",
-        "default": "./dist/ui/confirm/index.js"
-      }
-    },
-    "./ui/data-table": {
-      "import": {
-        "types": "./dist/ui/data-table/index.d.ts",
-        "default": "./dist/ui/data-table/index.js"
+        "types": "./dist/ui/confirm.d.ts",
+        "default": "./dist/ui/confirm.js"
       }
     },
     "./ui/dialog": {
       "import": {
-        "types": "./dist/ui/dialog/index.d.ts",
-        "default": "./dist/ui/dialog/index.js"
+        "types": "./dist/ui/dialog.d.ts",
+        "default": "./dist/ui/dialog.js"
       }
     },
     "./ui/discord-reply": {
       "import": {
-        "types": "./dist/ui/discord-reply/index.d.ts",
-        "default": "./dist/ui/discord-reply/index.js"
+        "types": "./dist/ui/discord-reply.d.ts",
+        "default": "./dist/ui/discord-reply.js"
       }
     },
     "./ui/field": {
       "import": {
-        "types": "./dist/ui/field/index.d.ts",
-        "default": "./dist/ui/field/index.js"
+        "types": "./dist/ui/field.d.ts",
+        "default": "./dist/ui/field.js"
       }
     },
     "./ui/select": {
       "import": {
-        "types": "./dist/ui/select/index.d.ts",
-        "default": "./dist/ui/select/index.js"
+        "types": "./dist/ui/select.d.ts",
+        "default": "./dist/ui/select.js"
       }
     },
     "./ui/focus": {
       "import": {
-        "types": "./dist/ui/focus/index.d.ts",
-        "default": "./dist/ui/focus/index.js"
-      }
-    },
-    "./ui/arrive": {
-      "import": {
-        "types": "./dist/ui/arrive/index.d.ts",
-        "default": "./dist/ui/arrive/index.js"
+        "types": "./dist/ui/focus.d.ts",
+        "default": "./dist/ui/focus.js"
       }
     },
     "./ui/roving": {
       "import": {
-        "types": "./dist/ui/roving/index.d.ts",
-        "default": "./dist/ui/roving/index.js"
+        "types": "./dist/ui/roving.d.ts",
+        "default": "./dist/ui/roving.js"
       }
     },
     "./ui/stepper": {
       "import": {
-        "types": "./dist/ui/stepper/index.d.ts",
-        "default": "./dist/ui/stepper/index.js"
+        "types": "./dist/ui/stepper.d.ts",
+        "default": "./dist/ui/stepper.js"
       }
     },
     "./ui/stuck": {
       "import": {
-        "types": "./dist/ui/stuck/index.d.ts",
-        "default": "./dist/ui/stuck/index.js"
+        "types": "./dist/ui/stuck.d.ts",
+        "default": "./dist/ui/stuck.js"
       }
     },
     "./ui/held": {
       "import": {
-        "types": "./dist/ui/held/index.d.ts",
-        "default": "./dist/ui/held/index.js"
+        "types": "./dist/ui/held.d.ts",
+        "default": "./dist/ui/held.js"
       }
     },
     "./ui/react/held": {
       "import": {
-        "types": "./dist/ui/react/held/index.d.ts",
-        "default": "./dist/ui/react/held/index.js"
+        "types": "./dist/ui/react/held.d.ts",
+        "default": "./dist/ui/react/held.js"
       }
     },
     "./ui/say": {
       "import": {
-        "types": "./dist/ui/say/index.d.ts",
-        "default": "./dist/ui/say/index.js"
+        "types": "./dist/ui/say.d.ts",
+        "default": "./dist/ui/say.js"
       }
     },
     "./ui/footer": {
       "import": {
-        "types": "./dist/ui/footer/index.d.ts",
-        "default": "./dist/ui/footer/index.js"
+        "types": "./dist/ui/footer.d.ts",
+        "default": "./dist/ui/footer.js"
       }
     },
     "./ui/inbox-item": {
       "import": {
-        "types": "./dist/ui/inbox-item/index.d.ts",
-        "default": "./dist/ui/inbox-item/index.js"
+        "types": "./dist/ui/inbox-item.d.ts",
+        "default": "./dist/ui/inbox-item.js"
       }
     },
     "./ui/install-prompt": {
       "import": {
-        "types": "./dist/ui/install-prompt/index.d.ts",
-        "default": "./dist/ui/install-prompt/index.js"
+        "types": "./dist/ui/install-prompt.d.ts",
+        "default": "./dist/ui/install-prompt.js"
       }
     },
     "./ui/jrvs-works-stamp": {
       "import": {
-        "types": "./dist/ui/jrvs-works-stamp/index.d.ts",
-        "default": "./dist/ui/jrvs-works-stamp/index.js"
+        "types": "./dist/ui/jrvs-works-stamp.d.ts",
+        "default": "./dist/ui/jrvs-works-stamp.js"
       }
     },
     "./ui/kithtown-stamp": {
       "import": {
-        "types": "./dist/ui/kithtown-stamp/index.d.ts",
-        "default": "./dist/ui/kithtown-stamp/index.js"
+        "types": "./dist/ui/kithtown-stamp.d.ts",
+        "default": "./dist/ui/kithtown-stamp.js"
       }
     },
     "./ui/tip-jar": {
       "import": {
-        "types": "./dist/ui/tip-jar/index.d.ts",
-        "default": "./dist/ui/tip-jar/index.js"
+        "types": "./dist/ui/tip-jar.d.ts",
+        "default": "./dist/ui/tip-jar.js"
       }
     },
     "./ui/month": {
       "import": {
-        "types": "./dist/ui/month/index.d.ts",
-        "default": "./dist/ui/month/index.js"
+        "types": "./dist/ui/month.d.ts",
+        "default": "./dist/ui/month.js"
       }
     },
     "./ui/note": {
       "import": {
-        "types": "./dist/ui/note/index.d.ts",
-        "default": "./dist/ui/note/index.js"
+        "types": "./dist/ui/note.d.ts",
+        "default": "./dist/ui/note.js"
       }
     },
     "./ui/page": {
       "import": {
-        "types": "./dist/ui/page/index.d.ts",
-        "default": "./dist/ui/page/index.js"
+        "types": "./dist/ui/page.d.ts",
+        "default": "./dist/ui/page.js"
       }
     },
     "./ui/popover": {
       "import": {
-        "types": "./dist/ui/popover/index.d.ts",
-        "default": "./dist/ui/popover/index.js"
+        "types": "./dist/ui/popover.d.ts",
+        "default": "./dist/ui/popover.js"
       }
     },
     "./ui/prose": {
       "import": {
-        "types": "./dist/ui/prose/index.d.ts",
-        "default": "./dist/ui/prose/index.js"
+        "types": "./dist/ui/prose.d.ts",
+        "default": "./dist/ui/prose.js"
       }
     },
     "./ui/radio": {
       "import": {
-        "types": "./dist/ui/radio/index.d.ts",
-        "default": "./dist/ui/radio/index.js"
+        "types": "./dist/ui/radio.d.ts",
+        "default": "./dist/ui/radio.js"
       }
     },
     "./ui/status": {
       "import": {
-        "types": "./dist/ui/status/index.d.ts",
-        "default": "./dist/ui/status/index.js"
+        "types": "./dist/ui/status.d.ts",
+        "default": "./dist/ui/status.js"
       }
     },
     "./ui/react/account-menu": {
       "import": {
-        "types": "./dist/ui/react/account-menu/index.d.ts",
-        "default": "./dist/ui/react/account-menu/index.js"
+        "types": "./dist/ui/react/account-menu.d.ts",
+        "default": "./dist/ui/react/account-menu.js"
       }
     },
     "./ui/react/backup-tools": {
       "import": {
-        "types": "./dist/ui/react/backup-tools/index.d.ts",
-        "default": "./dist/ui/react/backup-tools/index.js"
-      }
-    },
-    "./ui/react/box": {
-      "import": {
-        "types": "./dist/ui/react/box/index.d.ts",
-        "default": "./dist/ui/react/box/index.js"
+        "types": "./dist/ui/react/backup-tools.d.ts",
+        "default": "./dist/ui/react/backup-tools.js"
       }
     },
     "./ui/react/button": {
       "import": {
-        "types": "./dist/ui/react/button/index.d.ts",
-        "default": "./dist/ui/react/button/index.js"
-      }
-    },
-    "./ui/react/checkbox": {
-      "import": {
-        "types": "./dist/ui/react/checkbox/index.d.ts",
-        "default": "./dist/ui/react/checkbox/index.js"
-      }
-    },
-    "./ui/react/citation": {
-      "import": {
-        "types": "./dist/ui/react/citation/index.d.ts",
-        "default": "./dist/ui/react/citation/index.js"
+        "types": "./dist/ui/react/button.d.ts",
+        "default": "./dist/ui/react/button.js"
       }
     },
     "./ui/react/confirm": {
       "import": {
-        "types": "./dist/ui/react/confirm/index.d.ts",
-        "default": "./dist/ui/react/confirm/index.js"
-      }
-    },
-    "./ui/react/data-table": {
-      "import": {
-        "types": "./dist/ui/react/data-table/index.d.ts",
-        "default": "./dist/ui/react/data-table/index.js"
+        "types": "./dist/ui/react/confirm.d.ts",
+        "default": "./dist/ui/react/confirm.js"
       }
     },
     "./ui/react/dialog": {
       "import": {
-        "types": "./dist/ui/react/dialog/index.d.ts",
-        "default": "./dist/ui/react/dialog/index.js"
-      }
-    },
-    "./ui/react/discord-reply": {
-      "import": {
-        "types": "./dist/ui/react/discord-reply/index.d.ts",
-        "default": "./dist/ui/react/discord-reply/index.js"
-      }
-    },
-    "./ui/react/field": {
-      "import": {
-        "types": "./dist/ui/react/field/index.d.ts",
-        "default": "./dist/ui/react/field/index.js"
-      }
-    },
-    "./ui/react/select": {
-      "import": {
-        "types": "./dist/ui/react/select/index.d.ts",
-        "default": "./dist/ui/react/select/index.js"
+        "types": "./dist/ui/react/dialog.d.ts",
+        "default": "./dist/ui/react/dialog.js"
       }
     },
     "./ui/react/footer": {
       "import": {
-        "types": "./dist/ui/react/footer/index.d.ts",
-        "default": "./dist/ui/react/footer/index.js"
+        "types": "./dist/ui/react/footer.d.ts",
+        "default": "./dist/ui/react/footer.js"
       }
     },
     "./ui/react/inbox-item": {
       "import": {
-        "types": "./dist/ui/react/inbox-item/index.d.ts",
-        "default": "./dist/ui/react/inbox-item/index.js"
-      }
-    },
-    "./ui/react/install-prompt": {
-      "import": {
-        "types": "./dist/ui/react/install-prompt/index.d.ts",
-        "default": "./dist/ui/react/install-prompt/index.js"
+        "types": "./dist/ui/react/inbox-item.d.ts",
+        "default": "./dist/ui/react/inbox-item.js"
       }
     },
     "./ui/react/jrvs-works-stamp": {
       "import": {
-        "types": "./dist/ui/react/jrvs-works-stamp/index.d.ts",
-        "default": "./dist/ui/react/jrvs-works-stamp/index.js"
+        "types": "./dist/ui/react/jrvs-works-stamp.d.ts",
+        "default": "./dist/ui/react/jrvs-works-stamp.js"
       }
     },
     "./ui/react/kithtown-stamp": {
       "import": {
-        "types": "./dist/ui/react/kithtown-stamp/index.d.ts",
-        "default": "./dist/ui/react/kithtown-stamp/index.js"
-      }
-    },
-    "./ui/react/tip-jar": {
-      "import": {
-        "types": "./dist/ui/react/tip-jar/index.d.ts",
-        "default": "./dist/ui/react/tip-jar/index.js"
+        "types": "./dist/ui/react/kithtown-stamp.d.ts",
+        "default": "./dist/ui/react/kithtown-stamp.js"
       }
     },
     "./ui/react/month": {
       "import": {
-        "types": "./dist/ui/react/month/index.d.ts",
-        "default": "./dist/ui/react/month/index.js"
-      }
-    },
-    "./ui/react/note": {
-      "import": {
-        "types": "./dist/ui/react/note/index.d.ts",
-        "default": "./dist/ui/react/note/index.js"
-      }
-    },
-    "./ui/react/page": {
-      "import": {
-        "types": "./dist/ui/react/page/index.d.ts",
-        "default": "./dist/ui/react/page/index.js"
-      }
-    },
-    "./ui/react/popover": {
-      "import": {
-        "types": "./dist/ui/react/popover/index.d.ts",
-        "default": "./dist/ui/react/popover/index.js"
-      }
-    },
-    "./ui/react/prose": {
-      "import": {
-        "types": "./dist/ui/react/prose/index.d.ts",
-        "default": "./dist/ui/react/prose/index.js"
-      }
-    },
-    "./ui/react/radio": {
-      "import": {
-        "types": "./dist/ui/react/radio/index.d.ts",
-        "default": "./dist/ui/react/radio/index.js"
+        "types": "./dist/ui/react/month.d.ts",
+        "default": "./dist/ui/react/month.js"
       }
     },
     "./ui/react/search": {
       "import": {
-        "types": "./dist/ui/react/search/index.d.ts",
-        "default": "./dist/ui/react/search/index.js"
+        "types": "./dist/ui/react/search.d.ts",
+        "default": "./dist/ui/react/search.js"
       }
     },
     "./ui/react/segmented": {
       "import": {
-        "types": "./dist/ui/react/segmented/index.d.ts",
-        "default": "./dist/ui/react/segmented/index.js"
-      }
-    },
-    "./ui/react/state": {
-      "import": {
-        "types": "./dist/ui/react/state/index.d.ts",
-        "default": "./dist/ui/react/state/index.js"
+        "types": "./dist/ui/react/segmented.d.ts",
+        "default": "./dist/ui/react/segmented.js"
       }
     },
     "./ui/react/status": {
       "import": {
-        "types": "./dist/ui/react/status/index.d.ts",
-        "default": "./dist/ui/react/status/index.js"
+        "types": "./dist/ui/react/status.d.ts",
+        "default": "./dist/ui/react/status.js"
       }
     },
     "./ui/react/switch": {
       "import": {
-        "types": "./dist/ui/react/switch/index.d.ts",
-        "default": "./dist/ui/react/switch/index.js"
-      }
-    },
-    "./ui/react/tab": {
-      "import": {
-        "types": "./dist/ui/react/tab/index.d.ts",
-        "default": "./dist/ui/react/tab/index.js"
-      }
-    },
-    "./ui/react/tab-list": {
-      "import": {
-        "types": "./dist/ui/react/tab-list/index.d.ts",
-        "default": "./dist/ui/react/tab-list/index.js"
-      }
-    },
-    "./ui/react/tab-panel": {
-      "import": {
-        "types": "./dist/ui/react/tab-panel/index.d.ts",
-        "default": "./dist/ui/react/tab-panel/index.js"
-      }
-    },
-    "./ui/react/tabs": {
-      "import": {
-        "types": "./dist/ui/react/tabs/index.d.ts",
-        "default": "./dist/ui/react/tabs/index.js"
+        "types": "./dist/ui/react/switch.d.ts",
+        "default": "./dist/ui/react/switch.js"
       }
     },
     "./ui/react/theme-toggle": {
       "import": {
-        "types": "./dist/ui/react/theme-toggle/index.d.ts",
-        "default": "./dist/ui/react/theme-toggle/index.js"
-      }
-    },
-    "./ui/react/toaster": {
-      "import": {
-        "types": "./dist/ui/react/toaster/index.d.ts",
-        "default": "./dist/ui/react/toaster/index.js"
-      }
-    },
-    "./ui/react/tooltip": {
-      "import": {
-        "types": "./dist/ui/react/tooltip/index.d.ts",
-        "default": "./dist/ui/react/tooltip/index.js"
+        "types": "./dist/ui/react/theme-toggle.d.ts",
+        "default": "./dist/ui/react/theme-toggle.js"
       }
     },
     "./ui/search": {
       "import": {
-        "types": "./dist/ui/search/index.d.ts",
-        "default": "./dist/ui/search/index.js"
+        "types": "./dist/ui/search.d.ts",
+        "default": "./dist/ui/search.js"
       }
     },
     "./ui/segmented": {
       "import": {
-        "types": "./dist/ui/segmented/index.d.ts",
-        "default": "./dist/ui/segmented/index.js"
+        "types": "./dist/ui/segmented.d.ts",
+        "default": "./dist/ui/segmented.js"
       }
     },
     "./ui/sign-out": {
       "import": {
-        "types": "./dist/ui/sign-out/index.d.ts",
-        "default": "./dist/ui/sign-out/index.js"
+        "types": "./dist/ui/sign-out.d.ts",
+        "default": "./dist/ui/sign-out.js"
       }
     },
     "./ui/ssr": {
       "import": {
-        "types": "./dist/ui/ssr/index.d.ts",
-        "default": "./dist/ui/ssr/index.js"
+        "types": "./dist/ui/ssr.d.ts",
+        "default": "./dist/ui/ssr.js"
       }
     },
     "./kith/ui/side": {
       "import": {
-        "types": "./dist/kith/ui/side/index.d.ts",
-        "default": "./dist/kith/ui/side/index.js"
+        "types": "./dist/ui/kith/side.d.ts",
+        "default": "./dist/ui/kith/side.js"
       }
     },
     "./kith/ui/ssr": {
       "import": {
-        "types": "./dist/kith/ui/ssr/index.d.ts",
-        "default": "./dist/kith/ui/ssr/index.js"
+        "types": "./dist/ui/kith/ssr.d.ts",
+        "default": "./dist/ui/kith/ssr.js"
       }
     },
     "./ui/state": {
       "import": {
-        "types": "./dist/ui/state/index.d.ts",
-        "default": "./dist/ui/state/index.js"
-      }
-    },
-    "./ui/svelte": {
-      "import": {
-        "types": "./dist/ui/svelte/index.d.ts",
-        "default": "./dist/ui/svelte/index.js"
-      }
-    },
-    "./kith/ui/svelte": {
-      "import": {
-        "types": "./dist/kith/ui/svelte/index.d.ts",
-        "default": "./dist/kith/ui/svelte/index.js"
+        "types": "./dist/ui/state.d.ts",
+        "default": "./dist/ui/state.js"
       }
     },
     "./ui/switch": {
       "import": {
-        "types": "./dist/ui/switch/index.d.ts",
-        "default": "./dist/ui/switch/index.js"
+        "types": "./dist/ui/switch.d.ts",
+        "default": "./dist/ui/switch.js"
       }
     },
     "./ui/tab": {
       "import": {
-        "types": "./dist/ui/tab/index.d.ts",
-        "default": "./dist/ui/tab/index.js"
+        "types": "./dist/ui/tab.d.ts",
+        "default": "./dist/ui/tab.js"
       }
     },
     "./ui/tab-list": {
       "import": {
-        "types": "./dist/ui/tab-list/index.d.ts",
-        "default": "./dist/ui/tab-list/index.js"
+        "types": "./dist/ui/tab-list.d.ts",
+        "default": "./dist/ui/tab-list.js"
       }
     },
     "./ui/tab-panel": {
       "import": {
-        "types": "./dist/ui/tab-panel/index.d.ts",
-        "default": "./dist/ui/tab-panel/index.js"
+        "types": "./dist/ui/tab-panel.d.ts",
+        "default": "./dist/ui/tab-panel.js"
       }
     },
     "./ui/tabs": {
       "import": {
-        "types": "./dist/ui/tabs/index.d.ts",
-        "default": "./dist/ui/tabs/index.js"
+        "types": "./dist/ui/tabs.d.ts",
+        "default": "./dist/ui/tabs.js"
       }
     },
     "./ui/theme-toggle": {
       "import": {
-        "types": "./dist/ui/theme-toggle/index.d.ts",
-        "default": "./dist/ui/theme-toggle/index.js"
+        "types": "./dist/ui/theme-toggle.d.ts",
+        "default": "./dist/ui/theme-toggle.js"
       }
     },
     "./ui/toaster": {
       "import": {
-        "types": "./dist/ui/toaster/index.d.ts",
-        "default": "./dist/ui/toaster/index.js"
+        "types": "./dist/ui/toaster.d.ts",
+        "default": "./dist/ui/toaster.js"
       }
     },
     "./ui/tooltip": {
       "import": {
-        "types": "./dist/ui/tooltip/index.d.ts",
-        "default": "./dist/ui/tooltip/index.js"
+        "types": "./dist/ui/tooltip.d.ts",
+        "default": "./dist/ui/tooltip.js"
       }
     },
-    "./ui/astro/box": "./files/ui/astro/Box.astro",
-    "./ui/astro/data-table": "./files/ui/astro/DataTable.astro",
-    "./ui/astro/inbox-item": "./files/ui/astro/InboxItem.astro",
-    "./ui/astro/month": "./files/ui/astro/Month.astro",
     "./ui/astro/page": "./files/ui/astro/Page.astro",
     "./ui/astro/button": "./files/ui/astro/Button.astro",
-    "./ui/astro/field": "./files/ui/astro/Field.astro",
-    "./ui/astro/select": "./files/ui/astro/Select.astro",
-    "./ui/astro/status": "./files/ui/astro/Status.astro",
-    "./ui/astro/switch": "./files/ui/astro/Switch.astro",
-    "./ui/astro/tabs": "./files/ui/astro/Tabs.astro",
-    "./ui/astro/tab-panel": "./files/ui/astro/TabPanel.astro",
-    "./ui/astro/tab-list": "./files/ui/astro/TabList.astro",
     "./ui/astro/segmented": "./files/ui/astro/Segmented.astro",
-    "./ui/astro/tooltip": "./files/ui/astro/Tooltip.astro",
-    "./ui/astro/dialog": "./files/ui/astro/Dialog.astro",
-    "./ui/astro/confirm": "./files/ui/astro/Confirm.astro",
-    "./ui/astro/popover": "./files/ui/astro/Popover.astro",
-    "./ui/astro/toaster": "./files/ui/astro/Toaster.astro",
     "./ui/astro/state": "./files/ui/astro/State.astro",
     "./ui/astro/citation": "./files/ui/astro/Citation.astro",
-    "./ui/astro/search": "./files/ui/astro/Search.astro",
     "./ui/astro/prose": "./files/ui/astro/Prose.astro",
     "./ui/astro/note": "./files/ui/astro/Note.astro",
-    "./ui/astro/account-menu": "./files/ui/astro/AccountMenu.astro",
     "./ui/astro/install-prompt": "./files/ui/astro/InstallPrompt.astro",
     "./ui/astro/footer": "./files/ui/astro/Footer.astro",
     "./ui/astro/jrvs-works-stamp": "./files/ui/astro/JrvsWorksStamp.astro",
     "./ui/astro/kithtown-stamp": "./files/ui/astro/KithTownStamp.astro",
-    "./ui/astro/tip-jar": "./files/ui/astro/TipJar.astro",
-    "./ui/astro/tab": "./files/ui/astro/Tab.astro",
     "./ui/astro/theme-toggle": "./files/ui/astro/ThemeToggle.astro",
     "./ui/astro/discord-reply": "./files/ui/astro/DiscordReply.astro",
-    "./ui/astro/backup-tools": "./files/ui/astro/BackupTools.astro",
-    "./ui/astro/checkbox": "./files/ui/astro/Checkbox.astro",
-    "./ui/astro/radio": "./files/ui/astro/Radio.astro",
-    "./ui/data-table.css": "./files/ui/css/data-table.css",
     "./ui/themes/sage.css": "./files/ui/themes/sage.css",
     "./ui/themes/lantern.css": "./files/ui/themes/lantern.css",
     "./ui/prose.css": "./files/ui/css/prose.css",
@@ -777,303 +602,238 @@
     "./ui/how-to.css": "./files/ui/css/how-to.css",
     "./ui/sheet": {
       "import": {
-        "types": "./dist/ui/sheet/index.d.ts",
-        "default": "./dist/ui/sheet/index.js"
+        "types": "./dist/ui/sheet.d.ts",
+        "default": "./dist/ui/sheet.js"
       }
     },
-    "./ui/react/sheet": {
-      "import": {
-        "types": "./dist/ui/react/sheet/index.d.ts",
-        "default": "./dist/ui/react/sheet/index.js"
-      }
-    },
-    "./ui/astro/sheet": "./files/ui/astro/Sheet.astro",
     "./ui/share": {
       "import": {
-        "types": "./dist/ui/share/index.d.ts",
-        "default": "./dist/ui/share/index.js"
+        "types": "./dist/ui/share.d.ts",
+        "default": "./dist/ui/share.js"
       }
     },
     "./ui/react/share": {
       "import": {
-        "types": "./dist/ui/react/share/index.d.ts",
-        "default": "./dist/ui/react/share/index.js"
+        "types": "./dist/ui/react/share.d.ts",
+        "default": "./dist/ui/react/share.js"
       }
     },
-    "./ui/astro/share": "./files/ui/astro/Share.astro",
     "./kith/ui/campaign-card": {
       "import": {
-        "types": "./dist/kith/ui/campaign-card/index.d.ts",
-        "default": "./dist/kith/ui/campaign-card/index.js"
+        "types": "./dist/ui/kith/campaign-card.d.ts",
+        "default": "./dist/ui/kith/campaign-card.js"
       }
     },
     "./kith/ui/react/campaign-card": {
       "import": {
-        "types": "./dist/kith/ui/react/campaign-card/index.d.ts",
-        "default": "./dist/kith/ui/react/campaign-card/index.js"
+        "types": "./dist/ui/kith/react/campaign-card.d.ts",
+        "default": "./dist/ui/kith/react/campaign-card.js"
       }
     },
-    "./kith/ui/astro/campaign-card": "./files/ui/astro/kith/CampaignCard.astro",
     "./kith/ui/campaign": {
       "import": {
-        "types": "./dist/kith/ui/campaign/index.d.ts",
-        "default": "./dist/kith/ui/campaign/index.js"
+        "types": "./dist/ui/kith/campaign.d.ts",
+        "default": "./dist/ui/kith/campaign.js"
       }
     },
-    "./kith/ui/react/campaign": {
-      "import": {
-        "types": "./dist/kith/ui/react/campaign/index.d.ts",
-        "default": "./dist/kith/ui/react/campaign/index.js"
-      }
-    },
-    "./kith/ui/astro/campaign": "./files/ui/astro/kith/Campaign.astro",
-    "./kith/ui/managed-by": {
-      "import": {
-        "types": "./dist/kith/ui/managed-by/index.d.ts",
-        "default": "./dist/kith/ui/managed-by/index.js"
-      }
-    },
-    "./kith/ui/react/managed-by": {
-      "import": {
-        "types": "./dist/kith/ui/react/managed-by/index.d.ts",
-        "default": "./dist/kith/ui/react/managed-by/index.js"
-      }
-    },
-    "./kith/ui/astro/managed-by": "./files/ui/astro/kith/ManagedBy.astro",
     "./kith/ui/sign-in": {
       "import": {
-        "types": "./dist/kith/ui/sign-in/index.d.ts",
-        "default": "./dist/kith/ui/sign-in/index.js"
+        "types": "./dist/ui/kith/sign-in.d.ts",
+        "default": "./dist/ui/kith/sign-in.js"
       }
     },
     "./kith/ui/react/sign-in": {
       "import": {
-        "types": "./dist/kith/ui/react/sign-in/index.d.ts",
-        "default": "./dist/kith/ui/react/sign-in/index.js"
+        "types": "./dist/ui/kith/react/sign-in.d.ts",
+        "default": "./dist/ui/kith/react/sign-in.js"
       }
     },
-    "./kith/ui/astro/sign-in": "./files/ui/astro/kith/SignIn.astro",
     "./kith/ui/link-dialog": {
       "import": {
-        "types": "./dist/kith/ui/link-dialog/index.d.ts",
-        "default": "./dist/kith/ui/link-dialog/index.js"
+        "types": "./dist/ui/kith/link-dialog.d.ts",
+        "default": "./dist/ui/kith/link-dialog.js"
       }
     },
     "./kith/ui/react/link-dialog": {
       "import": {
-        "types": "./dist/kith/ui/react/link-dialog/index.d.ts",
-        "default": "./dist/kith/ui/react/link-dialog/index.js"
+        "types": "./dist/ui/kith/react/link-dialog.d.ts",
+        "default": "./dist/ui/kith/react/link-dialog.js"
       }
     },
-    "./kith/ui/astro/link-dialog": "./files/ui/astro/kith/LinkDialog.astro",
     "./ui/stop-notice": {
       "import": {
-        "types": "./dist/ui/stop-notice/index.d.ts",
-        "default": "./dist/ui/stop-notice/index.js"
+        "types": "./dist/ui/stop-notice.d.ts",
+        "default": "./dist/ui/stop-notice.js"
       }
     },
     "./ui/react/stop-notice": {
       "import": {
-        "types": "./dist/ui/react/stop-notice/index.d.ts",
-        "default": "./dist/ui/react/stop-notice/index.js"
+        "types": "./dist/ui/react/stop-notice.d.ts",
+        "default": "./dist/ui/react/stop-notice.js"
       }
     },
-    "./ui/astro/stop-notice": "./files/ui/astro/StopNotice.astro",
     "./ui/stop-sign": {
       "import": {
-        "types": "./dist/ui/stop-sign/index.d.ts",
-        "default": "./dist/ui/stop-sign/index.js"
+        "types": "./dist/ui/stop-sign.d.ts",
+        "default": "./dist/ui/stop-sign.js"
       }
     },
     "./ui/react/stop-sign": {
       "import": {
-        "types": "./dist/ui/react/stop-sign/index.d.ts",
-        "default": "./dist/ui/react/stop-sign/index.js"
+        "types": "./dist/ui/react/stop-sign.d.ts",
+        "default": "./dist/ui/react/stop-sign.js"
       }
     },
-    "./ui/astro/stop-sign": "./files/ui/astro/StopSign.astro",
     "./kith/ui/safety": {
       "import": {
-        "types": "./dist/kith/ui/safety/index.d.ts",
-        "default": "./dist/kith/ui/safety/index.js"
+        "types": "./dist/ui/kith/safety.d.ts",
+        "default": "./dist/ui/kith/safety.js"
       }
     },
     "./kith/ui/react/safety": {
       "import": {
-        "types": "./dist/kith/ui/react/safety/index.d.ts",
-        "default": "./dist/kith/ui/react/safety/index.js"
+        "types": "./dist/ui/kith/react/safety.d.ts",
+        "default": "./dist/ui/kith/react/safety.js"
       }
     },
-    "./kith/ui/astro/safety": "./files/ui/astro/kith/Safety.astro",
     "./ui/rolling": {
       "import": {
-        "types": "./dist/ui/rolling/index.d.ts",
-        "default": "./dist/ui/rolling/index.js"
+        "types": "./dist/ui/rolling.d.ts",
+        "default": "./dist/ui/rolling.js"
       }
     },
-    "./ui/react/rolling": {
-      "import": {
-        "types": "./dist/ui/react/rolling/index.d.ts",
-        "default": "./dist/ui/react/rolling/index.js"
-      }
-    },
-    "./ui/astro/rolling": "./files/ui/astro/Rolling.astro",
     "./ui/offline": {
       "import": {
-        "types": "./dist/ui/offline/index.d.ts",
-        "default": "./dist/ui/offline/index.js"
+        "types": "./dist/ui/offline.d.ts",
+        "default": "./dist/ui/offline.js"
       }
     },
     "./ui/react/offline": {
       "import": {
-        "types": "./dist/ui/react/offline/index.d.ts",
-        "default": "./dist/ui/react/offline/index.js"
+        "types": "./dist/ui/react/offline.d.ts",
+        "default": "./dist/ui/react/offline.js"
       }
     },
-    "./ui/astro/offline": "./files/ui/astro/Offline.astro",
     "./ui/ghost": {
       "import": {
-        "types": "./dist/ui/ghost/index.d.ts",
-        "default": "./dist/ui/ghost/index.js"
+        "types": "./dist/ui/ghost.d.ts",
+        "default": "./dist/ui/ghost.js"
       }
     },
     "./ui/react/ghost": {
       "import": {
-        "types": "./dist/ui/react/ghost/index.d.ts",
-        "default": "./dist/ui/react/ghost/index.js"
+        "types": "./dist/ui/react/ghost.d.ts",
+        "default": "./dist/ui/react/ghost.js"
       }
     },
-    "./ui/astro/ghost": "./files/ui/astro/Ghost.astro",
     "./kith/ui/wiki": {
       "import": {
-        "types": "./dist/kith/ui/wiki/index.d.ts",
-        "default": "./dist/kith/ui/wiki/index.js"
+        "types": "./dist/ui/kith/wiki.d.ts",
+        "default": "./dist/ui/kith/wiki.js"
       }
     },
     "./kith/ui/react/wiki": {
       "import": {
-        "types": "./dist/kith/ui/react/wiki/index.d.ts",
-        "default": "./dist/kith/ui/react/wiki/index.js"
+        "types": "./dist/ui/kith/react/wiki.d.ts",
+        "default": "./dist/ui/kith/react/wiki.js"
       }
     },
-    "./kith/ui/astro/wiki": "./files/ui/astro/kith/Wiki.astro",
     "./kith/ui/tab": {
       "import": {
-        "types": "./dist/kith/ui/tab/index.d.ts",
-        "default": "./dist/kith/ui/tab/index.js"
+        "types": "./dist/ui/kith/tab.d.ts",
+        "default": "./dist/ui/kith/tab.js"
       }
     },
     "./kith/ui/react/tab": {
       "import": {
-        "types": "./dist/kith/ui/react/tab/index.d.ts",
-        "default": "./dist/kith/ui/react/tab/index.js"
+        "types": "./dist/ui/kith/react/tab.d.ts",
+        "default": "./dist/ui/kith/react/tab.js"
       }
     },
-    "./kith/ui/astro/tab": "./files/ui/astro/kith/KithTab.astro",
     "./ui/split": {
       "import": {
-        "types": "./dist/ui/split/index.d.ts",
-        "default": "./dist/ui/split/index.js"
+        "types": "./dist/ui/split.d.ts",
+        "default": "./dist/ui/split.js"
       }
     },
     "./ui/react/split": {
       "import": {
-        "types": "./dist/ui/react/split/index.d.ts",
-        "default": "./dist/ui/react/split/index.js"
+        "types": "./dist/ui/react/split.d.ts",
+        "default": "./dist/ui/react/split.js"
       }
     },
-    "./ui/astro/split": "./files/ui/astro/Split.astro",
     "./kith/ui/people": {
       "import": {
-        "types": "./dist/kith/ui/people/index.d.ts",
-        "default": "./dist/kith/ui/people/index.js"
+        "types": "./dist/ui/kith/people.d.ts",
+        "default": "./dist/ui/kith/people.js"
       }
     },
     "./kith/ui/react/people": {
       "import": {
-        "types": "./dist/kith/ui/react/people/index.d.ts",
-        "default": "./dist/kith/ui/react/people/index.js"
+        "types": "./dist/ui/kith/react/people.d.ts",
+        "default": "./dist/ui/kith/react/people.js"
       }
     },
-    "./kith/ui/astro/people": "./files/ui/astro/kith/CampaignPeople.astro",
     "./ui/first-steps": {
       "import": {
-        "types": "./dist/ui/first-steps/index.d.ts",
-        "default": "./dist/ui/first-steps/index.js"
+        "types": "./dist/ui/first-steps.d.ts",
+        "default": "./dist/ui/first-steps.js"
       }
     },
     "./ui/react/first-steps": {
       "import": {
-        "types": "./dist/ui/react/first-steps/index.d.ts",
-        "default": "./dist/ui/react/first-steps/index.js"
+        "types": "./dist/ui/react/first-steps.d.ts",
+        "default": "./dist/ui/react/first-steps.js"
       }
     },
-    "./ui/astro/first-steps": "./files/ui/astro/FirstSteps.astro",
     "./ui/edit-name": {
       "import": {
-        "types": "./dist/ui/edit-name/index.d.ts",
-        "default": "./dist/ui/edit-name/index.js"
+        "types": "./dist/ui/edit-name.d.ts",
+        "default": "./dist/ui/edit-name.js"
       }
     },
     "./ui/react/edit-name": {
       "import": {
-        "types": "./dist/ui/react/edit-name/index.d.ts",
-        "default": "./dist/ui/react/edit-name/index.js"
+        "types": "./dist/ui/react/edit-name.d.ts",
+        "default": "./dist/ui/react/edit-name.js"
       }
     },
-    "./ui/astro/edit-name": "./files/ui/astro/EditName.astro",
     "./kith/ui/campaign-row": {
       "import": {
-        "types": "./dist/kith/ui/campaign-row/index.d.ts",
-        "default": "./dist/kith/ui/campaign-row/index.js"
+        "types": "./dist/ui/kith/campaign-row.d.ts",
+        "default": "./dist/ui/kith/campaign-row.js"
       }
     },
     "./kith/ui/react/campaign-row": {
       "import": {
-        "types": "./dist/kith/ui/react/campaign-row/index.d.ts",
-        "default": "./dist/kith/ui/react/campaign-row/index.js"
+        "types": "./dist/ui/kith/react/campaign-row.d.ts",
+        "default": "./dist/ui/kith/react/campaign-row.js"
       }
     },
-    "./kith/ui/astro/campaign-row": "./files/ui/astro/kith/CampaignRow.astro",
     "./ui/save-bar": {
       "import": {
-        "types": "./dist/ui/save-bar/index.d.ts",
-        "default": "./dist/ui/save-bar/index.js"
+        "types": "./dist/ui/save-bar.d.ts",
+        "default": "./dist/ui/save-bar.js"
       }
     },
     "./ui/react/save-bar": {
       "import": {
-        "types": "./dist/ui/react/save-bar/index.d.ts",
-        "default": "./dist/ui/react/save-bar/index.js"
+        "types": "./dist/ui/react/save-bar.d.ts",
+        "default": "./dist/ui/react/save-bar.js"
       }
     },
-    "./ui/astro/save-bar": "./files/ui/astro/SaveBar.astro",
-    "./ui/band": {
-      "import": {
-        "types": "./dist/ui/band/index.d.ts",
-        "default": "./dist/ui/band/index.js"
-      }
-    },
-    "./ui/react/band": {
-      "import": {
-        "types": "./dist/ui/react/band/index.d.ts",
-        "default": "./dist/ui/react/band/index.js"
-      }
-    },
-    "./ui/astro/band": "./files/ui/astro/Band.astro",
     "./ui/menu": {
       "import": {
-        "types": "./dist/ui/menu/index.d.ts",
-        "default": "./dist/ui/menu/index.js"
+        "types": "./dist/ui/menu.d.ts",
+        "default": "./dist/ui/menu.js"
       }
     },
     "./ui/react/menu": {
       "import": {
-        "types": "./dist/ui/react/menu/index.d.ts",
-        "default": "./dist/ui/react/menu/index.js"
+        "types": "./dist/ui/react/menu.d.ts",
+        "default": "./dist/ui/react/menu.js"
       }
     },
-    "./ui/astro/menu": "./files/ui/astro/Menu.astro",
     "./worker": {
       "import": {
         "types": "./dist/worker/index.d.ts",
@@ -1100,8 +860,8 @@
     },
     "./kith/worker/packs": {
       "import": {
-        "types": "./dist/kith/worker/packs/index.d.ts",
-        "default": "./dist/kith/worker/packs/index.js"
+        "types": "./dist/worker/kith/packs/index.d.ts",
+        "default": "./dist/worker/kith/packs/index.js"
       }
     },
     "./worker/usage": {
@@ -1112,8 +872,8 @@
     },
     "./worker/usage/browser": {
       "import": {
-        "types": "./dist/worker/usage/browser/index.d.ts",
-        "default": "./dist/worker/usage/browser/index.js"
+        "types": "./dist/worker/usage/browser.d.ts",
+        "default": "./dist/worker/usage/browser.js"
       }
     },
     "./worker/photos": {
@@ -1124,8 +884,8 @@
     },
     "./kith/worker/rooms": {
       "import": {
-        "types": "./dist/kith/worker/rooms/index.d.ts",
-        "default": "./dist/kith/worker/rooms/index.js"
+        "types": "./dist/worker/kith/rooms/index.d.ts",
+        "default": "./dist/worker/kith/rooms/index.js"
       }
     },
     "./worker/d1": {
@@ -1136,8 +896,8 @@
     },
     "./worker/d1/testing": {
       "import": {
-        "types": "./dist/worker/d1/testing/index.d.ts",
-        "default": "./dist/worker/d1/testing/index.js"
+        "types": "./dist/worker/d1/testing.d.ts",
+        "default": "./dist/worker/d1/testing.js"
       }
     },
     "./worker/errors": {
@@ -1148,14 +908,14 @@
     },
     "./worker/errors/browser": {
       "import": {
-        "types": "./dist/worker/errors/browser/index.d.ts",
-        "default": "./dist/worker/errors/browser/index.js"
+        "types": "./dist/worker/errors/browser.d.ts",
+        "default": "./dist/worker/errors/browser.js"
       }
     },
     "./kith/worker": {
       "import": {
-        "types": "./dist/kith/worker/index.d.ts",
-        "default": "./dist/kith/worker/index.js"
+        "types": "./dist/worker/kith/index.d.ts",
+        "default": "./dist/worker/kith/index.js"
       }
     },
     "./package.json": "./package.json"
@@ -1171,15 +931,11 @@
     "provenance": true
   },
   "dependencies": {
-    "@kithtown/api": "workspace:^",
-    "@kithtown/astro": "workspace:^",
-    "@kithtown/bot": "workspace:^",
-    "@kithtown/client": "workspace:^",
-    "@kithtown/core": "workspace:^",
-    "@kithtown/gates": "workspace:^",
-    "@kithtown/rules": "workspace:^",
-    "@kithtown/ui": "workspace:^",
-    "@kithtown/worker": "workspace:^"
+    "@astrojs/sitemap": "^3.7.8",
+    "@randsum/discord": "10.1.0",
+    "@randsum/roller": "~10.1.0",
+    "arctic": "3.7.0",
+    "lit": "^3.3.3"
   },
   "peerDependencies": {
     "@lit-labs/ssr": ">=3",
@@ -1187,8 +943,7 @@
     "astro": "^7.4.0 >=5",
     "mupdf": "^1.28.0",
     "react": ">=18",
-    "satori": ">=0.64",
-    "svelte": ">=5"
+    "satori": ">=0.64"
   },
   "peerDependenciesMeta": {
     "@lit-labs/ssr": {
@@ -1208,12 +963,20 @@
     },
     "satori": {
       "optional": true
-    },
-    "svelte": {
-      "optional": true
     }
   },
   "engines": {
     "node": ">=22.14"
+  },
+  "devDependencies": {
+    "@kithtown/api": "workspace:*",
+    "@kithtown/astro": "workspace:*",
+    "@kithtown/bot": "workspace:*",
+    "@kithtown/client": "workspace:*",
+    "@kithtown/core": "workspace:*",
+    "@kithtown/gates": "workspace:*",
+    "@kithtown/rules": "workspace:*",
+    "@kithtown/ui": "workspace:*",
+    "@kithtown/worker": "workspace:*"
   }
 }

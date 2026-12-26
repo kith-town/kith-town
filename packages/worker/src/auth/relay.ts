@@ -190,10 +190,8 @@ export async function relayFor(
   const relayed: Relayed = {
     site: ask.site,
     challenge,
-    pages: {
-      signIn: c.config.handOff?.relayPages?.signIn ?? '/sign-in/',
-      reset: c.config.handOff?.relayPages?.reset ?? '/reset-password/'
-    }
+    // The sibling's pages the emails link to, given `?token=`: one confirms an address, one sets a new password.
+    pages: { signIn: '/sign-in/', reset: '/reset-password/' }
   }
   // As the visitor's own request, from the sibling's address: its emails
   // link to the sibling's pages, its limits count the visitor's address.

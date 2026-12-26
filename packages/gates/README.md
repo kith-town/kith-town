@@ -1,10 +1,10 @@
-# @kithtown/gates
+# kithtown/gates
 
 One list of every check an SRD site runs. `bun run check`, pre-push and CI all read the same registry with a different profile, so no path skips a gate. Checks run in parallel and end in a pass/fail table; a failure prints the registry's fix above the check's own output.
 
 ```ts
 // gates.config.ts under Bun; gates.config.mjs where Node runs it (Node before 22.18 can't read .ts)
-import { defineGates } from '@kithtown/gates'
+import { defineGates } from 'kithtown/gates'
 
 export default defineGates({
   profiles: ['full', 'fast', 'ci'],
@@ -31,13 +31,13 @@ kithtown-gates --list
 kithtown-gates hygiene               # the kit's own gates, below
 ```
 
-## One format (`@kithtown/gates/biome`)
+## One format (`kithtown/gates/biome`)
 
 How every Kith Framework repo's code is laid out, as a Biome config to extend: 2 spaces, 100 columns, single quotes (in CSS too), no semicolons, no trailing commas, bare arrow parameters. A site adds its own lint rules and never sets a formatter option of its own, so code moves between the kit and the sites with no reformatting.
 
 ```jsonc
 // biome.jsonc
-{ "extends": ["jrvs-works-ci/biome", "@kithtown/gates/biome"] }
+{ "extends": ["jrvs-works-ci/biome", "kithtown/gates/biome"] }
 ```
 
 ## Library
@@ -51,7 +51,7 @@ How every Kith Framework repo's code is laid out, as a Biome config to extend: 2
 A check runs a command (`cmd`) or a function in-process (`run`). The kit's built-in gates are `run` checks: each factory returns a whole registry entry, so a site configures one in `gates.config.ts` and keeps no script of its own. Each takes `profiles` and, optionally, `areas`, `id`, `guards` and `fix`.
 
 ```ts
-import { defineGates, fileSize, migrations, testLayout } from '@kithtown/gates'
+import { defineGates, fileSize, migrations, testLayout } from 'kithtown/gates'
 
 const ALL = ['full', 'fast', 'ci']
 export default defineGates({
@@ -82,15 +82,15 @@ A scanning gate takes a `floor` (it fails when it scanned fewer files than that,
 ## Hygiene gates
 
 - No rules text: no file under `rules/` (where a site checks out the private rules text) is tracked by git.
-- One way to Discord: sites reach Discord through `@kithtown/bot`, never `@randsum/discord` (no import, no dependency).
+- One way to Discord: sites reach Discord through `kithtown/bot`, never `@randsum/discord` (no import, no dependency).
 
-## Playwright (`@kithtown/gates/playwright`)
+## Playwright (`kithtown/gates/playwright`)
 
 The kit's half of a site's browser specs. The preset, axe scan, `shot` and `gallery` are generic and live in `jrvs-works-ci/playwright`; this adds what only kit sites agree on.
 
 ```ts
 import { scanPages } from 'jrvs-works-ci/playwright/axe'
-import { kitSettled, needlessScroll } from '@kithtown/gates/playwright'
+import { kitSettled, needlessScroll } from 'kithtown/gates/playwright'
 
 const { violations } = await scanPages({ browser, baseURL, pages: ['/'], settled: kitSettled })
 await page.goto('/about/')
@@ -107,13 +107,13 @@ expect(await needlessScroll(page)).toEqual([])
   `room: false` is for a page that fills the window by design (an empty map): only its footer is held. Drawn is text, a picture, a control, a rule or a painted box with nothing drawn in it, read through shadow roots. A painted box with content counts down to its last content only, since a page's own ground is one: raise `room` for a page that ends in a tall panel. Wait until the page has drawn before calling it; it goes to the foot itself, and waits for what mounts there.
 - `bundleTotals(page)`: the JavaScript the page has loaded (each chunk under `prefix`, default `/_astro/`, once, uncompressed, from Resource Timing), for a spec to hold to a budget. A dev server serves modules from source, so measure a production build.
 
-## Workers Builds (`@kithtown/gates/workers-builds`)
+## Workers Builds (`kithtown/gates/workers-builds`)
 
 Cloudflare Workers Builds runs one command per dashboard line; point each at a script in the site's repo, so what a build does is reviewed in git. `deployPreset` is the whole command table most sites need, from their settings:
 
 ```ts
 // tools/workers-builds.ts
-import { deployPreset, nodeShell, workersBuilds } from '@kithtown/gates/workers-builds'
+import { deployPreset, nodeShell, workersBuilds } from 'kithtown/gates/workers-builds'
 
 const run = workersBuilds(
   deployPreset({
@@ -143,6 +143,6 @@ It gives `build` (the site's build with its commit, and off production its Previ
 
 ### The last release's files (`kithtown gates carry-assets`)
 
-A Worker version serves only its own files, so for a minute or two after a deploy a browser holding the old HTML asks for a stylesheet that went with the old release, and shows a bare page. `carry-assets <build folder> --site=https://lantern.town --prefix=/_astro/` copies the live release's hashed files into the build before it ships, and writes `/release-assets.json`, the list the next deploy reads. A file goes a day after the release that replaced it. A live site it can't read is a line in the log, never a failed deploy. New HTML that asks a location still on the old release is `firstLoadHeadScript`'s to catch (`@kithtown/worker/errors/browser`).
+A Worker version serves only its own files, so for a minute or two after a deploy a browser holding the old HTML asks for a stylesheet that went with the old release, and shows a bare page. `carry-assets <build folder> --site=https://lantern.town --prefix=/_astro/` copies the live release's hashed files into the build before it ships, and writes `/release-assets.json`, the list the next deploy reads. A file goes a day after the release that replaced it. A live site it can't read is a line in the log, never a failed deploy. New HTML that asks a location still on the old release is `firstLoadHeadScript`'s to catch (`kithtown/worker/errors/browser`).
 
 Runs under Node 20+ and Bun. MIT. Part of [the Kith Framework](https://dev.kith.town).

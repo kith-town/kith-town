@@ -234,29 +234,6 @@ export const RECORDS: Specimens = {
       markup: html`<st-campaign-card variant="member" waiting=${waiting}></st-campaign-card>`
     }))
   ],
-  'st-data-table': [
-    {
-      state: 'sortable, sorted',
-      markup: html`<st-data-table><table>
-        <thead><tr><th data-sort="text">Table</th><th data-sort="number">Seats</th><th>Next</th></tr></thead>
-        <tbody>
-          <tr><td><a href="#a">Hull Breach</a></td><td>4</td><td>Friday</td></tr>
-          <tr><td><a href="#b">The Drowned Lantern</a></td><td>3</td><td>Sunday</td></tr>
-        </tbody>
-      </table></st-data-table>`,
-      act: element => element.querySelector('button')?.click()
-    },
-    {
-      state: 'cards on a phone',
-      markup: html`<st-data-table cards label="People"><table>
-        <thead><tr><th>Person</th><th>Attendance</th><th>Characters</th></tr></thead>
-        <tbody>
-          <tr><td>Ada Grey</td><td>3 of 3</td><td>Wren Ashby</td></tr>
-          <tr><td>Bram Coil</td><td>1 of 3</td><td></td></tr>
-        </tbody>
-      </table></st-data-table>`
-    }
-  ],
   'st-save-bar': [
     ...(['unsaved', 'saving', 'saved', 'failed'] as const).map(state => ({
       state,
@@ -390,13 +367,6 @@ export const RECORDS: Specimens = {
       state: 'open, not saved',
       markup: html`<h2><st-edit-name value="The Salt Road" label="Campaign name" editable error="Kith.town isn’t answering just now."></st-edit-name></h2>`,
       act: notSaved
-    }
-  ],
-  'st-managed-by': [
-    {
-      state: 'linked and inviting',
-      markup: html`<p><st-managed-by name="The Drowned Lantern" href="#kith"></st-managed-by></p>
-        <p><st-managed-by></st-managed-by></p>`
     }
   ],
   'st-campaign-row': [

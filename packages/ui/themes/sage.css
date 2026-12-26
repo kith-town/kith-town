@@ -3,7 +3,7 @@
  * rubric red for marks, Familjen Grotesk and IBM Plex Mono, a dot grid.
  * It sets only --st-* role tokens; the site loads the fonts.
  *
- *   <link rel="stylesheet" href="…/@kithtown/ui/themes/sage.css">
+ *   <link rel="stylesheet" href="…/kithtown/ui/themes/sage.css">
  *
  * Light by default and dark when the system asks, on :root. Force one with
  * data-st-mode="light" or "dark" on <html> (or any element, for a section).

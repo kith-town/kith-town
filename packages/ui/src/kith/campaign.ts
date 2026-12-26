@@ -3,8 +3,7 @@
 // column and a side rail.
 // What differs by role is what the site puts in each slot, never the layout.
 // The first tab (Overview) is the campaign's home, and its main column opens
-// on the Kith.town section (`<st-campaign-card variant="member">`), or, for a
-// campaign not on Kith.town yet, an `<st-managed-by>` line, for every role.
+// on the Kith.town section (`<st-campaign-card variant="member">`), for every role.
 // An invite to join (its link, or the button that makes one) is the rail's
 // first section on the site's own campaign pages, so inviting is in one place
 // whatever tab is open.

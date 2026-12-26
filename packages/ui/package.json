@@ -1,7 +1,8 @@
 {
   "name": "@kithtown/ui",
-  "description": "The SRD sites' shared UI as Lit web components, themed per site through --st-* role tokens, with React, Svelte and Astro wrappers",
+  "description": "The SRD sites' shared UI as Lit web components, themed per site through --st-* role tokens, with React and Astro wrappers",
   "version": "5.5.0",
+  "private": true,
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -61,12 +62,6 @@
         "default": "./dist/confirm.js"
       }
     },
-    "./data-table": {
-      "import": {
-        "types": "./dist/data-table.d.ts",
-        "default": "./dist/data-table.js"
-      }
-    },
     "./dialog": {
       "import": {
         "types": "./dist/dialog.d.ts",
@@ -95,12 +90,6 @@
       "import": {
         "types": "./dist/focus.d.ts",
         "default": "./dist/focus.js"
-      }
-    },
-    "./arrive": {
-      "import": {
-        "types": "./dist/arrive.d.ts",
-        "default": "./dist/arrive.js"
       }
     },
     "./roving": {
@@ -229,28 +218,10 @@
         "default": "./dist/react/backup-tools.js"
       }
     },
-    "./react/box": {
-      "import": {
-        "types": "./dist/react/box.d.ts",
-        "default": "./dist/react/box.js"
-      }
-    },
     "./react/button": {
       "import": {
         "types": "./dist/react/button.d.ts",
         "default": "./dist/react/button.js"
-      }
-    },
-    "./react/checkbox": {
-      "import": {
-        "types": "./dist/react/checkbox.d.ts",
-        "default": "./dist/react/checkbox.js"
-      }
-    },
-    "./react/citation": {
-      "import": {
-        "types": "./dist/react/citation.d.ts",
-        "default": "./dist/react/citation.js"
       }
     },
     "./react/confirm": {
@@ -259,34 +230,10 @@
         "default": "./dist/react/confirm.js"
       }
     },
-    "./react/data-table": {
-      "import": {
-        "types": "./dist/react/data-table.d.ts",
-        "default": "./dist/react/data-table.js"
-      }
-    },
     "./react/dialog": {
       "import": {
         "types": "./dist/react/dialog.d.ts",
         "default": "./dist/react/dialog.js"
-      }
-    },
-    "./react/discord-reply": {
-      "import": {
-        "types": "./dist/react/discord-reply.d.ts",
-        "default": "./dist/react/discord-reply.js"
-      }
-    },
-    "./react/field": {
-      "import": {
-        "types": "./dist/react/field.d.ts",
-        "default": "./dist/react/field.js"
-      }
-    },
-    "./react/select": {
-      "import": {
-        "types": "./dist/react/select.d.ts",
-        "default": "./dist/react/select.js"
       }
     },
     "./react/footer": {
@@ -301,12 +248,6 @@
         "default": "./dist/react/inbox-item.js"
       }
     },
-    "./react/install-prompt": {
-      "import": {
-        "types": "./dist/react/install-prompt.d.ts",
-        "default": "./dist/react/install-prompt.js"
-      }
-    },
     "./react/jrvs-works-stamp": {
       "import": {
         "types": "./dist/react/jrvs-works-stamp.d.ts",
@@ -319,46 +260,10 @@
         "default": "./dist/react/kithtown-stamp.js"
       }
     },
-    "./react/tip-jar": {
-      "import": {
-        "types": "./dist/react/tip-jar.d.ts",
-        "default": "./dist/react/tip-jar.js"
-      }
-    },
     "./react/month": {
       "import": {
         "types": "./dist/react/month.d.ts",
         "default": "./dist/react/month.js"
-      }
-    },
-    "./react/note": {
-      "import": {
-        "types": "./dist/react/note.d.ts",
-        "default": "./dist/react/note.js"
-      }
-    },
-    "./react/page": {
-      "import": {
-        "types": "./dist/react/page.d.ts",
-        "default": "./dist/react/page.js"
-      }
-    },
-    "./react/popover": {
-      "import": {
-        "types": "./dist/react/popover.d.ts",
-        "default": "./dist/react/popover.js"
-      }
-    },
-    "./react/prose": {
-      "import": {
-        "types": "./dist/react/prose.d.ts",
-        "default": "./dist/react/prose.js"
-      }
-    },
-    "./react/radio": {
-      "import": {
-        "types": "./dist/react/radio.d.ts",
-        "default": "./dist/react/radio.js"
       }
     },
     "./react/search": {
@@ -373,12 +278,6 @@
         "default": "./dist/react/segmented.js"
       }
     },
-    "./react/state": {
-      "import": {
-        "types": "./dist/react/state.d.ts",
-        "default": "./dist/react/state.js"
-      }
-    },
     "./react/status": {
       "import": {
         "types": "./dist/react/status.d.ts",
@@ -391,46 +290,10 @@
         "default": "./dist/react/switch.js"
       }
     },
-    "./react/tab": {
-      "import": {
-        "types": "./dist/react/tab.d.ts",
-        "default": "./dist/react/tab.js"
-      }
-    },
-    "./react/tab-list": {
-      "import": {
-        "types": "./dist/react/tab-list.d.ts",
-        "default": "./dist/react/tab-list.js"
-      }
-    },
-    "./react/tab-panel": {
-      "import": {
-        "types": "./dist/react/tab-panel.d.ts",
-        "default": "./dist/react/tab-panel.js"
-      }
-    },
-    "./react/tabs": {
-      "import": {
-        "types": "./dist/react/tabs.d.ts",
-        "default": "./dist/react/tabs.js"
-      }
-    },
     "./react/theme-toggle": {
       "import": {
         "types": "./dist/react/theme-toggle.d.ts",
         "default": "./dist/react/theme-toggle.js"
-      }
-    },
-    "./react/toaster": {
-      "import": {
-        "types": "./dist/react/toaster.d.ts",
-        "default": "./dist/react/toaster.js"
-      }
-    },
-    "./react/tooltip": {
-      "import": {
-        "types": "./dist/react/tooltip.d.ts",
-        "default": "./dist/react/tooltip.js"
       }
     },
     "./search": {
@@ -473,18 +336,6 @@
       "import": {
         "types": "./dist/state.d.ts",
         "default": "./dist/state.js"
-      }
-    },
-    "./svelte": {
-      "import": {
-        "types": "./dist/svelte.d.ts",
-        "default": "./dist/svelte.js"
-      }
-    },
-    "./kith/svelte": {
-      "import": {
-        "types": "./dist/kith/svelte.d.ts",
-        "default": "./dist/kith/svelte.js"
       }
     },
     "./switch": {
@@ -535,43 +386,19 @@
         "default": "./dist/tooltip.js"
       }
     },
-    "./astro/box": "./astro/Box.astro",
-    "./astro/data-table": "./astro/DataTable.astro",
-    "./astro/inbox-item": "./astro/InboxItem.astro",
-    "./astro/month": "./astro/Month.astro",
     "./astro/page": "./astro/Page.astro",
     "./astro/button": "./astro/Button.astro",
-    "./astro/field": "./astro/Field.astro",
-    "./astro/select": "./astro/Select.astro",
-    "./astro/status": "./astro/Status.astro",
-    "./astro/switch": "./astro/Switch.astro",
-    "./astro/tabs": "./astro/Tabs.astro",
-    "./astro/tab-panel": "./astro/TabPanel.astro",
-    "./astro/tab-list": "./astro/TabList.astro",
     "./astro/segmented": "./astro/Segmented.astro",
-    "./astro/tooltip": "./astro/Tooltip.astro",
-    "./astro/dialog": "./astro/Dialog.astro",
-    "./astro/confirm": "./astro/Confirm.astro",
-    "./astro/popover": "./astro/Popover.astro",
-    "./astro/toaster": "./astro/Toaster.astro",
     "./astro/state": "./astro/State.astro",
     "./astro/citation": "./astro/Citation.astro",
-    "./astro/search": "./astro/Search.astro",
     "./astro/prose": "./astro/Prose.astro",
     "./astro/note": "./astro/Note.astro",
-    "./astro/account-menu": "./astro/AccountMenu.astro",
     "./astro/install-prompt": "./astro/InstallPrompt.astro",
     "./astro/footer": "./astro/Footer.astro",
     "./astro/jrvs-works-stamp": "./astro/JrvsWorksStamp.astro",
     "./astro/kithtown-stamp": "./astro/KithTownStamp.astro",
-    "./astro/tip-jar": "./astro/TipJar.astro",
-    "./astro/tab": "./astro/Tab.astro",
     "./astro/theme-toggle": "./astro/ThemeToggle.astro",
     "./astro/discord-reply": "./astro/DiscordReply.astro",
-    "./astro/backup-tools": "./astro/BackupTools.astro",
-    "./astro/checkbox": "./astro/Checkbox.astro",
-    "./astro/radio": "./astro/Radio.astro",
-    "./data-table.css": "./css/data-table.css",
     "./themes/sage.css": "./themes/sage.css",
     "./themes/lantern.css": "./themes/lantern.css",
     "./prose.css": "./css/prose.css",
@@ -592,13 +419,6 @@
         "default": "./dist/sheet.js"
       }
     },
-    "./react/sheet": {
-      "import": {
-        "types": "./dist/react/sheet.d.ts",
-        "default": "./dist/react/sheet.js"
-      }
-    },
-    "./astro/sheet": "./astro/Sheet.astro",
     "./share": {
       "import": {
         "types": "./dist/share.d.ts",
@@ -611,7 +431,6 @@
         "default": "./dist/react/share.js"
       }
     },
-    "./astro/share": "./astro/Share.astro",
     "./kith/campaign-card": {
       "import": {
         "types": "./dist/kith/campaign-card.d.ts",
@@ -624,33 +443,12 @@
         "default": "./dist/kith/react/campaign-card.js"
       }
     },
-    "./kith/astro/campaign-card": "./astro/kith/CampaignCard.astro",
     "./kith/campaign": {
       "import": {
         "types": "./dist/kith/campaign.d.ts",
         "default": "./dist/kith/campaign.js"
       }
     },
-    "./kith/react/campaign": {
-      "import": {
-        "types": "./dist/kith/react/campaign.d.ts",
-        "default": "./dist/kith/react/campaign.js"
-      }
-    },
-    "./kith/astro/campaign": "./astro/kith/Campaign.astro",
-    "./kith/managed-by": {
-      "import": {
-        "types": "./dist/kith/managed-by.d.ts",
-        "default": "./dist/kith/managed-by.js"
-      }
-    },
-    "./kith/react/managed-by": {
-      "import": {
-        "types": "./dist/kith/react/managed-by.d.ts",
-        "default": "./dist/kith/react/managed-by.js"
-      }
-    },
-    "./kith/astro/managed-by": "./astro/kith/ManagedBy.astro",
     "./kith/sign-in": {
       "import": {
         "types": "./dist/kith/sign-in.d.ts",
@@ -663,7 +461,6 @@
         "default": "./dist/kith/react/sign-in.js"
       }
     },
-    "./kith/astro/sign-in": "./astro/kith/SignIn.astro",
     "./kith/link-dialog": {
       "import": {
         "types": "./dist/kith/link-dialog.d.ts",
@@ -676,7 +473,6 @@
         "default": "./dist/kith/react/link-dialog.js"
       }
     },
-    "./kith/astro/link-dialog": "./astro/kith/LinkDialog.astro",
     "./stop-notice": {
       "import": {
         "types": "./dist/stop-notice.d.ts",
@@ -689,7 +485,6 @@
         "default": "./dist/react/stop-notice.js"
       }
     },
-    "./astro/stop-notice": "./astro/StopNotice.astro",
     "./stop-sign": {
       "import": {
         "types": "./dist/stop-sign.d.ts",
@@ -702,7 +497,6 @@
         "default": "./dist/react/stop-sign.js"
       }
     },
-    "./astro/stop-sign": "./astro/StopSign.astro",
     "./kith/safety": {
       "import": {
         "types": "./dist/kith/safety.d.ts",
@@ -715,20 +509,12 @@
         "default": "./dist/kith/react/safety.js"
       }
     },
-    "./kith/astro/safety": "./astro/kith/Safety.astro",
     "./rolling": {
       "import": {
         "types": "./dist/rolling.d.ts",
         "default": "./dist/rolling.js"
       }
     },
-    "./react/rolling": {
-      "import": {
-        "types": "./dist/react/rolling.d.ts",
-        "default": "./dist/react/rolling.js"
-      }
-    },
-    "./astro/rolling": "./astro/Rolling.astro",
     "./offline": {
       "import": {
         "types": "./dist/offline.d.ts",
@@ -741,7 +527,6 @@
         "default": "./dist/react/offline.js"
       }
     },
-    "./astro/offline": "./astro/Offline.astro",
     "./ghost": {
       "import": {
         "types": "./dist/ghost.d.ts",
@@ -754,7 +539,6 @@
         "default": "./dist/react/ghost.js"
       }
     },
-    "./astro/ghost": "./astro/Ghost.astro",
     "./kith/wiki": {
       "import": {
         "types": "./dist/kith/wiki.d.ts",
@@ -767,7 +551,6 @@
         "default": "./dist/kith/react/wiki.js"
       }
     },
-    "./kith/astro/wiki": "./astro/kith/Wiki.astro",
     "./kith/tab": {
       "import": {
         "types": "./dist/kith/tab.d.ts",
@@ -780,7 +563,6 @@
         "default": "./dist/kith/react/tab.js"
       }
     },
-    "./kith/astro/tab": "./astro/kith/KithTab.astro",
     "./split": {
       "import": {
         "types": "./dist/split.d.ts",
@@ -793,7 +575,6 @@
         "default": "./dist/react/split.js"
       }
     },
-    "./astro/split": "./astro/Split.astro",
     "./kith/people": {
       "import": {
         "types": "./dist/kith/people.d.ts",
@@ -806,7 +587,6 @@
         "default": "./dist/kith/react/people.js"
       }
     },
-    "./kith/astro/people": "./astro/kith/CampaignPeople.astro",
     "./first-steps": {
       "import": {
         "types": "./dist/first-steps.d.ts",
@@ -819,7 +599,6 @@
         "default": "./dist/react/first-steps.js"
       }
     },
-    "./astro/first-steps": "./astro/FirstSteps.astro",
     "./edit-name": {
       "import": {
         "types": "./dist/edit-name.d.ts",
@@ -832,7 +611,6 @@
         "default": "./dist/react/edit-name.js"
       }
     },
-    "./astro/edit-name": "./astro/EditName.astro",
     "./kith/campaign-row": {
       "import": {
         "types": "./dist/kith/campaign-row.d.ts",
@@ -845,7 +623,6 @@
         "default": "./dist/kith/react/campaign-row.js"
       }
     },
-    "./kith/astro/campaign-row": "./astro/kith/CampaignRow.astro",
     "./save-bar": {
       "import": {
         "types": "./dist/save-bar.d.ts",
@@ -858,20 +635,6 @@
         "default": "./dist/react/save-bar.js"
       }
     },
-    "./astro/save-bar": "./astro/SaveBar.astro",
-    "./band": {
-      "import": {
-        "types": "./dist/band.d.ts",
-        "default": "./dist/band.js"
-      }
-    },
-    "./react/band": {
-      "import": {
-        "types": "./dist/react/band.d.ts",
-        "default": "./dist/react/band.js"
-      }
-    },
-    "./astro/band": "./astro/Band.astro",
     "./menu": {
       "import": {
         "types": "./dist/menu.d.ts",
@@ -883,8 +646,7 @@
         "types": "./dist/react/menu.d.ts",
         "default": "./dist/react/menu.js"
       }
-    },
-    "./astro/menu": "./astro/Menu.astro"
+    }
   },
   "scripts": {
     "build": "bun -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && bunup && bun scripts/tag-types.ts",
@@ -899,8 +661,7 @@
   "peerDependencies": {
     "@lit-labs/ssr": ">=3",
     "astro": ">=5",
-    "react": ">=18",
-    "svelte": ">=5"
+    "react": ">=18"
   },
   "peerDependenciesMeta": {
     "@lit-labs/ssr": {
@@ -910,9 +671,6 @@
       "optional": true
     },
     "react": {
-      "optional": true
-    },
-    "svelte": {
       "optional": true
     }
   },
@@ -926,11 +684,6 @@
     "axe-core": "4.14.1",
     "jrvs-works-ci": "github:alxjrvs/ci#v1",
     "react": "19.3.1",
-    "react-dom": "19.3.1",
-    "svelte": "5.61.1"
-  },
-  "publishConfig": {
-    "access": "public",
-    "provenance": true
+    "react-dom": "19.3.1"
   }
 }

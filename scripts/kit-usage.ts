@@ -8,8 +8,8 @@
  *   bun scripts/kit-usage.ts ../duality-town # these checkouts instead
  *   bun scripts/kit-usage.ts --json          # the unused lists as JSON
  *
- * Kith (`apps/kith`) counts as a site; dev.kith.town and the Storybook, which
- * show every piece by design, do not. A UI element is used through any of its
+ * Kith (`apps/kith`) counts as a site; dev.kith.town, which shows pieces by
+ * design, does not. A UI element is used through any of its
  * entries (`ui/<el>`, `ui/react/<el>`, `ui/astro/<el>`) or its tag (`<st-<el>`)
  * in a site's own source. Kith.town's own pieces are the same two kinds under
  * `kith/`. A subpath another kit package imports is in use too: dropping it
@@ -64,7 +64,7 @@ export function uiPieces(files: readonly string[], area: 'kith' | '' = ''): Piec
   // Each element's import, under the framework's name and the block's own.
   const roots = area === '' ? ['kithtown/ui'] : ['kithtown/kith/ui', '@kithtown/ui/kith']
   return files
-    .filter(f => f.endsWith('.ts') && !['index.ts', 'ssr.ts', 'svelte.ts'].includes(f))
+    .filter(f => f.endsWith('.ts') && !['index.ts', 'ssr.ts'].includes(f))
     .map(f => f.slice(0, -3))
     .map(el => ({
       name: area === '' ? `ui/${el}` : `kith/ui/${el}`,

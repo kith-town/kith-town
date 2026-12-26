@@ -2,6 +2,7 @@
   "name": "@kithtown/client",
   "description": "Kith's /v1 API for other products: its OpenAPI contract, the types of every answer, and a typed client",
   "version": "5.5.0",
+  "private": true,
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -38,9 +39,5 @@
     "build": "bun -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && bunup",
     "test": "bun test",
     "typecheck": "bun check --no-script -p ."
-  },
-  "publishConfig": {
-    "access": "public",
-    "provenance": true
   }
 }

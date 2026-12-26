@@ -73,23 +73,6 @@ describe('kithClient', () => {
     expect(f.seen[1]?.body).toBe('{"id":"press-01"}')
   })
 
-  test("puts the person's own character on a campaign", async () => {
-    const f = fake(200, { ok: true })
-    const client = kithClient({ baseUrl: 'https://kith.test/api/v1', fetch: f.fetch })
-    expect(
-      await client.character('camp/1', { name: 'Marlowe', sheetUrl: 'https://example.test/s' })
-    ).toEqual({ ok: true })
-    const [sent] = f.seen
-    expect(sent).toMatchObject({
-      method: 'PUT',
-      url: 'https://kith.test/api/v1/homes/camp%2F1/character'
-    })
-    expect(JSON.parse(sent?.body ?? '')).toEqual({
-      name: 'Marlowe',
-      sheetUrl: 'https://example.test/s'
-    })
-  })
-
   test("asks for a site campaign's Kith side", async () => {
     const f = fake(201, { campaignId: 'the-salt-road' })
     const client = kithClient({ baseUrl: 'https://kith.test/api/v1', fetch: f.fetch })
@@ -99,29 +82,6 @@ describe('kithClient', () => {
     const [sent] = f.seen
     expect(sent).toMatchObject({ method: 'POST', url: 'https://kith.test/api/v1/site-campaigns' })
     expect(JSON.parse(sent?.body ?? '')).toEqual({ siteCampaignId: 'g-9', name: 'The Salt Road' })
-  })
-
-  test('still takes a seat as sites asked for one before they could say', async () => {
-    const f = fake(200, { campaignId: 'c1', outcome: 'seated' })
-    await kithClient({ baseUrl: 'https://kith.test/api/v1', fetch: f.fetch }).seat('c1')
-    expect(f.seen[0]?.body).toBe('{}')
-    expect(f.seen[0]?.headers.get('content-type')).toBe('application/json')
-  })
-
-  test("takes a site's invitee's seat, saying they were invited", async () => {
-    const f = fake(200, { campaignId: 'c/1', outcome: 'seated' })
-    const client = kithClient({ baseUrl: 'https://kith.test/api/v1', fetch: f.fetch })
-    expect(await client.seat('c/1', { invited: true })).toEqual({
-      campaignId: 'c/1',
-      outcome: 'seated'
-    })
-    const [sent] = f.seen
-    expect(sent).toMatchObject({
-      method: 'PUT',
-      url: 'https://kith.test/api/v1/campaigns/c%2F1/seat',
-      body: '{"invited":true}'
-    })
-    expect(sent?.headers.get('content-type')).toBe('application/json')
   })
 
   test('throws a refusal as a KithError with its code', async () => {
@@ -161,20 +121,12 @@ describe('the contract', () => {
     const client = kithClient({ baseUrl: 'https://kith.test/api/v1', fetch: f.fetch })
     await Promise.all([
       client.me(),
-      client.circle('x'),
-      client.agenda(),
-      client.campaigns(),
       client.campaign('x'),
-      client.roster('x'),
-      client.campaignSessions('x'),
+      client.campaignTable('x'),
       client.session('x'),
       client.poll('x'),
       client.rsvp('x', { intent: 'out' }),
-      client.answerPoll('x', { dates: [] }),
-      client.directory(),
-      client.stop('x'),
-      client.seat('x', { invited: true }),
-      client.leave('x', { removed: true })
+      client.stop('x')
     ])
     const routes = doc.paths as Record<string, Record<string, unknown>>
     for (const sent of f.seen) {
@@ -198,9 +150,9 @@ describe('the contract', () => {
 
 describe('kithGateway', () => {
   test('calls the binding under /v1, naming the person', async () => {
-    const f = fake(200, { campaigns: [] })
-    await kithGateway({ fetch: f.fetch }, '300000000000000003').campaigns()
-    expect(f.seen[0]?.url).toBe('https://kith/v1/campaigns')
+    const f = fake(200, {})
+    await kithGateway({ fetch: f.fetch }, '300000000000000003').me()
+    expect(f.seen[0]?.url).toBe('https://kith/v1/me')
     expect(f.seen[0]?.headers.get(KITH_VIEWER_HEADER)).toBe('300000000000000003')
   })
 

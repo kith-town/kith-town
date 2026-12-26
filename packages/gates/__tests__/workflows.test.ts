@@ -42,17 +42,15 @@ describe('aggregator', () => {
     expect(checkAggregator(ctx(files), { job: 'gate', ruleset }).failures).toEqual([])
   })
 
-  test('names an ungated job, a stray need, a stale exemption, a missing requirement and workflow', () => {
+  test('names an ungated job, a stray need, a missing requirement and workflow', () => {
     const files = [ci({ a: {}, b: {}, c: {}, gate: { needs: ['a', 'ghost', 'c'] } })]
     const { failures } = checkAggregator(ctx(files, { exists: () => false }), {
       job: 'gate',
-      ungated: { c: 'why' },
       ruleset: { ...ruleset, requires: ['CodeQL', 'Other'] }
     })
     expect(failures).toEqual([
       'job `b` is NOT in `gate.needs`: it can never fail the required check. Add it to .github/workflows/ci.yml → gate → needs.',
       '`gate.needs` lists `ghost`, which is not a job.',
-      '`c` is exempted as ungated but IS gated: drop the exemption.',
       'the `main` ruleset in ruleset.ts does not require `gate`: the aggregate gate would block nothing.',
       '.github/workflows/codeql.yml is missing, but the `main` ruleset still waits on `CodeQL`. Restore it, or drop the gate from ruleset.ts in the change that removes it from the ruleset.',
       "the `main` ruleset waits on `Other`, which no workflow is known to produce: add it to the aggregator's ruleset.workflows in gates.config.ts."

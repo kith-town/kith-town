@@ -173,16 +173,6 @@ export const LAYOUT: Specimens = {
       markup: html`<st-ghost box style="--st-ghost-width: 8rem"></st-ghost><st-ghost label=""></st-ghost>`
     }
   ],
-  'st-band': [
-    {
-      state: 'quiet',
-      markup: html`<st-band>Draft restored.<st-button slot="action" size="sm">Start over</st-button></st-band>`
-    },
-    {
-      state: 'danger',
-      markup: html`<st-band tone="danger">Last lantern gone out.<st-button slot="action" size="sm">Relight</st-button></st-band>`
-    }
-  ],
   'st-menu': [
     {
       state: 'closed',

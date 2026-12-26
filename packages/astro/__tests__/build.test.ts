@@ -209,12 +209,6 @@ describe('an Astro build with kithtown()', () => {
     expect(text).toContain('X-Frame-Options: DENY')
     // JSON-LD is data: never hashed.
     expect(text.match(/'sha256-/g)).toHaveLength(1)
-    const error = await run({ hashInlineScripts: true, maxInlineScripts: 0 }).catch(
-      (e: unknown) => e
-    )
-    expect((error as BuildRefusal).problems).toEqual([
-      "1 distinct inline scripts (at most 0): load a page's own script by URL"
-    ])
   }, 60_000)
 
   test('refuses a redirect chain before the build starts', async () => {

@@ -13,6 +13,7 @@ export const WORKERS_DEFAULTS: {
   readonly entry: string
   readonly scripts: readonly string[]
   readonly sameScripts: readonly string[]
+  /** Keys every Worker sets to the same value, as `wrangler.jsonc` spells them. */
   readonly sharedKeys: readonly string[]
   readonly types: string
 } = {
@@ -41,11 +42,6 @@ export interface WorkersOptions extends GateEntry {
   readonly scripts?: readonly string[]
   /** Scripts that read the same in every Worker. Default `deploy`. */
   readonly sameScripts?: readonly string[]
-  /**
-   * Keys every Worker sets to the same value, as `wrangler.jsonc` spells them. Default the
-   * compatibility date and flags, `observability` and `upload_source_maps`.
-   */
-  readonly sharedKeys?: readonly string[]
   /**
    * The `Env` types `wrangler types` writes, which each `wrangler.jsonc` Worker commits; `false` for
    * none. Default `worker-configuration.d.ts`. `cf workers types` writes to the ignored
@@ -154,8 +150,7 @@ export function workersProblems(workers: readonly WorkerApp[], options: WorkersO
       `${label} differs:\n${workers.map((w, i) => `      ${w.app}: ${values[i]}`).join('\n')}`
     )
   }
-  for (const key of options.sharedKeys ?? WORKERS_DEFAULTS.sharedKeys)
-    differ(`config "${key}"`, w => w.config[key])
+  for (const key of WORKERS_DEFAULTS.sharedKeys) differ(`config "${key}"`, w => w.config[key])
   for (const script of options.sameScripts ?? WORKERS_DEFAULTS.sameScripts)
     differ(`script "${script}"`, w => w.scripts[script])
   return problems

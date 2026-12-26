@@ -42,10 +42,6 @@ export const ACCOUNT: RegExp = /^[A-Za-z0-9_-]{1,64}$/
 export const isWaiting = (discordId: string | null): boolean =>
   discordId?.startsWith('pending:') ?? false
 export const FAILED_TTL_S = 60
-/** Between a preview's host and the random state, in a round trip handed on. */
-export const STATE_HOST = '~'
-/** One DNS label: what may stand before a site's preview suffix. */
-export const LABEL: RegExp = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
 
 /** How long a site waits on a sibling's Worker. */
 export const SIBLING_TIMEOUT_MS = 5000

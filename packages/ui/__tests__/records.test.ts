@@ -1,8 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test'
 import type { LitElement } from 'lit'
-import type { StDataTable } from '../src/data-table'
-import { compareValues } from '../src/data-table'
-import '../src/data-table'
 import '../src/inbox-item'
 import type { StMonth } from '../src/month'
 import { monthWeeks } from '../src/month'
@@ -59,83 +56,6 @@ describe('st-inbox-item', () => {
     expect(root.querySelector('[part="detail"]')?.hasAttribute('hidden')).toBe(true)
     expect(root.querySelector('[part="actions"]')?.hasAttribute('hidden')).toBe(true)
     expect(root.querySelector('time')).toBeNull()
-  })
-})
-
-describe('st-data-table', () => {
-  const markup =
-    '<st-data-table><table><thead><tr><th data-sort="text">Table</th><th data-sort="date">Next</th><th data-sort="number">Attendance</th><th>Act</th></tr></thead>' +
-    '<tbody>' +
-    '<tr><td>Rustbelt</td><td data-value="2026-12-12">Today</td><td>88</td><td></td></tr>' +
-    '<tr><td>Doskvol Nights</td><td data-value="2026-12-16">Tue 16 Dec</td><td>97</td><td></td></tr>' +
-    '<tr><td>Ashfall</td><td></td><td>9</td><td></td></tr>' +
-    '</tbody></table></st-data-table>'
-  /** Mounts the table and lets its observer arm headers that were parsed after it connected. */
-  const mountTable = async (): Promise<StDataTable> => {
-    document.body.innerHTML = markup
-    await new Promise(resolve => setTimeout(resolve, 0))
-    return document.querySelector('st-data-table') as StDataTable
-  }
-  const names = (): string[] =>
-    [...document.querySelectorAll('tbody tr')].map(
-      row => row.querySelector('td')?.textContent ?? ''
-    )
-
-  test('keeps the table in the page and makes sortable headers buttons', async () => {
-    const table = await mountTable()
-    expect(table.shadowRoot).toBeNull()
-    expect(table.getAttribute('role')).toBe('region')
-    const headers = [...document.querySelectorAll('thead th')]
-    expect(headers.map(th => th.querySelector('button') !== null)).toEqual([
-      true,
-      true,
-      true,
-      false
-    ])
-    expect(headers[0]?.getAttribute('aria-sort')).toBe('none')
-    expect(headers[3]?.hasAttribute('aria-sort')).toBe(false)
-  })
-
-  test('sorts by a column, then the other way, marking the header', async () => {
-    await mountTable()
-    const button = document.querySelectorAll('thead th button')[0] as HTMLButtonElement
-    button.click()
-    expect(names()).toEqual(['Ashfall', 'Doskvol Nights', 'Rustbelt'])
-    expect(document.querySelector('thead th')?.getAttribute('aria-sort')).toBe('ascending')
-    button.click()
-    expect(names()).toEqual(['Rustbelt', 'Doskvol Nights', 'Ashfall'])
-    expect(document.querySelector('thead th')?.getAttribute('aria-sort')).toBe('descending')
-  })
-
-  test('sorts numbers as numbers and dates by data-value, empty cells last', async () => {
-    const table = await mountTable()
-    table.sort(2, 'ascending')
-    expect(names()).toEqual(['Ashfall', 'Rustbelt', 'Doskvol Nights'])
-    table.sort(1, 'descending')
-    expect(names()).toEqual(['Doskvol Nights', 'Rustbelt', 'Ashfall'])
-    const headers = [...document.querySelectorAll('thead th')]
-    expect(headers.map(th => th.getAttribute('aria-sort'))).toEqual([
-      'none',
-      'descending',
-      'none',
-      null
-    ])
-  })
-
-  test('compareValues reads each kind', () => {
-    expect(compareValues('10', '9', 'number')).toBeGreaterThan(0)
-    expect(compareValues('Session 10', 'Session 9', 'text')).toBeGreaterThan(0)
-    expect(compareValues('2026-01-02', '2025-12-31', 'date')).toBeGreaterThan(0)
-    expect(compareValues('', 'a', 'text')).toBeGreaterThan(0)
-  })
-
-  test('compareValues sorts a cell that is no number or date last, every time', () => {
-    const cells = ['88', '—', '9', 'n/a', '', '12']
-    const up = [...cells].sort((a, b) => compareValues(a, b, 'number'))
-    expect(up.slice(0, 3)).toEqual(['9', '12', '88'])
-    expect(compareValues('—', '9', 'number')).toBeGreaterThan(0)
-    expect(compareValues('9', 'Today', 'date')).toBeLessThan(0)
-    expect(compareValues('n/a', '—', 'number')).toBe(0)
   })
 })
 

@@ -6,15 +6,9 @@ export {
   localDay,
   longDay,
   readerDay,
-  sessionDay,
-  sessionHour,
-  sessionWhen,
   zoneLabel,
   zoneName
 } from './date'
-export type { SessionDateOptions } from './date'
-export type { ListFilter, PickedChips } from './list-filter'
-export { hasPicked, holdsWords, readListFilter, writeListFilter } from './list-filter'
 export type {
   Book,
   Edition,

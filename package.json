@@ -39,7 +39,6 @@
     "publish:packages": "bun scripts/publish.ts",
     "site:build": "bun run --filter dev.kith.town build",
     "site:dev": "bun run --filter dev.kith.town dev",
-    "storybook": "bun run --filter kithtown-storybook dev",
     "test:plugin": "bun test ./scripts/plugin.test.ts",
     "kith:check": "test -d packages/ui/dist -a -d packages/worker/dist -a -d packages/bot/dist || { echo 'kith:check uses the built kit: run bun run check (or bun run build) first' >&2; exit 1; }; bun run --filter kith typecheck && bun run --filter kith contract:check && bun run --filter kith test",
     "kith:dev": "bun run --filter kith dev",

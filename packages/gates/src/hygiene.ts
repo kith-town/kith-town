@@ -95,13 +95,13 @@ export function botOnly(options: BotOnlyOptions = {}): RuleSet {
   const rules = [
     {
       id: 'direct-randsum-discord',
-      rule: 'sites reach Discord through @kithtown/bot, never @randsum/discord',
-      fix: 'import the same name from @kithtown/bot, and drop @randsum/discord from package.json'
+      rule: 'sites reach Discord through kithtown/bot, never @randsum/discord',
+      fix: 'import the same name from kithtown/bot, and drop @randsum/discord from package.json'
     }
   ]
   return {
     id: 'bot-only',
-    label: 'Discord goes through @kithtown/bot',
+    label: 'Discord goes through kithtown/bot',
     rules,
     preflight: () => exemptionProblems(exemptions, rules).map(p => `✗ bot-only exemption: ${p}`),
     scan: root => {

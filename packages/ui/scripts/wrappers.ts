@@ -1,10 +1,10 @@
-// Writes every element's framework wrappers from elements.json, the one list of
+// Writes the elements' framework wrappers from elements.json, the one list of
 // the elements, their properties and their events:
 //
-//   src/react/<module>.ts   astro/<Name>.astro   src/svelte.ts
+//   src/react/<module>.ts   astro/<Name>.astro
 //
-// Kith.town's own elements (a module under `kith/`) keep all three in the opt-in
-// area: src/kith/react/, astro/kith/ and src/kith/svelte.ts.
+// Only those an element names in `wrappers`: one a site needs is added there. Kith.town's own
+// elements (a module under `kith/`) keep theirs in the opt-in area: src/kith/react/, astro/kith/.
 //
 // and the element subpaths in package.json's exports (bunup.config.ts reads
 // elements.json itself). An Astro wrapper marked `"astro": "custom"` keeps its
@@ -25,8 +25,6 @@ interface Prop {
   readonly name: string
   readonly type: string
   readonly doc?: string
-  /** The attribute Svelte's markup names, where it is not the property's name. */
-  readonly attribute?: string
   /** `false`: not passed through Astro (a function or an element, which cannot be server-rendered). */
   readonly astro?: false
 }
@@ -41,11 +39,15 @@ interface ElementEvent {
   readonly doc?: string
 }
 
+export type Framework = 'react' | 'astro'
+
 export interface ElementSpec {
   /** Its entry in src/, without `.ts`; `kith/<name>` for one of Kith.town's own. */
   readonly module: string
   readonly name: string
   readonly tag: string
+  /** The wrappers some site uses. Without it, the element comes as its tag alone. */
+  readonly wrappers?: readonly Framework[]
   /** `custom`: its Astro body is its own (slots, styles); only its props are written. */
   readonly astro?: 'custom'
   /** Types the props and events name, by the module (an element entry) that exports them. */
@@ -203,64 +205,8 @@ export function astroWrapper(el: ElementSpec, current: string | null): string {
   ].join('\n')
 }
 
-export function svelteTypes(all: readonly ElementSpec[], area: 'kith/' | ''): string {
-  const elements = all.filter(el => place(el).area === area)
-  const imports = new Map<string, Set<string>>()
-  const imported = new Set<string>()
-  const blocks: string[] = []
-  for (const el of elements) {
-    const lines: string[] = []
-    for (const prop of el.props) {
-      lines.push(...docLines(prop.doc, '      '))
-      lines.push(`      readonly ${key(prop.attribute ?? prop.name)}?: ${orUndefined(prop.type)}`)
-    }
-    // A DOM event (click, change) is typed by HTMLAttributes already.
-    for (const event of el.events.filter(event => event.event.startsWith('st-'))) {
-      lines.push(...docLines(event.doc, '      '))
-      lines.push(`      readonly 'on${event.event}'?: (event: ${event.type}) => void`)
-    }
-    for (const [module, names] of usedTypes(el, lines.join('\n'))) {
-      const set = imports.get(module) ?? new Set<string>()
-      // A name two elements export (Space) is imported once, from the first.
-      for (const name of names) if (!imported.has(name)) set.add(name)
-      for (const name of names) imported.add(name)
-      if (set.size > 0) imports.set(module, set)
-    }
-    blocks.push(
-      lines.length > 0
-        ? `    '${el.tag}': Base & {\n${lines.join('\n')}\n    }`
-        : `    '${el.tag}': Base`
-    )
-  }
-  return [
-    "// Svelte needs no wrapper: Svelte 5 sets a custom element's properties and",
-    "// listens for its events directly. This entry adds the elements' types to",
-    "// Svelte's markup. Import it once for types, and each element for its tag:",
-    '//',
-    '//   <script>',
-    `//     import '@kithtown/ui/${area === '' ? 'search' : 'kith/managed-by'}'`,
-    `//     import type {} from '@kithtown/ui/${area}svelte'`,
-    '//   </script>',
-    area === ''
-      ? '//   <st-search filter results={items} onst-select={e => go(e.detail.result)} />'
-      : '//   <st-managed-by name={table.name} href={table.url} />',
-    GENERATED,
-    "import type { HTMLAttributes } from 'svelte/elements'",
-    ...[...imports].map(([module, names]) =>
-      importLine([...names], from(`src/${area}`, `src/${module}`))
-    ),
-    '',
-    '/** What every element takes: the attributes any HTML element does. */',
-    'type Base = HTMLAttributes<HTMLElement>',
-    '',
-    "declare module 'svelte/elements' {",
-    '  interface SvelteHTMLElements {',
-    ...blocks,
-    '  }',
-    '}',
-    ''
-  ].join('\n')
-}
+const has = (el: ElementSpec, framework: Framework): boolean =>
+  el.wrappers?.includes(framework) === true
 
 const astroPath = (el: ElementSpec): string => `astro/${place(el).area}${el.name}.astro`
 
@@ -269,18 +215,16 @@ export function wrapperFiles(read: (path: string) => string | null): Map<string,
   const files = new Map<string, string>()
   for (const el of ELEMENTS) {
     const { area, base } = place(el)
-    files.set(`src/${area}react/${base}.ts`, reactWrapper(el))
-    files.set(astroPath(el), astroWrapper(el, read(astroPath(el))))
+    if (has(el, 'react')) files.set(`src/${area}react/${base}.ts`, reactWrapper(el))
+    if (has(el, 'astro')) files.set(astroPath(el), astroWrapper(el, read(astroPath(el))))
   }
-  files.set('src/svelte.ts', svelteTypes(ELEMENTS, ''))
-  files.set('src/kith/svelte.ts', svelteTypes(ELEMENTS, 'kith/'))
   return files
 }
 
 /** A hook, written by hand: no element is behind it. */
 const HOOKS = ['./react/held']
 
-/** package.json's exports with every element's three subpaths, in place where they were. */
+/** package.json's exports with every element's subpaths, in place where they were. */
 export function withElementExports(
   exports: Readonly<Record<string, unknown>>
 ): Record<string, unknown> {
@@ -291,8 +235,8 @@ export function withElementExports(
   for (const el of ELEMENTS) {
     wanted.set(`./${el.module}`, entry(el.module))
     const { area, base } = place(el)
-    wanted.set(`./${area}react/${base}`, entry(`${area}react/${base}`))
-    wanted.set(`./${area}astro/${base}`, `./${astroPath(el)}`)
+    if (has(el, 'react')) wanted.set(`./${area}react/${base}`, entry(`${area}react/${base}`))
+    if (has(el, 'astro')) wanted.set(`./${area}astro/${base}`, `./${astroPath(el)}`)
   }
   const elementKey = /^\.\/(kith\/)?(react|astro)\/[\w-]+$/
   const out: Record<string, unknown> = {}

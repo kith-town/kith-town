@@ -19,8 +19,6 @@ export interface FileSizeOptions extends GateEntry {
   readonly floor: number
   /** Which files count. Default `.ts`, `.tsx`, `.js`, `.mjs`. */
   readonly source?: RegExp
-  /** Folders never scanned: tests, test support, generated code. */
-  readonly skipDirs?: readonly string[]
   /** Files never scanned. Default tests, e2e specs, `.gen.*` and `.d.ts`. */
   readonly skipFile?: RegExp
   /** The files to read; `git ls-files` (tracked and new) by default. */
@@ -30,6 +28,7 @@ export interface FileSizeOptions extends GateEntry {
 export const FILE_SIZE_DEFAULTS: {
   readonly max: number
   readonly source: RegExp
+  /** Folders never scanned: tests, test support, generated code. */
   readonly skipDirs: readonly string[]
   readonly skipFile: RegExp
 } = {
@@ -46,7 +45,7 @@ export function sizedFiles(
 ): string[] {
   const source = options.source ?? FILE_SIZE_DEFAULTS.source
   const skipFile = options.skipFile ?? FILE_SIZE_DEFAULTS.skipFile
-  const skipDirs = new Set(options.skipDirs ?? FILE_SIZE_DEFAULTS.skipDirs)
+  const skipDirs = new Set(FILE_SIZE_DEFAULTS.skipDirs)
   return paths.filter(
     path =>
       source.test(path) &&
