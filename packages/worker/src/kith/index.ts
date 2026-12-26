@@ -10,9 +10,9 @@
  *     anything else logged here and kept back;
  *   - {@link KithSite}: the entrypoint's one contract, which Kith's binding
  *     calls and each site's class implements;
- *   - {@link provisionInput}, {@link adoptInput} and {@link seatedOf}: what Kith
- *     sends, checked, since an RPC caller's types are not enforced on the wire;
- *   - {@link shownOf} and {@link renamedOf}: what `KithSite.shown` and `renamed` are told, checked;
+ *   - {@link provisionInput}, {@link adoptInput} and {@link shownOf}: what a site's own steps
+ *     take when it makes, links, hides or shows a campaign for `KithSite.link` and `campaign`,
+ *     checked;
  *   - {@link charactersOf}: which campaign's characters `KithSite.characters` is asked for, checked;
  *   - {@link stoppedOf}, {@link StopState} and {@link tellStop}: the stop sign, which Kith runs for
  *     every site, as a site's live room keeps it;
@@ -50,8 +50,7 @@ import type { KithPersonInput } from './names'
 import { DISCORD_ID, isDiscord, isKithPerson, kithNames } from './names'
 import { KithRefusal, passOn, refuse } from './refusal'
 import type { StoppedAnswer, StoppedInput } from './stop'
-import type { SeatInput, UnseatInput } from './seats'
-import type { CharactersInput, RenamedInput, ShownInput } from './told'
+import type { CharactersInput } from './told'
 import { KITH_CAMPAIGN_ID } from './told'
 
 export type { KithChange, KithLinkAsk } from './copy'
@@ -83,15 +82,14 @@ export {
 export type { KithRefusalCode } from './refusal'
 export { KithRefusal } from './refusal'
 export { kithSafety, safetyChangeOf } from './safety'
-export type { SeatInput, UnseatInput } from './seats'
 export type { KithStartRefusalCode } from './start'
 export { KithStartRefusal, kithCampaignName, kithPicks, kithSaidNo, pickOnKith } from './start'
-export type { CharactersInput, RenamedInput, ShownInput } from './told'
-export { charactersOf, KITH_CAMPAIGN_ID, renamedOf, shownOf } from './told'
+export type { CharactersInput, ShownInput } from './told'
+export { charactersOf, KITH_CAMPAIGN_ID, shownOf } from './told'
 export type { KithWikiOptions } from './wiki'
 export { answerKithWiki } from './wiki'
 
-/** Why Kith provisioning or adoption refused: Kith shows the GM the message. */
+/** Why a campaign could not be made or linked: Kith shows the GM the message. */
 export class ProvisionRefusal extends Error {
   override name = 'ProvisionRefusal'
 }
@@ -130,7 +128,7 @@ export async function kithSiteAnswer<T extends object>(
 /** A Discord username (lowercase, 2 to 32 of letters, digits, `_` and `.`). */
 const DISCORD_USERNAME: RegExp = /^[a-z0-9_.]{2,32}$/
 
-/** `provision`'s input, read ({@link provisionInput}): the GM, and the table they made on Kith. */
+/** What a site makes a campaign from ({@link provisionInput}): the GM, and the table they made on Kith. */
 export interface ProvisionInput {
   /** Who they are, as both products name them ({@link KITH_PERSON}): their Discord id, or `account:<id>`. */
   discordId: string
@@ -197,7 +195,7 @@ function campaignIdOf(raw: unknown): string {
   return raw
 }
 
-/** `provision`'s input, checked, or a {@link ProvisionRefusal}. */
+/** What a site makes a campaign from, checked, or a {@link ProvisionRefusal}. */
 export function provisionInput(raw: unknown, words: ProvisionWords = {}): ProvisionInput {
   const input = (raw ?? {}) as Record<string, unknown>
   const { discordId, aliases } = personOf(input, words.withoutDiscord)
@@ -228,7 +226,7 @@ export interface AdoptInput {
 }
 
 /**
- * `adopt`'s input, checked, or a {@link ProvisionRefusal}. The site's own id is
+ * What a site links a campaign of its own from, checked, or a {@link ProvisionRefusal}. The site's own id is
  * read from `idKey` (default `gameId`), as its `KithSite` names it.
  */
 export function adoptInput(
@@ -249,29 +247,6 @@ export function adoptInput(
   }
 }
 
-/** What Kith sends `KithSite.provision`; a site reads it with {@link provisionInput}. */
-export interface ProvisionCall extends KithPersonInput {
-  username?: string
-  name: string
-  avatarUrl: string | null
-  kithCampaignId: string
-  campaignName: string
-}
-
-/** Somebody Kith names and a Kith table, for `KithSite.seated`. */
-export interface SeatedInput extends KithPersonInput {
-  kithCampaignId: string
-}
-
-/** What `KithSite.seated` answers: whether they play there, and who runs the game there. */
-export interface Seated {
-  seated: boolean
-  /** Null when no game there is linked to it, or `several` are. */
-  gm: string | null
-  /** More than one game there is linked to it, so no one GM can be named. */
-  several?: true
-}
-
 /** What `KithSite.account` answers: whether they have an account there, and the page that manages it. */
 export interface SiteAccount {
   held: boolean
@@ -287,36 +262,13 @@ export interface PlayedCharacter {
   sheetUrl: string | null
 }
 
-/** What Kith sends `KithSite.adopt`: the game as the site names it (`gameId` or `campaignId`). */
-export type AdoptCall = KithPersonInput & { kithCampaignId: string } & (
-    | { gameId: string }
-    | { campaignId: string }
-  )
-
 /**
  * A game site's `KithSite` entrypoint: the one contract Kith's service binding
  * calls and every site's entrypoint class implements, so a mismatch on either
- * side is a type error. `Made` is what a site answers for a game it made or
- * found; Kith reads its `url`.
+ * side is a type error.
  */
-export interface KithSite<Made extends { url: string } = { url: string }> {
-  /** @deprecated Kith.town links with `link` and sends copies with `campaign`; it no longer calls this. */
-  provision?(input: ProvisionCall): Promise<KithSiteAnswer<Made>>
-  /** @deprecated As `provision`: `link` stands in for it. */
-  adopt?(input: AdoptCall): Promise<KithSiteAnswer<Made>>
-  /** @deprecated The copy `campaign` takes says who plays: Kith.town no longer calls this. */
-  seat?(input: SeatInput): Promise<KithSiteAnswer<Made>>
-  /** @deprecated As `seat`. */
-  unseat?(input: UnseatInput): Promise<KithSiteAnswer<object>>
-  /** @deprecated Kith.town keeps which campaigns are linked itself, and no longer asks. */
-  seated?(input: SeatedInput): Promise<Seated>
+export interface KithSite {
   account(input: KithPersonInput): Promise<SiteAccount>
-  /** @deprecated The copy `campaign` takes says whether it is shown: Kith.town no longer calls this. */
-  shown?(input: ShownInput): Promise<{ ok: true }>
-  /** @deprecated The copy `campaign` takes has the name: Kith.town no longer calls this. */
-  renamed?(input: RenamedInput): Promise<{ ok: true }>
-  /** @deprecated As `seated`. */
-  linked?(input: { kithCampaignId: string }): Promise<boolean>
   /** The stop sign went up or came down on Kith. `lifted`: what it has up that was taken down on the site. */
   stopped(input: StoppedInput): Promise<StoppedAnswer>
   /**
@@ -335,17 +287,6 @@ export interface KithSite<Made extends { url: string } = { url: string }> {
    * couldn't be loaded.
    */
   characters(input: CharactersInput): Promise<KithSiteAnswer<{ characters: PlayedCharacter[] }>>
-}
-
-/**
- * `seat` and `seated`'s person and table, checked: Kith's names for them
- * ({@link kithNames}) and the Kith table, or null when either is ill-formed.
- */
-export function seatedOf(raw: unknown): { names: string[]; kithCampaignId: string } | null {
-  const names = kithNames(raw)
-  const { kithCampaignId } = (raw ?? {}) as { kithCampaignId?: unknown }
-  if (names.length === 0 || typeof kithCampaignId !== 'string') return null
-  return KITH_CAMPAIGN_ID.test(kithCampaignId) ? { names, kithCampaignId } : null
 }
 
 /**

@@ -18,9 +18,7 @@ import {
   kithNames,
   kithNamesHere,
   provisionInput,
-  seatedOf,
   charactersOf,
-  renamedOf,
   shownOf,
   siteGateway
 } from '@kithtown/worker/kith'
@@ -113,13 +111,11 @@ const refusal = (code: string) => (error: unknown) =>
 
 describe('kithSiteAnswer', () => {
   it('serves only a binding that says it is Kith', async () => {
-    await expect(kithSiteAnswer({}, 'provision', async () => ({ a: 1 }))).rejects.toThrow(
+    await expect(kithSiteAnswer({}, 'link', async () => ({ a: 1 }))).rejects.toThrow('not_kith')
+    await expect(kithSiteAnswer(undefined, 'link', async () => ({ a: 1 }))).rejects.toThrow(
       'not_kith'
     )
-    await expect(kithSiteAnswer(undefined, 'provision', async () => ({ a: 1 }))).rejects.toThrow(
-      'not_kith'
-    )
-    expect(await kithSiteAnswer({ caller: 'kith' }, 'provision', async () => ({ a: 1 }))).toEqual({
+    expect(await kithSiteAnswer({ caller: 'kith' }, 'link', async () => ({ a: 1 }))).toEqual({
       ok: true,
       a: 1
     })
@@ -127,7 +123,7 @@ describe('kithSiteAnswer', () => {
 
   it('answers a refusal in words, and keeps anything else back', async () => {
     expect(
-      await kithSiteAnswer({ caller: 'kith' }, 'adopt', async () => {
+      await kithSiteAnswer({ caller: 'kith' }, 'link', async () => {
         throw new ProvisionRefusal('Not a Kith.town campaign')
       })
     ).toEqual({ ok: false, refusal: 'Not a Kith.town campaign' })
@@ -135,10 +131,10 @@ describe('kithSiteAnswer', () => {
     console.error = () => undefined
     try {
       await expect(
-        kithSiteAnswer({ caller: 'kith' }, 'adopt', async () => {
+        kithSiteAnswer({ caller: 'kith' }, 'link', async () => {
           throw new Error('secret table name')
         })
-      ).rejects.toThrow(/^adopt_failed$/)
+      ).rejects.toThrow(/^link_failed$/)
     } finally {
       console.error = logged
     }
@@ -468,18 +464,6 @@ describe('shownOf', () => {
   })
 })
 
-describe('renamedOf', () => {
-  it('reads a Kith campaign and its new name, trimmed', () => {
-    expect(renamedOf({ kithCampaignId: 'c-1', name: ' The Long Road ', more: 1 })).toEqual({
-      kithCampaignId: 'c-1',
-      name: 'The Long Road'
-    })
-    expect(renamedOf({ kithCampaignId: 'not one', name: 'The Long Road' })).toBeNull()
-    expect(renamedOf({ kithCampaignId: 'c-1', name: ' ' })).toBeNull()
-    expect(renamedOf(null)).toBeNull()
-  })
-})
-
 describe('charactersOf', () => {
   it('reads the campaign as Kith and as the site name it', () => {
     const asked = { kithCampaignId: 'c-1', siteCampaignId: 'g1' }
@@ -487,22 +471,6 @@ describe('charactersOf', () => {
     expect(charactersOf({ ...asked, kithCampaignId: 'not one' })).toBeNull()
     expect(charactersOf({ ...asked, siteCampaignId: '' })).toBeNull()
     expect(charactersOf(null)).toBeNull()
-  })
-})
-
-describe('seatedOf', () => {
-  it('reads Kith’s names for the person and the Kith table', () => {
-    expect(seatedOf({ accountId: 'k1', discordId: '123', kithCampaignId: 'c-1' })).toEqual({
-      names: ['123', 'account:k1'],
-      kithCampaignId: 'c-1'
-    })
-  })
-
-  it('is null for an ill-formed person or table', () => {
-    expect(seatedOf({ discordId: 'nobody', kithCampaignId: 'c-1' })).toBeNull()
-    expect(seatedOf({ discordId: '123', kithCampaignId: 'not a table' })).toBeNull()
-    expect(seatedOf({ discordId: '123' })).toBeNull()
-    expect(seatedOf(null)).toBeNull()
   })
 })
 

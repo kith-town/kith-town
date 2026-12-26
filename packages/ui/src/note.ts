@@ -8,7 +8,7 @@
 import { css, html } from 'lit'
 import type { CSSResultGroup, PropertyDeclarations, TemplateResult } from 'lit'
 import { StElement, define } from './internal/element'
-import { tokens } from './internal/styles'
+import { onTone, tokens } from './internal/styles'
 
 export type NoteTone = 'info' | 'errata' | 'warning'
 
@@ -63,7 +63,7 @@ export class StNote extends StElement {
       }
       a[part='tag']:hover {
         background: var(--_tone);
-        color: var(--_raised);
+        color: ${onTone(css`var(--_tone)`)};
       }
       strong[part='heading'] {
         display: block;
